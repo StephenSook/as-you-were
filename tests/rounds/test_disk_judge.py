@@ -174,6 +174,20 @@ def test_a_run_of_nothing_shows_nothing(tmp_path):
     assert not a_run(tmp_path)
 
 
+RECORDED = sorted(path.parent for path in (HERE.parents[1] / 'results').glob('disk-*/verdicts'))
+
+
+def test_there_are_recorded_runs():
+    assert len(RECORDED) > 5
+
+
+@pytest.mark.parametrize('folder', RECORDED, ids=lambda path: path.name)
+def test_a_recorded_run_is_judged_as_it_was(folder):
+    lines, holds = disk_judge.run(folder)
+    assert lines == (folder / 'verdicts').read_text().splitlines()
+    assert holds
+
+
 @pytest.mark.parametrize('patch', sorted((HERE / 'disk-broken').glob('*.patch')), ids=lambda path: path.stem)
 def test_what_a_control_breaks_is_still_there(patch):
     """A patch that does not fit the code any more stops its round before the first crash."""

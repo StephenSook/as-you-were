@@ -72,7 +72,7 @@ Machine, monitor (`virtax-vmm`), worker, storage server and layer are virtax's w
 **8. Every confirmed write is on the disk.**
 - Code: `virtax/worker/storage/src/keep.rs::saved`, `virtax/worker/storage/src/vhost/inflight.rs::recover`, `virtax/worker/storage/src/engine/engine.rs::refuse_short`
 - Red without it: `virtax/worker/storage/src/vhost/ordering.rs::replay_cannot_overwrite_an_answered_b`, `virtax/worker/storage/tests/engine/kept.rs::a_disk_whose_log_ends_before_what_was_answered_is_refused`, `tests/rounds/disk.sh::written`
-- Also: `results/disk-list-thrown-away`, without the list of open requests: some stay unanswered in every round
+- Also: `results/disk-list-thrown-away`, without the list of open requests: in some rounds one stays unanswered, which depends on where the crash comes
 
 **9. The guest's console goes on.**
 - Code: `virtax/worker/vmm/src/keep/access.rs::numbered`
