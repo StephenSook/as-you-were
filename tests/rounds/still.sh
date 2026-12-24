@@ -390,7 +390,8 @@ steps() {
   local step how where ends boot from line after code=0
   [ $# -ge 2 ] || usage
   fresh "$1" "$2"
-  while read -r step how where ends; do
+  # The list is not on standard input: a login would read it away.
+  while read -r step how where ends <&3; do
     [[ $step != '#'* ]] && [ -n "$step" ] || continue
     [ $# = 2 ] || [[ " ${*:3} " = *" $step "* ]] || continue
     # One that came back from the step before goes on from there: it is a second Linux that woke after a crash.
@@ -405,7 +406,8 @@ steps() {
     on "grep -F '$boot' /keep/raise/wakes.jsonl" > "$out/$step.wake.jsonl" || true
     line="$step: planted $(grep -v 'end Kernel panic' "$out/$step.console.txt" | grep -c 'planted by a test'), said before: $(sed -n 's/.*still: protected: //p' "$out/$step.console.txt" | tail -n 1), then: $after, has to be: $ends"
     echo "$line" | tee -a "$out/steps.txt"
-  done < "$here/still/steps.txt"
+  done 3< "$here/still/steps.txt"
+  [ "$(wc -l < "$out/steps.txt")" = "$(grep -c '^[a-z]' "$here/still/steps.txt")" ] || [ $# -gt 2 ] || code=1
   finish
   python3 -I "$here/still/steps.py" "$out/steps.txt" || code=1
   return "$code"
