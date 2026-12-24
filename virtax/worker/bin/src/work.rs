@@ -492,6 +492,11 @@ pub struct HeldMachine {
     /// protected yet since it runs ([`protection`]).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub strict_start: bool,
+    /// Why the machine is over for good, until the record of the machines that
+    /// ended says it ([`again`]): one write lets the machine's memory go here
+    /// and keeps this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub over: Option<String>,
 }
 
 /// The volumes of a held machine its storage server served. A held file of a
@@ -562,6 +567,12 @@ pub(crate) fn nets_with_scopes(
 }
 
 impl Held {
+    /// The machines that are over for good by this record, each with why.
+    fn over(&self) -> BTreeMap<MachineId, String> {
+        let over = |(id, held): (&MachineId, &HeldMachine)| Some((id.clone(), held.over.clone()?));
+        self.0.iter().filter_map(over).collect()
+    }
+
     /// Where this worker let go each disk it still holds.
     fn left(&self) -> BTreeMap<VolumeName, crate::state::LiveLeft> {
         self.0
@@ -2806,8 +2817,10 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         let mut held = Held::load(&parts.paths.held)?;
         let raised = raised::Raised::of(&held);
         let took_up = held.take_up(parts.memory.as_ref());
+        let mut over = BTreeMap::new();
         if records.is_some() {
             raised.keep_had(&mut held);
+            over = held.over();
         }
         parts.link.heard.keep_left(held.left());
         let rests = kept_rests(&rests_path(&parts.paths.held), STILL_AT_MOST_KEPT);
@@ -2886,7 +2899,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 steps: Arc::new(durable::Disk),
                 raised: records,
                 ended: Mutex::default(),
-                over: Mutex::default(),
+                over: Mutex::new(over),
                 keeps: None,
                 passed: tokio::sync::Notify::new(),
                 left_over_file: Arc::new(durable::Kept::new(
@@ -9461,6 +9474,10 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             }),
             Err(error) => {
                 socket.end().await?;
+                if self.shared.over_for_good(id).is_none() {
+                    // It never ran, and nothing is left that could.
+                    self.shared.strict_start(id, false);
+                }
                 Err(error)
             }
         }
