@@ -573,11 +573,8 @@ impl Network {
         }
         for tap in found {
             let name = tap.tap.as_str();
-            let pin = self.settings.pins.join(TAPS).join(name);
-            // One whose pin cannot be asked for may have its program.
-            if self.tapped.contains_key(&tap.tap)
-                || (pin.try_exists().unwrap_or(true) && !self.has_a_door(name))
-            {
+            // Its pin led to it above, and to an end.
+            if self.tapped.contains_key(&tap.tap) || left.iter().any(|(told, _)| *told == tap.tap) {
                 continue;
             }
             // A new device in its place would carry nothing to the machine.
