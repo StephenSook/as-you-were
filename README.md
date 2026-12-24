@@ -4,7 +4,7 @@ When a virtax server crashes, the machines on it should carry on where they were
 
 **State: in work since 23 December 2026.** A virtual server with twelve machines on it crashed, and the machine under test went on in 5 of 5 counted rounds. <!-- fact: vx-went-on-qemu-00354d0e-00354d0e --> Two judges, written in two languages, say so from the raw files.
 
-Not shown yet: a real server, a processor by Intel, a loss of power, and a server that was left alone from the installation to the crash.
+Not shown yet by a counted round: a real server ([trials](results/metal/shut-way/README.md) are recorded), a processor by Intel, a loss of power, and a server that was left alone from the installation to the crash.
 
 ## What a crash does
 
@@ -62,6 +62,8 @@ Most of that is making the server, which is done once; after that a round takes 
 ## A whole cluster crashes at once
 
 Three virtual servers run one virtax cluster, with eight machines on two of them. The Linux of all three panics within one second, while a caller outside talks to every machine.
+
+Without us, virtax's page on [a failed worker](https://docs.virtax.dev/setup/worker-failure) says what to do then: "Its machines can't be started on another worker, so you bring the worker back, and it starts its machines again." With As You Were they go on instead of starting again, when it was the server's Linux that crashed. After a hard reset or a power cut of a virtual server they start again from their disks with our build too, and it is no better there than virtax alone ([one run of each](results/ways-to-die/README.md)).
 
 | After the crash | Three runs with As You Were | Three runs of virtax v0.1.19 alone |
 | --- | ---: | ---: |
