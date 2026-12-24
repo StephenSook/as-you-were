@@ -107,3 +107,23 @@ def test_machines_that_a_run_left_behind_are_not_those_of_the_next(series):
     path.write_text(json.dumps(row) + "\n")
     with pytest.raises(ValueError, match="machines of 2 runs"):
         ordered.match(series)
+
+
+def test_a_run_that_was_held_back_can_be_ordered_again(tmp_path):
+    text = """24 December 2026
+written at 08:00:00.1, tests of commit 1111111
+  a-1 elsewhere NEW
+  b-1 elsewhere NEW
+  08:00:01 a-1 begins
+  08:00:09 a-1 ended with 2
+  b-1 was held back: something was wrong with a-1
+written at 09:00:00.1, tests of commit 2222222
+  b-1 elsewhere NEW
+  09:00:01 b-1 begins
+  09:00:09 b-1 ended with 0
+"""
+    (tmp_path / "orders.txt").write_text(text)
+    assert {name: run["tests"] for name, run in ordered.read(tmp_path / "orders.txt").items()} == {"a-1": "1111111", "b-1": "2222222"}
+    (tmp_path / "orders.txt").write_text(text.replace("  b-1 was held", "  a-1 was held"))
+    with pytest.raises(ValueError, match="a-1 began"):
+        ordered.read(tmp_path / "orders.txt")

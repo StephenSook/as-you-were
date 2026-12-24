@@ -688,6 +688,7 @@ virtax-worker	virtax/worker/bin/src/real.rs	what_a_worker_s_view_of_a_busy_clust
 virtax-worker	virtax/worker/bin/src/real_unnamed_tests.rs	unnamed_cost	not run	a measurement, in a release build
 virtax-worker	virtax/worker/bin/src/services/host/tests.rs	as_root_a_host_service_runs_as_its_own_user_and_in_no_other_group	root	needs root: ./check runs it with sudo
 virtax-worker	virtax/worker/bin/src/work/tests/hibernation.rs	how_soon_a_started_worker_is_caught_up	not run	a measurement
+virtax-worker	virtax/worker/bin/src/work/tests/last/prepared.rs	as_root_a_line_that_a_thread_without_a_log_came_to_first_is_kept	root	needs root: ./check runs it with sudo
 virtax-worker	virtax/worker/bin/src/work/tests/last/prepared.rs	as_root_a_machine_switched_here_asks_the_network_for_no_tap_in_the_switch	root	needs root: ./check runs it with sudo
 virtax-worker	virtax/worker/bin/src/work/tests/last/prepared.rs	as_root_a_tap_removed_from_outside_after_the_expect_is_set_up_again_in_the_switch	root	needs root: ./check runs it with sudo
 virtax-worker	virtax/worker/bin/src/work/tests/last/transport.rs	how_fast_a_moves_last_and_rounds_travel_scattered_against_in_one_piece	not run	a measurement: prints how fast a move's memory travels

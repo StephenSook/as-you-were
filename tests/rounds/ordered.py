@@ -6,11 +6,12 @@ these lines of it are read here:
 
   written at 04:58:36.518, or a line in which such a time stands: when the list below it was written
   tests of commit 0123abc           in that line or below it: with which tests the list was played
-    <name> ours NEW ...               a run of the list, as tests/rounds/three.sh takes it (ours, plain or ways)
+    <name> ours NEW ...               a run of the list, as tests/rounds/three.sh takes it (ours, plain, ways or elsewhere)
     04:58:36 <name> begins, ...       what the program that works through the list wrote down
     05:03:20 <name> ended with 0
     <name> is not here: <why>         a run of the list that the folder does not show
     <name> broke off: <why>           one that the folder shows, and that has no end
+    <name> was held back: <why>       one that did not begin with this list, so that a later list can order it again
 
 The run itself says which one it is: its machines are named after it, and virtax wrote down when it made them."""
 from datetime import datetime
@@ -33,13 +34,17 @@ def read(path):
             tests = with_these[1]
         if at:
             continue
-        if found := re.match(r"  (\S+) (?:ours|plain|ways) NEW\b", line):
+        if found := re.match(r"  (\S+) (?:ours|plain|ways|elsewhere) NEW\b", line):
             if found[1] in runs or written is None:
                 raise ValueError(f"{path}: {found[1]} was ordered twice, or nobody knows when")
             runs[found[1]] = dict(written=written, tests=tests)
         elif found := re.match(rf"  ({TIME}) (\S+) (?:(begins)|ended with (\d+))", line):
             runs[found[2]].update(dict(began=f"{day}T{found[1]}") if found[3] else
                                   dict(ended=f"{day}T{found[1]}", code=int(found[4])))
+        elif found := re.match(r"  (\S+) was held back: .+", line):
+            if len(runs[found[1]]) != 2:
+                raise ValueError(f"{path}: {found[1]} began, so it was not held back")
+            del runs[found[1]]
         elif found := re.match(r"  (\S+) (is not here|broke off): (.+)", line):
             runs[found[1]].update({"why" if found[2] == "is not here" else "broke": found[3]})
     return runs

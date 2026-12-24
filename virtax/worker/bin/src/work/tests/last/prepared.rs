@@ -1405,6 +1405,11 @@ pub(in crate::work::tests) fn on_a_real_network(
                 .expect("the network opens");
                 let network = Arc::new(Mutex::new(network));
                 let kept = Kept::default();
+                // Tests beside this one have no log. With one alone, tracing
+                // asks the thread that comes to a line first whether it wants
+                // that line, and goes by its answer from then on.
+                let _not_alone =
+                    tracing::Dispatch::new(tracing::subscriber::NoSubscriber::default());
                 let logs = tracing::Dispatch::new(
                     tracing_subscriber::fmt()
                         .with_ansi(false)
@@ -1437,6 +1442,23 @@ pub(in crate::work::tests) fn on_a_real_network(
             .join()
             .unwrap_or_else(|panicked| std::panic::resume_unwind(panicked))
     })
+}
+
+/// What a test on a real network logs is there, also when a thread of a
+/// test beside it came to the same line first.
+#[test]
+#[ignore = "needs root: ./check runs it with sudo"]
+fn as_root_a_line_that_a_thread_without_a_log_came_to_first_is_kept() {
+    let line = || tracing::info!("a line of two threads");
+    let logged = on_a_real_network(async |_, _| {
+        std::thread::spawn(line).join().expect("the other thread");
+        line();
+    });
+    assert_eq!(
+        logged.matches("a line of two threads").count(),
+        1,
+        "{logged}"
+    );
 }
 
 pub(in crate::work::tests) fn run(command: &str, arguments: &[&str]) {
