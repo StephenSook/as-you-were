@@ -30,7 +30,7 @@ jobs:
       - run: python3 -m pytest -q tests/rounds
       # As root: they make a network namespace and look at what is left of it.
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends qemu-utils > /dev/null
-      - run: sudo env "PATH=$PATH" "HOME=$HOME" python3 -m pytest -q tests/qemu
+      - run: sudo env "PATH=$PATH" "HOME=$HOME" python3 -m pytest -q tests/qemu --ignore=tests/qemu/test_try.py # needs QEMU: job text
       - run: python3 tests/facts.py check
       - run: git cat-file -e "$(python3 -c 'import json; print(json.load(open("results/facts.json"))["control-plain"]["commit"])')^{commit}"
 
