@@ -7,25 +7,23 @@
 #
 # What it does not show: the watchdog of the hardware, which virtual servers do not have and which a program that only says
 # yes stands in for; the firmware's minutes at each start; the provider's console and network. No round of it counts.
-# AYW_STATE, AYW_CACHE and AYW_NET are those of tests/rounds/three.sh. It takes the same server numbers, 60 to 63. It runs in
-# a network of its own, so nothing on this computer has to let its servers in.
+# AYW_STATE, AYW_CACHE and AYW_NET are those of tests/rounds/three.sh. It takes the same server numbers, 60 to 63. The
+# callers get a network of their own with one cable to the servers, as if they were on another computer. So nothing here has to
+# let the servers in.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 [ $# -ge 1 ] && [ ! -e "$1" ] || { sed -n '2,/^set -/s/^# \{0,1\}//p' "$0" >&2; exit 2; }
-if [ "${PRACTICE:-}" != apart ]; then
-  PRACTICE=apart exec unshare --net --mount --propagation private bash "$0" "$@"
-fi
-mount -t sysfs -o ro,nosuid,nodev,noexec sysfs /sys
-ip link set lo up
 folder=$(realpath -m "$1")
 export AYW_NET=${AYW_NET:-160} AYW_STATE=${AYW_STATE:?a folder that is only for this}
-subnet=192.168.$AYW_NET virtual=$here/../qemu/server.sh
+subnet=192.168.$AYW_NET virtual=$here/../qemu/server.sh callers=ayw$AYW_NET-callers cable=ayw$AYW_NET-c
 work=$(mktemp -d)
 console=() second=''
 tidy() {
   local n
   # ignored: one that has ended already
   [ ${#console[@]} = 0 ] || kill "${console[@]}" 2> /dev/null || true
+  # ignored: it may not have come that far. The cable goes with its network
+  ip netns delete "$callers" 2> /dev/null || true
   # ignored: the others go down as well when one does not
   for n in 60 61 62 63; do "$virtual" down "$n" > /dev/null || true; done
   rm -r -- "$work"
@@ -63,9 +61,17 @@ for n in 60 61 62 63; do
   tail -c 0 -F "$own/console.txt" 2> /dev/null | python3 -I "$here/hear.py" "$rented/console.txt" &
   console+=($!)
 done
-echo 'me 10.0.2.2 127.0.0.1' >> "$AYW_STATE/cluster.txt"
+echo "me $subnet.2" >> "$AYW_STATE/cluster.txt"
+ip netns add "$callers"
+ip link add "$cable" type veth peer name cable netns "$callers"
+ip link set "$cable" master "ayw$AYW_NET" up
+ip -n "$callers" link set lo up
+ip -n "$callers" address add "$subnet.2/24" dev cable
+ip -n "$callers" link set cable up
+# Nothing can be loaded from there.
+[ -n "$second" ] || "$here/../qemu/image.sh" virtax release > /dev/null
 
 export AYW_RIG=metal
 words=(plain "$folder")
 if [ $# -ge 2 ]; then words=(ours "$folder" "$(cd "$2" && pwd)" "${@:3}"); fi
-bash "$work/tree/tests/rounds/three.sh" "${words[@]}"
+ip netns exec "$callers" bash "$work/tree/tests/rounds/three.sh" "${words[@]}"
