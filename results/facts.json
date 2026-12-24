@@ -257,6 +257,114 @@
     "value": 1066.4,
     "worst": 1132.8
   },
+  "found-again-full-1-gib": {
+    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "n": 5,
+    "run": "VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:84",
+    "unit": "ms until one processor had found a machine that has all 248832 pages of the region again, kept region of 1 GiB, module with its test hooks",
+    "value": 10.6,
+    "worst": 10.8
+  },
+  "found-again-full-16-gib": {
+    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "n": 5,
+    "run": "VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:88",
+    "unit": "ms until one processor had found a machine that has all 4111872 pages of the region again, kept region of 16 GiB, module with its test hooks",
+    "value": 221.8,
+    "worst": 285.2
+  },
+  "found-again-full-2-gib": {
+    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "n": 5,
+    "run": "VIRTAX_TRY_KEEP_MIB=2048 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:85",
+    "unit": "ms until one processor had found a machine that has all 506368 pages of the region again, kept region of 2 GiB, module with its test hooks",
+    "value": 23.1,
+    "worst": 35.1
+  },
+  "found-again-full-4-gib": {
+    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "n": 5,
+    "run": "VIRTAX_TRY_KEEP_MIB=4096 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:86",
+    "unit": "ms until one processor had found a machine that has all 1021440 pages of the region again, kept region of 4 GiB, module with its test hooks",
+    "value": 49.7,
+    "worst": 85.7
+  },
+  "found-again-full-8-gib": {
+    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "n": 5,
+    "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:87",
+    "unit": "ms until one processor had found a machine that has all 2051584 pages of the region again, kept region of 8 GiB, module with its test hooks",
+    "value": 139.2,
+    "worst": 187.6
+  },
+  "found-again-largest-region": {
+    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "n": 5,
+    "run": "VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:95",
+    "unit": "GiB, the largest kept region in which the time to find machines again was measured",
+    "value": 16,
+    "worst": 16
+  },
+  "found-again-smallest-region": {
+    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "n": 5,
+    "run": "VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:94",
+    "unit": "GiB, the smallest kept region in which the time to find machines again was measured",
+    "value": 1,
+    "worst": 1
+  },
+  "found-again-unharmed-1-gib": {
+    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "n": 5,
+    "run": "VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:89",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 1 GiB, module with its test hooks",
+    "value": 3.3,
+    "worst": 3.5
+  },
+  "found-again-unharmed-16-gib": {
+    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "n": 5,
+    "run": "VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:93",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 16 GiB, module with its test hooks",
+    "value": 37.7,
+    "worst": 41.0
+  },
+  "found-again-unharmed-2-gib": {
+    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "n": 5,
+    "run": "VIRTAX_TRY_KEEP_MIB=2048 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:90",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 2 GiB, module with its test hooks",
+    "value": 5.5,
+    "worst": 6.1
+  },
+  "found-again-unharmed-4-gib": {
+    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "n": 5,
+    "run": "VIRTAX_TRY_KEEP_MIB=4096 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:91",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 4 GiB, module with its test hooks",
+    "value": 10.0,
+    "worst": 10.4
+  },
+  "found-again-unharmed-8-gib": {
+    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "n": 5,
+    "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:92",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 8 GiB, module with its test hooks",
+    "value": 19.3,
+    "worst": 19.9
+  },
   "freeze-before-before-the-crash": {
     "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
     "n": 5,
@@ -736,6 +844,51 @@
     "unit": "ns/page",
     "value": 143.9,
     "worst": 151.7
+  },
+  "module-crash-cases": {
+    "commit": "5d36c9f14f02c89ee693a351b174f05487cd7985",
+    "n": 33,
+    "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic CASE...",
+    "source_line": "results/module/crashes.txt:487",
+    "unit": "of 33 crash cases came back as they must, kept region of 1 GiB",
+    "value": 33,
+    "worst": 33
+  },
+  "module-crash-cases-8-gib": {
+    "commit": "b6fadd4ddb52fa01a71e0f0430c2cc0464a1bcb0",
+    "n": 35,
+    "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic CASE...",
+    "source_line": "results/module/crashes.txt:488",
+    "unit": "of 35 crash cases came back as they must, kept region of 8 GiB",
+    "value": 35,
+    "worst": 35
+  },
+  "module-crash-merges": {
+    "commit": "5e1aba520975b51b66cc6669e8061c3161160074",
+    "n": 748,
+    "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic merges@N...",
+    "source_line": "results/module/crash-merges.txt:764",
+    "unit": "of 748 crashes in 80 merges came back as they must",
+    "value": 748,
+    "worst": 748
+  },
+  "module-crash-steps": {
+    "commit": "5d36c9f14f02c89ee693a351b174f05487cd7985",
+    "n": 390,
+    "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic steps@all",
+    "source_line": "results/module/crash-steps.txt:407",
+    "unit": "of 390 crashes, one at each step, came back as they must",
+    "value": 390,
+    "worst": 390
+  },
+  "module-second-crashes": {
+    "commit": "5d36c9f14f02c89ee693a351b174f05487cd7985",
+    "n": 365,
+    "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic lost-and-crashed-again^all struct-page-lost-and-crashed-again^all steps@250^all",
+    "source_line": "results/module/crashes.txt:489",
+    "unit": "of 365 second crashes, at each step of finding the machines again, came back as they must",
+    "value": 365,
+    "worst": 365
   },
   "module-struct-pages-wrong": {
     "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
