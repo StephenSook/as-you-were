@@ -80,7 +80,7 @@ def processor(at, turns, planted):
             if lost:
                 tally[kind]["with_loss"] += 1
                 tally[kind]["lost"] += lost
-                say("lost", {"processor": at, "kind": kind, "turn": turn, "lost": lost, "of": writes})
+                say("lost", {"processor": at, "kind": kind, "turn": turn, "lost": lost, "of": writes, "at": time.time()})
             time.sleep(rest)
         was, since = since, time.time()
         if not longest or since - was > longest["to"] - longest["from"]:
@@ -148,7 +148,9 @@ def across(file, crashed):
     after = [one for one in said["lost"] if one["turn"] >= stood[one["processor"]]["turn"]]
     print(f"missed before the crash: {len(said['lost']) - len(after)} turns")
     for one in after:
-        print(f"WRONG processor {one['processor']} missed {one['lost']} of {one['of']} traps in {one['kind']} turn {one['turn']}")
+        # From the end of the turn in which it stood still, so up to a turn too few. Raw files of before do not have it.
+        when = f" {1000 * (one['at'] - stood[one['processor']]['to']):.0f} ms after the comeback" if "at" in one else ""
+        print(f"WRONG processor {one['processor']} missed {one['lost']} of {one['of']} traps{when} in {one['kind']} turn {one['turn']}")
     if not after:
         print("RIGHT no trap was missed from the crash on")
     return int(bool(after))

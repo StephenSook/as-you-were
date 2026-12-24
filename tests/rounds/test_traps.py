@@ -121,6 +121,14 @@ def test_what_is_missed_from_the_crash_on_is_wrong(tmp_path, lost, code, says):
     assert (done.returncode, says in done.stdout) == (code, True), done.stdout + done.stderr
 
 
+def test_a_miss_that_tells_its_time_is_given_it(tmp_path):
+    text = across(tmp_path, [(1, "busy", 50, 5, 91)]) and (tmp_path / "traps.txt").read_text()
+    (tmp_path / "timed.txt").write_text(text.replace('"of": 91}', '"of": 91, "at": 1002.65}'))
+    done = subprocess.run([sys.executable, "-I", HERE / "traps.py", "across", tmp_path / "timed.txt", "1001"],
+                          capture_output=True, text=True)
+    assert "WRONG processor 1 missed 5 of 91 traps 250 ms after the comeback in busy turn 50\n" in done.stdout, done.stdout + done.stderr
+
+
 @pytest.mark.parametrize("words, says", [
     ({"ended": False}, "processor 1 did not come to its end"),
     ({"stood": [(40, 1000.2, 1002.4)]}, "processor 1 does not say when it stood still"),
