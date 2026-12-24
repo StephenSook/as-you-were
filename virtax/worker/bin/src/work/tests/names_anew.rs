@@ -116,7 +116,7 @@ async fn a_region_that_got_the_name_of_another_machines_is_that_ones_alone() {
 
 /// The same in a server without the files: its host started again, the machine
 /// whose region had the name before starts second, and its record may have the
-/// name still.
+/// name still. A stop of it ends, and leaves the other's memory alone.
 #[tokio::test]
 async fn a_start_takes_no_region_for_its_own_that_is_another_machines() {
     let (first, second) = ("name-late-1", "name-late-2");
@@ -145,6 +145,12 @@ async fn a_start_takes_no_region_for_its_own_that_is_another_machines() {
     assert_eq!(mine.len(), 1, "it has the region it was given alone");
     assert_ne!(mine[0].name, its[0].name);
     assert_eq!(recorded(&working, second), its);
+    runs_on_the_rest(&host, 1);
+    host.stop().await;
+    assert_eq!(
+        listed(&host),
+        [(its[0].name.clone(), its[0].own.clone())].into()
+    );
     working.end().await;
     host.end();
 }
