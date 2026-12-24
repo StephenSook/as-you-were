@@ -1243,7 +1243,13 @@ fn a_label_from_before_the_raise_makes_a_machine_strict_once_it_is_stopped() {
 
 /// What the Linux before the crash, the one after it and the neighbour are told.
 fn told(s: &State) -> [Whose; 3] {
-    [("home", 11), ("home", 22), ("peer", 22)].map(|(node, linux)| whose(s, "vm", node, linux))
+    // As the current owner would ask: with the owner number the record holds now, or 0 if the machine is gone.
+    let epoch = s
+        .table::<Machines>()
+        .get(&"vm".into())
+        .and_then(|m| m.recovery.as_ref())
+        .map_or(0, |r| r.epoch);
+    [("home", 11), ("home", 22), ("peer", 22)].map(|(node, linux)| whose(s, "vm", node, linux, epoch))
 }
 
 fn not_decided(w: &Whose, why: &str) -> bool {
@@ -1264,7 +1270,7 @@ fn a_strict_machine_belongs_to_the_linux_that_the_record_names_and_to_no_other()
         panic!("missing machine")
     };
     for (s, linux) in [(&s, 0), (&unknown, 0), (&unknown, 11)] {
-        let w = whose(s, "vm", "home", linux);
+        let w = whose(s, "vm", "home", linux, 1);
         assert!(not_decided(&w, "no vote"), "asked as {linux}: {w:?}");
     }
 
@@ -1331,5 +1337,99 @@ fn a_machine_that_was_stopped_given_up_or_removed_runs_on_no_server() {
         }),
     );
     assert_eq!(told(&s), over, "removed");
-    assert_eq!(whose(&running(false), "vm", "peer", 22), Whose::Ordinary);
+    assert_eq!(whose(&running(false), "vm", "peer", 22, 1), Whose::Ordinary);
+}
+
+#[test]
+fn a_copy_of_an_owner_number_a_rescue_moved_past_is_not_told_ours() {
+    // The machine is reserved for the peer, given up, then started again on the peer under the same Linux. The new
+    // run has a later owner number. A copy from before, on the same server and Linux, must not be told it is this
+    // server's: that would be two servers running one machine.
+    let mut s = lost();
+    done(&mut s, Change::ReserveRescue(claim("peer")));
+    done(&mut s, stop());
+    done(&mut s, start("peer"));
+    done(&mut s, found("home", p::Found::Alive));
+    done(
+        &mut s,
+        report(
+            "home",
+            11,
+            9,
+            Reported::Dropped(p::reported::Dropped {
+                node: "home".into(),
+                volumes: vec!["boot".into(), "data".into()],
+            }),
+        ),
+    );
+    done(&mut s, transition("peer", 22, 2, Phase::Running));
+    let (now, boot) = owner(&s);
+    assert_eq!(boot, 22);
+    assert_eq!(whose(&s, "vm", "peer", 22, now), Whose::Ours);
+    for past in 1..now {
+        assert_eq!(
+            whose(&s, "vm", "peer", 22, past),
+            Whose::Over,
+            "a copy of owner number {past}, which the rescue moved past, is not this server's to run"
+        );
+    }
+}
+
+#[test]
+fn an_over_limit_update_that_is_refused_adopts_nothing() {
+    let mut s = labelled_before_the_raise();
+    done(&mut s, stop());
+    done(&mut s, transition("home", 11, 9, Phase::Stopped));
+    let before = s.encode();
+    let mut labels: std::collections::HashMap<String, String> =
+        (0..256).map(|i| (format!("k{i}"), "v".into())).collect();
+    labels.insert("recovery".into(), "strict".into());
+    let over = Change::UpdateMachine(p::UpdateMachine {
+        machine: "vm".into(),
+        described: Some(m::Described {
+            labels: Some(m::Labels { labels }),
+            ..Default::default()
+        }),
+    });
+    assert!(matches!(apply(&mut s, over), Outcome::Refused(_)));
+    assert!(placed(&s).recovery.is_none(), "a refused update made it strict");
+    assert!(s.encode() == before, "a refused update changed the state");
+}
+
+/// The help a running machine gives names a `vx machine update` command, and a label value is the operator's text.
+#[test]
+fn the_help_to_adopt_a_running_machine_quotes_its_labels() {
+    // A value with a quote is escaped, so it cannot end its word and begin a command of its own.
+    let mut s = labelled_before_the_raise();
+    let Some(Ok(())) = s.update::<Machines, _>(&"vm".into(), |m| {
+        m.labels.insert("note".into(), "a'b; rm -rf /".into());
+    }) else {
+        panic!("missing machine")
+    };
+    let why = said(&must_refuse(&mut s, label("strict")));
+    assert!(why.contains("a'\\''b"), "the quote in a label value is not escaped: {why}");
+    assert!(!why.contains("a'b; rm"), "a label value went into the command unquoted: {why}");
+    // A value with a character a terminal acts on: the labels are left out, and the command stays printable.
+    let mut s = labelled_before_the_raise();
+    let Some(Ok(())) = s.update::<Machines, _>(&"vm".into(), |m| {
+        m.labels.insert("note".into(), "a\nb".into());
+    }) else {
+        panic!("missing machine")
+    };
+    let why = said(&must_refuse(&mut s, label("strict")));
+    assert!(
+        !why.contains("note=a"),
+        "a label value with a control character is in the command: {why:?}"
+    );
+    assert!(
+        why.contains("repeating the machine's labels"),
+        "the command with such a label is not made safe: {why}"
+    );
+}
+
+fn must_refuse(s: &mut State, change: Change) -> Refusal {
+    match apply(s, change) {
+        Outcome::Refused(r) => r,
+        other => panic!("not refused: {other:?}"),
+    }
 }

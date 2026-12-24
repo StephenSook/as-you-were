@@ -878,10 +878,14 @@ fn applied(state: &mut State, change: Change) -> Applied {
         Change::RemoveDisk(change) => remove_disk(state, change),
         Change::CreateMachine(change) => create_machine(state, change),
         Change::UpdateMachine(change) => change_machine(state, &change.machine, |machine| {
-            if change.described.as_ref().is_some_and(rescue::strict) {
+            // The owner number is written only once the update is accepted, so a refused change leaves no record.
+            let adopting = change.described.as_ref().is_some_and(rescue::strict);
+            let answer = update(machine, change.described)?;
+            if adopting {
                 rescue::adopt(machine);
+                return Ok(Answer::of(&*machine));
             }
-            update(machine, change.described)
+            Ok(answer)
         })?,
         Change::RemoveMachine(change) => remove_machine(state, change),
         Change::StartMachine(change) => start(state, change),

@@ -185,7 +185,7 @@ pub enum Whose {
 /// second Linux of the server that had it, and the neighbour that took it over.
 /// `linux` is the start of Linux on `node` that asks. The answer is as new as
 /// `state` is, so the asker has to follow the cluster.
-pub fn whose(state: &State, id: &str, node: &str, linux: u64) -> Whose {
+pub fn whose(state: &State, id: &str, node: &str, linux: u64, epoch: u64) -> Whose {
     let Some(m) = machine_of(state, id) else {
         return Whose::Over;
     };
@@ -203,6 +203,10 @@ pub fn whose(state: &State, id: &str, node: &str, linux: u64) -> Whose {
         Some(_) if r.boot != linux || linux == 0 => Whose::NotDecided(
             "the Linux of this server that had it has ended, and no vote gave it to this one",
         ),
+        Some(_) if r.epoch != epoch => {
+            // The asker holds a copy of an owner number that a rescue has moved past: its run is over.
+            Whose::Over
+        }
         Some(_) if r.restore_required => {
             Whose::NotDecided("this server won it, and has not said yet that it opened its disks")
         }
@@ -350,17 +354,35 @@ fn adoptable(m: &proto::Placed) -> Result<(), Refusal> {
     }
     let mut labels: Vec<_> = m.labels.iter().collect();
     labels.sort_unstable();
-    let labels: String = labels
-        .iter()
-        .map(|(name, value)| format!(" --label '{name}={value}'"))
-        .collect();
     let id = &m.id;
+    // A label value is the operator's own text. It never goes into the command unquoted, and when a value has a
+    // character that a terminal acts on, the command would be unsafe to print, so then the labels are left out.
+    let printable = labels
+        .iter()
+        .flat_map(|(n, v)| n.bytes().chain(v.bytes()))
+        .all(|b| b >= 0x20 && b != 0x7f);
+    let how = if printable {
+        let shown: String = labels
+            .iter()
+            .map(|(name, value)| format!(" --label {}", quote(&format!("{name}={value}"))))
+            .collect();
+        format!("make it strict with: vx machine update {id}{shown}")
+    } else {
+        format!(
+            "make it strict with vx machine update {id}, repeating the machine's labels and adding --label recovery=strict"
+        )
+    };
     Err(super::recovery_refusal(&format!(
-        "the machine has its label recovery=strict from before the cluster knew it, and it is not strict. Stop it with: vx machine stop {id}. Once it is stopped, make it strict with: vx machine update {id}{labels}"
+        "the machine has its label recovery=strict from before the cluster knew it, and it is not strict. Stop it with: vx machine stop {id}. Once it is stopped, {how}"
     )))
 }
 
 /// The update of the labels that `competing` let through makes the record.
+/// A string as one shell word in single quotes, safe whatever printable text it holds.
+fn quote(word: &str) -> String {
+    format!("'{}'", word.replace('\'', "'\\''"))
+}
+
 pub(super) fn adopt(m: &mut proto::Placed) {
     m.recovery.get_or_insert_with(|| proto::Recovery {
         epoch: 1,
