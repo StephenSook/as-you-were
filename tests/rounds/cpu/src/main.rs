@@ -7,6 +7,9 @@ mod monitor;
 mod network;
 mod numbers;
 mod storage;
+mod watch;
+#[path = "../../../../raise/next/src/processors.rs"]
+mod processors;
 #[path = "../../../../raise/next/src/whole.rs"]
 mod whole;
 
@@ -281,11 +284,14 @@ async fn second() -> Result<(), String> {
     let steps = Steps(Instant::now());
     let setting = fs::read(ORDER).map_err(|error| format!("{ORDER}: {error}"))?;
     let setting: Setting = serde_json::from_slice(&setting).map_err(|error| format!("{ORDER}: {error}"))?;
+    // As /next does it, unless the machine is to have one processor of this server for ever.
+    let line = fs::read_to_string("/proc/cmdline").map_err(|error| error.to_string())?;
+    let waking = (!Path::new("/keep/cpu-one").exists())
+        .then(|| std::thread::spawn(|| processors::wake(Path::new(processors::FOLDER))));
     drivers()?;
     setting.network.up()?;
     steps.done("network");
 
-    let line = fs::read_to_string("/proc/cmdline").map_err(|error| error.to_string())?;
     let order = Order::read(&line)?;
     // raise-first has loaded virtax's module, which writes over the crash path's room, and has copied that before.
     let room = Room::open(Path::new(host::ROOM))?;
@@ -315,6 +321,7 @@ async fn second() -> Result<(), String> {
     there(&setting.disk)?;
     let _server = storage::start(programs, Path::new(STORAGE), sockets, &setting.disk, Some(&order.boot)).await?;
     steps.done("storage");
+    watch::begin();
     let mut monitor = Monitor::start(programs, sockets, Path::new(ASSETS), "").await?;
     monitor.keep(directory, Some(kept::ComeBack { exits, run: kept.run })).await?;
     monitor.orders.prepare(kept.prepare).await.map_err(|status| said(&status))?;
@@ -322,7 +329,16 @@ async fn second() -> Result<(), String> {
     let restore = RestoreRequest { state: virtax_vmm::saved::encode(&state), paused: Some(kept.paused) };
     monitor.orders.restore(restore).await.map_err(|status| said(&status))?;
     steps.done("went on");
+    if let Some(waking) = waking {
+        println!("round: processors awake: {:?}", waking.join());
+    }
     tokio::time::sleep(Duration::from_secs(setting.seconds)).await;
+    let end = numbers::read(&directory.join("memory"));
+    println!("round: end {}", end.as_ref().map_or_else(Clone::clone, |end| serde_json::to_string(end).expect("plain values")));
+    // A machine that hardly runs makes no line in a second.
+    std::thread::sleep(Duration::from_secs(1));
+    let later = numbers::read(&directory.join("memory"));
+    watch::end(end.is_err() || end.is_ok_and(|end| later.is_ok_and(|later| later.sent < end.sent + 5)));
     match monitor.running.exited() {
         Some(status) => println!("round: the monitor ended: {status}"),
         None => steps.done("still runs"),

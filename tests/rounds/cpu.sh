@@ -136,9 +136,16 @@ round() { # round <kind> <number>
     *-busy | *-busy-*) busy=1 ;;
   esac
   [ "$kind" = "${kind%-kvmclock}" ] || clock=clocksource=kvm-clock
+  # Only on this branch: a machine whose program uses no breakpoint, and one that has one processor of the second Linux.
+  case $kind in *-unwatched*) clock=unwatched=1 ;; esac
+  case $kind in *-one*) on 'touch /keep/cpu-one' ;; *) on 'rm -f /keep/cpu-one' ;; esac
   # shellcheck disable=SC2016 # the server's shell reads this
   [ "$kind" = "${kind%-moved}" ] || moved='for irq in /sys/class/net/*/device/../msi_irqs/*; do
     echo '$(((crash + 1) % 4))' > "/proc/irq/${irq##*/}/smp_affinity_list"; done'
+  # An interrupt from outside that nothing asked for makes processor 0 panic wherever it is. The machine's own one is put there.
+  # shellcheck disable=SC2016 # the server's shell reads this
+  [ "$kind" = "${kind%-nmi}" ] || { crash=0; moved='for task in /proc/[0-9]*/task/*; do
+    [ "$(cat "$task/comm" 2> /dev/null)" != virtax-cpu-0 ] || taskset -pc 0 "${task##*/}"; done'; }
   # A machine and a disk of its own for each round.
   on "rm -rf /keep/machines /keep/disks /keep/cpu.json /root/cpu/start.txt && blkdiscard -f -z /dev/nvme0n1 2> /dev/null && mkfs.ext4 -q /dev/nvme0n1"
   on 'bash /root/cpu/server.sh module && /root/cpu/raise-state arm' > "$to/arm.txt"
@@ -164,7 +171,7 @@ for line in open(\"/sys/kernel/tracing/trace\"):
         seen[entry >> 30 & 0x3fffff, entry & 0xff, int(found[2])] += 1
 for (place, low, level), count in sorted(seen.items()):
     print(f\"GiB {place} low bits {low:#04x} memory type {low >> 3 & 7} level {level}: {count}\")"' > "$to/entries.txt" || true
-  on "$moved"
+  on "$moved" > "$to/moved.txt" 2>&1 || true
   sleep $((4 + RANDOM % 4)).$((RANDOM % 1000))
   # What is on the server's own disk may be lost with the crash.
   on 'cat /root/cpu/start.txt' > "$to/start.txt"
@@ -174,8 +181,10 @@ for (place, low, level), count in sorted(seen.items()):
   boot=$(on cat /proc/sys/kernel/random/boot_id)
   from=$(server console "$n" --size)
   # The login never ends in order: its server is gone.
-  timeout 5 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "taskset -c $crash sh -c 'echo c > /proc/sysrq-trigger'" \
+  if [ "$kind" != "${kind%-nmi}" ]; then server crash "$n" --by nmi | sed '/^boot_before=/d'
+  else timeout 5 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "taskset -c $crash sh -c 'echo c > /proc/sysrq-trigger'" \
     > /dev/null 2>&1 < /dev/null || true # ignored: it is the crash, and the next line looks whether another Linux came
+  fi
   back "$boot"
   kill "$far" 2> /dev/null || true # ignored: it may have ended by itself
   # Addresses and hashes of public certificates look like secrets to a scanner, and Ubuntu's list of programs with a

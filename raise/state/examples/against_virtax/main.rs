@@ -423,6 +423,9 @@ impl Machine {
         if restrains && random.below(2) == 0 {
             msrs.push(kvm_msr_entry { index: 0x48, data: 1, ..Default::default() });
         }
+        // Where a system call goes, as Linux has it. KVM gives it to the processor as it is, and a hypervisor under this
+        // one may refuse the 0 that a machine starts with.
+        msrs.push(kvm_msr_entry { index: 0xc000_0081, data: 0x0023_0010 << 32, ..Default::default() });
         let set = vcpu.set_msrs(&Msrs::from_entries(&msrs)?)?;
         ensure!(set == msrs.len(), "KVM does not take the register {:#x}", msrs[set].index);
         Ok(())

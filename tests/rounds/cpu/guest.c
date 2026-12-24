@@ -16,6 +16,7 @@
 #include <poll.h>
 #include <pthread.h>
 #include <sched.h>
+#include <signal.h>
 #include <stdarg.h>
 #include <stdatomic.h>
 #include <stdint.h>
@@ -138,15 +139,24 @@ static int watch(u64 *word) {
   return syscall(SYS_perf_event_open, &what, 0, -1, -1, 0);
 }
 
+// A trap that is no hit of the watched word. The kernel counts those itself, and sends no signal for them.
+static count odd;
+static void trapped_by_nobody(int signal, siginfo_t *what, void *place) {
+  (void)signal;
+  if (odd++ < 20)
+    tell("TRAP %llu that nobody asked for: code %d at %llx on processor %d", (unsigned long long)odd, what->si_code,
+      (unsigned long long)((ucontext_t *)place)->uc_mcontext.gregs[REG_RIP], sched_getcpu());
+}
+
 static void *worker(void *number) {
   int at = (int)(intptr_t)number;
   static struct registers all[MOST][2];
   static _Alignas(64) u64 watched[MOST][8];
   struct registers *in = &all[at][0], *out = &all[at][1];
   int wide = __builtin_cpu_supports("avx512f") && __builtin_cpu_supports("avx512bw"), locks = has_rights();
-  int traps = watch(watched[at]);
+  int traps = getenv("unwatched") ? -1 : watch(watched[at]);
   u64 spins = busy ? 6000000 : 1500000, trapped = 0, was = 0;
-  if (traps < 0) tell("NOT WATCHED processor %d errno %d", at, errno);
+  if (traps < 0 && !getenv("unwatched")) tell("NOT WATCHED processor %d errno %d", at, errno);
   if (at == 0) tell("registers: %s, %s", wide ? "zmm and masks" : "ymm", locks ? "rights" : "no rights");
   // How results are rounded is a setting that each program has for itself.
   _mm_setcsr(_MM_MASK_MASK | (at & 3) << 13);
@@ -362,6 +372,7 @@ int main(int argc, char **given) {
   console();
   if (mount("proc", "/proc", "proc", 0, 0) || mount("sys", "/sys", "sysfs", 0, 0)) tell("NO MOUNT errno %d", errno);
   set("/proc/sys/kernel/timer_migration", "0");
+  sigaction(SIGTRAP, &(struct sigaction){.sa_sigaction = trapped_by_nobody, .sa_flags = SA_SIGINFO | SA_RESTART}, 0);
   busy = atoi(given[2]);
   processors = sysconf(_SC_NPROCESSORS_ONLN);
   if (processors > MOST) return 3;
