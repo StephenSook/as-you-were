@@ -263,12 +263,14 @@ impl Little {
         without: Without,
         change: impl FnOnce(&mut proto::saved::State),
     ) {
+        if without == Without::Answers {
+            access::forget(&self.kept);
+        }
         let mut read = load(&self.kept, After::Vmm).expect("the machine can go on");
         change(&mut read.state);
         let mut exits = left.exits;
         match without {
-            Without::Nothing => {}
-            Without::Answers => access::forget(&self.kept),
+            Without::Nothing | Without::Answers => {}
             Without::Exits => {
                 for exit in &mut exits {
                     *exit = kept::Exit {

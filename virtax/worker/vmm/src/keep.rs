@@ -132,7 +132,7 @@ pub enum Refused {
     Unreadable { file: &'static str, why: String },
     #[error("{0} cannot be held: {1}")]
     Held(PathBuf, String),
-    #[error("the machine ran on after its processors were in what is said of them")]
+    #[error("the machine went on, or began to, after it was read")]
     RanOn,
     #[error("what is said of its processors cannot be so: {0}")]
     NotItsExits(String),
@@ -163,18 +163,38 @@ pub struct Kept {
     /// What the host module's record of a crash calls it; 0 when nothing of
     /// it is in there.
     pub crash: u64,
-    /// The run it was in, for who says how its processors left that run.
+    /// What was read, as a number that goes with the exits to the vmm that
+    /// takes the machine up: whatever is written since makes it another one.
     pub run: u64,
     /// The read-only files it was shown or started from, with their hashes.
     pub assets: Vec<kept::Asset>,
 }
 
 fn read<M: Message + Default>(directory: &Path, file: &'static str) -> Result<M, Refused> {
+    read_as(directory, file, &mut Sha256::new())
+}
+
+/// The same, with the record that was read counted among `all`.
+fn read_as<M: Message + Default>(
+    directory: &Path,
+    file: &'static str,
+    all: &mut Sha256,
+) -> Result<M, Refused> {
     let refused = |why: String| Refused::Unreadable { file, why };
-    let (_, body) = record::newest(&directory.join(file))
+    let (number, body) = record::newest(&directory.join(file))
         .map_err(|error| refused(error.to_string()))?
         .ok_or_else(|| refused(String::from("it holds no whole record")))?;
+    all.update(number.to_le_bytes());
+    all.update((body.len() as u64).to_le_bytes());
+    all.update(&body);
     M::decode(&body[..]).map_err(|error| refused(error.to_string()))
+}
+
+/// The first bytes of `all` as a number that is not 0.
+fn short(all: Sha256) -> u64 {
+    let mut first = [0; 8];
+    first.copy_from_slice(&all.finalize()[..8]);
+    u64::from_le_bytes(first).max(1)
 }
 
 fn numbers(directory: &Path) -> Result<Numbers, Refused> {
@@ -185,10 +205,14 @@ fn numbers(directory: &Path) -> Result<Numbers, Refused> {
 }
 
 fn order(directory: &Path) -> Result<kept::Order, Refused> {
+    order_as(directory, &mut Sha256::new())
+}
+
+fn order_as(directory: &Path, all: &mut Sha256) -> Result<kept::Order, Refused> {
     if !directory.join(ORDER).exists() {
         return Err(Refused::Nothing(directory.to_owned()));
     }
-    read(directory, ORDER)
+    read_as(directory, ORDER, all)
 }
 
 fn ended(word: u32) -> Option<Ending> {
@@ -285,6 +309,7 @@ struct Standing {
     serial: kept::SerialPort,
     processors: kept::Processors,
     plugged: Option<kept::PluggedMemory>,
+    run: u64,
 }
 
 /// Reads what is kept in `directory`, and refuses a machine that may not go
@@ -294,7 +319,8 @@ struct Standing {
 /// read only `with_assets`: that takes longest, and a vmm checks the one it
 /// opens.
 fn standing(directory: &Path, after: After, with_assets: bool) -> Result<Standing, Refused> {
-    let order = order(directory)?;
+    let mut all = Sha256::new();
+    let order = order_as(directory, &mut all)?;
     match order.phase() {
         kept::Phase::Starting => return Err(Refused::Starting),
         kept::Phase::HandedOut => return Err(Refused::HandedOut),
@@ -304,11 +330,13 @@ fn standing(directory: &Path, after: After, with_assets: bool) -> Result<Standin
     if let Some(ending) = ended(numbers.word(Word::Ended).load(Ordering::Acquire)) {
         return Err(Refused::Ended(ending));
     }
-    let devices: kept::Devices = read(directory, Part::Devices.file())?;
-    let _: kept::Hotplug = read(directory, Part::Hotplug.file())?;
+    let port = numbers.word(Word::VsockPort).load(Ordering::Acquire);
+    all.update(port.to_le_bytes());
+    let devices: kept::Devices = read_as(directory, Part::Devices.file(), &mut all)?;
+    let _: kept::Hotplug = read_as(directory, Part::Hotplug.file(), &mut all)?;
     let grows = |device: &saved::Device| device.kind() == saved::Kind::Memory;
     let plugged = match devices.devices.iter().any(grows) {
-        true => Some(read(directory, PLUGGED)?),
+        true => Some(read_as(directory, PLUGGED, &mut all)?),
         false => None,
     };
     let refused = |file, why: String| Refused::Unreadable { file, why };
@@ -326,8 +354,8 @@ fn standing(directory: &Path, after: After, with_assets: bool) -> Result<Standin
         }
     }
     let (serial, processors) = (
-        read(directory, Part::Serial.file())?,
-        read(directory, Part::Processors.file())?,
+        read_as(directory, Part::Serial.file(), &mut all)?,
+        read_as(directory, Part::Processors.file(), &mut all)?,
     );
     let assets = order.assets.iter().filter(|_| with_assets);
     let mut why = lacks(&order, &devices, after);
@@ -342,6 +370,7 @@ fn standing(directory: &Path, after: After, with_assets: bool) -> Result<Standin
         serial,
         processors,
         plugged,
+        run: short(all),
     })
 }
 
@@ -400,10 +429,11 @@ pub fn load(directory: &Path, after: After) -> Result<Kept, Refused> {
         serial,
         processors,
         plugged,
+        run,
     } = standing(directory, after, true)?;
     let word = |word| numbers.word(word).load(Ordering::Acquire);
     let (paused, backing) = (order.phase() == kept::Phase::Paused, order.backing());
-    let (crash, run) = (order.crash, order.started);
+    let crash = order.crash;
     let mut prepare = order.prepare.unwrap_or_default();
     let mut built = prepare.built.take().unwrap_or_default();
 
@@ -535,8 +565,9 @@ pub struct Keep {
     numbers: Arc<Numbers>,
     order: Mutex<Ordered>,
     memory: Option<Arc<File>>,
-    /// How its processors left KVM last, for a machine that comes back.
-    back: Option<kept::ComeBack>,
+    /// How its processors left KVM last, for a machine that comes back, and
+    /// when the vmm before had it ready to run.
+    back: Option<(Vec<kept::Exit>, u64)>,
     /// Open while the host module writes the processors down in a crash.
     crash: Mutex<Option<File>>,
     sent: Mutex<Option<sent::All>>,
@@ -702,11 +733,13 @@ impl Keep {
             order,
             numbers,
             processors,
+            run,
             ..
         } = standing(directory, After::Vmm, false)?;
-        if order.started != back.run {
+        if run != back.run {
             return Err(Refused::RanOn);
         }
+        let started = order.started;
         are_its(&back.exits, processors.flags.len()).map_err(Refused::NotItsExits)?;
         let refused = |file, why: String| Refused::Unreadable { file, why };
         let (record, _) = Record::open(&directory.join(ORDER))
@@ -729,7 +762,7 @@ impl Keep {
             numbers: Arc::new(numbers),
             order: Mutex::new(Ordered { record, order }),
             memory,
-            back: Some(back),
+            back: Some((back.exits, started)),
             crash: Mutex::new(None),
             sent: Mutex::new(None),
             had: OnceLock::new(),
@@ -1023,7 +1056,7 @@ impl Keep {
             Err(why) => (0, 0, Some(why)),
         };
         let taken = why.is_none();
-        let before = self.back.as_ref().map(|back| back.run);
+        let before = self.back.as_ref().map(|(_, started)| *started);
         self.order_because(NOT_WRITTEN, why, |order| {
             if before == Some(order.started) {
                 order.started = 0;
@@ -1047,11 +1080,8 @@ impl Keep {
         let name = Sha256::new()
             .chain_update(now.as_nanos().to_le_bytes())
             .chain_update(std::process::id().to_le_bytes())
-            .chain_update(self.directory.as_os_str().as_encoded_bytes())
-            .finalize();
-        let mut first = [0; 8];
-        first.copy_from_slice(&name[..8]);
-        u64::from_le_bytes(first).max(1)
+            .chain_update(self.directory.as_os_str().as_encoded_bytes());
+        short(name)
     }
 
     /// The machine asked to end, or cannot go on.
@@ -1085,7 +1115,7 @@ impl Keep {
                 }
             }
         }
-        let exits = self.back.iter().flat_map(|back| &back.exits);
+        let exits = self.back.iter().flat_map(|(exits, _)| exits);
         exits
             .map(|exit| {
                 let numbers = self

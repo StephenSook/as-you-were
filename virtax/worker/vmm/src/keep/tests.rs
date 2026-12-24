@@ -116,7 +116,7 @@ fn left(directory: &Path) -> kept::ComeBack {
     };
     kept::ComeBack {
         exits: (0..4).map(exit).collect(),
-        run: order(directory).unwrap().started,
+        run: standing(directory, After::Vmm, false).map_or(0, |standing| standing.run),
     }
 }
 
@@ -428,6 +428,49 @@ fn what_was_carried_out_again_is_known_until_the_processors_are_handed_over() {
     drop(keep);
     let late = Keep::take_up(directory.path(), back);
     assert!(matches!(late, Err(Refused::RanOn)));
+}
+
+/// Two starters read the machine. The vmm of the first one answers a device's
+/// request and ends before its processors were handed over: what the other one
+/// read would take that change back.
+#[test]
+fn what_was_read_before_another_vmm_wrote_is_not_gone_on_with() {
+    type Writes = fn(&Keep);
+    let writes: [(&str, Writes); 4] = [
+        ("memory", |keep| {
+            let plugged = saved::Plugged {
+                requested: 3 * crate::vm::virtio::mem::BLOCK,
+                blocks: vec![0b111],
+            };
+            keep.plugged()
+                .unwrap()
+                .answered(plugged, kept::MemoryRequest::default());
+        }),
+        ("the serial port", |keep| {
+            let ports = saved::Serial::default();
+            let port = kept::SerialPort {
+                serial: Some(ports),
+                ..Default::default()
+            };
+            keep.answers(Part::Serial).unwrap().changed(&port, None);
+        }),
+        ("a connection", |keep| keep.word(Word::VsockPort).set(1026)),
+        ("an order to hold it", |keep| {
+            keep.order(|order| order.set_phase(kept::Phase::Paused));
+        }),
+    ];
+    for (what, writes) in writes {
+        let directory = tempfile::tempdir().unwrap();
+        drop(running(directory.path()));
+        let (one, other) = (left(directory.path()), left(directory.path()));
+        // One that only looks at it changes nothing.
+        drop(Keep::take_up(directory.path(), one.clone()).unwrap());
+        let keep = Keep::take_up(directory.path(), one).unwrap();
+        writes(&keep);
+        drop(keep);
+        let late = Keep::take_up(directory.path(), other);
+        assert!(matches!(late, Err(Refused::RanOn)), "{what}");
+    }
 }
 
 /// A vmm writes on in the files it opened, whatever has their names since:
