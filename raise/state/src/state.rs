@@ -1006,6 +1006,7 @@ mod tests {
     use super::*;
     use crate::names::{ALL, Name, Places, tests::made_up};
     use record::{Head, NOBODY, NOT_RUN, OFFER_TAKEN};
+    use zerocopy::FromBytes;
 
     const STANDS: u32 = 1;
     const TIMER: u32 = 236;
@@ -1453,6 +1454,49 @@ mod tests {
                 None => assert_eq!(said, None, "case {at}"),
             }
         }
+    }
+
+    #[test]
+    fn ticks_are_as_many_nanoseconds_as_kvm_says() {
+        // From kvm_get_time_scale and pvclock_scale_delta of Linux 7.0.0-56, compiled alone.
+        for (ticks, khz, wanted) in [
+            (86_399_999_999_999, 2_994_372, 28_854_130_347_444),
+            (1, 2_994_372, 0),
+            (123_456_789_012, 800_000, 154_320_986_265),
+            (999_999_999_999, 1_000_000, 999_999_999_999),
+            (7_777_777_777_777, 500_000, 15_555_555_555_554),
+            (3, 1_500_000, 1),
+            (987_654_321_987_654, 4_500_000, 219_478_738_187_539),
+            (u64::MAX, 2_600_000, 7_094_901_564_829_073_407),
+        ] {
+            assert_eq!(nanoseconds(ticks, khz), wanted, "{ticks} ticks of {khz} kHz");
+        }
+    }
+
+    #[test]
+    fn the_clock_is_what_kvm_would_have_answered_at_the_stop() {
+        let clock = |common: u32| {
+            let mut made = Made::new();
+            made.shared(KVM_MASTER_CLOCK, common);
+            for (name, value) in [(KVM_CLOCK_OFFSET, 7), (KVM_MASTER_TSC, 4_000), (KVM_MASTER_NS, 500)] {
+                made.shared(name, value);
+            }
+            for (at, value) in [
+                (offset_of!(Head, counter), 10_000),
+                (offset_of!(Head, realtime), 70_000),
+                (offset_of!(Head, base), 900),
+            ] {
+                made.word(at, value);
+            }
+            let chips = made.whole().expect("a whole machine").state.chips.expect("its chips");
+            let clock = kvm::kvm_clock_data::read_from_bytes(&chips.clock).expect("a clock");
+            (clock.clock, clock.flags, clock.realtime, clock.host_tsc)
+        };
+        // All processors count alike: from the last common moment on, 6000 ticks of 2 GHz.
+        let known = kvm::KVM_CLOCK_TSC_STABLE | kvm::KVM_CLOCK_REALTIME | kvm::KVM_CLOCK_HOST_TSC;
+        assert_eq!(clock(1), (3_000 + 500 + 7, known, 70_000, 10_000));
+        // They do not: Linux's own clock, and nothing to set the guest's counters by.
+        assert_eq!(clock(0), (900 + 7, 0, 0, 0));
     }
 
     #[test]

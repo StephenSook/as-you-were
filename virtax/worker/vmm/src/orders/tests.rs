@@ -993,7 +993,7 @@ async fn a_vmm_that_ends_leaves_what_another_one_keeps() {
     let kernel = cache.path().join("kernel");
     fs::write(&kernel, "a kernel").expect("write");
     let keep = keeping::running(&directory);
-    let asset = assets::keep(&directory, &kernel, None).expect("it is kept");
+    let asset = assets::keep(&directory, &kernel, None, "its kernel").expect("it is kept");
     keep.assets(keeping::prepare(), vec![asset.clone()], None);
     crate::keep::forget(&directory);
     for starts in [false, true] {
