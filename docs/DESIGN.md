@@ -17,6 +17,20 @@ The rounds of our own rig were on virtax v0.1.18; the counted rounds and the clu
 
 Kept memory is one copy: a server that loses power loses it. More limits are in [LIMITS.md](LIMITS.md), what we believe in [ASSUMPTIONS.md](ASSUMPTIONS.md), who can read and change what in [SECURITY.md](SECURITY.md).
 
+## Measured, and only built
+
+| What was checked | On what | What that does not show |
+|---|---|---|
+| Memory module: finds its layers, regions and pages again | QEMU servers, no machine running on them: 390 of 390 and 1000 of 1000 crashes (`results/module`) | a running machine after the crash <!-- fact: module-crash-steps, module-crash-busy --> |
+| Monitor: a machine goes on | the five counted crashes, 5 of 5 (`results/vx`); 200 of 200 stops made each access once (`results/stops`) | a machine that sleeps at the crash <!-- fact: vx-went-on-qemu-00354d0e-00354d0e, counted-stops --> |
+| Storage: confirmed writes stay | the cluster runs, shared pool: 2,897 of 2,897 writes (`results/cluster-ours`) | lost power, a lying drive, a crash of the pool <!-- fact: cluster-ours-confirmed-on-disk --> |
+| Network: objects and connections are back | virtual servers: callers without a machine 3 of 3, objects 3 of 3 (`results/net`) | real network cards <!-- fact: counted-callers, counted-network-objects --> |
+| Second Linux: starts at the crash and takes over | the five counted crashes, 5 of 5 (`results/vx`), AMD processor | the installed service loading it (the rig did); a real server <!-- fact: vx-went-on-qemu-00354d0e-00354d0e --> |
+| Worker: what came back is not started again | no file of its own; seen only inside whole rounds (`results/vx`) | its own behaviour, apart from those rounds |
+| Gate: answers of a strict machine wait | one virtual server, virtax v0.1.18 (`results/hold-1`, `results/still-2`) | nothing opens it by itself; no receiver outside the server |
+| Cluster: its servers crash at once | three virtual servers, 24 of 24 machines (`results/cluster-ours`) | real servers; the pool server crashing <!-- fact: cluster-ours-went-on --> |
+| Models: take-over by another server | searches inside small bounds (`models/results`) | that the code is right; that take-over is not in this tree |
+
 ## The words
 
 Machine, monitor (`virtax-vmm`), worker, storage server and layer are virtax's words. These are ours:
