@@ -488,3 +488,34 @@ without the word, cloud-init's own log:
 with the word: ping silent for 2.25 s, ssh for 11.42 s; cloud-init's own units in the journal: 0
 FACT {"id": "cloud-init-off-ping-silent", "value": 2.25, "unit": "s", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
 FACT {"id": "cloud-init-off-ssh-silent", "value": 11.42, "unit": "s", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+== storage-memory: what the storage server keeps, and who asks for it
+72 looks, 2026-12-24T09:35:44Z to 2026-12-24T10:48:35Z. The storage server's own memory:
+  after     0 min  124920 KiB
+  after    10 min  169676 KiB
+  after    20 min  175176 KiB
+  after    30 min  198340 KiB
+  after    40 min  214056 KiB
+  after    50 min  229320 KiB
+  after    60 min  231680 KiB
+  after    70 min  237936 KiB
+  last, after 73 min 238044 KiB
+FACT {"id": "storage-memory-first", "value": 122, "unit": "MiB", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "storage-memory-last", "value": 232, "unit": "MiB", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "storage-memory-minutes", "value": 73, "unit": "minutes between the first look and the last", "n": 72, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+2026-12-24T10:07:27Z: 119 threads, 96 heaps, of these with 900 KiB or more: 59
+2026-12-24T10:13:37Z: 120 threads, 96 heaps, of these with 900 KiB or more: 70
+2026-12-24T10:36:40Z: 120 threads, 96 heaps, of these with 900 KiB or more: 92
+2026-12-24T10:37:55Z: 120 threads, 96 heaps, of these with 900 KiB or more: 92
+2026-12-24T10:49:28Z: 120 threads, 96 heaps, of these with 900 KiB or more: 94
+FACT {"id": "storage-memory-heaps", "value": 96, "unit": "heaps", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+inside the heaps: 59429 KiB in use, 185627 KiB free and kept
+FACT {"id": "storage-memory-in-use", "value": 58, "unit": "MiB of the heaps in use", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "storage-memory-kept", "value": 181, "unit": "MiB of the heaps free and kept", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+virtax-clean-ly: 1 requests of 256 KiB or more, the largest 262144 bytes
+virtax-fill: 7 requests of 256 KiB or more, the largest 1048576 bytes
+virtax-push-lyr: 146 requests of 256 KiB or more, the largest 4370432 bytes
+the disks' own threads (virtax-blk-io): the largest requests are in the class [32K, 64K)
+FACT {"id": "storage-memory-disk-threads-largest", "value": 64, "unit": "KiB, the upper end of the largest class", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "storage-memory-fills", "value": 4.7, "unit": "threads a minute that fill a new file", "n": 11, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+4 disks, 2 busy: 22.8 GB written into their logs from 2026-12-24T09:35:58 to 2026-12-24T10:49:01; what a log still reaches is at most 141 MB
+FACT {"id": "storage-memory-written", "value": 22.8, "unit": "GB", "n": 2, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
