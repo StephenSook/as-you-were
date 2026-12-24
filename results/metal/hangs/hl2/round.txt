@@ -1,0 +1,42 @@
+ROUND hl2 in place, mode=one server=server-b cpus=1 kind=hang control=none watchdog=1 drive=none load=none quiet=0 mark=1 dummy=0 gov=asis omit=none avic=0 avic_small_kernel=0 ipi=0 gx2= rx= post_notifiers=0 stock_switches=0 board_watchdog=300 fed_in_small_kernel=0 halt_poll=200000 load_after=0 chain=1 kinds=none utc=2026-12-23T19:17:39Z
+server-b: AVIC wanted=0, parameter now N, kernel lines since the last load: kvm_amd: Virtual VMLOAD VMSAVE supported;kvm_amd: Virtual GIF supported;kvm_amd: Virtual NMI enabled;kvm_amd: PMU virtualization is disabled;
+server-b: MODULES of mine loaded: khsave=1 kdie=0, kprobes in the kernel: 7
+server-b: PREP kernel=7.0.0-56-generic boot=787a9caf up=24.11 crash_kernel_loaded=0 post_notifiers=N panic=25 huge=HugePages_Free: 300 fence_ms=0 watchdog=1s hardlockup_panic=1 printk=4 no_auto_verbose=N avic=N card=rocep1s0f0 dev=enp1s0f0np0 synced=yes
+server-b: OWN memory at physical address 0x400000000, 274 MiB, number of this run 0x67d4e4d6c8b6d497
+server-b: GT line=3 fires=3 late=0.0ms up=3.162 date=1798053467.155 boot=3f13e702 ctr=666873305 fp=0 ram=39/0 disk=29843/0 tcp=0/0/0 conn=0 sleeps=2826 gaps=0 cpu=2825
+server-b: log partition nvme1n1p1 marked: MINLOG-FREE-SPACE!
+server-b: sizes: kernel 17095048 bytes, file system 11065878 bytes | speed control amd-pstate-epp  12 powersave, now MHz: 5390 5403 5402 5409 5409 5405 5406 5407 5407 5357 5413 5405 
+server-b: second kernel loaded: 1, reserved 1342177280 bytes, number of this run known: yes, post_notifiers N, saving module 1
+server-b: board watchdog 300 s
+server-b: 787a9caf
+server-b: GT line=6 fires=6 late=0.1ms up=6.162 date=1798053470.155 boot=3f13e702 ctr=1336266799 fp=0 ram=84/0 disk=60437/0 tcp=0/0/0 conn=0 sleeps=5639 gaps=0 cpu=5638
+server-b: dying: hang at 19:17:51
+server-b: waits 2758 ms
+[19:17:49] death at 19:17:54 by each server's own clock
+[19:18:01] server-b: its ordinary system does not answer
+[19:19:25] server-b is back in its ordinary system to give the log: boot 787a9caf -> 80a0e7f8
+--- server-b
+STEPS seconds after the last tick of the dying kernel | clock of the second kernel | what
+3.501 0.39 the second kernel's first program runs
+3.541 0.43 KVM is loaded: /dev/kvm avic=N
+3.753 0.64 network device eth0 is on
+3.756 0.64 the guest is on the network again
+3.971 0.86 RESULT last count before the crash 125609, first count after it 125610, the next one | OWN pause by the processor's coun
+3.971 0.86 PROCESSORS of the dead kernel that stopped and left their registers: 12 of 12, all
+21.206 18.09 end of the round
+      1 PROCESSORS of the dead kernel that stopped and left their registers: 12 of 12, all
+SEAL from the crash path: "closed in the crash path, no panic notifier has run" | cpu 1 nmi=1 | saved 1 of 1 vCPUs, missing mask 0
+SEAL time of the panic by this server's clock 1798053476.806161
+SAVE of guest processor 0: 1.003 ms before the seal was closed
+SAVE panic path entered 0.006 ms before the seal was closed, this program runs 751.801 ms after it
+SPEED of the panicking processor 1 at the seal: 5414 MHz (APERF 541947, MPERF 389337 in 100.1 us), speed request 0x800014a6 | old kernel left for good 0.416 ms after the seal
+CHECK number of this run right, seal checksum right, state checksum right, vCPU tables right, all vCPUs yes
+OWN guest of 256 MiB, 1 vCPUs, memory disk 16 MiB, still at its old place, nothing is copied
+SETTLE clock: from the guest's kvmclock page: 12.957081 s (version 2, flags 0x1, page is 12.936 s old)
+SETTLE clock: flags 0xe, guest clock moved forward 0.761 s for the time that was lost
+OWN number of the next run 0x25f2101e84ab412b
+RESULT last count before the crash 125609, first count after it 125610, the next one | OWN pause by the processor's counter, which ran on: from the save of the processors to the first run 761.216 ms, to the first count 1180.287 ms
+DUMP 4096 bytes of the guest's own disk
+COUNT last 290095, values 290095, again 0, wrong 0 (first wrong: got 0, want 0)
+[   39.281434] Kernel panic - not syncing: Hard LOCKUP
+GT line=27 fires=30 late=0.1ms up=30.162 date=1798053494.155 boot=3f13e702 ctr=10810807231 fp=0 ram=357/0 disk=290886/0 tcp=0/0/0 conn=0 sleeps=20202 gaps=2 cpu=20170

@@ -22,7 +22,9 @@ V4 = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.]*\d)")
 V6 = re.compile(r"(?<![\w:.])(?=[0-9a-fA-F:]*::|(?:[0-9a-fA-F]{1,4}:){7})[0-9a-fA-F]{1,4}(?::{1,2}[0-9a-fA-F]{1,4})+(?::{2})?(?![\w:])")
 MAC = re.compile(r"(?<![\w:])(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}(?![\w:])")
 LONG = re.compile(r"(?<![\w:])(?:[0-9a-fA-F]{2}:){7,}[0-9a-fA-F]{2}(?![\w:])")
-UUID = re.compile(r"(?i)(?<=UUID=)[0-9a-f-]{8,36}|(?<=by-uuid/)[0-9a-f-]{8,36}|(?<=UUID : )[0-9a-f:]{20,}")
+UUID = re.compile(r"(?i)(?<=UUID=)[0-9a-f-]{8,36}|(?<=by-uuid/)[0-9a-f-]{8,36}|(?<=UUID : )[0-9a-f:]{20,}"
+                  # The public key of this build of the kernel. A search for secrets takes it for one.
+                  r"|(?<=kernel key: )[0-9a-f]{40}")
 SERIAL = re.compile(r"(?i)(?<=serial number: )[A-Z0-9][\w.-]+|(?<=serial=)[A-Z0-9]{6,}|(?<=by-id/)[\w.-]+")
 HOME = re.compile(r"(?i)(?:[A-Z]:)?[/\\](?:Users|home)[/\\](?!runner\b)[\w.-]+")
 
