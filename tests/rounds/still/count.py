@@ -348,8 +348,12 @@ def judge(folder):
             whole = whole and f"look: {DEVICES} devices of machines work\n" in console
         else:
             whole = whole and wake["found"] is None
-        # Processor 0 is the one that the server started with. A second Linux never has it, unless it runs on it.
-        whole = whole and wake["asleep"] == (0 if kind == "again" or meta["crash"] else None)
+        # Processor 0 is the one that the server started with. It sleeps from the first crash on that is not on it. The
+        # second Linux counts from the one that had the crash, so after a crash on 0 its processor 0 is the same one.
+        chosen = [meta["crash"]]
+        if kind == "again":
+            chosen.append(json.loads((folder.parent / folder.name.replace("again", "twice") / "round.json").read_text())["crash"])
+        whole = whole and wake["asleep"] == (0 if any(chosen) else None)
         bad_line = line_wrong(console, meta["boot"], has_machines)
         whole = whole and not bad_line
         seen += "".join(f", its line: {what}" for what in bad_line)

@@ -149,7 +149,7 @@ def reason(wake, boot="b1"):
     return json.dumps({"boot": boot, "utc": wake["utc"], "why": why}) + "\n"
 
 
-def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n", clock=(KHZ, ""), keeps="machines", further=FURTHER, first=FIRST, load=OWN_LOAD):
+def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n", clock=(KHZ, ""), keeps="machines", further=FURTHER, first=FIRST, load=OWN_LOAD, processors=(1, 1)):
     """The word that count.py has for this round."""
     if last is None:
         last = "" if OWN in console or kind in ("stranger", "stuck") or not wake["processors"] else reason(wake)
@@ -157,7 +157,7 @@ def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="
         to = Path(folder) / f"{kind}-1"
         to.mkdir()
         (Path(folder) / "twice-1").mkdir(exist_ok=True)
-        (Path(folder) / "twice-1/round.json").write_text(json.dumps({"khz": KHZ}))
+        (Path(folder) / "twice-1/round.json").write_text(json.dumps({"khz": KHZ, "crash": processors[0]}))
         for name in "twice-1", f"{kind}-1":
             (Path(folder) / name / "first.txt").write_text(first)
         (to / "further.txt").write_text(further)
@@ -165,7 +165,7 @@ def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="
         for name, text in ("load.json", at_load), ("crash.load.json", at_crash), ("held.txt", held):
             (to / name).write_text(text)
         khz, measured = clock
-        (to / "round.json").write_text(json.dumps({"kind": kind, "keeps": keeps, "deaf": 2 if "deaf" in kind or kind == "late" else -1, "crash": 1, "processors": 4, "boot": "b1", "khz": khz, "loaded_by": loaded_by}))
+        (to / "round.json").write_text(json.dumps({"kind": kind, "keeps": keeps, "deaf": 2 if "deaf" in kind or kind == "late" else -1, "crash": processors[1], "processors": 4, "boot": "b1", "khz": khz, "loaded_by": loaded_by}))
         (to / "measured.txt").write_text(measured)
         (to / "console.txt").write_text(console)
         (to / "wake.jsonl").write_text(json.dumps(wake) + "\n")
@@ -197,6 +197,11 @@ def loaded(*load, image="grow-1"):
     """The second of two crashes, into an image that was loaded in this way."""
     look = LOOK2.replace("my image is grow-1", f"my image is {image}")
     return "again", PANIC + look, BOTH, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "machines", FURTHER, FIRST, load
+
+
+def crashed(first, second, asleep):
+    """The second of two crashes, on these processors."""
+    return "again", PANIC + LOOK2, {**BOTH, "asleep": asleep}, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "machines", FURTHER, FIRST, OWN_LOAD, (first, second)
 
 
 def grown(further=FURTHER, first=FIRST, kind="again"):
@@ -289,6 +294,14 @@ CASES = [
     ("one that does not say from which image it is", "WRONG", ("again", PANIC + LOOK2.replace("look: my image", "look: an image"), BOTH)),
     ("a raise arm that changed nothing", "WRONG", loaded("arm", "{one}", "{one}", OWN_LOAD[3], image="arm-1")),
     ("nothing written down of the load", "WRONG", loaded("grow", "", "", OWN_LOAD[3])),
+    # The processor that the server started with sleeps from the first crash on that is not on it.
+    ("both crashes on processor 0, and none sleeps", "as it has to be", crashed(0, 0, None)),
+    ("both on processor 0, and one sleeps", "WRONG", crashed(0, 0, 0)),
+    ("the first on processor 0, and the second not", "as it has to be", crashed(0, 1, 0)),
+    ("the same, and no word of the one that sleeps", "WRONG", crashed(0, 1, None)),
+    # Its processor 0 is the one that had the crash before.
+    ("the second on processor 0, and the first not", "as it has to be", crashed(1, 0, 0)),
+    ("the same, and none sleeps", "WRONG", crashed(1, 0, None)),
     ("a line with a place of the start before", "WRONG", ("again", PANIC + LOOK2.replace("is elf", "is elfcorehdr=0x5 elf"), BOTH)),
     ("others can read what is kept", "WRONG", ("whole", PANIC + LOOK, WAKE, "", "", "", "", None, "755 755 644\n")),
     ("another rate of the time counter", "WRONG", ("whole", PANIC + LOOK, {**WAKE, "counter_khz": KHZ + 1})),
