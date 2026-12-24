@@ -1600,6 +1600,31 @@ async fn a_vmm_started_for_a_machine_is_not_taken_for_a_spare_one() {
     host.end();
 }
 
+/// A worker ended after it had told a spare vmm which machine it is to keep,
+/// and before it gave it that machine. The next one gives it no other machine,
+/// which would be kept in the place of that one: it ends it. Where no machine
+/// is kept, a spare vmm is used as ever.
+#[tokio::test]
+async fn a_spare_vmm_of_the_worker_before_is_given_no_machine() {
+    for keeps in [true, false] {
+        let host = Host::new(&format!("spare-before-{keeps}")).await;
+        let socket = host.directory.path().join("vmm").join("spare.sock");
+        host.processes.spawn(&socket).unwrap();
+        soon("the vmm listens", || crate::vmm::listened(&socket)).await;
+        let records = keeps.then(|| host.records(BEFORE, false));
+        let working = host.work_with(records, &host.local);
+        working.passes(3, &host).await;
+        let is_there = || host.processes.running.lock().unwrap().contains_key(&socket);
+        assert_eq!(is_there(), !keeps);
+        host.create("another-one", "10.64.0.4").await;
+        let its = working.sockets.read().unwrap()[&MachineId::from("another-one")].clone();
+        assert_eq!(its == socket, !keeps);
+        assert_eq!(host.processes.count(), 2);
+        working.end().await;
+        host.end();
+    }
+}
+
 /// How the view of a worker that was just started again may differ from what
 /// the cluster agreed: it is from before the machine came here, from before a
 /// person started it, or from before it was made.

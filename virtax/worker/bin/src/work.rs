@@ -3796,6 +3796,16 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 tracing::info!(%id, socket = %socket.display(), "found a vmm in which the machine is being brought back: it is left alone and looked at again");
                 self.raised.awaited.insert(socket, Some(id));
             }
+            // The worker before may have told it which machine it is to keep,
+            // and ended before it gave it that machine. It cannot be asked.
+            Ok(Holding::Nothing) if self.shared.keeps.is_some() => {
+                tracing::info!(socket = %socket.display(), "a spare vmm of the worker before is ended");
+                let processes = &self.shared.parts.processes;
+                if let Err(error) = processes.end(&socket, crate::vmm::ENDING).await {
+                    tracing::warn!(socket = %socket.display(), "a spare vmm of the worker before does not end; it is looked at again: {error:#}");
+                    self.unanswered.insert(socket);
+                }
+            }
             Ok(Holding::Nothing) => {
                 tracing::info!(socket = %socket.display(), "found a spare vmm");
                 self.shared.attach_vmm_telemetry(&socket, orders);
