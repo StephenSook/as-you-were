@@ -213,7 +213,10 @@ fn make(list: &Known, back: Back, changes: &mut bool) -> Result<Done, String> {
         known.alone.iter().try_for_each(|alone| alone.ports.write(Path::new(SINGLE_NODE_PIN_DIRECTORY)))?;
         Ok(made)
     })?;
-    watch.step("cards up", || known.cards.iter().try_for_each(raise))?;
+    watch.step("cards up", || {
+        refused.extend(ground::ask_often(known.cards.iter().map(|card| card.name.as_str())));
+        known.cards.iter().try_for_each(raise)
+    })?;
     watch.step("silence ended", || {
         // In one step, so no packet comes between the two.
         let text = format!("delete table ip {SILENCE}\n{}", stays.as_deref().unwrap_or_default());

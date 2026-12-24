@@ -2440,6 +2440,66 @@
     "value": 99,
     "worst": 0
   },
+  "network-busy-in": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 192,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/busy-facts.txt:1",
+    "source_sha256": "b2621e962c96e353ba33cfe2fa3f9e3e05b37df43831f41ef97ed4316a5e6243",
+    "unit": "connections that callers opened through a public port before the crash and that went on with every number",
+    "value": 192,
+    "worst": null
+  },
+  "network-busy-in-udp": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 108,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/busy-facts.txt:2",
+    "source_sha256": "b2621e962c96e353ba33cfe2fa3f9e3e05b37df43831f41ef97ed4316a5e6243",
+    "unit": "questions on UDP ways that callers opened through a public port before the crash, answered after it",
+    "value": 108,
+    "worst": null
+  },
+  "network-busy-out": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 152,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/busy-facts.txt:3",
+    "source_sha256": "b2621e962c96e353ba33cfe2fa3f9e3e05b37df43831f41ef97ed4316a5e6243",
+    "unit": "connections that the machine opened to the outside before the crash and that went on with every number",
+    "value": 152,
+    "worst": null
+  },
+  "network-busy-out-udp": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 97,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/busy-facts.txt:4",
+    "source_sha256": "b2621e962c96e353ba33cfe2fa3f9e3e05b37df43831f41ef97ed4316a5e6243",
+    "unit": "questions on UDP ways that the machine opened to the outside before the crash, answered after it",
+    "value": 97,
+    "worst": null
+  },
+  "network-busy-silence": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 3,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/busy-facts.txt:5",
+    "source_sha256": "b2621e962c96e353ba33cfe2fa3f9e3e05b37df43831f41ef97ed4316a5e6243",
+    "unit": "s in which the caller heard nothing",
+    "value": 16.682,
+    "worst": 18.236
+  },
+  "network-busy-silence-shortest": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 3,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/busy-facts.txt:6",
+    "source_sha256": "b2621e962c96e353ba33cfe2fa3f9e3e05b37df43831f41ef97ed4316a5e6243",
+    "unit": "s in which the caller heard nothing",
+    "value": 13.581,
+    "worst": null
+  },
   "network-late-port": {
     "commit": "ddc08bb70bb2ad06ed24acb9c94abb00d982254d",
     "n": 3,
