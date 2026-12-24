@@ -333,7 +333,7 @@ def facts(folder, commit, run):
         with open(f"{folder}/clock.json", encoding="utf-8") as f:
             clock = json.load(f)
         fact("stood-in-all", round(clock["stood_us"] / 1e6, 1), "s the machine stood still in all", clock["instants"], round(clock["stood_us"] / 1e6, 1))
-        fact("clock-moved", round((clock["after"][2] - clock["before"][2]) / 1e6, 1), "ms the machine's clock moved against the host's meanwhile", clock["instants"], round(max(clock["before"][0], clock["after"][0]) / 1e6, 1))
+        fact("clock-moved", round(abs(clock["after"][2] - clock["before"][2]) / 1e6, 1), "ms the machine's clock moved against the host's meanwhile, either way; worst is the way there and back", clock["instants"], round(max(clock["before"][0], clock["after"][0]) / 1e6, 1))
     except FileNotFoundError:
         pass
     with open(f"{folder}/facts.txt", "w", encoding="utf-8", newline="\n") as f:

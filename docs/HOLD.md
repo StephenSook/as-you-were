@@ -103,6 +103,16 @@ Tested at the monitor's socket, without a running machine (`virtax/worker/vmm/te
 
 Tested on a running machine by `tests/strict/still.sh`, with an asker as the stand-in for the saver: instants of an idle machine and under load, the order of what leaves, the machine's clock, whether a page changes while it stands, and a saver that ends in the middle.
 
+What the rounds showed (`results/still-1` and `results/still-2`, each with `notes.txt`; the server was a virtual computer on a shared lab, so the times only compare steps with each other):
+
+- An idle machine stood still for 2,325 us for one instant (middle of 200 instants): 58 until its processors stood, 613 for the state, 199 for the list of written pages, 854 to let it go on. Under load it was 1,699 us (middle of 12,063 instants). The round before gave 1,653 and 1,549. Making the devices quiet and letting them go again is more than half of an instant.
+- In every instant of both rounds the state said of the transmit queue what the gate said in the same answer. 5,000 echoes came back in the order in which they were sent, and each frame left only up to the place that its state held.
+- While the machine stood still and frames came in, 0 pages of it changed. With only its processors paused, 88 pages or more changed, and each of them was in the host module's list of written pages.
+- The machine's clock did not stay behind. It stood still for 22.3 s in all, and its clock moved by 3.5 ms against the host's, which is less than the way there and back.
+- A saver that ends. In the first round the worker resumed the machine between `Still` and `GoOn` in 4 of 15,007 instants. With the refusal it was 0 of 12,063; and a machine whose saver had ended still stood after more than two of the worker's intervals, an order without an owner number did not move it, and its owner's word did.
+- **Open: answers are slow while one instant follows the other closely.** With about 190 instants a second, one line and its answer took 44.59 ms (middle of 200 lines), and 3.17 ms on the same machine when it never stood still. 5,000 echoes sent at 500 a second took 54.65 s to come back: about one frame got through for every two instants. The cause is not found yet. Until it is, these rounds say nothing about what a save costs a machine that answers.
+- vsock is read and not measured. The monitor sends a ping on its connection into the machine every few seconds, also while the machine is paused, and that lands in the machine's memory. While a machine stands still for a save, the vsock device's thread is ended with the other devices (`vm/virtio/vsock/mod.rs`, `quiesce`), so nothing is written. The rounds looked for it and saw 0 pages, but their control saw 0 pages too, because the look was shorter than the time between two pings.
+
 ## Closed for two reasons
 
 - **It waits.** No save is agreed yet, a neighbour does not answer, a vote has no end. The machine runs on; what it sends waits, and its full queue brakes it. The saver may say why (`Wait{owner, why}`), and `Look` shows that word. The next opening ends it.

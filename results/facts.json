@@ -820,6 +820,436 @@
     "value": 8,
     "worst": 8
   },
+  "still-1-idle-differ": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:7",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "queues of which a state and the gate said different places, idle",
+    "value": 0,
+    "worst": 0
+  },
+  "still-1-idle-go_on": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:5",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us to let it go on, idle, middle",
+    "value": 701,
+    "worst": 2572
+  },
+  "still-1-idle-not-whole": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:6",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "instants that did not end as they began, idle",
+    "value": 0,
+    "worst": 0
+  },
+  "still-1-idle-pause": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:2",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us until its processors stood, idle, middle",
+    "value": 46,
+    "worst": 86
+  },
+  "still-1-idle-state": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:3",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us to take its state, idle, middle",
+    "value": 426,
+    "worst": 922
+  },
+  "still-1-idle-stood": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:1",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us the machine stood still for one instant, idle, middle",
+    "value": 1653,
+    "worst": 3558
+  },
+  "still-1-idle-written": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:4",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us to ask the list of written pages, idle, middle",
+    "value": 131,
+    "worst": 266
+  },
+  "still-1-load-differ": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 15003,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:14",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "queues of which a state and the gate said different places, load",
+    "value": 0,
+    "worst": 0
+  },
+  "still-1-load-frames": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 15003,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:16",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "frames let go, each up to the place its state held",
+    "value": 5264,
+    "worst": 87
+  },
+  "still-1-load-go_on": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 15003,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:12",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us to let it go on, load, middle",
+    "value": 641,
+    "worst": 3717
+  },
+  "still-1-load-not-whole": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 15007,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:13",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "instants that did not end as they began, load",
+    "value": 4,
+    "worst": 4
+  },
+  "still-1-load-pages": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 15003,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:15",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "pages written between two instants, middle",
+    "value": 95,
+    "worst": 159
+  },
+  "still-1-load-pause": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 15003,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:9",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us until its processors stood, load, middle",
+    "value": 44,
+    "worst": 1197
+  },
+  "still-1-load-state": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 15003,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:10",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us to take its state, load, middle",
+    "value": 403,
+    "worst": 2063
+  },
+  "still-1-load-stood": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 15003,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:8",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us the machine stood still for one instant, load, middle",
+    "value": 1549,
+    "worst": 4715
+  },
+  "still-1-load-written": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 15003,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:11",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us to ask the list of written pages, load, middle",
+    "value": 207,
+    "worst": 392
+  },
+  "still-1-pages-not-told": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 6,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:19",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "changed pages that were not in the list of written pages",
+    "value": 0,
+    "worst": 0
+  },
+  "still-1-pages-while-paused": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 2,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:18",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "pages that changed while only its processors were paused and frames came in",
+    "value": 80,
+    "worst": 96
+  },
+  "still-1-pages-while-still": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 3,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:17",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "pages that changed while the machine stood still for a save",
+    "value": 0,
+    "worst": 0
+  },
+  "still-2-clock-moved": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:24",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "ms the machine's clock moved against the host's meanwhile, either way; worst is the way there and back",
+    "value": 3.5,
+    "worst": 11.0
+  },
+  "still-2-echoes-took": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 5000,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:20",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "s until 5,000 echoes sent at 500 a second were back",
+    "value": 54.65,
+    "worst": 54.65
+  },
+  "still-2-idle-differ": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:7",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "queues of which a state and the gate said different places, idle",
+    "value": 0,
+    "worst": 0
+  },
+  "still-2-idle-go_on": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:5",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us to let it go on, idle, middle",
+    "value": 854,
+    "worst": 5559
+  },
+  "still-2-idle-not-whole": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:6",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "instants that did not end as they began, idle",
+    "value": 0,
+    "worst": 0
+  },
+  "still-2-idle-pause": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:2",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us until its processors stood, idle, middle",
+    "value": 58,
+    "worst": 335
+  },
+  "still-2-idle-state": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:3",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us to take its state, idle, middle",
+    "value": 613,
+    "worst": 8291
+  },
+  "still-2-idle-stood": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:1",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us the machine stood still for one instant, idle, middle",
+    "value": 2325,
+    "worst": 11533
+  },
+  "still-2-idle-written": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:4",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us to ask the list of written pages, idle, middle",
+    "value": 199,
+    "worst": 869
+  },
+  "still-2-line-with-instants": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:21",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "ms for one line and its answer, middle",
+    "value": 44.59,
+    "worst": 131.95
+  },
+  "still-2-line-without-instants": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:22",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "ms for one line and its answer, middle",
+    "value": 3.17,
+    "worst": 7.47
+  },
+  "still-2-load-differ": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:14",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "queues of which a state and the gate said different places, load",
+    "value": 0,
+    "worst": 0
+  },
+  "still-2-load-frames": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:16",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "frames let go, each up to the place its state held",
+    "value": 5315,
+    "worst": 189
+  },
+  "still-2-load-go_on": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:12",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us to let it go on, load, middle",
+    "value": 685,
+    "worst": 10755
+  },
+  "still-2-load-not-whole": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:13",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "instants that did not end as they began, load",
+    "value": 0,
+    "worst": 0
+  },
+  "still-2-load-pages": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:15",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "pages written between two instants, middle",
+    "value": 87,
+    "worst": 559
+  },
+  "still-2-load-pause": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:9",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us until its processors stood, load, middle",
+    "value": 50,
+    "worst": 7287
+  },
+  "still-2-load-state": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:10",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us to take its state, load, middle",
+    "value": 459,
+    "worst": 5769
+  },
+  "still-2-load-stood": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:8",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us the machine stood still for one instant, load, middle",
+    "value": 1699,
+    "worst": 17289
+  },
+  "still-2-load-written": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:11",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us to ask the list of written pages, load, middle",
+    "value": 221,
+    "worst": 8242
+  },
+  "still-2-pages-not-told": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 6,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:19",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "changed pages that were not in the list of written pages",
+    "value": 0,
+    "worst": 0
+  },
+  "still-2-pages-while-paused": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 2,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:18",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "pages that changed while only its processors were paused and frames came in",
+    "value": 88,
+    "worst": 97
+  },
+  "still-2-pages-while-still": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 3,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:17",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "pages that changed while the machine stood still for a save",
+    "value": 0,
+    "worst": 0
+  },
+  "still-2-stood-in-all": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:23",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "s the machine stood still in all",
+    "value": 22.3,
+    "worst": 22.3
+  },
   "try-from-nothing": {
     "commit": "7d29672550174f2d9062c302ff391a4777c80469",
     "n": 2,
