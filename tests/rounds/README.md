@@ -8,6 +8,11 @@ It needs Python 3.12 and Go, and no server. Each judge answers with one line: it
 reasons. The folder can be one that was recorded (like this one) or a packed one (results/run-plain).
 It is only read.
 
+The judges change with time, and a round of an older form counts for nothing today. Each round names the
+commit it was made with and the hash of each program that ran. To ask the judges of that commit:
+
+    python3 tests/rounds/record.py --then results/witness-checks/1-panic
+
 A caller outside the test server opens two TCP connections to a guest and numbers its requests. Then
 something happens to the server: nothing (`live`), a restart of the guest (`restart`) or a crash of
 the whole server (`panic`). Two more rounds have no crash and a guest that does not answer: all its

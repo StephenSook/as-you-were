@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 
 if __package__:
@@ -290,11 +291,65 @@ def ask(folder, checker):
         return replays(Path(d) / "run-asked", checker)
 
 
+# Runs in the tree of another commit. Its record.py can be older than some of the names here.
+THEN = """
+import json, sys
+from pathlib import Path
+tree, folder, made = map(Path, sys.argv[1:])
+sys.path.insert(0, str(tree / "tests/rounds"))
+import record
+checker = record.build(made / "recheck")
+if not (folder / "SHA256SUMS").exists():
+    record.pack(folder, made / "run-asked", checker)
+    folder = made / "run-asked"
+answers = (record.replays(folder, checker) if hasattr(record, "replays")
+           else [dict(verdict=v) for v in record.check(folder, checker)])
+print(json.dumps(answers))
+"""
+
+
+def then(folder, repository=HERE.parents[1]):
+    """The judges of the commit that this round was made with: their answers, and the commit."""
+    meta, = rows(folder / "meta.json")
+    made = meta.get("provenance", meta)  # A packed round has it one level higher.
+    commit = made["commit"]
+    if not re.fullmatch("[0-9a-f]{40}", commit):
+        raise ValueError("the round names no commit")
+    git = ["git", "-C", repository]
+    if subprocess.run([*git, "cat-file", "-e", commit + "^{commit}"], capture_output=True).returncode:
+        raise ValueError(f"commit {commit} is not here. Get the whole history first: git fetch --unshallow")
+    with tempfile.TemporaryDirectory() as d:
+        tree, work = Path(d) / "tree", Path(d) / "work"
+        tree.mkdir()
+        work.mkdir()
+        files = subprocess.run([*git, "archive", commit, "tests"], check=True, capture_output=True).stdout
+        subprocess.run(["tar", "-x", "-C", tree], input=files, check=True)
+        for name, want in made["source_sha256"].items():
+            p = tree / "tests/rounds" / name
+            if not p.is_file() or sha256(p.read_bytes()).hexdigest() != want:
+                raise ValueError(f"{name} of that commit is not the one that ran in this round")
+        said = subprocess.run([sys.executable, "-I", "-c", THEN, tree, folder.resolve(), work], check=True,
+                              stdout=subprocess.PIPE, text=True, timeout=300).stdout
+    return commit, json.loads(said)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Ask both judges about the folder of one round.")
     parser.add_argument("folder", type=Path)
     parser.add_argument("output", type=Path, nargs="?", help="pack the round into this new folder too, named run-...")
+    parser.add_argument("--then", action="store_true",
+                        help="ask the judges of the commit that the round was made with, not those of today")
     args = parser.parse_args()
+    if args.then:
+        if args.output:
+            parser.error("--then only asks")
+        try:
+            commit, answers = then(args.folder)
+        except ValueError as exc:
+            raise SystemExit(str(exc))
+        for name, answer in zip(("judge.py", "recheck.go"), answers):
+            print(json.dumps(dict(judge=name, commit=commit, **answer)))
+        raise SystemExit
     with tempfile.TemporaryDirectory() as d:
         checker = build(Path(d) / "recheck")
         if args.output:
