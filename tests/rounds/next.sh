@@ -7,7 +7,7 @@
 #                               unpacked. Or virtax-vmm, virtax-worker and the module's package alone; then our own
 #                               programs come from the folder TOOLS, or are built here.
 #   next.sh placed <n>          before each round: starts server n again until its Linux has found room for the second one,
-#                               and says how many starts had none
+#                               waits until that one is loaded, and says how many starts had no room
 #   next.sh more <n> <build>    server n, which runs with this build already, as each server of a cluster does. One
 #                               without a worker keeps only the connections of callers, and has no region.
 #
@@ -74,6 +74,13 @@ placed() {
   echo "starts without room for the second Linux: $none"
 }
 
+# A server that has just started has no second Linux yet: its unit loads one when virtax has opened its network. Up to 38 s
+# after the start were seen. A crash before that hits a server that is not protected.
+loaded() {
+  # shellcheck disable=SC2016 # the server puts these in
+  on 'for _ in $(seq 180); do /root/raise/programs/raise loaded > /dev/null && break; sleep 1; done; /root/raise/programs/raise loaded' >&2
+}
+
 prepare() { # prepare <build>
   local boot keeps sizes region=${REGION:-1} itself=''
   work=$(mktemp -d)
@@ -110,8 +117,8 @@ prepare() { # prepare <build>
   placed
   if [ -n "$itself" ]; then
     say 'the server gets its second Linux ready by itself'
-    # shellcheck disable=SC2016 # the server puts these in
-    on 'for _ in $(seq 180); do /usr/lib/raise/raise loaded > /dev/null && break; sleep 1; done; /usr/lib/raise/raise status' >&2
+    loaded
+    on '/usr/lib/raise/raise status' >&2
   else
     on 'bash /root/raise/server.sh image'
   fi
@@ -129,7 +136,7 @@ ready() {
 
 case ${1:-} in
   ready) [ $# = 3 ] && [ -d "$3" ] || usage; ready "$2" "$3" ;;
-  placed) [ $# = 2 ] || usage; n=$2; placed ;;
+  placed) [ $# = 2 ] || usage; n=$2; placed; loaded ;;
   more) [ $# = 3 ] && [ -d "$3" ] || usage; n=$2; prepare "$3" ;;
   *) usage ;;
 esac
