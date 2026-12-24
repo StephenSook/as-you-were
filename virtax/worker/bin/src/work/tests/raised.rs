@@ -2681,3 +2681,25 @@ async fn a_machine_brought_back_after_the_worker_started_is_taken_back() {
     working.end().await;
     host.end();
 }
+
+/// How long it takes from the worker's start to its first started machine.
+#[tokio::test]
+async fn zz_time_to_the_first_start() {
+    let mut took: [Vec<u128>; 2] = Default::default();
+    for number in 0..10 {
+        for keeps in [true, false] {
+            let host = Host::new(&format!("timed-{number}-{keeps}")).await;
+            host.lose_the_vmms();
+            let records = keeps.then(|| host.records(NOW, false));
+            let began = Instant::now();
+            let working = host.work_with(records, &host.local);
+            while host.starts() < 2 {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+            took[usize::from(keeps)].push(began.elapsed().as_millis());
+            working.end().await;
+            host.end();
+        }
+    }
+    panic!("ms to the first started machine, without and with the folder: {took:?}");
+}
