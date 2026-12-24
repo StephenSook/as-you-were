@@ -11,6 +11,7 @@ import json
 import os
 import pathlib
 import signal
+import struct
 import subprocess
 import sys
 import time
@@ -22,6 +23,9 @@ LAST = pathlib.Path("/var/lib/virtax/raised/last.json")
 BOOT = pathlib.Path("/proc/sys/kernel/random/boot_id")
 WHY = "a test killed its monitor"
 WHY_ALL = "a test ended this Linux in name only"
+AFTER_A_CRASH = "a planned restart of this server, whose Linux crashed."
+# What the module says of the kept region: its size, what is free, layers, regions, pages, whether it keeps, whether it found any.
+ROOM = struct.Struct("<5Q2I")
 # Before a machine's program: each start of the machine's Linux adds one line to its disk.
 COUNT = """import os
 with open("/starts", "a") as starts:
@@ -93,6 +97,18 @@ def inside(machine):
     return {"code": code, "out": out.split(), "err": err}
 
 
+def room():
+    """How much of the kept region is free, in bytes; nothing on a server whose module keeps nothing."""
+    import fcntl  # not there on every computer that only counts a round again
+
+    try:
+        with open("/dev/virtax-control", "rb", buffering=0) as control:
+            size, free, *_, keeps, _ = ROOM.unpack(fcntl.ioctl(control, 3 << 30 | ROOM.size << 16 | ord("x") << 8 | 17, bytes(ROOM.size)))
+    except OSError as error:
+        return {"error": str(error)}
+    return {"size": size, "free": free} if keeps else {}
+
+
 def look(machines):
     running, seen = monitors(), {}
     for name, machine in zip(NAMES, machines):
@@ -100,7 +116,7 @@ def look(machines):
         seen[name] = {"get": got, "monitors": of(machine, running)}
         if seen[name]["monitors"]:
             seen[name]["inside"] = inside(machine)
-    return {"at": time.time(), "boot": BOOT.read_text().strip(), "machines": seen, "monitors": running,
+    return {"at": time.time(), "boot": BOOT.read_text().strip(), "machines": seen, "monitors": running, "room": room(),
             "worker": service("virtax-worker"), "files": sorted(p.name for p in FILES.iterdir())}
 
 
@@ -125,8 +141,9 @@ def make(kept=False):
         disk = json.loads(vx("disk", "copy", source, "--name", name, "--json"))["id"]
         vx("disk", "wait", disk, seconds=120)
         label = ["--label", "recovery=strict"] if kept and name == "strict" else []
-        # The kept region has 2 GiB. The last machine is larger than what is left of it, and small enough for the second Linux.
-        memory = "768M" if kept and name == "plain" else "512M"
+        # The kept region has 2 GiB, a part of them for its own lists. A machine is kept when it is not larger than what is free
+        # there at that moment, however much the others were promised: only one as large as all of it is never kept.
+        memory = "2048M" if kept and name == "plain" else "512M"
         made.append(json.loads(vx("machine", "create", disk, "--name", name, "--cpus", "2", "--memory", memory, *label, "--net",
                                   f"eth0={net}", "--wait", "--json", "--", "python", "-I", "-c", program, seconds=180))["id"])
     if not kept:
@@ -269,6 +286,12 @@ def says(seen, name):
     return seen["machines"][name]["get"].get("waiting") or ""
 
 
+def after_a_crash(seen, name):
+    """A machine that came back waits for nothing, and says that another crash would end it until the server is started again."""
+    said = says(seen, name)
+    return said.startswith(AFTER_A_CRASH) and "not protected: " in said
+
+
 def new_run(services, unit):
     old, new = services[unit]
     return new["ActiveState"] == "active" and "" != old["InvocationID"] != new["InvocationID"] != ""
@@ -292,8 +315,9 @@ def answered(want, folder, meta, linux, steps, caller="caller"):
     lines = [json.loads(line) for line in (folder / f"{caller}.jsonl").read_text().splitlines()]
     answers = [line["answer"] for line in lines if "answer" in line]
     counts = [answer["count"] for answer in answers]
-    # The round itself ends the caller, in the middle of a question at most.
-    want(len(answers) > 500 and not any("end" in line for line in lines) and counts == list(range(counts[0], counts[0] + len(counts))),
+    # The round itself ends the caller, whose last line then says so. Any other end is that of the connection.
+    ends = [(at, line["end"]) for at, line in enumerate(lines, 1) if "end" in line]
+    want(len(answers) > 500 and ends == [(len(lines), "time is over")] and counts == list(range(counts[0], counts[0] + len(counts))),
          f"one TCP connection was open all the time: {len(answers)} answers, none missing")
     others = {answer["boot"] for answer in answers} - {linux}
     want(answers and not others, f"every answer came from the Linux that ran in it before: {len(others)} others")
@@ -388,6 +412,11 @@ def judge_crash(folder, meta):
          "another Linux runs on the server since the crash, and the same one until the end")
     once_more(want, restarted)
     same_worker(want, before, looks)
+    size, free = (before.get("room", {}).get(what, 0) for what in ["size", "free"])
+    want(0 < free < size, f"before: the kept region was in use and not full: {free >> 20} MiB of {size >> 20} MiB were free")
+    called = [name for name in NAMES if "not protected" not in says(before, name)]
+    want(called and all(guest(after, name) == guest(before, name) for name in called if name != "lost"),
+         f"each machine that was called protected came back, but for the damaged one: {called}")
 
     for name in ["stays", "strict"]:
         print(f"  {name}, which was kept (its file was taken away after {came[name]} s)")
@@ -396,7 +425,7 @@ def judge_crash(folder, meta):
             one = seen["machines"][name]
             want(len(pids(seen, name)) == 1 and pids(seen, name) == pids(after, name) and one["get"]["phase"] == "running",
                  f"{at}: it runs, in one monitor {pids(seen, name)}")
-            want(not says(seen, name), f"{at}: it waits for nothing: {says(seen, name)!r}")
+            want(after_a_crash(seen, name), f"{at}: it says that another crash would end it, and nothing else: {says(seen, name)!r}")
             want(guest(seen, name) == guest(before, name) and one["inside"]["code"] == 0,
                  f"{at}: exec works, the machine's own Linux is the same, its disk takes a write")
             want(starts(seen, name) == 1, f"{at}: nothing else was started from its disk: {starts(seen, name)} start")

@@ -9,6 +9,7 @@ import worker
 
 STEPS = {"end": (1_000, 2_000), "again": (3_000, 4_000), "use": (5_000, 6_000)}  # in milliseconds
 NOT_KEPT = "not protected: this server has no part for it"
+SECOND = f"{worker.AFTER_A_CRASH} It is not protected: this Linux is the second one"
 
 
 def look(boot, worker_run="a", **machines):
@@ -20,7 +21,8 @@ def look(boot, worker_run="a", **machines):
                       "monitors": [{"pid": pid, "began": pid}] if pid else []}
         if pid:
             seen[name]["inside"] = {"code": 0, "out": [guest, "1", "2", str(starts)], "err": ""}
-    return {"boot": boot, "machines": seen, "files": [], "worker": {"InvocationID": worker_run, "ActiveState": "active"}}
+    return {"boot": boot, "machines": seen, "files": [], "room": {"size": 2 << 30, "free": 1 << 30},
+            "worker": {"InvocationID": worker_run, "ActiveState": "active"}}
 
 
 def runs(old, new):
@@ -33,7 +35,7 @@ def answers_of(name):
         for at in range(1, 7_000, 10)]
     for count, line in enumerate(answers, 1):
         line["answer"]["count"] = count
-    return answers
+    return answers + [{"ns": 7_001 * 1_000_000, "end": "time is over"}]
 
 
 def good():
@@ -59,7 +61,7 @@ def good_crash():
     refused = "it ran when this server's Linux ended and did not come back: its serial port does not read"
     first = {name: (at, f"guest-{name}", 1, "") for at, name in enumerate(worker.NAMES, 11)} | {
         "plain": (14, "guest-plain", 1, "not protected: the kept memory is full")}
-    later = {"stays": (31, "guest-stays", 1, ""), "lost": (None, None, None, refused), "strict": (33, "guest-strict", 1, ""),
+    later = {"stays": (31, "guest-stays", 1, SECOND), "lost": (None, None, None, refused), "strict": (33, "guest-strict", 1, SECOND),
              "plain": (34, "guest-plain-again", 2, "it was started again from its disks")}
     end = later | {"lost": (32, "guest-lost-again", 2, "")}
     return {
@@ -199,7 +201,37 @@ def it_did_not_answer_after_the_crash(said):
     said["answers"] = [line for line in said["answers"] if line["ns"] < 3_500 * 1_000_000]
 
 
+def one_that_was_called_protected_was_started_from_its_disk(said):
+    said["before"]["machines"]["plain"]["get"]["waiting"] = "something else"
+
+
+def nothing_says_that_another_crash_would_end_it(said):
+    said["after"]["machines"]["stays"]["get"]["waiting"] = ""
+
+
+def it_waits_for_something(said):
+    said["at-the-end"]["machines"]["strict"]["get"]["waiting"] = "not known yet: which machine it has"
+
+
+def the_kept_region_was_full(said):
+    said["before"]["room"]["free"] = 0
+
+
+def nothing_was_in_the_kept_region(said):
+    said["before"]["room"] = {}
+
+
+def the_caller_ended_by_itself(said):
+    said["answers"][-1]["end"] = "ConnectionResetError: reset"
+
+
+def the_caller_never_ended(said):
+    del said["answers"][-1]
+
+
 @pytest.mark.parametrize("fault", [
+    one_that_was_called_protected_was_started_from_its_disk, nothing_says_that_another_crash_would_end_it, it_waits_for_something,
+    the_kept_region_was_full, nothing_was_in_the_kept_region, the_caller_ended_by_itself, the_caller_never_ended,
     both_restarts_failed, restarts_that_were_none, another_worker_has_it, another_linux_answered_in_between, the_point_failed,
     its_disk_was_started_from_once_more, its_monitor_is_gone, none_answered, the_server_went_on, it_was_not_protected_before,
     nothing_says_that_one_was_not_kept, strict_was_started_from_its_disk, the_damaged_one_was_started,
@@ -284,7 +316,7 @@ def exec_does_not_work(said):
 
 
 def one_connection_was_cut(said):
-    said["answers"]["strict"].append({"ns": 7_000 * 1_000_000, "end": "ConnectionResetError: reset"})
+    said["answers"]["strict"][-1]["end"] = "ConnectionResetError: reset"
 
 
 def an_answer_is_missing(said):
