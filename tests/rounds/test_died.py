@@ -8,6 +8,7 @@ import pytest
 import died
 from virtax import TODAY
 from witness import save
+import work
 
 SEC = died.SEC
 
@@ -28,6 +29,57 @@ def test_as_the_limits_say(way, takeover):
     assert died.as_promised(said) and died.words(said).endswith("\nas docs/LIMITS.md says")
 
 
+def test_nobody_waits_for_the_connection_that_hangs_with_the_server(monkeypatch, tmp_path):
+    """Two rounds broke off here: the server did hang, and the test gave up on its own order after twenty seconds."""
+    script = tmp_path / "qemu/server.sh"
+    script.parent.mkdir()
+    script.write_text("#!/bin/sh\nexec sleep 30\n")
+    script.chmod(0o755)
+    monkeypatch.setattr(died, "HERE", tmp_path / "rounds")
+    began = died.clock()
+    order = died.hang()
+    try:
+        assert died.clock() - began < 5 * SEC and order.poll() is None
+    finally:
+        order.terminate()
+        order.wait()
+
+
+@pytest.mark.parametrize("answers,resets", [([5], 0), ([None, 7], 1), ([None, None], 1)])
+def test_a_server_that_stays_away_gets_a_reset_by_hand(monkeypatch, answers, resets):
+    pressed, left = [], iter(answers)
+    monkeypatch.setattr(died, "reset", lambda: pressed.append(1))
+    there, by_hand = died.came_back("a", lambda probe, end: (next(left), None))
+    assert (there, len(pressed), by_hand is not None) == (answers[-1], resets, bool(resets))
+
+
+def test_the_alarm_is_the_one_of_this_hang(monkeypatch, tmp_path):
+    """An earlier Linux on the same console can have had one too."""
+    console, looks = tmp_path / "console.txt", []
+    earlier = b"[  124.8] watchdog: CPU1: Watchdog detected hard LOCKUP on cpu 1\r\n"
+    console.write_bytes(earlier + b"login: ")
+    monkeypatch.setattr(died, "folder_of_the_server", lambda: tmp_path)
+
+    def wait(probe, end):
+        looks.append(probe())
+        console.write_bytes(console.read_bytes() + earlier)
+        return (7, True) if probe() else (None, None)
+    assert died.alarm(len(earlier), wait) == 7 and looks == [False]
+    assert "came up after Linux' alarm at 29.6 s, login" in died.words(found("hang", alarm_s=29.6))
+    assert "alarm" not in died.words(found("off", alarm_s=None))
+
+
+def test_the_reset_by_hand_comes_before_a_machine_ends_its_connections():
+    """One round showed machines beside the crash as lost. They had only waited too long for the next question."""
+    assert died.PATIENCE + 45 < work.IDLE
+
+
+def test_after_a_reset_by_hand_our_build_did_not_do_what_it_promises():
+    assert died.as_promised(found("hang", False, reset_by_hand_s=180.0))
+    assert "after a reset by hand at 180.0 s" in died.words(found("hang", False, reset_by_hand_s=180.0))
+    assert not died.as_promised(found("reset", True, reset_by_hand_s=180.0))
+
+
 def test_our_build_counts_only_with_our_release(monkeypatch):
     ours = "0123456789abcdef0123456789abcdef01234567"
     monkeypatch.setattr("virtax.our_build", lambda: ours)
@@ -38,6 +90,33 @@ def test_our_build_counts_only_with_our_release(monkeypatch):
             rig.version = f"vx {TODAY}+ayw.{ours[:12]}, built from {ours}."
             with nullcontext() if takeover else pytest.raises(ValueError, match="unexpected virtax build"):
                 rig.right_release()
+
+
+def test_the_callers_hear_the_end_when_the_crash_itself_goes_wrong(monkeypatch):
+    """Else they ask without end, and the program that waits for them never ends either."""
+    now = [100 * SEC]
+    monkeypatch.setattr(died, "clock", lambda: now[0])
+    event = died.Event(8)
+    with pytest.raises(RuntimeError, match="no module"), died.dying(event):
+        assert not event.past()
+        raise RuntimeError("no module")
+    now[0] += 200 * SEC
+    assert event.past()
+
+
+@pytest.mark.parametrize("watched", ["1", "0"])
+def test_a_hang_is_not_begun_on_a_server_that_would_not_see_it(watched):
+    sent = []
+    make = lambda: died.ready_to_hang(lambda kind, command, timeout: sent.append(command) or watched + "\n")  # noqa: E731
+    with nullcontext() if watched == "1" else pytest.raises(RuntimeError, match="no watchdog"):
+        make()
+    # Neither this Linux nor the one after it may end on an NMI that nobody knows: Ubuntu does not either.
+    assert "hang.ko" not in sent[0] and "unknown_nmi_panic=0 > /etc/sysctl.d" in sent[1]
+    assert "echo 1 > nmi_watchdog" in sent[2]
+    # Unless the round is about such an NMI.
+    sent.clear()
+    died.ready_to_hang(lambda kind, command, timeout: sent.append(command) or "1", stray_nmi=True)
+    assert "unknown_nmi_panic=1 > /etc/sysctl.d" in sent[1]
 
 
 def machine(i, **new):

@@ -385,6 +385,32 @@ the longest wait of each connection: 3.29 to 3.35 s, by whole seconds {3: 30}
 the second address: 1.694 s after this Linux began
 packets of callers that Linux dropped because they were for the first address: 0
 the longest wait of each connection: 3.29 to 3.35 s, by whole seconds {3: 30}
+=== q1: 30 connections, 0 answers wrong or missing
+the second address: 1.684 s after this Linux began
+packets of callers that Linux dropped because they were for the first address: 96, from 1.700 to 9.521 s
+the server asked for the ingress node, and so told it the second address: 11.030 s
+the next packet of a caller that got through: 12.355 s
+after that answer nothing was said for 5.0 s, and then the answer took 0.034 to 16.589 s, more than 0.5 s for 29 of 30 connections
+the longest wait of each connection: 8.71 to 16.59 s, by whole seconds {8: 2, 15: 16, 16: 12}
+=== q2: 1 connections, 0 answers wrong or missing
+the second address: 1.679 s after this Linux began
+packets of callers that Linux dropped because they were for the first address: 0
+after that answer nothing was said for 5.0 s, and then the answer took 0.290 to 0.290 s, more than 0.5 s for 0 of 1 connections
+the longest wait of each connection: 3.87 to 3.87 s, by whole seconds {3: 1}
+=== r1: 30 connections, 0 answers wrong or missing
+the second address: never, the first one stayed
+packets of callers that Linux dropped because they were for the first address: 0
+after that answer nothing was said for 5.0 s, and then the answer took 0.025 to 0.037 s, more than 0.5 s for 0 of 30 connections
+the longest wait of each connection: 2.08 to 2.21 s, by whole seconds {2: 30}
+=== r2: 1 connections, 0 answers wrong or missing
+the second address: never, the first one stayed
+packets of callers that Linux dropped because they were for the first address: 0
+after that answer nothing was said for 5.0 s, and then the answer took 0.031 to 0.031 s, more than 0.5 s for 0 of 1 connections
+the longest wait of each connection: 3.61 to 3.61 s, by whole seconds {3: 1}
+=== r3: 30 connections, 0 answers wrong or missing
+the second address: never, the first one stayed
+packets of callers that Linux dropped because they were for the first address: 0
+the longest wait of each connection: 3.75 to 3.81 s, by whole seconds {3: 30}
 === u1: 30 connections, 0 answers wrong or missing
 the second address: 1.673 s after this Linux began
 packets of callers that Linux dropped because they were for the first address: 65, from 1.678 to 1.757 s

@@ -14,6 +14,11 @@ other kinds. normal-1 ran and is not one crashed server but three. reset-1 stopp
 anything crashed, because its test asked for another build than the one it had. So the list was stopped there, and its last
 two did not begin.
 
+  ours-00354/normal-1 is not here: it ran, and in it all three servers crash
+  ours-00354/reset-1 is not here: it stopped before a machine was made
+  ours-00354/hang-1 is not here: it did not begin
+  ours-00354/off-1 is not here: it did not begin
+
 The second list. The program that works through it wrote it at 06:32:59.673, before it started the first one:
 
   ours-00354/one-2 ours NEW release --only 3
