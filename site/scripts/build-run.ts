@@ -297,15 +297,12 @@ function main(args: string[]): number {
   const keptAt = sample || !inside ? () => newest : keptIn(repo)
 
   const runs: (Run | Tally)[] = []
-  const awaited: string[] = []
   let name = 'the results'
   try {
     const results = new Results(root, docs, sample ? 'site/tests/rounds/sample' : 'results', sample, keptAt)
     for (const [id, { ours, plain, table }] of Object.entries(named)) {
       if (table) {
-        // It may still be on its way. Then the pages say nothing of it, and this script says that it is not there.
-        if (![ours, plain].some((folder) => existsSync(join(root, dirname(folder))))) awaited.push(`${id} (${ours}, ${plain})`)
-        else runs.push(toTally(id, toPart(name = ours, results, sample), toPart(name = plain, results, sample), results))
+        runs.push(toTally(id, toPart(name = ours, results, sample), toPart(name = plain, results, sample), results))
         continue
       }
       const control = toControl(name = plain, results, sample)
@@ -321,8 +318,7 @@ function main(args: string[]): number {
   mkdirSync(out, { recursive: true })
   for (const run of runs) writeFileSync(join(out, `${run.id}.json`), JSON.stringify(run) + '\n')
   for (const old of readdirSync(out)) if (old.endsWith('.json') && !runs.some((run) => `${run.id}.json` === old)) rmSync(join(out, old))
-  console.log(`rounds read: ${runs.map(({ id }) => `${id} (${named[id]!.ours}, ${named[id]!.plain})`).join(', ')}${sample ? ', sample data' : ''}`)
-  if (awaited.length > 0) console.log(`not there yet: ${awaited.join(', ')}`)
+  console.log(`rounds read: ${Object.entries(named).map(([id, { ours, plain }]) => `${id} (${ours}, ${plain})`).join(', ')}${sample ? ', sample data' : ''}`)
   return 0
 }
 

@@ -29,7 +29,7 @@ Node 22.18 or newer.
 
 Each entry has the folder of a round with my change (`ours`) and the folder of one with virtax alone (`plain`), as paths in `results/`.
 The rule is fixed: the first round of a series, and in it the first machine. The page says so.
-An entry with `"table": true` has no film. While both of its folders are missing in `results/`, the page says nothing of it, and `npm run data` prints `not there yet`.
+An entry with `"table": true` has no film.
 For another series, change the path here. Its numbers must be in `results/facts.json` first.
 
 ## What the build reads from a round

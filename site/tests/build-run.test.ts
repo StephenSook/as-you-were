@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
@@ -146,15 +146,6 @@ test('of one server of three that crashes the pages get the count and no film', 
   expect([tally.plain.rounds.value, tally.plain.went_on.value, tally.plain.of.value, tally.plain.writes?.kept.value]).toEqual([1, 0, 2, 0])
 })
 
-test('a series that only the table shows may still be on its way, and the build says so', () => {
-  const [at, out] = [copy(), temp('data')]
-  expect(build('--results', at, '--out', out).stdout).not.toContain('not there yet')
-  expect(readdirSync(out)).toContain('one-of-three.json')
-  rmSync(join(at, 'one-of-three'), { recursive: true })
-  expect(build('--results', at, '--out', out)).toMatchObject({ status: 0, stderr: '', stdout: expect.stringContaining('not there yet: one-of-three (one-of-three/ours/1, one-of-three/plain/1)') })
-  expect(readdirSync(out).sort()).toEqual(['one.json', 'three.json'])
-})
-
 // Each text and each number that the page can show, with the line that it names.
 type Place = { file: string; line: number; to: number; holds: string }
 function places(one: Run | Tally): Place[] {
@@ -238,6 +229,7 @@ test('a round that cannot be trusted is refused, and nothing is written', () => 
     ['virtax alone, and the same machine answers again', /must be lost/, (at) => edit(at, `${alone_}/after.jsonl`, (t) => t.replace('sample-boot-2', 'sample-boot-1'))],
     ['virtax alone, and an answer to another question', /another question/, (at) => edit(at, `${alone_}/caller.jsonl`, (t) => t.replace('"answer":{"q":3', '"answer":{"q":4'))],
     // One of three servers, of which there is only the count.
+    ['one of three without a folder', /not there/, (at) => rmSync(join(at, part_), { recursive: true })],
     ['one of three without virtax alone', /not there/, (at) => rmSync(join(at, `${part_}/plain`), { recursive: true })],
     ['one of three, and the machines beside it are counted too', /6 of 6.*4 of 4/, (at) => { for (const name of ['facts.json', `${part_}/ours/summary.txt`]) edit(at, name, (t) => t.replace(/("one-of-three-ours-went-on".*?"value": ?)4(.*?"n": ?)4/s, '$16$26')) }],
     ['one of three, and a machine was lost', /4 of 4.*3 of 4/, (at) => edit(at, `${part_}/ours/summary.txt`, (t) => t.replace('PASS crash_survived', 'FAIL guest_restarted'))],
@@ -310,15 +302,12 @@ test('two answers in one millisecond, a slow caller and one that rests are taken
 test('the recorded rounds of this repository are taken', () => {
   const repo = join(site, '..')
   const results = join(repo, 'results')
-  const there = Object.entries(rounds).filter(([, { ours }]) => existsSync(join(results, ours)))
-  expect(there.length).toBeGreaterThan(0)
-  const [named, out] = [join(temp('named'), 'rounds.json'), temp('data')]
-  writeFileSync(named, JSON.stringify(Object.fromEntries(there)))
-  const made = build('--rounds', named, '--out', out)
+  const out = temp('data')
+  const made = build('--out', out)
   expect(made.stderr).toBe('')
   const git = (...args: string[]) => spawnSync('git', args, { cwd: repo, encoding: 'utf8', maxBuffer: 1 << 26 })
   const held = new Map<string, string[]>()
-  for (const [id] of there) {
+  for (const id of Object.keys(rounds)) {
     const run = load(out, id)
     expect(run.sample).toBe(false)
     expect(run.went_on.value).toBe(run.of.value)
