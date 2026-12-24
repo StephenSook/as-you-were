@@ -29,6 +29,8 @@ pub(super) struct Host {
     pub(super) within: Duration,
     /// Whether the host's Linux is the one that a crash started.
     pub(super) after_a_crash: bool,
+    /// The network of its workers from now on, where a test has a real one.
+    pub(super) network: Option<Arc<Mutex<virtax_network::Network>>>,
     /// Its workers ask the host what it lacks itself.
     pub(super) host_says: bool,
 }
@@ -132,6 +134,7 @@ impl Host {
             steps: None,
             within: Duration::from_millis(600),
             after_a_crash: false,
+            network: None,
             host_says: false,
         };
         let working = host.work(BEFORE);
@@ -246,7 +249,7 @@ impl Host {
                 spare: 0,
                 sockets: sockets.clone(),
                 maker: None,
-                network: None,
+                network: self.network.clone(),
                 nets: nets(),
             },
         )
@@ -368,6 +371,23 @@ impl Host {
             stop.cancel();
             let _ = std::fs::remove_file(socket);
         }
+    }
+
+    /// The end of the vmm of `machine` alone.
+    pub(super) fn lose_the_vmm_of(&self, machine: &str) {
+        let mut running = self.processes.running.lock().unwrap();
+        let its = |vmm: &FakeVmm| {
+            let held = vmm.0.lock().unwrap();
+            let holding = held.holding.as_ref();
+            holding.is_some_and(|(held, _)| held.id == machine)
+        };
+        let socket = running
+            .iter()
+            .find_map(|(socket, (_, vmm))| its(vmm).then(|| socket.clone()))
+            .expect("it has a vmm");
+        let (stop, _) = running.remove(&socket).expect("it has a vmm");
+        stop.cancel();
+        let _ = std::fs::remove_file(socket);
     }
 
     fn second_linux(&self) -> SecondLinux {
@@ -2746,6 +2766,52 @@ async fn a_machine_that_moves_here_is_not_held_for_what_ended_here() {
         }
         working.passes(5, &host).await;
         assert_eq!((host.told(), again(&host)), Default::default());
+        assert_eq!(host.starts(), if strict { 1 } else { 2 });
+        working.end().await;
+        host.end();
+    }
+}
+
+/// A machine was on its way here when the host's Linux ended, and its file says
+/// that it did not come back. The server that it comes from may still have its
+/// memory, and a stop would have that one give it up: no text asks for a stop.
+/// After a restart by the firmware the file is of the past, and what is sent
+/// here is judged as any machine that arrives.
+#[tokio::test]
+async fn nothing_asks_for_a_stop_of_a_machine_that_was_on_its_way_here() {
+    for strict in [false, true] {
+        let host = Host::new(&format!("on-its-way-{strict}")).await;
+        host.local.label_strict(&host.machine, strict);
+        host.lose_the_vmms();
+        host.write(&Record {
+            mode: if strict { "strict" } else { "keep" }.into(),
+            ..host.refused("its vmm was only made ready")
+        });
+        host.local
+            .change(|state| {
+                let machine = state.machines.get_mut(&host.machine).unwrap();
+                machine.arriving = Some("worker-1".into());
+            })
+            .unwrap();
+        let working = host.work(NOW);
+        host.is_told(&[
+            "on its way here from worker-1",
+            "its vmm was only made ready",
+            "Do not stop it: worker-1 may still have",
+        ])
+        .await;
+        working.passes(5, &host).await;
+        for told in [host.told(), host.is_not_done()] {
+            assert!(!told.contains("stop it: after"), "{told}");
+        }
+        assert_eq!(host.starts(), 1);
+        assert!(host.file().exists());
+        working.end().await;
+
+        let working = host.work_with(Some(host.records(LATER, true)), &host.local);
+        soon("the file is gone", || !host.file().exists()).await;
+        working.passes(5, &host).await;
+        assert_eq!(host.told(), "");
         assert_eq!(host.starts(), if strict { 1 } else { 2 });
         working.end().await;
         host.end();

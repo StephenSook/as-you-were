@@ -15,6 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
+use nix::sys::statfs::{TMPFS_MAGIC, statfs};
 use prost::Message as _;
 use sha2::{Digest, Sha256};
 use virtax_host_module::MemoryLayerName;
@@ -623,8 +624,11 @@ fn is_memory(root: &Path) -> io::Result<bool> {
     }
 }
 
-/// An error unless disks can be kept through a crash in the folder `root`.
-pub fn fit(root: &Path) -> io::Result<()> {
+/// An error unless disks can be kept through a crash in the folder `root`, or
+/// the file `unprotected` says that this Linux has only ordinary memory there.
+/// All goes on as with one that is kept, so each write is on the drive before
+/// its answer, and the next Linux finds there what the pool has.
+pub fn fit(root: &Path, unprotected: &Path) -> io::Result<()> {
     if !root.is_dir() {
         return Err(io::Error::new(
             io::ErrorKind::NotFound,
@@ -638,13 +642,18 @@ pub fn fit(root: &Path) -> io::Result<()> {
     if std::env::var_os("VIRTAX_TEST_KEEP_ON_A_DRIVE").is_some() {
         return Ok(());
     }
-    match is_memory(root)? {
-        true => Ok(()),
-        false => Err(io::Error::other(format!(
-            "{} is not on memory that a crash of this server's Linux leaves as it is: it takes a file system mounted there with dax=always",
-            root.display()
-        ))),
+    if is_memory(root)? {
+        return Ok(());
     }
+    let tmpfs = statfs(root)?.filesystem_type() == TMPFS_MAGIC;
+    if tmpfs && boot(unprotected)? == Some(boot_id()?) {
+        tracing::error!(root = %root.display(), word = %unprotected.display(), "a crash of this server's Linux ends its machines this time: what is kept for them is in ordinary memory, as that file says");
+        return Ok(());
+    }
+    Err(io::Error::other(format!(
+        "{} is not on memory that a crash of this server's Linux leaves as it is: it takes a file system mounted there with dax=always",
+        root.display()
+    )))
 }
 
 /// A UUID as the kernel writes it.

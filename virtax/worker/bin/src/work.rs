@@ -1213,9 +1213,9 @@ struct Shared<C, P> {
     /// until a look reads it again.
     outside_unread: AtomicBool,
     routed: Mutex<Option<virtax_network::Routes>>,
-    /// Whether the last apply put in every route but those to taps that are
-    /// not there.
-    routes_in: AtomicBool,
+    /// The taps that the routes put in last lead to; none when the last apply
+    /// left out more than the routes to taps that are not there.
+    routes_in: Mutex<Option<found::Routed>>,
     /// The addresses whose connections are to be forgotten, and where the
     /// network's maps are pinned: both used without the network's lock.
     to_forget: Option<(Arc<Mutex<virtax_network::Marks>>, PathBuf)>,
@@ -1784,6 +1784,14 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         self.parts
             .cluster
             .routes(&|machine, net| crate::vmm::tap_name(&prefix, machine, net))
+    }
+
+    /// The routes of this worker's view, and whether it followed the cluster
+    /// before they were made: only then do they name every machine that ran
+    /// here.
+    fn routes_and_follows(&self) -> Option<(virtax_network::Routes, bool)> {
+        let follows = self.parts.cluster.follows_now();
+        Some((self.routes_now()?, follows))
     }
 
     /// Tells the speaker now, without waiting for the loop's next pass.
@@ -3052,7 +3060,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 outside_looked: Mutex::default(),
                 outside_unread: AtomicBool::new(false),
                 routed: Mutex::default(),
-                routes_in: AtomicBool::new(false),
+                routes_in: Mutex::default(),
                 speaker: None,
                 announced: None,
                 early: Mutex::default(),
@@ -3929,21 +3937,31 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     /// this worker's program on the taps of the machines that ran on through
     /// its restart, or were brought back since. Each tap is told its net's
     /// address, as the vmm says it, and its scope, as the cluster's state
-    /// gives it. Until then a tap keeps the program it had, or its door.
+    /// gives it. Until then a tap keeps the program it had, or its door. A
+    /// machine that is to stop gets its tap too: its guest may need it until
+    /// it is down, and what ends the machine takes the tap away again.
     fn take_the_taps(&mut self) {
-        // Only once the routes are in: a pass held up, or one whose apply
-        // failed, leaves the old programs on their old maps, as before.
-        if !self.shared.routes_in.load(Ordering::SeqCst) {
-            return;
-        }
-        let Some(found) = self.found_running.take() else {
+        // A tap is taken only when the routes that were last put in lead to it.
+        // An apply that failed leaves the old programs on their old maps, as
+        // before. A pass held up puts none in, and those of the pass before it
+        // are still there: they may be older than the state read below.
+        let routed = lock(&self.shared.routes_in);
+        let Some(routed) = routed.as_ref() else {
             return;
         };
         let Some(network) = self.shared.parts.network.clone() else {
             return;
         };
-        let state = self.shared.parts.cluster.state();
-        let nets = |id: &MachineId| state.machines.get(id).map(|it| it.shape.nets.as_slice());
+        let Some(found) = self.found_running.take() else {
+            return;
+        };
+        let cluster = &self.shared.parts.cluster;
+        // Asked before the state is read: a view that catches up in between
+        // would make what an older one lacks look gone.
+        let follows = cluster.follows_now();
+        let (state, node) = (cluster.state(), self.shared.node());
+        let says =
+            |id: &MachineId, net: &crate::state::Net| found::says(&state, follows, &node, id, net);
         let slots = &self.slots;
         let runs = |id: &MachineId| {
             let slot = slots.get(id);
@@ -3953,7 +3971,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         let name = |id: &MachineId, net: &crate::state::Net| {
             crate::vmm::tap_name(prefix, &id.0, &net.name.0)
         };
-        let (left, why) = found::taps(found, runs, nets, name, |taps| {
+        let (left, why) = found::taps(found, routed, runs, says, name, |taps| {
             let mut network = network.lock().expect("the network is not poisoned");
             network.take_the_taps(taps)
         });
@@ -4982,7 +5000,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     }
 
     fn route(&self) {
-        let Some(routes) = self.shared.routes_now() else {
+        let Some((routes, follows)) = self.shared.routes_and_follows() else {
             return;
         };
         self.shared.tell_speaker(&routes);
@@ -5006,7 +5024,6 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         ) {
             return;
         }
-        let follows = self.shared.parts.cluster.follows_now();
         let applied = {
             let mut network = network.lock().expect("the network is not poisoned");
             if follows {
@@ -5014,9 +5031,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             }
             network.apply(&routes)
         };
-        self.shared
-            .routes_in
-            .store(found::routed(&applied), Ordering::SeqCst);
+        *lock(&self.shared.routes_in) = found::routed(&applied, &routes);
         // A failed apply is tried again at the next pass, though its routes
         // are the same: what was last applied is not these.
         if applied.is_err() {
@@ -6677,6 +6692,21 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         (request, services)
     }
 
+    /// Drops from the record the regions held for `id` that the host module
+    /// no longer has for it ([`Held::drop_gone`]). A module that cannot list
+    /// its regions leaves the record as it is.
+    fn drop_regions_gone(&self, id: &MachineId) {
+        let listed: Listed = match self.parts.memory.regions() {
+            Ok(Some(listed)) => listed.into_iter().collect(),
+            Ok(None) => return,
+            Err(error) => {
+                tracing::warn!(%id, "the host module does not list its regions: the regions held for the machine stay recorded: {error:#}");
+                return;
+            }
+        };
+        lock(&self.held).drop_gone(id, &listed);
+    }
+
     /// The machine's regions here for its pages, made over the layers of its
     /// memory the pool has and this worker brought, and mapped into its
     /// memory at their places.
@@ -6698,7 +6728,15 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
             // A removal frees the region's pages: not on a thread of the
             // runtime every machine's work shares.
             let (shared, id) = (Arc::clone(self), id.clone());
-            blocking(move || shared.remove_left_over(&id, keeping)).await?;
+            blocking(move || {
+                shared.remove_left_over(&id, keeping)?;
+                let had = |held: &HeldMachine| !held.regions.is_empty();
+                if lock(&shared.held).0.get(&id).is_some_and(had) && !known::open("beforecoming") {
+                    shared.drop_regions_gone(&id);
+                }
+                anyhow::Ok(())
+            })
+            .await?;
         }
         laying::drained(&self.attempt_of(id)).await?;
         let started = Instant::now();
@@ -9591,21 +9629,6 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         self.keep_held(keeping);
         waits.keep_us = began.elapsed().as_micros();
         Ok(held)
-    }
-
-    /// Drops from the record the regions held for `id` that the host module
-    /// no longer has for it ([`Held::drop_gone`]). A module that cannot list
-    /// its regions leaves the record as it is.
-    fn drop_regions_gone(&self, id: &MachineId) {
-        let listed: Listed = match self.parts.memory.regions() {
-            Ok(Some(listed)) => listed.into_iter().collect(),
-            Ok(None) => return,
-            Err(error) => {
-                tracing::warn!(%id, "the host module does not list its regions: the regions held for the machine stay recorded: {error:#}");
-                return;
-            }
-        };
-        lock(&self.held).drop_gone(id, &listed);
     }
 
     fn make(

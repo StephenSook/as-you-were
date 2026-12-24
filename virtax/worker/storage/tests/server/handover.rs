@@ -256,6 +256,53 @@ async fn a_folder_on_a_drive_is_not_taken_for_one_that_outlives_a_crash() {
     assert_eq!(machine.settle(), (0, 0, 0), "unanswered, twice, lost");
 }
 
+/// Where the system says that nothing outlives a crash of this Linux, the disks
+/// are served all the same. The word of another Linux says nothing, and that
+/// folder is ordinary memory, never one on a drive.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn ordinary_memory_is_taken_where_this_linux_says_that_nothing_is_kept() {
+    let (place, run) = (Place::new(), Place::run());
+    let memory = tempfile::tempdir_in("/dev/shm").unwrap();
+    let drive = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let kept = place.root.path().join("kept");
+    fs::remove_dir(&kept).unwrap();
+    std::os::unix::fs::symlink(memory.path(), &kept).unwrap();
+    let set = ["VIRTAX_KEEP_STORAGE", "VIRTAX_STORAGE_TAKES_OVER"];
+    let said = virtax_storage::unprotected_file(&run.link());
+    let boot = fs::read_to_string("/proc/sys/kernel/random/boot_id").unwrap();
+    let why = place.starts(&run, &set, Stdio::piped()).refused().await;
+    assert!(why.contains("dax=always"), "{why}");
+    for (word, because) in [
+        ("00000000-0000-4000-8000-000000000000\n", "dax=always"),
+        (&boot[..20], "does not hold the id of a boot"),
+    ] {
+        fs::write(&said, word).unwrap();
+        let why = place.starts(&run, &set, Stdio::piped()).refused().await;
+        assert!(why.contains(because), "{word}: {why}");
+    }
+    fs::write(&said, &boot).unwrap();
+    fs::remove_file(&kept).unwrap();
+    std::os::unix::fs::symlink(drive.path(), &kept).unwrap();
+    let why = place.starts(&run, &set, Stdio::piped()).refused().await;
+    assert!(why.contains("dax=always"), "{why}");
+
+    fs::remove_file(&kept).unwrap();
+    std::os::unix::fs::symlink(memory.path(), &kept).unwrap();
+    let _server = place.starts(&run, &set, Stdio::inherit());
+    listens(&run.link()).await;
+    let _worker = AtWork::at(&run, place.root.path()).await;
+    attach(&run).await.unwrap();
+    let mut link = front(&virtax_storage::vhost_socket(&run.blocks(), &NAME.into()));
+    table(&mut link, None);
+    let memory = tempfile::tempfile().unwrap();
+    memory.set_len(Machine::BYTES).unwrap();
+    let machine = Machine::of(memory, link);
+    for block in 0..100 {
+        machine.one(WRITE, block, 1);
+    }
+    assert_eq!(machine.settle(), (0, 0, 0), "unanswered, twice, lost");
+}
+
 /// What its machine still waits for cannot be known any more.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_disk_without_its_request_table_is_refused_after_a_crash() {

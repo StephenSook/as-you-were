@@ -144,6 +144,7 @@ def test_a_tree_of_somebody_else(tree, tmp_path, monkeypatch):
     """git refuses it, because its settings can name programs. It is let into this one folder, and starts none of them."""
     monkeypatch.setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")  # git's own word for its tests.
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")  # A public computer lets git into every folder.
     ran = tmp_path / "ran"
     with (tree / ".git/config").open("a") as f:
         f.write(f'[core]\n\tfsmonitor = "touch {ran}; false"\n')

@@ -1,0 +1,55 @@
+
+running 1 test
+DID plain-start
+WARNED message=a crash of this server's Linux ends its machines this time: what is kept for them is in ordinary memory, as that file says root=/keep/storage word=/tmp/.tmpilDsow/unprotected
+DID server
+DID worker
+DID attach
+CHECK blocks=2000 lost=0
+DID check:0:2000:1
+test durability::disk_round has been running for over 60 seconds
+FLUSHED blocks=20000
+DID write:1000:21000:2
+planting a panic of this Linux now
+[  220.987587] sysrq: Trigger a crash
+[  220.987614] Kernel panic - not syncing: sysrq triggered crash
+[  220.993611] CPU: 0 UID: 0 PID: 99 Comm: durability::dis Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[  220.998782] Hardware name: QEMU Ubuntu 24.04 PC v2 (i440FX + PIIX, arch_caps fix, 1996), BIOS 1.16.3-debian-1.16.3-2 04/01/2014
+[  221.001001] Call Trace:
+[  221.001727]  <TASK>
+[  221.002060]  dump_stack_lvl+0x27/0xa0
+[  221.004192]  dump_stack+0x10/0x20
+[  221.004907]  vpanic+0x38c/0x450
+[  221.006282]  panic+0x5f/0x60
+[  221.006758]  sysrq_handle_crash+0x1a/0x20
+[  221.009037]  __handle_sysrq+0xe5/0x260
+[  221.009592]  write_sysrq_trigger+0x62/0x90
+[  221.010167]  proc_reg_write+0x69/0xa0
+[  221.014305]  vfs_write+0x10d/0x480
+[  221.015191]  ? putname+0x41/0x90
+[  221.015688]  ? do_sys_openat2+0x9c/0xf0
+[  221.016252]  ksys_write+0x71/0xf0
+[  221.016773]  __x64_sys_write+0x19/0x30
+[  221.017321]  x64_sys_call+0x259/0x26e0
+[  221.020206]  do_syscall_64+0xd9/0x5a0
+[  221.021039]  ? __fput+0x1a2/0x2e0
+[  221.022254]  ? fput_close_sync+0x3d/0xa0
+[  221.023632]  ? __x64_sys_close+0x3e/0x90
+[  221.024201]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  221.027068]  ? do_syscall_64+0x116/0x5a0
+[  221.027670]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  221.028491]  ? do_syscall_64+0x116/0x5a0
+[  221.029860]  ? arch_exit_to_user_mode_prepare.isra.0+0xc3/0x100
+[  221.030719]  ? irqentry_exit+0x9d/0x640
+[  221.031275]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  221.033294] RIP: 0033:0x7411b6b1a4bd
+[  221.034922] Code: e5 48 83 ec 20 48 89 55 e8 48 89 75 f0 89 7d f8 e8 78 be f7 ff 48 8b 55 e8 48 8b 75 f0 41 89 c0 8b 7d f8 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 33 44 89 c7 48 89 45 f8 e8 cf be f7 ff 48 8b
+[  221.043562] RSP: 002b:00007411b69f0fa0 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[  221.044676] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 00007411b6b1a4bd
+[  221.046764] RDX: 0000000000000001 RSI: 000056c96c08164b RDI: 0000000000000027
+[  221.047852] RBP: 00007411b69f0fc0 R08: 0000000000000000 R09: 0101010101010100
+[  221.048844] R10: 00000000000001b6 R11: 0000000000000293 R12: 00007411b69f0fd8
+[  221.049893] R13: fffffffffffffd00 R14: 0000000000000027 R15: 000056c96c08164b
+[  221.053768]  </TASK>
+[  221.055326] Kernel Offset: 0xf400000 from 0xffffffff81000000 (relocation range: 0xffffffff80000000-0xffffffffbfffffff)
+[  221.056846] Rebooting in 1 seconds..

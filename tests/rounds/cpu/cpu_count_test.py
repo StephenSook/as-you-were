@@ -145,7 +145,7 @@ wrong("a register", "registers: 1 wrong", heard=put("bad_registers", 1))
 wrong("a block", "blocks: 2 wrong", heard=put("bad_blocks", 2))
 wrong("an alarm that rang twice", "alarms: 1 wrong", heard=put("bad_alarms", 1))
 wrong("an alarm that rang late", "rang 900.0 ms after", heard=put("rang", (25 * (STOP + 2) + PAUSE + 900) * 1_000_000))
-wrong("an alarm that never was due", "not the one that rang latest", heard=put("due", 5_000_000))
+wrong("an alarm that the machine had lost before", "for 2.5 s before the crash", heard=put("due", 5_000_000))
 wrong("alarms that stopped", "no alarm of the machine rang", heard=frozen("alarms"))
 wrong("a time that stood still", "date is -2000.0 ms off", heard=shifted(["date", "up", "own"], -PAUSE))
 wrong("a date alone", "date is 40.0 ms off", heard=shifted(["date"], 40))
@@ -182,6 +182,27 @@ def _(this):
 @case("a machine that the module does not list", 2, "listed '0x1 1'", 2)
 def _(this):
     this.about["kept"] = "0x1 1"
+
+
+@case("an alarm whose program had to wait for a processor when the server crashed", 0, "RIGHT")
+def _(this):
+    this.heard = put("due", (25 * STOP - 70) * 1_000_000)
+
+
+@case("a crash while no alarm was set, and a later one that rang late", 2, "no alarm was waiting")
+def _(this):
+    due = (25 * 200 + PAUSE) * 1_000_000
+    this.heard = lambda said, number: said | ({"due": due, "rang": due + 100_000_000} if number > 210 else {})
+
+
+@case("a crash while no alarm was set, and an earlier one that rang late", 2, "no alarm was waiting")
+def _(this):
+    this.heard = lambda said, number: said | {"due": 1_000_000_000, "rang": 1_100_000_000}
+
+
+@case("the same with a wrong register", 1, "registers: 1 wrong")
+def _(this):
+    this.heard = lambda said, number: said | {"due": 1_000_000_000, "rang": 1_100_000_000, "bad_registers": 1}
 
 
 @case("a caller that sends again late", 0, "")
@@ -229,6 +250,28 @@ def _(this):
 @case("the same with two processors", 0, "RIGHT", 2)
 def _(this):
     pass
+
+
+PLANTED = "round: planted by this test: Registers"
+
+
+@case("a control that shows its fault", 0, "REGISTERS of processor 1", 2)
+def _(this):
+    this.about["kind"] = "CONTROL-registers"
+    this.second.append(PLANTED)
+    this.after = "guest: REGISTERS of processor 1 turn 9: 4 wrong\n"
+    this.heard = put("bad_registers", 4)
+
+
+@case("a control that does not", 1, "RIGHT", 2)
+def _(this):
+    this.about["kind"] = "CONTROL-registers"
+    this.second.append(PLANTED)
+
+
+@case("a control in which nothing was planted", 2, "nothing was planted", 2)
+def _(this):
+    this.about["kind"] = "CONTROL-registers"
 
 
 def main():
