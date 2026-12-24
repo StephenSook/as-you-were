@@ -1133,12 +1133,6 @@ impl Built {
                 false,
             );
         }
-        for block in self.fittings.files.keys() {
-            keep.unprotected(
-                &format!("its block {block} is a file its vmm writes by itself"),
-                true,
-            );
-        }
         Ok(())
     }
 

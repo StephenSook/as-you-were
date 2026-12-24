@@ -217,6 +217,21 @@ pub fn since(is: bool, when: &mut u64) {
     };
 }
 
+/// Why a crash of the host's kernel would lose what the machine wrote last:
+/// blocks that are files here, whose writes wait in the page cache. The
+/// order names one before the machine has it.
+fn own_files(order: &kept::Order) -> impl Iterator<Item = String> {
+    let prepare = order.prepare.as_ref();
+    let fittings = prepare.and_then(|prepare| prepare.fittings.as_ref());
+    let files = fittings.into_iter().flat_map(|fittings| &fittings.files);
+    files.map(|file| {
+        format!(
+            "its block {} is a file its vmm writes by itself",
+            file.block
+        )
+    })
+}
+
 /// Why the machine could not go on in a new vmm, by what is written of it.
 fn lacks(order: &kept::Order, devices: &kept::Devices, after: After) -> Vec<String> {
     let known = order
@@ -236,6 +251,7 @@ fn lacks(order: &kept::Order, devices: &kept::Devices, after: After) -> Vec<Stri
         .chain(disks.filter(|lack| !lack.is_empty()))
         .cloned()
         .chain(tables)
+        .chain(own_files(order).filter(|_| after == After::Panic))
         .collect();
     // Nothing was asked yet, or it was a vmm that does not ask.
     let said = why.iter().any(|why| why.starts_with(NOT_WRITTEN));
@@ -839,6 +855,7 @@ impl Keep {
         let protected = ready
             && order.phase() != kept::Phase::HandedOut
             && order.unprotected.is_empty()
+            && own_files(&order).next().is_none()
             && all_written(&order)
             && lock(&self.crash).is_some();
         since(ready, &mut order.started);

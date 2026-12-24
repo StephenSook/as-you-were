@@ -34,13 +34,7 @@ pub fn prepare() -> proto::PrepareRequest {
             blocks: vec![block("boot"), block("on-its-way")],
             ..Default::default()
         }),
-        fittings: Some(proto::Fittings {
-            files: vec![proto::File {
-                block: String::from("on-its-way"),
-                file: String::from("/nowhere"),
-            }],
-            ..Default::default()
-        }),
+        fittings: Some(proto::Fittings::default()),
         built: Some(proto::AsBuilt {
             memory: 1 << 30,
             queues: 2,
@@ -700,6 +694,40 @@ fn a_machine_whose_state_does_not_fit_is_not_protected_until_it_does() {
         last = now.since;
         std::thread::sleep(std::time::Duration::from_millis(3));
     }
+}
+
+/// A block that is a file here is written through the page cache, which ends
+/// with the kernel. The machine is not protected from the moment the order
+/// names one until it names none, and comes back after its vmm's end alone.
+#[test]
+fn a_machine_with_a_block_that_is_a_file_here_is_not_protected() {
+    let directory = tempfile::tempdir().unwrap();
+    let keep = running(directory.path());
+    keep.order(|order| order.unprotected.clear());
+    assert!(keep.write_down(Path::new("/dev/null"), 2, |_, _, _| Ok(())));
+    let now = || protection(directory.path()).unwrap();
+    let before = now();
+    assert!(before.lacks.is_empty() && before.since > 0, "{before:?}");
+    let files = |files: &[&str]| {
+        let files = files.iter().map(|block| proto::File {
+            block: String::from(*block),
+            file: String::from("/nowhere"),
+        });
+        keep.order(|order| {
+            let fittings = order.prepare.as_mut().unwrap().fittings.as_mut();
+            fittings.unwrap().files = files.collect();
+        });
+    };
+    std::thread::sleep(std::time::Duration::from_millis(3));
+    files(&["on-its-way"]);
+    let said = now();
+    let why = "its block on-its-way is a file its vmm writes by itself";
+    assert_eq!((&said.lacks[..], said.since), (&[why.to_owned()][..], 0));
+    let read = load(directory.path(), After::Vmm).unwrap().prepare;
+    assert_eq!(read.fittings.unwrap().files, [], "it has no such device");
+    files(&[]);
+    let after = now();
+    assert!(after.lacks.is_empty() && after.since > before.since);
 }
 
 /// What a vmm keeps is its own while it lives: another one neither begins

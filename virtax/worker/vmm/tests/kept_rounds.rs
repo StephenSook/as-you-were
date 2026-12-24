@@ -1012,6 +1012,12 @@ async fn what_is_kept_is_what_a_save_gives() {
             _ => Ok(()),
         }
         .unwrap_or_else(|status| panic!("{step}: {}", status.message()));
+        let mut keeping = round.vmm().keeping.clone();
+        let said = keeping.protection(kept::ProtectionRequest {}).await;
+        let lacks = said.unwrap().into_inner().lacks;
+        let file = "its block more is a file its vmm writes by itself";
+        let said = lacks.iter().any(|why| why == file);
+        assert_eq!(said, step == "with a disk more", "{step}: {lacks:?}");
         round.work(Duration::from_millis(700)).await;
         orders.pause(PauseRequest {}).await.unwrap();
         let kept = load(&round.keep, After::Vmm).expect("the machine could go on");

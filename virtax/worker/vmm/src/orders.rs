@@ -2166,13 +2166,13 @@ impl vmm_server::Vmm for Orders {
                                 .extend(file.clone().map(|file| (block.name.clone(), file)));
                             held.write_order_with(&machine, &fittings);
                         }
-                        vm.plug_block(&block, file.as_ref(), &shared.storage)
-                            .map_err(|error| {
-                                Status::unavailable(format!(
-                                    "cannot plug the block {}: {error:#}",
-                                    block.name
-                                ))
-                            })?;
+                        if let Err(error) = vm.plug_block(&block, file.as_ref(), &shared.storage) {
+                            held.write_order();
+                            return Err(Status::unavailable(format!(
+                                "cannot plug the block {}: {error:#}",
+                                block.name
+                            )));
+                        }
                     }
                     if let Some(file) = file {
                         held.fittings.files.insert(block.name.clone(), file);
@@ -2201,12 +2201,13 @@ impl vmm_server::Vmm for Orders {
                             fittings.taps.insert(net.name.clone(), tap.clone());
                             held.write_order_with(&machine, &fittings);
                         }
-                        vm.plug_net(&net, &tap).map_err(|error| {
-                            Status::unavailable(format!(
+                        if let Err(error) = vm.plug_net(&net, &tap) {
+                            held.write_order();
+                            return Err(Status::unavailable(format!(
                                 "cannot plug the net {}: {error:#}",
                                 net.name
-                            ))
-                        })?;
+                            )));
+                        }
                     }
                     held.fittings.taps.insert(net.name.clone(), tap);
                     held.machine.nets.push(net);
