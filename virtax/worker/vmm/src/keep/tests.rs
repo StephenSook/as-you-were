@@ -208,6 +208,58 @@ fn a_device_comes_back_with_everything_it_had() {
     assert_eq!(read.state.devices, [net]);
 }
 
+/// What its nets have sent is had again by the vmm that takes the machine
+/// up, and a machine with more nets or queues than are kept says so.
+#[test]
+fn what_a_net_sent_is_kept_or_the_machine_is_not_protected() {
+    let with = |nets: usize| {
+        let directory = tempfile::tempdir().unwrap();
+        let keep = running(directory.path());
+        keep.order(|order| {
+            let machine = order.prepare.as_mut().unwrap().machine.as_mut().unwrap();
+            let net = |at| virtax_machine::proto::Net {
+                name: format!("eth{at}"),
+                ..Default::default()
+            };
+            machine.nets = (0..nets).map(net).collect();
+        });
+        (directory, keep)
+    };
+    let why = |directory: &tempfile::TempDir| match load(directory.path(), After::Vmm) {
+        Err(Refused::NotProtected(why)) => why.join("; "),
+        other => panic!("{other:?}"),
+    };
+
+    let (directory, keep) = with(sent::NETS);
+    for at in 0..sent::NETS {
+        let words = keep.sent(&format!("eth{at}"), sent::QUEUES).unwrap();
+        words.set(sent::QUEUES - 1, 70_000, at as u16);
+    }
+    drop(keep);
+    load(directory.path(), After::Vmm).unwrap();
+    let keep = Keep::take_up(directory.path(), Vec::new()).unwrap();
+    for at in 0..sent::NETS {
+        let words = keep.sent(&format!("eth{at}"), sent::QUEUES).unwrap();
+        let stood = words.stood(sent::QUEUES - 1).unwrap();
+        assert_eq!((stood.place, usize::from(stood.used)), (70_000, at));
+    }
+    keep.end();
+    assert!(!directory.path().join(SENT).exists());
+
+    let (directory, keep) = with(sent::NETS + 1);
+    let kept = (0..=sent::NETS).map(|at| keep.sent(&format!("eth{at}"), 1).is_some());
+    assert_eq!(kept.filter(|kept| *kept).count(), sent::NETS);
+    let more = why(&directory);
+    assert!(more.contains("more than 8 nets"), "{more}");
+    let (directory, keep) = with(1);
+    assert!(keep.sent("eth0", sent::QUEUES + 1).is_none());
+    let more = why(&directory);
+    assert!(
+        more.contains("eth0 has 65 transmit queues, and 64 are kept"),
+        "{more}"
+    );
+}
+
 #[test]
 fn a_machine_that_cannot_go_on_is_refused_by_name() {
     let refused = |change: &dyn Fn(&Keep), after| {
