@@ -39,6 +39,11 @@ pub fn resets(driver: &str) -> bool {
     RESETS.iter().any(|(name, _)| *name == driver)
 }
 
+/// Whether a card that has this driver in the second Linux has stopped for sure, also one that is on no list.
+pub fn stops(driver: &str) -> bool {
+    RESETS.contains(&(driver, true))
+}
+
 /// The last word of a line of the list.
 const HELD: &str = "held";
 const FREE: &str = "free";
@@ -232,7 +237,7 @@ pub fn quiet(pci: &Path, list: &str) -> Quiet {
         let reach = listed.map_or("the loader did not see it", |(.., reach)| reach);
         let driver = card.driver.as_deref();
         // Then it is still, whoever used it before: one that was taken away from the dead Linux is not on the list.
-        let still = driver.is_some_and(|driver| RESETS.contains(&(driver, true)));
+        let still = driver.is_some_and(stops);
         if listed.is_none() && !still {
             done.reasons.push(format!("card {at} ({id}) may write into memory and is not on the list of the loader"));
         }
