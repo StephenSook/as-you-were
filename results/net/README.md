@@ -41,6 +41,10 @@ A round without a planted fault ran twice before `network-small` with 1 GiB. The
 mended, and the second one passed. Before those, one round with 2 GiB failed, because in the small image nothing makes
 `/dev/stdin`, and one because the kernel's settings for networks were missing.
 
+`tables` is not a round: `maps.json` is what `bpftool -j -f map show` prints on a running server with virtax v0.1.18 as its
+makers install it, without the names of the programs that hold a table, and `tables.txt` adds up what the kernel says each
+table of virtax takes (`tests/rounds/objects.py maps`).
+
 ## The list is kept while the server runs
 
 `follow.txt` in `follow-1`, `follow-2` and `follow-3` is what `tests/rounds/follow.sh` found on a server with virtax v0.1.18 and two
@@ -205,6 +209,36 @@ and more. In the one half the machine speaks before the caller after the crash, 
   4420). The other seven were not looked at. The rounds after it leave the pool out and count none, but the three that
   belong to the lost connection of `cluster-not-kept`.
 
+## Virtax starts beside machines that run already
+
+After a comeback virtax's own programs start and open the network anew, while machines run and callers talk to them. These
+rounds (`tests/rounds/anew.sh`) look at that change alone, on the cluster of above with virtax v0.1.18 as its makers install
+it and a machine made with `vx`. There is no crash in them. virtax and the server's program for its cards are stopped, the
+maps and programs of virtax are taken away and `raise-net put` puts them back. Then the program for the cards starts
+(`cards`), and then virtax (`again`), first on the worker, then on the ingress node. `plain` is an ordinary new start of
+virtax, for comparison. On each of four held ways a number goes to the machine and back every 2 ms: TCP and UDP, begun by
+the caller and by the machine. New connections are opened both ways, up to 50 a second.
+
+All four rounds together:
+
+| Part | Numbers on the held ways | Lost | Sent again | New connections | Failed | A second late | Sent again | Longest silence |
+|---|---|---|---|---|---|---|---|---|
+| nothing happens | 17,853 | 0 | 0 | 1,467 | 0 | 0 | 0 | 95 ms |
+| `plain`, worker | 51,263 | 0 | 0 | 3,886 | 0 | 0 | 0 | 120 ms |
+| `plain`, ingress node | 59,331 | 0 | 1 | 4,941 | 0 | 0 | 0 | 122 ms |
+| `cards`, worker | 14,315 | 0 | 0 | 1,126 | 0 | 0 | 0 | 100 ms |
+| `again`, worker | 51,205 | 0 | 0 | 3,675 | 0 | 0 | 0 | 161 ms |
+| `cards`, ingress node | 17,754 | 0 | 0 | 1,393 | 0 | 0 | 0 | 96 ms |
+| `again`, ingress node | 51,576 | 0 | 0 | 4,198 | 0 | 0 | 1 | 146 ms |
+| `planted`: the machine's tap is down for 0.1 s | 16,331 | 311 | 16 | 1,019 | 0 | 24 | 27 | 336 ms |
+
+- `anew-1`, `anew-3` and `anew-4` pass. `anew-2` fails: one new connection sent one piece twice. Its answer came within
+  133 ms, and a lost first packet costs a second. The same happened once in a `plain` part, where nothing was put back. The
+  test calls it a loss because it cannot tell, and so it stays a FAIL here.
+- The longest silence is that of a busy computer: 43 to 54 programs waited for its 16 processors (`load.txt`).
+- The held connections are new ones from after `put`. Without a dead Linux nothing can be read of those before, so they end
+  there. What becomes of connections that were put back is for the rounds with a crash.
+
 ## Runs that do not count
 
 | Time | Case | Why |
@@ -225,3 +259,8 @@ and more. In the one half the machine speaks before the caller after the crash, 
 | 23:15:23 | network objects of the ingress node | 42 settings were new: the round itself had loaded the module for connections, which that server does not use. Mended, and repeated as `network-ingress`. |
 | 23:18:58 | worker and ingress node at once | The verdict on the first 400 connections came before all of them had been heard: 399 went on and one was called unknown to the machine. The rig now waits longer. |
 | 23:23:27 | worker and ingress node at once, the worker's maps not read | virtax had not started the machine again, so there was no tap to lead away. Repeated as `cluster-no-flows`. |
+| 00:07:34 to 00:17:44, five runs | virtax starts beside machines | The test was still being written. One had no end. One held on to connections that `put` had ended, one had no new way of UDP after it, and two called what was only late lost: pieces that the other side then had twice, and two new connections that took up to 213 ms. |
+| 00:20:37, 00:30:11 and 00:43:15 | the same | All passed, but the pins of virtax were still there when `put` ran, which it refuses now. In the last one virtax had not opened its network anew in one part, and the test did not see that. It does now. |
+| 00:31:32, 00:31:57, 01:05:22 and 01:06:39 | the same | The machine's program of the run before still held its port. |
+| 00:58:06 | the same | After `put` the machine waited for ever on a connection that nothing knew any more, so the caller got no new one. The program in the machine now gives up after 5 s without a number. |
+| 01:02:20 | the same | The machine could not be asked to begin: the run before had left virtax stopped. The test now starts it again at its end, whatever happened. |

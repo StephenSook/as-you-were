@@ -4,9 +4,13 @@
 //! for. It dies with the Linux. Each entry is given to the new kernel with the same translation, address and port, the
 //! way one of a pair of firewalls hands its connections to the other.
 
+use std::collections::{HashMap, HashSet};
 use std::fs;
+#[expect(deprecated, reason = "see `sip`")]
+use std::hash::{Hasher, SipHasher};
 use std::io;
 use std::net::Ipv4Addr;
+use std::ops::RangeInclusive;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 
 use raise_dead::{Dead, Memory, Vmcore};
@@ -32,10 +36,13 @@ pub struct Connection {
     pub mark: u32,
     /// Seconds until the entry would have been forgotten.
     pub left: u32,
+    /// Whether both directions stand in the rows to which the kernel's own hash leads for them. Something that wrote over
+    /// an address or a port has moved it to another row.
+    pub fits: bool,
 }
 
 /// An address and what stands for the port in the protocol, as they are on the wire.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct End {
     pub address: [u8; 4],
     pub port: [u8; 2],
@@ -51,7 +58,8 @@ pub struct Counted {
     pub away: usize,
     /// Entries that were about to go.
     pub over: usize,
-    /// Entries whose answers went to an address that this server does not have: something wrote over them.
+    /// Entries that something wrote over: in a row that is not theirs, with answers that go where virtax leads no machine's
+    /// connection out, or two of which only one can be.
     pub unfit: usize,
     pub refused: usize,
     /// Rows of the dead kernel's table that break off. What was behind that is lost.
@@ -144,10 +152,19 @@ pub const MODULE: &str = "nf_conntrack";
 
 /// What `find` has to know about the kernel before it dies.
 pub const WANTED: [Wanted; 2] = [
-    Wanted { module: None, variables: &["init_net", "jiffies_64"], members: &[] },
+    Wanted {
+        module: None,
+        variables: &["init_net", "jiffies_64"],
+        members: &["net.hash_mix", "seqcount_spinlock.seqcount.sequence"],
+    },
     Wanted {
         module: Some(MODULE),
-        variables: &["nf_conntrack_hash", "nf_conntrack_htable_size"],
+        variables: &[
+            "nf_conntrack_hash",
+            "nf_conntrack_htable_size",
+            "nf_conntrack_hash_rnd",
+            "nf_conntrack_generation",
+        ],
         members: &[
             "nf_conn",
             "nf_conn.tuplehash",
@@ -201,15 +218,41 @@ pub fn find<M: Memory>(dead: &Dead<M>, shape: &Shape, most: u32) -> Result<Found
     if !(1..=ROWS).contains(&rows) {
         return Err(format!("the table of connections says that it has {rows} rows"));
     }
+    // The kernel makes this number odd before it moves the entries into a table of another size, and even when it is done.
+    // In between some of them are in neither.
+    let moving = shape.place("seqcount_spinlock.seqcount.sequence")? as u64;
+    if dead.u32(shape.address("nf_conntrack_generation")?.wrapping_add(moving))? & 1 == 1 {
+        return Err("the table of connections was changing its size".to_owned());
+    }
     let mut table = vec![0; rows as usize * 8];
     dead.read(dead.u64(shape.address("nf_conntrack_hash")?)?, &mut table)?;
     let now = dead.u64(shape.address("jiffies_64")?)?;
-    let walk = Walk::new(dead, shape, now)?;
+    let walk = Walk::new(dead, shape, now, rows)?;
     let mut found = Found::default();
+    // Those of the ways back that stand in their row, and where that of each connection is.
+    let (mut backs, mut of) = (HashSet::new(), Vec::new());
     // Each connection is in the table twice, once for each direction.
     let first = table.as_chunks::<8>().0.iter().map(|first| u64::from_ne_bytes(*first));
-    found.broken = rows::walk(first, 4 * u64::from(rows.max(most)), |_, link| walk.step(link, &mut found));
+    found.broken = rows::walk(first, 4 * u64::from(rows.max(most)), |row, link| {
+        walk.step(row, link, &mut found, &mut backs, &mut of)
+    });
+    for (one, back) in found.connections.iter_mut().zip(of) {
+        one.fits &= backs.contains(&back);
+    }
     Ok(found)
+}
+
+/// The row of a table with so many of them in which the kernel looks for one direction of a connection.
+fn row_of(seed: [u64; 2], tuple: &[u8], rows: u32) -> u64 {
+    ((sip(seed, tuple) & u64::from(u32::MAX)) * u64::from(rows)) >> 32
+}
+
+/// SipHash-2-4, as the kernel's siphash() has it.
+#[expect(deprecated, reason = "it is deprecated because it is not chosen by its name, and here it has to be this one")]
+fn sip([one, two]: [u64; 2], bytes: &[u8]) -> u64 {
+    let mut hash = SipHasher::new_with_keys(one, two);
+    hash.write(bytes);
+    hash.finish()
 }
 
 struct Walk<'a, M> {
@@ -217,9 +260,12 @@ struct Walk<'a, M> {
     now: u64,
     ticks: u64,
     own: u64,
+    rows: u32,
+    seed: [u64; 2],
     // Places in one direction of an entry.
     half: usize,
     next: usize,
+    tuple: usize,
     from: [usize; 2],
     to: [usize; 2],
     family: usize,
@@ -239,17 +285,24 @@ struct Walk<'a, M> {
 }
 
 impl<'a, M: Memory> Walk<'a, M> {
-    fn new(dead: &'a Dead<M>, shape: &Shape, now: u64) -> Result<Self, String> {
-        let tuple = shape.place("nf_conntrack_tuple_hash.tuple")?;
-        let tuple = |name: &str| Ok::<_, String>(tuple + shape.place(&format!("nf_conntrack_tuple.{name}"))?);
+    fn new(dead: &'a Dead<M>, shape: &Shape, now: u64, rows: u32) -> Result<Self, String> {
+        let begins = shape.place("nf_conntrack_tuple_hash.tuple")?;
+        let tuple = |name: &str| Ok::<_, String>(begins + shape.place(&format!("nf_conntrack_tuple.{name}"))?);
+        let own = shape.address("init_net")?;
+        let seed = shape.address("nf_conntrack_hash_rnd")?;
+        let mix = dead.u32(own.wrapping_add(shape.place("net.hash_mix")? as u64))?;
         let tcp = |name: &str| shape.place(&format!("nf_conn.proto.tcp.{name}"));
         Ok(Self {
             dead,
             now,
             ticks: shape.ticks.max(1),
-            own: shape.address("init_net")?,
+            own,
+            rows,
+            // The kernel mixes the zone into the first half too. virtax' connections are in none.
+            seed: [dead.u64(seed)?, dead.u64(seed.wrapping_add(8))? ^ u64::from(mix)],
             half: shape.place("nf_conntrack_tuple_hash")?,
             next: shape.place("nf_conntrack_tuple_hash.hnnode")?,
+            tuple: begins,
             from: [tuple("src.u3")?, tuple("src.u")?],
             to: [tuple("dst.u3")?, tuple("dst.u")?],
             family: tuple("src.l3num")?,
@@ -275,13 +328,28 @@ impl<'a, M: Memory> Walk<'a, M> {
     }
 
     /// Looks at the entry whose link is at this address. Returns what its link leads to.
-    fn step(&self, link: u64, found: &mut Found) -> Result<u64, String> {
+    fn step(
+        &self,
+        row: u64,
+        link: u64,
+        found: &mut Found,
+        backs: &mut HashSet<u64>,
+        of: &mut Vec<u64>,
+    ) -> Result<u64, String> {
         let address = link.wrapping_sub(self.next as u64);
         let half = self.piece(address, self.half)?;
         let next = u64::from_ne_bytes(half.at(self.next)?);
+        // What the kernel hashes is all of it that comes before the direction.
+        let tuple = half.0.get(self.tuple..self.direction).unwrap_or_default();
+        let stands = row_of(self.seed, tuple, self.rows) == row;
         match half.at::<1>(self.direction)? {
             // The way back: the same entry stands in the table a second time with the way there.
-            [1] => return Ok(next),
+            [1] => {
+                if stands {
+                    backs.insert(address);
+                }
+                return Ok(next);
+            }
             [0] => {}
             [other] => return Err(format!("an entry for direction {other}")),
         }
@@ -296,6 +364,8 @@ impl<'a, M: Memory> Walk<'a, M> {
             return Ok(next);
         }
         let back = Piece(whole.0.get(self.halves + self.half..).unwrap_or_default().to_vec());
+        let same = [self.family, self.family + 1, self.protocol].iter().all(|at| half.0.get(*at) == back.0.get(*at));
+        of.push(address.wrapping_add(self.half as u64));
         let end = |piece: &Piece, [address, port]: [usize; 2]| {
             Ok::<_, String>(End { address: piece.at(address)?, port: piece.at(port)? })
         };
@@ -317,6 +387,7 @@ impl<'a, M: Memory> Walk<'a, M> {
             status,
             mark: u32::from_ne_bytes(whole.at(self.mark)?),
             left: u32::try_from(i64::from(left) / i64::try_from(self.ticks).unwrap_or(1)).unwrap_or(0),
+            fits: stands && same,
         });
         Ok(next)
     }
@@ -377,7 +448,7 @@ pub fn carry(
     let Some([most, _]) = known.connections else { return Ok(Counted::default()) };
     let found = find(dead, &known.kernel, most)?;
     dead.is_untouched()?;
-    let (mut counted, wanted) = sort(&found.connections, machines, &known.own_addresses(), left_out);
+    let (mut counted, wanted) = sort(&found.connections, machines, &known.way_out(), left_out);
     (counted.broken, counted.why) = (found.broken.rows.len(), found.broken.why);
     ask(
         &wanted,
@@ -473,16 +544,39 @@ pub fn make_room(known: &Known) -> Result<(), String> {
     Ok(())
 }
 
-/// Those connections that a machine opened and that can go on, and what became of the others. `own` are this server's
-/// addresses: without a translation the answers go to the machine itself, and else to one of these.
+/// Where virtax leads the connections of machines out: under one of these addresses, by one of these ports.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Way {
+    pub addresses: Vec<Ipv4Addr>,
+    pub ports: Option<RangeInclusive<u16>>,
+}
+
+impl Way {
+    /// Without a translation the answers go to the machine itself.
+    fn is_of(&self, one: &Connection) -> bool {
+        let End { address, port } = one.answers_to;
+        one.answers_to == one.from
+            || self.addresses.contains(&address.into())
+                && self.ports.as_ref().is_none_or(|ports| ports.contains(&u16::from_be_bytes(port)))
+    }
+}
+
+/// Those connections that a machine opened and that can go on, and what became of the others.
 fn sort<'a>(
     connections: &'a [Connection],
     machines: impl Fn(Ipv4Addr) -> bool,
-    own: &[Ipv4Addr],
+    way: &Way,
     left_out: &mut LeftOut,
 ) -> (Counted, Vec<&'a Connection>) {
     let mut counted = Counted::default();
     let mut wanted = Vec::new();
+    // The kernel has a connection only once, and an answer goes to one of them alone.
+    let mut times: HashMap<(u8, [End; 2]), usize> = HashMap::new();
+    let ways = |one: &Connection| {
+        let (there, back) = ([one.from, one.to], [one.answers_from, one.answers_to]);
+        [there, back].map(|ends| (one.protocol, ends))
+    };
+    connections.iter().flat_map(ways).for_each(|way| *times.entry(way).or_default() += 1);
     for one in connections {
         let machine = one.from.address.into();
         if !machines(machine) {
@@ -493,7 +587,7 @@ fn sort<'a>(
             counted.other_kinds += 1;
         } else if one.status & DYING != 0 || one.left == 0 {
             counted.over += 1;
-        } else if one.answers_to != one.from && !own.contains(&one.answers_to.address.into()) {
+        } else if !one.fits || !way.is_of(one) || ways(one).iter().any(|way| times[way] > 1) {
             counted.unfit += 1;
             left_out.add(machine, "what stands in them cannot be right");
         } else if left_out.is_away(machine) {
@@ -597,6 +691,7 @@ mod tests {
             status: 0x18e,
             mark: 0,
             left: 431_999,
+            fits: true,
         }
     }
 
@@ -604,6 +699,7 @@ mod tests {
     const fn entry(number: u64) -> u64 {
         IN_LARGE + 0x1000 + number * 0x100
     }
+    const SEED: [u64; 2] = [0x1234_5678_9abc_def0, 0x0fed_cba9_8765_4321];
     const THERE: u64 = 0x10;
     const BACK: u64 = 0x10 + 0x38;
 
@@ -614,6 +710,10 @@ mod tests {
         pages.write(SMALL_AT, &4_u32.to_ne_bytes());
         pages.write(SMALL_AT + 8, &(IN_LARGE + 0x20).to_ne_bytes());
         pages.write(SMALL_AT + 16, &0x1_0000_1000_u64.to_ne_bytes());
+        // The kernel mixes the number of its network into the second half of the key.
+        pages.write(SMALL_AT + 24, &[SEED[0].to_ne_bytes(), (SEED[1] ^ 77).to_ne_bytes()].concat());
+        pages.write(SMALL_AT + 40, &77_u32.to_ne_bytes());
+        pages.write(SMALL_AT + 48, &6_u32.to_ne_bytes());
         for (at, link) in (0..).zip(rows) {
             pages.write(LARGE_AT + 0x20 + at * 8, &link.to_ne_bytes());
         }
@@ -633,7 +733,7 @@ mod tests {
             }
             pages.write(at, &(0x1000_u32 + 5000).to_ne_bytes());
             pages.write(at + 0x80, &0x18e_u32.to_ne_bytes());
-            pages.write(at + 0x88, &0xffff_ffff_8200_0000_u64.to_ne_bytes());
+            pages.write(at + 0x88, &SMALL.to_ne_bytes());
             pages.write(at + 0xa0, &[0, 0, 7, 0x27, 0, 0, 8, 0x23, 3]);
         }
         let shape = Shape::of(
@@ -641,9 +741,13 @@ mod tests {
                 ("nf_conntrack_htable_size", SMALL),
                 ("nf_conntrack_hash", SMALL + 8),
                 ("jiffies_64", SMALL + 16),
-                ("init_net", 0xffff_ffff_8200_0000),
+                ("init_net", SMALL),
+                ("nf_conntrack_hash_rnd", SMALL + 24),
+                ("nf_conntrack_generation", SMALL + 48),
             ],
             &[
+                ("net.hash_mix", 40),
+                ("seqcount_spinlock.seqcount.sequence", 0),
                 ("nf_conntrack_tuple_hash", 0x38),
                 ("nf_conntrack_tuple_hash.hnnode", 0),
                 ("nf_conntrack_tuple_hash.tuple", 16),
@@ -688,7 +792,8 @@ mod tests {
         let all = found(&pages, &shape);
         assert_eq!((all.broken, all.others), (Broken::default(), 0));
         // The clock's lower half stands at 0x1000, and the entry was to end 5000 ticks later.
-        assert_eq!(all.connections, [Connection { left: 5, ..one() }; 2]);
+        let all = all.connections.iter().map(|one| Connection { fits: true, ..*one });
+        assert_eq!(all.collect::<Vec<_>>(), [Connection { left: 5, ..one() }; 2]);
     }
 
     #[test]
@@ -726,20 +831,117 @@ mod tests {
         }
     }
 
+    /// The way to the outside of the server that `one` is of.
+    fn way() -> Way {
+        Way { addresses: vec![[192, 0, 2, 11].into()], ports: Some(32768..=65535) }
+    }
+
     #[test]
-    fn answers_go_only_to_an_address_of_this_server() {
-        let (own, machine) = ([[192, 0, 2, 11].into()], Ipv4Addr::new(10, 64, 0, 2));
+    fn answers_go_only_to_where_virtax_leads_them_out() {
+        let machine = Ipv4Addr::new(10, 64, 0, 2);
         let with =
-            |answers_to: [u8; 4]| Connection { answers_to: End { address: answers_to, ..one().answers_to }, ..one() };
+            |address: [u8; 4], port: u16| Connection { answers_to: End { address, port: port.to_be_bytes() }, ..one() };
         // The last one goes from one machine to another, and nothing is translated.
-        let all = [one(), with([192, 0, 2, 99]), with([0; 4]), Connection { answers_to: one().from, ..one() }];
-        let mut left_out = LeftOut::default();
-        let (counted, wanted) = sort(&all, |from| from == machine, &own, &mut left_out);
-        assert_eq!(counted, Counted { unfit: 2, ..Counted::default() });
-        assert_eq!(wanted, [&all[0], &all[3]]);
-        let why =
-            "machine 10.64.0.2: 2 entries of its connections did not come back: what stands in them cannot be right";
-        assert_eq!(left_out.lines(&[], Vec::new()), [why]);
+        let all = [
+            one(),
+            with([192, 0, 2, 99], 32769),
+            with([0; 4], 32769),
+            with([192, 0, 2, 11], 30888),
+            Connection { answers_to: one().from, ..one() },
+        ];
+        let sorted = |all: &[Connection], way: &Way| {
+            let mut left_out = LeftOut::default();
+            let (counted, wanted) = sort(all, |from| from == machine, way, &mut left_out);
+            (counted, wanted.into_iter().copied().collect::<Vec<_>>(), left_out.lines(&[], Vec::new()))
+        };
+        for (at, right) in [true, false, false, false, true].into_iter().enumerate() {
+            let (counted, wanted, lines) = sorted(&all[at..=at], &way());
+            assert_eq!((counted.unfit, wanted.len()), if right { (0, 1) } else { (1, 0) }, "{at}: {:?}", all[at]);
+            let why = "machine 10.64.0.2: 1 entries of its connections did not come back: \
+                       what stands in them cannot be right";
+            assert_eq!(lines, if right { vec![] } else { vec![why.to_owned()] });
+        }
+        // Without a span of its own virtax takes any port.
+        assert_eq!(sorted(&all[3..4], &Way { ports: None, ..way() }).1, [all[3]]);
+    }
+
+    #[test]
+    fn of_two_that_cannot_both_be_neither_comes_back() {
+        let machine = |last: u8| End { address: [10, 64, 0, last], ..one().from };
+        let sorted = |all: &[Connection]| {
+            let (counted, wanted) = sort(all, |from| from.octets()[0] == 10, &way(), &mut LeftOut::default());
+            (counted.unfit, wanted.len())
+        };
+        let other = End { port: 32770_u16.to_be_bytes(), ..one().answers_to };
+        assert_eq!(sorted(&[one(), Connection { from: machine(3), answers_to: other, ..one() }]), (0, 2));
+        assert_eq!(sorted(&[one(), Connection { from: machine(3), ..one() }]), (2, 0), "answers for two machines");
+        assert_eq!(sorted(&[one(), Connection { answers_to: other, ..one() }]), (2, 0), "two answers for one");
+        // The same port for a program of the server itself.
+        assert_eq!(sorted(&[one(), Connection { from: one().answers_to, ..one() }]), (1, 0));
+    }
+
+    #[test]
+    fn an_entry_is_right_only_if_both_its_halves_stand_where_the_kernel_looks_for_them() {
+        let this = one();
+        let row = |from: End, to: End, direction: u8| {
+            let mut tuple = [0; 40];
+            for (at, bytes) in
+                [(0, &from.address[..]), (16, &from.port), (18, &[2, 0]), (20, &to.address), (36, &to.port)]
+            {
+                tuple[at..at + bytes.len()].copy_from_slice(bytes);
+            }
+            (tuple[38], tuple[39]) = (TCP, direction);
+            row_of(SEED, &tuple[..39], 4)
+        };
+        let (there, back) = (row(this.from, this.to, 0), row(this.answers_from, this.answers_to, 1));
+        let one_entry = |there: u64, back: u64, change: &dyn Fn(&Pages)| {
+            // Where both halves are in one row, the one leads to the other.
+            let links = if there == back { [entry(0) + BACK, end(back)] } else { [end(there), end(back)] };
+            let mut rows = [end(0), end(1), end(2), end(3)];
+            rows[usize::try_from(back).expect("small")] = entry(0) + BACK;
+            rows[usize::try_from(there).expect("small")] = entry(0) + THERE;
+            let (pages, shape) = table(rows, &[links]);
+            change(&pages);
+            let all = found(&pages, &shape);
+            assert_eq!((all.broken, all.connections.len()), (Broken::default(), 1));
+            all.connections[0].fits
+        };
+        let half = |half: u64, at: u64| entry(0) - IN_LARGE + LARGE_AT + half + 16 + at;
+        assert!(one_entry(there, back, &|_| {}), "as the kernel had it");
+        assert!(!one_entry((there + 1) % 4, back, &|_| {}), "the way there is in another row");
+        assert!(!one_entry(there, (back + 1) % 4, &|_| {}), "the way back is in another row");
+        for (what, at) in [("another protocol", half(BACK, 38)), ("another family", half(BACK, 18))] {
+            assert!(!one_entry(there, back, &|pages| pages.write(at, &[UDP])), "{what} on the way back");
+        }
+        // One bit in an address or a port moves the entry to another row, here in three of four cases.
+        let bits = (0..16).chain(16 * 8..18 * 8).filter(|bit| {
+            let at = half(BACK, 20 + bit / 8);
+            !one_entry(there, back, &|pages| {
+                let mut byte = [0];
+                pages.read(at, &mut byte).expect("it is there");
+                pages.write(at, &[byte[0] ^ 1 << (bit % 8)]);
+            })
+        });
+        assert!((16..=32).contains(&bits.count()));
+    }
+
+    #[test]
+    fn the_kernels_hash_is_the_one_of_its_makers() {
+        // The example in the paper on SipHash: these keys and the bytes from 0 to 14.
+        let bytes: Vec<u8> = (0..15).collect();
+        let hash = sip([0x0706_0504_0302_0100, 0x0f0e_0d0c_0b0a_0908], &bytes);
+        assert_eq!(hash, 0xa129_ca61_49be_45e5);
+        // Of a table with 2^18 rows the upper 18 of the lower 32 bits count.
+        assert_eq!(row_of([0x0706_0504_0302_0100, 0x0f0e_0d0c_0b0a_0908], &bytes, 1 << 18), 0x49be_45e5 >> 14);
+    }
+
+    #[test]
+    fn a_table_that_was_changing_its_size_is_refused() {
+        let (pages, shape) = table([end(0), end(1), end(2), end(3)], &[]);
+        assert_eq!(found(&pages, &shape), Found::default());
+        pages.write(SMALL_AT + 48, &7_u32.to_ne_bytes());
+        let dead = Dead::new(&pages, TOLD, BUILD, BEGINS).expect("it is the kernel that was asked");
+        assert!(find(&dead, &shape, 8).expect_err("half of it is elsewhere").contains("size"));
     }
 
     #[test]
