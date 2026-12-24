@@ -2632,7 +2632,9 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         }
         self.keep_arriving(id, true).map_err(|error| {
             lock(&self.arriving).remove(id);
-            anyhow!("machine {id} is not taken: that it arrives here cannot be written down: {error}")
+            anyhow!(
+                "machine {id} is not taken: that it arrives here cannot be written down: {error}"
+            )
         })
     }
 }

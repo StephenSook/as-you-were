@@ -746,8 +746,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         self.raised.alone = alone;
         self.raised.untold = untold;
         self.raised.elsewhere = elsewhere;
-        let comes =
-            |(id, entry)| !self.raised.came.contains(id) && records.may_come(id, entry);
+        let comes = |(id, entry)| !self.raised.came.contains(id) && records.may_come(id, entry);
         if reads && !all.iter().any(comes) {
             self.clear_kept();
         }

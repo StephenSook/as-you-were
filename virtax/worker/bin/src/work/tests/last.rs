@@ -6,8 +6,8 @@ mod receiving;
 mod redirected;
 mod restarted;
 mod transport;
-mod unmarked;
 mod unfrozen;
+mod unmarked;
 mod unopened;
 mod unsaved;
 
@@ -178,9 +178,7 @@ async fn coming_to(
         network,
         nets: nets(),
     };
-    let worker = Worker::taking_back(raised, parts)
-        .unwrap()
-        .answering(asked);
+    let worker = Worker::taking_back(raised, parts).unwrap().answering(asked);
     let steps = Arc::new(durable::recording::Recording::default());
     local.written_with(steps.clone());
     let worker = worker.with_steps(steps.clone());

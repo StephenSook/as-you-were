@@ -117,7 +117,10 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
     /// has no file: that one would say that it may come.
     pub(super) fn may_be_cleared(&self, id: &MachineId) -> bool {
         self.view().is_over(&self.node(), id)
-            && self.raised.as_ref().is_some_and(|files| !files.speak_of(id))
+            && self
+                .raised
+                .as_ref()
+                .is_some_and(|files| !files.speak_of(id))
     }
 }
 

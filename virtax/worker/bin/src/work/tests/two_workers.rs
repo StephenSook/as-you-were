@@ -458,10 +458,7 @@ impl Bench {
             Err(_) => Err(Unmoved::Wrong(format!(
                 "{machine} does not run there after {PATIENCE:?}: {:?}; its worker says {:?}",
                 self.placed(machine),
-                crate::waiting::reason(
-                    &MachineId::from(machine),
-                    crate::waiting::Source::Worker
-                ),
+                crate::waiting::reason(&MachineId::from(machine), crate::waiting::Source::Worker),
             ))),
         }
     }
