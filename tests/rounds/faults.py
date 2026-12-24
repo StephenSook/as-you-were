@@ -1,28 +1,23 @@
 """Seeded external faults. A marker from an earlier boot cannot count."""
-from hashlib import sha256
 import os
 import json
-from pathlib import Path
 import random
 import re
 import secrets
 import time
 
 if __package__:
+    from .bars import planted, whole
     from .witness import BOOT, Missing, clock, unique_fields
 else:
+    from bars import planted, whole
     from witness import BOOT, Missing, clock, unique_fields
 
-HERE = Path(__file__).resolve().parent
 HEARD = 10  # seconds. In that time the server's console shows what is said to it, also over a network.
 
 
 def catalog():
-    want, name = (HERE / "plan.sha256").read_text().split()
-    raw = (HERE / "cases.json").read_bytes()
-    if name != "cases.json" or sha256(raw).hexdigest() != want:
-        raise ValueError("input checksum")
-    cases = json.loads(raw, object_pairs_hook=unique_fields)
+    cases = json.loads(whole("cases.json"), object_pairs_hook=unique_fields)
     verify_barriers(cases)
     return cases
 
@@ -55,7 +50,7 @@ def schedule(cases, seeds, takeover=False, suite="A", start=1):
     With `takeover` the server holds a second Linux of ours. Then a crash has to be survived.
     Suite S has the rounds in which nothing crashes and no answer comes."""
     key, names = SUITES[suite]
-    if sorted(item["name"] for item in cases[key]) != names:
+    if sorted(cases[key]) != names:
         raise ValueError("incomplete or duplicate control coverage")
     if (not seeds or len(set(seeds)) != len(seeds)
             or any(type(n) is not int or n <= 0 for n in [start, *seeds])):
@@ -64,9 +59,9 @@ def schedule(cases, seeds, takeover=False, suite="A", start=1):
         rng = random.Random(seed)
         ordered = cases[key].copy()
         rng.shuffle(ordered)
-        for item in ordered:
-            answer = item.get("takeover", item) if takeover else item
-            yield dict(case=item["name"], expected=answer["expected"], reason=answer["reason"],
+        for case in ordered:
+            answer = planted(case, takeover)
+            yield dict(case=case, expected=answer["expected"], reason=answer["reason"],
                        takeover=takeover, seed=seed, first=("guest", "caller")[number % 2],
                        round=number, delay_ms=rng.randint(10, 100))
 

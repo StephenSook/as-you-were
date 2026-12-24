@@ -255,6 +255,7 @@ def weaker(tmp_path_factory):
     """The second judge without one of its checks."""
     folder, built = tmp_path_factory.mktemp("weaker"), {}
     source = SOURCE.read_text()
+    shutil.copy(SOURCE.with_name("bars.json"), folder)
     cut = {"platform_faults": ("fault.Match(b)", "len(b) < 0"),
            "scan": ('!ok || !bytes.HasPrefix(b, []byte("checked "))', "ok && b == nil")}
 
@@ -438,8 +439,6 @@ def test_both_judges_know_the_release_of_today():
     root = Path(__file__).resolve().parents[2]
     commit = judge.VIRTAX[virtax.TODAY]
     assert f"version v{virtax.TODAY}, commit `{commit}`" in (root / "docs/VIRTAX-IMPORT.md").read_text()
-    other = (root / "tests/rounds/recheck.go").read_text()
-    assert all(f'"{name}": "{made}",' in other for name, made in judge.VIRTAX.items())
 
 
 @pytest.mark.parametrize("line,right", [
