@@ -806,7 +806,13 @@ impl VhostUserBlock {
         self.unlink();
         let started = Instant::now();
         let (mut link, lease) = match ready {
-            Some(ready) => ready,
+            Some(ready) => {
+                // It was opened while the machine still had the link before.
+                if let Some(was) = self.join.was() {
+                    was.is(&ready.0)?;
+                }
+                ready
+            }
             None => self.join.open()?,
         };
         if let Some(changes) = &self.changes
@@ -2881,6 +2887,16 @@ mod tests {
                 .is_err(),
             "a disk without a feature it had"
         );
+        // Also on a link that was opened while the machine had the last one.
+        let sessions = Sessions::of(true);
+        for (sectors, fits) in [(4096, true), (2047, false)] {
+            let mut block = disk();
+            block.keep(0);
+            block.link = Some(link(2048));
+            let lease = Lease::for_tests(sessions.storage(), "kept".into());
+            *block.ready.lock().unwrap() = Some((link(sectors), lease));
+            assert_eq!(block.connect().is_ok(), fits, "{sectors}");
+        }
     }
 
     /// The memory of a machine, and what interrupts it for its disk.
