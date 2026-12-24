@@ -238,6 +238,7 @@ virtax-network	virtax/worker/network/src/tests.rs	a_tap_carries_its_net_and_unta
 virtax-network	virtax/worker/network/src/tests.rs	a_tap_set_up_as_asked_is_left_as_it_is_and_anything_else_is_set_up_again	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests.rs	a_tap_whose_link_refuses_the_new_program_keeps_its_old_one_and_answers_on	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests.rs	a_tap_whose_map_another_build_made_anew_is_entered_again_before_its_program_changes	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
+virtax-network	virtax/worker/network/src/tests.rs	a_tap_with_a_door_is_taken_while_another_machine_has_no_tap	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests.rs	a_tunnel_to_the_fabric_over_a_taken_port_leaves_the_clusters_own_carried	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests.rs	a_tunnel_to_the_fabric_that_learns_where_hosts_are_is_made_anew_without	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests.rs	a_worker_stopped_with_marks_pending_forgets_their_connections_at_its_next_start	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
