@@ -194,6 +194,10 @@ If N rounds in a row go well, the true failure rate can still be as high as `1 -
 
 With two busy processors it was 29 of 30 at the 15 places. In the other one the machine had missed traps before the crash (`results/processors`). <!-- fact: counted-places-two -->
 
+In these rounds of our own rig the second Linux ran on one processor of the test server. So after the comeback both processors of a machine shared that one, and the rows above do not show two that run at the same moment after a crash. <!-- not a result: a limit of those rounds -->
+There are such rounds, but few. After the 3 crashes of a real server its second Linux had woken all processors, or all but one, when the machine went on. The machine had two, and the judges asked each of them to run again and to have a timer fire (`results/rented-1`). It was not busy. <!-- fact: rented-1-went-on-metal-35828c8b-35828c8b -->
+With both busy it is one round, on a virtual server where all processors but one ran: the machine went on, and missed 24 traps of a hardware breakpoint (`results/traps-below/after-a-crash`, `whole-1`). It counts as WRONG. <!-- not a result: one round, told on its own page -->
+
 No model checks the order of writes: those in [MODELS.md](MODELS.md) are about a takeover by another server, which is not in this tree.
 
 ## Why not virtax's saved points
