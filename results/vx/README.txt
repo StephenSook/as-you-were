@@ -2,7 +2,8 @@ Crashes of a whole virtual server with virtax on it, and what became of its mach
 `vx machine create` on virtax installed by its own installer from a release with our build in it. The server is a QEMU
 server of tests/qemu, the crash is `echo c > /proc/sysrq-trigger` on it.
 
-judged/      the raw files of tests/rounds/run.py and what its two judges said, for a machine with two processors
+judged/      the raw files of tests/rounds/run.py and what its two judges said, for a machine with two processors. To ask
+             them again: python3 tests/rounds/record.py results/vx/<round>/judged/*-panic
 steps.txt    what raise-next did in the second Linux, with the time since the crash
 net.json     what raise-net did
 monitor.txt  the machine's new monitor
@@ -24,7 +25,7 @@ e-2     PASS crash_survived                    114               114            
 e-3     PASS crash_survived                    137               137                   1928 ms
 f-1     PASS crash_survived                    71                71                    2490 ms
 f-2     PASS crash_survived                    261               261                   2347 ms
-g-1     PASS crash_survived                    119               119                   1361 ms
+g-1     PASS crash_survived                    119               119                   1362 ms
 g-2     PASS crash_survived                    1710              1710                  1811 ms
 
 first   The machine's disk did not go on.
@@ -40,7 +41,7 @@ f-1, f-2  As e-1 to e-3, and the second Linux wakes its other processors. The ma
         caller had its answer a second later: the server's first question for the caller's address (ARP) did not reach the
         wire, and Linux asks again only after a second. Why it was lost is not known.
 g-1, g-2  And the monitors open the machines' taps while the network is still coming back. Here the first question arrived.
-        In a try round that is not in this folder it was lost with these programs too: 1361 and 1811 ms are the good case.
+        In a try round that is not in this folder it was lost with these programs too: 1362 and 1811 ms are the good case.
 b-1 to b-3 are one server, one after another, with an ordinary restart between them and nothing changed.
 In b-2 and b-3 steps.txt names machines that do NOT go on. Those were removed before: their empty folders were still there.
 Before `first` two crashes failed: no machine could be reached afterwards, because the network's namespace was lost.
