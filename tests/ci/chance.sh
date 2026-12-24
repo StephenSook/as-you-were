@@ -28,6 +28,10 @@ git worktree add -q --detach "$trees/ours" "$ours"
 git worktree add -q --detach "$trees/unchanged" "$import"
 echo "chance: ours is $(git rev-parse --short "$ours"), unchanged virtax is ${import:0:7}"
 
+changed() { # changed: the added and removed lines of a diff, each with the file it is in
+  awk '/^diff --git / { file = $3 } /^@@/ { body = 1; next } /^diff --git / { body = 0 } body && /^[+-]/ { print file " " $0 }'
+}
+
 # A test of ours that was repaired must run repaired on both sides, or ours looks better than it is.
 while read -r repair; do
   case $repair in '' | '#'*) continue ;; esac
@@ -37,9 +41,20 @@ while read -r repair; do
     echo "chance: $repair changes more than tests of virtax, so it cannot be put on unchanged virtax"
     exit 1
   fi
-  git diff --binary "$repair~1" "$repair" | git -C "$trees/unchanged" apply --3way --index ||
-    { echo "chance: the repair $repair does not go onto unchanged virtax"; exit 2; }
-  echo "chance: same repair in both: ${repair:0:7}"
+  # A repair that stands beside lines of ours does not go on as it is. A copy of it fitted to that import
+  # may lie here, and has to add and remove exactly the lines that the repair does.
+  fitted=$here/chance-repairs/${import:0:9}/${repair:0:9}.diff
+  if [ -f "$fitted" ]; then
+    [ "$(changed < "$fitted")" = "$(git diff "$repair~1" "$repair" | changed)" ] ||
+      { echo "chance: ${fitted##*/tests/ci/} changes other lines than the repair $repair"; exit 1; }
+    git -C "$trees/unchanged" apply --index "$fitted" ||
+      { echo "chance: ${fitted##*/tests/ci/} does not go onto unchanged virtax"; exit 2; }
+    echo "chance: same repair in both, fitted to ${import:0:7}: ${repair:0:7}"
+  else
+    git diff --binary "$repair~1" "$repair" | git -C "$trees/unchanged" apply --3way --index ||
+      { echo "chance: the repair $repair does not go onto unchanged virtax"; exit 2; }
+    echo "chance: same repair in both: ${repair:0:7}"
+  fi
 done < "$here/chance-repairs.txt"
 if [ "${AYW_TREES_ONLY:-}" = 1 ]; then exit 0; fi
 

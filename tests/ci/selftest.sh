@@ -1028,6 +1028,31 @@ trees_group() {
   want 0 - 'trees: a repair that ours lacks is in neither' \
     bash -c 'cd "$1" && AYW_TREES_ONLY=1 RUNNER_TEMP="$2" bash tests/ci/chance.sh 0 && grep -qx old "$2/unchanged/virtax/tests/bench.rs"' - "$repo" "$work/without-tmp"
 
+  # A repair beside a line of ours: unchanged virtax lacks that line, so the diff does not go on as it is.
+  beside() { # beside <name>: sets repo, import, repair
+    mk "$1"
+    printf 'mine\nold\n' > "$repo/virtax/tests/bench.rs"
+    git -C "$repo" commit -qam 'A line of ours in the bench'
+    printf 'mine\nnew\n' > "$repo/virtax/tests/bench.rs"
+    git -C "$repo" commit -qam 'Repair a test'
+    repair=$(git -C "$repo" rev-parse HEAD)
+    printf '%s\n' "$repair" >> "$repo/tests/ci/chance-repairs.txt"
+    fitted="$repo/tests/ci/chance-repairs/${import:0:9}/${repair:0:9}.diff"
+    mkdir -p "${fitted%/*}"
+    printf '%s\n' 'diff --git a/virtax/tests/bench.rs b/virtax/tests/bench.rs' '--- a/virtax/tests/bench.rs' \
+      '+++ b/virtax/tests/bench.rs' '@@ -1 +1 @@' '-old' '+new' > "$work/$1.diff"
+  }
+  beside unfitted
+  want 1 'does not go onto unchanged virtax' 'trees: a repair that does not go on stops the comparison' \
+    bash -c 'cd "$1" && AYW_TREES_ONLY=1 RUNNER_TEMP="$2" bash tests/ci/chance.sh 0; [ $? = 2 ] && exit 1' - "$repo" "$work/unfitted-tmp"
+  beside fitted
+  cp "$work/fitted.diff" "$fitted"
+  want 0 "fitted to ${import:0:7}: ${repair:0:7}" 'trees: a fitted copy of it is put on instead' trees fitted
+  want 0 - 'trees: and unchanged has the repair' has fitted new unchanged/virtax/tests/bench.rs
+  beside more
+  { cat "$work/more.diff"; printf '+one more\n'; } | sed 's/^@@ -1 +1 @@$/@@ -1 +1,2 @@/' > "$fitted"
+  want 1 'changes other lines than the repair' 'trees: a fitted copy may not change more than the repair' trees more
+
   mk code
   printf 'patched\n' > "$repo/virtax/a.rs"
   git -C "$repo" commit -qam 'Not a repair of a test'
@@ -1451,7 +1476,7 @@ case $group in
     chance_group
     ;;
   trees)
-    planned=9
+    planned=13
     trees_group
     ;;
   keys)
