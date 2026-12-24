@@ -103,10 +103,10 @@ def test_a_disk_without_the_confirmed_writes_and_one_that_was_not_read(tmp_path,
 def test_the_time_of_a_new_connection_is_a_number_of_its_own(two, checker):
     """Only a crash after which the machine went on has one. Rounds of form 5 did not measure it."""
     def ask(lines):
-        panic, = [row for row in lines if row["step"] == "panic"]
+        panic, first = [next(row for row in lines if row["step"] == step) for step in ("panic", "open")]
         seen = panic["data"]["seen_ms"]
         lines.insert(lines.index(panic) + 1, dict(panic, step="new_connection", text="new_connection", data=dict(
-            began_ms=seen + 2000, answered_ms=seen + 2040, tries=6, boot="", word_ok=True)))
+            began_ms=seen + 2000, answered_ms=seen + 2040, tries=6, boot=first["data"]["boot"], word_ok=True)))
         for n, row in enumerate(lines, 1):
             row["line"] = n
         ask.took = seen + 2040 - panic["data"]["asked_ms"]
