@@ -1,0 +1,108 @@
+# The file that keeps a machine from a second start
+
+When a server's Linux ends and a second one brings its machines back, virtax's worker is started again too. It has to take the machines that came back as they are, and it must never start one that did not come back from its disks by itself: its memory would be lost without a word, and a copy of it may still run. For that, whoever brings the machines back writes one file for each machine. The worker reads them at its start and each time it looks at its machines (`virtax/worker/bin/src/work/raised.rs`).
+
+`VIRTAX_RAISED_MACHINES=<folder>` in the worker's environment names the folder, for example `/keep/worker`. Without it the worker does what virtax does. The folder has to be there before the worker starts, also when it is empty: while it does not read, no machine is started on this server.
+
+## The file
+
+`<folder>/<the machine's id>.json`, one JSON object, no other fields:
+
+```
+{"machine": "mch_comes_back", "mode": "keep", "from": "11111111-1111-4111-8111-111111111111", "boot": "22222222-2222-4222-8222-222222222222", "owner": null, "until": "stop", "why": null, "socket": "/run/virtax/vmm/vmm-7f3a.sock"}
+```
+
+This is `docs/raised/mch_comes_back.json`, and `docs/raised/mch_refused.json` is one of a machine that is refused. The worker's own tests read both (`the_files_shown_to_whoever_writes_them_are_read_as_they_are_meant`).
+
+| field | what |
+|---|---|
+| `machine` | the machine's id as virtax has it (`vx machine get`, field `id`), the same as in the file's name |
+| `mode` | `keep` or `strict`, see below; one with another word is not taken back |
+| `from` | the boot id of the Linux that ended, as its `/proc/sys/kernel/random/boot_id` said: 36 characters, no line end. Never empty, and never the same as `boot` |
+| `boot` | the boot id of the Linux that brings the machine back, from the same place |
+| `owner` | `null`. A number is an owner's number, which this worker does not know: it does not take that machine back |
+| `until` | what frees the machine for a start from its disks when it did not come back: `stop`, a person stops it; `reset`, a person stops it and the server has gone through its firmware |
+| `why` | why it was not brought back, in words for a person; `null` while that is not known |
+| `socket` | the socket of the monitor it is brought back in, by its whole path, or `null`. It has to lie in the folder where the worker looks for its monitors, `/run/virtax/vmm`, with a name like `vmm-<any word>.sock`; with `null` the worker ends a monitor there that has no machine yet, or uses it for another one |
+
+## Who writes it, and when
+
+1. For every machine that was kept, before the first one is restored and before anything can refuse: the file with `why` empty. Written beside its place under another ending than `.json`, synced, renamed, and the folder synced.
+2. A machine that is refused: the same file with `why`, and with `until` set to `reset` when a processor of the Linux that ended did not stop.
+3. Only the worker takes a file away. It gives the file the ending `.taking` first, reads it once more and then removes it, so a refusal that is written at that moment stays. A `.taking` file that a worker left behind counts as the machine's file again, unless there is a newer one.
+
+## What the worker does with it
+
+| what it finds | what it does |
+|---|---|
+| the machine runs, and it is the one of the file | takes it back: no start, no question to the machine, the monitor counts its starts on. The file goes |
+| the machine runs, and the cluster has it on another server by now | ends it, writes that into its log, and takes the file away. The other server speaks for the machine, so nothing is told to the cluster |
+| the monitor ended the machine because its storage server refused one of its disks, and the cluster still has it here | does not start it from its disks, also not after a restart of the worker. Its `waiting` text says why, until a person stops it. This is so with and without a file |
+| the machine runs, and something does not fit | leaves it running and does nothing for it but a stop. To whoever asks whether the machine runs here it says that it cannot tell |
+| the machine runs, and the worker before had written down that it is over for good and had not ended it yet | ends it. It stands still until a person stops it. This is so with and without a file |
+| a monitor that waits for the machine's state, or the one at `socket` that has no machine yet | leaves it alone and looks again |
+| a monitor that runs on and whose socket's file is gone | names its process; neither ends it nor starts a second one |
+| a monitor that listens at `socket` only after the worker started | finds it at its next look, 5 seconds later at most <!-- not a result: how often the worker looks --> |
+| the file was written anew while the worker looked at the machine | leaves the file and looks again |
+| no monitor, and `why` is still empty in the Linux of now | the same as in the next row, and to whoever asks whether the machine runs here it says that it cannot tell |
+| no monitor | does not start the machine: not later, not after a restart of the worker or of the control, not when it is asked to hibernate or to move it |
+
+"The one of the file" means: the mode is one of the two, `boot` is this Linux, `from` is another one, `owner` and `why` are `null`, `socket` is `null` or the one of the monitor that has it, and each memory region that the worker's own record had for the machine is in the host module under its name with the layer it had, and is no other machine's.
+
+In every row but the first two the reason is the machine's `waiting` text, together with what a person can do. The machine stays `running` for the cluster, on this server, with its disks held here. So no other server starts it.
+
+A person who stops the machine gives up what it had in its memory. When the cluster has the stop, the worker takes the file away, and a later start is an ordinary one from the disks. With `until` at `reset` the stop waits until the server was restarted through its firmware. A file that does not read counts as `reset`.
+
+## When there is no file
+
+A server that lost its power, that restarted through its firmware or whose second Linux gave up comes back with nothing in memory, so also without these files. And a machine that ran without protection has none. The worker sees such machines by itself: `/var/lib/virtax/worker/ended.json` holds the boot id of the Linux it ran in last. When that is another one now, each machine in its record `held.json` that does not run ended with that Linux (`virtax/worker/bin/src/work/again.rs`).
+
+| the machine | what the worker does |
+|---|---|
+| has no label, mode `keep` | starts it from its disks, as virtax does. Its `waiting` text says "started again from its disks: <why>, <when>" for as long as it runs in that monitor on that server |
+| has the label `recovery=strict` | does not start it. Its `waiting` text says why, until a person stops it. After that a start is an ordinary one |
+
+The label is read when the worker finds that the machine ended. Taking it away later frees nothing; adding it to a machine that was not started yet counts. A machine whose start was under way when the Linux ended counts as one that ran. While a server's Linux goes on, the label changes nothing here.
+
+Right after a crash the worker's view of the cluster may be older than what the cluster agreed: from before the machine came here, was started or got its label. So until the view has caught up, no file is taken away, no stop counts as a person's, no machine that runs is ended for what the view says, and a machine with a file or with the label stands still and says that it waits for this view. Of an ordinary machine the worker cannot know in an old view that it is one. virtax's storage server opens a disk only once the view has caught up; for a machine whose disks it kept open, and for one without a disk, the worker waits by itself (`view_follows`). Then it looks at the file and the label once more.
+
+`VIRTAX_RAISED_ENDED=<file>` names a file on the server's own drive, not in what a reset empties: `/var/lib/virtax/raised/last.json`. Whoever gives up on the machines of a Linux leaves the reason there before the reset, as `{"boot": "<the boot id of the Linux that ended>", "utc": <seconds>, "why": "<the reason>"}`. When `boot` is the Linux that the worker ran in last, it adds the first line of `why` to both texts. Without that, the texts say only that the server's Linux ended and the machine was not brought back.
+
+## How long a comeback waits, and for what
+
+`raise-next` brings the machines back in the second Linux. The table has each thing it waits for before the last machine goes on, in this order. What it gave up is in `/run/raise/steps.txt` with the reason and the time.
+
+| it waits for | at most | what happens then |
+|---|---|---|
+| each of the server's own drives, by its file system's id | 8 s; 3 s for the second drive of a RAID1 once one is there | no machine goes on, the server starts again and says which drive: virtax's programs are on it. With one drive of a RAID1 it goes on <!-- not a result: a limit in the program --> |
+| `raise-net put`, the server's network. It waits up to 10 s for a card that its driver finds late | 20 s, and 0.2 s more for each tap | it is ended with all that it started. The machines go on without a network: `raise-next` makes their taps, each with a door at which everything that the machine sends is lost. Their connections are lost, and new ones work once virtax's worker has made its network anew and set up those taps. The same when it fails or refuses <!-- not a result: a limit in the program --> |
+| the end of `raise-net put` after that | 1 s | it is left alone: the kernel is stuck in what it asked for <!-- not a result: a limit in the program --> |
+| these taps, and after a network that came back those of a machine that it left out: `raise-net put` makes no tap for one that it is not sure of | 1 s | the monitor of a machine whose tap is not there refuses it, with that reason <!-- not a result: a limit in the program --> |
+| the storage server | not at all: it is started, and nothing waits for its answer. When its pool is behind the network it starts after that | a machine goes on without it, and its requests to a disk wait |
+| a monitor, from its start until it has taken a machine back | 30 s for each machine | this machine does not go on, its monitor is ended, the others go on <!-- not a result: a limit in the program --> |
+| a machine's taps, and the word that it is over with the network | 30 s longer than `raise-net put` may take | the machine goes on as it is <!-- not a result: a limit in the program --> |
+| the monitor's answer that it has the machine's devices | 30 s | as for its start <!-- not a result: a limit in the program --> |
+| the monitor's answer that the machine runs | 30 s | as for its start <!-- not a result: a limit in the program --> |
+
+After the last machine it still waits for `raise-net end` (as long as for `put`, and then says so) and for the server's other processors, where the kernel itself gives each one up. The server's own system starts after both.
+
+One thing has no limit here: a call into the kernel that does not come back, such as a read from a drive that is there and does not answer. `raise-first` waits for this program, and that has one.
+
+## What of the server's own system does not run in the second Linux
+
+One program: cloud-init. The first program has put the network back before the server's own system starts, and cloud-init would set it up anew by asking the provider, and take the routes away on the way. `raise arm` puts `cloud-init=disabled` on the kernel line of the second Linux, and there alone. The other programs of the server start as after a restart.
+
+## How long the first program of the second Linux waits
+
+`raise-first` runs before and around `raise-next`. The table has each thing it waits for. It says on every console what it gave up.
+
+| it waits for | at most | what happens then |
+|---|---|---|
+| a console that takes no line | not at all; 0.5 s before the server's own system starts or the server starts again | the rest of what it had for that console is lost there <!-- not a result: a limit in the program --> |
+| the end of `raise-next`, which `raise-net put`, the drives and every machine are part of | 180 s, and 0.2 s more for each folder in `/keep/machines` | when a machine goes on already, the server's own system starts beside it and `raise-next` is left where it is. When none does, the server starts again <!-- not a result: a limit in the program --> |
+| the server's own drive, for the reason that it leaves there | 10 s until it is mounted, 10 s until the file is written | the server starts again without it, and the worker's texts say only that the server's Linux ended <!-- not a result: a limit in the program --> |
+| every drive, for what is still to be written | 10 s | the server starts again <!-- not a result: a limit in the program --> |
+| a kernel module that it loads, a card that it takes off the bus | no limit of ours: the kernel's | it runs before anything else, so no machine goes on before it is done |
+| the restart of the server | no limit of ours | a driver that hangs in it is ended by a watchdog of the hardware when one runs, else by a person who presses reset |
+
+What a machine loses when a comeback ends in a restart, for example because a drive hangs: what it had in its memory and had not flushed to its disk, and its connections. It is as after a power cut. An ordinary machine starts again from its disks, and its `waiting` text says so. One with `recovery=strict` waits for a person.

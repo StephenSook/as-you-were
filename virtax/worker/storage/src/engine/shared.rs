@@ -77,6 +77,8 @@ pub struct Shared {
     /// The identity of the local store, once the server has it: an engine
     /// made without one refuses nothing for its store.
     pub identity: std::sync::OnceLock<Arc<crate::identity::Identity>>,
+    /// What outlives a crash of this server's Linux, where it is kept.
+    pub keep: std::sync::OnceLock<Arc<crate::keep::Keep>>,
     /// What runs between an order's first look at the store's marks and its
     /// second, for a test that has a KnownStore come between them.
     #[cfg(feature = "testing")]
@@ -120,13 +122,14 @@ impl Shared {
             writer: Mutex::new(writer.chunks),
             pieces,
             stopped: AtomicBool::new(false),
-            threads: Mutex::new(Vec::new()),
+            threads: Mutex::new(writer.threads),
             whole: Mutex::new(std::collections::BTreeSet::new()),
             cleaning_held: AtomicBool::new(false),
             looks_held: AtomicBool::new(false),
             give_back_held: AtomicBool::new(false),
             droppable: writer.droppable,
             identity: std::sync::OnceLock::new(),
+            keep: std::sync::OnceLock::new(),
             given_back_later: Mutex::new(Vec::new()),
             kept_waits_most_ms: AtomicU64::new(KEPT_WAITS_MOST.as_millis() as u64),
             #[cfg(feature = "testing")]
@@ -182,6 +185,9 @@ impl Shared {
 
     pub fn halt(&self) {
         self.stopped.store(true, Ordering::Release);
+        if let Ok(writer) = self.writer.lock() {
+            writer.stop();
+        }
         let _held = self
             .droppable
             .0
@@ -231,6 +237,14 @@ impl Shared {
             );
         }
         left.is_empty()
+    }
+
+    /// Whether `layer` is of a disk opened after a crash that the worker has
+    /// not said is still this server's: nothing of it changes in the pool.
+    pub fn waits_for_word(&self, layer: &super::cluster::LayerName) -> bool {
+        self.keep
+            .get()
+            .is_some_and(|keep| keep.waits_for_word(layer))
     }
 
     pub fn tell(&self, told: Told) {

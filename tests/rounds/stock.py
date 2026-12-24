@@ -9,10 +9,11 @@ import select
 import subprocess
 import time
 
-from faults import catalog, schedule
+from faults import catalog, new_seeds, schedule
 from judge import judge, totals
-from run import locked_server, observed, run_trial
-from virtax import Rig, SERVER, recovery, session, startup
+from run import key_scan, locked_server, observed, run_trial
+from virtax import Rig, recovery, session, startup
+from session import ROUND, STARTUP
 from witness import clock, save
 
 IMAGES = {
@@ -137,8 +138,8 @@ def pg_numbers(db, count, name):
 def before(db, stack, path, name):
     redis = Stream(stack, db.command("redis-cli"))
     pg = Stream(stack, db.command("psql"))
-    curl = Stream(stack, ["curl", "-q", "--no-buffer", "--silent", "--max-time", "110",
-                          "--noproxy", "*", "telnet://" + ":".join(db.redis)])
+    curl = Stream(stack, ["curl", "-q", "--no-buffer", "--silent",
+                          "--max-time", str(STARTUP + ROUND), "--noproxy", "*", "telnet://" + ":".join(db.redis)])
     if curl.ask("PING 1", 2) != ["$1", "1"]:
         raise ValueError("curl start")
     if redis.ask("CLIENT SETNAME " + name) != ["OK"]:
@@ -208,7 +209,7 @@ def after(db, streams, name, readings):
         readings[client] = [] if answer == "-" else list(map(int, answer.split(",")))
 
 
-def exercise(rig, bound, db, out, trial):
+def exercise(rig, bound, db, out, trial, keys):
     name = trial["case"]
     out.mkdir()
     raw = out / "witness"
@@ -220,16 +221,16 @@ def exercise(rig, bound, db, out, trial):
             run_trial(rig, bound, trial, raw)
             after(db, streams, name, readings)
     finally:
-        scan = rig.scan(raw, offset)
+        scan, secret = rig.scan(raw, offset), key_scan(keys, out)
         status = assess(readings, N)
         witness = judge(raw)
         if scan == "INVALID" or witness == "INVALID":
             verdict = "INVALID"
-        elif scan != "checked" or not observed(raw, trial) or len(readings) != 10:
+        elif not scan == secret == "checked" or not observed(raw, trial) or status == "PASS" and len(readings) != 10:
             verdict = "INCOMPLETE"
         else:
             verdict = status
-        result = dict(case=name, verdict=verdict, witness=witness, scan=scan,
+        result = dict(case=name, verdict=verdict, witness=witness, scan=scan, key_scan=secret,
                       clients=status, readings=readings, expected=trial["expected"])
         save(out / "clients.json", result, "x")
         save(out.parent / "rounds.jsonl", result)
@@ -246,17 +247,17 @@ def main():
         p.error("run id")
     root = Path("results") / args.run
     root.mkdir(parents=True)
-    rig = Rig(args.server, os.getenv("AYW_SERVER", SERVER))
+    rig = Rig(args.server, os.getenv("AYW_SERVER"))
     try:
-        with locked_server(rig) as bound, session(args.run) as owner:
+        with locked_server(rig) as bound, session(args.run) as owner, rig.keys(bound[0]) as keys:
             with startup():
                 rig.create(owner)
                 db = Databases(rig, owner)
             save(root / "images.json", IMAGES, "x")
             ok = True
-            for trial in schedule(*catalog(), 1):
+            for trial in schedule(catalog(), new_seeds(1)):
                 if trial["case"] in ("live", "panic"):
-                    ok &= exercise(rig, bound, db, root / trial["case"], trial)
+                    ok &= exercise(rig, bound, db, root / trial["case"], trial, keys)
             return 0 if ok else 1
     finally:
         reports = root / "rounds.jsonl"

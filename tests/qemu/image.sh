@@ -3,20 +3,22 @@
 #
 #   image.sh base                      Ubuntu 24.04 with Linux 7.0 on a disk, without any key or name; prints its path
 #   image.sh packages                  loads the packages of Ubuntu for that disk (packages.txt), and makes nothing yet
-#   image.sh virtax release            virtax v0.1.18 as its makers publish it; prints the folder to install from
+#   image.sh virtax release            virtax as its makers publish it, the release of virtax.txt; prints the folder to install from
 #   image.sh virtax <folder>           the same with our own build in it; prints the folder to install from
 #   image.sh virtax ours               the same with our build as release.txt names it, which is loaded once
 #   image.sh ours                      that build alone; prints its folder, see release.sh for what is in it
 #   image.sh there                     which of the two that a server with virtax as published needs are here: base <path>, virtax
 #   image.sh module <folder>           makes virtax's package of the memory module out of virtax/worker/kernel as it lies
 #                                      here now, and puts it into <folder>; needs zig 0.17.1, rpm and dpkg-deb
+#   image.sh glibc <version>           loads Ubuntu's source of the C library that is linked into a release of ours (glibc.txt),
+#                                      which has to be of this version, and prints its folder
 #
 # What may lie in <folder>, as much of it as was changed (cargo's target/release fits as it is):
 #   virtax-control virtax-console virtax-worker virtax-vmm virtax-ingress      programs; the storage server is virtax-worker
 #   virtax-host-dkms_*_all.deb         the memory module, made by: image.sh module <folder>
 #   virtax-*.service                   units
 #   virtax-install vx                  the installer and the command line tool
-# It becomes a release of its own, with a version that is made from its bytes (0.1.18+ayw.<hash>). virtax's installer goes by
+# It becomes a release of its own, with a version that is made from its bytes (<theirs>+ayw.<hash>). virtax's installer goes by
 # the version alone: a changed program under a version that is there already would be left out without a word.
 #
 # AYW_CACHE   where all of it is kept (default: ~/.cache/as-you-were). No keys are in it. It has to be ours alone.
@@ -37,9 +39,7 @@ packages_of=20261223T000000Z # what apt takes on a server later on: Ubuntu as it
 archives=(http://archive.ubuntu.com/ubuntu/ https://launchpad.net/ubuntu/+archive/primary/+files/ "https://snapshot.ubuntu.com/ubuntu/$packages_of/")
 packages_sha=40f27b6c2b6fe5e5cecace62e49b113241267b42c803d22fd8f6783ea559ed0e
 kernel=7.0.0-56-generic
-virtax=0.1.18
 virtax_from=https://storage.googleapis.com/virtax-releases
-virtax_sums_sha=3ad2b516eaa32556e7787b1bed29a3c2bec85940b0f56f31a5312abf27cd2f87
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 cache=${AYW_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/as-you-were}
@@ -49,6 +49,8 @@ say() { printf 'image: %s\n' "$*" >&2 || true; } # ignored: whoever reads this m
 # shellcheck source=/dev/null
 . "$here/common.sh"
 cache=$(whole "$cache")
+virtax=$(of_virtax version)
+virtax_sums_sha=$(of_virtax sums)
 
 web='' making=''
 reap() { [ -z "$web" ] || kill "$web" 2> /dev/null || true; } # ignored: it may have ended by itself
@@ -99,21 +101,22 @@ fetch() { # fetch <sha256> <file> <address...>: the file is there afterwards, an
   Here are$so_far $(($(stat -c %s "$file.part" 2> /dev/null || echo 0) / 1000)) kB of this file. All of that stays: start again, and it goes on from there"
 }
 
-packages() { # all of packages.txt, in the folder of that name
-  local to=$cache/packages list sum path at from=("${archives[@]}") addresses told='' count=0
-  list=$(grep -v '^#' "$here/packages.txt")
+packages() { # packages [<list> [<what these are>]]: all files of the list, packages.txt, in the folder of that name
+  local list=${1:-packages} what=${2:-packages} to sum path at from=("${archives[@]}") addresses told='' count=0
+  to=$cache/$list
+  list=$(grep -v '^#' "$here/$list.txt")
   mkdir -p "$to"
   while read -r sum _ path; do
     if [ ! -f "$to/${path##*/}" ] && [ -z "$told" ]; then
       told=1
-      say "downloading $(wc -l <<< "$list") packages of Ubuntu, $(awk '{sum += $2} END {printf "%.0f", sum / 1e6}' <<< "$list") MB"
+      say "downloading $(wc -l <<< "$list") $what of Ubuntu, $(awk '{sum += $2} END {printf "%.0f", sum / 1e6}' <<< "$list") MB"
     fi
     addresses=()
     for at in "${from[@]}"; do
       case $at in */+files/) addresses+=("$at${path##*/}") ;; *) addresses+=("$at$path") ;; esac
     done
     came=''
-    so_far=" $count of the $(wc -l <<< "$list") packages, and"
+    so_far=" $count of the $(wc -l <<< "$list") $what, and"
     fetch "$sum" "$to/${path##*/}" "${addresses[@]}"
     # The next one begins where this one came from, and not at an address that has just hung.
     while [[ -n $came && $came != "${from[0]}"* ]]; do from=("${from[@]:1}" "${from[0]}"); done
@@ -277,7 +280,7 @@ base() {
 release() {
   local out=$cache/virtax-$virtax/releases/$virtax file sum
   mkdir -p "$out"
-  [ -f "$out/vx-linux-x86_64.tar.gz" ] || say "downloading virtax $virtax, 93 MB" # the last one
+  [ -f "$out/vx-linux-x86_64.tar.gz" ] || say "downloading virtax $virtax, $(of_virtax megabytes) MB" # the last one
   fetch "$virtax_sums_sha" "$out/SHA256SUMS" "$virtax_from/releases/$virtax/SHA256SUMS"
   for file in manifest.json virtax-server-linux-x86_64.tar.gz virtax-guest-x86_64.tar.gz \
     "virtax-host-dkms_${virtax}_all.deb" virtax-install-linux-x86_64 vx-linux-x86_64.tar.gz; do
@@ -312,7 +315,7 @@ own() { # own <folder>: a release of our own, the makers' one with our programs 
   work=$(mktemp -d "$cache/making.XXXXXX")
   (cd "$from" && sha256sum -- "${files[@]}") > "$work/ours.txt"
   # Also how it is put together, which is this file: or a release of an earlier way of doing it would be taken.
-  id=$({ cat "$work/ours.txt" "$here/../../virtax/release/install-vx.sh"; declare -f own manifest; } | sha256sum | cut -c1-12)
+  id=$({ echo "$virtax_sums_sha"; cat "$work/ours.txt" "$here/../../virtax/release/install-vx.sh"; declare -f own manifest; } | sha256sum | cut -c1-12)
   to=$cache/virtax-ours-$id
   # virtax-install goes by the version alone: with the makers' number it says "already up to date" and leaves theirs there.
   version=$virtax+ayw.$id
@@ -397,6 +400,13 @@ ours() { # our build, as release.sh made it
   echo "$to"
 }
 
+glibc() { # glibc <version>
+  grep -q "/glibc_${1//+/\\+}\.dsc\$" "$here/glibc.txt" ||
+    die "the C library here is glibc $1, and glibc.txt has the source of $(sed -n 's/.*\/glibc_\(.*\)\.dsc$/\1/p' "$here/glibc.txt"): a release needs that of its own"
+  packages glibc files
+  echo "$cache/glibc"
+}
+
 module() { # module <folder>
   local to repo source version
   mkdir -p "$1"
@@ -448,6 +458,7 @@ case "${1:-}:$#" in
   virtax:2) virtax "$2" ;;
   module:2) module "$2" ;;
   ours:1) ours ;;
+  glibc:2) glibc "$2" ;;
   *)
     sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/image.sh" >&2
     exit 2

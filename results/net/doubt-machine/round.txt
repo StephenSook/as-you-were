@@ -1,0 +1,1 @@
+server 192.168.93.12, machines mch_c9ed38920ff9a1ca6107 mch_3a540b478a32e2cb1046, port 32575 is in the list, and PLANTED: port 30704 is not, and neither is its machine

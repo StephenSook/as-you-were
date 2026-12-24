@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
-"""./try [<how>]               a server with virtax as its makers publish it panics for real; an outside caller watches a
-                             machine on it. This is the control: with plain virtax the machine starts from zero
+"""./try [<how>]               a server with virtax panics for real, and an outside caller watches a machine on it. First with
+                             virtax as its makers publish it, where the machine starts from zero. Then with our build, where
+                             it has to go on. At the end both stand side by side
+./try plain [<how>]          only the first half, the control
+./try ours [<how>]           only the second half
 ./try doctor                 only says what this computer lacks, all at once, with one line that repairs it
 ./try check [<folder>...]    counts again what the raw files of a round show; without a folder, all rounds with plain virtax
                              that are recorded in results/. It needs only Python, also on a Mac or on Windows
@@ -9,10 +12,12 @@
 How:
 --yes   runs the line that repairs this computer without asking first
 --step  waits for Enter before each part and says what comes, for whoever shows it to others
---mem   memory of the server in MiB (4096)
+--mem   memory of the server with plain virtax in MiB (4096). The one with our build takes 8448
+--build <folder>  our build from this folder, unpacked, and not the one that is published
 
-It needs an x86-64 Linux computer with KVM. Exit code: 0 as it has to be, 1 not, 2 it could not be tried, or something of the
-server is still there, 3 the round is invalid. The scripts under it take more options: tests/qemu/server.sh, tests/rounds/plain.sh.
+It needs an x86-64 Linux computer with KVM. Not every processor will do for the second half, and it says so before anything is
+loaded. Exit code: 0 as it has to be, 1 not, 2 it could not be tried, or something of the server is still there, 3 the round is
+invalid. The scripts under it take more options: tests/qemu/server.sh, tests/rounds/plain.sh.
 """
 import collections
 import contextlib
@@ -60,6 +65,9 @@ ROUND = HERE.parent / "rounds" / "plain.sh"
 ARMS = HERE.parent / "rounds" / "arms.py"
 SERVER = HERE / "server.sh"
 MEMORY = 4096
+OURS_MEMORY = 8448  # as tests/rounds/next.sh gives it
+BUILD = HERE / "release.txt"  # which build of ours is published, and where
+VIRTAX = re.search(r"(?m)^version (\S+)$", (HERE / "virtax.txt").read_text())[1]
 MAKING = 4096  # what image.sh gives to the virtual computer that makes the disk
 
 
@@ -87,7 +95,7 @@ STEPS = [
     ("disk", "making the server's disk, with Linux 7.0", r"image: making the disk",
      ["Ubuntu's own tools put it onto the disk now, and nothing is loaded for it any more",
       "this is done once"]),
-    ("virtax", "loading virtax v0.1.18 from its makers", r"image: downloading virtax",
+    ("virtax", f"loading virtax v{VIRTAX} from its makers", r"image: downloading virtax",
      ["unchanged, and each file is checked against the hash that we wrote down"]),
     ("install", "installing virtax on the server", r"server \d+: installing",
      ["virtax's own installer does it, as on any real server",
@@ -105,6 +113,31 @@ STEPS = [
      ["a new caller got an answer. What does the first one hear? If it is nothing, this takes two minutes"]),
     ("end", "reading the server's side of it", r"round: the old connection",
      ["its console, its boot id, and whether anything else went wrong"]),
+]
+LOADED = ("ubuntu", "packages", "disk", "virtax")
+# The same for our build. Only what is another thing there has other words.
+SAME = {step[0]: step for step in STEPS}
+OURS = [
+    SAME["look"],
+    ("build", "loading our build of virtax", r"image: downloading as-you-were",
+     ["its hash stands in this repository, and so does its source"]),
+    *(SAME[key] for key in ("ubuntu", "packages", "disk", "virtax")),
+    ("install", "installing our build on a server of its own", r"server \d+: installing",
+     ["the same installer of virtax does it, and all but our parts is virtax's own release"]),
+    SAME["start"],
+    ("keep", "setting memory aside on it, for machines and for a second Linux", r"server \d+: it is up",
+     ["the machines' memory gets a place that the next Linux leaves alone"]),
+    ("again", "starting it again, so that this counts", r"Restart this server now", []),
+    # An older build, given with --build, is helped with this, and then that is where the step begins.
+    ("second", "putting the second Linux into its place", r"\S+ the server gets its second Linux ready by itself|\S+/net: \d+ bytes",
+     ["the server does it by itself at every start. It lies ready in memory and does nothing until the first one crashes"]),
+    ("machine", "starting a virtax machine on it", r"\S+ server \d+ is ready and keeps ", SAME["machine"][3]),
+    SAME["talk"],
+    ("crash", "the server's Linux has crashed, the second one takes over", r"round: planted crash",
+     ["it finds the machine in memory, and gives it its processors, its network and its disk again"]),
+    ("old", "the first caller goes on asking", r"round: a new connection",
+     ["we ask the server which Linux it runs now, and whether the old connection goes on through it"]),
+    SAME["end"],
 ]
 # How long each took on a boxd machine, written there by this program. It is what is said until this
 # computer has times of its own.
@@ -167,11 +200,11 @@ def alias(interface):
 
 
 class Server:
-    """The one that ./try makes: number 1 in a network that nobody else on this computer has."""
+    """One that ./try makes, in a network that nobody else on this computer has: number 1 with plain virtax, 2 with our build."""
 
-    def __init__(self, network):
-        self.network = str(network)
-        self.name = f"{BRIDGE}{network}-1"
+    def __init__(self, network, number=1):
+        self.network, self.number = str(network), str(number)
+        self.name = f"{BRIDGE}{network}-{number}"
         self.folder = STATE / self.name
         # It was made by ./try, and not by hand with server.sh. The word lies in the folder, so it goes for no later one.
         self.sign = self.folder / "made-by-try"
@@ -182,14 +215,14 @@ class Server:
     @staticmethod
     def made():
         """Those that ./try has made and that are here still."""
-        found = STATE.glob(f"{BRIDGE}[0-9]*-1/made-by-try") if STATE.is_dir() else []
-        made = [Server(x.parent.name[len(BRIDGE):-len("-1")]) for x in sorted(found)]
+        found = STATE.glob(f"{BRIDGE}[0-9]*-[12]/made-by-try") if STATE.is_dir() else []
+        made = [Server(*x.parent.name[len(BRIDGE):].split("-")) for x in sorted(found)]
         return [x for x in made if x.network == os.environ.get("AYW_NET", x.network)]
 
     @staticmethod
     def pick():
-        """The one of last time, or the next whose addresses are free."""
-        made = Server.made()
+        """Number 1 in the network of last time, or in the next whose addresses are free."""
+        made = [Server(network) for network in dict.fromkeys(x.network for x in Server.made())]
         if "AYW_NET" in os.environ or not shutil.which("ip"):
             return made[0] if made else Server(os.environ.get("AYW_NET", 88))
         other = "Start it with others: AYW_RANGE=192.168 ./try" if RANGE == "198.18" else "Name a free number: AYW_NET=<n> ./try"
@@ -198,9 +231,10 @@ class Server:
         ways, who = free.ways(), "other servers have them all"
         for server in [*made, *map(Server, (*range(88, 256), *range(88)))]:
             bridge = f"{BRIDGE}{server.network}"
-            if alias(bridge) not in (None, MARK) or alias(server.name) not in (None, f"{MARK} {server.folder}"):
+            both = server, Server(server.network, 2)
+            if alias(bridge) not in (None, MARK) or any(alias(x.name) not in (None, f"{MARK} {x.folder}") for x in both):
                 continue
-            if server.folder.exists() and not server.sign.exists():
+            if any(x.folder.exists() and not x.sign.exists() for x in both):
                 continue  # somebody's own, made with server.sh
             who = free.taken(f"{RANGE}.{server.network}.0/24", ways, bridge if alias(bridge) else "")
             if not who:
@@ -246,7 +280,7 @@ class Server:
 
     def there(self):
         """Which parts of it are made already: base, virtax, installed. And why that could not be seen, if so."""
-        said = subprocess.run(["bash", str(SERVER), "there", "1"], env=self.environment, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        said = subprocess.run(["bash", str(SERVER), "there", self.number], env=self.environment, stdin=subprocess.DEVNULL, capture_output=True, text=True)
         # Each script on the way says that it stopped. The reason is what the first program said, or else the first of these.
         words = said.stderr.split("\n") if said.stderr.strip() else [f"the look ended with {said.returncode} and without a word"]
         why = " ".join([x for x in words if x and not x.startswith("STOPPED at ")] or words[:1])[-300:]
@@ -275,7 +309,7 @@ class Server:
         if left:
             print(f"\nNot all of the server is down. Still there: {', '.join(left)}. ./try forget takes it away.")
         else:
-            print("\nThe server is down.", end=" ")
+            print("\nThe server is down.")
         return not left
 
 
@@ -290,6 +324,9 @@ class Times:
 
     def of(self, key):
         return self.here.get(key, self.there.get(key, 0))
+
+    def known(self, key):
+        return key in self.here or key in self.there
 
     def said(self, key):
         if key in self.here:
@@ -377,7 +414,9 @@ class Growing:
         if self.step == "packages":
             names = [x.split("/")[-1] for x in (HERE / "packages.txt").read_text().splitlines() if x[:1] != "#"]
             return [CACHE / "packages" / f"{x}{end}" for x in names for end in ("", ".part")]
-        return CACHE.glob("making.*/disk.qcow2" if self.step == "disk" else "virtax-0.1.18/releases/0.1.18/*")
+        if self.step == "build":
+            return CACHE.glob("as-you-were-*")
+        return CACHE.glob("making.*/disk.qcow2" if self.step == "disk" else f"virtax-{VIRTAX}/releases/{VIRTAX}/*")
 
     def said(self):
         now, here = time.monotonic(), size(self.files())
@@ -405,6 +444,35 @@ class Growing:
 
 
 CLEANING = 90  # seconds: longer than server.sh waits for a server that does not want to go down
+
+
+def running(group):
+    """What of a process group still runs. One that has ended and that nothing has asked about yet does not."""
+    found = []
+    for stat in pathlib.Path("/proc").glob("[0-9]*/stat"):
+        try:
+            state, _, its = stat.read_text().rpartition(")")[2].split()[:3]
+        except (OSError, ValueError):
+            continue  # it has ended meanwhile
+        if int(its) == group and state not in "ZX":
+            found.append(int(stat.parent.name))
+    return found
+
+
+def clear(group):
+    """Ends what a script has left in the background: it holds the server, too, and the next step would find it in use. The
+    server itself is not in the group, it has a session of its own."""
+    for what in (signal.SIGTERM, signal.SIGKILL):
+        until = time.monotonic() + 5
+        while left := running(group):
+            if time.monotonic() > until:
+                break
+            for process in left:
+                try:
+                    os.kill(process, what)
+                except (ProcessLookupError, PermissionError):
+                    pass  # it has ended meanwhile, or it is root's and has to end by itself
+            time.sleep(0.1)
 
 
 def follow(command, log, screen, react, detail, **more):
@@ -453,6 +521,7 @@ def follow(command, log, screen, react, detail, **more):
                 # It has ended when its process has, and all that it said was read. Something that it left behind may keep the
                 # pipe open for ever, and it may close the pipe and run on: neither is waited for without an end.
                 if run.poll() is not None and silent and time.monotonic() > silent:
+                    clear(run.pid)
                     return run.returncode, stopped
                 try:
                     line = said.get(timeout=0.12)
@@ -513,16 +582,18 @@ def report(folder, said, disk):
     def lines(path):
         return path.read_text(encoding="utf-8").splitlines() if path.exists() else ["(not here)"]
 
-    meta, theirs = json.loads((folder / "meta.json").read_text()), CACHE / "virtax-0.1.18/releases/0.1.18"
+    meta, theirs = json.loads((folder / "meta.json").read_text()), CACHE / f"virtax-{VIRTAX}/releases/{VIRTAX}"
     commit = subprocess.run(["bash", str(HERE.parent / "rounds/which-tree.sh"), "--commit"], capture_output=True, text=True).stdout.strip()
+    ours = meta.get("ours")
     chain = subprocess.run(["qemu-img", "info", "--backing-chain", "--output=json", str(disk)],
                            capture_output=True, text=True).stdout
     base = next((pathlib.Path(x["filename"]) for x in json.loads(chain or "[]") if "/base-" in x["filename"]), CACHE / "base-unknown")
+    build = [f"{ours['manifest_sha256']}  manifest.json of our build, commit {ours['commit']}: it names every file with its hash"] if ours else []
     disks = [f"{lines(base.with_name(base.name + '.sha256'))[0]}  {base.name}: Ubuntu 24.04 with Linux 7.0"]
     parts = [
         ("What ran", [f"at             {meta['utc']}", f"as-you-were    commit {commit or 'unknown'}, tree {meta['tree']}",
                       f"virtax         {meta['virtax']}", f"server         Linux {meta['kernel']}, processor {meta['processor']}"]),
-        ("What it was made from (SHA-256)", [*disks, *(x for x in lines(theirs / "SHA256SUMS") if (theirs / x.split()[-1]).exists())]),
+        ("What it was made from (SHA-256)", [*disks, *build, *(x for x in lines(theirs / "SHA256SUMS") if (theirs / x.split()[-1]).exists())]),
         ("What came out", said),
         ("What was counted (SHA-256)", lines(folder / "SHA256SUMS")),
         ("How to count it again, on any computer with Python", [f"./try check {folder}"]),
@@ -549,25 +620,40 @@ def repaired(report=None):
     return packages, member
 
 
-def look(memory, server):
+def look(memory, servers):
     # Estimates, rounded up from the size of the files after a run: the most that is there at once was not measured.
-    there, broken = server.there()
-    disk = [(0 if "base" in there else 5e9) + (0 if "virtax" in there else 1e9), 1e9 if "installed" in there else 2e9]
-    memory = max(memory, 0 if "base" in there else MAKING)
+    # The servers run one after the other, so the memory of the larger one is enough. Their disks are there at the same time.
+    there, broken = servers[0].there()
+    disk = [(0 if "base" in there else 5e9) + (0 if "virtax" in there else 1e9), 0]
+    for server in servers:
+        disk[0] += 5e8 if server.number == "2" else 0
+        disk[1] += 1e9 if server.number == "1" and "installed" in there else 2e9
+    memory = max(memory if servers[0].number == "1" else 0, OURS_MEMORY if servers[-1].number == "2" else 0, 0 if "base" in there else MAKING)
     report = doctor.look([CACHE, STATE], disk, (memory + 512) * 2**20)
     if broken and not report.missing:  # else it may be for want of what is named already
         report.lacks(f"what is here from the last time could not be looked at: {broken}", by_hand=True)
+    if len(servers) == 2:
+        report.missing = [f"{x}. The first half alone, ./try plain, needs {doctor.size((MEMORY + 512) * 2**20)}" if "of memory are needed" in x else x
+                          for x in report.missing]
     return report
 
 
-def prepare(yes, memory):
-    """The computer is fit when this returns, and the server that comes back is ours until the end. All questions are asked
+def take(numbers, server=None):
+    """The servers with these numbers, in one network and ours until the end."""
+    server = server or Server.pick()
+    servers = [Server(server.network, number) for number in numbers]
+    for server in servers:
+        server.take()
+    return servers
+
+
+def prepare(yes, memory, numbers):
+    """The computer is fit when this returns, and the servers that come back are ours until the end. All questions are asked
     here, before anything is made."""
     asks = sys.stdin.isatty()
     own_folder(STATE)
-    server = Server.pick()
-    server.take()
-    report = look(memory, server)
+    servers = take(numbers)
+    report = look(memory, servers)
     doctor.show(report)
     commands = report.repair()
     if report.missing:
@@ -605,10 +691,9 @@ def prepare(yes, memory):
                 stop(stopped or f"{shlex.join(command)} ended with {code}, see {log}")
         times.keep("repair", screen.end())
         again = Server.pick()  # the program ip, which knows whose addresses are free, may have been missing before
-        if again.network != server.network:
-            server = again
-            server.take()
-        report = look(memory, server)
+        if again.network != servers[0].network:
+            servers = take(numbers, again)
+        report = look(memory, servers)
         if report.missing:
             doctor.show(report)
             stop("the line ran, and this is still missing")
@@ -620,7 +705,7 @@ def prepare(yes, memory):
         words = [sys.executable, "-I", str(HERE / "try.py"), *sys.argv[1:]]
         sys.stdout.flush()
         os.execvp("sg", ["sg", doctor.GROUP, "-c", shlex.join(words)])
-    return server
+    return servers
 
 
 def awake():
@@ -629,24 +714,32 @@ def awake():
         time.sleep(60)
 
 
-def control(memory, server, step=False):
+def half(memory, server, step=False, build=None):
+    """One round: the control on server 1, or the same with our build on server 2. Gives back its exit code and its folder."""
     times, screen = Times(STATE / "times.json"), Screen()
-    steps = Steps(step, screen)
-    out = STATE / f"try-{datetime.datetime.now(datetime.timezone.utc):%Y%m%dT%H%M%SZ}"
+    steps, plan = Steps(step, screen), OURS if build else STEPS
+    out = STATE / f"{'ours' if build else 'try'}-{datetime.datetime.now(datetime.timezone.utc):%Y%m%dT%H%M%SZ}"
     log = out.with_suffix(".log")
     there, _ = server.there()
-    here = {"ubuntu": "base" in there, "packages": "base" in there, "disk": "base" in there, "virtax": "virtax" in there, "install": "installed" in there}
-    about = max(1, round(sum(times.of(step[0]) for step in STEPS if not here.get(step[0])) / 60))
-    print(f"\nA server with virtax v0.1.18 as its makers publish it is going to crash. This takes about {about} min."
-          f"{'' if here['disk'] else ' Most of that, and 1 GB to load, is to make the server: the next time it is there already.'}\n")
+    here = {"ubuntu": "base" in there, "packages": "base" in there, "disk": "base" in there, "virtax": "virtax" in there,
+            "install": "installed" in there and not build, "build": build != "release"}
+
+    def key(i):
+        # What is loaded is the same for both. The rest is not.
+        return plan[i][0] if not build or plan[i][0] in LOADED else f"ours-{plan[i][0]}"
+
+    to_do = [key(i) for i, part in enumerate(plan) if not here.get(part[0])]
+    print(f"\nA server with {'our build of ' if build else ''}virtax v{VIRTAX}{'' if build else ' as its makers publish it'} is going to crash. "
+          + (f"This takes about {max(1, round(sum(map(times.of, to_do)) / 60))} min." if all(map(times.known, to_do)) else "This takes some minutes.")
+          + ("" if here["disk"] else " Most of that, and 1 GB to load, is to make the server: the next time it is there already.") + "\n")
     at, result, growing = 0, [], None
 
     def begin():
-        screen.begin(STEPS[at][1], times.said(STEPS[at][0]), STEPS[at][3], times.of(STEPS[at][0]))
+        screen.begin(plan[at][1], times.said(key(at)), plan[at][3], times.of(key(at)))
 
     def keep(seconds):
         if not step:  # how long somebody talked meanwhile says nothing about the next time
-            times.keep(STEPS[at][0], seconds)
+            times.keep(key(at), seconds)
 
     def react(line):
         nonlocal at, growing
@@ -656,28 +749,29 @@ def control(memory, server, step=False):
         if lost:
             screen.say(f"               {lost[1]}")
             return
-        for i in range(at + 1, len(STEPS)):
-            if re.match(STEPS[i][2], line):
+        for i in range(at + 1, len(plan)):
+            if re.match(plan[i][2], line):
                 keep(screen.end())
-                if STEPS[i][0] == "crash":
+                if plan[i][0] == "crash":
                     screen.say(f"               {line.removeprefix('round: ')}")
                 at = i
-                growing = Growing(STEPS[i][0], line, screen) if STEPS[i][0] in ("ubuntu", "packages", "disk", "virtax") else None
+                growing = Growing(plan[i][0], line, screen) if plan[i][0] in ("build", *LOADED) else None
                 begin()
                 return
-        if result or re.match("CONTROL|INCOMPLETE|INVALID", line):
+        if result or re.match("CONTROL|CARRIED ON|LOST|INCOMPLETE|INVALID", line):
             result.append(line)
 
     def detail():
         steps.go_on()
         if growing:
             return growing.said()
-        return caller(out) if STEPS[at][0] in ("talk", "crash", "old") else ""
+        return caller(out) if plan[at][0] in ("talk", "crash", "old") else ""
 
     begin()
     server.make()
-    server.environment["AYW_MEM"] = str(memory)
-    held = steps.give(server.held("bash", ROUND, "run", "1", out))
+    if not build:
+        server.environment["AYW_MEM"] = str(memory)
+    held = steps.give(server.held("bash", ROUND, "run", server.number, out, *(["--ours", build] if build else [])))
     code, stopped = follow(held.pop("args"), log, screen, react, detail, **held)
     if stopped:
         screen.end("off")
@@ -685,25 +779,42 @@ def control(memory, server, step=False):
             print(f"\n{stopped}")
         server.say_where_it_is()
         print("What was loaded and made so far stays, the next start goes on from there.")
-        return 2
+        return 2, None
     if not result or "broke off" in result[0]:
         screen.end("off")
         print(f"\nIt broke off. The last lines of {log}:\n")
         print("".join(f"  {x}\n" for x in log.read_text(errors="replace").splitlines()[-12:]), end="")
         server.say_where_it_is()
         print()
-        return 3 if code == 3 else 2  # 1 would say that the round is whole, and that nothing was lost in it
+        return 3 if code == 3 else 2, None  # 1 would say that the round is whole, and that nothing was lost in it
     keep(screen.end())
-    if code in (0, 1):
-        both = subprocess.run([sys.executable, "-I", str(ARMS), "show", str(out)], capture_output=True, text=True)
-        result += ["", *(both.stdout or both.stderr).splitlines()]
     print("\n" + "\n".join(result))
-    report(out, result, server.folder / "disk.qcow2")
-    print(f"\nWhat ran, and what came out:  {out}/report.txt\nCount it again:               ./try check {out}")
+    if "broke_off" not in json.loads((out / "meta.json").read_text()):
+        report(out, result, server.folder / "disk.qcow2")
+        print(f"\nWhat ran, and what came out:  {out}/report.txt")
+    print(f"Count it again:               ./try check {out}")
     if not server.say_where_it_is():
-        return code or 2
-    print(f"Its disk is in {STATE}, what it was made from in {CACHE}.\n./try forget takes the server and its disk away.")
-    return code
+        code = code or 2
+    return code, out
+
+
+def rounds(memory, servers, step=False, build=None):
+    """Both halves, or one of them, and what came out side by side. The second one says nothing without the first."""
+    worst, outs, took = 0, [], []
+    for server in servers:
+        began = time.monotonic()
+        code, out = half(memory, server, step, build if server.number == "2" else None)
+        worst = max(worst, code)
+        if out and code in (0, 1):
+            outs.append(out)
+            took.append(f"{minutes(time.monotonic() - began)} with {'our build' if server.number == '2' else 'virtax alone'}")
+        if code:
+            break
+    if outs:
+        both = subprocess.run([sys.executable, "-I", str(ARMS), "show", *map(str, outs)], capture_output=True, text=True)
+        print(f"\n{(both.stdout or both.stderr).strip()}\n\nMinutes that it took: {', '.join(took)}.")
+    print(f"The servers' disks are in {STATE}, what they were made from in {CACHE}.\n./try forget takes the servers and their disks away.")
+    return worst
 
 
 def forget():
@@ -717,7 +828,7 @@ def forget():
         server.take()
     worst = 0
     for server in servers:
-        code = server.run("forget", "1").returncode
+        code = server.run("forget", server.number).returncode
         left = server.left() + ([f"its folder {server.folder}"] if server.folder.exists() else [])
         if code or left:
             worst = 2
@@ -731,13 +842,18 @@ def forget():
 
 
 def main(words):
-    yes, step, memory = False, False, MEMORY
+    yes, step, memory, build = False, False, MEMORY, "release" if BUILD.exists() else None
     if words == ["doctor"]:
-        report = look(memory, Server.pick())
+        why = build and doctor.not_kept()
+        report = look(memory, [Server(Server.pick().network, number) for number in ((1, 2) if build and not why else (1,))])
+        if why:
+            report.later.append(f"the second half of ./try, with our build: {why}")
         doctor.show(report)
         return 2 if report.missing else 0
     if words == ["forget"]:
         return forget()
+    wanted = words[0] if words and words[0] in ("plain", "ours") else None
+    words = words[1:] if wanted else words
     while words:
         if words[0] == "--yes":
             yes, words = True, words[1:]
@@ -745,15 +861,29 @@ def main(words):
             step, words = True, words[1:]
         elif words[0] == "--mem" and len(words) > 1 and re.fullmatch("[1-9][0-9]*", words[1]):
             memory, words = int(words[1]), words[2:]
+        elif words[0] == "--build" and len(words) > 1 and (pathlib.Path(words[1]) / "manifest.json").is_file():
+            build, words = str(pathlib.Path(words[1]).absolute()), words[2:]
         else:
             print(__doc__, file=sys.stderr)
             return 2
     if step and not (sys.stdin.isatty() and sys.stdout.isatty()):
         stop("--step waits for Enter: start it in a terminal")
-    server = prepare(yes, memory)
+    if wanted == "ours" and not build:
+        stop("our build is not published yet. One that you have made is taken with --build <folder>, see tests/qemu/release.sh")
+    # The half without our build runs wherever it can.
+    why = build and wanted != "plain" and doctor.not_kept()
+    if wanted == "ours" and why:
+        stop(f"./try ours does not run here: {why}. ./try plain does")
+    if why:
+        print(f"Only the first half runs here, with virtax alone. For the one with our build: {why}.\n")
+    numbers = {"plain": (1,), "ours": (2,)}.get(wanted, (1, 2) if build and not why else (1,))
+    servers = prepare(yes, memory, numbers)
     if os.getuid():
         threading.Thread(target=awake, daemon=True).start()
-    return control(memory, server, step)
+    code = rounds(memory, servers, step, build)
+    if not wanted and len(numbers) == 1:
+        print(f"This was the control alone: {why or 'our build, on which a machine goes on, is not published yet'}.")
+    return code
 
 
 if __name__ == "__main__":

@@ -9,12 +9,16 @@ use vhost::{VhostBackend, VhostUserMemoryRegionInfo, VringConfigData};
 use virtio_queue::{Queue, QueueT};
 use vm_memory::{Bytes, GuestMemoryBackend, GuestMemoryMmap, GuestMemoryRegion};
 
+use super::held::{self, Held};
 use super::ring::{self, Stop};
 use super::tap::{self, Queues};
 use super::{
     Activation, Active, Backend, Ending, Position, Positions, RING_EVENT_IDX, RING_INDIRECT_DESC,
     VERSION_1,
 };
+use crate::hold::{Gate, Kept, Stood, ToTap};
+use crate::keep::sent::Sent;
+use crate::proto::saved;
 
 const QUEUE_SIZE: u16 = 256;
 const CSUM: u64 = 1 << 0;
@@ -48,6 +52,8 @@ struct Control {
 struct Pair {
     first: usize,
     vhost: Device,
+    /// The transmit queue, when the monitor serves it itself: a strict machine's.
+    held: Option<Held>,
 }
 
 type Device = Vhost<Arc<GuestMemoryMmap>>;
@@ -60,6 +66,11 @@ pub struct Net {
     pairs: Vec<Pair>,
     idle: Vec<Device>,
     control: Option<Control>,
+    /// The gate of a strict machine, and this net's name there. With it no
+    /// transmit queue goes to vhost: see `crate::hold`.
+    gate: Option<(String, Arc<Gate>)>,
+    /// Where a kept machine's transmit queues write down how far they sent.
+    sent: Option<Sent>,
 }
 
 impl Net {
@@ -72,10 +83,33 @@ impl Net {
             pairs: Vec::new(),
             idle: Vec::new(),
             control: None,
+            gate: None,
+            sent: None,
         })
     }
 
-    fn pairs(&self) -> u16 {
+    /// The net of a strict machine: what it sends waits in its own transmit
+    /// rings until `gate` lets it leave. The gate knows each of the net's
+    /// transmit queues from here on, so that every state says how each stood.
+    ///
+    /// `sent` is where a machine that is kept writes down how far each queue
+    /// has sent, before each frame leaves (`crate::keep::sent`).
+    pub fn held(
+        mut self,
+        name: &str,
+        gate: Arc<Gate>,
+        sent: Option<Sent>,
+    ) -> std::io::Result<Self> {
+        for pair in 0..self.pairs() {
+            gate.lane(name, pair)?;
+        }
+        self.gate = Some((name.to_owned(), gate));
+        self.sent = sent;
+        Ok(self)
+    }
+
+    /// How many transmit queues the net has: one for each pair of rings.
+    pub fn pairs(&self) -> u16 {
         u16::try_from(self.taps.0.len()).unwrap_or(1)
     }
 
@@ -84,7 +118,7 @@ impl Net {
         memory: &Arc<GuestMemoryMmap>,
         features: u64,
         pair: usize,
-        rings: [Active; 2],
+        rings: &[Active; 2],
     ) -> anyhow::Result<Device> {
         let vhost = match self.idle.pop() {
             Some(vhost) => vhost,
@@ -107,6 +141,9 @@ impl Net {
             .collect();
         vhost.set_mem_table(&regions)?;
         for (index, active) in rings.iter().enumerate() {
+            if index == 1 && self.gate.is_some() {
+                continue;
+            }
             let queue = &active.queue;
             vhost.set_vring_num(index, queue.size())?;
             vhost.set_vring_addr(
@@ -217,9 +254,23 @@ impl Backend for Net {
             let (Some(Some(receive)), Some(Some(transmit))) = (queues.next(), queues.next()) else {
                 continue;
             };
+            let rings = [receive, transmit];
+            let vhost = self.start_pair(&memory, features, pair, &rings)?;
+            let [_, transmit] = rings;
+            let held = match &self.gate {
+                Some((name, gate)) => Some(held::start(
+                    memory.clone(),
+                    transmit,
+                    gate.lane(name, u16::try_from(pair)?)?,
+                    Arc::new(ToTap(self.taps.0[pair].try_clone()?)),
+                    self.sent.clone(),
+                )?),
+                None => None,
+            };
             started.push(Pair {
                 first: pair * 2,
-                vhost: self.start_pair(&memory, features, pair, [receive, transmit])?,
+                vhost,
+                held,
             });
         }
         self.pairs = started;
@@ -240,8 +291,12 @@ impl Backend for Net {
 
     fn quiesce(&mut self) -> anyhow::Result<Positions> {
         let mut positions = vec![None; usize::from(self.queues())];
-        for pair in std::mem::take(&mut self.pairs) {
+        for mut pair in std::mem::take(&mut self.pairs) {
+            let held = pair.held.take();
             let stopped = (0..2).try_for_each(|index| -> anyhow::Result<()> {
+                if index == 1 && held.is_some() {
+                    return Ok(());
+                }
                 pair.vhost.set_backend(index, None)?;
                 let next = u16::try_from(pair.vhost.get_vring_base(index)?)?;
                 if let Some(position) = positions.get_mut(pair.first + index) {
@@ -251,6 +306,16 @@ impl Backend for Net {
             });
             self.idle.push(pair.vhost);
             stopped?;
+            if let Some(held) = held {
+                held.stop.set();
+                let queue = held
+                    .thread
+                    .join()
+                    .map_err(|_| anyhow::anyhow!("the net's held transmit thread panicked"))?;
+                if let Some(position) = positions.get_mut(pair.first + 1) {
+                    *position = Some(Position::of(&queue));
+                }
+            }
         }
         if let Some(control) = self.control.take() {
             control.stop.set();
@@ -265,14 +330,71 @@ impl Backend for Net {
         Ok(positions)
     }
 
+    fn save_more(&self, device: &mut saved::Device) {
+        if let Some((name, gate)) = &self.gate {
+            let kept = gate.kept(name);
+            device.held = Some(saved::Held {
+                owner: kept.owner,
+                before: kept.before,
+                queues: kept
+                    .queues
+                    .iter()
+                    .map(|queue| saved::HeldQueue {
+                        queue: u32::from(queue.queue),
+                        next: queue.next,
+                        skip: queue.skip,
+                        began: queue.began,
+                        end: queue.end,
+                    })
+                    .collect(),
+            });
+        }
+    }
+
+    fn restore_more(&mut self, device: &saved::Device) -> anyhow::Result<()> {
+        match (&self.gate, &device.held) {
+            (None, None) => Ok(()),
+            (None, Some(_)) => anyhow::bail!(
+                "its state is a strict machine's and this monitor has no gate for it: what waits in its transmit ring would leave unheld"
+            ),
+            (Some(_), None) => anyhow::bail!(
+                "its state says nothing of a gate and the machine is strict: under which owner the frames that wait were made is not known"
+            ),
+            (Some((name, gate)), Some(held)) => {
+                let kept = Kept {
+                    owner: held.owner,
+                    before: held.before,
+                    queues: held
+                        .queues
+                        .iter()
+                        .map(|queue| {
+                            Ok(Stood {
+                                queue: u16::try_from(queue.queue)?,
+                                next: queue.next,
+                                skip: queue.skip,
+                                began: queue.began,
+                                end: queue.end,
+                            })
+                        })
+                        .collect::<anyhow::Result<_>>()?,
+                };
+                Ok(gate.go_on_from(name, self.pairs(), kept)?)
+            }
+        }
+    }
+
     fn reset(&mut self) -> Ending {
+        let mut ending = Ending::default();
         for pair in std::mem::take(&mut self.pairs) {
             for index in 0..2 {
                 let _ = pair.vhost.set_backend(index, None);
             }
             self.idle.push(pair.vhost);
+            if let Some(held) = pair.held {
+                held.stop.set();
+                ending.join(held.thread);
+            }
         }
-        let mut ending = Ending::default();
         if let Some(control) = self.control.take() {
             control.stop.set();
             ending.join(control.thread);

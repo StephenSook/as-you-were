@@ -1,0 +1,126 @@
+# Three servers crash at once
+
+Three servers run one virtax cluster, with eight machines on two of them. A caller outside talks to each machine over TCP. Then all three servers crash with one order. This page says what became of the machines, who decides about it, and how to do it again.
+
+With our build all machines went on, in each of three runs. With virtax alone none did, in nine. The servers are virtual ones on one computer, and the crash is a panic of their Linux, not a loss of power.
+
+## What runs where
+
+| Server | What virtax runs on it | Memory in MiB |
+| --- | --- | ---: |
+| 1 | control node 1, and the ingress that all connections from outside come in by | 2048 |
+| 2 | control node 2, and worker 2 with four machines | 5120 |
+| 3 | control node 3, and worker 3 with four machines | 5120 |
+| 4 | the shared pool (NVMe over TCP), `vx`, and nothing of the cluster. It stays up | 1536 |
+
+They are virtual servers on one computer, each with two processors. virtax comes from its makers' own release and is installed by its own installer. The machines are made with `vx machine create`, with virtax's own guest kernel, and reached through `vx port`.
+
+## What happens in one run
+
+1. Eight machines are made. Each one gets a caller with two TCP connections: one that the caller opened, and one that the machine opened back to it.
+2. Each machine has a round without a crash. If one of them is not well, nothing crashes and the run counts for nothing.
+3. All eight callers ask and get answers without a pause. While they do, one order goes to all three servers: a planted panic of Linux.
+4. The callers go on asking on the same connections. When the servers are back, a new connection looks at each machine: is it the same start of it, are its confirmed writes on its disk, do its processors, its timers and its console work?
+5. The three control nodes are asked what the cluster is made of, before the crash and at least 40 s after it. <!-- not a result: a setting of the test, GIVEN_UP in tests/rounds/cluster.py -->
+
+Two programs in two languages judge each round from its files alone (`judge.py` and `recheck.go`, see [tests/rounds/README.md](../tests/rounds/README.md)). `cluster_judge.py` decides about the run: was it one crash, within one second, and did it meet a request on every machine? <!-- not a result: what the judge asks for -->
+
+## With our build: what the crash does
+
+On each of the three servers our release is installed, and a second Linux waits there. The machines, the crash, the callers and the judges are the ones described above. Three runs were ordered before any of them began, and all three are here. In each run one machine had been moved from the other worker before the crash, and one had been made from a point of another machine.
+
+The control in the last column is the kind "Old" of the next section. It is the one in which plain virtax keeps most.
+
+| What was looked at after the crash | Three runs with our build | Three runs of plain virtax |
+| --- | ---: | ---: |
+| Machines that went on | 24 of 24 | 0 of 24 <!-- fact: cluster-ours-went-on, cluster-plain-old-went-on --> |
+| Writes confirmed in the last seconds before the crash that were on the disk afterwards | 1,431 of 1,431 | 0 of 1,487 <!-- fact: cluster-ours-confirmed-before-on-disk, cluster-plain-old-confirmed-before-on-disk --> |
+| Machines with the old marker on their disk | 24 of 24 | 24 of 24 <!-- fact: cluster-ours-marker-kept, cluster-plain-old-marker-kept --> |
+
+The writes in the table were all confirmed in the last 2.7 s before the crash (rounded). <!-- fact: cluster-ours-wrote-s, cluster-plain-old-wrote-s -->
+That plain virtax does not have them afterwards is its documented design and no fault. Its page on [disks](https://docs.virtax.dev/concepts/disks) says: "A worker that fails without warning loses what it hadn't pushed, at most 2 GiB per disk." <!-- not a result: a quote from virtax's page -->
+What it had written about two minutes earlier, the marker, was on every disk. With our build the callers wrote on after the crash. With those writes it is 2,897 of 2,897. <!-- fact: cluster-ours-confirmed-on-disk -->
+
+"Went on" means: the same start of the machine, with the two secrets that were only in its memory, and an answer on both old connections. A request of the caller was on its way to 18 of 24 machines when their server died, and to the other 6 of 24 a line that the machine itself had to send. <!-- fact: cluster-ours-met-request, cluster-ours-met-guest-line -->
+
+The cluster came back by itself. It had a leader again 5.0 s after the last panic (middle value of the three). <!-- fact: cluster-ours-leader-s -->
+All three control nodes then named the same members, machines, disks, networks and ports as before. No server was called dead, no machine ran twice, and virtax called each of the eight machines "running". The last of the three panics came 0.3 s after the order each time. <!-- fact: cluster-ours-last-panic-s -->
+
+One run more stands beside these three and is never added to them: [results/cluster-ours-22907e04d](../results/cluster-ours-22907e04d/summary.txt), with the build before this one. 8 of 8 machines went on there. <!-- fact: cluster-ours-22907e04d-went-on -->
+While it ran, a fault was found in that build: a machine's monitor could get its order before it listened, and then the machine stayed down. That did not happen in this run, and the build of the table has it repaired.
+
+The files: [three runs](../results/cluster-ours/summary.txt), each with the log of its run. The log ends with what the second Linux of each server wrote down of its own steps.
+
+## Plain virtax: what the crash does
+
+This is the control. virtax v0.1.19 runs as its makers publish it, and nothing of ours is in it. There are three kinds of runs, with three crashes each:
+
+- **Old:** the machines are 141.9 s old when the servers crash. <!-- fact: cluster-plain-old-machine-age-s -->
+- **Young:** they are 21.5 s old. <!-- fact: cluster-plain-young-machine-age-s -->
+- **Young, written out early:** they are 21.4 s old, and Linux on the workers writes changed files out as soon as they are a second old. <!-- fact: cluster-plain-young-written-machine-age-s -->
+
+The ages are middle values. In the first two kinds Linux writes changed files out after half a minute, as Ubuntu sets it (`vm.dirty_expire_centisecs`).
+
+| Kind | Machines that went on | Old marker still on the machine's disk | Confirmed writes of the last session on it |
+| --- | ---: | ---: | ---: |
+| Old | 0 of 24 | 24 of 24 | 0 of 1,487 <!-- fact: cluster-plain-old-went-on, cluster-plain-old-marker-kept, cluster-plain-old-confirmed-on-disk --> |
+| Young | 0 of 24 | 0 of 24 | 0 of 1,502 <!-- fact: cluster-plain-young-went-on, cluster-plain-young-marker-kept, cluster-plain-young-confirmed-on-disk --> |
+| Young, written out early | 0 of 24 | 24 of 24 | 0 of 1,501 <!-- fact: cluster-plain-young-written-went-on, cluster-plain-young-written-marker-kept, cluster-plain-young-written-confirmed-on-disk --> |
+
+No machine went on. Its memory was gone with the server, so each connection ended. The cluster came back by itself. In the second kind it had a leader again 8.1 s after the last panic, and the callers found their machines started again from their disks after 14.8 s (middle values). <!-- fact: cluster-plain-young-leader-s, cluster-plain-young-started-again-s -->
+The control nodes then named the same members, machines, disks, networks and ports as before, no server was called dead, and no machine ran twice. A minute after the crash `vx machine get` calls every one of them "running" and waiting for nothing. Nothing in that answer says that the machine began anew.
+
+The last of the three panics came 0.3 s after the order each time. <!-- fact: cluster-plain-old-last-panic-s, cluster-plain-young-last-panic-s, cluster-plain-young-written-last-panic-s -->
+In the first two kinds a request of the caller was on its way to 17 of 24 machines when their server died, in the third to 16 of 24. To the others it was a line that the machine itself had to send. <!-- fact: cluster-plain-old-met-request, cluster-plain-young-met-request, cluster-plain-young-written-met-request -->
+
+All nine runs that were started for this table came to their crash.
+
+The same three kinds were run before with virtax v0.1.18, ten runs of which nine came to their crash. They say the same: no machine went on, and the marker was lost in the second kind alone. They are set aside in [results/superseded/cluster-plain-0.1.18](../results/superseded/cluster-plain-0.1.18), because this repository has v0.1.19 now. Seven runs before those, in [results/superseded/cluster-files-full](../results/superseded/cluster-files-full), have a defect of the test in them. [results/superseded/README.md](../results/superseded/README.md) says for each folder why. Runs made while the test was being written are not kept.
+
+The files: [old](../results/cluster-plain-old/summary.txt), [young](../results/cluster-plain-young/summary.txt), [young, written out early](../results/cluster-plain-young-written/summary.txt). Each `summary.txt` is made from the packed runs beside it, and `python3 tests/rounds/cluster_sum.py --check <folder>` makes it again and compares.
+
+## Why some machines lose their marker too
+
+Each machine writes a marker to its disk when it starts, and asks for it to be flushed. After a crash of all three servers this marker was there in one kind of run and gone in another.
+
+The table shows the cause of it. The servers were equally old in all three kinds. Between the first and the second only the age of the machines differs, and between the second and the third only the time after which Linux writes changed files out. virtax's storage server puts what a machine writes into a file on the server's drive. Linux holds the new bytes of a file in memory until that time is over. A marker that is older than that is on the drive when Linux dies. A younger one is not.
+
+This is what virtax says of itself. On its page about [writes and flushes](https://docs.virtax.dev/internals/storage#writes-and-flushes) a flush waits for the storage server and not for the server's drive.
+
+Each caller's last session began at most 2.7 s before the crash (rounded). <!-- fact: cluster-plain-old-wrote-s, cluster-plain-young-wrote-s, cluster-plain-young-written-wrote-s -->
+Nothing that a machine confirmed in that time was on its disk afterwards, in all three kinds. The third kind shows no more than this: a marker of about 20 seconds is on the drive when Linux writes early. <!-- not a result: the third row of the table --> It does not make a confirmed write safe.
+
+## What this does not show
+
+- The servers are virtual, on one computer. They have one kind of processor and one clock, and their network is inside that computer. No real server is in these runs.
+- The crash is a panic planted by `sysrq`. It is not a loss of power: after that nothing is left in memory, and a machine starts from its disk with our build too ([LIMITS.md](LIMITS.md)).
+- The second Linux was loaded on all three servers before the crash. On a server where it is not, the machines are lost as with virtax alone.
+- Each server crashed once since its last start. One on which machines came back has to be restarted in the usual way before it is ready for another crash.
+- The fourth server, with the pool, stays up. What happens when it crashes too was not tried.
+- How the times grow with more machines or more servers was not measured.
+
+## Run it
+
+On Ubuntu with KVM that allows virtual servers inside virtual servers, as root. The four servers take 14 GiB of memory, 24 with our release, and 8 processors. <!-- not a result: what tests/rounds/three.sh gives them -->
+
+```bash
+apt-get install qemu-system-x86 qemu-utils jq curl xz-utils
+```
+
+```bash
+tests/rounds/three.sh plain /tmp/three-1
+```
+
+The call makes the servers, starts the eight machines, crashes the three servers, judges, prints a line for each machine and stops the servers. The folder must not be there yet. With the servers already made, one run takes between four and five minutes. <!-- not a result: from the clock of the runs above --> The first call also makes the servers and loads Ubuntu's image, virtax's release and the machines' image. The servers stay in `~/.local/state/as-you-were-three` for the next call.
+
+The three kinds of the table:
+
+```bash
+tests/rounds/three.sh plain /tmp/old-1 --create-at 0 --crash-at 150
+tests/rounds/three.sh plain /tmp/young-1 --create-at 130 --wait 0 --crash-at 150
+tests/rounds/three.sh plain /tmp/written-1 --create-at 130 --wait 0 --crash-at 150 --write-out
+```
+
+It ends with 0 when the run is as planned: for plain virtax that is a run in which every machine is lost, every round is whole and nothing else went wrong. What each file in the folder means is in [tests/rounds/README.md](../tests/rounds/README.md).
+
+`tests/qemu/clustertest.sh` tests the four servers alone, without machines: a second installation changes nothing, and a service that was stopped is seen.
