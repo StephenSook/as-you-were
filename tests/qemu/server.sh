@@ -7,6 +7,7 @@
 #                                     the same options is left alone; with others, or with --fresh, this stops with an error.
 #       --mem <MiB>                   memory (AYW_MEM, or 6144)
 #       --cpus <n>                    processors (4)
+#                                     AYW_POOL is the size of virtax's pool (8GiB), for a server with more than a few disks
 #       --virtax release|none|ours|<dir>   the makers' own build (as is), no virtax, our build, or one that you made:
 #                                     see image.sh for what <dir> holds
 #       --add "<packages>"            also install these Ubuntu packages, as of the day that image.sh names: --add kdump-tools
@@ -374,7 +375,7 @@ stop() { # stop [--hard]
 inside() { # what is done in the server to install virtax: https://docs.virtax.dev/setup/install/one-server
   cat << 'INSIDE'
 set -euo pipefail
-address=$2 version=$3 from=$4 guest=$5 script=$6 packages=${7:-}
+address=$2 version=$3 from=$4 guest=$5 script=$6 pool=$7 packages=${8:-}
 installer() { # from the release that is handed out, checked as the docs say
 curl -fsS -o SHA256SUMS "$from/releases/$version/SHA256SUMS"
 curl -fsS -o virtax-install-linux-x86_64 "$from/releases/$version/virtax-install-linux-x86_64"
@@ -414,7 +415,7 @@ sysctl -q --system > /dev/null
 installer
 ./virtax-install init --example single-node > /dev/null
 sed -i "s/ubuntu@192\.0\.2\.10/root@$address/
-  s/192\.0\.2\.10/$address/g; s/^outside = .*/outside = \"$card\"/; s/^size = \"64GiB\"/size = \"8GiB\"/" cluster.toml
+  s/192\.0\.2\.10/$address/g; s/^outside = .*/outside = \"$card\"/; s/^size = \"64GiB\"/size = \"$pool\"/" cluster.toml
 up
 # The key of the cluster stays in this one folder of the server; the tool reads it when it is called.
 cat > /usr/local/bin/vx << VX
@@ -436,6 +437,10 @@ INSIDE
 # The guest that the tests use. It is fetched while virtax is installed, so that a round needs no internet.
 guest=docker.io/library/python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc
 
+# It goes into a command line and into a file of settings.
+pool=${AYW_POOL:-8GiB}
+[[ $pool =~ ^[1-9][0-9]*GiB$ ]] || { echo "AYW_POOL is not a size like 8GiB: $pool" >&2; exit 2; }
+
 web='' unfinished='' limit=''
 tidy() { # at every end: no web server is left, and no server that is not finished
   [ -z "$web" ] || kill "$web" 2> /dev/null || true
@@ -451,7 +456,7 @@ run_inside() { # run_inside new|again <folder from image.sh, or none> [packages]
   fi
   # 10.0.2.2 is this computer's own loopback as the server sees it, so nothing is open to a network.
   script=$(sha256sum < "$here/../../virtax/release/install-vx.sh" | cut -d' ' -f1)
-  inside | limit=1200 login 5 "bash -s -- $1 $address $version http://10.0.2.2:$port $guest $script '${3:-}'" ||
+  inside | limit=1200 login 5 "bash -s -- $1 $address $version http://10.0.2.2:$port $guest $script $pool '${3:-}'" ||
     { [ $? != 124 ] || lost 'the installation was not finished after 20 minutes'; lost 'the installation failed'; }
   if [ -n "$web" ]; then
     kill "$web"
@@ -489,7 +494,7 @@ renew() { # renew release|<folder with our build>
 installed() { # installed <kind and version> <hash of the base> [packages]
   # Everything that decides what the installed disk holds is in its name, so an old one is never taken for a new one.
   local id
-  id=$(printf '%s %s %s %s' "$2" "$guest" "${3:-}" "$(inside)" | sha256sum | cut -c1-12)
+  id=$(printf '%s %s %s %s %s' "$2" "$guest" "$pool" "${3:-}" "$(inside)" | sha256sum | cut -c1-12)
   echo "$dir/$1.$id.qcow2"
 }
 
