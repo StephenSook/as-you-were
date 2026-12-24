@@ -458,11 +458,13 @@ fn fill(dir: &Path, bytes: u64, retired: &Mutex<bool>) -> io::Result<()> {
         .custom_flags(libc::O_TMPFILE)
         .mode(0o600)
         .open(dir)?;
-    let zeros = vec![0; bytes.min(1 << 20) as usize];
+    // Not from the heap: each segment is filled by a thread of its own, and the
+    // allocator keeps for every such thread what it took.
+    static ZEROS: [u8; 64 << 10] = [0; 64 << 10];
     let mut left = bytes;
     while left > 0 {
-        let now = left.min(zeros.len() as u64) as usize;
-        file.write_all(&zeros[..now])?;
+        let now = left.min(ZEROS.len() as u64) as usize;
+        file.write_all(&ZEROS[..now])?;
         left -= now as u64;
     }
     file.sync_all()?;
