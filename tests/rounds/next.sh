@@ -16,6 +16,8 @@
 #                               round is not played again by itself: it needs a new order with another name.
 #   next.sh more <n> <build>    server n, which runs with this build already, as each server of a cluster does. One
 #                               without a worker keeps only the connections of callers, and has no region.
+#   next.sh left <n> <folder>   one crash of server n, which is ready: what whoever has a connection to a machine is told
+#                               when it cannot come back, or what is kept of it is damaged. Raw output into the new folder.
 #
 # REGION is the size of the kept region for machines in GiB (1), MACHINES how many the server may have at most. SECOND is
 # what is set aside for the second Linux in MiB: without it as much as raise/install/install.sh asks for by itself.
@@ -93,8 +95,39 @@ loaded() {
   on 'for _ in $(seq 180); do /root/raise/programs/raise loaded > /dev/null && break; sleep 1; done; /root/raise/programs/raise loaded' >&2
 }
 
+# The restart after the installer. Where GRUB cannot write, as on a RAID, it cannot note that it tries a start, and a usual
+# restart is with the words from before, without kept memory. There the installer asks for start.sh, which starts the next
+# Linux without GRUB. GRUB gets our words when that start is a good one, so no other restart may come before.
+first_start() {
+  local boot state code=0
+  state=$(on 'grub-editenv - list' | sed -n 's/^raise_state=//p')
+  boot=$(on cat /proc/sys/kernel/random/boot_id)
+  # A rented one that hangs as it goes down starts by itself. The watchdog runs until the wait below stops it.
+  [ "${AYW_RIG:-qemu}" = qemu ] || on 'python3 -I - restart 900' < "$here/../metal/watchdog.py" >&2
+  if [ "$state" != start ]; then
+    on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
+    restarted "$boot"
+    server wait "$n"
+    return
+  fi
+  say "GRUB cannot write on server $n, so the first start is made by start.sh"
+  on /usr/lib/raise/start.sh >&2 || code=$?
+  # 255 is a connection that ended with the Linux at its other end. Any other one is the word of start.sh.
+  if [ "$code" != 0 ] && [ "$code" != 255 ]; then
+    server wait "$n"
+    echo "start.sh ended with $code, and server $n was not started again" >&2
+    exit 2
+  fi
+  restarted "$boot"
+  server wait "$n"
+  # shellcheck disable=SC2016 # the server puts these in
+  on 'for _ in $(seq 180); do [ "$(grub-editenv - list | sed -n "s/^raise_state=//p")" != ok ] || exit 0; sleep 1; done
+    journalctl -b -u raise-came-up.service --no-pager -o cat; /usr/lib/raise/came-up.sh check; exit 1' >&2 ||
+    { echo "the first start of server $n with kept memory is not a good one" >&2; exit 2; }
+}
+
 prepare() { # prepare <build>
-  local boot keeps sizes region=${REGION:-1} itself=''
+  local keeps sizes region=${REGION:-1} itself=''
   work=$(mktemp -d)
   # shellcheck disable=SC2064 # this very folder
   trap "rm -r -- '$work'" EXIT
@@ -122,12 +155,7 @@ prepare() { # prepare <build>
   [ "$keeps" = connections ] || sizes+=" --region $region ${MACHINES:+--machines $MACHINES}"
   on "bash /root/raise/tree/raise/install/install.sh $sizes ${SECOND:+--second $SECOND} --programs /root/raise/programs" >&2
   [ -n "$itself" ] || on 'bash /root/raise/server.sh settings'
-  boot=$(on cat /proc/sys/kernel/random/boot_id)
-  # A rented one that hangs as it goes down starts by itself. The watchdog runs until the wait below stops it.
-  [ "${AYW_RIG:-qemu}" = qemu ] || on 'python3 -I - restart 900' < "$here/../metal/watchdog.py" >&2
-  on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
-  restarted "$boot"
-  server wait "$n"
+  first_start
   placed
   if [ -n "$itself" ]; then
     say 'the server gets its second Linux ready by itself'
@@ -146,6 +174,39 @@ ready() {
   # on either side of the first, above the 2 GiB below 4 GiB and beside both kept areas.
   server up "$n" --fresh --virtax "$2" --mem $((3328 + ${REGION:-1} * 1024 + 2 * ${SECOND:-2048})) --cpus 4
   prepare "$2"
+}
+
+# A machine that does not come back leaves connections behind. Whoever has one waits for ever when nothing answers for it.
+left() { # left <n> <folder>
+  local out=$2 at hears before name machines
+  n=$1
+  mkdir "$out"
+  # shellcheck disable=SC2016 # the server's own word for it
+  at=$(on 'echo "$SSH_CONNECTION"' | cut -d ' ' -f 1) # our address, as the server sees it
+  python3 -I "$here/next/far.py" "$at" 7700 "$out/far.jsonl" &
+  hears=$!
+  # shellcheck disable=SC2064 # this very process
+  trap "kill $hears 2> /dev/null || true" EXIT # ignored: it has ended before, when the round went well
+  say 'three machines'
+  on 'cat > /root/reach.py' < "$here/next/reach.py"
+  machines=$(on "bash -s machines $at 7700" < "$here/next/left.sh")
+  echo "$machines" | tee "$out/machines.txt" >&2
+  for name in stays wide broken; do
+    for _ in $(seq 60); do ! grep -q "\"$name\", \"began\"" "$out/far.jsonl" || break; sleep 0.5; done
+    grep -q "\"$name\", \"began\"" "$out/far.jsonl" || { echo "$name has no connection to the outside" >&2; exit 2; }
+  done
+  before=$(on cat /proc/sys/kernel/random/boot_id)
+  say 'a planted fault: one byte of what is kept of the machine "broken" is written over; then a planted crash'
+  on "bash -s damage $(sed -n 's/^broken //p' <<< "$machines")" < "$here/next/left.sh" | tee "$out/before.txt" >&2
+  server crash "$n" | tee "$out/crash.txt" >&2
+  restarted "$before"
+  # Longer than a machine may take to come back, so that whoever is told nothing by now is told nothing.
+  sleep 45
+  kill "$hears"
+  wait "$hears" || true # ignored: it ends by the signal, and its file says what it heard
+  on 'cat /run/raise/steps.txt' | tee "$out/steps.txt" >&2
+  on 'cat /run/raise/net.txt' > "$out/net.txt"
+  python3 -I "$here/next/left.py" "$out"
 }
 
 play() {
@@ -169,6 +230,7 @@ play() {
 case ${1:-} in
   ready) [ $# = 3 ] && [ -d "$3" ] || usage; ready "$2" "$3" ;;
   placed) [ $# = 2 ] || usage; n=$2; placed; loaded ;;
+  left) [ $# = 3 ] && [ ! -e "$3" ] || usage; left "$2" "$3" ;;
   play) [ $# -ge 4 ] && [ "$3" = -- ] || usage; shift; play "$@" ;;
   more) [ $# = 3 ] && [ -d "$3" ] || usage; n=$2; prepare "$3" ;;
   *) usage ;;

@@ -21,15 +21,9 @@ pub(super) type Why = BTreeMap<String, String>;
 pub(super) type Routed = BTreeMap<String, FoundTap>;
 
 /// The taps that `routes` lead to, once an apply that ended like this has put
-/// in every route but those to taps that are not there. `followed` says whether
-/// the view that they are of followed the cluster: older ones can lead to a tap
-/// whose machine is on another worker by now, and no tap goes by them.
-pub(super) fn routed(
-    applied: &Result<(), Error>,
-    routes: &Routes,
-    followed: bool,
-) -> Option<Routed> {
-    if !followed || !matches!(applied, Ok(()) | Err(Error::NoTap(_))) {
+/// in every route but those to taps that are not there.
+pub(super) fn routed(applied: &Result<(), Error>, routes: &Routes) -> Option<Routed> {
+    if !matches!(applied, Ok(()) | Err(Error::NoTap(_))) {
         return None;
     }
     let here = routes.nets.iter().filter_map(|net| match &net.place {
@@ -232,7 +226,7 @@ mod tests {
         let mut asked = Vec::new();
         let (left, why) = taps(
             found,
-            &routed(&Ok(()), &routes(routed_to), true).expect("they are in"),
+            &routed(&Ok(()), &routes(routed_to)).expect("they are in"),
             |id| running.contains(&id.0.as_str()),
             |id, net| says(state, follows, &HERE.into(), id, net),
             |id, net| tap(&id.0, &net.name.0),
@@ -351,12 +345,11 @@ mod tests {
             ("b", "worker-1", vec![net("x", 3)]),
         ]));
         for applied in [Ok(()), Err(Error::NoTap(gone()))] {
-            assert!(routed(&applied, &all, false).is_none(), "an older view");
-            let routed = routed(&applied, &all, true).expect("they are in");
+            let routed = routed(&applied, &all).expect("they are in");
             let one = &routed["a-x"];
             assert_eq!((routed.len(), one.scope), (1, Scope::Cluster));
             assert_eq!(one.address, std::net::Ipv4Addr::new(10, 64, 0, 2));
         }
-        assert!(routed(&Err(Error::NoEdge), &all, true).is_none());
+        assert!(routed(&Err(Error::NoEdge), &all).is_none());
     }
 }

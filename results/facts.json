@@ -1720,6 +1720,46 @@
     "value": 5052.2,
     "worst": 5149.2
   },
+  "disk-given-away-before": {
+    "commit": "3b88506bc61d49b923722047f6bafe5e79210300",
+    "n": 240,
+    "run": "cargo test --locked -p virtax-storage --test engine -- try_how_often --nocapture",
+    "source_line": "results/disk-given-away/facts.txt:3",
+    "source_sha256": "5d44d249bbf3fece00f6ce6cb204f36b9078d8c9fc5af096e5116f82e9464ca7",
+    "unit": "plays",
+    "value": 40,
+    "worst": null
+  },
+  "disk-given-away-late": {
+    "commit": "830e0294cfeeb0a2249036824c61be6007691e55",
+    "n": 240,
+    "run": "cargo test --locked -p virtax-storage --test engine -- try_how_often --nocapture",
+    "source_line": "results/disk-given-away/facts.txt:4",
+    "source_sha256": "5d44d249bbf3fece00f6ce6cb204f36b9078d8c9fc5af096e5116f82e9464ca7",
+    "unit": "plays",
+    "value": 3,
+    "worst": null
+  },
+  "disk-given-away-late-us": {
+    "commit": "830e0294cfeeb0a2249036824c61be6007691e55",
+    "n": 3,
+    "run": "cargo test --locked -p virtax-storage --test engine -- try_how_often --nocapture",
+    "source_line": "results/disk-given-away/facts.txt:5",
+    "source_sha256": "5d44d249bbf3fece00f6ce6cb204f36b9078d8c9fc5af096e5116f82e9464ca7",
+    "unit": "microseconds",
+    "value": 121,
+    "worst": 121
+  },
+  "disk-given-away-right": {
+    "commit": "830e0294cfeeb0a2249036824c61be6007691e55",
+    "n": 240,
+    "run": "cargo test --locked -p virtax-storage --test engine -- try_how_often --nocapture",
+    "source_line": "results/disk-given-away/facts.txt:2",
+    "source_sha256": "5d44d249bbf3fece00f6ce6cb204f36b9078d8c9fc5af096e5116f82e9464ca7",
+    "unit": "plays",
+    "value": 240,
+    "worst": null
+  },
   "disk-write-kept-median": {
     "commit": "fbfccbe62b3e127547223045406fc6248fcbade2",
     "n": 60000,
