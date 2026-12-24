@@ -531,6 +531,13 @@ check 'without one it says that the second Linux is being made ready' \
 on 'echo $(($(cat /sys/module/kvm/parameters/halt_poll_ns) + 1)) > /sys/module/kvm/parameters/halt_poll_ns'
 check 'another setting of KVM' 1 "$(on 'raise loaded | grep -c "^NOT PROTECTED: .*kvm.halt_poll_ns"')"
 check 'is in the next one' '0 0 0' "$(watched)"
+# The first program of the second Linux goes on only when each card of its list is there. The image is the same without this one.
+on 'echo 1 > /sys/bus/pci/devices/0000:00:1f.2/remove'
+check 'a card that is gone' 1 "$(on 'raise loaded | grep -c "^NOT PROTECTED: card 0000:00:1f.2 (.*) was there when the second Linux was loaded"')"
+listed_card() { on 'jq "[.cards[] | select(startswith(\"0000:00:1f.2 \"))] | length" /run/raise/load.json'; }
+check 'is not in the next list' '0 0 0 0' "$(watched) $(listed_card)"
+on 'echo 1 > /sys/bus/pci/rescan'
+check 'and when it is back it is in it again' '0 0 0 1' "$(watched) $(listed_card)"
 on 'mkdir away; mount --bind away /usr/share/virtax'
 check 'a system on a drive that would not come back' 1 "$(on 'raise loaded | grep -c "^NOT PROTECTED: raise-next: .*/usr/share/virtax"')"
 on 'umount /usr/share/virtax; rmdir away'
