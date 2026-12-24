@@ -17,12 +17,16 @@
 #             asked for once more (unfinished.c). ENDED_AT is what it has just made then: `card`, the name of the server's
 #             card, `host`, the way to the ingress node, `tap`, the one of the second of two machines (default), or `all`,
 #             which is everything, and only the cards are not up yet
+#   left      one machine as with `port`, on a server that has lost another one: that could not go on after a crash of its own,
+#             because a file was missing, and virtax still has it when the server is started again in the ordinary way. Only
+#             then the machine of the round is made. Each is the first one since a start, so their memory has the same name
 # The caller opens a new connection to one port of each kind all the time, and each machine says its boot id. The round
 # passes when `raise-net` has named each machine that waits and no other, each machine is the same start as before and got
 # no packet of another one, each port leads to its machine again, and no caller was refused. With `gone` the connections of
 # the second machine have to be ended, and nobody but a new start of it may answer at its port. With `unfinished` the second
 # `put` has to be refused and to change nothing. After such a round the image of the second Linux has to be made anew, not
-# only the server started again.
+# only the server started again. With `left` the machine that was lost is stopped after the crash, as virtax tells a person
+# to do, and the machine of the round has to go on through that too.
 #
 # AYW_SERVER   the server's driver (tests/qemu/server.sh)
 set -euo pipefail
@@ -30,11 +34,11 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 [ $# -ge 1 ] || { sed -n '5s/^# *//p' "$0" >&2; exit 2; }
 n=$1 out=${2:-$(mktemp -d)} what=${LATE:-port}
 case $what in
-  port) of=1 waiting=0 ;;
+  port | left) of=1 waiting=0 ;;
   moved | gone | unfinished) of=2 waiting=0 ;;
   machine | damaged) of=2 waiting=1 ;;
   unread) of=2 waiting=2 ;;
-  *) echo 'LATE is port, moved, machine, damaged, unread, gone or unfinished'; exit 2 ;;
+  *) echo 'LATE is port, moved, machine, damaged, unread, gone, unfinished or left'; exit 2 ;;
 esac
 case ${ENDED_AT:=tap} in card | host | tap | all) ;; *) echo 'ENDED_AT is card, host, tap or all'; exit 2 ;; esac
 server=${AYW_SERVER:-$here/../qemu/server.sh}
@@ -50,6 +54,17 @@ inside() {
     on "vx machine exec $machine -- sh -c 'cat /proc/sys/kernel/random/boot_id; grep ^Ip: /proc/net/snmp | cut -d\" \" -f6 | tail -1'" |
       xargs echo "$machine"
   done
+}
+boot() { on 'cat /proc/sys/kernel/random/boot_id'; }
+another() { # another <boot id>: until another Linux than that one answers
+  local now
+  for _ in $(seq 120); do
+    now=$(boot 2> /dev/null) || now=''
+    [ -z "$now" ] || [ "$now" = "$1" ] || return 0
+    sleep 1
+  done
+  echo 'INCOMPLETE the server did not come back'
+  exit 2
 }
 address=$(bash "$server" show "$n" | sed -n 's/^address=//p')
 [ "$(on 'cat /sys/kernel/kexec_crash_loaded')" = 1 ] || { echo "server $n has no second Linux: make it ready with next.sh"; exit 2; }
@@ -91,7 +106,14 @@ exchange() {
       systemctl restart raise-arm
     fi" < "$1"
 }
-prober='' machines=() real=''
+prober='' machines=() real='' behind=''
+restart() { # in the ordinary way, and until a second Linux is ready again
+  local was
+  was=$(boot)
+  on 'systemctl reboot' > /dev/null 2>&1 || true # ignored: the connection ends with the server
+  another "$was"
+  SERVER=$server bash "$here/next.sh" placed "$n" >> "$out/placed.txt" 2>&1 || { echo 'INCOMPLETE the server has no second Linux again'; exit 2; }
+}
 tidy() {
   local machine
   if [ -n "$real" ]; then
@@ -99,7 +121,7 @@ tidy() {
     rm -f "$out/raise-net" "$out/unfinished"
   fi
   [ -z "$prober" ] || kill "$prober" 2> /dev/null || true # ignored: it may have ended by itself
-  for machine in "${machines[@]}"; do
+  for machine in "${machines[@]}" ${behind:+"$behind"}; do
     # The disk too, or the pool is full after some rounds.
     on "disk=\$(vx machine get $machine --json | jq -r '.shape.devices[].disk // empty')
       vx machine stop $machine --wait; vx machine remove $machine; vx disk remove \$disk" > /dev/null 2>&1 || true # ignored: the round counts
@@ -107,8 +129,29 @@ tidy() {
 }
 trap tidy EXIT
 
+[ "$what" != left ] || restart
 machines+=("$(made)")
 has_machine
+# shellcheck disable=SC2016 # for the server's own shell
+written() { on 'for i in $(seq 40); do /usr/lib/raise/raise-net status /keep/raise/net.json && exit; sleep 0.25; done; exit 1'; }
+if [ "$what" = left ]; then
+  behind=${machines[0]}
+  memory() { on "jq -er '.\"${machines[0]}\".regions[].name' /var/lib/virtax/worker/held.json"; }
+  name=$(memory)
+  written > /dev/null
+  on "rm /keep/machines/$behind/asset-*"
+  before=$(boot)
+  timeout 5 bash "$server" ssh "$n" 'echo c > /proc/sysrq-trigger' < /dev/null > /dev/null 2>&1 || true # ignored: the server dies of it
+  another "$before"
+  left() { on "for i in \$(seq 60); do journalctl -b --no-pager -o cat -u virtax-worker | grep 'did not come back.*$behind' && exit; sleep 1; done; exit 1"; }
+  left > "$out/left-crash.txt" || { echo 'INCOMPLETE the first machine was not lost'; exit 2; }
+  restart
+  left > "$out/left-restart.txt" || { echo 'INCOMPLETE virtax has forgotten the lost machine'; exit 2; }
+  machines=("$(made)")
+  has_machine
+  echo "the memory of the lost machine is $name, that of the new one $(memory)" | tee "$out/left.txt"
+  [ "$(memory)" = "$name" ] || { echo 'INCOMPLETE the memory of the two machines has not the same name'; exit 2; }
+fi
 listed=$(port "${machines[0]}")
 first=$(taps)
 [ "$(wc -w <<< "$first")" = 1 ] || { echo "there are other machines on server $n: $first"; exit 2; }
@@ -117,7 +160,7 @@ second() {
   has_machine
   late=$(port "${machines[1]}")
 }
-[ "$what" = port ] || [ "$what" = machine ] || second
+case $what in port | machine | left) ;; *) second ;; esac
 if [ "$what" = unfinished ]; then
   case $ENDED_AT in
     card) at=/sys/class/net/$(on "ip -j route get $(ip -j route get "$address" | jq -r '.[0].prefsrc') | jq -r '.[0].dev'") ;;
@@ -136,12 +179,12 @@ if [ "$what" = moved ]; then
   on "vx port route $id --to ${machines[0]}:eth0:8082" > /dev/null
   sleep 1 # so that the list has it
 fi
-# shellcheck disable=SC2016 # for the server's own shell
-on 'for i in $(seq 40); do /usr/lib/raise/raise-net status /keep/raise/net.json && exit; sleep 0.25; done; exit 1' > "$out/status.txt"
+written > "$out/status.txt"
 on 'systemctl stop raise-net'
 die='echo c > /proc/sysrq-trigger'
 case $what in
   port) late=$(port "${machines[0]}") planted="port $late is not" ;;
+  left) late=$(port "${machines[0]}") planted="port $late is not, and the server has lost the machine $behind before" ;;
   moved)
     on "vx port route $id --to ${machines[1]}:eth0:8082" > /dev/null
     planted="port $late is too, but with the other machine"
@@ -170,17 +213,13 @@ inside > "$out/before.txt"
 python3 -I "$here/late.py" "$probe" "$address" "$listed" "$late" > "$out/heard.txt" &
 prober=$!
 sleep 3
-before=$(on 'cat /proc/sys/kernel/random/boot_id')
+before=$(boot)
 python3 -c 'import time; print("crash", time.monotonic())' > "$out/crash.txt"
 timeout 5 bash "$server" ssh "$n" "$die" < /dev/null > "$out/die.txt" 2>&1 || true # ignored: the server dies of it, and the round sees whether it did
 ended=0
 wait "$prober" || ended=$?
 prober=''
-for _ in $(seq 60); do
-  now=$(on 'cat /proc/sys/kernel/random/boot_id' 2> /dev/null) || now=''
-  [ -z "$now" ] || [ "$now" = "$before" ] || break
-  sleep 1
-done
+another "$before"
 for file in steps net; do on "cat /run/raise/$file.txt" > "$out/$file.txt"; done
 if [ "$what" = unfinished ]; then
   for file in unfinished-1 unfinished-2; do on "cat /run/raise/$file" > "$out/$file.txt"; done
@@ -193,6 +232,19 @@ if [ "$what" = gone ]; then
   grep -qE "\"ended\":\{\"$lost\":[1-9]" "$out/net.txt" || { echo "FAIL no connection of $lost was ended" | tee "$out/verdict.txt"; exit 1; }
   python3 -I "$here/late.py" judge-gone "$out/heard.txt" "$out/crash.txt" "$listed" "$late" | tee "$out/verdict.txt"
   exit
+fi
+if [ "$what" = left ]; then
+  on "journalctl -b -o short-monotonic --no-pager -u virtax-worker | grep -E '$behind|${machines[0]}'" > "$out/worker.txt" || true # ignored: it is only kept
+  wrong=0
+  fail() { wrong=1; echo "FAIL $*" | tee -a "$out/verdict.txt"; }
+  on "timeout 60 vx machine stop $behind --wait" > "$out/stop.txt" 2>&1 || fail 'the machine that was lost before cannot be stopped'
+  sleep 10
+  inside > "$out/after-stop.txt" || true # ignored: a machine that is missing in it is seen below
+  for door in "$listed" "$late"; do timeout 5 cat < "/dev/tcp/$address/$door" || echo silence; done > "$out/callers-after-stop.txt" 2>&1
+  cmp -s "$out/before.txt" "$out/after.txt" || fail 'virtax does not have the machine that went on'
+  [ "$(sort -u "$out/callers-after-stop.txt")" = "$(cut -d' ' -f2 "$out/before.txt")" ] || fail 'the stop of the machine that was lost before ended the one that went on'
+  [ "$wrong" = 0 ] || exit 1
+  cmp "$out/before.txt" "$out/after-stop.txt" || { fail 'after the stop of the lost machine the other one is not what it was'; exit 1; }
 fi
 cmp "$out/before.txt" "$out/after.txt" || { echo 'FAIL the machines are not what they were' | tee "$out/verdict.txt"; exit 1; }
 if [ "$what" = unfinished ]; then

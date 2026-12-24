@@ -367,6 +367,72 @@ open new connections all the time, to one port of each of two machines.
   commit 00354d0e3.
 - The computer had much other work (`load.txt`), so the seconds are no measurement of how long this takes on a server.
 
+### And the connections from before the crash
+
+The same planted program in rounds of `tests/rounds/port.sh`, 24 December between 08:25 and 09:01 UTC, with the `raise-net` that
+makes the silence first. Trials, one crash each. "In" and "out" are as in "Connections of a machine that goes on", and so
+is who speaks first. The numbers are those of connections opened before the crash (`verdict-in.txt`, `verdict-out.txt`).
+
+| Folder | `put` was ended | Way | Machine speaks first | Caller speaks first | UDP | The caller heard nothing for |
+|---|---|---|---|---|---|---|
+| `ended-ways-host` | when the way to the ingress node was there, before any connection was put back | in | 0 of 33 | 25 of 33 | 0 of 36 | 35.505 s |
+| | | out | 26 of 26 | 0 of 25 | 0 of 31 | |
+| `ended-ways-all` | when all was there, and the cards were not up yet | in | 26 of 26 | 25 of 25 | 36 of 36 | 17.721 s |
+| | | out | 26 of 26 | 25 of 25 | 36 of 36 | |
+| `ended-ways-by-next-1` | by `raise-next`, after its limit of 20.4 s | in | 17 of 33 | 32 of 33 | 16 of 33 | 47.276 s |
+| | | out | 27 of 27 | 30 of 30 | 36 of 36 | |
+| `ended-ways-by-next-2` | the same | in | 28 of 28 | 31 of 31 | 32 of 32 | 30.771 s |
+| | | out | 25 of 25 | 25 of 25 | 24 of 24 | |
+
+- What is lost depends on how far `put` came. When nothing was put back, the connections were lost in which the end that did
+  not open them speaks first. We take it that nothing on the server knows such a connection then, so that the packet of that
+  end leads nowhere; we have not looked at the packets. Of those that callers had opened and in which the caller speaks
+  first, 8 of 33 did not go on either, and we do not know why.
+- In the two with `by-next` the planted program was so slow with some thousand connections that `raise-next` ended `put`
+  before the place was reached. So these two show what `raise-next` does with a `put` that takes too long, and not where `put` stood.
+  After them `unfinished.c` was made faster, and `ended-ways-all` was played with that one.
+- No round has the verdict PASS: in each of them a kind has no connection from the last milliseconds, which counts as not
+  measured, or connections were lost, which is a FAIL.
+
+## When virtax' tables have too little room
+
+`room-small` is a round of `tests/rounds/port.sh` on the same server at 08:39 UTC, with a `raise-net` built for it: its three
+tables of connections have room for 64 each, and not for 262,144. The dead Linux had 15,223, 13,730 and 15,239 in them.
+64 were put into each, and the kernel forgot 6 of those by itself, so 58 stayed. `raise-net` names all 44,018 entries that
+are missing, by machine: 43,938 of the one and 80 of the other (`net.txt`). The callers saw it too: of the connections that
+they had opened, 0 of 33 went on in which the machine speaks first, and 33 of 33 in which the caller does. FAIL, as it has to.
+
+## When the list cannot be read, and the wait for a card
+
+`list-damaged-any-card`, 24 December at 08:47 UTC: the list was replaced by one that breaks off, and the server crashed. So
+the cards did not get their names back from `raise-net`. The files `generator.sh` and `any-card.conf` are those of commit
+e77d9d59d (`files.txt`), put by hand over the programs of commit 00354d0e3. netplan had written down `eth0` and `eth1`, which
+were not there any more, and the server's own system waited 1.23 s for a card all the same; SSH was there 9.79 s after that
+Linux had begun (`said.txt`, without the lines of SSH's sessions). One crash.
+
+## A machine that virtax does not take back
+
+`region-of-another` is a round that failed at 08:51 UTC, with the programs of commit 00354d0e3 but `raise-net` and the two
+files above. A machine had come back after a crash, and the server was started again in the ordinary way while it was there.
+A new machine was made then, and its memory got the name `region-1`, which the worker still had written down for the first
+one. After the next crash the new machine went on, and callers got its answers at both ports until the end (`round/heard.txt`).
+But virtax' worker did not take it back: "its memory region region-1 is machine mch_e64546da3c6ea7a00af7's in this worker's
+record" (`journal.txt`), and `vx machine exec` said "no such machine".
+
+`lost-before-1` and `lost-before-2` play this on purpose, at 09:24 and 09:28 UTC with the programs of commit 00354d0e3:
+`tests/rounds/late.sh` with `LATE=left`. There the first machine is lost in a simpler way: files of it are missing at its
+crash, so it does not go on, and virtax still has it after the ordinary restart. `left.txt` says that the memory of both
+machines has the same name. The round ends with FAIL in both, for two reasons:
+
+- virtax does not have the machine that went on. Callers get its answers all the same.
+- The machine that was lost cannot be stopped, though virtax asks a person to do that: `vx machine stop` had not ended after
+  60 s (`stop.txt`), and the worker wrote "its memory on this worker is still in use" (`journal.txt`). The try did not harm
+  the machine that went on: 10 s later it answered at both ports, as the same start of itself (`callers-after-stop.txt`).
+  Only when that one was stopped too, both were free.
+
+Before these two, a round of the same kind passed because the memory of its machines had different names. Since then the
+round starts the server again first, and says INCOMPLETE when the names differ.
+
 ## Servers of a cluster
 
 Three virtual servers with virtax v0.1.18 as a cluster, as its makers install it: server 60 is the ingress node, 61 and 62
@@ -518,3 +584,7 @@ After the counted rounds, trials all of them. The ones that are kept are in the 
 | 06:54:59 | `port.sh`, after the repair | in PASS, out none late | One round, to see that nothing else changed. |
 | 07:35, 07:37, 07:40 | `raise-net put` ended in the middle | never began | Another machine was on the server, then the image of the second Linux was made of the wrong folder, then that Linux had not enough room for the machines that the server still had written down. No crash. |
 | 08:04, 08:05 | the same | never began | Not enough room, as at 07:40, because of the removed machines of the rounds before. They were taken away by hand from then on. No crash. |
+| 08:21:04, 08:23:12 | the same, at the tap and at the way to the ingress node, with the `raise-net` that makes the silence first | PASS, PASS | Trials like `ended-tap` and `ended-host`, to see that nothing else changed. |
+| 08:53 | `port.sh`, `raise-net put` ended when all was there | no verdict | The computer's disk was full. `ended-ways-all` is the same case. |
+| 09:01:55, 09:03:36, 09:05:29 | `raise-net put` ended at the tap, at the card's name and at the way to the ingress node | PASS each, 12.41, 11.53 and 16.36 s | Trials of the faster `unfinished.c`: the same verdicts as `ended-tap`, `ended-card-1` and `ended-host`. |
+| 09:11, 09:14:10 | `late.sh` with `LATE=left` while it was being made | no verdict, PASS | In the one the first machine was started again from its disks, because nothing protected it at the restart. In the other the memory of the machines had different names, so it was green for nothing. |

@@ -1,0 +1,8 @@
+  2336 ms the worker is told of 2 machines
+  2496 ms the server's own drives are there
+  2795 ms the storage server is started
+ 23178 ms /bin/raise-net was not done after 20400 ms and was ended
+ 23178 ms the machines go on without their network until virtax makes it anew
+ 23204 ms machine mch_9eb4019e0f8b40a319f4 goes on
+ 23238 ms machine mch_6d205398b1bedebeaa7a goes on
+ 23249 ms 3 processors run
