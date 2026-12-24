@@ -354,6 +354,13 @@ class Round:
         self.machine = self.vx("machine", "create", disk, "--name", name, "--cpus", "2", "--memory", "512M", "--net", f"eth0={net}",
                                "--on", worker, "--", "python", "-I", "-c", (HERE / "elsewhere_guest.py").read_text())["id"]
         self.made.append(("machine", "remove", self.machine))
+        # This opens port 8080 of the guest without a `--from`, so virtax lets any address on the server's networks
+        # reach it. On the qemu rig the servers have a network of their own, so that is private to the host. On the
+        # metal rig the address is on the rented servers' inter-node network: a provider firewall keeps 8080 off the
+        # internet, but nothing here narrows it to the one caller, the way tests/rounds/virtax.py Rig.create does with
+        # callers() and `--from <caller>/32`. A host firewall does not help (see docs/LIMITS.md, virtax takes the port
+        # off the card first). So run elsewhere.py on metal only on an inter-node network you trust; the narrowing of
+        # the port to the caller is a follow-up once it can be tried on metal. On qemu this is private and safe.
         port = self.vx("port", "allocate", "ports", "tcp", "--to", f"{self.machine}:eth0:8080")
         self.made.append(("port", "release", port["id"]))
         self.until("the machine runs", lambda: self.on_worker(worker), 120)

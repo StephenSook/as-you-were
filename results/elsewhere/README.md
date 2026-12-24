@@ -1,6 +1,6 @@
 # A machine is given to another server while its own is on its way back
 
-Can one machine run twice? With the build 00354d0e3 it can, when an operator gives a machine away right after its server crashed. The second one then does no visible harm while both run, but the machine's disk does not start again afterwards. That is a fault of ours, and these are the rounds that found it. virtax alone does not have it in the same round.
+Can one machine run twice? With the build 00354d0e3 it can, when an operator gives a machine away right after its server crashed. The second one then does no visible harm while both run, but the machine's disk does not start again afterwards. That is a fault of ours, and these are the rounds that found it. virtax alone does not have it in the same round. The named build 35828c8be repairs it: it played the same list, `cut` three times, and the disk started again in all three (`ours-35828c8be/`).
 
 A machine runs on server A and moves to server B. The control nodes do not hear that it arrived. B's Linux crashes, and the operator has virtax bring the machine back to A with `vx machine back --silent`. By that word the operator says that the machine does not run on B.
 
@@ -15,8 +15,11 @@ A machine runs on server A and moves to server B. The control nodes do not hear 
 | `straight-1` | it crashes and keeps its network | ours, 00354d0e3 | one machine all the time, on B, with its memory. virtax asked B's worker, which ran again within the 5 s that it waits, and refused to bring the machine back |
 | `plain-alive-2` | it does not crash and has no network for 18 s | virtax 0.1.19 alone | two, for at least 73.1 s, until the test stopped looking. The disk did not start again |
 | `alive-1` | the same | ours, 00354d0e3 | the same, for at least 92.9 s |
+| `cut-1`, `cut-2`, `cut-3` | it crashes and has no network for 18 s | ours, 35828c8be | two, for at most 37 s after the crash: then B had its network again, heard the machine is A's, and ended its one within 30 s. The disk started again, with the lines the machine had confirmed on A. All three PASS |
+| `straight-1` | it crashes and keeps its network | ours, 35828c8be | one machine all the time, on B. virtax refused to give it back. INCOMPLETE: there never were two |
+| `alive-1` | it does not crash and has no network | ours, 35828c8be | two, for at least 73.1 s. The disk did not start again. This is the LIMIT: B did not crash, so the operator's word was false from the start |
 
-One round each, `cut` twice. None of them counts for more than what it shows. In all, `cut` was played 4 times with the build 00354d0e3, and the disk did not start again in 4 of 4. The other two are not here: they were for trying a newer `vx`, one of them with an operator who waited 20 seconds. `orders.txt` says what was expected of each before it began. `summary.txt` in each folder is counted from the files of its rounds: `python3 tests/rounds/elsewhere_sum.py --check results/elsewhere/ours-00354d0e3 results/elsewhere/plain-0.1.19` counts again.
+One round each, `cut` twice. None of them counts for more than what it shows. In all, `cut` was played 4 times with the build 00354d0e3, and the disk did not start again in 4 of 4. The other two are not here: they were for trying a newer `vx`, one of them with an operator who waited 20 seconds. `orders.txt` says what was expected of each before it began. `summary.txt` in each folder is counted from the files of its rounds: `python3 tests/rounds/elsewhere_sum.py --check results/elsewhere/ours-00354d0e3 results/elsewhere/ours-35828c8be results/elsewhere/plain-0.1.19` counts again.
 
 ## What the two could do
 
@@ -47,5 +50,5 @@ When B hears from the cluster again, its worker first tells the cluster that the
 
 - How often this happens. An operator has to give the machine away in the seconds after a crash, while the control nodes do not know yet that it moved.
 - What becomes of more than one such machine, or of one with several disks.
-- That it is repaired. The next named build plays the same list, `cut` at least three times, and gets a folder of its own here.
+- That the operator must act in that window for it to happen at all.
 - Real servers: these are virtual ones.
