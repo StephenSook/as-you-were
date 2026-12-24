@@ -326,6 +326,7 @@ async fn giving_up_a_machine_returns_once_its_layers_are_given_up() {
             left: Vec::new(),
             served: Default::default(),
             let_go: Vec::new(),
+            had: Vec::new(),
         },
     );
     memory.0.lock().unwrap().gives_up_takes = Some(Duration::from_millis(300));

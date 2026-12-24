@@ -138,6 +138,21 @@ async fn start_control(
     (control, serving)
 }
 
+/// Waits until nothing holds the stores of the control node in `keep` any
+/// more. The node says that it has stopped before it closes the one with its
+/// state, and in a program that goes on nothing else closes it.
+async fn let_go(keep: &Path) {
+    for store in ["log", "state.rows"] {
+        let lock = keep.join(store).join("lock");
+        let held = tokio::task::spawn_blocking(move || std::fs::File::open(lock)?.lock());
+        tokio::time::timeout(PATIENCE, held)
+            .await
+            .unwrap_or_else(|_| panic!("the control node lets go of {store}"))
+            .unwrap()
+            .unwrap();
+    }
+}
+
 impl Bench {
     /// The bench at `place`, its control node of a build that applies
     /// `applies` (this build's when none): a new cluster is raised to the
@@ -390,6 +405,7 @@ impl Bench {
         );
         serving.stop.cancel();
         let _ = serving.served.await;
+        let_go(&self.control_keep).await;
         let (control, serving) = start_control(
             &self.common,
             &self.control_keep,

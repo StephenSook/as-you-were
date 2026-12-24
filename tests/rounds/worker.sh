@@ -3,12 +3,18 @@
 # What virtax's worker does with its machines when it starts under another Linux than the one it ran in last. The worker is
 # real, and so are its monitors and four machines made with vx.
 #
-# THIS IS NOT A CRASH. The server's Linux goes on. The worker is killed, some monitors are killed, and for the worker the
+# `run` IS NOT A CRASH. The server's Linux goes on. The worker is killed, some monitors are killed, and for the worker the
 # boot id of the server is changed by laying a file over /proc/sys/kernel/random/boot_id. So a machine that "came back" here
 # is one whose monitor never ended. Nothing in this round shows that a machine survives the end of a Linux.
 #
+# `crash` is one: a real panic of the server's Linux, and a second Linux brings the machines back. Of the four machines two
+# are kept (one of them has the label recovery=strict), what is kept of the third is damaged right before, and the fourth is
+# too large for the kept region, so it was never kept. What is looked at is what the worker makes of each of them.
+#
 #   worker.sh run <n> <folder> <build>   one round on server n of tests/qemu/server.sh with our build (see image.sh), raw
 #                                        output into the new folder. The server's disk starts from the installed state.
+#   worker.sh crash <n> <folder>         one round on server n, which next.sh made ready with REGION=2 SECOND=2560 and which has
+#                                        no machine yet. It goes on running afterwards.
 #   worker.sh check <folder>...          what the raw output of these rounds shows, counted again from the files
 #
 # Exit code: 0 all is as it has to be, 1 it is not, 2 a round is not complete, 3 the server died of the computer under it.
@@ -18,17 +24,20 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 server() { bash "$here/../qemu/server.sh" "$@"; }
 usage() { sed -n '3,/^set -/s/^# \{0,1\}//p' "$here/worker.sh" >&2; exit 2; }
 
-end() { # end <n> <folder> <from byte>: whatever happened, the server does not go on and what was seen is kept
+end() { # end <n> <folder> <from byte> [stays up]: whatever happened, what was seen is kept, and the server goes down
   local code=$? sums
   trap - EXIT
   if [ -n "${caller:-}" ]; then
     kill "$caller" 2> /dev/null || true
     wait "$caller" || true # so that its file is whole before it is counted
   fi
-  server ssh "$1" 'journalctl -b -u virtax-worker -o short-monotonic --no-hostname' > "$2/worker.txt" 2> /dev/null || true
-  server down "$1" --hard || true
-  server faults "$1" --from "$3" > "$2/faults.txt" || true
-  [ "$code" = 0 ] || echo "the round broke off with $code" > "$2/broke_off.txt"
+  # Not -b alone: it would ask for the boot id that was laid over the server's own.
+  # shellcheck disable=SC2016 # the server has to work it out
+  server ssh "$1" 'journalctl -b "$(journalctl -n 1 -o json | jq -r ._BOOT_ID)" -u virtax-worker -o short-monotonic --no-hostname' \
+    > "$2/worker.txt" 2> /dev/null || echo "the worker's log could not be read" >> "$2/broke_off.txt"
+  [ -n "${4:-}" ] || server down "$1" --hard || true
+  server faults "$1" --from "$3" > "$2/faults.txt" || echo "the server's faults could not be read" >> "$2/broke_off.txt"
+  [ "$code" = 0 ] || echo "the round broke off with $code" >> "$2/broke_off.txt"
   sums=$(cd "$2" && find . -type f -print0 | sort -z | xargs -0 sha256sum --)
   printf '%s\n' "$sums" > "$2/SHA256SUMS"
   code=0
@@ -57,9 +66,6 @@ UNIT
   server up "$n" --fresh --virtax "$build" --files "$files"
   address=$(server show "$n" | sed -n 's/^address=//p')
 
-  # Everything that is done in the server is in worker.py. It is not left there.
-  inside() { server ssh "$n" "python3 -I - $*" < "$here/worker.py"; }
-  look() { inside look "$machines" > "$out/$1.json"; }
   server ssh "$n" 'cat > /run/plain_guest.py' < "$here/plain_guest.py"
   machines=$(inside make)
   read -r at port <<< "$(server ssh "$n" "vx port allocate ports tcp --to '${machines%%,*}:eth0:8080' --json | jq -r '\"\(.address) \(.port)\"'")"
@@ -69,17 +75,69 @@ UNIT
   python3 -I "$here/plain.py" ask "$address" "$port" 900 "$out/caller.jsonl" "$value" &
   caller=$!
   look before
-  inside end "$machines" > "$out/end.json"     # the worker, three monitors, and the boot id for whoever reads it from now on
+  step end   # the worker, three monitors, and the boot id for whoever reads it from now on
   look after
-  inside again "$machines" > "$out/again.json" # the worker and the control start once more
+  step again # the worker and the control start once more
   look after-again
-  inside use "$machines" > "$out/use.json"     # a point of the one that went on; what a person does with two of the others
+  step use   # a point of the one that went on; what a person does with two of the others
   look at-the-end
   kill "$caller" 2> /dev/null || true
   wait "$caller" || true
   caller=
   jq -n --arg utc "$(date -u +%FT%TZ)" --arg tree "$tree" --arg value "$value" --arg machines "$machines" \
     '{utc: $utc, tree: $tree, value: $value, machines: ($machines | split(","))}' > "$out/meta.json"
+}
+
+# What both kinds of a round do in the server is in worker.py. It is not left there. They run inside run and crash.
+inside() { server ssh "$n" "python3 -I - $*" < "$here/worker.py"; }
+look() { inside look "$machines" > "$out/$1.json"; }
+now() { python3 -I -c 'import time; print(time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW))'; }
+step() { # step <name> [<part of worker.py>]: its output, and when it began and was over by the clock of the caller
+  local began
+  began=$(now)
+  inside "${2:-$1}" "$machines" > "$out/$1.json"
+  echo "$1 $began $(now)" >> "$out/steps.txt"
+}
+
+crash() {
+  local n=$1 out=$2 start address value machines at port tree boot
+  mkdir "$out"
+  start=$(server console "$n" --size)
+  # shellcheck disable=SC2064 # these very values
+  trap "end $n '$out' $start up" EXIT
+  tree=$(git -C "$here" rev-parse 'HEAD^{tree}')
+  [ -z "$(git -C "$here" status --porcelain)" ] || tree="$tree with changes"
+  server ssh "$n" 'cd /usr/local/bin && sha256sum virtax-* vx' > "$out/build.txt"
+  address=$(server show "$n" | sed -n 's/^address=//p')
+  server ssh "$n" 'cat > /run/plain_guest.py' < "$here/plain_guest.py"
+  machines=$(inside make-kept)
+  read -r at port <<< "$(server ssh "$n" "vx port allocate ports tcp --to '${machines%%,*}:eth0:8080' --json | jq -r '\"\(.address) \(.port)\"'")"
+  [ "$at" = "$address" ] || { echo 'the public port is at another address than the server' >&2; exit 2; }
+  value=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+  python3 -I "$here/plain.py" ask "$address" "$port" 30 "$out/start.jsonl" "$value" --again
+  inside protected "$machines" > "$out/protected.json"
+  python3 -I "$here/plain.py" ask "$address" "$port" 900 "$out/caller.jsonl" "$value" &
+  caller=$!
+  look before
+  inside damage "$machines" > "$out/damage.json"
+  server crash "$n" > "$out/crash.txt"
+  boot=$(sed -n 's/^boot_before=//p' "$out/crash.txt")
+  for _ in $(seq 240); do
+    [ "$(server ssh "$n" cat /proc/sys/kernel/random/boot_id 2> /dev/null || echo "$boot")" = "$boot" ] || break
+    sleep 0.5
+  done
+  inside back "$machines" > "$out/back.json"
+  look after
+  step again # the worker and the control start once more
+  look after-again
+  step use use-kept # a point of the one that went on; what a person does with the damaged one
+  look at-the-end
+  kill "$caller" 2> /dev/null || true
+  wait "$caller" || true
+  caller=
+  server console "$n" --from "$start" > "$out/console.txt"
+  jq -n --arg utc "$(date -u +%FT%TZ)" --arg tree "$tree" --arg value "$value" --arg machines "$machines" --arg load "$(cut -d' ' -f1-3 /proc/loadavg)" \
+    '{utc: $utc, tree: $tree, value: $value, load: $load, crash: true, machines: ($machines | split(","))}' > "$out/meta.json"
 }
 
 check() {
@@ -99,6 +157,7 @@ check() {
 
 case ${1:-}:$# in
   run:4) shift; run "$@" ;;
+  crash:3) shift; crash "$@" ;;
   check:1) usage ;;
   check:*) shift; check "$@" ;;
   *) usage ;;
