@@ -61,7 +61,8 @@ pub struct Left {
     pub why: String,
     /// The boot id of the Linux that left it. None after that one knows that it was there.
     pub by: String,
-    /// Pieces of it that nothing is in, address and bytes: a later Linux can have a low part there.
+    /// Pieces of it that nothing is in, address and bytes: a later Linux can take them with the rest of their block, or
+    /// have a low part there.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub free: Vec<(u64, u64)>,
 }
@@ -300,21 +301,15 @@ fn spare(all: &[Left]) -> Vec<Span> {
     all.iter().flat_map(|left| &left.free).map(|(at, bytes)| Span { at: *at, bytes: *bytes }).collect()
 }
 
-/// Writes down what this Linux leaves, beside what those before it had left, `all`. The next one gets `low`.
-fn leave(
-    file: &Path,
-    by: &str,
-    mut all: Vec<Left>,
-    new: Vec<grow::Left>,
-    low: Option<Span>,
-) -> Result<Vec<Left>, String> {
+/// Writes down what this Linux leaves, beside what those before it had left, `all`. Of that it takes `taken` now.
+fn leave(file: &Path, by: &str, mut all: Vec<Left>, new: Vec<grow::Left>, taken: &[Span]) -> Result<Vec<Left>, String> {
     let failed = |error: &dyn std::fmt::Display| format!("{}: {error}", file.display());
     let pairs = |spans: Vec<Span>| spans.into_iter().map(|span| (span.at, span.bytes)).collect::<Vec<_>>();
     for left in &mut all {
         let free = spare(std::slice::from_ref(left));
-        let taken: u64 = grow::common(&free, low.as_slice()).iter().map(|span| span.bytes).sum();
-        left.bytes = left.bytes.saturating_sub(taken);
-        left.free = pairs(grow::without(&free, low.as_slice()));
+        let bytes: u64 = grow::common(&free, taken).iter().map(|span| span.bytes).sum();
+        left.bytes = left.bytes.saturating_sub(bytes);
+        left.free = pairs(grow::without(&free, taken));
     }
     all.retain(|left| left.bytes > 0);
     let by = |grow::Left { at, bytes, why, free }| Left { at, bytes, why, by: by.into(), free: pairs(free) };
@@ -389,7 +384,7 @@ fn grow(
     let before = earlier(Path::new(LEFT), &boot).map_err(one)?;
     let (mut plan, dead) = look(&spare(&before))?;
     // Before the load, which takes it along.
-    let left = leave(Path::new(LEFT), &boot, before, std::mem::take(&mut plan.left), plan.low).map_err(one)?;
+    let left = leave(Path::new(LEFT), &boot, before, std::mem::take(&mut plan.left), &plan.taken()).map_err(one)?;
     way.done("looked");
     let mut reasons = Vec::new();
     let _online = Online::set(Path::new(grow::BLOCKS)).map_err(one)?;
@@ -527,7 +522,7 @@ mod tests {
         let file = folder.join("left.json");
         let one = |at: u64, why: &str| grow::Left { at, bytes: 9, why: why.into(), free: Vec::new() };
         let names = |left: Vec<Left>| left.into_iter().map(|left| (left.at, left.by)).collect::<Vec<_>>();
-        let leave = |file: &Path, by: &str, new| leave(file, by, earlier(file, by)?, new, None);
+        let leave = |file: &Path, by: &str, new| leave(file, by, earlier(file, by)?, new, &[]);
         assert_eq!(
             names(leave(&file, "b", vec![one(1, "x"), one(2, "y")]).expect("a list")),
             [(1, "b".into()), (2, "b".into())]
@@ -554,13 +549,18 @@ mod tests {
         fs::write(&file, r#"[{"at":0,"bytes":7,"why":"old","by":"a"}]"#).expect("written");
         let before = earlier(&file, "b").expect("a list");
         assert!(spare(&before).is_empty());
-        leave(&file, "b", before, new(90, vec![span(10, 50), span(70, 10)]), Some(span(0, 5))).expect("a list");
+        leave(&file, "b", before, new(90, vec![span(10, 50), span(70, 10)]), &[span(0, 5)]).expect("a list");
         let before = earlier(&file, "c").expect("a list");
         assert_eq!(spare(&before), [span(10, 50), span(70, 10)]);
-        let all = leave(&file, "c", before, new(4, Vec::new()), Some(span(20, 30))).expect("a list");
+        let taken = [span(20, 30), span(75, 50)];
+        let all = leave(&file, "c", before, new(4, vec![span(5, 4)]), &taken).expect("a list");
         let said: Vec<_> = all.iter().map(|left| (left.bytes, left.free.as_slice())).collect();
-        assert_eq!(said, [(7, &[][..]), (60, &[(10, 10), (50, 10), (70, 10)]), (4, &[])]);
-        assert_eq!(earlier(&file, "d").expect("a list"), all);
+        assert_eq!(said, [(7, &[][..]), (55, &[(10, 10), (50, 10), (70, 5)]), (4, &[(5, 4)])]);
+        let before = earlier(&file, "d").expect("a list");
+        assert_eq!(before, all);
+        // All of what the third one had left: then nothing of it has a name any more.
+        let all = leave(&file, "d", before, Vec::new(), &[span(0, 10)]).expect("a list");
+        assert_eq!(all.iter().map(|left| left.bytes).collect::<Vec<_>>(), [7, 55]);
         fs::remove_dir_all(folder).expect("removed");
     }
 

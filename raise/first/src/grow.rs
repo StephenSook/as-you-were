@@ -1,6 +1,7 @@
 //! The memory of the Linux that died, for the one that came after it: which of it may be taken, and the place for the
-//! next second Linux in it. A page is taken only when the dead kernel had its whole block as memory, nothing in this Linux
-//! has a name for that block, and no area of [`crate::iommu`] is on the page. Whatever nobody can say anything about stays away.
+//! next second Linux in it. A page is taken only when its whole block was memory, of the dead kernel or in a piece that one
+//! before it left free, when nothing in this Linux has a name for that block, and when no area of [`crate::iommu`] is on the
+//! page. Whatever nobody can say anything about stays away.
 
 use std::collections::BTreeSet;
 use std::fs::{self, File, OpenOptions};
@@ -29,6 +30,9 @@ const LOW_ALIGN: u64 = 16 << 20;
 const LIST: u64 = (64 + 56 * (2 + 8192 + 8192u64)).next_multiple_of(PAGE);
 /// To describe a block the kernel needs a 64th of it. One that has less than this is no gain.
 const LEAST: u64 = 16;
+/// A place for a second Linux begins and ends at whole MiB, so smaller pieces beside it are never the rest of a block.
+/// There can be many of them, between pages that devices use.
+const SMALL: u64 = 1 << 20;
 
 /// A piece of memory: its address and its bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -54,7 +58,8 @@ pub struct Left {
     /// What the dead one had there.
     pub bytes: u64,
     pub why: String,
-    /// Pieces of it below 4 GiB that nothing is in. The low part of a later second Linux can be there.
+    /// Pieces of it that nothing is in. A later Linux can take them, when it gets the rest of the block too, or have
+    /// the low part of the next one there.
     pub free: Vec<Span>,
 }
 
@@ -77,6 +82,14 @@ pub struct Plan {
     pub left: Vec<Left>,
 }
 
+impl Plan {
+    /// All memory that does not stay away any more, in order.
+    pub fn taken(&self) -> Vec<Span> {
+        let blocks = self.blocks.iter().map(|block| Span { at: block.at, bytes: self.size });
+        join(self.place.iter().chain(&self.low).copied().chain(blocks).collect())
+    }
+}
+
 /// What is known when the plan is made.
 pub struct Known<'a> {
     /// The size of a block, and the numbers of those that this Linux has already.
@@ -90,7 +103,8 @@ pub struct Known<'a> {
     pub kept: &'a [Span],
     /// What devices still use.
     pub used: &'a [Area],
-    /// The free pieces of what the Linuxes before the dead one left. It never had them, so it does not name them.
+    /// The free pieces of what the Linuxes before the dead one left. It never had them, so it does not name them, and
+    /// nobody can have begun to use them.
     pub spare: &'a [Span],
     /// Where the dead Linux found the list of the memory of the one before it, when it was a second Linux itself.
     pub list: Option<u64>,
@@ -104,6 +118,8 @@ pub fn plan(known: &Known) -> Result<Plan, String> {
         return Err(format!("the kernel takes memory in blocks of {size} bytes, which cannot be"));
     }
     let dead = memory(known.dead, known.list);
+    // The dead one may have woken in a part of a block, and the one before it had left the rest because of that.
+    let was = join(dead.iter().chain(known.spare).copied().collect());
     let numbers: BTreeSet<u64> = dead.iter().flat_map(|span| span.at / size..span.end().div_ceil(size)).collect();
     let used = join(known.used.iter().map(|area| Span { at: area.at, bytes: area.bytes }).collect());
     let (mut blocks, mut left) = (Vec::new(), Vec::new());
@@ -119,7 +135,7 @@ pub fn plan(known: &Known) -> Result<Plan, String> {
             Some("this Linux woke in a part of it".into())
         } else if let Some(name) = name() {
             Some(format!("{name} is in it"))
-        } else if had < size {
+        } else if self::had(block, &was) < size {
             // Broken or persistent memory, for example. Only the Linux that the firmware started has a name for it, so the
             // one after this one would find a hole in this block to be memory like all the rest of it.
             Some("a part of it was no memory of the dead Linux".into())
@@ -141,11 +157,10 @@ pub fn plan(known: &Known) -> Result<Plan, String> {
     let (place, low) = place(&whole, &free, size, known.second);
     let free = without(&common(&free, &own), low.as_slice());
     for left in &mut left {
-        let block = Span { at: left.at, bytes: size };
-        left.bytes -= common(low.as_slice(), &[block]).iter().map(|span| span.bytes).sum::<u64>();
-        left.free = common(&free, &[Span { bytes: size.min(BELOW_4G.saturating_sub(left.at)), ..block }]);
-        // The rest is in pieces that are of no use, and there can be many.
-        left.free.retain(|span| span.bytes >= LOW_ALIGN);
+        let block = [Span { at: left.at, bytes: size }];
+        left.bytes -= common(low.as_slice(), &block).iter().map(|span| span.bytes).sum::<u64>();
+        left.free = common(&free, &block);
+        left.free.retain(|span| span.bytes >= SMALL);
     }
     left.retain(|left| left.bytes > 0);
     let taken: Vec<Span> = place.iter().chain(&low).copied().collect();
@@ -601,6 +616,34 @@ mod tests {
     }
 
     #[test]
+    fn the_rest_of_the_block_that_the_dead_linux_woke_in_comes_with_it() {
+        let mut server = Server::new();
+        // The dead one had woken from 34.5 blocks on, and the one before it had left the first half of that block.
+        let half = span(34 * SIZE, SIZE / 2);
+        let end = server.dead[2].end();
+        server.dead[2] = span(BELOW_4G, half.at - BELOW_4G);
+        server.dead.push(span(half.end(), end - half.end()));
+        let block = |server: &Server| server.plan().blocks.iter().find(|block| block.at == half.at).cloned();
+        assert_eq!(block(&server), None);
+        server.spare = vec![half];
+        assert_eq!(block(&server).expect("the whole block").holes, []);
+        assert!(server.plan().taken().iter().any(|taken| taken.at <= half.at && end <= taken.end()));
+        // What devices still use there is left out all the same.
+        server.used = vec![area(half.at + PAGE, PAGE)];
+        assert_eq!(block(&server).expect("the block").holes, [span(half.at + PAGE, PAGE)]);
+        // A page that nobody knows anything of is enough, and what is named or kept never comes.
+        server.spare[0].bytes -= PAGE;
+        assert_eq!(block(&server), None);
+        assert!(left(&server.plan()).contains(&(34, 64, "a part of it was no memory of the dead Linux")));
+        server.spare = vec![half];
+        server.kept = vec![span(half.at, PAGE)];
+        assert_eq!(block(&server), None);
+        server.kept.clear();
+        server.named.push((span(half.at, PAGE), "ACPI Tables".into()));
+        assert_eq!(block(&server), None);
+    }
+
+    #[test]
     fn a_later_linux_finds_a_low_piece_in_what_an_earlier_one_left() {
         let gib = 1024 * MIB;
         // The second Linux of a large server. The firmware has something in both blocks below 4 GiB.
@@ -618,8 +661,8 @@ mod tests {
         assert_eq!(next, span(2736 * MIB, 256 * MIB));
         let spare: Vec<Span> = second.left.iter().flat_map(|left| left.free.clone()).collect();
         assert_eq!(spare[..2], [span(MIB, 999 * MIB), span(1000 * MIB + PAGE, 472 * MIB - PAGE)]);
-        assert_eq!(spare[4..], [span(2100 * MIB + PAGE, 636 * MIB - PAGE)]);
-        assert!(spare.iter().all(|span| !span.touches(&next)) && spare.len() == 5);
+        assert_eq!(spare[4..], [span(2100 * MIB + PAGE, 636 * MIB - PAGE), span(next.end(), 8 * MIB)]);
+        assert!(spare.iter().all(|span| !span.touches(&next)));
 
         // It dies too. Below 4 GiB it had only the part it woke with, and its devices still use a page there.
         server.own = [21, 22, 23].into_iter().chain(high.at / SIZE..high.end() / SIZE).collect();
@@ -636,6 +679,74 @@ mod tests {
         // What is kept or in use is never given out, whoever left it.
         server.kept = vec![span(2400 * MIB, 300 * MIB)];
         assert_eq!(server.plan().low, Some(span(2144 * MIB, 256 * MIB)));
+    }
+
+    /// Several Linuxes in a row on one server, each the second one of the one before it. What one of them has is what
+    /// its kernel's list names: whole blocks, also where devices still use a page.
+    #[test]
+    fn after_many_crashes_in_a_row_only_the_blocks_of_the_firmware_stay_away() {
+        // A rented server with 32 GiB: its memory, and what its firmware and its devices have a name for. All from
+        // 0xfec00000 to 14 GiB is one here: devices, the kept region and the kept disk.
+        let pieces = |all: &[(u64, u64)]| all.iter().map(|(at, end)| span(*at, end - at)).collect::<Vec<_>>();
+        let first = pieces(&[
+            (0x1000, 0xa_0000),
+            (0x10_0000, 0x7a0_0000),
+            (0x8a0_0000, 0x9af_f000),
+            (0xa00_0000, 0xa20_0000),
+            (0xa22_0000, 0x6d96_b000),
+            (0x6dba_c000, 0x8030_0000),
+            (0x8030_1000, 0x8837_f000),
+            (0x985f_f000, 0x99ff_9000),
+            (0x3_8000_0000, 0x8_3de8_0000),
+        ]);
+        let firmware = pieces(&[
+            (0x7a0_0000, 0x8a0_0000),
+            (0x9af_f000, 0xa00_0000),
+            (0xa20_0000, 0xa22_0000),
+            (0x6d96_b000, 0x6dba_c000),
+            (0x8030_0000, 0x8030_1000),
+            (0x8837_f000, 0x985f_f000),
+            (0x99ff_9000, 0x99ff_e000),
+            (0xa000_0000, 0xf800_0000),
+            (0xfec0_0000, 0x3_8000_0000),
+            (0x8_3eec_0000, 0x8_6000_0000),
+        ]);
+        let bytes = |all: &[Span]| all.iter().map(|span| span.bytes).sum::<u64>();
+        // The installer asks for so much, and the kernel had set it aside there.
+        let (mut place, mut low) = (span(0x7_8900_0000, 2880 * MIB), Some(span(0x5c00_0000, 256 * MIB)));
+        let (mut has, mut spare, mut list, mut away) = (first.clone(), Vec::new(), None, Vec::new());
+        for crash in 1..=12 {
+            let next = join(low.into_iter().chain([place]).collect());
+            // Below 1 MiB each one has the same, and the list of the memory lies at the begin of its place.
+            let woke = span(place.at + LIST, place.bytes - LIST);
+            let mut own = join(low.into_iter().chain([woke, span(0x1000, 0x9_f000)]).collect());
+            let plan = plan(&Known {
+                size: SIZE,
+                own: &own.iter().flat_map(|span| span.at / SIZE..span.end().div_ceil(SIZE)).collect(),
+                dead: &without(&without(&has, &next), &[span(0, MIB)]),
+                named: &firmware.iter().chain(&own).map(|span| (*span, "a name".into())).collect::<Vec<_>>(),
+                kept: &[span(BELOW_4G, 10240 * MIB)],
+                // The IOMMU goes on with what the first one had given it.
+                used: &[area(0x4_0020_0000, 2 * MIB), area(0x4_1234_5000, 2 * PAGE), area(0x7_0000_1000, PAGE)],
+                spare: &spare,
+                list,
+                second: 2880 * MIB,
+            })
+            .expect("a plan");
+            own.extend(plan.blocks.iter().map(|block| span(block.at, SIZE)));
+            has = join(own);
+            list = Some(place.at);
+            place = plan.place.expect("a place");
+            low = plan.low;
+            let all = join(has.iter().copied().chain([place]).chain(low).collect());
+            assert!(without(&all, &first).is_empty(), "{crash}: memory that the first one had not");
+            away.push(bytes(&without(&first, &all)) / MIB);
+            spare = without(&spare, &all);
+            spare.extend(plan.left.iter().flat_map(|left| left.free.clone()));
+            spare = join(spare);
+        }
+        // The second one has the parts of them that it woke in. Seven blocks have something of the firmware's in them.
+        assert_eq!((away[0], &away[1..]), (548, &[612; 11][..]));
     }
 
     #[test]
