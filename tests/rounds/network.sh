@@ -53,7 +53,13 @@ on "rm -f /root/leave-out.*; ${left_out:+touch /root/leave-out.$left_out;} pytho
 if [ -n "${LATE:-}" ]; then
   bash -c "$LATE" > "$out/late.txt" 2>&1 < /dev/null
   on 'mv /root/objects.before /root/objects.list && python3 -I /root/objects.py take > /root/objects.before'
-  on 'diff /root/objects.list /root/objects.before' >> "$out/late.txt" && { say 'nothing changed after the list'; exit 2; }
+  changed=0
+  on 'diff /root/objects.list /root/objects.before' >> "$out/late.txt" || changed=$?
+  case $changed in
+    0) say 'nothing changed after the list'; exit 2 ;;
+    1) ;;
+    *) say 'the objects after the list cannot be compared with those before it'; exit 2 ;;
+  esac
   say "after the list: $(grep -c '^[<>]' "$out/late.txt") lines of the objects are new or gone"
 fi
 if [ "$left_out" = net ]; then
@@ -86,6 +92,10 @@ verdict=PASS
 grep -qx 'exit 0' "$out/second.txt" && [ "$different" = 0 ] && [ "$lost" = 0 ] || verdict=FAIL
 # The list itself has to be able to tell the two apart: in the second Linux before anything was put back it must differ.
 # With raise's own image there is no such moment for the list, and the other rounds have shown it.
-[ -n "${SMALL:-}" ] || ! python3 -I "$here/objects.py" compare --second-linux "$out/before.txt" "$out/empty.txt" > /dev/null 2>&1 || verdict=INCOMPLETE
+if [ -z "${SMALL:-}" ]; then
+  nothing=0
+  python3 -I "$here/objects.py" compare --second-linux "$out/before.txt" "$out/empty.txt" > /dev/null 2>&1 || nothing=$?
+  [ "$nothing" = 3 ] || verdict=INCOMPLETE
+fi
 echo "$verdict machines=$taps left_out=${left_out:-nothing} $(cat "$out/counted.txt"); connections: $(cat "$out/lost.txt"); results in $out"
 [ "$verdict" = PASS ]
