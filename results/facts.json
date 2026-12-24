@@ -1142,6 +1142,7 @@
     "n": 68,
     "run": "tests/rounds/objects.py maps",
     "source_line": "results/net/tables/tables.txt:69",
+    "source_sha256": "eeb2c04d8c8f8f29f870c6b48173fb58c02263c7376691bd0067daf03e141a87",
     "unit": "MB of tables of virtax' packet programs",
     "value": 537,
     "worst": 537
