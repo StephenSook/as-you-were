@@ -94,6 +94,14 @@ class Event:
                 and clock() > max(self.asked + GIVEN_UP * SEC, self.back + 15 * SEC))
 
 
+def made_for(takeover):
+    """The eight machines. Each asks virtax for its version, and which one is right depends on whose build it is."""
+    rigs = [Machine(i) for i in range(MACHINES)]
+    for rig in rigs:
+        rig.takeover = takeover
+    return rigs
+
+
 def seen(root, rig, i, w, asked, result):
     """What became of one machine, from what its caller wrote down."""
     looks = [json.loads(line) for line in (root / f"{i}.jsonl").read_text().splitlines()]
@@ -123,7 +131,7 @@ cat > hang.c <<'C'
 C
 echo 'obj-m := hang.o' > Makefile
 make -s -C /lib/modules/$(uname -r)/build M=$PWD modules > make.txt 2>&1 || {{ cat make.txt; exit 1; }}""", timeout=180)
-    rigs = [Machine(i) for i in range(MACHINES)]
+    rigs = made_for(args.takeover)
     owners = [stack.enter_context(session(f"{root.name}-{i + 1}")) for i in range(MACHINES)]
     pool = stack.enter_context(ThreadPoolExecutor(MACHINES))
     stack.callback(stop_all, rigs, pool)
