@@ -3,7 +3,7 @@
 # Linux that does not. Server <n> is one of tests/rounds/next.sh, ready. After each crash it is started again.
 #
 #   waits.sh <n> <folder> <rounds> [<machines>]   in each round one crash of either kind, the second round the other way
-#                                                 round. Without a word there are 3 machines
+#                                                 round. Without a word there are 3 machines, new ones for each crash
 #
 # Each machine writes down when it stood still (next/stood.py), and a caller of each asks it every 5 ms on one old
 # connection (next/often.py). What both saw is in the folder, which is made here, and next/waits.py makes the sums. The
@@ -20,29 +20,41 @@ on() { server ssh "$n" "$@"; }
 n=$1 out=$2 rounds=$3 machines=${4:-3} callers=()
 mkdir "$out"
 echo "$rounds" > "$out/rounds"
+echo "$machines" > "$out/machines"
 # ignored: they may have ended already.
 trap '[ ${#callers[@]} = 0 ] || kill "${callers[@]}" 2> /dev/null || true' EXIT
 address=$(server show "$n" | sed -n 's/^address=//p')
 
-say "$machines machines"
 cat "$here/next/stood.py" "$here/next/talk.py" | on 'cat > /root/program'
-# shellcheck disable=SC2016 # this shell is on the server
-on 'net=$(vx network create --name waits --json | jq -r .id)
-  for number in $(seq '"$machines"'); do
-    disk=$(vx disk copy "$(cat /root/python.disk)" --json | jq -r .id); vx disk wait "$disk" >&2
-    id=$(vx machine create "$disk" --name "waits-$number" --cpus 2 --memory 256M --net "eth0=$net" --wait --json \
-      -- python -I -c "$(cat /root/program)" | jq -r .id)
-    echo "$id $(vx port allocate ports tcp --to "$id:eth0:8080" --json | jq -r .port) $(vx port allocate ports tcp --to "$id:eth0:8081" --json | jq -r .port)"
-  done; sync' > "$out/machines"
-[ "$(grep -cE '^mch_[a-zA-Z0-9]+ [0-9]+ [0-9]+$' "$out/machines")" = "$machines" ] || { echo "there are not $machines machines with two ports each" >&2; exit 2; }
 
-answers() { # answers: every machine does, and the next second Linux is loaded
+make() { # make <file>: the machines, a line each
+  # shellcheck disable=SC2016 # this shell is on the server
+  on 'net=$(vx network create --name waits --json | jq -r .id)
+    for number in $(seq '"$machines"'); do
+      disk=$(vx disk copy "$(cat /root/python.disk)" --json | jq -r .id); vx disk wait "$disk" >&2
+      id=$(vx machine create "$disk" --name "waits-$number" --cpus 2 --memory 256M --net "eth0=$net" --wait --json \
+        -- python -I -c "$(cat /root/program)" | jq -r .id)
+      echo "$id $(vx port allocate ports tcp --to "$id:eth0:8080" --json | jq -r .port) $(vx port allocate ports tcp --to "$id:eth0:8081" --json | jq -r .port)"
+    done; sync' > "$1"
+  [ "$(grep -cE '^mch_[a-zA-Z0-9]+ [0-9]+ [0-9]+$' "$1")" = "$machines" ] || { echo "there are not $machines machines with two ports each" >&2; exit 2; }
+}
+
+away() { # away: the server has no machine and no network of these any more
+  # shellcheck disable=SC2016 # this shell is on the server
+  on 'for id in $(vx machine list --json | jq -r ".[].id"); do
+      vx machine stop "$id" --force --wait; vx machine remove "$id" --disks all
+    done >&2
+    vx network remove "$(vx network list --json | jq -r ".[] | select(.name == \"waits\").id")" >&2
+    [ "$(vx machine list --json | jq length)" = 0 ]' || { echo 'a machine of the last crash is still there' >&2; exit 2; }
+}
+
+answers() { # answers <file>: every machine in it does, and the next second Linux is loaded
   local port
   for _ in $(seq 240); do
     if on '/usr/lib/raise/raise loaded' > /dev/null 2>&1; then
       while read -r _ _ port; do
         timeout 5 python3 -I "$here/next/waits.py" ask "$address" "$port" > /dev/null 2>&1 || continue 2
-      done < "$out/machines"
+      done < "$1"
       return 0
     fi
     sleep 0.5
@@ -54,14 +66,15 @@ answers() { # answers: every machine does, and the next second Linux is loaded
 crash() { # crash <kind> <folder>
   local port stood number=0 boot now
   mkdir "$2"
-  answers
+  make "$2/machines"
+  answers "$2/machines"
   # Then nothing can take the memory, and raise-next says so. The second Linux that waits is loaded already.
   [ "$1" = grows ] || on 'mv /usr/lib/raise/raise /usr/lib/raise/raise.away; sync'
   callers=()
   while read -r _ port _; do
     number=$((number + 1))
     python3 -I "$here/next/often.py" "$address" "$port" "$2/asked-$number.jsonl" & callers+=($!)
-  done < "$out/machines"
+  done < "$2/machines"
   sleep 5
   uptime > "$2/load.txt"
   python3 -I "$here/next/waits.py" clocks > "$2/clocks.json"
@@ -75,7 +88,7 @@ crash() { # crash <kind> <folder>
     number=$((number + 1))
     # ignored: an empty file is no answer, and waits.py counts it as that.
     timeout 10 python3 -I "$here/next/waits.py" ask "$address" "$stood" > "$2/stood-$number.json" || true
-  done < "$out/machines"
+  done < "$2/machines"
   # In the control that program is away, so this does not end with 0.
   on 'cat /run/raise/steps.txt; free -m; nproc; uptime; /usr/lib/raise/raise loaded 2>&1; echo "loaded ends with $?"' > "$2/steps.txt"
   boot=$(on cat /proc/sys/kernel/random/boot_id)
@@ -87,6 +100,7 @@ crash() { # crash <kind> <folder>
     sleep 0.5
   done
   server wait "$n"
+  away
 }
 
 for round in $(seq "$rounds"); do

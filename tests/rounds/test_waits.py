@@ -38,7 +38,7 @@ def crash(folder, kind="grows", round=1, machine=30.0, caller=25.0, more=(), fir
 @pytest.fixture
 def run(tmp_path):
     """A folder of one round, without its crashes."""
-    (tmp_path / "machines").write_text("mch_1 1 2\n" * MACHINES)
+    (tmp_path / "machines").write_text(f"{MACHINES}\n")
     (tmp_path / "rounds").write_text("1\n")
     return tmp_path
 
@@ -149,7 +149,7 @@ def test_every_round_has_to_be_there(run):
 
 def test_a_machine_that_is_not_among_those_that_were_made(run):
     [crash(run, kind) for kind in KINDS]
-    (run / "machines").write_text("mch_1 1 2\n" * 3)
+    (run / "machines").write_text("3\n")
     code, said = sums(run)
     assert code == 1 and "grows-1: WRONG" in said, said
 

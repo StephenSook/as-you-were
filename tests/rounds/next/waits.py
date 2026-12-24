@@ -108,7 +108,7 @@ def decided(first, longest, rounds):
 
 
 def main(folder):
-    machines = len((folder / "machines").read_text().splitlines())
+    machines = int((folder / "machines").read_text())
     rounds = int((folder / "rounds").read_text())
     after, first, wrong = {}, {}, 0
     for name, kind in ((f"{kind}-{number}", kind) for number in range(1, rounds + 1) for kind in KINDS):
