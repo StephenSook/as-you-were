@@ -122,8 +122,8 @@ for file in steps net; do on "cat /run/raise/$file.txt" > "$out/$file.txt"; done
 inside > "$out/after.txt" || true # what is missing in it is seen below
 cat "$out/after.txt"
 grep '^LEFT OUT: machine .* has no network' "$out/net.txt" || true # none may have to wait
+cmp "$out/before.txt" "$out/after.txt" || { echo 'FAIL the machines are not what they were' | tee "$out/verdict.txt"; exit 1; }
 [ "$ended" = 0 ] || { echo "INCOMPLETE the callers of a port heard nothing until the end"; exit 2; }
 python3 -I "$here/late.py" judge "$of" "$out/heard.txt" "$out/crash.txt" "$listed" "$late" | tee "$out/verdict.txt"
-cmp "$out/before.txt" "$out/after.txt" || { echo 'FAIL the machines are not what they were' | tee -a "$out/verdict.txt"; exit 1; }
 waited=$(grep -c '^LEFT OUT: machine .* has no network' "$out/net.txt" || true) # 0 is an answer
 [ "$waited" = "$waiting" ] || { echo "FAIL $waited machines were left without a network, not $waiting" | tee -a "$out/verdict.txt"; exit 1; }

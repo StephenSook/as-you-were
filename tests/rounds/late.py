@@ -151,7 +151,7 @@ def main(words):
             for name, after in answered.items():
                 print(f"{name}: the first new caller was answered {after:.2f} s after the crash")
             if len(answered) == 2:
-                print(f"what was not in the list waited {answered['late'] - answered['listed']:.2f} s longer")
+                print(f"the second port waited {answered['late'] - answered['listed']:.2f} s longer")
             print(*(f"  {reason}" for reason in wrong), "FAIL" if wrong else "PASS", sep="\n")
             sys.exit(bool(wrong))
         case ["fact", commit, *folders] if folders:
