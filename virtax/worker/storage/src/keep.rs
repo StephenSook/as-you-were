@@ -1633,4 +1633,4 @@ impl Cluster for Kept {
 
 #[cfg(test)]
 #[path = "keep_tests.rs"]
-mod tests;
+pub(crate) mod tests;
