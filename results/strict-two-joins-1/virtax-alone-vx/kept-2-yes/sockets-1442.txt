@@ -1,0 +1,2 @@
+u_str ESTAB 0      0                                                                    * 9086             * 9087  users:(("virtax-vmm",pid=1442,fd=8),("virtax-vmm",pid=1442,fd=6))                                          
+u_str ESTAB 0      0                                                                    * 9087             * 9086  users:(("virtax-vmm",pid=1442,fd=7))                                                                       
