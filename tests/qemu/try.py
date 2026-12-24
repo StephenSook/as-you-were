@@ -352,7 +352,7 @@ def follow(command, log, screen, react, detail, **more):
     said, keep, stopped, until, silent = queue.Queue(), open(log, "x", buffering=1), None, None, None
     # A group of its own in the same terminal session: there sudo still knows that the password was given.
     run = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                           errors="replace", process_group=0, **more)
+                           errors="replace", preexec_fn=os.setpgrp, **more)  # process_group is not known to Python 3.10
 
     def read():
         broken = False

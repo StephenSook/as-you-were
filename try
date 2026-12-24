@@ -26,4 +26,8 @@ if ! command -v python3 > /dev/null; then
   echo "python3 is missing (Ubuntu: sudo apt-get install -y python3), then ./try once more" >&2
   exit 2
 fi
+if ! python3 -I -c 'import sys; sys.exit(sys.version_info < (3, 10))'; then
+  echo "This needs Python 3.10 or newer, and python3 here is $(python3 -I -V 2>&1)" >&2
+  exit 2
+fi
 exec python3 -I "$here/tests/qemu/try.py" "$@"

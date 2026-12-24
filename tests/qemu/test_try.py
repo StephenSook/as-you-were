@@ -204,6 +204,13 @@ class Doctor(unittest.TestCase):
         self.assertEqual(run.returncode, 2, run.stdout)
         self.assertIn("could not be looked at: the look ended with 9 and without a word", run.stdout)
 
+    def test_an_old_python(self):
+        (self.folder / "python3").write_text('#!/bin/sh\ncase $* in *version_info*) exit 1 ;; *-V*) echo Python 3.9.2 ;; *) echo went on ;; esac\n')
+        (self.folder / "python3").chmod(0o755)
+        run = subprocess.run([TRY], env={**os.environ, "PATH": f"{self.folder}:{os.environ['PATH']}"}, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        self.assertEqual((run.returncode, run.stdout), (2, ""), run.stderr)
+        self.assertIn("python3 here is Python 3.9.2", run.stderr)
+
     def test_no_memory_is_no_size(self):
         run = subprocess.run([TRY, "--mem", "0"], env=self.path_without("jq"), stdin=subprocess.DEVNULL, capture_output=True, text=True)
         self.assertEqual((run.returncode, (self.folder / "state").exists()), (2, False), run.stdout)
