@@ -37,6 +37,19 @@ Ask the provider before the hour begins:
 | The firmware's store for crashes | none | a crash can fill it, and then the server does not start | `efi_pstore` is taken out and blocked before anything is crashed |
 | The internet | no way in | everybody can knock | a public port of virtax lets only the caller in (`vx port ... --from`) |
 
+## With a firewall on the servers
+
+virtax takes the packets for its public ports from the card before Linux' firewall sees them. All else goes through it. With ufw on, each server needs its login and what `tests/metal/ufw.sh <server> <card>` prints. No line is for the card to the internet. Each line was taken away once on a virtual cluster that ran, the connections that ufw knew were forgotten, and it was asked again what still went. <!-- not a result: how it was tried, on virtual servers -->
+
+| On server | Line | What was seen to stop without it |
+| --- | --- | --- |
+| 1 | `ufw allow in on <card>` | no caller reached a machine, and control node 1 gave no answer to server 4 |
+| 2 and 3 | `ufw allow in on <card>` | a machine on that server was reached by its caller no more, nor by the machine on the other server, and `vx` could run nothing in it. The control node there gave no answer to server 4. On the server whose control node led the others, the other worker and the ingress were also called dead |
+| 2 and 3 | `ufw route allow from 10.64.0.0/10` | the machines of that server could open no connection to their caller. All else went on |
+| 4 | `ufw allow in on <card>` | no machine could open a connection to its caller, and `cluster.sh` refuses to install anything |
+
+What the machines wrote still reached the pool on server 4 without its line, because that connection was there before. A new one was not tried. virtax itself names two more lines for servers 2 and 3, `ufw route allow in on virtax-net-tun` and `ufw route allow to 10.64.0.0/10`: nothing was seen to stop without them. And machines find no names until `ufw allow in on virtax-net0` is there too. The machines of these rounds ask for none.
+
 ## The hour
 
 On server 4, as root, in a `git clone` of this repository without a change: the judges count no round of other files. `$AYW_STATE` is a new folder that only root may read.
