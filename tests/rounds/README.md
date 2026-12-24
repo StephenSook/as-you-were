@@ -403,6 +403,7 @@ pass, and shows for both judges that the case gets another answer without its ch
 made anew in each run and are never saved: a record under results/ comes from a real server only.
 
 When played crashes say `no_request_met_the_crash`, look at two times in the files of the round. A pause of more
-than 500 ms between an answer and the next request comes from a slow disk: a witness has each line on the disk
-before it asks again, so the files of these tests lie in memory. A `kernel_changed` before the last request means
-that the played server came back sooner than the caller could ask: `boots` in `stand.py` is that time.
+than 500 ms between an answer and the next request means that the caller did not get to run. It does not wait for
+its own disk since form 5. A `kernel_changed` before the last request means that the played server came back
+sooner than the caller could ask: `boots` in `stand.py` is that time. The guest has each number on its disk
+before it answers, so a slow disk makes slow answers. That is why the files of these tests lie in memory.
