@@ -1085,6 +1085,20 @@ check 'there is no second first start' '1 1' "$rc $(grep -c 'has the kept memory
 restart
 check 'and every start through GRUB has it' 1 "$(on "grep -cF 'crashkernel=${second}M panic=10' /proc/cmdline")"
 check 'virtax runs' yes "$(alive)"
+# udev reads an array behind our rules, with a rule of its own, and that one can be planted without its read.
+array() { # array: our tag on the array of /boot after udev has looked at it, its names, and whether /boot is still there
+  # shellcheck disable=SC2016 # it runs over there
+  on 'drive=$(findmnt -n -o SOURCE /boot); label=$(e2label "$drive") uuid=$(blkid -s UUID -o value "$drive")
+    udevadm trigger --action=change --settle "$drive"; sleep 1; udevadm info -q property "$drive" | grep -c raise-second-look
+    ls "/dev/disk/by-label/$label" "/dev/disk/by-uuid/$uuid" 2> /dev/null | wc -l; findmnt -n /boot | wc -l' | xargs
+}
+check 'udev reads the array as it does without us, and nothing says that our rules have helped' '0 2 1' "$(array)"
+on 'mkdir -p /run/udev/rules.d; sed "/^IMPORT{builtin}=\"blkid\"/d" /usr/lib/udev/rules.d/63-md-raid-arrays.rules > /run/udev/rules.d/63-md-raid-arrays.rules
+  udevadm control --reload'
+check 'planted: udev does not read it, and with our rules its names stay, and /boot' '0 2 1' "$(array)"
+on 'mv /etc/udev/rules.d/61-raise-names.rules /root/; udevadm control --reload'
+check 'without them all are gone' '0 0 0' "$(array)"
+on 'mv /root/61-raise-names.rules /etc/udev/rules.d/; rm /run/udev/rules.d/63-md-raid-arrays.rules; udevadm control --reload; bash /usr/lib/raise/boot.sh' > /dev/null
 out=$(install "$sizes --machines 24"); rc=$?
 check 'another size is a try here too' '0 1 start' "$rc $(grep -c 'with /usr/lib/raise/start.sh, because GRUB' <<< "$out") $(tried)"
 restart
