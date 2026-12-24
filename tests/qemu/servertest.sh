@@ -122,7 +122,7 @@ says 'the added package' 'install ok installed' server ssh "$n" "dpkg-query -W -
 says 'the added argument counts, not the one of that package' $((640 << 20)) server ssh "$n" cat /sys/kernel/kexec_crash_size
 # It would load a second Linux of its own.
 server ssh "$n" 'systemctl -q disable --now kdump-tools; kexec -p -u'
-says 'the exit code of a command in it goes through' 7 bash -c "bash '$here/server.sh' ssh $n 'exit 7'; echo \$?"
+says 'the exit code of a command in it goes through, at once and without a word' 7 bash -c "timeout 15 bash '$here/server.sh' ssh $n 'exit 7'; echo \$?"
 
 # One that runs is never changed in silence.
 pid=$(field pid)
