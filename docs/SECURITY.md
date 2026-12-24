@@ -69,7 +69,7 @@ A second Linux from before stays loaded while all this is looked at (`raise/arm/
 - a processor on which we cannot keep machines (`raise/install/processor.sh`);
 - a server whose own system the second Linux could not bring up, because of the drive or the file system it is on (`raise/next/src/drive.rs::describe`);
 - a kept area that is not on the running kernel's line, or a line that would be too long (`raise/arm/src/line.rs::line`);
-- a card that may write into memory and has no driver, or one that we do not know, and a card that lets other computers write (`raise/first/src/devices.rs::unknown`);
+- a card that may write into memory and has no driver, when it does not leave the bus (`raise arm` takes it off first, `raise/first/src/devices.rs::unused`), or one that we do not know, and a card that lets other computers write (`raise/first/src/devices.rs::unknown`);
 - a watchdog that runs and whose driver we do not know (`raise/first/src/watchdogs.rs::drivers`);
 - no kept disk, or one that others than root can enter, storage server or worker started without it, a dump tool that would take the crash for itself, other code of the kernel that runs before the second Linux, an error that Linux would survive broken, too little room, interrupts that reach a machine past KVM, old-style DMA, or encrypted machines switched on (`raise/arm/src/server.rs::reasons`).
 

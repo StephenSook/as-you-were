@@ -134,6 +134,10 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
     // Once: an upgrade can put another file there at any time, and what is loaded has to be what was looked at.
     let kernel_bytes = fs::read(&kernel).map_err(|error| one(format!("{}: {error}", kernel.display())))?;
     same_build(&kernel, &kernel_bytes, &read("/proc/sys/kernel/version").map_err(one)?, &release).map_err(one)?;
+    // Whatever stays on the bus is a reason below.
+    for line in devices::unused(Path::new(devices::PCI), |switch, to| fs::write(switch, to)).map_err(one)? {
+        say(&line);
+    }
     let cards = devices::writers(Path::new(devices::PCI)).map_err(one)?;
     let (dogs, strikes) = watchdogs::drivers(Path::new(watchdogs::SYS));
     let mut reasons: Vec<String> = cards.iter().filter_map(Card::unknown).collect();

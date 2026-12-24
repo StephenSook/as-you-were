@@ -16,13 +16,6 @@ kernel() { cat /sys/kernel/kexec_crash_loaded; }
 held() { sha256sum < /run/raise/load.json; }
 arm=(./raise arm --image second.img)
 good() { "${arm[@]}" > good || { echo 'the usual load failed:'; cat good; exit 1; }; }
-calm() { # that card may not write any more
-  local card
-  for card in /sys/bus/pci/devices/*; do
-    [ "$(cat "$card/vendor" "$card/device" | xargs)" != '0x1234 0x11e8' ] ||
-      printf '\002' | dd of="$card/config" bs=1 seek=4 conv=notrunc status=none
-  done
-}
 refused() { # refused <what> <the kernel's own word> <text of the reason> <command...>
   local what=$1 word=$2 reason=$3 out rc
   shift 3
@@ -234,9 +227,8 @@ echo '== something that came only after the load'
 good
 bash server.sh stranger
 refused 'a card that nothing knows' 1 '1234:11e8' ./raise loaded
-calm
-./raise loaded > /dev/null
-check 'and without it' 0 $?
+"${arm[@]}" > said
+check 'a new load takes it off the bus and says so' '1 0' "$(grep -c '(1234:11e8) has no driver and was on the bus: off now$' said) $(./raise loaded > /dev/null; echo $?)"
 insmod plant/channel.ko
 refused 'somebody who uses old-style DMA' 1 'old-style DMA is in use (channel 1: planted)' ./raise loaded
 refuses 'and nothing is loaded then' 'old-style DMA is in use'
@@ -267,9 +259,6 @@ head -c 3000000 second.img > /root/cut.img
 refuses 'an image that is empty' 'empty.img is empty, cut off, or not made by' --image /root/empty.img
 refuses 'an image of which only the beginning is there' 'cut.img is empty, cut off, or not made by' --image /root/cut.img
 refuses 'an image that has nothing to go on with' 'has no next, so nothing would go on after the checks' --image /root/ends.img
-bash server.sh stranger
-refuses 'a card that nothing knows may write' '1234:11e8'
-calm
 ./raise loaded > /dev/null
 check 'after all these it is still the usual one' 0 $?
 ./raise disarm > said
