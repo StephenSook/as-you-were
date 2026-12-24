@@ -16,7 +16,7 @@ sizes='--region 1 --keep 1 --second 976'
 . "$here/checks.sh"
 server() { bash "$here/server.sh" "$@"; }
 leave() {
-  server down "$n" --hard > /dev/null || true
+  server down "$n" --hard > /dev/null || true # ignored: what the checks said is the result, and down names what is left itself
   rm -r -- "$dir"
 }
 trap leave EXIT
@@ -43,7 +43,7 @@ echo "$out"
 says 'it installs from the package' 'code 0' tail -1 <<< "$out"
 
 boot=$(server ssh "$n" cat /proc/sys/kernel/random/boot_id)
-server ssh "$n" 'sudo systemctl reboot' > /dev/null 2>&1 || true
+server ssh "$n" 'sudo systemctl reboot' > /dev/null 2>&1 || true # ignored: the connection ends with the server, and the loop looks
 for _ in $(seq 180); do
   now=$(server ssh "$n" cat /proc/sys/kernel/random/boot_id 2> /dev/null) && [ -n "$now" ] && [ "$now" != "$boot" ] && break
   sleep 1

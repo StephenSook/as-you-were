@@ -45,7 +45,7 @@ for said in map(json.loads, sys.stdin):
 restarted() { # restarted <boot id>: wait until another Linux than this one can be logged in to
   local id
   for _ in $(seq 240); do
-    id=$(on cat /proc/sys/kernel/random/boot_id 2> /dev/null || true)
+    id=$(on cat /proc/sys/kernel/random/boot_id 2> /dev/null || true) # ignored: no answer is asked again, up to the end of the loop
     [ -z "$id" ] || [ "$id" = "$1" ] || return 0
     sleep 0.5
   done
@@ -83,7 +83,7 @@ ready() {
     ${SECOND:+--second $SECOND} --programs /root/raise/programs" >&2
   on 'bash /root/raise/server.sh settings'
   boot=$(on cat /proc/sys/kernel/random/boot_id)
-  on 'systemctl reboot' || true
+  on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
   restarted "$boot"
   server wait "$n"
   on 'bash /root/raise/server.sh image'
