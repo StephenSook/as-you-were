@@ -192,9 +192,11 @@ impl Plant {
                 last.msrs.remove(set);
             }
             Self::Panicked => {
-                let lost = |(number, _): &(usize, u32)| state.processors.get(*number).is_some_and(in_a_program);
-                if !dropped.iter().any(lost) {
-                    return println!("round: the one that panicked had no program's registers, so nothing is planted");
+                let Some((number, _)) = dropped.first() else {
+                    return println!("round: the one that panicked was at work on nothing, so nothing is planted");
+                };
+                if !state.processors.get(*number).is_some_and(in_a_program) {
+                    return println!("round: planted by this test: {self:?}, while the machine's kernel ran");
                 }
             }
             // The old registers from their 160th byte on, and what the header says of the others.

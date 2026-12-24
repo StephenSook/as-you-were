@@ -467,6 +467,24 @@ def _(this):
     this.second.append("round: planted by this test: Panicked")
 
 
+IN_ITS_KERNEL = "round: planted by this test: Panicked, while the machine's kernel ran"
+
+
+@case("such a control in the machine's kernel that shows it", 0, "registers: 4 wrong")
+def _(this):
+    panicked(this)
+    this.about["kind"] = "CONTROL-panicked-at-interrupt"
+    this.second.append(IN_ITS_KERNEL)
+    this.heard = put("bad_registers", 4)
+
+
+@case("such a control in the machine's kernel that does not", 2, "its program may have put its registers away before")
+def _(this):
+    panicked(this)
+    this.about["kind"] = "CONTROL-panicked-at-interrupt"
+    this.second.append(IN_ITS_KERNEL)
+
+
 PLANTED = "round: planted by this test: Registers"
 
 
