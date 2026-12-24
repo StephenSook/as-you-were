@@ -1,0 +1,10 @@
+ended the monitor of virtax-xf156116
+cable virtax-xf156116
+index of virtax-xf156116: 6
+{"boot":"1f8f7b5c-5126-48d4-9ebe-d9619743fbc3","number":1,"server":"ingress node of a cluster","taken":"/root/known.json","taps":0,"us":909670}
+entries virtax-net VIRTAX_FLOWS 0
+entries virtax-ingress VIRTAX_ENTERED 0
+{"boot":"2e7bdb05-e58a-4978-befe-5750ac4accb3","number":1,"server":"worker of a cluster","taken":"/root/known.json","taps":1,"us":1075430}
+entries virtax-net VIRTAX_FLOWS 591
+entries virtax-ingress VIRTAX_ENTERED 0
+PLANTED: the worker's connections are not read

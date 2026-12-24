@@ -2,9 +2,14 @@
 # Makes the files of a release of ours: our build of virtax, so that whoever tries it has nothing to compile.
 #
 #   release.sh <commit> <folder>     builds that commit, not what lies here now. <folder> is made, and gets:
-#     as-you-were-<id>-x86_64.tar.xz     the programs, the memory module's package, the licences and manifest.json
+#     as-you-were-<id>-x86_64.tar.xz     the programs, the memory module's package, the licences and manifest.json. Whose
+#                                        software is linked in, with its texts: THIRD-PARTY.txt (notices.py)
 #     as-you-were-<id>-source.tar.gz     all source of that commit, with the licences
-#     release.txt                        both, with length and hash. As tests/qemu/release.txt it says what `image.sh virtax ours` loads
+#     as-you-were-<id>-glibc-<version>-source.tar  Ubuntu's source of the C library that is linked into programs of the second
+#                                        Linux. It is that of this computer, and glibc.txt has to know its version
+#     release.txt                        all three, with length and hash. As tests/qemu/release.txt it says what `image.sh virtax ours` loads
+#
+# package.sh installs from such a folder on a test server that has nothing else of ours: whether something is missing in it.
 #
 # Only what we build is in it. The guest's Linux and files stay the makers' and come from them, Ubuntu's packages come
 # from Ubuntu. virtax's own release/build makes all of virtax, needs a guest kernel and the SDKs for that, and refuses a
@@ -50,6 +55,22 @@ git -C "$repo" archive "$commit" | tar -xm -C "$tree"
 import=$(sed -n 's/^Import commit: `\([0-9a-f]\{40\}\)`$/\1/p' "$tree/docs/VIRTAX-IMPORT.md")
 changed=$(git -C "$repo" diff --name-only --no-renames "$import" "$commit" -- virtax)
 
+virtax=$(here=$tree/tests/qemu && of_virtax version)
+
+# Before anything is built, because that takes long: which C library gets linked in, unchanged as Ubuntu has it, and its source.
+linked_libc() { # its version and its hash
+  local file package
+  file=$(realpath "$(gcc -print-file-name=libc.a)")
+  package=$(dpkg -S "$file") || die "no package of Ubuntu has the C library here ($file)"
+  package=${package%%: *}
+  [ -z "$(dpkg --verify "$package")" ] || die "the files of $package are not as Ubuntu made them"
+  echo "$(dpkg-query -W -f '${source:Version}' "$package") $(sha256sum < "$file" | cut -d' ' -f1)"
+}
+name=as-you-were-$id
+libc=$(linked_libc)
+libc_source=$name-glibc-${libc% *}-source.tar
+bash "$tree/tests/qemu/image.sh" glibc "${libc% *}" "$out/$libc_source"
+
 parts=$work/parts
 mkdir "$parts"
 say 'packing the source of the memory module' # before the next step: it does the same for itself
@@ -64,10 +85,10 @@ GIT_AUTHOR_DATE=2026-12-01T00:00:00Z GIT_COMMITTER_DATE=2026-12-01T00:00:00Z \
 
 # What we change and do not carry would be missing on the test servers, and nothing would say so.
 paths=$(guest/init/try/source --paths) || die 'virtax cannot say what its guest is made of'
-missing=$(grep -E '^virtax/(console|installer/node)/' <<< "$changed" | grep -v '\.service$' || true) # ignored: nothing found is the good case
+missing=$(grep -E '^virtax/(console|installer/node)/' <<< "$changed" | grep -v '\.service$' || [ $? = 1 ])
 for path in $paths; do
   case $path in Cargo.toml | Cargo.lock | rust-toolchain.toml) continue ;; esac
-  missing+=$(grep -E "^virtax/$path(/|$)" <<< "$changed" || true) # ignored: nothing found is the good case
+  missing+=$(grep -E "^virtax/$path(/|$)" <<< "$changed" || [ $? = 1 ])
 done
 [ -z "$missing" ] || die "changed, but no part of a release of ours: $missing"
 
@@ -80,11 +101,15 @@ export CARGO_TARGET_DIR=$work/target CARGO_INCREMENTAL=0
 programs=(virtax-control virtax-worker virtax-vmm virtax-ingress virtax-install vx)
 packages=()
 for program in "${programs[@]}"; do packages+=(--package "${program/#vx/virtax-cli}"); done
-VIRTAX_RELEASE=0.1.18+ayw.$id VIRTAX_COMMIT=$commit cargo build --release --locked "${packages[@]}" >&2
+VIRTAX_RELEASE=$virtax+ayw.$id VIRTAX_COMMIT=$commit cargo build --release --locked "${packages[@]}" >&2
 built=$CARGO_TARGET_DIR/release
 release/takes-no-development-license "${programs[@]/#/$built/}" >&2
 
-for program in "${programs[@]}"; do install -m 755 "$built/$program" "$parts/$program"; done
+linked=() # for notices.py: where each program was made from
+for program in "${programs[@]}"; do
+  install -m 755 "$built/$program" "$parts/$program"
+  linked+=("$tree/virtax:${program/#vx/virtax-cli}:$program")
+done
 while read -r path; do
   [[ $path != virtax/installer/node/systemd/*.service ]] || install -m 644 "$tree/$path" "$parts/"
 done <<< "$changed"
@@ -93,7 +118,7 @@ cp "$tree/LICENSE" "$tree/NOTICE" "$parts/"
 cp -R "$tree/LICENSES" "$parts/"
 
 # What a node says of itself has to fit what the makers' manifest says of it, which stays as it is.
-theirs=$(bash "$tree/tests/qemu/image.sh" virtax release)/releases/0.1.18/manifest.json
+theirs=$(bash "$tree/tests/qemu/image.sh" virtax release)/releases/$virtax/manifest.json
 cluster=$(cargo build --release --locked --package virtax-cluster --message-format=json 2> /dev/null | python3 -I -c '
 import json, sys
 for line in sys.stdin:
@@ -110,25 +135,31 @@ for at in raise raise/net raise/next; do
   (cd "$tree/$at" && RUSTFLAGS="$RUSTFLAGS -C target-feature=+crt-static" cargo build --release --locked --bins --message-format=json) > "$work/made.json"
   jq -r 'select(.reason == "compiler-artifact" and .executable != null).executable' "$work/made.json" > "$work/made.txt"
   [ -s "$work/made.txt" ] || die "$at made no program"
+  linked+=("$tree/$at:*:$(sed 's|.*/|raise/bin/|' "$work/made.txt" | paste -sd,)")
   while read -r path; do
     if grep -q INTERP <<< "$(readelf -lW "$path")"; then die "${path##*/} wants libraries, and the second Linux has none"; fi
     install -m 755 "$path" "$parts/raise/bin/"
   done < "$work/made.txt"
 done
 if [ -d "$parts/raise" ]; then
-  for path in raise/image raise/install raise/net/image.sh; do
-    [ ! -e "$tree/$path" ] || (cd "$tree" && cp -R --parents "$path" "$parts/")
-  done
-  path=$tree/virtax/worker/storage/systemd/keep.conf # goes beside the service of virtax's storage
-  [ ! -e "$path" ] || install -D -m 644 "$path" "$parts/raise/storage/keep.conf"
+  # Where they are in the repository: the scripts look for each other from their own place.
+  (cd "$tree" && cp -R --parents raise/image raise/install raise/net/image.sh raise/net/raise-net.service "$parts/")
+  install -D -m 644 "$tree/virtax/worker/storage/systemd/keep.conf" "$parts/raise/storage/keep.conf"
+  # What runs on a server is held against this list.
+  bash "$tree/raise/install/list.sh" "$parts/raise/bin" "$parts" >&2
 fi
+
+say 'writing down whose software is linked in'
+python3 -I "$tree/tests/qemu/notices.py" write "$parts" "$parts/THIRD-PARTY.txt" "${linked[@]}" >&2
+# Ubuntu can update itself while this builds. Then nothing says which of the two C libraries a program has.
+[ "$(linked_libc)" = "$libc" ] || die "the C library here is not the one any more that it was at the beginning, glibc ${libc% *}: start again"
 
 glibc=$(release/glibc-needed "${programs[@]/#/$parts/}")
 kernel=$(sed -n 's/^kernel=//p' "$tree/tests/qemu/image.sh")
 python3 -I - "$parts" "$theirs" "$cluster" "$rules" "$commit" "$(git -C "$repo" rev-parse "$commit:virtax")" \
-  "$glibc" "$kernel" "$(rustc --version)" "$(zig version)" << 'PY'
+  "$glibc" "$kernel" "$(rustc --version)" "$(zig version)" "$virtax" << 'PY'
 import hashlib, json, pathlib, sys
-parts, theirs, cluster, rules, commit, tree, glibc, kernel, rust, zig = sys.argv[1:]
+parts, theirs, cluster, rules, commit, tree, glibc, kernel, rust, zig, release = sys.argv[1:]
 parts, theirs = pathlib.Path(parts), json.load(open(theirs))
 if (cluster, json.loads(rules)) != (theirs["cluster"], theirs["applies"]):
     sys.exit(f"release: the cluster part says {cluster} and {rules}, virtax's own manifest {theirs['cluster']} and {theirs['applies']}")
@@ -144,11 +175,11 @@ def licence(name):
 files = {}
 for path in sorted(p for p in parts.rglob("*") if p.is_file()):
     name, data = path.relative_to(parts).as_posix(), path.read_bytes()
-    if "LICENSE" in name or name.endswith("NOTICE"):
+    if "LICENSE" in name or name.endswith("NOTICE") or name.startswith("THIRD-PARTY"):
         continue
     files[name] = {"length": len(data), "sha256": hashlib.sha256(data).hexdigest(), "licence": licence(name)}
 json.dump({
-    "what": "virtax v0.1.18 with the changes of As You Were. Not a release of virtax's makers.",
+    "what": f"virtax v{release} with the changes of As You Were. Not a release of virtax's makers.",
     "commit": commit, "virtax_tree": tree, "cluster": cluster, "applies": json.loads(rules), "glibc": glibc,
     "module": f"source; each server builds it for its own Linux, here {kernel}", "made_with": [rust, "zig " + zig],
     "files": files,
@@ -156,17 +187,19 @@ json.dump({
 PY
 
 say 'packing it'
-name=as-you-were-$id
 time=$(git -C "$repo" show -s --format=%ct "$commit")
-tar --sort=name --mtime="@$time" --owner=0 --group=0 --numeric-owner -C "$parts" -c . | xz -T0 -6 > "$out/$name-x86_64.tar.xz"
+same=(--sort=name "--mtime=@$time" --owner=0 --group=0 --numeric-owner)
+tar "${same[@]}" -C "$parts" -c . | xz -T0 -6 > "$out/$name-x86_64.tar.xz"
 git -C "$repo" archive --format=tar --prefix="$name/" "$commit" | gzip -n -9 > "$out/$name-source.tar.gz"
 {
   echo "# Made by tests/qemu/release.sh. <SHA-256> <length> <file>"
   echo "commit $commit"
   echo "virtax $(git -C "$repo" rev-parse "$commit:virtax")"
+  echo "glibc ${libc% *}"
   echo "from https://github.com/StephenSook/as-you-were/releases/download/build-$id"
-  for file in "$name-x86_64.tar.xz" "$name-source.tar.gz"; do
+  for file in "$name-x86_64.tar.xz" "$name-source.tar.gz" "$libc_source"; do
     echo "file $(sha256sum < "$out/$file" | cut -d' ' -f1) $(stat -c %s "$out/$file") $file"
   done
 } > "$out/release.txt"
 cat "$out/release.txt"
+say "not tried yet: tests/qemu/package.sh <n> $out"

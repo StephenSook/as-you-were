@@ -1,0 +1,15 @@
+08:50:30
+494.79 5386.36
+11
+Mem:            2958        1321        1032          85         911        1637
+nvme0n1 queues 11 requests 64 [none] mq-deadline 
+nvme1n1 queues 11 requests 64 [none] mq-deadline 
+Current hardware settings: RX:		0 TX:		0 Other:		1 Combined:	1 
+md0 : active raid1 nvme0n1p2[0] nvme1n1p2[2]
+      937162055 blocks super 1.2 [2/2] [UU]
+      bitmap: 2/7 pages [8KB], 65536KB chunk
+small-reads 916845 a second 3755 MB/s 99 of 100 under 457 us
+one-at-a-time 13687 a second 56 MB/s 99 of 100 under 79 us
+large-reads 3738 a second 3920 MB/s 99 of 100 under 3686 us
+small-writes 368641 a second 1510 MB/s 99 of 100 under 840 us
+08:51:04

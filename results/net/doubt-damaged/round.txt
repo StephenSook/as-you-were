@@ -1,0 +1,1 @@
+server 192.168.93.12, machines mch_b9a9b58742c6faadf613 mch_874f6a3daca7f619b136, port 31487 is in the list, and PLANTED: port 32530 is too, but the entry of its machine leads to the tap of the other one when the server dies

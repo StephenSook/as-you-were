@@ -6,7 +6,7 @@ const SIZE: u64 = 32 * MIB;
 /// The cluster's change at a switch, as far as the storage servers see it:
 /// the volume open on `to`, and the places `from` held for its live layer
 /// held by `to`.
-fn switched(place: &Place, live: &str, from: &str, to: &str) {
+pub(super) fn switched(place: &Place, live: &str, from: &str, to: &str) {
     let mut state = place.record.state.lock().expect("record");
     let layer = AnyLayer::Disk(LayerName::from(live));
     for segment in &mut state.segments {
@@ -279,7 +279,7 @@ fn a_volume_no_longer_followed_keeps_nothing_here() {
     );
 }
 
-fn left_at(place: &Place, live: &str, end: u64, sequence: u64) {
+pub(super) fn left_at(place: &Place, live: &str, end: u64, sequence: u64) {
     let mut state = place.record.state.lock().expect("record");
     if let Some(volume) = state.volumes.get_mut(&VolumeName::from("v")) {
         volume.left = Some(virtax_storage::engine::LiveLeft {
@@ -440,7 +440,7 @@ fn a_disk_refused_for_less_than_was_left_leaves_nothing_behind_and_stays_refused
 
 /// A free segment of the pool held by `node` for `live` whose header was
 /// never written, as a grant whose write did not happen.
-fn held_stray(place: &Place, node: &str, live: &str) -> (PoolName, u64) {
+pub(super) fn held_stray(place: &Place, node: &str, live: &str) -> (PoolName, u64) {
     let mut state = place.record.state.lock().expect("record");
     let free = state
         .segments

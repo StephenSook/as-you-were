@@ -1,0 +1,11 @@
+Read with the raw lines of this round:
+- rounds.txt says "1 resets came from the public port" in each case. That count is wrong: it counted the lines of the
+  capture file, and each of the four files resets-*.txt holds one empty line and no packet. No reset came from the
+  public port. The script counts only lines that hold a packet since the next commit.
+- rounds.txt says "a copy of the diskdsk_...": each machine had its own copy of the disk, and the id follows the words
+  without a space.
+- The cluster was plain virtax 0.1.18, made and run by the lane that owns tests/qemu/cluster.sh. Its own round before
+  this one broke off: four idle machines on server 62 gave no answer, cause open. The machine of this round was on
+  server 61 and answered within 2 ms before each case.
+- The capture has no control of its own in this round. In the run before it (not kept here), with a filter that also
+  took the caller's packets, the same capture showed four resets that the caller's own computer sent.

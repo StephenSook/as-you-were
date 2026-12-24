@@ -1,0 +1,5 @@
+listed: the first new caller was answered 3.45 s after the crash
+late: the first new caller was answered 3.40 s after the crash
+the second port waited -0.05 s longer
+PASS
+FAIL 0 machines were left without a network, not 1

@@ -19,6 +19,7 @@ use super::*;
 use crate::real::{Fitted, Real};
 
 mod guest;
+mod late;
 mod record;
 use guest::Guest;
 use record::Journal;
@@ -50,6 +51,9 @@ struct Side {
     processes: Arc<FakeProcesses>,
     storage: Option<Serving>,
     worker: Option<Running>,
+    /// The folder of the machines that ran as the Linux before ended, where
+    /// its worker is given one.
+    raised: Option<crate::work::raised::Records>,
     /// Holds one pass of its program when a switch to it arms it.
     hold: Arc<slowed::Hold>,
     /// Every worker's hold, by name: what a switch from this worker arms.
@@ -136,6 +140,21 @@ async fn start_control(
     .await
     .expect("the control node leads");
     (control, serving)
+}
+
+/// Waits until nothing holds the stores of the control node in `keep` any
+/// more. The node says that it has stopped before it closes the one with its
+/// state, and in a program that goes on nothing else closes it.
+async fn let_go(keep: &Path) {
+    for store in ["log", "state.rows"] {
+        let lock = keep.join(store).join("lock");
+        let held = tokio::task::spawn_blocking(move || std::fs::File::open(lock)?.lock());
+        tokio::time::timeout(PATIENCE, held)
+            .await
+            .unwrap_or_else(|_| panic!("the control node lets go of {store}"))
+            .unwrap()
+            .unwrap();
+    }
 }
 
 impl Bench {
@@ -390,6 +409,7 @@ impl Bench {
         );
         serving.stop.cancel();
         let _ = serving.served.await;
+        let_go(&self.control_keep).await;
         let (control, serving) = start_control(
             &self.common,
             &self.control_keep,
@@ -536,6 +556,7 @@ impl Side {
             processes,
             storage: Some(storage),
             worker: None,
+            raised: None,
             hold: holds.of(name),
             holds: Arc::clone(holds),
         };
@@ -574,6 +595,7 @@ impl Side {
             stop.clone(),
         ));
         let program_stop = stop;
+        let raised = self.raised.clone();
         let directory = self.directory.clone();
         let (hold, holds) = (Arc::clone(&self.hold), Arc::clone(&self.holds));
         let (real, memories, processes, name) = (
@@ -594,7 +616,7 @@ impl Side {
             async move {
                 let pools = virtax_storage::Config::load(&directory.join("storage.toml"))?.pools;
                 let slowed = Arc::new(slowed::Slowed(real, SLOW_PASS, hold, holds));
-                let worker = Worker::new(Parts {
+                let parts = Parts {
                     cluster: Arc::clone(&slowed),
                     link: Link::open(directory.join("link.sock"), slowed),
                     memory: Arc::new(memories),
@@ -616,10 +638,11 @@ impl Side {
                     })),
                     network: None,
                     nets: nets(),
-                })?
-                .answering(asked)
-                .with_landing(landing)
-                .with_runs(runs);
+                };
+                let worker = Worker::taking_back(raised, parts)?
+                    .answering(asked)
+                    .with_landing(landing)
+                    .with_runs(runs);
                 worker.work(stop).await
             }
         });
@@ -692,7 +715,39 @@ struct Writing {
 struct Serves {
     name: String,
     blocks: PathBuf,
-    runs: Arc<dyn Fn(&str) -> bool + Send + Sync>,
+    processes: Arc<FakeProcesses>,
+}
+
+impl Serves {
+    /// Whether a vmm here runs `machine`. Its disk then counts as open here
+    /// until [`Serves::stopped`], from before the vmm can be told to pause.
+    fn runs(&self, machine: &str) -> bool {
+        self.processes
+            .running
+            .lock()
+            .unwrap()
+            .values()
+            .any(|(_, vmm)| {
+                let held = vmm.0.lock().unwrap();
+                let runs = held.holding.as_ref().is_some_and(|(held, phase)| {
+                    held.id == machine && *phase == i32::from(machine::Phase::Running)
+                });
+                if runs {
+                    self.open().insert(machine.to_owned());
+                }
+                runs
+            })
+    }
+
+    /// The queues of `machine`'s disk are stopped here: its vmm may answer
+    /// with its state.
+    fn stopped(&self, machine: &str) {
+        self.open().remove(machine);
+    }
+
+    fn open(&self) -> std::sync::MutexGuard<'_, BTreeSet<String>> {
+        self.processes.starts.disks_open.lock().unwrap()
+    }
 }
 
 impl Writing {
@@ -714,11 +769,12 @@ impl Writing {
                     if asked.lock().unwrap().end {
                         if let Some((side, number, session)) = open.take() {
                             guest.disconnect(session);
+                            sides[side].stopped(&machine);
                             detach(&runtime, &sides[side], &volume, number);
                         }
                         return;
                     }
-                    let running = sides.iter().position(|side| (side.runs)(&machine));
+                    let running = sides.iter().position(|side| side.runs(&machine));
                     match (&open, running) {
                         (Some((side, _, _)), Some(now)) if *side == now => {}
                         (Some(_), _) => {
@@ -727,6 +783,7 @@ impl Writing {
                             // does, every request answered.
                             let (side, number, session) = open.take().expect("open");
                             guest.disconnect(session);
+                            sides[side].stopped(&machine);
                             detach(&runtime, &sides[side], &volume, number);
                             said.lock()
                                 .unwrap()
@@ -743,6 +800,7 @@ impl Writing {
                             open = Some((now, number, guest.connect(&socket)));
                         }
                         (None, None) => {
+                            sides.iter().for_each(|side| side.stopped(&machine));
                             std::thread::sleep(Duration::from_millis(1));
                             continue;
                         }
@@ -905,25 +963,10 @@ impl Bench {
     fn serves(&self) -> Vec<Serves> {
         self.sides
             .iter()
-            .map(|side| {
-                let processes = Arc::clone(&side.processes);
-                Serves {
-                    name: side.name.clone(),
-                    blocks: side.directory.join("blocks.sock"),
-                    runs: Arc::new(move |machine: &str| {
-                        processes.running.lock().unwrap().values().any(|(_, vmm)| {
-                            vmm.0
-                                .lock()
-                                .unwrap()
-                                .holding
-                                .as_ref()
-                                .is_some_and(|(held, phase)| {
-                                    held.id == machine
-                                        && *phase == i32::from(machine::Phase::Running)
-                                })
-                        })
-                    }),
-                }
+            .map(|side| Serves {
+                name: side.name.clone(),
+                blocks: side.directory.join("blocks.sock"),
+                processes: Arc::clone(&side.processes),
             })
             .collect()
     }
@@ -1361,6 +1404,10 @@ mod slowed {
 
         fn own_report_pending(&self, thing: &AnyLayer) -> bool {
             self.0.own_report_pending(thing)
+        }
+
+        fn kept_strictly(&self, machine: &MachineId) -> bool {
+            self.0.kept_strictly(machine)
         }
 
         fn follows_now(&self) -> bool {

@@ -1,4 +1,5 @@
 use std::future::Future;
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -36,6 +37,9 @@ pub enum Refused {
     NoSuchVolume(VolumeName),
     #[error("the storage server cannot serve the volume {volume}: {reason}")]
     CannotServe { volume: VolumeName, reason: String },
+    /// It must not be used here any more, whoever asks again.
+    #[error("the storage server does not serve the volume {volume} here any more: {reason}")]
+    NotServed { volume: VolumeName, reason: String },
     #[error("the storage server does not know this vmm as a caller: {0}")]
     UnknownCaller(String),
     #[error("the storage server cannot attach the volume {volume}: {status}")]
@@ -55,6 +59,16 @@ pub struct Lease {
 }
 
 impl Lease {
+    #[cfg(test)]
+    pub fn for_tests(storage: Storage, volume: VolumeName) -> Self {
+        Self {
+            storage,
+            volume,
+            socket: PathBuf::new(),
+            attachment: 1,
+        }
+    }
+
     pub fn storage(&self) -> &Storage {
         &self.storage
     }
@@ -65,6 +79,11 @@ impl Lease {
 
     pub fn volume(&self) -> &VolumeName {
         &self.volume
+    }
+
+    /// Lets the volume go, and waits at most `bound` for the answer.
+    pub fn let_go_within(mut self, bound: Duration) {
+        self.storage.detach_bound = bound.min(self.storage.detach_bound);
     }
 
     /// The number the storage server answered this attachment with: 0 from
@@ -126,12 +145,22 @@ impl Storage {
     }
 
     pub fn attach(&self, volume: &VolumeName, block: &BlockName) -> Result<Lease, Refused> {
+        self.attach_within(volume, block, self.attach_bound)
+    }
+
+    /// As [`Self::attach`], and waits at most `bound`.
+    pub fn attach_within(
+        &self,
+        volume: &VolumeName,
+        block: &BlockName,
+        bound: Duration,
+    ) -> Result<Lease, Refused> {
         let mut client = self.client.clone();
         let request = AttachRequest {
             volume: volume.to_string(),
             r#as: block.to_string(),
         };
-        let bound = self.attach_bound;
+        let bound = bound.min(self.attach_bound);
         let answered = wait(&self.runtime, async move {
             tokio::time::timeout(bound, client.attach(request)).await
         })
@@ -158,6 +187,10 @@ impl Storage {
                     volume: volume.clone(),
                     reason: status.message().to_owned(),
                 },
+                Code::FailedPrecondition if is_final(&status) => Refused::NotServed {
+                    volume: volume.clone(),
+                    reason: status.message().to_owned(),
+                },
                 Code::PermissionDenied => Refused::UnknownCaller(status.message().to_owned()),
                 _ => Refused::Unreachable {
                     volume: volume.clone(),
@@ -166,6 +199,24 @@ impl Storage {
             }),
         }
     }
+}
+
+impl Storage {
+    /// Connects to `socket` when it can be done at once: a storage server that
+    /// takes no connection up would hold who waits for it.
+    pub fn connect_now(&self, socket: &Path) -> std::io::Result<UnixStream> {
+        let stream = wait(&self.runtime, async {
+            tokio::net::UnixStream::connect(socket).await?.into_std()
+        })?;
+        stream.set_nonblocking(false)?;
+        Ok(stream)
+    }
+}
+
+/// Whether the storage server refused a volume for good.
+fn is_final(status: &tonic::Status) -> bool {
+    let name = "virtax.storage.NotServed";
+    virtax_program::failure_detail::<virtax_storage::CannotServe>(status, name).is_some()
 }
 
 pub fn socket(vhost: &Path, volume: &VolumeName) -> PathBuf {
@@ -260,6 +311,71 @@ mod tests {
                 superseded: true,
             }))
         }
+    }
+
+    /// A storage server that refuses each volume as its name says.
+    #[derive(Clone)]
+    struct Refusing;
+
+    #[tonic::async_trait]
+    impl virtax_storage::storage_server::Storage for Refusing {
+        async fn attach(
+            &self,
+            request: tonic::Request<AttachRequest>,
+        ) -> Result<tonic::Response<virtax_storage::AttachAnswer>, tonic::Status> {
+            let volume = request.into_inner().volume;
+            let (code, name) = match volume.as_str() {
+                "elsewhere" => (Code::FailedPrecondition, "virtax.storage.NotServed"),
+                "later" => (Code::FailedPrecondition, "virtax.storage.CannotServe"),
+                _ => return Err(tonic::Status::failed_precondition("no detail")),
+            };
+            let detail = virtax_storage::CannotServe { volume };
+            Err(virtax_program::failure(
+                code,
+                "server two has it",
+                name,
+                &detail,
+            ))
+        }
+
+        async fn detach(
+            &self,
+            _request: tonic::Request<DetachRequest>,
+        ) -> Result<tonic::Response<virtax_storage::DetachAnswer>, tonic::Status> {
+            Err(tonic::Status::unimplemented("nothing is attached"))
+        }
+    }
+
+    #[test]
+    fn a_volume_refused_for_good_is_told_from_one_to_be_asked_for_again() {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .expect("a runtime");
+        let directory = tempfile::tempdir().expect("a directory");
+        let blocks = directory.path().join("blocks.sock");
+        let stop = tokio_util::sync::CancellationToken::new();
+        runtime.block_on(async {
+            let router = tonic::transport::Server::builder()
+                .add_service(virtax_storage::storage_server::StorageServer::new(Refusing));
+            let (at, stopping) = (blocks.clone(), stop.clone());
+            tokio::spawn(async move { virtax_program::serve_unix(router, &at, stopping).await });
+            while !blocks.exists() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        });
+        let storage = Storage::new(&blocks, runtime.handle().clone());
+        let refused = |volume: &str| {
+            let lease = storage.attach(&VolumeName::from(volume), &BlockName::from("b"));
+            lease.err().expect("refused")
+        };
+        let elsewhere = refused("elsewhere");
+        assert!(matches!(elsewhere, Refused::NotServed { .. }));
+        assert!(elsewhere.to_string().contains("server two has it"));
+        for volume in ["later", "plain"] {
+            assert!(!matches!(refused(volume), Refused::NotServed { .. }));
+        }
+        stop.cancel();
     }
 
     #[test]

@@ -1,0 +1,18 @@
+6144 q35: starts of 100 that place.sh expects to fail, with one piece and with its words: 100 6
+6144 q35 one: crashkernel=2048M: none 20, smaller 0 of 20
+6144 q35 placed: crashkernel=1024M,high crashkernel=1024M,low: none 0, smaller 0 of 20
+6144 pc: starts of 100 that place.sh expects to fail, with one piece and with its words: 29 6
+6144 pc one: crashkernel=2048M: none 4, smaller 0 of 20
+6144 pc placed: crashkernel=512M,high crashkernel=1536M,low: none 0, smaller 0 of 20
+7168 q35: starts of 100 that place.sh expects to fail, with one piece and with its words: 23 0
+7168 q35 one: crashkernel=2048M: none 7, smaller 0 of 20
+7168 q35 placed: crashkernel=1472M,high crashkernel=576M,low: none 0, smaller 0 of 20
+7168 pc: starts of 100 that place.sh expects to fail, with one piece and with its words: 23 0
+7168 pc one: crashkernel=2048M: none 3, smaller 0 of 20
+7168 pc placed: crashkernel=960M,high crashkernel=1088M,low: none 0, smaller 0 of 20
+8192 q35: starts of 100 that place.sh expects to fail, with one piece and with its words: 2 0
+8192 q35 one: crashkernel=2048M: none 0, smaller 0 of 20
+8192 q35 placed: crashkernel=1792M,high crashkernel=256M,low: none 0, smaller 0 of 20
+8192 pc: starts of 100 that place.sh expects to fail, with one piece and with its words: 0 0
+8192 pc one: crashkernel=2048M: none 0, smaller 0 of 20
+8192 pc placed: crashkernel=2048M: none 0, smaller 0 of 20
