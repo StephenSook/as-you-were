@@ -29,6 +29,17 @@ own_folder() { # own_folder <path>: makes it if it is not there; stops when anyb
 
 whole() { if [[ $1 = /* ]]; then echo "$1"; else echo "$PWD/$1"; fi; } # a path from the root on: programs here change folder
 
+whole_line() { # whole_line <words>: the first line of the input that has them, and only when it is written to its end
+  local line
+  while IFS= read -r line; do
+    if [[ $line = *"$1"* ]]; then
+      printf '%s\n' "$line"
+      return
+    fi
+  done
+  return 1
+}
+
 serve() { # serve <folder> <file for its words>: hands the folder out on this computer's loopback; sets web (process) and port
   local folder
   folder=$(cd "$1" && pwd)
