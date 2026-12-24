@@ -3,10 +3,19 @@
 usage: <what gives the console> | hear.py <file>
 
 Whole lines only, at once, and the file only grows. The lines in which a firewall names strangers that knocked are left
-out, so that no address of theirs gets into a record.
+out, so that no address of theirs gets into a record. When a new Linux takes the port over, one sign is torn: a byte that
+no text has comes out, and the new Linux' first line right behind it. So such a byte ends a line.
 """
 import os
+import re
 import sys
+
+# What is no UTF-8 is read as one of these.
+TORN = re.compile("[\0\udc80-\udcff]+")
+
+
+def whole(line):
+    return TORN.sub("\n", line.decode("utf-8", "surrogateescape")).encode()
 
 
 def main(path):
@@ -14,7 +23,7 @@ def main(path):
     rest = b""
     while data := os.read(0, 65536):
         *lines, rest = (rest + data).split(b"\n")
-        said = b"".join(line + b"\n" for line in lines if b"[UFW " not in line)
+        said = b"".join(whole(line) + b"\n" for line in lines if b"[UFW " not in line)
         if said:
             os.write(out, said)
 
