@@ -3883,7 +3883,10 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             }
             // The worker before may have told it which machine it is to keep,
             // and ended before it gave it that machine. It cannot be asked.
-            Ok(Holding::Nothing) if self.shared.keeps.is_some() => {
+            Ok(Holding::Nothing)
+                if self.shared.keeps.is_some()
+                    || self.shared.parts.processes.is_to_keep(&socket) =>
+            {
                 tracing::info!(socket = %socket.display(), "a spare vmm of the worker before is ended");
                 if let Err(error) = self.end_unused(unused).await {
                     tracing::warn!(socket = %socket.display(), "a spare vmm of the worker before does not end; it is looked at again: {error:#}");
