@@ -21,6 +21,8 @@ const MEMORY: &str = "/proc/kcore";
 const TOLD: &str = "/sys/kernel/vmcoreinfo";
 /// How far its clock in memory can be behind: it is written with a tick, and there are none while nothing runs.
 const BEHIND: Duration = Duration::from_secs(5);
+/// How often a table that changes all the time is read before a connection counts as not found.
+const LOOKS: usize = 5;
 
 /// The memory of this computer, as far as this Linux uses it.
 struct Living {
@@ -147,25 +149,43 @@ fn state<M: Memory>(kernel: &Dead<M>, known: &Known) -> Result<(), String> {
     })
 }
 
-/// Compares the maps with the connections. Those that were there before and after have to be found in between.
+/// Compares the maps with the connections.
 fn connections<M: Memory>(kernel: &Dead<M>, shape: &Shape, node: &Node, pins: &Path) -> Result<(), String> {
     for map in &node.flows {
         let name = &map.name;
+        let keys = |entries: Vec<hash::Entry>| entries.into_iter().map(|(key, _)| key).collect();
         let pinned = Pinned::open(&pins.join(name))?;
-        let keys = || {
-            let entries = pinned.entries().map_err(|error| format!("{name}: {error}"))?;
-            Ok::<HashSet<_>, String>(entries.into_iter().map(|(key, _)| key).collect())
-        };
-        let before = keys()?;
-        let held = hash::read(kernel, shape, map).map_err(|why| format!("{name}: {why}"))?;
-        let held: HashSet<_> = held.entries.into_iter().map(|(key, _)| key).collect();
-        let after = if before.is_subset(&held) { HashSet::new() } else { keys()? };
-        let lacks = before.intersection(&after).filter(|key| !held.contains(*key)).count();
+        let there = || pinned.entries().map(keys).map_err(|error| format!("{name}: {error}"));
+        let read =
+            || hash::read(kernel, shape, map).map(|held| keys(held.entries)).map_err(|why| format!("{name}: {why}"));
+        let (lacks, of) = never_found(there, read)?;
         if lacks > 0 {
-            return Err(format!("{name}: {lacks} of {} connections are not found", before.len()));
+            return Err(format!("{name}: {lacks} of {of} connections are not found"));
         }
     }
     Ok(())
+}
+
+type Keys = HashSet<Vec<u8>>;
+
+/// How many of the keys that are `there` the whole time no look finds, and of how many. While a table is read its rows
+/// change, and what stands behind such a change is missed: by one look, and not by each.
+fn never_found(
+    there: impl Fn() -> Result<Keys, String>,
+    read: impl Fn() -> Result<Keys, String>,
+) -> Result<(usize, usize), String> {
+    let mut missing = there()?;
+    let of = missing.len();
+    for _ in 0..LOOKS {
+        let held = read()?;
+        missing.retain(|key| !held.contains(key));
+        if missing.is_empty() {
+            break;
+        }
+        let still = there()?;
+        missing.retain(|key| still.contains(key));
+    }
+    Ok((missing.len(), of))
 }
 
 fn monotonic() -> Result<Duration, String> {
@@ -180,6 +200,8 @@ fn monotonic() -> Result<Duration, String> {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
+
     use super::*;
     use crate::hash::{Map, made_up};
     use crate::known::made_up::a_list;
@@ -208,6 +230,28 @@ mod tests {
         let why = told(&entries).expect_err("a row breaks off");
         assert!(why.starts_with("VIRTAX_NETS: row ") && why.contains(" 0x"), "{why}");
         assert!(!without_places(&why).contains("0x") && without_places(&why).starts_with("VIRTAX_NETS: row "));
+    }
+
+    #[test]
+    fn a_connection_that_one_look_misses_is_found_by_another() {
+        let keys = |which: &[u8]| which.iter().map(|key| vec![*key]).collect::<Keys>();
+        let told = |looks: &[&[u8]], there: &[&[u8]]| {
+            let next = |of: &[&[u8]], at: &Cell<usize>| {
+                let which = of[at.get().min(of.len() - 1)];
+                at.set(at.get() + 1);
+                Ok(keys(which))
+            };
+            let (read, asked) = (Cell::new(0), Cell::new(0));
+            let answer = never_found(|| next(there, &asked), || next(looks, &read)).expect("both can be read");
+            (answer, read.get())
+        };
+        let all: &[&[u8]] = &[&[1, 2, 3]];
+        assert_eq!(told(all, all), ((0, 3), 1));
+        // Each look breaks off somewhere else.
+        assert_eq!(told(&[&[1], &[1, 2], &[2, 3]], all), ((0, 3), 3));
+        assert_eq!(told(&[&[1]], &[&[1, 2, 3], &[1, 3], &[1]]), ((0, 3), 3), "two that ended meanwhile");
+        assert_eq!(told(&[&[1, 2]], all), ((1, 3), LOOKS), "one that is there all the time and never found");
+        assert_eq!(told(&[&[]], &[&[]]), ((0, 0), 1));
     }
 
     #[test]

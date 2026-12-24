@@ -159,6 +159,10 @@ Network after a crash:
   Damage in the rest of an entry (its state, its time) is not seen. If the table cannot be read at all, because the server
   encrypts its memory, does not tell its kernel's addresses or was changing the table's size, the machines go on without
   those connections.
+- In virtax' own tables of connections nothing says a second time from which public address and port a caller is answered.
+  If exactly that is damaged, and what stands there then leads to the same port of the same machine, the caller gets
+  answers from an address that he did not ask, and this connection ends. It does not reach another machine or caller. On a
+  worker of a cluster that answers by itself, any port of its public addresses is taken for right.
 - The kernel's table says which address opened a connection, not which machine. virtax leaves such an entry there when a
   machine goes away, so another machine that gets the address soon after can receive packets of the old one's connection.
   That is so with and without a crash.
@@ -171,6 +175,9 @@ Network after a crash:
   twice and tells what is missing both times.
 - The same wait comes for every machine and public port whose entry in the dead Linux' memory is damaged, and for all of
   them if that memory cannot be read at all. `raise-net put` says so with the machine's address or the port.
+- If `raise-net put` ends before it has given the network cards their names back, for example because its list cannot be
+  read, the machines go on, but virtax and SSH come back up to two minutes later: the server's own system waits that long
+  for a card under a name that is not there any more.
 - If `put` is told which machines go on, one that is not in the list is not among them and loses its connections: another
   machine could have its address by the time that somebody answers in them.
 - If a row of virtax' table of servers cannot be read, a server that was added after the last list is missing in it, and

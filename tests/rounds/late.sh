@@ -9,11 +9,14 @@
 # public ports, nothing keeps the list any more, and the server crashes. What is planted between the two is LATE:
 #   port      (default) one machine, whose second port is given after the last list
 #   machine   the second of two machines is made after the last list
+#   moved     that port leads to the second of two machines since then, and to the first one in the list
 #   damaged   in the moment of the crash the entry of the second of two machines leads to the tap of the first
 #   unread    the tables of virtax are not found in the dead Linux' memory, so no machine is sure
+#   gone      list and memory agree, but a file is missing without which the second of two machines cannot go on
 # The caller opens a new connection to one port of each kind all the time, and each machine says its boot id. The round
 # passes when `raise-net` has named each machine that waits and no other, each machine is the same start as before and got
-# no packet of another one, each port leads to its machine again, and no caller was refused.
+# no packet of another one, each port leads to its machine again, and no caller was refused. With `gone` the connections of
+# the second machine have to be ended, and nobody but a new start of it may answer at its port.
 #
 # AYW_SERVER   the server's driver (tests/qemu/server.sh)
 set -euo pipefail
@@ -22,9 +25,10 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 n=$1 out=${2:-$(mktemp -d)} what=${LATE:-port}
 case $what in
   port) of=1 waiting=0 ;;
+  moved | gone) of=2 waiting=0 ;;
   machine | damaged) of=2 waiting=1 ;;
   unread) of=2 waiting=2 ;;
-  *) echo 'LATE is port, machine, damaged or unread'; exit 2 ;;
+  *) echo 'LATE is port, moved, machine, damaged, unread or gone'; exit 2 ;;
 esac
 server=${AYW_SERVER:-$here/../qemu/server.sh}
 [ -f "$server" ] || { echo "$server is not there"; exit 2; }
@@ -84,13 +88,27 @@ second() {
   late=$(port "${machines[1]}")
 }
 [ "$what" = port ] || [ "$what" = machine ] || second
+if [ "$what" = moved ]; then
+  id=$(on "vx port list --json | jq -r '.ports[] | select(.port == $late) | .id'")
+  on "vx port route $id --to ${machines[0]}:eth0:8082" > /dev/null
+  sleep 1 # so that the list has it
+fi
 # shellcheck disable=SC2016 # for the server's own shell
 on 'for i in $(seq 40); do /usr/lib/raise/raise-net status /keep/raise/net.json && exit; sleep 0.25; done; exit 1' > "$out/status.txt"
 on 'systemctl stop raise-net'
 die='echo c > /proc/sysrq-trigger'
 case $what in
   port) late=$(port "${machines[0]}") planted="port $late is not" ;;
+  moved)
+    on "vx port route $id --to ${machines[1]}:eth0:8082" > /dev/null
+    planted="port $late is too, but with the other machine"
+    ;;
   machine) second; planted="port $late is not, and neither is its machine" ;;
+  gone)
+    lost=$(comm -13 <(echo "$first") <(taps))
+    on "rm /keep/machines/${machines[1]}/asset-*"
+    planted="port $late is too, but its machine cannot go on, because the files that it was started from are not kept"
+    ;;
   damaged)
     planted="port $late is too, but the entry of its machine leads to the tap of the other one when the server dies"
     bash "$server" ssh "$n" 'cat > /root/late.py' < "$here/late.py"
@@ -104,7 +122,8 @@ esac
 echo "server $address, machines ${machines[*]}, port $listed is in the list, and PLANTED: $planted" | tee "$out/round.txt"
 uptime > "$out/load.txt"
 inside > "$out/before.txt"
-python3 -I "$here/late.py" probe "$address" "$listed" "$late" > "$out/heard.txt" &
+[ "$what" = gone ] && probe="probe-gone" || probe=probe
+python3 -I "$here/late.py" "$probe" "$address" "$listed" "$late" > "$out/heard.txt" &
 prober=$!
 sleep 3
 before=$(on 'cat /proc/sys/kernel/random/boot_id')
@@ -122,8 +141,14 @@ for file in steps net; do on "cat /run/raise/$file.txt" > "$out/$file.txt"; done
 inside > "$out/after.txt" || true # what is missing in it is seen below
 cat "$out/after.txt"
 grep '^LEFT OUT: machine .* has no network' "$out/net.txt" || true # none may have to wait
+if [ "$what" = gone ]; then
+  cmp <(head -1 "$out/before.txt") <(head -1 "$out/after.txt") || { echo 'FAIL the first machine is not what it was' | tee "$out/verdict.txt"; exit 1; }
+  grep -qE "\"ended\":\{\"$lost\":[1-9]" "$out/net.txt" || { echo "FAIL no connection of $lost was ended" | tee "$out/verdict.txt"; exit 1; }
+  python3 -I "$here/late.py" judge-gone "$out/heard.txt" "$out/crash.txt" "$listed" "$late" | tee "$out/verdict.txt"
+  exit
+fi
+cmp "$out/before.txt" "$out/after.txt" || { echo 'FAIL the machines are not what they were' | tee "$out/verdict.txt"; exit 1; }
 [ "$ended" = 0 ] || { echo "INCOMPLETE the callers of a port heard nothing until the end"; exit 2; }
 python3 -I "$here/late.py" judge "$of" "$out/heard.txt" "$out/crash.txt" "$listed" "$late" | tee "$out/verdict.txt"
-cmp "$out/before.txt" "$out/after.txt" || { echo 'FAIL the machines are not what they were' | tee -a "$out/verdict.txt"; exit 1; }
 waited=$(grep -c '^LEFT OUT: machine .* has no network' "$out/net.txt" || true) # 0 is an answer
 [ "$waited" = "$waiting" ] || { echo "FAIL $waited machines were left without a network, not $waiting" | tee -a "$out/verdict.txt"; exit 1; }
