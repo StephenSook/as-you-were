@@ -48,6 +48,15 @@ Network after a crash:
   for it runs in the kernel that dies. Addresses and the places of structure members are asked from the healthy kernel and
   hold for its build id and its present start alone; with another one nothing is read. A module `nf_conntrack` that is
   taken out and loaded again after `raise-net take` lies elsewhere, and then its table is not found or is refused.
+- The table of connections is whole when the kernel's `nf_conntrack_generation` is even: the kernel makes it odd before it
+  moves the entries into a table of another size, and even after it. An odd one is refused, and then no connection to the
+  outside comes back. The row of an entry follows from its addresses, `nf_conntrack_hash_rnd` and `hash_mix` of the
+  network namespace, by SipHash-2-4. With another hash each entry stands in the wrong row, so none is put back, and
+  `raise-net status` says so before a crash. Shown false by: `tests/rounds/network.sh`, on a server whose machines have
+  connections to the outside.
+- What `/proc/kcore` shows of the running kernel is what the second Linux finds in `/proc/vmcore` after a crash, at the
+  same addresses. So `raise-net status` can try the reader before it is needed. Shown false by: a crash round after a
+  `status` without a line, in which `put` says that something cannot be read.
 - The packet programs' own maps are read the same way (`raise/net/src/hash.rs`): the kernel's list of maps by number
   (`map_idr`), the rows of a hash map, and the hash that kernel 7.0 works out from a key (`jhash2`). An entry whose hash is
   not that of its key is taken for damaged, so a kernel with another hash gives no connections back and never wrong ones.
