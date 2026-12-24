@@ -2765,6 +2765,54 @@ async fn a_machine_that_moves_here_is_not_held_for_what_ended_here() {
     }
 }
 
+/// A machine was on its way here when the host's Linux ended, and its file says
+/// that it did not come back. The server that it comes from may still have its
+/// memory, and a stop would have that one give it up: no text asks for a stop.
+/// After a restart by the firmware the file is of the past, and what is sent
+/// here is judged as any machine that arrives.
+#[tokio::test]
+async fn nothing_asks_for_a_stop_of_a_machine_that_was_on_its_way_here() {
+    for strict in [false, true] {
+        let host = Host::new(&format!("on-its-way-{strict}")).await;
+        host.local.label_strict(&host.machine, strict);
+        host.lose_the_vmms();
+        host.write(&Record {
+            mode: if strict { "strict" } else { "keep" }.into(),
+            ..host.refused("its vmm was only made ready")
+        });
+        host.local
+            .change(|state| {
+                let machine = state.machines.get_mut(&host.machine).unwrap();
+                machine.arriving = Some("worker-1".into());
+            })
+            .unwrap();
+        let working = host.work(NOW);
+        host.is_told(&[
+            "on its way here from worker-1",
+            "its vmm was only made ready",
+            "Do not stop it: worker-1 may still have",
+        ])
+        .await;
+        working.passes(5, &host).await;
+        for told in [host.told(), host.is_not_done()] {
+            assert!(!told.contains("stop it: after"), "{told}");
+        }
+        assert_eq!(host.starts(), 1);
+        assert!(host.file().exists());
+        working.end().await;
+
+        // What a worker says ends with its program, and here both are one.
+        crate::waiting::over(&host.machine, Source::Raised);
+        let working = host.work_with(Some(host.records(LATER, true)), &host.local);
+        soon("the file is gone", || !host.file().exists()).await;
+        working.passes(5, &host).await;
+        assert_eq!(host.told(), "");
+        assert_eq!(host.starts(), if strict { 1 } else { 2 });
+        working.end().await;
+        host.end();
+    }
+}
+
 /// The files in docs/raised are what the page docs/RAISED.md shows to whoever
 /// writes them: this worker reads each as it is meant, and the page has a row
 /// for every field and for no other.
