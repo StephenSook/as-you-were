@@ -20,13 +20,25 @@ import sys
 CONTROLS = {
     "CONTROL-timer": "the timer of processor 1",
     "CONTROL-registers": "registers: ",
+    "CONTROL-panicked": "registers: ",
     "CONTROL-clock": "the machine's date is -",
     "CONTROL-notes": " stands still",
+    "CONTROL-address": "the connection says nothing that was made after the crash",
 }
 TROUBLE = re.compile(r"BUG:|Oops|WARNING:|rcu: INFO|rcu_sched|soft lockup|clocksource: .*(unstable|skew)|"
                      r"Marking clocksource|hung task|Call Trace|general protection|Kernel panic")
 PLANTED = "Kernel panic - not syncing: "
 LISTS = ("work", "tick", "late", "struck", "ran")
+# The registers of a machine's processor were in the server's processor that panicked, and only its hook has them.
+AS_IT_PANICKED = "saved as it panicked"
+# The machine knows its neighbour by this address (cpu/src/network.rs), and the second Linux has it too.
+NEIGHBOUR = "02:00:00:00:00:91"
+# So long may something of the machine stand still, in ns. On a slow computer a program does so without a crash too.
+STANDS = 1.5e9
+# It may stand still for longer where it did so before the crash too. When that was longer than this, the round says
+# nothing for the machine: it is never RIGHT. Chosen after 1.98 s had been seen on a virtual test server of Intel, so it is
+# for the rounds after that, and older ones keep their verdicts.
+CAP = 3e9
 
 
 def values(line):
@@ -37,6 +49,16 @@ def values(line):
         elif name not in ("me", "clock"):
             said[name] = int(said[name])
     return said
+
+
+def longest(points):
+    """For how long a number stayed the same at the most, from [(time, number)]."""
+    most, (since, was) = 0, points[0]
+    for came, value in points:
+        if value > was:
+            since, was = came, value
+        most = max(most, came - since)
+    return most
 
 
 def without_the_planted_panic(console, kind):
@@ -60,6 +82,8 @@ class Round:
     def __init__(self, folder):
         self.folder = pathlib.Path(folder)
         self.wrong, self.missing, self.facts = [], [], {}
+        # The longest standstill of a program before the crash, and in the first and the last piece of that length after it.
+        self.pieces = None
         self.about = json.loads((self.folder / "round.json").read_text())
         # Where a processor of the machine stood still at the crash (cpu/places).
         self.at = self.about["kind"].partition("-at-")[2]
@@ -71,10 +95,31 @@ class Round:
             return ""
         return path.read_text(errors="replace")
 
+    def held_apart(self, said):
+        """Did each processor of the test server have one of the real server for itself, from before to after?"""
+        self.facts["apart"] = "no" if "loose" in said.split() else "yes"
+        if self.facts["apart"] == "no":
+            return
+        places = [re.findall(r"\d+:(\S+)", line) for line in said.splitlines()]
+        one_each = [line for line in places if len(line) == 4 and len(set(line)) == 4 and all(core.isdigit() for core in line)]
+        if len(places) != 2 or len(one_each) != 2 or places[0] != places[1]:
+            self.missing.append("the test server's processors were not held apart")
+
     def judge(self):
         about, console, far = self.about, self.text("console.txt"), self.text("far.txt")
         if about["faults"]:
             return "INVALID", ["programs of the test server died of the computer under it"]
+        # Rounds from before this was written down have no such file.
+        tap = self.folder / "tap.txt"
+        self.facts["tap"] = tap.read_text().strip() if tap.exists() else "not recorded"
+        # A round that planted the address on purpose is a control, not a rig that let udev win: it is judged, not voided.
+        if tap.exists() and self.facts["tap"] != NEIGHBOUR and not self.about["kind"].startswith("CONTROL-address"):
+            return "INVALID", [f"the tap had the address {self.facts['tap'] or '(none)'} before the crash and not {NEIGHBOUR}: "
+                               "the machine looks for a neighbour that the second Linux does not have"]
+        # Rounds from before this was written down have no such file. See apart in cpu.sh.
+        apart = self.folder / "apart.txt"
+        if apart.exists():
+            self.held_apart(apart.read_text())
         if about["notifiers"] != "N":
             self.missing.append(f"crash_kexec_post_notifiers was {about['notifiers']}")
         if about["kept"].split()[1:] != [str(about.get("most", about["processors"]))]:
@@ -82,11 +127,14 @@ class Round:
         # A record of an earlier crash may still lie there when the crash path was not made ready in this life.
         if "machines can be kept" not in self.text("arm.txt"):
             self.missing.append("the crash path was not made ready")
-        wakes = [json.loads(line) for line in self.text("wake.jsonl").splitlines()]
-        if len(wakes) != 1:
-            self.missing.append(f"{len(wakes)} second Linuxes woke up")
-        elif not wakes[0]["went_on"]:
-            self.wrong.append(f"the second Linux did not go on: {wakes[0]['reasons']}")
+        if console and not re.search(r"^raise-first: ", console, re.M):
+            self.wrong.append("no second Linux woke up")
+        else:
+            wakes = [json.loads(line) for line in self.text("wake.jsonl").splitlines()]
+            if len(wakes) != 1:
+                self.missing.append(f"{len(wakes)} second Linuxes woke up")
+            elif not wakes[0]["went_on"]:
+                self.wrong.append(f"the second Linux did not go on: {wakes[0]['reasons']}")
         # What a card of the dead Linux had still under way comes to the second one, which has no use for it.
         late = re.compile(r"No irq handler for 0\.(\d+)")
         names = dict(line.split(" ", 1) for line in self.text("vectors.txt").splitlines())
@@ -107,13 +155,25 @@ class Round:
             self.missing.append("nothing was planted")
         if self.at and not re.search(rf"{PLANTED}planted: .* has a machine's at \"{self.at}\",", console):
             self.missing.append(f"no processor stood at {self.at!r}")
+        # What the server's processor that panicked had to save of a machine, by the second Linux's own reading of it.
+        panicked = re.search(r"^round: panicked (.*)$", console, re.M)
+        panicked = json.loads(panicked[1]) if panicked else {}
+        if panicked:
+            self.facts["panicked"] = panicked
+        if self.at == "interrupt" and (panicked.get("on"), panicked.get("registers")) != (about["crash"], AS_IT_PANICKED):
+            self.missing.append("the record does not say that the processor that panicked was at work on the machine's")
         # For so long nothing of the machine ran, by the time that both Linuxes count.
         stopped = re.findall(r"^raise-first: all \d+ processors of the dead Linux stopped, (\d+) ms ago", console, re.M)
         if went and not stopped:
             self.missing.append("the second Linux does not say when the dead one stopped")
-        if self.missing or not stop:
-            return self.verdict()
-        self.after(json.loads(stop[1]), console, far, int(stopped[-1]) + int(went[1]) if went else 0)
+        if self.missing:
+            # Such a round was not the one that was asked for, so nothing in it speaks against the machine either.
+            return "INCOMPLETE", self.missing + self.wrong
+        if stop:
+            self.after(json.loads(stop[1]), console, far, int(stopped[-1]) + int(went[1]) if went else 0)
+        # Then what was taken away was of no use to the machine any more, or it was: only a wrong one says which.
+        if not self.wrong and re.search(r"^round: planted by this test: .*, while the machine's kernel ran$", console, re.M):
+            self.missing.append("the machine's kernel ran, and its program may have put its registers away before")
         return self.verdict()
 
     def after(self, stop, console, far, stood):
@@ -144,9 +204,12 @@ class Round:
         before = [line for line in lines if line["n"] <= stop["sent"]]
         after = [line for line in lines if line["n"] > stop["sent"] + 1]
         if len(before) < 50:
-            self.missing.append(f"{len(before)} lines came before the crash")
+            self.missing.append(f"{len(before)} lines came before the crash, too few for a limit of its own: 1.5 s")
+        if not before:
+            return
         if not after:
             self.wrong.append("the connection says nothing that was made after the crash")
+            self.silent(stop, console)
             return
         first, last = after[0], after[-1]
         seconds = (last["came"] - first["came"]) / 1e9
@@ -155,7 +218,7 @@ class Round:
         if seconds < 5 and again is None:
             self.missing.append(f"only {seconds:.1f} s were seen after the crash")
 
-        def goes_on(what, at_stop, values, first=0):
+        def goes_on(what, at_stop, values, first=0, limit=STANDS, cause=""):
             """It must be past where it stood, and never stand still again for as long as it is watched. `first` is how
             much longer a standstill may take that began with the comeback. A machine that started again has another
             fault, and its old numbers say nothing."""
@@ -171,16 +234,37 @@ class Round:
                 later = since - values[0][0] > 5e8
                 still[later] = max(still[later], came - since)
             self.facts.setdefault("longest_ms", {})[what] = round(max(still) / 1e6)
-            for time, most in zip(still, (1.5e9 + first, 1.5e9)):
+            for time, most in zip(still, (limit + first, limit)):
                 if time > most:
-                    self.wrong.append(f"{what} stood still for {time / 1e9:.1f} s after the comeback")
+                    self.wrong.append(f"{what} stood still for {time / 1e9:.1f} s after the comeback{cause}")
+
+        def program(at):
+            """It may stand still for as long as it did in this round before the crash, over a piece that is no longer than
+            the one after it, and from when it had begun."""
+            what, new = f"the program of processor {at}", [(l["came"], l["work"][at]) for l in after]
+            old = [(l["came"], l["work"][at]) for l in before if l["work"][at]]
+            old = [point for point in old if point[0] >= old[-1][0] - (new[-1][0] - new[0][0])]
+            known = longest(old) if len(before) >= 50 and old else None
+            limit = max(STANDS, known or 0)
+            goes_on(what, stop["work"][at], new, limit=limit, cause=", cause open")
+            if limit > CAP:
+                self.missing.append(f"{what} stood still for {known / 1e9:.1f} s before the crash, too long to judge")
+            self.facts.setdefault("standstill", {})[what] = {
+                "before_ms": None if known is None else round(known / 1e6), "after_ms": round(longest(new) / 1e6),
+                "limit_ms": round(limit / 1e6)}
+            if known is not None and again is None:
+                same = min(old[-1][0] - old[0][0], new[-1][0] - new[0][0])
+                piece = (longest([point for point in old if point[0] >= old[-1][0] - same]),
+                         longest([point for point in new if point[0] <= new[0][0] + same]),
+                         longest([point for point in new if point[0] >= new[-1][0] - same]))
+                self.pieces = piece if self.pieces is None else tuple(map(max, self.pieces, piece))
 
         count = self.about["processors"]
         if any(len(line[name]) != count for line in after for name in LISTS):
             self.missing.append("a line does not speak of every processor")
             return
         for at in range(count):
-            goes_on(f"the program of processor {at}", stop["work"][at], [(l["came"], l["work"][at]) for l in after])
+            program(at)
             goes_on(f"the timer of processor {at}", stop["tick"][at], [(l["came"], l["tick"][at]) for l in after])
             goes_on(f"the timer of processor {at}, as its kernel counts it", before[-1]["struck"][at],
                     [(l["came"], l["struck"][at]) for l in after])
@@ -273,14 +357,28 @@ class Round:
                 self.wrong.append(f"{name}: charged {charged:.0f} ms for the {gap:.0f} ms around the crash, of which the "
                                   f"machine ran {ran:.0f} ms")
 
+    def silent(self, stop, console):
+        """No line came through, so what the second Linux found in the machine's own memory at the end says what stood."""
+        end = re.search(r"^round: end (\{.*)$", console, re.M)
+        end = json.loads(end[1]) if end else {}
+        if end.get("me") != stop["me"]:
+            return
+        self.facts["from_stop_to_end"] = {
+            name: [was, end[name]] for name, was in stop.items() if name in ("work", "tick", "disk", "got")}
+        for name, what in (("work", "program"), ("tick", "timer")):
+            for at, (was, now) in enumerate(zip(stop[name], end[name])):
+                if now <= was + 1:
+                    self.wrong.append(f"the {what} of processor {at} stands still: {was} at the stop, {now} at the end")
+
     def verdict(self):
-        if self.missing:
-            return "INCOMPLETE", self.missing + self.wrong
-        return ("WRONG" if self.wrong else "RIGHT"), self.wrong
+        """What was seen to be wrong stays so, however little was seen."""
+        if self.wrong:
+            return "WRONG", self.wrong + self.missing
+        return ("INCOMPLETE" if self.missing else "RIGHT"), self.missing
 
 
 def main():
-    worst, kinds = 0, {}
+    worst, kinds, stood = 0, {}, {}
     for folder in sys.argv[1:]:
         this = Round(folder)
         kind = this.about["kind"]
@@ -298,9 +396,18 @@ def main():
             tally[verdict] += 1
         elif good:
             tally["as it has to be"] += 1
+        stood.setdefault(kind, []).append((this.folder.name, this.pieces, reasons))
         worst = max(worst, 2 if verdict in ("INVALID", "INCOMPLETE") else 0 if good else 1)
     for kind, tally in kinds.items():
         print(f"{kind}: " + ", ".join(f"{count} {name}" for name, count in tally.items()))
+    # Beside the verdicts, as a standstill after the comeback says little where there are such ones without a crash.
+    for kind, rounds in stood.items():
+        pieces = [pieces for _, pieces, _ in rounds if pieces]
+        before, first, last = (sum(piece[at] > STANDS for piece in pieces) for at in range(3))
+        out = [f"{name} ({reasons[0] if reasons else 'nothing to compare'})" for name, piece, reasons in rounds if not piece]
+        print(f"{kind}: a program stood still for more than 1.5 s, in pieces of the same length: before the crash in {before} "
+              f"of {len(pieces)} rounds, in the first piece after it in {first}, in the last in {last}; "
+              f"left out {len(out)}{': ' if out else ''}{', '.join(out)}")
     sys.exit(worst)
 
 
