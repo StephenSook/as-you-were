@@ -61,5 +61,7 @@ check 'who listens' 'listener_address=192.0.2.1' "$said"
 chmod 755 "$dir"
 try show 1
 check 'a folder that others can read' '1 '"$dir"' is not a folder' "$said"
+printf 'one\n[ 1.0] [UFW BLOCK] SRC=192.0.2.7\r\n[ 2.0] two\r\npart' | python3 -I "$here/hear.py" "$work/heard"
+check 'the console holds no stranger and no half of a line' '6f6e650a5b20322e305d2074776f0d0a.' "$(od -An -v -tx1 "$work/heard" | tr -d ' \n')."
 echo "$failed failed"
 [ "$failed" = 0 ]

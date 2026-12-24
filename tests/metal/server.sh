@@ -11,8 +11,8 @@
 # $AYW_STATE/metal-<n> is a folder that only this user may read, with
 #   ssh.conf       how ssh reaches it: one host with the name "server", its address, user and key
 #   known_hosts    its host key alone, which has to be the same after the crash
-#   console.txt    its console, written by a program that runs all the time and only adds to it: listen.py with wire/, or
-#                  what a provider gives as a serial console
+#   console.txt    its console, written by a program that runs all the time and only adds to it: hear.py for the serial
+#                  console that a provider gives, or listen.py for what wire/ sends
 #   lock           an empty file
 # WATCHDOG is the time in seconds that a crash has until the watchdog starts the server anew (600).
 set -euo pipefail
