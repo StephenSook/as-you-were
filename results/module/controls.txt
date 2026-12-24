@@ -213,3 +213,38 @@ test result: FAILED. 0 passed; 6 failed; 0 ignored; 0 measured; 103 filtered out
 virtax-try: round 1 of 1 failed after 4 s
 virtax-try: unloaded
 exit 1
+
+The test of many runs, on the module of 74c6f80, which took a streak as one from its beginning when it had more runs than were left of the 512:
+tree a63e5a4e11bc5632f0aeb17a9edf19af66a522e1
+command: VIRTAX_TRY_FILTER=dirty:: VIRTAX_MODULE_TEST_HOOKS=1 worker/kernel/try/stock 7.0.0-56-generic
+virtax-try: the module's memory suite on stock 7.0.0-56-generic
+virtax-try: with no kept region, 0 tests are skipped (keeps)
+virtax-try: the module, built with its test hooks, is sha256 e3a4474601c0a03770a3c64a9ba4f670b077e01963a0017ce21c9186583679b2
+virtax-try: the module's source is sha256 d4528545b25eaa7a1b8776ee8c8368626b2cd75b090db582c7014730cc715108
+virtax-try: a disk for put-away files at /disk
+virtax-try: running 7.0.0-56-generic
+virtax-try: loaded: virtax_host 344064 0 - Live 0xffffffffc0400000 (OE)
+virtax-try: the kept region: off
+test dirty::a_frozen_layer_keeps_its_bytes_when_a_pte_written_told_is_made_writable_again_by_mprotect ... virtax-try: a frozen layer keeps its bytes when a PTE written told is made writable again by mprotect
+ok
+test dirty::a_frozen_layer_takes_no_write_begun_after_its_freeze_while_written_is_asked_beside ... virtax-try: 40 freezes beside written asked again and again while 2 threads wrote: no frozen layer took a write begun aft ...
+ok
+test dirty::a_page_written_after_written_told_it_is_told_again_even_when_mprotect_makes_it_writable ... virtax-try: a page written after written told it is told again, through an mprotect to read only and back
+ok
+test dirty::asking_for_a_few_written_pages_leaves_the_mappings_of_those_between_them ... virtax-try: this test needs the module's test hooks: dirty::asking_for_a_few_written_pages_leaves_the_mappings_of_those_between_the ...
+virtax-try: 92 pages told of 8192, and no other was protected with them
+ok
+test dirty::asking_for_many_written_pages_protects_them_in_few_calls ... virtax-try: this test needs the module's test hooks: dirty::asking_for_many_written_pages_protects_them_in_few_calls
+virtax-try: few first: 15882 runs told, 31113 pages protected in 651 calls
+thread 'dirty::asking_for_many_written_pages_protects_them_in_few_calls' (133) panicked at worker/kernel/tests/memory/dirty.rs:283:9:
+assertion `left == right` failed: few first: 512 runs by themselves, then streak by streak
+  left: (31113, 651)
+ right: (31091, 673)
+virtax-try: the test failed: of what it made, 1 of 1 regions removed and 0 layers forgotten, the put-away off
+FAILED
+test dirty::every_asking_tells_exactly_the_pages_written_since_the_one_before ... virtax-try: 200 askings told exactly the 1121508 pages written before them
+ok
+test result: FAILED. 5 passed; 1 failed; 0 ignored; 0 measured; 103 filtered out; finished in 3.99s
+virtax-try: round 1 of 1 failed after 4 s
+virtax-try: unloaded
+exit 1

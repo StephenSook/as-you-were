@@ -1,222 +1,273 @@
 What it costs a guest that its written pages are asked for again and again, as whoever copies a running machine does.
 The guest has one processor. In a round it reads 4,096 pages one after the other and writes 87 of them, 47 pages apart.
 asked-not: a round with no asking before it. asked-for: a round right after an asking (Control::written), which told the 87 pages.
-asked-faults: how many faults of the guest KVM handled in such a round (pf_taken). asked-answer: how long the asking took.
+asked-told: how many pages an asking told. asked-faults: how many faults of the guest KVM handled in such a round (pf_taken). asked-answer: how long the asking took.
 before and again: virtax's module as it was imported, twice. kernel and kept: ours, with pages of the kernel and of a kept region.
 The module as imported protects every page between the first and the last one told, and KVM then takes all of it from the guest:
 4,043 pages, and 87 faults more for the writes. Ours protects the 87 pages: each faults once as it is read and once as it is written.
+The measurement fails when ours has more than these two for a page told.
 The same was measured in the kernel that starts after a crash.
 Each load of the module counts 25 rounds and says the middle one. Five turns, each beginning with another way.
 On Ubuntu's kernel 7.0.0-56-generic in a virtual server on a virtual computer, where a fault of a guest is dear; the lab server had other work.
-Commit: 74c6f8001698a1181d09d1745f6ca8ad6d919289
+Commit: 1d82c9bf883a773836c1dda889fb2e73c1dc2b76
 
-load before: 21.61 24.03 33.86
-load after: 44.18 35.12 36.04
-virtax-try: what a machine's memory costs on stock 7.0.0-56-generic; the module is sha256 2be38278be836a3884ac4b9909a93e3a4ad9f01b656192e423c7299a64aa1305
-before-the-crash  asked-not            again      62477.0 ns/round (57287.0 to 63730.0, 5 turns)  x1.047
-before-the-crash  asked-not            kernel     59653.0 ns/round (57859.0 to 63058.0, 5 turns)  x1.0
-before-the-crash  asked-not            kept       57398.0 ns/round (53280.0 to 63900.0, 5 turns)  x0.962
-before-the-crash  asked-not            before     61105.0 ns/round (58469.0 to 63018.0, 5 turns)  x1.024
-before-the-crash  asked-for            again   195084562.0 ns/round (176700330.0 to 223222786.0, 5 turns)  x25.083
-before-the-crash  asked-for            kernel   7777406.0 ns/round (7327489.0 to 10698258.0, 5 turns)  x1.0
-before-the-crash  asked-for            kept    10556983.0 ns/round (7352026.0 to 13704201.0, 5 turns)  x1.357
-before-the-crash  asked-for            before  197208556.0 ns/round (176928409.0 to 206319500.0, 5 turns)  x25.357
+load before: 95.81 99.07 79.15
+load after: 37.43 58.96 67.57
+virtax-try: what a machine's memory costs on stock 7.0.0-56-generic; the module is sha256 79498a53ce11dc79c9c3c390ebf5a77b51844f00105a047fbe70cf11b1768c5b
+before-the-crash  asked-told           again         87.0 pages/answer (87.0 to 87.0, 5 turns)  x1.0
+before-the-crash  asked-told           kernel        87.0 pages/answer (87.0 to 87.0, 5 turns)  x1.0
+before-the-crash  asked-told           kept          87.0 pages/answer (87.0 to 87.0, 5 turns)  x1.0
+before-the-crash  asked-told           before        87.0 pages/answer (87.0 to 87.0, 5 turns)  x1.0
+before-the-crash  asked-not            again      62377.0 ns/round (56737.0 to 68659.0, 5 turns)  x1.11
+before-the-crash  asked-not            kernel     56216.0 ns/round (52589.0 to 61155.0, 5 turns)  x1.0
+before-the-crash  asked-not            kept       58259.0 ns/round (53942.0 to 62497.0, 5 turns)  x1.036
+before-the-crash  asked-not            before     62438.0 ns/round (57468.0 to 65023.0, 5 turns)  x1.111
+before-the-crash  asked-for            again   183803989.0 ns/round (177083400.0 to 249385195.0, 5 turns)  x17.675
+before-the-crash  asked-for            kernel  10399086.0 ns/round (7734144.0 to 11080227.0, 5 turns)  x1.0
+before-the-crash  asked-for            kept    10410848.0 ns/round (7303524.0 to 12353671.0, 5 turns)  x1.001
+before-the-crash  asked-for            before  214997729.0 ns/round (190405663.0 to 244989540.0, 5 turns)  x20.675
 before-the-crash  asked-faults         again       4130.0 faults/round (4130.0 to 4130.0, 5 turns)  x23.736
 before-the-crash  asked-faults         kernel       174.0 faults/round (174.0 to 174.0, 5 turns)  x1.0
 before-the-crash  asked-faults         kept         174.0 faults/round (174.0 to 174.0, 5 turns)  x1.0
 before-the-crash  asked-faults         before      4130.0 faults/round (4130.0 to 4130.0, 5 turns)  x23.736
-before-the-crash  asked-answer         again     215886.0 ns/answer (213461.0 to 222197.0, 5 turns)  x1.217
-before-the-crash  asked-answer         kernel    177464.0 ns/answer (164168.0 to 194296.0, 5 turns)  x1.0
-before-the-crash  asked-answer         kept      174718.0 ns/answer (165441.0 to 225774.0, 5 turns)  x0.985
-before-the-crash  asked-answer         before    215034.0 ns/answer (213592.0 to 222348.0, 5 turns)  x1.212
-after-the-crash   asked-not            again      53370.0 ns/round (52749.0 to 57177.0, 5 turns)  x1.05
-after-the-crash   asked-not            kernel     50835.0 ns/round (47068.0 to 57187.0, 5 turns)  x1.0
-after-the-crash   asked-not            kept       50645.0 ns/round (49944.0 to 53531.0, 5 turns)  x0.996
-after-the-crash   asked-not            before     54422.0 ns/round (52528.0 to 55004.0, 5 turns)  x1.071
-after-the-crash   asked-for            again   166579617.0 ns/round (159519481.0 to 186627027.0, 5 turns)  x16.118
-after-the-crash   asked-for            kernel  10334835.0 ns/round (7235256.0 to 10547765.0, 5 turns)  x1.0
-after-the-crash   asked-for            kept     8910887.0 ns/round (7265022.0 to 10509794.0, 5 turns)  x0.862
-after-the-crash   asked-for            before  166765267.0 ns/round (159488392.0 to 195528537.0, 5 turns)  x16.136
+before-the-crash  asked-answer         again     219913.0 ns/answer (214574.0 to 239210.0, 5 turns)  x1.292
+before-the-crash  asked-answer         kernel    170210.0 ns/answer (155232.0 to 191500.0, 5 turns)  x1.0
+before-the-crash  asked-answer         kept      173025.0 ns/answer (163167.0 to 185148.0, 5 turns)  x1.017
+before-the-crash  asked-answer         before    220695.0 ns/answer (216387.0 to 226306.0, 5 turns)  x1.297
+after-the-crash   asked-told           again         87.0 pages/answer (87.0 to 87.0, 5 turns)  x1.0
+after-the-crash   asked-told           kernel        87.0 pages/answer (87.0 to 87.0, 5 turns)  x1.0
+after-the-crash   asked-told           kept          87.0 pages/answer (87.0 to 87.0, 5 turns)  x1.0
+after-the-crash   asked-told           before        87.0 pages/answer (87.0 to 87.0, 5 turns)  x1.0
+after-the-crash   asked-not            again      56987.0 ns/round (56185.0 to 57268.0, 5 turns)  x1.065
+after-the-crash   asked-not            kernel     53530.0 ns/round (44985.0 to 56476.0, 5 turns)  x1.0
+after-the-crash   asked-not            kept       55555.0 ns/round (44994.0 to 67687.0, 5 turns)  x1.038
+after-the-crash   asked-not            before     59061.0 ns/round (56556.0 to 60784.0, 5 turns)  x1.103
+after-the-crash   asked-for            again   206145762.0 ns/round (175420052.0 to 225992926.0, 5 turns)  x19.256
+after-the-crash   asked-for            kernel  10705281.0 ns/round (7849461.0 to 13718668.0, 5 turns)  x1.0
+after-the-crash   asked-for            kept    10549148.0 ns/round (9950061.0 to 10841858.0, 5 turns)  x0.985
+after-the-crash   asked-for            before  221194522.0 ns/round (183734267.0 to 270157137.0, 5 turns)  x20.662
 after-the-crash   asked-faults         again       4130.0 faults/round (4130.0 to 4130.0, 5 turns)  x23.736
 after-the-crash   asked-faults         kernel       174.0 faults/round (174.0 to 174.0, 5 turns)  x1.0
 after-the-crash   asked-faults         kept         174.0 faults/round (174.0 to 174.0, 5 turns)  x1.0
 after-the-crash   asked-faults         before      4130.0 faults/round (4130.0 to 4130.0, 5 turns)  x23.736
-after-the-crash   asked-answer         again     214023.0 ns/answer (208352.0 to 214484.0, 5 turns)  x1.373
-after-the-crash   asked-answer         kernel    155923.0 ns/answer (147698.0 to 158709.0, 5 turns)  x1.0
-after-the-crash   asked-answer         kept      156875.0 ns/answer (150172.0 to 162485.0, 5 turns)  x1.006
-after-the-crash   asked-answer         before    213461.0 ns/answer (208782.0 to 215596.0, 5 turns)  x1.369
+after-the-crash   asked-answer         again     220534.0 ns/answer (214523.0 to 221597.0, 5 turns)  x1.334
+after-the-crash   asked-answer         kernel    165371.0 ns/answer (160511.0 to 183505.0, 5 turns)  x1.0
+after-the-crash   asked-answer         kept      170751.0 ns/answer (160382.0 to 192271.0, 5 turns)  x1.033
+after-the-crash   asked-answer         before    221076.0 ns/answer (214604.0 to 222959.0, 5 turns)  x1.337
 
-virtax-costs: before-the-crash 1 again asked-not 63429.0 ns/round
-virtax-costs: before-the-crash 1 again asked-for 209746394.0 ns/round
+virtax-costs: before-the-crash 1 again asked-told 87.0 pages/answer
+virtax-costs: before-the-crash 1 again asked-not 56737.0 ns/round
+virtax-costs: before-the-crash 1 again asked-for 183351517.0 ns/round
 virtax-costs: before-the-crash 1 again asked-faults 4130.0 faults/round
-virtax-costs: before-the-crash 1 again asked-answer 222197.0 ns/answer
-virtax-costs: before-the-crash 1 kernel asked-not 61966.0 ns/round
-virtax-costs: before-the-crash 1 kernel asked-for 7777406.0 ns/round
+virtax-costs: before-the-crash 1 again asked-answer 214574.0 ns/answer
+virtax-costs: before-the-crash 1 kernel asked-told 87.0 pages/answer
+virtax-costs: before-the-crash 1 kernel asked-not 54463.0 ns/round
+virtax-costs: before-the-crash 1 kernel asked-for 10783950.0 ns/round
 virtax-costs: before-the-crash 1 kernel asked-faults 174.0 faults/round
-virtax-costs: before-the-crash 1 kernel asked-answer 194296.0 ns/answer
-virtax-costs: before-the-crash 1 kept asked-not 63900.0 ns/round
-virtax-costs: before-the-crash 1 kept asked-for 13704201.0 ns/round
+virtax-costs: before-the-crash 1 kernel asked-answer 166513.0 ns/answer
+virtax-costs: before-the-crash 1 kept asked-told 87.0 pages/answer
+virtax-costs: before-the-crash 1 kept asked-not 58671.0 ns/round
+virtax-costs: before-the-crash 1 kept asked-for 12353671.0 ns/round
 virtax-costs: before-the-crash 1 kept asked-faults 174.0 faults/round
-virtax-costs: before-the-crash 1 kept asked-answer 225774.0 ns/answer
-virtax-costs: before-the-crash 1 before asked-not 61015.0 ns/round
-virtax-costs: before-the-crash 1 before asked-for 176928409.0 ns/round
+virtax-costs: before-the-crash 1 kept asked-answer 169999.0 ns/answer
+virtax-costs: before-the-crash 1 before asked-told 87.0 pages/answer
+virtax-costs: before-the-crash 1 before asked-not 57468.0 ns/round
+virtax-costs: before-the-crash 1 before asked-for 220591357.0 ns/round
 virtax-costs: before-the-crash 1 before asked-faults 4130.0 faults/round
-virtax-costs: before-the-crash 1 before asked-answer 215004.0 ns/answer
-virtax-costs: before-the-crash 2 kernel asked-not 57859.0 ns/round
-virtax-costs: before-the-crash 2 kernel asked-for 7650457.0 ns/round
+virtax-costs: before-the-crash 1 before asked-answer 226306.0 ns/answer
+virtax-costs: before-the-crash 2 kernel asked-told 87.0 pages/answer
+virtax-costs: before-the-crash 2 kernel asked-not 56216.0 ns/round
+virtax-costs: before-the-crash 2 kernel asked-for 9281494.0 ns/round
 virtax-costs: before-the-crash 2 kernel asked-faults 174.0 faults/round
-virtax-costs: before-the-crash 2 kernel asked-answer 177523.0 ns/answer
-virtax-costs: before-the-crash 2 kept asked-not 57398.0 ns/round
-virtax-costs: before-the-crash 2 kept asked-for 7352026.0 ns/round
+virtax-costs: before-the-crash 2 kernel asked-answer 174127.0 ns/answer
+virtax-costs: before-the-crash 2 kept asked-told 87.0 pages/answer
+virtax-costs: before-the-crash 2 kept asked-not 58259.0 ns/round
+virtax-costs: before-the-crash 2 kept asked-for 10679624.0 ns/round
 virtax-costs: before-the-crash 2 kept asked-faults 174.0 faults/round
-virtax-costs: before-the-crash 2 kept asked-answer 175850.0 ns/answer
-virtax-costs: before-the-crash 2 before asked-not 63018.0 ns/round
-virtax-costs: before-the-crash 2 before asked-for 197208556.0 ns/round
+virtax-costs: before-the-crash 2 kept asked-answer 175771.0 ns/answer
+virtax-costs: before-the-crash 2 before asked-told 87.0 pages/answer
+virtax-costs: before-the-crash 2 before asked-not 62438.0 ns/round
+virtax-costs: before-the-crash 2 before asked-for 244989540.0 ns/round
 virtax-costs: before-the-crash 2 before asked-faults 4130.0 faults/round
-virtax-costs: before-the-crash 2 before asked-answer 215034.0 ns/answer
-virtax-costs: before-the-crash 2 again asked-not 63730.0 ns/round
-virtax-costs: before-the-crash 2 again asked-for 195084562.0 ns/round
+virtax-costs: before-the-crash 2 before asked-answer 223911.0 ns/answer
+virtax-costs: before-the-crash 2 again asked-told 87.0 pages/answer
+virtax-costs: before-the-crash 2 again asked-not 62377.0 ns/round
+virtax-costs: before-the-crash 2 again asked-for 177083400.0 ns/round
 virtax-costs: before-the-crash 2 again asked-faults 4130.0 faults/round
-virtax-costs: before-the-crash 2 again asked-answer 215886.0 ns/answer
-virtax-costs: before-the-crash 3 kept asked-not 54884.0 ns/round
-virtax-costs: before-the-crash 3 kept asked-for 8431886.0 ns/round
+virtax-costs: before-the-crash 2 again asked-answer 219913.0 ns/answer
+virtax-costs: before-the-crash 3 kept asked-told 87.0 pages/answer
+virtax-costs: before-the-crash 3 kept asked-not 62497.0 ns/round
+virtax-costs: before-the-crash 3 kept asked-for 9017277.0 ns/round
 virtax-costs: before-the-crash 3 kept asked-faults 174.0 faults/round
-virtax-costs: before-the-crash 3 kept asked-answer 174718.0 ns/answer
-virtax-costs: before-the-crash 3 before asked-not 58469.0 ns/round
-virtax-costs: before-the-crash 3 before asked-for 201339905.0 ns/round
+virtax-costs: before-the-crash 3 kept asked-answer 173025.0 ns/answer
+virtax-costs: before-the-crash 3 before asked-told 87.0 pages/answer
+virtax-costs: before-the-crash 3 before asked-not 65023.0 ns/round
+virtax-costs: before-the-crash 3 before asked-for 196818603.0 ns/round
 virtax-costs: before-the-crash 3 before asked-faults 4130.0 faults/round
-virtax-costs: before-the-crash 3 before asked-answer 218461.0 ns/answer
-virtax-costs: before-the-crash 3 again asked-not 62387.0 ns/round
-virtax-costs: before-the-crash 3 again asked-for 176700330.0 ns/round
+virtax-costs: before-the-crash 3 before asked-answer 220695.0 ns/answer
+virtax-costs: before-the-crash 3 again asked-told 87.0 pages/answer
+virtax-costs: before-the-crash 3 again asked-not 61306.0 ns/round
+virtax-costs: before-the-crash 3 again asked-for 183803989.0 ns/round
 virtax-costs: before-the-crash 3 again asked-faults 4130.0 faults/round
-virtax-costs: before-the-crash 3 again asked-answer 216256.0 ns/answer
-virtax-costs: before-the-crash 3 kernel asked-not 59653.0 ns/round
-virtax-costs: before-the-crash 3 kernel asked-for 9025122.0 ns/round
+virtax-costs: before-the-crash 3 again asked-answer 216818.0 ns/answer
+virtax-costs: before-the-crash 3 kernel asked-told 87.0 pages/answer
+virtax-costs: before-the-crash 3 kernel asked-not 61155.0 ns/round
+virtax-costs: before-the-crash 3 kernel asked-for 10399086.0 ns/round
 virtax-costs: before-the-crash 3 kernel asked-faults 174.0 faults/round
-virtax-costs: before-the-crash 3 kernel asked-answer 173797.0 ns/answer
-virtax-costs: before-the-crash 4 before asked-not 61105.0 ns/round
-virtax-costs: before-the-crash 4 before asked-for 193224424.0 ns/round
+virtax-costs: before-the-crash 3 kernel asked-answer 170210.0 ns/answer
+virtax-costs: before-the-crash 4 before asked-told 87.0 pages/answer
+virtax-costs: before-the-crash 4 before asked-not 62668.0 ns/round
+virtax-costs: before-the-crash 4 before asked-for 214997729.0 ns/round
 virtax-costs: before-the-crash 4 before asked-faults 4130.0 faults/round
-virtax-costs: before-the-crash 4 before asked-answer 222348.0 ns/answer
-virtax-costs: before-the-crash 4 again asked-not 62477.0 ns/round
-virtax-costs: before-the-crash 4 again asked-for 223222786.0 ns/round
+virtax-costs: before-the-crash 4 before asked-answer 216387.0 ns/answer
+virtax-costs: before-the-crash 4 again asked-told 87.0 pages/answer
+virtax-costs: before-the-crash 4 again asked-not 68659.0 ns/round
+virtax-costs: before-the-crash 4 again asked-for 249385195.0 ns/round
 virtax-costs: before-the-crash 4 again asked-faults 4130.0 faults/round
-virtax-costs: before-the-crash 4 again asked-answer 213461.0 ns/answer
-virtax-costs: before-the-crash 4 kernel asked-not 59091.0 ns/round
-virtax-costs: before-the-crash 4 kernel asked-for 7327489.0 ns/round
+virtax-costs: before-the-crash 4 again asked-answer 239210.0 ns/answer
+virtax-costs: before-the-crash 4 kernel asked-told 87.0 pages/answer
+virtax-costs: before-the-crash 4 kernel asked-not 52589.0 ns/round
+virtax-costs: before-the-crash 4 kernel asked-for 7734144.0 ns/round
 virtax-costs: before-the-crash 4 kernel asked-faults 174.0 faults/round
-virtax-costs: before-the-crash 4 kernel asked-answer 164168.0 ns/answer
-virtax-costs: before-the-crash 4 kept asked-not 53280.0 ns/round
-virtax-costs: before-the-crash 4 kept asked-for 10556983.0 ns/round
+virtax-costs: before-the-crash 4 kernel asked-answer 155232.0 ns/answer
+virtax-costs: before-the-crash 4 kept asked-told 87.0 pages/answer
+virtax-costs: before-the-crash 4 kept asked-not 53942.0 ns/round
+virtax-costs: before-the-crash 4 kept asked-for 7303524.0 ns/round
 virtax-costs: before-the-crash 4 kept asked-faults 174.0 faults/round
-virtax-costs: before-the-crash 4 kept asked-answer 165441.0 ns/answer
-virtax-costs: before-the-crash 5 again asked-not 57287.0 ns/round
-virtax-costs: before-the-crash 5 again asked-for 190077767.0 ns/round
+virtax-costs: before-the-crash 4 kept asked-answer 163167.0 ns/answer
+virtax-costs: before-the-crash 5 again asked-told 87.0 pages/answer
+virtax-costs: before-the-crash 5 again asked-not 65714.0 ns/round
+virtax-costs: before-the-crash 5 again asked-for 188358433.0 ns/round
 virtax-costs: before-the-crash 5 again asked-faults 4130.0 faults/round
-virtax-costs: before-the-crash 5 again asked-answer 214193.0 ns/answer
-virtax-costs: before-the-crash 5 kernel asked-not 63058.0 ns/round
-virtax-costs: before-the-crash 5 kernel asked-for 10698258.0 ns/round
+virtax-costs: before-the-crash 5 again asked-answer 223330.0 ns/answer
+virtax-costs: before-the-crash 5 kernel asked-told 87.0 pages/answer
+virtax-costs: before-the-crash 5 kernel asked-not 60343.0 ns/round
+virtax-costs: before-the-crash 5 kernel asked-for 11080227.0 ns/round
 virtax-costs: before-the-crash 5 kernel asked-faults 174.0 faults/round
-virtax-costs: before-the-crash 5 kernel asked-answer 177464.0 ns/answer
-virtax-costs: before-the-crash 5 kept asked-not 63410.0 ns/round
-virtax-costs: before-the-crash 5 kept asked-for 11423432.0 ns/round
+virtax-costs: before-the-crash 5 kernel asked-answer 191500.0 ns/answer
+virtax-costs: before-the-crash 5 kept asked-told 87.0 pages/answer
+virtax-costs: before-the-crash 5 kept asked-not 57508.0 ns/round
+virtax-costs: before-the-crash 5 kept asked-for 10410848.0 ns/round
 virtax-costs: before-the-crash 5 kept asked-faults 174.0 faults/round
-virtax-costs: before-the-crash 5 kept asked-answer 173907.0 ns/answer
-virtax-costs: before-the-crash 5 before asked-not 61796.0 ns/round
-virtax-costs: before-the-crash 5 before asked-for 206319500.0 ns/round
+virtax-costs: before-the-crash 5 kept asked-answer 185148.0 ns/answer
+virtax-costs: before-the-crash 5 before asked-told 87.0 pages/answer
+virtax-costs: before-the-crash 5 before asked-not 62438.0 ns/round
+virtax-costs: before-the-crash 5 before asked-for 190405663.0 ns/round
 virtax-costs: before-the-crash 5 before asked-faults 4130.0 faults/round
-virtax-costs: before-the-crash 5 before asked-answer 213592.0 ns/answer
-virtax-costs: after-the-crash 1 again asked-not 54563.0 ns/round
-virtax-costs: after-the-crash 1 again asked-for 166579617.0 ns/round
+virtax-costs: before-the-crash 5 before asked-answer 217268.0 ns/answer
+virtax-costs: after-the-crash 1 again asked-told 87.0 pages/answer
+virtax-costs: after-the-crash 1 again asked-not 57197.0 ns/round
+virtax-costs: after-the-crash 1 again asked-for 225992926.0 ns/round
 virtax-costs: after-the-crash 1 again asked-faults 4130.0 faults/round
-virtax-costs: after-the-crash 1 again asked-answer 210967.0 ns/answer
-virtax-costs: after-the-crash 1 kernel asked-not 49964.0 ns/round
-virtax-costs: after-the-crash 1 kernel asked-for 10344513.0 ns/round
+virtax-costs: after-the-crash 1 again asked-answer 220534.0 ns/answer
+virtax-costs: after-the-crash 1 kernel asked-told 87.0 pages/answer
+virtax-costs: after-the-crash 1 kernel asked-not 56476.0 ns/round
+virtax-costs: after-the-crash 1 kernel asked-for 12073905.0 ns/round
 virtax-costs: after-the-crash 1 kernel asked-faults 174.0 faults/round
-virtax-costs: after-the-crash 1 kernel asked-answer 157606.0 ns/answer
-virtax-costs: after-the-crash 1 kept asked-not 50395.0 ns/round
-virtax-costs: after-the-crash 1 kept asked-for 7550459.0 ns/round
+virtax-costs: after-the-crash 1 kernel asked-answer 177173.0 ns/answer
+virtax-costs: after-the-crash 1 kept asked-told 87.0 pages/answer
+virtax-costs: after-the-crash 1 kept asked-not 55555.0 ns/round
+virtax-costs: after-the-crash 1 kept asked-for 10549148.0 ns/round
 virtax-costs: after-the-crash 1 kept asked-faults 174.0 faults/round
-virtax-costs: after-the-crash 1 kept asked-answer 154109.0 ns/answer
-virtax-costs: after-the-crash 1 before asked-not 54422.0 ns/round
-virtax-costs: after-the-crash 1 before asked-for 195528537.0 ns/round
+virtax-costs: after-the-crash 1 kept asked-answer 178416.0 ns/answer
+virtax-costs: after-the-crash 1 before asked-told 87.0 pages/answer
+virtax-costs: after-the-crash 1 before asked-not 56556.0 ns/round
+virtax-costs: after-the-crash 1 before asked-for 184307105.0 ns/round
 virtax-costs: after-the-crash 1 before asked-faults 4130.0 faults/round
-virtax-costs: after-the-crash 1 before asked-answer 213461.0 ns/answer
-virtax-costs: after-the-crash 2 kernel asked-not 50835.0 ns/round
-virtax-costs: after-the-crash 2 kernel asked-for 10547765.0 ns/round
+virtax-costs: after-the-crash 1 before asked-answer 218341.0 ns/answer
+virtax-costs: after-the-crash 2 kernel asked-told 87.0 pages/answer
+virtax-costs: after-the-crash 2 kernel asked-not 53530.0 ns/round
+virtax-costs: after-the-crash 2 kernel asked-for 10180314.0 ns/round
 virtax-costs: after-the-crash 2 kernel asked-faults 174.0 faults/round
-virtax-costs: after-the-crash 2 kernel asked-answer 158709.0 ns/answer
-virtax-costs: after-the-crash 2 kept asked-not 51657.0 ns/round
-virtax-costs: after-the-crash 2 kept asked-for 8910887.0 ns/round
+virtax-costs: after-the-crash 2 kernel asked-answer 160511.0 ns/answer
+virtax-costs: after-the-crash 2 kept asked-told 87.0 pages/answer
+virtax-costs: after-the-crash 2 kept asked-not 67687.0 ns/round
+virtax-costs: after-the-crash 2 kept asked-for 10821440.0 ns/round
 virtax-costs: after-the-crash 2 kept asked-faults 174.0 faults/round
-virtax-costs: after-the-crash 2 kept asked-answer 162485.0 ns/answer
-virtax-costs: after-the-crash 2 before asked-not 54703.0 ns/round
-virtax-costs: after-the-crash 2 before asked-for 179161208.0 ns/round
+virtax-costs: after-the-crash 2 kept asked-answer 192271.0 ns/answer
+virtax-costs: after-the-crash 2 before asked-told 87.0 pages/answer
+virtax-costs: after-the-crash 2 before asked-not 59061.0 ns/round
+virtax-costs: after-the-crash 2 before asked-for 221194522.0 ns/round
 virtax-costs: after-the-crash 2 before asked-faults 4130.0 faults/round
-virtax-costs: after-the-crash 2 before asked-answer 214123.0 ns/answer
-virtax-costs: after-the-crash 2 again asked-not 52749.0 ns/round
-virtax-costs: after-the-crash 2 again asked-for 171058190.0 ns/round
+virtax-costs: after-the-crash 2 before asked-answer 214604.0 ns/answer
+virtax-costs: after-the-crash 2 again asked-told 87.0 pages/answer
+virtax-costs: after-the-crash 2 again asked-not 56827.0 ns/round
+virtax-costs: after-the-crash 2 again asked-for 181329385.0 ns/round
 virtax-costs: after-the-crash 2 again asked-faults 4130.0 faults/round
-virtax-costs: after-the-crash 2 again asked-answer 208352.0 ns/answer
-virtax-costs: after-the-crash 3 kept asked-not 50645.0 ns/round
-virtax-costs: after-the-crash 3 kept asked-for 10100574.0 ns/round
+virtax-costs: after-the-crash 2 again asked-answer 214523.0 ns/answer
+virtax-costs: after-the-crash 3 kept asked-told 87.0 pages/answer
+virtax-costs: after-the-crash 3 kept asked-not 56597.0 ns/round
+virtax-costs: after-the-crash 3 kept asked-for 9950061.0 ns/round
 virtax-costs: after-the-crash 3 kept asked-faults 174.0 faults/round
-virtax-costs: after-the-crash 3 kept asked-answer 156875.0 ns/answer
-virtax-costs: after-the-crash 3 before asked-not 52528.0 ns/round
-virtax-costs: after-the-crash 3 before asked-for 166765267.0 ns/round
+virtax-costs: after-the-crash 3 kept asked-answer 170751.0 ns/answer
+virtax-costs: after-the-crash 3 before asked-told 87.0 pages/answer
+virtax-costs: after-the-crash 3 before asked-not 58129.0 ns/round
+virtax-costs: after-the-crash 3 before asked-for 183734267.0 ns/round
 virtax-costs: after-the-crash 3 before asked-faults 4130.0 faults/round
-virtax-costs: after-the-crash 3 before asked-answer 209144.0 ns/answer
-virtax-costs: after-the-crash 3 again asked-not 57177.0 ns/round
-virtax-costs: after-the-crash 3 again asked-for 165772459.0 ns/round
+virtax-costs: after-the-crash 3 before asked-answer 221737.0 ns/answer
+virtax-costs: after-the-crash 3 again asked-told 87.0 pages/answer
+virtax-costs: after-the-crash 3 again asked-not 57268.0 ns/round
+virtax-costs: after-the-crash 3 again asked-for 175420052.0 ns/round
 virtax-costs: after-the-crash 3 again asked-faults 4130.0 faults/round
-virtax-costs: after-the-crash 3 again asked-answer 214373.0 ns/answer
-virtax-costs: after-the-crash 3 kernel asked-not 47068.0 ns/round
-virtax-costs: after-the-crash 3 kernel asked-for 7571598.0 ns/round
+virtax-costs: after-the-crash 3 again asked-answer 221597.0 ns/answer
+virtax-costs: after-the-crash 3 kernel asked-told 87.0 pages/answer
+virtax-costs: after-the-crash 3 kernel asked-not 53801.0 ns/round
+virtax-costs: after-the-crash 3 kernel asked-for 10705281.0 ns/round
 virtax-costs: after-the-crash 3 kernel asked-faults 174.0 faults/round
-virtax-costs: after-the-crash 3 kernel asked-answer 147698.0 ns/answer
-virtax-costs: after-the-crash 4 before asked-not 55004.0 ns/round
-virtax-costs: after-the-crash 4 before asked-for 164714049.0 ns/round
+virtax-costs: after-the-crash 3 kernel asked-answer 165371.0 ns/answer
+virtax-costs: after-the-crash 4 before asked-told 87.0 pages/answer
+virtax-costs: after-the-crash 4 before asked-not 59152.0 ns/round
+virtax-costs: after-the-crash 4 before asked-for 253541882.0 ns/round
 virtax-costs: after-the-crash 4 before asked-faults 4130.0 faults/round
-virtax-costs: after-the-crash 4 before asked-answer 215596.0 ns/answer
-virtax-costs: after-the-crash 4 again asked-not 53160.0 ns/round
-virtax-costs: after-the-crash 4 again asked-for 159519481.0 ns/round
+virtax-costs: after-the-crash 4 before asked-answer 222959.0 ns/answer
+virtax-costs: after-the-crash 4 again asked-told 87.0 pages/answer
+virtax-costs: after-the-crash 4 again asked-not 56185.0 ns/round
+virtax-costs: after-the-crash 4 again asked-for 206145762.0 ns/round
 virtax-costs: after-the-crash 4 again asked-faults 4130.0 faults/round
-virtax-costs: after-the-crash 4 again asked-answer 214023.0 ns/answer
-virtax-costs: after-the-crash 4 kernel asked-not 55685.0 ns/round
-virtax-costs: after-the-crash 4 kernel asked-for 7235256.0 ns/round
+virtax-costs: after-the-crash 4 again asked-answer 215946.0 ns/answer
+virtax-costs: after-the-crash 4 kernel asked-told 87.0 pages/answer
+virtax-costs: after-the-crash 4 kernel asked-not 44985.0 ns/round
+virtax-costs: after-the-crash 4 kernel asked-for 7849461.0 ns/round
 virtax-costs: after-the-crash 4 kernel asked-faults 174.0 faults/round
-virtax-costs: after-the-crash 4 kernel asked-answer 153368.0 ns/answer
-virtax-costs: after-the-crash 4 kept asked-not 49944.0 ns/round
-virtax-costs: after-the-crash 4 kept asked-for 7265022.0 ns/round
+virtax-costs: after-the-crash 4 kernel asked-answer 163608.0 ns/answer
+virtax-costs: after-the-crash 4 kept asked-told 87.0 pages/answer
+virtax-costs: after-the-crash 4 kept asked-not 44994.0 ns/round
+virtax-costs: after-the-crash 4 kept asked-for 10409305.0 ns/round
 virtax-costs: after-the-crash 4 kept asked-faults 174.0 faults/round
-virtax-costs: after-the-crash 4 kept asked-answer 150172.0 ns/answer
-virtax-costs: after-the-crash 5 again asked-not 53370.0 ns/round
-virtax-costs: after-the-crash 5 again asked-for 186627027.0 ns/round
+virtax-costs: after-the-crash 4 kept asked-answer 160382.0 ns/answer
+virtax-costs: after-the-crash 5 again asked-told 87.0 pages/answer
+virtax-costs: after-the-crash 5 again asked-not 56987.0 ns/round
+virtax-costs: after-the-crash 5 again asked-for 221181017.0 ns/round
 virtax-costs: after-the-crash 5 again asked-faults 4130.0 faults/round
-virtax-costs: after-the-crash 5 again asked-answer 214484.0 ns/answer
-virtax-costs: after-the-crash 5 kernel asked-not 57187.0 ns/round
-virtax-costs: after-the-crash 5 kernel asked-for 10334835.0 ns/round
+virtax-costs: after-the-crash 5 again asked-answer 221336.0 ns/answer
+virtax-costs: after-the-crash 5 kernel asked-told 87.0 pages/answer
+virtax-costs: after-the-crash 5 kernel asked-not 53030.0 ns/round
+virtax-costs: after-the-crash 5 kernel asked-for 13718668.0 ns/round
 virtax-costs: after-the-crash 5 kernel asked-faults 174.0 faults/round
-virtax-costs: after-the-crash 5 kernel asked-answer 155923.0 ns/answer
-virtax-costs: after-the-crash 5 kept asked-not 53531.0 ns/round
-virtax-costs: after-the-crash 5 kept asked-for 10509794.0 ns/round
+virtax-costs: after-the-crash 5 kernel asked-answer 183505.0 ns/answer
+virtax-costs: after-the-crash 5 kept asked-told 87.0 pages/answer
+virtax-costs: after-the-crash 5 kept asked-not 54282.0 ns/round
+virtax-costs: after-the-crash 5 kept asked-for 10841858.0 ns/round
 virtax-costs: after-the-crash 5 kept asked-faults 174.0 faults/round
-virtax-costs: after-the-crash 5 kept asked-answer 159781.0 ns/answer
-virtax-costs: after-the-crash 5 before asked-not 53951.0 ns/round
-virtax-costs: after-the-crash 5 before asked-for 159488392.0 ns/round
+virtax-costs: after-the-crash 5 kept asked-answer 165341.0 ns/answer
+virtax-costs: after-the-crash 5 before asked-told 87.0 pages/answer
+virtax-costs: after-the-crash 5 before asked-not 60784.0 ns/round
+virtax-costs: after-the-crash 5 before asked-for 270157137.0 ns/round
 virtax-costs: after-the-crash 5 before asked-faults 4130.0 faults/round
-virtax-costs: after-the-crash 5 before asked-answer 208782.0 ns/answer
+virtax-costs: after-the-crash 5 before asked-answer 221076.0 ns/answer
 
-FACT {"id": "asked-not-kernel", "value": 59653.0, "unit": "ns/round", "n": 5, "worst": 63058.0, "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289", "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs"}
-FACT {"id": "asked-not-kept", "value": 57398.0, "unit": "ns/round", "n": 5, "worst": 63900.0, "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289", "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs"}
-FACT {"id": "asked-not-before", "value": 61105.0, "unit": "ns/round", "n": 5, "worst": 63018.0, "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289", "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs"}
-FACT {"id": "asked-for-kernel", "value": 7777406.0, "unit": "ns/round", "n": 5, "worst": 10698258.0, "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289", "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs"}
-FACT {"id": "asked-for-kept", "value": 10556983.0, "unit": "ns/round", "n": 5, "worst": 13704201.0, "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289", "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs"}
-FACT {"id": "asked-for-before", "value": 197208556.0, "unit": "ns/round", "n": 5, "worst": 206319500.0, "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289", "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs"}
-FACT {"id": "asked-faults-kernel", "value": 174.0, "unit": "faults/round", "n": 5, "worst": 174.0, "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289", "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs"}
-FACT {"id": "asked-faults-kept", "value": 174.0, "unit": "faults/round", "n": 5, "worst": 174.0, "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289", "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs"}
-FACT {"id": "asked-faults-before", "value": 4130.0, "unit": "faults/round", "n": 5, "worst": 4130.0, "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289", "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs"}
-FACT {"id": "asked-answer-kernel", "value": 177464.0, "unit": "ns/answer", "n": 5, "worst": 194296.0, "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289", "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs"}
-FACT {"id": "asked-answer-kept", "value": 174718.0, "unit": "ns/answer", "n": 5, "worst": 225774.0, "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289", "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs"}
-FACT {"id": "asked-answer-before", "value": 215034.0, "unit": "ns/answer", "n": 5, "worst": 222348.0, "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289", "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs"}
-FACT {"id": "asked-told", "value": 87, "unit": "pages told by each asking, which the measurement checks", "n": 1000, "worst": 87, "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289", "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-told-kernel-before-the-crash", "value": 87, "unit": "pages/answer", "n": 5, "worst": 87, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-told-kept-before-the-crash", "value": 87, "unit": "pages/answer", "n": 5, "worst": 87, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-told-before-before-the-crash", "value": 87, "unit": "pages/answer", "n": 5, "worst": 87, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-not-kernel-before-the-crash", "value": 56216, "unit": "ns/round", "n": 5, "worst": 61155, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-not-kept-before-the-crash", "value": 58259, "unit": "ns/round", "n": 5, "worst": 62497, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-not-before-before-the-crash", "value": 62438, "unit": "ns/round", "n": 5, "worst": 65023, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-for-kernel-before-the-crash", "value": 10399086, "unit": "ns/round", "n": 5, "worst": 11080227, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-for-kept-before-the-crash", "value": 10410848, "unit": "ns/round", "n": 5, "worst": 12353671, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-for-before-before-the-crash", "value": 214997729, "unit": "ns/round", "n": 5, "worst": 244989540, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-faults-kernel-before-the-crash", "value": 174, "unit": "faults/round", "n": 5, "worst": 174, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-faults-kept-before-the-crash", "value": 174, "unit": "faults/round", "n": 5, "worst": 174, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-faults-before-before-the-crash", "value": 4130, "unit": "faults/round", "n": 5, "worst": 4130, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-answer-kernel-before-the-crash", "value": 170210, "unit": "ns/answer", "n": 5, "worst": 191500, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-answer-kept-before-the-crash", "value": 173025, "unit": "ns/answer", "n": 5, "worst": 185148, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-answer-before-before-the-crash", "value": 220695, "unit": "ns/answer", "n": 5, "worst": 226306, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}

@@ -1,118 +1,136 @@
 {
-  "asked-answer-before": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+  "asked-answer-before-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
     "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:221",
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:273",
     "unit": "ns/answer",
-    "value": 215034.0,
-    "worst": 222348.0
+    "value": 220695,
+    "worst": 226306
   },
-  "asked-answer-kept": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+  "asked-answer-kept-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
     "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:220",
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:272",
     "unit": "ns/answer",
-    "value": 174718.0,
-    "worst": 225774.0
+    "value": 173025,
+    "worst": 185148
   },
-  "asked-answer-kernel": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+  "asked-answer-kernel-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
     "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:219",
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:271",
     "unit": "ns/answer",
-    "value": 177464.0,
-    "worst": 194296.0
+    "value": 170210,
+    "worst": 191500
   },
-  "asked-faults-before": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+  "asked-faults-before-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
     "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:218",
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:270",
     "unit": "faults/round",
-    "value": 4130.0,
-    "worst": 4130.0
+    "value": 4130,
+    "worst": 4130
   },
-  "asked-faults-kept": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+  "asked-faults-kept-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
     "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:217",
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:269",
     "unit": "faults/round",
-    "value": 174.0,
-    "worst": 174.0
+    "value": 174,
+    "worst": 174
   },
-  "asked-faults-kernel": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+  "asked-faults-kernel-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
     "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:216",
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:268",
     "unit": "faults/round",
-    "value": 174.0,
-    "worst": 174.0
+    "value": 174,
+    "worst": 174
   },
-  "asked-for-before": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+  "asked-for-before-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
     "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:215",
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:267",
     "unit": "ns/round",
-    "value": 197208556.0,
-    "worst": 206319500.0
+    "value": 214997729,
+    "worst": 244989540
   },
-  "asked-for-kept": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+  "asked-for-kept-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
     "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:214",
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:266",
     "unit": "ns/round",
-    "value": 10556983.0,
-    "worst": 13704201.0
+    "value": 10410848,
+    "worst": 12353671
   },
-  "asked-for-kernel": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+  "asked-for-kernel-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
     "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:213",
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:265",
     "unit": "ns/round",
-    "value": 7777406.0,
-    "worst": 10698258.0
+    "value": 10399086,
+    "worst": 11080227
   },
-  "asked-not-before": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+  "asked-not-before-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
     "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:212",
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:264",
     "unit": "ns/round",
-    "value": 61105.0,
-    "worst": 63018.0
+    "value": 62438,
+    "worst": 65023
   },
-  "asked-not-kept": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+  "asked-not-kept-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
     "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:211",
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:263",
     "unit": "ns/round",
-    "value": 57398.0,
-    "worst": 63900.0
+    "value": 58259,
+    "worst": 62497
   },
-  "asked-not-kernel": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+  "asked-not-kernel-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
     "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:210",
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:262",
     "unit": "ns/round",
-    "value": 59653.0,
-    "worst": 63058.0
+    "value": 56216,
+    "worst": 61155
   },
-  "asked-told": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
-    "n": 1000,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:222",
-    "unit": "pages told by each asking, which the measurement checks",
+  "asked-told-before-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:261",
+    "unit": "pages/answer",
+    "value": 87,
+    "worst": 87
+  },
+  "asked-told-kept-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:260",
+    "unit": "pages/answer",
+    "value": 87,
+    "worst": 87
+  },
+  "asked-told-kernel-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:259",
+    "unit": "pages/answer",
     "value": 87,
     "worst": 87
   },
@@ -353,112 +371,202 @@
     "worst": 1132.8
   },
   "found-again-full-1-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
-    "source_line": "results/module/sizes.txt:84",
-    "unit": "ms until one processor had found a machine that has all 248832 pages of the region again, kept region of 1 GiB, module with its test hooks",
-    "value": 10.6,
-    "worst": 10.8
+    "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:181",
+    "unit": "ms until one processor had found a machine that has all 248832 pages of the region again, kept region of 1 GiB, the module as it is delivered",
+    "value": 6.8,
+    "worst": 10.6
+  },
+  "found-again-full-1-gib-test-build": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:186",
+    "unit": "ms until one processor had found a machine that has all 248832 pages of the region again, kept region of 1 GiB, its test build",
+    "value": 12.8,
+    "worst": 16.7
   },
   "found-again-full-16-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
-    "source_line": "results/module/sizes.txt:88",
-    "unit": "ms until one processor had found a machine that has all 4111872 pages of the region again, kept region of 16 GiB, module with its test hooks",
-    "value": 221.8,
-    "worst": 285.2
+    "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:185",
+    "unit": "ms until one processor had found a machine that has all 4111872 pages of the region again, kept region of 16 GiB, the module as it is delivered",
+    "value": 116.4,
+    "worst": 197.6
+  },
+  "found-again-full-16-gib-test-build": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:190",
+    "unit": "ms until one processor had found a machine that has all 4111872 pages of the region again, kept region of 16 GiB, its test build",
+    "value": 229.9,
+    "worst": 269.7
   },
   "found-again-full-2-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=2048 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
-    "source_line": "results/module/sizes.txt:85",
-    "unit": "ms until one processor had found a machine that has all 506368 pages of the region again, kept region of 2 GiB, module with its test hooks",
-    "value": 23.1,
-    "worst": 35.1
+    "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=2048 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:182",
+    "unit": "ms until one processor had found a machine that has all 506368 pages of the region again, kept region of 2 GiB, the module as it is delivered",
+    "value": 14.9,
+    "worst": 19.8
+  },
+  "found-again-full-2-gib-test-build": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=2048 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:187",
+    "unit": "ms until one processor had found a machine that has all 506368 pages of the region again, kept region of 2 GiB, its test build",
+    "value": 17.5,
+    "worst": 22.4
   },
   "found-again-full-4-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=4096 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
-    "source_line": "results/module/sizes.txt:86",
-    "unit": "ms until one processor had found a machine that has all 1021440 pages of the region again, kept region of 4 GiB, module with its test hooks",
-    "value": 49.7,
-    "worst": 85.7
+    "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=4096 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:183",
+    "unit": "ms until one processor had found a machine that has all 1021440 pages of the region again, kept region of 4 GiB, the module as it is delivered",
+    "value": 27.2,
+    "worst": 28.8
+  },
+  "found-again-full-4-gib-test-build": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=4096 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:188",
+    "unit": "ms until one processor had found a machine that has all 1021440 pages of the region again, kept region of 4 GiB, its test build",
+    "value": 36.4,
+    "worst": 42.9
   },
   "found-again-full-8-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
-    "source_line": "results/module/sizes.txt:87",
-    "unit": "ms until one processor had found a machine that has all 2051584 pages of the region again, kept region of 8 GiB, module with its test hooks",
-    "value": 139.2,
-    "worst": 187.6
+    "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:184",
+    "unit": "ms until one processor had found a machine that has all 2051584 pages of the region again, kept region of 8 GiB, the module as it is delivered",
+    "value": 54.3,
+    "worst": 61.1
+  },
+  "found-again-full-8-gib-test-build": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:189",
+    "unit": "ms until one processor had found a machine that has all 2051584 pages of the region again, kept region of 8 GiB, its test build",
+    "value": 84.9,
+    "worst": 109.6
   },
   "found-again-largest-region": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 5,
     "run": "VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
-    "source_line": "results/module/sizes.txt:95",
+    "source_line": "results/module/sizes.txt:202",
     "unit": "GiB, the largest kept region in which the time to find machines again was measured",
     "value": 16,
     "worst": 16
   },
   "found-again-smallest-region": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 5,
     "run": "VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
-    "source_line": "results/module/sizes.txt:94",
+    "source_line": "results/module/sizes.txt:201",
     "unit": "GiB, the smallest kept region in which the time to find machines again was measured",
     "value": 1,
     "worst": 1
   },
   "found-again-unharmed-1-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
-    "source_line": "results/module/sizes.txt:89",
-    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 1 GiB, module with its test hooks",
-    "value": 3.3,
+    "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:191",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 1 GiB, the module as it is delivered",
+    "value": 2.6,
+    "worst": 2.7
+  },
+  "found-again-unharmed-1-gib-test-build": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:196",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 1 GiB, its test build",
+    "value": 3.2,
     "worst": 3.5
   },
   "found-again-unharmed-16-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
-    "source_line": "results/module/sizes.txt:93",
-    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 16 GiB, module with its test hooks",
-    "value": 37.7,
-    "worst": 41.0
+    "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:195",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 16 GiB, the module as it is delivered",
+    "value": 34.6,
+    "worst": 35.3
+  },
+  "found-again-unharmed-16-gib-test-build": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:200",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 16 GiB, its test build",
+    "value": 36.7,
+    "worst": 37.6
   },
   "found-again-unharmed-2-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=2048 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
-    "source_line": "results/module/sizes.txt:90",
-    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 2 GiB, module with its test hooks",
-    "value": 5.5,
-    "worst": 6.1
+    "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=2048 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:192",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 2 GiB, the module as it is delivered",
+    "value": 4.7,
+    "worst": 5.6
+  },
+  "found-again-unharmed-2-gib-test-build": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=2048 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:197",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 2 GiB, its test build",
+    "value": 5.4,
+    "worst": 5.7
   },
   "found-again-unharmed-4-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=4096 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
-    "source_line": "results/module/sizes.txt:91",
-    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 4 GiB, module with its test hooks",
-    "value": 10.0,
+    "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=4096 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:193",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 4 GiB, the module as it is delivered",
+    "value": 8.8,
+    "worst": 9.6
+  },
+  "found-again-unharmed-4-gib-test-build": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=4096 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:198",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 4 GiB, its test build",
+    "value": 10.1,
     "worst": 10.4
   },
   "found-again-unharmed-8-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
-    "source_line": "results/module/sizes.txt:92",
-    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 8 GiB, module with its test hooks",
-    "value": 19.3,
-    "worst": 19.9
+    "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:194",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 8 GiB, the module as it is delivered",
+    "value": 17.7,
+    "worst": 17.8
+  },
+  "found-again-unharmed-8-gib-test-build": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:199",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 8 GiB, its test build",
+    "value": 19.6,
+    "worst": 20.0
   },
   "freeze-before-before-the-crash": {
     "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
