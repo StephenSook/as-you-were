@@ -111,6 +111,11 @@ def test_a_round_of_ours_without_any_answer_is_in_the_table_too(tmp_path):
     assert cells == ["kept, silent", "does not answer, goes on", "gone, kept", "7.2, for good", "6.7, never", "2"], said
 
 
+def cells(lines, column):
+    """The words of one column. The names of the facts stand behind those of the last one."""
+    return [" ".join(line.split("|")[column].split()) for line in lines if line.startswith("| ")]
+
+
 def judged(folder, change=lambda name, meta: None, facts=lambda text: text):
     """A copy of what the column with As You Were is read from, with something changed in it."""
     for name in ("again.txt", *(path.relative_to(ROOT / "results/vx") for path in (ROOT / "results/vx").glob("*/judged/*-panic/meta.json"))):
@@ -121,6 +126,7 @@ def judged(folder, change=lambda name, meta: None, facts=lambda text: text):
             text = json.dumps(meta)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(facts(text) if target.name == "again.txt" else text, encoding="utf-8")
+    shutil.copy(ROOT / "results/facts.json", folder / "results")
     return folder
 
 
@@ -139,6 +145,7 @@ def newer(*rounds, went_on=None):
         counts = dict(value=len(rounds) if went_on is None else went_on, n=len(rounds)), dict(value=rest, n=rest)
         there = [line for line in text.splitlines() if "vx-went-on-qemu-00354d0e" not in line]
         there += ["FACT " + json.dumps(dict(id=f"vx-went-on-qemu-{name}", **count)) for name, count in zip(("aaaaaaaa-aaaaaaaa", "00354d0e-00354d0e"), counts)]
+        there.append("FACT " + json.dumps(dict(id="vx-confirmed-before-on-disk-qemu-aaaaaaaa-aaaaaaaa", value=1040, n=1040, unit="writes")))
         return "\n".join(there + ["FACT " + json.dumps(dict(id=f"vx-new-{name}", value=2100 + 100 * i)) for i, name in enumerate(rounds)])
 
     return change, facts
@@ -149,8 +156,7 @@ def test_the_table_is_of_the_build_that_crashed_last_and_no_crash_before_is_left
     run = arms(root, "readme")
     assert run.returncode == 0, run.stderr
     said = (root / "README.md").read_text(encoding="utf-8").split("made by")[1].split("end of what")[0]
-    cells = [line.split("|")[3].strip() for line in said.splitlines() if line.startswith("| ")]
-    assert cells == ["with As You Were, build aaaaaaaaaaaa", "kept", "goes on", "kept", "2.2 to 2.5", "2.1 to 2.2", "2"]
+    assert cells(said.splitlines(), 3) == ["with As You Were, build aaaaaaaaaaaa", "kept", "goes on", "kept", "1,040 of 1,040 <!-- fact: control-plain-confirmed-before-on-disk, vx-confirmed-before-on-disk-qemu-aaaaaaaa-aaaaaaaa -->", "2.2 to 2.5", "2.1 to 2.2", "2"]
     assert ("With our build 00354d0e3820, which came before and is not counted above: the machine went on after 3 of 3 crashes of a virtual "
             "server; longest silence on the open connection, in seconds: 1.9 to 2.6.\n") in said
 
@@ -167,8 +173,28 @@ def test_the_column_with_our_build_has_what_both_judges_say(tmp_path):
     root = judged(copy(tmp_path, "0.1.19"))
     assert arms(root, "readme").returncode == 0
     said = (root / "README.md").read_text(encoding="utf-8").split("made by")[1].split("end of what")[0]
-    cells = [line.split("|")[3].strip() for line in said.splitlines() if line.startswith("| ")]
-    assert cells == ["with As You Were, build 00354d0e3820", "kept", "goes on", "kept", "1.9 to 2.6", "-", "5"]
+    assert cells(said.splitlines(), 3) == ["with As You Were, build 00354d0e3820", "kept", "goes on", "kept", "188 of 188 <!-- fact: control-plain-confirmed-before-on-disk, vx-confirmed-before-on-disk-qemu-00354d0e-00354d0e -->",
+                     "1.9 to 2.6", "-", "5"]
+    row, = [line for line in said.splitlines() if line.startswith("| Writes ")]
+    assert row.split("|")[2].strip() == "0 of 117"
+    assert row.endswith("<!-- fact: control-plain-confirmed-before-on-disk, vx-confirmed-before-on-disk-qemu-00354d0e-00354d0e --> |")
+
+
+def test_the_writes_of_virtax_alone_are_of_the_release_in_the_table(tmp_path):
+    root = judged(copy(tmp_path, "0.1.19"))
+    facts = json.loads((root / "results/facts.json").read_text())
+    facts["control-plain-confirmed-before-on-disk"]["virtax"] = "0.1.18"
+    (root / "results/facts.json").write_text(json.dumps(facts))
+    assert arms(root, "readme").returncode == 0
+    row, = [line for line in (root / "README.md").read_text(encoding="utf-8").splitlines() if line.startswith("| Writes confirmed before the crash and")]
+    assert [*cells([row], 2), *cells([row], 3)] == ["not recorded yet", "188 of 188 <!-- fact: vx-confirmed-before-on-disk-qemu-00354d0e-00354d0e -->"]
+
+
+def test_a_disk_that_was_not_read_is_named_in_the_table(tmp_path):
+    root = judged(copy(tmp_path, "0.1.19"), facts=lambda text: text.replace('"value": 188, "unit": "writes"', '"value": 139, "unit": "writes, the disk was read after 4 of 5 crashes"').replace(
+        '"n": 188', '"n": 139'))
+    assert arms(root, "readme").returncode == 0
+    assert "| 139 of 139, the disk was read after 4 of 5 crashes <!--" in (root / "README.md").read_text(encoding="utf-8")
 
 
 def test_a_crash_after_which_the_machine_did_not_go_on_is_in_the_column(tmp_path):
@@ -190,6 +216,7 @@ def test_a_crash_after_which_the_machine_did_not_go_on_is_in_the_column(tmp_path
     (lambda name, meta: meta.update(virtax=meta["virtax"].replace("0.1.19", "0.1.20")), None, "and the table is for v0.1.19"),
     (None, lambda text: "\n".join(line for line in text.splitlines() if '"vx-silence-h-3"' not in line), "again.txt does not have what these crashes show"),
     (None, lambda text: text.replace("vx-went-on-qemu-00354d0e", "vx-went-on-qemu-other"), "again.txt does not have what these crashes show"),
+    (None, lambda text: text.replace("vx-confirmed-before-on-disk-qemu-00354d0e", "vx-other"), "again.txt does not have what these crashes show"),
 ])
 def test_one_column_is_for_one_build_and_for_nothing_that_is_missing(tmp_path, change, facts, words):
     root = judged(copy(tmp_path, "0.1.19"), change or (lambda *_: None), facts or (lambda text: text))
@@ -204,8 +231,9 @@ def test_a_real_server_has_a_column_of_its_own(tmp_path):
             meta["rig"] = "metal"
 
     def facts(text):
-        kept = [line for line in text.splitlines() if "-went-on-" not in line]
-        return "\n".join(kept + ["FACT " + json.dumps(dict(id=f"vx-went-on-{rig}-00354d0e-00354d0e", value=n, n=n)) for rig, n in (("qemu", 4), ("metal", 1))])
+        kept = [line for line in text.splitlines() if "-went-on-" not in line and "-on-disk-" not in line]
+        return "\n".join(kept + ["FACT " + json.dumps(dict(id=f"vx-{what}-{rig}-00354d0e-00354d0e", value=n, n=n, unit="writes")) for rig, n in (("qemu", 4), ("metal", 1))
+                                 for what in ("went-on", "confirmed-before-on-disk")])
 
     root = judged(copy(tmp_path, "0.1.19"), there, facts)
     run = arms(root, "readme")

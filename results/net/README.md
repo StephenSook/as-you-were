@@ -157,6 +157,52 @@ The same with raise's own small image, in which `raise-net put` runs before anyt
 - Reading took 27 to 128 ms and putting back up to 117 ms with up to 8,596 connections; with the full maps 738 ms, and then
   262 ms (worker) and 173 ms (ingress) at the same time. The computer had much other work.
 
+## Connections of a machine that goes on
+
+Made with `tests/rounds/port.sh` on 24 December between 05:56 and 06:04 UTC, on one virtual server with four processors and
+virtax v0.1.19. All programs of the server are those of one build of this repository, commit 00354d0e3 (`release.txt` of
+that build has the sha256 228f0ab6d6952b1c4dce643c0fff25ece2258028ad66f92d59d98148aacd0a80), put in by its installer, and
+nothing was exchanged by hand. `programs.txt` has their hashes. The machine is made with `vx`, and now it does go on. The
+crash is that of a round of `run.py`, whose own machine is beside this one; `results/round` is what that round recorded and
+how it was judged. The scripts are those of commit affc4e390.
+
+On each TCP connection only one side says a number, so it is known who has to be the first there after the crash. "Went on"
+means that the other side has each of these numbers, once and in order.
+
+| Folder | What was planted | Way | Machine speaks first | Caller speaks first | Of these opened in the last 5 ms | UDP | The caller heard nothing for | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| `ways-1` | nothing | in | 26 of 26 | 26 of 26 | 5 of 5 | 36 of 36 | 1.998 s | PASS |
+| | | out | 26 of 26 | 26 of 26 | 3 of 3 | 36 of 36 | | PASS |
+| `ways-2` | nothing | in | 27 of 27 | 27 of 27 | 5 of 5 | 36 of 36 | 1.901 s | PASS |
+| | | out | 26 of 26 | 26 of 26 | 4 of 4 | 36 of 36 | | PASS |
+| `ways-3` | nothing | in | 27 of 27 | 28 of 28 | 6 of 6 | 35 of 35 | 2.907 s | PASS |
+| | | out | 26 of 26 | 26 of 26 | 2 of 2 | 36 of 36 | | PASS |
+| `ways-4` | nothing | in | 27 of 27 | 27 of 27 | 4 of 4 | 33 of 33 | 2.948 s | PASS |
+| | | out | 25 of 25 | 26 of 26 | 3 of 3 | 34 of 34 | | PASS |
+| `ways-5` | nothing | in | 27 of 27 | 27 of 27 | 5 of 5 | 36 of 36 | 1.916 s | PASS |
+| | | out | 26 of 26 | 26 of 26 | 2 of 2 | 35 of 35 | | PASS |
+| `ways-no-entered` | the second Linux does not put back which callers came in through the ingress | in | 0 of 29 | 30 of 30 | 3 of 6 | 0 of 34 | 3.040 s | FAIL, as it has to |
+| | | out | 26 of 26 | 26 of 26 | 2 of 2 | 33 of 33 | | PASS |
+| `ways-no-outside` | it does not put back the kernel's table of the connections to the outside | in | 31 of 31 | 30 of 30 | 5 of 5 | 36 of 36 | 1.876 s | PASS |
+| | | out | 27 of 27 | 4 of 29 | 2 of 2 | not measured | | FAIL, as it has to |
+
+"In" are connections that callers opened through a public port of `vx port allocate`, "out" are those that the machine opened
+to a program outside. All were opened before the crash. Each folder has a few more that were opened after it, and they all
+went on too. `ways-facts.txt` has the sums, counted anew from `told.json` by `tests/rounds/ways.py fact`.
+
+- **The crash was on a processor without other work.** A dying Linux writes its last words to the console first. That took
+  30 to 60 ms here, in which the processor that crashed does nothing else. What waits for it opens no connection any more.
+  So that there are connections from the last 5 ms, the round draws a processor for the crash, and keeps the machines and
+  the packets of the card on the others (`processors.txt`). What the last milliseconds are like when a machine or the card
+  used that processor, these rounds do not show.
+- The two controls show the two tables apart: without the one only the connections of callers fail, without the other only
+  those of the machine.
+- `verdict-out.txt` in `ways-5` says 36 of 36 for UDP, and here it is 35 of 35: one of them was asked only after the crash. The
+  machine took a crash shorter than 2 s for lost answers, and asked anew. `ways.py` now counts only what was asked before,
+  and the machine knows a crash from 1 s on. In `ways-no-outside` all twelve were such, so UDP is not measured there.
+- The case `restart` in `results/round` is `run.py`'s own control: a server that starts anew in the ordinary way has to FAIL.
+- The computer had other work (`load.txt`), and the server had four of its cores to itself.
+
 ## A public port that the list does not have yet
 
 Made with `tests/rounds/late.sh`: virtax v0.1.19, installed as its makers do it from the release of commit 365fe78ab, with
@@ -312,3 +358,25 @@ All four rounds together:
 | 00:31:32, 00:31:57, 01:05:22 and 01:06:39 | the same | The machine's program of the run before still held its port. |
 | 00:58:06 | the same | After `put` the machine waited for ever on a connection that nothing knew any more, so the caller got no new one. The program in the machine now gives up after 5 s without a number. |
 | 01:02:20 | the same | The machine could not be asked to begin: the run before had left virtax stopped. The test now starts it again at its end, whatever happened. |
+
+The rounds with `port.sh` on 24 December, all with the build of `ways-1` (00354d0e3), each a crash that was ordered. Not one
+number of a connection is missing in them but in the one of 05:43. "None late" means that no connection was opened in the
+last 5 ms before the crash, and then a round is INCOMPLETE. Their raw files are not kept here.
+
+| Time (UTC) | In | Out | Why it does not count |
+|---|---|---|---|
+| 05:30:17 | none late | none late | The test was still being tried. Its threads that open connections waited for each other. |
+| 05:31:35 | PASS | none late | the same |
+| 05:33:15 | none late | none late | the same |
+| 05:34:54 | none late | none late | the same |
+| 05:36:58 | none late | none late | the same |
+| 05:39:53 | none late | none late | the same |
+| 05:43:17 | FAIL | FAIL | A trial with a switch beside it. The caller's only thread that listens had died: `caller-errors.txt` says that a number came on a connection before its name. So nothing was heard any more, and it says nothing about the server. Mended: a connection says its name first, and a side of which a thread dies ends with its error, without a verdict. |
+| 05:46:42 | none late | none late | One thread opens the connections now. The server ran on the cores that all others use. |
+| 05:48:49 | PASS | none late | The same way to open them, on quiet cores. |
+| 05:49:49 | PASS | PASS | A trial, and UDP out was not measured, as in `ways-no-outside`. |
+| 05:50:56 | PASS | FAIL | A trial with a switch beside it. All TCP connections went on. What was called wrong are 12 questions that were asked after the crash, as in `ways-no-outside`. |
+| 05:52:42 | none late | none late | These four were to count. The crash was to be on a processor that the card's packets do not use, but the interrupts of another card had been moved. In the two without a late connection it was processor 1, on which Linux takes the card's packets in when that server has started. |
+| 05:53:48 | PASS | PASS | the same |
+| 05:54:45 | none late | none late | the same |
+| 05:55:46 | PASS | PASS | the same; `ways-1` to `ways-5` and the two controls came next, in a row |

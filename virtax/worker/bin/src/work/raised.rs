@@ -81,16 +81,6 @@ impl Entry {
             Self::Unreadable(_) => Until::Reset,
         }
     }
-
-    pub(super) fn why(&self) -> String {
-        match self {
-            Self::Read(record) => record
-                .why
-                .clone()
-                .unwrap_or_else(|| String::from("no reason was written down")),
-            Self::Unreadable(why) => why.clone(),
-        }
-    }
 }
 
 /// The folder of the files, and what this Linux is.
@@ -123,6 +113,18 @@ impl Records {
 
     pub(super) fn boot(&self) -> &str {
         &self.boot
+    }
+
+    /// Why the machine of this file did not come back. A file without a reason
+    /// is of one that was not tried: then the reason is why all were given up.
+    pub(super) fn why(&self, entry: &Entry) -> String {
+        let record = match entry {
+            Entry::Read(record) => record,
+            Entry::Unreadable(why) => return why.clone(),
+        };
+        let why = record.why.clone();
+        why.or_else(|| self.last_said(&record.from))
+            .unwrap_or_else(|| String::from("no reason was written down"))
     }
 
     pub fn from_environment() -> anyhow::Result<Option<Self>> {
@@ -248,6 +250,11 @@ pub(super) struct Raised {
     /// not known to be this worker's: whoever asks this worker whether it runs
     /// them is told that it cannot tell.
     pub(super) untold: BTreeSet<MachineId>,
+    /// Those this worker's record or a vmm here has and its view does not have
+    /// here, so that nothing of them is given up yet: a view that does not
+    /// follow the cluster may be from before they came, and one of them may run
+    /// in a vmm that has not said which machine it has.
+    pub(super) unsure: BTreeSet<MachineId>,
     /// Those a person stopped: a start asked for before the stop was seen to
     /// be over does not take that back.
     given_up: BTreeSet<MachineId>,
@@ -303,6 +310,10 @@ impl Raised {
 pub(super) const WAITS_FOR_VIEW: &str =
     "it waits for this server's view of the cluster to catch up";
 
+/// What is told besides of a machine that a person stopped and that only a
+/// reset frees, when a vmm here has it as well.
+const LEFT_UNTIL_THEN: &str = "A vmm here has it too, and is left as it is until then";
+
 /// Why a machine with this file does not run, and what a person can do;
 /// `free` when a stop is enough.
 fn refusal(why: &str, free: bool) -> String {
@@ -345,7 +356,7 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         let records = self.raised.as_ref()?;
         let file = records.file(id);
         match records.entry(id) {
-            Ok(entry) => Some(refusal(&entry.why(), entry.until() == Until::Stop)),
+            Ok(entry) => Some(refusal(&records.why(&entry), entry.until() == Until::Stop)),
             Err(error)
                 if error.kind() == std::io::ErrorKind::NotFound && records.folder.is_dir() =>
             {
@@ -393,10 +404,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         let mut look_at: BTreeSet<PathBuf> = awaited.into_keys().collect();
         look_at.extend(self.brought_back_since(all.as_ref()));
         if !look_at.is_empty() {
-            self.found_running.get_or_insert_with(Vec::new);
-            for socket in look_at {
-                self.take_in(socket).await;
-            }
+            self.take_all_in(look_at).await;
         }
         // Asked before the state is read: that is then no older than this says.
         let follows = self.shared.parts.cluster.follows_now();
@@ -439,6 +447,12 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 continue;
             }
             let stopping = stopping(id);
+            let was_reset = records.reset
+                && match entry {
+                    Entry::Read(record) => record.boot != records.boot,
+                    Entry::Unreadable(_) => true,
+                };
+            let free = entry.until() == Until::Stop || was_reset;
             if self.runs_still(id) {
                 if stopping {
                     if !follows {
@@ -446,6 +460,12 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                         if self.is_the_one(&records, entry, id).is_err() {
                             untold.insert(id.clone());
                         }
+                    } else if !free && here(id).is_some() {
+                        // To end the vmm would let go of the disks and have
+                        // the cluster start it elsewhere.
+                        let why = refusal(&self.why_not_back(&records, id, entry), free);
+                        alone.insert(id.clone(), format!("{why}. {LEFT_UNTIL_THEN}"));
+                        untold.insert(id.clone());
                     } else if let Some(on) = state.machines.get(id).and_then(|it| it.on.clone()) {
                         if on != node && self.raised.elsewhere.get(id) != Some(&on) {
                             tracing::error!(%id, %on, "a machine that came back here is another worker's since: it is ended here. What it answered in between cannot be called back");
@@ -471,7 +491,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 match one {
                     // Ended for what it lacks it would lose what it came back
                     // with.
-                    Ok(()) => self.shared.strict_start(id, false),
+                    Ok(()) => self.shared.strict_start_ends(id),
                     Err(_) => self.ask_whether_over(id).await,
                 }
                 match one {
@@ -494,14 +514,24 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                             }
                         }
                         Err(why) => {
+                            // A file that was written since may refuse it.
+                            if Self::says_still(&records, id, entry).is_err() {
+                                untold.insert(id.clone());
+                            }
                             alone.insert(id.clone(), why);
                         }
                     },
                     Err(why) => {
+                        let but = match free {
+                            true => "nothing is done for it but a stop",
+                            false => {
+                                "nothing is done for it, no stop either, until this server was restarted through its firmware"
+                            }
+                        };
                         alone.insert(
                             id.clone(),
                             format!(
-                                "a vmm here has it, and this worker does not take it back: {why}. It is left as it is, and nothing is done for it but a stop"
+                                "a vmm here has it, and this worker does not take it back: {why}. It is left as it is, and {but}"
                             ),
                         );
                         untold.insert(id.clone());
@@ -509,22 +539,19 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 }
                 continue;
             }
+            if follows && here(id).is_none() {
+                self.end_silent(entry, id).await;
+            }
             if let Some(why) = self.may_live(entry, id) {
                 alone.insert(id.clone(), why);
                 untold.insert(id.clone());
                 continue;
             }
-            let was_reset = records.reset
-                && match entry {
-                    Entry::Read(record) => record.boot != records.boot,
-                    Entry::Unreadable(_) => true,
-                };
-            let free = entry.until() == Until::Stop || was_reset;
             // Whoever brings it back in this Linux has not said how that
             // ended: its vmm may come yet.
             let may_come = matches!(entry, Entry::Read(record)
                 if record.why.is_none() && record.boot == records.boot);
-            let not_back = self.why_not_back(id, entry);
+            let not_back = self.why_not_back(&records, id, entry);
             if !follows {
                 let why = match stopping {
                     true => format!("it did not come back: {not_back}, and {WAITS_FOR_VIEW}"),
@@ -589,6 +616,27 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             let unsettled = lock(&self.shared.unsettled).contains(id);
             runs::opening(&self.shared.runs, id, unsettled || untold.contains(id));
         }
+        // A vmm that has not said which machine it has may have any that this
+        // worker knows no vmm of.
+        let silent = !self.unanswered.is_empty();
+        let known = |id: &MachineId| {
+            let slot = self.slots.get(id);
+            slot.is_some_and(|slot| slot.running.is_some())
+        };
+        self.raised.unsure = lock(&self.shared.held)
+            .0
+            .keys()
+            .chain(self.slots.keys())
+            .filter(|id| here(id).is_none() && (!follows || (silent && !known(id))))
+            .cloned()
+            .collect();
+        // One that was taken back in a view that did not follow yet can be
+        // reached: no longer, when its file refuses it since.
+        for id in &untold {
+            if let Some(socket) = self.shared.sockets_remove(id) {
+                self.raised.unreached.insert(id.clone(), socket);
+            }
+        }
         self.raised.alone = alone;
         self.raised.untold = untold;
         self.raised.elsewhere = elsewhere;
@@ -623,12 +671,12 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     }
 
     /// Why `id` did not come back, as its file says, or as its vmm said.
-    fn why_not_back(&self, id: &MachineId, entry: &Entry) -> String {
+    fn why_not_back(&self, records: &Records, id: &MachineId, entry: &Entry) -> String {
         match entry {
             Entry::Read(record) if record.why.is_none() => self.shared.over_for_good(id),
             _ => None,
         }
-        .unwrap_or_else(|| entry.why())
+        .unwrap_or_else(|| records.why(entry))
     }
 
     /// What a machine without a file had before is asked no more: it is this
@@ -779,6 +827,39 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         )
     }
 
+    /// Ends the vmm that the file of `id` names if it does not say which
+    /// machine it has: the cluster does not have the machine here any more, and
+    /// what may be a second copy of it is not left running until it answers.
+    /// Whether it is gone shows as for any vmm whose socket's file is gone.
+    async fn end_silent(&mut self, entry: &Entry, id: &MachineId) {
+        let Entry::Read(Record {
+            socket: Some(socket),
+            ..
+        }) = entry
+        else {
+            return;
+        };
+        if !self.unanswered.contains(socket) {
+            return;
+        }
+        let ended = match self.shared.gate.may_end() {
+            Ok(()) => {
+                let processes = &self.shared.parts.processes;
+                processes.end(socket, crate::vmm::ENDING).await
+            }
+            Err(why) => Err(why),
+        };
+        match ended {
+            Ok(()) => {
+                tracing::error!(%id, vmm = %socket.display(), "the machine that came back in this vmm is not this worker's any more, and the vmm does not say which machine it has: it is ended. What the machine answered in between cannot be called back");
+                self.unanswered.remove(socket);
+            }
+            Err(error) => {
+                tracing::error!(%id, vmm = %socket.display(), "a vmm that does not say which machine it has, and that may run one that is not this worker's any more, is not ended: {error:#}");
+            }
+        }
+    }
+
     /// Why `id`, which no vmm known here has, may run all the same.
     fn may_live(&self, entry: &Entry, id: &MachineId) -> Option<String> {
         let socket = match entry {
@@ -797,6 +878,17 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         {
             return Some(String::from(
                 "it is being brought back: its vmm waits for what the machine was",
+            ));
+        }
+        let silent = |at: &&PathBuf| match (socket, entry) {
+            (Some(socket), _) => socket == at.as_path(),
+            (None, Entry::Read(record)) => record.why.is_none(),
+            (None, Entry::Unreadable(_)) => true,
+        };
+        if let Some(at) = self.unanswered.iter().find(silent) {
+            return Some(format!(
+                "it may run in the vmm at {}, which does not say which machine it has. That vmm is asked again, and nothing is done for the machine until it answers or has ended",
+                at.display()
             ));
         }
         let known: BTreeSet<&Path> = self
@@ -881,6 +973,15 @@ fn same_memory(
         }
     }
     Ok(())
+}
+
+/// What is told of a machine at whose socket the vmm of the machine `other`
+/// answers. A vmm is ended by its socket: that one would be.
+pub(super) fn another_ones(socket: &Path, other: &MachineId) -> String {
+    format!(
+        "what became of it is not known: the vmm that listens on {} has the machine {other} now. Neither is ended, and it is not started a second time",
+        socket.display()
+    )
 }
 
 /// What is told of a machine whose vmm may be the one that `process` is.

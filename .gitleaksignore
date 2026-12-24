@@ -25,7 +25,7 @@ virtax/sdk/typescript/test/fake-as-control.test.ts:generic-api-key:766
 virtax/sdk/typescript/test/tls/elsewhere.example.key:private-key:1
 virtax/sdk/typescript/test/tls/localhost.key:private-key:1
 # The image of Python names in GPG_KEY the public key that its releases are signed with, by its fingerprint. virtax gives it
-# back with each machine, two answers for each of eight. The file is one of the packed run beside it, byte for byte.
+# back with each machine, one or two answers for each of eight. The files are those of the packed runs beside them, byte for byte.
 results/cluster-plain-old/1/looked-up.jsonl:generic-api-key:1
 results/cluster-plain-old/1/looked-up.jsonl:generic-api-key:2
 results/cluster-plain-old/1/looked-up.jsonl:generic-api-key:3
@@ -42,3 +42,27 @@ results/cluster-plain-old/1/looked-up.jsonl:generic-api-key:13
 results/cluster-plain-old/1/looked-up.jsonl:generic-api-key:14
 results/cluster-plain-old/1/looked-up.jsonl:generic-api-key:15
 results/cluster-plain-old/1/looked-up.jsonl:generic-api-key:16
+results/one-of-three/ours/1/looked-up.jsonl:generic-api-key:1
+results/one-of-three/ours/1/looked-up.jsonl:generic-api-key:2
+results/one-of-three/ours/1/looked-up.jsonl:generic-api-key:3
+results/one-of-three/ours/1/looked-up.jsonl:generic-api-key:4
+results/one-of-three/ours/1/looked-up.jsonl:generic-api-key:5
+results/one-of-three/ours/1/looked-up.jsonl:generic-api-key:6
+results/one-of-three/ours/1/looked-up.jsonl:generic-api-key:7
+results/one-of-three/ours/1/looked-up.jsonl:generic-api-key:8
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:1
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:2
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:3
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:4
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:5
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:6
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:7
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:8
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:9
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:10
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:11
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:12
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:13
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:14
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:15
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:16

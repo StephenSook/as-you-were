@@ -63,13 +63,19 @@ pub struct Machine {
     pub notes: Vec<String>,
 }
 
+/// The one machine in the record that the monitor called by this number, with its place there.
+pub fn only(record: &Record<'_>, number: u64) -> Result<(u32, record::Machine), String> {
+    let mut found = record.machines().filter(|(_, machine)| machine.machine == number);
+    let one = found.next().ok_or_else(|| format!("the crash wrote nothing down about machine {number:#x}"))?;
+    match found.next() {
+        Some(_) => Err(format!("two machines are written down as {number:#x}")),
+        None => Ok(one),
+    }
+}
+
 /// Works out the machine that the monitor called by this number.
 pub fn machine(record: &Record<'_>, number: u64) -> Result<Machine, NotWhole> {
-    let mut found = record.machines().filter(|(_, machine)| machine.machine == number);
-    let (at, entry) = found.next().ok_or_else(|| format!("the crash wrote nothing down about machine {number:#x}"))?;
-    if found.next().is_some() {
-        return Err(format!("two machines are written down as {number:#x}").into());
-    }
+    let (at, entry) = only(record, number)?;
     if record.head.khz == 0 {
         return Err(String::from("the record does not say how fast the server's time counter runs").into());
     }
@@ -1208,6 +1214,24 @@ mod tests {
         assert_eq!(made.phase(), Phase::Entering);
         made.set(record::VMCB, VMCB_EXIT, 0x61);
         assert_eq!(made.phase(), Phase::Inside);
+    }
+
+    #[test]
+    fn a_number_that_two_machines_have_is_the_one_of_none() {
+        let mut raw = record::tests::empty();
+        let first = raw.len();
+        raw.resize(first + 3 * 4096, 0);
+        raw[offset_of!(Head, machines_count)..][..4].copy_from_slice(&3u32.to_le_bytes());
+        for (at, number) in [7u64, 8, 8].into_iter().enumerate() {
+            let entry = &mut raw[first + at * 4096..];
+            entry[offset_of!(record::Machine, machine)..][..8].copy_from_slice(&number.to_le_bytes());
+            entry[offset_of!(record::Machine, used)..][..4].copy_from_slice(&1u32.to_le_bytes());
+        }
+        let record = Record::any(&raw).expect("a whole one");
+        let place = |number| only(&record, number).map(|(at, _)| at);
+        assert_eq!(place(7), Ok(0));
+        assert!(place(8).is_err_and(|why| why.contains("two machines")));
+        assert!(place(9).is_err_and(|why| why.contains("nothing down")));
     }
 
     #[test]

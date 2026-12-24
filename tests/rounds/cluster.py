@@ -101,6 +101,7 @@ def through(rig, w, crash, asked):
         while not crash.past():
             look()
             time.sleep(.2)
+        look()  # One that surely began after that time, however long the last one took.
         return check(**kind)
 
     w.check = later

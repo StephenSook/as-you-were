@@ -167,7 +167,7 @@ class Stand(Rig):
         if action == "show" and self.kind == "metal":
             return "\n".join(self.shown) + "\n"
         if action == "ssh":
-            up = f"{(clock() - self.began) / 10**9:.2f} 0.00"
+            up = f"{(clock() - self.began) // 10**7 / 100:.2f} 0.00"  # Linux leaves out what is less than a hundredth.
             if "/dev/kmsg" in args[0]:
                 if not self.deaf:
                     self.text += "[   11.000000] " + args[0].split("<1>")[1].split("'")[0] + "\n"
@@ -207,8 +207,7 @@ class Stand(Rig):
         assert action == "crash"
         before, start, self.loaded = self.boot, len(self.text), False
         time.sleep(self.slow)
-        asked = clock()
-        self.run_on(0.3)
+        asked = self.order()
         child = self.children[-1]
         if self.lingers:
             self.dying = child
@@ -231,6 +230,12 @@ class Stand(Rig):
             self.start()
         return (f"planted=sysrq\nasked_ns={asked}\nconsole_from={start}\n"
                 f"boot_before={before}\npanic={LINE}\n")
+
+    def order(self):
+        """When the order to crash went out. The machine ran on for a moment after it."""
+        asked = clock()
+        self.run_on(0.3)
+        return asked
 
     def numbers(self):
         """How many numbers the guest has on its disk for the newest caller."""

@@ -9,10 +9,11 @@ import pytest
 
 import again
 from conftest import change, renew
+import record
 
 RESULTS = Path(__file__).resolve().parents[2] / "results"
 COMMIT = "a" * 40
-WENT_ON = "vx-went-on-qemu-plain-aaaaaaaa"
+WENT_ON, ON_DISK = "vx-went-on-qemu-plain-aaaaaaaa", "vx-confirmed-before-on-disk-qemu-plain-aaaaaaaa"
 
 
 def keep(kept, run, commit=COMMIT):
@@ -62,7 +63,41 @@ def row(text, name):
 def test_the_silence_and_the_wait_after_it_are_two_numbers(two, checker):
     """A request that was on its way in the crash waits for the whole silence. It says nothing of what came later."""
     text = again.again(two, checker)
-    assert facts(text) == {"vx-silence-e-2": 2486, "vx-later-e-2": 951, WENT_ON: 1}
+    assert facts(text) == {"vx-silence-e-2": 2486, "vx-later-e-2": 951, WENT_ON: 1, ON_DISK: 67}
+
+
+def writes(text):
+    line, = [json.loads(line[5:]) for line in text.splitlines() if ON_DISK in line]
+    return line["value"], line["n"], line["unit"]
+
+
+def test_only_what_was_confirmed_before_the_crash_had_to_be_on_the_disk(two, checker):
+    """The two crashes together, although the machine did not go on after one of them."""
+    counted = []
+    for run in (two.parent / "superseded/vx-a-2/judged", two / "e-2/judged"):
+        seen, = [e["data"]["seen_ms"] for e in record.rows(crash(run) / "events.jsonl") if e["step"] == "panic"]
+        times = [a["t_ms"] for a in record.rows(crash(run) / "guest.jsonl")]
+        counted.append(sum(t <= seen for t in times))
+        assert counted[-1] < len(times)
+    text = again.again(two, checker)
+    assert writes(text) == (sum(counted), sum(counted), "writes")
+
+
+def test_a_disk_without_the_confirmed_writes_and_one_that_was_not_read(tmp_path, checker):
+    """A crash of virtax alone took all of them. After another one nothing was read, so it is in neither number."""
+    for n in (1, 2):
+        run = tmp_path / f"vx/p-{n}/judged"
+        shutil.copytree(RESULTS / "witness-checks", run, ignore=lambda folder, names: [
+            name for name in names if name.endswith(("-live", "-restart")) or name.endswith("-panic") and name != f"{n}-panic"])
+        for file in ("cases.json", "rounds.jsonl"):
+            rows = json.loads((run / file).read_text()) if file == "cases.json" else record.rows(run / file)
+            rows = [row for row in rows if (row["round"], row["case"]) == (n, "panic")]
+            (run / file).write_text(json.dumps(rows) if file == "cases.json" else json.dumps(rows[0]) + "\n")
+        made_with(run, commit=COMMIT)
+    assert writes(again.again(tmp_path / "vx", checker)) == (0, 86, "writes")
+    change(crash(tmp_path / "vx/p-2/judged"), "events.jsonl", lambda rows: [
+        row["data"].update(devices=None) for row in rows if row["step"] == "inspection"])
+    assert writes(again.again(tmp_path / "vx", checker)) == (0, 68, "writes, the disk was read after 1 of 2 crashes")
 
 
 def test_the_time_of_a_new_connection_is_a_number_of_its_own(two, checker):
@@ -196,7 +231,7 @@ def test_a_machine_that_was_helped_did_not_go_on_by_itself(two, checker):
     change(crash(two / "e-2/judged"), "meta.json", lambda rows: rows[0].update(by_hand=["restarted a program"]))
     text = again.again(two, checker)
     assert row(text, "e-2")[1:4] == ["PASS", "PASS", "no"] and "helped_by_hand" in text
-    assert facts(text) == {WENT_ON: 0}
+    assert facts(text) == {WENT_ON: 0, ON_DISK: 67}
 
 
 @pytest.mark.parametrize("line", [
@@ -207,7 +242,7 @@ def test_a_pass_that_run_py_did_not_count(two, checker, line):
         last.update(line) if line else rows.remove(last)
     change(two / "e-2/judged", "rounds.jsonl", edit)
     text = again.again(two, checker)
-    assert facts(text) == {WENT_ON: 0} and counts(text) == {WENT_ON: (0, 2)}
+    assert facts(text) == {WENT_ON: 0, ON_DISK: 67} and counts(text) == {WENT_ON: (0, 2)}
     assert row(text, "e-2")[-1] == "run_py_did_not_count_it"
 
 
@@ -224,7 +259,7 @@ def test_a_caller_that_stopped_asking_says_nothing_of_later(two, checker, monkey
 
 def test_a_lost_answer_is_seen(two, checker):
     lose(crash(two / "e-2/judged") / "guest.jsonl")
-    assert facts(again.again(two, checker)) == {WENT_ON: 0}
+    assert facts(again.again(two, checker)) == {WENT_ON: 0, ON_DISK: 67}
 
 
 def test_a_number_that_somebody_typed_is_seen(two):

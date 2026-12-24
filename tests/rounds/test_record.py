@@ -94,6 +94,9 @@ def test_old_facts_survive_missing_input(tmp_path, checker):
     old = output.read_bytes()
     plain = json.loads(old)["control-plain"]
     assert plain["must_fail"] and plain["value"] == 0 and plain["n"] == 3
+    # Of the writes only those that were confirmed when the panic was seen.
+    kept = json.loads(old)["control-plain-confirmed-before-on-disk"]
+    assert (kept["value"], kept["n"], kept["unit"]) == (0, 68 + 18 + 31, "writes") and kept["virtax"] == plain["virtax"]
     # What the crashes met is counted apart: a request of ours, or only a line of the guest.
     assert {case: found["met_by"] for case, found in plain["cases"].items()} == {
         "live": {}, "restart": {}, "panic": {"guest_line": 1, "request": 2}}

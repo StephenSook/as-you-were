@@ -104,6 +104,7 @@ All of it follows from `/etc/virtax/single-node.env`. A second run keeps what is
 |---|---|
 | Namespace `vx-ingress` (`/run/netns/vx-ingress`) | `single_node.rs:293` |
 | Pair `vx-ing` (host) and `vx-ing0` (namespace, hardware address `02:76:78:69:6e:67`) | `single_node.rs:297`, `:21` |
+| The hardware address of `vx-ing`. The kernel makes one up, and udev gives the device a lasting one as soon as the server's own system runs. The ingress node is not told: it would send to the one from before, until something from the host's side asks for it. So `put` gives the device the address that it had before the crash, right after the pair is made and before a packet can pass; udev leaves one alone that was set. Of the other devices that are there before udev it changes only `virtax-net-tun`, and no packet carries that address: the inner ones are made from the IP addresses | the kernel, then udev |
 | On `vx-ing`: the worker's and the control's address; on `vx-ing0`: the ingress node's; on the namespace's `lo`: the public address /32; its default route over the worker | `single_node.rs:301-335` |
 | In the namespace `arp_announce=2` and `ip_forward=1` | `single_node.rs:345-350` |
 | nft table `ip virtax-single-node`: masquerade of the ingress node's own connections | `single_node.rs:374` |
@@ -176,3 +177,24 @@ Two kinds of values cannot be copied as they are:
    it before. Only what a machine opened itself is.
 4. `single-node up`, `Network::open` and the nft tables call the programs `ip`, `sysctl` and `nft`. The small root of the
    second Linux needs all three.
+
+## 8. What the list alone says
+
+What is in the dead Linux' memory cannot be old. `put` reads there every table that says who gets a packet, and the
+connections. The rest it takes from the list and compares with nothing. Read from the source, not tried: an old value here
+can cost a machine its network, and leads no packet to another machine. Which address belongs to which device is in the
+tables, and they are compared; the name of that device is the one thing here that a wrong machine could come from.
+
+| In the list alone | In the dead Linux' memory too? | How old it can be |
+|---|---|---|
+| Where things lie: the kernel's build, the places of its variables and of virtax' maps | Of no use there: it is the key to that memory | A map that was made anew is not found, and its keys wait for virtax |
+| The words for `single-node up`, the card and the ports for machines' own connections | No. They are in files below `/etc/virtax`, on a drive that is not there yet when `put` runs | Up to 5 s after a change of the file, which virtax reads when it starts <!-- not a result: a setting of raise-net --> |
+| The name of a tap | Yes, in the kernel's device; not read | Not old where number and address agree: the kernel gives a number to one device only |
+| The cards' names, addresses and routes | Yes, in the kernel's devices and its tree of routes; not read | Until the kernel's message is read, some 20 ms, and the list is written <!-- not a result: a setting of raise-net --> |
+| The kernel's settings for networks | Yes, each in a place of its own; not read | Up to 5 s <!-- not a result: a setting of raise-net --> |
+| How large the table of connections may be | Yes; not read | Up to 5 s <!-- not a result: a setting of raise-net --> |
+| The network's own addresses (`VIRTAX_CONFIG`), the blocks that a worker answers for (`VIRTAX_ANSWERED_FROM`) | Yes, in maps like the others; not read | They change only when virtax starts with other words |
+
+So two things have to be written down while the server is well: the key to the memory, and what is in virtax' files. All
+else could be read after the crash, with more code that has to be right about the inside of the kernel. It is not done,
+because these things change seldom and the last word about a packet is not theirs.

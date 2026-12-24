@@ -130,7 +130,7 @@ def again(root, checker):
     command = f"python3 tests/rounds/again.py {root.as_posix()}"
     lines = [f"What both judges say of these crashes today: {command}", "",
              "round  judge.py    recheck.go  went on  confirmed  on the disk  silence_ms  longest wait after it_ms  reasons"]
-    facts, series, unknown, older, early = [], {}, [], [], []
+    facts, series, writes, unknown, older, early = [], {}, {}, [], [], []
 
     def fact(name, value, unit, n, commit):
         facts.append("FACT " + json.dumps(dict(id=f"{root.name}-{name}", value=value, unit=unit, n=n, worst=None,
@@ -165,6 +165,7 @@ def again(root, checker):
         made = ran(run, crash)
         if made:
             series.setdefault(made, []).append(good)
+            writes.setdefault(made, []).append(numbers[0] and record.before_the_crash(crash.folder, numbers[1]))
         else:
             unknown.append(plain)
         if good:
@@ -199,6 +200,10 @@ def again(root, checker):
         fact(f"went-on-{rig}-{(build or 'plain')[:8]}-{commit[:8]}", sum(goods),
              f"crashes of {KINDS[rig]} after which the machine went on, as both judges say ({virtax.split(',')[0]})",
              len(goods), commit)
+        disk = record.on_the_disk(writes[rig, virtax, build, commit])
+        if disk["n"]:
+            fact(f"confirmed-before-on-disk-{rig}-{(build or 'plain')[:8]}-{commit[:8]}", disk["value"], disk["unit"],
+                 disk["n"], commit)
     return "\n".join([*lines, *([""] if facts else []), *facts]) + "\n"
 
 

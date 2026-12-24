@@ -79,18 +79,33 @@ class Run:
         # A caller of a machine that goes on writes on. Only what was confirmed by then had to outlive the crash.
         crash = panic.get("seen_ms")
         early = None if crash is None else sum(answer["t_ms"] <= crash for answer in r.answers)
+        # And what was confirmed before anybody had ordered a crash at all. A time of the caller has whole milliseconds, so
+        # one in the same millisecond as the order can be from after it.
+        order, start = min((int(row["asked_ns"]) for row in self.crashes), default=None), r.meta.get("start_ns")
+        earlier = None if None in (crash, order, start) else sum(
+            start + (answer["t_ms"] + 1) * 1_000_000 <= order for answer in r.answers)
         # What a machine beside the crash was asked on new connections meanwhile.
         beside, _ = read(path.with_suffix(".jsonl")) if trial["case"] == "live" else ([], None)
         return dict(id=before.get("id"), on=before.get("on"), made_on=self.made_on.get(before.get("id")),
                     from_point=before.get("id") in self.from_point, vx_says=self.vx_says(before.get("id")),
                     case=trial["case"], asked_ns=asked,
                     beside=beside, longest_wait_ms=max((row["took_ms"] for row in beside), default=None),
+                    asked_beside=len(beside), answered_beside=sum(row["boot"] is not None for row in beside),
+                    longest_pause_ms=longest_pause(beside),
                     boot=r.open.get("boot"),
                     age_s=round((asked - ready) / 1e9, 1) if ready and asked else None,
                     seen_ms=crash, start_ns=r.meta.get("start_ns"), **found, confirmed_before=early,
+                    confirmed_before_order=earlier,
                     wrote_ms=None if crash is None or not r.answers else crash - r.answers[0]["t_ms"],
                     counts=observed(path, trial), again_ms=again,
                     disk_survived=r.meta.get("disk_survived"))
+
+
+def longest_pause(looks):
+    """The longest time in which this caller had no answer: from the end of one to the end of the next. An answer that
+    never came makes it longer."""
+    ends = [row["at_ns"] + row["took_ms"] * 1_000_000 for row in looks if row["boot"]]
+    return max((round((b - a) / 1e6) for a, b in zip(ends, ends[1:])), default=None)
 
 
 def rounds(c):
@@ -205,7 +220,7 @@ def judge(root, checks=CHECKS):
                 second_linux={str(s["server"]): s["second_linux"] for s in c.servers},
                 back={str(row["server"]): row["back"] for row in c.crashes},
                 up_s={str(row["server"]): uptime(row["panic"]) for row in c.crashes},
-                gave_up=given_up(c),
+                gave_up=given_up(c), load=load(c),
                 leader={when: (row["said"]["ctl-1"] or {}).get("leader") for when, row in c.control.items()},
                 times=when(c))
 
@@ -227,6 +242,12 @@ def given_up(c):
             if health != "alive":
                 found.setdefault(name, round((row["at_ns"] - rows[0]["asked_ns"]) / 1e9, 1))
     return found
+
+
+def load(c):
+    """Of the computer under the servers, in the last minute before the order to crash."""
+    rows, _ = read(c.root / "times.json")
+    return rows[0].get("load_before", [None])[0] if rows else None
 
 
 def when(c):
@@ -271,14 +292,15 @@ def words(found):
     for i, m in found["machines"].items():
         if m["case"] == "live":
             lines.append(f"machine {i} on {m['on']}, whose server did not crash: {m['verdict']} {', '.join(m['reasons'])}; "
-                         f"waited at most {m['longest_wait_ms']} ms for an answer")
+                         f"waited at most {m['longest_wait_ms']} ms for an answer. {m['answered_beside']} of "
+                         f"{m['asked_beside']} questions were answered, at most {m['longest_pause_ms']} ms apart")
             continue
         # A comeback is over when the caller hears something again, and a new start when it finds the new one.
         time = m["silence_ms"] if m["verdict"] == "PASS" else m["again_ms"]
         moved = f", moved there from {m['made_on']}" if m["made_on"] not in (None, m["on"]) else ""
         moved += ", made from a point" if m["from_point"] else ""
         lines.append(f"machine {i} on {m['on']}{moved}, {m['age_s']} s old: {m['verdict']} {', '.join(m['reasons'])}; confirmed "
-                     f"{m['confirmed']} ({m['confirmed_before']} before the crash), on its disk {m['on_disk']}; "
+                     f"{m['confirmed']} ({m['confirmed_before_order']} before the order to crash, {m['confirmed_before']} until the panic was seen), on its disk {m['on_disk']}; "
                      f"marker {m['disk_survived']}; {'silent for' if m['verdict'] == 'PASS' else 'started again after'} "
                      f"{'?' if time is None else round(time / 1000, 1)} s")
         if m["verdict"] != "PASS" and m["vx_says"]:

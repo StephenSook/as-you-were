@@ -1,0 +1,71 @@
+one-of-three-ours: 3 runs, vx 0.1.19+ayw.00354d0e3820, built from 00354d0e382012ab06546da6e6a9bf002b944e12. Tests at 50bfad96c47d4b7b59a6df0bc751111cad011ccb: 3 PASS
+
+run 1, as planned
+machine 9 on worker-2, whose server did not crash: PASS no_crash_continuous; waited at most 69 ms for an answer. 175 of 175 questions were answered, at most 270 ms apart
+machine 10 on worker-2, whose server did not crash: PASS no_crash_continuous; waited at most 124 ms for an answer. 175 of 175 questions were answered, at most 325 ms apart
+machine 3 on worker-3, 59.6 s old: PASS crash_survived; confirmed 113 (68 before the order to crash, 80 until the panic was seen), on its disk 113; marker True; silent for 2.3 s
+machine 4 on worker-3, 59.1 s old: PASS crash_survived; confirmed 75 (36 before the order to crash, 42 until the panic was seen), on its disk 75; marker True; silent for 2.4 s
+machine 13 on worker-2, whose server did not crash: PASS no_crash_continuous; waited at most 124 ms for an answer. 174 of 174 questions were answered, at most 405 ms apart
+machine 14 on worker-2, whose server did not crash: PASS no_crash_continuous; waited at most 135 ms for an answer. 172 of 172 questions were answered, at most 336 ms apart
+machine 7 on worker-3, 54.4 s old: PASS crash_survived; confirmed 105 (55 before the order to crash, 68 until the panic was seen), on its disk 105; marker True; silent for 2.3 s
+machine 8 on worker-3, 54.0 s old: PASS crash_survived; confirmed 77 (34 before the order to crash, 42 until the panic was seen), on its disk 77; marker True; silent for 2.3 s
+server 3: crashed after 78.6 s, came back by second_linux
+last panic 0.26 s, leader 1.07 s, server 3 login 5.91 s, server 3 virtax 7.11 s
+the crash met 2 requests and 2 lines of a guest
+virtax called no server dead
+leader: ctl-1 before, ctl-1 after
+PASS: 8 of 8 machines went on
+
+run 2, as planned
+machine 9 on worker-2, whose server did not crash: PASS no_crash_continuous; waited at most 86 ms for an answer. 174 of 174 questions were answered, at most 358 ms apart
+machine 10 on worker-2, whose server did not crash: PASS no_crash_continuous; waited at most 90 ms for an answer. 173 of 173 questions were answered, at most 389 ms apart
+machine 3 on worker-3, 59.8 s old: PASS crash_survived; confirmed 147 (54 before the order to crash, 65 until the panic was seen), on its disk 147; marker True; silent for 2.2 s
+machine 4 on worker-3, 59.7 s old: PASS crash_survived; confirmed 107 (36 before the order to crash, 43 until the panic was seen), on its disk 107; marker True; silent for 2.2 s
+machine 13 on worker-2, whose server did not crash: PASS no_crash_continuous; waited at most 92 ms for an answer. 174 of 174 questions were answered, at most 370 ms apart
+machine 14 on worker-2, whose server did not crash: PASS no_crash_continuous; waited at most 100 ms for an answer. 176 of 176 questions were answered, at most 318 ms apart
+machine 7 on worker-3, 54.6 s old: PASS crash_survived; confirmed 155 (58 before the order to crash, 71 until the panic was seen), on its disk 155; marker True; silent for 2.2 s
+machine 8 on worker-3, 54.1 s old: PASS crash_survived; confirmed 117 (38 before the order to crash, 44 until the panic was seen), on its disk 117; marker True; silent for 1.3 s
+server 3: crashed after 78.7 s, came back by second_linux
+last panic 0.26 s, leader 1.08 s, server 3 login 4.95 s, server 3 virtax 5.26 s
+the crash met 3 requests and 1 lines of a guest
+virtax called no server dead
+leader: ctl-1 before, ctl-1 after
+PASS: 8 of 8 machines went on
+
+run 3, as planned
+machine 1 on worker-2, 59.9 s old: PASS crash_survived; confirmed 136 (54 before the order to crash, 64 until the panic was seen), on its disk 136; marker True; silent for 2.2 s
+machine 2 on worker-2, 59.7 s old: PASS crash_survived; confirmed 103 (38 before the order to crash, 44 until the panic was seen), on its disk 103; marker True; silent for 2.3 s
+machine 11 on worker-3, whose server did not crash: PASS no_crash_continuous; waited at most 117 ms for an answer. 175 of 175 questions were answered, at most 479 ms apart
+machine 12 on worker-3, whose server did not crash: PASS no_crash_continuous; waited at most 76 ms for an answer. 176 of 176 questions were answered, at most 622 ms apart
+machine 5 on worker-2, 54.5 s old: PASS crash_survived; confirmed 132 (55 before the order to crash, 66 until the panic was seen), on its disk 132; marker True; silent for 2.2 s
+machine 6 on worker-2, 54.3 s old: PASS crash_survived; confirmed 97 (34 before the order to crash, 41 until the panic was seen), on its disk 97; marker True; silent for 2.2 s
+machine 15 on worker-3, whose server did not crash: PASS no_crash_continuous; waited at most 79 ms for an answer. 176 of 176 questions were answered, at most 280 ms apart
+machine 16 on worker-3, whose server did not crash: PASS no_crash_continuous; waited at most 115 ms for an answer. 175 of 175 questions were answered, at most 363 ms apart
+server 2: crashed after 78.5 s, came back by second_linux
+last panic 0.26 s, leader 1.07 s, server 2 login 4.66 s, server 2 virtax 4.97 s
+the crash met 3 requests and 1 lines of a guest
+virtax called no server dead
+leader: ctl-1 before, ctl-1 after
+PASS: 8 of 8 machines went on
+
+FACT {"id": "one-of-three-ours-runs", "value": 3, "unit": "runs", "n": 3, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
+FACT {"id": "one-of-three-ours-went-on", "value": 12, "unit": "machines", "n": 12, "worst": 4, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
+FACT {"id": "one-of-three-ours-marker-kept", "value": 12, "unit": "machines", "n": 12, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
+FACT {"id": "one-of-three-ours-confirmed-on-disk", "value": 1364, "unit": "writes", "n": 1364, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
+FACT {"id": "one-of-three-ours-confirmed-before-on-disk", "value": 670, "unit": "writes", "n": 670, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
+FACT {"id": "one-of-three-ours-confirmed-before-order-on-disk", "value": 560, "unit": "writes", "n": 560, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
+FACT {"id": "one-of-three-ours-met-request", "value": 8, "unit": "machines", "n": 12, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
+FACT {"id": "one-of-three-ours-met-guest-line", "value": 4, "unit": "machines", "n": 12, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
+FACT {"id": "one-of-three-ours-beside-went-on", "value": 12, "unit": "machines", "n": 12, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
+FACT {"id": "one-of-three-ours-beside-answered", "value": 2095, "unit": "questions", "n": 2095, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
+FACT {"id": "one-of-three-ours-beside-slowest-ms", "value": 96.0, "unit": "milliseconds", "n": 12, "worst": 135, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
+FACT {"id": "one-of-three-ours-called-dead", "value": 0, "unit": "servers", "n": 3, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
+FACT {"id": "one-of-three-ours-beside-pause-s", "value": 0.4, "unit": "seconds", "n": 12, "worst": 0.6, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
+FACT {"id": "one-of-three-ours-worker-s", "value": 5.3, "unit": "seconds", "n": 3, "worst": 7.1, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
+FACT {"id": "one-of-three-ours-silent-s", "value": 2.2, "unit": "seconds", "n": 12, "worst": 2.4, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
+FACT {"id": "one-of-three-ours-wrote-s", "value": 2.0, "unit": "seconds", "n": 12, "worst": 2.1, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
+FACT {"id": "one-of-three-ours-last-panic-s", "value": 0.3, "unit": "seconds", "n": 3, "worst": 0.3, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
+FACT {"id": "one-of-three-ours-leader-s", "value": 1.1, "unit": "seconds", "n": 3, "worst": 1.1, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
+FACT {"id": "one-of-three-ours-machine-age-s", "value": 56.9, "unit": "seconds", "n": 12, "worst": 59.9, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
+FACT {"id": "one-of-three-ours-server-up-s", "value": 78.6, "unit": "seconds", "n": 3, "worst": 78.7, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
+FACT {"id": "one-of-three-ours-load-before", "value": 1.13, "unit": "load", "n": 3, "worst": 1.15, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}

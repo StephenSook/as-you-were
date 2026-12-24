@@ -224,6 +224,17 @@ def interval(k, n):
     return [round(lower(k), 9), round(1-lower(n-k), 9)]
 
 
+def before_the_crash(folder, on_disk):
+    """Of the writes that the machine had confirmed to the caller when the panic was seen on the server's console: how many
+    were on its disk afterwards, and how many there were. What it confirmed later did not have to outlive a crash. None:
+    nothing was read from the disk, or no panic was seen. cluster_judge.py and cluster_sum.py count the same way."""
+    seen = [e["data"]["seen_ms"] for e in rows(folder / "events.jsonl") if e["step"] == "panic"]
+    if len(seen) != 1 or on_disk is None:
+        return None
+    confirmed = sum(a["t_ms"] <= seen[0] for a in rows(folder / "guest.jsonl"))
+    return min(on_disk, confirmed), confirmed
+
+
 def controls(root, checker):
     base = root / "witness-checks"
     reports = rows(base / "rounds.jsonl")
@@ -232,7 +243,7 @@ def controls(root, checker):
     if (cases != list(schedule(catalog(), [c["seed"] for c in cases[::3]], by_seed=form > 5))
             or len(cases) != len(reports)):
         raise ValueError("missing attempts")
-    grouped, commits, releases, rigs = {}, set(), set(), set()
+    grouped, commits, releases, rigs, writes = {}, set(), set(), set(), []
     with tempfile.TemporaryDirectory() as d:
         for i, (case, row) in enumerate(zip(cases, reports), 1):
             name = f'{case["round"]}-{case["case"]}'
@@ -257,6 +268,8 @@ def controls(root, checker):
             if said["met_by"]:
                 group["met_by"][said["met_by"]] += 1
             group["disk_lost_writes"] += "disk_lost_writes" in said["reasons"]
+            if case["case"] == "panic":
+                writes.append(before_the_crash(base / name, said["on_disk"]))
             group["lines"].append(i)
     for group in grouped.values():
         answers = group.pop("answers")
@@ -266,10 +279,19 @@ def controls(root, checker):
     if len(commits) != 1 or len(releases) != 1 or len(rigs) != 1:
         raise ValueError("a series has one commit, one virtax and one kind of server")
     plain = grouped["panic"]
-    return {"control-plain": dict(value=plain["totals"]["PASS"], unit="rounds continued",
-            n=plain["n"], worst=None, must_fail=True, rig=rigs.pop(), cases=grouped,
-            console_scan="checked", commit=commits.pop(), virtax=releases.pop(), run="run-plain",
-            source_line=f'results/witness-checks/rounds.jsonl:{plain["lines"][0]}')}
+    made = dict(worst=None, must_fail=True, rig=rigs.pop(), console_scan="checked", commit=commits.pop(),
+                virtax=releases.pop(), run="run-plain",
+                source_line=f'results/witness-checks/rounds.jsonl:{plain["lines"][0]}')
+    return {"control-plain": dict(made, value=plain["totals"]["PASS"], unit="rounds continued", n=plain["n"], cases=grouped),
+            "control-plain-confirmed-before-on-disk": dict(made, **on_the_disk(writes))}
+
+
+def on_the_disk(writes):
+    """These crashes together, as a fact says it. One after which nothing was read from the disk is in neither number, and
+    then the unit says so."""
+    read = [w for w in writes if w]
+    return dict(value=sum(kept for kept, _ in read), n=sum(confirmed for _, confirmed in read),
+                unit="writes" + f", the disk was read after {len(read)} of {len(writes)} crashes" * (len(read) < len(writes)))
 
 
 def facts(root, checker, other=None, verify=False):

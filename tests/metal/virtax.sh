@@ -2,6 +2,7 @@
 # virtax with our programs on this rented server: one node, by virtax's own installer, as tests/qemu/server.sh does it in a
 # virtual one. It runs on the server itself, as root, and logs in to this same server as from an owner's computer.
 # Usage: virtax.sh <folder of programs>       what tests/qemu/release.sh made, unpacked; once more: brings it to these programs
+#        virtax.sh release                    virtax as its makers publish it (tests/qemu/virtax.txt), for a control without us
 #        virtax.sh keep                       its services may run after a restart too
 #
 # virtax puts a program of its own onto the network card. If that cuts this server off, nobody can log in and undo it. So
@@ -14,7 +15,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 die() { echo "$1" >&2; exit 1; }
-[ $# = 1 ] || die "usage: virtax.sh <folder of programs>|keep"
+[ $# = 1 ] || die "usage: virtax.sh <folder of programs>|release|keep"
 [ "$(id -u)" = 0 ] || die 'run this as root'
 may=/run/virtax-may-run units=(control console storage worker ingress single-node)
 if [ "$1" = keep ]; then
@@ -24,7 +25,7 @@ if [ "$1" = keep ]; then
   systemctl daemon-reload
   exit
 fi
-[ -d "$1" ] || die "$1 is not a folder"
+[ "$1" = release ] || [ -d "$1" ] || die "$1 is not a folder"
 guest=$(sed -n 's/^guest=//p' "$here/../qemu/server.sh")
 from=$(bash "$here/../qemu/image.sh" virtax "$1")
 version=$(ls "$from/releases")
