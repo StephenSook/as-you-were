@@ -128,6 +128,12 @@ def no_one_to_ask(path):
     meta(lambda m: m.update(after=dict(phase="unknown")))(path)
 
 
+def before_it_was_asked(path):
+    asked = record.rows(path / "caller.jsonl")
+    n = max(n for n, m in enumerate(asked) if m["op"] == "challenge")
+    change(path, "guest.jsonl", lambda rows: rows[n].update(t_ms=asked[n]["t_ms"] - 1))
+
+
 def one_more(digit):
     return ("0" if digit[0] != "0" else "1") + digit[1:]
 
@@ -137,7 +143,25 @@ def shorter(d):
 
 
 # The number of the rule in README.md, the check that holds it, what happened, the answer.
+# With 0 it is about the files themselves.
 CASES = {
+    "the mark of a round with another seed": (0, "server", step("boundary", lambda d: d.update(seed=d["seed"] + 1)),
+                                              "INCOMPLETE", "missing_trial"),
+    "the mark of a round with another name": (0, "server", step("boundary", lambda d: d.update(event_id="0" * 32)),
+                                              "INCOMPLETE", "missing_trial"),
+    "only one connection": (0, "server", step("open", lambda d: d.update(streams=1)), "INCOMPLETE", "missing_stream"),
+    "a crash that was not planted": (1, "crash", step("panic", lambda d: d.update(planted="hung")),
+                                     "INCOMPLETE", "missing_crash"),
+    "two crashes at once": (1, "crash", step("panic", lambda d: d.update(hits=2)), "INCOMPLETE", "missing_crash"),
+    "another Linux before the crash than at the start": (1, "crash", step(
+        "kernel_changed", lambda d: d.update(before=one_more(d["before"]))), "INCOMPLETE", "missing_crash"),
+    "a second Linux that does not say what it is": (1, "taken_over", step("second_linux", lambda d: d.update(build="")),
+                                                    "INCOMPLETE", "missing_second_linux"),
+    "at the end another Linux than the second one": (1, "taken_over", step(
+        "second_linux", lambda d: d.update(boot=one_more(d["boot"]))), "INCOMPLETE", "missing_second_linux"),
+    "a last line from before the order": (2, "requests", step("panic", lambda d: d.update(seen_ms=d["asked_ms"] - 1)),
+                                          "INCOMPLETE", "missing_crash_times"),
+    "an answer from before its question": (3, "replies", before_it_was_asked, "FAIL", "times_disagree"),
     "more crashes than planted": (1, "crash", console(lambda s: s + ["[    9.0] Kernel panic - not syncing: hung"]),
                                   "FAIL", "server_crashed_again"),
     "a lockup of the second Linux": (1, "crash", console(lambda s: s + [

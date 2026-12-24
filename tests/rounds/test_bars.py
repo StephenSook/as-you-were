@@ -116,8 +116,8 @@ def test_each_point_has_the_checks_and_names_that_the_judges_have():
 @pytest.mark.parametrize("what", CASES)
 def test_each_lie_is_caught_at_its_point(what):
     point, check, _, verdict, name = CASES[what]
-    bar = bars.BARS["points"][point - 1]
-    assert bar["point"] == point and name in bar[verdict]
+    bar = bars.BARS["points"][point - 1] if point else bars.BARS["files"]
+    assert bar.get("point", 0) == point and name in bar[verdict]
     assert check in bar["checks"] or point == 10 and not bar["checks"]
 
 
