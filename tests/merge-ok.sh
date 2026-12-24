@@ -179,7 +179,8 @@ done <<< "$(cut -f1 <<< "$whole" | sort -u)"
 echo "the whole suite ran on that commit: $full"
 out_named=$(grep -c -v -e '^#' -e '^$' <<< "$left" || true)
 if [ "$out_named" != 0 ] && grep -q '^virtax/' <<< "$changed"; then
-  record=$(tr -d '\r' <<< "$said" |
+  # Through a pipe: Git Bash on Windows hangs on a here-string of 65,536 to about 65,600 bytes.
+  record=$(printf '%s\n' "$said" | tr -d '\r' |
     sed -n "s/.*\(left-out: [0-9]* of $out_named passed, of \([0-9a-f]\{7,40\}\)\).*/\2 \1/p" |
     awk -v sha="$sha" 'index(sha, $1) == 1 { sub(/^[^ ]* /, ""); line = $0 } END { print line }')
   [ -n "$record" ] || refuse "virtax changed, and there is no record of a run of the $out_named left-out tests on $sha"

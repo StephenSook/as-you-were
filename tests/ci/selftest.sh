@@ -710,6 +710,13 @@ GH
   want 1 'no record' 'merge: a run of fewer tests than are left out' env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha"
   printf 'left-out: 0 of %s passed, of 012345678\n' "$n" > "$said"
   want 0 "left-out: 0 of $n passed" 'merge: the run is shown to whoever merges' env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha"
+  # 65,547 bytes of what the pull request says. A here-string of that length hangs for ever in Git Bash on
+  # Windows, so this can be red only there. The output goes to a file, since what hangs keeps a pipe open.
+  local end="left-out: 0 of $n passed, of 012345678"
+  { head -c "$((65545 - ${#end}))" /dev/zero | tr '\0' a; printf '\n%s\n' "$end"; } > "$said"
+  want 0 "none failed" 'merge: a pull request that says 65,547 bytes' \
+    bash -c 'rc=0; env "AYW_CHECK_RUNS=$1" timeout -k 5 60 bash "$2" "$3" > "$4" 2>&1 || rc=$?; cat "$4"; exit "$rc"' \
+    - "$all" "$ok" "$sha" "$work/long.out"
 
   # The list of jobs is main's as much as the commit's: here main has a job that the commit dropped.
   printf 'docs/LIMITS.md\n' > "$changed"
@@ -1664,7 +1671,7 @@ case $group in
     site_group
     ;;
   merge)
-    planned=35
+    planned=36
     merge_group
     ;;
   claims)
