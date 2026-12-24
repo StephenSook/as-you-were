@@ -14,7 +14,7 @@
 # so a busy machine is most often hit while its own code runs. With -at-<name>, a processor of the machine is at one
 # instruction of KVM when the server crashes: cpu/places has them all. cpu/count.py says what has to go on, and measures
 # each processor by itself. Four controls have to go wrong, each for its own reason: CONTROL-timer, CONTROL-registers,
-# CONTROL-clock and CONTROL-notes-at-gone. In them the second Linux changes one thing of what it has read (Plant in
+# CONTROL-clock and CONTROL-notes-at-gone-timer. In them the second Linux changes one thing of what it has read (Plant in
 # cpu/src/main.rs). cpu/cpu_count_test.py tests the judge alone.
 #
 # Exit code: 0 all as it has to be, 1 it is not, 2 a round is not complete or not valid.
@@ -141,11 +141,12 @@ setup() { # a new server with our areas in force and virtax's own services switc
 }
 
 stand() { # stand <name> <processor> <file>: this processor of the server panics when one of the machine's is at the place
-  local function offset
+  local function offset vector=0
   read -r _ function offset _ < <(grep "^$1 " "$here/cpu/places")
+  [[ $offset != */* ]] || { vector=${offset#*/}; offset=${offset%/*}; }
   # The login may end in order or with the server.
   timeout 5 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "insmod /root/cpu/stand.ko place=$1 function=$function \
-    offset=$offset after=$((1 + RANDOM % 200)) on=$2" > "$3" 2>&1 < /dev/null || true # ignored: the caller looks whether another Linux came
+    offset=$offset vector=$vector after=$((1 + RANDOM % 200)) on=$2" > "$3" 2>&1 < /dev/null || true # ignored: the caller looks whether another Linux came
 }
 
 round() { # round <kind> <number>

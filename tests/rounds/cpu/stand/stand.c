@@ -18,6 +18,9 @@ MODULE_PARM_DESC(function, "The function of KVM");
 static unsigned int offset;
 module_param(offset, uint, 0444);
 MODULE_PARM_DESC(offset, "Where in it the instruction begins");
+static unsigned int vector;
+module_param(vector, uint, 0444);
+MODULE_PARM_DESC(vector, "Only with this interrupt, whose number KVM has in R12 there; 0 for each time");
 static int after = 1;
 module_param(after, int, 0444);
 MODULE_PARM_DESC(after, "At which time that a machine's processor comes there");
@@ -32,7 +35,7 @@ static int stands = -1;
 static int stand_still(struct kprobe *probe, struct pt_regs *regs)
 {
 	if (strncmp(current->comm, "virtax-cpu-", 11) || raw_smp_processor_id() == on ||
-	    atomic_inc_return(&came) != after)
+	    (vector && regs->r12 != vector) || atomic_inc_return(&came) != after)
 		return 0;
 	WRITE_ONCE(stands, raw_smp_processor_id());
 	for (;;)
