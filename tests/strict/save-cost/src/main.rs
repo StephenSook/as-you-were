@@ -11,9 +11,11 @@
 //!                                         the memory, opens the gate to where frames wait, copies the memory again
 //!                                         and asks the list: every page that differs has to be in it
 //!   save-cost pump <vmm socket> <owner> <microseconds> [file]
-//!                                         the stand-in for a saver, without any save: whenever frames wait it lets
-//!                                         exactly those leave, that many microseconds later (the time of a save),
-//!                                         and writes one line per opening into the file: microseconds, frames
+//!                                         the stand-in for a saver, without any save: whenever frames wait it makes
+//!                                         the machine stand still for one instant (Gate.Still, Gate.GoOn) and lets
+//!                                         exactly the frames of that instant leave, that many microseconds later
+//!                                         (the time of a save), and writes one line per opening into the file:
+//!                                         microseconds, frames
 //!   save-cost still <vmm socket> <owner> <region> <bytes of the region> <saves> <microseconds between>
 //!                                         the stand-in for the saver of a strict machine, WITHOUT a copy: each time
 //!                                         the machine stands still for one instant (Gate.Still), the module's list
@@ -572,26 +574,41 @@ async fn main() -> anyhow::Result<()> {
             let started = Instant::now();
             loop {
                 let standing = gate.look(LookRequest {}).await?.into_inner();
-                let frames: u64 = standing
+                let waits = standing
                     .lanes
                     .iter()
-                    .map(|lane| lane.waiting_to.saturating_sub(lane.open_to))
-                    .sum();
-                if frames == 0 {
+                    .any(|lane| lane.waiting_to > lane.open_to);
+                if !waits {
                     tokio::time::sleep(std::time::Duration::from_micros(200)).await;
                     continue;
                 }
-                let upto: Vec<Upto> = standing
-                    .lanes
-                    .into_iter()
-                    .filter(|lane| lane.waiting_to > lane.open_to)
-                    .map(|lane| Upto {
-                        net: lane.net,
-                        queue: lane.queue,
-                        place: lane.waiting_to,
-                    })
-                    .collect();
-                // What waits now leaves one save later, and nothing that comes to wait meanwhile.
+                // Output waits: that begins an instant. Only what the machine holds at an instant can leave
+                // (the monitor copies the waiting frames then), so without one an opening lets nothing go.
+                let stilled = match gate.still(StillRequest { owner }).await {
+                    Ok(stilled) => stilled.into_inner(),
+                    // A machine that does not run yet, or that something else holds: try again.
+                    Err(_) => {
+                        tokio::time::sleep(std::time::Duration::from_micros(1000)).await;
+                        continue;
+                    }
+                };
+                gate.go_on(GoOnRequest { owner }).await?;
+                let state = virtax_vmm::saved::decode(&stilled.state)
+                    .map_err(|error| anyhow::anyhow!("the state does not decode: {error:?}"))?;
+                let mut upto = Vec::new();
+                let mut frames = 0u64;
+                for device in &state.devices {
+                    let Some(held) = &device.held else { continue };
+                    for queue in &held.queues {
+                        frames += queue.end.saturating_sub(queue.next);
+                        upto.push(Upto {
+                            net: device.name.clone(),
+                            queue: queue.queue,
+                            place: queue.end,
+                        });
+                    }
+                }
+                // What that instant holds leaves one save later, and nothing that comes to wait meanwhile.
                 tokio::time::sleep(save).await;
                 gate.open(OpenRequest { owner, upto }).await?;
                 if let Some(rounds) = &mut rounds {

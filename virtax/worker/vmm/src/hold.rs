@@ -1,17 +1,25 @@
 //! The gate of a strict machine: nothing it sends leaves before the save that
 //! holds the sending is agreed.
 //!
-//! A frame that waits is not copied anywhere. It stays what the machine made
-//! it, a waiting entry of its own transmit ring, so every save of the machine
-//! carries its unsent frames by itself, and a full ring brakes the machine
-//! instead of losing a frame. The monitor serves such a ring itself
-//! (`vm/virtio/held.rs`); the kernel's vhost never sees it.
+//! A frame that waits stays what the machine made it, a waiting entry of its
+//! own transmit ring, so every save of the machine carries its unsent frames
+//! by itself, and a full ring brakes the machine instead of losing a frame.
+//! The monitor serves such a ring itself (`vm/virtio/held.rs`); the kernel's
+//! vhost never sees it.
+//!
+//! What leaves is not read from the machine when the gate opens. The machine
+//! runs on between the instant of a save and the opening, and it may write
+//! into a frame that waits (a page of a file that it sends). So the monitor
+//! copies the waiting frames while the machine stands for the instant, and
+//! sends from that copy: the bytes that leave are those that the save holds.
+//! A frame that was not copied at an instant does not leave.
 //!
 //! A place counts the frames of one transmit queue since the machine was made
 //! and never goes back: the ring's own index is 16 bits and wraps.
 //!
 //! The gate never opens by itself. Whoever opens it names a place.
 
+use std::collections::VecDeque;
 use std::io::Write;
 use std::os::fd::{AsRawFd, RawFd};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -59,8 +67,21 @@ pub struct Lane {
     skip: AtomicU64,
     began: AtomicU64,
     skipped: AtomicU64,
+    /// The frames from `next` on as they stood at an instant, in order.
+    copies: Mutex<VecDeque<Copied>>,
+    copied_to: AtomicU64,
     refused: Arc<AtomicBool>,
     wake: EventFd,
+}
+
+/// A frame that waits, as it stood in the machine's memory at an instant.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Copied {
+    pub place: u64,
+    /// The head of its chain in the ring, by which it is found again.
+    pub head: u16,
+    /// Its bytes, or why the ring cannot be followed at this frame.
+    pub frame: Result<Vec<u8>, &'static str>,
 }
 
 /// One transmit queue at the gate, as a state of the machine holds it.
@@ -162,6 +183,44 @@ impl Lane {
         self.open_to.load(Ordering::Acquire)
     }
 
+    /// The place up to which frames were copied at an instant: no opening
+    /// reaches further.
+    pub fn copied_to(&self) -> u64 {
+        self.copied_to.load(Ordering::Acquire)
+    }
+
+    /// The frames that wait from the next place on, copied now, while the
+    /// machine stands. A frame that an opening already reaches keeps the
+    /// copy it has: that is the one whose save was agreed.
+    pub fn copied(&self, frames: Vec<Copied>) {
+        let mut copies = self.copies.lock().unwrap_or_else(PoisonError::into_inner);
+        let (next, open_to) = (self.next(), self.open_to());
+        copies.retain(|copy| copy.place >= next && copy.place < open_to);
+        let from = copies.back().map_or(next, |last| last.place + 1);
+        copies.extend(frames.into_iter().filter(|frame| frame.place >= from));
+        let end = copies.back().map_or(next, |last| last.place + 1);
+        self.copied_to.store(end, Ordering::Release);
+    }
+
+    /// The head of the chain of the frame at `place`, if that frame was
+    /// copied at an instant.
+    pub fn copy_at(&self, place: u64) -> Option<u16> {
+        let copies = self.copies.lock().unwrap_or_else(PoisonError::into_inner);
+        copies
+            .front()
+            .filter(|copy| copy.place == place)
+            .map(|copy| copy.head)
+    }
+
+    /// Takes the copy of the frame at `place` to send it.
+    pub fn take_copy(&self, place: u64) -> Option<Copied> {
+        let mut copies = self.copies.lock().unwrap_or_else(PoisonError::into_inner);
+        match copies.front() {
+            Some(copy) if copy.place == place => copies.pop_front(),
+            _ => None,
+        }
+    }
+
     pub fn lost(&self) -> u64 {
         self.lost.load(Ordering::Acquire)
     }
@@ -248,6 +307,12 @@ impl Lane {
         self.began.store(stood.began, Ordering::Release);
         self.waiting_to.store(stood.end, Ordering::Release);
         self.open_to.store(stood.next, Ordering::Release);
+        // The frames of the state are copied when the queue starts, with the machine still standing.
+        self.copies
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
+        self.copied_to.store(stood.next, Ordering::Release);
     }
 
     /// What wakes the queue's thread when the gate opens further.
@@ -523,6 +588,8 @@ impl Gate {
             skip: AtomicU64::new(0),
             began: AtomicU64::new(0),
             skipped: AtomicU64::new(0),
+            copies: Mutex::default(),
+            copied_to: AtomicU64::new(0),
             refused: self.refused.clone(),
             wake: EventFd::new(EFD_NONBLOCK)?,
         });
@@ -538,8 +605,8 @@ impl Gate {
     }
 
     /// Lets the frames of one queue below `place` leave. An opening is never
-    /// taken back, and it reaches no frame that comes to wait after the
-    /// queue's thread has looked at the ring for it.
+    /// taken back, and it reaches no frame that was not copied at an instant:
+    /// what came to wait since the machine last stood stays.
     pub fn open(&self, owner: u64, net: &str, queue: u16, place: u64) -> Result<(), Unopened> {
         self.word_of(owner)?;
         let lanes = self.lanes.lock().unwrap_or_else(PoisonError::into_inner);
@@ -552,7 +619,8 @@ impl Gate {
                 queue,
             });
         };
-        lane.open_to.fetch_max(place, Ordering::AcqRel);
+        lane.open_to
+            .fetch_max(place.min(lane.copied_to()), Ordering::AcqRel);
         let _ = lane.wake.write(1);
         drop(lanes);
         self.why
@@ -568,11 +636,22 @@ impl Gate {
 mod tests {
     use super::*;
 
+    /// The machine stands with `waiting` frames in the queue: seen, and copied.
+    fn stood(lane: &Lane, waiting: u16) {
+        lane.seen(waiting);
+        let frames = (0..u64::from(waiting)).map(|at| Copied {
+            place: lane.next() + at,
+            head: 0,
+            frame: Ok(Vec::new()),
+        });
+        lane.copied(frames.collect());
+    }
+
     #[test]
     fn a_gate_is_closed_when_it_is_made_and_opens_only_to_the_place_named_by_its_owner() {
         let gate = Gate::closed(7);
         let lane = gate.lane("eth0", 0).expect("a lane");
-        lane.seen(5);
+        stood(&lane, 5);
         assert_eq!(lane.may_send(), None, "a new gate lets nothing leave");
         assert_eq!(
             gate.open(6, "eth0", 0, 5),
@@ -600,14 +679,14 @@ mod tests {
     fn an_opening_does_not_reach_a_frame_that_came_to_wait_after_the_ring_was_looked_at() {
         let gate = Gate::closed(1);
         let lane = gate.lane("eth0", 0).expect("a lane");
-        lane.seen(2);
+        stood(&lane, 2);
         gate.open(1, "eth0", 0, 100)
             .expect("an opening past what waits");
-        lane.seen(2);
+        stood(&lane, 2);
         assert_eq!(lane.open_to(), 2, "the gate closes behind what waits");
         lane.taken();
         lane.taken();
-        lane.seen(4);
+        stood(&lane, 4);
         assert_eq!(lane.waiting_to(), 6);
         assert_eq!(lane.may_send(), None, "frames made later wait");
     }
@@ -826,6 +905,15 @@ mod tests {
             "also for a place the new owner has passed"
         );
         gate.open(2, "eth0", 0, 3)
+            .expect("the owner's own word is taken");
+        assert_eq!(
+            lane.may_send(),
+            None,
+            "but the frames of the state are not copied yet: the queue has not started"
+        );
+        // The queue starts with the machine still standing, and copies the three frames of the state.
+        stood(&lane, 3);
+        gate.open(2, "eth0", 0, 3)
             .expect("the owner's own word opens it");
         assert_eq!(lane.may_send(), Some(0));
     }
@@ -834,7 +922,7 @@ mod tests {
     fn a_gate_that_waits_says_why_and_a_refused_gate_never_opens_again() {
         let gate = Gate::closed(2);
         let lane = gate.lane("eth0", 0).expect("a lane");
-        lane.seen(3);
+        stood(&lane, 3);
         assert_eq!(
             gate.wait(1, "x"),
             Err(Unopened::NotTheOwner { has: 2, asked: 1 })
@@ -875,7 +963,7 @@ mod tests {
     fn a_word_under_a_higher_owner_number_refuses_the_gate() {
         let gate = Gate::closed(2);
         let lane = gate.lane("eth0", 0).expect("a lane");
-        lane.seen(1);
+        stood(&lane, 1);
         assert_eq!(
             gate.open(3, "eth0", 0, 1),
             Err(Unopened::NewerOwner { has: 2, seen: 3 })
@@ -914,7 +1002,7 @@ mod tests {
     fn a_lane_keeps_its_places_when_it_is_asked_for_again() {
         let gate = Gate::closed(1);
         let lane = gate.lane("eth0", 1).expect("a lane");
-        lane.seen(1);
+        stood(&lane, 1);
         gate.open(1, "eth0", 1, 1).expect("opened");
         lane.taken();
         let again = gate.lane("eth0", 1).expect("the same lane");

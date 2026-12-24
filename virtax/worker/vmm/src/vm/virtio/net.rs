@@ -13,8 +13,8 @@ use super::held::{self, Held};
 use super::ring::{self, Stop};
 use super::tap::{self, Queues};
 use super::{
-    Activation, Active, Backend, Ending, Position, Positions, RING_EVENT_IDX, RING_INDIRECT_DESC,
-    VERSION_1,
+    Activated, Activation, Active, Backend, Ending, Position, Positions, RING_EVENT_IDX,
+    RING_INDIRECT_DESC, VERSION_1,
 };
 use crate::hold::{Gate, Kept, Stood, ToTap};
 use crate::keep::sent::Sent;
@@ -231,6 +231,9 @@ impl Backend for Net {
     fn activate(&mut self, activation: Activation) -> anyhow::Result<()> {
         self.reset().end();
         let features = activation.features;
+        // The machine's own driver starts a ring while the machine runs: then nothing waits yet that an
+        // instant holds. From a state and after a pause the machine stands.
+        let stands = !matches!(activation.activated, Activated::ByDriver);
         let mut offload = 0;
         for (feature, flag) in [
             (GUEST_CSUM, tap::OFFLOAD_CSUM),
@@ -264,6 +267,7 @@ impl Backend for Net {
                     gate.lane(name, u16::try_from(pair)?)?,
                     Arc::new(ToTap(self.taps.0[pair].try_clone()?)),
                     self.sent.clone(),
+                    stands,
                 )?),
                 None => None,
             };

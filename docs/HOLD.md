@@ -8,13 +8,19 @@ A strict machine sends nothing before the save that holds the sending is agreed.
 
 The network card of a virtax machine is the kernel's vhost-net on a tap. For a strict machine the transmit ring of the card is never given to vhost. The monitor serves it itself (`virtax/worker/vmm/src/vm/virtio/held.rs`); the receive ring stays with vhost as before.
 
-A frame that waits is not copied anywhere. It stays what the machine made it: a waiting entry of its own transmit ring, in its own memory. From this follows:
+A frame that waits stays what the machine made it: a waiting entry of its own transmit ring, in its own memory. From this follows:
 
 - Every save of the machine carries the frames that have not left, without any part of ours.
 - A ring that is full stops the machine's driver, and its programs wait. No frame is dropped because the gate is closed.
-- When a frame may leave, the monitor reads it once into its own memory, checks it there, writes it to the tap as vhost would, header first, marks it used and tells the machine.
 
-The machine is not trusted. A frame outside the machine's memory, one that has a part to be written to, one that is shorter than its header or larger than the card takes, and a ring that says more frames wait than it has places: each ends that queue until the machine sets the card up again. The monitor goes on. A machine that changes a frame while it waits changes what it sends itself, and nothing else.
+**What leaves is the frame of the instant, not the frame of the opening.** The machine runs on between the instant of a save and the opening of the gate, and it may write into a frame that waits: a Linux guest that sends a file hands the card pages of its file cache, and those change when the file is written. Bytes read at the opening could then be bytes that no save holds. So the monitor copies the waiting frames into its own memory while the machine stands: as the queue's thread stops for an instant, and as it starts from a state. Each part is read once and checked there. When the gate opens, the copy is written to the tap as vhost would, header first; then the entry is marked used and the machine is told. Two rules follow:
+
+- A frame that no instant copied does not leave, whatever place an opening names. An opening reaches as far as the copies and no further.
+- A frame that an opening already reaches keeps its copy when the machine stands again: that copy is the one whose save was agreed.
+
+At most one ring of frames is copied, which is what the machine sent since the last instant. What the copy costs is not measured in a release build yet.
+
+The machine is not trusted. A frame outside the machine's memory, one that has a part to be written to, one that is shorter than its header or larger than the card takes, and a ring that says more frames wait than it has places: each ends that queue until the machine sets the card up again, and so does a ring whose entry is another one at the opening than at the instant. The monitor goes on.
 
 What a machine does while its gate is closed (seen in `results/hold-1`): it puts only a few frames into the ring and keeps the others in its own queues, so `Look` counts a few waiting frames, not all. After more than five seconds its driver prints that the transmit queue timed out, and goes on. When the gate opens, the frames leave in the order in which the machine made them.
 

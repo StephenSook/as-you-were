@@ -1,13 +1,17 @@
 //! A net's transmit queue that the monitor serves itself, for a strict
 //! machine (`crate::hold`). A frame stays a waiting entry of the machine's
-//! ring until the gate lets it leave; only then is it read, sent and marked
-//! used.
+//! ring until the gate lets it leave; only then is it sent and marked used.
 //!
 //! The machine is not trusted. Each part of a frame is read once into the
 //! monitor's own memory and checked there; a ring that cannot be followed
-//! ends the queue, never the monitor. The bytes that leave are those in the
-//! machine's memory when the gate opens: a machine that changes a frame while
-//! it waits changes what it sends itself, and nothing else.
+//! ends the queue, never the monitor.
+//!
+//! The bytes that leave are those in the machine's memory at the instant of
+//! the save that holds the frame, not those at the opening: the machine runs
+//! on in between and may write into a frame that waits. The frames are
+//! copied while the machine stands, as the queue's thread stops for the
+//! instant and as it starts from a state, and a frame without such a copy
+//! does not leave.
 
 use std::os::fd::AsRawFd;
 use std::sync::Arc;
@@ -19,7 +23,7 @@ use vm_memory::{Bytes, GuestMemoryMmap};
 
 use super::Active;
 use super::ring::{self, Stop};
-use crate::hold::{Lane, Way};
+use crate::hold::{Copied, Lane, Way};
 use crate::keep::sent::Sent;
 
 /// The header each frame begins with, as the tap is told to expect it.
@@ -39,12 +43,16 @@ pub fn start(
     lane: Arc<Lane>,
     way: Arc<dyn Way>,
     sent: Option<Sent>,
+    stands: bool,
 ) -> std::io::Result<Held> {
     let stop = Stop::new()?;
     let watching = stop.clone();
     let thread = std::thread::Builder::new()
         .name("virtax-net-held".into())
-        .spawn(move || serve(&memory, active, &watching, &lane, &*way, sent.as_ref()))?;
+        .spawn(move || {
+            let sent = sent.as_ref();
+            serve(&memory, active, &watching, &lane, &*way, sent, stands)
+        })?;
     Ok(Held { stop, thread })
 }
 
@@ -55,11 +63,15 @@ fn serve(
     lane: &Lane,
     way: &dyn Way,
     sent: Option<&Sent>,
+    stands: bool,
 ) -> Queue {
     begin(&mut active.queue, memory, lane, sent);
+    if stands {
+        // The machine stands: it comes from a state, or goes on after a pause. What waits is what that state holds.
+        copy(&mut active.queue, memory, lane);
+    }
     // Frames may wait already: after a pause, or in a machine that came from a save.
     let _ = active.kick.write(1);
-    let mut frame = Vec::new();
     loop {
         let mut polled = [active.kick.as_raw_fd(), stop.fd(), lane.wake()].map(|fd| libc::pollfd {
             fd,
@@ -71,13 +83,15 @@ fn serve(
             continue;
         }
         if polled[1].revents != 0 {
-            // A last look, so that a state taken now says how far frames wait.
+            // A last look, so that a state taken now says how far frames wait, and the copy of what
+            // waits: the queue is stopped for an instant, with the machine standing.
             look(&mut active.queue, memory, lane);
+            copy(&mut active.queue, memory, lane);
             return active.queue;
         }
         let _ = active.kick.read();
         lane.woken();
-        if pass(&mut active.queue, memory, stop, lane, way, sent, &mut frame)
+        if pass(&mut active.queue, memory, stop, lane, way, sent)
             && active.queue.needs_notification(memory).unwrap_or(true)
         {
             active.interrupt.trigger();
@@ -137,8 +151,68 @@ fn look(queue: &mut Queue, memory: &GuestMemoryMmap, lane: &Lane) -> bool {
     true
 }
 
+/// One frame of the ring, read into the monitor's own memory and checked
+/// there, or why the ring cannot be followed at it.
+fn read(
+    chain: virtio_queue::DescriptorChain<&GuestMemoryMmap>,
+    size: u16,
+    memory: &GuestMemoryMmap,
+) -> Result<Vec<u8>, &'static str> {
+    let parts =
+        ring::parts(chain, size).ok_or("a frame links more parts than the queue has places")?;
+    let mut frame = Vec::new();
+    for part in &parts {
+        let length = part.len() as usize;
+        if part.is_write_only() {
+            return Err("a frame to send has a part to be written to");
+        }
+        if frame.len() + length > LARGEST {
+            return Err("a frame is larger than the card takes");
+        }
+        let at = frame.len();
+        frame.resize(at + length, 0);
+        if memory.read_slice(&mut frame[at..], part.addr()).is_err() {
+            return Err("a frame lies outside the machine's memory");
+        }
+    }
+    if frame.len() < HEADER {
+        return Err("a frame is shorter than its header");
+    }
+    Ok(frame)
+}
+
+/// Copies the frames that wait in the ring, for the gate: to be called while
+/// the machine stands. The ring itself is left as it is. Behind a frame at
+/// which the ring cannot be followed nothing is copied.
+pub(super) fn copy(queue: &mut Queue, memory: &GuestMemoryMmap, lane: &Lane) {
+    if !ring::reachable(queue, memory) {
+        return;
+    }
+    let from = queue.next_avail();
+    let mut frames = Vec::new();
+    for at in 0..u64::from(queue.size()) {
+        let Some(chain) = queue.pop_descriptor_chain(memory) else {
+            break;
+        };
+        let head = chain.head_index();
+        let frame = read(chain, queue.size(), memory);
+        let ends = frame.is_err();
+        frames.push(Copied {
+            place: lane.next() + at,
+            head,
+            frame,
+        });
+        if ends {
+            break;
+        }
+    }
+    queue.set_next_avail(from);
+    lane.copied(frames);
+}
+
 /// One look at the ring: tells the gate how far frames wait, and sends those
-/// that may leave, in the order of the ring. Whether it took any.
+/// that may leave, in the order of the ring, from their copies. Whether it
+/// took any.
 pub(super) fn pass(
     queue: &mut Queue,
     memory: &GuestMemoryMmap,
@@ -146,7 +220,6 @@ pub(super) fn pass(
     lane: &Lane,
     way: &dyn Way,
     sent: Option<&Sent>,
-    frame: &mut Vec<u8>,
 ) -> bool {
     if !look(queue, memory, lane) {
         return false;
@@ -154,47 +227,33 @@ pub(super) fn pass(
     let mut took = false;
     let mut pass = ring::Pass::new(stop);
     while let Some(place) = lane.may_send() {
+        // Only a frame that was copied at an instant leaves, and its copy is what leaves.
+        let Some(copied) = lane.copy_at(place) else {
+            break;
+        };
         let Some(chain) = pass.next(queue, memory) else {
             break;
         };
         let head = chain.head_index();
-        let Some(parts) = ring::parts(chain, queue.size()) else {
-            ring::wrong(queue, "a frame links more parts than the queue has places");
+        if head != copied {
+            ring::wrong(queue, "the ring changed under a frame that waited");
             break;
-        };
-        frame.clear();
-        let mut wrong = None;
-        for part in &parts {
-            let length = part.len() as usize;
-            if part.is_write_only() {
-                wrong = Some("a frame to send has a part to be written to");
-            } else if frame.len() + length > LARGEST {
-                wrong = Some("a frame is larger than the card takes");
-            } else {
-                let at = frame.len();
-                frame.resize(at + length, 0);
-                if memory.read_slice(&mut frame[at..], part.addr()).is_err() {
-                    wrong = Some("a frame lies outside the machine's memory");
-                }
-            }
-            if wrong.is_some() {
+        }
+        let bytes = match lane.take_copy(place).map(|copy| copy.frame) {
+            Some(Ok(bytes)) => bytes,
+            Some(Err(why)) => {
+                ring::wrong(queue, why);
                 break;
             }
-        }
-        if wrong.is_none() && frame.len() < HEADER {
-            wrong = Some("a frame is shorter than its header");
-        }
-        if let Some(why) = wrong {
-            ring::wrong(queue, why);
-            break;
-        }
+            None => break,
+        };
         // Written down before the frame leaves or is dropped: a monitor after this one does not send it again.
         if let Some(sent) = sent {
             sent.set(lane.queue(), place + 1, queue.next_used().wrapping_add(1));
         }
         if !lane.sends(place) {
             lane.skip();
-        } else if way.send(lane.owner(), lane.queue(), place, frame).is_err() {
+        } else if way.send(lane.owner(), lane.queue(), place, &bytes).is_err() {
             lane.lose();
         }
         if queue.add_used(memory, head, 0).is_err() {
