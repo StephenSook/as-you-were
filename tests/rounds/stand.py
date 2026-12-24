@@ -145,9 +145,10 @@ class Stand(Rig):
         if self.rearms is not None and clock() - self.began > (self.boots + self.rearms) * 10**9:
             self.loaded = True
         why = [] if self.loaded else ["no second Linux is loaded yet"]
-        server = dict(boot=self.boot, at_ms=1, lacks=why)
+        up = (clock() - self.began) // 10**6
+        server = dict(boot=self.boot, at_ms=up, lacks=why)
         grown = dict(cpus=self.cpus, memory_kb=2000000, micros=700000, reasons=[])
-        return "\n".join([self.boot, str(self.cpus), "2000000", str(len(why)), json.dumps(server),
+        return "\n".join([self.boot, f"{up // 1000}.{up % 1000 // 10:02} 1.00", str(self.cpus), "2000000", str(len(why)), json.dumps(server),
                           json.dumps(grown) if self.second_boot == self.boot else "",
                           *(f"NOT PROTECTED: {reason}" for reason in why)]) + "\n"
 

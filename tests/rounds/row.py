@@ -22,12 +22,12 @@ if __package__:
     from . import record
     from .again import Crash, one_line, went_on
     from .faults import catalog, in_a_row
-    from .ready import protected
+    from .ready import kept, protected
 else:
     import record
     from again import Crash, one_line, went_on
     from faults import catalog, in_a_row
-    from ready import protected
+    from ready import kept, protected
 
 
 def one(meta):
@@ -48,6 +48,8 @@ def judge(root, checker):
     wrong, gaps, told, boots, first = [], [], [], [], None
     if trials != list(in_a_row(catalog(), asked["seed"], asked["crashes"])):
         gaps.append((0, "another_plan"))
+    if any(kept(row) != row for row in found.values()):
+        gaps.append((0, "uncut_words"))  # Such a file can hold an address of the server, so nobody else may get it.
     for trial in trials:
         number, folder = trial["round"], root / f"{trial['round']}-panic"
         ready = found.get(number)
@@ -88,7 +90,9 @@ def judge(root, checker):
     connection(root, survived, found, wrong, gaps)
     for row in survived:
         after = found.get(row["round"] + 1) or {}
-        row.update({k: after.get(k) for k in ("cpus", "memory_kb")}, micros=(after.get("grown") or {}).get("micros"))
+        row.update({k: after.get(k) for k in ("cpus", "memory_kb")})
+        # All that `raise grow` did, from its own start on. Before its end the server does not say that it is protected.
+        row["grow_ms"] = after["grown"]["micros"] // 1000 if after.get("grown") else None
     ends = found.get(len(trials) + 1)
     if not wrong and not gaps and ends is None:
         gaps.append((len(trials), "not_asked_at_the_end"))
@@ -120,7 +124,7 @@ def main():
     print(f"{said['verdict']}: {said['survived']} of {said['crashes']} crashes in a row survived"
           + "".join(f"; {why}" + (f" at crash {number}" if number else "") for number, why in said["reasons"])
           + ("" if said["protected_at_the_end"] else "; not protected at the end"))
-    names = "round", "verdict", "silence_ms", "longest_wait_ms", "cpus", "memory_kb", "micros"
+    names = "round", "verdict", "silence_ms", "longest_wait_ms", "cpus", "memory_kb", "grow_ms"
     for row in [dict(zip(names, names)), *said["rounds"]]:
         print(one_line((5, 10, 10, 15, 4, 11, 0), [row.get(name) for name in names]).rstrip())
     return ["PASS", "FAIL", "INCOMPLETE"].index(said["verdict"])

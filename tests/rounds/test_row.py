@@ -11,6 +11,7 @@ import record
 import row
 import run
 
+OTHER = "00000000-0000-4000-8000-000000000000"
 LIVES = dict(away=1, takeover=True, lingers=0.1, boots=2, rearms=0.2)
 
 
@@ -43,7 +44,7 @@ def test_three_crashes_in_a_row(three, checker):
     assert (found["verdict"], found["survived"], found["reasons"], found["protected_at_the_end"]) == ("PASS", 3, [], True)
     for number, crash in enumerate(found["rounds"], 1):
         assert crash["longest_wait_ms"] == 1200 + number and crash["silence_ms"] >= 900
-        assert (crash["cpus"], crash["memory_kb"], crash["micros"]) == (2, 2000000, 700000)
+        assert (crash["cpus"], crash["memory_kb"], crash["grow_ms"]) == (2, 2000000, 700)
 
 
 def test_one_seed_says_the_whole_row(three):
@@ -80,6 +81,57 @@ def test_a_server_that_lied(tmp_path, checker):
     assert (verdict, survived, reasons[0]) == ("FAIL", 1, (2, "said_protected")) and (2, "guest_restarted") in reasons
 
 
+# From the ranges that are set aside for examples, in each form in which a server could say one.
+SECRET = ["192.0.2.7", "192.0.2.7:8080", "192.0.2.0/24", "2001:db8::7", "[2001:db8::7]:22", "fe80::1%eth0", "::7", "2001:DB8:0:0:0:0:0:7",
+          "::ffff:192.0.2.7", "02:00:5e:10:00:01", "02-00-5e-10-00-01", "0200.5e10.0001", "0000:41:00.0", "41:00.0", "a.example",
+          "http://a.example/x", "root@a.example", "/sys/bus/pci/devices/0000:41:00.0", "/home/somebody/x", "0xffffffff81000000",
+          "(192.0.2.7)", "at=192.0.2.7", "'02:00:5e:10:00:01'", "192.0.2.7."]
+
+
+@pytest.mark.parametrize("secret", SECRET)
+def test_no_address_of_a_server_is_kept_or_shown(secret, tmp_path, monkeypatch, capsys):
+    """Not in the file and not on the screen, wherever `raise` puts it."""
+    monkeypatch.setattr(ready, "READY", 0)
+    why = f"the card {secret} does not answer"
+
+    class Server:
+        call = None
+
+        def again(self, *_, **__):
+            server = dict(boot=OTHER, at_ms=9000, lacks=[why], by=secret)
+            grown = dict(cpus=2, memory_kb=7, micros=9, reasons=[why], place=[secret, 1], left=[dict(why=why, by=secret)],
+                         steps=[dict(what=secret, micros=1)])
+            return "\n".join([OTHER, "8.00 1.00", "2", "7", "1", json.dumps(server), json.dumps(grown),
+                              f"NOT PROTECTED: {why}", secret, ""])
+    assert ready.looks_of(Server(), tmp_path)(1) is False
+    kept, shown = (tmp_path / "looks.jsonl").read_text(), capsys.readouterr().out
+    core = secret.strip("()'.").removeprefix("at=")
+    for text in kept, shown:
+        assert core not in text and "NOT PROTECTED: the card <cut> does not answer" in text
+    look, = record.rows(tmp_path / "looks.jsonl")
+    assert look["server"] == dict(boot=OTHER, at_ms=9000, lacks=["the card <cut> does not answer"])
+    assert look["grown"] == dict(cpus=2, memory_kb=7, micros=9, reasons=["the card <cut> does not answer"])
+    assert ready.kept(look) == look
+
+
+def test_an_answer_that_cannot_be_read_is_not_shown(tmp_path):
+    class Server:
+        call = None
+
+        def again(self, *_, **__):
+            return f"{OTHER}\n8.00 1.00\n192.0.2.7\n7\n0\n\n\n"
+    with pytest.raises(ValueError) as error:
+        ready.looks_of(Server(), tmp_path)(1)
+    assert "192" not in str(error.value) and error.value.__suppress_context__
+
+
+def test_the_words_of_raise_stay_readable():
+    for line in ("NOT PROTECTED: no second Linux is loaded yet. One is being made ready (/run/raise/growing)",
+                 "NOT PROTECTED: the monitor, process 4711, does not know VIRTAX_KEEP_MACHINES",
+                 "the stop of 8 processors is watched, and running are 16"):
+        assert ready.plain(line) == line
+
+
 def edit(name, mutate):
     return lambda root: change(root, name, mutate)
 
@@ -88,7 +140,6 @@ def meta(number, mutate):
     return edit(f"{number}-panic/meta.json", lambda rows: mutate(rows[0]))
 
 
-OTHER = "00000000-0000-4000-8000-000000000000"
 CASES = {
     "an orderly restart in the middle": (edit("looks.jsonl", lambda rows: (
         rows[1].update(boot=OTHER), rows[1]["server"].update(boot=OTHER))), "INCOMPLETE", 2, (2, "started_in_between")),
@@ -96,8 +147,12 @@ CASES = {
                                          (3, "crashed_all_the_same")),
     "a word of another Linux": (edit("looks.jsonl", lambda rows: rows[2]["server"].update(boot=OTHER)), "INCOMPLETE", 2,
                                 (3, "crashed_all_the_same")),
+    "an older word of the same Linux": (edit("looks.jsonl", lambda rows: rows[2]["server"].update(at_ms=rows[2]["up_ms"] - 1)),
+                                        "INCOMPLETE", 2, (3, "crashed_all_the_same")),
     "something that it lacks": (edit("looks.jsonl", lambda rows: rows[2]["server"].update(lacks=["x"])), "INCOMPLETE", 2,
                                 (3, "crashed_all_the_same")),
+    "words that nobody cut": (edit("looks.jsonl", lambda rows: rows[0]["said"].append("192.0.2.7")), "INCOMPLETE", 3,
+                              (0, "uncut_words")),
     "nobody asked it": (edit("looks.jsonl", lambda rows: rows.pop(1)), "INCOMPLETE", 1, (2, "not_asked")),
     "nobody asked it at the end": (edit("looks.jsonl", lambda rows: rows.pop()), "INCOMPLETE", 3, (3, "not_asked_at_the_end")),
     "another seed than the one before the first crash": (edit("row.json", lambda rows: rows[0].update(seed=12)), "INCOMPLETE",
