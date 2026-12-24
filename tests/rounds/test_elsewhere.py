@@ -492,6 +492,28 @@ def mutes(tmp_path, nft):
     return [json.loads(one) for one in done.stdout.splitlines()]
 
 
+@pytest.mark.parametrize("plain", [True, False])
+def test_a_server_of_virtax_alone_is_told_to_start_again(plain, monkeypatch):
+    """Seen in a round: Linux by itself stands still after a panic, so nothing came back that could be looked at."""
+    ordered = []
+    monkeypatch.setattr(elsewhere.subprocess, "run", lambda words, **_: ordered.append(words) or subprocess.CompletedProcess(words, 0, "asked_ns=1\n"))
+    one = elsewhere.Round.__new__(elsewhere.Round)
+    one.target, one.plain = "62", plain
+    assert one.crash() == {"asked_ns": "1"}
+    assert ordered[0][2:] == ["crash", "62", *(["--restart", "10"] if plain else [])]
+
+
+def test_for_how_long_there_were_two_is_said_also_when_the_machine_never_ended():
+    files = good()
+    files["to"] = [dict(one, monitors=[dict(pid=70, began=12.0, used=one["up"])]) for one in files["to"]]
+    files["said"]["journal"] = [one for one in files["said"]["journal"]
+                                if not any(sentence in one for sentence in (*elsewhere.ENDED, elsewhere.MONITOR_ENDED))]
+    faults, notes = elsewhere.judge(files)
+    assert {name for name, _ in faults} == {"two_run", "no_reason_told"}
+    seconds = (files["to"][-1]["ns"] - files["back"]["answered"]) / S
+    assert any(f"there were two for at least {seconds:.1f} s" in note for note in notes)
+
+
 def test_the_calls_are_dropped_before_the_move_is_asked_for(tmp_path):
     rules = tmp_path / "rules"
     said = mutes(tmp_path, f'case $1 in -f) cat > {rules};; list) echo "  counter packets 7 bytes 900 drop";; esac')

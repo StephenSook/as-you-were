@@ -366,10 +366,12 @@ class Round:
         raise Incomplete(f"in {TRIES} moves the control nodes heard each time that the machine runs on the target")
 
     def crash(self):
-        """A real panic of the target's Linux. Under server.sh its console shows it."""
+        """A real panic of the target's Linux. Under server.sh its console shows it. Linux alone would stand still from then on.
+        With virtax alone it is told before to start again 10 s after a panic: so somebody has seen to it that the server comes back."""
         asked = now()
         if self.target.isdigit():
-            done = subprocess.run(["bash", str(SERVER), "crash", self.target], capture_output=True, text=True, timeout=60)
+            done = subprocess.run(["bash", str(SERVER), "crash", self.target, *(["--restart", "10"] if self.plain else [])],
+                                  capture_output=True, text=True, timeout=60)
             if done.returncode:
                 raise Incomplete(f"the target did not crash: {done.stderr.strip()[-300:]}")
             return dict(line.split("=", 1) for line in done.stdout.splitlines())
@@ -651,7 +653,7 @@ def judge(files):
     # For how long there were two, by the time from which the target's machine went on.
     ends = [float(found[1]) for line in journal if any(sentence in line for sentence in (*ENDED, MONITOR_ENDED))
             and (found := re.match(r"\[ *([\d.]+)\]", line))]
-    if alive and had and not ends:
+    if had and not ends and (alive or came):
         notes.append(f"virtax gave it to the first server between {(back['asked'] - crashed) / 1e9:.1f} and "
                      f"{(back['answered'] - crashed) / 1e9:.1f} s. So there were two for at least "
                      f"{(had[-1] - back['answered']) / 1e9:.1f} s, until the target was looked at last")
@@ -740,7 +742,8 @@ def judge(files):
     return faults, notes
 
 
-def check(folder):
+def look(folder):
+    """What the files of a round say: 0, 1, 2 or 3 as at the top, the names of its faults, and all of it in words."""
     folder = Path(folder)
     try:
         for line in (folder / "SHA256SUMS").read_text().splitlines():
@@ -748,8 +751,7 @@ def check(folder):
             if hashlib.sha256((folder / name).read_bytes()).hexdigest() != digest:
                 raise Incomplete(f"{name} was changed")
         if (folder / "faults.txt").read_text().strip():
-            print(f"INVALID {folder.name}: a server died of the computer under it")
-            return 3
+            return 3, [], f"INVALID {folder.name}: a server died of the computer under it"
         if (folder / "broke_off.txt").exists():
             raise Incomplete((folder / "broke_off.txt").read_text().strip())
         files = {}
@@ -760,13 +762,19 @@ def check(folder):
             files["no-start"] = json.loads((folder / "no-start.json").read_text())
         faults, notes = judge(files)
     except (Incomplete, OSError, ValueError, KeyError, IndexError, TypeError, AttributeError) as error:
-        print(f"INCOMPLETE {folder.name}: {error if isinstance(error, Incomplete) else f'{type(error).__name__}: {error}'}")
-        return 2
-    print(f"{'FAIL' if faults else 'PASS'} {folder.name}{': ' + ' '.join(sorted({name for name, _ in faults})) if faults else ''}")
+        return 2, [], f"INCOMPLETE {folder.name}: {error if isinstance(error, Incomplete) else f'{type(error).__name__}: {error}'}"
+    names = sorted({name for name, _ in faults})
+    lines = [f"{'FAIL' if faults else 'PASS'} {folder.name}{': ' + ' '.join(names) if faults else ''}"]
     for line in [*(f"{name}: {why}" for name, why in faults), *notes, f"load of the computer: {files['meta']['load_before'][0]:.0f} "
                  f"before, {files['meta']['load_after'][0]:.0f} after"]:
-        print("  " + line)
-    return 1 if faults else 0
+        lines.append("  " + line)
+    return 1 if faults else 0, names, "\n".join(lines)
+
+
+def check(folder):
+    code, _, words = look(folder)
+    print(words)
+    return code
 
 
 def main():
