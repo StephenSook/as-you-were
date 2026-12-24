@@ -333,7 +333,9 @@ class State(unittest.TestCase):
     def test_a_checkout_of_somebody_else(self):
         for path in (self.checkout, *self.checkout.rglob("*")):
             shutil.chown(path, 65534, 65534)
-        refused = subprocess.run(["git", "-C", self.checkout, "rev-parse", "HEAD"], capture_output=True, text=True, env={**os.environ, "HOME": str(self.folder)})
+        # Without the settings of this computer: those of GitHub's runners let git into every folder.
+        refused = subprocess.run(["git", "-C", self.checkout, "rev-parse", "HEAD"], capture_output=True, text=True,
+                                 env={**os.environ, "HOME": str(self.folder), "GIT_CONFIG_NOSYSTEM": "1"})
         self.assertIn("dubious ownership", refused.stderr)
         self.assertEqual((self.said(self.checkout), self.said(self.checkout, "--commit")), (self.tree, self.commit))
 
