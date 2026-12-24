@@ -211,6 +211,18 @@ class Doctor(unittest.TestCase):
         self.assertEqual((run.returncode, run.stdout), (2, ""), run.stderr)
         self.assertIn("python3 here is Python 3.9.2", run.stderr)
 
+    def test_an_error_that_nobody_expected_is_no_result(self):
+        """Two of them: a person without a home, before the first line is said, and one that is planted here."""
+        planted = "import doctor; doctor.show = lambda report: 1 / 0"
+        for name, before, environment in (("RuntimeError", "import pathlib; pathlib.Path.home = lambda: (_ for _ in ()).throw(RuntimeError('no home'))", {}),
+                                          ("ZeroDivisionError", planted, {"AYW_STATE": str(self.folder / "state"), "AYW_CACHE": str(self.folder)})):
+            run = subprocess.run(["python3", "-I", "-c", f"import runpy, sys; sys.path.insert(0, {str(HERE)!r}); sys.argv = ['try', 'doctor']; {before}; "
+                                  f"runpy.run_path({str(HERE / 'try.py')!r}, run_name='__main__')"],
+                                 env={"PATH": os.environ["PATH"], **environment}, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+            self.assertIn(name, run.stderr)
+            self.assertEqual(run.returncode, 2, run.stderr)
+            self.assertIn("that says nothing about virtax", run.stderr)
+
     def test_no_memory_is_no_size(self):
         run = subprocess.run([TRY, "--mem", "0"], env=self.path_without("jq"), stdin=subprocess.DEVNULL, capture_output=True, text=True)
         self.assertEqual((run.returncode, (self.folder / "state").exists()), (2, False), run.stdout)

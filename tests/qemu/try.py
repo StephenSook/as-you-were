@@ -36,6 +36,18 @@ import termios
 import threading
 import time
 
+
+
+def unexpected(kind, error, trace):
+    """Python ends with 1 when nobody expected an error. Here that would mean that the control failed, and nothing was found."""
+    sys.__excepthook__(kind, error, trace)
+    print("./try broke off, and that says nothing about virtax.", file=sys.stderr)
+    sys.exit(2)
+
+
+if __name__ == "__main__":
+    sys.excepthook = unexpected
+
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
