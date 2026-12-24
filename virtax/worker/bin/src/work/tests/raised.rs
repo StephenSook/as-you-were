@@ -211,7 +211,13 @@ impl Host {
 
     pub(super) fn keeps(&self) -> crate::work::protection::Keeps {
         let (within, steady) = (Duration::from_millis(600), Duration::from_millis(200));
-        crate::work::protection::Keeps::new(self.directory.path().join("keep"), within, steady)
+        let every = Duration::from_millis(100);
+        crate::work::protection::Keeps::new(
+            self.directory.path().join("keep"),
+            within,
+            steady,
+            every,
+        )
     }
 
     /// Has every vmm say otherwise from now on how it keeps its machine.
