@@ -76,7 +76,8 @@ tried() { on 'grub-editenv - list | sed -n s/^raise_state=//p'; }
 # Whether the kernel has set so much aside: at times 256 MiB more, below 4 GiB for old devices. It does not say it while a
 # second Linux is being loaded.
 # shellcheck disable=SC2016 # it runs over there
-placed() { [[ $(($(on 'for _ in $(seq 60); do cat /sys/kernel/kexec_crash_size 2> /dev/null && break; sleep 1; done') >> 20)) =~ ^($1|$(($1 + 256)))$ ]] && echo yes; }
+place() { on 'for _ in $(seq 60); do cat /sys/kernel/kexec_crash_size 2> /dev/null && break; sleep 1; done'; }
+placed() { [[ $(($(place) >> 20)) =~ ^($1|$(($1 + 256)))$ ]] && echo yes; }
 # What a server is after a start, for the comparison of before and after us.
 whole() {
   # shellcheck disable=SC2016 # it runs over there
@@ -697,7 +698,7 @@ out=$(on "sudo bash tree/raise/install/preflight.sh $sizes")
 check 'and so does the list of needs' '1 failures: 1' "$(grep -c "^FAIL  its place .*$second MiB .* 256 MiB" <<< "$out") $(tail -1 <<< "$out")"
 restart
 check 'the next start closes /keep' '2 1 here 700' "$(closed)"
-check 'and has the whole place again' yes "$(on "[ \$(cat /sys/kernel/kexec_crash_size) -ge $((second << 20)) ]" && echo yes)"
+check 'and has the whole place again' yes "$([ "$(place)" -ge $((second << 20)) ] && echo yes)"
 
 echo '== a start that finds no place for the second Linux'
 # At each start Linux puts itself somewhere else, on a small server at times into the only piece that is large enough.
