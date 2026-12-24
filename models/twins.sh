@@ -46,6 +46,11 @@ twin Doors doors-back own-disk-as-is Whole 'the refused owner goes on with its d
 twin Doors doors-two no-record Whole 'the crash instant is read before its record says that it is complete'
 twin Doors doors-two fence-first NoReset 'the old owner is shut out before the rule that drops resets stands'
 twin Doors doors-three one-rule NoReset 'an owner that starts takes away the rule of a writer with a higher number too'
+twin Doors doors-three put-first NotRefused 'the pool is put to the chosen state BEFORE the vote: a writer stops there, and the next one finds a pool that holds more than its state'
+twin Doors doors-three put-first PoolAgreed 'the same: the pool holds a batch that no vote agreed'
+twin Doors doors-three image-first NotRefused 'a writer takes the crash instant although a newer state was agreed: its PutDisk meets a pool of another state'
+twin Doors doors-three put-once Whole 'a writer that takes a state agreed before it thinks that the pool was put then, and does not go on with PutDisk'
+twin Doors doors-three short-head PoolAgreed 'the head of the vote ends one batch before the state that PutDisk then puts'
 twin Doors doors-two no-carry Kept 'a new owner takes the state of the first memory it reads, not the highest'
 twin Doors doors-two no-look Kept 'the owner does not read the lanes after it wrote its save'
 

@@ -12,8 +12,8 @@
      Hush                         the node of the callers drops resets from now on
      Fence                        the receivers refuse every lower number
      Restore                      read the winning state and keep the choice
-     PutDisk                      put the disk to that state, through the receiver
      WriteAcc, LookAcc            acceptance: the state under the new number
+     PutDisk                      add to the pool what it lacks of that state
      Start                        the receiver compares the number once more
    The owner then runs the machine. Publish writes a save, an answer leaves
    (Release) only after its save was read back in two memories.
@@ -124,21 +124,37 @@ Init ==
   /\ restored = {} /\ bad = "" /\ fails = 0 /\ lates = 0
   /\ hush = {} /\ att = TRUE /\ rst = FALSE
 
-(* ---- the machine runs: an answer is made, and a row goes to the disk ---- *)
+(* ---- the machine runs: an answer is made, and a batch is written ----
+   The write is answered to the machine at once. Its batch lies in the kept
+   memory of the owner's server, as a part of the machine's state. *)
 Step(c) ==
-  /\ pc[c] = "run" /\ Len(st[c]) < MaxAns /\ ~dq[c].on
+  /\ pc[c] = "run" /\ Len(st[c]) < MaxAns
   /\ st' = [st EXCEPT ![c] = Append(@, ep[c])]
-  /\ dq' = [dq EXCEPT ![c] = [on |-> TRUE, s |-> Append(st[c], ep[c]), e |-> ep[c]]]
-  /\ UNCHANGED <<inn, my, pc, ep, rr, xs, kn, be, src, pb, sv, ph, hi, bs, direct, mems, recv, img,
+  /\ UNCHANGED <<inn, my, pc, ep, rr, xs, kn, be, src, pb, sv, ph, hi, bs, dq, direct, mems, recv, img,
                  times, passed, chain, effects, restored, bad, count>>
 
-(* The write may land long after its sender stopped. The receiver compares the
+(* ---- the pool ----
+   The pool of a disk is a log of numbered batches. In the model it is the
+   list `disk`: batch k is the k-th row of the machine's state. A batch goes to
+   its own place, so writing one that is there changes nothing, and a batch
+   of another state at the same place gives a pool that fits no state.
+   The owner pushes only what is agreed: the push of a strict machine stops at
+   the end of its newest agreed save. A keep machine pushes all it has. *)
+Pushed(c) == IF direct[c] THEN st[c] ELSE SubSeq(st[c], 1, kn[c])
+Over(new, old) == new \o SubSeq(old, Len(new) + 1, Len(old))
+Push(c) ==
+  /\ pc[c] = "run" /\ ~dq[c].on /\ ~Pre(Pushed(c), disk)
+  /\ dq' = [dq EXCEPT ![c] = [on |-> TRUE, s |-> Pushed(c), e |-> ep[c]]]
+  /\ UNCHANGED <<inn, my, pc, ep, st, rr, xs, kn, be, src, pb, sv, ph, hi, bs, direct, mems, recv, img,
+                 times, passed, chain, effects, restored, bad, count>>
+
+(* The push may land long after its sender stopped. The receiver compares the
    owner number with its floor right before the write lands. *)
 DiskLand(c) ==
   /\ dq[c].on
   /\ dq' = [dq EXCEPT ![c] = NoDq]
   /\ IF direct[c] \/ V = "no-floor" \/ dq[c].e >= floor
-     THEN /\ disk' = dq[c].s
+     THEN /\ disk' = Over(dq[c].s, disk)
           /\ effects' = Effect(dq[c].e)
           /\ UNCHANGED <<pc, own>>
      ELSE /\ UNCHANGED <<disk, effects>>
@@ -148,7 +164,7 @@ DiskLand(c) ==
 
 (* ---- Publish(epoch, save, digest): the owner writes a save, then looks ---- *)
 Publish(c) ==
-  /\ pc[c] = "run" /\ ~direct[c] /\ ~pb[c] /\ ~dq[c].on /\ Len(st[c]) > Len(sv[c].s)
+  /\ pc[c] = "run" /\ ~direct[c] /\ ~pb[c] /\ Len(st[c]) > Len(sv[c].s)
   /\ sv' = [sv EXCEPT ![c] = [s |-> st[c], r |-> rr[c]]]
   /\ pb' = [pb EXCEPT ![c] = TRUE] /\ ph' = [ph EXCEPT ![c] = Blank]
   /\ UNCHANGED <<inn, my, pc, ep, st, rr, xs, kn, be, src, hi, bs, dq, direct, mems, recv, img,
@@ -335,32 +351,19 @@ Restore(c, x) ==
   /\ x = "exact" => CanExact(c)
   /\ x = "own" => CanOwn(c)
   /\ bs' = [bs EXCEPT ![c] = Base(c, x)] /\ src' = [src EXCEPT ![c] = x]
-  /\ hi' = [hi EXCEPT ![c] = NoHead] /\ pc' = [pc EXCEPT ![c] = "chose"]
+  /\ hi' = [hi EXCEPT ![c] = NoHead]
+  /\ pc' = [pc EXCEPT ![c] = IF V = "read-first" THEN "read"
+                             ELSE IF V \in {"put-first", "no-accept"} THEN "putting" ELSE "acc"]
+  /\ IF V = "no-accept" THEN Agree(ep[c], Base(c, x).s) ELSE UNCHANGED <<chain, bad>>
   /\ UNCHANGED <<inn, my, ep, st, rr, xs, kn, be, pb, sv, ph, dq, direct, mems, recv, img,
-                 times, passed, chain, effects, restored, bad, count>>
+                 times, passed, effects, restored, count>>
 
-(* ---- put the disk to the chosen state, through the receiver ---- *)
-PutDisk(c) ==
-  /\ pc[c] = "chose"
-  /\ IF ~(V = "no-floor" \/ ep[c] >= floor)
-     THEN /\ pc' = [pc EXCEPT ![c] = Rest(c)] /\ Forget(c)
-          /\ UNCHANGED <<ph, dq, disk, effects, chain, bad>>
-     ELSE /\ disk' = IF src[c] = "own" /\ V = "own-disk-as-is" THEN disk ELSE bs[c].s
-          /\ effects' = Effect(ep[c])
-          (* what the stopped copy still had on its way to the disk carries
-             the old number: the receiver refuses it from now on *)
-          /\ dq' = IF src[c] = "own" THEN [dq EXCEPT ![c] = NoDq] ELSE dq
-          /\ ph' = [ph EXCEPT ![c] = Blank]
-          /\ UNCHANGED <<hi, bs, src>>
-          /\ IF V = "no-accept"
-             THEN pc' = [pc EXCEPT ![c] = "agreed"] /\ Agree(ep[c], bs[c].s)
-             ELSE /\ pc' = [pc EXCEPT ![c] = IF V = "read-first" THEN "read" ELSE "acc"]
-                  /\ UNCHANGED <<chain, bad>>
-  /\ UNCHANGED <<inn, my, ep, st, rr, xs, kn, be, pb, sv, direct, mems, floor, seen, img,
-                 times, passed, restored, count>>
-
-(* ---- the acceptance vote: the state under the new number, in two memories ---- *)
-AccHead(c) == [e |-> ep[c], s |-> bs[c].s, r |-> bs[c].r]
+(* ---- the acceptance vote: the state under the new number, in two memories ----
+   It comes BEFORE the pool is touched. So the pool never holds a batch that
+   is not agreed, and whoever claims later finds this state in a memory and
+   takes it (CanExact, CanOwn). *)
+AccHead(c) == [e |-> ep[c], r |-> bs[c].r,
+               s |-> IF V = "short-head" /\ Len(bs[c].s) > 0 THEN SubSeq(bs[c].s, 1, Len(bs[c].s) - 1) ELSE bs[c].s]
 WriteAcc(c, m) ==
   /\ pc[c] = "acc" /\ ph[c][m] = "-" /\ m \in valid
   /\ lane' = [lane EXCEPT ![m][c].h = AccHead(c)]
@@ -375,16 +378,49 @@ LookAcc(c, m) ==
           /\ UNCHANGED <<chain, bad>>
      ELSE IF OkCount(c) + 1 < Q
      THEN /\ ph' = [ph EXCEPT ![c][m] = "ok"] /\ UNCHANGED <<pc, hi, bs, src, chain, bad>>
-     ELSE /\ pc' = [pc EXCEPT ![c] = "agreed"] /\ ph' = [ph EXCEPT ![c] = Blank]
-          /\ Agree(ep[c], bs[c].s) /\ UNCHANGED <<hi, bs, src>>
+     ELSE /\ pc' = [pc EXCEPT ![c] = IF V = "put-first" THEN "ready" ELSE "putting"]
+          /\ ph' = [ph EXCEPT ![c] = Blank]
+          /\ Agree(ep[c], AccHead(c).s) /\ UNCHANGED <<hi, bs, src>>
   /\ UNCHANGED <<inn, my, ep, st, rr, xs, kn, be, pb, sv, dq, direct, mems, recv, img,
                  times, passed, effects, restored, count>>
 
-(* ---- the start. It is the first effect of the new owner: the receiver
-   compares the number once more when it opens the disk for it. A writer whose
-   second vote ended late, after a higher number came, does not start a copy. *)
+(* ---- put the pool to the chosen state, through the receiver ----
+   A pool only gets batches added, one in a step. A writer that stops in the
+   middle leaves a pool that is the start of the agreed state, and the next
+   one goes on from what is there. A pool that is not the start of the chosen
+   state (it holds more, or a batch of another state) is refused by name: this
+   writer does not start the machine, and it does not take an older state in
+   its place. *)
+PutDisk(c) ==
+  /\ pc[c] = "putting"
+  /\ LET want == bs[c].s
+         skip == \/ V = "own-disk-as-is" /\ src[c] = "own"
+                 \/ V = "put-once" /\ src[c] = "save" /\ bs[c].e > 1
+         next == IF V = "put-first" THEN "acc" ELSE "ready" IN
+     IF ~(V = "no-floor" \/ ep[c] >= floor)
+     THEN /\ pc' = [pc EXCEPT ![c] = Rest(c)] /\ Forget(c)
+          /\ UNCHANGED <<dq, disk, effects>>
+     ELSE IF skip \/ disk = want
+     THEN /\ pc' = [pc EXCEPT ![c] = next]
+          /\ UNCHANGED <<hi, bs, src, dq, disk, effects>>
+     ELSE IF ~Pre(disk, want)
+     THEN /\ pc' = [pc EXCEPT ![c] = "refused"] /\ Forget(c)
+          /\ UNCHANGED <<dq, disk, effects>>
+     ELSE /\ disk' = Append(disk, want[Len(disk) + 1])
+          /\ effects' = Effect(ep[c])
+          (* what the stopped copy still had on its way to the pool carries
+             the old number: the receiver refuses it from now on *)
+          /\ dq' = IF src[c] = "own" THEN [dq EXCEPT ![c] = NoDq] ELSE dq
+          /\ pc' = [pc EXCEPT ![c] = IF Len(disk) + 1 = Len(want) THEN next ELSE @]
+          /\ UNCHANGED <<hi, bs, src>>
+  /\ UNCHANGED <<inn, my, ep, st, rr, xs, kn, be, pb, sv, ph, direct, mems, floor, seen, img,
+                 times, passed, chain, bad, restored, count>>
+
+(* ---- the start. The receiver compares the number once more when it opens
+   the disk for the new owner. A writer whose vote ended late, after a higher
+   number came, does not start a copy. *)
 Start(c) ==
-  /\ pc[c] = "agreed"
+  /\ pc[c] = "ready"
   /\ IF V \in {"no-recheck", "no-floor"} \/ ep[c] >= floor
      THEN Open(c)
      ELSE /\ pc' = [pc EXCEPT ![c] = Rest(c)] /\ Forget(c)
@@ -455,7 +491,7 @@ Land ==
                  times, passed, chain, effects, restored, bad, count>>
 
 Next ==
-  \/ \E c \in W : Step(c) \/ DiskLand(c) \/ Publish(c) \/ Release(c) \/ Note(c)
+  \/ \E c \in W : Step(c) \/ Push(c) \/ DiskLand(c) \/ Publish(c) \/ Release(c) \/ Note(c)
   \/ \E c \in W, m \in Mem : WritePub(c, m) \/ LookPub(c, m) \/ Reconnect(c, m)
   \/ \E c \in W, e \in 2..MaxEpoch : Claim(c, e)
   \/ \E c \in W, m \in Mem : WritePrep(c, m) \/ LookPrep(c, m) \/ WriteAcc(c, m) \/ LookAcc(c, m)
@@ -478,6 +514,10 @@ AtMostTwice == \A k \in Raw : times[k] <= 2
 NoLateEffect == \A e \in effects : e.epoch = e.acceptedEpoch
 Whole == \A s \in restored : s.ram = s.cpu /\ s.cpu = s.disk
 Kept == bad = ""
+(* the pool holds nothing that is not agreed *)
+PoolAgreed == Pre(disk, chain.s)
+(* no writer that won its votes is refused at the pool *)
+NotRefused == \A c \in W : pc[c] # "refused"
 (* no caller ever gets a reset because the machine changed its owner *)
 NoReset == ~rst
 
@@ -508,6 +548,9 @@ NeverAfterTwoLost ==
   [][Cardinality(valid) < 2 => (chain' = chain /\ \A c \in W : kn'[c] <= kn[c] /\ (pc'[c] = "run" => pc[c] = "run"))]_vars
 (* the way out of that state: the refused owner runs the machine again *)
 NeverBackAgain == ~(pc["old"] = "run" /\ src["old"] = "own" /\ pc["nb"] = "fenced")
+(* a writer stopped between its vote and the end of PutDisk, and a later one
+   took the same state, went on with the pool and runs the machine *)
+NeverWentOn == ~(\E x, y \in W : pc[x] = "putting" /\ pc[y] = "run" /\ ep[y] > ep[x] /\ Len(disk) > 0)
 (* a packet from outside meets silence: no one is attached, a rule stands *)
 NeverSilent == att \/ hush = {}
 NeverLocal == pc["l2"] # "run"
