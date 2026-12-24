@@ -3,23 +3,24 @@
 # with our build in force, and in two parts, because the server crashes between them. It orders no crash: that is for whoever
 # has the server. Only the machine that the first part makes is touched. Needs vx and jq, and a disk with python in it.
 #
-#   across.sh start <disk> <folder> [<turns>]   makes a machine with two processors, a network and a disk of its own, in
-#                                               which traps.py makes so many turns (3000, about two minutes). It ends when
-#                                               the machine is protected. The crash has to come within a quarter of the
-#                                               turns, and the folder has to be on a disk that keeps it.
-#   across.sh end <folder>                      after the comeback: waits for the last turn, fetches what the machine wrote
-#                                               on its own disk, and says what became of it (traps.py across). Exit code: 0 no
-#                                               trap missed, 1 some, 2 no answer. Without a line that begins with RIGHT or
-#                                               WRONG there is no answer either. With an answer it takes the machine away,
-#                                               without one it leaves it with its disk and network, to look why
-#   across.sh away <folder>                     takes away what `start` made
+#   traps-crash.sh start <disk> <folder> [<turns>]
+#       makes a machine with two processors, a network and a disk of its own, in which traps.py makes so many turns (3000,
+#       about two minutes). It ends when the machine is protected. The crash has to come within a quarter of the turns, and
+#       the folder has to be on a disk that keeps it.
+#   traps-crash.sh end <folder>
+#       after the comeback: waits for the last turn, fetches what the machine wrote on its own disk, and says what became of
+#       it (traps.py across). Exit code: 0 no trap missed, 1 some, 2 no answer. Without a line that begins with RIGHT or
+#       WRONG there is no answer either. With an answer it takes the machine away, without one it leaves it with its disk
+#       and network, to look why.
+#   traps-crash.sh away <folder>
+#       takes away what `start` made
 #
 # The control: with PLANTED=<turn> one write of the machine is left out in this turn, which has to come after the crash. Then
 # the answer has to be 1, and to name this turn. WAIT is how many seconds `end` waits for the last turn (600).
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/across.sh" >&2; exit 2; }
+usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/traps-crash.sh" >&2; exit 2; }
 kept=/sys/module/virtax_host/parameters/crash_kept
 wakes=${WAKES:-/keep/raise/wakes.jsonl}
 
@@ -66,7 +67,7 @@ away() {
 }
 
 left() { # left <folder>: there was no answer, and what is there may say why
-  echo "The machine is left as it is, with its disk and its network. This takes them away: across.sh away $1"
+  echo "The machine is left as it is, with its disk and its network. This takes them away: traps-crash.sh away $1"
   exit 2
 }
 

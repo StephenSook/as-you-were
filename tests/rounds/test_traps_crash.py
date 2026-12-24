@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""What across.sh does with a machine once it has an answer, and without one."""
+"""What traps-crash.sh does with a machine once it has an answer, and without one."""
 import json
 import os
 from pathlib import Path
@@ -9,7 +9,7 @@ import pytest
 
 from test_traps import raw
 
-SCRIPT = Path(__file__).parent / "across.sh"
+SCRIPT = Path(__file__).parent / "traps-crash.sh"
 AWAY = ["machine stop mch_1 --wait", "machine remove mch_1", "disk remove dsk_1", "network remove net_1"]
 VX = """#!/bin/bash
 echo "$*" >> "$AT/calls"
@@ -46,7 +46,7 @@ def test_with_an_answer_the_machine_is_taken_away(tmp_path, lost, code, says):
 def test_a_machine_that_never_ends_is_left_with_all_that_it_has(tmp_path):
     done, calls, folder = played(tmp_path, ended=False)
     assert (done.returncode, calls) == (2, []), done.stdout + done.stderr
-    assert "INCOMPLETE" in done.stdout and f"across.sh away {folder}" in done.stdout
+    assert "INCOMPLETE" in done.stdout and f"traps-crash.sh away {folder}" in done.stdout
     # What it has written until then is here already.
     assert (folder / "traps.new").read_text().startswith("begin ")
 
@@ -54,16 +54,16 @@ def test_a_machine_that_never_ends_is_left_with_all_that_it_has(tmp_path):
 def test_a_crash_that_nothing_survived_leaves_the_machine_too(tmp_path):
     done, calls, folder = played(tmp_path, went_on=False)
     assert (done.returncode, calls) == (2, []), done.stdout + done.stderr
-    assert "INCOMPLETE" in done.stdout and f"across.sh away {folder}" in done.stdout
+    assert "INCOMPLETE" in done.stdout and f"traps-crash.sh away {folder}" in done.stdout
 
 
 def test_a_judge_that_breaks_is_no_answer(tmp_path):
     # Python ends with 1 then, as the judge does after a missed trap.
     here = tmp_path / "here"
     here.mkdir()
-    (here / "across.sh").write_text(SCRIPT.read_text())
+    (here / "traps-crash.sh").write_text(SCRIPT.read_text())
     (here / "traps.py").write_text("raise RuntimeError\n")
-    done, calls, _ = played(tmp_path, script=here / "across.sh")
+    done, calls, _ = played(tmp_path, script=here / "traps-crash.sh")
     assert (done.returncode, calls) == (2, []), done.stdout + done.stderr
 
 

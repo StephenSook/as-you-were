@@ -674,7 +674,7 @@ each turn whether every write trapped.
 |---|---|---|
 | `traps.sh` | Counts on one server, without a crash. `traps.py sum` holds the runs of two builds against each other. | Whether a machine on our build misses more than one on plain virtax. |
 | `below.sh` | Two servers with plain virtax at the same time. The threads of their processors run where Linux likes, each on a processor of its own, or are moved on purpose. | Whether traps are lost below a test server. A real server has no KVM below it. |
-| `across.sh` | One machine on any server with our build, also a real one. Somebody else orders the crash, and it has to fall into the turn in which the machine stood still the longest. | Whether the machine misses a trap from the crash on. It is one crash, and with `PLANTED` it has to say so. |
+| `traps-crash.sh` | One machine on any server with our build, also a real one. Somebody else orders the crash, and it has to fall into the turn in which the machine stood still the longest. | Whether the machine misses a trap from the crash on. It is one crash, and with `PLANTED` it has to say so. |
 
 ## Tests
 
