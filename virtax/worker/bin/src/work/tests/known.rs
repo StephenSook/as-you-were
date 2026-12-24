@@ -616,28 +616,3 @@ async fn a_worker_that_starts_waits_for_one_vmm_that_says_nothing_at_most() {
     working.end().await;
     host.end();
 }
-
-/// The worker before was set up to keep its machines and this one is not: a
-/// spare vmm of it would keep the machine it is given all the same, and is
-/// ended. Any other is used as ever.
-#[tokio::test]
-async fn a_spare_vmm_that_would_keep_its_machine_is_ended_when_keeping_is_off() {
-    for to_keep in [true, false] {
-        let host = Host::new(&format!("spare-{to_keep}")).await;
-        let spare = host.directory.path().join("vmm").join("vmm-spare.sock");
-        host.processes.spawn(&spare).unwrap();
-        soon("it listens", || crate::vmm::listened(&spare)).await;
-        let of_a_keeper = &host.processes.starts.to_keep;
-        of_a_keeper.store(to_keep, std::sync::atomic::Ordering::SeqCst);
-        let working = host.work_with(None, &host.local);
-        working.passes(3, &host).await;
-        let spares = lock(&working.shared.spares).clone();
-        let (left, vmms) = match to_keep {
-            true => (Vec::new(), 1),
-            false => (vec![spare], 2),
-        };
-        assert_eq!((spares, host.processes.count()), (left, vmms), "{to_keep}");
-        working.end().await;
-        host.end();
-    }
-}

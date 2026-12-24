@@ -121,12 +121,6 @@ pub trait Processes: Send + Sync + 'static {
         within: Duration,
     ) -> impl Future<Output = anyhow::Result<()>> + Send;
 
-    /// Whether the vmm at `socket` was started to keep its machine where a
-    /// second Linux finds it: the worker before this one was set up for that.
-    fn is_to_keep(&self, socket: &Path) -> bool {
-        is_to_keep(socket)
-    }
-
     fn make_tap(&self, tap: &str) -> anyhow::Result<()>;
 
     fn remove_tap(&self, tap: &str);
@@ -220,21 +214,6 @@ fn reach(socket: &Path) -> nix::Result<OwnedFd> {
     let stream = socket::socket(AddressFamily::Unix, SockType::Stream, flags, None)?;
     socket::connect(stream.as_raw_fd(), &UnixAddr::new(socket)?)?;
     Ok(stream)
-}
-
-fn is_to_keep(socket: &Path) -> bool {
-    let Ok(Some(process)) = Process::on(socket) else {
-        return false;
-    };
-    let names_a_folder = |one: &[u8]| {
-        let name = crate::work::protection::FOLDER.as_bytes();
-        one.strip_prefix(name)
-            .is_some_and(|rest| rest.starts_with(b"="))
-    };
-    let environment = std::fs::read(format!("/proc/{}/environ", process.number()));
-    // The number is the process's for as long as it is there.
-    environment.is_ok_and(|all| all.split(|byte| *byte == 0).any(names_a_folder))
-        && !process.is_gone()
 }
 
 /// A process, by a descriptor and not by its number, which another one has
@@ -432,17 +411,14 @@ mod tests {
 
     impl Vmm {
         fn on(socket: &Path, stubborn: bool) -> Self {
-            Self::with(socket, &[STUBBORN][..usize::from(stubborn)])
-        }
-
-        fn with(socket: &Path, set: &[&str]) -> Self {
             let mut program = std::process::Command::new(std::env::current_exe().unwrap());
             program
                 .args(["--exact", "vmm::tests::as_a_vmm"])
-                .env_remove(crate::work::protection::FOLDER)
                 .env(LISTENS, socket)
-                .envs(set.iter().map(|name| (name, "1")))
                 .stdout(Stdio::null());
+            if stubborn {
+                program.env(STUBBORN, "1");
+            }
             let vmm = Self(program.spawn().unwrap());
             let started = Instant::now();
             while !listened(socket) {
@@ -536,21 +512,5 @@ mod tests {
         assert_ne!(one, tap_name("vx", "m2", "eth0"));
         assert_eq!(one.len(), 10);
         assert_eq!(tap_name("virtax-x", "m1", "eth0").len(), 15);
-    }
-
-    /// By what a vmm was started with, whoever asks.
-    #[test]
-    fn a_vmm_started_to_keep_its_machine_is_told_from_others() {
-        let directory = tempfile::tempdir().unwrap();
-        let folder = crate::work::protection::FOLDER;
-        for (number, (set, keeps)) in [(vec![folder], true), (vec!["ANOTHER"], false)]
-            .into_iter()
-            .enumerate()
-        {
-            let socket = directory.path().join(format!("{number}.sock"));
-            assert!(!is_to_keep(&socket), "nothing is there");
-            let _vmm = Vmm::with(&socket, &set);
-            assert_eq!(is_to_keep(&socket), keeps, "{set:?}");
-        }
     }
 }

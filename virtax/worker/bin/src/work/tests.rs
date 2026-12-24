@@ -1178,8 +1178,6 @@ struct StartsOf {
     holding_fails: std::sync::atomic::AtomicUsize,
     /// The machines whose vmm does not say that it holds them.
     unsaid: Mutex<BTreeSet<String>>,
-    /// The vmms were started to keep their machine.
-    to_keep: std::sync::atomic::AtomicBool,
     /// A file, and what stood in it each time a vmm was told to end.
     looked_at: Mutex<Option<PathBuf>>,
     stood_in_it: Mutex<Vec<String>>,
@@ -2095,12 +2093,6 @@ impl FakeProcesses {
 }
 
 impl Processes for FakeProcesses {
-    fn is_to_keep(&self, _: &Path) -> bool {
-        self.starts
-            .to_keep
-            .load(std::sync::atomic::Ordering::SeqCst)
-    }
-
     fn assets(&self) -> PathBuf {
         self.assets
             .cache
