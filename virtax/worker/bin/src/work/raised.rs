@@ -883,6 +883,15 @@ fn same_memory(
     Ok(())
 }
 
+/// What is told of a machine at whose socket the vmm of the machine `other`
+/// answers. A vmm is ended by its socket: that one would be.
+pub(super) fn another_ones(socket: &Path, other: &MachineId) -> String {
+    format!(
+        "what became of it is not known: the vmm that listens on {} has the machine {other} now. Neither is ended, and it is not started a second time",
+        socket.display()
+    )
+}
+
 /// What is told of a machine whose vmm may be the one that `process` is.
 fn not_reached(at: &Path, process: Option<u32>) -> String {
     let process = process.map_or_else(
