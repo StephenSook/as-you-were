@@ -277,20 +277,21 @@ life() {
     -append "console=ttyS0 quiet panic=1 nousershstk disk_round_guest memmap=256M!1G ROUND_LIFE=$2" \
     -drive "file=$1/data.raw,format=raw,if=virtio,cache=writeback" -pidfile "$1/pid"
 }
-# As life, and SECONDS after its first write it is gone as if its plug was pulled: what its Linux
-# had not given to the drive yet is lost, and what was in its memory.
+# As life, and SECONDS after its first write its QEMU is killed, a power cut by the hypervisor:
+# what its Linux had not given to the drive yet is lost, and what was in its memory.
 cut_life() {
   life "$1" "$2" &
-  local ended=$! began=''
+  local ended=$! began='' pid='' cut=''
   for _ in {1..600}; do
     if grep -aq '^PACED' "$1/1"; then began=yes; break; fi
     sleep 0.1
   done
   if [[ -n $began ]]; then sleep "$3"; fi
-  kill -KILL "$(cat "$1/pid")"
+  pid=$(cat "$1/pid") || true # ignored: a server that ended by itself has none, and was not cut
+  if [[ -n $pid ]] && kill -KILL "$pid"; then cut=yes; fi
   wait "$ended" || true # ignored: it was killed a line above
   # What it said last can be half a line.
-  if [[ -n $began ]]; then printf '\nCUT after %s s\n' "$3" >> "$1/1"; fi
+  if [[ -n $began && -n $cut ]]; then printf '\nCUT after %s s\n' "$3" >> "$1/1"; fi
   empty_memory "$1/memory"
 }
 empty_memory() {

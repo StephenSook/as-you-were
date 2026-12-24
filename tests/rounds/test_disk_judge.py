@@ -110,6 +110,13 @@ def test_a_cut_is_judged_by_what_was_confirmed_before_it():
     cut = '\nCUT after 5 s\n'
     assert verdict(first + cut, second.format(180), plan=plan) == 'nothing lost'
     assert verdict(first + cut, second.format(90), plan=plan).startswith('NOT SHOWN: life 2, check:0:180:1')
+    # What the shell says of the QEMU it killed can stand on the last line. The dot is that number's end.
+    killed = '\nCONFIRMED 180.tests/rounds/disk.sh: line 264: 17 Killed timeout 300 qemu-system-x86_64'
+    joined = first.replace('\nCONFIRMED 180.\nCONFIRMED 27', killed) + cut
+    assert verdict(joined, second.format(180), plan=plan) == 'nothing lost'
+    # And the last of them can be the one that is gone.
+    for life in first + cut, joined:
+        assert verdict(life, second.format(180).replace('lost=0', 'lost=1'), plan=plan) == 'LOST'
     assert verdict(first, second.format(180), plan=plan).startswith('NOT SHOWN: life 1, pace')
     assert verdict('DID server\nDID worker\nDID attach\nPACED' + cut, second.format(0), plan=plan) == \
         'NOT SHOWN: life 1 confirmed nothing'
