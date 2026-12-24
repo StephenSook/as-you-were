@@ -61,7 +61,7 @@ state=${AYW_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/as-you-were}
 net=${AYW_NET:-88} range=${AYW_RANGE:-192.168}
 qemu=${QEMU:-qemu-system-x86_64}
 
-say() { printf 'server %s: %s\n' "${n:-}" "$*" >&2 || true; }
+say() { printf 'server %s: %s\n' "${n:-}" "$*" >&2 || true; } # ignored: whoever reads this may be gone, and the work goes on
 # shellcheck source=/dev/null
 . "$here/common.sh"
 state=$(whole "$state")
@@ -365,7 +365,7 @@ stop() { # stop [--hard]
   if running; then
     if [ "${1:-}" = --hard ] || ! qmp system_powerdown || ! stopped 40; then
       # Its door for that is gone when somebody deleted the folder below it.
-      { [ -S "$dir/qmp" ] && qmp quit; } || { running && kill "$alive"; } || true
+      { [ -S "$dir/qmp" ] && qmp quit; } || { running && kill "$alive"; } || true # ignored: the next line looks whether it stopped
       stopped 10 || die 'it does not stop'
     fi
   fi
@@ -431,7 +431,7 @@ for turn in "60 $guest" "240 $guest"; do
     disk=$(vx disk from-image "$place" --name python --json | jq -r .id)
     if timeout "$seconds" vx disk wait "$disk" > /dev/null; then break 2; fi
     echo "the image for the machine did not come from ${place%%/*} in $((SECONDS - began)) s" >&2
-    vx disk remove "$disk" > /dev/null || true
+    vx disk remove "$disk" > /dev/null || true # ignored: the next place is tried all the same
     disk=''
   done
 done
@@ -451,7 +451,7 @@ guest="docker.io/library/$guest public.ecr.aws/docker/library/$guest mirror.gcr.
 
 web='' unfinished='' limit=''
 tidy() { # at every end: no web server is left, and no server that is not finished
-  [ -z "$web" ] || kill "$web" 2> /dev/null || true
+  [ -z "$web" ] || kill "$web" 2> /dev/null || true # ignored: it may have ended by itself
   [ -z "$unfinished" ] || stop --hard
 }
 trap tidy EXIT
@@ -478,7 +478,7 @@ lay_in() { # lay_in <folder from image.sh, or none> <packages> <disk to make>
   start "$dir/new.qcow2"
   ready bare
   run_inside new "$1" "$2"
-  login 5 'systemctl poweroff' 2> /dev/null || true
+  login 5 'systemctl poweroff' 2> /dev/null || true # ignored: the connection ends with the server, and the next line looks whether it stopped
   stopped 60 || die 'it does not shut down after the installation'
   # On the disk before it gets its name, or a power cut leaves a finished name without what belongs to it.
   sync "$dir/new.qcow2"
