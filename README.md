@@ -8,13 +8,14 @@ When a virtax server crashes, the machines on it should carry on where they were
 
 <!-- made by tests/rounds/arms.py readme -->
 
-| When the server's Linux crashes           | with virtax v0.1.19 alone | with As You Were        |
-|-------------------------------------------|---------------------------|-------------------------|
-| The open connection is                    | reset                     | not in this release yet |
-| The machine                               | starts anew               | not in this release yet |
-| A value that was only in its memory is    | gone                      | not in this release yet |
-| Seconds until it answers a new connection | 12.7 to 13.5              | not in this release yet |
-| Rounds counted                            | 3                         | not in this release yet |
+| When the server's Linux crashes                    | with virtax v0.1.19 alone | with As You Were        |
+|----------------------------------------------------|---------------------------|-------------------------|
+| The open connection is                             | reset                     | not in this release yet |
+| The machine                                        | starts anew               | not in this release yet |
+| A value that was only in its memory is             | gone                      | not in this release yet |
+| Longest silence on the open connection, in seconds | for good                  | not in this release yet |
+| Seconds until it answers a new connection          | 12.7 to 13.5              | not in this release yet |
+| Rounds counted                                     | 3                         | not in this release yet |
 
 With virtax v0.1.18, which came before and is not counted above: connection reset, silent, machine starts anew, value gone; seconds until it answers a new connection: 19.6 to 185.3; rounds counted: 16.
 

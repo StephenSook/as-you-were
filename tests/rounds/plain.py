@@ -5,8 +5,9 @@ plain.py ask <host> <port> <seconds> <file> <value> [--again]
     one TCP connection, one question every 50 ms, every line kept with this computer's own clock. With --again it does not
     hand the value over, and tries until a connection is answered. SIGTERM ends it before its time, and it says how it stood
     then. Exit code 1 if there was no answer at all.
-plain.py wait <file> <value> <seconds> [<answers>]
-    until so many right answers are in that file (1). Exit code 1 if they do not come.
+plain.py wait <file> <value> <seconds> [<answers> [<ns>]]
+    until so many right answers are in that file (1), all later than that time of this computer's clock. Exit code 1 if they do
+    not come.
 plain.py check <folder>...
     says what the raw files of each round show, and counts them. It reads nothing else and believes no summary.
 """
@@ -91,14 +92,14 @@ def ask(host, port, seconds, path, value, again):
                 time.sleep(0.2)
 
 
-def wait(path, value, seconds, answers=1):
+def wait(path, value, seconds, answers=1, since=0):
     end = time.monotonic() + seconds
     while time.monotonic() < end:
         said = []
         if pathlib.Path(path).exists():
             with open(path) as file:
                 said = [json.loads(line) for line in file if line.endswith("\n")]
-        if sum("answer" in x and right(x["answer"], value) for x in said) >= answers:
+        if sum("answer" in x and x["ns"] > since and right(x["answer"], value) for x in said) >= answers:
             return True
         time.sleep(0.1)
     return False
@@ -165,6 +166,19 @@ def judge(folder, seen):
     if faults:
         return 3, "invalid", (f"INVALID {folder.name}: the server died of shadow stack faults, {len(faults)} lines in faults.txt: "
                               f"{faults[0][:120]}"), None
+    ours = meta.get("ours")
+    if ours and not all(re.fullmatch(x, str(ours[name])) for name, x in (("commit", "[0-9a-f]{40}"), ("manifest_sha256", "[0-9a-f]{64}"))):
+        return incomplete("meta.json does not say what our build was made from")
+    if ours and "unanswered" in meta:
+        # The crash is there, and nothing came after it. That is no round that broke off, it is the worst that can come out.
+        old, new = lines(folder / "caller.jsonl"), lines(folder / "after.jsonl")
+        before, late = (sum("answer" in x and (x["ns"] > meta["crash_ns"]) == after for x in old) for after in (False, True))
+        waited = (new[-1]["ns"] - meta["crash_ns"]) / 1e9
+        if before >= 20 and waited >= meta["unanswered"] and not any("answer" in x for x in new) and "sysrq triggered crash" in (folder / "console-1.txt").read_text():
+            shown = {"ours": ours, "planted": 1, "connection": "silent", "boot": "none", "value": "gone", "seconds": None, "virtax": None}
+            return 1, "did not carry on", (f"LOST As You Were: no new connection was answered for {waited:.0f} s after the crash\n"
+                                           f"  {folder.name}: {before} answers before and {late} after the crash was asked for; our build of "
+                                           f"commit {ours['commit'][:12]}"), shown
     if "broke_off" in meta:
         why = meta["broke_off"]
         return incomplete("the round broke off" + (f": {why}" if isinstance(why, str) else ""))
@@ -176,9 +190,12 @@ def judge(folder, seen):
 
     start, old, new = (lines(folder / name) for name in FILES[:3])
     missing, crash, planted = [], meta["crash_ns"], meta["planted"]
-    release = re.fullmatch(r"vx (\d+\.\d+\.\d+), built from [0-9a-f]{40}\.", str(meta["virtax"]))
+    # What does not fit is a gap in the record. With our build that goes only for the time before the crash: whatever is wrong
+    # after it is what must not happen, so it is a loss and is counted as one.
+    broken = [] if ours else missing
+    release = re.fullmatch(rf"vx (\d+\.\d+\.\d+){re.escape('+ayw.' + ours['commit'][:12]) if ours else ''}, built from [0-9a-f]{{40}}\.", str(meta["virtax"]))
     if not release:
-        return incomplete(f"it was not virtax as its makers publish it: {meta['virtax']}")
+        return incomplete(f"it was not {'our build' if ours else 'virtax as its makers publish it'}: {meta['virtax']}")
     if not re.fullmatch("[0-9a-f]{32}", str(kept)):
         return incomplete("meta.json names no value that the machine was given")
     for name, said, value in (("start.jsonl", start, None), ("caller.jsonl", old, kept), ("after.jsonl", new, None)):
@@ -198,17 +215,21 @@ def judge(folder, seen):
     if opened["proof"] is not None or not 1 <= opened["count"] <= sum("asked" in x for x in start):
         return incomplete("start.jsonl does not show a new machine without a value")
     born = opened["boot"]
-    if not all(re.fullmatch(BOOT, str(x)) for x in (born, meta["server_boot_before"], meta["server_boot_after"])):
+    linuxes = [meta[name] for name in ("server_boot_before", "server_boot_after", *(["second_boot"] if ours else []))]
+    if not all(re.fullmatch(BOOT, str(x)) for x in (born, *linuxes)):
         return incomplete("a boot id is none")
-    if not all(right(answer, kept) for answer in before + late):
-        missing.append("a wrong answer on the open connection")
-    if any(answer["boot"] != born for answer in before + late):
-        missing.append("not one machine on the open connection")
+    for answers, wrong in ((before, missing), (late, broken)):
+        if not all(right(answer, kept) for answer in answers):
+            wrong.append("a wrong answer on the open connection")
+        if any(answer["boot"] != born for answer in answers):
+            wrong.append("not one machine on the open connection")
     counts = [opened["count"]] + [answer["count"] for answer in before + late]
     steps = [b - a for a, b in zip(counts, counts[1:])]
     # The new caller of a calm round asks the same machine in between.
-    if min(steps) < 1 or sum(steps) - len(steps) > asked or set(steps[:len(before)]) != {1}:
+    if set(steps[:len(before)]) != {1}:
         missing.append("the machine did not count each question once")
+    elif min(steps) < 1 or sum(steps) - len(steps) > asked:
+        broken.append("the machine did not count each question once")
     # Up to the crash the connection was as before: silent for no longer than between two answers of the time before.
     when = [x["ns"] for x in old if "answer" in x and x["ns"] < crash]
     if crash - when[-1] > max(5e8, *(b - a for a, b in zip(when, when[1:]))):
@@ -224,16 +245,24 @@ def judge(folder, seen):
     elif end in (f"TimeoutError: {SILENT}", "TimeoutError: timed out") and "asked" in old[-2] and not alive and waited >= SILENCE / 1e9:
         connection = "silent"
     else:
-        connection = ""
-        missing.append(f"the connection ended with {end}, which is no reset, and " + (
+        connection = "broken off"
+        broken.append(f"the connection ended with {end}, which is no reset, and " + (
             "it had still answered after the crash" if alive else
             f"it was without an answer to an open question for {waited if 'asked' in old[-2] else 0:.0f} s after a new one was answered, not {SILENCE / 1e9:.0f}"))
+    if ours and connection == "kept":
+        # Not by the time alone: the server was asked which Linux it runs, and then the old connection went on being answered.
+        through = sum(x["ns"] > meta["second_boot_seen_ns"] for x in old if "answer" in x)
+        if through < 20 or meta["second_boot"] == meta["server_boot_before"]:
+            missing.append(f"only {through} answers on the old connection after another Linux was seen on the server")
     console = (folder / "console-1.txt").read_text(errors="replace")
-    panics, ours = (console.count(f"Kernel panic - not syncing{x}") for x in ("", ": sysrq triggered crash"))
-    if planted not in (0, 1) or not panics == ours == planted:
-        missing.append(f"{panics} panics on the console, {ours} of them by sysrq, {planted} planted")
+    panics, by_sysrq = (console.count(f"Kernel panic - not syncing{x}") for x in ("", ": sysrq triggered crash"))
+    if planted not in (0, 1) or not panics == by_sysrq == planted:
+        wrong = broken if by_sysrq == planted else missing  # one that was not planted came after the one that was
+        wrong.append(f"{panics} panics on the console, {by_sysrq} of them by sysrq, {planted} planted")
+    if ours and meta["second_boot"] != meta["server_boot_after"]:
+        broken.append("the server started once more after that")
 
-    value, last = "", new[-2]
+    value, last = "wrong", new[-2]
     if last["ns"] < crash + SETTLED:
         missing.append("the new connection was answered before the server was down")
     answer = last["answer"]
@@ -246,7 +275,7 @@ def judge(folder, seen):
     elif answer["proof"] is None and 1 <= answer["count"] <= asked and boot == "different":
         value = "gone"
     else:
-        missing.append(f"what the machine says afterwards does not fit together: proof {str(answer['proof'])[:12]}, count "
+        broken.append(f"what the machine says afterwards does not fit together: proof {str(answer['proof'])[:12]}, count "
                        f"{answer['count']} after {asked} questions, boot id {boot}")
     if missing:
         return incomplete("; ".join(missing))
@@ -254,7 +283,7 @@ def judge(folder, seen):
     server = "same" if meta["server_boot_before"] == meta["server_boot_after"] else "different"
     moment = "the crash was asked for" if planted else "the moment at which nothing was planted"
     seconds = (last["ns"] - crash) / 1e9
-    shown = {"planted": planted, "connection": connection, "boot": boot, "value": value, "seconds": seconds, "virtax": release[1]}
+    shown = {"ours": ours, "planted": planted, "connection": connection, "boot": boot, "value": value, "seconds": seconds, "virtax": release[1]}
     silence = ""
     if connection == "silent":
         shown["silent_seconds"] = waited
@@ -265,6 +294,20 @@ def judge(folder, seen):
             f"  {folder.name}: {len(before)} answers before and {len(late)} after {moment}; server's boot id {server}; "
             f"a new connection answered {seconds:.1f} s after it; the machine counts from "
             f"{answer['count']} (it was at {(before + late)[-1]['count']}){silence}")
+    if ours:
+        # Linux does not die at once: for a moment it still answers. What it said then has to count like all the rest.
+        pause, dying = 0, len(late)
+        times = [x["ns"] for x in old if "answer" in x and x["ns"] >= crash]
+        for place, (a, b) in enumerate(zip([crash, *times], times)):
+            if b - a > pause:
+                pause, dying = b - a, place
+        shown["pause"] = pause / 1e9
+        carried = (connection, boot, value, server) == ("kept", "same", "kept", "different") and planted == 1 and not broken
+        said = (f"{'CARRIED ON' if carried else 'LOST'} As You Were on virtax v{release[1]}: connection {connection}, boot id {boot}, value {value}\n"
+                f"  {folder.name}: {len(before)} answers before and {len(late)} after {moment}, {dying} of these before the longest wait, so from the dying Linux; "
+                f"that wait was {pause / 1e9:.1f} s; {'; '.join(broken) or 'the machine counted each question once'}; server's boot id {server}; "
+                f"a new connection answered {seconds:.1f} s after it; our build of commit {ours['commit'][:12]}{silence}")
+        return (0, "carried on", said, shown) if carried else (1, "did not carry on", said, shown)
     if planted:
         lost = connection in ("reset", "silent") and (boot, value, server) == ("different", "gone", "different")
         return (0, "lost everything", said, shown) if lost else (1, "did not", said, shown)
@@ -273,7 +316,8 @@ def judge(folder, seen):
 
 
 def check(folders):
-    shows, nothing = ("lost everything", "did not", "calm and kept everything", "calm and did not"), ("incomplete", "invalid")
+    words = {"alone": ("lost everything", "did not", "calm and kept everything", "calm and did not"), "ours": ("carried on", "did not carry on")}
+    nothing = ("incomplete", "invalid")
     counted, seen, worst = {None: dict.fromkeys(nothing, 0)}, {}, 0
     for folder in folders:
         folder = pathlib.Path(folder).resolve()
@@ -283,11 +327,14 @@ def check(folders):
             code, word, shown = 2, "incomplete", None
             said = f"INCOMPLETE {folder.name}: it cannot be read: {type(error).__name__}: {error}"
         print(said)
-        counted.setdefault(shown and shown["virtax"], dict.fromkeys(shows, 0))[word] += 1
+        kind = shown and (("ours", shown["ours"]["commit"][:12]) if shown["ours"] else ("alone", shown["virtax"]))
+        counted.setdefault(kind, dict.fromkeys(words[kind[0]] if kind else nothing, 0))[word] += 1
         worst = max(worst, code)
-    # Rounds of two releases of virtax are never one number. Those without a crash are named only when there are any.
-    for release, found in sorted(counted.items(), key=lambda x: (x[0] is None, x[0] or "")):
-        print(f"{sum(found.values())} rounds {f'with virtax v{release}' if release else 'show nothing'}: "
+    # Rounds of two releases of virtax, or of two builds of ours, are never one number. Those without a crash are named only
+    # when there are any.
+    for kind, found in sorted(counted.items(), key=lambda x: (x[0] is None, x[0] or ())):
+        name = "show nothing" if not kind else f"with virtax v{kind[1]}" if kind[0] == "alone" else f"with our build of commit {kind[1]}"
+        print(f"{sum(found.values())} rounds {name}: "
               + ", ".join(f"{n} {word}" for word, n in found.items() if n or "calm" not in word))
     return worst
 
@@ -295,7 +342,7 @@ def check(folders):
 if __name__ == "__main__":
     if len(sys.argv) >= 7 and sys.argv[1] == "ask":
         sys.exit(not ask(sys.argv[2], int(sys.argv[3]), float(sys.argv[4]), sys.argv[5], sys.argv[6], "--again" in sys.argv[7:]))
-    elif len(sys.argv) in (5, 6) and sys.argv[1] == "wait":
+    elif len(sys.argv) in (5, 6, 7) and sys.argv[1] == "wait":
         sys.exit(not wait(sys.argv[2], sys.argv[3], float(sys.argv[4]), *map(int, sys.argv[5:])))
     elif len(sys.argv) >= 3 and sys.argv[1] == "check":
         sys.exit(check(sys.argv[2:]))
