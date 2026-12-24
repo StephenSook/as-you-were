@@ -2480,9 +2480,16 @@ mod tests {
     #[test]
     #[ignore = "needs /dev/kvm"]
     fn a_repaired_disk_s_new_table_is_written_down_before_a_queue_starts() {
-        for ends in [0, 1, 2] {
+        // The last ones had no table yet as all ended.
+        for (had, ends) in [(true, 0), (true, 1), (true, 2), (false, 0), (false, 1)] {
             let mut sessions = Sessions::of(true);
-            let (written, ..) = let_go(sessions.directory.path());
+            let written = match had {
+                true => let_go(sessions.directory.path()).0,
+                false => kept::Disk {
+                    features: VERSION_1,
+                    ..Default::default()
+                },
+            };
             let mut block = disk();
             block.recall(&known(), &written).unwrap();
             let mut link = sessions.link(&block, None, None);

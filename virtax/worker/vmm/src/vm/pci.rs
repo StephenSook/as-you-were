@@ -444,10 +444,12 @@ impl Root {
     }
 
     /// Has the function in `slot` start what stands still. When it is not
-    /// started because what it would go on from is new, it is tried once
-    /// more with that written down.
+    /// started because what it would go on from is new, it is tried again
+    /// with that written down. It can be new twice: that a disk has no table
+    /// of its requests, as its storage server gave none, and then the next
+    /// one's.
     fn start_again(&mut self, slot: usize, start: fn(&mut dyn Function)) {
-        for _ in 0..2 {
+        for _ in 0..3 {
             let Some(Some(function)) = self.functions.get_mut(slot) else {
                 return;
             };
