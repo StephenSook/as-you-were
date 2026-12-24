@@ -7,6 +7,9 @@
   traps.py sum <ours>... -- <other>... whether the runs before the dashes lose more often than those behind them, by one
                                        raw file for each run. Ends with 1 if they do, and with 2 when a file is not whole
                                        or there are fewer than five on a side.
+  traps.py across <file> <utc>         whether a machine whose server crashed at this time (`utc` in what the second Linux
+                                       writes of it) missed any from then on. Each processor names its longest standstill,
+                                       which has to be the crash. Ends with 1 if it did, and with 2 when that does not fit.
 
 Losses come in clusters, and the same build can lose five times as much in one run as in the next. So a run counts as one
 number here, and its turns say nothing by themselves.
@@ -29,6 +32,8 @@ KINDS = {"busy": (91, 0), "quiet": (22, 0.01)}
 # So rarely may a difference come by chance alone before it is called one. Four runs on each side cannot show that.
 CHANCE = 0.01
 LEAST = 5
+# So many turns of each kind has each processor to make after a crash, as in one run without one.
+AFTER = 650
 
 
 def watch(address):
@@ -61,6 +66,7 @@ def processor(at, turns, planted):
     counter = watch(ctypes.addressof(word))
     seen = 0
     tally = {kind: {"turns": 0, "with_loss": 0, "lost": 0} for kind in KINDS}
+    longest, since = {}, time.time()
     for turn in range(1, turns + 1):
         for kind, (writes, rest) in KINDS.items():
             for number in range(writes):
@@ -76,6 +82,10 @@ def processor(at, turns, planted):
                 tally[kind]["lost"] += lost
                 say("lost", {"processor": at, "kind": kind, "turn": turn, "lost": lost, "of": writes})
             time.sleep(rest)
+        was, since = since, time.time()
+        if not longest or since - was > longest["to"] - longest["from"]:
+            longest = {"turn": turn, "from": was, "to": since}
+    say("stood", {"processor": at, **longest})
     for kind, own in tally.items():
         say("end", {"processor": at, "kind": kind, **own, "odd": odd})
 
@@ -116,6 +126,32 @@ def read(text):
             own["with_loss"] += len(lost)
             own["bursts"] += sum(10 * one["lost"] > one["of"] for one in lost)
     return found
+
+
+def across(file, crashed):
+    """Did the machine of this file miss a trap in the turn in which its server crashed, or later?"""
+    text = open(file).read()
+    read(text)
+    lines = [line.split(" ", 1) for line in text.splitlines()]
+    said = {what: [json.loads(rest) for which, rest in lines if which == what] for what in ("begin", "lost", "stood")}
+    stood, turns = {one["processor"]: one for one in said["stood"]}, said["begin"][0]["turns"]
+    for at in range(said["begin"][0]["processors"]):
+        if at not in stood:
+            raise ValueError(f"processor {at} does not say when it stood still")
+        own = stood[at]
+        # The second Linux writes whole seconds.
+        if not own["from"] - 1 <= crashed <= own["to"]:
+            raise ValueError(f"processor {at} stood still from {own['from']} to {own['to']} at the longest, not at {crashed}")
+        if turns - own["turn"] < AFTER:
+            raise ValueError(f"processor {at} made {turns - own['turn']} turns after the crash, and {AFTER} are the least")
+        print(f"processor {at} stood still for {own['to'] - own['from']:.3f} s in turn {own['turn']} of {turns}")
+    after = [one for one in said["lost"] if one["turn"] >= stood[one["processor"]]["turn"]]
+    print(f"missed before the crash: {len(said['lost']) - len(after)} turns")
+    for one in after:
+        print(f"WRONG processor {one['processor']} missed {one['lost']} of {one['of']} traps in {one['kind']} turn {one['turn']}")
+    if not after:
+        print("RIGHT no trap was missed from the crash on")
+    return int(bool(after))
 
 
 def dealt(ours, others):
@@ -171,6 +207,11 @@ if __name__ == "__main__":
     match sys.argv[1:]:
         case ["count", turns]:
             sys.exit(count(int(turns)))
+        case ["across", file, crashed]:
+            try:
+                sys.exit(across(file, int(crashed)))
+            except (OSError, ValueError, KeyError) as error:
+                sys.exit(print(f"INCOMPLETE {file}: {error}") or 2)
         case ["count", turns, planted]:
             sys.exit(count(int(turns), int(planted)))
         case ["sum", *files] if files.count("--") == 1:

@@ -98,3 +98,36 @@ def test_runs_are_held_against_runs(tmp_path, ours, others, code, says):
 def test_what_is_too_little_gives_no_answer(tmp_path, ours, says):
     done = summed(tmp_path, ours, [losing(0)] * 5)
     assert done.returncode == 2 and "INCOMPLETE" in done.stdout and says in done.stdout, done.stdout + done.stderr
+
+
+def across(folder, lost=(), stood=((40, 1000.2, 1002.4), (41, 1000.2, 1002.4)), **raw_words):
+    """A machine whose server crashed in turn 40 of its processor 0 and turn 41 of its processor 1, at 1001."""
+    file = folder / "traps.txt"
+    text = raw(lost, turns=1000, **raw_words)
+    for at, (turn, since, until) in enumerate(stood):
+        text += "stood " + json.dumps({"processor": at, "turn": turn, "from": since, "to": until}) + "\n"
+    file.write_text(text)
+    return subprocess.run([sys.executable, "-I", HERE / "traps.py", "across", file, "1001"], capture_output=True, text=True)
+
+
+@pytest.mark.parametrize("lost, code, says", [
+    ([], 0, "RIGHT"),
+    ([(0, "busy", 39, 5, 91)], 0, "missed before the crash: 1 turns"),
+    ([(0, "busy", 40, 5, 91)], 1, "processor 0 missed 5 of 91 traps in busy turn 40"),
+    ([(1, "quiet", 900, 1, 22)], 1, "processor 1 missed 1 of 22 traps in quiet turn 900"),
+])
+def test_what_is_missed_from_the_crash_on_is_wrong(tmp_path, lost, code, says):
+    done = across(tmp_path, lost)
+    assert (done.returncode, says in done.stdout) == (code, True), done.stdout + done.stderr
+
+
+@pytest.mark.parametrize("words, says", [
+    ({"ended": False}, "processor 1 did not come to its end"),
+    ({"stood": [(40, 1000.2, 1002.4)]}, "processor 1 does not say when it stood still"),
+    # Its longest standstill was another time than the crash.
+    ({"stood": [(40, 1000.2, 1002.4), (41, 1003.0, 1003.1)]}, "processor 1 stood still from 1003.0 to 1003.1"),
+    ({"stood": [(40, 1000.2, 1002.4), (500, 1000.2, 1002.4)]}, "processor 1 made 500 turns after the crash"),
+])
+def test_a_crash_that_the_machine_does_not_show_gives_no_answer(tmp_path, words, says):
+    done = across(tmp_path, **words)
+    assert done.returncode == 2 and "INCOMPLETE" in done.stdout and says in done.stdout, done.stdout + done.stderr
