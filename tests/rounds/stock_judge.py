@@ -5,10 +5,10 @@ stock_judge.py results/stock --check    fails when that file differs from what t
 
 The folder holds the runs of stock.py, named <n>-ours and <n>-plain, each as a folder or as <name>.tar.xz, and orders.jsonl,
 in which each order to crash was written down before it was given. An order without its round counts as one that did not go
-on. A round counts neither for nor against in two cases only. That list says, with the words of the kernel, that the computer
-under the server had no memory left (next.sh play). Or the round is of virtax alone, and ours of the same pair got no order,
-because its machines did not fit the kept region. The runs can be somebody else's: no name out of them becomes a path or a
-line of again.txt."""
+on. So does one of our build when that list says, with the words of the kernel, that the computer under the server had no
+memory left (next.sh play). A round of virtax alone counts neither for nor against in two cases: when the list says that of
+it, or when ours of the same pair got no order, because its machines did not fit the kept region. The runs can be somebody
+else's: no name out of them becomes a path or a line of again.txt."""
 import json
 from pathlib import Path
 import re
@@ -19,13 +19,13 @@ from types import SimpleNamespace
 
 if __package__:
     from . import judge, record
-    from .again import listed, once, one_line, without_result
+    from .again import listed, of_ours, once, one_line, without_result
     from .run import observed
     from .witness import OPEN
 else:
     import judge
     import record
-    from again import listed, once, one_line, without_result
+    from again import listed, of_ours, once, one_line, without_result
     from run import observed
     from witness import OPEN
 
@@ -336,7 +336,7 @@ def again(root, checker, into):
         text.append(one_line((15, 11, 8, 8, 13, 8, 0), (name, *cells)))
 
     def kind_of(order):
-        kind = "ours" if "+ayw." in order["virtax"] else "plain"
+        kind = "ours" if of_ours(order) else "plain"
         if not order["run"].endswith(kind):
             raise ValueError(f"{order['run']} is not of the kind that its name says")
         return kind
@@ -384,11 +384,12 @@ def again(root, checker, into):
             if (kind_of(order) == "ours") != trial["takeover"]:
                 raise ValueError(f"{name} is not of the kind that its name says")
             no_result = without_result(SimpleNamespace(folder=seen), order, lost)
-            if no_result or name.split("-")[0] in refused:
+            why += ["no_result:lack_of_memory"] * no_result
+            if no_result and not of_ours(order) or name.split("-")[0] in refused:
                 neither.append(event)
-                tell(f"{name} {trial['case']}", said["verdict"], None, *took.values(),
-                     " ".join([*why, "no_result:lack_of_memory" if no_result else left]))
+                tell(f"{name} {trial['case']}", said["verdict"], None, *took.values(), " ".join(why if no_result else [*why, left]))
                 continue
+            good = good and not no_result
             count(order, good)
             if good and trial["takeover"]:
                 for client in SESSIONS:
