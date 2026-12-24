@@ -344,7 +344,7 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
     /// has of it is old then. A worker that takes no machine back finds no such
     /// disk.
     pub(super) fn is_elsewhere(&self, volume: &VolumeName) -> Result<bool, &'static str> {
-        if self.raised.is_none() {
+        if self.raised.is_none() || open("diskelse") {
             return Ok(false);
         }
         let view = self.view();
@@ -366,6 +366,9 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
             let frozen = heard.frozen.get(volume);
             frozen.or_else(|| heard.lives.get(volume)).cloned()
         });
+        if open("livelayer") {
+            return Ok(false);
+        }
         let live = |state: &State| state.volumes.get(volume).and_then(|it| it.live.clone());
         Ok(here.is_some_and(|here| ![live(&agreed), live(&view.state)].contains(&Some(here))))
     }

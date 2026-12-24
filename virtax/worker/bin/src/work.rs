@@ -615,6 +615,9 @@ impl Held {
     /// host module has just made it: it names no two alike, so whatever had
     /// that name went with a module before.
     fn named_anew(&mut self, region: &RegionName, id: &MachineId) {
+        if known::open("namedanew") {
+            return;
+        }
         for (other, machine) in self.0.iter_mut().filter(|(other, _)| *other != id) {
             let before = machine.regions.len();
             machine.regions.retain(|held| held.name != *region);
@@ -679,7 +682,9 @@ impl Held {
         };
         let mut changed = false;
         for (id, machine) in &mut self.0 {
-            changed |= machine.drop_anothers(id, &listed);
+            if !known::open("takeup") {
+                changed |= machine.drop_anothers(id, &listed);
+            }
             for region in &mut machine.regions {
                 let Some(own) = listed.get(&region.name) else {
                     // The listing goes page by page and may miss a region made
@@ -2394,6 +2399,12 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         if elsewhere {
             let heard = &self.parts.link.heard;
             let refused = heard.read(|heard| heard.elsewhere_refused.contains(volume));
+            if known::open("dropafter") && refused {
+                return LettingGo::By(Order::Drop {
+                    volume: volume.clone(),
+                    removed,
+                });
+            }
             if refused || server_holds == Some(false) {
                 return LettingGo::NotNow(NOT_WITHOUT_WRITING);
             }
@@ -5999,7 +6010,10 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
                 "its disk {volume} is not served by this worker's storage server: its live layer {live} is not in the server's store, which is new to it"
             );
         }
-        let refused = self.elsewhere_refused();
+        let refused = match known::open("warmagain") {
+            true => BTreeSet::new(),
+            false => self.elsewhere_refused(),
+        };
         if let Some(volume) = volumes.iter().find(|volume| refused.contains(*volume)) {
             bail!(
                 "its disk {volume} is here still as it was before another worker had it, and {NOT_WITHOUT_WRITING}"
@@ -9483,7 +9497,9 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         let Some(machine) = held.0.get_mut(id) else {
             return;
         };
-        machine.drop_anothers(id, &listed);
+        if !known::open("startdrop") {
+            machine.drop_anothers(id, &listed);
+        }
         machine.regions.retain(|region| {
             let there = listed.contains_key(&region.name);
             if !there {

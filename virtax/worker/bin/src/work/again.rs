@@ -440,6 +440,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             };
             let was = ended.clone();
             let machine = state.machines.get(id);
+            if super::known::open("older") {
+                ended.arriving = ended.arriving.or(ended._arriving);
+            }
             if follows && ended.arriving.is_none() {
                 ended.arriving = Some(ended.for_good && machine.is_some_and(arrives));
             }

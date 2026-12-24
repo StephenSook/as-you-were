@@ -171,7 +171,7 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
     /// the module would let it go.
     pub(super) fn remove_of(&self, id: &MachineId, region: &RegionName) -> anyhow::Result<Outcome> {
         let listed = match self.parts.memory.regions() {
-            Err(error) if self.raised.is_some() => {
+            Err(error) if self.raised.is_some() && !super::known::open("listfails") => {
                 return Err(error.context(format!(
                     "whether {region} is still machine {id}'s is not known: the host module does not list its regions"
                 )));
@@ -182,7 +182,9 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
             .into_iter()
             .flatten()
             .find(|(name, _)| name == region);
-        if let Some((_, now)) = now.filter(|(_, own)| super::is_anothers(own, id)) {
+        if let Some((_, now)) =
+            now.filter(|(_, own)| super::is_anothers(own, id) && !super::known::open("removeof"))
+        {
             tracing::warn!(%id, %region, %now, "a region to give up is another machine's by now, as after the host module began anew: it is left");
             return Ok(Outcome::Missing);
         }
