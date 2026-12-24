@@ -30,16 +30,9 @@
 #   unused          the kept memory says that nothing is in it
 #   device          the image has nothing for /dev/vhost-net: nothing goes on, the device is named
 #   disks           what lies in /keep for the disks of machines is of another boot: nothing goes on, both are named
-#   words           what goes on with the machines ends badly and has written down why, far too long: the server's own
-#                   system finds the beginning of that as the reason, in one line
-#   counters        performance counters run on every processor when it dies, as Linux uses them to see that one hangs, and the
-#                   second Linux ends when a counter that it does not know runs over: all processors work for 40 s in it
-#   watchdog        two watchdogs of the hardware strike in 60 s: the server is still up 170 s later. The first
-#                   program ends what goes on after 180 s, and the chipset's watchdog counts twice
+#   watchdog        two watchdogs of the hardware strike in 60 s: the server is still up five minutes later
 #   system          the server's own system starts in the second Linux: it is still up ten minutes later, although
 #                   a dump tool is installed on this server
-#   restart         the server's own system in the second Linux is told to restart, and a driver hangs in it: the watchdog of
-#                   the hardware ends that after two minutes, or after twice that: the one of the chipset counts twice
 #   twice           the server's own system starts in the second Linux, which gets the dead one's memory, loads the next one
 #                   and crashes in turn. This crash is counted on its own, as `again`: as whole, and the line that the
 #                   third Linux got has each word once. What makes the place for the next one is a stand-in (still/next.c)
@@ -58,17 +51,12 @@
 #                   second Linux measures another number, and with it the clocks of machines would run
 #   CONTROL-watchdog  as watchdog, but nobody takes them over: they strike
 #   CONTROL-system  as system, but the dump tool is switched on again: it restarts the server
-#   CONTROL-restart as restart, but the server hangs: in one round the kernel stops the watchdog before the drivers, as it
-#                   does by itself, and in the next one nothing starts it again after systemd has stopped it
 # A control has to go wrong. If it does not, the test cannot see what it is there for.
 #
 # With KEEPS=connections the server is only an ingress node, which keeps no machines and has no module of virtax. There the
 # dead kernel's own count says whether every processor stopped, and the kinds are: whole oops less deaf late stranger
 # CONTROL-deaf. RAISE_NET names the built program that keeps the list of the network, and CONTROL the number of a second
 # server, for virtax's control node (the one after n).
-#
-# CPUS is the number of processors (4, as `less` needs it). UEFI names the folder with OVMF_CODE_4M.fd and
-# OVMF_VARS_4M.fd (Ubuntu's package ovmf): the server starts with that firmware.
 #
 # No real machine runs in these rounds: a small program (still/look.c) stands where they would go on.
 # Exit code: 0 all as it has to be, 1 it is not, 2 a round is not complete or not valid.
@@ -80,8 +68,8 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-kinds=(whole oops program less deaf late stranger stuck switches other layout unused device disks words counters watchdog system restart twice monitors CONTROL-deaf CONTROL-cards CONTROL-clock CONTROL-watchdog CONTROL-system
-  CONTROL-monitors CONTROL-restart)
+kinds=(whole oops program less deaf late stranger stuck switches other layout unused device disks watchdog system twice monitors CONTROL-deaf CONTROL-cards CONTROL-clock CONTROL-watchdog CONTROL-system
+  CONTROL-monitors)
 [ "${IOMMU:-}" != amd-iommu ] || kinds+=(old)
 keeps=${KEEPS:-machines}
 [ "$keeps" = machines ] || kinds=(whole oops less deaf late stranger CONTROL-deaf)
@@ -97,7 +85,7 @@ build() { # build <folder>: what the server gets, made from this tree. What is m
   ln -s next "$to/image/mount"
   "${CC:-cc}" -O2 -Wall -Wextra -Werror -static -o "$to/plant/stuck-first" "$to/plant/stuck-first.c"
   cp "$repo/raise/image/devices" "$to/image/look.devices"
-  (cd "$repo" && cp -R --parents raise/install raise/image raise/net/{image.sh,raise-net.service} virtax/worker/storage/systemd "$to/tree/")
+  (cd "$repo" && cp -R --parents raise/install raise/image virtax/worker/storage/systemd "$to/tree/")
 
   if [ "$keeps" != machines ]; then
     mkdir "$to/image/bin"
@@ -122,12 +110,10 @@ build() { # build <folder>: what the server gets, made from this tree. What is m
     "$cargo" build --release --locked --quiet -p raise-first --features "control-$control"
     cp "$release/raise-first" "$to/first-$control"
   done
-  for control in measure-again stop-watchdog; do
-    "$cargo" build --release --locked --quiet -p raise-arm --features "control-$control"
-    cp "$release/raise" "$to/raise-$control"
-  done
+  "$cargo" build --release --locked --quiet -p raise-arm --features control-measure-again
+  cp "$release/raise" "$to/raise-measure-again"
   "$cargo" build --release --locked --quiet
-  cp "$release/raise-first" "$release/raise" "$release/raise-state" image/build.sh image/devices "$to/"
+  cp "$release/raise-first" "$release/raise" image/build.sh image/devices "$to/"
   cd "$OLDPWD"
 }
 
@@ -136,7 +122,6 @@ on() { server ssh "$n" "$@"; }
 back() { # back <boot id>: wait until another Linux than this one can be logged in to
   local id
   for _ in $(seq 240); do
-    # ignored: most of these ask while the server is away.
     id=$(on cat /proc/sys/kernel/random/boot_id 2> /dev/null || true)
     [ -z "$id" ] || [ "$id" = "$1" ] || return 0
     sleep 0.5
@@ -145,37 +130,25 @@ back() { # back <boot id>: wait until another Linux than this one can be logged 
   exit 2
 }
 
-restart() { # and wait until the server is back
-  local before
-  before=$(on cat /proc/sys/kernel/random/boot_id)
-  # ignored: the login ends with its server, and back sees whether it went.
-  on 'systemctl reboot' || true
-  back "$before"
-}
-
 setup() { # a new server with our areas in force, the test's files in /root/still and virtax's own services switched off
-  local more sizes=(--keep 1) own=()
+  local more boot sizes=(--keep 1 --second 976) own=()
   truncate -s 1G "$work/drive.img"
   # A network card whose driver is not in the second Linux, a drive, and a card that nothing knows (edu).
   more="${IOMMU:+-device $IOMMU }-netdev user,id=side,net=192.168.76.0/24,hostfwd=udp:127.0.0.1:$port-192.168.76.15:9 -device e1000e,netdev=side"
   more+=" -drive file=$work/drive.img,if=none,id=drive,format=raw -device nvme,serial=1,drive=drive -device edu"
   # Two watchdogs that really restart the server: one on a card, and the one in the chipset.
   more+=" -device i6300esb -global ICH9-LPC.noreboot=false -action watchdog=reset"
-  if [ -n "${UEFI:-}" ]; then
-    cp "$UEFI/OVMF_VARS_4M.fd" "$work/"
-    more+=" -drive if=pflash,format=raw,readonly=on,file=$UEFI/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file=$work/OVMF_VARS_4M.fd"
-  fi
   if [ "$keeps" = machines ]; then
     sizes+=(--region "$region")
     server down "$n"
-    server up "$n" --fresh --virtax release --mem $((7168 + region * 1024)) --cpus "$cpus" --qemu "$more"
+    server up "$n" --fresh --virtax release --mem $((5120 + region * 1024)) --cpus "$cpus" --qemu "$more"
   else
     own=(raise-net raise-net.service)
-    bash "$here/../qemu/ingress.sh" "$n" "${CONTROL:-$((n + 1))}" --mem 8192 --cpus "$cpus" --qemu "$more"
+    bash "$here/../qemu/ingress.sh" "$n" "${CONTROL:-$((n + 1))}" --mem 6144 --cpus "$cpus" --qemu "$more"
   fi
   cp "$here/still/server.sh" "$here/still/loads.sh" "$work/"
-  tar -C "$work" -c tree server.sh loads.sh build.sh devices kernel plant image raise raise-first raise-state \
-    first-go-on-anyway first-leave-cards first-move-root raise-measure-again raise-stop-watchdog "${own[@]}" | on 'mkdir -p /root/still && tar -x -C /root/still'
+  tar -C "$work" -c tree server.sh loads.sh build.sh devices kernel plant image raise raise-first first-go-on-anyway \
+    first-leave-cards first-move-root raise-measure-again "${own[@]}" | on 'mkdir -p /root/still && tar -x -C /root/still'
   on 'bash /root/still/server.sh build' > "$out/build.txt" 2>&1 || { tail -5 "$out/build.txt" >&2; exit 2; }
   on 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q kdump-tools' > "$work/apt.txt" 2>&1 ||
     { tail -5 "$work/apt.txt" >&2; exit 2; }
@@ -186,13 +159,15 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
   else
     on 'bash /root/still/server.sh network'
   fi
-  restart
+  boot=$(on cat /proc/sys/kernel/random/boot_id)
+  on 'systemctl reboot' || true
+  back "$boot"
   on 'findmnt -n /keep' > /dev/null || { echo '/keep is not mounted after the installation' >&2; exit 2; }
 }
 
 round() { # round <kind> <number>
   local kind=$1 number=$2 to=$out/$1-$2 crash=$(($2 % cpus)) deaf=-1 late=0 first=raise-first boot from running flood
-  local over='' way='' raise=raise khz end order
+  local over='' way='' raise=raise khz
   mkdir "$to"
   case $kind in
     deaf | late | CONTROL-deaf) deaf=$(((crash + 1 + number % (cpus - 1)) % cpus)) ;;
@@ -210,7 +185,6 @@ round() { # round <kind> <number>
     switches)
       on '/root/still/raise processor' > "$work/usual.txt"
       again 'mitigations=off clearcpuid=avx2 no-kvmclock'
-      # ignored: there have to be differences, and count.py reads them.
       on '/root/still/raise processor' | diff "$work/usual.txt" - > "$to/switched.txt" || true
       ;;
     # What the loader writes down, with one setting turned round: the second Linux then really has another KVM.
@@ -221,24 +195,14 @@ round() { # round <kind> <number>
     device) over="modules/vhost_net ''" ;;
     oops) way='oops=1' ;;
     program) way='oops=2' ;;
-    words) over="look.how say" ;;
-    counters)
-      over="look.how 'work 40'"
-      on 'sysctl -q kernel.nmi_watchdog=1; dmesg | grep "NMI watchdog: " | tail -n 1' > "$to/counters.txt"
-      ;;
-    watchdog) over="look.how 'stay 170'" ;;
-    CONTROL-watchdog) over="look.how 'stay 170' raise/watchdogs ''" ;;
-    CONTROL-restart) [ $((number % 2)) = 0 ] || raise='raise-stop-watchdog' ;;&
-    system | CONTROL-system | restart | CONTROL-restart | twice) over="look.how 'real /dev/vda1'" ;;
+    watchdog) over="look.how 'stay 300'" ;;
+    CONTROL-watchdog) over="look.how 'stay 300' raise/watchdogs ''" ;;
+    system | CONTROL-system | twice) over="look.how 'real /dev/vda1'" ;;
     *monitors) over="look.how 'monitor real /dev/vda1'" ;;
     old) over="look.how 'leave e1000e real /dev/vda1'" ;;
     less) crash=0; on "echo 0 > /sys/devices/system/cpu/cpu$((1 + number % (cpus - 1)))/online" ;;
   esac
-  case $kind in
-    *watchdog) on 'bash /root/still/server.sh watchdogs' > "$to/watchdogs.txt" ;;
-    # The second Linux finds it so on the server's drive.
-    *restart) on 'systemctl mask raise-watchdog.service; sync' ;;
-  esac
+  case $kind in *watchdog) on 'bash /root/still/server.sh watchdogs' > "$to/watchdogs.txt" ;; esac
   if [ "$kind" = again ]; then
     # Here the second Linux runs. virtax's module is there already, and it has one processor less when the crash was not
     # on the one that a server starts with.
@@ -274,110 +238,71 @@ round() { # round <kind> <number>
   running=$(on nproc)
   boot=$(on cat /proc/sys/kernel/random/boot_id)
   from=$(server console "$n" --size)
-  # Beside the wait for the next Linux: this login never ends in order, and on a slow computer it takes some seconds before
-  # the crash is ordered.
-  timeout 60 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "bash /root/still/server.sh crash $crash $deaf $late $way" \
-    > /dev/null 2>&1 < /dev/null &
-  order=$!
+  # The login never ends in order: its server is gone.
+  timeout 5 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "bash /root/still/server.sh crash $crash $deaf $late $way" \
+    > /dev/null 2>&1 < /dev/null || true
   back "$boot"
-  # ignored: it may have ended with the server.
-  kill "$order" 2> /dev/null || true
-  # ignored: and so may this one.
   kill "$flood" 2> /dev/null || true
   case $kind in
     *system) stays "$to" 600 ;;
-    *restart) restarts "$to" "$([ "$kind $((number % 2))" != 'CONTROL-restart 0' ] || echo out)" > "$to/restart.txt" ;;
     old) old "$from" >> "$to/old.txt" 2>&1 ;;
     *monitors) monitors > "$to/monitors.txt" 2>&1 ;;
   esac
   # Addresses and hashes of public certificates look like secrets to a scanner. Apart from that it is kept as it came.
-  end=$(cat "$to/restart.end" 2> /dev/null || server console "$n" --size)
-  # In a file first: whoever writes into a pipe that is closed early ends with an error, and with it the whole test.
-  server console "$n" --from "$from" > "$to/console.all"
-  head -c $((end - from)) "$to/console.all" | tr -d '\r' |
+  server console "$n" --from "$from" | tr -d '\r' |
     sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/" > "$to/console.txt"
-  rm -f "$to/restart.end" "$to/console.all"
-  # ignored: an empty file says that nothing was written down, and count.py judges that.
   on "grep -F '$boot' /keep/raise/wakes.jsonl" > "$to/wake.jsonl" || true
   on 'stat -c %a /keep /keep/raise /keep/raise/wakes.jsonl | xargs' > "$to/modes.txt"
-  # ignored: only some kinds have it.
   on 'cat /var/lib/virtax/raised/last.json' > "$to/last.json" 2> /dev/null || true
   # What the dead Linux could still write to its disk about programs that died before the crash.
-  # ignored: in most kinds none died.
   on "journalctl -k -o cat _BOOT_ID=${boot//-/} | grep segfault" > "$to/segfaults.txt" || true
   printf '{"kind":"%s","keeps":"%s","processors":%s,"crash":%s,"deaf":%s,"boot":"%s","khz":%s,"utc":"%s"}\n' \
     "$kind" "$keeps" "$running" "$crash" "$deaf" "$boot" "${khz:-null}" "$(date -u +%FT%TZ)" > "$to/round.json"
-  # ignored: the round says here how it went, and at the end all are counted.
   python3 -I "$here/still/count.py" "$to" || true
   case $kind in
     disks | old) on 'bash /root/still/server.sh kept' ;;
     switches | CONTROL-clock) again '' ;;
-    # The tool has loaded its own second Linux since the restart, and raise arm takes nobody else's away. The next crash
-    # comes a moment later.
-    CONTROL-system) on 'systemctl disable --quiet kdump-tools.service; bash /usr/lib/raise/dumps.sh off; kexec -p -u; sync' ;;
+    CONTROL-system) on 'systemctl disable --quiet kdump-tools.service; bash /usr/lib/raise/dumps.sh off' ;;
     twice) round again "$number" ;;
   esac
 }
 
 again() { # again <words>: restart the server with these words on its kernel line, or without them
+  local boot
   if [ -n "$1" ]; then
     on "echo 'GRUB_CMDLINE_LINUX=\"\$GRUB_CMDLINE_LINUX $1\"' > /etc/default/grub.d/zzz-still.cfg"
   else
     on 'rm /etc/default/grub.d/zzz-still.cfg'
   fi
   on 'update-grub' > /dev/null 2>&1
-  restart
+  boot=$(on cat /proc/sys/kernel/random/boot_id)
+  on 'systemctl reboot' || true
+  back "$boot"
   [ -z "$1" ] || on "grep -qw '$1' /proc/cmdline"
 }
 
 old() { # old <place on the console>: what `raise` finds in the dead Linux' memory. Then back to a server that started as usual.
-  local area
+  local area boot
   area=$(server console "$n" --from "$1" | tr -d '\r' | sed -n 's/.*planted: an area at \(0x[0-9a-f]*\) .*, seed \([0-9]*\)$/\1 \2/p')
-  # ignored: count.py reads what it says.
   on "bash /root/still/server.sh old $area" || true
-  on 'rm /etc/modprobe.d/still.conf'
-  restart
+  boot=$(on cat /proc/sys/kernel/random/boot_id)
+  on 'rm /etc/modprobe.d/still.conf; systemctl reboot' || true
+  back "$boot"
 }
 
 monitors() { # how the two programs beside the server's own system are, also when it ends
-  # ignored: count.py reads what it says.
+  local boot
   on 'bash /root/still/server.sh monitors' || true
-  restart
-}
-
-restarts() { # restarts <folder> [out]: how long the second Linux needs for a restart in which a driver hangs. With `out`
-  # nobody starts the watchdog in the end.
-  local boot now='' start end=420
   boot=$(on cat /proc/sys/kernel/random/boot_id)
-  on "chmod $([ -n "$2" ] && echo a-x || echo a+x) /usr/lib/raise/restart.sh"
-  # What raise status says there, without a watchdog and with one: nobody has loaded its driver yet.
-  on 'cd /root/still; ./raise status --json; systemctl unmask raise-watchdog.service; systemctl start raise-watchdog.service; ./raise status --json
-    cat /proc/cmdline /sys/class/watchdog/watchdog0/identity; systemctl show --property RebootWatchdogUSec
-    insmod /root/still/plant/hang.ko' || true # ignored: count.py reads what each of them says.
-  start=$SECONDS
-  # ignored: the login ends with its server, and what follows sees whether it went.
-  on 'systemctl reboot' > /dev/null 2>&1 || true
-  while [ $((SECONDS - start)) -lt "$end" ]; do
-    sleep 2
-    now=$(on cat /proc/sys/kernel/random/boot_id 2> /dev/null) || now=''
-    [ -z "$now" ] || [ "$now" = "$boot" ] || break
-  done
-  if [ -n "$now" ] && [ "$now" != "$boot" ]; then
-    echo "back after $((SECONDS - start)) s"
-  else
-    echo "hangs, $((SECONDS - start)) s after the word"
-    # What ends it here is no part of the round.
-    server console "$n" --size > "$1/restart.end"
-    server crash "$n" --by nmi > /dev/null
-    back "$boot"
-  fi
+  on 'systemctl reboot' || true
+  back "$boot"
 }
 
 stays() { # stays <folder> <seconds>: whether the system that started in the second Linux is the same one after that time
   local boot now end=$((SECONDS + $2))
   boot=$(on cat /proc/sys/kernel/random/boot_id)
   on 'cat /proc/cmdline; ls -l /proc/vmcore; systemctl is-system-running; systemctl is-enabled kdump-tools.service; findmnt -n /keep; systemctl --failed --no-legend --plain' \
-    > "$1/system.txt" 2>&1 || true # ignored: count.py reads what each of them says.
+    > "$1/system.txt" 2>&1 || true
   while [ "$SECONDS" -lt "$end" ]; do
     sleep 5
     now=$(on cat /proc/sys/kernel/random/boot_id 2> /dev/null) || continue
@@ -386,12 +311,13 @@ stays() { # stays <folder> <seconds>: whether the system that started in the sec
   echo "up for $(on cut -d. -f1 /proc/uptime) s, $([ "$now" = "$boot" ] && echo 'the same Linux' || echo 'another Linux')" >> "$1/system.txt"
   # Back to a server that started in the usual way.
   if [ "$now" = "$boot" ]; then
-    restart
+    on 'systemctl reboot' || true
+    back "$boot"
   fi
 }
 
 fresh() { # fresh <n> <folder>: a new server and a new folder for what it says
-  n=$1 out=$2 cpus=${CPUS:-4} region=${REGION:-1} port=$((20000 + RANDOM % 10000))
+  n=$1 out=$2 cpus=4 region=${REGION:-1} port=$((20000 + RANDOM % 10000))
   mkdir "$out"
   out=$(cd "$out" && pwd)
   work=$(mktemp -d)
@@ -407,8 +333,7 @@ finish() { # what ran, and the hashes of everything that is kept
   local tree
   tree=$(git -C "$repo" rev-parse 'HEAD^{tree}')
   [ -z "$(git -C "$repo" status --porcelain)" ] || tree="$tree with changes"
-  { on 'uname -r; sed -n "s/^model name.*: //p" /proc/cpuinfo | head -1; [ -d /sys/firmware/efi ] && echo "firmware: UEFI" || echo "firmware: BIOS"'
-    echo "tree $tree, for $keeps, $cpus processors, a kept region of $region GiB, IOMMU: ${IOMMU:-none}"; } > "$out/where.txt"
+  { on 'uname -r; sed -n "s/^model name.*: //p" /proc/cpuinfo | head -1'; echo "tree $tree, for $keeps, a kept region of $region GiB, IOMMU: ${IOMMU:-none}"; } > "$out/where.txt"
   server down "$n"
   [ "$keeps" = machines ] || server down "${CONTROL:-$((n + 1))}"
   (cd "$out" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$work/sums"

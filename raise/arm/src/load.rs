@@ -7,7 +7,6 @@ use std::io::{self, Write};
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
-use std::process;
 
 use raise_first::devices::{self, Card};
 use raise_first::keeps::{self, Keeps};
@@ -17,15 +16,11 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::archive;
-use crate::gap;
 use crate::kernel::{Memory, Types, address};
 use crate::release::Release;
 
 pub const RECORD: &str = "/run/raise/load.json";
-/// Whether the kernel holds any second Linux.
-pub const LOADED: &str = "/sys/kernel/kexec_crash_loaded";
 const BOOT: &str = "/proc/sys/kernel/random/boot_id";
-const RELEASE: &str = "/proc/sys/kernel/osrelease";
 const STILL: &str = "/sys/module/virtax_host/parameters/still";
 /// How many processors would have to answer.
 const WATCHED: &str = "/sys/module/virtax_host/parameters/still_watched";
@@ -33,16 +28,8 @@ const ONLINE: &str = "/sys/devices/system/cpu/online";
 /// "armed", or why the machines' pages do not lie in kept memory.
 const KEPT: &str = "/sys/module/virtax_host/parameters/keep_state";
 
-/// The reason when there is neither a record nor a second Linux.
-pub const NONE: &str = "no second Linux is loaded: raise arm";
-/// The reason when there is one that `put` has not put there. Only a person knows what it is for.
-const STRANGE: &str =
-    "the kernel holds a second Linux that raise has not loaded, and it stays until a person says: kexec -p -u";
-
 /// What of the image puts the network back.
 const NETWORK: &str = "bin/raise-net";
-/// What of the image goes on after the checks.
-const NEXT: &str = "next";
 
 const UNLOAD: libc::c_ulong = 1;
 const ON_CRASH: libc::c_ulong = 2;
@@ -70,8 +57,6 @@ pub struct Record {
     pub kernel: Source,
     /// The image, and the few files that go in front of it, as they were loaded together.
     pub initramfs: Source,
-    /// Of the image alone, as it lay in its file.
-    pub image_sha256: String,
     pub line: String,
     pub ranges: Vec<Range>,
     /// Every setting of KVM's modules, as `kvm_amd.avic=N`.
@@ -94,16 +79,6 @@ pub struct Record {
 
 pub fn boot() -> Result<String, String> {
     fs::read_to_string(BOOT).map(|text| text.trim().to_owned()).map_err(|error| format!("{BOOT}: {error}"))
-}
-
-/// The version of the Linux that runs.
-pub fn release() -> Result<String, String> {
-    fs::read_to_string(RELEASE).map(|text| text.trim().to_owned()).map_err(|error| format!("{RELEASE}: {error}"))
-}
-
-/// Where raise/install/arm.sh puts the image for this Linux. It makes a new one when a drive or a driver is another one.
-pub fn image(release: &str) -> PathBuf {
-    PathBuf::from(format!("/usr/lib/raise/second-{release}.img"))
 }
 
 /// Which answers of the processors will count, from the module that watches them.
@@ -130,12 +105,7 @@ pub fn order() -> Result<Order, String> {
 
 /// How many processors run.
 pub fn running() -> Result<usize, String> {
-    processors(ONLINE)
-}
-
-/// How many processors one of the kernel's lists has.
-pub fn processors(list: &str) -> Result<usize, String> {
-    fs::read_to_string(list).map(|text| count(&text)).map_err(|error| format!("{list}: {error}"))
+    fs::read_to_string(ONLINE).map(|list| count(&list)).map_err(|error| format!("{ONLINE}: {error}"))
 }
 
 /// How many processors a list as `0-3,6` has.
@@ -199,10 +169,6 @@ fn held() -> Result<Vec<(Range, Vec<u8>)>, String> {
         .collect()
 }
 
-fn ranges() -> Result<Vec<Range>, String> {
-    Ok(held()?.into_iter().map(|(range, _)| range).collect())
-}
-
 fn call(kernel: i32, initramfs: i32, line: &CString, flags: libc::c_ulong) -> io::Result<()> {
     let size = line.as_bytes_with_nul().len();
     // SAFETY: two open files (or none, to unload) and a string with its length; the kernel copies what it needs.
@@ -212,43 +178,19 @@ fn call(kernel: i32, initramfs: i32, line: &CString, flags: libc::c_ulong) -> io
     }
 }
 
-/// Whether any second Linux is loaded, by whomever.
-fn is_loaded() -> Result<bool, String> {
-    fs::read_to_string(LOADED).map(|text| text.trim() != "0").map_err(|error| format!("{LOADED}: {error}"))
-}
-
-/// What goes in front of the image says what this server was like at that time, so no other load has the same bytes.
-fn is_ours(initramfs: &str, held: &[Range]) -> bool {
-    held.iter().any(|range| range.sha256.as_deref() == Some(initramfs))
-}
-
-/// Takes out the second Linux that `put` has put there, and none of somebody else. A crash after this ends as it would
-/// without us. The kernel has no call that looks and unloads, so the look is the last thing before.
+/// Takes the second Linux out. A crash after this ends as it would without us.
 pub fn unload() -> Result<(), String> {
-    if is_loaded()? {
-        // The record can be of another version of this program, and that one had this field too.
-        let record = fs::read(RECORD).ok().and_then(|text| serde_json::from_slice::<serde_json::Value>(&text).ok());
-        let initramfs = record.as_ref().and_then(|record| record["initramfs"]["sha256"].as_str());
-        if !is_ours(initramfs.ok_or(STRANGE)?, &ranges()?) {
-            return Err(STRANGE.into());
-        }
-        // Before it is so: nobody may read "protected" while there is none.
-        gap::tell(&["the second Linux was taken out, and no other one is loaded yet".into()])?;
-        call(-1, -1, &CString::default(), UNLOAD | ON_CRASH).map_err(|error| format!("cannot unload: {error}"))?;
-    }
     match fs::remove_file(RECORD) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(format!("{RECORD}: {error}")),
         _ => {}
     }
-    gap::begun()
+    call(-1, -1, &CString::default(), UNLOAD | ON_CRASH).map_err(|error| format!("cannot unload: {error}"))
 }
 
 /// What to load, and what to write down about the Linux that it stands in for.
 pub struct Plan<'a> {
     pub keeps: Keeps,
-    /// Where the kernel's bytes are from.
     pub kernel: &'a Path,
-    pub kernel_bytes: Vec<u8>,
     pub image: &'a Path,
     /// The few files that go in front of the image.
     pub front: &'a [u8],
@@ -264,54 +206,20 @@ pub struct Plan<'a> {
     pub watchdogs: Vec<String>,
 }
 
-/// Loads it and writes the record, but only when the kernel then really holds what the files have. Whatever was loaded
-/// before stays until everything that can be looked at has been: also one that is out of date is better than none,
-/// because its first program looks for itself whether it may go on.
-pub fn load(plan: Plan) -> Result<Record, Vec<String>> {
-    let new = read(plan).map_err(|reason| vec![reason])?;
-    unload().map_err(|reason| vec![reason])?;
-    put(new).map_err(|reason| [Some(reason), unload().err()].into_iter().flatten().collect())
-}
-
-/// The bytes that the kernel gets, and the record of them, which knows no ranges yet.
-struct New {
-    kernel: Vec<u8>,
-    initramfs: Vec<u8>,
-    record: Record,
-}
-
-fn read(plan: Plan) -> Result<New, String> {
-    let Plan {
-        keeps,
-        kernel,
-        kernel_bytes,
-        image,
-        front,
-        line,
-        kvm,
-        module,
-        build,
-        release,
-        switches,
-        cards,
-        reach,
-        watchdogs,
-    } = plan;
-    let image_bytes = read_file(image)?;
-    let image_sha256 = sha256(&image_bytes);
+/// Loads it and writes the record, but only when the kernel then really holds what the files have.
+pub fn load(plan: Plan) -> Result<Record, String> {
+    let Plan { keeps, kernel, image, front, line, kvm, module, build, release, switches, cards, reach, watchdogs } =
+        plan;
+    let read = |path: &Path| fs::read(path).map_err(|error| format!("{}: {error}", path.display()));
+    let kernel_bytes = read(kernel)?;
     let mut initramfs_bytes = front.to_vec();
-    initramfs_bytes.extend(image_bytes);
-    let Some(made_for) = archive::find(&initramfs_bytes, keeps::FILE) else {
-        return Err(format!("{} is empty, cut off, or not made by raise/image/build.sh", image.display()));
-    };
+    initramfs_bytes.extend(read(image)?);
+    let made_for = archive::find(&initramfs_bytes, keeps::FILE).unwrap_or_default();
     if Keeps::read(&String::from_utf8_lossy(made_for)) != Ok(keeps) {
         return Err(format!("{} is not made for a server that keeps {keeps}", image.display()));
     }
     if build.is_some_and(|build| !has_build(&initramfs_bytes, &build)) {
         return Err(format!("{} does not have the build of {} that runs here", image.display(), host::NAME));
-    }
-    if archive::find(&initramfs_bytes, NEXT).is_none() {
-        return Err(format!("{} has no {NEXT}, so nothing would go on after the checks", image.display()));
     }
     let network = archive::find(&initramfs_bytes, NETWORK).is_some();
     if keeps == Keeps::Connections && !network {
@@ -321,45 +229,18 @@ fn read(plan: Plan) -> Result<New, String> {
     if !strangers.is_empty() {
         return Err(strangers.join("; "));
     }
-    let source =
-        |path: &Path, bytes: &[u8]| Source { path: path.to_owned(), sha256: sha256(bytes), bytes: bytes.len() as u64 };
-    let record = Record {
-        keeps: keeps.name().into(),
-        kernel: source(kernel, &kernel_bytes),
-        initramfs: source(image, &initramfs_bytes),
-        image_sha256,
-        line: line.to_owned(),
-        ranges: Vec::new(),
-        kvm,
-        module,
-        switches,
-        cards,
-        reach,
-        watchdogs,
-        network,
-        boot: boot()?,
-    };
-    Ok(New { kernel: kernel_bytes, initramfs: initramfs_bytes, record })
-}
-
-fn read_file(path: &Path) -> Result<Vec<u8>, String> {
-    fs::read(path).map_err(|error| format!("{}: {error}", path.display()))
-}
-
-fn put(New { kernel, initramfs, mut record }: New) -> Result<Record, String> {
     let failed = |what: &'static str| move |error: io::Error| format!("{what}: {error}");
+
     // From memory, so that what is hashed here is what the kernel gets, whatever happens to the files meanwhile.
-    let kernel_file = in_memory(&kernel).map_err(failed("the kernel's copy"))?;
-    let initramfs_file = in_memory(&initramfs).map_err(failed("the image's copy"))?;
-    let words = CString::new(record.line.as_str()).map_err(|error| error.to_string())?;
-    // Before the call, still without the pieces: when this program is ended now, the next one finds that it is ours.
-    write_record(&record)?;
+    let kernel_file = in_memory(&kernel_bytes).map_err(failed("the kernel's copy"))?;
+    let initramfs_file = in_memory(&initramfs_bytes).map_err(failed("the image's copy"))?;
+    let words = CString::new(line).map_err(|error| error.to_string())?;
     call(kernel_file.as_raw_fd(), initramfs_file.as_raw_fd(), &words, ON_CRASH)
         .map_err(failed("the kernel does not take the second Linux"))?;
 
     let held = held()?;
     for (what, bytes) in
-        [("kernel", payload(&kernel)?), ("image", &initramfs), ("command line", record.line.as_bytes())]
+        [("kernel", payload(&kernel_bytes)?), ("image", &initramfs_bytes), ("command line", line.as_bytes())]
     {
         let there = held.iter().any(|(_, content)| match what {
             "command line" => content.windows(bytes.len()).any(|part| part == bytes),
@@ -369,15 +250,25 @@ fn put(New { kernel, initramfs, mut record }: New) -> Result<Record, String> {
             return Err(format!("the kernel holds a second Linux without the {what} that was given to it"));
         }
     }
-    record.ranges = held.into_iter().map(|(range, _)| range).collect();
-    write_record(&record)?;
-    gap::ended()?;
+    let source =
+        |path: &Path, bytes: &[u8]| Source { path: path.to_owned(), sha256: sha256(bytes), bytes: bytes.len() as u64 };
+    let record = Record {
+        keeps: keeps.name().into(),
+        kernel: source(kernel, &kernel_bytes),
+        initramfs: source(image, &initramfs_bytes),
+        line: line.to_owned(),
+        ranges: held.into_iter().map(|(range, _)| range).collect(),
+        kvm,
+        module,
+        switches,
+        cards,
+        reach,
+        watchdogs,
+        network,
+        boot: boot()?,
+    };
+    write(&record).map_err(|error| format!("{RECORD}: {error}"))?;
     Ok(record)
-}
-
-fn write_record(record: &Record) -> Result<(), String> {
-    let text = serde_json::to_vec_pretty(record).map_err(|error| error.to_string())?;
-    write(Path::new(RECORD), &text).map_err(|error| format!("{RECORD}: {error}"))
 }
 
 /// Only the same build of the module reads what the one before it left in kept memory.
@@ -398,22 +289,21 @@ fn in_memory(bytes: &[u8]) -> io::Result<File> {
     Ok(file)
 }
 
-/// A file under /run/raise, for root alone.
-pub fn write(path: &Path, text: &[u8]) -> io::Result<()> {
+fn write(record: &Record) -> io::Result<()> {
+    let path = Path::new(RECORD);
     if let Some(folder) = path.parent() {
         DirBuilder::new().recursive(true).mode(0o700).create(folder)?;
     }
-    // Not the file of another call that runs now. One from a call that was stopped keeps its mode, and was made here too.
-    let new = path.with_extension(format!("new{}", process::id()));
+    let new = path.with_extension("new");
+    // A file that is there from a call that was stopped keeps its mode, and it was made here too.
     let mut file = OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&new)?;
-    file.write_all(text)?;
+    file.write_all(&serde_json::to_vec_pretty(record)?)?;
     fs::rename(&new, path)
 }
 
 pub fn record() -> Result<Record, String> {
     let text = fs::read_to_string(RECORD).map_err(|error| match error.kind() {
-        io::ErrorKind::NotFound if is_loaded() == Ok(true) => STRANGE.into(),
-        io::ErrorKind::NotFound => NONE.into(),
+        io::ErrorKind::NotFound => "no second Linux was loaded since this server started".into(),
         _ => format!("{RECORD}: {error}"),
     })?;
     serde_json::from_str(&text).map_err(|error| format!("{RECORD}: {error}"))
@@ -439,29 +329,14 @@ pub fn check(record: &Record) -> Vec<String> {
             Err(error) => reasons.push(error),
         }
     }
-    match ranges() {
-        Ok(held) if !is_ours(&record.initramfs.sha256, &held) => reasons.push(STRANGE.into()),
-        Ok(held) if held != record.ranges => {
-            reasons.push("the second Linux is not loaded as it was written down: raise arm".into());
-        }
-        Ok(_) => {}
-        Err(error) => reasons.push(error),
-    }
-    // Where nothing makes an image for this server, the one that was loaded is the one that is wanted.
-    let wanted = release().map(|release| Some(image(&release)).filter(|made| made.exists()));
-    let wanted = wanted.map(|made| made.unwrap_or_else(|| record.initramfs.path.clone()));
-    match wanted.and_then(|image| Ok((sha256(&read_file(&image)?), image))) {
-        Ok((sha256, _)) if sha256 == record.image_sha256 => {}
-        Ok((_, image)) => {
-            reasons.push(format!("the second Linux was loaded from another image than {}", image.display()))
-        }
+    match held() {
+        Ok(held) => reasons.extend(compare(&record.ranges, held.iter().map(|(range, _)| range))),
         Err(error) => reasons.push(error),
     }
     match devices::writers(Path::new(devices::PCI)) {
         Ok(now) => reasons.extend(new_cards(&record.cards, &now)),
         Err(error) => reasons.push(error),
     }
-    reasons.extend(gone_cards(&record.cards, Path::new(devices::PCI)));
     let (now, strikes) = watchdogs::drivers(Path::new(watchdogs::SYS));
     reasons.extend(strikes);
     reasons.extend(new_watchdogs(&record.watchdogs, &now));
@@ -481,19 +356,6 @@ fn new_cards(then: &[String], now: &[Card]) -> Vec<String> {
         .collect()
 }
 
-/// It stops each card of its list, and does not go on when one of them is not there: nobody can say then that it is quiet.
-fn gone_cards(then: &[String], pci: &Path) -> Vec<String> {
-    then.iter()
-        .filter_map(|line| {
-            let mut words = line.split(' ');
-            let (at, id) = (words.next()?, words.next()?);
-            let there = pci.join(at).join("config").exists();
-            (!there)
-                .then(|| format!("card {at} ({id}) was there when the second Linux was loaded, and is not any more"))
-        })
-        .collect()
-}
-
 /// A watchdog that it was not told about would restart the server with the machines on it.
 fn new_watchdogs(then: &[String], now: &[&str]) -> Vec<String> {
     now.iter()
@@ -506,6 +368,11 @@ fn changed(then: &[String], now: &[String]) -> Option<String> {
     let differences = processor::differences(&then.join("\n"), &now.join("\n"));
     let first = differences.first()?.replace("before the crash", "when the second Linux was loaded");
     Some(format!("KVM was set in another way since then, first {first}"))
+}
+
+fn compare<'a>(written: &[Range], held: impl ExactSizeIterator<Item = &'a Range>) -> Option<String> {
+    let same = written.len() == held.len() && written.iter().zip(held).all(|(one, other)| one == other);
+    (!same).then(|| "the kernel holds another second Linux than the one that was loaded".into())
 }
 
 #[cfg(test)]
@@ -532,11 +399,19 @@ mod tests {
     }
 
     #[test]
-    fn only_what_has_our_image_is_ours() {
+    fn any_difference_in_memory_is_another_linux() {
         let range = |at, sha256: Option<&str>| Range { at, bytes: 8, sha256: sha256.map(str::to_owned) };
-        assert!(is_ours("a", &[range(1, Some("b")), range(2, None), range(3, Some("a"))]));
-        assert!(!is_ours("a", &[range(1, Some("b")), range(2, None)]));
-        assert!(!is_ours("a", &[]));
+        let written = [range(1, Some("a")), range(2, None)];
+        assert_eq!(compare(&written, written.iter()), None);
+        for held in [
+            vec![range(1, Some("b")), range(2, None)],
+            vec![range(1, Some("a")), range(3, None)],
+            vec![range(1, Some("a"))],
+            vec![range(1, Some("a")), range(2, None), range(3, None)],
+            vec![],
+        ] {
+            assert!(compare(&written, held.iter()).is_some(), "{held:?}");
+        }
     }
 
     #[test]
@@ -563,19 +438,6 @@ mod tests {
             new_watchdogs(&told, &["hpwdt", "iTCO_wdt"]),
             ["the watchdog of hpwdt came only after the second Linux was loaded"]
         );
-    }
-
-    #[test]
-    fn a_card_of_the_list_that_is_gone_is_named() -> std::io::Result<()> {
-        let pci = std::env::temp_dir().join(format!("raise-gone-{}", std::process::id()));
-        fs::create_dir_all(pci.join("0000:00:1f.2"))?;
-        fs::write(pci.join("0000:00:1f.2/config"), [])?;
-        let told = ["0000:00:1f.2 8086:2922 ahci free".to_owned(), "0000:01:00.0 1af4:1041 virtio-pci held".to_owned()];
-        assert_eq!(
-            gone_cards(&told, &pci),
-            ["card 0000:01:00.0 (1af4:1041) was there when the second Linux was loaded, and is not any more"]
-        );
-        fs::remove_dir_all(&pci)
     }
 
     #[test]

@@ -8,14 +8,10 @@
 #   cpu.sh check <folder>                            what the raw output shows, counted again from the files
 #
 # The kinds are <processors>-quiet and <processors>-busy: in a busy one every processor of the machine always has work
-# and its disk is never idle. 2of4 are the processors of a machine that has 2, and may get 4. With -kvmclock behind it, the machine takes its date from KVM's clock.
-# With -moved, the interrupts of the server's own network cards are moved away from the processor that crashes.
-# With -nmi, an interrupt from outside makes processor 0 panic wherever it is, and the machine's processor 0 is put there:
-# so a busy machine is most often hit while its own code runs. With -at-<name>, a processor of the machine is at one
-# instruction of KVM when the server crashes: cpu/places has them all. cpu/count.py says what has to go on, and measures
-# each processor by itself. Four controls have to go wrong, each for its own reason: CONTROL-timer, CONTROL-registers,
-# CONTROL-clock and CONTROL-notes-at-gone. In them the second Linux changes one thing of what it has read (Plant in
-# cpu/src/main.rs). cpu/cpu_count_test.py tests the judge alone.
+# and its disk is never idle. With -kvmclock behind it, the machine takes its date from KVM's clock.
+# With -moved, the interrupts of the server's own network cards are moved away from the processor that crashes. cpu/count.py says what has to go on, and measures each processor by itself. Three controls
+# have to go wrong, each for its own reason: CONTROL-timer, CONTROL-registers and CONTROL-clock. In them the second Linux
+# changes one thing of what it has read (Plant in cpu/src/main.rs). cpu/cpu_count_test.py tests the judge alone.
 #
 # Exit code: 0 all as it has to be, 1 it is not, 2 a round is not complete or not valid.
 # HOST_MODULE names a kernel module that is built already, and PROGRAMS a folder with virtax-vmm and virtax-worker;
@@ -63,14 +59,6 @@ build() { # build <folder>: everything the server gets, made from this tree
       { tail -5 "$to/module.txt" >&2; exit 2; }
     cp "$to/kernel/virtax_host.ko" "$to/"
   fi
-  if stands; then
-    path=/lib/modules/$(uname -r)/build
-    cp -R "$here/cpu/stand" "$to/stand"
-    # shellcheck disable=SC2046 # the words are a list
-    make -C "$path" "M=$to/stand" $(sh "$repo/virtax/worker/kernel/compiler" "$path") modules > "$to/stand.txt" 2>&1 ||
-      { tail -5 "$to/stand.txt" >&2; exit 2; }
-    cp "$to/stand/stand.ko" "$to/"
-  fi
   if [ -n "${PROGRAMS:-}" ]; then
     cp "$PROGRAMS/virtax-vmm" "$PROGRAMS/virtax-worker" "$to/"
   else
@@ -79,15 +67,13 @@ build() { # build <folder>: everything the server gets, made from this tree
   (cd "$repo/raise" && made "$to" --bins)
   (cd "$here/cpu" && made "$to")
   "${CC:-cc}" -O2 -Wall -Wextra -Werror -static -pthread -o "$to/guest" "$here/cpu/guest.c"
-  # The installer takes some files from beside its own folder.
-  (cd "$repo" && cp -R --parents raise/install raise/image raise/net/image.sh raise/net/raise-net.service \
-    virtax/worker/storage/systemd/keep.conf "$to/install/")
+  cp "$repo"/raise/install/* "$to/install/"
   cp "$here/still/server.sh" "$to/"
 
   # The second Linux: what goes on with the machine, with its libraries, the drivers of the server's
   # disk and what the machine's network card needs of the kernel.
   cp "$to/cpu-round" "$image/next"
-  cp "$to/virtax-vmm" "$to/virtax-worker" "$image/cpu/"
+  cp "$to/virtax-vmm" "$to/virtax-worker" "$to/virtax_host.ko" "$image/cpu/"
   cp "$(command -v ip)" "$image/bin/ip"
   with_libraries "$image" "$image/next" "$image/cpu/virtax-vmm" "$image/cpu/virtax-worker" "$image/bin/ip"
   modprobe --show-depends --ignore-install --all nvme vhost_net | while read -r kind path _; do
@@ -96,14 +82,13 @@ build() { # build <folder>: everything the server gets, made from this tree
     zstd -q -d -o "$image/cpu/$name" "$path"
     echo "$name" >> "$image/cpu/modules"
   done
-  bash "$repo/raise/image/build.sh" --first "$to/raise-first" --out "$to/second.img" --module "$to/virtax_host.ko" \
-    --add "$image" > "$to/image.txt"
+  bash "$repo/raise/image/build.sh" --first "$to/raise-first" --out "$to/second.img" --add "$image" > "$to/image.txt"
 }
 
 back() { # back <boot id>: wait until another Linux than this one can be logged in to
   local id
   for _ in $(seq 240); do
-    id=$(on cat /proc/sys/kernel/random/boot_id 2> /dev/null || true) # ignored: no answer is asked again, up to the end of the loop
+    id=$(on cat /proc/sys/kernel/random/boot_id 2> /dev/null || true)
     [ -z "$id" ] || [ "$id" = "$1" ] || return 0
     sleep 0.5
   done
@@ -111,41 +96,23 @@ back() { # back <boot id>: wait until another Linux than this one can be logged 
   exit 2
 }
 
-stands() { # is there a kind in which a processor stands at one instruction?
-  case " ${kinds[*]}" in *-at-*) ;; *) return 1 ;; esac
-}
-
 setup() { # a new server with our areas in force and virtax's own services switched off
-  local boot module id
+  local boot
   # virtax writes nothing more to a disk with less than 20 GiB free. The file has holes and stays small.
   truncate -s 40G "$work/pool.img"
   server down "$n"
-  server up "$n" --fresh --virtax release --mem $((7168 + region * 1024)) --cpus 4 \
+  server up "$n" --fresh --virtax release --mem $((4096 + region * 1024)) --cpus 4 \
     --qemu "-drive file=$work/pool.img,if=none,id=pool,format=raw -device nvme,serial=1,drive=pool"
-  # shellcheck disable=SC2046 # a name, or none
-  tar -C "$work" -c install server.sh virtax_host.ko virtax-vmm virtax-worker cpu-round raise raise-state guest second.img \
-    $(stands && echo stand.ko) |
+  tar -C "$work" -c install server.sh virtax_host.ko virtax-vmm virtax-worker cpu-round raise raise-state guest second.img |
     on 'mkdir -p /root/cpu && tar -x -C /root/cpu && cp /usr/share/virtax/guest/bzImage /root/cpu/guest-kernel'
-  on "bash /root/cpu/install/raise/install/install.sh --region $region --keep 1" > "$out/install.txt"
+  on "bash /root/cpu/install/install.sh --region $region --keep 1 --second 512" > "$out/install.txt"
   # What this test starts has to be the only thing that uses the module and the kept memory.
   on 'bash /root/cpu/server.sh alone'
   boot=$(on cat /proc/sys/kernel/random/boot_id)
-  on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
+  on 'systemctl reboot' || true
   back "$boot"
   on 'findmnt -n /keep' > /dev/null || { echo '/keep is not mounted after the installation' >&2; exit 2; }
-  ! stands || while read -r _ module id; do
-    [ "$(on "tail -c 20 /sys/module/$module/notes/.note.gnu.build-id | od -An -tx1 | tr -d ' \n'" < /dev/null)" = "$id" ] ||
-      { echo "the places of cpu/places are not those of this server's $module" >&2; exit 2; }
-  done < <(grep '^module ' "$here/cpu/places")
   address=$(server show "$n" | sed -n 's/^address=\(.*\)\.[0-9]*$/\1.200/p')
-}
-
-stand() { # stand <name> <processor> <file>: this processor of the server panics when one of the machine's is at the place
-  local function offset
-  read -r _ function offset _ < <(grep "^$1 " "$here/cpu/places")
-  # The login may end in order or with the server.
-  timeout 5 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "insmod /root/cpu/stand.ko place=$1 function=$function \
-    offset=$offset after=$((1 + RANDOM % 200)) on=$2" > "$3" 2>&1 < /dev/null || true # ignored: the caller looks whether another Linux came
 }
 
 round() { # round <kind> <number>
@@ -153,16 +120,13 @@ round() { # round <kind> <number>
   local boot from far faults=0 notifiers kept
   mkdir "$to"
   case $kind in
-    CONTROL-*) plant=${kind#*-} plant=${plant%-at-*} processors=2 busy=1 ;;
+    CONTROL-*) plant=${kind#*-} processors=2 busy=1 ;;
     *-busy | *-busy-*) busy=1 ;;
   esac
   [ "$kind" = "${kind%-kvmclock}" ] || clock=clocksource=kvm-clock
   # shellcheck disable=SC2016 # the server's shell reads this
   [ "$kind" = "${kind%-moved}" ] || moved='for irq in /sys/class/net/*/device/../msi_irqs/*; do
     echo '$(((crash + 1) % 4))' > "/proc/irq/${irq##*/}/smp_affinity_list"; done'
-  # shellcheck disable=SC2016 # the server's shell reads this
-  [ "$kind" = "${kind%-nmi}" ] || { crash=0; moved='for task in /proc/[0-9]*/task/*; do
-    [ "$(cat "$task/comm" 2> /dev/null)" != virtax-cpu-0 ] || taskset -pc 0 "${task##*/}" > /dev/null; done'; }
   # A machine and a disk of its own for each round.
   on "rm -rf /keep/machines /keep/disks /keep/cpu.json /root/cpu/start.txt && blkdiscard -f -z /dev/nvme0n1 2> /dev/null && mkfs.ext4 -q /dev/nvme0n1"
   on 'bash /root/cpu/server.sh module && /root/cpu/raise-state arm' > "$to/arm.txt"
@@ -174,7 +138,7 @@ round() { # round <kind> <number>
   far=$!
   # The crash comes only when the machine is protected; the count says when it never was.
   # shellcheck disable=SC2016 # the server's shell counts
-  on 'for _ in $(seq 120); do grep -q "^round: \(kept\|FAILED\)" /root/cpu/start.txt && exit; sleep 0.5; done' || true # ignored: the count says when it never was protected
+  on 'for _ in $(seq 120); do grep -q "^round: \(kept\|FAILED\)" /root/cpu/start.txt && exit; sleep 0.5; done' || true
   on "$moved"
   sleep $((4 + RANDOM % 4)).$((RANDOM % 1000))
   # What is on the server's own disk may be lost with the crash.
@@ -184,34 +148,26 @@ round() { # round <kind> <number>
   on python3 -I - < "$here/cpu/vectors.py" > "$to/vectors.txt"
   boot=$(on cat /proc/sys/kernel/random/boot_id)
   from=$(server console "$n" --size)
-  if [ "$kind" != "${kind%-at-*}" ]; then
-    stand "${kind##*-at-}" "$crash" "$to/stand.txt"
-  elif [ "$kind" != "${kind%-nmi}" ]; then
-    server crash "$n" --by nmi > /dev/null
-  else
-    # The login never ends in order: its server is gone.
-    timeout 5 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "taskset -c $crash sh -c 'echo c > /proc/sysrq-trigger'" \
-      > /dev/null 2>&1 < /dev/null || true # ignored: it is the crash, and the next line looks whether another Linux came
-  fi
+  # The login never ends in order: its server is gone.
+  timeout 5 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "taskset -c $crash sh -c 'echo c > /proc/sysrq-trigger'" \
+    > /dev/null 2>&1 < /dev/null || true
   back "$boot"
-  kill "$far" 2> /dev/null || true # ignored: it may have ended by itself
+  kill "$far" 2> /dev/null || true
   # Addresses and hashes of public certificates look like secrets to a scanner, and Ubuntu's list of programs with a
   # profile of their own says nothing here. Apart from that it is kept as it came.
   server console "$n" --from "$from" | tr -d '\r' |
     sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/; /operation=.profile_load./d" > "$to/console.txt"
   server faults "$n" --from "$from" > "$to/faults.txt" || faults=$?
-  on "grep -F '$boot' /keep/raise/wakes.jsonl" > "$to/wake.jsonl" || true # ignored: an empty file is counted as no answer
-  printf '{"kind":"%s","processors":%s,"most":%s,"crash":%s,"boot":"%s","notifiers":"%s","kept":"%s","faults":%s,"utc":"%s"}\n' \
-    "$kind" "${processors%of*}" "${processors#*of}" "$crash" "$boot" "$notifiers" "$kept" "$faults" "$(date -u +%FT%TZ)" > "$to/round.json"
-  python3 -I "$here/cpu/count.py" "$to" || true # ignored: a round that is wrong is written down, and the next one is made all the same
+  on "grep -F '$boot' /keep/raise/wakes.jsonl" > "$to/wake.jsonl" || true
+  printf '{"kind":"%s","processors":%s,"crash":%s,"boot":"%s","notifiers":"%s","kept":"%s","faults":%s,"utc":"%s"}\n' \
+    "$kind" "$processors" "$crash" "$boot" "$notifiers" "$kept" "$faults" "$(date -u +%FT%TZ)" > "$to/round.json"
+  python3 -I "$here/cpu/count.py" "$to" || true
 }
 
 finish() { # what ran, and the hashes of everything that is kept
   { on 'uname -r; sed -n "s/^model name.*: //p" /proc/cpuinfo | head -1; grep -H . /sys/module/kvm_amd/parameters/avic'
     echo "tree $tree, a kept region of $region GiB"
-    # shellcheck disable=SC2046 # a name, or none
-    (cd "$work" && sha256sum virtax_host.ko virtax-vmm virtax-worker cpu-round raise-first raise raise-state guest \
-      $(stands && echo stand.ko)); } > "$out/where.txt"
+    (cd "$work" && sha256sum virtax_host.ko virtax-vmm virtax-worker cpu-round raise-first raise raise-state guest); } > "$out/where.txt"
   server down "$n"
   (cd "$out" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$work/sums"
   mv "$work/sums" "$out/SHA256SUMS"

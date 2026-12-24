@@ -1,2 +1,0 @@
-{"case":"panic","key_scan":"checked","reasons":["witness_did_not_go_on","psql_ended","curl_ended","redis_cli_got_no_answer","psql_connection_lost","redis_cli_connection_lost","curl_connection_lost","postgres_writes_lost","redis_writes_lost","redis_started_again"],"verdict":"FAIL","waited_ms":null}
-{"case":"live","key_scan":"checked","reasons":["no_crash"],"verdict":"PASS","waited_ms":null}

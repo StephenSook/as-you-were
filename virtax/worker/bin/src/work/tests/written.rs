@@ -86,18 +86,6 @@ async fn what_was_told_is_told_again_until_it_is_in_the_copy() {
     machine.written.brought(&machine.id, Target::Save);
     machine.writes(&[4]);
     assert_eq!(machine.told(Target::Save).await.unwrap(), [4]);
-    machine.written.brought(&machine.id, Target::Save);
-
-    // The module tells runs of pages, and one may begin within another.
-    let runs = |runs: &[(u64, u64)]| {
-        let runs = runs.iter().map(|(page, pages)| (page * PAGE, pages * PAGE));
-        machine.module.0.lock().unwrap().pending.extend(runs);
-    };
-    runs(&[(1, 4)]);
-    assert_eq!(machine.told(Target::Save).await.unwrap(), [1, 2, 3, 4]);
-    runs(&[(3, 3), (8, 1)]);
-    let told = machine.told(Target::Save).await.unwrap();
-    assert_eq!(told, [1, 2, 3, 4, 5, 8], "each page once");
 }
 
 /// An ask that fails may have taken marks: nobody is told a list with holes.

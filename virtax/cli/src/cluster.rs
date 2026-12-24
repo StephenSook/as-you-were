@@ -125,7 +125,7 @@ fn placement(member: &model::Member) -> Option<&'static str> {
     }
 }
 
-pub(crate) fn health(member: &model::Member) -> Option<&'static str> {
+fn health(member: &model::Member) -> Option<&'static str> {
     match Health::try_from(member.health).ok()? {
         Health::Alive => Some("alive"),
         Health::Dead => Some("dead"),

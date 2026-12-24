@@ -1,6 +1,0 @@
-/sys/class/watchdog/watchdog0/identity:iTCO_wdt
-/sys/class/watchdog/watchdog1/identity:i6300ESB timer
-/sys/class/watchdog/watchdog0/state:active
-/sys/class/watchdog/watchdog1/state:active
-/sys/class/watchdog/watchdog0/timeout:60
-/sys/class/watchdog/watchdog1/timeout:60

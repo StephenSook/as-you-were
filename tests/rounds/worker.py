@@ -3,16 +3,13 @@
 
 `machines` is four ids with commas between: `stays`, whose monitor goes on; `lost`, whose monitor is killed and which has
 a file; `strict`, the same without a file and with the label recovery=strict; `plain`, without a file and a label.
-In a round with a real crash `stays` and `strict` are kept, `lost` is kept and that is damaged, `plain` was not kept. In one
-with restarts only, all four are healthy, and `plain` alone is not kept.
+In a round with a real crash `stays` and `strict` are kept, `lost` is kept and that is damaged, `plain` was not kept.
 """
-import contextlib
 import hashlib
 import json
 import os
 import pathlib
 import signal
-import struct
 import subprocess
 import sys
 import time
@@ -24,11 +21,6 @@ LAST = pathlib.Path("/var/lib/virtax/raised/last.json")
 BOOT = pathlib.Path("/proc/sys/kernel/random/boot_id")
 WHY = "a test killed its monitor"
 WHY_ALL = "a test ended this Linux in name only"
-AFTER_A_CRASH = "a planned restart of this server, whose Linux crashed."
-# What the module says of the kept region: its size, what is free, layers, regions, pages, whether it keeps, whether it found any.
-ROOM = struct.Struct("<5Q2I")
-# What is left of the kept disk as `plain` starts. A machine that starts leaves 64 MiB of it free, or is not kept.
-LEFT = 60 << 20
 # Before a machine's program: each start of the machine's Linux adds one line to its disk.
 COUNT = """import os
 with open("/starts", "a") as starts:
@@ -100,18 +92,6 @@ def inside(machine):
     return {"code": code, "out": out.split(), "err": err}
 
 
-def room():
-    """How much the kept region has for pages, and how much of that is free, in bytes; nothing on a server whose module keeps nothing."""
-    import fcntl  # not there on every computer that only counts a round again
-
-    try:
-        with open("/dev/virtax-control", "rb", buffering=0) as control:
-            _, free, *_, pages, keeps, _ = ROOM.unpack(fcntl.ioctl(control, 3 << 30 | ROOM.size << 16 | ord("x") << 8 | 17, bytes(ROOM.size)))
-    except OSError as error:
-        return {"error": str(error)}
-    return {"pages": pages, "free": free} if keeps else {}
-
-
 def look(machines):
     running, seen = monitors(), {}
     for name, machine in zip(NAMES, machines):
@@ -119,8 +99,8 @@ def look(machines):
         seen[name] = {"get": got, "monitors": of(machine, running)}
         if seen[name]["monitors"]:
             seen[name]["inside"] = inside(machine)
-    return {"at": time.time(), "boot": BOOT.read_text().strip(), "machines": seen, "monitors": running, "room": room(),
-            "worker": service("virtax-worker"), "files": sorted(p.name for p in FILES.iterdir())}
+    return {"at": time.time(), "boot": BOOT.read_text().strip(), "machines": seen, "monitors": running,
+            "files": sorted(p.name for p in FILES.iterdir())}
 
 
 def until(what, true, seconds):
@@ -136,22 +116,6 @@ def waiting(machine):
     return get("machine", machine).get("waiting") or ""
 
 
-@contextlib.contextmanager
-def no_room(there):
-    """Leaves so little of the kept disk free that a machine that starts now runs without being kept, and says why."""
-    if not there:
-        yield
-        return
-    ballast = KEPT.parent / "ballast"
-    seen = os.statvfs(KEPT)
-    try:
-        with ballast.open("wb") as file:
-            os.posix_fallocate(file.fileno(), 0, seen.f_bavail * seen.f_frsize - LEFT)
-        yield
-    finally:
-        ballast.unlink(missing_ok=True)
-
-
 def make(kept=False):
     net = json.loads(vx("network", "create", "--name", "worker", "--json"))["id"]
     source, program = open("/root/python.disk").read().strip(), COUNT + open("/run/plain_guest.py").read()
@@ -160,11 +124,10 @@ def make(kept=False):
         disk = json.loads(vx("disk", "copy", source, "--name", name, "--json"))["id"]
         vx("disk", "wait", disk, seconds=120)
         label = ["--label", "recovery=strict"] if kept and name == "strict" else []
-        # The kept region has 2 GiB, a part of them for its own lists. All four fit in it together.
-        memory = "448M" if kept else "512M"
-        with no_room(kept and name == "plain"):
-            made.append(json.loads(vx("machine", "create", disk, "--name", name, "--cpus", "2", "--memory", memory, *label, "--net",
-                                      f"eth0={net}", "--wait", "--json", "--", "python", "-I", "-c", program, seconds=180))["id"])
+        # The kept region has 2 GiB. The last machine is larger than what is left of it, and small enough for the second Linux.
+        memory = "768M" if kept and name == "plain" else "512M"
+        made.append(json.loads(vx("machine", "create", disk, "--name", name, "--cpus", "2", "--memory", memory, *label, "--net",
+                                  f"eth0={net}", "--wait", "--json", "--", "python", "-I", "-c", program, seconds=180))["id"])
     if not kept:
         # Only now: a machine with this label is not started on a server that cannot protect it, and this one cannot.
         vx("machine", "update", made[NAMES.index("strict")], "--label", "recovery=strict")
@@ -232,9 +195,9 @@ def end(machines):
             **until("plain_answers", lambda: inside(plain)["code"] == 0, 60)}
 
 
-def again(_, units=("virtax-control", "virtax-worker")):
+def again(_):
     said, services = {}, {}
-    for unit in units:
+    for unit in ["virtax-control", "virtax-worker"]:
         before = service(unit)
         said[unit] = run("systemctl", "restart", unit, seconds=90)[0]
         services[unit] = [before]
@@ -242,10 +205,6 @@ def again(_, units=("virtax-control", "virtax-worker")):
     for unit, seen in services.items():
         seen.append(service(unit))
     return {"restarted": said, "services": services}
-
-
-def restart(_):
-    return again(_, ["virtax-worker"])
 
 
 def captured(machine):
@@ -305,12 +264,6 @@ def says(seen, name):
     return seen["machines"][name]["get"].get("waiting") or ""
 
 
-def after_a_crash(seen, name):
-    """A machine that came back waits for nothing, and says that another crash would end it until the server is started again."""
-    said = says(seen, name)
-    return said.startswith(AFTER_A_CRASH) and "not protected: " in said
-
-
 def new_run(services, unit):
     old, new = services[unit]
     return new["ActiveState"] == "active" and "" != old["InvocationID"] != new["InvocationID"] != ""
@@ -329,14 +282,13 @@ def once_more(want, restarted):
              f"later {unit} was started once more, and it is another run of the service")
 
 
-def answered(want, folder, meta, linux, steps, caller="caller"):
-    """One connection to a machine all the time, and each answer from the Linux that ran in it. When each answer came."""
-    lines = [json.loads(line) for line in (folder / f"{caller}.jsonl").read_text().splitlines()]
+def answered(want, folder, meta, linux, steps):
+    """One connection to `stays` all the time, and each answer from the Linux that ran in it. When each answer came."""
+    lines = [json.loads(line) for line in (folder / "caller.jsonl").read_text().splitlines()]
     answers = [line["answer"] for line in lines if "answer" in line]
     counts = [answer["count"] for answer in answers]
-    # The round itself ends the caller, whose last line then says so. Any other end is that of the connection.
-    ends = [(at, line["end"]) for at, line in enumerate(lines, 1) if "end" in line]
-    want(len(answers) > 500 and ends == [(len(lines), "time is over")] and counts == list(range(counts[0], counts[0] + len(counts))),
+    # The round itself ends the caller, in the middle of a question at most.
+    want(len(answers) > 500 and not any("end" in line for line in lines) and counts == list(range(counts[0], counts[0] + len(counts))),
          f"one TCP connection was open all the time: {len(answers)} answers, none missing")
     others = {answer["boot"] for answer in answers} - {linux}
     want(answers and not others, f"every answer came from the Linux that ran in it before: {len(others)} others")
@@ -367,55 +319,6 @@ def times_of(folder, *names):
     return steps
 
 
-def all_fit(seen):
-    """Several machines may be promised more memory than the kept region has. One that then touches a page too many is ended,
-    although it was called protected. That is known, and a round in which it can happen says nothing of a comeback."""
-    promised, pages = sum(one["get"]["shape"]["memory"] for one in seen["machines"].values()), seen["room"].get("pages", 0)
-    if promised > pages:
-        raise ValueError(f"the machines may use {promised >> 20} MiB, and the kept region has {pages >> 20} MiB for them")
-
-
-def judge_restarts(folder, meta):
-    """Whether four healthy machines ran on as if nothing had been while their worker was started again, each time."""
-    [protection, before] = read(folder, "protected", "before")
-    count = meta["restarts"]
-    names = [str(at) for at in range(1, count + 1)]
-    steps = times_of(folder, *(f"restart-{at}" for at in names))
-    restarted = dict(zip(names, read(folder, *(f"restart-{at}" for at in names))))
-    looks = {f"after-{at}": seen for at, seen in zip(names, read(folder, *(f"after-{at}" for at in names)))}
-    want = Points()
-
-    all_fit(before)
-    print(f"{folder.name}: tree {meta['tree']}. Not a crash: the worker was started again {count} times.")
-    want(count >= 3, f"that is at least three times: {count}")
-    want(all(guest(before, name) for name in NAMES), "before: all four machines answer")
-    want([starts(before, name) for name in NAMES] == [1] * 4, "before: each was started once")
-    want(all(protection[name] is not None for name in NAMES), "before: each said whether it is protected")
-    ran = before["worker"]["InvocationID"]
-    for at in names:
-        old, new = restarted[at]["services"]["virtax-worker"]
-        want(restarted[at]["restarted"] == {"virtax-worker": 0} and new_run(restarted[at]["services"], "virtax-worker")
-             and old["InvocationID"] == ran and looks[f"after-{at}"]["worker"] == new,
-             f"restart {at}: the worker is another run of the service, and the same one is there at the look after it")
-        ran = new["InvocationID"]
-    want({seen["boot"] for seen in looks.values()} == {before["boot"]}, "the server's Linux is the same all the time")
-    same_worker(want, before, looks)
-    want(not any(seen["files"] for seen in [before, *looks.values()]), "no file says of a machine that it did not come back")
-    for name in NAMES:
-        print(f"  {name}, which is {'not kept, for want of room' if name == 'plain' else 'kept'}")
-        for at, seen in {"before": before, **looks}.items():
-            one = seen["machines"][name]
-            want(len(pids(seen, name)) == 1 and pids(seen, name) == pids(before, name) and one["get"]["phase"] == "running",
-                 f"{at}: it runs, in the same monitor {pids(seen, name)}")
-            want("not protected" in says(seen, name) if name == "plain" else not says(seen, name),
-                 f"{at}: it says of itself: {says(seen, name)!r}")
-            want(guest(seen, name) == guest(before, name) and one["inside"]["code"] == 0 and starts(seen, name) == 1,
-                 f"{at}: exec works, the machine's own Linux is the same, its disk takes a write and was started from once")
-        answered(want, folder, meta, guest(before, name), steps, f"caller-{name}")
-    print(f"{folder.name}: {want.wrong} of the points above are not as they have to be. Load of the computer at the end: {meta['load']}")
-    return 1 if want.wrong else 0
-
-
 def judge_crash(folder, meta):
     """What the worker made of four machines after a real crash."""
     protection, before, came, after, restarted, afterwards, used, last = read(
@@ -425,27 +328,16 @@ def judge_crash(folder, meta):
     crash = dict(line.split("=", 1) for line in (folder / "crash.txt").read_text().splitlines() if "=" in line)
     want = Points()
 
-    all_fit(before)
     print(f"{folder.name}: tree {meta['tree']}. A real crash: {crash['panic']}")
     want(all(guest(before, name) for name in NAMES), "before: all four machines answer")
     want([starts(before, name) for name in NAMES] == [1] * 4, "before: each was started once")
     want(all(protection[name] is not None for name in NAMES) and not any("not protected" in says(before, name) for name in NAMES[:3]),
          "before: stays, lost and strict are protected")
     want("not protected" in says(before, "plain"), f"before: plain is not, and says so: {says(before, 'plain')!r}")
-    if meta.get("after_restarts"):
-        [earlier] = read(folder, "restarted")
-        want(earlier["worker"] == before["worker"] and earlier["boot"] == before["boot"]
-             and all(pids(earlier, name) == pids(before, name) != [] for name in NAMES),
-             f"before: machines and worker are those of {meta['after_restarts']}, after its last restart")
     want(before["boot"] == crash["boot_before"] != after["boot"] == afterwards["boot"] == last["boot"],
          "another Linux runs on the server since the crash, and the same one until the end")
     once_more(want, restarted)
     same_worker(want, before, looks)
-    pages, free = (before["room"].get(what, 0) for what in ["pages", "free"])
-    want(0 < free < pages, f"before: the kept region was in use and not full: {free >> 20} MiB of {pages >> 20} MiB were free")
-    called = [name for name in NAMES if "not protected" not in says(before, name)]
-    want(called and all(guest(after, name) == guest(before, name) for name in called if name != "lost"),
-         f"each machine that was called protected came back, but for the damaged one: {called}")
 
     for name in ["stays", "strict"]:
         print(f"  {name}, which was kept (its file was taken away after {came[name]} s)")
@@ -454,7 +346,7 @@ def judge_crash(folder, meta):
             one = seen["machines"][name]
             want(len(pids(seen, name)) == 1 and pids(seen, name) == pids(after, name) and one["get"]["phase"] == "running",
                  f"{at}: it runs, in one monitor {pids(seen, name)}")
-            want(after_a_crash(seen, name), f"{at}: it says that another crash would end it, and nothing else: {says(seen, name)!r}")
+            want(not says(seen, name), f"{at}: it waits for nothing: {says(seen, name)!r}")
             want(guest(seen, name) == guest(before, name) and one["inside"]["code"] == 0,
                  f"{at}: exec works, the machine's own Linux is the same, its disk takes a write")
             want(starts(seen, name) == 1, f"{at}: nothing else was started from its disk: {starts(seen, name)} start")
@@ -502,8 +394,6 @@ def judge(folder):
     if "virtax-worker" not in (folder / "worker.txt").read_text():
         raise ValueError("the worker's log is not in worker.txt")
     [meta] = read(folder, "meta")
-    if meta.get("restarts"):
-        return judge_restarts(folder, meta)
     return judge_crash(folder, meta) if meta.get("crash") else judge_name_only(folder, meta)
 
 
@@ -568,5 +458,5 @@ if __name__ == "__main__":
         print(make(what == "make-kept"))
     else:
         parts = {"look": look, "end": end, "again": again, "use": use, "protected": protected, "damage": damage, "back": back,
-                 "use-kept": use_kept, "restart": restart}
+                 "use-kept": use_kept}
         print(json.dumps(parts[what](rest[0].split(",")), indent=1))

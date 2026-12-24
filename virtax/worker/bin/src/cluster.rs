@@ -488,17 +488,7 @@ pub struct Local {
     /// The machines with the label `recovery=strict`.
     #[cfg(test)]
     strict: Arc<Mutex<std::collections::BTreeSet<MachineId>>>,
-    /// What this worker said and the cluster has not taken yet, as its view
-    /// shows it.
-    #[cfg(test)]
-    own_word: Mutex<Option<OwnWord>>,
-    /// Whether a test's cluster has routes for its worker's network.
-    #[cfg(test)]
-    routing: std::sync::atomic::AtomicBool,
 }
-
-#[cfg(test)]
-type OwnWord = Box<dyn Fn(&mut State) + Send>;
 
 impl Local {
     pub fn open(
@@ -534,10 +524,6 @@ impl Local {
             as_asked: Mutex::default(),
             #[cfg(test)]
             strict: Arc::default(),
-            #[cfg(test)]
-            own_word: Mutex::default(),
-            #[cfg(test)]
-            routing: std::sync::atomic::AtomicBool::new(false),
         })
     }
 
@@ -545,13 +531,6 @@ impl Local {
     #[cfg(test)]
     pub fn at_the_ninth_rules(&self) {
         self.ninth.store(true, std::sync::atomic::Ordering::SeqCst);
-    }
-
-    /// Has routes from now on, as the state has the nets of the machines.
-    #[cfg(test)]
-    pub fn routed(&self) {
-        self.routing
-            .store(true, std::sync::atomic::Ordering::SeqCst);
     }
 
     /// Labels `machine` with `recovery=strict`, or takes the label away.
@@ -588,20 +567,6 @@ impl Local {
             *local.state.lock().expect("the state is not poisoned") = agreed;
             local.behind(false);
         });
-    }
-
-    /// Has this worker's view show what it `said` over what is agreed, until
-    /// the cluster has refused it.
-    #[cfg(test)]
-    pub fn says_itself(&self, said: impl Fn(&mut State) + Send + 'static) {
-        *self.own_word.lock().expect("the view is not poisoned") = Some(Box::new(said));
-        self.changed.send_modify(|generation| *generation += 1);
-    }
-
-    #[cfg(test)]
-    pub fn refuses_what_it_said(&self) {
-        *self.own_word.lock().expect("the view is not poisoned") = None;
-        self.changed.send_modify(|generation| *generation += 1);
     }
 
     /// Has the cluster drop every machine's transition registered from now
@@ -669,9 +634,6 @@ impl Local {
             #[cfg(test)]
             as_asked: Mutex::default(),
             strict: self.strict.clone(),
-            own_word: Mutex::default(),
-            #[cfg(test)]
-            routing: std::sync::atomic::AtomicBool::new(false),
         }
     }
 
@@ -783,42 +745,6 @@ impl Cluster for Local {
     }
 
     #[cfg(test)]
-    fn routes(&self, tap: &dyn Fn(&str, &str) -> String) -> Option<virtax_network::Routes> {
-        use virtax_network::{Egress, NetRoute, NetworkId, Place, Position, Routes};
-        if !self.routing.load(std::sync::atomic::Ordering::SeqCst) {
-            return None;
-        }
-        let state = self.state();
-        let nets = state.machines.iter().flat_map(|(id, machine)| {
-            let on = machine.on.as_ref();
-            machine.shape.nets.iter().filter_map(move |net| {
-                let place = match on? == &self.node {
-                    true => Place::Here {
-                        tap: tap(&id.0, &net.name.0).parse().ok()?,
-                    },
-                    false => Place::On {
-                        worker: std::net::Ipv4Addr::new(10, 50, 0, 2),
-                    },
-                };
-                Some(NetRoute {
-                    scope: crate::net::scope_of_net(net)?,
-                    address: net.address.parse().ok()?,
-                    network: NetworkId::new("net_a"),
-                    place,
-                    egress: Egress::Everything,
-                    at: Position(1),
-                    owner: id.0.clone(),
-                    name: net.name.0.clone(),
-                })
-            })
-        });
-        Some(Routes {
-            nets: nets.collect(),
-            ..Routes::default()
-        })
-    }
-
-    #[cfg(test)]
     fn kept_strictly(&self, machine: &MachineId) -> bool {
         self.strict
             .lock()
@@ -879,16 +805,6 @@ impl Cluster for Local {
     }
 
     fn state(&self) -> Arc<State> {
-        #[cfg(test)]
-        if let Some(own) = &*self.own_word.lock().expect("the view is not poisoned") {
-            let mut state = (*self.agreed()).clone();
-            own(&mut state);
-            return Arc::new(state);
-        }
-        self.agreed()
-    }
-
-    fn agreed(&self) -> Arc<State> {
         Arc::new(
             self.state
                 .lock()

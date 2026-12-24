@@ -130,7 +130,7 @@ impl Server {
             fs::write(&raised, format!("{}\n", boot(crashed))).unwrap();
         }
         let keep = Keep::open(&self.root(), &raised, node, &boot(now)).unwrap();
-        keep.with_store(store.into(), &self.local()).unwrap();
+        keep.with_store(store.into(), &self.local());
         Arc::new(keep)
     }
 
@@ -218,37 +218,6 @@ fn a_whole_layer_keeps_the_places_it_is_made_of_alone() {
         after.saved(&name()).expect("raised").unwrap().1,
         [held(2, "l0"), held(3, "l1")]
     );
-}
-
-/// The answer is one file, written again with each place that is granted: less
-/// than a page for a new disk, and hundreds of them for one with 1 TiB in the
-/// pool.
-#[test]
-fn an_answer_of_any_size_is_kept_whole() {
-    for (count, bytes) in [
-        (1, 0..4096),
-        (16 << 10, 200 * 4096..crate::keep::RESERVE / 2),
-    ] {
-        let server = Server::new();
-        let first = server.boots("a", None);
-        let live = "3f1c9a52-7d0e-4c1b-9a53-0a6f2f6f7a11";
-        let places = (1000..1000 + count)
-            .map(|at| held(at, live))
-            .collect::<Vec<_>>();
-        let kept = opens(&first, Worker::with(volume(&[], live), places.clone()));
-        let before = std::time::Instant::now();
-        let granted = kept.segment(disk(live)).unwrap();
-        println!(
-            "{count} places: one more was kept in {:?}",
-            before.elapsed()
-        );
-        drop(first);
-        let size = fs::metadata(server.answer()).unwrap().len();
-        assert!(bytes.contains(&size), "{count} places are {size} bytes");
-        let after = server.boots("b", Some("a"));
-        let (_, found) = after.saved(&name()).expect("raised").unwrap();
-        assert_eq!(found, [vec![granted], places].concat());
-    }
 }
 
 /// The answer was written down before the grant, and comes after it.
@@ -537,12 +506,12 @@ fn a_disk_writes_no_place_that_the_cluster_does_not_have_as_its_own() {
             (1..4).map(|at| held(at, "l1")).collect(),
             true,
         ),
-        // The cluster froze it since. Once it is whole, another server had it.
+        // The cluster froze it since.
         (
             false,
             &["l1"],
             "l2",
-            vec![held(1, "l1"), held(2, "l1")],
+            vec![sealed(1, "l1"), held(2, "l1")],
             true,
         ),
         // This server froze it, and the cluster has not heard of it.
@@ -559,56 +528,15 @@ fn a_disk_writes_no_place_that_the_cluster_does_not_have_as_its_own() {
             first.freezes(&name(), &"l2".into()).unwrap();
             kept.segment(disk("l2")).unwrap();
         }
-        let answer = server.answer();
-        let before = fs::read(&answer).unwrap();
-        // The word comes once the disk is open, or while it is opened.
-        for open in [true, false] {
-            fs::write(&answer, &before).unwrap();
-            let second = server.boots("b", Some("a"));
-            let (saved, _) = second.saved(&name()).unwrap().unwrap();
-            let opens = || second.opened(&saved, By::Kept, false);
-            if open {
-                opens().unwrap();
-            }
-            second.worker_is_back().unwrap();
-            let case = format!("{froze} {frozen:?} {live} {places:?} open: {open}");
-            let asked = asking(&second, Worker::with(volume(frozen, live), places.clone()));
-            let word = asked.volume(&name());
-            assert_eq!(word.is_ok(), agrees || !open, "{case}");
-            assert_eq!(second.waits_for_word(&"l1".into()), !agrees, "{case}");
-            assert_eq!(second.unsure(&name()), open && !agrees, "{case}");
-            assert!(second.still_ours(&name()).is_ok(), "{case}");
-            if !open {
-                // A second question changes nothing.
-                asked.volume(&name()).unwrap();
-                assert_eq!(opens().is_ok(), agrees, "{case}");
-                keep_open(&asked);
-                let gone = live != "l1" && !frozen.contains(&"l1");
-                assert_eq!(second.waits_for_word(&"l1".into()), gone, "{case}");
-            }
-        }
-    }
-}
-
-/// All it wrote was in the pool already when a worker, just back, has it let
-/// go for a move, and then has it go on here.
-#[test]
-fn a_move_that_does_not_happen_is_no_word_on_the_places_of_a_disk_served_since_a_crash() {
-    for places in [vec![held(1, "l1")], vec![]] {
-        let server = Server::new();
-        let ours = Worker::with(volume(&[], "l1"), vec![held(1, "l1")]);
-        opens(&server.boots("a", None), ours);
         let second = server.boots("b", Some("a"));
         opens_as_kept(&second);
         second.worker_is_back().unwrap();
-        second.released(&name()).unwrap();
-        let agrees = !places.is_empty();
-        let kept = asking(&second, Worker::with(volume(&[], "l1"), places));
-        kept.volume(&name()).unwrap();
-        second.resumed(&name()).unwrap();
-        assert!(second.waits_for_word(&"l1".into()) && second.unsure(&name()));
-        assert_eq!(kept.volume(&name()).is_ok(), agrees);
-        assert_eq!(second.waits_for_word(&"l1".into()), !agrees);
+        let case = format!("{froze} {frozen:?} {live} {places:?}");
+        let asked = asking(&second, Worker::with(volume(frozen, live), places));
+        assert_eq!(asked.volume(&name()).is_ok(), agrees, "{case}");
+        assert_eq!(second.waits_for_word(&"l1".into()), !agrees, "{case}");
+        assert_eq!(second.unsure(&name()), !agrees, "{case}");
+        assert!(second.still_ours(&name()).is_ok(), "{case}");
     }
 }
 
@@ -1020,10 +948,6 @@ impl Lost {
         assert!(self.engine.agree(&name()).is_err());
     }
 
-    pub(crate) fn lose_table(&self) {
-        fs::remove_file(self.server.answer().with_file_name("inflight")).unwrap();
-    }
-
     pub(crate) fn folder(&self) -> &Path {
         self.server.dir.path()
     }
@@ -1043,7 +967,7 @@ fn keep_open(kept: &Kept) {
 }
 
 #[test]
-fn a_disk_dropped_before_the_worker_s_word_waits_until_the_worker_has_it_opened_again() {
+fn a_disk_dropped_before_the_worker_s_word_waits_for_none_when_it_comes_back() {
     let server = Server::new();
     opens(
         &server.boots("a", None),
@@ -1056,8 +980,6 @@ fn a_disk_dropped_before_the_worker_s_word_waits_until_the_worker_has_it_opened_
     let waits = || ["l0", "l1"].map(|layer| second.waits_for_word(&layer.into()));
     assert_eq!(waits(), [true, true]);
     drops(&kept);
-    assert_eq!(waits(), [true, true]);
-    keep_open(&kept);
     assert_eq!(waits(), [false, false]);
 }
 
@@ -1269,7 +1191,7 @@ fn how_far_a_log_was_answered_is_known_after_a_crash_or_the_disk_is_refused() {
     mark.reached(7);
     let second = server.boots("b", Some("a"));
     let answered = |layer: &str| {
-        let answered = second.answered(&layer.into(), false);
+        let answered = second.answered(&layer.into());
         answered.map_err(|refused| refused.to_string())
     };
     assert_eq!(answered("l1"), Ok(Some(7)));
@@ -1284,60 +1206,6 @@ fn how_far_a_log_was_answered_is_known_after_a_crash_or_the_disk_is_refused() {
     }
 }
 
-/// Without the answers nothing would say that its marks count.
-#[test]
-fn a_server_that_cannot_read_what_it_kept_does_not_start() {
-    let server = Server::new();
-    let first = server.boots("a", None);
-    opens(&first, Worker::with(volume(&[], "l1"), Vec::new()));
-    fs::remove_file(server.answer()).unwrap();
-    fs::create_dir(server.answer()).unwrap();
-    let raised = server.dir.path().join("raised");
-    let again = Keep::open(&server.root(), &raised, "here", &boot("a")).unwrap();
-    let why = again.with_store("store".into(), &server.local());
-    let why = why.unwrap_err().to_string();
-    assert!(why.contains("answer cannot be read"), "{why}");
-}
-
-/// A damaged answer names no disk, and the marks of its layers are all that
-/// says what was answered.
-#[test]
-fn the_mark_of_a_disk_whose_answer_is_damaged_counts_until_the_disk_was_another_server_s() {
-    for answer in [Some("here"), Some("there"), None] {
-        let server = Server::new();
-        let first = server.boots("a", None);
-        first.mark(&"l1".into(), 7).unwrap();
-        opens(&first, Worker::with(volume(&["l0"], "l1"), Vec::new()));
-        fs::write(server.answer(), b"ayw-ans1 torn").unwrap();
-        let second = server.boots("b", Some("a"));
-        assert_eq!(why(second.saved(&name()).unwrap()), Refusal::Damaged);
-        second.worker_is_back().unwrap();
-        if let Some(on) = answer {
-            asking(&second, elsewhere(on)).volume(&name()).unwrap();
-        }
-        let counts = (answer != Some("there")).then_some(7);
-        assert_eq!(
-            second.answered(&"l1".into(), false).unwrap(),
-            counts,
-            "{answer:?}"
-        );
-    }
-}
-
-/// It is written down, but the server that reads it next has it as no disk of
-/// its own.
-#[test]
-fn the_marks_of_a_disk_that_was_another_server_s_do_not_count_after_a_restart_either() {
-    let server = Server::new();
-    let first = server.boots("a", None);
-    first.mark(&"l1".into(), 7).unwrap();
-    opens(&first, Worker::with(volume(&["l0"], "l1"), Vec::new()));
-    first.closed(&name());
-    asking(&first, elsewhere("there")).volume(&name()).unwrap();
-    let again = server.boots("a", None);
-    assert_eq!(again.answered(&"l1".into(), false).unwrap(), None);
-}
-
 /// The other server can have gone on from what the pool had.
 #[test]
 fn a_disk_that_was_another_server_s_since_is_not_held_against_its_marks() {
@@ -1349,7 +1217,7 @@ fn a_disk_that_was_another_server_s_since_is_not_held_against_its_marks() {
     second.worker_is_back().unwrap();
     let kept = asking(&second, elsewhere("there"));
     kept.volume(&name()).unwrap();
-    assert_eq!(second.answered(&"l1".into(), false).unwrap(), None);
+    assert_eq!(second.answered(&"l1".into()).unwrap(), None);
 }
 
 #[test]

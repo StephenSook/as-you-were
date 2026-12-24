@@ -52,18 +52,6 @@ struct virtax_still {
 	u32 answered;
 };
 
-/* What CPUID says about the performance counters of a processor, for zig/counters.zig, which says what each word is. */
-struct virtax_counters_said {
-	u32 amd;
-	u32 more;
-	u32 amd_version;
-	u32 amd_counters;
-	u32 counters;
-	u32 fixed;
-};
-/* As many registers as virtax_counters() fills in at most. */
-#define VIRTAX_COUNTERS 20
-
 /* The room for the crash path in kept memory (keep.c), NULL when there is none. */
 void *virtax_keep_room(u64 *size);
 
@@ -76,8 +64,6 @@ void *virtax_keep_room(u64 *size);
 void virtax_crash_save(unsigned int cpu, struct pt_regs *regs);
 
 #ifdef CONFIG_X86_64
-/* The addresses of functions of the kernel (NAME) and of its modules (MODULE:NAME), in the order of their names. */
-int virtax_find_functions(const char *const *names, unsigned long *at, unsigned int count);
 void virtax_still_start(void);
 void virtax_still_end(void);
 #else

@@ -1,1 +1,0 @@
-FACT {"id": "silence-cluster-removed-1-resets", "value": 3, "unit": "resets that a caller saw", "n": 6, "worst": 3, "commit": "d3a343f3f64bf59aec59ebd4e3cbd57fa416f07a", "run": "bash tests/strict/silence-cluster.sh run <out>"}

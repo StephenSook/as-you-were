@@ -1,9 +1,0 @@
-loaded: /boot/vmlinuz-7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, as written down
-note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
-protected against a crash of this server's Linux: yes
-protected against the loss of the whole server: no
-this server keeps machines: 1 now
-Linux 7.0.0-56-generic started 2026-12-24T15:40:19Z, in the usual way
-since then it was 18.4 s without a second Linux
-comebacks written down in /keep: 0; the last crash 2026-12-24T14:31:54Z: nothing went on: nothing in kept memory says what the machines' processors were doing (/next ended: exit status: 1)
-note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it

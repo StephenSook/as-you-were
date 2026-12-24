@@ -1,9 +1,0 @@
-c-makers panic FAIL guest_restarted,wrong_word,connection_reset,disk_lost_writes silence_ms 68062 resent 0 confirmed 162
-c-makers restart FAIL guest_restarted,wrong_word,original_connection_lost,connection_reset,machine_started_again silence_ms None resent 0 confirmed 3
-c-makers live PASS no_crash_continuous silence_ms None resent 0 confirmed 7
-   longest step of the machine's own clock between two answers: 386.3 ms, after answer 3 of 162
-   second ruler, uncounted: 1677 pings answered, the longest silence 60522 ms, after number 449 at 1798122221.597
-test: 5 right
-c-makers 1-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
-c-makers 1-panic {"clocks": "fit", "exchanges": 162, "room_ms": 4.7, "before_hole": [2753.2, 2759.2], "after_hole": [2753.1, 2757.8], "hole_ms": 386.3}
-c-makers 1-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
