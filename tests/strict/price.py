@@ -184,19 +184,27 @@ def large(address, size, times):
             "ms_worst_1_in_100": worst(took), "ms_fastest": round(min(took), 3) if took else None}
 
 
+def said_setting(line):
+    # What the machine answered to "tso N": two numbers, what stood and what stands. The machine's program wrote
+    # this line, and what stood goes into a command of the server later: so both words are digits and nothing
+    # else, and they are given on as numbers. Anything else is kept as words that are only ever printed.
+    said = line.split()
+    if len(said) == 2 and all(word.isascii() and word.isdigit() for word in said):
+        return {"stood": int(said[0]), "stands": int(said[1])}
+    return {"broken": line.strip()[:200]}
+
+
 def setting(address, segments):
     # Sets the least number of segments that the machine's Linux sends as one; what stood and what stands.
     try:
         tcp = socket.create_connection((address, TCP), timeout=10)
         tcp.settimeout(30)
         tcp.sendall(b"tso %d\n" % segments)
-        said = tcp.makefile("r").readline().split()
+        line = tcp.makefile("r").readline()
         tcp.close()
     except OSError as error:
         return {"broken": str(error)}
-    if len(said) != 2 or not said[1].isdigit():
-        return {"broken": " ".join(said)}
-    return {"stood": said[0], "stands": said[1]}
+    return said_setting(line)
 
 
 def one(address, number, listen_s):
@@ -313,9 +321,10 @@ def main(out, remote):
         row["large"] = told(f"/root/price.sh caller large {address} 300000 20")
         was = told(f"/root/price.sh caller setting {address} 64")
         row["tso_segs"] = was
-        if "stood" in was:
+        if isinstance(was.get("stood"), int):
             row["large_with_64_segments"] = told(f"/root/price.sh caller large {address} 300000 20")
-            row["tso_segs_back"] = told(f"/root/price.sh caller setting {address} {was['stood']}")
+            # A number, made from digits alone: nothing that the machine wrote reaches the server's command.
+            row["tso_segs_back"] = told(f"/root/price.sh caller setting {address} {int(was['stood'])}")
         row.update({"machine": target, "mode": mode, "what": what})
         if target == "strict":
             row["stopping_and_starting"] = told("/root/price.sh went " + mode)
