@@ -23,7 +23,8 @@
 #
 # Exit code: 0 all as it has to be, 1 it is not, 2 a round is not complete or not valid.
 # HOST_MODULE names a kernel module that is built already, and PROGRAMS a folder with virtax-vmm and virtax-worker;
-# without them zig, cargo and go have to be on the PATH. REGION is the size of the kept region in GiB (1).
+# without them zig, cargo and go have to be on the PATH. REGION is the size of the kept region in GiB (1). With LOOSE the
+# processors of the test server are not held apart (see apart), and a machine misses some traps of its breakpoint.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -115,6 +116,19 @@ back() { # back <boot id>: wait until another Linux than this one can be logged 
   exit 2
 }
 
+# KVM below the test server leaves the addresses of a machine's breakpoints in the processor. When it moves the thread of a
+# test server's processor to where another one has just run, the machine traps at that one's addresses until its server
+# loads them again, and misses its own. So each thread stays on a processor of its own.
+apart() {
+  local pid threads cores at
+  pid=$(server show "$n" | sed -n 's/^pid=//p')
+  mapfile -t threads < <(cat "/sys/kernel/debug/kvm/$pid"-*/vcpu*/pid)
+  mapfile -t cores < <(python3 -I -c 'import os, sys; print(*sorted(os.sched_getaffinity(int(sys.argv[1]))), sep="\n")' "$pid")
+  [ "${#threads[@]}" = 4 ] && [ "${#cores[@]}" -ge 4 ] ||
+    { echo "${#threads[@]} threads of the test server's processors and ${#cores[@]} processors for them" >&2; exit 2; }
+  for at in 0 1 2 3; do taskset -pc "${cores[at]}" "${threads[at]}" > /dev/null; done
+}
+
 stands() { # is there a kind in which a processor stands at one instruction?
   case " ${kinds[*]}" in *-at-*) ;; *) return 1 ;; esac
 }
@@ -126,6 +140,7 @@ setup() { # a new server with our areas in force and virtax's own services switc
   server down "$n"
   server up "$n" --fresh --virtax release --mem $((7168 + region * 1024)) --cpus 4 \
     --qemu "-drive file=$work/pool-$n.img,if=none,id=pool,format=raw -device nvme,serial=1,drive=pool"
+  [ -n "${LOOSE:-}" ] || apart
   # shellcheck disable=SC2046 # a name, or none
   tar -C "$work" -c install server.sh virtax_host.ko virtax-vmm virtax-worker cpu-round raise raise-state guest second.img \
     $(stands && echo stand.ko) |
@@ -234,7 +249,7 @@ round() { # round <kind> <number>
 
 finish() { # what ran, and the hashes of everything that is kept
   { on 'uname -r; sed -n "s/^model name.*: //p" /proc/cpuinfo | head -1; grep -H . /sys/module/kvm_amd/parameters/avic'
-    echo "tree $tree, a kept region of $region GiB"
+    echo "tree $tree, a kept region of $region GiB, the server's processors ${LOOSE:+not }held apart"
     # shellcheck disable=SC2046 # a name, or none
     (cd "$work" && sha256sum virtax_host.ko virtax-vmm virtax-worker cpu-round raise-first raise raise-state guest \
       $(stands && echo stand.ko)); } > "$out/where.txt"
