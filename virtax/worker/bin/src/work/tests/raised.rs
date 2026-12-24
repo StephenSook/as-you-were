@@ -1363,6 +1363,14 @@ async fn a_file_that_is_written_anew_meanwhile_stays() {
                 host.work(NOW)
             }
         };
+        if case == "taken-back" {
+            working.passes(2, &host).await;
+        }
+        for _ in 0..20 {
+            assert!(!working.says_that_it_runs(&host), "{case}: at any time");
+            assert!(!working.is_reached(&host), "{case}: at any time");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
         working.passes(10, &host).await;
         let told = host.told();
         assert!(told.contains("processor 3 did not stop"), "{case}: {told}");
@@ -1377,18 +1385,32 @@ async fn a_file_that_is_written_anew_meanwhile_stays() {
     }
 }
 
-/// Writes a file anew once, right as a worker begins to take it away.
+/// When a file is written anew while a worker takes it away.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Meanwhile {
+    /// Right before it is renamed.
+    Before,
+    /// Once it is read under its other name.
+    After,
+    /// As the last of it goes.
+    AtTheEnd,
+}
+
+/// Writes a file anew once, as a worker takes it away.
 struct Overtaken {
     file: PathBuf,
     anew: Mutex<Option<Vec<u8>>>,
+    when: Meanwhile,
 }
 
 impl Overtaken {
-    fn meets(&self, path: &Path) {
-        if path == self.file
+    fn meets(&self, now: Meanwhile, path: &Path) {
+        let its = path.file_stem() == self.file.file_stem();
+        if its
+            && now == self.when
             && let Some(anew) = self.anew.lock().unwrap().take()
         {
-            std::fs::write(path, anew).unwrap();
+            std::fs::write(&self.file, anew).unwrap();
         }
     }
 }
@@ -1403,13 +1425,16 @@ impl durable::Steps for Overtaken {
     }
 
     fn rename(&self, from: &Path, to: &Path) -> std::io::Result<()> {
-        self.meets(from);
-        durable::Disk.rename(from, to)
+        self.meets(Meanwhile::Before, from);
+        durable::Disk.rename(from, to)?;
+        self.meets(Meanwhile::After, from);
+        Ok(())
     }
 
     fn remove(&self, path: &Path) -> std::io::Result<()> {
-        self.meets(path);
-        durable::Disk.remove(path)
+        durable::Disk.remove(path)?;
+        self.meets(Meanwhile::AtTheEnd, path);
+        Ok(())
     }
 }
 
@@ -1417,8 +1442,16 @@ impl durable::Steps for Overtaken {
 /// takes it away.
 #[tokio::test]
 async fn a_file_that_is_written_anew_as_it_is_taken_away_stays() {
-    for case in ["runs", "stopped"] {
-        let mut host = Host::new(&format!("overtaken-{case}")).await;
+    use Meanwhile::{After, AtTheEnd, Before};
+    for (case, when) in [
+        ("runs", Before),
+        ("runs", After),
+        ("runs", AtTheEnd),
+        ("stopped", Before),
+        ("stopped", After),
+        ("stopped", AtTheEnd),
+    ] {
+        let mut host = Host::new(&format!("overtaken-{case}-{when:?}")).await;
         let anew = Record {
             until: Until::Reset,
             ..host.refused("processor 3 did not stop")
@@ -1426,6 +1459,7 @@ async fn a_file_that_is_written_anew_as_it_is_taken_away_stays() {
         host.steps = Some(Arc::new(Overtaken {
             file: host.file(),
             anew: Mutex::new(Some(serde_json::to_vec(&anew).unwrap())),
+            when,
         }));
         let stopped = case == "stopped";
         if stopped {
@@ -2131,10 +2165,12 @@ async fn a_vmm_that_says_nothing_is_ended_when_its_machine_is_not_this_workers_a
         }
         // Not in a view that may be from before it came.
         host.local.behind(true);
+        host.now(now);
         let working = host.work(NOW);
         working.passes(10, &host).await;
         assert_eq!(host.processes.count(), 1, "{now}");
-        host.now(now);
+        let told_to_end = host.processes.ended_within.lock().unwrap().len();
+        assert_eq!(told_to_end, 0, "{now}");
         host.local.behind(false);
         if outlived {
             let ended = || !host.processes.ended_within.lock().unwrap().is_empty();

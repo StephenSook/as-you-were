@@ -399,3 +399,86 @@ async fn an_older_view_does_not_forget_that_a_machine_arrived() {
     working.end().await;
     host.end();
 }
+
+/// The vmms found at the start of a worker are asked all at once what they
+/// hold: any number of them that do not answer takes no longer than one.
+#[tokio::test]
+async fn a_worker_that_starts_waits_for_one_vmm_that_says_nothing_at_most() {
+    let host = Host::new("behind-many-silent").await;
+    let folder = host.directory.path().join("vmm");
+    let silent = (0..5).map(|number| folder.join(format!("a-{number}.sock")));
+    let silent: Vec<_> = silent
+        .map(|socket| std::os::unix::net::UnixListener::bind(socket).unwrap())
+        .collect();
+    let began = Instant::now();
+    let working = host.work(BEFORE);
+    soon("it is reached", || working.is_reached(&host)).await;
+    let took = began.elapsed();
+    assert!(took >= ASKING, "they were asked: {took:?}");
+    assert!(took < 3 * ASKING, "one after the other: {took:?}");
+    drop(silent);
+    working.end().await;
+    host.end();
+}
+
+/// The worker before was set up to keep its machines and this one is not: a
+/// spare vmm of it would keep the machine it is given all the same, and is
+/// ended. Any other is used as ever.
+#[tokio::test]
+async fn a_spare_vmm_that_would_keep_its_machine_is_ended_when_keeping_is_off() {
+    for to_keep in [true, false] {
+        let host = Host::new(&format!("spare-{to_keep}")).await;
+        let spare = host.directory.path().join("vmm").join("vmm-spare.sock");
+        host.processes.spawn(&spare).unwrap();
+        soon("it listens", || crate::vmm::listened(&spare)).await;
+        let of_a_keeper = &host.processes.starts.to_keep;
+        of_a_keeper.store(to_keep, std::sync::atomic::Ordering::SeqCst);
+        let working = host.work_with(None, &host.local);
+        working.passes(3, &host).await;
+        let spares = lock(&working.shared.spares).clone();
+        let (left, vmms) = match to_keep {
+            true => (Vec::new(), 1),
+            false => (vec![spare], 2),
+        };
+        assert_eq!((spares, host.processes.count()), (left, vmms), "{to_keep}");
+        working.end().await;
+        host.end();
+    }
+}
+
+/// No machine is started here while a vmm does not say which one it has. One
+/// that is to start says so, once and not at every look, and starts when that
+/// vmm has answered.
+#[tokio::test]
+async fn a_start_that_waits_for_the_vmm_of_another_machine_says_so() {
+    let host = Host::new("starts-beside-a-silent-one").await;
+    let working = host.work(BEFORE);
+    host.create("silent-beside-a-start", "10.64.0.4").await;
+    host.stop().await;
+    working.end().await;
+    let starts = host.starts();
+    let unsaid = &host.processes.starts.unsaid;
+    let other = String::from("silent-beside-a-start");
+    unsaid.lock().unwrap().insert(other.clone());
+    let working = host.work(BEFORE);
+    host.wants(Phase::Running).await;
+    let word = "no machine is started here until it answers or has ended";
+    soon("it says so", || host.is_not_known().contains(word)).await;
+    let told = crate::waiting::told(&host.machine).len();
+    working.passes(10, &host).await;
+    assert_eq!(crate::waiting::told(&host.machine).len(), told, "once");
+    assert_eq!(host.starts(), starts);
+    unsaid.lock().unwrap().remove(&other);
+    host.wake();
+    want(
+        &host.local,
+        phase_of("starts-beside-a-silent-one", Phase::Running),
+    )
+    .await;
+    assert_eq!(
+        (host.starts(), host.is_not_known()),
+        (starts + 1, "".into())
+    );
+    working.end().await;
+    host.end();
+}

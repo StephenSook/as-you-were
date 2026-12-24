@@ -1063,6 +1063,9 @@ struct Shared<C, P> {
     /// the cluster, and what is known of the vmms here: see [`known`].
     follows_since: Mutex<Option<u64>>,
     vmms: Mutex<known::Vmms>,
+    /// The machines whose strict start was refused because what the worker
+    /// after this one has to know of it was not written.
+    start_unwritten: Mutex<BTreeSet<MachineId>>,
     spares: Mutex<Vec<PathBuf>>,
     stocking: AtomicBool,
     saving: Mutex<BTreeSet<MemoryLayerName>>,
@@ -2873,6 +2876,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 held: Mutex::new(held),
                 follows_since: Mutex::default(),
                 vmms: Mutex::default(),
+                start_unwritten: Mutex::default(),
                 spares: Mutex::default(),
                 stocking: AtomicBool::new(false),
                 saving: Mutex::default(),
@@ -3801,13 +3805,23 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         }
     }
 
-    /// Looks at the vmms found on this worker, and asks those that have a
-    /// machine whether it is protected: all at once, so that no number of them
-    /// that do not answer holds up the others. The cluster is told nothing of
-    /// a machine before.
+    /// Asks the vmms found on this worker what they hold, looks at each, and
+    /// asks those that have a machine whether it is protected. Each question
+    /// goes to all at once, so that no number of them that do not answer holds
+    /// up the others. The cluster is told nothing of a machine before.
     async fn take_all_in(&mut self, sockets: impl IntoIterator<Item = PathBuf>) {
-        for socket in sockets {
-            self.take_in(socket).await;
+        let mut asked = tokio::task::JoinSet::new();
+        for (place, socket) in sockets.into_iter().enumerate() {
+            asked.spawn(async move {
+                let mut orders = crate::vmm::orders(&socket);
+                let holds = holding(&mut orders).await;
+                (place, socket, orders, holds)
+            });
+        }
+        let mut answers = asked.join_all().await;
+        answers.sort_by_key(|(place, ..)| *place);
+        for (_, socket, orders, holds) in answers {
+            self.take_in(socket, orders, holds).await;
         }
         let mut asked = tokio::task::JoinSet::new();
         for (id, socket) in std::mem::take(&mut self.unasked) {
@@ -3826,9 +3840,19 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     /// on any more is removed. A vmm that is there but does not answer, or
     /// answers with an error, keeps its socket and is looked at again at the
     /// next pass.
-    async fn take_in(&mut self, socket: PathBuf) {
-        let mut orders = crate::vmm::orders(&socket);
-        let holds = holding(&mut orders).await;
+    async fn take_in(
+        &mut self,
+        socket: PathBuf,
+        mut orders: Orders,
+        mut holds: anyhow::Result<Holding>,
+    ) {
+        // It may have been given a machine since, or have let it run.
+        if matches!(
+            holds,
+            Ok(Holding::Nothing | Holding::Machine(_, _, _, _, _, _, true))
+        ) {
+            holds = holding(&mut orders).await;
+        }
         let unused = holds.as_ref().ok();
         let unused = unused.and_then(|holds| MayEnd::unused(&socket, holds));
         match holds {
@@ -3844,7 +3868,10 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             }
             // The worker before may have told it which machine it is to keep,
             // and ended before it gave it that machine. It cannot be asked.
-            Ok(Holding::Nothing) if self.shared.keeps.is_some() => {
+            Ok(Holding::Nothing)
+                if self.shared.keeps.is_some()
+                    || self.shared.parts.processes.is_to_keep(&socket) =>
+            {
                 tracing::info!(socket = %socket.display(), "a spare vmm of the worker before is ended");
                 if let Err(error) = self.end_unused(unused).await {
                     tracing::warn!(socket = %socket.display(), "a spare vmm of the worker before does not end; it is looked at again: {error:#}");
@@ -4449,9 +4476,10 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 continue;
             }
             if !asked.contains(&id) {
-                match self.known(&view, &id).await {
-                    Ok(_) => waiting::over(&id, waiting::Source::Unknown),
-                    Err(why) => {
+                let unknown = self.known(&view, &id).await.err();
+                match unknown.or_else(|| self.is_held_up(&state, &id)) {
+                    None => waiting::over(&id, waiting::Source::Unknown),
+                    Some(why) => {
                         self.shared.says_unknown(&id, &why);
                         continue;
                     }
@@ -9603,7 +9631,12 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             }),
             Err(error) => {
                 let known = Known::at_its_start(id, socket.vmm());
+                let log = socket.socket().with_extension("log");
                 socket.end().await?;
+                if self.shared.waits_for_its_host(id) {
+                    // Each try has a vmm of its own, for as long as it takes.
+                    let _ = std::fs::remove_file(log);
+                }
                 if self.shared.over_for_good(id).is_none() {
                     // It never ran, and nothing is left that could.
                     self.shared.strict_start_ends(id, &known);
