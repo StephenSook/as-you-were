@@ -6,6 +6,7 @@ Everything that is said to be missing really is missing in them. The whole round
 import contextlib
 import fcntl
 import importlib
+import io
 import json
 import os
 import pathlib
@@ -760,6 +761,81 @@ print("ended with", code, stopped)
         head, first, second = map(json.loads, cast.read_text().splitlines())
         self.assertEqual((head["version"], first[1:], second[1:]), (2, ["o", "one\r\n"], ["o", "two\r\n"]))
         self.assertGreater(second[0] - first[0], 0.5)
+
+
+class Halves(unittest.TestCase):
+    """Which halves ./try makes, and what it says when it cannot make the one with our build."""
+
+    def setUp(self):
+        self.folder = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+        (self.folder / "manifest.json").touch()
+        self.asked = []
+        # What would be made is only written down here: whether it can be made is for ./try itself to show.
+        for thing, name, value in ((try_py, "prepare", lambda yes, memory, numbers: self.asked.append(numbers) or []),
+                                   (try_py, "rounds", lambda *_: 0), (try_py.os, "getuid", lambda: 0), (try_py, "BUILD", self.folder / "none")):
+            self.addCleanup(setattr, thing, name, getattr(thing, name))
+            setattr(thing, name, value)
+
+    def start(self, *words, intel=False):
+        """Its exit code, which servers it wanted, and what it said."""
+        place = self.folder / "kvm_intel"
+        if intel:
+            place.mkdir(exist_ok=True)
+        keeps, said = doctor.keeps, io.StringIO()
+        doctor.keeps = lambda: keeps(place)
+        self.asked.clear()
+        try:
+            with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+                code = try_py.main(list(words))
+        except SystemExit as end:
+            code = end.code
+        finally:
+            doctor.keeps = keeps
+        return code, *self.asked, said.getvalue()
+
+    def test_both_when_there_is_a_build(self):
+        build = "--build", str(self.folder)
+        self.assertEqual(self.start(*build), (0, (1, 2), ""))
+        self.assertEqual(self.start("plain", *build), (0, (1,), ""))
+        self.assertEqual(self.start("ours", *build), (0, (2,), ""))
+
+    def test_none_is_published_yet(self):
+        code, numbers, said = self.start()
+        self.assertEqual((code, numbers), (0, (1,)))
+        self.assertIn("is not published yet", said)
+        code, said = self.start("ours")
+        self.assertEqual(code, 2)
+        self.assertIn("our build is not published yet", said)
+
+    def test_a_processor_on_which_our_build_keeps_no_machine(self):
+        build = "--build", str(self.folder)
+        code, numbers, said = self.start(*build, intel=True)
+        self.assertEqual((code, numbers, said.count("only on processors by AMD so far")), (0, (1,), 2), said)
+        self.assertEqual(self.start("plain", *build, intel=True), (0, (1,), ""))
+        code, said = self.start("ours", *build, intel=True)
+        self.assertEqual(code, 2)
+        self.assertRegex(said, r"^\./try ours does not run here: .*only on processors by AMD so far")
+
+    def test_a_folder_without_a_build(self):
+        self.assertEqual(self.start("--build", str(self.folder / "other"))[0], 2)
+
+    def test_the_lines_that_begin_a_step_are_those_that_are_said(self):
+        """Each step of the second half begins with a line of the script that does it. A line that nothing says any more would
+        leave the step before it on the screen until the end."""
+        said = {"build": ("image.sh", "image: downloading as-you-were-0-x86_64.tar.xz"), "install": ("server.sh", "server 2: installing"),
+                "start": ("server.sh", "server 2: starting"), "keep": ("server.sh", "server 2: it is up"),
+                "again": ("../../raise/install/install.sh", "Restart this server now"), "second": ("../../raise/net/image.sh", "/root/net: 1 bytes, modules"),
+                "machine": ("../rounds/next.sh", "03:00:00 ready"), "talk": ("../rounds/plain.sh", "round: the caller is connected"),
+                "crash": ("../rounds/plain.sh", "round: planted crash"), "old": ("../rounds/plain.sh", "round: a new connection"),
+                "end": ("../rounds/plain.sh", "round: the old connection")}
+        steps = {step[0]: step[2] for step in try_py.OURS if step[0] not in ("look", "ubuntu", "packages", "disk", "virtax")}
+        self.assertEqual(steps.keys(), said.keys())
+        for key, (file, line) in said.items():
+            self.assertRegex(line, f"^(?:{steps[key]})")
+            word = re.sub(r"^(image: |server 2: |round: |03:00:00 |/root/net: 1 )", "", line)
+            text = (HERE / file).read_text(encoding="utf-8").replace("$name", "as-you-were-0-x86_64.tar.xz")
+            self.assertRegex(text, rf"(?m)^[^#\n]*\b(?:say|echo) .*{re.escape(word)}", key)
 
 
 class Cards(unittest.TestCase):

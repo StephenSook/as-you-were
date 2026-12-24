@@ -131,6 +131,12 @@ def nested(report, places=None):
         report.lacks("neither kvm_amd nor kvm_intel is loaded", elsewhere=True)
 
 
+def keeps(place="/sys/module/kvm_intel"):
+    """Whether our build can keep a machine on this computer. Its server has the processor that this one has, and what a machine
+    held in an Intel processor is not read yet: raise/state/src/device.rs."""
+    return not os.path.exists(place)
+
+
 def rights(status="/proc/self/status"):
     """What root may do here, a bit for each right, as Linux says it of a program of root's. None if sudo runs none just now."""
     if os.getuid() == 0:
