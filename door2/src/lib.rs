@@ -4,5 +4,7 @@ pub mod fence;
 #[cfg(feature = "verbs")]
 pub mod keeper;
 pub mod receiver;
+#[cfg(feature = "rig")]
+pub mod round;
 pub mod vote;
 pub mod wire;

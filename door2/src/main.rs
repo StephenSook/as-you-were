@@ -4,6 +4,10 @@ use door2::{
     keeper::{Config, serve},
 };
 fn run() -> Result<(), Gone> {
+    #[cfg(feature = "rig")]
+    if std::env::args().nth(1).as_deref() == Some("round") {
+        return door2::round::run();
+    }
     let cfg = Config::from_env()?;
     match std::env::args().nth(1).as_deref() {
         Some("serve") => serve(cfg),
