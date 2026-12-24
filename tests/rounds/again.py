@@ -174,6 +174,9 @@ def again(root, checker):
             fact(f"silence-{name}", silence, "ms without an answer", 1, made[-1])
             if longest is not None:
                 fact(f"later-{name}", longest, "ms, the longest wait for work after the comeback", 1, made[-1])
+            if python["new_connection_ms"] is not None:
+                fact(f"new-{name}", python["new_connection_ms"], "ms from the order to crash to an answer on a new connection",
+                     1, made[-1])
         tell(name, *words, "yes" if good else "no", *numbers, silence, longest, " ".join(reasons))
     for event, order in orders.items():
         if event not in events:
