@@ -14,6 +14,9 @@ import time
 
 HERE = Path(__file__).resolve().parent
 SERVER = HERE.parent / "qemu/server.sh"
+# The release of virtax that the test servers load today. The judges know the earlier ones too.
+TODAY = re.search(r"(?m)^version (\S+)$", (SERVER.parent / "virtax.txt").read_text())[1]
+DRIVERS = {"qemu": SERVER, "metal": HERE.parent / "metal/server.sh"}
 if __package__:
     from .judge import KERNEL, SCHEMA, platform_faults, release, totals
     from .witness import BOOT, Witness, inspect, save, tell
@@ -26,6 +29,18 @@ else:
 
 # To reach the guest's serial port at a busy server. The guest repeats its line for longer.
 ATTACH = 20  # seconds
+
+
+def our_build():
+    """The commit of our build of virtax, from the list that tests/qemu/release.sh wrote with it.
+    AYW_BUILD names another such list. None: there is no build of ours."""
+    named, path = os.getenv("AYW_BUILD"), SERVER.parent / "release.txt"
+    if not named and not path.exists():
+        return None
+    found = re.search(r"(?m)^commit ([0-9a-f]{40})$", Path(named or path).read_text())
+    if not found:
+        raise ValueError("the list of our build names no commit")
+    return found[1]
 
 
 class Ear:
@@ -72,11 +87,14 @@ class Rig:
     image = ("docker.io/library/python:3.12-alpine@sha256:"
              "3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc")
 
-    def __init__(self, number, script=SERVER):
+    def __init__(self, number, script=None, kind="qemu"):
+        """`kind`: a virtual server on this computer, or a real one that this computer listens to."""
         if type(number) is not int or number < 1:
             raise ValueError("server number")
-        self.number = str(number)
-        self.script = str(script)
+        self.number, self.kind = str(number), kind
+        self.script = str(script or DRIVERS[kind])
+        self.build = our_build()
+        self.salt = secrets.token_hex(16)  # Never written down: see run.target.
         self.cpus = 2
         self.takeover = False  # Does this server hold a second Linux of ours?
         self.word = secrets.token_hex(16)
@@ -178,10 +196,13 @@ class Rig:
         port = make("port", "allocate", "ports", "tcp", "--to", machine + ":eth0:8080")
         self.machine = machine
         self.version = self.call("ssh", "if test -r ./env; then . ./env; fi; vx version").strip()
-        if not release(self.version, self.takeover):
-            raise ValueError("unexpected virtax build")
+        self.right_release()
         self.target = f"{port['address']}:{port['port']}"
         self.inspection()
+
+    def right_release(self):
+        if release(self.version, self.takeover, self.build) != TODAY:
+            raise ValueError("unexpected virtax build")
 
     def ear(self):
         """A program that writes what comes out of the guest's serial port. It ends by itself."""
@@ -246,13 +267,13 @@ class Rig:
     def second(self):
         """Which Linux runs there, if a crash started it: only such a one has the crash's memory."""
         lines = self.call("ssh", "test -e /proc/vmcore || exit 0; uname -r; uname -v; "
-                          "cat /proc/sys/kernel/random/boot_id", timeout=10).splitlines()
+                          "cat /proc/sys/kernel/random/boot_id /proc/uptime", timeout=10).splitlines()
         if not lines:
             return None
-        release, build, start = lines
+        release, build, start, up = lines
         if not BOOT.fullmatch(start):
             raise ValueError("server boot ID")
-        return dict(release=release, build=build, boot=start)
+        return dict(release=release, build=build, boot=start, up_ms=int(float(up.split()[0]) * 1000))
 
     def state(self, after=False):
         """A guest that is down after a crash is a result. Before one it stops the run."""
@@ -316,7 +337,7 @@ def main():
         parser.error("run or rounds")
     root = Path("results") / args.run
     root.mkdir(parents=True)
-    rig = Rig(args.server, os.getenv("AYW_SERVER", SERVER))
+    rig = Rig(args.server, os.getenv("AYW_SERVER"))
     with session(args.run) as owner:
         with startup():
             rig.create(owner)

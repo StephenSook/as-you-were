@@ -1,23 +1,16 @@
 """Which server was it, and who saw it crash? A virtual server is watched by the computer under it. A
-real one has nobody under it: there another server has to hear its last words."""
+real one has no computer under it: there another server has to hear its last words."""
 import json
 import shutil
 
 import pytest
 
-from conftest import change, play
+from conftest import change
 import faults
 import judge
 import record
 import run
 from test_accept import console, meta, step
-
-
-@pytest.fixture(scope="session")
-def metal(tmp_path_factory):
-    """PLAYED: the same crashes as `recovered`, with what the driver of a real server gives."""
-    return play(tmp_path_factory.mktemp("metal"), 2, "live", "panic", away=1, takeover=True, lingers=0.1,
-                boots=2, kind="metal")
 
 
 @pytest.fixture
@@ -85,6 +78,14 @@ def test_the_line_of_the_round_is_on_the_console(request, replay, kind, edit):
     raw = request.getfixturevalue(kind)
     console(edit)(raw)
     assert replay(raw) == ("INCOMPLETE", "missing_planted_line")
+
+
+def test_the_names_of_other_callers(virtual, replay):
+    """Several machines on one server have a caller each, and all of them name their round before one crash."""
+    other = "[   11.000000] as-you-were round " + "7" * 32
+    for edit in (lambda s: [other] + s, lambda s: [other, s[0], other.replace("7", "8")] + s[1:]):
+        console(edit)(virtual)
+        assert replay(virtual) == ("PASS", "crash_survived")
 
 
 @pytest.mark.parametrize("kind", ["real", "virtual"])

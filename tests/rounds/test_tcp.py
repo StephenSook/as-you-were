@@ -14,7 +14,7 @@ from conftest import change
 import judge
 import record
 from test_accept import drop, meta
-from witness import Witness
+from witness import REST, Witness
 
 
 class Relay:
@@ -173,6 +173,27 @@ def test_what_was_sent_again_is_only_counted(recovered, tmp_path, replay):
     change(raw, "tcp.jsonl", later("from_caller", resent=5))
     after = replay(raw, all=True)
     assert after == dict(before, resent=before["resent"] + 5) and after["verdict"] == "PASS"
+
+
+@pytest.mark.parametrize("name", ["1-panic", "2-panic"])
+def test_when_the_answer_came_in(recovered, tmp_path, replay, name):
+    """The wait that met the crash ends when the last of the two answers came in, not when it was read."""
+    raw = shutil.copytree(recovered / name, tmp_path / "raw")
+    r = judge.Round(raw)
+    sent, row = r.asked[r.met]["t_ms"], r.tcp[r.met + 1]
+    longest = min(row["t_ms"] - r.steps["panic"]["seen_ms"] - 1, row["t_ms"] - sent - REST - 1)
+
+    def lay(*ms):
+        def alter(rows):
+            for which, unread in zip(BOTH, ms):
+                rows[r.met + 1][which]["unread_ms"] = unread
+        change(raw, "tcp.jsonl", alter)
+        return replay(raw)
+    assert lay(longest, longest) == ("PASS", "crash_survived")
+    assert lay(longest + 1, longest + 1) == ("INCOMPLETE", "answer_read_late")
+    for unread in ((longest + 1, 0), (0, longest + 1)):  # One of them came late, and that is enough.
+        assert lay(*unread) == ("PASS", "crash_survived")
+    assert lay(0, None)[0] == lay(0, "0")[0] == "INCOMPLETE"
 
 
 def test_a_round_in_an_older_form_says_so(recovered, played, tmp_path, replay):

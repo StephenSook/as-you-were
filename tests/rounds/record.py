@@ -22,7 +22,8 @@ else:
     from witness import SILENT
 
 HERE = Path(__file__).resolve().parent
-NEWER = {"waited_ms", "met_by", "resent"}  # The lines of older recorded rounds do not have these.
+# The lines of older recorded rounds do not have these.
+NEWER = {"waited_ms", "met_by", "next_wait_ms", "next_wait_at_ms", "next_wait_by", "resent", "rig"}
 RAW = {"events.jsonl": "witness.jsonl", "meta.json": "server.json",
        "verdict.json": "close.json", "guest.jsonl": "guest.jsonl", "caller.jsonl": "caller.jsonl",
        "tcp.jsonl": "tcp.jsonl"}
@@ -88,7 +89,8 @@ def derived(path):
     for i, e in enumerate(events, 1):
         step, data = e["step"], e["data"]
         if step == "panic":
-            t, file, number, text = data["seen_ms"], data["console"], 1, data["line"]
+            t, file, text = data["seen_ms"], data["console"], data["line"]
+            number = (path / file).read_text().splitlines().index(text) + 1
         elif step in ("kernel_changed", "second_linux", "full_server", "protected", "machine_runs"):
             t, file, number, text = e["t_ms"], "witness.jsonl", i, step
         elif step == "stream" and data["result"] == "continuous":
@@ -171,11 +173,14 @@ def pack(source, path, checker):
                                             f'console-{meta["server"]}.log'}:
             raise ValueError("console")
         put(path / p.name, p.read_bytes())
+    # The rounds of older forms were all made on a virtual server.
+    rig = meta.get("rig", "qemu")
+    real = rig == "metal"
     put(path / "meta.json", line(dict(**provenance, run_id=path.name, clock="caller",
-        sample=False, real=False, virtax=True, servers=1, mode=trial["case"], rig="qemu",
+        sample=False, real=real, virtax=True, servers=1, mode=trial["case"], rig=rig,
         seed=trial["seed"], expected=trial["expected"], observed=report(source)["verdict"],
         **{k: meta[k] for k in ("stage", "by_hand")},
-        server_slot=meta["server"], version=meta["virtax"], nested=True)))
+        server_slot=meta["server"], version=meta["virtax"], nested=not real)))
     for name, data in derived(path).items():
         put(path / name, data)
     seal(path)
@@ -211,7 +216,7 @@ def controls(root, checker):
     cases = json.loads((base / "cases.json").read_text())
     if cases != list(schedule(catalog(), [c["seed"] for c in cases[::3]])) or len(cases) != len(reports):
         raise ValueError("missing attempts")
-    grouped, commits, releases = {}, set(), set()
+    grouped, commits, releases, rigs = {}, set(), set(), set()
     with tempfile.TemporaryDirectory() as d:
         for i, (case, row) in enumerate(zip(cases, reports), 1):
             name = f'{case["round"]}-{case["case"]}'
@@ -227,6 +232,7 @@ def controls(root, checker):
             made, = rows(dest / "meta.json")
             commits.add(made["commit"])
             releases.add(release(made["version"]))
+            rigs.add(made["rig"])
             group = grouped.setdefault(case["case"], dict(answers=[], lines=[], confirmed=[], on_disk=[],
                                                           met_by=Counter(), disk_lost_writes=0))
             group["answers"].append(answer)
@@ -241,11 +247,11 @@ def controls(root, checker):
         totals = Counter(answers)
         n = len(answers)
         group.update(n=n, totals={k: totals[k] for k in OUTCOMES}, ci95=interval(totals["PASS"], n))
-    if len(commits) != 1 or len(releases) != 1:
-        raise ValueError("a series has one commit and one virtax")
+    if len(commits) != 1 or len(releases) != 1 or len(rigs) != 1:
+        raise ValueError("a series has one commit, one virtax and one kind of server")
     plain = grouped["panic"]
     return {"control-plain": dict(value=plain["totals"]["PASS"], unit="rounds continued",
-            n=plain["n"], worst=None, must_fail=True, rig="qemu", cases=grouped,
+            n=plain["n"], worst=None, must_fail=True, rig=rigs.pop(), cases=grouped,
             console_scan="checked", commit=commits.pop(), virtax=releases.pop(), run="run-plain",
             source_line=f'results/witness-checks/rounds.jsonl:{plain["lines"][0]}')}
 

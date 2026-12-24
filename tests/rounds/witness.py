@@ -38,11 +38,12 @@ def clock():
     return time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW)
 
 
-def save(path, data, mode="a"):
+def save(path, data, mode="a", sync=True):
     with path.open(mode) as f:
         f.write(json.dumps(data, separators=(",", ":"), sort_keys=True) + "\n")
         f.flush()
-        os.fsync(f.fileno())
+        if sync:
+            os.fsync(f.fileno())
 
 
 def replay(messages):
@@ -178,14 +179,14 @@ def counters(sock, salt):
     raw = sock.getsockopt(socket.IPPROTO_TCP, socket.TCP_INFO, 256)
     if len(raw) < 144:
         raise Missing("missing_tcp")
-    state, (resent,) = raw[0], struct.unpack_from("I", raw, 100)
+    state, (unread,), (resent,) = raw[0], struct.unpack_from("I", raw, 52), struct.unpack_from("I", raw, 100)
     acked, received, segs_out, segs_in = struct.unpack_from("QQII", raw, 120)
     try:
         ends = sha(salt + repr((sock.getsockname(), sock.getpeername())).encode())
     except OSError:
         ends = None  # It is closed.
     return dict(state=state, socket=os.fstat(sock.fileno()).st_ino, ends=ends, acked=acked, received=received,
-                resent=resent, segs_out=segs_out, segs_in=segs_in)
+                resent=resent, segs_out=segs_out, segs_in=segs_in, unread_ms=unread)
 
 
 def handshake(sock, mode, session, deadline, word=None, port=None, numbers=None):
@@ -254,24 +255,28 @@ def guest_spoke(records, over_ms):
                for i in range(1, len(records)) if records[i][1]["op"] == "pulse")
 
 
+def waiting(m):
+    """What waits for the answer to this number: a `request` of ours, or a `guest_line` that the guest had
+    been asked for before, with nothing of ours under way."""
+    return "guest_line" if m["op"] == "pulse" else "request"
+
+
 def meeting(asked, answered, ordered, seen, back, ended):
-    """How long the request waited that met the crash, the whole silence around it, and what it was: a
-    `request` of ours, or a `guest_line` that the guest had been asked for before, with nothing of ours
-    under way. None: nothing shows that one met it.
+    """How long the request waited that met the crash, the whole silence around it, what it was, and its
+    place among the requests. None: nothing shows that one met it.
 
     From the order to crash the caller has to ask at once each time, or the stop of the machine can lie
     between two requests. It may pause again after a long wait that lasted past the old Linux' last
     line, `seen`: that Linux ends within a moment of it. Else it has to ask on until the next Linux is
     there, `back`. `answered` are the times of the answers. A request without one waited until the
     connections were given up, `ended`."""
-    longest, met = (0, 0, None), False
+    longest, met = (0, 0, None, None), False
     for n, m in enumerate(asked[1:], 1):
         before, sent, after = answered[n-1], m["t_ms"], answered[n] if n < len(answered) else ended
         if after <= ordered:
             continue
         if sent - before <= REST:
-            kind = "guest_line" if m["op"] == "pulse" else "request"
-            longest = max(longest, (after - sent, after - before, kind), key=lambda wait: wait[:2])
+            longest = max(longest, (after - sent, after - before, waiting(m), n), key=lambda wait: wait[:2])
         elif not met:
             return None
         met |= after > seen and after - sent > REST
@@ -299,6 +304,7 @@ class Witness:
         self.halves = {}
         self.salt = secrets.token_bytes(32)
         self.bytes = {name: dict(sent=0, read=0) for name in ("from_caller", "from_guest")}
+        self.noted = set()  # The files that `close` has to bring to the disk.
         self.wait = 200
         self.lock = threading.Lock()
         self.enough, self.over = threading.Event(), threading.Event()
@@ -338,9 +344,14 @@ class Witness:
 
     def count_tcp(self):
         """What was asked and answered up to here, as TCP saw it."""
-        save(self.path / "tcp.jsonl", dict(count=len(self.records), t_ms=self.elapsed(), **{
+        self.note("tcp.jsonl", dict(count=len(self.records), t_ms=self.elapsed(), **{
             name: dict(self.bytes[name], **counters(sock, self.salt))
             for name, sock in (("from_caller", self.sock), ("from_guest", self.reverse))}))
+
+    def note(self, name, row):
+        """The caller asks without a pause and does not wait for its own disk. `close` does, in the end."""
+        save(self.path / name, row, sync=False)
+        self.noted.add(name)
 
     def elapsed(self):
         return (clock() - self.start) // 1_000_000
@@ -442,18 +453,19 @@ class Witness:
         msg = dict(op=op, count=count, nonce=nonce)
         if op == "arm":
             msg["wait_ms"] = self.wait
-        caller = dict(**msg, session=self.session, t_ms=self.elapsed(),
-                      sender="guest" if op == "pulse" else "caller")
         chain = advance(self.chain, count, nonce)
-        caller["expected_proof"] = sha((self.verifier + chain).encode())
-        self.sent = caller["t_ms"]
-        save(self.path / "caller.jsonl", caller)
-        if op != "pulse":
-            for name, sock, data in (("from_caller", self.sock, json.dumps(msg).encode() + b"\n"),
-                                     ("from_guest", self.reverse, bytes.fromhex(nonce))):
+        caller = dict(**msg, session=self.session, sender="guest" if op == "pulse" else "caller",
+                      expected_proof=sha((self.verifier + chain).encode()))
+        out = [] if op == "pulse" else [("from_caller", self.sock, json.dumps(msg).encode() + b"\n"),
+                                        ("from_guest", self.reverse, bytes.fromhex(nonce))]
+        self.sent = caller["t_ms"] = self.elapsed()
+        try:
+            for name, sock, data in out:
                 sock.settimeout(timeout)
                 sock.sendall(data)
                 self.bytes[name]["sent"] += len(data)
+        finally:
+            self.note("caller.jsonl", caller)  # Not before it, or a slow disk would lie between the two.
         self.halves = dict(from_caller=bytearray(), from_guest=bytearray())
         answer = packet(self.sock, end, self.over, self.halves["from_caller"])
         reverse = packet(self.reverse, end, self.over, self.halves["from_guest"])
@@ -468,7 +480,7 @@ class Witness:
                         reverse=reverse["chain"])
         if probe:
             observed["devices"] = devices
-        save(self.path / "guest.jsonl", observed)
+        self.note("guest.jsonl", observed)
         for name, line in self.halves.items():
             self.bytes[name]["read"] += len(line) + 1
         self.halves = {}  # From here on the whole answer is in the files.
@@ -543,6 +555,10 @@ class Witness:
         return True
 
     def close(self):
+        for name in self.noted:
+            with (self.path / name).open("rb") as f:
+                os.fsync(f.fileno())
+        self.noted = set()
         self.original.close()
         if self.peer is not None:
             self.peer.close()

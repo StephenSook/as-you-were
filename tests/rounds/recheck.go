@@ -29,11 +29,19 @@ const block = 4096
 // The caller asks again within some ms. A crash with the start of another Linux takes far longer.
 const rest = 500 // ms
 
-// virtax' releases that count, each with the commit that its vx names. A build of ours has the same
-// and a mark of its own: it may take over, and it is no control.
+// virtax' releases that count, each with the commit that its vx names. A build of ours names the release
+// it was made from and a commit of ours: it may take over, and it is no control.
 var releases = map[string]string{
 	"0.1.18": "0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d",
 	"0.1.19": "bf8e61e60e770c839b10fc7e5bd153cf838e2e04",
+}
+
+// What shows that it is one and the same server all the time. Beneath a virtual one there is a computer
+// that hears it. A real one has another server for that.
+var rigs = map[string][]string{
+	"qemu": {"qemu_pid", "start_ticks", "end_ticks"},
+	"metal": {"server_id_before", "server_id_after", "listener_id_before", "listener_id_after",
+		"listener_boot_before", "listener_boot_after"},
 }
 
 func violate(bad bool, name string) {
@@ -601,12 +609,40 @@ func (r *round) onDisk() int64 {
 	return n
 }
 
-// meeting says how long the request waited that met the crash, and how long the caller heard nothing
-// around it, and whether that was a request of ours or a line of the guest while nothing of ours was
-// under way. False: nothing shows that one met it. A pause of the caller could hide the stop of the machine,
-// so there is none from the order to crash on, until the next Linux was there or until a long wait has
-// lasted past the old one's last line.
-func (r *round) meeting() (waited, silence int64, by string, ok bool) {
+// waiting names what waits for the answer to a number: a request of ours, or a line of the guest while
+// nothing of ours was under way.
+func waiting(m row) string {
+	if m["op"] == "pulse" {
+		return "guest_line"
+	}
+	return "request"
+}
+
+// nextWait is the longest wait after the order to crash beside the one that met it, and when it began
+// after that order. It is told and never judged.
+func (r *round) nextWait() (wait, at int64, by string, ok bool) {
+	_, _, _, met := r.meeting()
+	if met < 0 {
+		return
+	}
+	broken := attempt(func() {
+		order := number(r.steps["panic"]["asked_ms"])
+		for i := 0; i < r.pairs(); i++ {
+			sent, got := number(r.asked[i]["t_ms"]), number(r.answers[i]["t_ms"])
+			if i != met && got > order && (!ok || got-sent > wait) {
+				wait, at, by, ok = got-sent, sent-order, waiting(r.asked[i]), true
+			}
+		}
+	})
+	return wait, at, by, ok && broken == nil
+}
+
+// meeting says how long the request waited that met the crash, how long the caller heard nothing
+// around it, what it was, and its place among the requests. -1: nothing shows that one met it. A pause of
+// the caller could hide the stop of the machine, so there is none from the order to crash on, until the
+// next Linux was there or until a long wait has lasted past the old one's last line.
+func (r *round) meeting() (waited, silence int64, by string, at int) {
+	at = -1
 	if !r.crash {
 		return
 	}
@@ -630,10 +666,7 @@ func (r *round) meeting() (waited, silence int64, by string, ok bool) {
 			paused := sent-last > rest
 			need(met || !paused, "")
 			if wait := got - sent; !paused && (wait > waited || wait == waited && got-last > silence) {
-				waited, silence, by = wait, got-last, "request"
-				if r.asked[i]["op"] == "pulse" {
-					by = "guest_line"
-				}
+				waited, silence, by, at = wait, got-last, waiting(r.asked[i]), i
 			}
 			met = met || got > line && got-sent > rest
 			if back := r.stamps["kernel_changed"]; back != nil && sent >= number(back) {
@@ -641,7 +674,10 @@ func (r *round) meeting() (waited, silence int64, by string, ok bool) {
 			}
 		}
 	})
-	return waited, silence, by, hidden == nil && waited > rest
+	if hidden != nil || waited <= rest {
+		at = -1
+	}
+	return waited, silence, by, at
 }
 
 func disk(r *round) {
@@ -739,19 +775,49 @@ func spoke(r *round) {
 	need(fresh, "unproven_pulse")
 }
 
+// kindOf gives the kind of the server, if the record has what belongs to it and nothing of the other.
+func kindOf(m row) string {
+	kind, _ := m["rig"].(string)
+	if rigs[kind] == nil {
+		return ""
+	}
+	for name, keys := range rigs {
+		for _, k := range keys {
+			x, has := m[k]
+			right := positive(x)
+			if name == "metal" {
+				right = isDigest(x)
+				if strings.Contains(k, "_boot_") {
+					right = isBoot(x)
+				}
+			}
+			if has != (name == kind) || has && !right {
+				return ""
+			}
+		}
+	}
+	return kind
+}
+
 func server(r *round) {
 	m := r.meta
+	kind := kindOf(m)
 	id, _ := m["event_id"].(string)
 	virtax, ok := m["virtax"].(string)
-	need(ok && m["post_notifiers"] == false && isBoot(m["server_boot_before"]) && isBoot(m["server_boot_after"]) &&
+	need(ok && kind != "" && m["post_notifiers"] == false && isBoot(m["server_boot_before"]) && isBoot(m["server_boot_after"]) &&
 		regexp.MustCompile("^[0-9a-f]{32}$").MatchString(id), "missing_server")
-	for _, k := range []string{"server", "start_ns", "start_ticks", "end_ticks", "qemu_pid"} {
+	for _, k := range []string{"server", "start_ns"} {
 		need(positive(m[k]), "missing_server")
 	}
 	schema, ok := m["schema"].(json.Number)
 	need(ok && schema.String() == strconv.Itoa(form) && number(m["server"]) <= 99, "missing_server")
-	violate(m["start_ticks"] != m["end_ticks"], "server_replaced")
+	violate(m["start_ticks"] != m["end_ticks"] || m["server_id_before"] != m["server_id_after"], "server_replaced")
 	violate(!r.crash && m["server_boot_before"] != m["server_boot_after"], "server_restarted")
+	if kind == "metal" {
+		id, boot := m["listener_id_before"], m["listener_boot_before"]
+		need(id == m["listener_id_after"] && id != m["server_id_before"] && boot == m["listener_boot_after"] &&
+			boot != m["server_boot_before"] && boot != m["server_boot_after"], "missing_listener")
+	}
 	trial, mark := r.trial(), r.step("boundary", "missing_boundary")
 	plan, whole := load(filepath.Join(r.dir, "cases.json"))
 	need(whole && json.Valid(plan), "missing_trial")
@@ -761,14 +827,21 @@ func server(r *round) {
 	need(trial["case"] == r.kind && trial["first"] == m["first"] && r.open["first"] == trial["first"] &&
 		mark["case"] == r.kind && mark["seed"] != nil && mark["seed"] == trial["seed"] && mark["event_id"] == id,
 		"missing_trial")
-	made := regexp.MustCompile(`^vx ([0-9.]+)(\+ayw\.[0-9a-f]{8,40})?, built from ([0-9a-f]{40})\.$`).FindStringSubmatch(virtax)
-	need(made != nil && releases[made[1]] == made[3] && (made[2] == "" || trial["takeover"].(bool)), "other_virtax")
+	made := regexp.MustCompile(`^vx ([0-9.]+)(?:\+ayw\.([0-9a-f]{8,40}))?, built from ([0-9a-f]{40})\.$`).FindStringSubmatch(virtax)
+	need(made != nil && releases[made[1]] != "", "other_virtax")
+	if made[2] == "" {
+		need(made[3] == releases[made[1]], "other_virtax")
+	} else {
+		ran, _ := m["provenance"].(row)
+		need(trial["takeover"] == true && ran["build"] == made[3] && strings.HasPrefix(made[3], made[2]), "other_virtax")
+	}
 	need(number(r.open["streams"]) == 2, "missing_stream")
 }
 
 const prefix = `^(?:<\d+>)?(?:\[\s*\d+(?:\.\d+)?\]\s*)?`
 
 var (
+	markLine  = regexp.MustCompile(prefix + `as-you-were round ([0-9a-f]{32})$`)
 	panicLine = regexp.MustCompile(prefix + `Kernel panic`)
 	planted   = regexp.MustCompile(prefix + `Kernel panic - not syncing: sysrq triggered crash$`)
 	otherLine = regexp.MustCompile(prefix + `(?:Oops\b|BUG:|(?:NMI )?watchdog: (?:BUG: soft lockup|(?:CPU\d+: )?Watchdog detected hard LOCKUP))`)
@@ -781,7 +854,8 @@ var (
 type life struct {
 	release string
 	crashes []string
-	record  bool // Was it started by a crash, with the record of it?
+	marks   []string // The names of rounds that it said before it crashed.
+	record  bool     // Was it started by a crash, with the record of it?
 }
 
 func lives(log string) []*life {
@@ -798,6 +872,10 @@ func lives(log string) []*life {
 				}
 			}
 			now.record = now.record || records == 1
+		} else if m := markLine.FindStringSubmatch(s); m != nil {
+			if len(now.crashes) == 0 && !slices.Contains(now.marks, m[1]) {
+				now.marks = append(now.marks, m[1])
+			}
 		} else if panicLine.MatchString(s) {
 			now.crashes = append(now.crashes, s)
 		} else if m := otherLine.FindString(s); m != "" {
@@ -823,6 +901,13 @@ func plantedLine(ran []*life) string {
 	return ran[0].crashes[0]
 }
 
+// anew: since the order to crash more time has passed than this Linux runs.
+func (r *round) anew(name string) {
+	up, whole := r.steps[name]["up_ms"].(json.Number)
+	need(whole && number(up) >= 0, "missing_uptime")
+	violate(number(r.stamps[name])-number(up) < number(r.steps["panic"]["asked_ms"]), "started_before_the_crash")
+}
+
 func crash(r *round) {
 	if !r.crash {
 		return
@@ -836,11 +921,14 @@ func crash(r *round) {
 		number(p["hits"]) == 1 && number(p["console_from"]) >= number(d["offset"]) &&
 		k["before"] == r.meta["server_boot_before"] && k["after"] == r.meta["server_boot_after"], "missing_crash")
 	violate(k["before"] == k["after"], "same_kernel")
+	r.anew("kernel_changed")
 	ran := lives(text(filepath.Join(r.dir, p["console"].(string)), "missing_crash"))
 	need(plantedLine(ran) == p["line"], "missing_crash")
 	for _, l := range ran[1:] {
 		violate(len(l.crashes) > 0, "server_crashed_again")
 	}
+	id, _ := r.meta["event_id"].(string)
+	need(slices.Contains(ran[0].marks, id), "missing_planted_line") // Beside it there can be those of other callers.
 }
 
 func takenOver(r *round) {
@@ -850,6 +938,7 @@ func takenOver(r *round) {
 	ran := lives(text(filepath.Join(r.dir, r.steps["panic"]["console"].(string)), "missing_crash_record"))
 	need(len(ran) > 1 && ran[1].record, "missing_crash_record")
 	second := r.step("second_linux", "missing_second_linux")
+	r.anew("second_linux")
 	build, _ := second["build"].(string)
 	stage := r.meta["stage"]
 	need(r.trial()["takeover"] == true && build != "" && second["release"] == ran[1].release &&
@@ -867,7 +956,13 @@ func requests(r *round) {
 	need(asked == (number(p["asked_ns"])-number(r.meta["start_ns"]))/1000000 && asked <= seen &&
 		number(r.stamps["dispatch"]) <= asked && seen <= number(r.stamps["panic"]), "missing_crash_times")
 	_, _, _, met := r.meeting()
-	need(met, "no_request_met_the_crash")
+	need(met >= 0, "no_request_met_the_crash")
+	if met < len(r.answers) {
+		// The answer can have come in time and lain there while the caller slept.
+		at := r.tcp[met+1]
+		came := number(at["t_ms"]) - min(number(at["from_caller"].(row)["unread_ms"]), number(at["from_guest"].(row)["unread_ms"]))
+		need(came > seen && came-number(r.asked[met]["t_ms"]) > rest, "answer_read_late")
+	}
 }
 
 func questions(r *round) {
@@ -935,6 +1030,7 @@ func oneConnection(r *round) {
 				violate(state != 1, "connection_closed")
 				digest(now["ends"])
 				number(now["socket"])
+				number(now["unread_ms"])
 				counted := []string{"sent", "read", "acked", "received", "resent", "segs_out", "segs_in"}
 				for _, k := range counted {
 					number(now[k])
@@ -1022,7 +1118,11 @@ type answer struct {
 	Waited    *int64   `json:"waited_ms"`
 	Silence   *int64   `json:"silence_ms"`
 	MetBy     *string  `json:"met_by"`
+	Next      *int64   `json:"next_wait_ms"`
+	NextAt    *int64   `json:"next_wait_at_ms"`
+	NextBy    *string  `json:"next_wait_by"`
 	Resent    *int64   `json:"resent"`
+	Rig       *string  `json:"rig"`
 }
 
 func judge(dir string) (a answer) {
@@ -1035,8 +1135,14 @@ func judge(dir string) (a answer) {
 	if n := r.onDisk(); n >= 0 {
 		a.OnDisk = &n
 	}
-	if waited, silence, by, met := r.meeting(); met {
+	if waited, silence, by, met := r.meeting(); met >= 0 {
 		a.Waited, a.Silence, a.MetBy = &waited, &silence, &by
+	}
+	if wait, at, by, ok := r.nextWait(); ok {
+		a.Next, a.NextAt, a.NextBy = &wait, &at, &by
+	}
+	if kind := kindOf(r.meta); kind != "" {
+		a.Rig = &kind
 	}
 	attempt(func() {
 		var sum int64
