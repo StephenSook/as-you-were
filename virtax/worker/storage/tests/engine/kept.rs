@@ -347,6 +347,53 @@ fn cut_log(layer: &Path, blocks: usize) {
     std::fs::write(&path, log).expect("the log");
 }
 
+/// A server that keeps disks has each write on its drive before the pool has
+/// it. The one before it kept none, and lost power took the end of its log.
+/// What the pool has more can be that end, or be from before an end that was
+/// lost earlier: that is not guessed.
+#[test]
+fn a_disk_whose_log_ends_before_the_pools_after_lost_power_is_refused() {
+    for (lost, frozen) in [(0, false), (2, false), (4, false), (0, true), (2, true)] {
+        let place = Place::small();
+        let volume = VolumeName::from("v");
+        let mut model = Model::new(SIZE);
+        opened_by(&place, Some(HERE));
+        let first = place.worker(HERE);
+        let disk = first.warm(&volume).expect("a volume warms");
+        for block in 0..8 {
+            model.write(&disk, block * 4096, &pattern(block + 1, 4096));
+        }
+        assert!(first.settle(Duration::from_secs(60)));
+        if frozen {
+            place.set_broken(true);
+            first
+                .freeze(&volume, LayerName::from("v-1"))
+                .expect("frozen");
+        }
+        drop(disk);
+        assert!(first.stop());
+        place.set_broken(false);
+        let layer = place.dir.path().join(HERE).join("layers").join("v-0");
+        if lost > 0 {
+            cut_log(&layer, lost);
+        }
+        let had = std::fs::read(layer.join("0")).expect("the log");
+
+        let second = Server::boots(&place, "b", None);
+        match second.engine.warm(&volume).map_err(|e| e.to_string()) {
+            Ok(disk) if lost == 0 => model.check(&disk),
+            Err(why) if lost > 0 && why.contains("the pool has more of it") => {
+                assert!(std::fs::read(layer.join("0")).expect("the log") == had);
+            }
+            other => panic!(
+                "{lost} lost, frozen {frozen}: {:?}",
+                other.map(|_| "served")
+            ),
+        }
+        second.ends();
+    }
+}
+
 /// The pool has nothing yet of what the machine was told is written, or only
 /// the beginning, and a crash leaves this server's drive without the end of
 /// it, or without all.
