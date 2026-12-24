@@ -290,6 +290,37 @@ papers_group() {
   printf '#!/bin/sh\nexit 2\n' > "$work/broken-diff/diff"
   chmod +x "$work/broken-diff/diff"
   want 1 'diff could not compare' 'import: a comparison that failed' env PATH="$work/broken-diff:$PATH" bash "$repo/tests/import.sh"
+
+  # The earlier imports: the search for private words leaves them out, so none may be anything but theirs.
+  repo="$work/earlier"
+  git -c advice.detachedHead=false clone -q --no-local "$here/../.." "$repo"
+  git -C "$repo" config user.name T
+  git -C "$repo" config user.email 1+t@users.noreply.github.com
+  git -C "$repo" config core.autocrlf false
+  want 0 'virtax v0.1.18: the earlier import 3974462ed is theirs' 'import: an earlier import is that release' \
+    bash "$repo/tests/import.sh"
+  local page="$repo/docs/VIRTAX-IMPORT.md" whole old=3974462ed632602324c0edc6299b44e45d29667e
+  whole=$(cat "$page")
+  listed() { # listed <text of the line>: the page with that line of earlier imports
+    { grep -v '^Earlier import commits:' <<< "$whole"; printf 'Earlier import commits: %s\n' "$1"; } > "$page"
+  }
+  printf 'x\n' >> "$repo/virtax/NOTICE"
+  git -C "$repo" commit -qam 'A commit of ours'
+  # shellcheck disable=SC2016 # the backticks are part of the page
+  listed "$(printf '`%s` (v0.1.18), `%s` (v0.1.18).' "$old" "$(git -C "$repo" rev-parse HEAD)")"
+  want 1 'is not virtax v0.1.18' 'import: a commit of ours on the list of earlier imports' bash "$repo/tests/import.sh"
+  git -C "$repo" rm -rq virtax
+  git -C "$repo" checkout -q "$old" -- virtax
+  printf 'x\n' >> "$repo/README.md"
+  git -C "$repo" commit -qm 'Their tree, and a change of ours beside it' virtax README.md
+  # shellcheck disable=SC2016 # the backticks are part of the page
+  listed "$(printf '`%s` (v0.1.18).' "$(git -C "$repo" rev-parse HEAD)")"
+  want 1 'changes files outside virtax/' 'import: a listed commit that changes more than virtax' bash "$repo/tests/import.sh"
+  # shellcheck disable=SC2016 # the backticks are part of the page
+  listed "$(printf '`%s` (v9.9.9).' "$old")"
+  want 1 'virtax has no tag v9.9.9' 'import: a release that virtax does not have' bash "$repo/tests/import.sh"
+  listed "$old"
+  want 1 'the line of earlier import commits' 'import: a list that cannot be read' bash "$repo/tests/import.sh"
 }
 
 plant_ebpf() { # an eBPF program as virtax has them: a workspace of its own whose program has no tests
@@ -1689,7 +1720,7 @@ case $group in
     module_group
     ;;
   papers)
-    planned=15
+    planned=20
     papers_group
     ;;
   text)

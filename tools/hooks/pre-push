@@ -59,15 +59,19 @@ while read -r _ tip name _; do
     gitleaks git . --no-banner --no-color --redact --log-opts="$tip ${known[*]} -m --text" < /dev/null ||
       refuse 'a secret in what would be pushed, or gitleaks is missing'
   fi
-  # The commit that brought virtax in holds only its makers' words. Our own changes to it are looked at.
+  # A commit that brought virtax in holds only its makers' words: the page names the current one and the
+  # earlier ones, and tests/import.sh proves of each that it is their release. Our own changes are looked at.
   # shellcheck disable=SC2016 # the backticks are part of the page
   # ignored: a branch without the note brought nothing in.
-  brought=$(git show "$tip:docs/VIRTAX-IMPORT.md" 2> /dev/null | sed -nE 's/^Import commit: `([0-9a-f]{40})`$/\1/p' || true)
+  brought=$(git show "$tip:docs/VIRTAX-IMPORT.md" 2> /dev/null | grep -E '^(Import commit|Earlier import commits): ' |
+    grep -oE '`[0-9a-f]{40}`' | tr -d '`' | tr '\n' ' ' || true)
   for id in $list; do
     only=()
-    [ "$id" = "$brought" ] && only=(-- . ':!virtax')
+    [[ " $brought " != *" $id "* ]] || only=(-- . ':!virtax')
+    # The message by itself: "show" prints nothing at all of a commit whose files are all left out.
+    git log -1 --format='%an %ae %cn %ce%n%B' "$id" > "$seen"
     git -c core.quotePath=false show --cc --text -U0 --no-color --no-ext-diff --no-textconv \
-      --format='%an %ae %cn %ce%n%B' "$id" "${only[@]}" > "$seen"
+      --format= "$id" "${only[@]}" >> "$seen"
     search "commit $id"
   done
 done

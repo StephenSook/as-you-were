@@ -153,5 +153,24 @@ printf 'h\n' >> a.md
 git commit -qam 'More again'
 want 0 - 'an installed hook that this tree has never held is not called older' silent
 
-echo "hooks: $ran of 25 checks of the hooks ran, $bad wrong"
-[ "$ran" = 25 ] && [ "$bad" = 0 ]
+# The imports that the page names hold virtax's words, earlier ones too. Their messages are still ours.
+brought() { # brought <message of the commit> <file text>: a commit that brings virtax in
+  printf '%s\n' "$2" >> virtax/theirs.rs
+  git add virtax/theirs.rs && git commit -qm "$1" && git rev-parse HEAD
+}
+mkdir -p virtax docs
+named() { # named <current> <earlier>
+  # shellcheck disable=SC2016 # the backticks are part of the page
+  printf 'Import commit: `%s`\n\nEarlier import commits: `%s` (v1.0.0).\n' "$1" "$2" > docs/VIRTAX-IMPORT.md
+  git add docs/VIRTAX-IMPORT.md && git commit -qm 'Name the imports'
+}
+first=$(brought 'Earlier release' 'plumbob one')
+second=$(brought 'Next release' 'plumbob two')
+named "$second" "$first"
+want 0 - 'the words of an earlier import that the page names are left out' push main:refs/heads/fresh
+third=$(brought 'About plumbob' 'three')
+named "$second" "$third"
+want 1 'private word' 'a private word in the message of a listed commit' push main:refs/heads/fresh2
+
+echo "hooks: $ran of 27 checks of the hooks ran, $bad wrong"
+[ "$ran" = 27 ] && [ "$bad" = 0 ]
