@@ -3,7 +3,9 @@
 # but "clock?" is answered with the machine's two clocks in nanoseconds: the time of day and the one that only goes on,
 # and "chatter on" makes the program write lines to its output without end (they leave over vsock) until "chatter off".
 # A datagram that begins with "T" comes back with the machine's clock that only goes on, in nanoseconds, after it.
-# A TCP line "bulk N" is answered with N MiB of bytes, as fast as the connection takes them.
+# A TCP line "bulk N" is answered with N MiB of bytes, as fast as the connection takes them. "answer N" is
+# answered with N bytes, and the connection goes on. "tso N" sets net.ipv4.tcp_min_tso_segs of this machine to N
+# and answers what stood there and what stands there now.
 import os
 import socket
 import threading
@@ -61,6 +63,25 @@ def talk(connection):
                 piece = b"\xa5" * (1 << 16)
                 for _ in range(int(line.split()[1]) * 16):
                     connection.sendall(piece)
+                continue
+            if line.startswith("answer "):
+                # One answer of that many bytes, and then the next line is waited for.
+                f.flush()
+                connection.sendall(b"\xa5" * int(line.split()[1]))
+                continue
+            if line.startswith("tso "):
+                # The least number of segments that this machine's Linux sends as one: what stood, what stands.
+                where = "/proc/sys/net/ipv4/tcp_min_tso_segs"
+                try:
+                    with open(where, encoding="ascii") as setting:
+                        stood = setting.read().strip()
+                    with open(where, "w", encoding="ascii") as setting:
+                        setting.write(line.split()[1])
+                    with open(where, encoding="ascii") as setting:
+                        f.write(f"{stood} {setting.read().strip()}\n")
+                except OSError as error:
+                    f.write(f"- {error.strerror}\n")
+                f.flush()
                 continue
             if line.strip() == "k":
                 f.write(f"{kernel_said('timed out')}\n")

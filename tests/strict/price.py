@@ -156,6 +156,49 @@ def bulk(address, mebibytes, at_most_s):
             "MiB_a_second": round(got / (1 << 20) / took, 2) if took > 0 else None, "whole": got == wanted}
 
 
+def large(address, size, times):
+    # One answer of `size` bytes after the other on one connection: how long does each take?
+    try:
+        tcp = socket.create_connection((address, TCP), timeout=10)
+    except OSError as error:
+        return {"broken": str(error)}
+    tcp.settimeout(30)
+    took = []
+    try:
+        for _ in range(times):
+            asked = time.monotonic()
+            tcp.sendall(b"answer %d\n" % size)
+            got = 0
+            while got < size:
+                piece = tcp.recv(1 << 20)
+                if not piece:
+                    break
+                got += len(piece)
+            if got < size:
+                break
+            took.append((time.monotonic() - asked) * 1000)
+    except OSError:
+        pass
+    tcp.close()
+    return {"bytes": size, "asked": times, "answered": len(took), "ms_middle": middle(took),
+            "ms_worst_1_in_100": worst(took), "ms_fastest": round(min(took), 3) if took else None}
+
+
+def setting(address, segments):
+    # Sets the least number of segments that the machine's Linux sends as one; what stood and what stands.
+    try:
+        tcp = socket.create_connection((address, TCP), timeout=10)
+        tcp.settimeout(30)
+        tcp.sendall(b"tso %d\n" % segments)
+        said = tcp.makefile("r").readline().split()
+        tcp.close()
+    except OSError as error:
+        return {"broken": str(error)}
+    if len(said) != 2 or not said[1].isdigit():
+        return {"broken": " ".join(said)}
+    return {"stood": said[0], "stands": said[1]}
+
+
 def one(address, number, listen_s):
     # One datagram now, and then only listening: when does its answer come?
     udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -180,6 +223,10 @@ def caller(step, words):
         print(json.dumps(bulk(words[0], int(words[1]), float(words[2]))))
     elif step == "one":
         print(json.dumps(one(words[0], int(words[1]), float(words[2]))))
+    elif step == "large":
+        print(json.dumps(large(words[0], int(words[1]), int(words[2]))))
+    elif step == "setting":
+        print(json.dumps(setting(words[0], int(words[1]))))
     else:
         raise SystemExit("what is " + step)
 
@@ -260,6 +307,15 @@ def main(out, remote):
             row["bulk"]["frames_opened"] = after.get("frames", 0) - before.get("frames", 0)
             if instants > 0 and "got_MiB" in row["bulk"]:
                 row["bulk"]["KiB_an_instant"] = round(row["bulk"]["got_MiB"] * 1024 / instants, 2)
+        # One large answer, as the machine is, and with its Linux told to send 64 segments as one at least:
+        # another builder's notes say that a guest whose answers are held sends a large one in pieces of
+        # four segments, and that this setting changes it. The setting is put back after.
+        row["large"] = told(f"/root/price.sh caller large {address} 300000 20")
+        was = told(f"/root/price.sh caller setting {address} 64")
+        row["tso_segs"] = was
+        if "stood" in was:
+            row["large_with_64_segments"] = told(f"/root/price.sh caller large {address} 300000 20")
+            row["tso_segs_back"] = told(f"/root/price.sh caller setting {address} {was['stood']}")
         row.update({"machine": target, "mode": mode, "what": what})
         if target == "strict":
             row["stopping_and_starting"] = told("/root/price.sh went " + mode)
@@ -267,6 +323,7 @@ def main(out, remote):
             row["pages_told"] = row["stopping_and_starting"].get("pages")
         keep("ways.jsonl", [row])
         print(f"     {what}:\n       {row.get('back')} of {row.get('sent')} echoes back in {row.get('took_s')} s; into the machine {row.get('into_ms_middle')} ms (worst 1 in 100: {row.get('into_ms_worst_1_in_100')}), out of it {row.get('out_ms_middle')} ms ({row.get('out_ms_worst_1_in_100')}); a line and its answer {row.get('line_ms_middle')} ms ({row.get('line_ms_worst_1_in_100')}); {row['answers'].get('answers_a_second')} answers a second with 16 questions on the way; {row['bulk'].get('MiB_a_second')} MiB a second out of it on one connection ({row['bulk'].get('got_MiB')} MiB in {row['bulk'].get('seconds')} s{', ' + str(row['bulk'].get('KiB_an_instant')) + ' KiB an instant over ' + str(row['bulk'].get('instants')) + ' instants' if 'instants' in row['bulk'] else ''}); KVM fixed {row['kvm'].get('faults_fixed')} faults", flush=True)
+        print(f"       one answer of 300,000 bytes: {row['large'].get('ms_middle')} ms (worst 1 in 100: {row['large'].get('ms_worst_1_in_100')}), {row['large'].get('answered')} of {row['large'].get('asked')}; with tcp_min_tso_segs=64 in the machine (it was {row['tso_segs'].get('stood')}): {row.get('large_with_64_segments', {}).get('ms_middle')} ms ({row.get('large_with_64_segments', {}).get('ms_worst_1_in_100')})", flush=True)
         return row
 
     # PRICE_MODES names the modes of the strict machine to run, with ; between them, when not all are wanted.
@@ -354,6 +411,10 @@ def facts(folder, commit, run):
                 fact(f"{key}-bulk", row["bulk"]["MiB_a_second"], f"MiB a second out of the machine on one connection; {what}", row["bulk"]["got_MiB"], row["bulk"]["seconds"])
             if row.get("bulk", {}).get("KiB_an_instant") is not None:
                 fact(f"{key}-bulk-instant", row["bulk"]["KiB_an_instant"], f"KiB that left with one instant of that transfer, in the mean; {what}", row["bulk"]["instants"], row["bulk"]["frames_opened"])
+            for which, words in (("large", "as the machine is"), ("large_with_64_segments", "with net.ipv4.tcp_min_tso_segs=64 in the machine")):
+                answers = row.get(which, {})
+                if answers.get("ms_middle") is not None:
+                    fact(f"{key}-{which.replace('_', '-')}", answers["ms_middle"], f"ms for one answer of 300,000 bytes on one connection, middle, {words}; {what}", answers["answered"], answers["ms_worst_1_in_100"])
             if "faults_fixed" in row.get("kvm", {}):
                 fact(f"{key}-faults", row["kvm"]["faults_fixed"], f"faults that KVM fixed while 3,000 echoes and 200 lines ran; {what}", row["sent"], row["kvm"]["pages_in_them"])
             if "faults_taken" in row.get("kvm", {}):
