@@ -343,6 +343,7 @@ names! {
     ABILITIES_VPID "nested_vmx_msrs.vpid_caps" 4
     ABILITIES_CR0 "nested_vmx_msrs.cr0_fixed0" 8
     ABILITIES_CR4 "nested_vmx_msrs.cr4_fixed0" 8
+    KVM_TYPE "kvm.arch.vm_type" 1
     ABILITIES_ENUM "nested_vmx_msrs.vmcs_enum" 8
     ABILITIES_FUNCTIONS "nested_vmx_msrs.vmfunc_controls" 8
     VCPU_SCHEDULED_OUT "kvm_vcpu.scheduled_out" 1

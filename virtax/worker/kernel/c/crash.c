@@ -80,7 +80,7 @@
 	place(MAPS_GENERATION, "kvm_memslots.generation") \
 	place(KVM_IOAPIC, "kvm.arch.vioapic") \
 	place(KVM_PIC, "kvm.arch.vpic") \
-	amd(KVM_ENCRYPTED, "kvm_svm.sev_info.active") \
+	each(KVM_ENCRYPTED, "kvm_svm.sev_info.active", "kvm.arch.vm_type") \
 	place(KVM_INHIBITED, "kvm.arch.apicv_inhibit_reasons") \
 	place(APICV_DISABLED, "APICV_INHIBIT_REASON_DISABLED") \
 	place(DEBUG_WONT_EXIT, "KVM_DEBUGREG_WONT_EXIT") \
@@ -1041,6 +1041,7 @@ static u32 virtax_crash_refuses(const struct virtax_crash_file *own, struct file
 	hash_for_each(virtax_crash_processors, bucket, kept, node)
 		if (kept->vcpu == vcpu || (kept->machine->kvm == machine && kept->machine != &own->machine))
 			return VIRTAX_CRASH_TWICE;
+	/* Intel's module also has the machines of TDX, whose processors do not lie in a vcpu_vmx: they are of another type. */
 	if (virtax_crash_get(vcpu, AT_VCPU_ENCRYPTED) || virtax_crash_get(machine, AT_KVM_ENCRYPTED))
 		return VIRTAX_CRASH_ENCRYPTED;
 	if (!virtax_crash_get(vcpu, AT_VCPU_APIC) || !virtax_crash_get(machine, AT_KVM_IOAPIC) ||
