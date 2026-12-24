@@ -581,6 +581,9 @@ turns, each on a server made anew, and what stands under "Before a series" holds
     tests/rounds/next.sh play 1-ours -- python3 tests/rounds/stock.py --server 6 --run 1-ours --takeover
     tests/rounds/next.sh play 1-plain -- python3 tests/rounds/stock.py --server 5 --run 1-plain
 
+`psql.sh` is for your own hands: a server with Postgres, an ordinary psql in your terminal, and a key that crashes the
+server's Linux while you type. Nothing of it is judged or counted.
+
 ## The network alone
 
 These have their own form and no judge of the list above. Only `port.sh`, `opened.sh`, `asked.sh` and `late.sh` have a
