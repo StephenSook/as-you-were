@@ -182,8 +182,13 @@ on 'rm /etc/grub.d/43_planted; rm -f /boot/vmlinuz-7.0.0-1-planted'
 out=$(on 'python3 -I -c "import fcntl, time; lock = open(\"/var/lib/dpkg/lock-frontend\", \"w\"); fcntl.lockf(lock, fcntl.LOCK_EX); time.sleep(30)" & sleep 1
   bash tree/raise/install/install.sh '"$sizes"' > /dev/null; echo "$?"; kill -0 $! 2> /dev/null && echo early || echo after')
 check 'while packages change the installer waits' '0 after' "$(xargs <<< "$out")"
+# A file that stays ends the removal while it cleans up.
+on 'chattr +i /var/lib/raise/before/cmdline'
 out=$(on 'sudo bash tree/raise/install/remove.sh 2>&1'); rc=$?
-check 'that one is taken back too' 0 $rc
+check 'that one is taken back too, up to a file that does not go away' '1 1' "$rc $(grep -c '^Removed\.' <<< "$out")"
+out=$(on 'sudo bash tree/raise/install/remove.sh 2>&1'); rc=$?
+check 'and a second call has nothing to do' '0 1' "$rc $(grep -c '^Nothing of ours is installed' <<< "$out")"
+on 'chattr -i /var/lib/raise.removed/before/cmdline'
 
 echo '== first call'
 cmdline=$(on 'cat /proc/cmdline')
@@ -193,7 +198,7 @@ echo "$out"
 check 'install' 0 $rc
 check 'without the programs it says that nothing is loaded' 1 "$(grep -c '^The programs are not here' <<< "$out")"
 out=$(on 'sudo bash tree/raise/install/remove.sh 2>&1'); rc=$?
-check 'before the restart it can be taken back' 0 $rc
+check 'before the restart it can be taken back, with what the removal before it left' '0 0' "$rc $(on 'ls -d /var/lib/raise* 2> /dev/null | wc -l')"
 # What is loaded is the dump tool's own again.
 check 'and the server is as it was' 'none 1' \
   "$(diff <(cat <<< "$usual") <(whole) || true; echo none) $(on 'cat /sys/kernel/kexec_crash_loaded')" # ignored: the check shows what differs.

@@ -76,8 +76,10 @@ rm -f /var/lib/virtax/raised/last.json
 rm -rf "$lib"
 made=''
 [ ! -e "$state/keep-made" ] || made=yes
-# Last, because a further call needs it.
-rm -rf "$state"
+# A further call needs all of it or nothing, so it goes away in one step.
+rm -rf "$state.removed"
+mv -T "$state" "$state.removed"
 echo 'Removed. Restart this server now: until then the memory stays taken, and services that run go on with /keep.'
 # It can go now only when nothing was mounted there yet. One that was there before the installation stays.
 [ -z "$made" ] || rmdir /keep 2> /dev/null || echo 'After it the folder /keep is empty and nobody needs it: rmdir /keep'
+rm -rf "$state.removed"
