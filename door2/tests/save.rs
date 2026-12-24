@@ -1,0 +1,380 @@
+// SPDX-License-Identifier: Apache-2.0
+use door2::{
+    card::{Card, Gone, Lane, Local, Region, Slot},
+    receiver::{Door, Host, Image, Name, Pool},
+    save::{Agreed, Failure, PAGE, Saver, Written, space},
+    vote::*,
+    wire::{Client, SendFrame},
+};
+use std::{fs, path::PathBuf};
+
+const LANES: [Lane; 3] = [
+    Lane {
+        writer: 1,
+        boot: 10,
+    },
+    Lane {
+        writer: 2,
+        boot: 11,
+    },
+    Lane {
+        writer: 3,
+        boot: 12,
+    },
+];
+const SIZE: usize = 3 * PAGE + 5;
+const SAVES: Region = Region {
+    machine: 1,
+    generation: 9,
+    slot: Slot::Saves,
+};
+
+struct Start;
+impl Host for Start {
+    fn hush(&mut self, _: Owner) -> Result<(), Refused> {
+        Ok(())
+    }
+    fn drain(&mut self, _: Owner) -> Result<(), Refused> {
+        Ok(())
+    }
+    fn read(&mut self, _: Source, _: Head) -> Result<Image, Refused> {
+        Ok(initial())
+    }
+    fn attach(&mut self, _: Owner) -> Result<(), Refused> {
+        Ok(())
+    }
+}
+fn initial() -> Image {
+    Image {
+        state: vec![1],
+        disk: vec![],
+        held: vec![],
+    }
+}
+fn request(slot: usize) -> Request {
+    Request {
+        machine: 1,
+        expected_epoch: slot as u64 + 1,
+        slot,
+        destination: LANES[slot].writer,
+        boot: LANES[slot].boot,
+        copy: Source::Save,
+        empty: None,
+    }
+}
+struct Memory {
+    inner: Local,
+    writes: Vec<(usize, usize)>,
+    die: Option<usize>,
+    flip: Option<usize>,
+}
+impl Memory {
+    fn new(len: usize) -> Self {
+        let inner = Local::new(1, 9, LANES, &[], &[], space(len).unwrap()).unwrap();
+        Self {
+            inner,
+            writes: vec![],
+            die: None,
+            flip: None,
+        }
+    }
+    fn damage(&mut self, at: usize) {
+        let mut b = self.inner.read(SAVES, LANES[0], at, 1).unwrap();
+        b[0] ^= 1;
+        self.inner.write(SAVES, LANES[0], at, &b).unwrap();
+    }
+}
+impl Card for Memory {
+    fn read(&mut self, r: Region, l: Lane, off: usize, len: usize) -> Result<Vec<u8>, Gone> {
+        self.inner.read(r, l, off, len)
+    }
+    fn write(&mut self, r: Region, l: Lane, off: usize, b: &[u8]) -> Result<(), Gone> {
+        if self.die == Some(self.writes.len()) {
+            return Err(Gone::Reset);
+        }
+        self.writes.push((off, b.len()));
+        self.inner.write(r, l, off, b)?;
+        if b.len() == 8
+            && b != [0; 8]
+            && let Some(at) = self.flip.take()
+        {
+            self.damage(at);
+        }
+        Ok(())
+    }
+    fn close(&mut self, w: u64, b: u64) -> Result<(), Gone> {
+        self.inner.close(w, b)
+    }
+}
+struct Dir(PathBuf);
+impl Drop for Dir {
+    fn drop(&mut self) {
+        fs::remove_dir_all(&self.0).unwrap()
+    }
+}
+struct Rig {
+    pool: Pool,
+    dir: Dir,
+    book: Book,
+    votes: [Local; 3],
+    mem: [Memory; 2],
+    won: Won,
+    saver: Saver,
+}
+fn pair(m: &mut [Memory; 2]) -> [&mut dyn Card; 2] {
+    m.each_mut().map(|v| v as &mut dyn Card)
+}
+impl Rig {
+    fn new(len: usize) -> Self {
+        let dir = Dir(std::env::temp_dir().join(format!(
+            "door-save-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        )));
+        let pool = Pool::create(&dir.0, 4096, 1).unwrap();
+        let book = Book::new(1, 9, LANES.to_vec(), initial().head(1, 1, 0, 0)).unwrap();
+        let mut votes = std::array::from_fn(|i| {
+            let mut v = Local::new(1, 9, LANES, &[], &[], book.bytes()).unwrap();
+            book.initialize(i, &mut v, LANES[0]).unwrap();
+            v
+        });
+        let won = claim(
+            &book,
+            request(0),
+            &mut votes.each_mut().map(|m| Some(m as &mut dyn Card)),
+            &mut Door::new(&pool, &mut Start),
+        )
+        .unwrap();
+        let saver = Saver::new(&pool, &won.grant, 9, len).unwrap();
+        Self {
+            pool,
+            dir,
+            book,
+            votes,
+            mem: std::array::from_fn(|_| Memory::new(len)),
+            won,
+            saver,
+        }
+    }
+    fn publish(&mut self, save: u64, bytes: &[u8], pages: &[usize]) -> Result<Agreed, Failure> {
+        self.saver.publish(
+            &self.pool,
+            pair(&mut self.mem),
+            save,
+            bytes,
+            Written::Pages(pages),
+        )
+    }
+    fn check(&mut self, a: Agreed, bytes: &[u8]) {
+        assert_eq!(self.pool.agreed(1).unwrap(), Some(a));
+        for (n, m) in self.mem.iter_mut().enumerate() {
+            a.check(m, n, LANES[0], bytes).unwrap();
+            let start = a.offset() + 8;
+            for (i, page) in bytes.chunks(PAGE).enumerate() {
+                assert_eq!(
+                    m.read(SAVES, LANES[0], start + i * PAGE, page.len())
+                        .unwrap(),
+                    page
+                );
+            }
+            assert_eq!(m.writes.last(), Some(&(a.offset(), 8)));
+            assert_eq!(a.offset() % 8, 0);
+        }
+    }
+}
+
+#[test]
+fn alternating_slots_preserve_all_bytes_after_failure_and_abandonment() {
+    for mode in 0..3 {
+        let mut r = Rig::new(SIZE);
+        let mut b = vec![1; SIZE];
+        let first = r.publish(1, &b, &[]).unwrap();
+        r.check(first, &b);
+        let old = b.clone();
+        b[PAGE] = 2;
+        match mode {
+            0 => {
+                let second = r.publish(2, &b, &[1]).unwrap();
+                r.check(second, &b);
+            }
+            1 => {
+                r.mem[1].die = Some(r.mem[1].writes.len() + 2);
+                assert_eq!(r.publish(2, &b, &[1]), Err(Failure::Mirror(1, Gone::Reset)));
+                r.mem[1].die = None;
+            }
+            _ => {
+                r.saver
+                    .stage(&r.pool, pair(&mut r.mem), 2, &b, Written::Pages(&[1]))
+                    .unwrap();
+            }
+        }
+        for (n, m) in r.mem.iter_mut().enumerate() {
+            first.check(m, n, LANES[0], &old).unwrap();
+        }
+        if mode != 0 {
+            assert_eq!(r.pool.agreed(1).unwrap(), Some(first));
+        }
+        b[2 * PAGE] = 3;
+        for m in &mut r.mem {
+            m.writes.clear();
+        }
+        let third = r.publish(3, &b, &[2]).unwrap();
+        r.check(third, &b);
+        if mode == 0 {
+            assert_eq!(first.offset(), third.offset());
+            assert_eq!(
+                r.mem[0]
+                    .writes
+                    .iter()
+                    .filter(|(_, len)| *len == PAGE)
+                    .count(),
+                2
+            );
+        }
+        b[SIZE - 1] = 4;
+        let fourth = r.publish(4, &b, &[3]).unwrap();
+        r.check(fourth, &b);
+    }
+}
+
+#[test]
+fn no_output_on_partial_mirror_and_no_stale_agreement() {
+    let mut r = Rig::new(SIZE);
+    let b = vec![9; SIZE];
+    let a = r.publish(1, &b, &[]).unwrap();
+    {
+        let session = r.pool.session(&r.won.grant).unwrap();
+        let mut sink = |_: Name, _: &[u8]| Ok(());
+        let mut sender = Client::new(session.owner(), 1, session.channel(&mut sink));
+        sender.send(2, 0, 1, b"one").unwrap();
+        r.mem[1].die = Some(r.mem[1].writes.len() + 3);
+        assert_eq!(
+            r.saver
+                .publish(&r.pool, pair(&mut r.mem), 2, &b, Written::Pages(&[])),
+            Err(Failure::Mirror(1, Gone::Reset))
+        );
+        assert!(
+            sender.send(2, 0, 2, b"blocked").is_err(),
+            "partial mirror left output open"
+        );
+    }
+    assert_eq!(r.pool.agreed(1).unwrap(), Some(a));
+    r.mem[1].die = None;
+    let pending = r
+        .saver
+        .stage(&r.pool, pair(&mut r.mem), 3, &b, Written::Pages(&[]))
+        .unwrap();
+    let new = r.publish(4, &b, &[]).unwrap();
+    assert_eq!(
+        r.saver.agree(&r.pool, pair(&mut r.mem), pending),
+        Err(Failure::Stale)
+    );
+    assert_eq!(r.publish(3, &b, &[]), Err(Failure::Stale));
+    assert_eq!(r.pool.agreed(1).unwrap(), Some(new));
+    drop(r.pool);
+    let pool = Pool::open(&r.dir.0).unwrap();
+    assert_eq!(pool.agreed(1).unwrap(), Some(new));
+}
+
+#[test]
+fn torn_word_bit_flip_and_foreign_manifest_never_vote() {
+    let mut r = Rig::new(SIZE);
+    let b = vec![9; SIZE];
+    let a = r.publish(1, &b, &[]).unwrap();
+    let base = space(SIZE).unwrap() / 2;
+    for (i, at) in [
+        0,
+        8 + PAGE,
+        8 + SIZE,
+        8 + SIZE + 8,
+        8 + SIZE + 16,
+        8 + SIZE + 24,
+        8 + SIZE + 32,
+        8 + SIZE + 40,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        r.mem[1].flip = Some(base + at);
+        let result = r.publish(2 + i as u64, &b, &[1]);
+        assert!(
+            matches!(result, Err(Failure::Mirror(1, Gone::Changed))),
+            "offset {at}: {result:?}"
+        );
+        assert_eq!(r.pool.agreed(1).unwrap(), Some(a));
+    }
+    let staged = r
+        .saver
+        .stage(&r.pool, pair(&mut r.mem), 10, &b, Written::All)
+        .unwrap();
+    r.mem[0].damage(base + 8);
+    assert_eq!(
+        r.saver.agree(&r.pool, pair(&mut r.mem), staged),
+        Err(Failure::Mirror(0, Gone::Changed))
+    );
+}
+
+#[test]
+fn lost_marks_and_layout_edges() {
+    assert!(space(0).is_err());
+    assert!(space(usize::MAX).is_err());
+    for len in [1usize << 32, 1usize << 33] {
+        assert_eq!(space(len).unwrap(), 2 * (len + 80 + 32 * (len / PAGE)));
+    }
+    for len in [PAGE - 1, PAGE, PAGE + 1, 2048 * PAGE, 2048 * PAGE + 1] {
+        let mut r = Rig::new(len);
+        let mut b = vec![4; len];
+        r.publish(1, &b, &[]).unwrap();
+        r.publish(2, &b, &[]).unwrap();
+        b[len - 1] = 5;
+        let v = r
+            .saver
+            .publish(&r.pool, pair(&mut r.mem), 3, &b, Written::All)
+            .unwrap();
+        r.check(v, &b);
+        let mut host = Start;
+        let mut door = Door::new(&r.pool, &mut host);
+        let new = claim(
+            &r.book,
+            request(1),
+            &mut r.votes.each_mut().map(|m| Some(m as &mut dyn Card)),
+            &mut door,
+        );
+        assert!(new.is_ok() || door.receipt().is_some());
+        assert_eq!(r.publish(4, &b, &[]), Err(Failure::Stale));
+    }
+}
+
+#[test]
+fn warm_slot_retry_keeps_pages_on_both_lists() {
+    for abandon in [false, true] {
+        let mut r = Rig::new(SIZE);
+        let mut b = vec![3; SIZE];
+        r.publish(1, &b, &[]).unwrap();
+        let good = r.publish(2, &b, &[]).unwrap();
+        b[0] = 4;
+        b[PAGE] = 5;
+        if abandon {
+            r.saver
+                .stage(&r.pool, pair(&mut r.mem), 3, &b, Written::Pages(&[0, 1]))
+                .unwrap();
+        } else {
+            r.mem[1].die = Some(r.mem[1].writes.len() + 2);
+            assert_eq!(
+                r.publish(3, &b, &[0, 1]),
+                Err(Failure::Mirror(1, Gone::Reset))
+            );
+            r.mem[1].die = None;
+        }
+        assert_eq!(r.pool.agreed(1).unwrap(), Some(good));
+        b[2 * PAGE] = 6;
+        let a = r.publish(4, &b, &[2]).unwrap();
+        r.check(a, &b);
+        b[3 * PAGE] = 7;
+        let a = r.publish(5, &b, &[3]).unwrap();
+        r.check(a, &b);
+    }
+}

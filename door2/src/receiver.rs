@@ -58,6 +58,8 @@ pub(crate) struct Inner {
     pub floors: BTreeMap<u64, Floor>,
     segments: BTreeMap<u64, Segment>,
     seen: BTreeSet<Name>,
+    pub(crate) pending: BTreeMap<u64, crate::save::Agreed>,
+    pub(crate) agreed: BTreeMap<u64, crate::save::Agreed>,
 }
 
 // One checksummed record per decision. A missing or torn log refuses open.
@@ -192,6 +194,8 @@ impl Inner {
             floors: BTreeMap::new(),
             segments: BTreeMap::new(),
             seen: BTreeSet::new(),
+            pending: BTreeMap::new(),
+            agreed: BTreeMap::new(),
         })
     }
     fn encode(&self, row: Record) -> [u8; 80] {
@@ -206,7 +210,7 @@ impl Inner {
         b[48..].copy_from_slice(&hash);
         b
     }
-    fn append(&mut self, row: Record) -> Reply {
+    pub(crate) fn append(&mut self, row: Record) -> Reply {
         self.healthy = false;
         self.log.write_all(&self.encode(row))?;
         self.log.sync_all()?;
@@ -235,6 +239,7 @@ impl Inner {
                 );
             }
             FENCE | OPEN => {
+                self.pending.remove(&a);
                 let owner = Owner {
                     machine: a,
                     epoch: b,
@@ -256,7 +261,7 @@ impl Inner {
                     place: d,
                 });
             }
-            _ => return Err(Error::Storage),
+            _ => self.save_record([kind, a, b, c, d, e])?,
         }
         self.position += 1;
         Ok(())
@@ -331,7 +336,7 @@ impl Session<'_> {
                 Ok(())
             }
             Operation::Frame(name, b) => {
-                if name.save != save {
+                if name.save != save || inner.pending.contains_key(&m) {
                     return Err(Error::Stale);
                 }
                 if inner.seen.contains(&name) {

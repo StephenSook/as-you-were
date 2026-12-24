@@ -6,5 +6,6 @@ pub mod keeper;
 pub mod receiver;
 #[cfg(feature = "rig")]
 pub mod round;
+pub mod save;
 pub mod vote;
 pub mod wire;
