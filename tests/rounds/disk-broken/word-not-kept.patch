@@ -1,10 +1,14 @@
-The worker's word that another server has the disk is obeyed and not kept.
+The worker's word that another server has the disk is obeyed and kept nowhere.
 --- a/virtax/worker/storage/src/keep.rs
 +++ b/virtax/worker/storage/src/keep.rs
-@@ -982,7 +982,6 @@
+@@ -1393,11 +1393,6 @@
          held.word = Some(why);
          // One the worker had agreed to is let go of by its orders.
          held.lost = held.open && held.unsure;
+-        // First: a crash in between has it refused either way.
+-        let layers: Vec<LayerName> = held.record.layers().cloned().collect();
+-        self.unmark_all(records, layers.iter());
+-        let held = records.held.get_mut(volume).expect("held above");
 -        self.settle(volume, held)?;
          held.unsure = false;
          Ok(())

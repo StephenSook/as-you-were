@@ -1,0 +1,60 @@
+{
+ "point": {
+  "disks": [
+   {
+    "disk": "dsk_9fca2093b97b3e521d99",
+    "name": "boot"
+   }
+  ],
+  "id": "pnt_25c13440ed3c66b19cb5",
+  "inside": {
+   "args": [
+    "python",
+    "-I",
+    "-c",
+    "# Runs in the machine. Keeps one value in its memory only and answers over TCP, one JSON object per line.\nimport hashlib\nimport json\nimport socket\nimport threading\n\nboot = open(\"/proc/sys/kernel/random/boot_id\").read().strip()\nvalue = None\ncount = 0\n\n\ndef talk(connection):\n    global value, count\n    with connection, connection.makefile(\"rw\") as f:\n        for line in f:\n            asked = json.loads(line)\n            count += 1\n            if \"keep\" in asked:\n                value = asked[\"keep\"]\n            proof = hashlib.sha256(f\"{value} {asked['q']}\".encode()).hexdigest() if value else None\n            f.write(json.dumps({\"q\": asked[\"q\"], \"count\": count, \"boot\": boot, \"proof\": proof}) + \"\\n\")\n            f.flush()\n\n\ndoor = socket.create_server((\"0.0.0.0\", 8080))\nwhile True:\n    threading.Thread(target=talk, args=(door.accept()[0],), daemon=True).start()\n"
+   ],
+   "command": [],
+   "envFrom": [],
+   "files": [],
+   "services": [],
+   "workdir": "/"
+  },
+  "labels": {},
+  "made": "2026-12-23T23:31:21.714097026Z",
+  "name": "afterwards",
+  "needs": {
+   "architecture": "x86-64"
+  },
+  "of": "mch_c92b3613577fb28b5493",
+  "ready": false,
+  "shape": {
+   "cpus": 2,
+   "devices": [
+    {
+     "disk": "dsk_6974ac95c8327974cb89",
+     "kind": "block",
+     "name": "boot"
+    },
+    {
+     "address": "10.64.0.2",
+     "egress": true,
+     "kind": "net",
+     "name": "eth0",
+     "names": [],
+     "network": "net_0149b9fa7a0e7b9311e3"
+    }
+   ],
+   "kind": "oci",
+   "memory": 536870912,
+   "most": {
+    "cpus": 2,
+    "memory": 536870912
+   }
+  },
+  "tags": []
+ },
+ "lost_is_free": null,
+ "strict_is_free": 0.0,
+ "strict_is_refused": null
+}

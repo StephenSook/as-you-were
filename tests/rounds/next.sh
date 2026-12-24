@@ -6,7 +6,8 @@
 #   next.sh ready <n> <release>   server n of tests/qemu/server.sh, new, with this release: a folder for its option --virtax
 #
 # TOOLS names a folder with raise-first, raise, raise-state, raise-net and raise-next that are built already; without it
-# they are built here. REGION is the size of the kept region for machines in GiB (1).
+# they are built here. REGION is the size of the kept region for machines in GiB (1), SECOND that of the memory set aside
+# for the second Linux in MiB (1536).
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -59,7 +60,7 @@ ready() {
   say 'a new server'
   server up "$n" --fresh --virtax "$2" --mem $((6144 + region * 1024)) --cpus 4
   tar -C "$work" -c . | on 'mkdir -p /root/raise && tar -x --no-same-owner -C /root/raise'
-  on "bash /root/raise/tree/raise/install/install.sh --region $region --keep 1 --second 1536" >&2
+  on "bash /root/raise/tree/raise/install/install.sh --region $region --keep 1 --second ${SECOND:-1536}" >&2
   on 'bash /root/raise/server.sh settings'
   boot=$(on cat /proc/sys/kernel/random/boot_id)
   on 'systemctl reboot' || true

@@ -16,6 +16,7 @@ virtax-control	virtax/control/bin/tests/control.rs	every_control_node_says_when_
 virtax-control	virtax/control/bin/tests/load.rs	probe_control_under_load	not run	a probe: prints control's memory and round trip after each round of stress-like load
 virtax-fabric	virtax/fabric/src/host_tests.rs	as_root_the_far_endpoints_map_the_speaker_makes_is_the_shape_the_loader_keeps	root	needs root: makes a BPF map; ./check runs it with sudo
 virtax-fabric	virtax/fabric/src/host_tests.rs	as_root_the_learned_map_the_speaker_makes_is_the_shape_the_loader_keeps	root	needs root: makes a BPF map; ./check runs it with sudo
+virtax-host-module	virtax/worker/kernel/tests/costs/asked.rs	a_guest_whose_written_pages_are_asked_for	not run	a measurement: needs root, KVM and the host module loaded (try/costs)
 virtax-host-module	virtax/worker/kernel/tests/costs/guest.rs	a_guests_memory	not run	a measurement: needs root, KVM and the host module loaded (try/costs)
 virtax-host-module	virtax/worker/kernel/tests/costs/main.rs	a_machines_pages	not run	a measurement: needs root and the host module loaded (try/costs)
 virtax-host-module	virtax/worker/kernel/tests/costs/main.rs	a_machines_pages_from_four_threads	not run	a measurement: needs root and the host module loaded (try/costs)
@@ -58,6 +59,9 @@ virtax-host-module	virtax/worker/kernel/tests/memory/bringing.rs	a_write_that_fa
 virtax-host-module	virtax/worker/kernel/tests/memory/dirty.rs	a_frozen_layer_keeps_its_bytes_when_a_pte_written_told_is_made_writable_again_by_mprotect	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/dirty.rs	a_frozen_layer_takes_no_write_begun_after_its_freeze_while_written_is_asked_beside	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/dirty.rs	a_page_written_after_written_told_it_is_told_again_even_when_mprotect_makes_it_writable	not run	needs root and the host module loaded
+virtax-host-module	virtax/worker/kernel/tests/memory/dirty.rs	asking_for_a_few_written_pages_leaves_the_mappings_of_those_between_them	not run	needs root and the host module loaded
+virtax-host-module	virtax/worker/kernel/tests/memory/dirty.rs	asking_for_many_written_pages_protects_them_in_few_calls	not run	needs root and the host module loaded
+virtax-host-module	virtax/worker/kernel/tests/memory/dirty.rs	every_asking_tells_exactly_the_pages_written_since_the_one_before	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/fault_lock.rs	a_first_touch_waits_little_while_a_fault_of_the_same_process_waits_for_room_beside_an_mmap_writer	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/fault_lock.rs	a_first_touch_waits_little_while_the_same_process_unmaps_another_region_in_pieces	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/fault_lock.rs	a_read_through_get_user_pages_that_waits_for_room_holds_up_no_mmap_writer_of_its_process	not run	needs root and the host module loaded

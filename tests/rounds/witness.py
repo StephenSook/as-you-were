@@ -7,6 +7,7 @@ import re
 import secrets
 import select
 import socket
+import struct
 import threading
 import time
 
@@ -27,17 +28,22 @@ REPLY = 2**17  # bytes. The probes of 1024 processors fit.
 # The server came back, the recovery time passed, and the original connection gave no answer.
 # Did a second connection find the same guest, or nothing at all?
 SILENT = ("connection_silent", "guest_silent")
+# A guest that started anew knows nothing of the old connections and says so when the caller's Linux
+# sends its last bytes once more. The pause before that doubles each time, up to twice the silence.
+FAREWELL = 60  # seconds
+OPEN, CLOSED = 1, 7  # What Linux calls the state of a TCP connection. After a reset it is the second.
 
 
 def clock():
     return time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW)
 
 
-def save(path, data, mode="a"):
+def save(path, data, mode="a", sync=True):
     with path.open(mode) as f:
         f.write(json.dumps(data, separators=(",", ":"), sort_keys=True) + "\n")
         f.flush()
-        os.fsync(f.fileno())
+        if sync:
+            os.fsync(f.fileno())
 
 
 def replay(messages):
@@ -167,6 +173,22 @@ def progress(devices, chain, previous=None, *, written=None, cpus=None, starts=N
         raise Violation("console_stalled")
 
 
+def counters(sock, salt):
+    """What this computer's Linux knows of a connection. The addresses of its two ends stay out of the
+    files: `ends` is only good to see whether they are the same as before."""
+    raw = sock.getsockopt(socket.IPPROTO_TCP, socket.TCP_INFO, 256)
+    if len(raw) < 144:
+        raise Missing("missing_tcp")
+    state, (unread,), (resent,) = raw[0], struct.unpack_from("I", raw, 52), struct.unpack_from("I", raw, 100)
+    acked, received, segs_out, segs_in = struct.unpack_from("QQII", raw, 120)
+    try:
+        ends = sha(salt + repr((sock.getsockname(), sock.getpeername())).encode())
+    except OSError:
+        ends = None  # It is closed.
+    return dict(state=state, socket=os.fstat(sock.fileno()).st_ino, ends=ends, acked=acked, received=received,
+                resent=resent, segs_out=segs_out, segs_in=segs_in, unread_ms=unread)
+
+
 def handshake(sock, mode, session, deadline, word=None, port=None, numbers=None):
     """Only `tell` carries the word, as a hash. All others learn whether the guest has it already.
     `numbers`: the session of an earlier connection, to look what the disk has of it."""
@@ -233,24 +255,28 @@ def guest_spoke(records, over_ms):
                for i in range(1, len(records)) if records[i][1]["op"] == "pulse")
 
 
+def waiting(m):
+    """What waits for the answer to this number: a `request` of ours, or a `guest_line` that the guest had
+    been asked for before, with nothing of ours under way."""
+    return "guest_line" if m["op"] == "pulse" else "request"
+
+
 def meeting(asked, answered, ordered, seen, back, ended):
-    """How long the request waited that met the crash, the whole silence around it, and what it was: a
-    `request` of ours, or a `guest_line` that the guest had been asked for before, with nothing of ours
-    under way. None: nothing shows that one met it.
+    """How long the request waited that met the crash, the whole silence around it, what it was, and its
+    place among the requests. None: nothing shows that one met it.
 
     From the order to crash the caller has to ask at once each time, or the stop of the machine can lie
     between two requests. It may pause again after a long wait that lasted past the old Linux' last
     line, `seen`: that Linux ends within a moment of it. Else it has to ask on until the next Linux is
     there, `back`. `answered` are the times of the answers. A request without one waited until the
     connections were given up, `ended`."""
-    longest, met = (0, 0, None), False
+    longest, met = (0, 0, None, None), False
     for n, m in enumerate(asked[1:], 1):
         before, sent, after = answered[n-1], m["t_ms"], answered[n] if n < len(answered) else ended
         if after <= ordered:
             continue
         if sent - before <= REST:
-            kind = "guest_line" if m["op"] == "pulse" else "request"
-            longest = max(longest, (after - sent, after - before, kind), key=lambda wait: wait[:2])
+            longest = max(longest, (after - sent, after - before, waiting(m), n), key=lambda wait: wait[:2])
         elif not met:
             return None
         met |= after > seen and after - sent > REST
@@ -276,6 +302,9 @@ class Witness:
         self.broken = None
         self.sent = self.waited = 0
         self.halves = {}
+        self.salt = secrets.token_bytes(32)
+        self.bytes = {name: dict(sent=0, read=0) for name in ("from_caller", "from_guest")}
+        self.noted = set()  # The files that `close` has to bring to the disk.
         self.wait = 200
         self.lock = threading.Lock()
         self.enough, self.over = threading.Event(), threading.Event()
@@ -304,6 +333,7 @@ class Witness:
                 self.peer = self.reverse
             self.mark("open", dict(**self.identity, session=self.session, first=first,
                                    streams=2, **about))
+            self.count_tcp()
             self.exchange("work")
             self.exchange("arm" if first == "guest" else "work")
             self.before = dict(**self.identity, last_count=self.count, chain=self.chain)
@@ -311,6 +341,17 @@ class Witness:
         except BaseException:
             self.close()
             raise
+
+    def count_tcp(self):
+        """What was asked and answered up to here, as TCP saw it."""
+        self.note("tcp.jsonl", dict(count=len(self.records), t_ms=self.elapsed(), **{
+            name: dict(self.bytes[name], **counters(sock, self.salt))
+            for name, sock in (("from_caller", self.sock), ("from_guest", self.reverse))}))
+
+    def note(self, name, row):
+        """The caller asks without a pause and does not wait for its own disk. `close` does, in the end."""
+        save(self.path / name, row, sync=False)
+        self.noted.add(name)
 
     def elapsed(self):
         return (clock() - self.start) // 1_000_000
@@ -371,6 +412,7 @@ class Witness:
             self.broken = exc
             self.waited = self.elapsed() - self.sent
             self.keep_halves()
+            self.count_tcp()
             raise
 
     def keep_halves(self):
@@ -385,6 +427,19 @@ class Witness:
             self.mark("unfinished", dict(count=self.count + 1, **{
                 name: heard(line) for name, line in self.halves.items()}))
 
+    def farewell(self):
+        """How do the old connections end, now that the guest is another one?"""
+        for sock in (self.sock, self.reverse):
+            for option, value in ((socket.SO_KEEPALIVE, 1), (socket.TCP_KEEPIDLE, 1), (socket.TCP_KEEPINTVL, 1),
+                                  (socket.TCP_KEEPCNT, 100)):
+                sock.setsockopt(socket.SOL_SOCKET if option == socket.SO_KEEPALIVE else socket.IPPROTO_TCP,
+                                option, value)
+        end = time.monotonic() + FAREWELL
+        while time.monotonic() < end and any(counters(sock, b"")["state"] == OPEN
+                                             for sock in (self.sock, self.reverse)):
+            time.sleep(0.1)
+        self.count_tcp()
+
     def patience(self):
         silenced = any(e["step"] == "silenced" for e in self.steps)
         return self.timeout if self.crash()[0] is None and not silenced else RECOVERY
@@ -398,17 +453,19 @@ class Witness:
         msg = dict(op=op, count=count, nonce=nonce)
         if op == "arm":
             msg["wait_ms"] = self.wait
-        caller = dict(**msg, session=self.session, t_ms=self.elapsed(),
-                      sender="guest" if op == "pulse" else "caller")
         chain = advance(self.chain, count, nonce)
-        caller["expected_proof"] = sha((self.verifier + chain).encode())
-        self.sent = caller["t_ms"]
-        save(self.path / "caller.jsonl", caller)
-        if op != "pulse":
-            self.sock.settimeout(timeout)
-            self.sock.sendall(json.dumps(msg).encode() + b"\n")
-            self.reverse.settimeout(timeout)
-            self.reverse.sendall(bytes.fromhex(nonce))
+        caller = dict(**msg, session=self.session, sender="guest" if op == "pulse" else "caller",
+                      expected_proof=sha((self.verifier + chain).encode()))
+        out = [] if op == "pulse" else [("from_caller", self.sock, json.dumps(msg).encode() + b"\n"),
+                                        ("from_guest", self.reverse, bytes.fromhex(nonce))]
+        self.sent = caller["t_ms"] = self.elapsed()
+        try:
+            for name, sock, data in out:
+                sock.settimeout(timeout)
+                sock.sendall(data)
+                self.bytes[name]["sent"] += len(data)
+        finally:
+            self.note("caller.jsonl", caller)  # Not before it, or a slow disk would lie between the two.
         self.halves = dict(from_caller=bytearray(), from_guest=bytearray())
         answer = packet(self.sock, end, self.over, self.halves["from_caller"])
         reverse = packet(self.reverse, end, self.over, self.halves["from_guest"])
@@ -423,9 +480,13 @@ class Witness:
                         reverse=reverse["chain"])
         if probe:
             observed["devices"] = devices
-        save(self.path / "guest.jsonl", observed)
+        self.note("guest.jsonl", observed)
+        for name, line in self.halves.items():
+            self.bytes[name]["read"] += len(line) + 1
         self.halves = {}  # From here on the whole answer is in the files.
         self.records.append((caller, observed))
+        if op != "finish":  # The guest ends its side right after that one.
+            self.count_tcp()
         for key in sorted(IDENTITY):
             if answer[key] != self.identity[key]:
                 raise Violation("guest_restarted" if key == "boot" else "identity_changed")
@@ -494,6 +555,10 @@ class Witness:
         return True
 
     def close(self):
+        for name in self.noted:
+            with (self.path / name).open("rb") as f:
+                os.fsync(f.fileno())
+        self.noted = set()
         self.original.close()
         if self.peer is not None:
             self.peer.close()
@@ -533,6 +598,8 @@ class Witness:
             result = dict(verdict="FAIL", reason=reason if re.fullmatch("[a-z_]+", reason)
                           else "malformed_reply")
         finally:
+            if self.broken and isinstance(diagnostic, dict) and diagnostic["boot"] != self.identity["boot"]:
+                self.farewell()
             verifier = self.verifier
             self.close()
         if result["verdict"] == "PASS" and not self.complete():

@@ -31,7 +31,8 @@ impl Server {
             None => assert!(!raised.exists()),
         }
         let keep = Arc::new(Keep::open(&root, &raised, HERE, &boot(now)).expect("the keeping"));
-        keep.with_store("store".to_owned(), &place.dir.path().join(HERE));
+        keep.with_store("store".to_owned(), &place.dir.path().join(HERE))
+            .expect("the kept answers are read");
         let cluster = Kept {
             keep: keep.clone(),
             link: place.record.view(HERE),
@@ -177,6 +178,45 @@ fn a_word_gives_the_strays_back_of_a_disk_served_since_the_crash() {
     assert!(!given_back(), "the worker has not said whose the disk is");
     assert!(second.engine.agree(&volume).expect("a word"));
     assert!(given_back());
+    second.ends();
+}
+
+/// Until the worker says whose the disk is nothing goes to the pool, however
+/// long that takes. The writes wait for it no more than for a worker that does
+/// not answer.
+#[test]
+fn a_machine_writes_on_while_the_worker_has_not_said_whose_its_disk_is() {
+    let place = Place::small();
+    let volume = VolumeName::from("v");
+    let mut model = Model::new(SIZE);
+    opened_by(&place, Some(HERE));
+    let first = Server::boots(&place, "a", None);
+    let disk = first.engine.warm(&volume).expect("a volume warms");
+    model.write(&disk, 0, &pattern(1, 4096));
+    drop(disk);
+    first.ends();
+
+    let second = Server::boots(&place, "b", Some("a"));
+    let disk = second.engine.warm(&volume).expect("served as it was kept");
+    let began = Instant::now();
+    // Many times what the log may hold beside what can still be read of it.
+    for round in 2..34 {
+        model.write(&disk, 0, &pattern(round, MIB as usize));
+    }
+    let stats = second.engine.log_stats(&LayerName::from("v-0"));
+    let waited = stats.expect("it is open").escapes;
+    assert_eq!(waited, 0, "writes waited, {:?} in all", began.elapsed());
+    assert_eq!(
+        second.keep.worker_is_back().unwrap(),
+        std::slice::from_ref(&volume)
+    );
+    assert!(second.engine.agree(&volume).expect("a word"));
+    model.write(&disk, MIB, &pattern(40, MIB as usize));
+    assert!(second.engine.settle(Duration::from_secs(60)));
+    let stats = second.engine.log_stats(&LayerName::from("v-0"));
+    assert!(!stats.expect("it is open").starved, "the pool has room");
+    model.check(&disk);
+    drop(disk);
     second.ends();
 }
 
@@ -356,12 +396,16 @@ fn a_disk_whose_log_ends_before_the_pools_after_lost_power_is_refused() {
     for (lost, frozen) in [(0, false), (2, false), (4, false), (0, true), (2, true)] {
         let place = Place::small();
         let volume = VolumeName::from("v");
-        let mut model = Model::new(SIZE);
+        let (mut model, mut left) = (Model::new(SIZE), Model::new(SIZE));
         opened_by(&place, Some(HERE));
         let first = place.worker(HERE);
         let disk = first.warm(&volume).expect("a volume warms");
         for block in 0..8 {
-            model.write(&disk, block * 4096, &pattern(block + 1, 4096));
+            let data = pattern(block + 1, 4096);
+            model.write(&disk, block * 4096, &data);
+            if block < 8 - lost as u64 / 2 {
+                left.wrote(block * 4096, &data);
+            }
         }
         assert!(first.settle(Duration::from_secs(60)));
         if frozen {
@@ -380,17 +424,39 @@ fn a_disk_whose_log_ends_before_the_pools_after_lost_power_is_refused() {
         let had = std::fs::read(layer.join("0")).expect("the log");
 
         let second = Server::boots(&place, "b", None);
-        match second.engine.warm(&volume).map_err(|e| e.to_string()) {
-            Ok(disk) if lost == 0 => model.check(&disk),
-            Err(why) if lost > 0 && why.contains("the pool has more of it") => {
-                assert!(std::fs::read(layer.join("0")).expect("the log") == had);
+        let why = match second.engine.warm(&volume).map_err(|e| e.to_string()) {
+            Ok(disk) if lost == 0 => {
+                model.check(&disk);
+                String::new()
             }
+            Err(why) if lost > 0 => why,
             other => panic!(
                 "{lost} lost, frozen {frozen}: {:?}",
                 other.map(|_| "served")
             ),
-        }
+        };
         second.ends();
+        if lost == 0 {
+            continue;
+        }
+        let ends = format!("after {} batches", 8 - lost / 2);
+        for part in ["volume v", "layer v-0", &ends, "after 8 in the pool"] {
+            assert!(why.contains(part), "no {part}: {why}");
+        }
+        assert!(std::fs::read(layer.join("0")).expect("the log") == had);
+
+        // As the refusal says it.
+        let word = why.rsplit('\'').nth(1).expect(&why);
+        std::fs::File::create(word).expect(&why);
+        for life in ["c", "d"] {
+            let next = Server::boots(&place, life, None);
+            let disk = next.engine.warm(&volume).expect("the drive's end counts");
+            left.check(&disk);
+            left.write(&disk, 0, &pattern(9, 4096));
+            assert!(next.engine.settle(Duration::from_secs(60)));
+            drop(disk);
+            next.ends();
+        }
     }
 }
 
