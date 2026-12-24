@@ -1581,7 +1581,7 @@ impl Host {
     }
 
     /// The view catches up with what the cluster agreed.
-    fn follows(&self, agreed: State) {
+    pub(super) fn follows(&self, agreed: State) {
         self.local.change(|state| *state = agreed.clone()).unwrap();
         self.local.behind(false);
     }
