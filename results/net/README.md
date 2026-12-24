@@ -89,7 +89,7 @@ dying Linux wrote it, 64 bytes for each entry. `second.txt` is what the second L
 ## The same, read out of the dead kernel's memory
 
 The rig is the one from above, but no module and no code of ours runs in the kernel that dies. `raise-net` finds the table in
-the memory of the dead kernel (`raise/net/src/dead.rs`) and puts the connections back. In each of these rounds a caller of a
+the memory of the dead kernel (`raise/dead/src/lib.rs`) and puts the connections back. In each of these rounds a caller of a
 public port sends all the time.
 
 | Folder | What was planted | Put back | Held connections that went on | Opened just before | UDP answers | Resets and ICMP errors after the crash |
