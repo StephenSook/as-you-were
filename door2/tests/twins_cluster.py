@@ -14,6 +14,7 @@ MOVED = "rescue:a_strict_machine_is_not_moved_and_its_disk_stays_as_it_is_during
 RESTART = "rescue:a_worker_restart_keeps_the_linux_owners_grant_stop_and_start"
 STOPPED = "rescue:a_stopped_machine_lets_its_disks_go_and_starts_anywhere_under_a_new_number"
 GIVEN_UP = "rescue:a_stop_ends_a_rescue_that_cannot_end_and_only_while_the_machine_runs_nowhere"
+ADOPTED = "rescue:a_label_from_before_the_raise_makes_a_machine_strict_once_it_is_stopped"
 WRONG = "rescue:wrong_disk"
 ELIGIBLE = "    eligible(state, m, &grant.from, &grant.to)?;\n    destination_boot(state, grant)?;\n    let carry"
 FINISHED = "    destination_boot(state, grant)?;\n    change_machine(state, &c.machine"
@@ -67,6 +68,9 @@ FIRST = [
      "|| (m.on.is_none() && matches!(&v.reported, Some(Reported::Transition(t)) if t.to() != Phase::Stopped))", "",
      GIVEN_UP, "Done("),
     ("given up under the old number", "(r.epoch, r.boot) = (epoch, 0);", "r.boot = 0;", GIVEN_UP, "left: (2, 0)"),
+    ("made strict while it runs", "adoptable(m)?;", "", ADOPTED, ACCEPTED),
+    ("any machine made strict", "if m.labels.get(\"recovery\").is_none_or(|v| v != \"strict\") {", "if false {", ADOPTED,
+     ACCEPTED),
     ("word of an older program", "known.incarnation < said.incarnation", "true",
      "rescue:a_program_that_ended_does_not_speak_for_the_linux_after_it", CHANGED),
     ("program that did not say its Linux", "linux.is_none()\n            || ", "", RESTART, CHANGED),

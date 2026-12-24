@@ -1189,3 +1189,53 @@ fn a_machine_starts_again_after_a_rescue_was_given_up() {
     done(&mut s, transition("peer", 22, 2, Phase::Running));
     assert_eq!(owner(&s), (3, 22));
 }
+
+/// A machine that a leader without these rules labelled, after the raise.
+fn labelled_before_the_raise() -> State {
+    let mut s = running_at(false, 9);
+    let Some(Ok(())) = s.update::<Machines, _>(&"vm".into(), |m| {
+        m.labels.insert("recovery".into(), "strict".into());
+        m.labels.insert("app".into(), "db".into());
+    }) else {
+        panic!("missing machine")
+    };
+    done(&mut s, Change::RaiseRules(p::RaiseRules { to: TAGGED }));
+    // Only under the new rules can a server say which Linux it runs.
+    done(&mut s, runs_on("home", 11, 11));
+    done(&mut s, runs_on("peer", 22, 22));
+    s
+}
+
+fn label(value: &str) -> Change {
+    Change::UpdateMachine(p::UpdateMachine {
+        machine: "vm".into(),
+        described: Some(described(value)),
+    })
+}
+
+#[test]
+fn a_label_from_before_the_raise_makes_a_machine_strict_once_it_is_stopped() {
+    let mut s = labelled_before_the_raise();
+    assert!(placed(&s).recovery.is_none());
+    let commands = "vx machine stop vm. Once it is stopped, make it strict with: \
+                    vx machine update vm --label 'app=db' --label 'recovery=strict'";
+    refused_for(&mut s, label("strict"), commands);
+    done(&mut s, stop());
+    refused_for(&mut s, label("strict"), commands);
+    done(&mut s, transition("home", 11, 9, Phase::Stopped));
+    done(&mut s, label("strict"));
+    assert_eq!(owner(&s), (1, 0));
+    done(&mut s, start("home"));
+    done(&mut s, transition("home", 11, 10, Phase::Running));
+    assert_eq!(owner(&s), (1, 11));
+    done(&mut s, found("home", p::Found::Dead));
+    done(&mut s, Change::ReserveRescue(claim("peer")));
+
+    // Without the label it stays what it is, and a machine that never had it is not made strict.
+    let mut s = labelled_before_the_raise();
+    done(&mut s, label("keep"));
+    assert!(placed(&s).recovery.is_none());
+    done(&mut s, stop());
+    done(&mut s, transition("home", 11, 9, Phase::Stopped));
+    refused_for(&mut s, label("strict"), "recovery mode is fixed at creation");
+}

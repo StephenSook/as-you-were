@@ -296,6 +296,32 @@ pub(super) fn finish(state: &mut State, c: proto::FinishRescue) -> Applied {
     })
 }
 
+/// A machine that has the label from before the rules of a rescue is not
+/// strict, and neither is its run of today: that one has to end first.
+fn adoptable(m: &proto::Placed) -> Result<(), Refusal> {
+    if m.phase() == Phase::Stopped && m.wanted() == Phase::Stopped {
+        return Ok(());
+    }
+    let mut labels: Vec<_> = m.labels.iter().collect();
+    labels.sort_unstable();
+    let labels: String = labels
+        .iter()
+        .map(|(name, value)| format!(" --label '{name}={value}'"))
+        .collect();
+    let id = &m.id;
+    Err(super::recovery_refusal(&format!(
+        "the machine has its label recovery=strict from before the cluster knew it, and it is not strict. Stop it with: vx machine stop {id}. Once it is stopped, make it strict with: vx machine update {id}{labels}"
+    )))
+}
+
+/// The update of the labels that `competing` let through makes the record.
+pub(super) fn adopt(m: &mut proto::Placed) {
+    m.recovery.get_or_insert_with(|| proto::Recovery {
+        epoch: 1,
+        ..Default::default()
+    });
+}
+
 pub(super) fn competing(state: &State, c: &Change) -> Result<(), Refusal> {
     if state.derived().strict_machines == 0
         && !matches!(c, Change::UpdateMachine(x) if x.described.as_ref().is_some_and(strict))
@@ -309,7 +335,10 @@ pub(super) fn competing(state: &State, c: &Change) -> Result<(), Refusal> {
                 && by.labels.is_some()
                 && strict(by) != m.recovery.is_some()
             {
-                return Err(malformed("recovery mode is fixed at creation"));
+                if m.labels.get("recovery").is_none_or(|v| v != "strict") {
+                    return Err(malformed("recovery mode is fixed at creation"));
+                }
+                adoptable(m)?;
             }
             &x.machine
         }

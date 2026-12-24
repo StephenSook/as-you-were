@@ -878,6 +878,9 @@ fn applied(state: &mut State, change: Change) -> Applied {
         Change::RemoveDisk(change) => remove_disk(state, change),
         Change::CreateMachine(change) => create_machine(state, change),
         Change::UpdateMachine(change) => change_machine(state, &change.machine, |machine| {
+            if change.described.as_ref().is_some_and(rescue::strict) {
+                rescue::adopt(machine);
+            }
             update(machine, change.described)
         })?,
         Change::RemoveMachine(change) => remove_machine(state, change),
