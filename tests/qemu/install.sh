@@ -871,6 +871,16 @@ check 'and the list is kept' "active root 600 $newer" "$(listed)"
 out=$(on 'sudo bash /usr/lib/raise/keep.sh new 2>&1'); rc=$?
 check 'but not while it is in use' '1 1' "$rc $(grep -c 'systemctl stop keep.mount first' <<< "$out")"
 
+echo '== the server ends right after a second Linux is loaded'
+# Nothing gets the time to write what is still in memory alone. This is written just before, as by an installation.
+id=$(on 'cat /proc/sys/kernel/random/boot_id')
+timeout 180 bash "$server" ssh "$n" 'rm /usr/lib/raise/second-*.img; echo planted > /usr/local/lib/planted; bash /usr/lib/raise/arm.sh now > said 2>&1
+  raise loaded > /dev/null && echo b > /proc/sysrq-trigger' < /dev/null > /dev/null 2>&1
+reach "$id"
+check 'the image and what was installed before it are whole on the drive' 'planted 0' \
+  "$(on 'cat /usr/local/lib/planted; find /usr/lib/raise /usr/local /lib/modules -type f -size 0 -newer /var/lib/raise/areas | wc -l' | xargs)"
+on 'rm -f /usr/local/lib/planted'
+
 echo '== a kept disk that does not come'
 # keep.sh is ours in all of these. What it calls is not, so that it breaks, waits, or finds no device.
 broken() { # broken <program> <what it does>

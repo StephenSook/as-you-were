@@ -89,6 +89,10 @@ now() {
     find "$lib" -maxdepth 1 -name 'second-*.img' ! -path "$image" -delete
   fi
   doing 'it is loaded'
+  # The second Linux goes on with what is on the drive, and so does the start after it. What was installed a moment ago,
+  # our programs, virtax's or a module of the kernel, can still be in memory alone.
+  timeout -k 2 60 sync -f "$lib" /usr/local /lib/modules ||
+    echo 'note: the drive did not take everything in 60 s. After a crash now, files that are new can be empty.'
   if ! said=$("$lib/raise" arm); then
     said=$(sed -n '/^NOT PROTECTED: /p' <<< "$said")
     [ -n "$said" ] || fail image 'raise arm failed and does not say why'
