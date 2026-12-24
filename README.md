@@ -80,7 +80,7 @@ With virtax v0.1.18, which came before and is not counted above: connection rese
 
 <!-- end of what arms.py made -->
 
-Two programs measured the two columns, both from outside. On the right the servers were newly installed and crashed once, and our test loaded the second Linux, not the installer's own service. [`docs/NUMBERS.md`](docs/NUMBERS.md) says what else the table leaves out.
+Two programs measured the two columns, both from outside. On the right the servers were newly installed and crashed once, and our test loaded the second Linux, not the installer's own service. Before the five came 40 trial crashes while our programs were still being changed, and 9 of them did not pass, three with a fault that we had planted: [`results/vx/orders.txt`](results/vx/orders.txt). <!-- not a result: counts of results/vx/orders.txt --> [`docs/NUMBERS.md`](docs/NUMBERS.md) says what else the table leaves out.
 
 ## Try it
 
@@ -125,7 +125,7 @@ A machine counts as gone on only if it was not started again, still has two secr
 What this does not show:
 
 - The servers are virtual ones on one computer. No real server is in these runs.
-- The crash is a panic of the servers' Linux. After a hard reset or a power cut the machines start again from their disks, with our build as with virtax alone ([one run of each](results/ways-to-die/README.md)).
+- The crash is a panic of the servers' Linux that we ordered with `sysrq`. After a hard reset or a power cut the machines start again from their disks, with our build as with virtax alone ([one run of each](results/ways-to-die/README.md)).
 - A fourth server holds the shared storage and stays up.
 
 What was confirmed to a machine is safer with our build after a power cut too, because it puts a write on the server's own drive before it confirms it. In 60 cuts of a virtual server none of 58,182 confirmed blocks was lost, and virtax alone lost some in both of its two. A cut was made by killing the virtual server, which is milder than a pulled plug ([how it was tried](results/disk-power/README.md)). <!-- fact: power-cuts-blocks-lost, power-cuts-blocks-confirmed, power-cuts-unchanged-that-lost -->

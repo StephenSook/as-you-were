@@ -519,7 +519,7 @@ fields `reasons`, `confirmed`, `on_disk`, `waited_ms`, `silence_ms`, `met_by`, `
 
 | File | Meaning |
 |---|---|
-| `guest-console.log` | The lines of the guest that the host's end of its serial port showed, written when they were heard. |
+| `guest-console.log` | The guest's own word for each line, written once the caller had heard that line at the host's end of its serial port. What the port showed is not kept itself, so the judges see that the caller heard it and cannot look again. |
 | `console-N.log` | From the console of server N: the line with the name of the round, the planted crash, each later start of a kernel with its crash record, and each later crash. Nothing else of the console is kept. |
 | `console-scan.log` | Written after the round: `checked`, or the lines of a server that died by itself. |
 

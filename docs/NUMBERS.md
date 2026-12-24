@@ -16,7 +16,7 @@ The build of a release is made once. Rounds were played while we built, so the n
 
 ## What the table of virtual servers leaves out
 
-- Both columns are virtual servers with processors by AMD, and the crash is a panic of the server's Linux.
+- Both columns are virtual servers with processors by AMD, and the crash is a panic of the server's Linux that we ordered with `sysrq`.
 - Two programs measured them, both from outside and over connections through `vx port`. The left one had one machine on the server, the right one twelve.
 - The judges look at one machine of the twelve. The other eleven went on too, but only a simple listener heard them.
 - The writes are the ones that the machine had confirmed to the caller when the panic was seen on the server's console. The program on the left writes nothing to a disk, so its cell comes from three other crashes of virtax v0.1.19 alone, made and judged by the programs on the right: `results/witness-checks`. That virtax alone loses such writes is its documented design. <!-- fact: control-plain-confirmed-before-on-disk, vx-confirmed-before-on-disk-qemu-00354d0e-00354d0e -->
