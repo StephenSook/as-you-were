@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -16,12 +16,15 @@ use tonic::{Request, Response, Status};
 use virtax_machine::{BlockName, VolumeName};
 use vmm_sys_util::eventfd::{EFD_NONBLOCK, EventFd};
 
-use crate::engine::{Disk, Engine, EngineError};
+use crate::engine::{Disk, Engine, EngineError, Strict};
 use crate::link::Link;
 use crate::vhost;
 
 const SOCKET_NAME: usize = 32;
 const SOCKET_PATH: usize = 107;
+/// The most room for the newest batches of a strict machine's disk: it is
+/// written through once as the file is made.
+const MOST_ROOM: u64 = 4 << 30;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Pid(i32);
@@ -150,6 +153,21 @@ struct Inner {
     landing: Mutex<HashMap<VolumeName, Arc<vhost::Landing>>>,
     generations: AtomicU64,
     changing: tokio::sync::Mutex<()>,
+    /// The volumes that are made strict or put to a save now: no vmm attaches
+    /// one meanwhile.
+    held: Mutex<HashSet<VolumeName>>,
+}
+
+/// One of [`Inner::held`], for as long as this is.
+struct Holding {
+    inner: Arc<Inner>,
+    volume: VolumeName,
+}
+
+impl Drop for Holding {
+    fn drop(&mut self) {
+        locked(&self.inner.held).remove(&self.volume);
+    }
 }
 
 impl Inner {
@@ -184,6 +202,16 @@ impl Blocks {
 enum Cause {
     #[error("the storage server is stopping")]
     Stopping,
+    #[error("vmm {0} has the volume attached")]
+    Attached(Pid),
+    #[error("a queue of the volume's vmm runs")]
+    Runs,
+    #[error("the volume is being made strict or put to a save")]
+    Held,
+    #[error("the volume was opened anew meanwhile")]
+    OpenedAnew,
+    #[error("the pool lacks more of the volume than there is room for")]
+    Behind,
     #[error("the socket's path is too long for a unix socket: {0}")]
     LongPath(String),
     #[error(transparent)]
@@ -203,6 +231,19 @@ enum Refused {
     NotServed(EngineError),
     #[error("the caller cannot be told apart from other programs on the worker")]
     UnknownCaller,
+}
+
+impl Refused {
+    fn of(error: EngineError) -> Self {
+        match error {
+            EngineError::NoSuchVolume(_) => Self::NoSuchVolume,
+            EngineError::Unanswered(_) | EngineError::Stopped => Cause::Stopping.into(),
+            refused @ (EngineError::Refused { .. }
+            | EngineError::NotAsAnswered { .. }
+            | EngineError::NotPut { .. }) => Self::NotServed(refused),
+            other => Cause::Engine(other).into(),
+        }
+    }
 }
 
 impl From<Cause> for Refused {
@@ -308,6 +349,7 @@ impl Blocks {
                 landing: Mutex::new(HashMap::new()),
                 generations: AtomicU64::new(started_numbering()),
                 changing: tokio::sync::Mutex::new(()),
+                held: Mutex::new(HashSet::new()),
             }),
         }
     }
@@ -372,24 +414,26 @@ impl Blocks {
     /// keeps its link and gets a new number, so that a Detach of the number it
     /// had, still on its way, lets go of nothing.
     async fn attach(&self, pid: Pid, volume: VolumeName, block: BlockName) -> Result<u64, Refused> {
-        let served = |error: EngineError| match error {
-            EngineError::NoSuchVolume(_) => Refused::NoSuchVolume,
-            EngineError::Unanswered(_) | EngineError::Stopped => Cause::Stopping.into(),
-            refused @ (EngineError::Refused { .. } | EngineError::NotAsAnswered { .. }) => {
-                Refused::NotServed(refused)
-            }
-            other => Cause::Engine(other).into(),
-        };
         let engine = self.inner.engine.clone();
         let warming = volume.clone();
         let disk = tokio::task::spawn_blocking(move || engine.warm(&warming))
             .await
             .map_err(|_| Cause::Stopping)?
-            .map_err(served)?;
+            .map_err(Refused::of)?;
         if let Some(keep) = self.inner.engine.kept() {
-            keep.has_table(&volume).map_err(served)?;
+            keep.has_table(&volume).map_err(Refused::of)?;
         }
         let _changing = self.inner.changing.lock().await;
+        if locked(&self.inner.held).contains(&volume) {
+            return Err(Cause::Held.into());
+        }
+        if self.inner.engine.kept().is_some() {
+            // It can have been put to a save since it was warmed.
+            let open = self.inner.engine.disk(&volume);
+            if !open.is_some_and(|open| Arc::ptr_eq(&open, &disk)) {
+                return Err(Cause::OpenedAnew.into());
+            }
+        }
         let earlier = {
             let mut attached = locked(&self.inner.attached);
             match attached.get_mut(&volume) {
@@ -496,6 +540,111 @@ impl Blocks {
             disk.log_chunks();
         }
         Ok(false)
+    }
+
+    /// Holds `volume` for an order of `pid` about its log, unless `held` says
+    /// why not for the attachment it has.
+    async fn hold(
+        &self,
+        volume: &VolumeName,
+        held: impl FnOnce(&Attachment) -> Option<Cause>,
+    ) -> Result<Holding, Refused> {
+        if self.inner.engine.kept().is_none() {
+            return Err(Refused::NotServed(EngineError::Invalid(format!(
+                "this storage server keeps nothing through a crash: the machine of volume {volume} cannot be strict"
+            ))));
+        }
+        let _changing = self.inner.changing.lock().await;
+        let why_not = locked(&self.inner.attached).get(volume).and_then(held);
+        if let Some(why) = why_not {
+            return Err(why.into());
+        }
+        let first = locked(&self.inner.held).insert(volume.clone());
+        match first {
+            true => Ok(Holding {
+                inner: self.inner.clone(),
+                volume: volume.clone(),
+            }),
+            false => Err(Cause::Held.into()),
+        }
+    }
+
+    /// The order goes on to its end also when the one who asked is gone.
+    async fn does<T: Send + 'static>(
+        holding: Holding,
+        order: impl FnOnce(&Engine, &VolumeName) -> Result<T, EngineError> + Send + 'static,
+    ) -> Result<T, Refused> {
+        tokio::task::spawn_blocking(move || order(&holding.inner.engine, &holding.volume))
+            .await
+            .map_err(|_| Cause::Stopping)?
+            .map_err(Refused::of)
+    }
+
+    fn fits(&self, volume: &VolumeName, room: u64) -> Result<u64, Refused> {
+        let least = self.inner.engine.least_room(vhost::LARGEST);
+        let whole = room.is_multiple_of(crate::engine::format::BLOCK_U64);
+        match whole && (least..=MOST_ROOM).contains(&room) {
+            true => Ok(room),
+            false => Err(Refused::NotServed(EngineError::Invalid(format!(
+                "volume {volume}: the room for its newest batches is {room} bytes, and not whole blocks from {least} to {MOST_ROOM}"
+            )))),
+        }
+    }
+
+    async fn begin_strict(
+        &self,
+        pid: Pid,
+        volume: &VolumeName,
+        room: u64,
+    ) -> Result<Strict, Refused> {
+        let room = self.fits(volume, room)?;
+        let holding = self
+            .hold(volume, |attachment| match attachment.pid == pid {
+                // What a running queue took has no room kept for it.
+                true => (attachment.ending.mapped.rings() > 0).then_some(Cause::Runs),
+                false => Some(Cause::Attached(attachment.pid)),
+            })
+            .await?;
+        let strict = Self::does(holding, move |engine, volume| {
+            engine.begin_strict(volume, room)
+        });
+        Ok(strict.await?.ok_or(Cause::Behind)?)
+    }
+
+    async fn end_strict(&self, pid: Pid, volume: &VolumeName) -> Result<(), Refused> {
+        let holding = self
+            .hold(volume, |attachment| {
+                (attachment.pid != pid).then_some(Cause::Attached(attachment.pid))
+            })
+            .await?;
+        Self::does(holding, |engine, volume| engine.end_strict(volume)).await
+    }
+
+    async fn put_to_save(
+        &self,
+        volume: &VolumeName,
+        file: PathBuf,
+        epoch: u64,
+        room: u64,
+    ) -> Result<Strict, Refused> {
+        let room = self.fits(volume, room)?;
+        let holding = self
+            .hold(volume, |attachment| Some(Cause::Attached(attachment.pid)))
+            .await?;
+        let strict = Self::does(holding, move |engine, volume| {
+            engine.put_to_save(volume, &file, epoch, room)
+        });
+        Ok(strict.await?.ok_or(Cause::Behind)?)
+    }
+}
+
+impl From<Strict> for crate::StrictAnswer {
+    fn from(strict: Strict) -> Self {
+        Self {
+            file: strict.file.display().to_string(),
+            layer: strict.layer.to_string(),
+            sequence: strict.end.sequence,
+        }
     }
 }
 
@@ -728,6 +877,50 @@ impl crate::storage_server::Storage for Blocks {
             superseded,
         }))
     }
+
+    async fn begin_strict(
+        &self,
+        request: Request<crate::BeginStrictRequest>,
+    ) -> Result<Response<crate::StrictAnswer>, Status> {
+        let volume = VolumeName::from(request.get_ref().volume.clone());
+        let strict = async {
+            let pid = peer(&request)?;
+            Blocks::begin_strict(self, pid, &volume, request.get_ref().room).await
+        }
+        .await;
+        let strict = strict.map_err(|refused| refused.status(&volume))?;
+        Ok(Response::new(strict.into()))
+    }
+
+    async fn end_strict(
+        &self,
+        request: Request<crate::EndStrictRequest>,
+    ) -> Result<Response<crate::EndStrictAnswer>, Status> {
+        let volume = VolumeName::from(request.get_ref().volume.clone());
+        let ended = async {
+            let pid = peer(&request)?;
+            Blocks::end_strict(self, pid, &volume).await
+        }
+        .await;
+        ended.map_err(|refused| refused.status(&volume))?;
+        Ok(Response::new(crate::EndStrictAnswer {}))
+    }
+
+    async fn put_to_save(
+        &self,
+        request: Request<crate::PutToSaveRequest>,
+    ) -> Result<Response<crate::StrictAnswer>, Status> {
+        let crate::PutToSaveRequest {
+            volume,
+            file,
+            epoch,
+            room,
+        } = request.into_inner();
+        let volume = VolumeName::from(volume);
+        let put = Blocks::put_to_save(self, &volume, file.into(), epoch, room).await;
+        let strict = put.map_err(|refused| refused.status(&volume))?;
+        Ok(Response::new(strict.into()))
+    }
 }
 
 #[cfg(test)]
@@ -828,6 +1021,119 @@ mod tests {
             }
             assert_eq!(blocks.open_count(), u64::from(!word));
             blocks.stop();
+        }
+    }
+
+    fn serving(lost: &crate::keep::tests::Lost) -> Blocks {
+        Blocks::new(
+            lost.engine.clone(),
+            crate::link::Link::new(),
+            vhost::Watcher::start(Arc::new(Plenty), vhost::BUDGET).unwrap(),
+            lost.folder().join("vhost"),
+            1,
+        )
+    }
+
+    /// What it was warmed as takes no write any more.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_disk_that_was_opened_anew_before_its_attachment_is_not_served_as_it_was() {
+        for anew in [false, true] {
+            let here = crate::keep::tests::Lost::not_yet();
+            let blocks = serving(&here);
+            let changing = blocks.inner.changing.lock().await;
+            let pid = Pid(std::process::id().cast_signed());
+            let mut attaching = Box::pin(blocks.attach(pid, here.volume.clone(), "boot".into()));
+            let opened = tokio::time::timeout(Duration::from_millis(500), &mut attaching).await;
+            assert!(opened.is_err(), "it waits for its turn");
+            if anew {
+                here.engine.drop_volume(&here.volume).unwrap();
+                here.engine.warm(&here.volume).unwrap();
+            }
+            drop(changing);
+            match attaching.await {
+                Ok(_) => assert!(!anew),
+                Err(Refused::CannotServe(Cause::OpenedAnew)) => assert!(anew),
+                Err(why) => panic!("{why:?}"),
+            }
+            blocks.stop();
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_disk_that_a_vmm_has_is_left_alone_by_the_others() {
+        let here = crate::keep::tests::Lost::not_yet();
+        let (blocks, volume) = (serving(&here), &here.volume);
+        let room = here.engine.least_room(vhost::LARGEST);
+        let (pid, other) = (Pid(std::process::id().cast_signed()), Pid(1));
+        blocks
+            .attach(pid, volume.clone(), "boot".into())
+            .await
+            .unwrap();
+        let save = here.folder().join("save");
+        for refused in [
+            blocks.begin_strict(other, volume, room).await.err(),
+            blocks.end_strict(other, volume).await.err(),
+            blocks.put_to_save(volume, save, 2, room).await.err(),
+        ] {
+            assert!(
+                matches!(refused, Some(Refused::CannotServe(Cause::Attached(by))) if by == pid),
+                "{refused:?}"
+            );
+        }
+        let strict = blocks.begin_strict(pid, volume, room).await.unwrap();
+        assert!(strict.file.exists());
+        blocks.end_strict(pid, volume).await.unwrap();
+        assert!(!strict.file.exists());
+        blocks.stop();
+    }
+
+    /// Its vmm would be given a disk that is about to be another one.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn no_vmm_attaches_a_disk_that_is_being_put_to_a_save() {
+        let here = crate::keep::tests::Lost::not_yet();
+        let (blocks, volume) = (serving(&here), &here.volume);
+        let pid = Pid(std::process::id().cast_signed());
+        let holding = blocks.hold(volume, |_| None).await.unwrap();
+        for refused in [
+            blocks
+                .attach(pid, volume.clone(), "boot".into())
+                .await
+                .err(),
+            blocks.end_strict(pid, volume).await.err(),
+        ] {
+            assert!(
+                matches!(refused, Some(Refused::CannotServe(Cause::Held))),
+                "{refused:?}"
+            );
+        }
+        drop(holding);
+        blocks
+            .attach(pid, volume.clone(), "boot".into())
+            .await
+            .unwrap();
+        blocks.stop();
+    }
+
+    /// With less room a write as large as a machine may ask for is refused.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_room_for_the_newest_batches_has_bounds() {
+        let here = crate::keep::tests::Lost::not_yet();
+        let (blocks, volume) = (serving(&here), &here.volume);
+        let pid = Pid(std::process::id().cast_signed());
+        let least = here.engine.least_room(vhost::LARGEST);
+        for (room, taken) in [
+            (0, false),
+            (least - 4096, false),
+            (least + 1, false),
+            (MOST_ROOM + 4096, false),
+            (u64::MAX, false),
+            (least, true),
+        ] {
+            match blocks.begin_strict(pid, volume, room).await {
+                Ok(_) => assert!(taken, "{room}"),
+                Err(Refused::NotServed(_)) => assert!(!taken, "{room}"),
+                Err(why) => panic!("{room}: {why:?}"),
+            }
         }
     }
 

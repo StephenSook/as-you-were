@@ -12,6 +12,20 @@ service Storage {
   // What this storage server serves and follows now: read only, for a
   // worker that is being emptied before a rollout.
   rpc Serving(ServingRequest) returns (ServingAnswer);
+  // The machine with this disk is strict from now on: the pool gets what the
+  // machine is told is on the disk only once a save of the machine that has it
+  // is agreed. Its vmm asks once it has attached the disk, and before the
+  // disk's queues run. UNAVAILABLE is not yet: the pool lacks more of the disk
+  // than there is room for, and is getting it.
+  rpc BeginStrict(BeginStrictRequest) returns (StrictAnswer);
+  // The machine is not strict any more: the pool gets all of the disk.
+  rpc EndStrict(EndStrictRequest) returns (EndStrictAnswer);
+  // Puts the disk to the state that a save of its machine has, and opens it
+  // here as one of a strict machine. The caller has shut out every other
+  // server before, and the cluster's record names this one: until it does, the
+  // answer is UNAVAILABLE. FAILED_PRECONDITION is a refusal: asked again with
+  // the same save, it stays one.
+  rpc PutToSave(PutToSaveRequest) returns (StrictAnswer);
 }
 
 message ServingRequest {}
@@ -611,6 +625,39 @@ message DetachAnswer {
   // The attachment named is not the volume's current one: nothing was let
   // go, as a later attachment has the volume.
   bool superseded = 2;
+}
+
+message BeginStrictRequest {
+  string volume = 1;
+  // How many bytes of the log's newest batches are kept at most. When it is
+  // full, writes wait for a save.
+  uint64 room = 2;
+}
+
+message StrictAnswer {
+  // The file with the newest batches, and with the place for the number that
+  // is agreed.
+  string file = 1;
+  string layer = 2;
+  // The number of the batch that is written next.
+  uint64 sequence = 3;
+}
+
+message EndStrictRequest {
+  string volume = 1;
+}
+
+message EndStrictAnswer {}
+
+message PutToSaveRequest {
+  string volume = 1;
+  // The save's part for this disk, in a file of the form that StrictAnswer
+  // names one.
+  string file = 2;
+  // The number of the owner that the save was agreed for.
+  uint64 epoch = 3;
+  // As in BeginStrictRequest, for what the machine writes from then on.
+  uint64 room = 4;
 }
 
 // A released volume was taken back: it is served here again, its live layer

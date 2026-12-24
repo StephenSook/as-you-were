@@ -459,6 +459,16 @@ impl Drop for Waiting<'_> {
 
 /// What copying `live` bytes takes in the log: the bytes, and two header
 /// blocks for each step of at most [`RELOCATE_STEP`] that carries them.
+fn most_in_a_batch(segment: u64) -> u64 {
+    MAX_PAYLOAD.min(segment - 2 * BLOCK_U64)
+}
+
+/// See [`Layer::takes_at_most`].
+pub(super) fn takes_at_most(writes: Writes, segment: u64) -> u64 {
+    let batches = writes.bytes.div_ceil(most_in_a_batch(segment)) + writes.zeroes;
+    writes.bytes + batches * 2 * BLOCK_U64
+}
+
 fn copied_bytes(live: u64) -> u64 {
     live + live.div_ceil(RELOCATE_STEP) * 2 * BLOCK_U64
 }
@@ -1264,12 +1274,7 @@ impl Layer {
     /// The most that the log takes for `writes`, on their own or together with
     /// others.
     pub fn takes_at_most(&self, writes: Writes) -> u64 {
-        let batches = writes.bytes.div_ceil(self.most_in_a_batch()) + writes.zeroes;
-        writes.bytes + batches * 2 * BLOCK_U64
-    }
-
-    fn most_in_a_batch(&self) -> u64 {
-        MAX_PAYLOAD.min(self.store.segment_size() - 2 * BLOCK_U64)
+        takes_at_most(writes, self.store.segment_size())
     }
 
     /// Whether the segment the log ends in has room for the guest's write
@@ -1935,7 +1940,7 @@ impl Layer {
 
     /// The batches `writes` are appended in.
     fn batches<'a>(&self, writes: &[Write<'a>]) -> Vec<Vec<Write<'a>>> {
-        let max_payload = self.most_in_a_batch();
+        let max_payload = most_in_a_batch(self.store.segment_size());
         let mut batcher = Batcher {
             batches: vec![Vec::new()],
             payload: 0,

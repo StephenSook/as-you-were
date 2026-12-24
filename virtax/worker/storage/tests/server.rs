@@ -60,6 +60,9 @@ mod known_store;
 mod pin;
 #[path = "server/stop_stall.rs"]
 mod stop_stall;
+#[cfg(test)]
+#[path = "server/strict.rs"]
+mod strict;
 
 #[derive(Clone, Default)]
 struct FakeCluster(Arc<Mutex<Record>>);

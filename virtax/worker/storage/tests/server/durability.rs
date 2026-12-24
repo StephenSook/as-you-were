@@ -23,7 +23,7 @@ use super::*;
 pub(super) const NAME: &str = "round";
 const BLOCK: u64 = 4096;
 const GIB: u64 = 1 << 30;
-const READ: u32 = 0;
+pub(super) const READ: u32 = 0;
 pub(super) const WRITE: u32 = 1;
 const FLUSH: u32 = 4;
 
@@ -406,7 +406,7 @@ impl Machine {
     }
 }
 
-fn pattern(block: u64, turn: u64) -> [u8; BLOCK as usize] {
+pub(super) fn pattern(block: u64, turn: u64) -> [u8; BLOCK as usize] {
     let mut bytes = [0xa5; BLOCK as usize];
     bytes[..8].copy_from_slice(&block.to_le_bytes());
     bytes[4088..].copy_from_slice(&turn.to_le_bytes());

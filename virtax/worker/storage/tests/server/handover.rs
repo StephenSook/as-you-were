@@ -34,7 +34,7 @@ async fn a_storage_server_of_its_own() {
     }
 }
 
-struct Program(Child);
+pub(super) struct Program(Child);
 
 impl Program {
     fn runs(&mut self) -> bool {
@@ -76,14 +76,14 @@ impl Drop for Program {
 }
 
 /// A server's drives and what a crash of its Linux leaves.
-struct Place {
-    root: tempfile::TempDir,
+pub(super) struct Place {
+    pub(super) root: tempfile::TempDir,
 }
 
 /// The folder of a test is on a drive, which is right as long as its Linux
 /// does not crash.
 const ON_A_DRIVE: &str = "VIRTAX_TEST_KEEP_ON_A_DRIVE";
-const KEEPS: [&str; 2] = ["VIRTAX_KEEP_STORAGE", ON_A_DRIVE];
+pub(super) const KEEPS: [&str; 2] = ["VIRTAX_KEEP_STORAGE", ON_A_DRIVE];
 const TAKES_OVER: [&str; 3] = [
     "VIRTAX_KEEP_STORAGE",
     "VIRTAX_STORAGE_TAKES_OVER",
@@ -92,7 +92,7 @@ const TAKES_OVER: [&str; 3] = [
 
 impl Place {
     /// With the time a stop has for its push set to a minute.
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let root = tempfile::tempdir().unwrap();
         let at = |name: &str| root.path().join(name);
         for name in ["local", "kept"] {
@@ -113,7 +113,7 @@ impl Place {
     }
 
     /// The folder of the sockets, as a test's server has it.
-    fn run() -> Server {
+    pub(super) fn run() -> Server {
         Server {
             directory: tempfile::tempdir().unwrap(),
             stop: CancellationToken::new(),
@@ -122,7 +122,7 @@ impl Place {
         }
     }
 
-    fn starts(&self, run: &Server, set: &[&str], said: Stdio) -> Program {
+    pub(super) fn starts(&self, run: &Server, set: &[&str], said: Stdio) -> Program {
         let mut command = Command::new(std::env::current_exe().unwrap());
         command
             .args(["--exact", "handover::a_storage_server_of_its_own"])
@@ -185,7 +185,7 @@ impl Place {
     }
 }
 
-async fn listens(socket: &Path) {
+pub(super) async fn listens(socket: &Path) {
     let start = Instant::now();
     while UnixStream::connect(socket).is_err() {
         assert!(start.elapsed() < PATIENCE, "nothing listens at {socket:?}");

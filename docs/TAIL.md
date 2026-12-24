@@ -1,6 +1,6 @@
 # The disks in a save of a strict machine
 
-Built: the file with the newest batches, the pool that waits for the save, and the way back to a save (`virtax/worker/storage/src/tail.rs`, `engine/strict.rs` and `engine/put.rs`). Not built yet: the orders for it, and the parts of the monitor and of the receiver. How answers wait is in [HOLD.md](HOLD.md), who may take a machine is in [MODELS.md](MODELS.md).
+Built: the file with the newest batches, the pool that waits for the save, and the way back to a save (`virtax/worker/storage/src/tail.rs`, `engine/strict.rs` and `engine/put.rs`), and the calls for all that. Not built yet: the parts of the monitor and of the receiver that use them. How answers wait is in [HOLD.md](HOLD.md), who may take a machine is in [MODELS.md](MODELS.md).
 
 ## The cut of a disk
 
@@ -41,6 +41,21 @@ A batch leaves these memories only when the pool has flushed it.
 - When the file is full, no new write is taken from the machine's rings until a save is agreed, and what is behind it in the same ring waits too. A request that was taken always has its room: a save waits for every request that is taken, so one that waited for a save would stop both.
 - A request has its room twice, because a crash can make it be written a second time. The log's cleaner takes at most half of the room, and nothing while a ring waits.
 
+## The calls
+
+They are on the storage server's own socket, beside `Attach` (`service Storage` in `storage.proto`).
+
+| Call | Who asks | When |
+|---|---|---|
+| `BeginStrict(volume, room)` | the monitor | after it has attached the disk, and before the disk's rings run |
+| `EndStrict(volume)` | the monitor, or anyone while no monitor has the disk | before a normal stop, and before the disk is frozen, made larger or moved |
+| `PutToSave(volume, file, epoch, room)` | the receiver | while no monitor has the disk |
+
+- `BeginStrict` and `PutToSave` answer with the file, the live layer and the number of the batch that is written next.
+- `UNAVAILABLE` means not yet: the pool lacks more of the disk than there is room for, a ring runs, a monitor has the disk, or the cluster's record does not name this server. `FAILED_PRECONDITION` is a refusal.
+- The room is whole blocks, at least what the largest request takes twice (`Engine::least_room`), and at most `MOST_ROOM` in `blocks.rs`.
+- An order goes on to its end also when the one who asked is gone. No monitor can attach the disk meanwhile.
+
 ## One rule: the pool gets nothing that is not agreed
 
 The push of a strict disk stops at the end of the newest agreed save. Checkpoints and segments that are given back stop with it, because virtax does both only behind what is pushed (`checkpoint` and `give_back` in `engine/layer.rs`). So the pool is never newer than the agreed state, and it still has every segment that this state reads. To put a disk to the agreed state means to add batches. Nothing is ever cut off.
@@ -50,7 +65,7 @@ The push of a strict disk stops at the end of the newest agreed save. Checkpoint
 1. The receiver shuts the old owner out. From here on the pool does not change.
 2. The state is chosen, by two of three, under the new owner number.
 3. The cluster's record names the new server as the one that has the disk open. That is the receiver's duty. `save_is_of` in `engine/put.rs` reads the record before anything else and refuses the next step with `OpenElsewhere`, or with `NotWarm` when the record names no server.
-4. `Engine::put_to_save(volume, file, owner number, room)` puts the disk to the chosen state and opens it, strict from its first write on.
+4. `PutToSave(volume, file, epoch, room)`, with the owner number as `epoch`, puts the disk to the chosen state and opens it, strict from its first write on.
 5. The machine starts.
 
 The next owner, when this one dies anywhere in between, takes the state that was chosen, never one of its own. It does the same step with the same batches. What is there already is used.

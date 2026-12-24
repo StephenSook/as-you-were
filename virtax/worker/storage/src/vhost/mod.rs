@@ -35,8 +35,8 @@ use vmm_sys_util::eventfd::EventFd;
 use crate::engine::{Disk, DiskError};
 use crate::tail::{KeptFree, Writes};
 use queue::{Call, Running, Serving, locked};
-pub use request::ID_BYTES;
-use request::{LARGEST, SECTOR};
+use request::SECTOR;
+pub use request::{ID_BYTES, LARGEST};
 use workers::Workers;
 
 pub use channel::Channel;

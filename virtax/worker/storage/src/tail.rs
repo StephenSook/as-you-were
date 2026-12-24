@@ -39,6 +39,11 @@ const CRC_AT: usize = BLOCK - 4;
 /// No save may come between, as it waits for every request that is taken.
 const TWICE: u64 = 2;
 
+/// The least room for a disk whose requests take up to `bytes` each.
+pub fn least_room(bytes: u64) -> u64 {
+    TWICE * bytes
+}
+
 /// A place between two batches of a log.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Point {
@@ -597,7 +602,7 @@ impl Tail {
 
     /// Whether batches of `bytes` for one request ever fit.
     pub fn is_for(&self, bytes: u64) -> bool {
-        TWICE * bytes <= self.about.room
+        least_room(bytes) <= self.about.room
     }
 
     /// Keeps `bytes` free for a request of ring `ring` that is about to be

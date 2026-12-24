@@ -977,40 +977,51 @@ pub(crate) struct Lost {
 
 impl Lost {
     pub(crate) fn since_a_crash() -> Self {
-        let server = Server::new();
-        let answer = volume(&[], "l1");
-        let of = |keep: &Arc<Keep>, answer| {
-            let file = crate::config::PoolSource::File {
-                path: server.dir.path().join("pool"),
-                size: 4 * crate::engine::CHUNK,
-            };
-            let engine = crate::engine::Engine::new(crate::engine::EngineConfig {
-                node: "here".into(),
-                local: server.local(),
-                pools: crate::pools::open(&[("pool".to_owned(), file)].into()).unwrap(),
-                chunk: crate::engine::CHUNK,
-                segment: crate::engine::SEGMENT,
-                cluster: Arc::new(asking(keep, Worker::with(answer, Vec::new()))),
-                pieces: 4,
-            })
-            .unwrap();
-            engine.keep_through_crash(keep.clone());
-            engine
-        };
-        let first = of(&server.boots("a", None), answer.clone());
-        first.warm(&name()).unwrap();
-        assert!(first.stop());
+        let first = Self::not_yet();
+        assert!(first.engine.stop());
+        let server = first.server;
         fs::write(server.answer().with_file_name("inflight"), []).unwrap();
         let gone = Volume {
             open: Some("w2".into()),
-            ..answer
+            ..volume(&[], "l1")
         };
-        let engine = of(&server.boots("b", Some("a")), gone);
+        let engine = Self::engine(&server, &server.boots("b", Some("a")), gone);
         Self {
             server,
             engine,
             volume: name(),
         }
+    }
+
+    /// The same before the crash: the disk is open here.
+    pub(crate) fn not_yet() -> Self {
+        let server = Server::new();
+        let engine = Self::engine(&server, &server.boots("a", None), volume(&[], "l1"));
+        engine.warm(&name()).unwrap();
+        Self {
+            server,
+            engine,
+            volume: name(),
+        }
+    }
+
+    fn engine(server: &Server, keep: &Arc<Keep>, answer: Volume) -> Arc<crate::engine::Engine> {
+        let file = crate::config::PoolSource::File {
+            path: server.dir.path().join("pool"),
+            size: 4 * crate::engine::CHUNK,
+        };
+        let engine = crate::engine::Engine::new(crate::engine::EngineConfig {
+            node: "here".into(),
+            local: server.local(),
+            pools: crate::pools::open(&[("pool".to_owned(), file)].into()).unwrap(),
+            chunk: crate::engine::CHUNK,
+            segment: crate::engine::SEGMENT,
+            cluster: Arc::new(asking(keep, Worker::with(answer, Vec::new()))),
+            pieces: 4,
+        })
+        .unwrap();
+        engine.keep_through_crash(keep.clone());
+        engine
     }
 
     /// The worker comes and is asked, as the link has it done.

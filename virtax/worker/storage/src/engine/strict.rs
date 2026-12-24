@@ -8,10 +8,10 @@ use std::sync::Arc;
 
 use super::super::EngineError;
 use super::super::cluster::{LayerName, VolumeName};
-use super::super::layer::Layer;
+use super::super::layer::{Layer, takes_at_most};
 use super::Engine;
 use crate::keep::sync_dir;
-use crate::tail::{self, Point};
+use crate::tail::{self, Point, Writes};
 
 /// Where the newest batches of a strict machine's disk are kept, and up to
 /// where its live layer's log goes.
@@ -23,6 +23,16 @@ pub struct Strict {
 }
 
 impl Engine {
+    /// The least room for a strict machine whose writes have up to `largest`
+    /// bytes each: with less, such a write is refused.
+    pub fn least_room(&self, largest: u64) -> u64 {
+        let writes = Writes {
+            bytes: largest,
+            zeroes: 0,
+        };
+        tail::least_room(takes_at_most(writes, self.shared.segment))
+    }
+
     /// The machine of `volume` is strict from now on: see
     /// [`Layer::keep_tail`]. It is as long as the file is there, also for a
     /// server that starts after this one. None while the pool lacks more than

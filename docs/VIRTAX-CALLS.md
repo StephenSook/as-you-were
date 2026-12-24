@@ -86,6 +86,8 @@ The crash and the kept memory:
 
 - `storage/src/vhost/queue.rs`: `take_mapped` asks the disk for room before it takes a request (`Block::keep_room`), and puts one back that has none (`go_to_previous_position`). Without it a request would wait for a save that waits for the request.
 
+- `storage/proto/virtax/storage/storage.proto`, `BeginStrict`, `EndStrict` and `PutToSave` (new) in `service Storage`, and `storage/src/blocks.rs`: `attach` (changed) refuses a disk while one of them is under way, and one that was opened anew since it was warmed. Without that a monitor would write to a disk that is not open any more.
+
 - `storage/src/engine/put.rs` writes into the pool itself: the batches of a save go to their old places in the live layer's log, before virtax opens the disk from there (`warm`). It finds, grants and marks segments with virtax's own `find_writing`, `segment` and `retake`, and reads the log with `Replay`. Without it a machine that a neighbour takes would lack its last writes.
 
 - `storage/src/vhost/mod.rs` `reconsider` and `set_vring_call` call the machine of a kept disk once whenever a ring runs again. Without it a machine whose answer was in the used ring when the crash came, and the call for it not made, sleeps for ever if it asks nothing more.
