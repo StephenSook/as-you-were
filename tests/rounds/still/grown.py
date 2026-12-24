@@ -118,7 +118,7 @@ def look(pieces):
         return mine or any(first <= at <= last for first, last in places)
 
     for piece in pieces:
-        kind = kinds[re.sub(r" of .*", "", piece["what"])]
+        kind = kinds[re.sub(r" of [0-9a-f]{4}:.*", "", piece["what"])]
         marks = flags(piece["at"], piece["bytes"])
         look = zip(range(piece["at"], piece["at"] + piece["bytes"], PAGE), marks, piece["hashes"], pages(piece["at"], piece["bytes"]))
         for at, mark, was, page in look:

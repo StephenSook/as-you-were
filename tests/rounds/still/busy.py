@@ -12,15 +12,18 @@ import socket
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from queue import Queue
 
 PIECE = 1 << 20
-# Small enough that the two sides never wait for each other with full buffers.
 MESSAGE = 1 << 16
+# So many messages of one connection are on their way at most.
+AHEAD = 32
 WORKERS = 4
 
 
 def answer(caller):
     with caller:
+        caller.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         while text := caller.recv(MESSAGE):
             caller.sendall(text)
 
@@ -47,17 +50,28 @@ def drive(path, worker, end):
 
 
 def network(address, port, end):
+    """One thread sends and one looks at what comes back, so the card always has work in both directions."""
     done = wrong = 0
-    with socket.create_connection((address, port), 10) as card:
-        while time.monotonic() < end:
-            there = os.urandom(MESSAGE)
-            card.sendall(there)
+    sent = Queue(AHEAD)
+    with socket.create_connection((address, port), 10) as card, ThreadPoolExecutor(1) as beside:
+        card.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+
+        def send():
+            while time.monotonic() < end:
+                there = os.urandom(MESSAGE)
+                sent.put(there)
+                card.sendall(there)
+            sent.put(None)
+
+        sender = beside.submit(send)
+        while there := sent.get(timeout=30):
             back = b""
             while len(back) < MESSAGE:
                 text = card.recv(MESSAGE - len(back))
                 assert text, "the connection ended"
                 back += text
             done, wrong = done + 1, wrong + (there != back)
+        sender.result()
     return done * MESSAGE, wrong
 
 
