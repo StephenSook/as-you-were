@@ -44,8 +44,9 @@ const WATCH: &str = "/run/systemd/generator/raise-watch.timer";
 const SECOND: &str =
     "this Linux is the second one, awake since a crash, and none waits behind it: restart the server when it suits";
 
-/// Set only in a control of tests/rounds/still.sh.
+/// Each is set only in a control of tests/rounds/still.sh.
 const MEASURE_AGAIN: bool = cfg!(feature = "control-measure-again");
+const STOP_WATCHDOG: bool = cfg!(feature = "control-stop-watchdog");
 
 fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();
@@ -126,7 +127,11 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
     let own = own.map_err(|reason| reasons.push(reason));
     let (Ok(own), true) = (own, reasons.is_empty()) else { return Err(reasons) };
     let rate = if MEASURE_AGAIN { None } else { processor::rate().ok() };
-    let line = line::line(&running, &areas, &told, rate).map_err(one)?;
+    let mut line = line::line(&running, &areas, &told, rate).map_err(one)?;
+    if STOP_WATCHDOG {
+        println!("CONTROL BUILD: the kernel stops the watchdog when the second Linux restarts the server");
+        line = line.replace(line::STRIKES, "");
+    }
 
     let list = devices::list(&cards);
     let keep = format!("{:#x} {} {}\n", areas.keep.0, areas.keep.1, areas.keep_id);
