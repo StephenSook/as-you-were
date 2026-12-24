@@ -595,3 +595,24 @@ async fn an_older_view_does_not_forget_that_a_machine_arrived() {
     working.end().await;
     host.end();
 }
+
+/// The vmms found at the start of a worker are asked all at once what they
+/// hold: any number of them that do not answer takes no longer than one.
+#[tokio::test]
+async fn a_worker_that_starts_waits_for_one_vmm_that_says_nothing_at_most() {
+    let host = Host::new("behind-many-silent").await;
+    let folder = host.directory.path().join("vmm");
+    let silent = (0..5).map(|number| folder.join(format!("a-{number}.sock")));
+    let silent: Vec<_> = silent
+        .map(|socket| std::os::unix::net::UnixListener::bind(socket).unwrap())
+        .collect();
+    let began = Instant::now();
+    let working = host.work(BEFORE);
+    soon("it is reached", || working.is_reached(&host)).await;
+    let took = began.elapsed();
+    assert!(took >= ASKING, "they were asked: {took:?}");
+    assert!(took < 3 * ASKING, "one after the other: {took:?}");
+    drop(silent);
+    working.end().await;
+    host.end();
+}
