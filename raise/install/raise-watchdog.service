@@ -1,0 +1,8 @@
+# Linked in by generator.sh, only in a Linux that woke up after a crash.
+[Unit]
+Description=A watchdog for a restart of the second Linux that hangs
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/raise/watchdog.sh

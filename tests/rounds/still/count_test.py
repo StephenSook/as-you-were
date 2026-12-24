@@ -28,6 +28,7 @@ OWN = "raise-first: the server's own system starts beside the machines\n"
 DUMP = "[   14.0] kdump-tools[315]:  * kdump-tools: saved vmcore in /var/crash/1\n[   14.1] reboot: Restarting system\n"
 SECOND = "a=1 raise.still=1@0x1\n-r-------- 1 root root 1 Dec 23 19:17 /proc/vmcore\ndegraded\nmasked\n"
 USUAL = "a=1\nls: cannot access '/proc/vmcore': No such file or directory\nrunning\nenabled\n"
+WATCHED = "a=1 raise.still=1@0x1\ni6300ESB timer\nRebootWatchdogUSec=2min\n"
 STAYED, AWAY = "up for 731 s, the same Linux\n", "up for 20 s, another Linux\n"
 FOUND = {"regions": 1, "layers": 1, "bytes": 262144}
 KHZ = 3_792_854
@@ -128,6 +129,7 @@ def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="
         (to / "wake.jsonl").write_text(json.dumps(wake) + "\n")
         (to / "segfaults.txt").write_text(segfaults)
         (to / "system.txt").write_text(system)
+        (to / "restart.txt").write_text(system)
         (to / "old.txt").write_text(old)
         (to / "monitors.txt").write_text(monitors)
         (to / "last.json").write_text(last)
@@ -162,6 +164,26 @@ def alive(wake, said):
 ALIVE = "processor 2 (APIC 2) did not answer the stop"
 WROTE = LOOK3.replace(" 0 of 917210", " 12 of 917210").replace("counted 0", "counted 99")
 
+TOLD = {
+    "protected": False,
+    "why": ["this Linux is the second one, awake since a crash, and none waits behind it: restart the server when it suits"],
+    "comeback": True,
+    "crashes": 1,
+    "last_crash": {"utc": 5, "text": "it went on in a second Linux"},
+    "notes": ["there is no watchdog here: when a restart of this server hangs, somebody has to press reset"],
+}
+
+
+def said(without=TOLD, then=None):
+    """What raise status said there, without a watchdog and then with one."""
+    return json.dumps(without) + "\n" + json.dumps(then or {**without, "notes": []}) + "\n"
+
+
+def restart(kind, end="back after 131 s\n", console=OWN + "[    9.0] hang: planted: this driver's shutdown never returns\n", before=WATCHED, status=said()):
+    """A round in which a driver hangs while the second Linux restarts the server."""
+    return kind, PANIC + LOOK + console, WAKE, "", status + before + end
+
+
 CASES = [
     ("a round that is right", "as it has to be", ("whole", PANIC + LOOK)),
     ("a crash without a word of a panic", "as it has to be", ("oops", OOPS + LOOK)),
@@ -184,6 +206,18 @@ CASES = [
     ("the dump tool takes it away", "as it has to be", ("CONTROL-system", PANIC + LOOK + OWN + DUMP, WAKE, "", USUAL + STAYED)),
     ("it goes away without the dump tool", "WRONG", ("CONTROL-system", PANIC + LOOK + OWN, WAKE, "", USUAL + STAYED)),
     ("the dump tool ran and it stays all the same", "WRONG", ("CONTROL-system", PANIC + LOOK + OWN + DUMP, WAKE, "", SECOND + STAYED)),
+    ("a restart that hangs is ended", "as it has to be", restart("restart")),
+    ("nobody ends it", "WRONG", restart("restart", "hangs, 300 s after the word\n")),
+    ("it did not hang", "INCOMPLETE", restart("restart", "back after 12 s\n", OWN)),
+    ("it came back too early for a watchdog", "WRONG", restart("restart", "back after 20 s\n")),
+    ("no watchdog was there", "WRONG", restart("restart", before=WATCHED.replace("i6300ESB timer\n", ""))),
+    ("nobody set two minutes", "WRONG", restart("restart", before=WATCHED.replace("2min", "10min"))),
+    ("raise status says that it is protected", "WRONG", restart("restart", status=said({**TOLD, "protected": True}))),
+    ("raise status knows of no crash", "WRONG", restart("restart", status=said({**TOLD, "last_crash": None}))),
+    ("raise status misses a watchdog that is there", "WRONG", restart("restart", status=said(then=TOLD))),
+    ("raise status says nothing", "WRONG", restart("restart", status="")),
+    ("the kernel stops the watchdog", "as it has to be", restart("CONTROL-restart", "hangs, 300 s after the word\n")),
+    ("the kernel stops it, and it ends all the same", "WRONG", restart("CONTROL-restart")),
     ("disks of another boot", "as it has to be", ("disks", PANIC, no(OTHER_BOOT))),
     ("the module loaded all the same", "WRONG", ("disks", PANIC, {**no(OTHER_BOOT), "found": FOUND})),
     ("no copy of the crash path's room", "WRONG", ("whole", PANIC + LOOK.replace("look: the copy", "look: a copy"))),
