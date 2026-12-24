@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# How long machines and their callers wait while the second Linux takes the dead one's memory (raise grow), beside a second
+# Linux that does not. Server <n> is one of tests/rounds/next.sh, ready. After each crash it is started again.
+#
+#   waits.sh <n> <folder> <rounds> [<machines>]   in each round one crash of either kind, the second round the other way
+#                                                 round. Without a word there are 3 machines
+#
+# Each machine writes down when it stood still (next/stood.py), and a caller of each asks it every 5 ms on one old
+# connection (next/often.py). What both saw is in the folder, which is made here, and next/waits.py makes the sums.
+set -euo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+server() { bash "${SERVER:-$here/../qemu/server.sh}" "$@"; }
+usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/waits.sh" >&2; exit 2; }
+say() { printf '%s %s\n' "$(date -u +%T)" "$*" >&2; }
+on() { server ssh "$n" "$@"; }
+
+[ $# -ge 3 ] || usage
+n=$1 out=$2 rounds=$3 machines=${4:-3} callers=()
+mkdir "$out"
+trap '[ ${#callers[@]} = 0 ] || kill "${callers[@]}" 2> /dev/null || true' EXIT
+address=$(server show "$n" | sed -n 's/^address=//p')
+
+say "$machines machines"
+cat "$here/next/stood.py" "$here/next/talk.py" | on 'cat > /root/program'
+# shellcheck disable=SC2016 # this shell is on the server
+on 'net=$(vx network create --name waits --json | jq -r .id)
+  for number in $(seq '"$machines"'); do
+    disk=$(vx disk copy "$(cat /root/python.disk)" --json | jq -r .id); vx disk wait "$disk" >&2
+    id=$(vx machine create "$disk" --name "waits-$number" --cpus 2 --memory 256M --net "eth0=$net" --wait --json \
+      -- python -I -c "$(cat /root/program)" | jq -r .id)
+    echo "$id $(vx port allocate ports tcp --to "$id:eth0:8080" --json | jq -r .port) $(vx port allocate stood tcp --to "$id:eth0:8081" --json | jq -r .port)"
+  done; sync' > "$out/machines"
+
+answers() { # answers: every machine does, and the next second Linux is loaded
+  local port
+  for _ in $(seq 240); do
+    if on '/usr/lib/raise/raise loaded' > /dev/null 2>&1; then
+      while read -r _ _ port; do
+        timeout 5 python3 -I "$here/next/waits.py" ask "$address" "$port" > /dev/null 2>&1 || continue 2
+      done < "$out/machines"
+      return 0
+    fi
+    sleep 0.5
+  done
+  echo 'the server or a machine is not ready' >&2
+  exit 1
+}
+
+crash() { # crash <kind> <folder>
+  local port stood number=0 boot now
+  mkdir "$2"
+  answers
+  # Then nothing can take the memory, and raise-next says so. The second Linux that waits is loaded already.
+  [ "$1" = grows ] || on 'mv /usr/lib/raise/raise /usr/lib/raise/raise.away; sync'
+  callers=()
+  while read -r _ port _; do
+    number=$((number + 1))
+    python3 -I "$here/next/often.py" "$address" "$port" "$2/asked-$number.jsonl" & callers+=($!)
+  done < "$out/machines"
+  sleep 5
+  uptime > "$2/load.txt"
+  server crash "$n" > "$2/crash.txt"
+  sleep 25
+  kill -TERM "${callers[@]}"; wait "${callers[@]}" || true
+  callers=()
+  number=0
+  while read -r _ _ stood; do
+    number=$((number + 1))
+    timeout 10 python3 -I "$here/next/waits.py" ask "$address" "$stood" > "$2/stood-$number.json" || true
+  done < "$out/machines"
+  on 'cat /run/raise/steps.txt; free -m; nproc; uptime' > "$2/steps.txt"
+  boot=$(on cat /proc/sys/kernel/random/boot_id)
+  [ "$1" = grows ] || on 'mv /usr/lib/raise/raise.away /usr/lib/raise/raise; sync'
+  on 'systemctl reboot' || true # ignored: the connection ends with the server
+  for _ in $(seq 240); do
+    now=$(on cat /proc/sys/kernel/random/boot_id 2> /dev/null || true) # ignored: it is asked again
+    [ -z "$now" ] || [ "$now" = "$boot" ] || break
+    sleep 0.5
+  done
+  server wait "$n"
+}
+
+for round in $(seq "$rounds"); do
+  order=(grows CONTROL-stays)
+  [ $((round % 2)) = 1 ] || order=(CONTROL-stays grows)
+  for kind in "${order[@]}"; do
+    say "round $round, $kind"
+    crash "$kind" "$out/$kind-$round"
+  done
+done
+python3 -I "$here/next/waits.py" sum "$out"
