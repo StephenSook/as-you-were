@@ -563,6 +563,17 @@ pub(super) fn check_report(state: &State, r: &proto::Reported) -> Result<(), Ref
         Some(Reported::Waiting(v)) => &v.machine,
         Some(Reported::Frozen(v)) => return check_disk(state, &v.frozen, Some(r)),
         Some(Reported::DiskWaiting(v)) => return check_disk(state, &v.disk, Some(r)),
+        Some(Reported::Granted(v)) if r.by.is_empty() => {
+            // A worker asks for places past its reports in order, so the ask names a server and no program. It is
+            // taken for one of the program that the server said last. A late one gives a place to a disk of that server.
+            let known = state.table::<Linuxes>().get(&v.by);
+            let asked = proto::Reported {
+                by: v.by.clone(),
+                incarnation: known.map_or(0, |known| known.incarnation),
+                ..Default::default()
+            };
+            return check_layer(state, v.to.as_ref(), &asked, &v.by);
+        }
         Some(Reported::Granted(v)) => return check_layer(state, v.to.as_ref(), r, &v.by),
         Some(Reported::GivenBack(v)) => return check_layer(state, v.layer.as_ref(), r, &v.node),
         Some(Reported::Whole(v)) => return check_layer(state, Some(v), r, &r.by),

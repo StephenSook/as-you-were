@@ -24,6 +24,7 @@ IN_A_MOVE = "rescue:a_machine_in_a_move_is_not_claimed"
 WISH = "rescue:a_wish_that_was_not_carried_out_goes_along_with_a_rescue"
 SILENT = "rescue:a_silent_linux_runs_its_machine_as_long_as_its_server_lives"
 AFTER = "rescue:a_machine_whose_linux_ended_can_be_stopped_and_only_then_by_the_next_linux"
+ASK = "rescue:a_disk_gets_places_from_the_ask_that_a_worker_makes"
 NOT_THE_OWNER = "not from the active owner"
 WRONG = "rescue:wrong_disk"
 STILL = "if now != grant.boot && now != r.said {"
@@ -95,6 +96,9 @@ FIRST = [
      "Some(Reported::Transition(_)) => true,", AFTER, ACCEPTED),
     ("the next Linux lets go", "            Some(Reported::Dropped(_)) => true,\n", "", AFTER, NOT_THE_OWNER),
     ("any word of the next Linux", "            _ => false,\n        }\n}", "            _ => true,\n        }\n}", AFTER,
+     ACCEPTED),
+    ("the ask of a worker", "if r.by.is_empty() => {", "if false => {", ASK, NOT_THE_OWNER),
+    ("the ask for another server", "return check_layer(state, v.to.as_ref(), &asked, &v.by);", "return Ok(());", ASK,
      ACCEPTED),
     ("word of a run that was given up",
      "|| (m.on.is_none() && matches!(&v.reported, Some(Reported::Transition(t)) if t.to() != Phase::Stopped))", "",

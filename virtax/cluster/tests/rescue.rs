@@ -1720,3 +1720,38 @@ fn a_silent_linux_runs_its_machine_as_long_as_its_server_lives() {
     done(&mut s, found("home", p::Found::Dead));
     done(&mut s, theirs);
 }
+
+/// A worker asks for places at once and not in the order of its reports, so
+/// the ask has no reporter and no program (`propose_grant` in the worker).
+#[test]
+fn a_disk_gets_places_from_the_ask_that_a_worker_makes() {
+    let ask = |by: &str, at| {
+        report(
+            "",
+            0,
+            0,
+            Reported::Granted(p::reported::Granted {
+                by: by.into(),
+                granted: Some(segment(at)),
+                to: Some(p::StoredLayerName {
+                    name: Some(p::stored_layer_name::Name::Disk("data-live".into())),
+                }),
+                ..Default::default()
+            }),
+        )
+    };
+    let mut s = running(true);
+    done(&mut s, ask("home", 8));
+    refused_for(&mut s, ask("peer", 9), NOT_THE_OWNER);
+    refused_for(&mut s, ask("third", 9), NOT_THE_OWNER);
+    done(&mut s, runs_on("home", 33, 33));
+    refused_for(&mut s, ask("home", 9), NOT_THE_OWNER);
+
+    let mut s = lost();
+    done(&mut s, Change::ReserveRescue(claim("peer")));
+    done(&mut s, Change::TakeOverMachine(take()));
+    refused_for(&mut s, ask("peer", 9), NOT_THE_OWNER);
+    done(&mut s, finish());
+    refused_for(&mut s, ask("home", 9), NOT_THE_OWNER);
+    done(&mut s, ask("peer", 9));
+}
