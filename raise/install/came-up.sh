@@ -8,15 +8,24 @@
 #   check   says NOT PROTECTED with the reason and ends with 1 when this start is without kept memory
 set -euo pipefail
 lib=/usr/lib/raise
-# What the next start is to have on its line, and the last words that came up.
+case ${1:-} in
+  look | done)
+    # The installer has the same lock while it changes the words. One start must not speak for the words of the next.
+    install -d -m 0700 /run/raise
+    exec 7> /run/raise/install.lock
+    flock -w 300 7 || { echo 'the installer has been at work for five minutes, so nothing is said about this start'; exit 1; }
+    ;;
+esac
+# What the next start is to have on its line, and the last words that came up. Each file is read once: what is held
+# against the line of this Linux is then what is written down.
 line=$(cat "$lib/line") good=''
 [ ! -e "$lib/came-up" ] || good=$(cat "$lib/came-up")
 # The second Linux has only our kept areas on its line. Without any words here grep would find them on every line.
 words=${line%% crashkernel=*}
 [ -n "$words" ] || { echo "NOT PROTECTED: $lib/line has no words for the kernel: call install.sh once more"; exit 1; }
-has() { grep -qF -- "$1" /proc/cmdline; }
+has() { [[ " $(cat /proc/cmdline) " == *" $1 "* ]]; }
 # How menu.sh calls these words.
-sum=$(sha256sum < "$lib/line" | cut -c1-12)
+sum=$(sha256sum <<< "$line" | cut -c1-12)
 state() { grub-editenv - list | sed -n 's/^raise_state=//p'; }
 
 # What does not work now and did when the installer came. A server without ssh, or with a card that never has a cable,
@@ -62,7 +71,7 @@ case ${1:-} in
       sync -f /boot/grub/grubenv
     fi
     [ "$good" != "$line" ] || exit 0
-    cp "$lib/line" "$lib/came-up.new"
+    echo "$line" > "$lib/came-up.new"
     sync "$lib/came-up.new"
     mv "$lib/came-up.new" "$lib/came-up"
     echo 'the start with kept memory came up: from now on every start is like this'

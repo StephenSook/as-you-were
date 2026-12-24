@@ -12,6 +12,10 @@ command=/usr/local/sbin/raise
 [ -d "$state" ] || { echo 'Nothing of ours is installed. Nothing was changed.'; exit 0; }
 
 refuse() { echo "$1 Nothing was changed."; exit 1; }
+# As install.sh and came-up.sh.
+install -d -m 0700 /run/raise
+exec 7> /run/raise/install.lock
+flock -w 60 7 || refuse 'The installer runs, or another removal.'
 # Its machines use the memory of the dead Linux, and its storage server may be the one that was started before it.
 ! grep -q 'raise\.boot=' /proc/cmdline || refuse 'This Linux woke up after a crash. Restart the server first.'
 # Without us virtax would start these from their disks.

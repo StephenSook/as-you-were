@@ -57,6 +57,10 @@ if grep -q 'raise\.boot=' /proc/cmdline; then
   exit 1
 fi
 keeps=$(bash "$here/role.sh") || { rc=$?; echo 'Nothing was changed.'; exit "$rc"; }
+# came-up.sh and remove.sh have the same lock. No start is called a good one while its words change here.
+install -d -m 0700 /run/raise
+exec 7> /run/raise/install.lock
+flock -w 60 7 || { echo 'Another call of the installer runs, or a removal. Nothing was changed.'; exit 1; }
 sizes=(--region "$region" --keep "$keep" ${machines:+--machines "$machines"})
 [ "$second" = least ] || sizes+=(--second "$second")
 bash "$here/preflight.sh" "${sizes[@]}" ${programs:+--programs "$programs"} --install $console || { echo 'Nothing was changed.'; exit 1; }
@@ -189,7 +193,7 @@ GRUB_CMDLINE_LINUX="$(printf '%s' "$GRUB_CMDLINE_LINUX" | sed 's/crashkernel=[^ 
 MENU
 write /etc/grub.d/01_raise 755 < "$here/menu.sh"
 write /etc/grub.d/42_raise 755 < "$here/menu-without.sh"
-sum=$(sha256sum < "$lib/line" | cut -c1-12)
+sum=$(sha256sum <<< "$line" | cut -c1-12)
 # What GRUB would start with when it does not know that these words came up.
 behind=$good
 [ "$(grub-editenv - list | sed -n 's/^raise_good=//p')" != "$sum" ] || behind=''

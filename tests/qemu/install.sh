@@ -295,6 +295,20 @@ check 'one where nobody can log in would not count as good' '1 1' "$(grep -A 1 '
 check 'nor one whose login has a socket and no service behind it' 1 "$(grep -A 1 '^ssh.service does not start: ' <<< "$out" | grep -cx '1 again')"
 check 'nor one that woke up after a crash' 1 "$(grep -A 1 '^this Linux woke up after a crash' <<< "$out" | grep -cx '1 again')"
 check 'the one that is here does' '0 ok same' "$(tail -n 2 <<< "$out" | xargs)"
+# The installer changes the words while a start is being called a good one: the sum of its words is asked for in between.
+# shellcheck disable=SC2016 # it runs over there
+out=$(on 'mkdir between; cp /usr/lib/raise/line now; sed "s/crashkernel=/crashkernel=1/" now > next
+  printf "#!/bin/sh\\ncp /root/next /usr/lib/raise/line\\nexec /usr/bin/sha256sum\\n" > between/sha256sum; chmod 755 between/sha256sum
+  grub-editenv - unset raise_good; PATH=$PWD/between:$PATH bash /usr/lib/raise/came-up.sh done > /dev/null
+  [ "$(grub-editenv - list | sed -n s/^raise_good=//p)" = "$(sha256sum < now | cut -c1-12)" ] && echo runs; cmp now /usr/lib/raise/came-up && echo runs
+  cp now /usr/lib/raise/line; cp now /usr/lib/raise/came-up; grub-editenv - set "raise_good=$(sha256sum < now | cut -c1-12)"; rm -r between now next')
+check 'what is called good is what this Linux runs with, also when the next words are written meanwhile' 'runs runs' "$(xargs <<< "$out")"
+# shellcheck disable=SC2016 # it runs over there
+check 'and no start is called a good one while the installer is at work, or a removal' '0 yes 1 1' "$(on 'mkdir -p /run/raise; flock /run/raise/install.lock sleep 8 & sleep 1; from=$(date +%s)
+  bash /usr/lib/raise/came-up.sh done > /dev/null; echo $?; [ $(($(date +%s) - from)) -ge 5 ] && echo yes; wait
+  flock -o /run/raise/install.lock sleep 90 & lock=$!; sleep 1
+  bash tree/raise/install/install.sh '"$sizes"' > one & bash tree/raise/install/remove.sh > two; wait $!
+  grep -c "^Another call of the installer runs" one; grep -c "^The installer runs, or another removal" two; kill $lock; rm one two' | xargs)"
 check 'a service that every start but a second one needs still runs' active "$(on 'systemctl is-active planted-needed')"
 out=$(on 'cd /run; cp -r /usr/lib/raise empty; : > empty/line; sed -i s#^lib=.*#lib=/run/empty# empty/came-up.sh; bash empty/came-up.sh check; echo "ended with $?"; rm -r empty')
 check 'without any words for the kernel nothing is as it has to be' '1 1' \
