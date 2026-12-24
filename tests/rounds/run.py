@@ -175,6 +175,8 @@ def run_trial(rig, bound, trial, out, by_hand=()):
     w = rig.witness(out, trial["first"])
     stopped = None
     try:
+        if rig.new_worker and case == "panic":
+            w.mark("worker_restarted", rig.restart_worker())
         # Keep the boundary in the caller's clock domain.
         delay = trial["delay_ms"] / 1000
         time.sleep(delay)
@@ -326,6 +328,7 @@ def counted(rig, bound, trial, out, keys, limit=recovery):
     rows, _ = read(out / "meta.json")
     beside = {k: rows[0].get(k) if rows else None for k in ("stage", "by_hand")}
     beside.update({k: found[k] for k in SAID})
+    beside.update({k: found[k] for k in ("worker_restarted_ms",) if k in found})
     return dict(**trial, **beside, verdict=verdict, observed=reason, hits=int(hit), stream=stream,
                 console_scan=scan, key_scan=secret), error
 
@@ -380,6 +383,8 @@ def main():
                    help="one for each round, to play them again. Without it each round gets a new one")
     p.add_argument("--takeover", action="store_true",
                    help="the server holds a second Linux of ours, so a crash has to be survived")
+    p.add_argument("--new-worker", action="store_true",
+                   help="start virtax's worker again before each crash, while the machine runs and the old connections are open")
     p.add_argument("--server", type=int, default=os.getenv("AYW_SERVER_NUMBER"))
     args = p.parse_args()
     if not NAME.fullmatch(args.run) or not 1 <= args.rounds <= 99:
@@ -397,7 +402,7 @@ def main():
     if not origin()[1]:
         print("These scripts are not known to be those of a commit, so no round of them can count.", flush=True)
     rig = Rig(args.server, os.getenv("AYW_SERVER"), args.rig)
-    rig.takeover = args.takeover
+    rig.takeover, rig.new_worker = args.takeover, args.new_worker
     answers = []
     try:
         with locked_server(rig) as bound, session(args.run) as owner:

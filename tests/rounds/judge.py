@@ -706,6 +706,19 @@ def crash(r):
         raise Missing("missing_planted_line")
 
 
+def worker(r):
+    """Where virtax's worker was started again before the crash, it is another start of it, and the old connections were
+    open before."""
+    if "worker_restarted" not in r.steps:
+        return
+    said = r.steps["worker_restarted"]
+    if (not all(re.fullmatch("[0-9a-f]{32}", said[k]) for k in ("before", "after")) or said["before"] == said["after"]
+            or not r.crash):
+        raise Missing("missing_worker_restart")
+    if not r.answers[1]["t_ms"] <= r.stamps["worker_restarted"] <= r.stamps["boundary"]:
+        raise Violation("times_disagree")
+
+
 def taken_over(r):
     """The Linux that came after the crash is a second one that was started by it, and it is known
     which. A server that only started again shows no record of a crash."""
@@ -878,8 +891,8 @@ def every_packet(r):
 
 
 CHECKS = (files, events, same_guest, new_connection, numbers, replies, proofs, word, stream, one_connection,
-          every_packet, processors, starts, disk, console, carried, spoke, server, provenance, crash, taken_over, requests, questions,
-          order, closing)
+          every_packet, processors, starts, disk, console, carried, spoke, server, provenance, crash, worker, taken_over,
+          requests, questions, order, closing)
 
 
 def report(path, checks=None):
@@ -891,6 +904,11 @@ def report(path, checks=None):
     found = dict(confirmed=len(r.answers), on_disk=on_disk(r), waited_ms=r.waited, silence_ms=r.silence,
                  met_by=r.met_by, next_wait_ms=r.next[0], next_wait_at_ms=r.next[1], next_wait_by=r.next[2],
                  new_connection_ms=r.newcomer, resent=r.resent, rig=kind_of(r.meta))
+    try:
+        # How long before the order to crash the new worker had found the machine. Only told, and only if there was one.
+        found["worker_restarted_ms"] = r.steps["panic"]["asked_ms"] - r.stamps["worker_restarted"]
+    except (KeyError, TypeError):
+        pass
     try:
         if (wire := on_the_wire(r)) is not None:
             found["packets"] = told(r, wire)
