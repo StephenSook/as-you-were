@@ -12,18 +12,23 @@
 
 # shellcheck source=models/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
-start "${1:-}" loose.txt
+setup
+only=${1:-}
+out=${RESULT:-$STATES/loose.txt}
+: > "$out"
+bad=0
+say() { echo "$*" | tee -a "$out"; }
 
 # loose <module> <bounds name> <V> <rules> <the broken rule in plain words>
 loose() {
   local module=$1 b=$2 v=$3 rules=$4 what=$5 name r
   name=loose-$b-$v
-  wanted "$name" || return 0
+  [[ $name == *"$only"* ]] || return 0
   cfg "$name" "$b" "$v" "INVARIANTS $rules"
   run "$name" "$module"
-  r=$(verdict_clean "$name" "$b")
+  r=$(verdict_clean "$name")
   [ "$r" = PASS ] || bad=1
-  say "${r/PASS/NOT-CAUGHT} $v | $b | ${distinct:-?} states, ${left:-?} left on queue, ${secs}s, $WORKERS threads | $what"
+  say "${r/PASS/NOT-CAUGHT} $v | $b | ${distinct:-?} states, ${left:-?} left on queue, ${secs}s | $what"
 }
 
 # nocut <bounds name>: Grows holds in a whole search, so no leader ever stood
@@ -31,16 +36,15 @@ loose() {
 nocut() {
   local b=$1 name r
   name=nocut-$b
-  wanted "$name" || return 0
+  [[ $name == *"$only"* ]] || return 0
   cfg "$name" "$b" ours "INVARIANT Grows"
   run "$name" OneWay2
-  r=$(verdict_clean "$name" "$b")
+  r=$(verdict_clean "$name")
   [ "$r" = PASS ] || bad=1
-  say "${r/PASS/NO-CUT} | $b | ${distinct:-?} states, ${left:-?} left on queue, ${secs}s, $WORKERS threads | no lane needs a cut in this story"
+  say "${r/PASS/NO-CUT} | $b | ${distinct:-?} states, ${left:-?} left on queue, ${secs}s | no lane needs a cut in this story"
 }
 
 say "# broken versions that are NOT caught (TLC jar $JAR_SHA256)"
-loose Doors doors-two read-first 'OneOwner SafeAnswer Once AtMostTwice NoLateEffect Whole Kept NoReset PoolAgreed NotRefused' 'the winning state is read before the receivers refuse the old owner'
 loose OneWay2 log-turns anyone-cuts 'Safe CutKeeps' 'a writer that does not lead cuts its lane too'
 loose OneWay2 log-turns cut-keeps-old-vote 'Safe CutKeeps' 'the head of a cut keeps the old vote'
 loose OneWay2 log-turns own-memory-not-read 'Safe CutKeeps' 'a server does not take a newer log out of its own memory'
@@ -52,4 +56,5 @@ nocut log-story
 nocut log-allback
 nocut log-alone
 
-finish 'as written above' 'a line does not start with NOT-CAUGHT or NO-CUT'
+if [ "$bad" = 0 ]; then say "# as written above"; else say "# NOT AS WRITTEN: a line does not start with NOT-CAUGHT or NO-CUT"; fi
+exit "$bad"

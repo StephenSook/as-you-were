@@ -1,6 +1,0 @@
-# usage, from the folder rescue: queues.sh <folder> <number>   in the second Linux: gives the card more queues while connections are open. The watchdog runs first
-. ./recon.sh
-to=$1; L2() { timeout "${T:-60}" ssh -F $SSHC -o BatchMode=yes -o ConnectTimeout=8 server-a "$@"; }
-printf '%s\n' "timeout 60 ping -D -n -O -i 0.02 -W 1 $IPA > /root/ayw-caller/queues.ping 2>&1" | MSYS_NO_PATHCONV=1 wsl -d Ubuntu-24.04 -u root -- bash -s & sleep 8
-L2 "python3 -I /root/ayw/rig/tests/metal/watchdog.py crash 600; c=enp1s0f0np0; ethtool -l \$c | tail -n 5; cat /sys/class/net/\$c/carrier_changes; date -u +%FT%T.%6NZ; ethtool -L \$c combined $2; echo exit \$?; date -u +%FT%T.%6NZ; sleep 15; cat /sys/class/net/\$c/carrier_changes /sys/class/net/\$c/operstate; ethtool -l \$c | tail -n 5; ls /sys/class/net/\$c/queues | tr '\n' ' '; tc qdisc show dev \$c | head -n 5; dmesg | tail -n 8; raise status | head -n 5; python3 -I /root/ayw/rig/tests/metal/watchdog.py off" > "$to/queues.txt" 2>&1
-wait; MSYS_NO_PATHCONV=1 wsl -d Ubuntu-24.04 -u root -- cat /root/ayw-caller/queues.ping > "$to/queues.ping"; hide < "$to/queues.txt"; python runa/silent.py "$to/queues.ping"

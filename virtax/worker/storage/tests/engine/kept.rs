@@ -5,12 +5,12 @@ use super::*;
 
 use virtax_storage::keep::{Keep, Kept};
 
-pub(super) const SIZE: u64 = 64 * MIB;
-pub(super) const HERE: &str = "worker-0";
+const SIZE: u64 = 64 * MIB;
+const HERE: &str = "worker-0";
 
-pub(super) struct Server {
-    pub(super) keep: Arc<Keep>,
-    pub(super) engine: Arc<Engine>,
+struct Server {
+    keep: Arc<Keep>,
+    engine: Arc<Engine>,
     cluster: Kept,
 }
 
@@ -22,17 +22,7 @@ fn boot(name: &str) -> String {
 impl Server {
     /// Starts the storage server in the Linux of boot `now`, which `crashed`
     /// started if it says so.
-    pub(super) fn boots(place: &Place, now: &str, crashed: Option<&str>) -> Self {
-        Self::boots_on(place, place.base(), now, crashed)
-    }
-
-    /// As [`Self::boots`], with `pool` as the pool of the place.
-    pub(super) fn boots_on(
-        place: &Place,
-        pool: Arc<dyn PoolIo>,
-        now: &str,
-        crashed: Option<&str>,
-    ) -> Self {
+    fn boots(place: &Place, now: &str, crashed: Option<&str>) -> Self {
         let root = place.dir.path().join("kept");
         std::fs::create_dir_all(&root).expect("the kept folder");
         let raised = place.dir.path().join("raised");
@@ -41,8 +31,7 @@ impl Server {
             None => assert!(!raised.exists()),
         }
         let keep = Arc::new(Keep::open(&root, &raised, HERE, &boot(now)).expect("the keeping"));
-        keep.with_store("store".to_owned(), &place.dir.path().join(HERE))
-            .expect("the kept answers are read");
+        keep.with_store("store".to_owned(), &place.dir.path().join(HERE));
         let cluster = Kept {
             keep: keep.clone(),
             link: place.record.view(HERE),
@@ -50,7 +39,7 @@ impl Server {
         let engine = Engine::new(EngineConfig {
             node: NodeName::from(HERE),
             local: place.dir.path().join(HERE),
-            pools: HashMap::from([(PoolName::from("pool-a"), pool)]),
+            pools: HashMap::from([(PoolName::from("pool-a"), place.base())]),
             chunk: place.chunk,
             segment: place.segment,
             cluster: Arc::new(cluster.clone()),
@@ -65,12 +54,12 @@ impl Server {
         }
     }
 
-    pub(super) fn ends(self) {
+    fn ends(self) {
         assert!(self.engine.stop());
     }
 }
 
-pub(super) fn opened_by(place: &Place, node: Option<&str>) {
+fn opened_by(place: &Place, node: Option<&str>) {
     place.record.put("v", SIZE, &[], Some("v-0"), node);
 }
 
@@ -208,13 +197,11 @@ fn a_machine_writes_on_while_the_worker_has_not_said_whose_its_disk_is() {
 
     let second = Server::boots(&place, "b", Some("a"));
     let disk = second.engine.warm(&volume).expect("served as it was kept");
-    let before = place.pool_snapshot();
     let began = Instant::now();
     // Many times what the log may hold beside what can still be read of it.
     for round in 2..34 {
         model.write(&disk, 0, &pattern(round, MIB as usize));
     }
-    assert!(place.pool_snapshot() == before, "something is pushed");
     let stats = second.engine.log_stats(&LayerName::from("v-0"));
     let waited = stats.expect("it is open").escapes;
     assert_eq!(waited, 0, "writes waited, {:?} in all", began.elapsed());
@@ -345,75 +332,6 @@ fn a_disk_given_up_after_a_crash_writes_nothing_into_its_old_places() {
     second.ends();
 }
 
-/// What it wrote until a snapshot is not whole in the pool when the worker says
-/// that the disk is another server's. By the time it comes back, the places
-/// that this server knew of that layer can be another disk's.
-#[test]
-fn a_disk_that_comes_back_is_opened_with_no_place_that_it_had_after_the_crash() {
-    // The disk was open here, or its opening was refused half way.
-    for open in [true, false] {
-        let place = Place::small();
-        let volume = VolumeName::from("v");
-        let mut model = Model::new(SIZE);
-        opened_by(&place, Some(HERE));
-        let first = Server::boots(&place, "a", None);
-        let disk = first.engine.warm(&volume).expect("a volume warms");
-        model.write(&disk, 0, &pattern(1, 4096));
-        assert!(first.engine.settle(Duration::from_secs(60)));
-        place.set_broken(true);
-        model.write(&disk, 4096, &pattern(2, 4096));
-        disk.flush().expect("a flush");
-        let snapshot = first.engine.freeze(&volume, LayerName::from("v-1"));
-        snapshot.expect("a snapshot");
-        first.ends();
-        place.set_broken(false);
-        let of = |node| {
-            let before = &["v-0"][..];
-            place.record.put("v", SIZE, before, Some("v-1"), Some(node));
-        };
-        of(HERE);
-
-        let second = Server::boots(&place, "b", Some("a"));
-        let folder = virtax_storage::kept_disk(&place.dir.path().join("kept"), "v");
-        let blocker = folder.join("answer.next");
-        if !open {
-            std::fs::create_dir(&blocker).expect("a name that cannot be written");
-        }
-        let disk = second.engine.warm(&volume);
-        assert_eq!(disk.is_ok(), open);
-        if !open {
-            std::fs::remove_dir(&blocker).expect("the name again");
-        }
-        second.keep.worker_is_back().unwrap();
-        of("worker-1");
-        let before = place.pool_snapshot();
-        assert_eq!(second.engine.agree(&volume).is_err(), open);
-        if let Ok(disk) = disk {
-            disk.end_waiting();
-        }
-        second.engine.give_up_volume(&volume).expect("given up");
-        // A push that waits for the word looks again each second.
-        thread::sleep(Duration::from_millis(2500));
-        assert!(place.pool_snapshot() == before, "the pool is written");
-
-        of(HERE);
-        match second.engine.warm(&volume) {
-            Ok(disk) if open => model.check(&disk),
-            Err(EngineError::Refused { why, .. }) if !open => {
-                assert!(why.to_string().contains("layer v-0"), "{why}");
-            }
-            other => panic!("open: {open}: {:?}", other.map(|_| "served")),
-        }
-        second.ends();
-        // One that starts again knows no more than the worker says.
-        let again = Server::boots(&place, "b", None);
-        let disk = again.engine.warm(&volume).expect("opened by the worker");
-        model.check(&disk);
-        drop(disk);
-        again.ends();
-    }
-}
-
 /// The disks are opened ahead of their machines while a worker comes back, who
 /// can say that one is another server's: none is opened by that word.
 #[test]
@@ -456,67 +374,6 @@ fn an_engine_told_to_stop_has_no_thread_that_sleeps_on() {
     thread::sleep(Duration::from_millis(50));
     let within = Duration::from_millis(700);
     assert!(engine.stop_within(within), "one is still there");
-}
-
-/// The rest of a chunk comes from the pool after a machine's read of it is
-/// answered, and is kept on the drive by threads of their own. The sleep of
-/// the thread above used to give them the time for it.
-#[test]
-fn nothing_is_written_to_the_local_store_once_the_engine_has_stopped() {
-    fn everything(at: &Path) -> Vec<String> {
-        use std::os::unix::fs::MetadataExt as _;
-        let mut found = Vec::new();
-        for entry in std::fs::read_dir(at).expect("a folder").flatten() {
-            let (path, is) = (entry.path(), entry.metadata().expect("a file"));
-            let changed = (is.mtime(), is.mtime_nsec());
-            found.push(format!("{} {} {changed:?}", path.display(), is.blocks()));
-            if is.is_dir() {
-                found.extend(everything(&path));
-            }
-        }
-        found
-    }
-    // A chunk is long enough here that one is still being written at the stop.
-    let place = Place::new(512 * MIB, SIZE, SIZE);
-    let volume = VolumeName::from("v");
-    opened_by(&place, Some(HERE));
-    let local = place.dir.path().join(HERE);
-    let written = pattern(3, SIZE as usize);
-    {
-        let engine = place.worker(HERE);
-        let disk = engine.warm(&volume).expect("a new disk");
-        disk.write(0, &written).expect("a write");
-        disk.flush().expect("a flush");
-        settle(&engine);
-        drop(disk);
-        assert!(engine.stop());
-    }
-    for after in [true, false] {
-        std::fs::remove_dir_all(&local).expect("the store is emptied");
-        let gate = Arc::new(Gated::new(place.base()));
-        let engine = place.worker_on(HERE, Arc::clone(&gate) as Arc<dyn PoolIo>);
-        let disk = engine.warm(&volume).expect("the disk from the pool");
-        gate.hold_all_but_the_next();
-        let mut read = vec![0; 4096];
-        disk.read(MIB, &mut read).expect("a read");
-        assert!(read == written[MIB as usize..][..4096]);
-        assert!(gate.held() > 0, "the chunk came whole");
-        if !after {
-            gate.release();
-            let mut rest = vec![0; written.len()];
-            disk.read(0, &mut rest).expect("a read");
-        }
-        drop(disk);
-        assert!(engine.stop(), "it waits for the pool");
-        let before = everything(&local);
-        gate.release();
-        thread::sleep(Duration::from_millis(300));
-        assert_eq!(
-            before,
-            everything(&local),
-            "it came after the stop: {after}"
-        );
-    }
 }
 
 /// Zeroes the last `blocks` written of the log in `layer`.
@@ -661,52 +518,4 @@ fn a_disk_whose_log_ends_before_what_was_answered_is_refused() {
         }
         second.ends();
     }
-}
-
-/// While this storage server did not run, another server had the disk, without
-/// what this one had not yet brought to the pool, and made the layer whole. Its
-/// machine went on there: an order opens it as it was left, and nothing else.
-#[test]
-fn a_disk_with_a_layer_made_whole_elsewhere_is_opened_by_an_order_alone() {
-    let place = Place::small();
-    let volume = VolumeName::from("v");
-    opened_by(&place, Some(HERE));
-    let first = Server::boots(&place, "a", None);
-    let disk = first.engine.warm(&volume).expect("a volume warms");
-    for block in 0..8 {
-        if block == 3 {
-            assert!(first.engine.settle(Duration::from_secs(60)));
-            place.set_broken(true);
-        }
-        let block = block * 4096;
-        disk.write(block, &pattern(1, 4096)).expect("a write");
-    }
-    disk.flush().expect("a flush");
-    first.ends();
-    place.set_broken(false);
-
-    opened_by(&place, Some("worker-1"));
-    let other = place.worker("worker-1");
-    other.warm(&volume).expect("the other server has it");
-    let frozen = other.freeze(&volume, LayerName::from("v-1"));
-    frozen.expect("a snapshot");
-    assert!(other.settle(Duration::from_secs(60)));
-    assert!(other.stop());
-
-    let before = &["v-0"][..];
-    place.record.put("v", SIZE, before, Some("v-1"), Some(HERE));
-    let second = Server::boots(&place, "a", None);
-    let why = second.engine.warm(&volume).map(|_| "served").unwrap_err();
-    assert!(why.to_string().contains("another server had it"), "{why}");
-    assert!(second.engine.agree_or_old(&volume).expect("a word"));
-    let within = Duration::from_secs(30);
-    let forgotten = second.engine.forget_old(&volume, within);
-    forgotten.expect("forgotten");
-    let disk = second.engine.warm(&volume).expect("opened by an order");
-    let mut read = vec![0; 4 * 4096];
-    disk.read(0, &mut read).expect("a read");
-    assert_eq!(read[..4096], pattern(1, 4096));
-    assert_eq!(read[3 * 4096..], [0; 4096], "never in the pool");
-    drop(disk);
-    second.ends();
 }

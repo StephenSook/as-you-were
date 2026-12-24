@@ -1,2 +1,0 @@
-945c3177
-GT line=6 fires=6 late=0.0ms up=6.126 date=1798068524.377 boot=0debcf83 ctr=12728657987 fp=0 ram=143/0 disk=81978/0 tcp=0/0/0 conn=0 sleeps=5661 gaps=0 cpu=5485,5666 ping=59735,59734 ask=29724

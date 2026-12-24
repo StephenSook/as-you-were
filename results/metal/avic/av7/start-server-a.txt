@@ -1,4 +1,0 @@
-OWN memory at physical address 0x400000000, 274 MiB, number of this run 0x43ff2f7e3e74be3b
-RVMM running, tsc 3892665 kHz, a reader may connect
-SOFAR last 0, values 0, again 0, wrong 0
-[    3.149817]  __blk_mq_do_dispatch_sched+0xba/0x330

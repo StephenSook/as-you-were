@@ -1,3 +1,0 @@
-server,worker,attach,write:0:3000:1,freeze,write:2000:4000:2,freeze-only,write:3500:4500:3,panic
-server,attach,check:0:2000:1,check:2000:3500:2,check:3500:4500:3,write:0:500:4,write:5000:25000:4,panic
-server,attach,check:0:500:4,check:500:2000:1,check:2000:3500:2,check:3500:4500:3,check:5000:25000:4

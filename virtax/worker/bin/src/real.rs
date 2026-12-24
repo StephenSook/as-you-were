@@ -2031,15 +2031,6 @@ impl Cluster for Real {
             .is_some_and(strictly)
     }
 
-    fn tells(&self, machine: &MachineId, why: &str) -> bool {
-        let (_, agreed) = self.cluster.repository().agreed();
-        agreed
-            .table::<virtax_cluster::state::Machines>()
-            .get(&machine.0)
-            .and_then(|placed| placed.waiting.as_ref())
-            .is_some_and(|waiting| waiting.contains(why))
-    }
-
     fn pinned_here(&self) -> std::collections::BTreeSet<AnyLayer> {
         let (_, agreed) = self.cluster.repository().agreed();
         let Some(member) = agreed

@@ -1,6 +1,0 @@
-kernel 7.0.0-56-generic
-processor AMD EPYC 4345P 8-Core Processor
-began 2026-12-24T04:01:25Z
-tree 9a99791a0c72f99fe6d45fb1389d2c9df58481ec
-scenarios frozen
-broken by answer-once

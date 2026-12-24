@@ -1,3 +1,0 @@
-server,worker,attach,write:0:2000:1,grow:2,write:262144:264144:1,panic
-server,attach,size:2,check:0:2000:1,check:262144:264144:1,write:0:1000:2,write:264144:284144:1,panic
-server,attach,size:2,check:0:1000:2,check:1000:2000:1,check:262144:284144:1
