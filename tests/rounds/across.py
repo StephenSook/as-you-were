@@ -18,6 +18,7 @@ import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from cluster import NO_ROOM
 from virtax import Rig
 
 DESK = 63
@@ -99,22 +100,45 @@ def made(rig, kind, *args, command=()):
     return json.loads(rig.vx(kind, *args, "--label", "across=1", "--json", *command))["id"]
 
 
+def until(rig, kind, ident, there, seconds=60):
+    """Asks again and again. `vx` with --wait sometimes waits until its time is over, although the machine runs."""
+    end = time.monotonic() + seconds
+    while not there(json.loads(rig.vx(kind, "get", ident, "--json", timeout=10))):
+        if time.monotonic() > end:
+            raise TimeoutError(f"{kind} {ident} after {seconds} s")
+        time.sleep(.3)
+
+
 def tidy(rig):
     """Takes away all that has the label. An order whose answer did not come may have made something all the same."""
     for kind in "machine", "disk", "network":
         for row in json.loads(rig.vx(kind, "list", "--label", "across=1", "--json"))[kind + "s"]:
             if kind == "machine" and row["phase"] != "stopped":
-                rig.vx("machine", "stop", row["id"], "--wait", "--force")
+                rig.vx("machine", "stop", row["id"], "--force")
+                until(rig, "machine", row["id"], lambda now: now["phase"] == "stopped")
             rig.vx(kind, "remove", row["id"])
+
+
+def placed(rig, *words, seconds=30):
+    """A worker that is alive takes a machine only some seconds later. Until then virtax refuses, and has made nothing."""
+    end = time.monotonic() + seconds
+    while True:
+        try:
+            return made(rig, "machine", *words, command=("--", "python3", "-I", "-c", BACK))
+        except RuntimeError as exc:
+            if str(exc.__cause__) != NO_ROOM or time.monotonic() > end:
+                raise
+        time.sleep(1)
 
 
 def asked(rig):
     net, machines, well = made(rig, "network", "create", "--name", "across"), [], True
     for i, worker in enumerate(WORKERS):
         disk = made(rig, "disk", "copy", rig.desk("cat python.disk").strip())
-        rig.vx("disk", "wait", disk)
-        machine = made(rig, "machine", "create", disk, "--name", f"across-{i}", "--cpus", "1", "--memory", "256M", "--net",
-                       "eth0=" + net, "--on", worker, "--wait", command=("--", "python3", "-I", "-c", BACK))
+        until(rig, "disk", disk, lambda now: now["ready"] is True)
+        machine = placed(rig, "create", disk, "--name", f"across-{i}", "--cpus", "1", "--memory", "256M",
+                         "--net", "eth0=" + net, "--on", worker)
+        until(rig, "machine", machine, lambda now: now["phase"] == "running")
         machines.append((worker, machine, inside(rig, machine, WHERE)))
     time.sleep(2)
     for (here, machine, _), (there, _, address) in (machines, machines[::-1]):
