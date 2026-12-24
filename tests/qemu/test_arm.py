@@ -23,12 +23,19 @@ def server(tmp_path):
     return tmp_path
 
 
-def remember(server):
+def remember(server, broken=None):
+    """Calls it, and one program that it uses can end with an error each time."""
+    programs = server / "programs"
+    programs.mkdir(exist_ok=True)
+    if broken:
+        (programs / broken).write_text("#!/bin/sh\nexit 2\n")
+        (programs / broken).chmod(0o755)
     # The body of this function is a block or a subshell.
     text = re.search(r"^remember\(\) [{(]\n.*?^[)}]", ARM.read_text(), re.M | re.S).group()
     # The paths of the script are those of the server that runs, so they are put below this folder.
     return subprocess.Popen(["bash", "-euo", "pipefail", "-c", f"umask 022\n{text}\nremember"],
-                            env=os.environ | {"SEEN": str(server)}, stdout=subprocess.PIPE, text=True)
+                            env=os.environ | {"SEEN": str(server), "PATH": f"{programs}:{os.environ['PATH']}"},
+                            stdout=subprocess.PIPE, text=True)
 
 
 def test_the_new_lines_come_behind_the_old_ones(server):
@@ -51,6 +58,12 @@ def test_a_history_that_cannot_be_read_is_not_replaced(server, folder):
     asked = remember(server)
     assert "could not be copied" in asked.communicate(timeout=60)[0] and asked.returncode == 1
     assert before == (os.readlink(held) if held.is_symlink() else held.read_text())
+
+
+@pytest.mark.parametrize("program", ["ls", "grep", "cat", "awk", "cmp", "cp", "rm", "chmod", "sync", "mv", "flock"])
+def test_a_program_that_fails_loses_nothing(server, program):
+    remember(server, program).wait(60)
+    assert (server / "var/lib/raise/wakes.jsonl").read_text().startswith(FIRST)
 
 
 def test_only_one_writes_at_a_time(server):

@@ -140,10 +140,11 @@ remember() (
     # The timer and the start of the second Linux may both do this. One that hangs keeps the other from it, not from its end.
     exec 8> "${SEEN:-}/run/raise/remember.lock" && flock -w 20 8 || return 1
     if [ -f "$from/wakes.jsonl" ]; then
-      # By its name in the folder: a file that cannot be read is there, and one that is not there is no history.
+      # By its name in the folder: a file that cannot be read is there, and one that is not there is no history. The shell
+      # looks itself, because a program that fails says no as well.
       names=$(ls -A "$to") || return 1
       files=("$from/wakes.jsonl")
-      ! grep -qxF wakes.jsonl <<< "$names" || files=("$to/wakes.jsonl" "${files[@]}")
+      [[ $'\n'$names$'\n' != *$'\nwakes.jsonl\n'* ]] || files=("$to/wakes.jsonl" "${files[@]}")
       cat "${files[@]}" | awk '!there[$0]++' > "$to/wakes.jsonl.new" || return 1
       if cmp -s "$to/wakes.jsonl.new" "$to/wakes.jsonl"; then rm "$to/wakes.jsonl.new"; else put wakes.jsonl || return 1; fi
     fi
