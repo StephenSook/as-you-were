@@ -1147,10 +1147,10 @@ func packets(path string) (found []packet) {
 
 // onTheWire has the packets of each connection up to the last number of all, or nothing if they were not kept.
 func (r *round) onTheWire() map[string][]packet {
-	said, _ := r.steps["stream"]["packets"].(row)
-	if said == nil || number(said["lost"]) != 0 {
-		return nil
+	if r.steps["stream"]["packets"] == nil {
+		return nil // The caller had no right to read them.
 	}
+	said := r.steps["stream"]["packets"].(row)
 	all := packets(filepath.Join(r.dir, "packets.pcap"))
 	need(int64(len(all)) == number(said["kept"]), "")
 	wire := map[string][]packet{}
@@ -1209,6 +1209,8 @@ func side(wire []packet, ours bool, until int64) (whole, confirmed int64, again 
 // told is what a judge says of the packets besides the verdict.
 type told struct {
 	Kept     int   `json:"kept"`
+	Lost     int64 `json:"lost"`
+	Skipped  int64 `json:"skipped"`
 	Silent   int64 `json:"silent_ms"`
 	From     int64 `json:"silent_from_ms"`
 	Resent   int   `json:"resent"`
@@ -1217,7 +1219,8 @@ type told struct {
 
 func (r *round) tell(wire map[string][]packet) *told {
 	opened, end := number(r.stamps["open"])*1e6, number(r.tcp[len(r.tcp)-1]["t_ms"])*1e6
-	heard, again, t := []int64{opened, end}, []int64{}, &told{}
+	said := r.steps["stream"]["packets"].(row)
+	heard, again, t := []int64{opened, end}, []int64{}, &told{Lost: number(said["lost"]), Skipped: number(said["skipped"])}
 	for _, all := range wire {
 		t.Kept += len(all)
 		for _, p := range all {

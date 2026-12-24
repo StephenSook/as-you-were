@@ -656,10 +656,10 @@ def closing(r):
 
 
 def on_the_wire(r):
-    """The packets of each connection, from its opening up to the last number of all. None if the caller could not
-    keep them: that needs a right, and a writer that is quick enough."""
+    """The packets of each connection, from its opening up to the last number of all. None only if the caller had no
+    right to read them."""
     said = r.steps["stream"].get("packets")
-    if not said or said["lost"]:
+    if said is None:
         return None
     rows = packets.read(r.path / "packets.pcap")
     if len(rows) != said["kept"]:
@@ -708,7 +708,8 @@ def told(r, wire):
                                     if not row[1] and opened < row[0] < end])
     silent, start = max((later - sooner, sooner) for sooner, later in zip(heard, heard[1:]))
     again = [at for rows in wire.values() for at in side(rows, True, end)[2]]
-    return dict(kept=sum(map(len, wire.values())), silent_ms=silent // 10**6, silent_from_ms=start // 10**6,
+    said = {k: r.steps["stream"]["packets"][k] for k in ("lost", "skipped")}
+    return dict(said, kept=sum(map(len, wire.values())), silent_ms=silent // 10**6, silent_from_ms=start // 10**6,
                 resent=len(again), resent_in_silence=sum(start < at < start + silent for at in again))
 
 

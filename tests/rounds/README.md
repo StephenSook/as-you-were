@@ -206,8 +206,9 @@ One line for each step, in the order in which they happened. In a run folder it 
 | `stream.count` | The last number that was answered. |
 | `stream.verifier` | What everybody needs to work out all proofs again. It is written after both connections are closed and holds for this session only. |
 | `stream.waited_ms` | Only with `missing_reply`: how long the open request had waited. |
-| `stream.packets` | The caller kept the packets of both connections, see packets.pcap. Null: it has no right to read them, or its file is not whole. |
-| `stream.packets.kept` `stream.packets.lost` | How many are in the file, and how many came too fast for the program that writes it. With one lost the file proves nothing, and the round is judged without it. |
+| `stream.packets` | The caller kept the packets of both connections, see packets.pcap. Null: it has no right to read them. |
+| `stream.packets.kept` `stream.packets.lost` `stream.packets.skipped` | How many are in the file, how many came too fast for the program that writes it, and how many were cut off or damaged and so were left out. |
+| `stream.packets.failed` | It has the right, and there is still no whole file: `writer` (that program ended too soon) or `no_card` (no network card has the caller's address). The round is INCOMPLETE. |
 | `stream.linux` | What the caller's Linux counted on all connections of its network namespace, those of ssh too (/proc/net/snmp and /proc/net/netstat). |
 | `stream.linux.before` `stream.linux.after` | Just before both connections were opened, and just before they were closed. |
 | `stream.linux.before.ActiveOpens` `stream.linux.after.ActiveOpens` `stream.linux.before.PassiveOpens` `stream.linux.after.PassiveOpens` | Connections opened by this computer and by others. |
@@ -300,14 +301,15 @@ sum in the head of TCP covers the real addresses too and could give them away, s
 and a viewer that checks it calls it wrong. The times are those of the other files: 0 is the beginning of
 the round.
 
-If `stream.packets` says that the file is whole, both judges read it (`every_packet`), up to the last
-question of the caller, after which the guest closes. Each connection has one opening and no later one, no
-reset and no closing. The bytes of both sides are there without a hole, as many as TCP counted. The
-caller's Linux sent nothing more often than TCP says. It can be less: while the server is gone its card
-address gets lost, and then Linux counts a segment that it cannot send. The judges say of the file, and
-of nothing else, under `packets`:
+If the caller had the right, both judges read the file (`every_packet`), up to the last question of the
+caller, after which the guest closes. Each connection has one opening and no later one, no reset and no
+closing. The bytes of both sides are there without a hole, as many as TCP counted. The caller's Linux sent
+nothing more often than TCP says. It can be less: while the server is gone its card address gets lost, and
+then Linux counts a segment that it cannot send. The judges say of the file, and of nothing else, under
+`packets`:
 
-- `kept`: how many packets of the two connections.
+- `kept`, `lost` and `skipped`: how many packets of the two connections, and the other two as the caller says.
+  What is lost leaves a hole or is a packet without content. A reset among them is seen by TCP all the same.
 - `silent_ms` and `silent_from_ms`: the longest time without a packet of the server on both, and when it began.
 - `resent` and `resent_in_silence`: what the caller's Linux sent once more, and how much of it in that time.
 

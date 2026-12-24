@@ -149,7 +149,9 @@ def test_what_is_told_of_them(seen, tmp_path, replay):
     assert abs(crash["silent_ms"] - survived["silence_ms"]) < 300 and crash["kept"] > calm["packets"]["kept"] > 30
     raw = shutil.copytree(seen["survived"], tmp_path / "raw")
     again(raw, told=True)
+    lost(raw)
     told = replay(raw, all=True)["packets"]
+    assert told["lost"] == 3 and crash["lost"] == 0
     assert (told["resent"], told["resent_in_silence"], told["kept"]) == (1, 1, crash["kept"] + 1)
 
 
@@ -167,11 +169,24 @@ def test_without_the_right_there_is_no_file(seen, replay):
     assert said["verdict"] == "PASS" and "packets" not in said
 
 
+def test_damaged_packets_are_counted_and_left_out(seen, replay):
+    raw = seen["damaged"]
+    assert stream(raw)["packets"] == dict(kept=len(records(raw)), lost=0, skipped=4)
+    said = replay(raw, all=True)
+    assert said["verdict"] == "PASS" and said["packets"]["skipped"] == 4
+
+
+@pytest.mark.parametrize("name,why", [("broken", "writer"), ("no_card", "no_card")])
+def test_a_writer_that_failed_is_no_missing_right(seen, replay, name, why):
+    assert stream(seen[name])["packets"] == dict(failed=why)
+    assert replay(seen[name]) == GAP
+
+
 def test_a_file_that_may_be_shown(seen):
     """No address, nothing that was said, and of the two sums only the one that fits what is there. That of TCP
     covers the addresses too, so with it the real ones could be guessed."""
     raw = seen["survived"]
-    assert stream(raw)["packets"] == dict(kept=len(records(raw)), lost=0)
+    assert stream(raw)["packets"] == dict(kept=len(records(raw)), lost=0, skipped=0)
     for _, packet, length in records(raw):
         assert {bytes(packet[12:16]), bytes(packet[16:20])} == {packets.CALLER, packets.SERVER}
         assert len(packet) == (packet[0] & 15) * 4 + (packet[32] >> 4) * 4 <= min(length, packets.LONGEST)

@@ -19,7 +19,7 @@ LONGEST = 120  # bytes: the longest heads of IP and TCP together
 START = struct.pack("<IHHiIII", 0xA1B23C4D, 2, 4, 0, 0, LONGEST, 101)
 FIN, SYN, RST, ACK = 1, 2, 4, 16
 # What Python has no names for: asm-generic/socket.h, linux/sockios.h, linux/if_ether.h, linux/if_packet.h
-ATTACH_FILTER, FORCE_BUFFER, STAMPS, ADDRESS_OF, EVERY, OF_PACKETS, NUMBERS = 26, 33, 35, 0x8915, 3, 263, 6
+ATTACH_FILTER, FORCE_BUFFER, STAMPS, ADDRESSES, EVERY, OF_PACKETS, NUMBERS = 26, 33, 35, 0x8912, 3, 263, 6
 QUEUE = 8 * 2**20  # bytes that may wait for the writer. A round sends far less than that in a second.
 INEXACT = 5 * 10**6  # ns: the times in the file are nearer than that to those of the caller.
 COUNTED = ("ActiveOpens", "PassiveOpens", "EstabResets", "OutRsts", "RetransSegs", "TCPSynRetrans", "TCPTimeouts")
@@ -49,14 +49,12 @@ def way(target):
 
 def card(address):
     """The network card that has this address of ours, or None."""
+    all = ctypes.create_string_buffer(2**16)
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-        for _, name in socket.if_nameindex():
-            try:
-                found = fcntl.ioctl(s, ADDRESS_OF, struct.pack("40s", name.encode()))[20:24]
-            except OSError:
-                continue  # This one has none.
-            if socket.inet_ntoa(found) == address:
-                return name
+        size, _ = struct.unpack("iP", fcntl.ioctl(s, ADDRESSES, struct.pack("iP", len(all), ctypes.addressof(all))))
+    for at in range(0, size, 40):
+        if socket.inet_ntoa(all[at + 20 : at + 24]) == address:
+            return all[at : at + 16].split(b"\0")[0].split(b":")[0].decode()  # A second address can be eth0:1.
     return None
 
 
@@ -76,16 +74,16 @@ def only(ports):
 
 class Capture:
     """A program of its own writes the packets, so no question of the caller waits for it. Reading packets needs
-    a right that not every caller has. Without it there is no file, and what TCP counted has to be enough."""
+    a right that not every caller has. Only without it there is no file, and what TCP counted has to be enough."""
     def __init__(self, path, start, address, ports):
         self.writer = self.said = None
-        name = card(address)
         try:
             sock = socket.socket(socket.AF_PACKET, socket.SOCK_DGRAM, 0)
         except PermissionError:
             return
         with sock:
-            if name is None:
+            if (name := card(address)) is None:
+                self.said = dict(failed="no_card")
                 return
             rules = ctypes.create_string_buffer(only(ports))
             sock.setsockopt(socket.SOL_SOCKET, ATTACH_FILTER,
@@ -102,7 +100,8 @@ class Capture:
         self.writer.stdout.readline()  # It is there. A packet that it reads late gets a time that is less exact.
 
     def stop(self):
-        """How many packets it kept, and how many came too fast for it. None without a whole file."""
+        """How many packets it kept, how many came too fast for it, and how many were none. Or why there is no file:
+        None without the right, and else what failed."""
         if self.writer:
             writer, self.writer = self.writer, None
             try:
@@ -110,6 +109,7 @@ class Capture:
             except (ValueError, subprocess.TimeoutExpired):
                 writer.kill()
                 writer.wait()
+                self.said = dict(failed="writer")
         return self.said
 
 
@@ -124,9 +124,14 @@ def ahead():
 
 
 def head(packet, ours):
-    """The heads of one packet, with the two addresses replaced."""
+    """The heads of one packet, with the two addresses replaced. None if it is cut off or damaged: Linux shows
+    those too, before it throws them away."""
     size = (packet[0] & 15) * 4
+    if size < 20 or len(packet) < size + 20:
+        return None
     end = size + (packet[size + 12] >> 4) * 4
+    if not size + 20 <= end <= min(len(packet), int.from_bytes(packet[2:4], "big")):
+        return None
     ends = (CALLER, SERVER) if int.from_bytes(packet[size : size + 2], "big") in ours else (SERVER, CALLER)
     first = bytearray(packet[:10] + bytes(2) + b"".join(ends) + packet[20:size])
     total = sum(struct.unpack(f">{size // 2}H", first))
@@ -137,7 +142,7 @@ def head(packet, ours):
 
 def write(sock, path, start, ours):
     """Until the caller closes its end of our input, and then what is still waiting."""
-    kept = 0
+    kept = skipped = 0
     with open(path, "xb") as file:
         file.write(START)
         print(flush=True)
@@ -150,12 +155,15 @@ def write(sock, path, start, ours):
             seconds, rest = struct.unpack("qq", notes[0][2])
             at = seconds * 10**9 + rest + ahead() - start
             data = head(packet, ours)
+            if data is None:
+                skipped += 1
+                continue
             file.write(struct.pack("<4I", *divmod(at, 10**9), len(data), int.from_bytes(packet[2:4], "big")) + data)
             kept += 1
         file.flush()
         os.fsync(file.fileno())
     _, lost = struct.unpack("II", sock.getsockopt(OF_PACKETS, NUMBERS, 8))
-    print(json.dumps(dict(kept=kept, lost=lost)))
+    print(json.dumps(dict(kept=kept, lost=lost, skipped=skipped)))
 
 
 def read(path):

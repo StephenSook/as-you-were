@@ -4,12 +4,15 @@ import os
 from pathlib import Path
 import selectors
 import shutil
+import socket
+import struct
 import subprocess
 import sys
 
 import pytest
 
 import judge
+import packets
 import record
 import run
 from stand import PROCESSORS, Stand
@@ -196,7 +199,8 @@ def stand(tmp_path):
 
 
 SURVIVED = dict(cases=["panic"], away=1, takeover=True, lingers=0.1, boots=2)
-SEEN = dict(calm=dict(cases=["live"]), survived=SURVIVED, blind=SURVIVED, plain=dict(cases=["panic"], new=True))
+SEEN = dict(calm=dict(cases=["live"]), survived=SURVIVED, blind=SURVIVED, plain=dict(cases=["panic"], new=True),
+            damaged=dict(cases=["live"]), broken=SURVIVED, no_card=SURVIVED)
 
 
 @pytest.fixture(scope="session")
@@ -206,16 +210,32 @@ def seen(tmp_path_factory):
     alone = ["unshare", "-rn"]
     if subprocess.run([*alone, "true"], capture_output=True).returncode:
         alone = ["sudo", "-n", "unshare", "-n"]
-    script = 'ip link set lo up; "$@" calm survived plain && exec setpriv --bounding-set=-net_raw "$@" blind'
+    script = 'ip link set lo up; "$@" calm survived plain damaged broken no_card && exec setpriv --bounding-set=-net_raw "$@" blind'
     subprocess.run([*alone, "sh", "-ec", script, "sh", sys.executable, "-B", __file__, folder], check=True, timeout=170)
     if "sudo" in alone:
         subprocess.run(["sudo", "-n", "chown", "-R", f"{os.getuid()}:{os.getgid()}", folder], check=True)
     return {name: folder / name / "rounds" / f"1-{kind['cases'][0]}" for name, kind in SEEN.items()}
 
 
+def damage(capture, path, start, address, ports):
+    """Packets for a port of ours that are none: a head of IP that is too short, no head of TCP behind it, and a
+    head of TCP that says that it is shorter or longer than it is."""
+    port = struct.pack(">H", ports[0])
+    ip = b"\x45\0\0\x28\0\0\0\0\x40\6\0\0\x7f\0\0\1\x7f\0\0\1"
+    short, cut = b"\x42" + ip[1:10] + port + ip[12:] + bytes(20), ip[:3] + b"\x18" + ip[4:] + port * 2
+    with socket.socket(socket.AF_PACKET, socket.SOCK_DGRAM, 0) as wire:
+        for packet in (short, cut, *(ip + port * 2 + bytes(8) + words + bytes(7) for words in (b"\x10", b"\xf0"))):
+            wire.sendto(packet, ("lo", 0x0800))
+
+
 if __name__ == "__main__":
+    # What is done to a program that writes the packets, right after its start.
+    begin, card = packets.Capture.__init__, packets.card
+    after = dict(damaged=damage, broken=lambda capture, *_: capture.writer.kill())
     for name in sys.argv[2:]:
         kind = dict(SEEN[name])
         where = Path(sys.argv[1]) / name
         where.mkdir()
+        packets.Capture.__init__ = lambda *a, name=name: (begin(*a), after.get(name, lambda *_: None)(*a))[0]
+        packets.card = (lambda _: None) if name == "no_card" else card
         play(where, 1, *kind.pop("cases"), **kind)
