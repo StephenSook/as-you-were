@@ -66,9 +66,12 @@ def led_from_elsewhere():
 
 def worker():
     """Since when it runs, on this server's own clock, and the time there now."""
-    said = HIT.call("ssh", "systemctl show virtax-worker -P ActiveState -P ExecMainStartTimestampMonotonic; "
-                    "cat /proc/uptime /proc/sys/kernel/random/boot_id", timeout=6).split()
-    return dict(active=said[0] == "active", since=int(said[1]) / 1e6, now=float(said[2]), boot=said[4])
+    # systemd tells them in an order of its own, so each comes with its name.
+    *unit, uptime, boot = HIT.call("ssh", "systemctl show virtax-worker -p ActiveState -p ExecMainStartTimestampMonotonic; "
+                                   "cat /proc/uptime /proc/sys/kernel/random/boot_id", timeout=6).splitlines()
+    said = dict(line.split("=", 1) for line in unit)
+    return dict(active=said["ActiveState"] == "active", since=int(said["ExecMainStartTimestampMonotonic"]) / 1e6,
+                now=float(uptime.split()[0]), boot=boot)
 
 
 def evidence(folder, led):
