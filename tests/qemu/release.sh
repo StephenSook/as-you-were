@@ -118,7 +118,8 @@ for at in raise raise/net raise/next; do
   done < "$work/made.txt"
 done
 if [ -d "$parts/raise" ]; then
-  for path in raise/image raise/install raise/net/image.sh; do
+  # raise/install/preflight.sh reads in virtax.txt which release of virtax it is for.
+  for path in raise/image raise/install raise/net/image.sh tests/qemu/virtax.txt; do
     [ ! -e "$tree/$path" ] || (cd "$tree" && cp -R --parents "$path" "$parts/")
   done
   path=$tree/virtax/worker/storage/systemd/keep.conf # goes beside the service of virtax's storage
@@ -141,7 +142,7 @@ def licence(name):
         return "GPL-2.0-only"
     if name in ("raise/bin/raise-net", "raise/bin/raise-next"):
         return "Apache-2.0 AND " + core  # virtax's network and its monitor are linked in
-    return "Apache-2.0" if name == "vx" or name.startswith("raise/") else core
+    return "Apache-2.0" if name == "vx" or name.startswith(("raise/", "tests/")) else core
 
 files = {}
 for path in sorted(p for p in parts.rglob("*") if p.is_file()):
