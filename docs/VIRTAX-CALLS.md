@@ -61,14 +61,18 @@ Network after a crash (`raise/net`), changed:
 - `Network::take_the_taps`, `worker/network/src/network.rs:492`: virtax's worker calls it once after its start. A running
   machine's tap that has no program yet is set up by `Network::tap` now. Before, it was passed over without a word, and a
   machine that came back without its network stayed so.
+- `Network::tap`, `worker/network/src/network.rs:938`: puts the entry and the program at a tap before it changes anything else
+  there, and takes away the door that `raise-next` put at it (`DOORS` in `worker/network/maps/src/lib.rs`) as its last step.
+  Before, the server's own Linux heard a machine that already ran on the tap until the program was there, and for good when
+  the program was refused.
 
 Network after a crash (`raise/net`), called and not changed:
 
 - `virtax-ingress single-node up`, `ingress/bin/src/single_node.rs:255`: makes namespace, veth, addresses, forwarding, rules
   and the hand-over of public ports. Without it nothing from outside reaches the ingress node.
-- `Network::tap`, `worker/network/src/network.rs:925`: makes a machine's tap under its name, with its program and its entry.
+- `Network::tap`, `worker/network/src/network.rs:938`: makes a machine's tap under its name, with its program and its entry.
   Without it the monitor has no card to give the machine.
-- `Network::carry`, `worker/network/src/network.rs:1870`: puts the connections of machines back into the maps of the packet
+- `Network::carry`, `worker/network/src/network.rs:1887`: puts the connections of machines back into the maps of the packet
   programs, as virtax does when a machine moves to another server. It works out times again for the clock of this Linux.
 - `port_span` and `masquerade_span`, `worker/network/src/single_node.rs:344` and `:357`: the ports for connections to the
   outside, worked out as the worker does. With other ports an answer could arrive on a port that belongs to a caller.
