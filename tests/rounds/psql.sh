@@ -9,6 +9,9 @@
 #                               second crash
 #
 # The key works where psql reads its lines with readline, as Ubuntu's does. The word works everywhere.
+#
+# What is typed in the first moment after the key can still be answered by the Linux that dies: its panic line stands there
+# before it stops. A question typed about a second after the key shows the pause.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
