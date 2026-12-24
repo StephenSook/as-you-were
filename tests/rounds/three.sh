@@ -43,13 +43,23 @@ our_release() { # our_release <"release", or a folder>
   fi
 }
 
-# Each round writes down of which commit its programs are, and is worth nothing without. An unpacked archive has no git, but git
-# wrote the commit into it.
+# Each round writes down of which commit its programs are. The judges call it incomplete when that is not known, or when files
+# were changed since. Whoever starts it hears that now, and not when the servers have crashed.
 of_a_commit() {
-  [ -z "$(bash "$here/which-tree.sh" --commit)" ] || return 0
-  AYW_COMMIT=${AYW_COMMIT:-$(sed -n '/^[0-9a-f]\{40\}$/p' "$here/packed-commit.txt")}
-  [ -n "$AYW_COMMIT" ] || { echo 'these files do not say which commit they are: take them with git clone, or name it in AYW_COMMIT' >&2; exit 2; }
-  export AYW_COMMIT
+  python3 -I - "$here" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import run
+try:
+    clean = run.origin()[1]
+except ValueError:
+    clean = None
+if clean is None:
+    print("these files are no git checkout, and no round would count: take them with git clone", file=sys.stderr)
+    sys.exit(2)
+if not clean:
+    print("files here are not as the commit has them: the judges will call each round incomplete (changed_tree)", file=sys.stderr)
+PY
 }
 
 # With our release each worker has 3 GiB for the memory of its machines, 1 GiB for the kept disk and 2 GiB for the second

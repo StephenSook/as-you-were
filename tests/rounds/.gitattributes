@@ -1,3 +1,2 @@
-# git writes the tree and the commit into them when it packs an archive, see which-tree.sh and three.sh.
+# git writes the tree into it when it packs an archive, see which-tree.sh.
 packed-tree.txt export-subst
-packed-commit.txt export-subst

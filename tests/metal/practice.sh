@@ -30,14 +30,16 @@ tidy() {
 }
 trap tidy EXIT
 
-# A copy of these programs, with the one stand-in. Without git it cannot say which commit it is.
-AYW_COMMIT=${AYW_COMMIT:-$(bash "$here/../rounds/which-tree.sh" --commit)}
-[ -z "$AYW_COMMIT" ] || export AYW_COMMIT
+# A copy of these programs with the one stand-in, as a commit of its own: the judges count nothing whose commit is not known. No
+# other repository has this one, so nobody can take such a round for a real one.
 mkdir "$work/tree"
-tar -C "$here/../.." --exclude=./.git --exclude=./target -c . | tar -C "$work/tree" -x
+tar -C "$here/../.." --exclude=./.git --exclude=./target --exclude=./results -c . | tar -C "$work/tree" -x
 cat > "$work/tree/tests/metal/watchdog.py" <<'PY'
 print("practice: there is no watchdog here")
 PY
+git -C "$work/tree" init -q
+git -C "$work/tree" add .
+git -C "$work/tree" -c user.name=practice -c user.email=practice@example.invalid -c commit.gpgsign=false commit -q -m 'A practice, with a stand-in for the watchdog'
 
 worker=5120 control=2048
 if [ $# -ge 2 ]; then second=yes worker=8704 control=5632; fi
