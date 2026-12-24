@@ -43,7 +43,7 @@ What it had written about two minutes earlier, the marker, was on every disk. Wi
 
 "Went on" means: the same start of the machine, with the two secrets that were only in its memory, and an answer on both old connections. A request of the caller was on its way to 18 of 24 machines when their server died, and to the other 6 of 24 a line that the machine itself had to send. <!-- fact: cluster-ours-met-request, cluster-ours-met-guest-line -->
 
-The cluster came back by itself. It had a leader again 5.0 s after the last panic (middle value of the three). <!-- fact: cluster-ours-leader-s -->
+The cluster came back by itself. It had a leader again 5.0 s after the order to crash (middle value of the three). <!-- fact: cluster-ours-leader-s -->
 All three control nodes then named the same members, machines, disks, networks and ports as before. No server was called dead, no machine ran twice, and virtax called each of the eight machines "running". The last of the three panics came 0.3 s after the order each time. <!-- fact: cluster-ours-last-panic-s -->
 
 One run more stands beside these three and is never added to them: [results/cluster-ours-22907e04d](../results/cluster-ours-22907e04d/summary.txt), with the build before this one. 8 of 8 machines went on there. <!-- fact: cluster-ours-22907e04d-went-on -->
@@ -67,7 +67,7 @@ The ages are middle values. In the first two kinds Linux writes changed files ou
 | Young | 0 of 24 | 0 of 24 | 0 of 1,502 <!-- fact: cluster-plain-young-went-on, cluster-plain-young-marker-kept, cluster-plain-young-confirmed-on-disk --> |
 | Young, written out early | 0 of 24 | 24 of 24 | 0 of 1,501 <!-- fact: cluster-plain-young-written-went-on, cluster-plain-young-written-marker-kept, cluster-plain-young-written-confirmed-on-disk --> |
 
-No machine went on. Its memory was gone with the server, so each connection ended. The cluster came back by itself. In the second kind it had a leader again 8.1 s after the last panic, and the callers found their machines started again from their disks after 14.8 s (middle values). <!-- fact: cluster-plain-young-leader-s, cluster-plain-young-started-again-s -->
+No machine went on. Its memory was gone with the server, so each connection ended. The cluster came back by itself. In the second kind it had a leader again 8.1 s after the order to crash, and the callers found their machines started again from their disks after 14.8 s (middle values). <!-- fact: cluster-plain-young-leader-s, cluster-plain-young-started-again-s -->
 The control nodes then named the same members, machines, disks, networks and ports as before, no server was called dead, and no machine ran twice. A minute after the crash `vx machine get` calls every one of them "running" and waiting for nothing. Nothing in that answer says that the machine began anew.
 
 The last of the three panics came 0.3 s after the order each time. <!-- fact: cluster-plain-old-last-panic-s, cluster-plain-young-last-panic-s, cluster-plain-young-written-last-panic-s -->
