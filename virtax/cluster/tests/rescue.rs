@@ -1472,3 +1472,82 @@ fn a_strict_machine_does_not_lose_its_recovery_label_even_stopped() {
         "the strict label was removed"
     );
 }
+
+/// The whole rescue of the machine by a Linux of its own server, after the claim.
+fn end_at_home(s: &mut State, operation: &str, epoch: u64, boot: u64) -> [Change; 2] {
+    let taken = Change::TakeOverMachine(p::TakeOverMachine {
+        operation: operation.into(),
+        epoch,
+        fenced: epoch,
+        boot,
+        ..take()
+    });
+    let ended = Change::FinishRescue(p::FinishRescue {
+        machine: "vm".into(),
+        operation: operation.into(),
+        epoch,
+        boot,
+        opened: epoch,
+    });
+    assert_eq!(placed(s).recovery.as_ref().map(|r| r.epoch), Some(epoch));
+    [taken, ended]
+}
+
+#[test]
+fn a_claim_of_a_server_ends_when_the_server_starts_another_linux() {
+    for carried in [false, true] {
+        let mut s = running(true);
+        done(&mut s, Change::ReserveRescue(claim("home")));
+        let [taken, ended] = end_at_home(&mut s, "home", 2, 22);
+        if carried {
+            done(&mut s, taken.clone());
+        }
+        // The server starts again, and the worker on the third Linux says so.
+        done(&mut s, runs_on("home", 33, 33));
+        let mut s = State::decode(&s.encode()).unwrap();
+        let old = if carried { ended } else { taken };
+        refused_for(&mut s, old, "another Linux since the claim");
+        // The third Linux is not locked out: it claims under the next number and ends the rescue.
+        let mut next = claim("home");
+        next.operation = "third".into();
+        next.expected_epoch = 2;
+        next.previous_boot = if carried { 22 } else { 11 };
+        next.boot = 33;
+        done(&mut s, Change::ReserveRescue(next));
+        for change in end_at_home(&mut s, "third", 3, 33) {
+            done(&mut s, change);
+        }
+        let r = placed(&s).recovery.as_ref().unwrap();
+        assert_eq!((r.epoch, r.boot, r.restore_required), (3, 33, false));
+    }
+}
+
+/// Linux 22 of a server claims and takes over, and no worker on it has said
+/// anything. Then `boot` claims, and ends the rescue.
+fn claims_again(boot: u64) {
+    let mut s = running(true);
+    done(&mut s, Change::ReserveRescue(claim("home")));
+    let [taken, _] = end_at_home(&mut s, "home", 2, 22);
+    done(&mut s, taken);
+    let mut next = claim("home");
+    next.operation = "again".into();
+    next.expected_epoch = 2;
+    next.previous_boot = 22;
+    next.boot = boot;
+    done(&mut s, Change::ReserveRescue(next));
+    for change in end_at_home(&mut s, "again", 3, boot) {
+        done(&mut s, change);
+    }
+    done(&mut s, runs_on("home", boot, boot));
+    done(&mut s, transition("home", boot, 1, Phase::Paused));
+}
+
+#[test]
+fn a_linux_that_has_said_nothing_may_claim_again() {
+    claims_again(22);
+}
+
+#[test]
+fn the_linux_after_one_that_said_nothing_may_claim() {
+    claims_again(33);
+}

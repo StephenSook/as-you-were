@@ -16,9 +16,16 @@ STOPPED = "rescue:a_stopped_machine_lets_its_disks_go_and_starts_anywhere_under_
 GIVEN_UP = "rescue:a_stop_ends_a_rescue_that_cannot_end_and_only_while_the_machine_runs_nowhere"
 ADOPTED = "rescue:a_label_from_before_the_raise_makes_a_machine_strict_once_it_is_stopped"
 WHOSE = "rescue:a_strict_machine_belongs_to_the_linux_that_the_record_names_and_to_no_other"
+AGAIN = "rescue:a_claim_of_a_server_ends_when_the_server_starts_another_linux"
+RESTARTED = "rescue:restarted_destination_can_be_replaced_at_either_boundary"
+NEXT = "rescue:the_linux_after_one_that_said_nothing_may_claim"
+LOCKED_OUT = "another Linux since the claim"
 WRONG = "rescue:wrong_disk"
-ELIGIBLE = "    eligible(state, m, &grant.from, &grant.to)?;\n    destination_boot(state, grant)?;\n    let carry"
-FINISHED = "    destination_boot(state, grant)?;\n    change_machine(state, &c.machine"
+STILL = "if now != grant.boot && now != r.said {"
+BEFORE = "if now != grant.boot && now != grant.previous_boot {"
+CLAIMED = "    still_claimed(state, r, grant)?;\n    let carry"
+ELIGIBLE = "    eligible(state, m, &grant.from, &grant.to)?;\n    still_claimed(state, r, grant)?;\n    let carry"
+FINISHED = "    still_claimed(state, r, grant)?;\n    change_machine(state, &c.machine"
 OPENED = "if c.opened != r.epoch || r.takeover_digest.is_none()"
 FENCED = "|| c.fenced != r.epoch || c.save < r.save"
 WAYS = """|| matches!(
@@ -35,7 +42,7 @@ FIRST = [
     ("full server", "place::check(state, to, place::Need::of_machine(state, m))?;", "", PLACE, CHANGED),
     ("name used twice", ".is_some_and(|last| last.operation == c.operation)", ".is_some_and(|_| false)", PLACE,
      ACCEPTED),
-    ("changed since the claim", ELIGIBLE, "    destination_boot(state, grant)?;\n    let carry", SINCE, ACCEPTED),
+    ("changed since the claim", ELIGIBLE, "    still_claimed(state, r, grant)?;\n    let carry", SINCE, ACCEPTED),
     ("other holder", 'return Err(refused(&m.id, "live layer has another holder"));', "", SINCE, ACCEPTED),
     ("second take-over", "if !r.restore_required || r.takeover_digest.is_some() ||", "if !r.restore_required ||", SINCE,
      ACCEPTED),
@@ -80,6 +87,20 @@ FIRST = [
      "rescue:the_help_to_adopt_a_running_machine_quotes_its_labels", "not escaped"),
     ("a control label is not left out", "let how = if printable {", "let how = if true {",
      "rescue:the_help_to_adopt_a_running_machine_quotes_its_labels", "control character"),
+    ("another Linux at the take-over", CLAIMED, "    let carry", AGAIN, ACCEPTED),
+    ("another Linux of the same server", STILL,
+     "if grant.from != grant.to && now != grant.boot && now != r.said {", AGAIN, ACCEPTED),
+    ("another server is not asked", STILL, "if grant.from == grant.to && now != grant.boot && now != r.said {",
+     RESTARTED, CHANGED),
+    ("another server at the take-over", CLAIMED,
+     "    if grant.from == grant.to {\n        still_claimed(state, r, grant)?;\n    }\n    let carry",
+     RESTARTED, CHANGED),
+    ("another server at the end", FINISHED,
+     "    if grant.from == grant.to {\n        still_claimed(state, r, grant)?;\n    }\n"
+     "    change_machine(state, &c.machine", RESTARTED, CHANGED),
+    ("the Linux before, same Linux", STILL, BEFORE, "rescue:a_linux_that_has_said_nothing_may_claim_again", LOCKED_OUT),
+    ("the Linux before, next Linux", STILL, BEFORE, NEXT, LOCKED_OUT),
+    ("what was said at the claim", "            r.said = said;\n", "", NEXT, LOCKED_OUT),
     ("a strict label is replaced", "if strict(by) && m.recovery.is_none() && legacy {", "if true {",
      "rescue:a_strict_machine_does_not_lose_its_recovery_label_even_stopped", ACCEPTED),
     ("won and not opened yet", "Some(_) if r.restore_required => {", "Some(_) if false => {", WHOSE, "home: ["),

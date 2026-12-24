@@ -72,6 +72,23 @@ fn destination_boot(state: &State, claim: &proto::ReserveRescue) -> Result<(), R
     Ok(())
 }
 
+/// A claim ends when its server says another Linux than the one that claimed.
+/// One that has said nothing since the claim may go on, as at the claim.
+fn still_claimed(
+    state: &State,
+    r: &proto::Recovery,
+    grant: &proto::ReserveRescue,
+) -> Result<(), Refusal> {
+    let now = state.table::<Linuxes>().now(&grant.to).unwrap_or(0);
+    if now != grant.boot && now != r.said {
+        return Err(refused(
+            &grant.machine,
+            "the destination has started another Linux since the claim",
+        ));
+    }
+    Ok(())
+}
+
 /// The Linux that runs the machine is its owner until it says that the machine
 /// no longer runs. Then nothing of that run may come back, and the next one
 /// gets a new owner number, on whichever server and Linux it starts.
@@ -248,9 +265,11 @@ pub(super) fn reserve(state: &mut State, c: proto::ReserveRescue) -> Applied {
         .checked_add(1)
         .ok_or_else(|| refused(&m.id, "owner number exhausted"))?;
     let id = c.machine.clone();
+    let said = state.table::<Linuxes>().now(&c.to).unwrap_or(0);
     change_machine(state, &id, |m| {
         if let Some(r) = &mut m.recovery {
             r.epoch = epoch;
+            r.said = said;
             r.reservation = Some(c);
             r.takeover_digest = None;
             r.restore_required = true;
@@ -289,7 +308,7 @@ pub(super) fn take_over(state: &mut State, c: proto::TakeOverMachine) -> Applied
         ));
     }
     eligible(state, m, &grant.from, &grant.to)?;
-    destination_boot(state, grant)?;
+    still_claimed(state, r, grant)?;
     let carry = proto::Switch {
         machine: m.id.clone(),
         from: grant.from.clone(),
@@ -337,7 +356,7 @@ pub(super) fn finish(state: &mut State, c: proto::FinishRescue) -> Applied {
     if !r.restore_required {
         return Ok(Answer::of(m));
     }
-    destination_boot(state, grant)?;
+    still_claimed(state, r, grant)?;
     change_machine(state, &c.machine, |m| {
         if let Some(r) = &mut m.recovery {
             r.restore_required = false;

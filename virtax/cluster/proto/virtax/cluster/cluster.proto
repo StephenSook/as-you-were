@@ -328,6 +328,8 @@ message Recovery {
   // Match exact retries without exposing disk records in machine replies.
   optional bytes takeover_digest = 5;
   bool restore_required = 6;
+  // The Linux that the server of the reservation had said by then, 0 for none.
+  uint64 said = 7;
 }
 
 // The last move or hibernation of a machine that was called off, why and
