@@ -43,6 +43,21 @@ fn not_back() -> Placed {
     }
 }
 
+/// The machine `m-there-<how>`: it moved to the worker `worker-<how>`, which
+/// has not said yet that it runs there. The cluster calls `worker-alive`
+/// alive and `worker-dead` dead, and says nothing of `worker-mute`.
+fn there(machine: &str) -> Option<Placed> {
+    let how = machine.strip_prefix("m-there-")?;
+    Some(Placed {
+        id: machine.to_owned(),
+        on: Some(format!("worker-{how}")),
+        arriving: Some(virtax_cluster_proto::Arriving {
+            from: "worker-1".to_owned(),
+        }),
+        ..placed()
+    })
+}
+
 fn placed() -> Placed {
     Placed {
         needs: None,
@@ -273,6 +288,25 @@ fn waited_for(machine: &str) -> Option<Placed> {
 
 #[async_trait]
 impl c::cluster_server::Cluster for Fake {
+    async fn node(
+        &self,
+        request: Request<c::NodeRequest>,
+    ) -> Result<Response<c::NodeAnswer>, Status> {
+        let node = request.into_inner().node;
+        let health = match node.as_str() {
+            "worker-alive" => virtax_cluster_proto::Health::Alive,
+            "worker-dead" => virtax_cluster_proto::Health::Dead,
+            _ => return Err(Status::internal("this node says nothing of it")),
+        };
+        let member = virtax_cluster_proto::Member {
+            health: health.into(),
+            ..Default::default()
+        };
+        Ok(Response::new(c::NodeAnswer {
+            node: Some(c::node_answer::Node::Member(member)),
+        }))
+    }
+
     async fn events(
         &self,
         request: Request<c::EventsRequest>,
@@ -395,6 +429,8 @@ impl m::machine_server::Machine for Fake {
     async fn get(&self, request: Request<m::GetRequest>) -> Result<Response<Placed>, Status> {
         let machine = request.into_inner().machine;
         if let Some(placed) = waited_for(&machine) {
+            Ok(Response::new(placed))
+        } else if let Some(placed) = there(&machine) {
             Ok(Response::new(placed))
         } else if machine == "m-1" {
             Ok(Response::new(placed()))
@@ -534,6 +570,16 @@ impl m::machine_server::Machine for Fake {
         let machine = request.into_inner().machine;
         note(&ORDER, format!("move {machine}"));
         Ok(Response::new(waited_for(&machine).unwrap_or_else(placed)))
+    }
+
+    async fn back(&self, request: Request<m::BackRequest>) -> Result<Response<Placed>, Status> {
+        let request = request.into_inner();
+        let silent = request.silent.unwrap_or(false);
+        note(&ORDER, format!("back {} silent={silent}", request.machine));
+        Ok(Response::new(Placed {
+            id: request.machine,
+            ..placed()
+        }))
     }
 
     async fn stop(&self, request: Request<m::StopRequest>) -> Result<Response<Wanted>, Status> {
@@ -2086,4 +2132,42 @@ async fn a_wait_for_a_phase_nothing_brings_ends_only_when_interrupted() {
     let output = child.wait_with_output().await.expect("vx to end");
     assert_eq!(output.status.code(), Some(130), "{}", text(&output.stderr));
     assert!(output.stdout.is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_machine_is_not_given_away_with_silent_while_its_worker_counts_as_alive() {
+    let api = serve(165).await;
+    let back = ["machine", "back", "--silent", "m-there-alive"];
+    let output = vx(api, &back, b"").await;
+    let said = text(&output.stderr);
+    assert_eq!(output.status.code(), Some(4), "{said}");
+    for words in ["worker-alive", "vx node get worker-alive", "--now"] {
+        assert!(said.contains(words), "{words} is not in: {said}");
+    }
+    assert!(!has(&ORDER, "back m-there-alive silent=true"));
+
+    let now = [back.as_slice(), &["--now"]].concat();
+    let output = vx(api, &now, b"").await;
+    assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+    assert!(has(&ORDER, "back m-there-alive silent=true"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_worker_that_is_dead_or_not_known_keeps_no_machine_from_being_brought_back() {
+    let api = serve(166).await;
+    for machine in ["m-there-dead", "m-there-mute", "m-1"] {
+        let output = vx(api, &["machine", "back", "--silent", machine], b"").await;
+        assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+        assert!(has(&ORDER, &format!("back {machine} silent=true")));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn without_silent_the_worker_itself_is_asked_as_before() {
+    let api = serve(167).await;
+    let output = vx(api, &["machine", "back", "m-there-alive"], b"").await;
+    assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+    assert!(has(&ORDER, "back m-there-alive silent=false"));
+    let output = vx(api, &["machine", "back", "--now", "m-there-alive"], b"").await;
+    assert_eq!(output.status.code(), Some(2), "{}", text(&output.stderr));
 }

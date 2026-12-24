@@ -5,8 +5,8 @@
 #   three.sh plain <new folder> [options]    virtax as its makers publish it. Every machine is lost: the control
 #   three.sh ours <new folder> <our release> [options]   our build with a second Linux on each server. All goes on
 #   three.sh ways <new folder> <way> [our release]   server 3 dies by a reset, a hang or without power (died.py)
-#   three.sh elsewhere <new folder> <our release> [--cut]   a machine is given to another server while its own one is down,
-#                                            and comes back there too: there must not be two of it (elsewhere.py)
+#   three.sh elsewhere <new folder> [our release] [--cut] [--alive] [--late]   a machine is given to another server while its own one
+#                                            is down, and comes back there too: there must not be two of it (elsewhere.py)
 #   three.sh behind <new folder> [options]   one worker crashes again and again: when does it follow the cluster again?
 #
 # The options are those of: cluster.py run (--only N: that server alone crashes, --normal N: server N comes back without a
@@ -123,9 +123,13 @@ case ${1:-} in
         set -- --takeover "${@:2}" ;;
       elsewhere)
         program=(elsewhere.py run)
-        [ -s "${1:-}/manifest.json" ] || usage
-        OURS=$(cd "$1" && pwd)
-        set -- --from 61 --to 62 --either "${@:2}" ;;
+        if [ $# -gt 0 ] && [ "${1#--}" = "$1" ]; then
+          [ -s "$1/manifest.json" ] || usage
+          OURS=$(cd "$1" && pwd)
+          set -- --from 61 --to 62 --either "${@:2}"
+        else
+          set -- --from 61 --to 62 --either --plain "$@"
+        fi ;;
       ways)
         [ $# -ge 1 ] || usage
         program=(died.py "$1")

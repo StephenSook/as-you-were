@@ -201,6 +201,14 @@ def name_of(folder):
     return "-".join(parts[parts.index("results") + 1:]) if "results" in parts else folder.name
 
 
+def with_numbers(lines, facts):
+    """The text of a summary: its lines, and then the numbers that a text may name. What the files of a run say stands in
+    these lines, and a name or an error in there can have a line of its own. It must not read as one of the numbers."""
+    if any(line.lstrip().startswith("FACT") for text in lines for line in text.splitlines()):
+        raise ValueError("the files of a run hold a line that would read as a number of ours")
+    return "\n".join([*lines, *facts]) + "\n"
+
+
 def summary(folder):
     order = ordered.match(folder)
     with runs(folder) as roots:
@@ -228,7 +236,7 @@ def summary(folder):
                 lines.append(f"Something is wrong with this run itself ({', '.join(one['of_run'] + one['gaps'])}). So none "
                              "of its machines counts as one that went on, and all of them stay in every count below")
         lines.append("")
-    return "\n".join(lines + numbers(name_of(folder), list(found.values()), commit)) + "\n"
+    return with_numbers(lines, numbers(name_of(folder), list(found.values()), commit))
 
 
 def main(argv, pack=pack, summary=summary, usage=__doc__):
