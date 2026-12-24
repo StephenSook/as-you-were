@@ -18,9 +18,10 @@ use tokio_util::sync::CancellationToken;
 use virtax_vmm::proto::kept;
 use virtax_vmm::proto::kept::keeping_client::KeepingClient;
 
+use super::known::Known;
 use super::{
     ASKING, Cluster, Hand, Held, Holding, Leaving, Orders, Processes, Shared, Steer, Worker, again,
-    durable, holding, lock, phase, refused, unless_stopped, vmm,
+    durable, guard, holding, lock, phase, refused, unless_stopped, vmm,
 };
 use crate::names::MachineId;
 use crate::second_linux::SecondLinux;
@@ -201,7 +202,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         let Some(running) = &self.running else {
             return Ok(None);
         };
-        if self.shared.raised.is_none() || !crate::vmm::listened(&running.socket) {
+        if self.shared.raised.is_none() || !self.shared.is_there(&running.socket) {
             return Ok(None);
         }
         match asked(&running.socket).await {
@@ -238,7 +239,13 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         }
         match self.ended().await {
             Ok(None) => Ok(()),
-            Ok(Some(why)) => bail!("{}", self.shared.stands_for_good(id, ended_it(&why))),
+            Ok(Some(why)) => {
+                let known = self.known(id).await?;
+                bail!(
+                    "{}",
+                    self.shared.stands_for_good(id, ended_it(&why), &known)
+                )
+            }
             Err(status) => bail!(
                 "the machine ended, and its vmm does not say why: it is looked at again later ({})",
                 status.message()
@@ -283,14 +290,17 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             };
             unless_stopped(&self.stopping, looked).await?;
         }
-        let resumed = self.order(id, Steer::Resume { until }).await;
+        let known = self.known(id).await?;
+        let resumed = self.order(id, Steer::Resume { until, known }).await;
         if let Err(error) = &resumed
             && until.is_some()
             && self.is_at_its_start(id)
             && !self.stopping.is_cancelled()
             && !self.is_held_by_its_vmm().await
         {
-            let why = self.shared.ended_at_its_start(id, &format!("{error:#}"));
+            let known = self.known(id).await?;
+            let why = format!("{error:#}");
+            let why = self.shared.ended_at_its_start(id, &why, &known);
             self.give_up_machine(id, Leaving::Stays).await?;
             return Err(why);
         }
@@ -349,12 +359,13 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             let until = until.unwrap_or_else(|| Instant::now() + keeps.within);
             let looked = async { Ok(protected(keeps, &running.socket, true, until).await) };
             if let Err(why) = unless_stopped(&self.stopping, looked).await? {
-                let why = self.shared.ended_at_its_start(id, &why);
+                let known = self.known(id).await?;
+                let why = self.shared.ended_at_its_start(id, &why, &known);
                 self.give_up_machine(id, Leaving::Stays).await?;
                 return Err(why);
             }
         }
-        self.shared.strict_start_ends(id);
+        self.shared.strict_start_ends(id, &self.known(id).await?);
         Ok(())
     }
 
@@ -391,7 +402,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         }
     }
 
-    /// Lets the machine `id`, started held in the vmm at `socket`, run as it
+    /// Lets the machine `id`, started held in the vmm that was `taken`, run as it
     /// is wanted once it is protected. One that carries on from what it was,
     /// `carried_on`, is not looked at once it runs: ended then, it would lose
     /// that. One that is ended after it began to run is not tried again by
@@ -402,9 +413,10 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         id: &MachineId,
         wanted: &Machine,
         carried_on: bool,
-        socket: &Path,
+        taken: &guard::Vmm<P>,
         orders: &mut Orders,
     ) -> anyhow::Result<Option<vmm::Busy>> {
+        let (socket, known) = (taken.socket(), Known::at_its_start(id, taken));
         let until = Instant::now() + keeps.within;
         let looked = protected(keeps, socket, false, until).await;
         looked.map_err(|why| not_started(&why))?;
@@ -438,8 +450,8 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             },
             Err(_) => Err(SAYS_NOT_THAT_IT_RUNS.into()),
         };
-        let busy = ran.map_err(|why| self.shared.ended_at_its_start(id, &why))?;
-        self.shared.strict_start_ends(id);
+        let busy = ran.map_err(|why| self.shared.ended_at_its_start(id, &why, &known))?;
+        self.shared.strict_start_ends(id, &known);
         Ok(Some(busy))
     }
 }
@@ -456,7 +468,7 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
     /// Writes down that `id` is at a start that ends only once it is seen
     /// protected while it runs: a worker after this one goes on with that. An
     /// error when it is not on disk: that worker would not know.
-    pub(super) fn strict_start_begins(&self, id: &MachineId) -> anyhow::Result<()> {
+    pub(super) fn strict_start_begins(&self, id: &MachineId, known: &Known) -> anyhow::Result<()> {
         self.is_at_start(id, true);
         self.keep_held(durable::Keeping::Synced);
         let begins = |bytes: &[u8]| again::held_as(bytes, id, |held| held.strict_start);
@@ -464,7 +476,7 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
             None => Ok(()),
             Some(why) => {
                 // It may be there all the same, and only not be known to be.
-                self.strict_start_ends(id);
+                self.strict_start_ends(id, known);
                 Err(not_started(&format!(
                     "should this worker end now, the next would not know of this start: {why}"
                 )))
@@ -474,7 +486,8 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
 
     /// The start of `id`, if it was a strict one, is over: from now on it runs
     /// as any other, or it never ran.
-    pub(super) fn strict_start_ends(&self, id: &MachineId) {
+    pub(super) fn strict_start_ends(&self, id: &MachineId, known: &Known) {
+        debug_assert!(known.is_of(id), "it is known of {id}");
         if self.is_at_start(id, false) {
             self.write_starts();
         }
@@ -512,9 +525,9 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
 
     /// The error of a strict start that is ended for `why` after the machine
     /// began to run: what it did meanwhile is not to be done again by itself.
-    fn ended_at_its_start(&self, id: &MachineId, why: &str) -> anyhow::Error {
+    fn ended_at_its_start(&self, id: &MachineId, why: &str, known: &Known) -> anyhow::Error {
         let why = format!("{}. It had begun to run and was ended", not_started(why));
-        anyhow::anyhow!("{}", self.stands_for_good(id, why))
+        anyhow::anyhow!("{}", self.stands_for_good(id, why, known))
     }
 }
 

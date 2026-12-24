@@ -2138,7 +2138,8 @@ impl Processes for FakeProcesses {
         Ok(())
     }
 
-    async fn end(&self, socket: &Path, within: Duration) -> anyhow::Result<()> {
+    async fn end(&self, vmm: &MayEnd, within: Duration) -> anyhow::Result<()> {
+        let socket = vmm.socket();
         self.ended_within.lock().unwrap().push(within);
         let ends = *self.ends.lock().unwrap();
         assert!(ends != Ends::Panics, "ending a vmm panics");

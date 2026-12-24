@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 
+use super::known::{Known, MayEnd, View, silent};
 use super::{Cluster, Held, HeldMachine, Processes, Shared, Worker, durable, lock, runs};
 use crate::memory::Memory;
 use crate::names::{MachineId, MemoryLayerName, NodeName, RegionName};
@@ -143,6 +144,15 @@ impl Records {
         Ok(Some(
             records.with_ended(std::env::var_os(ENDED).map(PathBuf::from)),
         ))
+    }
+
+    /// Whether whoever brings the machine of `entry` back in this Linux has
+    /// yet to say how that ended: its vmm may come.
+    fn may_come(&self, entry: &Entry) -> bool {
+        matches!(entry, Entry::Read(record)
+            if record.why.is_none()
+                && record.boot == self.boot
+                && self.last_said(&record.from).is_none())
     }
 
     fn file(&self, id: &MachineId) -> PathBuf {
@@ -310,6 +320,9 @@ impl Raised {
 pub(super) const WAITS_FOR_VIEW: &str =
     "it waits for this server's view of the cluster to catch up";
 
+/// What is told of a machine that is being brought back in this Linux.
+const COMES: &str = "it ran when this server's Linux ended, and is being brought back: how that ends has not been said yet. Nothing is done for it until then, no stop either. If it is never said, restart this server: after that a stop gives up what the machine had in its memory";
+
 /// What is told besides of a machine that a person stopped and that only a
 /// reset frees, when a vmm here has it as well.
 const LEFT_UNTIL_THEN: &str = "A vmm here has it too, and is left as it is until then";
@@ -391,11 +404,12 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     /// a stop, and they are told why. No file is taken away and no stop is a
     /// person's while this worker's view does not follow the cluster: the view
     /// may be from before the machine came here or was started.
-    pub(super) async fn take_back(&mut self) -> Vec<MachineId> {
+    ///
+    /// Answers the state that all of it was judged by.
+    pub(super) async fn take_back(&mut self) -> View {
         let Some(records) = self.shared.raised.clone() else {
-            return Vec::new();
+            return self.shared.view();
         };
-        self.look_back(&records);
         let all = records.all();
         if let Ok(all) = &all {
             self.forget_had(all);
@@ -406,11 +420,10 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         if !look_at.is_empty() {
             self.take_all_in(look_at).await;
         }
-        // Asked before the state is read: that is then no older than this says.
-        let follows = self.shared.parts.cluster.follows_now();
-        let state = self.shared.parts.cluster.state();
+        let view = self.shared.view();
+        self.look_back(&records, &view).await;
+        let (state, follows) = (&view.state, view.followed.is_some());
         let node = self.shared.node();
-        let mut back = Vec::new();
         let (mut alone, mut untold) = (BTreeMap::new(), BTreeSet::new());
         let mut elsewhere = BTreeMap::new();
         let here = |id: &MachineId| {
@@ -453,7 +466,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     Entry::Unreadable(_) => true,
                 };
             let free = entry.until() == Until::Stop || was_reset;
-            if self.runs_still(id) {
+            let runs = self.runs_still(id);
+            let known = self.known(&view, id).await;
+            if runs {
                 if stopping {
                     if !follows {
                         alone.insert(id.clone(), format!("it runs, and {WAITS_FOR_VIEW}"));
@@ -483,35 +498,30 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     continue;
                 }
                 let judged = self.socket_of(id).map(|socket| (entry.clone(), socket));
-                let known = judged.is_some() && self.raised.taken_back.get(id) == judged.as_ref();
-                let one = match known {
+                let judged_so =
+                    judged.is_some() && self.raised.taken_back.get(id) == judged.as_ref();
+                let one = match judged_so {
                     true => Ok(()),
                     false => self.is_the_one(&records, entry, id),
                 };
-                match one {
+                match (&one, &known) {
                     // Ended for what it lacks it would lose what it came back
                     // with.
-                    Ok(()) => self.shared.strict_start_ends(id),
-                    Err(_) => self.ask_whether_over(id).await,
+                    (Ok(()), Ok(known)) => self.shared.strict_start_ends(id, known),
+                    (Err(_), Ok(known)) => self.ask_whether_over(id, known).await,
+                    (_, Err(_)) => {}
                 }
                 match one {
                     // Where it belongs shows only in a view that follows.
                     Ok(()) if !follows => {
-                        if !known && let Some(judged) = judged {
+                        if let Some(judged) = judged {
                             self.raised.taken_back.insert(id.clone(), judged);
-                            back.push(id.clone());
                         }
                     }
-                    Ok(()) => match self
-                        .not_ended(id)
-                        .and_then(|()| self.take_away(&records, id, entry))
-                    {
+                    Ok(()) => match self.give_up_the_file(&records, id, entry, known) {
                         Ok(()) => {
                             tracing::info!(%id, "a machine that ran when this host's Linux ended runs here: it is this worker's again, and was not started");
                             self.raised.taken_back.remove(id);
-                            if !known {
-                                back.push(id.clone());
-                            }
                         }
                         Err(why) => {
                             // A file that was written since may refuse it.
@@ -539,18 +549,19 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 }
                 continue;
             }
-            if follows && here(id).is_none() {
-                self.end_silent(entry, id).await;
+            if let Some(vmm) = MayEnd::named(&view, &node, id, entry) {
+                self.end_silent(&records, entry, id, &vmm).await;
             }
             if let Some(why) = self.may_live(entry, id) {
                 alone.insert(id.clone(), why);
                 untold.insert(id.clone());
                 continue;
             }
-            // Whoever brings it back in this Linux has not said how that
-            // ended: its vmm may come yet.
-            let may_come = matches!(entry, Entry::Read(record)
-                if record.why.is_none() && record.boot == records.boot);
+            if records.may_come(entry) {
+                alone.insert(id.clone(), String::from(COMES));
+                untold.insert(id.clone());
+                continue;
+            }
             let not_back = self.why_not_back(&records, id, entry);
             if !follows {
                 let why = match stopping {
@@ -558,7 +569,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     false => refusal(&not_back, free),
                 };
                 alone.insert(id.clone(), why);
-                if !free || may_come {
+                if !free {
                     untold.insert(id.clone());
                 }
                 continue;
@@ -569,17 +580,14 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             let over = here(id).is_none_or(|machine| machine.phase == Phase::Stopped);
             if !free || !(stopping || (over && self.raised.given_up.contains(id))) {
                 alone.insert(id.clone(), refusal(&not_back, free));
-                if !free || may_come {
+                if !free {
                     untold.insert(id.clone());
                 }
                 continue;
             }
             if over {
                 tracing::warn!(%id, why = not_back, "a machine that did not come back was stopped: what it had in its memory is given up, and it may be started from its disks");
-                match self
-                    .not_ended(id)
-                    .and_then(|()| self.take_away(&records, id, entry))
-                {
+                match self.give_up_the_file(&records, id, entry, known) {
                     Ok(()) => {
                         self.raised.given_up.remove(id);
                     }
@@ -592,7 +600,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 untold.insert(id.clone());
             }
         }
-        let standing = self.ended_before(&state, follows, &all, &alone, &mut elsewhere);
+        let standing = self.ended_before(&view, &all, &alone, &mut elsewhere).await;
         alone.extend(standing);
         for id in self.raised.alone.keys() {
             if !alone.contains_key(id) {
@@ -653,12 +661,26 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 false => self.shared.sockets_insert(&id, &socket),
             }
         }
-        back
+        view
+    }
+
+    /// Takes the file of `id` away once enough is `known` of the machine, and
+    /// what else kept it from being started from its disks.
+    fn give_up_the_file(
+        &mut self,
+        records: &Records,
+        id: &MachineId,
+        judged: &Entry,
+        known: Result<Known, String>,
+    ) -> Result<(), String> {
+        let known = known?;
+        self.not_ended(id, &known)?;
+        self.take_away(records, id, judged, &known)
     }
 
     /// Asks the vmm of `id`, which this worker does not take back, whether it
     /// ended the machine for good: that is told also once the vmm is gone.
-    async fn ask_whether_over(&self, id: &MachineId) {
+    async fn ask_whether_over(&self, id: &MachineId, known: &Known) {
         let running = self.slots.get(id).and_then(|slot| slot.running.as_ref());
         if let Some(running) = running.filter(|running| running.phase == Phase::Stopped)
             && self.shared.over_for_good(id).is_none()
@@ -666,7 +688,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             && !protection.ended.is_empty()
         {
             let why = super::protection::ended_it(&protection.ended);
-            self.shared.stands_for_good(id, why);
+            self.shared.stands_for_good(id, why, known);
         }
     }
 
@@ -733,8 +755,15 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
 
     /// Takes the file of `id` away if it is still as it was `judged`. It is
     /// read under a name that is written to no more, so that what goes is what
-    /// was read.
-    fn take_away(&self, records: &Records, id: &MachineId, judged: &Entry) -> Result<(), String> {
+    /// was read. One that was written meanwhile speaks for the machine.
+    fn take_away(
+        &self,
+        records: &Records,
+        id: &MachineId,
+        judged: &Entry,
+        known: &Known,
+    ) -> Result<(), String> {
+        debug_assert!(known.is_of(id), "it is known of {id}");
         let (file, aside) = (records.file(id), records.aside(id));
         let steps = &*self.shared.steps;
         let stays = |error: &dyn std::fmt::Display| {
@@ -748,8 +777,12 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             moved => moved.map_err(|error| stays(&error))?,
         }
         if records.read(id, &aside).is_ok_and(|entry| entry == *judged) {
-            return durable::remove(steps, &aside, durable::Keeping::Synced)
-                .map_err(|error| stays(&error));
+            durable::remove(steps, &aside, durable::Keeping::Synced)
+                .map_err(|error| stays(&error))?;
+            return match std::fs::symlink_metadata(&file) {
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                _ => Err(written_anew(&file)),
+            };
         }
         records.put_back(id).map_err(|error| stays(&error))?;
         Err(written_anew(&file))
@@ -764,9 +797,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         let Some(running) = &slot.running else {
             return false;
         };
-        if crate::vmm::listened(&running.socket)
-            || self.shared.without_file(&running.socket).is_some()
-        {
+        if self.shared.is_there(&running.socket) {
             return true;
         }
         slot.running = None;
@@ -831,21 +862,22 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     /// machine it has: the cluster does not have the machine here any more, and
     /// what may be a second copy of it is not left running until it answers.
     /// Whether it is gone shows as for any vmm whose socket's file is gone.
-    async fn end_silent(&mut self, entry: &Entry, id: &MachineId) {
-        let Entry::Read(Record {
-            socket: Some(socket),
-            ..
-        }) = entry
-        else {
-            return;
-        };
-        if !self.unanswered.contains(socket) {
+    async fn end_silent(
+        &mut self,
+        records: &Records,
+        judged: &Entry,
+        id: &MachineId,
+        vmm: &MayEnd,
+    ) {
+        let socket = vmm.socket();
+        let names_it = records.entry(id).is_ok_and(|entry| entry == *judged);
+        if !self.unanswered.contains(socket) || !names_it {
             return;
         }
         let ended = match self.shared.gate.may_end() {
             Ok(()) => {
                 let processes = &self.shared.parts.processes;
-                processes.end(socket, crate::vmm::ENDING).await
+                processes.end(vmm, crate::vmm::ENDING).await
             }
             Err(why) => Err(why),
         };
@@ -853,6 +885,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             Ok(()) => {
                 tracing::error!(%id, vmm = %socket.display(), "the machine that came back in this vmm is not this worker's any more, and the vmm does not say which machine it has: it is ended. What the machine answered in between cannot be called back");
                 self.unanswered.remove(socket);
+                lock(&self.shared.vmms).silent.remove(socket);
             }
             Err(error) => {
                 tracing::error!(%id, vmm = %socket.display(), "a vmm that does not say which machine it has, and that may run one that is not this worker's any more, is not ended: {error:#}");
@@ -880,16 +913,13 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 "it is being brought back: its vmm waits for what the machine was",
             ));
         }
-        let silent = |at: &&PathBuf| match (socket, entry) {
+        let may = |at: &&PathBuf| match (socket, entry) {
             (Some(socket), _) => socket == at.as_path(),
             (None, Entry::Read(record)) => record.why.is_none(),
             (None, Entry::Unreadable(_)) => true,
         };
-        if let Some(at) = self.unanswered.iter().find(silent) {
-            return Some(format!(
-                "it may run in the vmm at {}, which does not say which machine it has. That vmm is asked again, and nothing is done for the machine until it answers or has ended",
-                at.display()
-            ));
+        if let Some(at) = self.unanswered.iter().find(may) {
+            return Some(silent(at));
         }
         let known: BTreeSet<&Path> = self
             .slots

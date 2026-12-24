@@ -1,7 +1,8 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use super::{Holding, Shared, holding, lock};
+use super::known::Known;
+use super::{Shared, holding, lock};
 use crate::cluster::Cluster;
 use crate::names::MachineId;
 use crate::vmm::Processes;
@@ -11,7 +12,7 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
     /// none of its own for it, and says how many it ended. A vmm the worker
     /// knows, a spare one and one built ahead are not asked; one that holds
     /// another machine is left as it is.
-    pub(super) async fn end_forgotten(&self, id: &MachineId) -> usize {
+    pub(super) async fn end_forgotten(&self, id: &MachineId, machine: &Known) -> usize {
         if self.gate.closed() {
             return 0;
         }
@@ -46,14 +47,12 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         let mut ended = 0;
         for socket in sockets {
             let mut orders = crate::vmm::orders(&socket);
-            let Ok(Holding::Machine(held, ..)) = holding(&mut orders).await else {
+            let holds = holding(&mut orders).await.ok();
+            let Some(vmm) = holds.and_then(|holds| machine.also(&socket, &holds)) else {
                 continue;
             };
-            if held != *id {
-                continue;
-            }
             tracing::warn!(%id, vmm = %socket.display(), "a vmm this worker had forgotten holds the machine and its memory; it is ended");
-            match self.parts.processes.end(&socket, crate::vmm::ENDING).await {
+            match self.parts.processes.end(&vmm, crate::vmm::ENDING).await {
                 Ok(()) => ended += 1,
                 Err(error) => {
                     tracing::error!(%id, vmm = %socket.display(), "a vmm this worker had forgotten is not ended: {error:#}");

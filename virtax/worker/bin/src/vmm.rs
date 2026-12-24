@@ -1,4 +1,5 @@
 use std::future::Future;
+use std::os::fd::{AsFd, AsRawFd, OwnedFd};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -8,10 +9,16 @@ use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, bail};
+use nix::errno::Errno;
+use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
+use nix::sys::signal::Signal;
+use nix::sys::socket::{self, AddressFamily, SockFlag, SockType, UnixAddr, sockopt};
 use tonic::transport::Channel;
 use virtax_program::telemetry::grpc::{GrpcClientService, measured_channel, orders_trace_mode};
 use virtax_program::telemetry::{BatchKind, VmmBatch, VmmForwarder};
 use virtax_vmm::vmm_client::VmmClient;
+
+use crate::work::known::MayEnd;
 
 const STARTING: Duration = Duration::from_secs(20);
 /// How long a vmm is given to exit once it is told to, before it is killed.
@@ -20,6 +27,9 @@ const _: () = assert!(
     virtax_vmm::STOPS_WITHIN.as_secs() < ENDING.as_secs(),
     "a vmm must end by itself before the worker kills it"
 );
+/// How long a vmm that is killed has to be gone. The memory of a large machine
+/// takes a while to be freed.
+const KILLED: Duration = Duration::from_secs(10);
 /// How long a vmm whose machine is stopped is given to exit: it has nothing
 /// left to do, and exits at once.
 pub const STOPPED: Duration = Duration::from_secs(1);
@@ -103,11 +113,11 @@ pub fn spawn_telemetry_pump(
 pub trait Processes: Send + Sync + 'static {
     fn spawn(&self, socket: &Path) -> anyhow::Result<()>;
 
-    /// Ends the vmm listening on `socket`, which is killed when it has not
-    /// exited `within` that time.
+    /// Ends `vmm`, which is killed when it has not exited `within` that time.
+    /// An error leaves its socket as it is: it may be there still.
     fn end(
         &self,
-        socket: &Path,
+        vmm: &MayEnd,
         within: Duration,
     ) -> impl Future<Output = anyhow::Result<()>> + Send;
 
@@ -177,8 +187,8 @@ impl Processes for Program {
         Ok(())
     }
 
-    async fn end(&self, socket: &Path, within: Duration) -> anyhow::Result<()> {
-        end(socket, within).await
+    async fn end(&self, vmm: &MayEnd, within: Duration) -> anyhow::Result<()> {
+        end(vmm, within).await
     }
 
     fn make_tap(&self, tap: &str) -> anyhow::Result<()> {
@@ -194,12 +204,82 @@ impl Processes for Program {
 /// not there or its connection is refused, as when the process it belonged
 /// to is gone. A vmm that is slow, busy or answers with an error listens.
 pub fn listened(socket: &Path) -> bool {
-    match std::os::unix::net::UnixStream::connect(socket) {
-        Ok(_) => true,
-        Err(error) => !matches!(
-            error.kind(),
-            std::io::ErrorKind::NotFound | std::io::ErrorKind::ConnectionRefused
-        ),
+    !matches!(reach(socket), Err(Errno::ENOENT | Errno::ECONNREFUSED))
+}
+
+/// A connection to `socket`, never waited for: a program that takes none for
+/// now, since enough wait for it already, answers EAGAIN.
+fn reach(socket: &Path) -> nix::Result<OwnedFd> {
+    let flags = SockFlag::SOCK_NONBLOCK | SockFlag::SOCK_CLOEXEC;
+    let stream = socket::socket(AddressFamily::Unix, SockType::Stream, flags, None)?;
+    socket::connect(stream.as_raw_fd(), &UnixAddr::new(socket)?)?;
+    Ok(stream)
+}
+
+/// A process, by a descriptor and not by its number, which another one has
+/// after it.
+#[derive(Debug)]
+pub struct Process {
+    descriptor: OwnedFd,
+    number: i32,
+}
+
+impl Process {
+    /// The one that listens on `socket`; none when nothing does. An error does
+    /// not say whether there is one.
+    pub fn on(socket: &Path) -> anyhow::Result<Option<Self>> {
+        let not_told = || format!("which process listens on {} is not known", socket.display());
+        let stream = match reach(socket) {
+            Err(Errno::ENOENT | Errno::ECONNREFUSED) => return Ok(None),
+            reached => reached.with_context(not_told)?,
+        };
+        let descriptor = socket::getsockopt(&stream, sockopt::PeerPidfd).with_context(not_told)?;
+        let number =
+            socket::getsockopt(&stream, sockopt::PeerCredentials).with_context(not_told)?;
+        Ok(Some(Self {
+            descriptor,
+            number: number.pid(),
+        }))
+    }
+
+    pub fn number(&self) -> i32 {
+        self.number
+    }
+
+    pub fn is_gone(&self) -> bool {
+        // The descriptor of a process reads as ready once it has ended.
+        let mut look = [PollFd::new(self.descriptor.as_fd(), PollFlags::POLLIN)];
+        poll(&mut look, PollTimeout::ZERO).is_ok_and(|ready| ready > 0)
+    }
+
+    async fn is_gone_within(&self, within: Duration) -> bool {
+        let started = Instant::now();
+        while !self.is_gone() {
+            if started.elapsed() >= within {
+                return false;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        true
+    }
+
+    fn signal(&self, signal: Signal) -> anyhow::Result<()> {
+        // SAFETY: the descriptor is open as long as `self`, and no more is told of the signal.
+        let sent = unsafe {
+            libc::syscall(
+                libc::SYS_pidfd_send_signal,
+                self.descriptor.as_raw_fd(),
+                signal as libc::c_int,
+                std::ptr::null::<libc::siginfo_t>(),
+                0,
+            )
+        };
+        match Errno::result(sent) {
+            Ok(_) | Err(Errno::ESRCH) => Ok(()),
+            Err(error) => {
+                Err(error).with_context(|| format!("process {} is not sent {signal}", self.number))
+            }
+        }
     }
 }
 
@@ -214,33 +294,30 @@ pub async fn connect(socket: &Path) -> anyhow::Result<Orders> {
     Ok(orders(socket))
 }
 
-fn peer(socket: &Path) -> anyhow::Result<nix::unistd::Pid> {
-    let stream = std::os::unix::net::UnixStream::connect(socket)
-        .with_context(|| format!("nothing listens on {}", socket.display()))?;
-    let credentials =
-        nix::sys::socket::getsockopt(&stream, nix::sys::socket::sockopt::PeerCredentials)?;
-    Ok(nix::unistd::Pid::from_raw(credentials.pid()))
-}
-
-async fn end(socket: &Path, within: Duration) -> anyhow::Result<()> {
-    let pid = match peer(socket) {
-        Ok(pid) => pid,
-        Err(error) => {
-            tracing::warn!("{error:#}");
-            let _ = std::fs::remove_file(socket);
-            return Ok(());
-        }
+async fn end(vmm: &MayEnd, within: Duration) -> anyhow::Result<()> {
+    let socket = vmm.socket();
+    let process = match vmm.process() {
+        Some(process) => Some(Arc::clone(process)),
+        None => Process::on(socket)?.map(Arc::new),
     };
-    nix::sys::signal::kill(pid, nix::sys::signal::Signal::SIGTERM)?;
-    let started = Instant::now();
-    while nix::sys::signal::kill(pid, None).is_ok() && started.elapsed() < within {
-        tokio::time::sleep(Duration::from_millis(20)).await;
+    match process {
+        None => tracing::warn!("nothing listens on {}", socket.display()),
+        Some(process) => {
+            let pid = process.number();
+            process.signal(Signal::SIGTERM)?;
+            if !process.is_gone_within(within).await {
+                process.signal(Signal::SIGKILL)?;
+                if !process.is_gone_within(KILLED).await {
+                    bail!("process {pid} was killed and has not ended yet");
+                }
+            }
+            tracing::info!(%pid, socket = %socket.display(), "a vmm is ended");
+        }
     }
-    if nix::sys::signal::kill(pid, None).is_ok() {
-        nix::sys::signal::kill(pid, nix::sys::signal::Signal::SIGKILL)?;
+    // Another one may listen there since.
+    if !listened(socket) {
+        let _ = std::fs::remove_file(socket);
     }
-    let _ = std::fs::remove_file(socket);
-    tracing::info!(%pid, socket = %socket.display(), "a vmm is ended");
     Ok(())
 }
 
