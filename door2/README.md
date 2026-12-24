@@ -37,5 +37,8 @@ Bind `Pool::session` to the grant on an authenticated connection. Each
 request repeats machine, writer, boot and owner. Disk rows also name
 volume, segment and generation. Only a flush confirms stable disk bytes.
 `SendFrame::send(owner, queue, place, frame)` uses the client's agreed
-save. The pool syncs each machine, save, queue and place before sending.
-Death in that gap can drop the frame. A retry cannot send it twice.
+save. The pool syncs each machine, queue and place before sending. Death
+in that gap can drop the frame. Neither a retry nor a later owner that
+still holds the frame in a newer save can send it twice. A machine that
+starts from its disks again counts its places anew, so it needs a new
+machine number in the pool.

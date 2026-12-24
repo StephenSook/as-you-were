@@ -237,7 +237,6 @@ fn frozen_owner_and_reused_segment() {
         output[0].0,
         Name {
             machine: 1,
-            save: 5,
             queue: 0,
             place: 9
         }
@@ -707,5 +706,41 @@ fn the_disk_is_on_the_drive_before_a_number_and_a_start_are_recorded() {
     )
     .unwrap();
     assert_eq!(drive.1, [0, 0], "pages that a power cut would lose");
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn save_six_does_not_repeat_a_place_from_save_five() {
+    let (dir, p) = open("place");
+    let mut rig = Rig::new(A);
+    let old = rig.take(&p, 0).unwrap();
+    let delivered = std::cell::RefCell::new(Vec::new());
+    let mut sink = |n: Name, _: &[u8]| {
+        delivered.borrow_mut().push((n.queue, n.place));
+        Ok(())
+    };
+    {
+        let s = p.session(&old.grant).unwrap();
+        Client::new(s.owner(), 5, s.channel(&mut sink))
+            .send(2, 0, 9, b"same")
+            .unwrap();
+    }
+    drop(p);
+    let p = Pool::open(&dir).unwrap();
+    let mut host = Hooks {
+        seg: A,
+        hushed: &mut 0,
+        die: false,
+    };
+    let mut door = Door::new(&p, &mut host);
+    let six = Source::Exact(image(A).head(1, 2, 6, 0));
+    let mut c = rig.c.each_mut().map(|m| Some(m as &mut dyn Card));
+    let new = claim(&rig.book, request(1, six), &mut c, &mut door).unwrap();
+    assert_eq!(new.from.save, 6);
+    let s = p.session(&new.grant).unwrap();
+    let mut client = Client::new(s.owner(), 6, s.channel(&mut sink));
+    client.send(3, 0, 9, b"same").unwrap();
+    client.send(3, 1, 9, b"other queue").unwrap();
+    assert_eq!(*delivered.borrow(), [(0, 9), (1, 9)]);
     fs::remove_dir_all(dir).unwrap();
 }

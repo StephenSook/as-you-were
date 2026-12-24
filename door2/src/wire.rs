@@ -35,7 +35,8 @@ pub(crate) enum Operation {
     Rows(Vec<Row>),
     Zero(Segment, u64, u64),
     Flush(Segment),
-    Frame(Name, Vec<u8>),
+    /// From which save, and what.
+    Frame(u64, Name, Vec<u8>),
 }
 fn put(b: &mut Vec<u8>, numbers: &[u64]) {
     for n in numbers {
@@ -227,9 +228,9 @@ impl Session<'_> {
             ZERO => Operation::Zero(input.segment()?, input.number()?, input.number()?),
             FLUSH => Operation::Flush(input.segment()?),
             SEND => Operation::Frame(
+                input.number()?,
                 Name {
                     machine: o.machine,
-                    save: input.number()?,
                     queue: input.number()?.try_into().map_err(|_| Error::Invalid)?,
                     place: input.number()?,
                 },

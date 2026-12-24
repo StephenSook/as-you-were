@@ -29,10 +29,11 @@ pub struct Row {
     pub offset: u64,
     pub bytes: Vec<u8>,
 }
+/// What makes a frame the same frame, whoever sends it and from whichever save. A machine counts its places from its
+/// start on, so one that starts from its disks again needs a new number here.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Name {
     pub machine: u64,
-    pub save: u64,
     pub queue: u16,
     pub place: u64,
 }
@@ -253,9 +254,8 @@ impl Inner {
             PASS => {
                 self.seen.insert(Name {
                     machine: a,
-                    save: b,
-                    queue: c.try_into().map_err(|_| Error::Storage)?,
-                    place: d,
+                    queue: b.try_into().map_err(|_| Error::Storage)?,
+                    place: c,
                 });
             }
             _ => self.save_record([kind, a, b, c, d, e])?,
@@ -339,15 +339,15 @@ impl Session<'_> {
                 inner.disk.sync_all()?;
                 Ok(())
             }
-            Operation::Frame(name, b) => {
-                if name.save != save || inner.pending.contains_key(&m) {
+            Operation::Frame(from, name, b) => {
+                if from != save || inner.pending.contains_key(&m) {
                     return Err(Error::Stale);
                 }
                 if inner.seen.contains(&name) {
                     return Ok(());
                 }
                 // Reserve before passing. Death between these lines can lose a packet.
-                inner.append([PASS, m, save, u64::from(name.queue), name.place, 0])?;
+                inner.append([PASS, m, u64::from(name.queue), name.place, 0, 0])?;
                 sink(name, &b)
             }
         }
