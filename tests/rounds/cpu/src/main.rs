@@ -93,11 +93,22 @@ impl Plant {
         let mut record = room.get(..record::size(room)?).ok_or("the record is larger than its room")?.to_vec();
         if self == Self::Notes {
             let head = Record::any(&record)?.head;
+            let mut dropped = Vec::new();
             for number in 0..head.processors_count as usize {
                 let at = head.processors as usize + number * head.processor_size as usize;
+                let long = |field: usize| u64::from_le_bytes(record[at + field..][..8].try_into().expect("8 bytes"));
+                // A note of an entry before the last one is not read.
+                if long(offset_of!(record::Processor, taken_in)) == long(offset_of!(record::Processor, entries)) {
+                    let interrupt = long(offset_of!(record::Processor, taken)) as u32;
+                    dropped.push(format!("interrupt {interrupt} of processor {number}"));
+                }
                 record[at + offset_of!(record::Processor, taken_in)..][..8].fill(0);
             }
-            println!("round: planted by this test: {self:?}");
+            if dropped.is_empty() {
+                println!("round: KVM was taking no interrupt, so nothing is planted");
+            } else {
+                println!("round: planted by this test: {self:?}, without the note of {}", dropped.join(" and "));
+            }
         }
         Ok(record)
     }
