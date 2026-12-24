@@ -1,0 +1,815 @@
+# seconds of the second Linux; device; direction (OTHER: meant for another hardware address, Linux drops it); packet. 241220 seen, those until 2.750 are here
+   1.7284  server virtax-x05d0041       in         TCP machine:8080 > caller:39898 [P.] seq 0 ack -8 length 16
+   1.7284  server virtax-net-tun        out        TCP machine:8080 > caller:39898 [P.] seq 0 ack -8 length 16
+   1.7284  server vx-ing                out        ARP who has 10.255.255.250, says 10.255.255.249 at 5a:ff:8d:16:f3:c3
+   1.7284  ingress enp1s0f0np0          in, to all ARP who has 10.255.255.250, says 10.255.255.249 at 5a:ff:8d:16:f3:c3
+   1.7284  ingress enp1s0f0np0          out        ARP 10.255.255.250 is at 02:76:78:69:6e:67
+   1.7284  server vx-ing                in         ARP 10.255.255.250 is at 02:76:78:69:6e:67
+   1.7284  server vx-ing                out        TCP machine:8080 > caller:39898 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7284  ingress enp1s0f0np0          in         TCP machine:8080 > caller:39898 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7284  ingress eth1                 in, OTHER  TCP machine:8080 > caller:39898 [P.] seq 0 ack -8 length 16
+   1.7284  ingress enp1s0f0np0          out        TCP server:31264 > caller:39898 [P.] seq 0 ack -8 length 16
+   1.7284  server vx-ing                in         TCP server:31264 > caller:39898 [P.] seq 0 ack -8 length 16
+   1.7763  server virtax-x05d0041       in         TCP machine:8080 > caller:40056 [P.] seq 0 ack -8 length 16
+   1.7763  server virtax-net-tun        out        TCP machine:8080 > caller:40056 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:40056 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  ingress enp1s0f0np0          in         TCP machine:8080 > caller:40056 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  ingress eth1                 in, OTHER  TCP machine:8080 > caller:40056 [P.] seq 0 ack -8 length 16
+   1.7764  ingress enp1s0f0np0          out        TCP server:31264 > caller:40056 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                in         TCP server:31264 > caller:40056 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:40072 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:40072 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:40088 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:40072 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:40088 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:40098 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:40088 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:40098 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:40102 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:40098 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:40102 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:40006 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:40102 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:40006 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:40006 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:40010 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:40010 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:40018 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:40010 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:40018 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:40018 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:40034 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:40034 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:40034 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:40040 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:40040 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:40040 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:40054 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:40054 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:40054 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:39942 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:39942 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:39942 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:39956 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:39956 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:39970 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:39956 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:39970 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:39982 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:39982 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:39970 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:39982 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:39990 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:39990 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:39990 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:39994 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:39994 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:39894 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:39994 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:39894 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:39876 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:39894 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:39876 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:39912 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:39876 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:39912 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:39924 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:39912 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:39924 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:39924 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:39938 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:39938 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:39938 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:39870 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:39870 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:39870 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:40118 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:40118 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:39862 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:40118 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:39862 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:39872 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:39862 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:39872 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:39872 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:39890 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:39890 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:40108 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:39890 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:40108 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:40108 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  server virtax-net-tun        out        TCP machine:8080 > caller:40116 [P.] seq 0 ack -8 length 16
+   1.7764  server virtax-x05d0041       in         TCP machine:8080 > caller:40116 [P.] seq 0 ack -8 length 16
+   1.7764  server vx-ing                out        TCP machine:8080 > caller:40116 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  ingress enp1s0f0np0          in         TCP machine:8080 > caller:40072 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  ingress enp1s0f0np0          in         TCP machine:8080 > caller:40088 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  ingress enp1s0f0np0          in         TCP machine:8080 > caller:40098 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  ingress enp1s0f0np0          in         TCP machine:8080 > caller:40006 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  ingress enp1s0f0np0          in         TCP machine:8080 > caller:40102 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  ingress enp1s0f0np0          in         TCP machine:8080 > caller:40010 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  ingress enp1s0f0np0          in         TCP machine:8080 > caller:40018 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7764  ingress enp1s0f0np0          in         TCP machine:8080 > caller:40034 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7765  ingress enp1s0f0np0          in         TCP machine:8080 > caller:40040 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7765  ingress enp1s0f0np0          in         TCP machine:8080 > caller:39942 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7765  ingress enp1s0f0np0          in         TCP machine:8080 > caller:40054 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7765  ingress enp1s0f0np0          in         TCP machine:8080 > caller:39956 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7765  ingress enp1s0f0np0          in         TCP machine:8080 > caller:39970 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7765  ingress enp1s0f0np0          in         TCP machine:8080 > caller:39982 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7765  ingress enp1s0f0np0          in         TCP machine:8080 > caller:39990 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7765  ingress enp1s0f0np0          in         TCP machine:8080 > caller:39994 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7765  ingress enp1s0f0np0          in         TCP machine:8080 > caller:39876 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7765  ingress enp1s0f0np0          in         TCP machine:8080 > caller:39894 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7765  ingress enp1s0f0np0          in         TCP machine:8080 > caller:39912 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7765  ingress enp1s0f0np0          in         TCP machine:8080 > caller:39924 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7765  ingress enp1s0f0np0          in         TCP machine:8080 > caller:39870 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7765  ingress enp1s0f0np0          in         TCP machine:8080 > caller:39938 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7765  ingress enp1s0f0np0          in         TCP machine:8080 > caller:39862 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7765  ingress enp1s0f0np0          in         TCP machine:8080 > caller:40118 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7765  ingress enp1s0f0np0          in         TCP machine:8080 > caller:39872 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7765  ingress enp1s0f0np0          in         TCP machine:8080 > caller:39890 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7765  ingress enp1s0f0np0          in         TCP machine:8080 > caller:40108 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7765  ingress enp1s0f0np0          in         TCP machine:8080 > caller:40116 [P.] seq 0 ack -8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:40072 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:40072 [P.] seq 0 ack -8 length 16
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:40088 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:40088 [P.] seq 0 ack -8 length 16
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:40098 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:40098 [P.] seq 0 ack -8 length 16
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:40102 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:40006 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:40102 [P.] seq 0 ack -8 length 16
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:40006 [P.] seq 0 ack -8 length 16
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:40010 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:40010 [P.] seq 0 ack -8 length 16
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:40018 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:40018 [P.] seq 0 ack -8 length 16
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:40034 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:40034 [P.] seq 0 ack -8 length 16
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:40040 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:40040 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:40054 [P.] seq 0 ack -8 length 16
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:40054 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:39942 [P.] seq 0 ack -8 length 16
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:39942 [P.] seq 0 ack -8 length 16
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:39956 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:39956 [P.] seq 0 ack -8 length 16
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:39970 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:39970 [P.] seq 0 ack -8 length 16
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:39982 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:39982 [P.] seq 0 ack -8 length 16
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:39990 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:39990 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:39994 [P.] seq 0 ack -8 length 16
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:39994 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:39894 [P.] seq 0 ack -8 length 16
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:39876 [P.] seq 0 ack -8 length 16
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:39894 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:39876 [P.] seq 0 ack -8 length 16
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:39912 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:39912 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:39924 [P.] seq 0 ack -8 length 16
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:39924 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:39938 [P.] seq 0 ack -8 length 16
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:39870 [P.] seq 0 ack -8 length 16
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:39938 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:39870 [P.] seq 0 ack -8 length 16
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:40118 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:39862 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:40118 [P.] seq 0 ack -8 length 16
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:39862 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:39872 [P.] seq 0 ack -8 length 16
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:39872 [P.] seq 0 ack -8 length 16
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:39890 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:39890 [P.] seq 0 ack -8 length 16
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:40108 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:40108 [P.] seq 0 ack -8 length 16
+   1.7765  ingress enp1s0f0np0          out        TCP server:31264 > caller:40116 [P.] seq 0 ack -8 length 16
+   1.7765  ingress eth1                 in, OTHER  TCP machine:8080 > caller:40116 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:40072 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:40088 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:40098 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:40006 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:40010 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:40018 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:40034 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:40102 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:40040 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:39942 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:39956 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:39970 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:39982 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:40054 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:39876 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:39894 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:39912 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:39924 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:39990 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:39994 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:39862 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:39870 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:39872 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:39938 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:40118 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:39890 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:40108 [P.] seq 0 ack -8 length 16
+   1.7765  server vx-ing                in         TCP server:31264 > caller:40116 [P.] seq 0 ack -8 length 16
+   1.8508  server enp1s0f0np0           out        TCP server:31264 > caller:40116 [P.] seq 0 ack -8 length 16
+   1.8508  card                         passes     TCP server:31264 > caller:40116 [P.] seq 0 ack 0 length 16
+   1.8508  card                         passes     TCP server:31264 > caller:40108 [P.] seq 0 ack 0 length 16
+   1.8508  server enp1s0f0np0           out        TCP server:31264 > caller:40108 [P.] seq 0 ack -8 length 16
+   1.8509  server enp1s0f0np0           in         TCP caller:40108 > server:31264 [.] seq 0 ack 16 length 0
+   1.8509  card                         passes     TCP caller:40108 > server:31264 [.] seq 0 ack 16 length 0
+   1.8509  ingress enp1s0f0np0          in         TCP caller:40108 > server:31264 [.] seq 0 ack 16 length 0
+   1.8509  ingress eth1                 out        TCP caller:40108 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8509  ingress enp1s0f0np0          out        TCP caller:40108 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8509  card                         passes     TCP caller:40116 > server:31264 [.] seq 0 ack 16 length 0
+   1.8509  ingress enp1s0f0np0          in         TCP caller:40116 > server:31264 [.] seq 0 ack 16 length 0
+   1.8509  server enp1s0f0np0           in         TCP caller:40116 > server:31264 [.] seq 0 ack 16 length 0
+   1.8509  ingress eth1                 out        TCP caller:40116 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8509  ingress enp1s0f0np0          out        TCP caller:40116 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8509  server vx-ing                in         TCP caller:40108 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8509  server vx-ing                in         TCP caller:40116 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8509  server virtax-net-tun        in, OTHER  TCP caller:40108 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8509  server virtax-x05d0041       out        TCP caller:40108 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8509  server virtax-net-tun        in, OTHER  TCP caller:40116 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8509  server virtax-x05d0041       out        TCP caller:40116 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8509  card                         passes     TCP server:31264 > caller:39890 [P.] seq 0 ack 0 length 16
+   1.8509  server enp1s0f0np0           out        TCP server:31264 > caller:39890 [P.] seq 0 ack -8 length 16
+   1.8509  card                         passes     TCP server:31264 > caller:39862 [P.] seq 0 ack 0 length 16
+   1.8509  card                         passes     TCP server:31264 > caller:39872 [P.] seq 0 ack 0 length 16
+   1.8509  server enp1s0f0np0           out        TCP server:31264 > caller:39862 [P.] seq 0 ack -8 length 16
+   1.8509  server enp1s0f0np0           out        TCP server:31264 > caller:39872 [P.] seq 0 ack -8 length 16
+   1.8509  card                         passes     TCP server:31264 > caller:40118 [P.] seq 0 ack 0 length 16
+   1.8509  server enp1s0f0np0           out        TCP server:31264 > caller:40118 [P.] seq 0 ack -8 length 16
+   1.8510  card                         passes     TCP server:31264 > caller:39870 [P.] seq 0 ack 0 length 16
+   1.8510  card                         passes     TCP server:31264 > caller:39938 [P.] seq 0 ack 0 length 16
+   1.8510  server enp1s0f0np0           out        TCP server:31264 > caller:39870 [P.] seq 0 ack -8 length 16
+   1.8510  server enp1s0f0np0           out        TCP server:31264 > caller:39924 [P.] seq 0 ack -8 length 16
+   1.8510  server enp1s0f0np0           out        TCP server:31264 > caller:39938 [P.] seq 0 ack -8 length 16
+   1.8510  card                         passes     TCP server:31264 > caller:39912 [P.] seq 0 ack 0 length 16
+   1.8510  card                         passes     TCP server:31264 > caller:39924 [P.] seq 0 ack 0 length 16
+   1.8510  server enp1s0f0np0           out        TCP server:31264 > caller:39912 [P.] seq 0 ack -8 length 16
+   1.8510  card                         passes     TCP server:31264 > caller:39876 [P.] seq 0 ack 0 length 16
+   1.8510  server enp1s0f0np0           out        TCP server:31264 > caller:39876 [P.] seq 0 ack -8 length 16
+   1.8510  card                         passes     TCP server:31264 > caller:39876 [P.] seq 0 ack 0 length 16
+   1.8510  server enp1s0f0np0           out        TCP server:31264 > caller:39876 [P.] seq 0 ack -8 length 16
+   1.8510  server enp1s0f0np0           out        TCP server:31264 > caller:39894 [P.] seq 0 ack -8 length 16
+   1.8510  card                         passes     TCP server:31264 > caller:39894 [P.] seq 0 ack 0 length 16
+   1.8510  card                         passes     TCP server:31264 > caller:39894 [P.] seq 0 ack 0 length 16
+   1.8510  server enp1s0f0np0           out        TCP server:31264 > caller:39894 [P.] seq 0 ack -8 length 16
+   1.8510  server enp1s0f0np0           in         TCP caller:40118 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  card                         passes     TCP caller:40118 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  ingress enp1s0f0np0          in         TCP caller:40118 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  ingress eth1                 out        TCP caller:40118 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8510  ingress enp1s0f0np0          out        TCP caller:40118 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8510  card                         passes     TCP caller:39872 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  ingress enp1s0f0np0          in         TCP caller:39872 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  server enp1s0f0np0           in         TCP caller:39872 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  ingress enp1s0f0np0          out        TCP caller:39872 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8510  ingress eth1                 out        TCP caller:39872 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8510  server enp1s0f0np0           in         TCP caller:39890 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  card                         passes     TCP caller:39890 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  ingress enp1s0f0np0          in         TCP caller:39890 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  ingress eth1                 out        TCP caller:39890 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8510  card                         passes     TCP caller:39862 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  ingress enp1s0f0np0          in         TCP caller:39862 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  ingress enp1s0f0np0          out        TCP caller:39890 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8510  server enp1s0f0np0           in         TCP caller:39862 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  ingress eth1                 out        TCP caller:39862 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8510  ingress enp1s0f0np0          out        TCP caller:39862 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8510  server vx-ing                in         TCP caller:40118 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8510  server vx-ing                in         TCP caller:39872 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8510  server vx-ing                in         TCP caller:39890 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8510  server vx-ing                in         TCP caller:39862 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8510  server virtax-net-tun        in, OTHER  TCP caller:40118 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8510  server virtax-x05d0041       out        TCP caller:40118 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8510  server virtax-net-tun        in, OTHER  TCP caller:39872 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8510  server virtax-net-tun        in, OTHER  TCP caller:39890 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8510  server virtax-x05d0041       out        TCP caller:39872 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8510  server virtax-x05d0041       out        TCP caller:39890 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8510  server virtax-net-tun        in, OTHER  TCP caller:39862 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8510  server virtax-x05d0041       out        TCP caller:39862 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8510  card                         passes     TCP server:31264 > caller:39994 [P.] seq 0 ack 0 length 16
+   1.8510  card                         passes     TCP server:31264 > caller:39994 [P.] seq 0 ack 0 length 16
+   1.8510  server enp1s0f0np0           out        TCP server:31264 > caller:39994 [P.] seq 0 ack -8 length 16
+   1.8510  server enp1s0f0np0           out        TCP server:31264 > caller:39994 [P.] seq 0 ack -8 length 16
+   1.8510  card                         passes     TCP server:31264 > caller:39990 [P.] seq 0 ack 0 length 16
+   1.8510  server enp1s0f0np0           out        TCP server:31264 > caller:39990 [P.] seq 0 ack -8 length 16
+   1.8510  card                         passes     TCP server:31264 > caller:39990 [P.] seq 0 ack 0 length 16
+   1.8510  server enp1s0f0np0           out        TCP server:31264 > caller:39982 [P.] seq 0 ack -8 length 16
+   1.8510  server enp1s0f0np0           out        TCP server:31264 > caller:39990 [P.] seq 0 ack -8 length 16
+   1.8510  card                         passes     TCP server:31264 > caller:39982 [P.] seq 0 ack 0 length 16
+   1.8510  card                         passes     TCP server:31264 > caller:39982 [P.] seq 0 ack 0 length 16
+   1.8510  server enp1s0f0np0           out        TCP server:31264 > caller:39970 [P.] seq 0 ack -8 length 16
+   1.8510  server enp1s0f0np0           out        TCP server:31264 > caller:39982 [P.] seq 0 ack -8 length 16
+   1.8510  card                         passes     TCP server:31264 > caller:39970 [P.] seq 0 ack 0 length 16
+   1.8510  card                         passes     TCP server:31264 > caller:39970 [P.] seq 0 ack 0 length 16
+   1.8510  server enp1s0f0np0           out        TCP server:31264 > caller:39956 [P.] seq 0 ack -8 length 16
+   1.8510  server enp1s0f0np0           out        TCP server:31264 > caller:39970 [P.] seq 0 ack -8 length 16
+   1.8510  card                         passes     TCP server:31264 > caller:39956 [P.] seq 0 ack 0 length 16
+   1.8510  card                         passes     TCP server:31264 > caller:39956 [P.] seq 0 ack 0 length 16
+   1.8510  server enp1s0f0np0           out        TCP server:31264 > caller:39942 [P.] seq 0 ack -8 length 16
+   1.8510  server enp1s0f0np0           out        TCP server:31264 > caller:39956 [P.] seq 0 ack -8 length 16
+   1.8510  card                         passes     TCP server:31264 > caller:39942 [P.] seq 0 ack 0 length 16
+   1.8510  card                         passes     TCP server:31264 > caller:39942 [P.] seq 0 ack 0 length 16
+   1.8510  server enp1s0f0np0           out        TCP server:31264 > caller:39942 [P.] seq 0 ack -8 length 16
+   1.8510  card                         passes     TCP server:31264 > caller:40054 [P.] seq 0 ack 0 length 16
+   1.8510  card                         passes     TCP server:31264 > caller:40054 [P.] seq 0 ack 0 length 16
+   1.8510  server enp1s0f0np0           out        TCP server:31264 > caller:40054 [P.] seq 0 ack -8 length 16
+   1.8510  server enp1s0f0np0           out        TCP server:31264 > caller:40054 [P.] seq 0 ack -8 length 16
+   1.8510  card                         passes     TCP server:31264 > caller:40040 [P.] seq 0 ack 0 length 16
+   1.8510  card                         passes     TCP server:31264 > caller:40040 [P.] seq 0 ack 0 length 16
+   1.8510  server enp1s0f0np0           out        TCP server:31264 > caller:40040 [P.] seq 0 ack -8 length 16
+   1.8510  server enp1s0f0np0           out        TCP server:31264 > caller:40040 [P.] seq 0 ack -8 length 16
+   1.8510  card                         passes     TCP caller:39870 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  ingress enp1s0f0np0          in         TCP caller:39870 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  server enp1s0f0np0           in         TCP caller:39870 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  ingress enp1s0f0np0          out        TCP caller:39870 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8510  ingress eth1                 out        TCP caller:39870 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8510  card                         passes     TCP caller:39912 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  ingress enp1s0f0np0          in         TCP caller:39912 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  server enp1s0f0np0           in         TCP caller:39912 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  card                         passes     TCP caller:39876 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  ingress enp1s0f0np0          out        TCP caller:39912 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8510  ingress eth1                 out        TCP caller:39912 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8510  server enp1s0f0np0           in         TCP caller:39876 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  ingress enp1s0f0np0          in         TCP caller:39876 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  ingress eth1                 out        TCP caller:39876 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8510  ingress enp1s0f0np0          out        TCP caller:39876 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8510  server vx-ing                in         TCP caller:39870 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8510  server vx-ing                in         TCP caller:39912 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8510  server vx-ing                in         TCP caller:39876 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8510  card                         passes     TCP caller:39876 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  server enp1s0f0np0           in         TCP caller:39876 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  ingress enp1s0f0np0          in         TCP caller:39876 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  ingress eth1                 out        TCP caller:39876 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8510  card                         passes     TCP caller:39938 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  ingress enp1s0f0np0          in         TCP caller:39938 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  ingress enp1s0f0np0          out        TCP caller:39876 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8510  server enp1s0f0np0           in         TCP caller:39938 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  ingress enp1s0f0np0          out        TCP caller:39938 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8510  ingress eth1                 out        TCP caller:39938 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8510  server enp1s0f0np0           in         TCP caller:39924 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  card                         passes     TCP caller:39924 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  ingress enp1s0f0np0          in         TCP caller:39924 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  ingress eth1                 out        TCP caller:39924 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8510  card                         passes     TCP caller:39894 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  ingress enp1s0f0np0          out        TCP caller:39924 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8510  server enp1s0f0np0           in         TCP caller:39894 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  ingress enp1s0f0np0          in         TCP caller:39894 > server:31264 [.] seq 0 ack 16 length 0
+   1.8510  ingress eth1                 out        TCP caller:39894 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8510  ingress enp1s0f0np0          out        TCP caller:39894 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8510  server virtax-net-tun        in, OTHER  TCP caller:39870 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8510  server virtax-x05d0041       out        TCP caller:39870 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8510  server virtax-net-tun        in, OTHER  TCP caller:39912 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8510  server virtax-x05d0041       out        TCP caller:39912 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8510  server virtax-net-tun        in, OTHER  TCP caller:39876 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8510  server virtax-x05d0041       out        TCP caller:39876 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8510  server vx-ing                in         TCP caller:39876 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8510  server vx-ing                in         TCP caller:39938 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8510  server vx-ing                in         TCP caller:39924 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8510  server vx-ing                in         TCP caller:39894 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  card                         passes     TCP caller:39894 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          in         TCP caller:39894 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  server enp1s0f0np0           in         TCP caller:39894 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          out        TCP caller:39894 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  ingress eth1                 out        TCP caller:39894 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-net-tun        in, OTHER  TCP caller:39876 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-net-tun        in, OTHER  TCP caller:39938 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-x05d0041       out        TCP caller:39876 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-net-tun        in, OTHER  TCP caller:39924 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-x05d0041       out        TCP caller:39938 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-x05d0041       out        TCP caller:39924 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-net-tun        in, OTHER  TCP caller:39894 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-x05d0041       out        TCP caller:39894 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server vx-ing                in         TCP caller:39894 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  card                         passes     TCP caller:40040 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          in         TCP caller:40040 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  server enp1s0f0np0           in         TCP caller:40040 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress eth1                 out        TCP caller:40040 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  card                         passes     TCP caller:40054 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          in         TCP caller:40054 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          out        TCP caller:40040 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  server enp1s0f0np0           in         TCP caller:40054 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          out        TCP caller:40054 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  ingress eth1                 out        TCP caller:40054 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  card                         passes     TCP caller:39994 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          in         TCP caller:39994 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress eth1                 out        TCP caller:39994 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server enp1s0f0np0           in         TCP caller:39994 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  card                         passes     TCP caller:40040 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          in         TCP caller:40040 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          out        TCP caller:39994 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  server enp1s0f0np0           in         TCP caller:40040 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          out        TCP caller:40040 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  ingress eth1                 out        TCP caller:40040 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server enp1s0f0np0           in         TCP caller:39994 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  card                         passes     TCP caller:39994 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          in         TCP caller:39994 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress eth1                 out        TCP caller:39994 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  card                         passes     TCP caller:39982 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          in         TCP caller:39982 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          out        TCP caller:39994 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  server enp1s0f0np0           in         TCP caller:39982 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          out        TCP caller:39982 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  ingress eth1                 out        TCP caller:39982 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server enp1s0f0np0           in         TCP caller:40054 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  card                         passes     TCP caller:40054 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          in         TCP caller:40054 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress eth1                 out        TCP caller:40054 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  card                         passes     TCP caller:39990 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          in         TCP caller:39990 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          out        TCP caller:40054 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  server enp1s0f0np0           in         TCP caller:39990 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          out        TCP caller:39990 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  ingress eth1                 out        TCP caller:39990 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  card                         passes     TCP caller:39956 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          in         TCP caller:39956 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  server enp1s0f0np0           in         TCP caller:39956 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          out        TCP caller:39956 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  ingress eth1                 out        TCP caller:39956 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server enp1s0f0np0           in         TCP caller:39990 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  card                         passes     TCP caller:39990 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          in         TCP caller:39990 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress eth1                 out        TCP caller:39990 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  card                         passes     TCP caller:39982 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          in         TCP caller:39982 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          out        TCP caller:39990 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  ingress eth1                 out        TCP caller:39982 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server enp1s0f0np0           in         TCP caller:39982 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  card                         passes     TCP caller:39956 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          out        TCP caller:39982 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  server enp1s0f0np0           in         TCP caller:39956 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          in         TCP caller:39956 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress eth1                 out        TCP caller:39956 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  card                         passes     TCP caller:39970 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          in         TCP caller:39970 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          out        TCP caller:39956 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  server enp1s0f0np0           in         TCP caller:39970 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          out        TCP caller:39970 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  ingress eth1                 out        TCP caller:39970 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  card                         passes     TCP caller:39942 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          in         TCP caller:39942 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  server enp1s0f0np0           in         TCP caller:39942 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  card                         passes     TCP caller:39942 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          out        TCP caller:39942 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  ingress eth1                 out        TCP caller:39942 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server enp1s0f0np0           in         TCP caller:39942 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          in         TCP caller:39942 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          out        TCP caller:39942 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  ingress eth1                 out        TCP caller:39942 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-net-tun        in, OTHER  TCP caller:39894 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-x05d0041       out        TCP caller:39894 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server vx-ing                in         TCP caller:40040 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  server vx-ing                in         TCP caller:40054 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  server vx-ing                in         TCP caller:39994 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  server vx-ing                in         TCP caller:40040 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  server vx-ing                in         TCP caller:39982 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  server vx-ing                in         TCP caller:39994 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  server vx-ing                in         TCP caller:39990 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  server vx-ing                in         TCP caller:40054 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  server vx-ing                in         TCP caller:39956 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  server vx-ing                in         TCP caller:39990 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  server vx-ing                in         TCP caller:39956 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  server vx-ing                in         TCP caller:39982 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  server vx-ing                in         TCP caller:39970 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  server vx-ing                in         TCP caller:39942 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  server vx-ing                in         TCP caller:39942 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  server virtax-net-tun        in, OTHER  TCP caller:40040 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-x05d0041       out        TCP caller:40040 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-net-tun        in, OTHER  TCP caller:40054 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-net-tun        in, OTHER  TCP caller:39994 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-x05d0041       out        TCP caller:40054 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-net-tun        in, OTHER  TCP caller:40040 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-x05d0041       out        TCP caller:39994 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-x05d0041       out        TCP caller:40040 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-net-tun        in, OTHER  TCP caller:39994 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-net-tun        in, OTHER  TCP caller:39982 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-x05d0041       out        TCP caller:39994 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-net-tun        in, OTHER  TCP caller:40054 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-x05d0041       out        TCP caller:39982 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-x05d0041       out        TCP caller:40054 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-net-tun        in, OTHER  TCP caller:39990 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-x05d0041       out        TCP caller:39990 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-net-tun        in, OTHER  TCP caller:39956 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-net-tun        in, OTHER  TCP caller:39990 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-x05d0041       out        TCP caller:39956 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-net-tun        in, OTHER  TCP caller:39982 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-x05d0041       out        TCP caller:39990 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-net-tun        in, OTHER  TCP caller:39956 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-x05d0041       out        TCP caller:39956 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-x05d0041       out        TCP caller:39982 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-net-tun        in, OTHER  TCP caller:39970 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-net-tun        in, OTHER  TCP caller:39942 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-x05d0041       out        TCP caller:39970 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-net-tun        in, OTHER  TCP caller:39942 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-x05d0041       out        TCP caller:39942 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server enp1s0f0np0           in         TCP caller:39970 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-x05d0041       out        TCP caller:39942 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  card                         passes     TCP caller:39970 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          in         TCP caller:39970 > server:31264 [.] seq 0 ack 16 length 0
+   1.8511  ingress eth1                 out        TCP caller:39970 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  ingress enp1s0f0np0          out        TCP caller:39970 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  server vx-ing                in         TCP caller:39970 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8511  server virtax-net-tun        in, OTHER  TCP caller:39970 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  server virtax-x05d0041       out        TCP caller:39970 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8511  card                         passes     TCP server:31264 > caller:40034 [P.] seq 0 ack 0 length 16
+   1.8511  server enp1s0f0np0           out        TCP server:31264 > caller:40034 [P.] seq 0 ack -8 length 16
+   1.8511  card                         passes     TCP server:31264 > caller:40018 [P.] seq 0 ack 0 length 16
+   1.8511  card                         passes     TCP server:31264 > caller:40034 [P.] seq 0 ack 0 length 16
+   1.8511  server enp1s0f0np0           out        TCP server:31264 > caller:40018 [P.] seq 0 ack -8 length 16
+   1.8511  server enp1s0f0np0           out        TCP server:31264 > caller:40034 [P.] seq 0 ack -8 length 16
+   1.8511  card                         passes     TCP server:31264 > caller:40018 [P.] seq 0 ack 0 length 16
+   1.8511  server enp1s0f0np0           out        TCP server:31264 > caller:40018 [P.] seq 0 ack -8 length 16
+   1.8511  card                         passes     TCP server:31264 > caller:39898 [P.] seq 0 ack 0 length 16
+   1.8511  card                         passes     TCP server:31264 > caller:39898 [P.] seq 0 ack 0 length 16
+   1.8511  server enp1s0f0np0           out        TCP server:31264 > caller:39898 [P.] seq 0 ack -8 length 16
+   1.8511  server enp1s0f0np0           out        TCP server:31264 > caller:39898 [P.] seq 0 ack -8 length 16
+   1.8511  card                         passes     TCP server:31264 > caller:40010 [P.] seq 0 ack 0 length 16
+   1.8511  card                         passes     TCP server:31264 > caller:40010 [P.] seq 0 ack 0 length 16
+   1.8511  server enp1s0f0np0           out        TCP server:31264 > caller:40010 [P.] seq 0 ack -8 length 16
+   1.8511  server enp1s0f0np0           out        TCP server:31264 > caller:40010 [P.] seq 0 ack -8 length 16
+   1.8511  card                         passes     TCP server:31264 > caller:40006 [P.] seq 0 ack 0 length 16
+   1.8511  card                         passes     TCP server:31264 > caller:40006 [P.] seq 0 ack 0 length 16
+   1.8511  server enp1s0f0np0           out        TCP server:31264 > caller:40006 [P.] seq 0 ack -8 length 16
+   1.8511  server enp1s0f0np0           out        TCP server:31264 > caller:40006 [P.] seq 0 ack -8 length 16
+   1.8511  card                         passes     TCP server:31264 > caller:40102 [P.] seq 0 ack 0 length 16
+   1.8511  card                         passes     TCP server:31264 > caller:40102 [P.] seq 0 ack 0 length 16
+   1.8511  server enp1s0f0np0           out        TCP server:31264 > caller:40102 [P.] seq 0 ack -8 length 16
+   1.8511  server enp1s0f0np0           out        TCP server:31264 > caller:40102 [P.] seq 0 ack -8 length 16
+   1.8511  card                         passes     TCP server:31264 > caller:40098 [P.] seq 0 ack 0 length 16
+   1.8511  card                         passes     TCP server:31264 > caller:40098 [P.] seq 0 ack 0 length 16
+   1.8511  server enp1s0f0np0           out        TCP server:31264 > caller:40098 [P.] seq 0 ack -8 length 16
+   1.8511  server enp1s0f0np0           out        TCP server:31264 > caller:40098 [P.] seq 0 ack -8 length 16
+   1.8511  card                         passes     TCP server:31264 > caller:40088 [P.] seq 0 ack 0 length 16
+   1.8511  card                         passes     TCP server:31264 > caller:40088 [P.] seq 0 ack 0 length 16
+   1.8511  server enp1s0f0np0           out        TCP server:31264 > caller:40072 [P.] seq 0 ack -8 length 16
+   1.8511  server enp1s0f0np0           out        TCP server:31264 > caller:40088 [P.] seq 0 ack -8 length 16
+   1.8511  server enp1s0f0np0           out        TCP server:31264 > caller:40088 [P.] seq 0 ack -8 length 16
+   1.8511  card                         passes     TCP server:31264 > caller:40056 [P.] seq 0 ack 0 length 16
+   1.8511  card                         passes     TCP server:31264 > caller:40072 [P.] seq 0 ack 0 length 16
+   1.8511  card                         passes     TCP server:31264 > caller:40072 [P.] seq 0 ack 0 length 16
+   1.8511  server enp1s0f0np0           out        TCP server:31264 > caller:40056 [P.] seq 0 ack -8 length 16
+   1.8511  server enp1s0f0np0           out        TCP server:31264 > caller:40072 [P.] seq 0 ack -8 length 16
+   1.8511  card                         passes     TCP server:31264 > caller:40056 [P.] seq 0 ack 0 length 16
+   1.8511  server enp1s0f0np0           out        TCP server:31264 > caller:40056 [P.] seq 0 ack -8 length 16
+   1.8512  server enp1s0f0np0           out        TCP server:31264 > caller:39912 [P.] seq 0 ack -8 length 16
+   1.8512  card                         passes     TCP server:31264 > caller:39912 [P.] seq 0 ack -8 length 16
+   1.8512  card                         passes     TCP server:31264 > caller:39924 [P.] seq 0 ack -8 length 16
+   1.8512  server enp1s0f0np0           out        TCP server:31264 > caller:39924 [P.] seq 0 ack -8 length 16
+   1.8512  card                         passes     TCP server:31264 > caller:39938 [P.] seq 0 ack -8 length 16
+   1.8512  server enp1s0f0np0           out        TCP server:31264 > caller:39938 [P.] seq 0 ack -8 length 16
+   1.8512  card                         passes     TCP server:31264 > caller:39870 [P.] seq 0 ack -8 length 16
+   1.8512  card                         passes     TCP server:31264 > caller:40118 [P.] seq 0 ack -8 length 16
+   1.8512  server enp1s0f0np0           out        TCP server:31264 > caller:39870 [P.] seq 0 ack -8 length 16
+   1.8512  server enp1s0f0np0           out        TCP server:31264 > caller:40118 [P.] seq 0 ack -8 length 16
+   1.8512  card                         passes     TCP server:31264 > caller:39862 [P.] seq 0 ack -8 length 16
+   1.8512  card                         passes     TCP server:31264 > caller:39872 [P.] seq 0 ack -8 length 16
+   1.8512  server enp1s0f0np0           out        TCP server:31264 > caller:39862 [P.] seq 0 ack -8 length 16
+   1.8512  server enp1s0f0np0           out        TCP server:31264 > caller:39872 [P.] seq 0 ack -8 length 16
+   1.8512  card                         passes     TCP server:31264 > caller:39890 [P.] seq 0 ack -8 length 16
+   1.8512  card                         passes     TCP server:31264 > caller:40108 [P.] seq 0 ack -8 length 16
+   1.8512  server enp1s0f0np0           out        TCP server:31264 > caller:39890 [P.] seq 0 ack -8 length 16
+   1.8512  server enp1s0f0np0           out        TCP server:31264 > caller:40108 [P.] seq 0 ack -8 length 16
+   1.8512  server enp1s0f0np0           out        TCP server:31264 > caller:40116 [P.] seq 0 ack -8 length 16
+   1.8512  card                         passes     TCP server:31264 > caller:40116 [P.] seq 0 ack -8 length 16
+   1.8512  card                         passes     TCP caller:40010 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          in         TCP caller:40010 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  server enp1s0f0np0           in         TCP caller:40010 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          out        TCP caller:40010 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8512  ingress eth1                 out        TCP caller:40010 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8512  card                         passes     TCP caller:39898 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          in         TCP caller:39898 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  server enp1s0f0np0           in         TCP caller:39898 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  card                         passes     TCP caller:40010 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          out        TCP caller:39898 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8512  ingress eth1                 out        TCP caller:39898 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8512  server enp1s0f0np0           in         TCP caller:40010 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          in         TCP caller:40010 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          out        TCP caller:40010 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8512  ingress eth1                 out        TCP caller:40010 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8512  card                         passes     TCP caller:40034 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          in         TCP caller:40034 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  server enp1s0f0np0           in         TCP caller:40034 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          out        TCP caller:40034 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8512  ingress eth1                 out        TCP caller:40034 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8512  server enp1s0f0np0           in         TCP caller:40034 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  card                         passes     TCP caller:40034 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          in         TCP caller:40034 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress eth1                 out        TCP caller:40034 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8512  card                         passes     TCP caller:39898 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          in         TCP caller:39898 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          out        TCP caller:40034 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8512  server enp1s0f0np0           in         TCP caller:39898 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  card                         passes     TCP caller:40056 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          out        TCP caller:39898 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8512  ingress eth1                 out        TCP caller:39898 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8512  server enp1s0f0np0           in         TCP caller:40056 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          in         TCP caller:40056 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress eth1                 out        TCP caller:40056 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8512  card                         passes     TCP caller:40088 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          in         TCP caller:40088 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          out        TCP caller:40056 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8512  server enp1s0f0np0           in         TCP caller:40088 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          out        TCP caller:40088 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8512  ingress eth1                 out        TCP caller:40088 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8512  server enp1s0f0np0           in         TCP caller:40056 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  card                         passes     TCP caller:40056 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          in         TCP caller:40056 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress eth1                 out        TCP caller:40056 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8512  card                         passes     TCP caller:40018 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          in         TCP caller:40018 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          out        TCP caller:40056 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8512  server enp1s0f0np0           in         TCP caller:40018 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          out        TCP caller:40018 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8512  ingress eth1                 out        TCP caller:40018 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8512  server enp1s0f0np0           in         TCP caller:40018 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  card                         passes     TCP caller:40018 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          in         TCP caller:40018 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress eth1                 out        TCP caller:40018 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8512  card                         passes     TCP caller:40006 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          in         TCP caller:40006 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          out        TCP caller:40018 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8512  server enp1s0f0np0           in         TCP caller:40006 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  card                         passes     TCP caller:40088 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          out        TCP caller:40006 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8512  ingress eth1                 out        TCP caller:40006 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8512  server enp1s0f0np0           in         TCP caller:40088 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          in         TCP caller:40088 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          out        TCP caller:40088 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8512  ingress eth1                 out        TCP caller:40088 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8512  card                         passes     TCP caller:40006 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          in         TCP caller:40006 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress eth1                 out        TCP caller:40006 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8512  server enp1s0f0np0           in         TCP caller:40006 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  card                         passes     TCP caller:40102 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          in         TCP caller:40102 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          out        TCP caller:40006 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8512  server enp1s0f0np0           in         TCP caller:40102 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          out        TCP caller:40102 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8512  ingress eth1                 out        TCP caller:40102 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8512  server enp1s0f0np0           in         TCP caller:40102 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  card                         passes     TCP caller:40102 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          in         TCP caller:40102 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress eth1                 out        TCP caller:40102 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          out        TCP caller:40102 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8512  card                         passes     TCP caller:40098 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          in         TCP caller:40098 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  server enp1s0f0np0           in         TCP caller:40098 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress eth1                 out        TCP caller:40098 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8512  card                         passes     TCP caller:40098 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          in         TCP caller:40098 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          out        TCP caller:40098 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8512  server enp1s0f0np0           in         TCP caller:40098 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  card                         passes     TCP caller:39912 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          out        TCP caller:40098 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8512  ingress eth1                 out        TCP caller:40098 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8512  server enp1s0f0np0           in         TCP caller:39912 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          in         TCP caller:39912 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          out        TCP caller:39912 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8512  ingress eth1                 out        TCP caller:39912 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8512  card                         passes     TCP caller:39870 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          in         TCP caller:39870 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress eth1                 out        TCP caller:39870 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8512  server enp1s0f0np0           in         TCP caller:39870 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  card                         passes     TCP caller:40072 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          out        TCP caller:39870 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8512  server enp1s0f0np0           in         TCP caller:40072 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          in         TCP caller:40072 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress eth1                 out        TCP caller:40072 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8512  card                         passes     TCP caller:39890 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          in         TCP caller:39890 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          out        TCP caller:40072 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8512  ingress eth1                 out        TCP caller:39890 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8512  server enp1s0f0np0           in         TCP caller:39890 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  card                         passes     TCP caller:39872 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          in         TCP caller:39872 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          out        TCP caller:39890 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8512  server enp1s0f0np0           in         TCP caller:39872 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          out        TCP caller:39872 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8512  ingress eth1                 out        TCP caller:39872 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8512  card                         passes     TCP caller:40116 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          in         TCP caller:40116 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress eth1                 out        TCP caller:40116 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8512  server enp1s0f0np0           in         TCP caller:40116 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          out        TCP caller:40116 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8512  card                         passes     TCP caller:40118 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  server enp1s0f0np0           in         TCP caller:40118 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          in         TCP caller:40118 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          out        TCP caller:40118 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8512  ingress eth1                 out        TCP caller:40118 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8512  card                         passes     TCP caller:40108 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress enp1s0f0np0          in         TCP caller:40108 > server:31264 [.] seq 0 ack 16 length 0
+   1.8512  ingress eth1                 out        TCP caller:40108 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8512  server enp1s0f0np0           in         TCP caller:40108 > server:31264 [.] seq 0 ack 16 length 0
+   1.8513  card                         passes     TCP caller:39924 > server:31264 [.] seq 0 ack 16 length 0
+   1.8513  ingress enp1s0f0np0          in         TCP caller:39924 > server:31264 [.] seq 0 ack 16 length 0
+   1.8513  ingress enp1s0f0np0          out        TCP caller:40108 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server enp1s0f0np0           in         TCP caller:39924 > server:31264 [.] seq 0 ack 16 length 0
+   1.8513  ingress enp1s0f0np0          out        TCP caller:39924 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  ingress eth1                 out        TCP caller:39924 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  card                         passes     TCP caller:39938 > server:31264 [.] seq 0 ack 16 length 0
+   1.8513  ingress enp1s0f0np0          in         TCP caller:39938 > server:31264 [.] seq 0 ack 16 length 0
+   1.8513  ingress eth1                 out        TCP caller:39938 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server enp1s0f0np0           in         TCP caller:39938 > server:31264 [.] seq 0 ack 16 length 0
+   1.8513  card                         passes     TCP caller:40072 > server:31264 [.] seq 0 ack 16 length 0
+   1.8513  ingress enp1s0f0np0          in         TCP caller:40072 > server:31264 [.] seq 0 ack 16 length 0
+   1.8513  ingress enp1s0f0np0          out        TCP caller:39938 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server enp1s0f0np0           in         TCP caller:40072 > server:31264 [.] seq 0 ack 16 length 0
+   1.8513  ingress enp1s0f0np0          out        TCP caller:40072 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  ingress eth1                 out        TCP caller:40072 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server enp1s0f0np0           in         TCP caller:39862 > server:31264 [.] seq 0 ack 16 length 0
+   1.8513  card                         passes     TCP caller:39862 > server:31264 [.] seq 0 ack 16 length 0
+   1.8513  ingress enp1s0f0np0          in         TCP caller:39862 > server:31264 [.] seq 0 ack 16 length 0
+   1.8513  ingress eth1                 out        TCP caller:39862 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  ingress enp1s0f0np0          out        TCP caller:39862 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:40010 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:39898 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:40010 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:40034 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:40034 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:39898 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:40056 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:40088 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:40056 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:40018 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:40018 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:40006 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:40006 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:40088 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:40102 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:40102 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:40098 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:39912 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:40098 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:39870 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:40072 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:39872 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:39890 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:40116 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:40108 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:40118 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:39924 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:39938 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:39862 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server vx-ing                in         TCP caller:40072 > machine:8080 [.] seq 0 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:40010 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:39898 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:40010 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:40010 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:39898 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:40010 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:40034 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:40034 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:40034 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:40034 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:39898 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:40056 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:39898 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:40056 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:40088 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:40088 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:40056 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:40056 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:40018 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:40018 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:40018 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:40018 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:40006 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:40006 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:40088 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:40088 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:40006 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:40102 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:40006 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:40102 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:40102 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:40098 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:40102 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:40098 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:40098 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:39912 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:40098 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:39912 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:39870 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:40072 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:39870 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:39890 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:40072 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:39872 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:39890 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:40116 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:39872 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:40116 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:40118 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:40118 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:39924 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:40108 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:40108 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:39938 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:39924 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:40072 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:39938 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-net-tun        in, OTHER  TCP caller:39862 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:39862 > machine:8080 [.] seq 0 ack 16 length 0
+   1.8513  server virtax-x05d0041       out        TCP caller:40072 > machine:8080 [.] seq 0 ack 16 length 0

@@ -2,7 +2,7 @@
 
 use std::ffi::CStr;
 use std::fs::{self, File};
-use std::io;
+use std::io::{self, Read, Seek, SeekFrom};
 use std::os::fd::AsRawFd;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -16,8 +16,9 @@ pub const CONFIG: &str = "/etc/virtax/storage.toml";
 const KEPT: &str = "/keep/storage";
 pub const MACHINES: &str = "/keep/machines";
 pub const STORAGE_LOG: &str = "/run/raise/storage.txt";
-/// How much of a program's last line goes into a reason.
-const LAST_WORDS: usize = 300;
+/// How many bytes of an answer and of a program's last line go into a reason, and how many of the end of its log are read.
+pub const LAST_WORDS: usize = 300;
+pub const END: u64 = 16 << 10;
 /// Whom the kernel ends when memory runs out: the highest number first, and most programs have 0. What a machine has in
 /// its memory is gone with its monitor, so that goes last. At -1000 the whole server would go instead.
 const LAST: &CStr = c"-999";
@@ -99,9 +100,17 @@ pub fn pool_is_far(config: &str) -> bool {
     config.contains_key("target") || pools.is_none_or(|pools| pools.values().any(|pool| pool.get("file").is_none()))
 }
 
-/// Where the monitor of this machine listens. The worker takes in every socket that it finds in this folder.
+/// The worker takes in every socket that it finds in this folder.
+pub const MONITORS: &str = "/run/virtax/vmm";
+
+/// Where the monitor of this machine listens.
 pub fn socket(machine: &str) -> PathBuf {
-    Path::new("/run/virtax/vmm").join(format!("raised-{machine}.sock"))
+    Path::new(MONITORS).join(format!("raised-{machine}.sock"))
+}
+
+/// Whose monitor listens at a socket with this name.
+pub fn whose(socket: &Path) -> Option<&str> {
+    socket.file_name()?.to_str()?.strip_prefix("raised-")?.strip_suffix(".sock")
 }
 
 pub fn monitor(socket: &Path) -> Result<Child, String> {
@@ -121,17 +130,40 @@ pub fn monitor(socket: &Path) -> Result<Child, String> {
 
 /// `why` with the last line that a program left in its log, which is gone when the server starts again. What a program
 /// says when it panics ends with a note on how to see more, and that is not the reason.
-pub fn with_last_words(why: String, log: &Path) -> String {
-    let said = fs::read(log).unwrap_or_default();
-    let said = plain(&String::from_utf8_lossy(&said));
+pub fn with_last_words(why: &str, log: &Path) -> String {
+    let why = brief(why, LAST_WORDS);
+    let said = plain(&end_of(log, END).unwrap_or_default());
     let last = said.lines().map(str::trim).rfind(|line| !line.is_empty() && !line.starts_with("note: "));
     match last {
-        Some(last) if !why.contains(last) => {
-            let last: String = last.chars().take(LAST_WORDS).collect();
-            format!("{why}; the last line of its log: {last}")
-        }
+        Some(last) if !why.contains(last) => format!("{why}; the last line of its log: {}", brief(last, LAST_WORDS)),
         _ => why,
     }
+}
+
+/// The last `most` bytes of a file, from the beginning of a line on.
+pub fn end_of(file: &Path, most: u64) -> io::Result<String> {
+    let mut file = File::open(file)?;
+    let from = file.metadata()?.len().saturating_sub(most);
+    let mut end = Vec::new();
+    file.seek(SeekFrom::Start(from))?;
+    // Whoever writes it may go on doing so.
+    file.take(most).read_to_end(&mut end)?;
+    let end = String::from_utf8_lossy(&end).into_owned();
+    Ok(match end.split_once('\n') {
+        Some((_, rest)) if from > 0 => rest.to_owned(),
+        _ => end,
+    })
+}
+
+/// `text` as one line of at most `most` bytes, for a file that is read later or a console that others watch.
+pub fn brief(text: &str, most: usize) -> String {
+    let harmless = |at: char| if at.is_control() || matches!(at, '\u{2028}' | '\u{2029}') { ' ' } else { at };
+    let line: String = plain(text).trim().chars().map(harmless).collect();
+    if line.len() <= most {
+        return line;
+    }
+    let end = (0..=most.saturating_sub(3)).rfind(|&end| line.is_char_boundary(end)).unwrap_or(0);
+    format!("{}...", &line[..end])
 }
 
 /// Without the colours that virtax's programs write.
@@ -152,7 +184,7 @@ mod tests {
         let log = std::env::temp_dir().join(format!("raise-next-log-{}", std::process::id()));
         let with = |text: &str| {
             fs::write(&log, text).expect("a file");
-            with_last_words("its monitor ended: exit status: 1".into(), &log)
+            with_last_words("its monitor ended: exit status: 1", &log)
         };
         let ended = "its monitor ended: exit status: 1";
         assert_eq!(
@@ -164,11 +196,25 @@ mod tests {
         let panicked = "thread 'main' panicked at a.rs:1:2:\nthe page is gone\nnote: run with `RUST_BACKTRACE=1`\n";
         assert_eq!(with(panicked), format!("{ended}; the last line of its log: the page is gone"));
         assert_eq!(with(&"x".repeat(4000)).len(), format!("{ended}; the last line of its log: ").len() + LAST_WORDS);
+        // Only the end is read, and a line of which the beginning is not in it is none.
+        let far = format!("{}\nthe end\n", "x".repeat(2 * END as usize));
+        assert_eq!(with(&far), format!("{ended}; the last line of its log: the end"));
+        assert_eq!(end_of(&log, 5).expect("it"), "");
         // Nothing to add, or nothing new.
         assert_eq!(with(""), ended);
         assert_eq!(with("exit status: 1"), ended);
         fs::remove_file(&log).expect("removed");
-        assert_eq!(with_last_words(ended.into(), &log), ended);
+        assert_eq!(with_last_words(ended, &log), ended);
+    }
+
+    #[test]
+    fn a_reason_is_one_line_with_an_end() {
+        assert_eq!(brief(" two\nlines\tand \x1b[31mred\x1b[0m\u{2028}\x07 ", 99), "two lines and red  ");
+        assert_eq!(brief("abcdef", 6), "abcdef");
+        assert_eq!(brief("abcdefg", 6), "abc...");
+        // Two bytes each, and none is cut in the middle.
+        assert_eq!(brief("\u{e4}\u{e4}\u{e4}\u{e4}", 6), "\u{e4}...");
+        assert_eq!(brief(&"y".repeat(1 << 20), 600).len(), 600);
     }
 
     #[test]

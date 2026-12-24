@@ -3,7 +3,7 @@
 use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, ExitStatus};
 use std::thread;
 use std::time::Duration;
 
@@ -42,13 +42,20 @@ const SWITCHES: &str = "/proc/sys/kernel";
 
 /// Where the second Linux finds what was written down for it, and writes down what it did.
 const KEEP: &str = "/keep";
-/// The installer's words for the kernel, and what is there since a start with them came up.
+/// The installer's words for the kernel, and the last ones with which a start came up (raise/install/came-up.sh).
 const LINE: &str = "/usr/lib/raise/line";
 const CAME_UP: &str = "/usr/lib/raise/came-up";
 /// Of raise/install/arm.sh.
 const LOCK: &str = "/run/raise/arm.lock";
 const MAKING: &str = "/run/raise/making";
 const EARLY: &str = "/run/raise/early";
+/// Loads a second Linux again when there is none.
+pub const WATCH: &str = "/run/systemd/generator/raise-watch.timer";
+/// When its last look was over, in milliseconds since this Linux started, and how old that may be.
+const WATCHED: &str = "/run/raise/watched";
+const UNWATCHED: u64 = 10 * 60_000;
+/// How long another program may take to say whether its part is right. None of them has much to do.
+const PATIENCE: &str = "20";
 const WHY: &str = "journalctl -b -u raise-keep.service -u keep.mount";
 /// Nobody but a person decides that, because a damaged one may have the only copy of machines.
 const ANEW: &str =
@@ -80,18 +87,32 @@ pub fn untold() -> Option<String> {
     }
 }
 
+/// Why nobody would notice when this server is no longer protected. raise-watch looks each minute, and a look can take
+/// some while when it has to make a new image.
+pub fn unwatched() -> Option<String> {
+    let watched = fs::read_to_string(WATCHED).ok().and_then(|text| text.trim().parse().ok());
+    let ago = gap::now().saturating_sub(watched.unwrap_or(0));
+    // A server that the installer did not make has no such timer, and whoever loads something there looks after it.
+    (Path::new(WATCH).exists() && ago > UNWATCHED && making().is_none()).then(|| {
+        let last = watched.map_or("not once since the start".into(), |_| format!("not for {} minutes", ago / 60_000));
+        format!("nobody looks any more whether a second Linux waits, {last}: systemctl restart raise-watch.timer")
+    })
+}
+
 /// Why the network would not come back after a crash: the list of it is what a server without machines has to keep.
 fn network() -> Vec<String> {
-    run(Command::new(NETWORK).args(["status", KNOWN]), "raise-net status")
+    run(NETWORK, &["status", KNOWN], "raise-net status")
 }
 
 /// Why this server's own system would not come back beside the machines. A server without the program has another one in
 /// its image, which nobody can ask here, or none, and then `load` refuses the image.
 fn system() -> Vec<String> {
-    match Command::new(NEXT).arg("check").output() {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
+    if !Path::new(NEXT).exists() {
+        return Vec::new();
+    }
+    match bounded(NEXT, &["check"]).output() {
         Err(error) => vec![format!("{NEXT}: {error}")],
-        Ok(output) => cannot(output.status.success(), &output.stdout, &output.status.to_string()),
+        Ok(output) => cannot(output.status.success(), &output.stdout, &ended(output.status)),
     }
 }
 
@@ -175,11 +196,20 @@ pub fn notes() -> Vec<String> {
             "kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed".into(),
         );
     }
-    if Path::new(LINE).exists() && !Path::new(CAME_UP).exists() {
-        notes.push(format!(
-            "the start with kept memory is still on trial, and the next one may be without it: journalctl -b -u \
-             raise-came-up. If all is well here, say: {CAME_UP}.sh done"
-        ));
+    if let Ok(line) = fs::read_to_string(LINE)
+        && fs::read_to_string(CAME_UP).ok().as_ref() != Some(&line)
+    {
+        let has = fs::read_to_string("/proc/cmdline").is_ok_and(|running| running.contains(line.trim()));
+        notes.push(if has {
+            format!(
+                "the start with kept memory is still on trial, and the next one may be without it: journalctl -b -u \
+                 raise-came-up. If all is well here, say: {CAME_UP}.sh done"
+            )
+        } else {
+            "this start does not have the words of the last installation. If it is the one after a restart, that one \
+             did not come up, and install.sh tries once more"
+                .into()
+        });
     }
     notes
 }
@@ -258,14 +288,30 @@ fn kept(mounts: &str) -> bool {
 }
 
 fn script(check: &str) -> Vec<String> {
-    run(Command::new("bash").args([check, "check"]), &format!("{check} check"))
+    run("bash", &[check, "check"], &format!("{check} check"))
 }
 
-fn run(program: &mut Command, name: &str) -> Vec<String> {
-    match program.output() {
+fn run(program: &str, words: &[&str], name: &str) -> Vec<String> {
+    match bounded(program, words).output() {
         Ok(output) if output.status.success() => Vec::new(),
-        Ok(output) => said(name, &output.stdout, &output.status.to_string()),
+        Ok(output) => said(name, &output.stdout, &ended(output.status)),
         Err(error) => vec![format!("{name}: {error}")],
+    }
+}
+
+/// A program that has to answer. One that hangs must not keep everybody waiting who asks about this server.
+fn bounded(program: &str, words: &[&str]) -> Command {
+    let mut command = Command::new("timeout");
+    command.args(["--kill-after=2", PATIENCE, program]).args(words);
+    command
+}
+
+fn ended(status: ExitStatus) -> String {
+    match status.code() {
+        // What `timeout` says when it had to end it, with its first signal or with the second one.
+        Some(124 | 137) => format!("no answer in {PATIENCE} s"),
+        Some(127) => "it is not there".into(),
+        _ => status.to_string(),
     }
 }
 
@@ -279,6 +325,8 @@ fn said(check: &str, output: &[u8], status: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::process::ExitStatusExt;
+
     use super::*;
 
     #[test]
@@ -336,6 +384,7 @@ mod tests {
         assert_eq!(said("x.sh", b"NOT PROTECTED: a\nmore\nNOT PROTECTED: b\n", "1"), ["a", "b"]);
         assert_eq!(said("x.sh", b"", "exit status: 127"), ["x.sh failed: exit status: 127"]);
         assert_eq!(script("/nowhere/x.sh").len(), 1);
-        assert_eq!(run(&mut Command::new("/nowhere/x"), "x").len(), 1);
+        assert_eq!(run("/nowhere/x", &[], "x"), ["x failed: it is not there"]);
+        assert_eq!(ended(ExitStatus::from_raw(124 << 8)), "no answer in 20 s");
     }
 }

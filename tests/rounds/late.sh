@@ -13,10 +13,16 @@
 #   damaged   in the moment of the crash the entry of the second of two machines leads to the tap of the first
 #   unread    the tables of virtax are not found in the dead Linux' memory, so no machine is sure
 #   gone      list and memory agree, but a file is missing without which the second of two machines cannot go on
+#   unfinished  list and memory agree, but `raise-net put` is ended in the middle, with all that it has started, and then
+#             asked for once more (unfinished.c). ENDED_AT is what it has just made then: `card`, the name of the server's
+#             card, `host`, the way to the ingress node, `tap`, the one of the second of two machines (default), or `all`,
+#             which is everything, and only the cards are not up yet
 # The caller opens a new connection to one port of each kind all the time, and each machine says its boot id. The round
 # passes when `raise-net` has named each machine that waits and no other, each machine is the same start as before and got
 # no packet of another one, each port leads to its machine again, and no caller was refused. With `gone` the connections of
-# the second machine have to be ended, and nobody but a new start of it may answer at its port.
+# the second machine have to be ended, and nobody but a new start of it may answer at its port. With `unfinished` the second
+# `put` has to be refused and to change nothing. After such a round the image of the second Linux has to be made anew, not
+# only the server started again.
 #
 # AYW_SERVER   the server's driver (tests/qemu/server.sh)
 set -euo pipefail
@@ -25,11 +31,12 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 n=$1 out=${2:-$(mktemp -d)} what=${LATE:-port}
 case $what in
   port) of=1 waiting=0 ;;
-  moved | gone) of=2 waiting=0 ;;
+  moved | gone | unfinished) of=2 waiting=0 ;;
   machine | damaged) of=2 waiting=1 ;;
   unread) of=2 waiting=2 ;;
-  *) echo 'LATE is port, moved, machine, damaged, unread or gone'; exit 2 ;;
+  *) echo 'LATE is port, moved, machine, damaged, unread, gone or unfinished'; exit 2 ;;
 esac
+case ${ENDED_AT:=tap} in card | host | tap | all) ;; *) echo 'ENDED_AT is card, host, tap or all'; exit 2 ;; esac
 server=${AYW_SERVER:-$here/../qemu/server.sh}
 [ -f "$server" ] || { echo "$server is not there"; exit 2; }
 mkdir -p "$out"
@@ -65,9 +72,32 @@ while True:
 ' 2> /dev/null | jq -r .id"; }
 has_machine() { [ -n "${machines[-1]}" ] || { echo "INCOMPLETE server $n makes no machine"; exit 2; }; }
 port() { on "vx port allocate ports tcp --to $1:eth0:8082 --json | jq -r .port"; }
-prober='' machines=()
+# This raise-net and no other on the server, and in the image of its second Linux. next.sh has the programs in a folder of
+# its own too, and makes the image by its own hand.
+exchange() {
+  bash "$server" ssh "$n" "set -e; cat > /root/exchanged; sum=\$(sha256sum < /root/exchanged | cut -c1-64)
+    for folder in /usr/lib/raise /root/raise/programs; do
+      [ -e \$folder/raise-net ] || continue
+      install -m 755 /root/exchanged \$folder/raise-net.new; mv \$folder/raise-net.new \$folder/raise-net
+      sed -i \"s/^[0-9a-f]*  raise-net\$/\$sum  raise-net/\" \$folder/release
+    done
+    rm /root/exchanged; systemctl restart raise-net
+    if [ -e /proc/vmcore ]; then
+      echo 'no second Linux waits behind this one: after the restart its image has to be made anew'
+    elif [ -e /root/raise/server.sh ]; then
+      for i in \$(seq 40); do /usr/lib/raise/raise-net status /keep/raise/net.json && break; sleep 0.25; done
+      bash /root/raise/server.sh image
+    else
+      systemctl restart raise-arm
+    fi" < "$1"
+}
+prober='' machines=() real=''
 tidy() {
   local machine
+  if [ -n "$real" ]; then
+    exchange "$real" > "$out/exchanged-back.txt" 2>&1 || echo "server $n still has the planted raise-net"
+    rm -f "$out/raise-net" "$out/unfinished"
+  fi
   [ -z "$prober" ] || kill "$prober" 2> /dev/null || true # ignored: it may have ended by itself
   for machine in "${machines[@]}"; do
     # The disk too, or the pool is full after some rounds.
@@ -88,6 +118,19 @@ second() {
   late=$(port "${machines[1]}")
 }
 [ "$what" = port ] || [ "$what" = machine ] || second
+if [ "$what" = unfinished ]; then
+  case $ENDED_AT in
+    card) at=/sys/class/net/$(on "ip -j route get $(ip -j route get "$address" | jq -r '.[0].prefsrc') | jq -r '.[0].dev'") ;;
+    host) at=/sys/class/net/vx-ing ;;
+    tap) at=/sys/fs/bpf/virtax-net/taps/$(comm -13 <(echo "$first") <(taps)) ;;
+    all) at=/run/raise/net-asked.json ;; # written right before the cards go up
+  esac
+  on 'cat /usr/lib/raise/raise-net' > "$out/raise-net"
+  gcc -static -O2 -Wall -Wextra -DAT="\"$at\"" -DREAL="\"$out/raise-net\"" -o "$out/unfinished" "$here/unfinished.c"
+  real=$out/raise-net
+  exchange "$out/unfinished" > "$out/exchanged.txt" 2>&1 || { echo 'INCOMPLETE the second Linux was not made anew'; exit 2; }
+  [ "$(on 'cat /sys/kernel/kexec_crash_loaded')" = 1 ] || { echo 'INCOMPLETE the second Linux was not made anew'; exit 2; }
+fi
 if [ "$what" = moved ]; then
   id=$(on "vx port list --json | jq -r '.ports[] | select(.port == $late) | .id'")
   on "vx port route $id --to ${machines[0]}:eth0:8082" > /dev/null
@@ -109,6 +152,7 @@ case $what in
     on "rm /keep/machines/${machines[1]}/asset-*"
     planted="port $late is too, but its machine cannot go on, because the files that it was started from are not kept"
     ;;
+  unfinished) planted="port $late is too, but the network is ended when $at is there, and asked for once more" ;;
   damaged)
     planted="port $late is too, but the entry of its machine leads to the tap of the other one when the server dies"
     bash "$server" ssh "$n" 'cat > /root/late.py' < "$here/late.py"
@@ -138,6 +182,9 @@ for _ in $(seq 60); do
   sleep 1
 done
 for file in steps net; do on "cat /run/raise/$file.txt" > "$out/$file.txt"; done
+if [ "$what" = unfinished ]; then
+  for file in unfinished-1 unfinished-2; do on "cat /run/raise/$file" > "$out/$file.txt"; done
+fi
 inside > "$out/after.txt" || true # ignored: a machine that is missing in it is seen below
 cat "$out/after.txt"
 grep '^LEFT OUT: machine .* has no network' "$out/net.txt" || true # ignored: it finds nothing when no machine waits, and they are counted below
@@ -148,6 +195,11 @@ if [ "$what" = gone ]; then
   exit
 fi
 cmp "$out/before.txt" "$out/after.txt" || { echo 'FAIL the machines are not what they were' | tee "$out/verdict.txt"; exit 1; }
+if [ "$what" = unfinished ]; then
+  grep -q '^PLANTED: put was ended' "$out/net.txt" || { echo 'INCOMPLETE the network was not ended in the middle'; exit 2; }
+  grep '^raise-net: .* is not finished' "$out/net.txt" || { echo 'FAIL the second one was not refused' | tee "$out/verdict.txt"; exit 1; }
+  cmp "$out/unfinished-1.txt" "$out/unfinished-2.txt" || { echo 'FAIL the second one changed something' | tee "$out/verdict.txt"; exit 1; }
+fi
 [ "$ended" = 0 ] || { echo "INCOMPLETE the callers of a port heard nothing until the end"; exit 2; }
 python3 -I "$here/late.py" judge "$of" "$out/heard.txt" "$out/crash.txt" "$listed" "$late" | tee "$out/verdict.txt"
 waited=$(grep -c '^LEFT OUT: machine .* has no network' "$out/net.txt" || true) # ignored: it counts 0 as well, and says that with an error

@@ -101,6 +101,15 @@ def shifted(names, ms):
     return change
 
 
+def deaf(first, last):
+    """In these lines the machine hears nothing: the caller sends again what was lost, and each time waits twice as long."""
+    def change(said, number):
+        if first <= number < last:
+            said["got"] = first - 1
+        return said
+    return change
+
+
 def put(name, value):
     return lambda said, number: said | ({name: value} if number > STOP + 1 else {})
 
@@ -124,6 +133,10 @@ wrong("the timer of a processor", "timer of processor 1 stands still", 2, heard=
 wrong("the timer as the kernel counts it", "timer of processor 1, as its kernel", 2, heard=frozen("struck", 1))
 wrong("the disk", "the disk stands still", heard=frozen("disk"))
 wrong("what the machine hears", "what the machine hears stands still", heard=frozen("got"))
+# The pause is 2 s, and 40 lines are one second.
+wrong("what the machine hears, for longer than the caller waits", "what the machine hears stood still for 3.6 s",
+      heard=deaf(STOP, STOP + 146))
+wrong("what the machine hears, later", "what the machine hears stood still for 2.0 s", heard=deaf(300, 381))
 wrong("the console", "the console says nothing", shown=lambda said, number: said if number <= STOP + 10 else None)
 wrong("the connection", "connection says nothing", heard=lambda said, number: said if number <= STOP + 1 else None)
 wrong("a line that is missing", "not one after the other", heard=lambda said, number: said if number != 300 else None)
@@ -169,6 +182,11 @@ def _(this):
 @case("a machine that the module does not list", 2, "listed '0x1 1'", 2)
 def _(this):
     this.about["kept"] = "0x1 1"
+
+
+@case("a caller that sends again late", 0, "")
+def _(this):
+    this.heard = deaf(STOP, STOP + 120)
 
 
 @case("one that may get more processors than it has", 0, "", 2)
