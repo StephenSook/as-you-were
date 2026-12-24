@@ -78,11 +78,25 @@ done
 for module in nd_pmem nd_btt; do modinfo -k "$release" "$module" > /dev/null 2>&1 || missing+=" $module"; done
 need options "missing:${missing:- none}" test -z "$missing"
 
-lock=$(grep -o '\[.*\]' /sys/kernel/security/lockdown 2> /dev/null || echo '[none]')
+# What is there and cannot be read is no good answer. SEEN is the root of another server's files, for the test.
+lockdown() {
+  local file=${SEEN:-}/sys/kernel/security/lockdown
+  if [ -z "$(ls -A "${file%/*}" 2> /dev/null)" ]; then echo "unknown, ${file%/*} is empty"
+  elif [ ! -e "$file" ]; then echo '[none]'
+  else grep -so '\[.*\]' "$file" || echo "unknown, $file does not read"; fi
+}
+secure_boot() {
+  local file=${SEEN:-}/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c said
+  [ -e "$file" ] || { echo 'not there'; return; }
+  said=$(od -An -tu1 -j4 -N1 "$file" 2> /dev/null | tr -d ' ')
+  echo "${said:-unknown, $file does not read}"
+}
+lock=$(lockdown)
 need lockdown "$lock (wanted: none, kept memory is read by its address)" test "$lock" = '[none]'
 
-boot=$(od -An -tu1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2> /dev/null | tr -d ' ')
-need 'secure boot' "${boot:-not there} (wanted: 0 or not there, it locks kept memory)" test "${boot:-0}" = 0
+boot=$(secure_boot)
+right_boot() { [ "$boot" = 0 ] || [ "$boot" = 'not there' ]; }
+need 'secure boot' "$boot (wanted: 0 or not there, it locks kept memory)" right_boot
 
 late=$(cat /sys/module/kernel/parameters/crash_kexec_post_notifiers 2> /dev/null)
 need 'crash path' "crash_kexec_post_notifiers is ${late:-unknown} (wanted: N, nothing may run before the second Linux)" test "$late" = N

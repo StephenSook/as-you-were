@@ -39,6 +39,7 @@ case $1 in
     # shellcheck disable=SC2046 # the line is a list of words
     insmod virtax_host.ko $(sed -n 's/^options virtax_host //p' /etc/modprobe.d/raise.conf)
     python3 -I plant/door.py absent
+    ./raise-state arm
     ;;
   image) # image <first program> [<file to lay over it> <its text>]...: the image with it, and where look has to look
     # shellcheck source=/dev/null

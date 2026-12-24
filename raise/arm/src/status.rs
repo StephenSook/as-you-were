@@ -8,6 +8,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use raise_first::keeps::Keeps;
 use raise_first::last::LAST;
+use raise_first::went::{self, Went};
 use serde::{Deserialize, Serialize};
 
 use crate::{gap, load, server};
@@ -18,8 +19,9 @@ const WORDS: &str = "/keep/raise/words.json";
 const CAUSES: &str = "/keep/raise/crashes.jsonl";
 /// Ends a restart that hangs (raise/install/restart.sh).
 const WATCHDOG: &str = "/dev/watchdog0";
-/// Where virtax's monitors keep what a machine is made of, a folder each.
+/// Where virtax's monitors keep what a machine is made of, a folder each. That of one that ended stays, without the file.
 const MACHINES: &str = "/keep/machines";
+const ORDER: &str = "order";
 
 #[derive(Debug, Serialize)]
 pub struct Status {
@@ -28,7 +30,7 @@ pub struct Status {
     levels: [Level; 2],
     /// "machines" or "connections"; null when nobody can tell.
     keeps: Option<&'static str>,
-    /// The machines that have a folder in /keep. Whether each one of them is protected its monitor knows, and virtax's
+    /// The machines that are kept now. Whether each one of them is protected its monitor knows, and virtax's
     /// worker shows it (`vx machine get`).
     machines: Vec<String>,
     kernel: String,
@@ -93,10 +95,11 @@ struct Cause {
 pub fn status(why: Vec<String>, mut notes: Vec<String>, comeback: bool) -> Result<Status, String> {
     let read = |path: &str| fs::read_to_string(path).map_err(|error| format!("{path}: {error}"));
     let since = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs());
-    let (wakes, last) = (optional(WAKES)?, optional(LAST)?);
     let because =
         |boot: &str| because(boot, &optional(WORDS).unwrap_or_default(), &optional(CAUSES).unwrap_or_default());
-    let (crashes, last_crash, asleep) = crashes(&wakes, &last, because);
+    let (crashes, last_crash, asleep, torn) =
+        crashes(&optional(WAKES)?, &optional(went::FILE)?, &optional(LAST)?, because);
+    notes.extend(torn);
     if comeback && let Some(apic) = asleep {
         notes.push(format!(
             "the processor with APIC id {apic} sleeps since the crash: only a restart of the server brings it back"
@@ -154,30 +157,52 @@ fn because(boot: &str, words: &str, causes: &str) -> String {
     text
 }
 
-/// How often a second Linux woke up, the last crash that is known, and the processor that sleeps since then. The file on
-/// the server's own drive outlives a restart, and the one in /keep may not.
-fn crashes(wakes: &str, last: &str, because: impl Fn(&str) -> String) -> (usize, Option<Crash>, Option<u32>) {
-    let wake = wakes.lines().last().and_then(|line| serde_json::from_str::<Wake>(line).ok());
-    let refused = serde_json::from_str::<Last>(last).ok();
+/// How often a second Linux woke up, the last crash that is known, the processor that sleeps since then, and a note for
+/// each file that does not read: what it says could be about a newer crash than the one that is shown. The first program
+/// writes its checks down in `wakes`, and how it went on after them in `went`. `last` is on the server's own drive and
+/// outlives a restart, which what is in /keep may not.
+fn crashes(
+    wakes: &str,
+    went: &str,
+    last: &str,
+    because: impl Fn(&str) -> String,
+) -> (usize, Option<Crash>, Option<u32>, Vec<String>) {
+    let mut torn = Vec::new();
+    let wake: Option<Wake> = one(WAKES, wakes.lines().last().unwrap_or_default(), &mut torn);
+    let went: Option<Went> = one(went::FILE, went, &mut torn);
+    let refused: Option<Last> = one(LAST, last, &mut torn);
     let asleep = wake.as_ref().and_then(|wake| wake.asleep);
-    let woke = wake.map(|wake| Crash {
-        utc: wake.utc,
-        text: match wake.went_on {
-            true => format!("it went on in a second Linux{}", because(&wake.boot)),
-            false => format!("nothing went on: {}{}", wake.reasons.join("; "), because(&wake.boot)),
-        },
+    let refused = refused.map(|last| {
+        let text = format!("nothing went on: {}{}", last.why, because(&last.boot));
+        (last.boot, Crash { utc: last.utc, text })
     });
-    let refused = refused
-        .map(|last| Crash { utc: last.utc, text: format!("nothing went on: {}{}", last.why, because(&last.boot)) });
+    let woke = wake.map(|wake| {
+        let text = match went.filter(|went| went.boot == wake.boot) {
+            _ if !wake.went_on => format!("nothing went on: {}", wake.reasons.join("; ")),
+            Some(went) => went.text(),
+            None => "every check passed, and nothing is written down of how it went on".into(),
+        };
+        let text = text + &because(&wake.boot);
+        (wake.boot, Crash { utc: wake.utc, text })
+    });
     let newest = match (woke, refused) {
-        // Both are of one crash then, and this one also knows when something failed after the checks.
-        (Some(woke), Some(refused)) if refused.utc >= woke.utc => Some(refused),
+        // Both can be of one crash, and then this one was written later. A clock may have been set between two of them.
+        (Some(woke), Some(refused)) if refused.0 == woke.0 || refused.1.utc > woke.1.utc => Some(refused),
         (woke, refused) => woke.or(refused),
     };
-    (wakes.lines().count(), newest, asleep)
+    (wakes.lines().count(), newest.map(|(_, crash)| crash), asleep, torn)
 }
 
-/// A name that begins with a dot is what several of them share.
+/// What a file says, if it is there and not empty.
+fn one<T: serde::de::DeserializeOwned>(path: &str, text: &str, torn: &mut Vec<String>) -> Option<T> {
+    if text.trim().is_empty() {
+        return None;
+    }
+    let read = serde_json::from_str(text);
+    read.map_err(|error| torn.push(format!("{path} does not read, so the last crash may be another one: {error}"))).ok()
+}
+
+/// Those that are kept now. A name that begins with a dot is what several of them share.
 fn machines(folder: &Path) -> io::Result<Vec<String>> {
     let list = match fs::read_dir(folder) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -187,7 +212,7 @@ fn machines(folder: &Path) -> io::Result<Vec<String>> {
     for entry in list {
         let entry = entry?;
         let name = entry.file_name().to_string_lossy().into_owned();
-        if entry.file_type()?.is_dir() && !name.starts_with('.') {
+        if !name.starts_with('.') && entry.path().is_dir() && entry.path().join(ORDER).try_exists()? {
             names.push(name);
         }
     }
@@ -244,22 +269,53 @@ mod tests {
         r#"{"boot":"a","utc":100,"keeps":"machines","after_ms":900,"asleep":0,"went_on":true,"reasons":[]}"#;
     const OFF: &str = r#"{"boot":"b","utc":200,"keeps":"machines","asleep":null,"went_on":false,"reasons":["x","y"]}"#;
 
+    const WENT: &str = r#"{"boot":"a","ended":null,"machines":["web"],"refused":{"db":"it is torn"},"network":true}"#;
+
     #[test]
     fn the_newest_crash_is_told() {
-        let told = |wakes: &str, last: &str| crashes(wakes, last, |_| String::new());
-        assert_eq!(told("", ""), (0, None, None));
-        let on = Crash { utc: 100, text: "it went on in a second Linux".into() };
-        assert_eq!(told(&format!("{ON}\n"), ""), (1, Some(on.clone()), Some(0)));
+        let told = |wakes: &str, went: &str, last: &str| {
+            let (count, crash, asleep, torn) = crashes(wakes, went, last, |_| String::new());
+            assert_eq!(torn, Vec::<String>::new());
+            (count, crash, asleep)
+        };
+        assert_eq!(told("", "", ""), (0, None, None));
+        let on = "it went on in a second Linux with 1 of 2 machines; db did not go on: it is torn";
+        let on = Crash { utc: 100, text: on.into() };
+        assert_eq!(told(&format!("{ON}\n"), WENT, ""), (1, Some(on.clone()), Some(0)));
         let both = format!("{ON}\n{OFF}\n");
         let off = Crash { utc: 200, text: "nothing went on: x; y".into() };
-        assert_eq!(told(&both, ""), (2, Some(off), None));
-        // It went on, and later than the checks something failed: both have the time of the same crash.
-        let failed = told(&format!("{ON}\n"), r#"{"boot":"a","utc":100,"why":"/next ended: exit status: 1"}"#);
-        assert_eq!(failed.1.map(|crash| crash.text), Some("nothing went on: /next ended: exit status: 1".into()));
+        assert_eq!(told(&both, WENT, ""), (2, Some(off), None));
+        // Later than the checks something failed, and the drive could take the reason, or not.
+        let why = "nothing went on: no machine goes on: db: it is torn";
+        let failed =
+            told(&format!("{ON}\n"), "", r#"{"boot":"a","utc":100,"why":"no machine goes on: db: it is torn"}"#);
+        assert_eq!(failed.1.map(|crash| crash.text).as_deref(), Some(why));
+        let went =
+            r#"{"boot":"a","ended":"no machine goes on: db: it is torn","machines":[],"refused":{},"network":null}"#;
+        assert_eq!(told(&format!("{ON}\n"), went, "").1.map(|crash| crash.text).as_deref(), Some(why));
         // An older one on the drive is not the last.
-        assert_eq!(told(&format!("{ON}\n"), r#"{"boot":"z","utc":50,"why":"z"}"#).1, Some(on));
+        assert_eq!(told(&format!("{ON}\n"), WENT, r#"{"boot":"z","utc":50,"why":"z"}"#).1, Some(on));
         // Lost power took /keep, and the drive still knows it.
-        assert_eq!(told("", r#"{"boot":"a","utc":50,"why":"z"}"#).1.map(|crash| crash.utc), Some(50));
+        assert_eq!(told("", "", r#"{"boot":"a","utc":50,"why":"z"}"#).1.map(|crash| crash.utc), Some(50));
+    }
+
+    #[test]
+    fn passed_checks_are_no_comeback() {
+        let other = WENT.replace(r#""boot":"a""#, r#""boot":"z""#);
+        for went in ["", &other] {
+            let text = crashes(ON, went, "", |_| String::new()).1.map(|crash| crash.text);
+            assert_eq!(text.as_deref(), Some("every check passed, and nothing is written down of how it went on"));
+        }
+    }
+
+    #[test]
+    fn a_file_that_does_not_read_is_named() {
+        let half = |text: &str| text[..text.len() / 2].to_owned();
+        let (count, crash, _, torn) =
+            crashes(&format!("{ON}\n{}", half(OFF)), &half(WENT), &half(WENT), |_| String::new());
+        assert_eq!((count, crash), (2, None));
+        let named: Vec<_> = torn.iter().filter_map(|note| note.split(' ').next()).collect();
+        assert_eq!(named, [WAKES, went::FILE, LAST]);
     }
 
     #[test]
@@ -267,13 +323,14 @@ mod tests {
         let words = r#"{"boot":"a","reason":"Kernel panic - not syncing: x","lines":["[    1.000000] y"]}"#;
         let causes =
             "{\"utc\":1,\"boot\":\"a\",\"machine\":\"mch_1\"}\n{\"utc\":2,\"boot\":\"b\",\"machine\":null}\nhalf";
-        let told = crashes(ON, "", |boot| because(boot, words, causes)).1.expect("a crash");
+        let told = crashes(ON, WENT, "", |boot| because(boot, words, causes)).1.expect("a crash");
         assert_eq!(
             told.text,
-            "it went on in a second Linux. It died of: Kernel panic - not syncing: x. It was at work for machine mch_1 then"
+            "it went on in a second Linux with 1 of 2 machines; db did not go on: it is torn. It died of: Kernel panic - not \
+             syncing: x. It was at work for machine mch_1 then"
         );
         assert_eq!(
-            crashes(OFF, "", |boot| because(boot, words, causes)).1.expect("a crash").text,
+            crashes(OFF, "", "", |boot| because(boot, words, causes)).1.expect("a crash").text,
             "nothing went on: x; y"
         );
         assert_eq!(because("a", "", ""), "");
@@ -289,10 +346,13 @@ mod tests {
     }
 
     #[test]
-    fn what_they_share_is_no_machine() {
+    fn what_they_share_is_no_machine_and_neither_is_one_that_ended() {
         let folder = std::env::temp_dir().join(format!("raise-status-{}", std::process::id()));
-        for name in ["mch_b", "mch_a", ".assets"] {
+        for name in ["mch_b", "mch_a", "mch_ended", ".assets"] {
             fs::create_dir_all(folder.join(name)).expect("a folder");
+            if name != "mch_ended" {
+                fs::write(folder.join(name).join(ORDER), "").expect("a file");
+            }
         }
         fs::write(folder.join("file"), "").expect("a file");
         assert_eq!(machines(&folder).expect("it reads"), ["mch_a", "mch_b"]);

@@ -21,18 +21,25 @@ fi
 # The files that say which machines must not be started again are there, so virtax's services wait for it.
 trap 'rc=$?; [ "$rc" = 0 ] || echo "No machine starts on this server while /keep is not there."; exit "$rc"' EXIT
 
-device='' seen=''
-for disk in /sys/class/block/pmem*; do
-  [ -e "$disk/device/resource" ] || continue
-  at=$(cat "$disk/device/resource") size=$(($(cat "$disk/size") * 512))
-  seen+="${seen:+, }$(basename "$disk") at $at with $size bytes"
-  if [ $((at)) = $((KEEP_AT)) ] && [ "$size" = $((KEEP_SIZE)) ]; then device=/dev/$(basename "$disk"); fi
-done
+look() { # sets device, or seen to what is there instead
+  local disk at size
+  device='' seen=''
+  for disk in /sys/class/block/pmem*; do
+    [ -e "$disk/device/resource" ] || continue
+    at=$(cat "$disk/device/resource") size=$(($(cat "$disk/size") * 512))
+    seen+="${seen:+, }$(basename "$disk") at $at with $size bytes"
+    if [ $((at)) = $((KEEP_AT)) ] && [ "$size" = $((KEEP_SIZE)) ]; then device=/dev/$(basename "$disk"); fi
+  done
+  [ -n "$device" ]
+}
+# This one driver is all it waits for. To wait for every device of the server can take long: the driver of a graphics
+# card was seen to try for nine seconds after a crash.
+modprobe nd_pmem
+for _ in $(seq 100); do ! look || break; sleep 0.1; done
 [ -n "$device" ] || { echo "no kept disk at $KEEP_AT with $((KEEP_SIZE)) bytes; there is: ${seen:-none}"; exit 1; }
 
 format() {
   mke2fs -q -F -t ext4 -b 4096 -m 0 -L keep -U "$KEEP_ID" "$device"
-  udevadm settle
   echo "$1: a new file system on $device"
 }
 damaged() { # damaged <how that was seen>

@@ -24,6 +24,7 @@ control-stop-watchdog = []
 libc.workspace = true
 raise-dead.workspace = true
 raise-first.workspace = true
+raise-state.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

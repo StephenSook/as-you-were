@@ -7,6 +7,7 @@ use std::io::{self, Write};
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
+use std::process;
 
 use raise_first::devices::{self, Card};
 use raise_first::keeps::{self, Keeps};
@@ -31,6 +32,8 @@ const KEPT: &str = "/sys/module/virtax_host/parameters/keep_state";
 
 /// What of the image puts the network back.
 const NETWORK: &str = "bin/raise-net";
+/// What of the image goes on after the checks.
+const NEXT: &str = "next";
 
 const UNLOAD: libc::c_ulong = 1;
 const ON_CRASH: libc::c_ulong = 2;
@@ -261,6 +264,9 @@ fn read(plan: Plan) -> Result<New, String> {
     if build.is_some_and(|build| !has_build(&initramfs_bytes, &build)) {
         return Err(format!("{} does not have the build of {} that runs here", image.display(), host::NAME));
     }
+    if archive::find(&initramfs_bytes, NEXT).is_none() {
+        return Err(format!("{} has no {NEXT}, so nothing would go on after the checks", image.display()));
+    }
     let network = archive::find(&initramfs_bytes, NETWORK).is_some();
     if keeps == Keeps::Connections && !network {
         return Err(format!("{} has no {NETWORK}, and this server keeps nothing but connections", image.display()));
@@ -340,8 +346,8 @@ pub fn write(path: &Path, text: &[u8]) -> io::Result<()> {
     if let Some(folder) = path.parent() {
         DirBuilder::new().recursive(true).mode(0o700).create(folder)?;
     }
-    let new = path.with_extension("new");
-    // A file that is there from a call that was stopped keeps its mode, and it was made here too.
+    // Not the file of another call that runs now. One from a call that was stopped keeps its mode, and was made here too.
+    let new = path.with_extension(format!("new{}", process::id()));
     let mut file = OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&new)?;
     file.write_all(text)?;
     fs::rename(&new, path)

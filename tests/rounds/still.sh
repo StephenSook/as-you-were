@@ -127,7 +127,7 @@ build() { # build <folder>: what the server gets, made from this tree. What is m
     cp "$release/raise" "$to/raise-$control"
   done
   "$cargo" build --release --locked --quiet
-  cp "$release/raise-first" "$release/raise" image/build.sh image/devices "$to/"
+  cp "$release/raise-first" "$release/raise" "$release/raise-state" image/build.sh image/devices "$to/"
   cd "$OLDPWD"
 }
 
@@ -161,7 +161,7 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
     bash "$here/../qemu/ingress.sh" "$n" "${CONTROL:-$((n + 1))}" --mem 8192 --cpus "$cpus" --qemu "$more"
   fi
   cp "$here/still/server.sh" "$here/still/loads.sh" "$work/"
-  tar -C "$work" -c tree server.sh loads.sh build.sh devices kernel plant image raise raise-first first-go-on-anyway \
+  tar -C "$work" -c tree server.sh loads.sh build.sh devices kernel plant image raise raise-first raise-state first-go-on-anyway \
     first-leave-cards first-move-root raise-measure-again raise-stop-watchdog raise-take-used raise-crash-at \
     "${own[@]}" | on 'mkdir -p /root/still && tar -x -C /root/still'
   on 'bash /root/still/server.sh build' > "$out/build.txt" 2>&1 || { tail -5 "$out/build.txt" >&2; exit 2; }

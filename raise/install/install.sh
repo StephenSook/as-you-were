@@ -111,6 +111,7 @@ if [ ! -d "$state/before" ]; then
   findmnt -rno TARGET,SOURCE,FSTYPE | sort > "$part/mounts"
   systemctl list-unit-files --no-legend --no-pager | sort > "$part/units"
   cut -d' ' -f1 /proc/modules | sort > "$part/modules"
+  systemctl list-units --failed --plain --no-legend --no-pager | cut -d' ' -f1 > "$part/failed"
   sync -f "$part"
   mv -T "$part" "$state/before"
 fi
@@ -151,6 +152,7 @@ for unit in keep.mount raise-{keep,came-up,watchdog,arm,watch}.service raise-wat
 done
 write "$lib/units/virtax-storage.conf" 644 < "$storage"
 write "$lib/units/virtax-worker.conf" 644 < "$here/virtax-worker.conf"
+write "$lib/units/any-card.conf" 644 < "$here/any-card.conf"
 mkdir -p "${generator%/*}"
 write "$generator" 755 < "$here/generator.sh"
 write "$lib/build.sh" 755 < "$here/../image/build.sh"
@@ -218,7 +220,10 @@ elif mountpoint -q /keep; then
     echo "Restart this server now: the words for the next start are others, with $SECOND_MIB MiB for the second Linux, and this server is not protected before that."
     exit 0
   fi
-  if [ ! -e "$lib/raise" ]; then bash "$here/kept.sh" check; else
+  if [ ! -e "$lib/raise" ]; then
+    echo 'NOT PROTECTED: no second Linux is loaded, because this installer was never called with the programs (--programs)'
+    exit 1
+  else
     # What runs is still the older program, and the image has older ones too.
     # ignored: the last line asks for every reason.
     [ "$changed" = 0 ] || systemctl restart raise-net.service raise-arm.service || true

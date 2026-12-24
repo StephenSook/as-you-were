@@ -44,7 +44,9 @@ const AREAS: &str = "/var/lib/raise/areas";
 /// as that part is right.
 const UNREADY: [&str; 2] = ["/run/raise/unready/state", "/run/raise/unready/image"];
 /// The list of cards that this Linux itself woke with, where the first program still sees it.
-const TOLD: &str = "/proc/1/root/raise/cards";
+const CARDS: &str = "/proc/1/root/raise/cards";
+/// What `judge` found last, for whoever asks more often than that takes. A worker with VIRTAX_PROTECTED reads it.
+const TOLD: &str = "/run/raise/server.json";
 /// Loads a second Linux again when there is none (raise/install/raise-watch.timer).
 const WATCH: &str = "/run/systemd/generator/raise-watch.timer";
 
@@ -87,6 +89,11 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    // Before the server's own system starts most of this cannot be asked.
+    if matches!(words[..], ["arm" | "disarm", ..] | ["grow", ..]) && words.get(1) != Some(&"--early") {
+        // The file is about the load from before.
+        judge();
+    }
     match done {
         Ok(()) => ExitCode::SUCCESS,
         Err(reasons) => {
@@ -186,7 +193,7 @@ fn arm(kernel: &Path, image: &Path, system: System) -> Result<(), Vec<String>> {
 
     let mut list = devices::list(&cards);
     if system == System::Comes {
-        let told = read(TOLD).map_err(one)?;
+        let told = read(CARDS).map_err(one)?;
         list += &devices::told_before(Path::new(devices::PCI), &told, &cards).map_err(one)?;
     }
     let keep = format!("{:#x} {} {}\n", areas.keep.0, areas.keep.1, areas.keep_id);
@@ -355,8 +362,21 @@ fn comeback() -> bool {
         .is_ok_and(|line| line.split_whitespace().any(|word| word.starts_with("raise.boot=")))
 }
 
-/// Every reason against protection as this server is now, and the record of the load when there is one.
+/// Every reason against protection as this server is now, and the record of the load when there is one. The answer is also
+/// left in a file. Who reads that has to see how old it is: nobody may have looked since.
 fn judge() -> (Vec<String>, Option<load::Record>) {
+    let (reasons, record) = reasons();
+    let told = load::boot().and_then(|boot| {
+        let text = serde_json::json!({ "boot": boot, "at_ms": gap::now(), "lacks": reasons }).to_string();
+        load::write(Path::new(TOLD), text.as_bytes()).map_err(|error| format!("{TOLD}: {error}"))
+    });
+    if let Err(error) = told {
+        eprintln!("{error}");
+    }
+    (reasons, record)
+}
+
+fn reasons() -> (Vec<String>, Option<load::Record>) {
     let record = load::record();
     let mut reasons = match &record {
         // What else is missing does not count while there is no place for one.
@@ -376,13 +396,17 @@ fn judge() -> (Vec<String>, Option<load::Record>) {
             }));
             reasons.extend(server::reasons(keeps, record.as_ref().is_some_and(|record| record.network), System::Runs));
             reasons.extend(server::too_many());
-            if keeps == Keeps::Machines {
-                match server::written_down() {
-                    Ok((kept, 0)) if kept > 0 => reasons
-                        .push(format!("{kept} machines run, and nothing would write their processors down in a crash")),
-                    Ok(_) => {}
-                    Err(reason) => reasons.push(reason),
+            // Without that file nobody tried, or what the module was told is gone since then.
+            let untold = if Path::new(UNREADY[0]).exists() { None } else { server::untold() };
+            match server::written_down() {
+                _ if keeps != Keeps::Machines => {}
+                _ if untold.is_some() => reasons.extend(untold),
+                Ok((kept, 0)) if kept > 0 => {
+                    reasons
+                        .push(format!("{kept} machines run, and nothing would write their processors down in a crash"));
                 }
+                Ok(_) => {}
+                Err(reason) => reasons.push(reason),
             }
         }
         Err(reason) => reasons.push(reason),
