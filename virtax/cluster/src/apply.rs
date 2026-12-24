@@ -2191,9 +2191,7 @@ fn raise_rules(state: &mut State, raise: &proto::RaiseRules) -> Applied {
     if raise.to <= agreed {
         return Err(malformed("rules newer than the agreed ones"));
     }
-    if (raise.to > crate::rules::NINTH && !crate::rules::rescue_number(raise.to))
-        || !crate::rules::all_can(state, raise.to)
-    {
+    if !crate::rules::known_number(raise.to) || !crate::rules::all_can(state, raise.to) {
         return Err(malformed(
             "rules every control node and every member can apply, as the state says",
         ));
