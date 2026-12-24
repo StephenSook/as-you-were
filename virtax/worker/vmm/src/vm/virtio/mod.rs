@@ -33,7 +33,7 @@ pub const RING_EVENT_IDX: u64 = 1 << 29;
 pub const RING_INDIRECT_DESC: u64 = 1 << 28;
 pub const NO_VECTOR: u16 = 0xffff;
 
-const DRIVER_OK: u8 = 4;
+pub const DRIVER_OK: u8 = 4;
 const FEATURES_OK: u8 = 8;
 const NEEDS_RESET: u8 = 0x40;
 

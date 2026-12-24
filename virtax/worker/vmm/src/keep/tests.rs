@@ -357,6 +357,48 @@ fn a_machine_that_cannot_go_on_is_refused_by_name() {
     );
 }
 
+/// A disk that its driver has started has a table of what it has in flight, or
+/// says why not. A record that says neither is not taken for a disk with
+/// nothing open.
+#[test]
+fn a_started_disk_of_which_nothing_is_said_is_not_protected() {
+    let read = |change: &dyn Fn(&mut kept::Devices)| {
+        let directory = tempfile::tempdir().unwrap();
+        let mut disk = device(saved::Kind::Block, 1, "boot");
+        disk.transport.as_mut().unwrap().status = 15;
+        let mut devices = kept::Devices {
+            devices: vec![disk],
+            disks: vec![kept::Disk {
+                slot: 1,
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        change(&mut devices);
+        let keep = running(directory.path());
+        let mut answers = keep.answers(Part::Devices).unwrap();
+        answers.changed(&devices, None);
+        match load(directory.path(), After::Vmm) {
+            Ok(_) => String::new(),
+            Err(Refused::NotProtected(why)) => why.join("; "),
+            Err(other) => panic!("{other}"),
+        }
+    };
+    let why = "block boot: nothing says which of its requests are in flight";
+    assert_eq!(read(&|_| {}), why);
+    assert_eq!(read(&|devices| devices.disks[0].slot = 2), why);
+    assert_eq!(read(&|devices| devices.disks.clear()), why);
+    let lacks = |devices: &mut kept::Devices| devices.disks[0].lack = "no table".into();
+    assert_eq!(read(&lacks), "no table");
+    // Nothing is open in a disk since its driver reset it, or before its
+    // driver has started it.
+    assert_eq!(read(&|devices| devices.disks[0].spent = true), "");
+    let status = |devices: &mut kept::Devices, status| {
+        devices.devices[0].transport.as_mut().unwrap().status = status;
+    };
+    assert_eq!(read(&|devices| status(devices, 11)), "");
+}
+
 /// A machine whose memory the host module has is not protected when that
 /// module does not say that the memory outlives the kernel, whatever the
 /// reason. One whose memory is a file of its own asks no module.

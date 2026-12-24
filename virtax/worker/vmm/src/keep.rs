@@ -63,6 +63,7 @@ use crate::proto::{self, kept, saved};
 use crate::vm::Ending;
 use crate::vm::bus::lock;
 use crate::vm::processors::PRESENT;
+use crate::vm::virtio::DRIVER_OK;
 use access::{Again, Answers, Numbers, Word};
 use record::{Record, Unreadable};
 
@@ -242,17 +243,46 @@ pub fn since(is: bool, when: &mut u64) {
     };
 }
 
+/// The blocks that are files here.
+fn file_blocks(order: &kept::Order) -> &[proto::File] {
+    let prepare = order.prepare.as_ref();
+    let fittings = prepare.and_then(|prepare| prepare.fittings.as_ref());
+    fittings.map_or(&[], |fittings| &fittings.files)
+}
+
 /// Why a crash of the host's kernel would lose what the machine wrote last:
 /// blocks that are files here, whose writes wait in the page cache. The
 /// order names one before the machine has it.
 fn own_files(order: &kept::Order) -> impl Iterator<Item = String> {
-    let prepare = order.prepare.as_ref();
-    let fittings = prepare.and_then(|prepare| prepare.fittings.as_ref());
-    let files = fittings.into_iter().flat_map(|fittings| &fittings.files);
-    files.map(|file| {
+    file_blocks(order).iter().map(|file| {
         format!(
             "its block {} is a file its vmm writes by itself",
             file.block
+        )
+    })
+}
+
+/// The disks of a storage server that a driver has started, and of which
+/// nothing says what they have in flight. One that no driver has started has
+/// nothing there, and one that lacks its table says so itself.
+fn unsaid(order: &kept::Order, devices: &kept::Devices) -> impl Iterator<Item = String> {
+    let served = devices.devices.iter().filter(|device| {
+        let of_file = file_blocks(order)
+            .iter()
+            .any(|file| file.block == device.name);
+        let transport = device.transport.as_ref();
+        let started = transport.is_some_and(|it| it.status & u32::from(DRIVER_OK) != 0);
+        device.kind() == saved::Kind::Block && !of_file && started
+    });
+    let unsaid = served.filter(|device| {
+        let mut disks = devices.disks.iter();
+        let disk = disks.find(|disk| disk.slot == device.slot);
+        disk.is_none_or(|disk| disk.table.is_none() && disk.lack.is_empty() && !disk.spent)
+    });
+    unsaid.map(|device| {
+        format!(
+            "block {}: nothing says which of its requests are in flight",
+            device.name
         )
     })
 }
@@ -276,6 +306,7 @@ fn lacks(order: &kept::Order, devices: &kept::Devices, after: After) -> Vec<Stri
         .chain(disks.filter(|lack| !lack.is_empty()))
         .cloned()
         .chain(tables)
+        .chain(unsaid(order, devices))
         .chain(own_files(order).filter(|_| after == After::Panic))
         .collect();
     // Nothing was asked yet, or it was a vmm that does not ask.
