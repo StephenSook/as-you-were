@@ -32,6 +32,8 @@
 #   disks           what lies in /keep for the disks of machines is of another boot: nothing goes on, both are named
 #   words           what goes on with the machines ends badly and has written down why, far too long: the server's own
 #                   system finds the beginning of that as the reason, in one line
+#   counters        performance counters run on every processor when it dies, as Linux uses them to see that one hangs, and the
+#                   second Linux ends when a counter that it does not know runs over: all processors work for 40 s in it
 #   watchdog        two watchdogs of the hardware strike in 60 s: the server is still up five minutes later
 #   system          the server's own system starts in the second Linux: it is still up ten minutes later, although
 #                   a dump tool is installed on this server
@@ -74,7 +76,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-kinds=(whole oops program less deaf late stranger stuck switches other layout unused device disks words watchdog system restart twice monitors CONTROL-deaf CONTROL-cards CONTROL-clock CONTROL-watchdog CONTROL-system
+kinds=(whole oops program less deaf late stranger stuck switches other layout unused device disks words counters watchdog system restart twice monitors CONTROL-deaf CONTROL-cards CONTROL-clock CONTROL-watchdog CONTROL-system
   CONTROL-monitors CONTROL-restart)
 [ "${IOMMU:-}" != amd-iommu ] || kinds+=(old)
 keeps=${KEEPS:-machines}
@@ -212,6 +214,10 @@ round() { # round <kind> <number>
     oops) way='oops=1' ;;
     program) way='oops=2' ;;
     words) over="look.how say" ;;
+    counters)
+      over="look.how 'work 40'"
+      on 'sysctl -q kernel.nmi_watchdog=1; dmesg | grep "NMI watchdog: " | tail -n 1' > "$to/counters.txt"
+      ;;
     watchdog) over="look.how 'stay 300'" ;;
     CONTROL-watchdog) over="look.how 'stay 300' raise/watchdogs ''" ;;
     CONTROL-restart) [ $((number % 2)) = 0 ] || raise='raise-stop-watchdog' ;;&

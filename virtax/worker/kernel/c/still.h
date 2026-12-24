@@ -52,6 +52,20 @@ struct virtax_still {
 	u32 answered;
 };
 
+/* What CPUID says about the performance counters of a processor, for zig/counters.zig, which says what each word is. */
+struct virtax_counters_said {
+	u32 amd;
+	u32 more;
+	u32 amd_version;
+	u32 amd_counters;
+	u32 counters;
+	u32 fixed;
+};
+#define VIRTAX_COUNTERS 20
+
+/* The registers that switch them on: how many are in `list` now. */
+u32 virtax_counters(const struct virtax_counters_said *said, u32 *list);
+
 /* The room for the crash path in kept memory (keep.c), NULL when there is none. */
 void *virtax_keep_room(u64 *size);
 
