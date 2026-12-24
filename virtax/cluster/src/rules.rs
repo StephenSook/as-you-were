@@ -104,10 +104,30 @@ pub fn ninth_number(rules: u32) -> bool {
     rules >= NINTH
 }
 
+/// Keep the upstream base in the low bits. A build of the ninth rules
+/// stops at the tagged raise, including when it arrives in a snapshot.
+const WITH_RESCUE: u32 = 1 << 31;
+pub const RESCUE: u32 = WITH_RESCUE | NINTH;
+
+pub fn rescue(state: &State) -> bool {
+    rescue_number(crate::rules_of(state))
+}
+
+pub fn rescue_number(rules: u32) -> bool {
+    rules == RESCUE
+}
+
 /// Whether a node whose build said `applies` can apply `rules`: one that
 /// said nothing cannot.
 pub fn can(applies: Option<Applies>, rules: u32) -> bool {
-    applies.is_some_and(|applies| applies.from <= rules && rules <= applies.to)
+    applies.is_some_and(|a| {
+        a.from <= rules
+            && if a.to & WITH_RESCUE != 0 {
+                rules <= (a.to & !WITH_RESCUE) || rules == a.to
+            } else {
+                rules <= a.to
+            }
+    })
 }
 
 /// What every node has said its build applies, by name, as the state has
@@ -184,6 +204,12 @@ pub fn raisable(state: &State, controls: &[String]) -> Option<u32> {
         .map(|(_, applies)| applies.map(|applies| applies.to))
         .min()??
         .min(crate::APPLIES.to);
+    // An untagged upstream successor shares at most our base.
+    let newest = if can(Some(crate::APPLIES), newest) {
+        newest
+    } else {
+        NINTH
+    };
     (newest > agreed
         && nodes.iter().all(|(_, applies)| can(*applies, newest))
         && all_can(state, newest))

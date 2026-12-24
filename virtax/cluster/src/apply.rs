@@ -755,7 +755,22 @@ fn changed_disk<T>(
 mod measure_tests;
 
 fn applied(state: &mut State, change: Change) -> Applied {
-    rescue::competing(state, &change)?;
+    if crate::rules::rescue(state) {
+        rescue::competing(state, &change)?;
+    } else {
+        match &change {
+            Change::ReserveRescue(_) | Change::TakeOverMachine(_) | Change::FinishRescue(_) => {
+                return Err(unknown_below_rescue());
+            }
+            Change::CreateMachine(c) if c.described.as_ref().is_some_and(rescue::strict) => {
+                return Err(malformed(rescue::UPGRADE));
+            }
+            Change::UpdateMachine(c) if c.described.as_ref().is_some_and(rescue::strict) => {
+                return Err(malformed(rescue::UPGRADE));
+            }
+            _ => {}
+        }
+    }
     match change {
         Change::ReserveRescue(c) => rescue::reserve(state, c),
         Change::TakeOverMachine(c) => rescue::take_over(state, c),
@@ -1219,7 +1234,7 @@ fn join(state: &mut State, change: proto::JoinNode) -> Applied {
     }
     let applies = change.applies.unwrap_or(proto::Applies { from: 1, to: 1 });
     let agreed = crate::rules_of(state);
-    if !(applies.from <= agreed && agreed <= applies.to) {
+    if !crate::rules::can(Some(applies), agreed) {
         return Err(proto::CannotFollow {
             applies: Some(applies),
             agreed,
@@ -1307,7 +1322,8 @@ fn health(state: &mut State, change: proto::FoundHealth) -> Applied {
     let health = match change.found() {
         proto::Found::Alive => proto::Health::Alive,
         proto::Found::Dead => proto::Health::Dead,
-        proto::Found::Crashed => proto::Health::Crashed,
+        proto::Found::Crashed if crate::rules::rescue(state) => proto::Health::Crashed,
+        proto::Found::Crashed => proto::Health::Dead,
     };
     in_place(state, &change.node, |member| member.set_health(health));
     Ok(Answer::of(member_at(state, &change.node)?))
@@ -2127,6 +2143,10 @@ fn unknown_below_ninth() -> Refusal {
     malformed("the change is empty")
 }
 
+fn unknown_below_rescue() -> Refusal {
+    malformed("the change is empty")
+}
+
 #[cfg(test)]
 mod connected_below_tests;
 
@@ -2163,7 +2183,9 @@ fn raise_rules(state: &mut State, raise: &proto::RaiseRules) -> Applied {
     if raise.to <= agreed {
         return Err(malformed("rules newer than the agreed ones"));
     }
-    if !crate::rules::all_can(state, raise.to) {
+    if (raise.to > crate::rules::NINTH && !crate::rules::rescue_number(raise.to))
+        || !crate::rules::all_can(state, raise.to)
+    {
         return Err(malformed(
             "rules every control node and every member can apply, as the state says",
         ));

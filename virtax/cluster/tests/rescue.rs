@@ -74,7 +74,10 @@ fn described(value: &str) -> m::Described {
 }
 
 fn running(strict: bool) -> State {
-    let rules = virtax_cluster::APPLIES.to;
+    running_at(strict, virtax_cluster::APPLIES.to)
+}
+
+fn running_at(strict: bool, rules: u32) -> State {
     let mut state = State::decode(&prost::Message::encode_to_vec(&p::State {
         rules,
         ..Default::default()
@@ -89,6 +92,16 @@ fn running(strict: bool) -> State {
                 kind: p::NodeKind::Worker as i32,
                 applies: Some(virtax_cluster::APPLIES),
                 has: Some(virtax_cluster::host_has()),
+            }),
+        );
+        // Join checks compatibility. Built records the member's vote for a raise.
+        done(
+            &mut state,
+            Change::Built(p::Built {
+                node: worker.into(),
+                build: "rescue".into(),
+                applies: Some(virtax_cluster::APPLIES),
+                ..Default::default()
             }),
         );
     }
@@ -498,5 +511,139 @@ fn refused_owner_can_pass_an_unfinished_reservation() {
         );
         let r = placed(&s).recovery.as_ref().unwrap();
         assert_eq!((r.epoch, r.boot, r.restore_required), (3, 11, false));
+    }
+}
+
+const TAGGED: u32 = (1 << 31) | 9;
+
+fn health(found: p::Found) -> Change {
+    Change::Health(p::FoundHealth {
+        node: "peer".into(),
+        found: found as i32,
+    })
+}
+
+fn strict_changes() -> [Change; 6] {
+    [
+        Change::CreateMachine(p::CreateMachine {
+            id: "new".into(),
+            described: Some(described("strict")),
+            ..Default::default()
+        }),
+        Change::UpdateMachine(p::UpdateMachine {
+            machine: "vm".into(),
+            described: Some(described("strict")),
+        }),
+        Change::ReserveRescue(claim("peer")),
+        Change::TakeOverMachine(take()),
+        finish(),
+        health(p::Found::Crashed),
+    ]
+}
+
+#[test]
+fn rescue_rules_refuse_before_the_raise() {
+    let mut s = running_at(false, 9);
+    let before = s.encode();
+    for c in strict_changes().into_iter().take(5) {
+        let label = matches!(c, Change::CreateMachine(_) | Change::UpdateMachine(_));
+        let Outcome::Refused(r) = apply(&mut s, c) else {
+            panic!("accepted before raise")
+        };
+        let why = r.decode::<p::Malformed>().expect("malformed change").what;
+        assert!(
+            if label {
+                why.contains("upgrade") && why.contains("recovery=strict")
+            } else {
+                why.contains("change is empty")
+            },
+            "{why}"
+        );
+        assert!(before == s.encode());
+    }
+}
+
+#[test]
+fn rescue_rules_crash_below_is_dead() {
+    let mut s = running_at(false, 9);
+    done(&mut s, health(p::Found::Crashed));
+    assert_eq!(
+        s.table::<Members>().get(&"peer".into()).unwrap().health(),
+        p::Health::Dead
+    );
+}
+
+#[tokio::test]
+async fn rescue_rules_block_even_a_keyed_sender_without_agreement() {
+    use virtax_cluster::{Cluster, Learner, Node, NodeAddress, NodeName, NotProposed, Worker};
+    let node = Node::Learner(Learner::Worker(Worker {
+        name: NodeName::from("home".to_owned()),
+        at: NodeAddress::from("home".to_owned()),
+    }));
+    let cluster = Cluster::new(
+        node,
+        toml::from_str("controls=[]\nnode_key=\"node\"").unwrap(),
+    )
+    .unwrap();
+    for c in strict_changes() {
+        let result = cluster
+            .proposer()
+            .propose(p::Change { change: Some(c) })
+            .await;
+        assert!(
+            matches!(&result,Err(NotProposed::Unknown(why)) if why.contains("upgrade")),
+            "{result:?}"
+        );
+    }
+}
+
+fn snapshot_at(s: &State, rules: u32) -> State {
+    // proto::State alone omits the cluster's separately encoded tables.
+    State::decode(&s.encode())
+        .expect("snapshot with tables")
+        .with_rules(rules)
+}
+
+#[test]
+fn rescue_rules_ordinary_replay_and_upgrade_from_snapshot() {
+    let mut old = running_at(false, 9);
+    let mut new = running(false);
+    assert_eq!(virtax_cluster::rules_of(&new), TAGGED);
+    for c in [
+        transition("home", 11, 4, Phase::Paused),
+        transition("home", 11, 5, Phase::Running),
+        health(p::Found::Dead),
+        health(p::Found::Alive),
+    ] {
+        assert_eq!(apply(&mut old, c.clone()), apply(&mut new, c));
+        assert!(snapshot_at(&old, TAGGED).encode() == new.encode());
+    }
+    let mut resumed = State::decode(&old.encode()).unwrap();
+    assert!(resumed.encode() == old.encode());
+    done(
+        &mut resumed,
+        Change::RaiseRules(p::RaiseRules { to: TAGGED }),
+    );
+    assert!(resumed.encode() == new.encode());
+    assert!(placed(&resumed).recovery.is_none());
+}
+
+#[test]
+fn rescue_rules_raise_during_a_rescue() {
+    let mut s = running(true);
+    done(&mut s, Change::ReserveRescue(claim("peer")));
+    // A pre-gate build could have kept an in-flight reservation at nine.
+    let mut below = snapshot_at(&s, 9);
+    refused(&mut below, Change::TakeOverMachine(take()));
+    refused(&mut below, finish());
+    done(&mut below, Change::RaiseRules(p::RaiseRules { to: TAGGED }));
+    assert!(s.encode() == below.encode());
+    // A delayed duplicate raise must leave the reservation alone.
+    refused(&mut s, Change::RaiseRules(p::RaiseRules { to: TAGGED }));
+    let mut replay = State::decode(&below.encode()).unwrap();
+    for c in [Change::TakeOverMachine(take()), finish()] {
+        done(&mut s, c.clone());
+        done(&mut replay, c);
+        assert!(s.encode() == replay.encode());
     }
 }

@@ -16,9 +16,13 @@ pub(super) fn strict(by: &model::Described) -> bool {
         .is_some_and(|v| v == "strict")
 }
 
+pub(crate) const UPGRADE: &str =
+    "upgrade every node and wait for the rescue rules before using recovery=strict";
+
 pub(crate) fn needs_key(change: &proto::Change) -> bool {
     match &change.change {
         Some(Change::CreateMachine(c)) => c.described.as_ref().is_some_and(strict),
+        Some(Change::UpdateMachine(c)) => c.described.as_ref().is_some_and(strict),
         Some(Change::ReserveRescue(_) | Change::TakeOverMachine(_) | Change::FinishRescue(_)) => {
             true
         }

@@ -183,7 +183,7 @@ impl Service for Api {
             .or_else(|| self.cluster.applies_said(&named))
             .unwrap_or(virtax_cluster::proto::Applies { from: 1, to: 1 });
         let agreed = virtax_cluster::rules_of(&self.state());
-        if !(applies.from <= agreed && agreed <= applies.to) {
+        if !virtax_cluster::rules::can(Some(applies), agreed) {
             return Err(cannot_follow(applies, agreed));
         }
         let (kind, name, at) = match &node {

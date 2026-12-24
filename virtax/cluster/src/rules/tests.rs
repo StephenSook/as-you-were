@@ -255,3 +255,23 @@ fn a_raise_waits_for_the_same_nodes_in_the_same_order_however_the_control_builds
         ]
     );
 }
+
+#[test]
+fn rescue_rules_require_every_build_and_exclude_the_upstream_gap() {
+    let tagged = (1 << 31) | 9;
+    let ours = Some(Applies {
+        from: 5,
+        to: tagged,
+    });
+    assert!(can(ours, 9) && can(ours, tagged));
+    assert!(!can(ours, 10));
+    for to in [9, 10, tagged] {
+        let mut s = cluster((5, tagged), vec![member("w1", Some((5, to)), true)]);
+        s.set_rules(9);
+        assert_eq!(
+            raisable(&s, &["ctl-0".into()]),
+            (to == tagged).then_some(tagged)
+        );
+        assert_eq!(all_can(&s, tagged), to == tagged);
+    }
+}

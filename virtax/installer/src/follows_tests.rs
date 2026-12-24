@@ -185,3 +185,13 @@ fn hosts_left_by_a_first_run_that_stopped_before_the_cluster_was_whole_are_named
         "virtax-install: ctl-0 holds this state's keys, and the cluster has no key of whoever runs it and no worker or ingress node: a first run stopped before the cluster was whole, and this run carries it on"
     );
 }
+
+#[test]
+fn rescue_rules_release_cannot_install_over_upstream_ten() {
+    let release = Applies {
+        from: 5,
+        to: (1 << 31) | 9,
+    };
+    assert!(follows(Some(release), Some(9), Vec::new()).is_ok());
+    assert!(follows(Some(release), Some(10), Vec::new()).is_err());
+}

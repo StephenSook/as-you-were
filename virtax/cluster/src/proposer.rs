@@ -255,10 +255,20 @@ mod lane_tests;
 impl Proposer {
     // Check the local configuration before proposal, never during log replay.
     fn allow_recovery(&self, change: &Change) -> Result<(), NotProposed> {
-        if !self.keyed && crate::apply::rescue::needs_key(change) {
+        if !crate::apply::rescue::needs_key(change) {
+            return Ok(());
+        }
+        if !self.keyed {
             return Err(NotProposed::Unknown(
                 "recovery=strict requires a node key".into(),
             ));
+        }
+        if !self
+            .shared
+            .as_ref()
+            .is_some_and(|s| crate::rules::rescue(&s.current().state))
+        {
+            return Err(NotProposed::Unknown(crate::apply::rescue::UPGRADE.into()));
         }
         Ok(())
     }

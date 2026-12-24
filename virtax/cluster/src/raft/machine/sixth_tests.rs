@@ -128,3 +128,39 @@ fn this_build_holds_no_node_on_a_change_of_the_sixth_rules() {
         );
     }
 }
+
+#[test]
+fn rescue_rules_hold_an_old_build_and_hold_this_build_at_upstream_ten() {
+    let old = proto::Applies { from: 5, to: 9 };
+    let tagged = proto::Applies {
+        from: 5,
+        to: (1 << 31) | 9,
+    };
+    for (build, to) in [(old, tagged.to), (tagged, 10)] {
+        let raise = entry(bytes(Kind::RaiseRules(proto::RaiseRules { to })));
+        assert!(
+            unappliable(build, &at(9), &raise).is_some(),
+            "followed raise to {to}"
+        );
+        assert!(can_hold(build, &at(to)).is_err());
+    }
+}
+
+#[test]
+fn rescue_rules_do_not_silently_diverge_on_a_legacy_leader_entry() {
+    let mut labels = virtax_machine::proto::Labels::default();
+    labels.labels.insert("recovery".into(), "strict".into());
+    let c = Kind::CreateMachine(proto::CreateMachine {
+        described: Some(virtax_machine::proto::Described {
+            labels: Some(labels),
+            ..Default::default()
+        }),
+        ..Default::default()
+    });
+    let e = entry(bytes(c));
+    assert!(
+        unappliable(crate::APPLIES, &at(9), &e).is_some(),
+        "legacy strict label reached replay"
+    );
+    assert!(unappliable(crate::APPLIES, &at(crate::APPLIES.to), &e).is_none());
+}
