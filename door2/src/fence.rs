@@ -293,18 +293,93 @@ mod tests {
         d.put_disk(g, h).unwrap();
     }
 
+    const GRANT: Grant = Grant {
+        owner: Owner {
+            machine: 1,
+            epoch: 2,
+            lane: Lane { writer: 1, boot: 7 },
+        },
+        prepared: 3,
+        accepted: 3,
+    };
+
+    fn pool(test: &str) -> (std::path::PathBuf, Pool) {
+        let dir = std::env::temp_dir().join(format!("fence-{test}-{}", std::process::id()));
+        let pool = Pool::create(&dir, 4096, 1).unwrap();
+        (dir, pool)
+    }
+    fn image() -> Head {
+        let any = Head {
+            owner: 1,
+            save: 4,
+            sent: 0,
+            digest: [0; 32],
+        };
+        let read = FailingOnce(false).read(Source::Save, any).unwrap();
+        read.head(1, 1, 4, 0)
+    }
+
+    #[test]
+    fn no_step_comes_before_the_one_that_it_needs() {
+        let (dir, pool) = pool("order");
+        let mut host = FailingOnce(false);
+        let mut d = Door::new(&pool, &mut host);
+        let h = image();
+        let one = Grant {
+            prepared: 1,
+            accepted: 1,
+            ..GRANT
+        };
+        assert_eq!(d.hush(&one), Err(CannotSay), "one promise");
+        assert_eq!(d.fence(&GRANT), Err(CannotSay), "resets not dropped yet");
+        assert!(pool.floor(1).is_err());
+        d.hush(&GRANT).unwrap();
+        d.fence(&GRANT).unwrap();
+        d.restore(&GRANT, Source::Save, h).unwrap();
+        assert_eq!(d.start(&GRANT, h), Err(CannotSay), "disk not put back");
+        d.put_disk(&GRANT, h).unwrap();
+        assert_eq!(d.start(&one, h), Err(CannotSay), "one acceptance");
+        assert!(pool.session(&GRANT).is_err());
+        d.start(&GRANT, h).unwrap();
+        assert!(pool.session(&one).is_err(), "one acceptance");
+        pool.session(&GRANT).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn one_number_never_has_two_owners() {
+        let (dir, pool) = pool("twice");
+        let mut host = FailingOnce(false);
+        let mut d = Door::new(&pool, &mut host);
+        let h = image();
+        prepare(&mut d, &GRANT, h);
+        d.start(&GRANT, h).unwrap();
+        let twin = Grant {
+            owner: Owner {
+                lane: Lane { writer: 2, boot: 8 },
+                ..GRANT.owner
+            },
+            ..GRANT
+        };
+        // The owner's own program can start again, and does not know that it has opened.
+        for (g, why) in [(&twin, Refused::Lost(2)), (&GRANT, CannotSay)] {
+            let mut host = FailingOnce(false);
+            let mut again = Door::new(&pool, &mut host);
+            again.hush(g).unwrap();
+            assert_eq!(again.fence(g), Err(why));
+        }
+        assert!(
+            pool.session(&twin).is_err(),
+            "a session for the wrong server"
+        );
+        pool.session(&GRANT).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     #[test]
     fn failed_attach_stays_closed_across_restart_and_either_retry_order() {
         let mut host = FailingOnce(false);
-        let current = Grant {
-            owner: Owner {
-                machine: 1,
-                epoch: 2,
-                lane: Lane { writer: 1, boot: 7 },
-            },
-            prepared: 3,
-            accepted: 3,
-        };
+        let current = GRANT;
         let next = Grant {
             owner: Owner {
                 epoch: 3,
@@ -313,13 +388,7 @@ mod tests {
             },
             ..current
         };
-        let h = Head {
-            owner: 1,
-            save: 4,
-            sent: 0,
-            digest: [0; 32],
-        };
-        let h = host.read(Source::Save, h).unwrap().head(1, 1, 4, 0);
+        let h = image();
         for retry_first in [true, false] {
             let dir =
                 std::env::temp_dir().join(format!("attach-{}-{retry_first}", std::process::id()));

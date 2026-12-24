@@ -767,6 +767,10 @@ fn a_worker_restart_keeps_the_linux_owners_grant_stop_and_start() {
         done(&mut s, transition("home", 77, 2, Phase::Stopped));
         assert_eq!(placed(&s).phase(), Phase::Stopped);
         done(&mut s, start("home"));
+        if strict {
+            // The owner is a Linux, so a program that has not said its own cannot make one.
+            refused(&mut s, transition("home", 78, 1, Phase::Running));
+        }
         done(&mut s, transition("home", 77, 3, Phase::Running));
         assert_eq!(placed(&s).phase(), Phase::Running);
         if strict {
@@ -859,4 +863,233 @@ fn a_program_that_ended_does_not_speak_for_the_linux_after_it() {
     }
     refused(&mut s, runs_on("nowhere", 1, 1));
     refused(&mut running_at(false, 9), runs_on("home", 12, 12));
+}
+
+fn refused_for(state: &mut State, change: Change, why: &str) {
+    let before = state.clone();
+    let Outcome::Refused(r) = apply(state, change) else {
+        panic!("accepted, and not refused for: {why}")
+    };
+    assert!(said(&r).contains(why), "{} instead of: {why}", said(&r));
+    assert!(*state == before, "refusal changed state");
+}
+
+fn drain(node: &str) -> Change {
+    Change::Drain(p::DrainNode { node: node.into() })
+}
+
+/// The machine goes on with the peer, from save 7 and under owner number 2.
+fn rescued() -> State {
+    let mut s = running(true);
+    done(&mut s, Change::ReserveRescue(claim("peer")));
+    done(&mut s, Change::TakeOverMachine(take()));
+    done(&mut s, finish());
+    s
+}
+
+#[test]
+fn a_claim_names_the_place_of_the_machine_and_a_server_that_can_take_it() {
+    let placement = "source placement, phase or move changed";
+    let mut elsewhere = claim("home");
+    elsewhere.from = "peer".into();
+    refused_for(
+        &mut running(true),
+        Change::ReserveRescue(elsewhere),
+        placement,
+    );
+
+    let mut s = running(true);
+    done(&mut s, stop());
+    refused_for(&mut s, Change::ReserveRescue(claim("peer")), placement);
+
+    let mut s = running(true);
+    done(&mut s, drain("peer"));
+    refused_for(
+        &mut s,
+        Change::ReserveRescue(claim("peer")),
+        "destination does not take machines",
+    );
+
+    let mut s = running(true);
+    done(
+        &mut s,
+        Change::Capacity(p::Capacity {
+            node: "peer".into(),
+            cpus: 1,
+            memory_total: 1 << 29,
+            ..Default::default()
+        }),
+    );
+    refused(&mut s, Change::ReserveRescue(claim("peer")));
+    done(&mut s, Change::ReserveRescue(claim("home")));
+
+    // A second claim cannot go by the name of the one before it.
+    let mut again = claim("home");
+    again.expected_epoch = 2;
+    again.boot = 23;
+    refused_for(&mut s, Change::ReserveRescue(again.clone()), "competing");
+    again.operation = "again".into();
+    done(&mut s, Change::ReserveRescue(again));
+}
+
+#[test]
+fn what_changed_after_the_claim_stops_the_take_over() {
+    let claimed = || {
+        let mut s = running(true);
+        done(&mut s, Change::ReserveRescue(claim("peer")));
+        s
+    };
+    let mut s = claimed();
+    done(&mut s, drain("peer"));
+    refused_for(
+        &mut s,
+        Change::TakeOverMachine(take()),
+        "destination does not take machines",
+    );
+
+    let mut s = claimed();
+    let Some(Ok(())) = s.update::<Volumes, _>(&"data".into(), |v| v.held = Some("third".into()))
+    else {
+        panic!("missing volume")
+    };
+    refused_for(
+        &mut s,
+        Change::TakeOverMachine(take()),
+        "live layer has another holder",
+    );
+
+    let mut s = claimed();
+    done(&mut s, Change::TakeOverMachine(take()));
+    let mut other = take();
+    other.save += 1;
+    refused_for(&mut s, Change::TakeOverMachine(other), "different takeover");
+}
+
+#[test]
+fn a_rescue_ends_only_after_a_take_over_and_never_goes_to_an_older_save() {
+    // At the machine's own server nothing but the take-over shows that its disks were put back.
+    let mut s = running(true);
+    done(&mut s, Change::ReserveRescue(claim("home")));
+    let Change::FinishRescue(mut early) = finish() else {
+        unreachable!()
+    };
+    early.operation = "home".into();
+    refused_for(&mut s, Change::FinishRescue(early), "missing takeover");
+
+    let mut s = rescued();
+    announce(&mut s, "home", 33);
+    let mut next = claim("home");
+    next.from = "peer".into();
+    (next.expected_epoch, next.previous_boot, next.boot) = (2, 22, 33);
+    done(&mut s, Change::ReserveRescue(next));
+    let mut t = take();
+    t.operation = "home".into();
+    (t.epoch, t.fenced, t.boot, t.save) = (3, 3, 33, 6);
+    refused_for(&mut s, Change::TakeOverMachine(t.clone()), "old save");
+    t.save = 7;
+    done(&mut s, Change::TakeOverMachine(t));
+}
+
+#[test]
+fn only_the_owner_speaks_for_the_disks() {
+    let layer = || p::StoredLayerName {
+        name: Some(p::stored_layer_name::Name::Disk("data-live".into())),
+    };
+    let reports: [fn(&str, p::StoredLayerName) -> Reported; 6] = [
+        |_, _| {
+            Reported::Frozen(p::reported::Frozen {
+                frozen: "data".into(),
+                live: "data-live-2".into(),
+            })
+        },
+        |_, _| {
+            Reported::DiskWaiting(p::reported::DiskWaiting {
+                disk: "data".into(),
+                why: Some("room".into()),
+            })
+        },
+        |by, layer| {
+            Reported::Granted(p::reported::Granted {
+                by: by.into(),
+                granted: Some(segment(9)),
+                to: Some(layer),
+                ..Default::default()
+            })
+        },
+        |by, layer| {
+            Reported::GivenBack(p::reported::GivenBack {
+                layer: Some(layer),
+                segments: vec![p::SegmentAt {
+                    on: "pool".into(),
+                    at: 3,
+                }],
+                node: by.into(),
+                ..Default::default()
+            })
+        },
+        |_, layer| Reported::Whole(layer),
+        |by, _| {
+            Reported::Dropped(p::reported::Dropped {
+                node: by.into(),
+                volumes: vec!["data".into()],
+            })
+        },
+    ];
+    for what in reports {
+        let mut s = rescued();
+        refused_for(
+            &mut s,
+            report("home", 11, 9, what("home", layer())),
+            "not from the active owner",
+        );
+        done(&mut s, report("peer", 22, 9, what("peer", layer())));
+    }
+}
+
+#[test]
+fn a_strict_machine_is_not_moved_and_its_disk_stays_as_it_is_during_a_rescue() {
+    let ways = || {
+        [
+            Change::MoveMachine(p::MoveMachine {
+                machine: "vm".into(),
+                to: "peer".into(),
+                ..Default::default()
+            }),
+            Change::Switch(p::Switch {
+                machine: "vm".into(),
+                from: "home".into(),
+                to: "peer".into(),
+                volumes: take().volumes,
+                ..Default::default()
+            }),
+            Change::BringBack(p::BringBack {
+                machine: "vm".into(),
+                from: "home".into(),
+                to: "peer".into(),
+            }),
+        ]
+    };
+    for way in ways() {
+        refused_for(
+            &mut running(true),
+            way,
+            "strict machine requires a completed rescue",
+        );
+    }
+    let [move_it, ..] = ways();
+    done(&mut running(false), move_it);
+
+    let grow = |size| {
+        Change::GrowDisk(p::GrowDisk {
+            disk: "data".into(),
+            size,
+        })
+    };
+    let mut s = running(true);
+    done(&mut s, grow(2 << 30));
+    done(&mut s, Change::ReserveRescue(claim("peer")));
+    refused_for(&mut s, grow(3 << 30), "not from the active owner");
+    done(&mut s, Change::TakeOverMachine(take()));
+    done(&mut s, finish());
+    done(&mut s, grow(3 << 30));
 }

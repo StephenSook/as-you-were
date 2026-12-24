@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The same as twins.py for the rules of the cluster's record, virtax/cluster/src/apply/rescue.rs."""
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+from twins import cargo, go_through, root
+
+PLACE = "rescue:a_claim_names_the_place_of_the_machine_and_a_server_that_can_take_it"
+SINCE = "rescue:what_changed_after_the_claim_stops_the_take_over"
+ENDS = "rescue:a_rescue_ends_only_after_a_take_over_and_never_goes_to_an_older_save"
+DISKS = "rescue:only_the_owner_speaks_for_the_disks"
+MOVED = "rescue:a_strict_machine_is_not_moved_and_its_disk_stays_as_it_is_during_a_rescue"
+RESTART = "rescue:a_worker_restart_keeps_the_linux_owners_grant_stop_and_start"
+STOPPED = "rescue:a_stopped_machine_lets_its_disks_go_and_starts_anywhere_under_a_new_number"
+WRONG = "rescue:wrong_disk"
+ELIGIBLE = "    eligible(state, m, &grant.from, &grant.to)?;\n    destination_boot(state, grant)?;\n    let carry"
+FINISHED = "    destination_boot(state, grant)?;\n    change_machine(state, &c.machine"
+OPENED = "if c.opened != r.epoch || r.takeover_digest.is_none()"
+FENCED = "|| c.fenced != r.epoch || c.save < r.save"
+WAYS = """|| matches!(
+                c,
+                Change::MoveMachine(_) | Change::Switch(_) | Change::BringBack(_)
+            )"""
+MOVES = "        || m.moving.is_some()\n        || m.arriving.is_some()\n        || m.from.is_some()\n"
+ACCEPTED = "accepted, and not refused for|instead of"
+CHANGED = "assertion failed: matches!(apply(state, change), Outcome::Refused(_))"
+FIRST = [
+    ("claim of another place", "if m.on.as_deref() != Some(from)\n", "if false\n", PLACE, ACCEPTED),
+    ("claim during a stop", "        || m.phase != m.wanted\n", "", PLACE, ACCEPTED),
+    ("server that takes no machine", "if !place::takes_machines(member) {", "if false {", PLACE, ACCEPTED),
+    ("full server", "place::check(state, to, place::Need::of_machine(state, m))?;", "", PLACE, CHANGED),
+    ("name used twice", ".is_some_and(|last| last.operation == c.operation)", ".is_some_and(|_| false)", PLACE,
+     ACCEPTED),
+    ("changed since the claim", ELIGIBLE, "    destination_boot(state, grant)?;\n    let carry", SINCE, ACCEPTED),
+    ("other holder", 'return Err(refused(&m.id, "live layer has another holder"));', "", SINCE, ACCEPTED),
+    ("second take-over", "if !r.restore_required || r.takeover_digest.is_some() ||", "if !r.restore_required ||", SINCE,
+     ACCEPTED),
+    ("older save", FENCED, "|| c.fenced != r.epoch", ENDS, ACCEPTED),
+    ("end without a take-over", OPENED, "if c.opened != r.epoch", ENDS, ACCEPTED),
+    ("fence of another number", FENCED, "|| c.save < r.save", WRONG, CHANGED),
+    ("disk opened under another number", OPENED, "if r.takeover_digest.is_none()",
+     "rescue:local_and_old_boot", CHANGED),
+    ("new Linux at the end", FINISHED, "    change_machine(state, &c.machine",
+     "rescue:restarted_destination_can_be_replaced_at_either_boundary", CHANGED),
+    ("new Linux at the claim", "seen != Some(claim.boot)", "false", "rescue:stale_destination_boot", CHANGED),
+    ("disk frozen", "return check_disk(state, &v.frozen, Some(r)),", "return Ok(()),", DISKS, ACCEPTED),
+    ("disk waits", "return check_disk(state, &v.disk, Some(r)),", "return Ok(()),", DISKS, ACCEPTED),
+    ("places granted", "return check_layer(state, v.to.as_ref(), r, &v.by),", "return Ok(()),", DISKS, ACCEPTED),
+    ("places given back", "return check_layer(state, v.layer.as_ref(), r, &v.node),", "return Ok(()),", DISKS,
+     ACCEPTED),
+    ("layer whole", "return check_layer(state, Some(v), r, &r.by),", "return Ok(()),", DISKS, ACCEPTED),
+    ("disk let go", "check_disk(state, disk, Some(r))?;\n", "", DISKS, ACCEPTED),
+    ("moved like any other", WAYS, "", MOVED, ACCEPTED),
+    ("grown during a rescue", "return check_disk(state, &x.disk, None),", "return Ok(()),", MOVED, ACCEPTED),
+    ("program for its Linux", "let linux = state.table::<Linuxes>().under(&v.by, v.incarnation);",
+     "let linux = Some(v.incarnation);", RESTART, "not from the active owner"),
+    ("word of an older program", "known.incarnation < said.incarnation", "true",
+     "rescue:a_program_that_ended_does_not_speak_for_the_linux_after_it", CHANGED),
+    ("program that did not say its Linux", "linux.is_none()\n            || ", "", RESTART, CHANGED),
+    ("report of another Linux", "(r.boot != 0 && Some(r.boot) != linux)", "false", RESTART, CHANGED),
+    ("stopped under the old number", "(r.epoch.checked_add(1), 0)", "(Some(r.epoch), 0)", STOPPED, "left: (1, 22)"),
+]
+SECOND = [
+    ("claim during a move", MOVES, "", "moved like any other",
+     "A move, a switch and a way back are refused for every strict machine, so none of the three is ever set."),
+]
+
+
+def main():
+    with tempfile.TemporaryDirectory(dir=root.parent) as folder:
+        copy = Path(folder) / "virtax"
+        shutil.copytree(root.parent / "virtax", copy, ignore=shutil.ignore_patterns("target", "node_modules"))
+        fast = [f"--config=profile.test.package.virtax-cluster.{said}" for said in ("opt-level=0", "debug=0")]
+
+        def tests(program, *names):
+            return cargo(copy, *fast, "-p", "virtax-cluster", "--test", program, "--", *names)
+
+        def cases(rules):
+            return [(name, "rescue", *rest) for name, *rest in rules]
+        go_through(sys.argv[1:], cases(FIRST), cases(SECOND), ["rescue"],
+                   lambda _: copy / "cluster/src/apply/rescue.rs", tests)
+
+
+if __name__ == "__main__":
+    main()

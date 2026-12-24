@@ -3,7 +3,13 @@ use door2::card::{Card, Lane, Local};
 use door2::receiver::*;
 use door2::vote::*;
 use door2::wire::{Client, SendFrame};
-use std::{array, fs, os::unix::net::UnixStream, path::PathBuf, process::Command, thread};
+use std::{
+    array, fs,
+    os::{fd::AsRawFd, unix::net::UnixStream},
+    path::{Path, PathBuf},
+    process::Command,
+    thread,
+};
 
 const A: Segment = Segment {
     machine: 1,
@@ -500,5 +506,205 @@ fn recorded_frame_lost_before_handoff_is_not_repeated() {
         assert_eq!(c.send(2, 0, 42, b"held"), Ok(()));
     }
     assert_eq!(calls, 1);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+fn request(i: usize, copy: Source) -> Request {
+    Request {
+        machine: 1,
+        expected_epoch: i as u64 + 1,
+        destination: LANES[i].writer,
+        boot: LANES[i].boot,
+        slot: i,
+        copy,
+        empty: None,
+    }
+}
+
+#[test]
+fn a_late_put_cannot_change_the_running_disk() {
+    let (dir, p) = open("late-put");
+    let mut rig = Rig::new(A);
+    let mut h1 = Hooks {
+        seg: A,
+        hushed: &mut 0,
+        die: false,
+    };
+    let mut h2 = Hooks {
+        seg: A,
+        hushed: &mut 0,
+        die: false,
+    };
+    let mut first = Door::new(&p, &mut h1);
+    let mut second = Door::new(&p, &mut h2);
+    let mut c = rig.c.each_mut().map(|m| Some(m as &mut dyn Card));
+    let mut a = Attempt::new(&rig.book, request(0, Source::Save), [0, 1, 2]).unwrap();
+    for _ in 0..24 {
+        if a.action() == Action::PutDisk {
+            break;
+        }
+        assert!(a.step(&mut c, &mut first).is_none());
+    }
+    assert_eq!(a.action(), Action::PutDisk);
+    let new = claim(&rig.book, request(1, Source::Save), &mut c, &mut second).unwrap();
+    let s = p.session(&new.grant).unwrap();
+    let mut sink = |_: Name, _: &[u8]| Ok(());
+    Client::new(s.owner(), 5, s.channel(&mut sink))
+        .write(row(A, 9))
+        .unwrap();
+    let result = a.step(&mut c, &mut first);
+    assert_eq!(p.read(A, 3, 3).unwrap(), [9; 3], "late put changed disk");
+    assert_eq!(result, Some(Err(Refused::Lost(3))));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+/// Reads an image that differs in one thing from the one that it is asked for.
+struct Wrong(fn(&mut Image));
+impl Host for Wrong {
+    fn hush(&mut self, _: Owner) -> Result<(), Refused> {
+        Ok(())
+    }
+    fn drain(&mut self, _: Owner) -> Result<(), Refused> {
+        Ok(())
+    }
+    fn read(&mut self, _: Source, _: Head) -> Result<Image, Refused> {
+        let mut read = image(A);
+        (self.0)(&mut read);
+        Ok(read)
+    }
+    fn attach(&mut self, _: Owner) -> Result<(), Refused> {
+        panic!("a wrong image was started")
+    }
+}
+
+#[test]
+fn another_image_than_the_chosen_one_is_neither_started_nor_let_out() {
+    let (dir, p) = open("image");
+    let changes: [fn(&mut Image); 4] = [
+        |i| i.state[7] ^= 1,
+        |i| i.disk[0].bytes[7] ^= 1,
+        |i| i.held[0].place += 1,
+        |i| i.held.clear(),
+    ];
+    for change in changes {
+        let mut rig = Rig::new(A);
+        let mut host = Wrong(change);
+        let result = claim(
+            &rig.book,
+            request(0, Source::Save),
+            &mut rig.c.each_mut().map(|c| Some(c as &mut dyn Card)),
+            &mut Door::new(&p, &mut host),
+        );
+        assert_eq!(result, Err(Refused::CannotSay));
+        assert_eq!(p.read(A, 0, 16).unwrap(), [0; 16]);
+    }
+    let won = Rig::new(A).take(&p, 0).unwrap();
+    let session = p.session(&won.grant).unwrap();
+    let mut out = |_: Name, _: &[u8]| panic!("a frame of a wrong image left");
+    let mut sender = Client::new(session.owner(), 5, session.channel(&mut out));
+    for change in changes {
+        let mut other = image(A);
+        change(&mut other);
+        assert_eq!(
+            other.release(won, &mut sender),
+            Err(door2::wire::Error::Invalid)
+        );
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_disk_given_away_before_the_start_stops_the_start() {
+    let (dir, p) = open("given");
+    let mut rig = Rig::new(A);
+    let mut hooks = Hooks {
+        seg: A,
+        hushed: &mut 0,
+        die: false,
+    };
+    let mut door = Door::new(&p, &mut hooks);
+    let mut c = rig.c.each_mut().map(|m| Some(m as &mut dyn Card));
+    let mut a = Attempt::new(&rig.book, request(0, Source::Save), [0, 1, 2]).unwrap();
+    while a.action() != Action::Start {
+        assert!(a.step(&mut c, &mut door).is_none());
+    }
+    p.assign(Segment {
+        machine: 2,
+        generation: 2,
+        ..A
+    })
+    .unwrap();
+    assert_eq!(a.step(&mut c, &mut door), Some(Err(Refused::CannotSay)));
+    assert!(door.image().is_none());
+    fs::remove_dir_all(dir).unwrap();
+}
+
+/// How many pages of the pool the kernel has not yet written to the drive.
+fn unwritten(dir: &Path) -> u64 {
+    unsafe extern "C" {
+        fn syscall(number: i64, ...) -> i64;
+    }
+    const CACHESTAT: i64 = 451;
+    let pool = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(dir.join("pool"))
+        .unwrap();
+    let whole = [0u64; 2];
+    let mut pages = [0u64; 5];
+    // SAFETY: both structures live through the call and have the sizes of linux/mman.h.
+    let said = unsafe {
+        syscall(
+            CACHESTAT,
+            i64::from(pool.as_raw_fd()),
+            whole.as_ptr(),
+            pages.as_mut_ptr(),
+            0i64,
+        )
+    };
+    assert_eq!(said, 0, "{}", std::io::Error::last_os_error());
+    let [_, dirty, writing, ..] = pages;
+    dirty + writing
+}
+
+/// Looks at the drive where another server may rely on it: after the number is recorded, and before the start is.
+struct Drive<'a>(&'a Path, Vec<u64>);
+impl Host for Drive<'_> {
+    fn hush(&mut self, _: Owner) -> Result<(), Refused> {
+        Ok(())
+    }
+    fn drain(&mut self, _: Owner) -> Result<(), Refused> {
+        self.1.push(unwritten(self.0));
+        Ok(())
+    }
+    fn read(&mut self, _: Source, _: Head) -> Result<Image, Refused> {
+        Ok(image(A))
+    }
+    fn attach(&mut self, _: Owner) -> Result<(), Refused> {
+        self.1.push(unwritten(self.0));
+        Ok(())
+    }
+}
+
+#[test]
+fn the_disk_is_on_the_drive_before_a_number_and_a_start_are_recorded() {
+    let (dir, p) = open("drive");
+    let mut rig = Rig::new(A);
+    let old = rig.take(&p, 0).unwrap();
+    let mut sink = |_: Name, _: &[u8]| Ok(());
+    let s = p.session(&old.grant).unwrap();
+    Client::new(s.owner(), 5, s.channel(&mut sink))
+        .write(row(A, 8))
+        .unwrap();
+    assert_ne!(unwritten(&dir), 0, "this file system does not say it");
+    let mut drive = Drive(&dir, vec![]);
+    claim(
+        &rig.book,
+        request(1, Source::Save),
+        &mut rig.c.each_mut().map(|c| Some(c as &mut dyn Card)),
+        &mut Door::new(&p, &mut drive),
+    )
+    .unwrap();
+    assert_eq!(drive.1, [0, 0], "pages that a power cut would lose");
     fs::remove_dir_all(dir).unwrap();
 }

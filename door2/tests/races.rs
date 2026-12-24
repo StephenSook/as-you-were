@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-use door2::card::{Card, Fault, Lane, Local, Played};
+use door2::card::{Card, Fault, Lane, Local, Played, Region, Slot};
 use door2::vote::*;
 use std::array;
 
@@ -52,6 +52,7 @@ struct Pool {
     disk: Option<Head>,
     active: Option<Owner>,
     starts: Vec<Owner>,
+    previous: Option<Head>,
 }
 impl Receiver for Pool {
     fn hush(&mut self, g: &Grant) -> Result<(), Refused> {
@@ -92,6 +93,14 @@ impl Receiver for Pool {
             "two owners"
         );
         self.active = Some(o);
+        if let Some(last) = self.previous {
+            assert!(
+                h.save > last.save
+                    || (h.save == last.save && h.sent >= last.sent && h.digest == last.digest),
+                "started behind the previous agreed state: {last:?} then {h:?}"
+            );
+        }
+        self.previous = Some(h);
         self.starts.push(o);
         if self.hush <= o.epoch {
             self.hush = 0
@@ -403,4 +412,118 @@ fn a_bad_read_is_no_vote() {
         Err(Refused::CannotSay)
     );
     assert_eq!(p.floor, 0);
+}
+
+#[test]
+fn a_later_preparation_prevents_a_late_accept() {
+    let book = Book::new(1, 1, LANES.to_vec(), ROOT).unwrap();
+    let mut c = cards(&book);
+    let mut p = Pool::default();
+    let mut first = request(0, 1);
+    first.copy = Source::Exact(STOP);
+    let mut early = Attempt::new(&book, first, [0, 1, 2]).unwrap();
+    let mut late = Attempt::new(&book, request(1, 2), [0, 1, 2]).unwrap();
+    advance_to(&mut early, &mut c, &mut p, Action::WriteAcc);
+    advance_to(&mut late, &mut c, &mut p, Action::Hush);
+    let one = (0..24)
+        .find_map(|_| early.step(&mut refs(&mut c), &mut p))
+        .unwrap();
+    let two = (0..24)
+        .find_map(|_| late.step(&mut refs(&mut c), &mut p))
+        .unwrap()
+        .unwrap();
+    assert_eq!(one, Err(Refused::Lost(3)));
+    assert_eq!(two.from, ROOT);
+}
+
+#[test]
+fn own_and_crash_copies_must_fit_the_agreed_history() {
+    for source in [Source::Exact, Source::Own] {
+        for h in [Head { owner: 2, ..STOP }, Head { save: 0, ..ROOT }] {
+            let book = Book::new(1, 1, LANES.to_vec(), ROOT).unwrap();
+            let mut c = cards(&book);
+            let mut p = Pool::default();
+            let mut req = request(0, 1);
+            req.copy = source(h);
+            assert_eq!(
+                claim(&book, req, &mut refs(&mut c), &mut p),
+                Err(Refused::CannotSay)
+            );
+            assert!(p.starts.is_empty());
+        }
+    }
+}
+
+#[test]
+fn one_claim_made_twice_starts_one_machine() {
+    let book = Book::new(1, 1, LANES.to_vec(), ROOT).unwrap();
+    let mut c = cards(&book);
+    let mut p = Pool::default();
+    claim(&book, request(0, 1), &mut refs(&mut c), &mut p).unwrap();
+    // The program under the claim started again and does not know how far it came.
+    assert_eq!(
+        claim(&book, request(0, 1), &mut refs(&mut c), &mut p),
+        Err(Refused::CannotSay)
+    );
+    assert_eq!(p.starts.len(), 1);
+}
+
+const VOTES: Region = Region {
+    machine: 1,
+    generation: 1,
+    slot: Slot::Votes,
+};
+
+#[test]
+fn an_acceptance_that_did_not_land_is_no_vote() {
+    let book = Book::new(1, 1, LANES.to_vec(), ROOT).unwrap();
+    let mut c = cards(&book);
+    let mut p = Pool::default();
+    let mut a = Attempt::new(&book, request(0, 1), [0, 1, 2]).unwrap();
+    advance_to(&mut a, &mut c, &mut p, Action::LookAcc);
+    // The card called the write done, and the memory does not have it.
+    c[0].write(VOTES, LANES[0], 2 * 96, &[0; 96]).unwrap();
+    let mut m = refs(&mut c);
+    m[2] = None;
+    let result = (0..24).find_map(|_| a.step(&mut m, &mut p));
+    assert_eq!(result, Some(Err(Refused::CannotSay)));
+}
+
+#[test]
+fn a_half_written_field_is_no_vote() {
+    let book = Book::new(1, 1, LANES.to_vec(), ROOT).unwrap();
+    let mut c = cards(&book);
+    let mut p = Pool::default();
+    let mut first = request(0, 1);
+    first.copy = Source::Exact(STOP);
+    let mut a = Attempt::new(&book, first, [0, 1, 2]).unwrap();
+    advance_to(&mut a, &mut c, &mut p, Action::Start);
+    // Of the accepted state only the half with the numbers landed in two memories.
+    for m in &mut c[..2] {
+        let whole = m.read(VOTES, LANES[0], 2 * 96, 96).unwrap();
+        assert_ne!(whole[48..], [0; 48]);
+        m.write(VOTES, LANES[0], 2 * 96 + 48, &[0; 48]).unwrap();
+    }
+    assert_eq!(
+        claim(&book, request(1, 2), &mut refs(&mut c), &mut p),
+        Err(Refused::CannotSay)
+    );
+}
+
+#[test]
+fn a_memory_that_forgot_what_it_was_told_gives_no_vote() {
+    for until in [Action::LookPrep, Action::WriteAcc, Action::LookAcc] {
+        let book = Book::new(1, 1, LANES.to_vec(), ROOT).unwrap();
+        let mut c = cards(&book);
+        let mut p = Pool::default();
+        let mut a = Attempt::new(&book, request(0, 1), [0, 1, 2]).unwrap();
+        advance_to(&mut a, &mut c, &mut p, until);
+        // Two servers started again and made the group anew, against the rule for a live one.
+        c = cards(&book);
+        let mut m = refs(&mut c);
+        m[2] = None;
+        let result = (0..24).find_map(|_| a.step(&mut m, &mut p));
+        assert_eq!(result, Some(Err(Refused::CannotSay)), "after {until:?}");
+        assert!(p.starts.is_empty());
+    }
 }
