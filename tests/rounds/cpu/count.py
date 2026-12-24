@@ -95,6 +95,16 @@ class Round:
             return ""
         return path.read_text(errors="replace")
 
+    def held_apart(self, said):
+        """Did each processor of the test server have one of the real server for itself, from before to after?"""
+        self.facts["apart"] = "no" if "loose" in said.split() else "yes"
+        if self.facts["apart"] == "no":
+            return
+        places = [re.findall(r"\d+:(\S+)", line) for line in said.splitlines()]
+        one_each = [line for line in places if len(line) == 4 and len(set(line)) == 4 and all(core.isdigit() for core in line)]
+        if len(places) != 2 or len(one_each) != 2 or places[0] != places[1]:
+            self.missing.append("the test server's processors were not held apart")
+
     def judge(self):
         about, console, far = self.about, self.text("console.txt"), self.text("far.txt")
         if about["faults"]:
@@ -106,6 +116,10 @@ class Round:
         if tap.exists() and self.facts["tap"] != NEIGHBOUR and not self.about["kind"].startswith("CONTROL-address"):
             return "INVALID", [f"the tap had the address {self.facts['tap'] or '(none)'} before the crash and not {NEIGHBOUR}: "
                                "the machine looks for a neighbour that the second Linux does not have"]
+        # Rounds from before this was written down have no such file. See apart in cpu.sh.
+        apart = self.folder / "apart.txt"
+        if apart.exists():
+            self.held_apart(apart.read_text())
         if about["notifiers"] != "N":
             self.missing.append(f"crash_kexec_post_notifiers was {about['notifiers']}")
         if about["kept"].split()[1:] != [str(about.get("most", about["processors"]))]:
