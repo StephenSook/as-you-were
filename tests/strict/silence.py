@@ -113,14 +113,15 @@ def facts(folder, commit, run):
         rows = [json.loads(line) for line in f if line.strip()]
     silent = [row["after_ms"] // 1000 for row in rows if row["saw"] == "silence"]
     resets = sum(row["saw"] == "a reset" for row in rows)
-    if not silent:
-        raise SystemExit("no silence was seen, so there is no number to name")
+    if not rows:
+        raise SystemExit("nothing was seen, so there is no number to name")
     name = os.path.basename(folder)
     with open(f"{folder}/facts.txt", "w", encoding="utf-8", newline="\n") as f:
-        for fact in (
-            {"id": f"{name}-silence", "value": min(silent), "unit": "s of silence each time before the caller gave up", "n": len(silent), "worst": max(silent)},
-            {"id": f"{name}-resets", "value": resets, "unit": "resets that a caller saw", "n": len(rows), "worst": resets},
-        ):
+        found = [{"id": f"{name}-resets", "value": resets, "unit": "resets that a caller saw", "n": len(rows), "worst": resets}]
+        if silent:
+            found.insert(0, {"id": f"{name}-silence", "value": min(silent), "unit": "s of silence each time before the caller gave up",
+                             "n": len(silent), "worst": max(silent)})
+        for fact in found:
             f.write("FACT " + json.dumps({**fact, "commit": commit, "run": run}) + "\n")
 
 
