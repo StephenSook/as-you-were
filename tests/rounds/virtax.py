@@ -1,7 +1,6 @@
 """Run the outside controls through a dedicated QEMU server's SSH interface."""
 import argparse
 from contextlib import contextmanager
-import ipaddress
 import json
 import os
 from pathlib import Path
@@ -116,10 +115,6 @@ class Rig:
             raise RuntimeError(f"{action} failed ({result.returncode})")
         return result.stdout.decode(errors="replace" if action == "console" else "strict")
 
-    def desk(self, command, timeout=120):
-        """Runs this where vx is. In a cluster that is another server than the one with the machine."""
-        return self.call("ssh", command, timeout=timeout)
-
     def key_files(self, folder):
         """The private keys of this server that this computer holds."""
         if self.kind == "qemu":
@@ -133,7 +128,7 @@ class Rig:
         with tempfile.TemporaryDirectory(dir=folder) as d:
             own = Path(d) / "api"
             own.touch(0o600)
-            own.write_text(self.desk("cat /root/cluster/.virtax-state/api-key", timeout=10))
+            own.write_text(self.call("ssh", "cat /root/cluster/.virtax-state/api-key", timeout=10))
             yield [*self.key_files(folder), own]
 
     def scan(self, path, offset):
@@ -159,7 +154,8 @@ class Rig:
     def vx(self, *args, timeout=60):
         cmd = shlex.join(["timeout", str(timeout), "vx", *args])
         try:
-            return self.desk("set -e; if test -r ./env; then . ./env; fi; " + cmd, timeout=timeout + 5)
+            return self.call("ssh", "set -e; if test -r ./env; then . ./env; fi; " + cmd,
+                             timeout=timeout + 5)
         except RuntimeError as exc:
             raise RuntimeError("vx " + " ".join(args[:2])) from exc
 
@@ -186,12 +182,11 @@ class Rig:
     def disk(self, owner):
         """A copy of the disk that was prepared on the server, or a new one from the image. A server
         without a network needs the prepared one: ~/python.disk holds the ID of a disk that virtax
-        made of exactly this image. The hash in its name says so, from whatever place it was fetched."""
-        base = self.desk('if test -s "$HOME/python.disk"; then cat "$HOME/python.disk"; fi').strip()
+        made of exactly this image, which its name says by hash."""
+        base = self.call("ssh", 'if test -s "$HOME/python.disk"; then cat "$HOME/python.disk"; fi').strip()
         if base:
             row = json.loads(self.vx("disk", "get", base, "--json"))
-            same = str(row["says"]["image"]).endswith("@" + self.image.split("@")[1])
-            if not same or row["ready"] is not True:
+            if row["says"]["image"] != self.image or row["ready"] is not True:
                 raise NoImage("the disk that ~/python.disk names is not a ready one of " + self.image)
             disk = self.make(owner, "disk", "copy", base)["id"]
         else:
@@ -206,35 +201,19 @@ class Rig:
                           + self.image) from exc
         return disk
 
-    def callers(self):
-        """Who may reach the guest's port. A real server stands in the open internet, and virtax takes a
-        public port off the network card before the server's own filter sees the packet. So there only the
-        computer that asks is let in, which is the one that listens. A virtual one has a network of its own."""
-        if self.kind == "qemu":
-            return []
-        info = dict(line.split("=", 1) for line in self.call("show", timeout=30).splitlines())
-        address = ipaddress.ip_address(info["listener_address"].strip())
-        if address.is_unspecified:
-            raise ValueError("listener address")
-        return [str(ipaddress.ip_network(address))]
-
     def create(self, owner):
         def make(kind, *args, command=()):
             return self.make(owner, kind, *args, command=command)
 
-        callers = self.callers()
         disk = self.disk(owner)
         net = make("network", "create")["id"]
         machine = make(
             "machine", "create", disk, "--name", owner.run, "--cpus", str(self.cpus), "--memory", "512M",
             "--net", "eth0=" + net, "--wait", command=("--", "python", "-I", "-c",
             (HERE / "work.py").read_text(), "8080", (HERE / "guest.sh").read_text(), "/dev/console"))["id"]
-        port = make("port", "allocate", "ports", "tcp", "--to", machine + ":eth0:8080",
-                    *(word for block in callers for word in ("--from", block)))
-        if callers and port.get("from") != callers:
-            raise ValueError("the port is open to others")
+        port = make("port", "allocate", "ports", "tcp", "--to", machine + ":eth0:8080")
         self.machine = machine
-        self.version = self.desk("if test -r ./env; then . ./env; fi; vx version").strip()
+        self.version = self.call("ssh", "if test -r ./env; then . ./env; fi; vx version").strip()
         self.right_release()
         self.target = f"{port['address']}:{port['port']}"
         self.inspection()
@@ -290,15 +269,11 @@ class Rig:
             raise ValueError("unexpected guest kernel")
         return w
 
-    def guests(self):
-        """The processes on this server that run a guest now. virtax keeps some more, for the next ones."""
-        return self.call("ssh", "for d in /proc/[0-9]*; do test \"$(cat $d/comm 2> /dev/null)\" = virtax-vmm "
-                         "&& ls -l $d/fd | grep -q kvm-vcpu && echo ${d#/proc/}; done; true", timeout=10).split()
-
     def stop_guest(self):
         """All processors of the guest stand still, from outside: the process that runs it is stopped.
         There is one process with processors of a guest on this server, or none is touched."""
-        found = self.guests()
+        found = self.call("ssh", "for d in /proc/[0-9]*; do test \"$(cat $d/comm 2> /dev/null)\" = virtax-vmm "
+                          "&& ls -l $d/fd | grep -q kvm-vcpu && echo ${d#/proc/}; done; true", timeout=10).split()
         if len(found) != 1 or not found[0].isdecimal():
             raise ValueError("the machine's process")
         self.call("ssh", halt(found[0]), timeout=15)

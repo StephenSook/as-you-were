@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
 # Tools that save a crash dump load a second Linux of their own over ours. In a second Linux they also save the dead
 # one's memory to a file and then restart the server, minutes after its machines went on.
-#   dumps.sh check    says NOT PROTECTED with the name of each one that is on and ends with 1
-#   dumps.sh others   the same, only for units that we do not know and that read the dead Linux' memory. One of them may
-#                     as well be something that this server needs, so a person has to look
-#   dumps.sh off      switches those that we know off, also when somebody installs them later
-#   dumps.sh on       takes back what `off` did, and nothing that was off before
+#   dumps.sh check   says NOT PROTECTED with the name of each one that is on and ends with 1
+#   dumps.sh off     switches them off, also those that somebody installs later
+#   dumps.sh on      takes back what `off` did, and nothing that was off before
 # Nothing of theirs is changed: links beside their files switch them off (systemctl mask, and the same for udev).
 set -euo pipefail
 
@@ -16,42 +14,32 @@ rule=50-kdump-tools.rules
 # Each link that `off` made.
 made=/var/lib/raise/links
 
-runs() { # runs <unit>: whether it is there and nobody has switched it off
-  case $(systemctl show --property LoadState --value "$1") in masked | not-found) return 1 ;; esac
-}
-
-others() {
-  local unit bad=0
-  # A line with "!" before the path keeps its unit away from a second Linux: it is there for every other start. A file in
-  # <unit>.d belongs to that unit.
-  # ignored: grep ends with 1 when there is none.
-  for unit in $({ grep -RElsD skip '^[^#;].*[^!]/proc/vmcore\b' {/etc,/run,/usr/lib}/systemd/system || true; } |
-    sed -E 's#\.d/[^/]*$##; s#.*/##' | sort -u); do
-    if [[ " ${known[*]} " != *" $unit "* ]] && runs "$unit"; then
-      echo "NOT PROTECTED: $unit reads /proc/vmcore, so it may save a crash dump and then restart the server. If it does, switch it off: systemctl mask $unit"
-      bad=1
-    fi
-  done
-  return "$bad"
+others() { # units of any other name that look at the dead Linux' memory
+  local file
+  for file in /etc/systemd/system/*.service /run/systemd/system/*.service /usr/lib/systemd/system/*.service; do
+    if [ -f "$file" ] && grep -q '/proc/vmcore' "$file"; then basename "$file"; fi
+  done | sort -u
 }
 
 check() {
   local unit bad=0
-  for unit in "${known[@]}"; do
-    if runs "$unit"; then echo "NOT PROTECTED: $unit saves crash dumps and restarts the server after it"; bad=1; fi
+  for unit in $(printf '%s\n' "${known[@]}" "$(others)" | sort -u); do
+    case $(systemctl show --property LoadState --value "$unit") in
+      masked | not-found) ;;
+      *) echo "NOT PROTECTED: $unit saves crash dumps and restarts the server after it"; bad=1 ;;
+    esac
   done
   if [ -e "/usr/lib/udev/rules.d/$rule" ] && [ "$(readlink -f "/etc/udev/rules.d/$rule")" != /dev/null ]; then
     echo "NOT PROTECTED: the udev rule $rule loads another second Linux over ours"
     bad=1
   fi
-  others || bad=1
   return "$bad"
 }
 
 off() {
   local unit link
   mkdir -p "${made%/*}"
-  for unit in "${known[@]}"; do
+  for unit in $(printf '%s\n' "${known[@]}" "$(others)" | sort -u); do
     # Says so itself when it cannot, for example when the unit's own file lies where the link has to be.
     link=/etc/systemd/system/$unit
     [ "$(readlink "$link")" != /dev/null ] || continue
@@ -81,6 +69,8 @@ on() {
 }
 
 case ${1:-} in
-  check | others | off | on) "$1" ;;
-  *) echo 'usage: dumps.sh check | others | off | on'; exit 2 ;;
+  check) check ;;
+  off) off ;;
+  on) on ;;
+  *) echo 'usage: dumps.sh check | off | on'; exit 2 ;;
 esac

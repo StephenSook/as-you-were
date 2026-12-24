@@ -1,6 +1,0 @@
-# round E: what does the product's switch say about the processor's own interrupt controller? Puts everything back at the end.
-cd /root/r; say() { bash srv/apic.sh check; echo "   check ended with $?"; }; F=/etc/modprobe.d/zz-raise-kvm.conf; [ -e $F ] && { echo "$F is there already, nothing done"; exit 1; }; [ -e srv/apic.sh ] || { echo "no apic.sh"; exit 1; }
-echo "1 AVIC on by hand"; modprobe -r kvm_amd kvm; modprobe kvm_amd avic=1; echo "   avic=$(cat /sys/module/kvm_amd/parameters/avic)"; say
-echo "2 off"; bash srv/apic.sh off; echo "   off ended with $?"; echo "   not loaded again yet, avic=$(cat /sys/module/kvm_amd/parameters/avic)"; say
-echo "3 KVM loaded again"; modprobe -r kvm_amd kvm; modprobe kvm_amd; echo "   avic=$(cat /sys/module/kvm_amd/parameters/avic)"; say
-echo "4 put back"; rm $F; modprobe -r kvm_amd kvm; echo "   KVM not loaded:"; say; modprobe kvm_amd; echo "   as the server had it: avic=$(cat /sys/module/kvm_amd/parameters/avic)"; ls /etc/modprobe.d | grep -c raise
