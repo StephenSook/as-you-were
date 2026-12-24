@@ -11,7 +11,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 [ $# = 2 ] || { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/package.sh" >&2; exit 2; }
 n=$1 from=$(cd "$2" && pwd)
 dir=$(mktemp -d)
-sizes='--region 1 --keep 1 --second 976'
+sizes='--region 1 --keep 1' # what the second Linux gets is for the installer to say
 # shellcheck source=/dev/null
 . "$here/checks.sh"
 server() { bash "$here/server.sh" "$@"; }
@@ -30,7 +30,8 @@ again() ( # the list of the programs, made once more from what came out of the p
 )
 takes 'its list of programs is right' again
 
-server up "$n" --fresh --virtax "$dir/package" --mem 6144
+# As much memory as in tests/rounds/next.sh, where it says why.
+server up "$n" --fresh --virtax "$dir/package" --mem 8448
 version=$(server ssh "$n" 'head -n 1 /var/lib/virtax/installed-server-version-worker')
 if [[ $version == *+ayw.* ]]; then ok "virtax on the server is our build: $version"; else no "virtax on the server is $version"; fi
 

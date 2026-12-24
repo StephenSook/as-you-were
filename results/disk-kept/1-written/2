@@ -1,0 +1,14 @@
+
+running 1 test
+WARNED message=this Linux was started by a crash: disks are served from what was kept, until a worker opens the link crashed=5fb8166d-1c82-4d0a-855f-4b75a9033d41 now="0389aafe-1ea1-44ff-90fa-66d2efbf5711" ours=true
+DID server
+DID worker
+DID attach
+CHECK blocks=20000 lost=0
+DID check:0:20000:1
+LIFE ended
+test durability::disk_round ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 60 filtered out; finished in 1.47s
+
+[    2.140620] reboot: Power down

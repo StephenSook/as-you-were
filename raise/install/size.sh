@@ -39,6 +39,6 @@ machines=0
 [ ! -d /keep/machines ] || machines=$(find /keep/machines -mindepth 1 -maxdepth 1 -type d ! -name '.*' | wc -l)
 least=$(need $((REGION_SIZE >> 30)) $((KEEP_SIZE >> 30)) "$machines")
 if [ "$SECOND_MIB" -lt "${least%% *}" ]; then
-  echo "NOT PROTECTED: the second Linux has $SECOND_MIB MiB, and with $machines machines it needs $least: call install.sh with --machines $machines and restart this server"
+  echo "NOT PROTECTED: the second Linux has $SECOND_MIB MiB, and with $machines machines it needs $least: call install.sh with --machines $machines and restart this server. Until then it is loaded as it is, and after a crash some of these machines may end because it runs out of memory"
   exit 1
 fi
