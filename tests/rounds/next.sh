@@ -58,7 +58,7 @@ ready() {
   cp "$repo/raise/net/image.sh" "$repo/raise/net/raise-net.service" "$work/tree/raise/net/"
   cp "$here/next/server.sh" "$work/"
   say 'a new server'
-  server up "$n" --fresh --virtax "$2" --mem $((6144 + region * 1024)) --cpus 4
+  server up "$n" --fresh --virtax "$2" --mem $((3328 + region * 1024 + 2 * ${SECOND:-1536})) --cpus 4
   tar -C "$work" -c . | on 'mkdir -p /root/raise && tar -x --no-same-owner -C /root/raise'
   on "bash /root/raise/tree/raise/install/install.sh --region $region --keep 1 --second ${SECOND:-1536}" >&2
   on 'bash /root/raise/server.sh settings'
