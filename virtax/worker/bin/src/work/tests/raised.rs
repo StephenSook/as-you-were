@@ -1879,6 +1879,39 @@ async fn a_machine_that_is_over_for_good_and_still_runs_is_ended() {
     }
 }
 
+/// A machine that moved here is ended for good by its vmm while the cluster
+/// has it arriving still, since what this worker says of it does not get
+/// through. It is not started again, also not once that vmm is gone.
+#[tokio::test]
+async fn a_machine_that_is_over_while_it_arrives_is_not_started_again() {
+    for strict in [true, false] {
+        let host = Host::new(&format!("over-arriving-{strict}")).await;
+        host.local.label_strict(&host.machine, strict);
+        host.local.drop_transitions(true);
+        host.local
+            .change(|state| {
+                let machine = state.machines.get_mut(&host.machine).unwrap();
+                machine.arriving = Some("worker-1".into());
+            })
+            .unwrap();
+        let working = host.work(BEFORE);
+        working.passes(3, &host).await;
+        host.keeping(|keeping| keeping.ended = Some("volume root is not here".into()));
+        let why = "must not run here: volume root is not here";
+        host.is_told(&[why, "stop it"]).await;
+        host.lose_the_vmms();
+        working.passes(20, &host).await;
+        assert_eq!(host.starts(), 1, "{strict}");
+        working.end().await;
+        let working = host.work(NOW);
+        host.is_told(&[why, "stop it"]).await;
+        working.passes(20, &host).await;
+        assert_eq!(host.starts(), 1, "{strict}: also by the next worker");
+        working.end().await;
+        host.end();
+    }
+}
+
 /// The same before this worker took the machine back: its file stays, and
 /// why its vmm ended it is told also once that vmm is gone.
 #[tokio::test]
@@ -1966,12 +1999,16 @@ async fn nothing_is_told_of_a_machine_that_is_elsewhere() {
 /// A machine on its way here from another worker comes with its memory, so
 /// that it ended here before is no reason to hold it. Only when it comes
 /// without is a strict one not started, and an ordinary one is, which is no
-/// start after the end of this host's Linux.
+/// start after the end of this host's Linux. So it is with one that was over
+/// for good before it went elsewhere.
 #[tokio::test]
 async fn a_machine_that_moves_here_is_not_held_for_what_ended_here() {
-    for strict in [true, false] {
-        let host = Host::new(&format!("moves-here-{strict}")).await;
+    for (strict, over) in [(true, false), (false, false), (true, true), (false, true)] {
+        let host = Host::new(&format!("moves-here-{strict}-{over}")).await;
         host.local.label_strict(&host.machine, strict);
+        if over {
+            host.over_for_good("its vmm ended it");
+        }
         host.lose_the_vmms();
         host.local
             .change(|state| {

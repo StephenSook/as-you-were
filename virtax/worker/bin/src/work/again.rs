@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use super::raised::{Entry, Records, WAITS_FOR_VIEW};
 use super::{Cluster, Held, Processes, Shared, WARMING, Worker, durable, lock};
 use crate::names::{MachineId, NodeName};
-use crate::state::{Phase, State};
+use crate::state::{Machine, Phase, State};
 use crate::waiting;
 
 /// What is told of every machine that ended with its host's Linux.
@@ -54,6 +54,10 @@ pub(super) struct Ended {
     /// to run: whatever its label, it stands still until a person stops it.
     #[serde(default)]
     for_good: bool,
+    /// The cluster had it arriving here when that was found, and has since: it
+    /// is not one that went elsewhere and comes here again.
+    #[serde(default)]
+    arriving: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -335,12 +339,14 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             return BTreeMap::new();
         };
         let (mut stand, mut standing, mut changed) = (BTreeMap::new(), Vec::new(), false);
+        let arrives = |machine: &Machine| machine.arriving.is_some();
         {
             let mut over = lock(&self.shared.over);
             let mut shared = lock(&self.shared.ended);
             for (id, why) in std::mem::take(&mut *over) {
                 let ended = past.ended.entry(id.clone()).or_default();
                 (ended.why, ended.for_good, ended.stopped) = (why, true, false);
+                ended.arriving = state.machines.get(&id).is_some_and(arrives);
                 shared.insert(id, ended.clone());
                 changed = true;
             }
@@ -410,7 +416,10 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 continue;
             };
             let strict = ended.strict || self.shared.parts.cluster.kept_strictly(&id);
-            if here.arriving.is_some() {
+            let arriving = ended.arriving && arrives(here);
+            changed |= arriving != ended.arriving;
+            ended.arriving = arriving;
+            if arrives(here) && !arriving {
                 // It comes here with its memory. The last step of its start
                 // refuses a strict one that comes without.
                 changed |= !strict || !ended.strict || ended.for_good;
