@@ -72,13 +72,22 @@ def test_a_later_look_that_breaks_off(tmp_path, monkeypatch, found, verdict):
         def scan(self, *_):
             return "checked"
 
-    for name, fake in dict(before=lambda *_: None, run_trial=lambda *_: None, after=after,
+    def before(db, stack, path, name):
+        path.write_text(what)
+
+    for name, fake in dict(before=before, run_trial=lambda *_: None, after=after,
                            observed=lambda *_: True, judge=lambda _: "FAIL").items():
         monkeypatch.setattr(stock, name, fake)
-    with pytest.raises(TimeoutError):
-        stock.exercise(Server(), None, None, tmp_path / "round", dict(case="panic", expected="FAIL"))
-    said = json.loads((tmp_path / "round/clients.json").read_text())
-    assert (said["verdict"], said["clients"]) == (verdict, verdict)
+    key = tmp_path / "key"
+    key.write_text("7" * 64 + "\n")
+    for what, keys, secret in (("nothing", [key], "checked"), ("a line with " + "7" * 64, [key], "FOUND"),
+                               ("nothing", [], "unchecked")):
+        out = tmp_path / secret
+        with pytest.raises(TimeoutError):
+            stock.exercise(Server(), None, None, out, dict(case="panic", expected="FAIL"), keys)
+        said = json.loads((out / "clients.json").read_text())
+        assert (said["clients"], said["key_scan"]) == (verdict, secret)
+        assert said["verdict"] == (verdict if secret == "checked" else "INCOMPLETE")
 
 
 def test_stock_receipts():
@@ -88,7 +97,7 @@ def test_stock_receipts():
 
     root = Path(__file__).resolve().parents[2] / "results/stock-plain"
     reports, ok = read(root / "rounds.jsonl")
-    assert ok and [r["case"] for r in reports] == ["live", "panic"]
+    assert ok and sorted(r["case"] for r in reports) == ["live", "panic"]  # The seed gives the order.
     assert json.loads((root / "images.json").read_text()) == IMAGES
     assert totals(r["verdict"] for r in reports) == json.loads((root / "totals.json").read_text())
     for report in reports:
@@ -105,5 +114,5 @@ def test_stock_receipts():
         raw = path / "witness"
         trial = json.loads((raw / "meta.json").read_text())["trial"]
         assert observed(raw, trial) and judge(raw) == report["witness"] == trial["expected"]
-        assert report["scan"] == "checked"
+        assert report["scan"] == report["key_scan"] == "checked"
         assert assess(report["readings"], N) == report["clients"] == report["verdict"] == trial["expected"]

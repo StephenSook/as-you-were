@@ -12,6 +12,10 @@ exec.txt     from c-1 on: `vx machine exec` in that second machine after the cra
 programs.txt from d-1 on: the SHA-256 of every program of ours and of virtax's on that server, before the crash
 wire.txt     from f-1 on: what tests/rounds/next/wire.py read out of a capture of all packets at the caller
 
+The rounds b-2 to g-2 of this table lie in results/superseded now, as vx-b-2 to vx-g-2. They were recorded before form 5 of
+a round, so the judges of today say INCOMPLETE recorded_before_form_5 for each, and no number of ours stands on them. What
+follows is what the judges of that day said.
+
         judges' word for the crash             confirmed writes  on the disk after it  longest silence
 first   not judged, see its README.txt         -                 -                     3264 ms
 b-2     PASS crash_survived                    36                36                    4680 ms
