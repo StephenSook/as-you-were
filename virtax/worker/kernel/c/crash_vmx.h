@@ -17,9 +17,13 @@
 /* `loaded_on`: no processor of the server has it. */
 #define VIRTAX_CRASH_VMX_NOWHERE (~0U)
 
-/* `flags`: the guest writes SPEC_CTRL itself, and this kernel changes SPEC_CTRL whenever it is entered. */
+/*
+ * `flags`: the guest writes SPEC_CTRL itself, this kernel changes SPEC_CTRL whenever it is entered, and the stop broke
+ * off the handling of a trap, which had broken off something else.
+ */
 #define VIRTAX_CRASH_VMX_SPEC_CTRL 1
 #define VIRTAX_CRASH_VMX_IBRS 2
+#define VIRTAX_CRASH_VMX_NESTED 4
 
 struct virtax_crash_vmx_field {
 	/* Its number in the processor's manual. */

@@ -8,7 +8,6 @@
 #include <linux/string.h>
 #include <linux/uaccess.h>
 #include <asm/debugreg.h>
-#include <asm/hardirq.h>
 #include <asm/io.h>
 #include <asm/msr.h>
 #include <asm/nmi.h>
@@ -17,6 +16,7 @@
 #include <asm/vmx.h>
 
 #include "crash.h"
+#include "crash_nmi.h"
 #include "crash_vmx.h"
 
 /*
@@ -200,25 +200,7 @@ static bool notrace virtax_crash_vmx_take(struct virtax_crash_vmx *note, u64 vmc
 	return true;
 }
 
-/*
- * A Linux that ends in a non-maskable interrupt does not say what that broke
- * off, and here it can come between KVM and the guest: AMD's processors hold
- * it back there. So the last one of each processor is noted as it comes.
- */
-static DEFINE_PER_CPU(struct {
-	const struct pt_regs *regs;
-	u64 cr2;
-	unsigned int count;
-}, broke);
 static bool hears;
-
-static int virtax_crash_vmx_hears(unsigned int type, struct pt_regs *regs)
-{
-	__this_cpu_write(broke.cr2, read_cr2());
-	__this_cpu_write(broke.regs, regs);
-	__this_cpu_write(broke.count, __this_cpu_read(irq_stat.__nmi_count));
-	return NMI_DONE;
-}
 
 /* The same registers, in the same order, that kvm_intel tries as it loads (vmx_setup_user_return_msrs). */
 static void virtax_crash_vmx_learn_shared(void)
@@ -251,7 +233,7 @@ const char *virtax_crash_vmx_learn(const char *text)
 	}
 	virtax_crash_vmx_learn_shared();
 	/* Before the others, as one of them may be what ends this Linux. */
-	if (!hears && !register_nmi_handler(NMI_LOCAL, virtax_crash_vmx_hears, NMI_FLAG_FIRST, "virtax_crash"))
+	if (!hears && !register_nmi_handler(NMI_LOCAL, virtax_crash_nmi_hears, NMI_FLAG_FIRST, "virtax_crash"))
 		hears = true;
 	return NULL;
 }
@@ -263,19 +245,11 @@ void virtax_crash_vmx_end(void)
 	hears = false;
 }
 
-/* What the non-maskable interrupt broke off that is being handled here, or NULL. */
-static const struct pt_regs *notrace virtax_crash_vmx_broke(void)
-{
-	return in_nmi() && __this_cpu_read(broke.count) == __this_cpu_read(irq_stat.__nmi_count) ?
-		       __this_cpu_read(broke.regs) :
-		       NULL;
-}
-
 u64 notrace virtax_crash_vmx_broke_at(void)
 {
-	const struct pt_regs *regs = virtax_crash_vmx_broke();
+	const struct virtax_crash_nmi *noted = virtax_crash_nmi_now();
 
-	return regs ? regs->ip : 0;
+	return noted ? noted->regs.ip : 0;
 }
 
 void notrace virtax_crash_vmx_enters(void *vmx)
@@ -309,10 +283,13 @@ void notrace virtax_crash_vmx_stops(struct virtax_crash_vmx *note, const void *v
 	/* First, as a page that is not there would change it. */
 	note->cr2 = read_cr2();
 	if (!regs) {
-		regs = virtax_crash_vmx_broke();
-		/* What this Linux has said since then may have changed it. */
-		if (regs)
-			note->cr2 = __this_cpu_read(broke.cr2);
+		const struct virtax_crash_nmi *noted = virtax_crash_nmi_now();
+
+		if (noted) {
+			regs = &noted->regs;
+			/* What this Linux has said since then may have changed it. */
+			note->cr2 = noted->cr2;
+		}
 	}
 	get_debugreg(note->dr6, 6);
 	rdmsrq(MSR_KERNEL_GS_BASE, note->kernel_gs);
@@ -335,6 +312,8 @@ void notrace virtax_crash_vmx_stops(struct virtax_crash_vmx *note, const void *v
 		if (copy_from_kernel_nofault(&note->top, (void *)regs->sp, sizeof(note->top)))
 			note->top = 0;
 		note->ip = regs->ip;
+		if (virtax_crash_nmi_nested(regs))
+			note->flags |= VIRTAX_CRASH_VMX_NESTED;
 	}
 	note->noted = 1;
 }
