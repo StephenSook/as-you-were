@@ -23,3 +23,17 @@ leaves the machine stopped. A loser keeps serving memory.
 6. Attach the new owner and remove reset rules through its number only.
    Keep each held answer's original owner. A raw answer can follow its
    maker through one takeover. A later owner can drop it.
+
+The pool serializes disk writes, segment changes and frame handoff.
+It syncs prior writes and the higher floor, then waits for the host to
+drain old connections before returning a receipt. Death before the sync
+gives no receipt. Death after it keeps the floor even if the caller missed
+the answer. The next owner restores the disk before seeking acceptance.
+A torn decision log stops the pool. Keep it with its data file.
+
+Bind `Pool::session` to the grant on an authenticated connection. Each
+request repeats machine, writer, boot and owner. Disk rows also name
+volume, segment and generation. Only a flush confirms stable disk bytes.
+`SendFrame::send(owner, queue, place, frame)` uses the client's agreed
+save. The pool syncs each machine, save, queue and place before sending.
+Death in that gap can drop the frame. A retry cannot send it twice.
