@@ -306,6 +306,10 @@ impl Root {
         untold
     }
 
+    pub fn is_kept(&self) -> bool {
+        self.kept.is_some()
+    }
+
     /// The slots whose function no driver has taken yet.
     pub fn unseen(&self) -> Vec<usize> {
         (1..SLOTS)

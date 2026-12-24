@@ -334,6 +334,11 @@ struct Shared {
 }
 
 impl Shared {
+    /// Whether the machine taken next is kept.
+    fn keeps(&self) -> bool {
+        self.keep_each.get().is_some() || lock(&self.keeping).is_some()
+    }
+
     fn keeping(&self, machine: &Machine, fittings: proto::Fittings) -> Option<Keeping> {
         let asked = lock(&self.keeping).take();
         if let Some(asked) = asked {
@@ -1398,11 +1403,15 @@ impl vmm_server::Vmm for Orders {
         let request = request.into_inner();
         let machine = Machine::try_from(request.machine.unwrap_or_default())
             .map_err(|error| Status::invalid_argument(error.to_string()))?;
-        let asked = proto::Fittings {
-            state: None,
-            ..request.fittings.clone().unwrap_or_default()
-        };
-        let fittings = Fittings::try_from(request.fittings.unwrap_or_default())
+        let mut fittings = request.fittings.unwrap_or_default();
+        // As they were asked for, without the state, which may be large.
+        let asked = self.shared.keeps().then(|| {
+            let state = fittings.state.take();
+            let asked = fittings.clone();
+            fittings.state = state;
+            asked
+        });
+        let fittings = Fittings::try_from(fittings)
             .map_err(|error| Status::invalid_argument(error.to_string()))?;
         let assets = match taken_on(&fittings)? {
             Some(taken) => {
@@ -1461,7 +1470,7 @@ impl vmm_server::Vmm for Orders {
                     ));
                 }
             }
-            let kept = shared.keeping(&machine, asked);
+            let kept = asked.and_then(|asked| shared.keeping(&machine, asked));
             let held = Held {
                 machine,
                 fittings,

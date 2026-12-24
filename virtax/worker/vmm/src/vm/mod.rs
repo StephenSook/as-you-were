@@ -150,13 +150,14 @@ pub enum Unplugging {
     Failed(#[from] std::io::Error),
 }
 
-/// The waits between two tries to join again a device whose link broke: for
-/// [`MEND_SOON`] these, as what serves it is mostly back in moments and the
-/// machine's requests wait for it.
+/// The waits between two tries to join again a device of a kept machine whose
+/// link broke: for [`MEND_SOON`] these, as what serves it is mostly back in
+/// moments and the machine's requests wait for it.
 const MEND_SOON_FIRST: std::time::Duration = std::time::Duration::from_millis(5);
 const MEND_SOON_MOST: std::time::Duration = std::time::Duration::from_millis(10);
 const MEND_SOON: std::time::Duration = std::time::Duration::from_millis(200);
-/// Then this, doubled after each try that fails up to [`MEND_MOST`].
+/// Then, and for any other machine, this, doubled after each try that fails
+/// up to [`MEND_MOST`].
 const MEND_FIRST: std::time::Duration = std::time::Duration::from_millis(50);
 const MEND_MOST: std::time::Duration = std::time::Duration::from_secs(2);
 /// The same for a device that came back before what serves it: that is being
@@ -339,6 +340,7 @@ fn mend(
             true => AWAY_MOST,
             false => MEND_MOST,
         };
+        let kept = root.is_kept();
         drop(root);
         if !lost {
             if tries > 1 {
@@ -346,7 +348,7 @@ fn mend(
             }
             return;
         }
-        if began.elapsed() < MEND_SOON {
+        if kept && began.elapsed() < MEND_SOON {
             std::thread::sleep(soon);
             soon = MEND_SOON_MOST;
         } else {
@@ -1262,15 +1264,17 @@ impl Built {
         }
         // Before the first of them runs, so that the machine has never been
         // without it when the host module is there.
-        let files: Vec<_> = vcpus.iter().map(AsRawFd::as_raw_fd).collect();
-        let ask_again = keep.filter(|keep| {
-            !keep.write_down(Path::new(crash::CRASH), files.len(), |device, name, id| {
+        let ask_again = keep.and_then(|keep| {
+            let files: Vec<_> = vcpus.iter().map(AsRawFd::as_raw_fd).collect();
+            let one = |device: &_, name, id: usize| {
                 crash::keep(device, name, files[id]).map_err(|not| not.to_string())
-            })
+            };
+            let taken = keep.write_down(Path::new(crash::CRASH), files.len(), one);
+            (!taken).then_some((keep, files))
         });
         gate.set(wanted);
         let processors = Processors::start(gate, vcpus, buses.clone(), endings)?;
-        if let Some(keep) = ask_again {
+        if let Some((keep, files)) = ask_again {
             processors.ask_to_write_down(keep, files)?;
         }
         steps.mark("started");
