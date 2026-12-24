@@ -1,0 +1,12 @@
+[    0.007434] server-a kernel: Kernel command line: elfcorehdr=0x789000000 memmap=8192M$0x100000000 memmap=2048M!0x300000000 console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0 maxcpus=1 kho=off module_blacklist=irdma reset_devices quiet oops=panic panic=-1 tsc_early_khz=3892674 setcpuid=tsc_known_freq raise.still=52bdc5e155fe21d1@0x101e00000 raise.boot=01b60b6e-851b-4d75-b1e4-9cc38b7acc69
+[    1.830047] server-a systemd[1]: Starting cloud-init-local.service - Cloud-init: Local Stage (pre-network)...
+[    2.006080] server-a cloud-init[618]: Cloud-init v. 26.2-0ubuntu1~24.04.3 running 'init-local' at Thu, 24 Dec 2026 03:53:17 +0000. Up 2.00 seconds.
+[   17.801071] server-a dhcpcd[878]: enp1s0f0np0: adding default route via (address)
+[   18.846208] server-a systemd[1]: Finished cloud-init-local.service - Cloud-init: Local Stage (pre-network).
+[  138.904072] server-a systemd[1]: Starting cloud-init.service - Cloud-init: Network Stage...
+[  139.100351] server-a cloud-init[938]: Cloud-init v. 26.2-0ubuntu1~24.04.3 running 'init' at Thu, 24 Dec 2026 03:55:35 +0000. Up 139.09 seconds.
+[  139.194341] server-a systemd[1]: Finished cloud-init.service - Cloud-init: Network Stage.
+[  139.395445] server-a cloud-init[1313]: Cloud-init v. 26.2-0ubuntu1~24.04.3 running 'modules:config' at Thu, 24 Dec 2026 03:55:36 +0000. Up 139.37 seconds.
+[  139.647547] server-a cloud-init[1340]: Cloud-init v. 26.2-0ubuntu1~24.04.3 running 'modules:final' at Thu, 24 Dec 2026 03:55:36 +0000. Up 139.62 seconds.
+[  139.662097] server-a cloud-init[1340]: Cloud-init v. 26.2-0ubuntu1~24.04.3 finished at Thu, 24 Dec 2026 03:55:36 +0000. Datasource DataSourceprovider.  Up 139.65 seconds
+[  139.698280] server-a systemd[1]: Startup finished in 41.470s (firmware) + 7.630s (loader) + 1.571s (kernel) + 2min 18.126s (userspace) = 3min 8.799s.

@@ -378,6 +378,15 @@ impl Shared {
         (!told.is_empty()).then_some(told)
     }
 
+    /// Forgets the segments of `layers` that are kept to be given back: they
+    /// can be another worker's by now.
+    pub(super) fn forget_give_backs(&self, layers: &[AnyLayer]) {
+        self.given_back_later
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .retain(|kept| !layers.contains(&kept.layer));
+    }
+
     /// Gives back what was kept for a write still on its way, now let go of:
     /// whether anything was. What is kept stays in the list while it is
     /// tried, so that a wait for a layer's kept give-backs (a drop's, a

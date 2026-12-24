@@ -1,5 +1,7 @@
 #[path = "coverage.rs"]
 mod coverage;
+#[path = "former.rs"]
+mod former;
 #[path = "ordering.rs"]
 mod ordering;
 

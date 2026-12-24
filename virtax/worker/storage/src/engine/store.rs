@@ -2462,18 +2462,24 @@ mod tests {
     fn at_the_stop_a_keeper_begins_no_write_of_what_it_has_in_hand() {
         let root = tempfile::tempdir().expect("a temporary directory");
         let bytes = layer_bytes();
-        let (kept, _queue) = Keeping::new(u64::MAX);
+        let (kept, queue) = Keeping::new(u64::MAX);
         let (store, _pool) = pooled_store(root.path(), kept.clone(), &bytes);
         let mut read = vec![0; bytes.len()];
+        let three = 3 * store.chunk as usize;
         store
-            .read(0, &mut read)
-            .expect("a read of the whole segment");
+            .read(0, &mut read[..three])
+            .expect("a read of three chunks");
         let in_hand: Vec<Stored> = (0..2)
             .map(|_| {
                 kept.next(Duration::from_secs(5))
                     .expect("a chunk waits to be kept")
             })
             .collect();
+        // A reader has the third a moment before it waits to be kept.
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while queue.waiting.lock().unwrap().0.is_empty() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(1));
+        }
         kept.stop();
         assert!(!keep_all(&in_hand), "none is kept");
         assert!(!store.dir().join("0").exists(), "none is written");
@@ -2482,6 +2488,35 @@ mod tests {
         read.fill(0);
         store.read(0, &mut read).expect("a read of the pool");
         assert_eq!(read, bytes, "the pool's bytes");
+    }
+
+    /// One that comes from the pool after the stop is awaited by no one then:
+    /// closing its layer would wait for it.
+    #[test]
+    fn a_chunk_on_its_way_at_the_stop_is_let_go_when_it_comes() {
+        let root = tempfile::tempdir().expect("a temporary directory");
+        let bytes = layer_bytes();
+        let (kept, _queue) = Keeping::new(u64::MAX);
+        let (store, _pool) = pooled_store(root.path(), kept.clone(), &bytes);
+        let late = Arc::new(Fetch {
+            chunk: 2,
+            started: Instant::now(),
+            recorded: std::sync::atomic::AtomicBool::new(false),
+            state: Mutex::new(FetchState {
+                parts: vec![(0, None)],
+                pieces: vec![PieceState::Waiting; store.chunk.div_ceil(GRAIN) as usize],
+            }),
+            arrived: Condvar::new(),
+            whole: std::sync::OnceLock::new(),
+        });
+        store.fetching.lock().unwrap().insert(2, Arc::clone(&late));
+        kept.stop();
+        assert!(!store.fetching.lock().unwrap().is_empty(), "it is awaited");
+        let (from, to) = (2 * store.chunk as usize, 3 * store.chunk as usize);
+        store.arrived(&late, 0, Ok(bytes[from..to].to_vec()));
+        assert!(store.fetching.lock().unwrap().is_empty(), "none is awaited");
+        assert_eq!(kept.held().0, 0, "none is held in memory");
+        assert!(!store.has(2), "it is not kept");
     }
 
     /// Past the bound on the memory waiting to be kept, a fetched chunk is
