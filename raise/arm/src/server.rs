@@ -11,7 +11,8 @@ use crate::release::{self, Release};
 /// The installer's own checks, where it puts them. Each prints a line per reason and ends with 0 when there is none.
 const CHECKS: [&str; 3] = ["/usr/lib/raise/came-up.sh", "/usr/lib/raise/dumps.sh", "/usr/lib/raise/kept.sh"];
 const SIZE: &str = "/usr/lib/raise/size.sh";
-/// This one is about the interrupts of machines.
+/// These are about machines: whether their state can be read on this processor, and their interrupts.
+const PROCESSOR: &str = "/usr/lib/raise/processor.sh";
 const INTERRUPTS: &str = "/usr/lib/raise/apic.sh";
 /// Says what this server keeps, or why that cannot be told.
 const ROLE: &str = "/usr/lib/raise/role.sh";
@@ -81,7 +82,7 @@ pub fn reasons(keeps: Keeps, network_too: bool) -> Vec<String> {
     let mut reasons: Vec<String> = CHECKS.iter().flat_map(|check| script(check)).collect();
     match keeps {
         Keeps::Machines => {
-            reasons.extend(script(INTERRUPTS));
+            reasons.extend([PROCESSOR, INTERRUPTS].iter().flat_map(|check| script(check)));
             // Only kvm_amd has it, so a server without the file is fine.
             if fs::read_to_string(ENCRYPTED).is_ok_and(|text| matches!(text.trim(), "Y" | "1")) {
                 reasons.push(
