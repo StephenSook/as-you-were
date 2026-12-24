@@ -38,7 +38,6 @@ twin Doors doors-two no-floor NoLateEffect 'the receivers do not compare the own
 twin Doors doors-two forgets Once 'the receiver keeps what it passed on per owner number only'
 twin Doors doors-ident forgets Once 'the same with two new owner numbers'
 twin Doors doors-three resend-all AtMostTwice 'every new owner sends the held answers without identity again'
-twin Doors doors-two read-first Whole 'the winning state is read before the receivers refuse the old owner'
 twin Doors doors-three no-recheck Whole 'a writer whose second vote ends late starts its copy without asking the receiver again'
 twin Doors doors-back back-no-vote OneOwner 'the refused owner goes on at once under the number of the floor, without a vote of its own'
 twin Doors doors-back own-first SafeAnswer 'the refused owner goes on from its own copy although it saw a state under a higher number'

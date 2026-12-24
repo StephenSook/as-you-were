@@ -281,7 +281,7 @@ LookPrep(c, m) ==
    its own rule and those of lower numbers, never one of a higher number: that
    writer may be about to shut it out. *)
 Hush(c) ==
-  /\ pc[c] = "won" /\ V \notin {"read-first", "fence-first"}
+  /\ pc[c] = (IF V = "read-first" THEN "read" ELSE "won") /\ V # "fence-first"
   /\ hush' = hush \cup {ep[c]} /\ pc' = [pc EXCEPT ![c] = "hushed"]
   /\ UNCHANGED <<att, rst, my, ep, st, rr, xs, kn, be, src, pb, sv, ph, hi, bs, dq, direct, mems, recv, img,
                  times, passed, chain, effects, restored, bad, count>>
@@ -293,7 +293,7 @@ Reset ==
 
 (* ---- Fence(epoch): the receivers refuse every lower number from now on ---- *)
 Fence(c) ==
-  /\ pc[c] = (IF V = "read-first" THEN "read" ELSE IF V = "fence-first" THEN "won" ELSE "hushed")
+  /\ pc[c] = (IF V = "fence-first" THEN "won" ELSE "hushed")
   /\ IF floor > ep[c]
      THEN pc' = [pc EXCEPT ![c] = Rest(c)] /\ Forget(c) /\ UNCHANGED <<floor, seen, att>>
      ELSE /\ floor' = ep[c]
