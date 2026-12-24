@@ -8,6 +8,7 @@
 #   cluster.sh crash 1 2 3   plant three panics and record how each server comes back. Or one: crash 2
 #   cluster.sh down       stop all four computers, keeping their disks for the next run
 # Use a private AYW_STATE and an unused AYW_NET. Numbers 60 to 63 belong to this cluster.
+# AYW_RIG=metal   the same on four rented servers: tests/metal/cluster.sh says what is another there, and what it needs
 set -euo pipefail
 umask 077
 here=$(cd "$(dirname "$0")" && pwd)
@@ -30,6 +31,9 @@ nguid=ab109dc8-2c73-48cc-ac10-04ee257ef320
 
 # Do not pass the cluster lock to a daemon.
 srv() { "$server" "$@" 6>&-; }
+at() { echo "$subnet.$(($1 + 10))"; }         # at <server>: its address in the cluster
+control() { echo "$subnet.$(($1 + 119))"; }   # control <1 to 3>: the address of that control node, on the same server
+there() { srv show "$1" | grep -E '^pid=[0-9]+$' > /dev/null; }
 helper() { srv ssh 63 "$@"; }
 parallel() {
   local job=$1 tasks=() pid rc=0
@@ -44,6 +48,7 @@ parallel() {
 # have taken the number.
 bridge=ayw$AYW_NET
 nets=/sys/class/net
+# ignored: a card without a name is not ours, and nothing is what this says then
 made_for() { cat "$nets/$1/ifalias" 2> /dev/null || true; }
 only_ours() { # stops at anything on this number that is not from this folder
   local path name cables=0
@@ -64,7 +69,7 @@ only_ours() { # stops at anything on this number that is not from this folder
 stop_one() {
   # server.sh takes the bridge away with the last cable, also an empty one of somebody else. So it is asked only for a
   # server that is there.
-  if [ -e "$nets/$bridge-$1" ] || srv show "$1" | grep -E '^pid=[0-9]+$' > /dev/null; then srv down "$1"; fi
+  if [ -e "$nets/$bridge-$1" ] || there "$1"; then srv down "$1"; fi
 }
 down() {
   [ -f "$work/owner" ] || return 0
@@ -75,14 +80,25 @@ down() {
 }
 web='' starting='' port=''
 tidy() {
+  # ignored: it may have ended already
   if [ -n "$web" ]; then kill "$web" 2>/dev/null || true; wait "$web" || true; fi
   if [ -n "$starting" ]; then down; fi
 }
 trap tidy EXIT
 
+# Before the servers are made: none of them is there yet, and the pool gets its drive.
+fresh() {
+  local n
+  for n in 60 61 62 63; do
+    [ ! -e "$AYW_STATE/ayw$AYW_NET-$n" ] || die "server $n is already there"
+  done
+  truncate -s 192G "$work/pool.img"
+}
+
 boot() {
   local n=$1 mem=$worker_mem tree=$work/files-$1
   if [ "$n" = 63 ]; then
+    [ "$(stat -c %s "$work/pool.img")" = "$((192<<30))" ] || die 'wrong pool size'
     srv up 63 --virtax none --mem 1536 --cpus 2 --qemu "-drive file=$work/pool.img,if=virtio,format=raw,discard=unmap"
     return
   fi
@@ -94,21 +110,26 @@ network:
   version: 2
   ethernets:
     outside:
-      addresses: [$subnet.$((n+60))/24]
+      addresses: [$(control $((n-59)))/24]
 NET
   echo 'net.ipv4.conf.all.rp_filter = 2' > "$tree/etc/sysctl.d/90-virtax.conf"
   srv up "$n" --virtax none --mem "$mem" --cpus 2 --files "$tree"
 }
 
+# The two earlier virtio disks are Ubuntu and its settings. Refuse any other layout.
+pool_device() {
+  # shellcheck disable=SC2016 # read by the helper
+  helper 'device=/dev/vdc; test -b $device && test "$(blockdev --getsize64 $device)" = "$((192<<30))" &&
+    ! findmnt -rn -S $device >&2 && echo $device'
+}
+
 storage() {
-  helper "bash -s -- $subnet.73 $pool $nguid" <<'SHELL'
+  local device
+  device=$(pool_device) || die 'the storage box has no drive for the pool as this expects it'
+  helper "bash -s -- $(at 63) $pool $nguid $device" <<'SHELL'
 set -euo pipefail
 umask 077
-# The two earlier virtio disks are Ubuntu and its settings. Refuse any other layout.
-device=/dev/vdc
-test -b "$device"
-test "$(blockdev --getsize64 "$device")" = "$((192<<30))" || exit 1
-if findmnt -rn -S "$device"; then exit 1; fi
+device=$4
 if ! modinfo nvmet-tcp > /dev/null 2>&1; then
   export DEBIAN_FRONTEND=noninteractive
   apt-get -qq update
@@ -136,26 +157,26 @@ SHELL
 
 spec() {
   local i card
-  # Only this bridge leads back to a caller on the lab computer.
-  card=$(srv ssh 60 "ip -o -4 address show to $subnet.70/32" | awk '{print $2}')
+  # Only this card leads back to a caller on the lab computer.
+  card=$(srv ssh 60 "ip -o -4 address show to $(at 60)/32" | awk '{print $2}')
   [[ $card =~ ^[a-z0-9]+$ ]] || die 'no outside card'
   cat <<TOML
 [release]
-url = "http://10.0.2.2:$port"
+url = "http://$release_at:$port"
 version = "$version"
 [cluster]
 name_servers = ["1.1.1.1"]
 [[cluster.ranges]]
 name = "ports"
 use = "ports"
-blocks = ["$subnet.70/32"]
+blocks = ["$(at 60)/32"]
 only = [{ from = 10000, to = 32000 }]
 [cluster.worker]
 outside = "$card"
 [cluster.worker.storage]
 local = "/var/lib/virtax/storage"
 [cluster.worker.storage.target]
-paths = ["$subnet.73:4420"]
+paths = ["$(at 63):4420"]
 subsystem = "$pool"
 [cluster.worker.storage.pools.shared]
 nguid = "$nguid"
@@ -164,16 +185,16 @@ TOML
     cat <<TOML
 [[control]]
 name = "ctl-$i"
-ssh = "root@$subnet.$((69+i))"
-at = "$subnet.$((119+i))"
+ssh = "root@$(at $((59+i)))"
+at = "$(control "$i")"
 TOML
   done
   for i in 2 3; do
     cat <<TOML
 [[worker]]
 name = "worker-$i"
-ssh = "root@$subnet.$((69+i))"
-at = "$subnet.$((69+i))"
+ssh = "root@$(at $((59+i)))"
+at = "$(at $((59+i)))"
 [worker.storage.target]
 host_nqn = "nqn.2026-12.test.ayw:worker-$i"
 host_id = "7df855ad-03b3-4869-b16a-c504ca41161$i"
@@ -182,9 +203,9 @@ TOML
   cat <<TOML
 [[ingress]]
 name = "ingress-1"
-ssh = "root@$subnet.70"
-at = "$subnet.70"
-addresses = ["$subnet.70"]
+ssh = "root@$(at 60)"
+at = "$(at 60)"
+addresses = ["$(at 60)"]
 edge = ["$card"]
 TOML
 }
@@ -197,10 +218,10 @@ install_cluster() {
     # shellcheck disable=SC2016 # read by the guest
     srv ssh "$n" 'read -r pub; grep -qxF "$pub" .ssh/authorized_keys || echo "$pub" >> .ssh/authorized_keys' <<< "$pub"
   done
-  cat "$AYW_STATE"/ayw"$AYW_NET"-6[012]/known_hosts | helper 'umask 077; cat > .ssh/known_hosts'
-  serve "$release" "$work/http.log" 6>&- || die 'cannot serve the verified release'
+  known_hosts | helper 'umask 077; cat > .ssh/known_hosts'
+  serve "$release" "$work/http.log" "$served_at" 6>&- || die 'cannot serve the verified release'
   spec | helper 'umask 077; cat > cluster/cluster.toml'
-  helper "bash -s -- http://10.0.2.2:$port $subnet.120 $version" <<'SHELL'
+  helper "bash -s -- http://$release_at:$port $(control 1) $version" <<'SHELL'
 set -euo pipefail
 umask 077
 cd cluster
@@ -228,7 +249,7 @@ SHELL
 }
 
 proof() {
-  helper "bash -s -- $subnet" <<'SHELL'
+  helper "bash -s -- $(control 1) $(control 2) $(control 3)" <<'SHELL'
 set -euo pipefail
 umask 077
 cd cluster
@@ -236,13 +257,13 @@ if [ ! -s proof ]; then
   vx network create --name proof --json | jq -er .id > proof
 fi
 id=$(cat proof)
-for j in 120 121 122; do
+for i in 1 2 3; do
   end=$((SECONDS+60))
-  until VIRTAX_API=$1.$j timeout 5 vx network get "$id" --json | jq -e --arg id "$id" '.id == $id' >/dev/null; do
+  until VIRTAX_API=${!i} timeout 5 vx network get "$id" --json | jq -e --arg id "$id" '.id == $id' >/dev/null; do
     (( SECONDS < end )) || exit 1
     sleep 1
   done
-  echo "control $((j-119)) applied $id"
+  echo "control $i applied $id"
 done
 end=$((SECONDS+120))
 until timeout 5 vx node list --json > nodes && jq -e '
@@ -255,7 +276,11 @@ vx node list
 SHELL
 }
 
+known_hosts() { cat "$AYW_STATE"/ayw"$AYW_NET"-6[012]/known_hosts; }
+
 worker_mem=5120 control_mem=2048
+# The test servers reach this computer's loopback at an address of their own.
+release_at=10.0.2.2 served_at=127.0.0.1
 up() {
   local release path virtax=release version
   while [ $# -gt 0 ]; do
@@ -270,13 +295,9 @@ up() {
   done
   only_ours
   if [ ! -f "$work/owner" ]; then
-    for n in 60 61 62 63; do
-      [ ! -e "$AYW_STATE/ayw$AYW_NET-$n" ] || die "server $n is already there"
-    done
-    truncate -s 192G "$work/pool.img"
+    fresh
     touch "$work/owner"
   fi
-  [ "$(stat -c %s "$work/pool.img")" = "$((192<<30))" ] || die 'wrong pool size'
   local cache=${AYW_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/as-you-were} made
   made=$(of_virtax version)
   for path in "$cache" "$cache/virtax-$made" "$cache/virtax-$made/releases" "$cache/virtax-$made/releases/$made"; do
@@ -307,7 +328,7 @@ report() {
 inspect_server() {
   local i=$1 n=$((59+$1)) role=worker unit data='' bad=0 item
   if [ "$i" = 1 ]; then role=ingress; fi
-  if [ -f "$work/owner" ] && srv show "$n" | grep -E '^pid=[0-9]+$' >/dev/null; then
+  if [ -f "$work/owner" ] && there "$n"; then
     data=$(srv ssh "$n" 'cat /proc/sys/kernel/random/boot_id; systemctl list-units --state=running --type=service --no-legend --plain "virtax-*.service"' 2>/dev/null) || data=''
   fi
   item="server $i ssh"
@@ -330,16 +351,17 @@ inspect_server() {
 check() {
   local leader bad=0 item
   : > "$work/status"
-  if [ -f "$work/owner" ] && srv show 63 | grep -E '^pid=[0-9]+$' >/dev/null; then
-    helper "bash -s -- $subnet $pool" > "$work/status" <<'SHELL' || bad=1
+  if [ -f "$work/owner" ] && there 63; then
+    helper "bash -s -- $(at 63) $pool $(control 1) $(control 2) $(control 3)" > "$work/status" <<'SHELL' || bad=1
 set -euo pipefail
 echo ssh
 cd cluster
 if [ "$(cat "/sys/kernel/config/nvmet/subsystems/$2/namespaces/1/enable")" = 1 ] &&
-    ss -Hltn | grep -F "$1.73:4420 " >/dev/null; then echo pool; fi
+    ss -Hltn | grep -F "$1:4420 " >/dev/null; then echo pool; fi
 id=$(cat proof)
+shift 2
 for i in 1 2 3; do
-  export VIRTAX_API=$1.$((119+i))
+  export VIRTAX_API=${!i}
   if nodes=$(timeout 4 vx node list --json 2>/dev/null) &&
      lead=$(jq -er '.leader | select(test("^ctl-[123]$"))' <<< "$nodes") &&
      timeout 4 vx network get "$id" --json | jq -e --arg id "$id" '.id == $id' >/dev/null; then
@@ -364,6 +386,10 @@ SHELL
   return "$bad"
 }
 
+if [ "${AYW_RIG:-qemu}" = metal ]; then
+  # shellcheck source=tests/metal/cluster.sh
+  . "$here/../metal/cluster.sh"
+fi
 case "$*" in
   'up 3' | 'up 3 '*) up "${@:3}" ;;
   check) check ;;

@@ -6,6 +6,10 @@
 #   server.sh console <n>            all it said on its console, --size for the length, --from <byte> for the rest
 #   server.sh crash <n> --restart <seconds>   a real panic of its Linux, with its hardware watchdog running before it.
 #                                    <seconds> after a panic that starts no second Linux it starts anew
+#                                    With AYW_TOGETHER=<folder>:<number> it waits before that until so many servers are
+#                                    ready for theirs: then they crash at the same time. Not longer than PATIENCE seconds (60)
+#   server.sh faults <n>             ends with 3 and names them if its console has errors of the hardware. A server that
+#                                    nobody hears because it never crashes has none to tell of
 #   server.sh wait <n>               until its next Linux can be logged in to, and stops the watchdog there
 #
 # $AYW_STATE/metal-<n> is a folder that only this user may read, with
@@ -50,6 +54,29 @@ show() {
   echo "login_file=$(ssh -G -F "$dir/ssh.conf" server | sed -n 's/^identityfile //p' | head -n 1)"
 }
 
+together() { # the last thing before a crash, when more than one server crashes
+  local folder=${AYW_TOGETHER%:*} all=${AYW_TOGETHER##*:} end=$((SECONDS + ${PATIENCE:-60}))
+  : > "$folder/ready-$n"
+  until [ "$(find "$folder" -name 'ready-*' | wc -l)" = "$all" ]; do
+    [ "$SECONDS" -lt "$end" ] || {
+      # ignored: the next line says that nothing was crashed, and the watchdog says for itself what is wrong
+      on 'python3 -I - off' < "$here/watchdog.py" >&2 || true
+      die 'the others are not ready. NOTHING WAS CRASHED'
+    }
+    sleep 0.02
+  done
+}
+
+faults() {
+  local found
+  [ -e "$dir/console.txt" ] || return 0
+  found=$(tr -d '\r' < "$dir/console.txt" | { grep -aE 'mce: \[Hardware Error\]|NVMe.*(I/O error|critical)|Uncorrected' || [ $? = 1 ]; }) ||
+    die 'its console could not be read'
+  [ -n "$found" ] || return 0
+  echo "$found"
+  return 3
+}
+
 crash() {
   local boot start at end line mark
   { [ $# = 2 ] && [ "$1" = --restart ]; } || usage
@@ -66,6 +93,7 @@ crash() {
   # that, and a comeback that hangs would stand there for good.
   on "python3 -I - restart ${WATCHDOG:-600}" < "$here/watchdog.py" >&2 || die 'no watchdog runs there. NOTHING WAS CRASHED'
   boot=$(on "sysctl -qw kernel.panic=$2; cat /proc/sys/kernel/random/boot_id") || die 'no login'
+  [ -z "${AYW_TOGETHER:-}" ] || together
   start=$(size)
   at=$(now)
   # The login never ends in order: its server is gone. So it is cut after two seconds.
@@ -94,6 +122,7 @@ case $what in
   show) show ;;
   ssh) on "$@" ;;
   crash) crash "$@" ;;
+  faults) faults ;;
   wait) wait_for ;;
   console)
     case ${1:-} in

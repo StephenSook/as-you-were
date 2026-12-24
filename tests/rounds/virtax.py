@@ -90,8 +90,10 @@ class Rig:
     image = ("docker.io/library/python:3.12-alpine@sha256:"
              "3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc")
 
-    def __init__(self, number, script=None, kind="qemu"):
-        """`kind`: a virtual server on this computer, or a real one that this computer listens to."""
+    def __init__(self, number, script=None, kind=None):
+        """`kind`: a virtual server on this computer (qemu), or a real one that this computer listens to (metal). Without
+        the word it is what AYW_RIG says, or a virtual one."""
+        kind = kind or os.getenv("AYW_RIG", "qemu")
         if type(number) is not int or number < 1:
             raise ValueError("server number")
         self.number, self.kind = str(number), kind

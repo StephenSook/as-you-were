@@ -19,11 +19,13 @@
 # machines' image.
 # AYW_STATE and AYW_CACHE   as for tests/qemu/server.sh, for these servers alone. They stay, so that the next run is short
 # AYW_NET                   the number of their network (160)
+# AYW_RIG=metal             the same on four rented servers, see tests/metal/cluster.sh. They have a network already
 # THEN                      a program to run at the end, while the servers are still there. It is told how the run ended:
 #                           0 is as planned
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-cluster=$here/../qemu/cluster.sh server=$here/../qemu/server.sh
+rig=${AYW_RIG:-qemu}
+cluster=$here/../qemu/cluster.sh server=$here/../$rig/server.sh
 export AYW_NET=${AYW_NET:-160}
 export AYW_STATE=${AYW_STATE:-$HOME/.local/state/as-you-were-three}
 usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/three.sh" >&2; exit 2; }
@@ -53,12 +55,30 @@ right_programs() { # right_programs <file to write them to>
     { echo "not every server has its programs: $1" >&2; exit 1; }
 }
 
-round() { # round <folder> <program> <its words...>: in a network without anything
+second_linux() { # on each of the three servers
+  local n begun=()
+  for n in 60 61 62; do
+    if [ "$rig" = qemu ]; then
+      # Linux puts itself at a random address at each start. On servers this small it can lie in the middle of the only
+      # stretch that is long enough for the second one, and then there is no place for that.
+      # shellcheck disable=SC2016 # read by the server
+      "$server" ssh "$n" "echo 'GRUB_CMDLINE_LINUX=\"\$GRUB_CMDLINE_LINUX nokaslr\"' > /etc/default/grub.d/90-one-address.cfg"
+    fi
+    SERVER=$server REGION=${REGION:-3} bash "$here/next.sh" more "$n" "$OURS" &
+    begun+=($!)
+    [ "$rig" != qemu ] || wait "$!" # Rented ones restart all at once: the firmware of each takes minutes.
+  done
+  [ "$rig" = qemu ] || for n in "${begun[@]}"; do wait "$n"; done
+}
+
+round() { # round <folder> <program> <its words...>: in a network without anything, or on rented servers
   local folder=$1 said=0 n
   shift
-  mount -t sysfs -o ro,nosuid,nodev,noexec sysfs /sys
-  [ "$(ls /sys/class/net)" = lo ] || { echo 'this is not a network of its own' >&2; exit 2; }
-  ip link set lo up
+  if [ "$rig" = qemu ]; then
+    mount -t sysfs -o ro,nosuid,nodev,noexec sysfs /sys
+    [ "$(ls /sys/class/net)" = lo ] || { echo 'this is not a network of its own' >&2; exit 2; }
+    ip link set lo up
+  fi
   trap '"$cluster" down' EXIT
   up
   if [ -n "${OURS:-}" ]; then
@@ -112,22 +132,16 @@ case ${1:-} in
         trap '"$cluster" down' EXIT
         up
         python3 -I "$here/cluster.py" prepare
-        if [ -n "${OURS:-}" ]; then
-          for n in 60 61 62; do
-            # Linux puts itself at a random address at each start. On servers this small it can lie in the middle of the
-            # only stretch that is long enough for the second one, and then there is no place for that.
-            # shellcheck disable=SC2016 # read by the server
-            "$server" ssh "$n" "echo 'GRUB_CMDLINE_LINUX=\"\$GRUB_CMDLINE_LINUX nokaslr\"' > /etc/default/grub.d/90-one-address.cfg"
-            SERVER=$server REGION=3 bash "$here/next.sh" more "$n" "$OURS"
-          done
-        fi
+        if [ -n "${OURS:-}" ]; then second_linux; fi
       )
       echo "$release" > "$made"
     elif [ "$(cat "$made")" != "$release" ]; then
       echo "the servers in $AYW_STATE were made with another virtax: name another AYW_STATE" >&2
       exit 2
     fi
-    exec unshare --net --mount --propagation private bash "$here/three.sh" round "$folder" "${program[@]}" "$folder" "$@" ;;
+    apart=(unshare --net --mount --propagation private)
+    [ "$rig" = qemu ] || apart=()
+    exec "${apart[@]}" bash "$here/three.sh" round "$folder" "${program[@]}" "$folder" "$@" ;;
   round) shift; round "$@" ;;
   *) usage ;;
 esac

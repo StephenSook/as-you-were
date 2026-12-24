@@ -45,6 +45,20 @@ check 'and it is true' 0 "$(crashed)"
 try wait 1
 check 'a watchdog that runs on is said' '1 its watchdog still runs' "$said"
 rm "$ROOM/dog"
+mkdir "$work/meet"
+PATIENCE=1 AYW_TOGETHER=$work/meet:2 try crash 1 --restart 2
+check 'no crash when another server is not ready' '1 the others are not ready. NOTHING WAS CRASHED' "$said"
+check 'and none came' 0 "$(crashed)"
+check 'and its watchdog is stopped' "python3 -I - off" "$(tail -n 1 "$ROOM/asked")"
+: > "$work/meet/ready-2"
+AYW_TOGETHER=$work/meet:2 try crash 1 --restart 2
+check 'a crash with another one that is ready' '0 planted=sysrq' "$said"
+try faults 1
+check 'a console without errors of the hardware' '0 ' "$said"
+echo '[   13.0] mce: [Hardware Error]: Machine check events logged' >> "$dir/console.txt"
+try faults 1
+check 'one with' '3 [   13.0] mce: [Hardware Error]' "$said"
+: > "$dir/console.txt"
 touch "$ROOM/deaf"
 try crash 1 --restart 2
 check 'no crash when the console is not heard' '1 its console is not heard here. NOTHING WAS CRASHED' "$said"

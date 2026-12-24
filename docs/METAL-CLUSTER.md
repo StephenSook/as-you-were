@@ -1,0 +1,57 @@
+# Three rented servers crash at once: the hour
+
+[CLUSTER-TEST.md](CLUSTER-TEST.md) crashes three virtual servers. This page is for the same test on real ones: what to rent, what is another there, and each step in its order. No such run was made yet, so there is no result on this page.
+
+## What to rent
+
+Four servers in one place, on one network of their own:
+
+| Server | Its part | It needs |
+| --- | --- | --- |
+| 1 | control node 1 and the ingress | an AMD processor, 16 GiB of memory <!-- not a result: what is asked for --> |
+| 2 and 3 | a control node and a worker with four machines each | an AMD processor with KVM, 32 GiB of memory <!-- not a result: what is asked for --> |
+| 4 | the shared pool, `vx`, the callers, and it hears what the others say on their consoles. It never crashes | 20 GiB free on its drive <!-- not a result: what the script asks for --> |
+
+All with Ubuntu and the kernel that `raise/state/src/kernels.rs` knows, without Secure Boot, and with a login as root by a key.
+
+Ask the provider before the hour begins:
+
+- May a server use a second address on the private network? virtax wants one address for a control node and one for the worker, and here both are on one server. Many private networks let only the address through that the provider gave out.
+- Is there a console of the serial port, or a screen in the browser? It is the way in when the network is gone.
+- Is there a button that restarts a server that hangs, and how long does it take?
+
+## What is another there
+
+| | Virtual servers | Rented servers | What the scripts do about it |
+| --- | --- | --- | --- |
+| Console | a file that the test computer writes | nothing keeps it | server 4 hears it: `tests/metal/hear.py` for the provider's serial console, or `tests/metal/listen.py` for one over the network card (`speak.sh` on the others) |
+| Three crashes at once | one program on the computer under them | three logins | each server is made ready by itself, then all wait until the last one is ready, and only then each gets the order (`AYW_TOGETHER` in `tests/metal/server.sh`). The judge still wants the last panic within one second |
+| Who sees a server come back | the computer under it counts resets | nobody | another start of Linux that can be logged in to, or the first line of the second Linux on the console |
+| A server that hangs | is switched off by the test | stands there | the chipset's own watchdog runs from before each crash and each restart, and starts the server anew after 10 or 15 minutes. <!-- not a result: settings of the scripts --> After that only the provider's button is left |
+| A normal start | seconds | minutes, and another time on each | the rule that servers with the same kind of comeback are back within one second of each other holds for the second Linux only |
+| Between two rounds | the servers are stopped and started | cannot be switched off | all three restart in order, at the same time |
+| Second address | made with the server | comes beside what the provider wrote for the card | a file for `systemd-networkd` next to the provider's own. A server that is not in its hands is refused |
+| The pool | a drive of its own | one file on the drive of server 4 | `tests/metal/cluster.sh` makes it, and refuses with less than 20 GiB free <!-- not a result: what the script asks for --> |
+| The firmware's store for crashes | none | a crash can fill it, and then the server does not start | `efi_pstore` is taken out and blocked before anything is crashed |
+| The internet | no way in | everybody can knock | a public port of virtax lets only the caller in (`vx port ... --from`) |
+
+## The hour
+
+On server 4, as root, in a copy of this repository. `$AYW_STATE` is a new folder that only root may read.
+
+1. **Ways in.** For each server make the folder `$AYW_STATE/metal-60` to `metal-63` with `ssh.conf`, `known_hosts` and `lock` (the head of `tests/metal/server.sh` says what is in them), and the file `cluster.txt` with the addresses (the head of `tests/metal/cluster.sh`). Try each: `tests/metal/server.sh show 60`.
+2. **Ears.** Start what hears the console of servers 1 to 3, one program each. It writes to `$AYW_STATE/metal-<n>/console.txt`.
+3. **One crash of a bare server.** Before virtax is there: `tests/metal/server.sh crash 61 --restart 2`, then `tests/metal/server.sh wait 61`. This shows that the ear hears a dying server, that the watchdog runs, and that the server comes back at all. Do it for all three.
+4. **Everything else is one order.** It makes the pool, installs virtax, puts the second Linux on all three, and plays one whole round:
+
+   ```bash
+   AYW_RIG=metal tests/rounds/three.sh ours /root/runs/1 /root/release/unpacked
+   ```
+
+5. **More rounds.** The same order with a new folder. The servers restart in order between two rounds.
+6. **The control.** Plain virtax on the same servers needs an `$AYW_STATE` of its own and servers without a second Linux (`tests/metal/raise.sh remove`, or installed anew by the provider).
+7. **Before the servers are given back:** the folders of the runs, packed, with `tests/metal/clean.py check` run over them. No address and no key of a rented server gets into this repository.
+
+## Tried without them
+
+`tests/metal/practice.sh <new folder> [our release]` does steps 1, 2, 4 on four virtual servers. From the moment they run they are reached only as rented ones are: by a login and by a file with their console. Two things in it are played: the watchdog, which virtual servers do not have, and the ear, which reads the file that the virtual server's console is written to. A round of it does not count for any number.
