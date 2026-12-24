@@ -6653,6 +6653,21 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         (request, services)
     }
 
+    /// Drops from the record the regions held for `id` that the host module
+    /// no longer has for it ([`Held::drop_gone`]). A module that cannot list
+    /// its regions leaves the record as it is.
+    fn drop_regions_gone(&self, id: &MachineId) {
+        let listed: Listed = match self.parts.memory.regions() {
+            Ok(Some(listed)) => listed.into_iter().collect(),
+            Ok(None) => return,
+            Err(error) => {
+                tracing::warn!(%id, "the host module does not list its regions: the regions held for the machine stay recorded: {error:#}");
+                return;
+            }
+        };
+        lock(&self.held).drop_gone(id, &listed);
+    }
+
     /// The machine's regions here for its pages, made over the layers of its
     /// memory the pool has and this worker brought, and mapped into its
     /// memory at their places.
@@ -6674,7 +6689,15 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
             // A removal frees the region's pages: not on a thread of the
             // runtime every machine's work shares.
             let (shared, id) = (Arc::clone(self), id.clone());
-            blocking(move || shared.remove_left_over(&id, keeping)).await?;
+            blocking(move || {
+                shared.remove_left_over(&id, keeping)?;
+                let had = |held: &HeldMachine| !held.regions.is_empty();
+                if lock(&shared.held).0.get(&id).is_some_and(had) {
+                    shared.drop_regions_gone(&id);
+                }
+                anyhow::Ok(())
+            })
+            .await?;
         }
         laying::drained(&self.attempt_of(id)).await?;
         let started = Instant::now();
@@ -9567,21 +9590,6 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         self.keep_held(keeping);
         waits.keep_us = began.elapsed().as_micros();
         Ok(held)
-    }
-
-    /// Drops from the record the regions held for `id` that the host module
-    /// no longer has for it ([`Held::drop_gone`]). A module that cannot list
-    /// its regions leaves the record as it is.
-    fn drop_regions_gone(&self, id: &MachineId) {
-        let listed: Listed = match self.parts.memory.regions() {
-            Ok(Some(listed)) => listed.into_iter().collect(),
-            Ok(None) => return,
-            Err(error) => {
-                tracing::warn!(%id, "the host module does not list its regions: the regions held for the machine stay recorded: {error:#}");
-                return;
-            }
-        };
-        lock(&self.held).drop_gone(id, &listed);
     }
 
     fn make(

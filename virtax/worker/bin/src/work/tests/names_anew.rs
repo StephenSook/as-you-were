@@ -297,6 +297,12 @@ async fn three_come_back(order: [usize; 3], stale: Option<Stale>, between: bool)
     for id in &ids {
         want(&host.local, phase_of(id, Phase::Running)).await;
     }
+    soon("the worker knows the vmm of each", || {
+        let sockets = working.sockets.read().unwrap();
+        let known = |id: &String| sockets.contains_key(&MachineId::from(id.as_str()));
+        ids.iter().all(known)
+    })
+    .await;
     let its = ids.each_ref().map(|id| recorded(&working, id));
     let sockets = ids.each_ref().map(|id| vmm_of(&working, id));
     if let Some(stale) = stale {
