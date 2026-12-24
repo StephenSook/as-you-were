@@ -47,7 +47,7 @@ fn main() -> ExitCode {
         };
     }
     let done = match words[..] {
-        ["arm", ref options @ ..] => arm(options),
+        ["arm", ref options @ ..] => files(options).and_then(|(kernel, image)| arm(&kernel, &image)),
         ["loaded"] => loaded(),
         ["processor"] => processor().map(|list| println!("{list}")).map_err(|reason| vec![reason]),
         ["disarm"] => load::unload().map_err(|reason| vec![reason]),
@@ -67,13 +67,10 @@ fn main() -> ExitCode {
     }
 }
 
-fn arm(options: &[&str]) -> Result<(), Vec<String>> {
-    let read = |path: &str| fs::read_to_string(path).map_err(|error| format!("{path}: {error}"));
+/// The kernel and the image to load.
+fn files(options: &[&str]) -> Result<(PathBuf, PathBuf), Vec<String>> {
     let one = |reason: String| vec![reason];
-    // Whatever was loaded before is out of date from here on, also when this fails.
-    load::unload().map_err(one)?;
-
-    let release = read("/proc/sys/kernel/osrelease").map_err(one)?.trim().to_owned();
+    let release = release().map_err(one)?;
     let mut kernel = PathBuf::from(format!("/boot/vmlinuz-{release}"));
     let mut image = PathBuf::from(format!("/usr/lib/raise/second-{release}.img"));
     let mut rest = options.iter();
@@ -81,11 +78,26 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
         let to = match *option {
             "--kernel" => &mut kernel,
             "--image" => &mut image,
-            _ => return Err(one(format!("{option} is no option of raise arm\n{USAGE}"))),
+            _ => return Err(one(format!("{option} is no option here\n{USAGE}"))),
         };
         *to = PathBuf::from(rest.next().ok_or_else(|| one(format!("{option} needs a file")))?);
     }
+    Ok((kernel, image))
+}
 
+/// Of the Linux that runs.
+fn release() -> Result<String, String> {
+    const RELEASE: &str = "/proc/sys/kernel/osrelease";
+    fs::read_to_string(RELEASE).map(|text| text.trim().to_owned()).map_err(|error| format!("{RELEASE}: {error}"))
+}
+
+fn arm(kernel: &Path, image: &Path) -> Result<(), Vec<String>> {
+    let read = |path: &str| fs::read_to_string(path).map_err(|error| format!("{path}: {error}"));
+    let one = |reason: String| vec![reason];
+    // Whatever was loaded before is out of date from here on, also when this fails.
+    load::unload().map_err(one)?;
+
+    let release = release().map_err(one)?;
     let keeps = server::keeps().map_err(one)?;
     let machines = keeps == Keeps::Machines;
     let areas = line::Areas::read(&read(AREAS).map_err(one)?).map_err(one)?;
@@ -95,7 +107,7 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
     };
     let told = told.map_err(one)?;
     let running = read("/proc/cmdline").map_err(one)?;
-    same_build(&kernel, &read("/proc/sys/kernel/version").map_err(one)?, &release).map_err(one)?;
+    same_build(kernel, &read("/proc/sys/kernel/version").map_err(one)?, &release).map_err(one)?;
     let cards = devices::writers(Path::new(devices::PCI)).map_err(one)?;
     let (dogs, strikes) = watchdogs::drivers(Path::new(watchdogs::SYS));
     let mut reasons: Vec<String> = cards.iter().filter_map(Card::unknown).collect();
@@ -117,8 +129,8 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
     let switches = line::switches(&running);
     let plan = load::Plan {
         keeps,
-        kernel: &kernel,
-        image: &image,
+        kernel,
+        image,
         front: &front,
         line: &line,
         kvm: own.kvm,
