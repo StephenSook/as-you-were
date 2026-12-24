@@ -1,0 +1,4 @@
+10 pages: 200 saves, load here 4.88 10.93 15.73
+100 pages: 200 saves, load here 4.89 10.73 15.62
+1000 pages: 200 saves, load here 6.08 10.59 15.46
+10000 pages: 200 saves, load here 9.10 10.82 15.20

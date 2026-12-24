@@ -1,0 +1,18 @@
+r-3 restart FAIL guest_restarted,wrong_word,original_connection_lost,connection_reset,machine_started_again silence_ms None resent 0 confirmed 2
+r-3 live PASS no_crash_continuous silence_ms None resent 0 confirmed 6
+r-3 panic PASS crash_survived silence_ms 3405 resent 5 confirmed 1403
+   raise-first: all 12 processors of the dead Linux stopped, 828 ms ago; processor 0 had crashed
+   raise-first: 32 MiB of the kept disk are free for what is written now
+   raise-first: virtax's module found 1 regions and 1 layers of the dead Linux again, with 174592000 bytes
+   raise-next:    973 ms the worker is told of 1 machines
+   raise-next:    974 ms this program's place among those that are ended when memory runs out: -999
+   raise-next:   1286 ms the server's own drives are there
+   raise-next:   1295 ms the storage server is started
+   raise-next:   1889 ms the network is there
+   raise-next:   1896 ms machine mch_df0c617d1f9b7a53c4e5 goes on
+   raise-next:   1896 ms 12 processors run
+   raise-first: it went on in a second Linux with 1 of 1 machines
+   raise-first: the server's own system starts beside the machines
+   second ruler, uncounted: 2788 pings answered, the longest silence 1933 ms, after number 1704 at 1798121762.718
+test: 5 right
+r-3 CLOCKS DO NOT FIT: this round is INCOMPLETE

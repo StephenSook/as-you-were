@@ -1,0 +1,6 @@
+listed: the first new caller was answered 23.69 s after the crash
+late: the first new caller was answered 23.63 s after the crash
+the second port waited -0.07 s longer
+  listed: its callers heard refused
+  late: its callers heard refused
+FAIL

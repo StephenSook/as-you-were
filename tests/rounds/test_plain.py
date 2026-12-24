@@ -38,7 +38,7 @@ def play(folder, create, port=1, up=1, crash=""):
         path.chmod(0o755)
     (folder / "rounds").mkdir()
     shutil.copy(HERE.parent / "qemu/common.sh", folder / "qemu")
-    for name in ("plain.sh", "plain.py", "plain_guest.py", "which-tree.sh", "any-owner.gitconfig", "packed-tree.txt"):
+    for name in ("plain.sh", "plain.py", "plain_guest.py", "which-tree.sh", "packed-tree.txt"):
         shutil.copy(HERE / name, folder / "rounds")
     child = subprocess.Popen(
         ["bash", folder / "rounds/plain.sh", "run", "1", folder / "round"], stdout=subprocess.PIPE,
@@ -130,3 +130,27 @@ def test_a_caller_who_is_told_to_stop_says_how_it_stood(tmp_path, answers, end):
     assert said[-1]["end"] == end and ("asked" in said[-2]) == (answers == 3)
     # The question did arrive, only the answer did not come. So Linux will not send it again.
     assert said[-1].get("unconfirmed") == (0 if answers == 3 else None)
+
+
+def test_a_caller_who_is_told_to_stop_right_after_a_question_does_not_wait_for_the_answer(tmp_path):
+    """So it was when a round broke off: the server was gone before it could answer, and the caller stayed and kept it in use."""
+    door, asked = socket.create_server(("127.0.0.1", 0)), threading.Event()
+
+    def talk():
+        with door.accept()[0] as other, other.makefile("rw") as f:
+            f.readline()
+            asked.set()
+            f.readline()
+
+    threading.Thread(target=talk, daemon=True).start()
+    file = tmp_path / "caller.jsonl"
+    child = subprocess.Popen(["python3", "-I", HERE / "plain.py", "ask", "127.0.0.1", str(door.getsockname()[1]), "60", file, "value"])
+    try:
+        assert asked.wait(20)
+        child.terminate()
+        child.wait(10)
+    finally:
+        child.kill()
+        door.close()
+    said = [json.loads(line) for line in file.read_text().splitlines()]
+    assert ["asked" in said[0], said[-1]["end"], len(said)] == [True, "TimeoutError: no answer", 2]

@@ -1,0 +1,20 @@
+# The names of a file system under /dev/disk stay when udev could not read it for a moment.
+# udev reads a drive anew after each program that wrote to it. At a start after a crash that is the check of the file
+# system, and it still writes. When udev's read fails then, udev takes every name of that drive away. systemd knows a drive of
+# /etc/fstab by its name: it leaves /boot out, or stops in emergency mode, where nobody can log in over the network.
+# So a drive that had a file system before, and has none now, is read some more times: names.sh, for two seconds at most. The tag
+# stays as long as the server runs, and says that this has helped. The names are those of 60-persistent-storage.rules.
+# An array of drives (md) is read by udev only after this, in 63-md-raid-arrays.rules. So it never has a file system yet here, and
+# is read here each time. That keeps its names when the later read fails, but nobody knows here whether it will: no tag.
+ACTION=="remove", GOTO="raise_names_end"
+SUBSYSTEM!="block", GOTO="raise_names_end"
+ENV{ID_FS_USAGE}=="?*", GOTO="raise_names_end"
+IMPORT{db}!="ID_FS_UUID_ENC", GOTO="raise_names_end"
+ENV{ID_FS_UUID_ENC}=""
+IMPORT{program}!="/usr/lib/raise/names.sh $devnode", GOTO="raise_names_end"
+KERNEL!="md*", TAG+="raise-second-look"
+ENV{ID_FS_USAGE}=="filesystem|other|crypto", ENV{ID_FS_UUID_ENC}=="?*", SYMLINK+="disk/by-uuid/$env{ID_FS_UUID_ENC}"
+ENV{ID_FS_USAGE}=="filesystem|other|crypto", ENV{ID_FS_LABEL_ENC}=="?*", SYMLINK+="disk/by-label/$env{ID_FS_LABEL_ENC}"
+ENV{ID_PART_ENTRY_UUID}=="?*", SYMLINK+="disk/by-partuuid/$env{ID_PART_ENTRY_UUID}"
+ENV{ID_PART_ENTRY_SCHEME}=="gpt", ENV{ID_PART_ENTRY_NAME}=="?*", SYMLINK+="disk/by-partlabel/$env{ID_PART_ENTRY_NAME}"
+LABEL="raise_names_end"

@@ -14,7 +14,7 @@ use aya::programs::tc::{SchedClassifier, SchedClassifierLink, TcAttach, TcAttach
 use aya::{Ebpf, EbpfError, EbpfLoader, Pod};
 use tracing::{debug, error, info, warn};
 use virtax_network_maps::{
-    self as maps, Address, GENEVE_PORT, MOST_BLOCKS, MOST_NAME_SERVERS, VXLAN_PORT, names,
+    self as maps, Address, DOORS, GENEVE_PORT, MOST_BLOCKS, MOST_NAME_SERVERS, VXLAN_PORT, names,
 };
 
 use crate::entries::{self, Located};
@@ -131,6 +131,24 @@ impl Program {
     }
 }
 
+/// When the kernel checks the programs that something here can attach.
+#[derive(Clone, Copy, Debug)]
+enum Check {
+    AtOnce,
+    AsAttached,
+}
+
+impl Check {
+    /// Which of `programs` are loaded before anything is attached. The
+    /// others are loaded by [`ready`].
+    const fn first(self, programs: &[Program]) -> &[Program] {
+        match self {
+            Self::AtOnce => programs,
+            Self::AsAttached => &[],
+        }
+    }
+}
+
 /// What a carry for a machine on its way added here: what undoing it
 /// removes, and nothing else.
 #[derive(Debug, Default, Clone)]
@@ -205,6 +223,8 @@ pub struct Network {
     /// device it was set up on and the address its net carries. A tap asked
     /// for again as it was set up is left as it is.
     tapped: HashMap<TapName, Tapped>,
+    /// The pinned taps that no machine has, as far as it was said.
+    strange: HashSet<String>,
     /// The names of `tapped`, shared with the worker so that it tells which
     /// taps are made without taking the network's lock.
     taps_here: Arc<Mutex<BTreeSet<TapName>>>,
@@ -317,7 +337,20 @@ impl Network {
         Self::open_with(settings, crate::programs())
     }
 
+    /// Opens it as [`Network::open`] does, but has the kernel check each
+    /// program only as it is attached for the first time: what this host
+    /// attaches nowhere costs no time. For machines that stand still until
+    /// they have their network. A program the kernel refuses is then said by
+    /// what attaches it.
+    pub fn open_in_haste(settings: Settings) -> Result<Self, Error> {
+        Self::open_checking(settings, crate::programs(), Check::AsAttached)
+    }
+
     pub(crate) fn open_with(settings: Settings, object: &[u8]) -> Result<Self, Error> {
+        Self::open_checking(settings, object, Check::AtOnce)
+    }
+
+    fn open_checking(settings: Settings, object: &[u8], check: Check) -> Result<Self, Error> {
         if settings.name_servers.len() > MOST_NAME_SERVERS {
             return Err(Error::NameServers(settings.name_servers.len()));
         }
@@ -338,14 +371,13 @@ impl Network {
         system::look_at_the_host();
         let tunnel = device(&mut netlink, TUNNEL, Kind::Tunnel { port: GENEVE_PORT })?;
         system::unchecked(TUNNEL);
-        let device = device(&mut netlink, DEVICE, Kind::Dummy)?;
-        netlink.set(
-            device,
-            Change::Hardware(maps::hardware(settings.gateway.octets())),
-        )?;
+        let hardware = maps::hardware(settings.gateway.octets());
+        let device = device(&mut netlink, DEVICE, Kind::Dummy { hardware })?;
+        // Again, for one that was there and has another address.
+        netlink.set(device, Change::Hardware(hardware))?;
         netlink.add_address(device, settings.gateway)?;
 
-        for directory in [TAPS, NAMES] {
+        for directory in [TAPS, NAMES, DOORS] {
             let path = settings.pins.join(directory);
             std::fs::create_dir_all(&path).map_err(|source| Error::File {
                 action: "making",
@@ -359,10 +391,11 @@ impl Network {
         let mut ebpf = load(
             &settings.pins,
             object,
-            &Program::WORKER,
+            check.first(&Program::WORKER),
             settings.single_node.as_deref(),
         )?;
-        let connected = match Program::CONNECTED.iter().try_for_each(|program| {
+        let connected = check.first(&Program::CONNECTED);
+        let connected = match connected.iter().try_for_each(|program| {
             classifier(&mut ebpf, *program)?
                 .load()
                 .map_err(|source| Error::Program {
@@ -405,6 +438,7 @@ impl Network {
             may_sweep: false,
             shut: crate::shut::Shut::default(),
             tapped: HashMap::new(),
+            strange: HashSet::new(),
             taps_here: Arc::default(),
             again: Arc::default(),
             connected_applied: None,
@@ -454,13 +488,22 @@ impl Network {
     /// this network set up itself has its program already. A pinned tap that
     /// no machine found has, or whose entry or link cannot be written, keeps
     /// the program it had, said as an error: a running machine's tap is
-    /// never left without one.
-    pub fn take_the_taps(&mut self, found: &[FoundTap]) {
+    /// never left without one. A found machine's tap that has no pin was
+    /// never set up, as when its host's Linux ended and whoever brought the
+    /// machine back had no network for it: it is set up as a new one is.
+    ///
+    /// The answer is every tap of `found` that this did not come to its end
+    /// with, and why. It is asked for again until there is none.
+    pub fn take_the_taps(&mut self, found: &[FoundTap]) -> Vec<(TapName, String)> {
+        let mut left = Vec::new();
         let pinned = match pinned_in(&self.settings.pins.join(TAPS)) {
             Ok(pinned) => pinned,
             Err(error) => {
-                error!(error = %error, "the taps' pins cannot be read: every running machine keeps the program it had");
-                return;
+                let why = format!("the taps' pins cannot be read: {error}");
+                return found
+                    .iter()
+                    .map(|tap| (tap.tap.clone(), why.clone()))
+                    .collect();
             }
         };
         for pin in pinned {
@@ -473,23 +516,28 @@ impl Network {
             let Some(index) = system::index(name) else {
                 continue;
             };
+            // Whoever made it did not come to its end: it is set up below.
+            if self.has_a_door(name) {
+                continue;
+            }
             let Some(tap) = found.iter().find(|tap| tap.tap.as_str() == name) else {
-                error!(
-                    tap = name,
-                    index, "no machine found running has this tap: it keeps the program it had"
-                );
+                if self.strange.insert(name.to_owned()) {
+                    error!(
+                        tap = name,
+                        index, "no machine found running has this tap: it keeps the program it had"
+                    );
+                }
                 continue;
             };
             if matches!(tap.scope, Scope::Evpn(_)) && !self.connected {
-                error!(
-                    tap = name,
-                    index,
-                    "the tap carries a net of a connected network, whose program the kernel refused: it keeps the program it had"
-                );
+                let why = "it carries a net of a connected network, whose program the kernel refused: it keeps the program it had";
+                left.push((tap.tap.clone(), why.to_owned()));
                 continue;
             }
             if let Err(error) = self.enter_tap(index, tap.scope, tap.address) {
-                error!(tap = name, index, error = %error, "the tap's entry cannot be written: it keeps the program it had");
+                let why =
+                    format!("its entry cannot be written, it keeps the program it had: {error}");
+                left.push((tap.tap.clone(), why));
                 continue;
             }
             let program = Program::at_the_tap(tap.scope);
@@ -515,11 +563,32 @@ impl Network {
                     );
                 }
                 Err(error) => {
-                    error!(tap = name, index, error = %error, "the tap's link cannot take this worker's program: it keeps the program it had");
+                    let why = format!(
+                        "its link cannot take this worker's program, it keeps the program it had: {error}"
+                    );
+                    left.push((tap.tap.clone(), why));
                 }
             }
         }
+        for tap in found {
+            let name = tap.tap.as_str();
+            // Its pin led to it above, and to an end.
+            if self.tapped.contains_key(&tap.tap) || left.iter().any(|(told, _)| *told == tap.tap) {
+                continue;
+            }
+            // A new device in its place would carry nothing to the machine.
+            if system::index(name).is_none() {
+                let why = "it is gone: its machine has no network on it";
+                left.push((tap.tap.clone(), why.to_owned()));
+                continue;
+            }
+            if let Err(error) = self.tap(&tap.tap, tap.scope, tap.address) {
+                let why = format!("it cannot be set up, its machine has no network on it: {error}");
+                left.push((tap.tap.clone(), why));
+            }
+        }
         self.share_taps();
+        left
     }
 
     /// Puts `program` in the link pinned at `pin`, in place: the link is
@@ -544,7 +613,7 @@ impl Network {
                 hook.index
             )));
         }
-        let classifier = classifier(&mut self.ebpf, program)?;
+        let classifier = ready(&mut self.ebpf, program)?;
         let failed = |source| Error::Program {
             name: program.name(),
             source,
@@ -556,6 +625,13 @@ impl Network {
         // The pin holds the link: this handle on it is let go, not detached.
         drop(classifier.take_link(id).map_err(failed)?);
         Ok(())
+    }
+
+    /// Whether what a machine sends to this tap is dropped, because somebody
+    /// else made it and could not give it a program.
+    fn has_a_door(&self, name: &str) -> bool {
+        let door = self.settings.pins.join(DOORS).join(name);
+        door.try_exists().unwrap_or(false)
     }
 
     /// Writes the entry of the tap at `index` for its net's `scope` and
@@ -898,16 +974,10 @@ impl Network {
             system::make_tap(name)?;
         }
         let index = system::index(name.as_str()).ok_or_else(|| Error::NoTap(name.clone()))?;
-        system::unchecked(name.as_str());
         let made = started.elapsed();
-        self.netlink.set(
-            index,
-            Change::Hardware(maps::hardware(self.settings.gateway.octets())),
-        )?;
-        self.netlink.set(index, Change::Mtu(self.settings.mtu))?;
-        quiet(&mut self.netlink, index);
-        self.netlink.set(index, Change::Up)?;
-        let set = started.elapsed();
+        // Before the host takes anything of a machine that may already run on
+        // it: what is refused leaves the tap as it was.
+        self.enter_tap(index, scope, address)?;
         let pin = self.settings.pins.join(TAPS).join(name.as_str());
         attach(
             &mut self.ebpf,
@@ -915,7 +985,17 @@ impl Network {
             Hook::new(index, TcAttachType::Ingress, Order::Last),
             &pin,
         )?;
-        self.enter_tap(index, scope, address)?;
+        let attached = started.elapsed();
+        system::unchecked(name.as_str());
+        self.netlink.set(
+            index,
+            Change::Hardware(maps::hardware(self.settings.gateway.octets())),
+        )?;
+        self.netlink.set(index, Change::Mtu(self.settings.mtu))?;
+        quiet(&mut self.netlink, index);
+        self.netlink.set(index, Change::Up)?;
+        unpin(&self.settings.pins.join(DOORS).join(name.as_str()))?;
+        let set = started.elapsed();
         self.tapped.insert(
             name.clone(),
             Tapped {
@@ -929,7 +1009,6 @@ impl Network {
         // A pass with the same routes applies nothing: this one must, so that
         // whatever else was written for the tap's old index is written anew.
         self.again.store(true, std::sync::atomic::Ordering::SeqCst);
-        let attached = started.elapsed();
         info!(
             tap = %name,
             index,
@@ -937,8 +1016,8 @@ impl Network {
             %address,
             made = there.is_none(),
             made_us = made.as_micros(),
-            netlink_us = set.saturating_sub(made).as_micros(),
-            attach_us = attached.saturating_sub(set).as_micros(),
+            attach_us = attached.saturating_sub(made).as_micros(),
+            netlink_us = set.saturating_sub(attached).as_micros(),
             "the tap carries its net"
         );
         // The device for names of a routed network comes with the first tap
@@ -1219,6 +1298,7 @@ impl Network {
             self.netlink.remove(index)?;
         }
         unpin(&self.settings.pins.join(TAPS).join(name.as_str()))?;
+        unpin(&self.settings.pins.join(DOORS).join(name.as_str()))?;
         info!(tap = %name, "the tap is gone");
         Ok(())
     }
@@ -2066,7 +2146,11 @@ impl Network {
                 unpin(&self.settings.pins.join(name))?;
             }
         }
-        for directory in [&taps, &names_pins, &self.settings.pins] {
+        let doors = self.settings.pins.join(DOORS);
+        for pin in pinned_in(&doors)? {
+            unpin(&pin)?;
+        }
+        for directory in [&taps, &names_pins, &doors, &self.settings.pins] {
             std::fs::remove_dir(directory).map_err(|source| Error::File {
                 action: "removing",
                 path: directory.clone(),
@@ -2417,7 +2501,7 @@ pub(crate) fn attach(
     pin: &Path,
 ) -> Result<(), Error> {
     let link = pinned(program, hook, pin)?;
-    let classifier = classifier(ebpf, program)?;
+    let classifier = ready(ebpf, program)?;
     let failed = |source| Error::Program {
         name: program.name(),
         source,
@@ -2495,6 +2579,19 @@ pub(crate) fn classifier(ebpf: &mut Ebpf, program: Program) -> Result<&mut Sched
             name: program.name(),
             source,
         })
+}
+
+/// The program, loaded here when the network was opened in haste and nothing
+/// attached it before.
+fn ready(ebpf: &mut Ebpf, program: Program) -> Result<&mut SchedClassifier, Error> {
+    let classifier = classifier(ebpf, program)?;
+    if classifier.fd().is_err() {
+        classifier.load().map_err(|source| Error::Program {
+            name: program.name(),
+            source,
+        })?;
+    }
+    Ok(classifier)
 }
 
 pub(crate) fn table<'a, K: Pod, V: Pod>(

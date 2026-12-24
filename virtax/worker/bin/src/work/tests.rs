@@ -11,6 +11,10 @@ use tonic::{Request, Response, Status, Streaming};
 use virtax_init_proto::init;
 use virtax_storage as wire;
 use virtax_storage::storage_link_server::{StorageLink, StorageLinkServer};
+use virtax_vmm::proto::kept::{
+    self,
+    keeping_server::{Keeping, KeepingServer},
+};
 use virtax_vmm::vmm_server::{Vmm, VmmServer};
 
 use super::*;
@@ -416,22 +420,30 @@ mod carried {
 mod bounded;
 mod brought;
 mod calledoff;
+mod cleared;
 mod coming;
 mod disks;
+mod elsewhere;
 mod fetched;
 mod forgotten;
 mod giving_up;
+mod gone;
 mod handover;
 mod held;
 mod hibernation;
+mod known;
 mod lacking;
 mod last;
 mod layers;
 mod let_go;
 mod machines;
+mod names_anew;
+mod older;
 mod overtaken;
 mod pages;
 mod pool;
+mod protection;
+mod raised;
 mod reaching;
 mod rebooted;
 mod redirect;
@@ -443,15 +455,18 @@ mod services;
 mod shown;
 mod signed;
 mod slowed;
+mod standing;
 mod stocking;
 mod stood_in;
 mod stopping;
 mod straight;
 mod switch;
 mod taken_up;
+mod taps;
 mod two_workers;
 mod waits;
 mod way;
+mod written;
 
 const MIB: u64 = 1 << 20;
 
@@ -522,6 +537,8 @@ struct Module {
     layer_holds: BTreeMap<MemoryLayerName, Vec<(u64, u64)>>,
     /// How the module answers what its regions are.
     listing: Listing,
+    /// The regions it says it could not bring back, each with the reason.
+    refused: Vec<(Option<RegionName>, String)>,
     /// Layers `held` fails for, as an ask that fails does, whether or not the
     /// module has them.
     held_fails: BTreeSet<MemoryLayerName>,
@@ -882,6 +899,10 @@ impl Memory for FakeMemory {
         ))
     }
 
+    fn refused(&self) -> anyhow::Result<Vec<(Option<RegionName>, String)>> {
+        Ok(self.0.lock().unwrap().refused.clone())
+    }
+
     fn held(&self, layer: &MemoryLayerName) -> anyhow::Result<u64> {
         let (answer, takes) = {
             let mut module = self.0.lock().unwrap();
@@ -968,6 +989,9 @@ struct Held {
     refuses_freeing: bool,
     /// How many times it was ordered to pause its machine.
     pauses: usize,
+    /// What its next machine is kept as, and why its machine is not kept.
+    keep: Option<kept::KeepRequest>,
+    not_kept: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1144,6 +1168,8 @@ struct StartsOf {
     refusing: std::sync::atomic::AtomicBool,
     refusing_resume: std::sync::atomic::AtomicBool,
     asked: std::sync::atomic::AtomicUsize,
+    /// How many vmms were started.
+    spawned: std::sync::atomic::AtomicUsize,
     /// The vmms are of a build that cannot be built ahead for a machine.
     old: std::sync::atomic::AtomicBool,
     /// A vmm built ahead refuses the state it is given as one of a machine
@@ -1153,8 +1179,50 @@ struct StartsOf {
     /// How many of the next calls asking a vmm that holds a machine what it
     /// holds fail as a broken channel would, while the vmm lives on.
     holding_fails: std::sync::atomic::AtomicUsize,
+    /// The machines whose vmm does not say that it holds them.
+    unsaid: Mutex<BTreeSet<String>>,
+    /// The vmms were started to keep their machine.
+    to_keep: std::sync::atomic::AtomicBool,
+    /// A file, and what stood in it each time a vmm was told to end.
+    looked_at: Mutex<Option<PathBuf>>,
+    stood_in_it: Mutex<Vec<String>>,
+    /// Until when a vmm that holds a machine takes this long to say so.
+    holding_takes: Mutex<Option<(std::time::Instant, Duration)>>,
     /// How many times any vmm was asked what it holds.
     holdings: std::sync::atomic::AtomicUsize,
+    keeping: Mutex<FakeKeeping>,
+    /// The machines whose guest has a disk of theirs open here: a vmm stops
+    /// their queues before it answers with their state.
+    disks_open: Mutex<BTreeSet<String>>,
+}
+
+/// What the stand-in vmms say of how they keep their machines.
+#[derive(Default)]
+struct FakeKeeping {
+    /// Why no machine can be kept that starts now.
+    full: Option<String>,
+    /// Another vmm lives and keeps the machine that is to start: then a vmm
+    /// starts it in no way.
+    lives: Option<String>,
+    /// What each machine lacks, and what it lacks only once it ran.
+    lacks: Vec<String>,
+    lacks_once_it_ran: Vec<String>,
+    /// The vmms are of a build that keeps no machine.
+    old: bool,
+    /// Why every vmm ends a machine that runs in it.
+    ended: Option<String>,
+    /// No vmm answers that it let its machine run.
+    silent_resume: bool,
+    /// How long each takes to answer that.
+    resume_takes: Duration,
+    /// What the worker asked for, in order.
+    asked: Vec<kept::KeepRequest>,
+    /// How many times a vmm was asked whether its machine is protected, and
+    /// how long each takes to answer.
+    questions: usize,
+    answers_after: Duration,
+    /// How many guests ran, each once in its vmm.
+    ran: usize,
 }
 
 type Starts = Arc<StartsOf>;
@@ -1191,6 +1259,32 @@ impl FakeVmm {
         }))
     }
 
+    fn it_runs(&self) {
+        if !std::mem::replace(&mut self.0.lock().unwrap().ran, true) {
+            self.6.keeping.lock().unwrap().ran += 1;
+        }
+        self.ran_strictly();
+    }
+
+    /// Begins to keep the machine at its start, as a vmm does.
+    fn keep_it(&self) -> Result<(), Status> {
+        let mut held = self.0.lock().unwrap();
+        held.not_kept
+            .clone_from(&self.6.keeping.lock().unwrap().full);
+        let strictly = held.keep.take().is_some_and(|keep| !keep.or_unprotected);
+        let lives = self.6.keeping.lock().unwrap().lives.clone();
+        let refused = lives.or_else(|| held.not_kept.clone().filter(|_| strictly));
+        match refused {
+            Some(why) => Err(virtax_program::failure(
+                tonic::Code::FailedPrecondition,
+                "the machine cannot be kept",
+                "virtax.vmm.kept.NotKept",
+                &kept::NotKept { why },
+            )),
+            None => Ok(()),
+        }
+    }
+
     fn ran_strictly(&self) {
         let machine = self
             .0
@@ -1209,6 +1303,45 @@ impl FakeVmm {
             *now = phase.into();
         }
         self.busy()
+    }
+}
+
+#[tonic::async_trait]
+impl Keeping for FakeVmm {
+    async fn keep(
+        &self,
+        request: Request<kept::KeepRequest>,
+    ) -> Result<Response<vmm::Spare>, Status> {
+        let request = request.into_inner();
+        self.6.keeping.lock().unwrap().asked.push(request.clone());
+        self.0.lock().unwrap().keep = Some(request);
+        Ok(Response::new(vmm::Spare::default()))
+    }
+
+    async fn protection(
+        &self,
+        _: Request<kept::ProtectionRequest>,
+    ) -> Result<Response<kept::Protection>, Status> {
+        let answers_after = {
+            let mut keeping = self.6.keeping.lock().unwrap();
+            keeping.questions += 1;
+            keeping.answers_after
+        };
+        if !answers_after.is_zero() {
+            tokio::time::sleep(answers_after).await;
+        }
+        let held = self.0.lock().unwrap();
+        let keeping = self.6.keeping.lock().unwrap();
+        if keeping.old {
+            return Err(Status::unimplemented("no such call"));
+        }
+        let once_it_ran = keeping.lacks_once_it_ran.iter().filter(|_| held.ran);
+        let lacks = held.not_kept.iter().chain(&keeping.lacks);
+        Ok(Response::new(kept::Protection {
+            lacks: lacks.chain(once_it_ran).cloned().collect(),
+            ended: keeping.ended.clone().unwrap_or_default(),
+            ..Default::default()
+        }))
     }
 }
 
@@ -1249,6 +1382,13 @@ impl Vmm for FakeVmm {
         _: Request<vmm::HoldingRequest>,
     ) -> Result<Response<vmm::HoldingAnswer>, Status> {
         self.6.gate.pass(overtaken::Step::Holding).await;
+        let late = *self.6.holding_takes.lock().unwrap();
+        if let Some((until, takes)) = late
+            && std::time::Instant::now() < until
+            && self.0.lock().unwrap().holding.is_some()
+        {
+            tokio::time::sleep(takes).await;
+        }
         let silenced = self
             .0
             .lock()
@@ -1256,7 +1396,14 @@ impl Vmm for FakeVmm {
             .holding
             .as_ref()
             .is_some_and(|(machine, _)| PAUSE_REPLY_LOST.lock().unwrap().contains(&machine.id));
-        if silenced {
+        let unsaid = self
+            .0
+            .lock()
+            .unwrap()
+            .holding
+            .as_ref()
+            .is_some_and(|(machine, _)| self.6.unsaid.lock().unwrap().contains(&machine.id));
+        if silenced || unsaid {
             return Err(Status::unavailable("this vmm says nothing now"));
         }
         self.6
@@ -1274,6 +1421,9 @@ impl Vmm for FakeVmm {
                 .is_ok()
         {
             return Err(Status::unavailable("transport error"));
+        }
+        if self.0.lock().unwrap().ran && self.6.keeping.lock().unwrap().ended.is_some() {
+            let _ = self.to(machine::Phase::Stopped);
         }
         let holding = match self.busy() {
             Ok(busy) => vmm::holding_answer::Holding::Busy(Box::new(busy.into_inner())),
@@ -1442,8 +1592,7 @@ impl Vmm for FakeVmm {
         match request.paused {
             Some(true) => self.to(machine::Phase::Paused),
             Some(false) | None => {
-                self.0.lock().unwrap().ran = true;
-                self.ran_strictly();
+                self.it_runs();
                 self.to(machine::Phase::Running)
             }
         }
@@ -1462,11 +1611,11 @@ impl Vmm for FakeVmm {
                 "the state cannot be read: it is not a state a vmm saved",
             ));
         }
+        self.keep_it()?;
         match request.into_inner().paused {
             Some(true) => self.to(machine::Phase::Paused),
             Some(false) | None => {
-                self.0.lock().unwrap().ran = true;
-                self.ran_strictly();
+                self.it_runs();
                 self.to(machine::Phase::Running)
             }
         }
@@ -1522,9 +1671,13 @@ impl Vmm for FakeVmm {
                 return Err(Status::failed_precondition("the machine is not paused"));
             }
         }
-        self.0.lock().unwrap().ran = true;
-        self.ran_strictly();
+        self.it_runs();
         let resumed = self.to(machine::Phase::Running);
+        if self.6.keeping.lock().unwrap().silent_resume {
+            std::future::pending::<()>().await;
+        }
+        let takes = self.6.keeping.lock().unwrap().resume_takes;
+        tokio::time::sleep(takes).await;
         let lost = self
             .0
             .lock()
@@ -1612,6 +1765,15 @@ impl Vmm for FakeVmm {
                     .as_ref()
                     .map(|(machine, _)| machine.id.clone())
                     .ok_or_else(|| Status::failed_precondition("this vmm has no machine"))?;
+                let began = Instant::now();
+                while self.6.disks_open.lock().unwrap().contains(&machine) {
+                    if began.elapsed() > Duration::from_secs(30) {
+                        return Err(Status::internal(format!(
+                            "the stand-in for the guest of {machine} did not let go of its disk in 30 s"
+                        )));
+                    }
+                    tokio::time::sleep(Duration::from_millis(1)).await;
+                }
                 states.save(&machine)?
             }
             None => vec![7, 7, 7],
@@ -1816,6 +1978,19 @@ impl Vmm for FakeVmm {
     }
 }
 
+/// How ending a vmm goes.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Ends {
+    #[default]
+    Well,
+    /// Its socket's file goes, and its process does not.
+    Outlived,
+    /// The task that does it panics.
+    Panics,
+    /// Not before a test says otherwise.
+    Waits,
+}
+
 #[derive(Clone, Default)]
 struct FakeProcesses {
     running: Arc<Mutex<BTreeMap<PathBuf, (CancellationToken, FakeVmm)>>>,
@@ -1831,6 +2006,7 @@ struct FakeProcesses {
     prepared_unsaid: Arc<std::sync::atomic::AtomicBool>,
     serving: Option<tokio::runtime::Handle>,
     ended_within: Arc<Mutex<Vec<Duration>>>,
+    ends: Arc<Mutex<Ends>>,
     taps: Arc<Mutex<BTreeSet<String>>>,
     /// How many taps it was asked to make.
     taps_made: Arc<std::sync::atomic::AtomicUsize>,
@@ -1924,6 +2100,12 @@ impl FakeProcesses {
 }
 
 impl Processes for FakeProcesses {
+    fn is_to_keep(&self, _: &Path) -> bool {
+        self.starts
+            .to_keep
+            .load(std::sync::atomic::Ordering::SeqCst)
+    }
+
     fn assets(&self) -> PathBuf {
         self.assets
             .cache
@@ -1949,7 +2131,15 @@ impl Processes for FakeProcesses {
     }
 
     fn spawn(&self, socket: &Path) -> anyhow::Result<()> {
+        // As the program does.
+        if let Some(directory) = socket.parent() {
+            std::fs::create_dir_all(directory)?;
+        }
+        std::fs::write(socket.with_extension("log"), "")?;
         let stop = CancellationToken::new();
+        self.starts
+            .spawned
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let vmm = FakeVmm(
             Arc::default(),
             self.begun.clone(),
@@ -1974,7 +2164,9 @@ impl Processes for FakeProcesses {
             .unwrap_or_else(tokio::runtime::Handle::current);
         serving.spawn(async move {
             virtax_program::serve_unix(
-                tonic::transport::Server::builder().add_service(VmmServer::new(vmm)),
+                tonic::transport::Server::builder()
+                    .add_service(KeepingServer::new(vmm.clone()))
+                    .add_service(VmmServer::new(vmm)),
                 &at,
                 stop,
             )
@@ -1983,8 +2175,22 @@ impl Processes for FakeProcesses {
         Ok(())
     }
 
-    async fn end(&self, socket: &Path, within: Duration) -> anyhow::Result<()> {
+    async fn end(&self, vmm: &MayEnd, within: Duration) -> anyhow::Result<()> {
+        let socket = vmm.socket();
         self.ended_within.lock().unwrap().push(within);
+        if let Some(file) = self.starts.looked_at.lock().unwrap().as_ref() {
+            let stands = std::fs::read_to_string(file).unwrap_or_default();
+            self.starts.stood_in_it.lock().unwrap().push(stands);
+        }
+        while *self.ends.lock().unwrap() == Ends::Waits {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        let ends = *self.ends.lock().unwrap();
+        assert!(ends != Ends::Panics, "ending a vmm panics");
+        if ends == Ends::Outlived {
+            let _ = std::fs::remove_file(socket);
+            return Ok(());
+        }
         let ended = self.running.lock().unwrap().remove(socket);
         if let Some((stop, _)) = ended {
             stop.cancel();
@@ -2045,6 +2251,12 @@ struct Here {
     /// The disk orders of a move, in the order given: what, and of which
     /// volume.
     disks: Vec<(&'static str, String)>,
+    /// The volumes given up that the worker said another one has.
+    elsewhere: Vec<String>,
+    /// Is of a build before the worker could say that: it refuses to give up
+    /// what takes writes, and sends the order back without what it does not
+    /// know.
+    knows_no_elsewhere: bool,
     /// Volumes whose TakeOver fails, once each.
     take_over_fails: BTreeSet<String>,
     /// A volume whose TakeOver is answered only from this instant on, and
@@ -2134,7 +2346,7 @@ impl FakeStorage {
                 .take_over_late
                 .as_ref()
                 .is_some_and(|(late, from)| late == volume && Instant::now() < *from),
-            O::GiveUp(wire::OrderGiveUp { volume }) => {
+            O::GiveUp(wire::OrderGiveUp { volume, .. }) => {
                 here.take_over_late
                     .as_ref()
                     .is_some_and(|(late, _)| late == volume)
@@ -2308,12 +2520,27 @@ impl FakeStorage {
                 }
             }
             O::GiveUp(give_up) => {
-                self.here.lock().unwrap().held.remove(&give_up.volume);
-                self.here
-                    .lock()
-                    .unwrap()
-                    .disks
-                    .push(("give up", give_up.volume.clone()));
+                let mut here = self.here.lock().unwrap();
+                here.disks.push(("give up", give_up.volume.clone()));
+                if give_up.elsewhere && here.knows_no_elsewhere {
+                    let volume = give_up.volume;
+                    return vec![told(wire::told::Told::Failed(wire::TellFailed {
+                        why: format!("volume {volume} is not released"),
+                        order: Some(wire::Ordered {
+                            order: Some(O::GiveUp(wire::OrderGiveUp {
+                                volume,
+                                elsewhere: false,
+                            })),
+                            trace: None,
+                        }),
+                        takes_writes: true,
+                    }))];
+                }
+                here.held.remove(&give_up.volume);
+                if give_up.elsewhere {
+                    here.elsewhere.push(give_up.volume.clone());
+                }
+                drop(here);
                 vec![told(wire::told::Told::Dropped(wire::TellDropped {
                     volume: give_up.volume,
                 }))]

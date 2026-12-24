@@ -24,3 +24,74 @@ virtax/sdk/python/tests/test_certificate.py:private-key:25
 virtax/sdk/typescript/test/fake-as-control.test.ts:generic-api-key:766
 virtax/sdk/typescript/test/tls/elsewhere.example.key:private-key:1
 virtax/sdk/typescript/test/tls/localhost.key:private-key:1
+# The image of Python names in GPG_KEY the public key that its releases are signed with, by its fingerprint. virtax gives it
+# back with each machine, one or two answers for each of eight. The files are those of the packed runs beside them, byte for byte.
+results/cluster-plain-old/1/looked-up.jsonl:generic-api-key:1
+results/cluster-plain-old/1/looked-up.jsonl:generic-api-key:2
+results/cluster-plain-old/1/looked-up.jsonl:generic-api-key:3
+results/cluster-plain-old/1/looked-up.jsonl:generic-api-key:4
+results/cluster-plain-old/1/looked-up.jsonl:generic-api-key:5
+results/cluster-plain-old/1/looked-up.jsonl:generic-api-key:6
+results/cluster-plain-old/1/looked-up.jsonl:generic-api-key:7
+results/cluster-plain-old/1/looked-up.jsonl:generic-api-key:8
+results/cluster-plain-old/1/looked-up.jsonl:generic-api-key:9
+results/cluster-plain-old/1/looked-up.jsonl:generic-api-key:10
+results/cluster-plain-old/1/looked-up.jsonl:generic-api-key:11
+results/cluster-plain-old/1/looked-up.jsonl:generic-api-key:12
+results/cluster-plain-old/1/looked-up.jsonl:generic-api-key:13
+results/cluster-plain-old/1/looked-up.jsonl:generic-api-key:14
+results/cluster-plain-old/1/looked-up.jsonl:generic-api-key:15
+results/cluster-plain-old/1/looked-up.jsonl:generic-api-key:16
+results/one-of-three/ours/1/looked-up.jsonl:generic-api-key:1
+results/one-of-three/ours/1/looked-up.jsonl:generic-api-key:2
+results/one-of-three/ours/1/looked-up.jsonl:generic-api-key:3
+results/one-of-three/ours/1/looked-up.jsonl:generic-api-key:4
+results/one-of-three/ours/1/looked-up.jsonl:generic-api-key:5
+results/one-of-three/ours/1/looked-up.jsonl:generic-api-key:6
+results/one-of-three/ours/1/looked-up.jsonl:generic-api-key:7
+results/one-of-three/ours/1/looked-up.jsonl:generic-api-key:8
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:1
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:2
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:3
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:4
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:5
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:6
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:7
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:8
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:9
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:10
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:11
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:12
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:13
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:14
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:15
+results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:16
+# In rounds of a rented server: the SHA-256 of our own two scripts named apic.sh (raise/install, tests/rounds), compared with the files
+# of the commit that was played. The rule takes the letters api in their name for the name of a key.
+results/rented-1/r-1/judged/1-live/meta.json:generic-api-key:1
+results/rented-1/r-1/judged/1-panic/meta.json:generic-api-key:1
+results/rented-1/r-1/judged/1-restart/meta.json:generic-api-key:1
+results/rented-1/r-2/judged/2-live/meta.json:generic-api-key:1
+results/rented-1/r-2/judged/2-panic/meta.json:generic-api-key:1
+results/rented-1/r-2/judged/2-restart/meta.json:generic-api-key:1
+results/rented-1/r-3/judged/3-live/meta.json:generic-api-key:1
+results/rented-1/r-3/judged/3-panic/meta.json:generic-api-key:1
+results/rented-1/r-3/judged/3-restart/meta.json:generic-api-key:1
+results/rented-controls-1/c-makers/judged/1-live/meta.json:generic-api-key:1
+results/rented-controls-1/c-makers/judged/1-panic/meta.json:generic-api-key:1
+results/rented-controls-1/c-makers/judged/1-restart/meta.json:generic-api-key:1
+results/rented-controls-1/c-no-disk/judged/2-live/meta.json:generic-api-key:1
+results/rented-controls-1/c-no-disk/judged/2-panic/meta.json:generic-api-key:1
+results/rented-controls-1/c-no-disk/judged/2-restart/meta.json:generic-api-key:1
+results/rented-controls-1/c-no-capture/judged/3-live/meta.json:generic-api-key:1
+results/rented-controls-1/c-no-capture/judged/3-panic/meta.json:generic-api-key:1
+results/rented-controls-1/c-no-capture/judged/3-restart/meta.json:generic-api-key:1
+# meta.json of a round lists the SHA-256 of each program and script. The rule takes the name apic.sh for the name of a key.
+results/new-worker/w7-worker-2/judged/1-live/meta.json:generic-api-key:1
+results/new-worker/w7-worker-2/judged/1-panic/meta.json:generic-api-key:1
+results/new-worker/w7-worker-2/judged/1-restart/meta.json:generic-api-key:1
+# apic.sh file-hash in stock-round meta.json provenance; the rule reads "api" in the script name, not a key
+results/stock/1-ours/1-live/meta.json:generic-api-key:1
+results/stock/1-ours/1-panic/meta.json:generic-api-key:1
+results/stock/1-plain/1-live/meta.json:generic-api-key:1
+results/stock/1-plain/1-panic/meta.json:generic-api-key:1

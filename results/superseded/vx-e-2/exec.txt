@@ -1,0 +1,10 @@
+22ee54ea-5386-4d4f-b448-73173b998784
+25.18 47.68
+262144 bytes (256.0KB) copied, 0.033988 seconds, 7.4MB/s
+3c4aae1f6fd5dce502032607e18ca27b78bce86d72e30b7918f0ad564360bc24  -
+3c4aae1f6fd5dce502032607e18ca27b78bce86d72e30b7918f0ad564360bc24  -
+[    0.552212] virtax_guest: ready at sequence 0
+[    0.581043] EXT4-fs (vda): mounted filesystem 9749c6c8-1b56-451c-bcef-5c6a98e178d4 r/w with ordered data mode. Quota mode: none.
+[    0.614215] tokio-rt-worker (72) used greatest stack depth: 13048 bytes left
+[    0.635741] virtax-init: INFO the command runs pid=76 command=["python", "-I", "-c", "# SPDX-License-Identifier: Apache-2.0\n\"\"\"The program of a machine beside the judged one. On a connection whose first line is `tell` it says a line every 50 ms,\non one whose first line is `ask` it answers each line. Every line has this Linux' own id and its clock.\"\"\"\nimport socket\nimport threading\nimport time\n\nBOOT = open(\"/proc/sys/kernel/random/boot_id\").read().strip()\n\n\ndef serve(peer):\n    with peer, peer.makefile() as lines:\n        if lines.readline().strip() == \"tell\":\n            number = 0\n            while True:\n                peer.sendall(f\"{BOOT} {time.monotonic():.3f} {number}\\n\".encode())\n                number += 1\n                time.sleep(0.05)\n        for line in lines:\n            peer.sendall(f\"{BOOT} {time.monotonic():.3f} {line.strip()}\\n\".encode())\n\n\nserver = socket.
+[   19.721132] virtax-init: INFO the net is set net=eth0 interface=eth0 address=10.64.0.2 gateway=10.64.0.1 first=true

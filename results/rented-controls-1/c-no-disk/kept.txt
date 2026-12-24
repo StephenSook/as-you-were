@@ -1,0 +1,50 @@
+cat: /run/raise/steps.txt{"boot":"9ee95246-8909-4b16-8e0d-475d81658667","utc":1798122441,"why":"no machine goes on: mch_fddd37f104164f6af2d6: the machine is not protected: block boot: its storage server keeps no table of its requests in flight beside what is kept of the machine (/next ended: exit status: 1)"}
+: No such file or directory
+11.202s raise-arm.service
+ 4.943s cloud-init-local.service
+ 3.529s systemd-modules-load.service
+ 2.533s ufw.service
+ 1.334s systemd-networkd-wait-online.service
+ 1.055s raise-keep.service
+  324ms multipathd.service
+  225ms dev-md0.device
+  199ms cloud-init.service
+  169ms cloud-config.service
+  160ms lvm2-monitor.service
+  141ms snapd.seeded.service
+  139ms cloud-final.service
+  119ms snapd.service
+  104ms virtax-storage.service
+  100ms virtax-single-node.service
+   98ms apport.service
+   71ms virtax-worker.service
+   67ms rsyslog.service
+   63ms dev-hugepages.mount
+   63ms dev-mqueue.mount
+   63ms sys-kernel-debug.mount
+   63ms sys-kernel-tracing.mount
+   62ms user@0.service
+   54ms udisks2.service
+   45ms systemd-remount-fs.service
+   43ms snapd.apparmor.service
+   42ms systemd-udev-trigger.service
+   42ms dev-pmem0.device
+   40ms polkit.service
+== /keep/raise/net.json
+{"boot":"912ce2af-2f44-42d1-8f96-fc62131f61f3","number":21,"cards":[{"name":"enp1s0f0np0","hardware":"(hardware address)","mtu":1500,"addresses":["(address)/23 brd +"],"routes":["default via (address) dev enp1s0f0np0 proto static","169.254.0.0/16 via (address) dev enp1s0f0np0 proto static","169.254.1.1 via (address) dev enp1s0f0np0 proto static"]}],"alone":{"up":["--card","enp1s0f0np0","--address","(address)","--worker-at","10.255.255.249","--ingress-at","10.255.255.250","--control-at","10.255.255.251","--prefix","29","--public-ports","30000-32767"],"namespace":"vx-ingress","hardware":"5a:ff:8d:16:f3:c3","ports":{"name":"VIRTAX_SINGLE_NODE_PORTS","id":1,"key":4,"value":1,"most":131072,"entries":[]}},"worker":{"addresses":"10.64.0.0/10","gateway":"10.64.0.1","this":"10.255.255.249","underlay":"10.255.255.249","mtu":1450,"name_servers":["10.64.0.1"],"outside":{"card":"enp1s0f0np0","ports":{"start":32768,"end":65535}},"edges":[],"answered_from":[],"tables":[{"name":"VIRTAX_NETS","id":63,"key":4,"value":24,"most":262144,"entries":[]},{"name":"VIRTAX_EGRESS","id":38,"key":4,"value":516,"most":262144,"entries":[]},{"name":"VIRTAX_HOSTS","id":54,"key":4,"value":8,"most":4096,"entries":["0afffff9 0afffff901000000","0afffffa 0afffffa03000000"]},{"name":"VIRTAX_UNDER","id":56,"key":4,"value":8,"most":4096,"entries":["0afffff9 0afffff901000000","0afffffa 0afffffa03000000"]},{"name":"VIRTAX_SERVICES","id":41,"key":4,"value":1,"most":256,"entries":["0a400001 01"]},{"name":"VIRTAX_NODES","id":58,"key":4,"value":1,"most":4096,"entries":["0a400001 02","0afffff9 03","0afffffa 01","0afffffb 03","0affffff 02","7f000001 02","d88097a0 02","d88097ff 02"]}],"flows":[{"name":"VIRTAX_FLOWS","id":65,"key":16,"value":4,"most":262144},{"name":"VIRTAX_ANSWERS","id":70,"key":16,"value":8,"most":262144},{"name":"VIRTAX_OPENED","id":64,"key":16,"value":8,"most":262144},{"name":"VIRTAX_LEFT","id":66,"key":16,"value":16,"most":65536}]},"ingress":{"addresses":"10.64.0.0/10","gateway":"10.64.0.1","this":"10.255.255.250","underlay":"10.255.255.250","mtu":1450,"name_servers":[],"outside":null,"edges":["vx-ing0"],"answered_from":[],"tables":[{"name":"VIRTAX_NETS","id":23,"key":4,"value":24,"most":262144,"entries":[]},{"name":"VIRTAX_EGRESS","id":13,"key":4,"value":516,"most":262144,"entries":[]},{"name":"VIRTAX_HOSTS","id":5,"key":4,"value":8,"most":4096,"entries":["0afffff9 0afffff902000000","0afffffa 0afffffa01000000"]},{"name":"VIRTAX_UNDER","id":6,"key":4,"value":8,"most":4096,"entries":["0afffff9 0afffff902000000","0afffffa 0afffffa01000000"]},{"name":"VIRTAX_SERVICES","id":32,"key":4,"value":1,"most":256,"entries":["0a400001 01"]},{"name":"VIRTAX_NODES","id":25,"key":4,"value":1,"most":4096,"entries":["0a400001 02","0afffff9 01","0afffffa 03","0affffff 02","7f000001 02","d88097a0 02"]},{"name":"VIRTAX_PUBLIC","id":74,"key":8,"value":136,"most":65536,"entries":[]},{"name":"VIRTAX_FROM_WORKER","id":76,"key":8,"value":1,"most":65536,"entries":[]},{"name":"VIRTAX_SEGMENTS","id":73,"key":8,"value":2,"most":65536,"entries":[]}],"flows":[{"name":"VIRTAX_ENTERED","id":75,"key":16,"value":8,"most":262144},{"name":"VIRTAX_FLOWS","id":3,"key":16,"value":4,"most":262144}]},"taps":[],"tapped":{"name":"VIRTAX_TAPS","id":49,"key":4,"value":4,"most":16384,"entries":[]},"settings":[["core/default_qdisc","fq"],["ipv4/ip_forward","1"],["ipv4/conf/all/accept_local","0"],["ipv4/conf/all/accept_redirects","0"],["ipv4/conf/all/accept_source_route","0"],["ipv4/conf/all/arp_accept","0"],["ipv4/conf/all/arp_announce","0"],["ipv4/conf/all/arp_evict_nocarrier","1"],["ipv4/conf/all/arp_filter","1"],["ipv4/conf/all/arp_ignore","0"],["ipv4/conf/all/arp_notify","0"],["ipv4/conf/all/bc_forwarding","0"],["ipv4/conf/all/bootp_relay","0"],["ipv4/conf/all/disable_policy","0"],["ipv4/conf/all/disable_xfrm","0"],["ipv4/conf/all/drop_gratuitous_arp","0"],["ipv4/conf/all/drop_unicast_in_l2_multicast","0"],["ipv4/conf/all/force_igmp_version","0"],["ipv4/conf/all/forwarding","1"],["ipv4/conf/all/igmpv2_unsolicited_report_interval","10000"],["ipv4/conf/all/igmpv3_unsolicited_report_interval","1000"],["ipv4/conf/all/ignore_routes_with_linkdown","0"],["ipv4/conf/all/log_martians","0"],["ipv4/conf/all/medium_id","0"],["ipv4/conf/all/promote_secondaries","0"],["ipv4/conf/all/proxy_arp","0"],["ipv4/conf/all/proxy_arp_pvlan","0"],["ipv4/conf/all/route_localnet","0"],["ipv4/conf/all/rp_filter","2"],["ipv4/conf/all/secure_redirects","1"],["ipv4/conf/all/send_redirects","1"],["ipv4/conf/all/shared_media","1"],["ipv4/conf/all/src_valid_mark","0"],["ipv4/conf/all/tag","0"],["ipv4/conf/default/accept_local","0"],["ipv4/conf/default/accept_redirects","0"],["ipv4/conf/default/accept_source_route","1"],["ipv4/conf/default/arp_accept","0"],["ipv4/conf/default/arp_announce","0"],["ipv4/conf/default/arp_evict_nocarrier","1"],["ipv4/conf/default/arp_filter","0"],["ipv4/conf/default/arp_ignore","0"],["ipv4/conf/default/arp_notify","0"],["ipv4/conf/default/bc_forwarding","0"],["ipv4/conf/default/bootp_relay","0"],["ipv4/conf/default/disable_policy","0"],["ipv4/conf/default/disable_xfrm","0"],["ipv4/conf/default/drop_gratuitous_arp","0"],["ipv4/conf/default/drop_unicast_in_l2_multicast","0"],["ipv4/conf/default/force_igmp_version","0"],["ipv4/conf/default/forwarding","1"],["ipv4/conf/default/igmpv2_unsolicited_report_interval","10000"],["ipv4/conf/default/igmpv3_unsolicited_report_interval","1000"],["ipv4/conf/default/ignore_routes_with_linkdown","0"],["ipv4/conf/default/log_martians","0"],["ipv4/conf/default/medium_id","0"],["ipv4/conf/default/promote_secondaries","0"],["ipv4/conf/default/proxy_arp","0"],["ipv4/conf/default/proxy_arp_pvlan","0"],["ipv4/conf/default/route_localnet","0"],["ipv4/conf/default/rp_filter","2"],["ipv4/conf/default/secure_redirects","1"],["ipv4/conf/default/send_redirects","1"],["ipv4/conf/default/shared_media","1"],["ipv4/conf/default/src_valid_mark","0"],["ipv4/conf/default/tag","0"],["ipv4/conf/lo/accept_local","0"],["ipv4/conf/lo/a
+== /keep/raise/net.lock
+
+== /run/raise/server.json
+{"at_ms":87468,"boot":"912ce2af-2f44-42d1-8f96-fc62131f61f3","lacks":["no second Linux is loaded: raise arm","virtax-storage.service was started without /keep: systemctl restart virtax-storage.service","/keep/raise/spare, which makes room for what is written after a crash, is not there: systemctl restart raise-arm"]}
+== /run/raise/tried
+NOT PROTECTED: no second Linux is loaded: raise arm
+NOT PROTECTED: virtax-storage.service was started without /keep: systemctl restart virtax-storage.service
+NOT PROTECTED: /keep/raise/spare, which makes room for what is written after a crash, is not there: systemctl restart raise-arm
+
+== /run/raise/making
+17 it is loaded
+
+== /run/raise/arm.lock
+
+== /run/raise/install.lock
+

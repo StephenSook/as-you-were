@@ -1,0 +1,14 @@
+2026-12-23T22:22:01.183564Z  INFO virtax_guest_program: listening at=/run/virtax/vmm/raised-mch_9e2235e6c451c2ed9a6b.sock
+2026-12-23T22:22:01.185214Z  INFO virtax_vmm::orders: the next machine is kept directory="/keep/machines/mch_9e2235e6c451c2ed9a6b" back=true
+2026-12-23T22:22:01.185877Z  INFO virtax_vmm::orders: the machine is taken took_us=53
+2026-12-23T22:22:01.196115Z  INFO virtax_vmm::vm: the machine is made how="prepared" total_us=9508 steps_us="vm=5263 memory=3741 disks=156 nets=183 devices=30 processors=120"
+2026-12-23T22:22:01.196192Z  INFO virtax_vmm::orders: the machine is prepared took_us=10746
+2026-12-23T22:22:01.196790Z  INFO virtax_vmm::orders: the machine's state is read decoded_us=34 bytes=32939
+2026-12-23T22:22:01.198961Z  WARN virtax_vmm::keep: the machine is not protected why="nothing writes its processors down as the host's kernel ends: it takes 0 of 1 processors, and not processor 0: the host module is not ready for it"
+2026-12-23T22:22:01.199054Z  INFO virtax_vmm::vm: the machine is made how="come back" total_us=2872 steps_us="joined=1019 set=752 answered=965 started=122 told=10"
+2026-12-23T22:22:01.200365Z  INFO virtax_vmm::orders: the machine is restored took_us=3629 paused=false
+2026-12-23T22:22:01.363977Z  INFO virtax_vmm::vm::virtio::vhost_user: a block is joined to the storage server volume=dsk_0882cb9e0095659ba66a took_us=170
+2026-12-23T22:22:01.365353Z  INFO virtax_vmm::vm::virtio: a device whose link broke goes on device=boot
+2026-12-23T22:22:07.092179Z  WARN virtax_vmm::vm::virtio::vhost_user: the storage server hung up the block's link volume=dsk_0882cb9e0095659ba66a
+2026-12-23T22:22:07.092623Z  WARN virtax_vmm::vm: a device whose link broke cannot be joined again yet: it is lost, and tried again until it can be had, its requests waiting meanwhile device=boot error="the storage server cannot serve the volume dsk_0882cb9e0095659ba66a: No such file or directory (os error 2)"
+2026-12-23T22:22:08.621974Z  INFO virtax_vmm::orders: the machine's processors run a share of the time share=1.0

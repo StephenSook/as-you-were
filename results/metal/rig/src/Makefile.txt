@@ -1,0 +1,1 @@
+obj-m := khsave.o kdie.o

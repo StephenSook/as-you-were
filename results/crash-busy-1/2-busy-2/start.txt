@@ -1,0 +1,430 @@
+[2m2026-12-23T21:24:21.920307Z[0m [33m WARN[0m [2mvirtax_storage::engine::engine[0m[2m:[0m a live layer the volume's record has open on this worker is opened with nothing in it: this worker holds no record of it and the cluster names no place of it; if it held anything, that is lost [3mvolume[0m[2m=[0mdata [3mlayer[0m[2m=[0mdata-live
+round: the monitor says Protection { lacks: [], processors: 2, written: 2, started: 1798061062463, since: 1798061062463 }
+round: kept 0x853fa26371c8206 2
+[    0.000000] Linux version 6.18.66 (virtax@virtax) (gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #1 SMP PREEMPT_DYNAMIC Mon Nov 30 11:54:05 UTC 2026
+[    0.000000] Command line: console=ttyS0 panic=-1 root=/dev/pmem0 rootfstype=erofs rootflags=dax ro init=/init/root ip=192.168.91.200::192.168.91.1:255.255.255.0::eth0:off  -- 7000 1
+[    0.000000] [Firmware Bug]: TSC doesn't count with P0 frequency!
+[    0.000000] BIOS-provided physical RAM map:
+[    0.000000] BIOS-e820: [mem 0x0000000000000000-0x000000000009fbff] usable
+[    0.000000] BIOS-e820: [mem 0x000000000009fc00-0x00000000000fffff] reserved
+[    0.000000] BIOS-e820: [mem 0x0000000000100000-0x000000000fffffff] usable
+[    0.000000] BIOS-e820: [mem 0x00000000e0000000-0x00000000e00fffff] reserved
+[    0.000000] NX (Execute Disable) protection: active
+[    0.000000] APIC: Static calls initialized
+[    0.000000] DMI not present or invalid.
+[    0.000000] Hypervisor detected: KVM
+[    0.000000] last_pfn = 0x10000 max_arch_pfn = 0x400000000
+[    0.000000] kvm-clock: Using msrs 4b564d01 and 4b564d00
+[    0.000001] kvm-clock: using sched offset of 662748534 cycles
+[    0.000003] clocksource: kvm-clock: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns
+[    0.000006] tsc: Detected 3792.854 MHz processor
+[    0.000031] last_pfn = 0x10000 max_arch_pfn = 0x400000000
+[    0.000439] MTRR map: 0 entries (0 fixed + 0 variable; max 16), built from 8 variable MTRRs
+[    0.000454] x86/PAT: Configuration [0-7]: WB  WC  UC- UC  WB  WP  UC- WT  
+[    0.004098] Using GB pages for direct mapping
+[    0.004142] ACPI: Early table checksum verification disabled
+[    0.004145] ACPI: RSDP 0x00000000000E0000 000024 (v02 VIRTAX)
+[    0.004149] ACPI: XSDT 0x00000000000E1080 00003C (v01 VIRTAX VIRTAXVM 00000001 RVAT 01000000)
+[    0.004153] ACPI: FACP 0x00000000000E0ED0 000114 (v06 VIRTAX VIRTAXVM 00000001 RVAT 01000000)
+[    0.004156] ACPI: DSDT 0x00000000000E0100 000DD0 (v06 VIRTAX VIRTAXVM 00000001 RVAT 01000000)
+[    0.004159] ACPI: APIC 0x00000000000E0FF0 000048 (v05 VIRTAX VIRTAXVM 00000001 RVAT 01000000)
+[    0.004159] ACPI: MCFG 0x00000000000E1040 00003C (v01 VIRTAX VIRTAXVM 00000001 RVAT 01000000)
+[    0.004160] ACPI: Reserving FACP table memory at [mem 0xe0ed0-0xe0fe3]
+[    0.004161] ACPI: Reserving DSDT table memory at [mem 0xe0100-0xe0ecf]
+[    0.004161] ACPI: Reserving APIC table memory at [mem 0xe0ff0-0xe1037]
+[    0.004161] ACPI: Reserving MCFG table memory at [mem 0xe1040-0xe107b]
+[    0.005611] No NUMA configuration found
+[    0.005613] Faking a node at [mem 0x0000000000000000-0x000000000fffffff]
+[    0.005616] NODE_DATA(0) allocated [mem 0x0fffb740-0x0fffffff]
+[    0.005689] Zone ranges:
+[    0.005690]   DMA      [mem 0x0000000000001000-0x0000000000ffffff]
+[    0.005692]   DMA32    [mem 0x0000000001000000-0x000000000fffffff]
+[    0.005692]   Normal   empty
+[    0.005693]   Device   empty
+[    0.005693] Movable zone start for each node
+[    0.005693] Early memory node ranges
+[    0.005694]   node   0: [mem 0x0000000000001000-0x000000000009efff]
+[    0.005694]   node   0: [mem 0x0000000000100000-0x000000000fffffff]
+[    0.005695] Initmem setup node 0 [mem 0x0000000000001000-0x000000000fffffff]
+[    0.005730] On node 0, zone DMA: 1 pages in unavailable ranges
+[    0.005739] On node 0, zone DMA: 97 pages in unavailable ranges
+[    0.008013] IOAPIC[0]: apic_id 0, version 17, address 0xfec00000, GSI 0-23
+[    0.008018] ACPI: Using ACPI (MADT) for SMP configuration information
+[    0.008020] TSC deadline timer available
+[    0.008022] CPU topo: Max. logical packages:   2
+[    0.008022] CPU topo: Max. logical dies:       2
+[    0.008023] CPU topo: Max. dies per package:   1
+[    0.008024] CPU topo: Max. threads per core:   1
+[    0.008025] CPU topo: Num. cores per package:     1
+[    0.008025] CPU topo: Num. threads per package:   1
+[    0.008025] CPU topo: Allowing 2 present CPUs plus 0 hotplug CPUs
+[    0.008073] kvm-guest: APIC: eoi() replaced with kvm_guest_apic_eoi_write()
+[    0.008132] kvm-guest: KVM setup pv remote TLB flush
+[    0.008169] kvm-guest: setup PV sched yield
+[    0.008174] PM: hibernation: Registered nosave memory: [mem 0x00000000-0x00000fff]
+[    0.008175] PM: hibernation: Registered nosave memory: [mem 0x0009f000-0x000fffff]
+[    0.008176] [mem 0x10000000-0xdfffffff] available for PCI devices
+[    0.008178] Booting paravirtualized kernel on KVM
+[    0.008179] clocksource: refined-jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1910969940391419 ns
+[    0.012428] setup_percpu: NR_CPUS:64 nr_cpumask_bits:2 nr_cpu_ids:2 nr_node_ids:1
+[    0.012565] percpu: Embedded 54 pages/cpu s182616 r8192 d30376 u1048576
+[    0.012698] Kernel command line: console=ttyS0 panic=-1 root=/dev/pmem0 rootfstype=erofs rootflags=dax ro init=/init/root ip=192.168.91.200::192.168.91.1:255.255.255.0::eth0:off  -- 7000 1
+[    0.012923] random: crng init done
+[    0.012923] printk: log buffer data + meta data: 262144 + 917504 = 1179648 bytes
+[    0.012933] Dentry cache hash table entries: 32768 (order: 6, 262144 bytes, linear)
+[    0.012938] Inode-cache hash table entries: 16384 (order: 5, 131072 bytes, linear)
+[    0.013034] Fallback order for Node 0: 0 
+[    0.013037] Built 1 zonelists, mobility grouping on.  Total pages: 65438
+[    0.013038] Policy zone: DMA32
+[    0.013039] mem auto-init: stack:all(zero), heap alloc:off, heap free:off
+[    0.013239] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=2, Nodes=1
+[    0.014372] Dynamic Preempt: voluntary
+[    0.014445] rcu: Preemptible hierarchical RCU implementation.
+[    0.014446] rcu: 	RCU event tracing is enabled.
+[    0.014446] rcu: 	RCU restricting CPUs from NR_CPUS=64 to nr_cpu_ids=2.
+[    0.014447] 	Trampoline variant of Tasks RCU enabled.
+[    0.014448] 	Tracing variant of Tasks RCU enabled.
+[    0.014448] rcu: RCU calculated value of scheduler-enlistment delay is 100 jiffies.
+[    0.014449] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=2
+[    0.014454] RCU Tasks: Setting shift to 1 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=2.
+[    0.014455] RCU Tasks Trace: Setting shift to 1 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=2.
+[    0.016218] NR_IRQS: 4352, nr_irqs: 424, preallocated irqs: 0
+[    0.016242] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.016263] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1911260446275000 ns
+[    0.016368] Console: colour dummy device 80x25
+[    0.016569] printk: legacy console [ttyS0] enabled
+[    0.380016] ACPI: Core revision 20250807
+[    0.382583] APIC: Switch to symmetric I/O mode setup
+[    0.387359] x2apic enabled
+[    0.390909] APIC: Switched APIC routing to: physical x2apic
+[    0.394019] kvm-guest: APIC: send_IPI_mask() replaced with kvm_send_ipi_mask()
+[    0.398140] kvm-guest: APIC: send_IPI_mask_allbutself() replaced with kvm_send_ipi_mask_allbutself()
+[    0.403442] kvm-guest: setup PV IPIs
+[    0.405979] clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x6d57f2b4e54, max_idle_ns: 881590952995 ns
+[    0.411874] Calibrating delay loop (skipped) preset value.. 7585.70 BogoMIPS (lpj=3792854)
+[    0.412868] RDSEED32 is broken. Disabling the corresponding CPUID bit.
+[    0.412868] x86/cpu: User Mode Instruction Prevention (UMIP) activated
+[    0.412868] Last level iTLB entries: 4KB 512, 2MB 255, 4MB 127
+[    0.412868] Last level dTLB entries: 4KB 512, 2MB 255, 4MB 127, 1GB 0
+[    0.412868] mitigations: Enabled attack vectors: user_kernel, user_user, SMT mitigations: auto
+[    0.412868] Speculative Store Bypass: Mitigation: Speculative Store Bypass disabled via prctl
+[    0.412868] Transient Scheduler Attacks: Vulnerable: No microcode
+[    0.412868] Spectre V2 : Mitigation: Enhanced / Automatic IBRS
+[    0.412868] Speculative Return Stack Overflow: Vulnerable: Microcode, no safe RET
+[    0.412868] Spectre V1 : Mitigation: usercopy/swapgs barriers and __user pointer sanitization
+[    0.412868] Spectre V2 : Enabling IBPB for BPF
+[    0.412868] Spectre V2 : mitigation: Enabling conditional Indirect Branch Prediction Barrier
+[    0.412868] x86/fpu: Supporting XSAVE feature 0x001: 'x87 floating point registers'
+[    0.412868] x86/fpu: Supporting XSAVE feature 0x002: 'SSE registers'
+[    0.412868] x86/fpu: Supporting XSAVE feature 0x004: 'AVX registers'
+[    0.412868] x86/fpu: Supporting XSAVE feature 0x020: 'AVX-512 opmask'
+[    0.412868] x86/fpu: Supporting XSAVE feature 0x040: 'AVX-512 Hi256'
+[    0.412868] x86/fpu: Supporting XSAVE feature 0x080: 'AVX-512 ZMM_Hi256'
+[    0.412868] x86/fpu: Supporting XSAVE feature 0x200: 'Protection Keys User registers'
+[    0.412868] x86/fpu: xstate_offset[2]:  576, xstate_sizes[2]:  256
+[    0.412868] x86/fpu: xstate_offset[5]:  832, xstate_sizes[5]:   64
+[    0.412868] x86/fpu: xstate_offset[6]:  896, xstate_sizes[6]:  512
+[    0.412868] x86/fpu: xstate_offset[7]: 1408, xstate_sizes[7]: 1024
+[    0.412868] x86/fpu: xstate_offset[9]: 2432, xstate_sizes[9]:    8
+[    0.412868] x86/fpu: Enabled xstate features 0x2e7, context size is 2440 bytes, using 'compacted' format.
+[    0.412868] Freeing SMP alternatives memory: 64K
+[    0.412868] pid_max: default: 32768 minimum: 301
+[    0.412868] LSM: initializing lsm=capability,selinux
+[    0.412868] SELinux:  Initializing.
+[    0.412868] VFS: Disk quotas dquot_6.6.0
+[    0.412868] VFS: Dquot-cache hash table entries: 512 (order 0, 4096 bytes)
+[    0.412868] Mount-cache hash table entries: 512 (order: 0, 4096 bytes, linear)
+[    0.412868] Mountpoint-cache hash table entries: 512 (order: 0, 4096 bytes, linear)
+[    0.412868] smpboot: CPU0: AMD 1a/44 (family: 0x1a, model: 0x44, stepping: 0x0)
+[    0.413109] Performance Events: Fam17h+ core perfctr, AMD PMU driver.
+[    0.413903] ... version:                   0
+[    0.414883] ... bit width:                 48
+[    0.415884] ... generic counters:          6
+[    0.416882] ... generic bitmap:            000000000000003f
+[    0.417883] ... fixed-purpose counters:    0
+[    0.418882] ... fixed-purpose bitmap:      0000000000000000
+[    0.419883] ... value mask:                0000ffffffffffff
+[    0.420883] ... max period:                00007fffffffffff
+[    0.421883] ... global_ctrl mask:          000000000000003f
+[    0.422990] signal: max sigframe size: 3376
+[    0.423940] rcu: Hierarchical SRCU implementation.
+[    0.424883] rcu: 	Max phase no-delay instances is 400.
+[    0.425946] Timer migration: 1 hierarchy levels; 8 children per group; 1 crossnode level
+[    0.427023] smp: Bringing up secondary CPUs ...
+[    0.428123] smpboot: x86: Booting SMP configuration:
+[    0.428887] .... node  #0, CPUs:      #1
+[    0.434006] smp: Brought up 1 node, 2 CPUs
+[    0.435886] smpboot: Total of 2 processors activated (15171.41 BogoMIPS)
+[    0.438033] Memory: 205992K/261752K available (22043K kernel code, 3217K rwdata, 8476K rodata, 3168K init, 1100K bss, 52724K reserved, 0K cma-reserved)
+[    0.439024] devtmpfs: initialized
+[    0.439919] x86/mm: Memory block size: 128MB
+[    0.441025] posixtimers hash table entries: 1024 (order: 2, 16384 bytes, linear)
+[    0.441903] futex hash table entries: 512 (32768 bytes on 1 NUMA nodes, total 32 KiB, linear).
+[    0.443449] PM: RTC time: 21:24:23, date: 2026-12-23
+[    0.444248] NET: Registered PF_NETLINK/PF_ROUTE protocol family
+[    0.444970] audit: initializing netlink subsys (disabled)
+[    0.445941] audit: type=2000 audit(1798061062.630:1): state=initialized audit_enabled=0 res=1
+[    0.445965] thermal_sys: Registered thermal governor 'step_wise'
+[    0.446900] cpuidle: using governor menu
+[    0.452188] acpiphp: ACPI Hot Plug PCI Controller Driver version: 0.5
+[    0.453997] PCI: ECAM [mem 0xe0000000-0xe00fffff] (base 0xe0000000) for domain 0000 [bus 00-00]
+[    0.454996] kprobes: kprobe jump-optimization is enabled. All kprobes are optimized if possible.
+[    0.460094] HugeTLB: registered 1.00 GiB page size, pre-allocated 0 pages
+[    0.460884] HugeTLB: 16380 KiB vmemmap can be freed for a 1.00 GiB page
+[    0.461886] HugeTLB: registered 2.00 MiB page size, pre-allocated 0 pages
+[    0.462884] HugeTLB: 28 KiB vmemmap can be freed for a 2.00 MiB page
+[    0.467310] ACPI: Added _OSI(Module Device)
+[    0.467883] ACPI: Added _OSI(Processor Device)
+[    0.468886] ACPI: Added _OSI(Processor Aggregator Device)
+[    0.470020] ACPI: 1 ACPI AML tables successfully acquired and loaded
+[    0.471102] ACPI: Interpreter enabled
+[    0.471897] ACPI: PM: (supports S0 S5)
+[    0.472886] ACPI: Using IOAPIC for interrupt routing
+[    0.473914] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+[    0.474884] PCI: Using E820 reservations for host bridge windows
+[    0.476660] ACPI: PCI Root Bridge [PCI0] (domain 0000 [bus 00])
+[    0.476897] acpi PNP0A08:00: _OSC: OS supports [ExtendedConfig ASPM ClockPM Segments MSI HPX-Type3]
+[    0.477902] acpi PNP0A08:00: _OSC: OS requested [PME PCIeCapability LTR]
+[    0.478889] acpi PNP0A08:00: _OSC: platform willing to grant [PME PCIeCapability LTR]
+[    0.479894] acpi PNP0A08:00: _OSC: platform retains control of PCIe features (AE_NOT_FOUND)
+[    0.481019] acpiphp: Slot [1] registered
+[    0.481987] acpiphp: Slot [2] registered
+[    0.482994] acpiphp: Slot [3] registered
+[    0.483959] acpiphp: Slot [4] registered
+[    0.484965] acpiphp: Slot [5] registered
+[    0.485952] acpiphp: Slot [6] registered
+[    0.487040] acpiphp: Slot [7] registered
+[    0.487961] acpiphp: Slot [8] registered
+[    0.488958] acpiphp: Slot [9] registered
+[    0.489957] acpiphp: Slot [10] registered
+[    0.490951] acpiphp: Slot [11] registered
+[    0.491951] acpiphp: Slot [12] registered
+[    0.492951] acpiphp: Slot [13] registered
+[    0.493947] acpiphp: Slot [14] registered
+[    0.494961] acpiphp: Slot [15] registered
+[    0.495949] acpiphp: Slot [16] registered
+[    0.496976] acpiphp: Slot [17] registered
+[    0.497947] acpiphp: Slot [18] registered
+[    0.498949] acpiphp: Slot [19] registered
+[    0.499943] acpiphp: Slot [20] registered
+[    0.500943] acpiphp: Slot [21] registered
+[    0.501949] acpiphp: Slot [22] registered
+[    0.502945] acpiphp: Slot [23] registered
+[    0.503951] acpiphp: Slot [24] registered
+[    0.504937] acpiphp: Slot [25] registered
+[    0.505934] acpiphp: Slot [26] registered
+[    0.506932] acpiphp: Slot [27] registered
+[    0.507928] acpiphp: Slot [28] registered
+[    0.508929] acpiphp: Slot [29] registered
+[    0.509938] acpiphp: Slot [30] registered
+[    0.510934] acpiphp: Slot [31] registered
+[    0.511921] PCI host bridge to bus 0000:00
+[    0.512895] pci_bus 0000:00: root bus resource [mem 0xc0000000-0xdfffffff window]
+[    0.513889] pci_bus 0000:00: root bus resource [mem 0x100000000-0x10ffffffff window]
+[    0.514889] pci_bus 0000:00: root bus resource [bus 00]
+[    0.516333] pci 0000:00:01.0: [1af4:1042] type 00 class 0x018000 PCIe Root Complex Integrated Endpoint
+[    0.517955] pci 0000:00:01.0: BAR 0 [mem 0xc0000000-0xc0007fff 64bit]
+[    0.521375] pci 0000:00:02.0: [1af4:1041] type 00 class 0x020000 PCIe Root Complex Integrated Endpoint
+[    0.522853] pci 0000:00:02.0: BAR 0 [mem 0xc0008000-0xc000ffff 64bit]
+[    0.525368] pci 0000:00:03.0: [1af4:1053] type 00 class 0x078000 PCIe Root Complex Integrated Endpoint
+[    0.526884] pci 0000:00:03.0: BAR 0 [mem 0xc0010000-0xc0017fff 64bit]
+[    0.530484] pci 0000:00:04.0: [1af4:105b] type 00 class 0x058000 PCIe Root Complex Integrated Endpoint
+[    0.531838] pci 0000:00:04.0: BAR 0 [mem 0xc0018000-0xc001ffff 64bit]
+[    0.534364] pci 0000:00:05.0: [1af4:1045] type 00 class 0x050000 PCIe Root Complex Integrated Endpoint
+[    0.535909] pci 0000:00:05.0: BAR 0 [mem 0xc0020000-0xc0027fff 64bit]
+[    0.543326] iommu: Default domain type: Translated
+[    0.543885] iommu: DMA domain TLB invalidation policy: lazy mode
+[    0.544943] SCSI subsystem initialized
+[    0.545942] ACPI: bus type USB registered
+[    0.546908] usbcore: registered new interface driver usbfs
+[    0.547904] usbcore: registered new interface driver hub
+[    0.548910] usbcore: registered new device driver usb
+[    0.549913] pps_core: LinuxPPS API ver. 1 registered
+[    0.550885] pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
+[    0.551901] PTP clock support registered
+[    0.553004] Advanced Linux Sound Architecture Driver Initialized.
+[    0.554088] NetLabel: Initializing
+[    0.554884] NetLabel:  domain hash size = 128
+[    0.555890] NetLabel:  protocols = UNLABELED CIPSOv4 CALIPSO
+[    0.556912] NetLabel:  unlabeled traffic allowed by default
+[    0.557945] PCI: Using ACPI for IRQ routing
+[    0.559182] vgaarb: loaded
+[    0.559989] clocksource: Switched to clocksource kvm-clock
+[    0.563881] pnp: PnP ACPI init
+[    0.565950] system 00:01: [mem 0xe0000000-0xe00fffff] has been reserved
+[    0.570141] system 00:01: [mem 0xe0100000-0xe010000f] has been reserved
+[    0.574432] system 00:01: [mem 0xe0101000-0xe01013ff] has been reserved
+[    0.578879] pnp: PnP ACPI: found 2 devices
+[    0.586347] NET: Registered PF_INET protocol family
+[    0.589545] IP idents hash table entries: 4096 (order: 3, 32768 bytes, linear)
+[    0.594307] tcp_listen_portaddr_hash hash table entries: 256 (order: 0, 4096 bytes, linear)
+[    0.599655] Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)
+[    0.604668] TCP established hash table entries: 2048 (order: 2, 16384 bytes, linear)
+[    0.609564] TCP bind hash table entries: 2048 (order: 4, 65536 bytes, linear)
+[    0.614172] TCP: Hash tables configured (established 2048 bind 2048)
+[    0.618245] UDP hash table entries: 256 (order: 2, 16384 bytes, linear)
+[    0.622503] UDP-Lite hash table entries: 256 (order: 2, 16384 bytes, linear)
+[    0.627069] NET: Registered PF_UNIX/PF_LOCAL protocol family
+[    0.631022] RPC: Registered named UNIX socket transport module.
+[    0.634866] RPC: Registered udp transport module.
+[    0.638004] RPC: Registered tcp transport module.
+[    0.641088] RPC: Registered tcp-with-tls transport module.
+[    0.644708] RPC: Registered tcp NFSv4.1 backchannel transport module.
+[    0.649260] NET: Registered PF_XDP protocol family
+[    0.652447] pci_bus 0000:00: resource 4 [mem 0xc0000000-0xdfffffff window]
+[    0.656910] pci_bus 0000:00: resource 5 [mem 0x100000000-0x10ffffffff window]
+[    0.661764] PCI: CLS 0 bytes, default 64
+[    0.664561] clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x6d57f2b4e54, max_idle_ns: 881590952995 ns
+[    0.671040] clocksource: Switched to clocksource tsc
+[    0.674416] platform rtc_cmos: registered platform RTC device (no PNP device found)
+[    0.680061] Initialise system trusted keyrings
+[    0.683339] workingset: timestamp_bits=40 max_order=16 bucket_order=0
+[    0.687901] NFS: Registering the id_resolver key type
+[    0.691275] Key type id_resolver registered
+[    0.694054] Key type id_legacy registered
+[    0.696756] nfs4filelayout_init: NFSv4 File Layout Driver Registering...
+[    0.701208] nfs4flexfilelayout_init: NFSv4 Flexfile Layout Driver Registering...
+[    0.706199] fuse: init (API version 7.45)
+[    0.709003] 9p: Installing v9fs 9p2000 file system support
+[    0.718288] NET: Registered PF_ALG protocol family
+[    0.721471] Key type asymmetric registered
+[    0.724239] Asymmetric key parser 'x509' registered
+[    0.727487] Block layer SCSI generic (bsg) driver version 0.4 loaded (major 248)
+[    0.732510] io scheduler mq-deadline registered
+[    0.735549] io scheduler kyber registered
+[    0.738952] input: Power Button as /devices/platform/PNP0C0C:00/input/input0
+[    0.743559] ACPI: button: Power Button [PWRB]
+[    0.746862] virtio-pci 0000:00:01.0: enabling device (0000 -> 0002)
+[    0.752931] virtio-pci 0000:00:02.0: enabling device (0000 -> 0002)
+[    0.758950] virtio-pci 0000:00:03.0: enabling device (0000 -> 0002)
+[    0.765094] virtio-pci 0000:00:04.0: enabling device (0000 -> 0002)
+[    0.771193] virtio-pci 0000:00:05.0: enabling device (0000 -> 0002)
+[    0.782648] Free page reporting enabled
+[    0.789470] Serial: 8250/16550 driver, 4 ports, IRQ sharing enabled
+[    0.794220] 00:00: ttyS0 at I/O 0x3f8 (irq = 25, base_baud = 115200) is a 16550A
+[    0.800038] Non-volatile memory driver v1.3
+[    0.802836] Linux agpgart interface v0.103
+[    0.805691] ACPI: bus type drm_connector registered
+[    0.809944] loop: module loaded
+[    0.812866] virtio_blk virtio0: 2/0/0 default/read/poll queues
+[    0.820591] virtio_blk virtio0: [vda] 524288 512-byte logical blocks (268 MB/256 MiB)
+[    0.831019] nd_pmem namespace0.0: unable to guarantee persistence of writes
+[    0.831207] wireguard: WireGuard 1.0.0 loaded. See www.wireguard.com for information.
+[    0.840640] wireguard: Copyright (C) 2015-2019 Jason A. Donenfeld <Jason@zx2c4.com>. All Rights Reserved.
+[    0.847101] tun: Universal TUN/TAP device driver, 1.6
+[    0.864321] e100: Intel(R) PRO/100 Network Driver
+[    0.867146] e100: Copyright(c) 1999-2006 Intel Corporation
+[    0.870554] e1000: Intel(R) PRO/1000 Network Driver
+[    0.873532] e1000: Copyright (c) 1999-2006 Intel Corporation.
+[    0.876854] e1000e: Intel(R) PRO/1000 Network Driver
+[    0.879735] e1000e: Copyright(c) 1999 - 2015 Intel Corporation.
+[    0.883156] sky2: driver version 1.30
+[    0.885428] usbcore: registered new interface driver usblp
+[    0.888581] usbcore: registered new interface driver usb-storage
+[    0.892042] i8042: PNP: No PS/2 controller found.
+[    0.895342] rtc_cmos rtc_cmos: probe with driver rtc_cmos failed with error -22
+[    0.899678] device-mapper: ioctl: 4.50.0-ioctl (2025-04-28) initialised: dm-devel@lists.linux.dev
+[    0.904819] amd_pstate: The CPPC feature is supported but currently disabled by the BIOS.
+[    0.904819] Please enable it if your BIOS has the CPPC option.
+[    0.912797] amd_pstate: the _CPC object is not present in SBIOS or ACPI disabled
+[    0.917069] hid: raw HID events driver (C) Jiri Kosina
+[    0.920126] usbcore: registered new interface driver usbhid
+[    0.923316] usbhid: USB HID core driver
+[    0.925826] GACT probability NOT on
+[    0.927911] Mirror/redirect action on
+[    0.930060] netem: version 1.3
+[    0.931873] u32 classifier
+[    0.933512]     input device check on
+[    0.935692]     Actions configured
+[    0.937864] xt_time: kernel timezone is -0000
+[    0.940450] IPVS: Registered protocols (TCP, UDP, SCTP)
+[    0.943459] IPVS: Connection hash table configured (size=4096, memory=32Kbytes)
+[    0.947721] IPVS: ipvs loaded.
+[    0.949524] IPVS: [rr] scheduler registered.
+[    0.952019] IPVS: [wrr] scheduler registered.
+[    0.954531] IPVS: [lc] scheduler registered.
+[    0.957031] IPVS: [wlc] scheduler registered.
+[    0.959527] IPVS: [sh] scheduler registered.
+[    0.962005] IPVS: [mh] scheduler registered.
+[    0.964436] IPVS: [sed] scheduler registered.
+[    0.966954] IPVS: [nq] scheduler registered.
+[    0.969517] ipip: IPv4 and MPLS over IPv4 tunneling driver
+[    0.972802] Initializing XFRM netlink socket
+[    0.975301] IPsec XFRM device driver
+[    0.977419] NET: Registered PF_INET6 protocol family
+[    0.980689] Segment Routing with IPv6
+[    0.982845] In-situ OAM (IOAM) with IPv6
+[    0.985148] sit: IPv6, IPv4 and MPLS over IPv4 tunneling driver
+[    0.988600] NET: Registered PF_PACKET protocol family
+[    0.991513] NET: Registered PF_KEY protocol family
+[    0.994263] Bridge firewalling registered
+[    0.996559] 8021q: 802.1Q VLAN Support v1.8
+[    0.998998] 9pnet: Installing 9P2000 support
+[    1.001436] Key type dns_resolver registered
+[    1.003943] NET: Registered PF_VSOCK protocol family
+[    1.013141] IPI shorthand broadcast: enabled
+[    1.016862] sched_clock: Marking stable (621018232, 395606568)->(1500307585, -483682785)
+[    1.021597] registered taskstats version 1
+[    1.023998] Loading compiled-in X.509 certificates
+[    1.027788] Demotion targets for Node 0: null
+[    1.030349] PM:   Magic number: 6:370:450
+[    1.032658]  machinecheck: hash matches
+[    1.034876] netconsole: network logging started
+[    1.049692] IP-Config: Complete:
+[    1.051535]      device=eth0, hwaddr=02:00:c0:a8:5b:c8, ipaddr=192.168.91.200, mask=255.255.255.0, gw=192.168.91.1
+[    1.057277]      host=192.168.91.200, domain=, nis-domain=(none)
+[    1.060709]      bootserver=255.255.255.255, rootserver=255.255.255.255, rootpath=
+[    1.060763] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+[    1.069746] kworker/u10:0 (62) used greatest stack depth: 15016 bytes left
+[    1.073810] Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+[    1.077092] Loaded X.509 cert 'wens: 61c038651aabdcf94bd0ac7ff06c7248db18c600'
+[    1.081334] faux_driver regulatory: Direct firmware load for regulatory.db failed with error -2
+[    1.086484] ALSA device list:
+[    1.088278] cfg80211: failed to load regulatory.db
+[    1.091153]   No soundcards found.
+[    1.094655] check access for rdinit=/init failed: -2, ignoring
+[    1.096598] md: Waiting for all devices to be available before autodetect
+[    1.098795] md: If you don't use raid, use raid=noautodetect
+[    1.100736] md: Autodetecting RAID arrays.
+[    1.102159] md: autorun ...
+[    1.103180] md: ... autorun DONE.
+[    1.104498] erofs (device pmem0): mounted with root inode @ nid 0.
+[    1.106529] VFS: Mounted root (erofs filesystem) readonly on device 259:0.
+[    1.108787] devtmpfs: error mounting -2
+[    1.110416] Freeing unused kernel image (initmem) memory: 3168K
+[    1.112399] Write protecting the kernel read-only data: 32768k
+[    1.114505] Freeing unused kernel image (text/rodata gap) memory: 484K
+[    1.116852] Freeing unused kernel image (rodata/data gap) memory: 1764K
+[    1.136576] x86/mm: Checked W+X mappings: passed, no W+X pages found.
+[    1.138664] Run /init/root as init process
+guest: waits for the far end
+guest: line=1 me=91388af5da068529 clock=tsc used=692637 stat=68 disk=0 got=0 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=0 due=0 rang=0 work=0,0 tick=0,0 late=0,0 ran=172,147 struck=358,375 date=1798061063784580406 up=1203983851 own=1187721469
+guest: registers: zmm and masks, rights
+guest: line=2 me=91388af5da068529 clock=tsc used=1108747 stat=110 disk=138 got=10 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=5 due=1243778034 rang=1245141687 work=27,39 tick=42,42 late=259,5142 ran=177291,203230 struck=631,622 date=1798061063999187563 up=1418591008 own=1402328636
+guest: line=3 me=91388af5da068529 clock=tsc used=1512473 stat=150 disk=370 got=20 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=10 due=1243778034 rang=1245141687 work=49,73 tick=84,84 late=1441,13445 ran=339088,406472 struck=895,857 date=1798061064204512273 up=1623915728 own=1607653346
+guest: line=4 me=91388af5da068529 clock=tsc used=1912519 stat=190 disk=591 got=30 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=15 due=1243778034 rang=1245141687 work=74,109 tick=124,124 late=1462,13445 ran=504938,604257 struck=1154,1088 date=1798061064407704301 up=1827107766 own=1810845384
+guest: line=5 me=91388af5da068529 clock=tsc used=2316226 stat=230 disk=790 got=40 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=20 due=1243778034 rang=1245141687 work=113,132 tick=165,165 late=1462,13445 ran=705515,773584 struck=1418,1322 date=1798061064612741941 up=2032145396 own=2015883024
+guest: line=6 me=91388af5da068529 clock=tsc used=2718033 stat=270 disk=1000 got=50 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=24 due=1243778034 rang=1245141687 work=138,166 tick=206,206 late=1462,13445 ran=873764,972371 struck=1679,1554 date=1798061064817124308 up=2236527753 own=2220265361
+guest: line=7 me=91388af5da068529 clock=tsc used=3106970 stat=310 disk=1254 got=60 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=29 due=1243778034 rang=1245141687 work=156,202 tick=247,247 late=1462,13445 ran=1010724,1174259 struck=1940,1786 date=1798061065020929349 up=2440332804 own=2424070422
+guest: line=8 me=91388af5da068529 clock=tsc used=3507084 stat=350 disk=1469 got=70 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=34 due=1243778034 rang=1245141687 work=178,238 tick=288,288 late=1478,13445 ran=1170009,1377126 struck=2200,2017 date=1798061065225532141 up=2644935596 own=2628673214
+guest: line=9 me=91388af5da068529 clock=tsc used=3913977 stat=390 disk=1675 got=80 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=39 due=1243778034 rang=1245141687 work=201,276 tick=329,329 late=1478,13445 ran=1337265,1582103 struck=2465,2253 date=1798061065432193444 up=2851596889 own=2835334517
+guest: line=10 me=91388af5da068529 clock=tsc used=4310305 stat=430 disk=1922 got=91 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=44 due=1243778034 rang=1245141687 work=222,309 tick=370,370 late=1478,13445 ran=1488301,1784843 struck=2727,2485 date=1798061065636652295 up=3056055750 own=3039793389
+guest: line=11 me=91388af5da068529 clock=tsc used=4699962 stat=469 disk=2197 got=100 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=49 due=1243778034 rang=1245141687 work=239,345 tick=411,411 late=1478,13445 ran=1622668,1987799 struck=2987,2717 date=1798061065841248435 up=3260651890 own=3244389508
+guest: line=12 me=91388af5da068529 clock=tsc used=5087686 stat=507 disk=2462 got=110 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=54 due=1243778034 rang=1245141687 work=259,380 tick=451,451 late=1478,13445 ran=1759271,2189325 struck=3247,2947 date=1798061066044451955 up=3463855410 own=3447593038
+guest: line=13 me=91388af5da068529 clock=tsc used=5486831 stat=548 disk=2690 got=120 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=59 due=1243778034 rang=1245141687 work=292,403 tick=492,492 late=1478,13445 ran=1944263,2363489 struck=3510,3177 date=1798061066248415554 up=3667818999 own=3651556628
+guest: line=14 me=91388af5da068529 clock=tsc used=5891665 stat=588 disk=2846 got=130 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=64 due=1243778034 rang=1245141687 work=331,428 tick=533,533 late=1478,13445 ran=2144839,2538864 struck=3773,3409 date=1798061066453490564 up=3872894009 own=3856631617
+guest: line=15 me=91388af5da068529 clock=tsc used=6295198 stat=629 disk=3050 got=140 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=69 due=1243778034 rang=1245141687 work=370,450 tick=574,574 late=1478,13445 ran=2345554,2706483 struck=4038,3644 date=1798061066658702061 up=4078105506 own=4061843124
+guest: line=16 me=91388af5da068529 clock=tsc used=6698128 stat=669 disk=3258 got=150 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=74 due=1243778034 rang=1245141687 work=407,470 tick=615,615 late=1478,13445 ran=2546054,2873085 struck=4297,3877 date=1798061066863528814 up=4282932269 own=4266669887
+guest: line=17 me=91388af5da068529 clock=tsc used=7101822 stat=709 disk=3412 got=160 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=79 due=1243778034 rang=1245141687 work=446,495 tick=656,656 late=1478,13445 ran=2746095,3049129 struck=4556,4109 date=1798061067067776618 up=4487180063 own=4470917681
+guest: line=18 me=91388af5da068529 clock=tsc used=7506510 stat=750 disk=3633 got=170 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=84 due=1243778034 rang=1245141687 work=484,516 tick=697,697 late=1478,13445 ran=2947291,3215158 struck=4820,4343 date=1798061067273532939 up=4692959548 own=4676697176
+guest: line=19 me=91388af5da068529 clock=tsc used=7908934 stat=790 disk=3845 got=180 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=89 due=1243778034 rang=1245141687 work=523,537 tick=738,738 late=1478,13445 ran=3147456,3382215 struck=5084,4577 date=1798061067478122556 up=4897526011 own=4881263639
+guest: line=20 me=91388af5da068529 clock=tsc used=8310935 stat=830 disk=4026 got=190 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=94 due=1243778034 rang=1245141687 work=561,561 tick=779,779 late=1478,13445 ran=3347196,3551673 struck=5347,4809 date=1798061067682267838 up=5101671283 own=5085408901
+guest: line=21 me=91388af5da068529 clock=tsc used=8714052 stat=870 disk=4234 got=200 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=99 due=1243778034 rang=1245141687 work=598,583 tick=820,820 late=1478,13445 ran=3547365,3719102 struck=5611,5041 date=1798061067887058242 up=5306461687 own=5290199305
+guest: line=22 me=91388af5da068529 clock=tsc used=9117628 stat=910 disk=4454 got=210 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=104 due=1243778034 rang=1245141687 work=635,604 tick=861,861 late=1478,13445 ran=3748319,3885066 struck=5873,5274 date=1798061068092379145 up=5511782590 own=5495520218
+guest: line=23 me=91388af5da068529 clock=tsc used=9519501 stat=951 disk=4671 got=220 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=109 due=1243778034 rang=1245141687 work=674,625 tick=902,902 late=1478,13445 ran=3948331,4049880 struck=6136,5507 date=1798061068296861299 up=5716264744 own=5700002373
+guest: line=24 me=91388af5da068529 clock=tsc used=9922902 stat=991 disk=4889 got=230 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=114 due=1243778034 rang=1245141687 work=714,646 tick=943,943 late=1478,13445 ran=4149009,4216636 struck=6399,5740 date=1798061068501864134 up=5921267579 own=5905005207
+guest: line=25 me=91388af5da068529 clock=tsc used=10326925 stat=1031 disk=4981 got=240 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=119 due=1243778034 rang=1245141687 work=752,677 tick=984,984 late=1478,15460 ran=4348259,4389845 struck=6658,5971 date=1798061068705420748 up=6124824193 own=6108561831
+guest: line=26 me=91388af5da068529 clock=tsc used=10728406 stat=1072 disk=5208 got=250 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=124 due=1243778034 rang=1245141687 work=790,697 tick=1025,1025 late=1478,15460 ran=4548350,4553540 struck=6920,6203 date=1798061068909854902 up=6329258357 own=6312995976
+guest: line=27 me=91388af5da068529 clock=tsc used=11132280 stat=1112 disk=5407 got=260 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=129 due=1243778034 rang=1245141687 work=830,719 tick=1066,1066 late=1478,15460 ran=4749161,4722885 struck=7181,6437 date=1798061069114852106 up=6534255551 own=6517993169
+guest: line=28 me=91388af5da068529 clock=tsc used=11536413 stat=1152 disk=5623 got=270 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=134 due=1243778034 rang=1245141687 work=867,742 tick=1107,1107 late=1478,15460 ran=4945307,4893021 struck=7443,6671 date=1798061069320489664 up=6739893109 own=6723630737
+guest: line=29 me=91388af5da068529 clock=tsc used=11938232 stat=1192 disk=5814 got=280 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=138 due=1243778034 rang=1245141687 work=892,775 tick=1148,1148 late=1478,15460 ran=5111426,5095695 struck=7702,6903 date=1798061069524986506 up=6944389971 own=6928127599

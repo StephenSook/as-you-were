@@ -1,12 +1,14 @@
 # Tests of virtax with a time limit of their own that fail when others run beside them. suite.sh runs
-# each alone, after the other tests of its crate: no longer limit, no second try. Tab separated:
+# each alone, after the other tests of its crate: no longer limit, no second try. And tests that count log
+# lines through a subscriber of their own thread: another test's thread that meets such a line first can
+# switch it off for the whole process, so a count of 0 would say nothing. Tab separated:
 #   package, cargo's words for the test program, full test name
 virtax-storage	--test engine	a_place_kept_for_a_put_and_found_here_as_another_layers_keeps_what_that_layer_writes
 virtax-storage	--test engine	follow::a_follower_reading_ahead_reads_again_from_the_checkpoint_when_its_log_is_given_back
+virtax-storage	--test engine	follow::a_follower_under_steady_writes_reads_again_from_the_checkpoint_when_nothing_keeps_its_log
+virtax-storage	--test engine	follow::a_follower_whose_log_its_writer_keeps_never_reads_again_from_the_checkpoint
+virtax-storage	--test engine	follow::a_follower_reading_ahead_reads_places_granted_again_for_their_segment
 virtax-storage	--test server	stop_stall::a_machine_writing_through_the_stop_neither_stalls_nor_holds_the_stop
 virtax-control	--test usage_reports	a_cluster_whose_receiver_refuses_works_as_always
 virtax-storage	--test engine	a_place_kept_for_a_put_and_granted_again_here_keeps_what_its_new_holder_wrote
 virtax-worker	--bin virtax-worker	work::tests::waits::a_wait_for_what_the_storage_server_says_makes_no_view_of_the_cluster
-virtax-worker	--bin virtax-worker	work::tests::two_workers::a_disk_written_all_along_moves_through_a_raise_of_the_rules_and_the_record_holds_what_it_writes
-virtax-worker	--bin virtax-worker	work::tests::two_workers::a_disk_written_all_along_moves_six_times_and_the_record_holds_what_it_writes
-virtax-worker	--bin virtax-worker	work::tests::two_workers::a_move_undone_takes_the_machine_back_and_its_writes_go_on_with_their_places_held

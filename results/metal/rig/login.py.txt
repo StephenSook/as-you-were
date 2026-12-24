@@ -1,0 +1,23 @@
+# When a person could log in again after a crash. usage: python login.py <folder of one or more crashes>
+import json, re, sys
+from pathlib import Path
+
+D = Path(sys.argv[1])
+back, silent, without = [], [], []
+for f in sorted(D.glob("*/reach.txt")):
+    asked, ping = f.read_text(encoding="utf-8").split("\n==\n")
+    rows = [json.loads(line) for line in asked.splitlines() if line.startswith("{")]
+    answers = [float(m[1]) for m in re.finditer(r"^\[([\d.]+)\] \d+ bytes from", ping, re.M)]
+    # One hole only: the caller's own line stood the whole time, and nothing else was silent.
+    holes = [(a, b) for a, b in zip(answers, answers[1:]) if b - a > 0.5]
+    assert len(holes) == 1, holes
+    last, again = holes[0]
+    names = sorted(r["at"] + r["took"] for r in rows if r["said"] == "yes")
+    first = min(t for t in names if t > again)
+    longest = max(b - a for a, b in zip(names, names[1:]))
+    back.append(round(first - last, 2)), silent.append(round(again - last, 2))
+    without.append(round(longest, 2))
+    print(f"{f.parent.name}: the ping was silent for {silent[-1]} s; ssh said its name again {back[-1]} s after the ping's last answer; the longest time without a name was {longest:.2f} s, of {len(rows)} connections")
+for name, got in (("ssh", without), ("after-the-ping", back), ("ping", silent)):
+    print("FACT " + json.dumps({"id": f"login-again-{name}", "value": sorted(got)[len(got) // 2], "unit": "s", "n": len(got), "worst": max(got),
+                                "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}))

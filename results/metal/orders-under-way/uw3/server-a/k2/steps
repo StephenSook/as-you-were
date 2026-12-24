@@ -1,0 +1,18 @@
+0.702 0.38 the second kernel's first program runs
+0.737 0.42 KVM is loaded: /dev/kvm avic=N
+0.753 0.43 RESULT last count before the crash 671888, first count after it 671889, the next one | OWN pause by the processor's coun
+0.754 0.43 PROCESSORS of the dead kernel that stopped and left their registers: 12 of 12, all
+1.411 1.09 the lists of this kernel are written: 387 lines
+1.412 1.09 load on card and drives begins
+12.123 11.80 card without its driver, bus master on: WATCH-END look after 9.3 s: 0 of 0 pages of the devices changed, 398 pages of the other 12287 MiB changed, planted change found: not planted
+12.124 11.80 BM-END 7 devices without a driver, bus master was on in 4, is on in 0
+24.218 23.90 card without its driver, bus master off: WATCH-END look after 10.0 s: 0 of 0 pages of the devices changed, 0 pages of the other 12287 MiB changed, planted change found: not planted
+24.478 24.16 network device eth0 is on
+24.581 24.26 the guest is on the network again
+61.413 61.09 load ends: DRIVES under load for 60.0 s: read 4236 MB/s from both, errors 0 | written and read back 758 MB/s, errors 0, WRONG DATA 0
+61.414 61.09 card: 
+61.415 61.09 lines of the IOMMU about faults: 0
+79.349 79.03 orders under way: UWAY OPEN when the kernel died: 2000 reads of drive 0, 2000 reads of drive 1, 7000 writes | UWAY-END first look at 716.805 ms: 0 pages (0.0 MiB) landed AFTER it; never landed: 18752 pages of 586 orders | 5304 looks in 8.00 s
+79.349 79.03 MARKS-END kept region 0x420000000 to 0x4fac00000: 0 words in 0 pages changed
+79.349 79.03 SELF-END 0 words of 256 MiB of this kernel's own memory changed, planted change found: yes
+79.350 79.03 end of the round

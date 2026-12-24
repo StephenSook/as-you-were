@@ -5,6 +5,8 @@ use kvm_ioctls::VmFd;
 
 use super::bus::{Device, lock};
 use super::pci::{Root, slot_bit as bit};
+use crate::keep::access::Answers;
+use crate::proto::kept;
 
 pub const SIZE: u64 = 0x10;
 pub const UP: u64 = 0x0;
@@ -26,6 +28,21 @@ struct Pending {
     down: u32,
     events: u32,
     ejected: u32,
+    kept: Option<Answers>,
+}
+
+impl Pending {
+    fn changed(&mut self, given: Option<&[u8]>) {
+        if let Some(kept) = &mut self.kept {
+            let state = kept::Hotplug {
+                up: self.up,
+                down: self.down,
+                events: self.events,
+                answered: Vec::new(),
+            };
+            kept.changed(&state, given);
+        }
+    }
 }
 
 pub struct Hotplug {
@@ -72,6 +89,51 @@ impl Hotplug {
         }
     }
 
+    /// Writes what the machine has not read yet to `answers`, and each change
+    /// of it from now on before the machine sees it.
+    pub fn keep(&self, answers: Answers) {
+        let mut pending = lock(&self.pending);
+        pending.kept = Some(answers);
+        pending.changed(None);
+    }
+
+    /// Asks the machine again what the vmm before had asked it and it had not
+    /// read: `before`, and the slots `unseen` whose device no driver has
+    /// taken yet, for it may not have been told of them; with `processors`,
+    /// also to look at those.
+    pub fn ask_again(
+        &self,
+        before: &kept::Hotplug,
+        unseen: &[usize],
+        processors: bool,
+    ) -> std::io::Result<()> {
+        let events = {
+            let mut pending = lock(&self.pending);
+            pending.up = unseen.iter().fold(before.up, |up, slot| up | bit(*slot));
+            pending.down = before.down;
+            pending.events = before.events;
+            if pending.up | pending.down != 0 {
+                pending.events |= Event::Slots as u32;
+            }
+            if processors {
+                pending.events |= Event::Processors as u32;
+            }
+            pending.changed(None);
+            pending.events
+        };
+        for line in [
+            (events & Event::Slots as u32 != 0).then_some(self.slots_line),
+            (events & !(Event::Slots as u32) != 0).then_some(self.line),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            self.vm.set_irq_line(line, true)?;
+            self.vm.set_irq_line(line, false)?;
+        }
+        Ok(())
+    }
+
     /// Has `late` told of each device the machine lets go of.
     pub fn on_let_go_late(&self, late: LetGoLate) {
         let _ = self.late.set(late);
@@ -88,7 +150,11 @@ impl Hotplug {
 
     /// Notes `event` and raises its line, a new edge for each change.
     pub fn raise(&self, event: Event) -> std::io::Result<()> {
-        lock(&self.pending).events |= event as u32;
+        {
+            let mut pending = lock(&self.pending);
+            pending.events |= event as u32;
+            pending.changed(None);
+        }
         let line = match event {
             Event::Slots => self.slots_line,
             Event::Generation | Event::Processors | Event::Power => self.line,
@@ -103,12 +169,17 @@ impl Hotplug {
             let mut pending = lock(&self.pending);
             pending.up |= bit(slot);
             pending.ejected &= !bit(slot);
+            pending.changed(None);
         }
         self.raise(Event::Slots)
     }
 
     pub fn eject(&self, slot: usize, patience: Duration) -> std::io::Result<Ejected> {
-        lock(&self.pending).down |= bit(slot);
+        {
+            let mut pending = lock(&self.pending);
+            pending.down |= bit(slot);
+            pending.changed(None);
+        }
         self.raise(Event::Slots)?;
         let deadline = Instant::now() + patience;
         let mut pending = lock(&self.pending);
@@ -116,6 +187,7 @@ impl Hotplug {
             let left = deadline.saturating_duration_since(Instant::now());
             if left.is_zero() {
                 pending.down &= !bit(slot);
+                pending.changed(None);
                 drop(pending);
                 if !self.takes_away {
                     return Ok(Ejected::Kept);
@@ -137,8 +209,13 @@ impl Hotplug {
         Ok(Ejected::ByTheMachine)
     }
 
-    fn take(&self, which: impl FnOnce(&mut Pending) -> &mut u32) -> u32 {
-        std::mem::take(which(&mut lock(&self.pending)))
+    fn take(&self, which: impl FnOnce(&mut Pending) -> &mut u32, data: &mut [u8]) {
+        let mut pending = lock(&self.pending);
+        let bytes = std::mem::take(which(&mut pending)).to_le_bytes();
+        for (index, byte) in data.iter_mut().enumerate() {
+            *byte = bytes.get(index).copied().unwrap_or(0);
+        }
+        pending.changed(Some(data));
     }
 
     fn ejected(&self, slots: u32) {
@@ -218,18 +295,14 @@ pub struct Registers(pub Arc<Hotplug>);
 
 impl Device for Registers {
     fn read(&mut self, offset: u64, data: &mut [u8]) {
-        let value = match offset {
-            UP => self.0.take(|pending| &mut pending.up),
-            DOWN => self.0.take(|pending| &mut pending.down),
+        match offset {
+            UP => self.0.take(|pending| &mut pending.up, data),
+            DOWN => self.0.take(|pending| &mut pending.down, data),
             // A read of EVENTS clears every event's bit, Power and Processors
             // too: on arm64 the guest module alone reads it, and nothing
             // else waits on those bits there.
-            EVENTS => self.0.take(|pending| &mut pending.events),
-            _ => 0,
-        };
-        let bytes = value.to_le_bytes();
-        for (index, byte) in data.iter_mut().enumerate() {
-            *byte = bytes.get(index).copied().unwrap_or(0);
+            EVENTS => self.0.take(|pending| &mut pending.events, data),
+            _ => data.fill(0),
         }
     }
 

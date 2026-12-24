@@ -1,0 +1,16 @@
+   Compiling virtax-storage v0.0.0 (~/tree/virtax/worker/storage)
+    Finished `test` profile [unoptimized] target(s) in 17.33s
+     Running tests/engine.rs (~/target/debug/build/virtax-storage/ca23d06c8102137c/out/engine-ca23d06c8102137c)
+
+running 1 test
+play 17: Corrupt(Disk(LayerName("v-0")), "its checkpoint slot 0 reads whole two ways with the same sequence: pool-a at 8388608, pool-a at 12582912")
+TIMES us after the mark, headers [155, 511, 1010, 1044, 1356, 1365, 1449, 1499, 1985, 2197, 2728, 2913, 2975, 3107, 3358, 3536, 3548, 3962, 4784, 4896, 5034, 5079, 5304, 5658, 5717, 5980, 6162, 6326, 6596, 7667, 7849, 7901, 10338, 12433, 14689, 14809, 15023, 19168, 36963, 47384], others [9, 18, 282, 803, 824, 1052, 1265, 1511, 1537, 2352, 2688, 2851, 3173, 3281, 3297, 4376, 4892, 5131, 5866, 6074, 6305, 6307, 6419, 6959, 7255, 8091, 8412, 8441, 8614, 8995, 9287, 10313, 10413, 12959, 13522, 14512, 15611, 17402, 17700, 18427, 20716, 23260, 49088, 75633]
+RESULT grant 0 ms, plays 120: header begun after the mark in 33, anything else in 44; at the end: not opened 5, opened with other bytes 0, right 115
+play 1: Corrupt(Disk(LayerName("v-0")), "its checkpoint slot 0 reads whole two ways with the same sequence: pool-a at 8388608, pool-a at 16777216")
+test elsewhere::try_how_often has been running for over 60 seconds
+TIMES us after the mark, headers [401, 445, 1078, 1078, 1109, 1562, 2152, 2268, 4123, 4607, 4877, 5028, 5893, 5928, 6064, 6134, 6235, 6597, 7538, 7881, 7963, 8204, 8297, 8318, 8862, 9584, 9872, 10341, 11059, 12629, 12988, 13625, 14503, 16809, 17480, 18533, 19220, 19753, 19795, 20385, 20465, 21055, 21461, 21575, 22867, 23404, 25482, 25670, 27117, 27359, 27700, 28605, 28748, 29668, 29960, 30866, 38551, 47531, 49286, 53872, 56020, 57739, 61086, 67115, 71079, 75373, 128582], others [1371, 1423, 2777, 2827, 3630, 4046, 5514, 6046, 7272, 7424, 8760, 9338, 9368, 9655, 10005, 11196, 11482, 11572, 12107, 12879, 13602, 16301, 17016, 17946, 19065, 20703, 21260, 21639, 22640, 22711, 22841, 23039, 23149, 23665, 23735, 23805, 25198, 28919, 29419, 29996, 30009, 31196, 33992, 38726, 45673, 52148, 61534, 61590, 72144, 74193, 74358, 75668, 83108, 89153, 94872, 98747, 105160, 105543, 109013, 112988, 115592, 253294]
+RESULT grant 5 ms, plays 120: header begun after the mark in 57, anything else in 62; at the end: not opened 35, opened with other bytes 0, right 85
+test elsewhere::try_how_often ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 310 filtered out; finished in 230.06s
+

@@ -1,0 +1,69 @@
+elsewhere-ours-35828c8be: 5 rounds in which a machine was given to another server
+
+cut-1 began at 2026-12-24 14:53:08 UTC, tests of commit 35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec
+PASS cut-1
+  the target: 1119 ms machine mch_8d3fb7b6460a94bb4a64 goes on
+  the machine was last seen on the target 37.8 s after the crash
+  on the target the machine went on 1.5 s after the order to crash and was ended at 38.2 s, by the times that server wrote. virtax gave it back to the first one between 0.2 and 5.6 s. So there were two for at most 36.7 s
+  the target had no network from 0.2 to 18.3 s: with it again, its machine was there for 19.9 s
+  the first server went on with a start of it from its disk
+  answers that came from the target's machine after it was given away: 0
+  the sums of 518 of the 522 lines were heard outside as well
+  of 35 lines confirmed between the order to move and the crash 4 are on the disk; which of them virtax keeps is its own rule for `--silent`
+  which lines the target's machine wrote after the crash could not be read from that server's drive
+  load of the computer: 2 before, 0 after
+
+cut-2 began at 2026-12-24 14:55:59 UTC, tests of commit 35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec
+PASS cut-2
+  the target: 1410 ms machine mch_b286757da82121eeabb3 goes on
+  the machine was last seen on the target 38.1 s after the crash
+  on the target the machine went on 1.8 s after the order to crash and was ended at 38.4 s, by the times that server wrote. virtax gave it back to the first one between 0.2 and 5.6 s. So there were two for at most 36.5 s
+  the target had no network from 0.2 to 18.3 s: with it again, its machine was there for 20.1 s
+  the first server went on with a start of it from its disk
+  answers that came from the target's machine after it was given away: 0
+  the sums of 520 of the 523 lines were heard outside as well
+  of 34 lines confirmed between the order to move and the crash 3 are on the disk; which of them virtax keeps is its own rule for `--silent`
+  which lines the target's machine wrote after the crash could not be read from that server's drive
+  load of the computer: 1 before, 1 after
+
+cut-3 began at 2026-12-24 14:58:51 UTC, tests of commit 35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec
+PASS cut-3
+  the target: 1210 ms machine mch_8a8bea28e0e74f60f0e5 goes on
+  the machine was last seen on the target 38.6 s after the crash
+  on the target the machine went on 1.6 s after the order to crash and was ended at 38.6 s, by the times that server wrote. virtax gave it back to the first one between 0.2 and 5.6 s. So there were two for at most 37.0 s
+  the target had no network from 0.2 to 18.3 s: with it again, its machine was there for 20.3 s
+  the first server went on with a start of it from its disk
+  answers that came from the target's machine after it was given away: 0
+  the sums of 517 of the 522 lines were heard outside as well
+  of 34 lines confirmed between the order to move and the crash 3 are on the disk; which of them virtax keeps is its own rule for `--silent`
+  which lines the target's machine wrote after the crash could not be read from that server's drive
+  load of the computer: 1 before, 0 after
+
+straight-1 began at 2026-12-24 15:01:47 UTC, tests of commit 35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec
+INCOMPLETE straight-1: virtax did not give the machine back to the first server: {"failure":"conflict","machine":"mch_6d5862cd5014f36fda26","on":"worker-3","reason":"the worker the machine moved to runs it"}
+
+alive-1 began at 2026-12-24 15:03:24 UTC, tests of commit 35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec
+FAIL alive-1: not_from_its_disk two_run
+  two_run: 30 s after its worker had its network again the target still has the machine, seen 59 times of 59, and its processors used 0.21 s in that time
+  not_from_its_disk: stopped and started again on the first server it did not answer within 120 s, and virtax has it stopped. The last that the worker there says of its disk: [  154.454107] virtax-worker[963]: 2026-12-24T15:06:11.452539Z ERROR virtax_worker::work: the storage server refused it while waiting for its disks to be ready: disk layer lyr_e3e3f005a70b880ae22a in the pool is not readable: two segments are its Log segment 1 id=mch_2298fc467a15dfbbfaef
+  the machine was last seen on the target 78.5 s after the loss of its network
+  the target's worker leaves it running: [   47.035487] virtax-worker[967]: 2026-12-24T15:04:25.039901Z  WARN virtax_worker::work: the state places the machine on another worker, but it runs here and nothing moved it: it is kept running here id=mch_2298fc467a15dfbbfaef on=Some(NodeName("worker-2"))
+  virtax gave it to the first server between 0.0 and 5.4 s. So there were two for at least 73.1 s, until the target was looked at last
+  the first server went on with a start of it from its disk
+  answers that came from the target's machine after it was given away: 0
+  the sums of 369 of the 370 lines were heard outside as well
+  of 33 lines confirmed between the order to move and the loss of its network 2 are on the disk; which of them virtax keeps is its own rule for `--silent`
+  387 lines that the target's machine wrote after the loss of its network were found on that server's own drive, and 0 of them are on the machine's disk
+  load of the computer: 1 before, 0 after
+
+FACT {"id": "elsewhere-ours-35828c8be-alive-refused", "value": 0, "unit": "rounds", "n": 1, "worst": null, "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec", "run": "elsewhere-ours-35828c8be-alive"}
+FACT {"id": "elsewhere-ours-35828c8be-alive-passed", "value": 0, "unit": "rounds", "n": 1, "worst": null, "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec", "run": "elsewhere-ours-35828c8be-alive"}
+FACT {"id": "elsewhere-ours-35828c8be-alive-stayed", "value": 1, "unit": "rounds", "n": 1, "worst": null, "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec", "run": "elsewhere-ours-35828c8be-alive"}
+FACT {"id": "elsewhere-ours-35828c8be-alive-no-start", "value": 1, "unit": "rounds", "n": 1, "worst": null, "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec", "run": "elsewhere-ours-35828c8be-alive"}
+FACT {"id": "elsewhere-ours-35828c8be-alive-two-s", "value": 73.1, "unit": "seconds", "n": 1, "worst": 73.1, "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec", "run": "elsewhere-ours-35828c8be-alive"}
+FACT {"id": "elsewhere-ours-35828c8be-cut-refused", "value": 0, "unit": "rounds", "n": 3, "worst": null, "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec", "run": "elsewhere-ours-35828c8be-cut"}
+FACT {"id": "elsewhere-ours-35828c8be-cut-passed", "value": 3, "unit": "rounds", "n": 3, "worst": null, "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec", "run": "elsewhere-ours-35828c8be-cut"}
+FACT {"id": "elsewhere-ours-35828c8be-cut-stayed", "value": 0, "unit": "rounds", "n": 3, "worst": null, "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec", "run": "elsewhere-ours-35828c8be-cut"}
+FACT {"id": "elsewhere-ours-35828c8be-cut-no-start", "value": 0, "unit": "rounds", "n": 3, "worst": null, "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec", "run": "elsewhere-ours-35828c8be-cut"}
+FACT {"id": "elsewhere-ours-35828c8be-cut-two-s", "value": 37.0, "unit": "seconds", "n": 3, "worst": 37.0, "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec", "run": "elsewhere-ours-35828c8be-cut"}
+FACT {"id": "elsewhere-ours-35828c8be-straight-refused", "value": 1, "unit": "rounds", "n": 1, "worst": null, "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec", "run": "elsewhere-ours-35828c8be-straight"}
