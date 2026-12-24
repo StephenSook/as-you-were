@@ -13,6 +13,8 @@ LOOK = re.compile(
 FOREIGN = re.compile(r"segfault at .* error 4[46]\b|exitcode=0x0000008b")
 FAULT = re.compile(r"Oops: .*\[#\d+\]")
 STAYED = re.compile(r"look: still here after (\d+) s")
+# What look.c writes down, as far as it is handed on, and how it ended behind it.
+SAID = ("no machine goes on: web-1: its state is torn; planted: " + 4000 * "x")[:4000] + " (/next ended: exit status: 1)"
 # The list that the image and look.c go by too.
 DEVICES = sum(
     1
@@ -223,7 +225,7 @@ def judge(folder):
     told = [json.loads(line) for line in (folder / "last.json").read_text().splitlines()]
     told = [last for last in told if last["boot"] == meta["boot"]]
     unsafe = wake["processors"] is None or kind in ("stranger", "stuck", "CONTROL-cards", "CONTROL-watchdog")
-    why = "; ".join(wake["reasons"]) or "/next did not mount the server's own system on /real"
+    why = "; ".join(wake["reasons"]) or (SAID if kind == "words" else "/next did not mount the server's own system on /real")
     right_told = told == ([] if OWN in console or unsafe else [{"boot": meta["boot"], "utc": wake["utc"], "why": why}])
     seen += f", {'the reason is on' if told else 'no reason on'} its own drive" + ("" if right_told else " and should not be so")
 
@@ -280,6 +282,7 @@ def judge(folder):
         "whole": lambda: whole,
         "oops": lambda: whole,
         "program": lambda: whole,
+        "words": lambda: whole,
         "twice": lambda: whole and OWN in console,
         "again": lambda: whole,
         "less": lambda: whole and wake["processors"] == 3,
