@@ -59,7 +59,7 @@ A person who stops the machine gives up what it had in its memory. When the clus
 
 ## When there is no file
 
-A server that lost its power, that restarted through its firmware or whose second Linux gave up comes back with nothing in memory, so also without these files, unless their folder is on a drive. And a machine that ran without protection has none. The worker sees such machines by itself: `/var/lib/virtax/worker/ended.json` holds the boot id of the Linux it ran in last. When that is another one now, each machine in its record `held.json` that does not run ended with that Linux (`virtax/worker/bin/src/work/again.rs`).
+A server that lost its power, that restarted through its firmware or whose second Linux gave up comes back with none of its machines. Where the server's memory was emptied by that, the files are gone with it. On a server whose memory outlives such a restart they are still there, and count as the last row of the table above says. And a machine that ran without protection has none. The worker sees such machines by itself: `/var/lib/virtax/worker/ended.json` holds the boot id of the Linux it ran in last. When that is another one now, each machine in its record `held.json` that does not run ended with that Linux (`virtax/worker/bin/src/work/again.rs`).
 
 | the machine | what the worker does |
 |---|---|
