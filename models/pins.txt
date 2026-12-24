@@ -1,3 +1,11 @@
+doors-3loss | 3 1 {1} 1 0 strict {"l2","nb"} {} | 30749521
+doors-back | 3 1 {1} 0 0 strict {"nb"} {"old"} | 4594078
+doors-ident | 3 1 {} 0 0 strict {"l2","nb"} {} | 17001340
+doors-keep | 2 2 {} 0 0 keep {"l2","nb"} {} | 616
+doors-late | 2 0 {} 0 1 strict {"l2","nb"} {} | 50970
+doors-loss | 2 1 {1} 2 0 strict {"l2","nb"} {} | 588389
+doors-three | 3 1 {1} 0 0 strict {"l2","nb"} {} | 17133651
+doors-two | 2 2 {2} 1 0 strict {"l2","nb"} {} | 11008656
 log-turns | 3 2 0 TRUE Turns | 15012221
 log-story | 3 3 2 TRUE Story | 1327368
 log-allback | 2 2 4 TRUE AllBack | 602211

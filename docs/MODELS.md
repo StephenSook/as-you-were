@@ -25,7 +25,7 @@ A word after the name of a script runs only the searches with that word in their
 - All three refuse a TLC jar whose SHA-256 is not the pinned one (`models/lib.sh`).
 - `models/lib.sh` holds the bounds under one name each. All scripts use the same names, so a broken version always runs inside bounds that the right version passed.
 - `long.sh` runs the two searches that do not end in a quarter of an hour. The model checker saves where it is every 15 minutes, and a later run goes on from that save. For each search it writes `COMPLETE`, `ERROR`, `INCOMPLETE` (the time was up, with the number of states so far) or `GAVE UP` (the disk was full). <!-- not a result: a setting of the script -->
-- `parts.sh` holds the parts in which a build machine runs `check.sh` and `twins.sh`, and checks that every search is in exactly one part.
+- `parts.sh` holds the parts in which a build machine runs `check.sh`, `twins.sh` and `loose.sh`, and checks that every search is in exactly one part. `parts.sh page` checks that the numbers of states on this page are those of `pins.txt`.
 - The workflow `models` runs these parts on the build machines when something under `models/` changes, and by hand. It is no required check. Started by hand with `long` set, it runs one of the two long searches for up to 5 hours 15 minutes and keeps the save; a second start with `resume` set to the number of that run goes on from there. <!-- not a result: a setting of the workflow -->
 - The last results are in `models/results/`. Each line says how long its search took and with how many threads. They were made with the jar of release 1.8.0 as it was on 23 December 2026 (its hash is in their first lines). The searches with the pinned jar must find the same numbers of states, because `pins.txt` did not change: a search with another number does not pass.
 
@@ -63,7 +63,7 @@ A crash is a program that takes no more steps. A hang that ends is a program tha
 | `Once` | An answer with an identity leaves once. | the receiver keeps its record per owner number only |
 | `AtMostTwice` | An answer without identity (UDP, ping) leaves at most twice. | every new owner sends the held ones again |
 | `NoLateEffect` | No effect of an owner number below the floor. | the receiver does not compare the number |
-| `Whole` | A copy that starts has memory, processors and disk of one instant. | winning state read before the fence; crash instant read before its record is complete; no check of the number at the start; a refused owner goes on with its disk as it is; a writer that takes a state agreed before it does not go on with `PutDisk` |
+| `Whole` | A copy that starts has memory, processors and disk of one instant. | crash instant read before its record is complete; no check of the number at the start; a refused owner goes on with its disk as it is; a writer that takes a state agreed before it does not go on with `PutDisk` |
 | `Kept` | A new owner goes on from the whole agreed state. | state taken from the first memory read, not the highest; owner does not read the lanes after writing its save |
 | `PoolAgreed` | The pool holds nothing that is not agreed. | the pool is put before the vote; the head of the vote ends one batch before the state that is put |
 | `NotRefused` | No writer that won its votes meets a pool that is not the start of its state. | the pool is put before the vote; a writer takes the crash instant although a newer state was agreed |
@@ -124,14 +124,14 @@ Every line is one search that ended with an empty queue and no error. The number
 
 | Name | Bounds | States |
 |---|---|---|
-| `doors-two` | both doors race for ONE new owner number; 2 answers, the second without identity; one memory may be lost at any time | 4,535,579 |
-| `doors-three` | TWO new owner numbers, so one door after the other, and a door that was refused tries again; 1 answer, without identity; no memory lost | 9,572,952 |
-| `doors-3loss` | the same, and one memory may be lost at any time | 17,198,469 |
-| `doors-ident` | two new owner numbers; 1 answer that has an identity; no memory lost | 9,519,455 |
-| `doors-loss` | one new owner number; 1 answer; up to TWO memories may be lost | 323,944 |
-| `doors-late` | the votes alone, with one write that lands late after its writer went on over a new connection | 47,782 |
-| `doors-back` | the refused owner may come back. Only the neighbour and that owner claim, the second Linux does not; two new owner numbers; 1 answer, without identity; no memory lost | 2,831,044 |
-| `doors-keep` | a keep machine: no vote, the neighbour never takes it; 2 answers | 181 |
+| `doors-two` | both doors race for ONE new owner number; 2 answers, the second without identity; one memory may be lost at any time | 11,008,656 |
+| `doors-three` | TWO new owner numbers, so one door after the other, and a door that was refused tries again; 1 answer, without identity; no memory lost | 17,133,651 |
+| `doors-3loss` | the same, and one memory may be lost at any time | 30,749,521 |
+| `doors-ident` | two new owner numbers; 1 answer that has an identity; no memory lost | 17,001,340 |
+| `doors-loss` | one new owner number; 1 answer; up to TWO memories may be lost | 588,389 |
+| `doors-late` | the votes alone, with one write that lands late after its writer went on over a new connection | 50,970 |
+| `doors-back` | the refused owner may come back. Only the neighbour and that owner claim, the second Linux does not; two new owner numbers; 1 answer, without identity; no memory lost | 4,594,078 |
+| `doors-keep` | a keep machine: no vote, the neighbour never takes it; 2 answers | 616 |
 
 Inside these bounds the search tries every order of the steps that the model has, for every program. A step of the model is one read or one write of the real system, or a few of them that the model takes as one: the list of steps is the list of actions in `Doors.tla`.
 
