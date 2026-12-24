@@ -36,21 +36,24 @@ git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./
 ```
 
 1. `./try` names everything that this computer lacks, all at once, and asks before it repairs it.
-2. It makes a virtual server with Linux 7.0 and virtax v0.1.19, exactly as its makers publish it.
-3. It starts a machine there, and a caller outside talks to it over one connection.
-4. It makes the server's Linux panic, waits until it is up again, and shows what became of the machine.
+2. It makes a virtual server with Linux 7.0 and virtax v0.1.19, exactly as its makers publish it. It starts a machine there, and a caller outside talks to it over one connection.
+3. It makes the server's Linux panic, waits until it is up again, and shows what became of the machine.
+4. It does the same on a second server, with our build of virtax and a second Linux in reserve.
+5. It prints the table above, counted from the two rounds that have just run on your computer.
 
-It asks for 5 GB of free memory and 8 GB of disk. <!-- not a result: estimates, rounded up, see docs/LIMITS.md -->
+`./try ours` runs the half with our build alone, and `./try plain` the one without it.
+
+It asks for 9.4 GB of free memory and 11 GB of disk, and `./try plain` for 5 GB and 8 GB. <!-- not a result: estimates, rounded up, see docs/LIMITS.md -->
 On a boxd machine its steps took 393 seconds together, from nothing. <!-- fact: try-from-nothing-3 -->
 Most of that is making the server, which is done once; after that a round takes about a minute. `time.txt` in `results/try-boxd-3` says of which commit that is, `screen.txt` shows each step.
 
-`./try forget` takes the server away again. It leaves the packages that it installed, your membership in the group `kvm` and the files that it loaded: it says where those are, and which two commands take the others back. On a computer that cannot do it, `./try` prints how to rent one that can.
+`./try forget` takes the servers away again. It leaves the packages that it installed, your membership in the group `kvm` and the files that it loaded: it says where those are, and which two commands take the others back. On a computer that cannot do it, `./try` prints how to rent one that can.
 
 ### Without a computer of your own
 
 1. Fork this repository on GitHub, and allow its workflows under **Actions**.
 2. Choose **try** on the left, then **Run workflow**.
-3. The page of the run ends with one line that says what came out: "./try ended with 0, the control ran", or why there is no result.
+3. The page of the run ends with one line that says what came out: "./try ended with 0, both halves ran", or why there is no result. On a computer with a processor by Intel only the first half runs, and the page says so.
 
 Ten such jobs took between 4.2 and 13.3 minutes. <!-- fact: try-public-shortest, try-public-longest -->
 All ten ended with a round that counts: `results/ten-github-2.txt`. They ran in this repository. The workflow needs no secret and no right but to read, so it should run in a fork as well, which was not tried.

@@ -898,7 +898,7 @@ class Halves(unittest.TestCase):
         leave the step before it on the screen until the end."""
         said = {"build": ("image.sh", "image: downloading as-you-were-0-x86_64.tar.xz"), "install": ("server.sh", "server 2: installing"),
                 "start": ("server.sh", "server 2: starting"), "keep": ("server.sh", "server 2: it is up"),
-                "again": ("../../raise/install/install.sh", "Restart this server now"), "second": ("../../raise/net/image.sh", "/root/net: 1 bytes, modules"),
+                "again": ("../../raise/install/install.sh", "Restart this server now"), "second": ("../rounds/next.sh", "03:00:00 the server gets its second Linux ready by itself"),
                 "machine": ("../rounds/next.sh", "03:00:00 ready"), "talk": ("../rounds/plain.sh", "round: the caller is connected"),
                 "crash": ("../rounds/plain.sh", "round: planted crash"), "old": ("../rounds/plain.sh", "round: a new connection"),
                 "end": ("../rounds/plain.sh", "round: the old connection")}
@@ -906,7 +906,7 @@ class Halves(unittest.TestCase):
         self.assertEqual(steps.keys(), said.keys())
         for key, (file, line) in said.items():
             self.assertRegex(line, f"^(?:{steps[key]})")
-            word = re.sub(r"^(image: |server 2: |round: |03:00:00 |/root/net: 1 )", "", line)
+            word = re.sub(r"^(image: |server 2: |round: |03:00:00 )", "", line)
             text = (HERE / file).read_text(encoding="utf-8").replace("$name", "as-you-were-0-x86_64.tar.xz")
             self.assertRegex(text, rf"(?m)^[^#\n]*\b(?:say|echo) .*{re.escape(word)}", key)
 

@@ -128,8 +128,9 @@ OURS = [
     ("keep", "setting memory aside on it, for machines and for a second Linux", r"server \d+: it is up",
      ["the machines' memory gets a place that the next Linux leaves alone"]),
     ("again", "starting it again, so that this counts", r"Restart this server now", []),
-    ("second", "putting the second Linux into its place", r"\S+/net: \d+ bytes",
-     ["it lies ready in memory and does nothing until the first one crashes"]),
+    # An older build, given with --build, is helped with this, and then that is where the step begins.
+    ("second", "putting the second Linux into its place", r"\S+ the server gets its second Linux ready by itself|\S+/net: \d+ bytes",
+     ["the server does it by itself at every start. It lies ready in memory and does nothing until the first one crashes"]),
     ("machine", "starting a virtax machine on it", r"\S+ ready$", SAME["machine"][3]),
     SAME["talk"],
     ("crash", "the server's Linux has crashed, the second one takes over", r"round: planted crash",

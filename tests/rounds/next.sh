@@ -54,7 +54,7 @@ restarted() { # restarted <boot id>: wait until another Linux than this one can 
 }
 
 ready() {
-  local boot region=${REGION:-1}
+  local boot region=${REGION:-1} itself=''
   n=$1
   work=$(mktemp -d)
   # shellcheck disable=SC2064 # this very folder
@@ -73,6 +73,9 @@ ready() {
     cp "$repo/virtax/worker/storage/systemd/keep.conf" "$work/tree/virtax/worker/storage/systemd/"
     cp "$repo/raise/net/image.sh" "$repo/raise/net/raise-net.service" "$work/tree/raise/net/"
   fi
+  # A build with this script makes the second Linux ready itself, at every start. Nothing here helps it: or a round would say
+  # nothing about a server on which somebody has only called the installer.
+  [ ! -f "$2/raise/install/arm.sh" ] || itself=1
   cp "$here/next/server.sh" "$work/"
   say 'a new server'
   # Linux puts itself somewhere else at each start. The second one needs a place in one piece, so there is room for it
@@ -81,12 +84,18 @@ ready() {
   tar -C "$work" -c . | on 'mkdir -p /root/raise && tar -x --no-same-owner -C /root/raise'
   on "bash /root/raise/tree/raise/install/install.sh --region $region --keep 1 ${MACHINES:+--machines $MACHINES} \
     ${SECOND:+--second $SECOND} --programs /root/raise/programs" >&2
-  on 'bash /root/raise/server.sh settings'
+  [ -n "$itself" ] || on 'bash /root/raise/server.sh settings'
   boot=$(on cat /proc/sys/kernel/random/boot_id)
   on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
   restarted "$boot"
   server wait "$n"
-  on 'bash /root/raise/server.sh image'
+  if [ -n "$itself" ]; then
+    say 'the server gets its second Linux ready by itself'
+    # shellcheck disable=SC2016 # the server puts these in
+    on 'for _ in $(seq 180); do /usr/lib/raise/raise loaded > /dev/null && break; sleep 1; done; /usr/lib/raise/raise status' >&2
+  else
+    on 'bash /root/raise/server.sh image'
+  fi
   say 'ready'
 }
 
