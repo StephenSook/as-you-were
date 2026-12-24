@@ -18,9 +18,11 @@ Not shown yet: a machine of virtax that goes on after a crash of its server, a v
 | Seconds until it answers a new connection | 12.7 to 13.5              | not in this release yet |
 | Rounds counted                            | 3                         | not in this release yet |
 
-With virtax v0.1.18, which came before and is not counted above: connection reset, machine starts anew, value gone; seconds until it answers a new connection: 19.6 to 25.0; rounds counted: 5.
+With virtax v0.1.18, which came before and is not counted above: connection reset, silent, machine starts anew, value gone; seconds until it answers a new connection: 19.6 to 185.3; rounds counted: 15.
 
 <!-- end of what arms.py made -->
+
+Silent: after the server's new Linux had answered a new connection, the old one got neither an answer nor a reset for two minutes or longer.
 
 Every round has its raw files in `results/plain-*` and `results/try-*`, and `./try check` counts them again, also on a Mac or on Windows. The round `results/plain-0.1.19-calm`, without a crash, kept all three: so it is the crash that takes them.
 
@@ -45,4 +47,4 @@ virtax is its makers' work. New here since 23 December 2026 is everything outsid
 
 ## Limits
 
-`./try` was run on Ubuntu 24.04 with processors by AMD, not on Intel and not on another Linux. Its servers are virtual computers: `docs/LIMITS.md` says what that leaves out, and gets a line with each part that comes in.
+`./try` was run on Ubuntu 24.04 with processors by AMD and Intel, not on another Linux. Ten of its rounds ran on ten fresh public computers of GitHub: `results/ten-github.txt`. Its servers are virtual computers: `docs/LIMITS.md` says what that leaves out, and gets a line with each part that comes in.

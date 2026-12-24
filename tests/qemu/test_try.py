@@ -3,6 +3,7 @@
 
 Everything that is said to be missing really is missing in them. The whole round is not in here: that is ./try itself.
 """
+import contextlib
 import fcntl
 import importlib
 import json
@@ -211,6 +212,30 @@ class Doctor(unittest.TestCase):
         self.assertEqual((run.returncode, run.stdout), (2, ""), run.stderr)
         self.assertIn("python3 here is Python 3.9.2", run.stderr)
 
+    def test_an_error_that_nobody_expected_is_no_result(self):
+        """Two of them: a person without a home, before the first line is said, and one that is planted here."""
+        planted = "import doctor; doctor.show = lambda report: 1 / 0"
+        for name, before, environment in (("RuntimeError", "import pathlib; pathlib.Path.home = lambda: (_ for _ in ()).throw(RuntimeError('no home'))", {}),
+                                          ("ZeroDivisionError", planted, {"AYW_STATE": str(self.folder / "state"), "AYW_CACHE": str(self.folder)})):
+            run = subprocess.run(["python3", "-I", "-c", f"import runpy, sys; sys.path.insert(0, {str(HERE)!r}); sys.argv = ['try', 'doctor']; {before}; "
+                                  f"runpy.run_path({str(HERE / 'try.py')!r}, run_name='__main__')"],
+                                 env={"PATH": os.environ["PATH"], **environment}, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+            self.assertIn(name, run.stderr)
+            self.assertEqual(run.returncode, 2, run.stderr)
+            self.assertIn("that says nothing about virtax", run.stderr)
+
+    def test_the_memory_that_making_the_disk_needs(self):
+        """The virtual computer that makes the disk has its own size, whatever size the server gets."""
+        class Here:
+            def __init__(self, *there):
+                self.there = lambda: (there, "")
+
+        def needed(memory, *there):
+            report = try_py.look(memory, Here(*there))
+            return [x for x in report.fine + report.missing if "of memory are needed" in x][0].split(" of ")[0]
+        self.assertEqual((needed(2048), needed(2048, "base"), needed(8192), needed(8192, "base")), ("4.8 GB", "2.7 GB", "9.1 GB", "9.1 GB"))
+        self.assertIn(f" -m {try_py.MAKING} ", (HERE / "image.sh").read_text())
+
     def test_no_memory_is_no_size(self):
         run = subprocess.run([TRY, "--mem", "0"], env=self.path_without("jq"), stdin=subprocess.DEVNULL, capture_output=True, text=True)
         self.assertEqual((run.returncode, (self.folder / "state").exists()), (2, False), run.stdout)
@@ -333,7 +358,9 @@ class State(unittest.TestCase):
     def test_a_checkout_of_somebody_else(self):
         for path in (self.checkout, *self.checkout.rglob("*")):
             shutil.chown(path, 65534, 65534)
-        refused = subprocess.run(["git", "-C", self.checkout, "rev-parse", "HEAD"], capture_output=True, text=True, env={**os.environ, "HOME": str(self.folder)})
+        # Without the settings of this computer: those of GitHub's runners let git into every folder.
+        refused = subprocess.run(["git", "-C", self.checkout, "rev-parse", "HEAD"], capture_output=True, text=True,
+                                 env={**os.environ, "HOME": str(self.folder), "GIT_CONFIG_NOSYSTEM": "1"})
         self.assertIn("dubious ownership", refused.stderr)
         self.assertEqual((self.said(self.checkout), self.said(self.checkout, "--commit")), (self.tree, self.commit))
 
@@ -379,7 +406,7 @@ class Elsewhere(unittest.TestCase):
     def test_recorded_rounds_are_counted_again(self):
         run = self.run_there("check")
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
-        self.assertRegex(run.stdout, r"(?m)^[6-9]\d* rounds with virtax v0\.1\.18: \d+ lost everything, 0 did not")
+        self.assertRegex(run.stdout, r"(?m)^([6-9]|\d\d+) rounds with virtax v0\.1\.18: \d+ lost everything, 0 did not")
         self.assertRegex(run.stdout, r"(?m)^0 rounds show nothing: 0 incomplete, 0 invalid$")
         spoiled = self.folder / "spoiled"
         shutil.copytree(HERE.parent.parent / "results/plain-1", spoiled)
@@ -606,6 +633,59 @@ class Follow(unittest.TestCase):
                 screen.begin("a part", "0:01")
                 code, stopped = try_py.follow(command, log, screen, lambda line: None, detail)
             self.assertEqual((code, stopped, log.read_text()), (5, "Ctrl+C", "runs\ncleaned up\n"))
+
+
+class Growing(unittest.TestCase):
+    """What a step that loads or writes says while it runs. The files are real, only the times are shorter."""
+
+    def setUp(self):
+        self.folder = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+        for thing, name, value in ((try_py, "CACHE", self.folder), (try_py.Growing, "LONG", 2), (try_py.Growing, "STILL", 2)):
+            self.addCleanup(setattr, thing, name, getattr(thing, name))
+            setattr(thing, name, value)
+        self.said = []
+
+    def watch(self, step, line, path, each):
+        """For three seconds so many bytes are written every tenth of a second. Gives back what the moving line says last."""
+        growing = try_py.Growing(step, line, self)
+        file = self.folder / path
+        file.parent.mkdir(exist_ok=True)
+        with open(file, "wb", buffering=0) as out:
+            out.write(bytes(5_000_000))
+            for _ in range(30):
+                out.write(bytes(each))
+                moving = growing.said()
+                time.sleep(0.1)
+        return moving
+
+    def say(self, line):
+        self.said.append(line)
+
+    def test_a_slow_line_is_said_while_it_is_slow_and_once(self):
+        name = (HERE / "packages.txt").read_text().splitlines()[-1].split("/")[-1]
+        moving = self.watch("packages", "image: downloading 47 packages of Ubuntu, 259 MB", f"packages/{name}.part", 4096)
+        self.assertEqual(moving, "5 MB of 259 MB are here")
+        self.assertEqual(len(self.said), 1, self.said)
+        self.assertRegex(self.said[0], r"only [34]\d kB came in each second for 2 s, from all addresses together")
+        self.assertIn("the next start goes on from there", self.said[0])
+
+    def test_a_fast_one_is_not(self):
+        moving = self.watch("ubuntu", "image: downloading ubuntu-24.04-server-cloudimg-amd64.img, 608 MB", "ubuntu-24.04-0.img.part", 1_000_000)
+        self.assertEqual((moving, self.said), ("35 MB of 608 MB are here", []))
+
+    def test_a_disk_on_which_nothing_is_written(self):
+        moving = self.watch("disk", "image: making the disk", "making.x/disk.qcow2", 0)
+        self.assertEqual((moving, len(self.said)), ("0.01 GB written so far", 1), self.said)
+        self.assertRegex(self.said[0], "nothing was written to the disk for 2 s")
+
+    def test_the_lines_that_begin_a_step_are_those_of_image_sh(self):
+        text = (HERE / "image.sh").read_text(encoding="utf-8")
+        said = [f"image: {x}" for x in re.findall(r"""say ["'](.*)["']""", text)]
+        said = [x.replace('$(wc -l <<< "$list")', "47") for x in said]
+        for step in try_py.STEPS:
+            if step[2] and step[2].startswith("image: "):
+                self.assertEqual(sum(bool(re.match(step[2], x)) for x in said), 1, f"{step[0]}: {step[2]}")
 
 
 class Shown(unittest.TestCase):
@@ -926,17 +1006,41 @@ class Round(unittest.TestCase):
             subprocess.run(["ip", "link", "delete", NAME], check=True)
         self.assertEqual(run.returncode, 2, run.stdout)
         self.assertIn("belongs to somebody else", run.stdout)
+        self.assertIn("the round broke off: the server was not made, or virtax did not start on it", run.stdout)
+        self.assertNotIn("it never ran", run.stdout)
 
     def processes(self):
         run = subprocess.run(["pgrep", "-f", f"^qemu-system.* -name {NAME} "], capture_output=True, text=True)
         self.assertIn(run.returncode, (0, 1), run.stderr)
         return run.stdout.split()
 
+    def nothing_runs_on(self, run):
+        """However the test ended. All that ./try started has the folder of this test in its command line."""
+        if run.poll() is None:
+            run.send_signal(signal.SIGINT)
+            try:
+                run.wait(60)
+            except subprocess.TimeoutExpired:
+                run.kill()
+                run.wait()
+        for sign in (signal.SIGTERM, signal.SIGKILL):
+            for number in range(100):
+                left = [int(x) for x in subprocess.run(["pgrep", "-f", str(self.state)], capture_output=True, text=True).stdout.split()]
+                if not left:
+                    break
+                for pid in left if number == 0 else ():
+                    with contextlib.suppress(ProcessLookupError):
+                        os.kill(pid, sign)
+                time.sleep(0.2)
+        forget = subprocess.run([TRY, "forget"], env=self.environment, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        self.assertEqual((forget.returncode, self.processes(), os.path.exists(f"/sys/class/net/{NAME}")), (0, [], False), forget.stdout + forget.stderr)
+
     def started(self):
         """./try, at the moment when it installs virtax on its server, and that server."""
         log = self.state / "said.txt"
         with open(log, "w") as out:
             run = subprocess.Popen([TRY], env=self.environment, stdin=subprocess.DEVNULL, stdout=out, stderr=out)
+        self.addCleanup(self.nothing_runs_on, run)
         for _ in range(400):
             if re.search(r"now +installing virtax", log.read_text()):
                 break
