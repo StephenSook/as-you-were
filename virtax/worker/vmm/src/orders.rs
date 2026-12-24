@@ -121,27 +121,26 @@ impl Keeping {
         seen: Option<(SeenName, PathBuf)>,
     ) -> (Vec<kept::Asset>, Option<String>) {
         let (mut assets, mut lack) = (Vec::new(), None);
-        let mut beside =
-            |file: &mut String, name: Option<&SeenName>| match crate::keep::assets::keep(
-                keep.directory(),
-                Path::new(file),
-                name,
-            ) {
+        let mut beside = |file: &mut String, name: Option<&SeenName>, what: &str| {
+            match crate::keep::assets::keep(keep.directory(), Path::new(file), name, what) {
                 Ok(asset) => {
                     file.clone_from(&asset.file);
                     assets.push(asset);
                 }
-                Err(error) => lack = Some(format!("{error:#}")),
-            };
+                Err(error) => {
+                    lack.get_or_insert_with(|| format!("{error:#}"));
+                }
+            }
+        };
         if let Some(proto::fittings::Boot::Kernel(boot)) = &mut self.boot {
-            beside(&mut boot.kernel, None);
+            beside(&mut boot.kernel, None, "its kernel");
             if let Some(initramfs) = &mut boot.initramfs {
-                beside(initramfs, None);
+                beside(initramfs, None, "its initramfs");
             }
         }
         self.seen = seen.map(|(name, file)| {
             let mut file = file.display().to_string();
-            beside(&mut file, Some(&name));
+            beside(&mut file, Some(&name), "the files it is shown");
             proto::Seen {
                 assets: name.to_string(),
                 file,
@@ -204,6 +203,8 @@ impl Held {
             None => None,
         };
         kept.remember(&self.machine.blocks);
+        // What was kept of the run before gives its room back first.
+        kept.keep = None;
         kept.handed_out = false;
         // The files beside what was kept of the run before went with it.
         kept.boot.clone_from(&kept.fittings.boot);
