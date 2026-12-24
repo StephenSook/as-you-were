@@ -19,7 +19,7 @@ Not shown yet: a machine of virtax that goes on after a crash of its server, a v
 | Seconds until it answers a new connection          | 12.7 to 13.5              | not in this release yet |
 | Rounds counted                                     | 3                         | not in this release yet |
 
-With virtax v0.1.18, which came before and is not counted above: connection reset, silent, machine starts anew, value gone; seconds until it answers a new connection: 19.6 to 185.3; rounds counted: 16.
+With virtax v0.1.18, which came before and is not counted above: connection reset, silent, machine starts anew, value gone; seconds until it answers a new connection: 19.6 to 269.4; rounds counted: 17.
 
 <!-- end of what arms.py made -->
 
