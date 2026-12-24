@@ -1,0 +1,23 @@
+A write is confirmed when the drive has it, and the drive is never told to keep it.
+--- a/virtax/worker/storage/src/engine/store.rs
++++ b/virtax/worker/storage/src/engine/store.rs
+@@ -538,7 +538,7 @@
+                 &raw const part,
+                 1,
+                 at as libc::off_t,
+-                libc::RWF_DSYNC,
++                0,
+             )
+         };
+         if n < 0 {
+@@ -550,6 +550,10 @@
+         }
+         if n == 0 {
+             return Err(io::ErrorKind::WriteZero.into());
++        }
++        // SAFETY: it takes no pointer.
++        if unsafe { libc::sync_file_range(file.as_raw_fd(), at as i64, n as i64, 7) } != 0 {
++            return Err(io::Error::last_os_error());
+         }
+         at += n as u64;
+         data = &data[n as usize..];

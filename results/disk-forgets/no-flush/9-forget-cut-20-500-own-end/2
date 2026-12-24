@@ -1,0 +1,15 @@
+
+running 1 test
+DID power
+DID server
+DID worker
+WARNED message=the drive's end is taken, as that file says why=the log of its layer round-live ends after 14928 batches on this server's drive and after 17114 in the pool, and nothing tells which end is the true one. To open it with what the drive has, as plain virtax does: touch '/data/local/layers/round-live/own-end'
+DID attach
+CHECK blocks=13937 lost=2283
+DID check:0:13937:1
+LIFE ended
+test durability::disk_round ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 62 filtered out; finished in 1.41s
+
+[    2.414850] reboot: Power down
