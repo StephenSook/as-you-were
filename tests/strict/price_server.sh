@@ -111,17 +111,21 @@ case $1 in
     broken=$(grep -c '"broken":"' "$file" || true) # ignored: grep ends with 1 when it counts 0
     # The stand-in that opens the gate writes one line for each opening: microseconds, frames, pages.
     frames=$(awk 'NF == 3 && $2 ~ /^[0-9]+$/ { sum += $2 } END { print sum + 0 }' "$file")
-    printf '{"lines": %s, "frames": %s, "lines_with_broken": %s, "last": %s}\n' "$(wc -l < "$file")" "$frames" "$broken" "${last:-null}" ;;
+    pages=$(awk 'NF == 3 && $3 ~ /^[0-9]+$/ { sum += $3 } END { print sum + 0 }' "$file")
+    printf '{"lines": %s, "frames": %s, "pages": %s, "lines_with_broken": %s, "last": %s}\n' "$(wc -l < "$file")" "$frames" "$pages" "$broken" "${last:-null}" ;;
   counted)
     trace=/sys/kernel/tracing
-    faults() { cat /sys/kernel/debug/kvm/*/pf_fixed 2> /dev/null | awk '{ sum += $1 } END { print sum + 0 }'; }
+    # Both of KVM's counters, for all machines of the server together: faults taken, and faults it fixed.
+    faults() { cat /sys/kernel/debug/kvm/*/"$1" 2> /dev/null | awk '{ sum += $1 } END { print sum + 0 }'; }
     if [ "$2" = begin ]; then
       echo 65536 > "$trace/buffer_size_kb" || true # ignored: without the trace the counters still say
       echo 1 > "$trace/events/kvm/kvm_unmap_hva_range/enable" || true # ignored: as the line before
       : > "$trace/trace" || true # ignored: as above
-      faults > price.faults-before
+      echo "$(faults pf_fixed) $(faults pf_taken)" > price.faults-before
     else
-      after=$(faults)
+      after=$(faults pf_fixed)
+      taken=$(faults pf_taken)
+      read -r fixed_before taken_before < price.faults-before
       echo 0 > "$trace/events/kvm/kvm_unmap_hva_range/enable" || true # ignored: as above
       ranges=0 pages=0
       while read -r from to; do
@@ -129,7 +133,7 @@ case $1 in
         pages=$((pages + (to - from) / 4096))
       done < <(sed -n 's/.*unmap range: \(0x[0-9a-f]*\) -- \(0x[0-9a-f]*\).*/\1 \2/p' "$trace/trace")
       : > "$trace/trace" || true # ignored: as above
-      printf '{"ranges_dropped": %d, "pages_in_them": %d, "faults_fixed": %d}\n' "$ranges" "$pages" "$((after - $(cat price.faults-before)))"
+      printf '{"ranges_dropped": %d, "pages_in_them": %d, "faults_fixed": %d, "faults_taken": %d}\n' "$ranges" "$pages" "$((after - fixed_before))" "$((taken - taken_before))"
     fi ;;
   stand)
     strict

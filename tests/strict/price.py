@@ -260,6 +260,8 @@ def main(out, remote):
         row.update({"machine": target, "mode": mode, "what": what})
         if target == "strict":
             row["stopping_and_starting"] = told("/root/price.sh went " + mode)
+            # Pages that the list told, in all, for the modes that ask it: the stand-in writes them down.
+            row["pages_told"] = row["stopping_and_starting"].get("pages")
         keep("ways.jsonl", [row])
         print(f"     {what}:\n       {row.get('back')} of {row.get('sent')} echoes back in {row.get('took_s')} s; into the machine {row.get('into_ms_middle')} ms (worst 1 in 100: {row.get('into_ms_worst_1_in_100')}), out of it {row.get('out_ms_middle')} ms ({row.get('out_ms_worst_1_in_100')}); a line and its answer {row.get('line_ms_middle')} ms ({row.get('line_ms_worst_1_in_100')}); {row['answers'].get('answers_a_second')} answers a second with 16 questions on the way; {row['bulk'].get('MiB_a_second')} MiB a second out of it on one connection ({row['bulk'].get('got_MiB')} MiB in {row['bulk'].get('seconds')} s{', ' + str(row['bulk'].get('KiB_an_instant')) + ' KiB an instant over ' + str(row['bulk'].get('instants')) + ' instants' if 'instants' in row['bulk'] else ''}); KVM fixed {row['kvm'].get('faults_fixed')} faults", flush=True)
         return row
@@ -347,6 +349,8 @@ def facts(folder, commit, run):
                 fact(f"{key}-bulk-instant", row["bulk"]["KiB_an_instant"], f"KiB that left with one instant of that transfer, in the mean; {what}", row["bulk"]["instants"], row["bulk"]["frames_opened"])
             if "faults_fixed" in row.get("kvm", {}):
                 fact(f"{key}-faults", row["kvm"]["faults_fixed"], f"faults that KVM fixed while 3,000 echoes and 200 lines ran; {what}", row["sent"], row["kvm"]["pages_in_them"])
+            if "faults_taken" in row.get("kvm", {}):
+                fact(f"{key}-faults-taken", row["kvm"]["faults_taken"], f"faults that KVM took while 3,000 echoes and 200 lines ran; {what}", row["sent"], row["kvm"]["faults_taken"])
     try:
         with open(f"{folder}/one-packet.jsonl", encoding="utf-8") as f:
             ones = [json.loads(line) for line in f if line.strip()]
