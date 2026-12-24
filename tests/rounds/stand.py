@@ -129,7 +129,7 @@ class Stand(Rig):
         if action == "show" and self.kind == "metal":
             return "\n".join(self.shown) + "\n"
         if action == "ssh":
-            up = f"{(clock() - self.began) / 10**9:.2f} 0.00"
+            up = f"{(clock() - self.began) // 10**7 / 100:.2f} 0.00"  # Linux leaves out what is less than a hundredth.
             if "/dev/kmsg" in args[0]:
                 if not self.deaf:
                     self.text += "[   11.000000] " + args[0].split("<1>")[1].split("'")[0] + "\n"

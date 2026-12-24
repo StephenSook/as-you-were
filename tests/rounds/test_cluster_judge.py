@@ -19,6 +19,7 @@ from faults import new_seeds
 from judge import report
 import run
 from stand import Stand
+from virtax import Rig
 from witness import clock, save
 
 SEC = 10**9
@@ -68,6 +69,10 @@ class Member(Stand):
         self.run_on(.3)
         self.crash.ready.wait(timeout=60)
         return self.crash.asked
+
+    def inspection(self, timeout=15):
+        """Eight guests answer at once here, and each of them is there. So they get the time of a real one."""
+        return Rig.inspection(self, timeout)
 
     def witness(self, out, first):
         w = super().witness(out, first)
