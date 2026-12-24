@@ -11,10 +11,11 @@
 #                                       with --broken NAME before it, how long it is then
 #
 # With forget- before its name a scenario runs on two drives of drive.py, one for the server's own files
-# and one for the pool, whose flush takes POOL_FLUSH seconds, as with a pool that is far away. At a power
-# cut they lose all that was not flushed. With some-SEED- they keep a part of that, in any order, by the
-# chance of SEED, and with keep- all of it. Without these, one drive has both, it is a file, and it keeps
-# all that the server gave it. probe asks from in the server what a drive keeps.
+# and one for the pool. A flush takes DATA_FLUSH seconds on the first, and POOL_FLUSH on the second, as with
+# a pool that is far away: so a cut finds writes that are not flushed yet. At a power cut the drives lose
+# all that was not flushed. With some-SEED- they keep a part of that, in any order, by the chance of SEED,
+# and with keep- all of it. Without these, one drive has both, it is a file, and it keeps all that the
+# server gave it. probe asks from in the server what a drive keeps.
 #
 # With --broken the code is built with disk-broken/NAME.patch, and the run passes only if something
 # goes wrong: a scenario that finds nothing there finds nothing at all. storm-used-index is a
@@ -320,7 +321,8 @@ drive() {
     fi
     socket=$(mktemp -u "$2/$which.XXXXXXXX")
     python3 -I "$here/drive.py" "$2/$which.raw" "$socket" "$2/$which.unflushed" "$keeps" \
-      "$(if [[ $which == pool ]]; then echo "${POOL_FLUSH:-0.05}"; else echo 0; fi)" > "$2/$which.drive" 2>&1 &
+      "$(if [[ $which == pool ]]; then echo "${POOL_FLUSH:-0.05}"; else echo "${DATA_FLUSH:-0.002}"; fi)" \
+      > "$2/$which.drive" 2>&1 &
     drive_pids+=($!)
     for _ in {1..100}; do
       if [[ -S $socket ]]; then break; fi
