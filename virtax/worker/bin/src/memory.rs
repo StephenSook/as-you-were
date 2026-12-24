@@ -75,8 +75,9 @@ pub trait Memory: Send + Sync + 'static {
     }
 
     /// The regions the host module had before this host's Linux ended and
-    /// could not bring back whole, each with the reason.
-    fn refused(&self) -> anyhow::Result<Vec<(RegionName, String)>> {
+    /// could not bring back whole, each with the reason. One has no name when
+    /// that is damaged too.
+    fn refused(&self) -> anyhow::Result<Vec<(Option<RegionName>, String)>> {
         Ok(Vec::new())
     }
 
@@ -789,6 +790,25 @@ fn layer(name: &MemoryLayerName) -> anyhow::Result<module::MemoryLayerName> {
     Ok(module::MemoryLayerName::try_from(name.0.as_str())?)
 }
 
+/// What the host module refused, by the names this worker has, in words.
+fn not_whole(refused: Vec<module::Refused>) -> Vec<(Option<RegionName>, String)> {
+    refused
+        .into_iter()
+        .map(|region| {
+            let why = match region.why {
+                module::RefusedFor::LostPage => "a page of it is there, and which one is not known",
+                module::RefusedFor::Damaged => "what was kept of it is damaged",
+                module::RefusedFor::NoLayer => "a layer under it is not there",
+                module::RefusedFor::NoFile => {
+                    "a layer under it comes from a file, and was not all in memory"
+                }
+            };
+            let name = region.region.map(|name| RegionName::from(name.as_str()));
+            (name, why.to_owned())
+        })
+        .collect()
+}
+
 fn region_name(name: &RegionName) -> anyhow::Result<module::RegionName> {
     Ok(module::RegionName::try_from(name.0.as_str())?)
 }
@@ -990,6 +1010,10 @@ impl Memory for Module {
         }))
     }
 
+    fn refused(&self) -> anyhow::Result<Vec<(Option<RegionName>, String)>> {
+        Ok(not_whole(control()?.refused()?))
+    }
+
     fn holds(&self, name: &MemoryLayerName) -> anyhow::Result<Vec<(u64, u64)>> {
         let runs = control()?
             .holds(&layer(name)?)?
@@ -1088,6 +1112,39 @@ mod tests {
     use std::sync::Mutex;
 
     use super::*;
+
+    #[test]
+    fn a_region_the_module_refused_keeps_its_name_and_says_why() {
+        use module::RefusedFor::{Damaged, LostPage, NoFile, NoLayer};
+        let refused = |name: Option<&str>, why| module::Refused {
+            region: name.map(|name| module::RegionName::try_from(name).unwrap()),
+            own: None,
+            memory: None,
+            size: Bytes(4096),
+            why,
+        };
+        let told = not_whole(vec![
+            refused(Some("rgn_a"), LostPage),
+            refused(None, Damaged),
+            refused(Some("rgn_b"), NoLayer),
+            refused(Some("rgn_c"), NoFile),
+        ]);
+        let names: Vec<_> = told
+            .iter()
+            .map(|(name, _)| name.as_ref().map(ToString::to_string))
+            .collect();
+        let named = |name: &str| Some(name.to_owned());
+        assert_eq!(
+            names,
+            [named("rgn_a"), None, named("rgn_b"), named("rgn_c")]
+        );
+        for ((_, why), word) in told
+            .iter()
+            .zip(["a page", "damaged", "not there", "a file"])
+        {
+            assert!(why.contains(word), "{why}");
+        }
+    }
 
     /// A stand-in for the host module: regions of bytes, where the pages of
     /// zeros are named and left as they were in what is read into.
