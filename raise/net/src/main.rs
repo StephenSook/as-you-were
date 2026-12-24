@@ -93,12 +93,14 @@ fn main() -> ExitCode {
         ["put", file, ref back @ ..] => Known::read(Path::new(file)).and_then(|known| {
             let done = taps::put(&known, back)?;
             say(&done.left_out);
+            eprintln!("raise-net: {}", done.keys);
             let or_lost =
                 |done: Result<serde_json::Value, String>| done.unwrap_or_else(|why| serde_json::json!({ "lost": why }));
             Ok(serde_json::json!({
                 "put": file,
                 "number": known.number,
-                "taps": known.taps.len(),
+                "taps": done.taps,
+                "keys": done.keys,
                 "settings_refused": done.refused,
                 "opened": or_lost(done.opened.map(|counted| serde_json::json!(counted))),
                 "led": or_lost(done.led.map(|counted| serde_json::json!(counted))),

@@ -382,7 +382,7 @@ pub fn carry(
     let found = find(dead, &known.kernel, most)?;
     dead.is_untouched()?;
     let (mut counted, wanted) = sort(&found.connections, machines, left_out);
-    (counted.broken, counted.why) = (found.broken.rows, found.broken.why);
+    (counted.broken, counted.why) = (found.broken.rows.len(), found.broken.why);
     ask(&wanted, Connection::message, |one, error| {
         let Some(error) = error else { return counted.put += 1 };
         counted.refused += 1;
@@ -626,7 +626,7 @@ mod tests {
         ] {
             let (pages, shape) = table(rows, &entries);
             let all = found(&pages, &shape);
-            assert_eq!((all.connections.len(), all.broken.rows), (1, 1), "{what}: {all:?}");
+            assert_eq!((all.connections.len(), all.broken.rows.len()), (1, 1), "{what}: {all:?}");
             assert!(all.broken.why.as_deref().is_some_and(|why| why.starts_with("row 1: ")), "{what}: {all:?}");
         }
     }
@@ -636,7 +636,7 @@ mod tests {
         let rows = [entry(0) + THERE, end(1), end(2), end(3)];
         let (pages, shape) = table(rows, &[[entry(0) + THERE, end(2)]]);
         let all = found(&pages, &shape);
-        assert_eq!((all.connections.len(), all.broken.rows), (1, 1), "{all:?}");
+        assert_eq!((all.connections.len(), all.broken.rows.len()), (1, 1), "{all:?}");
     }
 
     #[test]

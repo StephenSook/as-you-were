@@ -16,6 +16,10 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
   are not what they were (looked at every 200 ms), and when a setting has changed (every 5 s). <!-- not a result: settings -->
 - The list is exchanged whole, so a crash finds the old one or the new one. In it are the boot id of its start and its
   number in that start. `put` refuses the list of another start than the one that crashed.
+- What changed between the last list and the crash is not lost. `put` reads virtax' tables of nets, taps, public ports,
+  nodes and services out of the dead Linux' memory, as they were at its end, and they count, key by key. A key of the list
+  counts only where that table, or the row of it to which the key belongs, cannot be read. A machine that had no tap any
+  more gets none. One line says how many keys came from which side (`keys` in the answer), and how many were newer.
 - `raise-net status <file>` prints one line `NOT PROTECTED: <reason>` for each machine and public port that is not in the
   list, for any other change that is missing, and when no program follows. It ends with 1 then, and with 0 without a line
   when everything is in the list. Only root can read the list and the file beside it, because it says where things lie in
