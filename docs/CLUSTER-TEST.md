@@ -27,7 +27,7 @@ Two programs in two languages judge each round from its files alone (`judge.py` 
 
 ## With our build: what the crash does
 
-On each of the three servers our release is installed, and a second Linux waits there. The machines, the crash, the callers and the judges are the ones described above. Three runs were ordered before any of them began, and all three are here. In each run one machine had been moved from the other worker before the crash, and one had been made from a point of another machine. <!-- not a result: how the runs were made -->
+On each of the three servers our release is installed, and a second Linux waits there. The machines, the crash, the callers and the judges are the ones described above. Three runs were ordered before any of them began, and all three are here ([the order and its times](../results/cluster-ours/orders.txt)). In each run one machine had been moved from the other worker before the crash, and one had been made from a point of another machine. <!-- not a result: how the runs were made -->
 
 The control in the last column is the kind "Old" of the next section. It is the one in which plain virtax keeps most.
 
@@ -95,7 +95,7 @@ Nothing that a machine confirmed in that time was on its disk afterwards, in all
 
 - The servers are virtual, on one computer. They have one kind of processor and one clock, and their network is inside that computer. No real server is in these runs.
 - The crash is a panic planted by `sysrq`. It is not a loss of power: after that nothing is left in memory, and a machine starts from its disk with our build too ([LIMITS.md](LIMITS.md)).
-- The second Linux was loaded on all three servers before the crash. On a server where it is not, the machines are lost as with virtax alone. <!-- not a result: a condition of the runs -->
+- The second Linux was loaded on all three servers before the crash. On a server without it, the machines have nothing that they could go on from. That follows from how it is made, and no run here tried it. <!-- not a result: a condition of the runs -->
 - Each server crashed once since its last start. One on which machines came back has to be restarted in the usual way before it is ready for another crash. <!-- not a result: a limit of the test -->
 - The fourth server, with the pool, stays up. What happens when it crashes too was not tried.
 - How the times grow with more machines or more servers was not measured.
