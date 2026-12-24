@@ -1042,6 +1042,46 @@ async fn a_stop_that_a_worker_saw_counts_for_the_next_one() {
     }
 }
 
+/// The same with a stop that the first worker writes down itself. It ends
+/// before the cluster has the machine stopped: after that the machine would be
+/// given up, and nothing kept of it.
+#[tokio::test]
+async fn a_stop_that_a_worker_saw_is_written_down_for_the_next_one() {
+    let host = Host::new("stopped-and-written").await;
+    host.local.label_strict(&host.machine, true);
+    host.lose_the_vmms();
+    let file = host.directory.path().join("ended.json");
+    let past = serde_json::json!({"boot": BEFORE, "ended": {&host.machine.0: {
+        "why": "its Linux ended", "strict": true, "stopped": false, "for_good": false, "came": false
+    }}});
+    std::fs::write(&file, past.to_string()).unwrap();
+    let says_stopped = || {
+        let kept = std::fs::read(&file).unwrap();
+        let kept: serde_json::Value = serde_json::from_slice(&kept).unwrap();
+        kept["ended"][&host.machine.0]["stopped"].as_bool()
+    };
+    host.local.drop_transitions(true);
+    let working = host.work(BEFORE);
+    host.is_told(&["recovery=strict", "stop it"]).await;
+    assert_eq!(says_stopped(), Some(false));
+    host.wants(Phase::Stopped).await;
+    soon("the stop is written down", || says_stopped() == Some(true)).await;
+    working.end().await;
+
+    host.local.drop_transitions(false);
+    host.local
+        .change(|state| {
+            let machine = state.machines.get_mut(&host.machine).unwrap();
+            (machine.phase, machine.wanted) = (Phase::Stopped, Phase::Running);
+        })
+        .unwrap();
+    let working = host.work(BEFORE);
+    soon("it is started", || host.starts() == 2).await;
+    assert_eq!(host.told(), "");
+    working.end().await;
+    host.end();
+}
+
 /// A machine that came back and that an older view has stopped says why nothing
 /// is done for it, also while the folder does not read.
 #[tokio::test]
@@ -1095,12 +1135,12 @@ async fn the_disks_of_a_machine_left_alone_stay_without_its_record() {
 
 /// A strict machine ended with the Linux before, and has come here from another
 /// server with its memory since: it does not say that it was started again from
-/// its disks.
+/// its disks. What counts is that it was strict then, not its label of today.
 #[tokio::test]
 async fn a_strict_machine_that_came_with_its_memory_was_not_started_again() {
-    for strict in [true, false] {
-        let host = Host::new(&format!("came-since-{strict}")).await;
-        host.local.label_strict(&host.machine, strict);
+    for (strict, today) in [(true, true), (false, false), (true, false)] {
+        let host = Host::new(&format!("came-since-{strict}-{today}")).await;
+        host.local.label_strict(&host.machine, today);
         let file = host.directory.path().join("ended.json");
         let past = serde_json::json!({"boot": BEFORE, "ended": {&host.machine.0: {
             "why": "its Linux ended", "strict": strict, "stopped": false, "for_good": false, "came": false
