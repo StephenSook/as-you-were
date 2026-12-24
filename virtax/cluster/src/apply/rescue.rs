@@ -588,7 +588,8 @@ fn check_holder(
 }
 
 /// While a hibernation is asked for, a hidden point becomes the state that the
-/// machine starts from (`Taken` in `super::reported`). So only the owner says it.
+/// machine starts from (`Taken` in `super::reported`), and what is said again of
+/// that point replaces it. So only the owner says it.
 fn check_point(
     state: &State,
     v: &proto::TakenHere,
@@ -598,7 +599,9 @@ fn check_point(
         Some((machine, _)) if v.machine.is_empty() => machine,
         _ => &v.machine,
     };
-    let starts = |m: &&proto::Placed| m.wanted() == Phase::Hibernated && m.from.is_none();
+    let starts = |m: &&proto::Placed| {
+        m.wanted() == Phase::Hibernated && m.from.as_ref().is_none_or(|from| *from == v.point)
+    };
     match machine_of(state, of).filter(starts) {
         Some(m) if state.table::<Points>().get(&v.point).is_none() => {
             check_owner(state, m, Some(report))

@@ -1969,6 +1969,7 @@ fn a_hibernation_point_is_that_of_the_owner_and_of_no_other() {
             done(&mut s, point("peer", 22, 2, "vm.own"));
             done(&mut s, point("home", 11, 10, "vm.later"));
             assert_eq!(placed(&s).from.as_deref(), Some("vm.own"));
+            refused_for(&mut s, point("home", 11, 11, "vm.own"), NOT_THE_OWNER);
         }
     }
     // Without the wish a point is nothing that the machine starts from.
