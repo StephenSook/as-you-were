@@ -474,7 +474,7 @@ check 'and the one in the second Linux' '0 1 yes' "$(armed) $([ "$(image)" != "$
 echo '== a second Linux that no longer fits'
 watched() { # watched <what>: how the service of the timer ends then, and what it says
   # shellcheck disable=SC2016 # it runs over there
-  on 'from=$(date +%s); systemctl start raise-watch.service > /dev/null 2>&1; echo "$? $(raise loaded > /dev/null; echo $?)" \
+  on 'from=$(date +%s.%6N); systemctl start raise-watch.service > /dev/null 2>&1; echo "$? $(raise loaded > /dev/null; echo $?)" \
     "$(journalctl -b -o cat -u raise-watch.service --since "@$from" | grep -c "^NOT PROTECTED")"'
 }
 check 'the service of the timer ends well, and says nothing' '0 0 0' "$(watched)"
@@ -865,7 +865,7 @@ check 'virtax runs all the same, with ordinary memory in the place of the kept d
   "$(alive) $(ordinary)"
 check 'and the disk is still untouched' "$bad" "$(sums)"
 check 'raise status says why, and the way out' '1 1' \
-  "$(on 'raise status > said; echo $?; grep -c "^NOT PROTECTED: the kept disk /dev/pmem0 was refused because it is damaged: its start is gone.* keep.sh new" said' | xargs)"
+  "$(on 'raise status > said; echo $?; grep -c "^NOT PROTECTED: the kept disk /dev/pmem0 was refused because it is damaged: its start is gone.*/keep.sh new" said' | xargs)"
 wake=$(on 'bash /usr/lib/raise/arm.sh now > /dev/null; echo $?; cat /sys/kernel/kexec_crash_loaded /proc/sys/kernel/random/boot_id' | xargs)
 check 'no second Linux can be loaded, so none finds what lies on that disk from before' '1 0' "${wake% *}"
 on '(sleep 1; echo c > /proc/sysrq-trigger) > /dev/null 2>&1 &'
