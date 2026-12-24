@@ -165,6 +165,7 @@ def grown_wrong(text, first):
     end = re.search(r"^processors (\d+), the next place:.* : Crash kernel$", text, re.M)
     had = re.search(r"^memory: (\d+) kB, processors (\d+)$", first, re.M)
     then, now = LISTS.search(first), LISTS.search(text)
+    moved = re.search(r"^nodes: \d+, blocks of another node than before (\d+)$", text, re.M)
     if not (came and memory and end and had and then and now and "kept region" in held):
         return ["it did not get to its end"], ""
     blocks, got, written = map(int, came.groups())
@@ -173,6 +174,8 @@ def grown_wrong(text, first):
     wrong = [f"{what}: {numbers[3]} pages given out" for what, numbers in held.items() if numbers[3]]
     if "\ndoor: 0 wrong\n" not in text or "door: module loaded True, device not there\n" not in first:
         wrong.append("the module's door is not as closed as it has to be")
+    if moved is None or moved[1] != "0":
+        wrong.append(f"{moved[1] if moved else 'nobody knows how many'} blocks of memory went to another node of the server")
     wrong += [f"{what}: {numbers[2]} pages written over" for what, numbers in held.items() if numbers[2]]
     wrong += [f"{what}: {numbers[1]} pages changed" for what, numbers in held.items() if numbers[1] and what not in IN_USE]
     if "\nonce more: it was done already since this Linux started:\n" not in text:

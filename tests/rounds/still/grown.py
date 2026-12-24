@@ -2,7 +2,8 @@
 """Looks from outside at what `raise grow` did with the dead Linux' memory. It knows only the kernel's own lists and what
 `raise old` said before. Runs in the test server; memory.ko has to be there.
 
-  grown.py ram <file>      in the server's first Linux: what is memory there. No later one gets anything else
+  grown.py ram <file>      in the server's first Linux: what is memory there, and of which node. No later one gets
+                           anything else, or for another node
   grown.py before <file>   what nobody may get, with a hash of each page; standard input is what `raise old` says
   grown.py after <file> <file of ram>   the same pages again, once all free memory was written over
   grown.py lists           how much memory the server has, and how much of it the next second Linux
@@ -20,6 +21,7 @@ from pathlib import Path
 PAGE = 4096
 STEP = 1 << 20
 BLOCKS = Path("/sys/devices/system/memory")
+NODES = Path("/sys/devices/system/node")
 OFFLINE, RESERVED = 23, 32
 FILLED = b"\xcc" * PAGE
 
@@ -53,9 +55,16 @@ def blocks():
     return size, {int(path.name[6:]) for path in BLOCKS.glob("memory[0-9]*")}
 
 
+def nodes():
+    """The node of each block of memory."""
+    size, _ = blocks()
+    return [(int(path.name[6:]) * size, size, int(path.parent.name[4:])) for path in NODES.glob("node[0-9]*/memory[0-9]*")]
+
+
 def ram(file):
     """The list from which `raise grow` chooses is made anew by each Linux, so what it gives away is held against this one."""
-    Path(file).write_text(json.dumps([(first, last + 1 - first) for first, last in named("System RAM")]))
+    memory = [(first, last + 1 - first) for first, last in named("System RAM")]
+    Path(file).write_text(json.dumps({"memory": memory, "nodes": nodes()}))
 
 
 def before(file):
@@ -124,7 +133,7 @@ def after(file, ram):
     came = Counter()
     for at in (number * size for number in new):
         was = bytearray(size // PAGE)
-        for start, length in server:
+        for start, length in server["memory"]:
             first, last = max(start + PAGE - 1, at) // PAGE, min(start + length, at + size) // PAGE
             if last > first:
                 was[first - at // PAGE : last - at // PAGE] = b"\1" * (last - first)
@@ -140,6 +149,10 @@ def after(file, ram):
         print(f"held: {what}: {numbers}")
     print(f"came: {len(new)} blocks of {size >> 20} MiB, pages {came['pages']}, written over {came['written over']}")
     print(f"memory: before {known['memory']} kB, after {memory()} kB")
+    # The size of a block is not the same in each Linux of a large server.
+    owners = [(node, {was for start, length, was in server["nodes"] if start < at + size and at < start + length}) for at, size, node in nodes()]
+    moved = sum(bool(before) and node not in before for node, before in owners)
+    print(f"nodes: {len({was for *_, was in server['nodes']})}, blocks of another node than before {moved}")
     lists()
 
 

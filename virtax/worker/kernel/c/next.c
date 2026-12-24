@@ -15,6 +15,7 @@
 #include <linux/miscdevice.h>
 #include <linux/mm.h>
 #include <linux/module.h>
+#include <linux/numa.h>
 #include <linux/page-flags.h>
 #include <linux/slab.h>
 #include <linux/uaccess.h>
@@ -145,6 +146,18 @@ static const char *virtax_next_wrong(const struct virtax_next_give *give, const 
 	return virtax_next_holes_wrong(give, holes);
 }
 
+/*
+ * The node of the server that this memory belongs to. The usual question
+ * (memory_add_physaddr_to_nid) knows only the memory that this Linux woke with,
+ * and names the first node for all other.
+ */
+static int virtax_next_node(u64 address)
+{
+	int node = phys_to_target_node(address);
+
+	return node == NUMA_NO_NODE ? memory_add_physaddr_to_nid(address) : node;
+}
+
 static const char *virtax_next_take(struct virtax_next_give *give, const struct virtax_next_hole *holes, int *error)
 {
 	struct resource *place = (struct resource *)give->resource;
@@ -168,7 +181,7 @@ static const char *virtax_next_take(struct virtax_next_give *give, const struct 
 	if (*error)
 		return "somebody else decides here what becomes of new memory";
 	/* Pieces beside each other become one entry: the list for the next second Linux has room for so many only. */
-	*error = add_memory(memory_add_physaddr_to_nid(give->at), give->at, give->size,
+	*error = add_memory(virtax_next_node(give->at), give->at, give->size,
 			    virtax_next.place ? MHP_NONE : MHP_MERGE_RESOURCE);
 	/* It fails only where the callback is not ours, and that was looked at above. */
 	WARN_ON(restore_online_page_callback(&virtax_next_page));

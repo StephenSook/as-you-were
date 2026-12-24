@@ -126,6 +126,7 @@ held: kept keep: pages 262144, changed 40, written over 0, given 0
 held: no memory of this server: pages 1, changed 0, written over 0, given 0
 came: 30 blocks of 128 MiB, pages 1250000, written over 1200000
 memory: before 900000 kB, after 5900000 kB
+nodes: 2, blocks of another node than before 0
 lists: memory 7070000 kB, place 1048576 kB
 processors 3, the next place: 40000000-7fffffff : Crash kernel
 """
@@ -446,6 +447,8 @@ CASES += [("two monitors", "as it has to be", beside())] + [
     ("a server that got nothing", "WRONG", grown(NOTHING, first=FIRST.replace("6000000", "900000"))),
     ("new pages, and no new memory", "WRONG", grown(FURTHER.replace("before 900000", "before 5900000"))),
     ("two processors less", "WRONG", grown(FURTHER.replace("processors 3", "processors 2"))),
+    ("memory of the second node that went to the first", "WRONG", grown(FURTHER.replace("than before 0", "than before 9"))),
+    ("nobody looked at the nodes", "WRONG", grown(FURTHER.replace("nodes: 2,", "node: 2,"))),
     ("it broke off", "WRONG", grown(FURTHER.partition("came:")[0])),
     ("a door that lets somebody in", "WRONG", grown(FURTHER.replace("door: 0 wrong", "door: 1 wrong"))),
     ("a second call that does it once more", "WRONG", grown(FURTHER.replace("once more: it was done already", "once more: this Linux has"))),

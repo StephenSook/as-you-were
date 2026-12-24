@@ -80,6 +80,7 @@
 # then stands between the memory and the second network card and the drive. SECOND is what the second Linux gets, in MiB
 # (as much as raise/install/size.sh asks for), and MEM the server's memory without the region (7168). With HOLE=1 one MiB in
 # the middle of the server's memory is broken, as the firmware says it of some, and nobody may ever get that.
+# With NODES=2 the server has two nodes, and memory has to come back to the one that it belongs to.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -164,6 +165,11 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
   more="${IOMMU:+-device $IOMMU }-netdev user,id=side,net=192.168.76.0/24,hostfwd=udp:127.0.0.1:$port-192.168.76.15:9 -device e1000e,netdev=side"
   more+=" -drive file=$work/drive.img,if=none,id=drive,format=raw -device nvme,serial=1,drive=drive -device edu"
   # Two watchdogs that really restart the server: one on a card, and the one in the chipset.
+  # A server with two nodes: half of the memory and of the processors for each.
+  [ -z "${NODES:-}" ] || for node in 0 1; do
+    more+=" -object memory-backend-ram,id=node$node,size=$(((${MEM:-7168} + region * 1024) / 2))M"
+    more+=" -numa node,nodeid=$node,cpus=$((node * cpus / 2))-$(((node + 1) * cpus / 2 - 1)),memdev=node$node"
+  done
   more+=" -device i6300esb -global ICH9-LPC.noreboot=false -action watchdog=reset"
   if [ "$keeps" = machines ]; then
     sizes+=(--region "$region")
