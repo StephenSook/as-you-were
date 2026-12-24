@@ -143,39 +143,3 @@ async fn a_worker_started_again_lets_a_machine_run_that_a_save_left() {
     working.end().await;
     host.end();
 }
-
-/// A machine whose resume was not answered may have run. That a save holds it
-/// still now does not take that back: whoever asks is not told that it did not
-/// run here.
-#[tokio::test]
-async fn a_machine_that_stands_for_a_save_is_not_said_to_have_not_run() {
-    use crate::work::runs::{self, Answer, answer};
-    let (host, working) = works("may-have-run").await;
-    let still = working.shared.standing.begin(&host.machine).unwrap();
-    host.pause().await;
-    let its = &working.shared.runs;
-    runs::gone(its, &host.machine);
-    runs::unsure(its, &host.machine);
-    working.passes(5, &host).await;
-    assert_eq!(host.is().await, PAUSED);
-    assert_eq!(answer(its, &host.machine, None, true), Answer::CannotTell);
-    assert!(working.shared.standing.over(still));
-    working.end().await;
-    host.end();
-}
-
-/// A machine that came back paused, as one that was held still for a save when
-/// the Linux ended, is let run once it is this worker's again.
-#[tokio::test]
-async fn a_machine_that_came_back_paused_is_let_run() {
-    let host = Host::new("back-paused").await;
-    host.write(&host.record());
-    host.pause().await;
-    let working = host.work(raised::NOW);
-    soon("it is this worker's again", || !host.file().exists()).await;
-    runs(&host).await;
-    working.passes(5, &host).await;
-    assert_eq!((host.phase(), host.starts()), (Phase::Running, 1));
-    working.end().await;
-    host.end();
-}

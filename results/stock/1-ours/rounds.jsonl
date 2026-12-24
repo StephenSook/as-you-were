@@ -1,2 +1,0 @@
-{"case":"panic","key_scan":"checked","reasons":["sessions_went_on"],"verdict":"PASS","waited_ms":{"curl":2981,"psql":2941,"redis-cli":2966}}
-{"case":"live","key_scan":"checked","reasons":["no_crash"],"verdict":"PASS","waited_ms":null}

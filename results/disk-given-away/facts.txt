@@ -1,5 +1,0 @@
-Counted from the RESULT and TIMES lines of now.txt and before.txt.
-FACT {"id": "disk-given-away-right", "value": 240, "unit": "plays", "n": 240, "worst": null, "commit": "830e0294cfeeb0a2249036824c61be6007691e55", "run": "cargo test --locked -p virtax-storage --test engine -- try_how_often --nocapture"}
-FACT {"id": "disk-given-away-before", "value": 40, "unit": "plays", "n": 240, "worst": null, "commit": "3b88506bc61d49b923722047f6bafe5e79210300", "run": "cargo test --locked -p virtax-storage --test engine -- try_how_often --nocapture"}
-FACT {"id": "disk-given-away-late", "value": 3, "unit": "plays", "n": 240, "worst": null, "commit": "830e0294cfeeb0a2249036824c61be6007691e55", "run": "cargo test --locked -p virtax-storage --test engine -- try_how_often --nocapture"}
-FACT {"id": "disk-given-away-late-us", "value": 121, "unit": "microseconds", "n": 3, "worst": 121, "commit": "830e0294cfeeb0a2249036824c61be6007691e55", "run": "cargo test --locked -p virtax-storage --test engine -- try_how_often --nocapture"}

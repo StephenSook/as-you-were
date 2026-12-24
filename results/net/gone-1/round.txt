@@ -1,1 +1,0 @@
-server 192.168.93.12, machines mch_ea20efe06504af4e4c66 mch_b1744fb1c7a9e5608cf9, port 30325 is in the list, and PLANTED: port 30737 is too, but its machine cannot go on, because the files that it was started from are not kept

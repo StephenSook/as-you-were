@@ -1,3 +1,0 @@
-7.0.0-56-generic
-AMD EPYC 4345P 8-Core Processor
-tree 0c54d9fc566ac6ca26e59c775e993373b62ed2a5, for machines, a kept region of 1 GiB, IOMMU: none

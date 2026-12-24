@@ -1,5 +1,0 @@
-UWAY the last order was given 0.108 ms after the last tick of the dead kernel
-UWAY OPEN when the kernel died: 2000 reads of drive 0, 2000 reads of drive 1, 10000 writes
-UWAY first look 743.067 to 744.241 ms: 29120 of 128000 pages have not landed yet; orders landed whole 3090, in part 0, not at all 910
-UWAY not landed yet by drive: 910 of drive 0, 0 of drive 1, given -445.5 to -0.5 ms after the last tick
-UWAY-END first look at 743.067 ms: 0 pages (0.0 MiB) landed AFTER it; never landed: 29120 pages of 910 orders | 5322 looks in 8.00 s

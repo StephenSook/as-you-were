@@ -1,2 +1,0 @@
-written over: 3136 MiB
-processors 3, memory 4198744 kB, the next place:08000000-67ffffff : Crash kernel

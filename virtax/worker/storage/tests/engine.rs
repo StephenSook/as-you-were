@@ -36,7 +36,6 @@ struct State {
     /// Set by a test: a segment asked for is answered only once it is let
     /// go, as a worker slow to answer would.
     grants_held: bool,
-    segment_asks: u64,
     /// Set by a test: how many loans are lent before one waits, as a worker
     /// slow to answer would leave a push to place what a copy began; none,
     /// every loan is answered at once.
@@ -106,7 +105,6 @@ impl Record {
                 agreed_at_freeze: std::collections::VecDeque::new(),
                 kept: 0,
                 grants_held: false,
-                segment_asks: 0,
                 lends_before_held: None,
             })),
         }
@@ -250,7 +248,6 @@ impl Cluster for View {
     }
 
     fn segment(&self, layer: AnyLayer) -> Result<Segment, Asking<PoolFull>> {
-        self.record.state.lock().expect("record").segment_asks += 1;
         while self.record.state.lock().expect("record").grants_held {
             thread::sleep(Duration::from_millis(2));
         }
@@ -5109,8 +5106,6 @@ mod bound;
 #[path = "engine/reused.rs"]
 mod reused;
 
-#[path = "engine/elsewhere.rs"]
-mod elsewhere;
 #[path = "engine/kept.rs"]
 mod kept;
 struct CrashingAtFrozen {

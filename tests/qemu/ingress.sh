@@ -2,7 +2,7 @@
 # A test server that is only an ingress node, made by the installer of virtax's makers. That one wants a worker too when
 # all is on one server, so the control node gets a small server of its own.
 # Usage: ingress.sh <number> <number for the control node> [<words of server.sh up for the first one>...]
-# Both are started from scratch. VIRTAX is what virtax-install puts there, as for image.sh: release, ours or a folder (release).
+# Both are started from scratch.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 server() { bash "${SERVER:-$here/server.sh}" "$@"; }
@@ -24,7 +24,7 @@ for one in "$n" "$control"; do server down "$one"; done
 server up "$n" --fresh --virtax none "$@"
 server up "$control" --fresh --virtax none --mem 2048 --cpus 2
 address() { server show "$1" | sed -n 's/^address=//p'; }
-release=$("$here/image.sh" virtax "${VIRTAX:-release}")
+release=$("$here/image.sh" virtax release)
 serve "$release" "$scratch/http.log" || die 'cannot serve the release'
 # The installer runs in the first server and logs in to both.
 server ssh "$n" 'cd /root/.ssh && ssh-keygen -q -t ed25519 -N "" -f id_ed25519 && tee -a authorized_keys < id_ed25519.pub' |

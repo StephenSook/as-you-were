@@ -35,7 +35,7 @@ found() {
 }
 quiet() { # ends the stand-in that runs, by its own number; it can have left the machine standing still
   if [ -s stand-in.pid ]; then
-    kill "$(cat stand-in.pid)" 2> /dev/null || true # ignored: the stand-in may have ended by itself
+    kill "$(cat stand-in.pid)" 2> /dev/null || true
     : > stand-in.pid
     sleep 0.2
     found
@@ -46,7 +46,7 @@ case $1 in
   pump-all) # while the machine starts, the monitor that gets it is not known yet
     for s in /run/virtax/vmm/*.sock; do nohup ./save-cost pump "$s" 1 1000 < /dev/null > /dev/null 2>&1 & echo $! >> pumps.pid; done ;;
   idle)
-    while read -r pid; do kill "$pid" 2> /dev/null || true; done < pumps.pid # ignored: a stand-in may have ended by itself
+    while read -r pid; do kill "$pid" 2> /dev/null || true; done < pumps.pid
     found
     ./save-cost still "$monitor" 1 "$region" "$size" 200 5000 > still-idle.jsonl ;;
   load)
@@ -87,10 +87,10 @@ ON
     echo "$machine $tcp $udp"' < "$here/hold_guest.py")"
   [ -n "$udp" ] || { echo 'the machine or its ports are not there' >&2; exit 2; }
   python3 -I "$here/still.py" "$address" "$tcp" "$udp" "$out" -- bash "$here/../qemu/server.sh" ssh "$n" | tee "$out/steps.txt" || code=$?
-  server ssh "$n" 'cat /root/still-load.err 2> /dev/null' > "$out/still-load.err" || true # ignored: a round without errors has no such file
-  server ssh "$n" 'cat /root/left-standing.txt 2> /dev/null' > "$out/left-standing.txt" || true # ignored: a round in which nothing was left standing has no such file
-  server ssh "$n" "vx machine get $machine --json | jq -c '{phase, cpus, memory}'" > "$out/machine-after.json" || true # ignored: a look for the record, not a step
-  server ssh "$n" 'uname -r; vx version | head -1; cut -d" " -f1-3 /proc/loadavg' > "$out/server.txt" || true # ignored: a look for the record, not a step
+  server ssh "$n" 'cat /root/still-load.err 2> /dev/null' > "$out/still-load.err" || true
+  server ssh "$n" 'cat /root/left-standing.txt 2> /dev/null' > "$out/left-standing.txt" || true
+  server ssh "$n" "vx machine get $machine --json | jq -c '{phase, cpus, memory}'" > "$out/machine-after.json" || true
+  server ssh "$n" 'uname -r; vx version | head -1; cut -d" " -f1-3 /proc/loadavg' > "$out/server.txt" || true
   { date -u +%FT%TZ; echo "load of the computer under the server: $(cut -d' ' -f1-3 /proc/loadavg)"; } >> "$out/server.txt"
   server down "$n"
   server faults "$n" > "$out/faults.txt" || [ $? = 3 ]

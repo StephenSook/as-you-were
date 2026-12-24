@@ -1,2 +1,0 @@
-server,worker,attach,write:0:4000:1,unsynced,server,worker,attach,write:4000:4020:1,panic
-server,worker,attach,check:0:4020:1

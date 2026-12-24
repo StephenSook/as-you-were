@@ -1,5 +1,0 @@
-2026-12-24T13:09:04Z crash
-2026-12-24T13:09:11Z crash: exit 0
-2026-12-24T13:19:33Z the machines are still there; the server is in its second Linux
-2026-12-24T13:22:20Z systemctl reboot
-back after 72 s

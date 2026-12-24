@@ -585,13 +585,8 @@ pub mod tests {
             count += 1;
         }
         assert!(count > 40, "only {count} names");
-        for (event, _) in TRACED {
-            assert!(source.contains(&format!("\"{event}\"")), "{event}");
-        }
-        // The module names a function together with the part of the kernel that it is in.
-        for (function, _) in HANDED {
-            let named = ["kvm", "kvm_amd"].iter().any(|part| source.contains(&format!("\"{part}:{function}\"")));
-            assert!(named, "{function}");
+        for (function, _) in TRACED.iter().chain(HANDED) {
+            assert!(source.contains(&format!("\"{function}\"")), "{function}");
         }
     }
 

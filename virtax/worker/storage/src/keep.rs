@@ -15,7 +15,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
-use nix::sys::statfs::{TMPFS_MAGIC, statfs};
 use prost::Message as _;
 use sha2::{Digest, Sha256};
 use virtax_host_module::MemoryLayerName;
@@ -41,8 +40,6 @@ const LOST: &str = "lost";
 const MAGIC: [u8; 8] = *b"ayw-ans1";
 /// The folder of the marks, by layer.
 const MARKS: &str = "marks";
-/// The end of the name of a file that is being written.
-const ASIDE: &str = "next";
 /// What the folder must have left for a disk it does not hold yet: two
 /// copies of a large disk's answer, its request table and its marks.
 pub const RESERVE: u64 = 16 << 20;
@@ -69,16 +66,10 @@ pub enum Refusal {
     Elsewhere(String),
     #[error("the cluster has it open nowhere, or no such disk")]
     Gone,
-    #[error("another server had it since it was open here, and what is here of it is old")]
-    Old,
     #[error(
         "the worker said that it is not this server's, which could not be kept with its answer"
     )]
     Lost,
-    #[error(
-        "its layer {0} was opened here before the worker said whose the disk is, and the places known of it can be another disk's by now: start the storage server again"
-    )]
-    Outdated(String),
     #[error("what was kept is of boot {kept}, and boot {crashed} crashed")]
     OtherLife { kept: String, crashed: String },
     #[error("{left} bytes are left for what a crash must not lose, and {needed} are needed")]
@@ -239,45 +230,6 @@ impl Record {
             let (pool, at) = place;
             known.then(|| format!("the cluster does not have place {pool}:{at} as one of {layer}"))
         })
-    }
-
-    /// Whether another server had this disk since this record of it, by what
-    /// the cluster `says`, which has it open here or nowhere. An error as long
-    /// as it cannot be told. Here `batches` of its live layer are written.
-    fn had_since(&self, says: &Self, batches: Option<u64>) -> Result<bool, String> {
-        let chain = &says.volume.chain;
-        let known = |layer: &&LayerName| says.has(&AnyLayer::Disk((*layer).clone()));
-        let Some(top) = self.layers().filter(known).last() else {
-            return Ok(false);
-        };
-        if chain.live.as_ref() == Some(top) {
-            // Where the last one that had it let it go: here it was written so
-            // far at least, if this server is that one or took it from there.
-            let left = says.volume.left.as_ref().filter(|left| left.layer == *top);
-            return Ok(left
-                .zip(batches)
-                .is_some_and(|(left, here)| left.sequence > here));
-        }
-        // It is frozen, by a freeze that is not carried out here yet or by the
-        // one that had it since: that one makes it whole.
-        let layer = AnyLayer::Disk(top.clone());
-        for (place, usage) in &says.places {
-            match usage {
-                Use::Sealed { layer: of } if *of == layer => return Ok(true),
-                Use::Held { by, layer: of }
-                    if *of == layer
-                        && by.as_str()
-                            != self.volume.open.as_ref().map_or("", NodeName::as_str)
-                        && !self.places.contains_key(place) =>
-                {
-                    return Err(format!(
-                        "its layer {top} is frozen, and not whole yet at server {by}"
-                    ));
-                }
-                _ => {}
-            }
-        }
-        Ok(false)
     }
 
     /// Answers whether the record is another now.
@@ -472,14 +424,6 @@ struct Held {
     lost: bool,
 }
 
-impl Held {
-    /// Whether the worker's word is one after which nothing of the disk is
-    /// left for a crash to find.
-    fn leaves_no_file(&self) -> bool {
-        matches!(self.word, Some(Refusal::Gone | Refusal::Old))
-    }
-}
-
 /// A question about a volume that the worker has not answered yet.
 struct Question {
     of: VolumeName,
@@ -501,18 +445,6 @@ struct Records {
 }
 
 impl Records {
-    fn no_disk_has(&self, layer: &LayerName) -> bool {
-        let any = AnyLayer::Disk(layer.clone());
-        let ours = |held: &Held| held.word.is_none() && held.record.has(&any);
-        !self.held.values().any(ours)
-    }
-
-    /// Whether another server had `volume` since it was open here.
-    fn is_old(&self, volume: &VolumeName) -> bool {
-        let held = self.held.get(volume);
-        held.is_some_and(|held| held.word == Some(Refusal::Old))
-    }
-
     fn still_ours(&self, volume: &VolumeName) -> Result<(), EngineError> {
         match self.held.get(volume) {
             Some(Held {
@@ -563,7 +495,7 @@ fn sync_dir(dir: &Path) -> io::Result<()> {
 }
 
 pub(crate) fn write_whole(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let aside = path.with_extension(ASIDE);
+    let aside = path.with_extension("next");
     let mut file = File::create(&aside)?;
     file.write_all(bytes)?;
     file.sync_all()?;
@@ -624,11 +556,8 @@ fn is_memory(root: &Path) -> io::Result<bool> {
     }
 }
 
-/// An error unless disks can be kept through a crash in the folder `root`, or
-/// the file `unprotected` says that this Linux has only ordinary memory there.
-/// All goes on as with one that is kept, so each write is on the drive before
-/// its answer, and the next Linux finds there what the pool has.
-pub fn fit(root: &Path, unprotected: &Path) -> io::Result<()> {
+/// An error unless disks can be kept through a crash in the folder `root`.
+pub fn fit(root: &Path) -> io::Result<()> {
     if !root.is_dir() {
         return Err(io::Error::new(
             io::ErrorKind::NotFound,
@@ -642,18 +571,13 @@ pub fn fit(root: &Path, unprotected: &Path) -> io::Result<()> {
     if std::env::var_os("VIRTAX_TEST_KEEP_ON_A_DRIVE").is_some() {
         return Ok(());
     }
-    if is_memory(root)? {
-        return Ok(());
+    match is_memory(root)? {
+        true => Ok(()),
+        false => Err(io::Error::other(format!(
+            "{} is not on memory that a crash of this server's Linux leaves as it is: it takes a file system mounted there with dax=always",
+            root.display()
+        ))),
     }
-    let tmpfs = statfs(root)?.filesystem_type() == TMPFS_MAGIC;
-    if tmpfs && boot(unprotected)? == Some(boot_id()?) {
-        tracing::error!(root = %root.display(), word = %unprotected.display(), "a crash of this server's Linux ends its machines this time: what is kept for them is in ordinary memory, as that file says");
-        return Ok(());
-    }
-    Err(io::Error::other(format!(
-        "{} is not on memory that a crash of this server's Linux leaves as it is: it takes a file system mounted there with dax=always",
-        root.display()
-    )))
 }
 
 /// A UUID as the kernel writes it.
@@ -692,51 +616,6 @@ pub fn is_of_this_build(root: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// An error if a server of `node` with the local store `store` that starts now
-/// would not serve each disk that the one before it keeps in `root`: that one
-/// still does, and stops only for one that will. `crashed` is the Linux that
-/// crashed into this one, if one did.
-pub fn serves_the_same(
-    root: &Path,
-    crashed: Option<&str>,
-    node: &str,
-    store: &str,
-) -> io::Result<()> {
-    let bad = |path: &Path, why: String| {
-        let what = format!("{}: {why}", path.display());
-        io::Error::new(io::ErrorKind::InvalidData, what)
-    };
-    let life = root.join(LIFE);
-    let of = boot(&life)?;
-    // Of the crashed one still, if the one before has only now started.
-    let ours = of.is_some() && (of.as_deref() == crashed || of == Some(boot_id()?));
-    if !ours {
-        // Put aside unread, unless this Linux serves from it.
-        return match crashed {
-            Some(_) => Err(bad(&life, "what is kept here is not of this boot".into())),
-            None => Ok(()),
-        };
-    }
-    for (path, bytes) in answers(root)? {
-        Saved::checked(&bytes)
-            .map(|saved| VolumeName::from(saved.volume))
-            .and_then(|volume| Record::decode(&bytes, &volume, node, store))
-            .map_err(|why| bad(&path, why.to_string()))?;
-    }
-    let marks = match fs::read_dir(root.join(MARKS)) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
-        marks => marks?,
-    };
-    for mark in marks {
-        let path = mark?.path();
-        // One that is being written is not in its place yet.
-        if path.extension().is_none_or(|end| end != ASIDE) {
-            Mark::read(&path).map_err(|error| bad(&path, error.to_string()))?;
-        }
-    }
-    Ok(())
-}
-
 /// What the pool volumes are opened after, in a Linux that a crash started if
 /// it is `raised`, with the local store `store`.
 pub fn after(root: &Path, raised: bool, store: &str) -> io::Result<crate::pools::After> {
@@ -764,10 +643,7 @@ fn answers(root: &Path) -> io::Result<Vec<(PathBuf, Vec<u8>)>> {
                     error.kind(),
                     io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
                 ) => {}
-            Err(error) => {
-                let what = format!("{} cannot be read: {error}", path.display());
-                return Err(io::Error::new(error.kind(), what));
-            }
+            Err(error) => return Err(error),
         }
     }
     Ok(answers)
@@ -829,17 +705,21 @@ impl Keep {
     }
 
     /// Takes the local store's id, as an answer is used with that store alone,
-    /// and reads what is kept of each disk. The store is at `local`. An error
-    /// when it cannot be read: a disk could then be served without anything
-    /// that is known of it.
-    pub fn with_store(&self, id: String, local: &Path) -> io::Result<()> {
+    /// and reads what is kept of each disk. The store is at `local`.
+    pub fn with_store(&self, id: String, local: &Path) {
         let _ = self.store.set((id, local.to_owned()));
         let mut records = self.records();
-        for volume in self.kept()? {
-            // One that cannot be used is refused when it is opened.
-            let _ = self.held(&mut records, &volume);
+        match self.kept() {
+            Ok(volumes) => {
+                for volume in volumes {
+                    // One that cannot be used is refused when it is opened.
+                    let _ = self.held(&mut records, &volume);
+                }
+            }
+            Err(error) => {
+                tracing::error!(%error, "the folder of the kept answers cannot be read: the worker is asked about the disks opened here alone")
+            }
         }
-        Ok(())
     }
 
     fn store(&self) -> &str {
@@ -1034,18 +914,12 @@ impl Keep {
     }
 
     /// How many batches of `layer` were written before a machine was told so.
-    /// None when nothing has to say so: the worker gave its disk to another
-    /// server since, or no answer that can be read has the layer and it has no
-    /// mark. One that is `whole` in the pool can have lost its mark by that.
-    pub fn answered(&self, layer: &LayerName, whole: bool) -> Result<Option<u64>, EngineError> {
+    /// None when nothing has to say so: no disk that is kept has the layer, or
+    /// the worker gave the disk to another server since.
+    pub fn answered(&self, layer: &LayerName) -> Result<Option<u64>, EngineError> {
         let any = AnyLayer::Disk(layer.clone());
-        let (mut kept, mut ours) = (false, false);
-        for held in self.records().held.values() {
-            let has = held.record.has(&any);
-            kept |= has;
-            ours |= has && held.word.is_none();
-        }
-        if kept && !ours {
+        let ours = |held: &Held| held.word.is_none() && held.record.has(&any);
+        if !self.records().held.values().any(ours) {
             return Ok(None);
         }
         let unsure = |why: &str| EngineError::NotAsAnswered {
@@ -1055,7 +929,7 @@ impl Keep {
         let path = self.mark_of(layer);
         match Mark::read(&path) {
             // It was put there before the answer that names the layer.
-            Ok(None) if ours && !whole => Err(unsure("its mark is missing")),
+            Ok(None) => Err(unsure("its mark is missing")),
             Ok(batches) => Ok(batches),
             Err(error) if error.kind() == io::ErrorKind::InvalidData => {
                 Err(unsure("its mark is damaged"))
@@ -1089,21 +963,6 @@ impl Keep {
                 tracing::warn!(%layer, %error, "the mark of a layer that is done with stays");
             }
             _ => {}
-        }
-    }
-
-    /// Whether no disk that is kept, and can be this server's, has `layer`.
-    pub fn has_no_disk(&self, layer: &LayerName) -> bool {
-        self.records().no_disk_has(layer)
-    }
-
-    /// The marks of `layers`, of a disk that is not here any more, count no
-    /// longer, but for those of a layer that another disk here has too.
-    fn unmark_all<'a>(&self, records: &Records, layers: impl Iterator<Item = &'a LayerName>) {
-        for layer in layers {
-            if records.no_disk_has(layer) {
-                self.unmark(layer);
-            }
         }
     }
 
@@ -1150,10 +1009,6 @@ impl Keep {
                 let held = self.held(&mut records, volume)?;
                 if let Some(why) = &held.word {
                     return refused(why.clone());
-                }
-                if !held.unsure && held.record.layers().any(|it| self.waits_for_word(it)) {
-                    let why = "the worker has other places for the disk than were kept, and it is opened again with those";
-                    return Err(EngineError::Unanswered(why.to_owned()));
                 }
                 (held.record.clone(), held.unsure)
             }
@@ -1228,7 +1083,7 @@ impl Keep {
         let mut next = held.record.clone();
         change(&mut next);
         // Of a disk that is gone no file is written.
-        if !held.leaves_no_file() {
+        if held.word != Some(Refusal::Gone) {
             self.write(volume, &next)
                 .map_err(|error| Self::cannot_keep(volume, error))?;
             held.stale = false;
@@ -1257,8 +1112,7 @@ impl Keep {
         self.change(volume, |record| record.moving = true)
     }
 
-    /// The worker ordered the disk to go on here, which is its word as well,
-    /// but for the places of one served since a crash.
+    /// The worker ordered the disk to go on here, which is its word as well.
     pub fn resumed(&self, volume: &VolumeName) -> Result<(), EngineError> {
         let mut records = self.records();
         records.still_ours(volume)?;
@@ -1270,11 +1124,9 @@ impl Keep {
         next.goes_on_at(&self.node);
         self.write(volume, &next)
             .map_err(|error| Self::cannot_keep(volume, error))?;
-        if !held.unsure {
-            self.no_longer_wait(next.layers());
-        }
+        self.no_longer_wait(next.layers());
         (held.record, held.stale) = (next, false);
-        held.word = None;
+        (held.word, held.unsure) = (None, false);
         Ok(())
     }
 
@@ -1296,9 +1148,14 @@ impl Keep {
         }
         records.asked.remove(volume);
         if let Some(held) = records.held.remove(volume) {
-            // Those of its layers that wait still do: one can be open yet, with
-            // the places it had.
-            self.unmark_all(&records, held.record.layers());
+            self.no_longer_wait(held.record.layers());
+            for layer in held.record.layers() {
+                // A copy of the disk can have it too.
+                let any = AnyLayer::Disk(layer.clone());
+                if !records.held.values().any(|other| other.record.has(&any)) {
+                    self.unmark(layer);
+                }
+            }
         }
         self.tables
             .lock()
@@ -1336,7 +1193,7 @@ impl Keep {
     fn settle(&self, volume: &VolumeName, held: &mut Held) -> io::Result<()> {
         held.stale = true;
         match &held.word {
-            Some(Refusal::Gone | Refusal::Old) => self.forget(volume),
+            Some(Refusal::Gone) => self.forget(volume),
             _ => self.write_or_forget(volume, &held.record),
         }
         .inspect_err(|_| {
@@ -1378,7 +1235,10 @@ impl Keep {
         for (volume, held) in &mut records.held {
             let was_stale = held.stale;
             held.stale |= held.record.apply(change);
-            if matches!(change, Change::Granted(..)) && !was_stale && !held.leaves_no_file() {
+            if matches!(change, Change::Granted(..))
+                && !was_stale
+                && held.word != Some(Refusal::Gone)
+            {
                 lacks_these_alone.insert(volume.clone());
             }
         }
@@ -1472,19 +1332,14 @@ impl Keep {
         said: Option<&Record>,
     ) -> io::Result<()> {
         let answer = said.map(|said| &said.volume);
-        let on = answer.and_then(|answer| answer.open.as_ref());
-        let ours = on.is_some_and(|on| on.as_str() == self.node);
         let held = match self.held(records, volume) {
             Ok(held) => held,
             Err(EngineError::Io { source, .. }) => return Err(source),
             // Nothing usable is kept of it: it is refused already.
-            Err(_) => {
-                if let Some(said) = said.filter(|_| on.is_some() && !ours) {
-                    self.unmark_all(records, said.layers());
-                }
-                return Ok(());
-            }
+            Err(_) => return Ok(()),
         };
+        let on = answer.and_then(|answer| answer.open.as_ref());
+        let ours = on.is_some_and(|on| on.as_str() == self.node);
         // A move keeps by its own steps whose it is, and what it kept is
         // refused after a crash. One lost stays so, whatever comes later, and
         // of one that was another's in between what was kept is old.
@@ -1492,48 +1347,24 @@ impl Keep {
             if held.stale {
                 self.settle(volume, held)?;
             }
-            held.unsure &= held.record.moving;
+            held.unsure = false;
             return Ok(());
         }
-        let had_since = match said {
-            Some(said) if (ours || on.is_none()) && held.unsure => {
-                let live = held.record.volume.chain.live.as_ref();
-                let batches = match live {
-                    Some(live) => Mark::read(&self.mark_of(live))?,
-                    None => None,
-                };
-                let had = held.record.had_since(said, batches);
-                let had = had.map_err(io::Error::other)?;
-                if had {
-                    tracing::error!(%volume, ?live, ?batches, "another server had the disk since it was open here: what was written here and is not in the pool, up to this many batches of its log, is no part of it any more");
-                }
-                had
-            }
-            _ => false,
-        };
         let why = match (answer, on) {
-            (Some(_), _) if had_since => Refusal::Old,
             (Some(answer), Some(on)) if ours => {
-                // While they wait: from then on the cluster is told of each.
-                let waits = held.record.layers().any(|it| self.waits_for_word(it));
-                let odds = said
-                    .filter(|_| waits)
-                    .and_then(|said| held.record.at_odds(said));
-                if let Some(why) = &odds
-                    && held.open
+                if held.open
+                    && held.unsure
+                    && let Some(why) = said.and_then(|said| held.record.at_odds(said))
                 {
-                    return Err(io::Error::other(why.clone()));
+                    return Err(io::Error::other(why));
                 }
                 if held.word.take().is_some() || held.stale {
                     held.record.volume.open = Some(on.clone());
                     self.settle(volume, held)?;
                 }
                 held.unsure = false;
-                // One that is not open yet is opened with what the worker says.
-                if odds.is_none() {
-                    self.no_longer_wait(held.record.layers());
-                    self.no_longer_wait(answer.chain.frozen.iter().chain(&answer.chain.live));
-                }
+                self.no_longer_wait(held.record.layers());
+                self.no_longer_wait(answer.chain.frozen.iter().chain(&answer.chain.live));
                 return Ok(());
             }
             // Its machine can have started here a moment before the crash,
@@ -1546,10 +1377,6 @@ impl Keep {
         held.word = Some(why);
         // One the worker had agreed to is let go of by its orders.
         held.lost = held.open && held.unsure;
-        // First: a crash in between has it refused either way.
-        let layers: Vec<LayerName> = held.record.layers().cloned().collect();
-        self.unmark_all(records, layers.iter());
-        let held = records.held.get_mut(volume).expect("held above");
         self.settle(volume, held)?;
         held.unsure = false;
         Ok(())
@@ -1560,60 +1387,6 @@ impl Keep {
     pub fn unsure(&self, volume: &VolumeName) -> bool {
         let records = self.records();
         records.held.get(volume).is_some_and(|held| held.unsure)
-    }
-
-    /// Whether the worker's word was that another server had `volume` since.
-    pub fn is_old(&self, volume: &VolumeName) -> bool {
-        self.records().is_old(volume)
-    }
-
-    /// Nothing of the old `volume` is here any more: it is opened next by what
-    /// the worker says of it.
-    pub fn forget_old(&self, volume: &VolumeName) {
-        let mut records = self.records();
-        if !records.is_old(volume) {
-            return;
-        }
-        if let Some(held) = records.held.remove(volume) {
-            self.no_longer_wait(held.record.volume.chain.live.iter());
-        }
-        self.tables
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(volume);
-    }
-
-    /// Whether another server had `volume`, open here and to be dropped, since,
-    /// by the answer about it. If not, it is this server's also when the
-    /// cluster has it open nowhere: the worker orders the drop, and nothing
-    /// more is heard of a disk whose machine has stopped.
-    pub fn had_since(
-        &self,
-        volume: &VolumeName,
-        found: Volume,
-        segments: Vec<Segment>,
-    ) -> Result<bool, String> {
-        let mut records = self.records();
-        let Some(held) = records.held.get_mut(volume) else {
-            return Ok(false);
-        };
-        let said = Record::of(found, segments);
-        let live = held.record.volume.chain.live.as_ref();
-        let batches = match live.filter(|_| held.unsure) {
-            Some(live) => Mark::read(&self.mark_of(live)).map_err(|error| error.to_string())?,
-            None => None,
-        };
-        if held.record.had_since(&said, batches)? {
-            return Ok(true);
-        }
-        if held.unsure && said.volume.open.is_none() {
-            if let Some(why) = held.record.at_odds(&said) {
-                return Err(why);
-            }
-            held.unsure = false;
-            self.no_longer_wait(held.record.layers());
-        }
-        Ok(false)
     }
 
     /// Whether `volume` is open here, agreed to by the worker and not held for

@@ -1,7 +1,0 @@
-0.664 0.35 the second kernel's first program runs
-0.793 0.48 KVM is loaded: /dev/kvm avic=N
-0.806 0.49 RESULT last count before the crash 383102, first count after it 383103, the next one | OWN pause by the processor's coun
-0.806 0.49 PROCESSORS of the dead kernel that stopped and left their registers: 12 of 12, all
-1.024 0.71 network device eth0 is on
-1.133 0.82 the guest is on the network again
-27.357 27.05 end of the round

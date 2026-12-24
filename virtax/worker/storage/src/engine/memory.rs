@@ -15,7 +15,7 @@ use super::format::{
     tag,
 };
 use super::pin::Said;
-use super::place::{PoolPlace, Stream, always, flush_all};
+use super::place::{PoolPlace, Stream, flush_all};
 use super::pool::{FilePool, PoolIo};
 use super::store::escaped;
 use super::{EngineError, PageSink, PageSource};
@@ -431,7 +431,6 @@ impl Engine {
                             SegmentKind::Memory,
                             ordinal,
                             &any,
-                            &always,
                         ) {
                             Ok(place) => place,
                             Err(error) => {
@@ -445,7 +444,7 @@ impl Engine {
                         let granted = self.shared.pools.place(&segment)?;
                         match self
                             .shared
-                            .take(segment, SegmentKind::Memory, ordinal, &any, &always)
+                            .take(segment, SegmentKind::Memory, ordinal, &any)
                         {
                             Ok(place) => place,
                             Err(error) => {
@@ -600,7 +599,7 @@ impl Engine {
             pages: runs.pages.clone(),
             crcs,
         };
-        layout.write(&places, 0, &index.encode(), SegmentKind::Memory, &always)?;
+        layout.write(&places, 0, &index.encode(), SegmentKind::Memory)?;
         flush_all(&places.values().collect::<Vec<_>>(), mark)?;
         if let Err(error) = fs::remove_file(self.saving_path(layer)) {
             tracing::warn!(%layer, %error, "the record of a saved layer of memory was not removed");

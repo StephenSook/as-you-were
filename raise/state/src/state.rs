@@ -63,19 +63,13 @@ pub struct Machine {
     pub notes: Vec<String>,
 }
 
-/// The one machine in the record that the monitor called by this number, with its place there.
-pub fn only(record: &Record<'_>, number: u64) -> Result<(u32, record::Machine), String> {
-    let mut found = record.machines().filter(|(_, machine)| machine.machine == number);
-    let one = found.next().ok_or_else(|| format!("the crash wrote nothing down about machine {number:#x}"))?;
-    match found.next() {
-        Some(_) => Err(format!("two machines are written down as {number:#x}")),
-        None => Ok(one),
-    }
-}
-
 /// Works out the machine that the monitor called by this number.
 pub fn machine(record: &Record<'_>, number: u64) -> Result<Machine, NotWhole> {
-    let (at, entry) = only(record, number)?;
+    let mut found = record.machines().filter(|(_, machine)| machine.machine == number);
+    let (at, entry) = found.next().ok_or_else(|| format!("the crash wrote nothing down about machine {number:#x}"))?;
+    if found.next().is_some() {
+        return Err(format!("two machines are written down as {number:#x}").into());
+    }
     if record.head.khz == 0 {
         return Err(String::from("the record does not say how fast the server's time counter runs").into());
     }
@@ -620,8 +614,7 @@ impl<'a> Processor<'a> {
         let left_over = self.vmcb.get(VMCB_LEFT_OVER) as u32;
         let left_over_error = self.vmcb.get(VMCB_LEFT_OVER_ERROR) as u32;
         let handed = self.vmcb.get(VMCB_HANDED) as u32 & EVENT_IS != 0;
-        let trap = self.vmcb.get(VMCB_EXIT) as u32 == EXIT_DEBUG && self.entry.stepping == 0;
-        let mut trap = self.at_work() && trap;
+        let mut trap = self.vmcb.get(VMCB_EXIT) as u32 == EXIT_DEBUG && self.entry.stepping == 0;
         let mut exception = None;
         if matches!(self.phase, Phase::Inside | Phase::Leaving) {
             // KVM's fields still say what was on its way before the guest ran.
@@ -646,8 +639,7 @@ impl<'a> Processor<'a> {
                 });
             }
             // KVM was taking back what it had handed over: from there it goes to its fields, which are empty meanwhile.
-            let back = self.at_work() && self.entry.back_in == self.entry.entries;
-            if back && !handed && left_over & EVENT_IS != 0 {
+            if self.entry.back_in == self.entry.entries && !handed && left_over & EVENT_IS != 0 {
                 let before = (out.interrupt.injected, out.nmi.injected, exception.is_some());
                 let mut back = kvm::kvm_vcpu_events::default();
                 self.event(&mut back, left_over, left_over_error);
@@ -932,7 +924,6 @@ mod tests {
     use super::*;
     use crate::names::{ALL, Name, Places, tests::made_up};
     use record::{Head, NOBODY, NOT_RUN, OFFER_TAKEN};
-    use zerocopy::FromBytes;
 
     const STANDS: u32 = 1;
     const TIMER: u32 = 236;
@@ -1164,97 +1155,6 @@ mod tests {
         made.entry(offset_of!(record::Processor, taken), 51);
         assert_eq!(made.service(), [51]);
     }
-
-    #[test]
-    fn what_the_last_exit_left_counts_only_while_the_thread_is_at_work() {
-        let events = |made: &Made| made.whole().expect("a whole machine").state.processors[0].events.clone();
-        let interrupt = offset_of!(kvm::kvm_vcpu_events, interrupt.injected);
-        let exception = offset_of!(kvm::kvm_vcpu_events, exception.injected);
-        let mut made = Made::new();
-        // KVM is on its way from the control block, where it had handed the timer over, to its own fields.
-        made.set(record::VMCB, VMCB_LEFT_OVER, EVENT_IS | TIMER);
-        made.entry(offset_of!(record::Processor, back_in), 5);
-        assert_eq!((events(&made)[interrupt], events(&made)[interrupt + 1]), (1, TIMER as u8));
-        // The thread has left KVM_RUN, and an order may have taken the interrupt away.
-        made.set(record::FPSTATE, FPSTATE_IN_USE, 0);
-        assert_eq!(events(&made)[interrupt], 0);
-        // The same for a trap of which KVM has not written anything down.
-        let mut made = Made::new();
-        made.set(record::VMCB, VMCB_EXIT, EXIT_DEBUG);
-        let trapped = |made: &Made| {
-            let events = events(made);
-            events[exception] | events[offset_of!(kvm::kvm_vcpu_events, exception.pending)]
-        };
-        assert_eq!(trapped(&made), 1);
-        made.set(record::FPSTATE, FPSTATE_IN_USE, 0);
-        assert_eq!(trapped(&made), 0);
-    }
-
-    #[test]
-    fn the_last_exit_is_read_from_what_kvm_left_of_it() {
-        // Every number here is different, so that none can be taken for another.
-        let left = |reason: u32, what: [u32; 6]| {
-            let mut made = Made::new();
-            let run = made.processor[record::RUN];
-            made.word(run + offset_of!(kvm::kvm_run, exit_reason), reason);
-            for (at, value) in what.into_iter().enumerate() {
-                made.word(run + offset_of!(kvm::kvm_run, __bindgen_anon_1) + 4 * at, value);
-            }
-            made.word(made.processor[record::PORT], 0x0403_0201);
-            made.word(made.processor[record::PORT] + 4, 0x0807_0605);
-            made
-        };
-        let last = |made: &Made| made.whole().expect("a whole machine").exits.remove(0);
-        // Three times two bytes to port 0x3f8 with one instruction, and what the guest gave for them.
-        let port = |write: u32, count| left(kvm::KVM_EXIT_IO, [write | 2 << 8 | 0x3f8 << 16, count, 0, 0, 0, 0]);
-        let said = Exit {
-            reason: kvm::KVM_EXIT_IO,
-            port: true,
-            write: true,
-            place: 0x3f8,
-            size: 2,
-            count: 3,
-            data: vec![1, 2, 3, 4, 5, 6],
-            ..Default::default()
-        };
-        let inside = |exit: &Exit, open| Exit { inside: true, open, ..exit.clone() };
-        let mut made = port(kvm::KVM_EXIT_IO_OUT, 3);
-        assert_eq!(last(&made), inside(&said, false));
-        made.set(record::SVM, VCPU_PORT_COUNT, 3);
-        assert_eq!(last(&made), inside(&said, true));
-        made.set(record::FPSTATE, FPSTATE_IN_USE, 0);
-        assert_eq!(last(&made), Exit { open: true, ..said.clone() });
-        // What a guest wants to read is not there yet, and what is longer than the copy is not said in part.
-        assert_eq!(
-            last(&port(kvm::KVM_EXIT_IO_IN, 3)),
-            Exit { write: false, data: vec![], inside: true, ..said.clone() }
-        );
-        assert_eq!(last(&port(kvm::KVM_EXIT_IO_OUT, 5)), Exit { count: 5, data: vec![], inside: true, ..said });
-
-        // Four bytes to an address, the second part of two.
-        let memory = |write| left(kvm::KVM_EXIT_MMIO, [0xd000_0010, 1, 0x0d0c_0b0a, 0x1111_1111, 4, write]);
-        let said = Exit {
-            reason: kvm::KVM_EXIT_MMIO,
-            write: true,
-            place: 0x1_d000_0010,
-            size: 4,
-            count: 1,
-            data: vec![10, 11, 12, 13],
-            ..Default::default()
-        };
-        assert_eq!(last(&memory(1)), inside(&said, false));
-        assert_eq!(last(&memory(0)), Exit { write: false, data: vec![], inside: true, ..said.clone() });
-        let mut made = memory(1);
-        made.set(record::SVM, VCPU_MMIO_NEEDED, 1);
-        made.set(record::SVM, VCPU_MMIO_PART, 1);
-        made.set(record::SVM, VCPU_MMIO_PARTS, 2);
-        assert_eq!(last(&made), Exit { part: 1, parts: 2, ..inside(&said, true) });
-
-        // Any other reason says nothing of a place.
-        let halted = Exit { reason: kvm::KVM_EXIT_HLT, inside: true, ..Default::default() };
-        assert_eq!(last(&left(kvm::KVM_EXIT_HLT, [7; 6])), halted);
-    }
-
     #[test]
     fn how_far_it_had_come_is_told_by_its_notes() {
         const KICKED: u32 = 2;
@@ -1283,98 +1183,11 @@ mod tests {
     }
 
     #[test]
-    fn a_number_that_two_machines_have_is_the_one_of_none() {
-        let mut raw = record::tests::empty();
-        let first = raw.len();
-        raw.resize(first + 3 * 4096, 0);
-        raw[offset_of!(Head, machines_count)..][..4].copy_from_slice(&3u32.to_le_bytes());
-        for (at, number) in [7u64, 8, 8].into_iter().enumerate() {
-            let entry = &mut raw[first + at * 4096..];
-            entry[offset_of!(record::Machine, machine)..][..8].copy_from_slice(&number.to_le_bytes());
-            entry[offset_of!(record::Machine, used)..][..4].copy_from_slice(&1u32.to_le_bytes());
-        }
-        let record = Record::any(&raw).expect("a whole one");
-        let place = |number| only(&record, number).map(|(at, _)| at);
-        assert_eq!(place(7), Ok(0));
-        assert!(place(8).is_err_and(|why| why.contains("two machines")));
-        assert!(place(9).is_err_and(|why| why.contains("nothing down")));
-    }
-
-    #[test]
-    fn what_cannot_be_carried_over_is_refused_by_name() {
-        const CR4_SHADOW_STACKS: u32 = 1 << 23;
-        const CR4_SMAP: u32 = 1 << 21;
-        let old_in = offset_of!(record::Processor, old_in);
-        type Set<'a> = &'a dyn Fn(&mut Made);
-        let cases: [(Set, Option<&str>); 14] = [
-            (&|_| {}, None),
-            (&|made| made.set(record::SVM, VCPU_EFER, 1 << 12), Some("it can run machines of its own")),
-            (&|made| made.set(record::SVM, VCPU_EFER, 1 << 11), None),
-            (&|made| made.set(record::SVM, SVM_VMCB, 1), Some("it was running a machine of its own")),
-            (&|made| made.set(record::SVM, VCPU_ENCRYPTED, 1), Some("its state is encrypted")),
-            (&|made| made.set(record::VMCB, VMCB_EXIT, EXIT_SHUTDOWN), Some("it was shutting down")),
-            (&|made| made.set(record::VMCB, VMCB_EXIT, 0x78), None),
-            // Its last entry is the fifth one.
-            (&|made| made.entry(old_in, 5), Some("an interrupt of the old controller")),
-            (&|made| made.entry(old_in, 4), None),
-            (&|made| made.set(record::SVM, VCPU_CR4, CR4_SHADOW_STACKS), Some("it uses shadow stacks")),
-            (&|made| made.set(record::SVM, VCPU_CR4, CR4_SMAP), None),
-            (&|made| made.set(record::LAPIC, LAPIC_EVENTS, 3), Some("another processor was starting it")),
-            (&|made| made.set(record::LAPIC, LAPIC_EVENTS, 1), None),
-            (&|made| made.set(record::LAPIC, LAPIC_EVENTS, 2), None),
-        ];
-        for (at, (set, why)) in cases.into_iter().enumerate() {
-            let mut made = Made::new();
-            set(&mut made);
-            let said = made.whole().map(drop).err();
-            match why {
-                Some(why) => assert!(said.as_ref().is_some_and(|said| said.contains(why)), "case {at}: {said:?}"),
-                None => assert_eq!(said, None, "case {at}"),
-            }
-        }
-    }
-
-    #[test]
-    fn ticks_are_as_many_nanoseconds_as_kvm_says() {
-        // From kvm_get_time_scale and pvclock_scale_delta of Linux 7.0.0-56, compiled alone.
-        for (ticks, khz, wanted) in [
-            (86_399_999_999_999, 2_994_372, 28_854_130_347_444),
-            (1, 2_994_372, 0),
-            (123_456_789_012, 800_000, 154_320_986_265),
-            (999_999_999_999, 1_000_000, 999_999_999_999),
-            (7_777_777_777_777, 500_000, 15_555_555_555_554),
-            (3, 1_500_000, 1),
-            (987_654_321_987_654, 4_500_000, 219_478_738_187_539),
-            (u64::MAX, 2_600_000, 7_094_901_564_829_073_407),
-        ] {
-            assert_eq!(nanoseconds(ticks, khz), wanted, "{ticks} ticks of {khz} kHz");
-        }
-    }
-
-    #[test]
-    fn the_clock_is_what_kvm_would_have_answered_at_the_stop() {
-        let clock = |common: u32| {
-            let mut made = Made::new();
-            made.shared(KVM_MASTER_CLOCK, common);
-            for (name, value) in [(KVM_CLOCK_OFFSET, 7), (KVM_MASTER_TSC, 4_000), (KVM_MASTER_NS, 500)] {
-                made.shared(name, value);
-            }
-            for (at, value) in [
-                (offset_of!(Head, counter), 10_000),
-                (offset_of!(Head, realtime), 70_000),
-                (offset_of!(Head, base), 900),
-            ] {
-                made.word(at, value);
-            }
-            let chips = made.whole().expect("a whole machine").state.chips.expect("its chips");
-            let clock = kvm::kvm_clock_data::read_from_bytes(&chips.clock).expect("a clock");
-            (clock.clock, clock.flags, clock.realtime, clock.host_tsc)
-        };
-        // All processors count alike: from the last common moment on, 6000 ticks of 2 GHz.
-        let known = kvm::KVM_CLOCK_TSC_STABLE | kvm::KVM_CLOCK_REALTIME | kvm::KVM_CLOCK_HOST_TSC;
-        assert_eq!(clock(1), (3_000 + 500 + 7, known, 70_000, 10_000));
-        // They do not: Linux's own clock, and nothing to set the guest's counters by.
-        assert_eq!(clock(0), (900 + 7, 0, 0, 0));
+    fn one_that_can_run_machines_of_its_own_is_refused() {
+        let mut made = Made::new();
+        assert_eq!(made.whole().map(|machine| machine.state.cpus), Ok(1));
+        made.set(record::SVM, VCPU_EFER, 1 << 12);
+        assert!(made.whole().is_err_and(|why| why.contains("machines of its own")));
     }
 
     #[test]

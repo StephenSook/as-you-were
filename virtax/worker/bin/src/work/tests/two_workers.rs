@@ -19,7 +19,6 @@ use super::*;
 use crate::real::{Fitted, Real};
 
 mod guest;
-mod late;
 mod record;
 use guest::Guest;
 use record::Journal;
@@ -40,22 +39,6 @@ const WRITES_PER_SECOND: u64 = 4000;
 /// How long the held pass of the worker a machine moves to is kept past its
 /// switch's answer.
 const HELD_PAST_THE_SWITCH: Duration = Duration::from_millis(10);
-/// In the reason of a move that is called off since the machine was held still
-/// for too long: on a loaded computer that happens to a move that is right.
-const HELD_TOO_LONG: &str = "a moving machine may be held still";
-/// How the reason of a move ends whose rounds used up the time that all of them
-/// have together, [`straight::ROUNDS_AT_MOST`]: 5 s in a build for tests, and
-/// 600 s in the product. The disks here are written all along, so on a loaded
-/// computer the rounds may not come to an end in 5 s.
-const ROUNDS_USED_UP: &str = " within 0 s";
-
-/// Why a machine did not come to where it was to move.
-enum Unmoved {
-    /// The computer was too slow for the rounds of a build for tests. That
-    /// shows nothing of the move, neither that it works nor that it does not.
-    Load(String),
-    Wrong(String),
-}
 
 /// One worker: its program, its storage server, its vmms.
 struct Side {
@@ -67,9 +50,6 @@ struct Side {
     processes: Arc<FakeProcesses>,
     storage: Option<Serving>,
     worker: Option<Running>,
-    /// The folder of the machines that ran as the Linux before ended, where
-    /// its worker is given one.
-    raised: Option<crate::work::raised::Records>,
     /// Holds one pass of its program when a switch to it arms it.
     hold: Arc<slowed::Hold>,
     /// Every worker's hold, by name: what a switch from this worker arms.
@@ -411,58 +391,6 @@ impl Bench {
         .map(drop)
     }
 
-    /// Has `machine` move to `to`, with the switch `held` over a pass of `to`,
-    /// and waits until it runs there. A move that is called off since the
-    /// machine was held still for too long is asked for again, as whoever
-    /// ordered it would, for as long as any other wait here lasts. Called off
-    /// for another reason it does not come there, and that is said at once.
-    async fn moves(&self, machine: &str, to: &str, held: bool) -> Result<(), Unmoved> {
-        let mut again = 0;
-        let moving = async {
-            loop {
-                if held {
-                    let armed = &self.holds.armed;
-                    armed.store(true, std::sync::atomic::Ordering::SeqCst);
-                }
-                self.move_to(machine, to).await.map_err(Unmoved::Wrong)?;
-                let why = loop {
-                    if let Some(placed) = self.placed(machine)
-                        && placed.moving.is_none()
-                    {
-                        let there = placed.on.as_deref() == Some(to);
-                        if there
-                            && placed.phase() == model::Phase::Running
-                            && placed.arriving.is_none()
-                        {
-                            return Ok(());
-                        }
-                        if !there && let Some(off) = placed.called_off {
-                            break off.why;
-                        }
-                    }
-                    tokio::time::sleep(Duration::from_millis(20)).await;
-                };
-                let rounds = why.contains("of the machine's memory did not reach");
-                if rounds && why.ends_with(ROUNDS_USED_UP) {
-                    return Err(Unmoved::Load(why));
-                }
-                if !why.contains(HELD_TOO_LONG) {
-                    return Err(Unmoved::Wrong(format!("it is called off: {why}")));
-                }
-                again += 1;
-                tracing::warn!(machine, to, again, %why, "the move is asked for again");
-            }
-        };
-        match tokio::time::timeout(PATIENCE, moving).await {
-            Ok(moved) => moved,
-            Err(_) => Err(Unmoved::Wrong(format!(
-                "{machine} does not run there after {PATIENCE:?}: {:?}; its worker says {:?}",
-                self.placed(machine),
-                crate::waiting::reason(&MachineId::from(machine), crate::waiting::Source::Worker),
-            ))),
-        }
-    }
-
     /// Stops the control node and starts it again on its keep, of this
     /// build, as a roll of the control nodes does before a raise: the
     /// workers reach it again where they did.
@@ -624,7 +552,6 @@ impl Side {
             processes,
             storage: Some(storage),
             worker: None,
-            raised: None,
             hold: holds.of(name),
             holds: Arc::clone(holds),
         };
@@ -663,7 +590,6 @@ impl Side {
             stop.clone(),
         ));
         let program_stop = stop;
-        let raised = self.raised.clone();
         let directory = self.directory.clone();
         let (hold, holds) = (Arc::clone(&self.hold), Arc::clone(&self.holds));
         let (real, memories, processes, name) = (
@@ -684,7 +610,7 @@ impl Side {
             async move {
                 let pools = virtax_storage::Config::load(&directory.join("storage.toml"))?.pools;
                 let slowed = Arc::new(slowed::Slowed(real, SLOW_PASS, hold, holds));
-                let parts = Parts {
+                let worker = Worker::new(Parts {
                     cluster: Arc::clone(&slowed),
                     link: Link::open(directory.join("link.sock"), slowed),
                     memory: Arc::new(memories),
@@ -706,11 +632,10 @@ impl Side {
                     })),
                     network: None,
                     nets: nets(),
-                };
-                let worker = Worker::taking_back(raised, parts)?
-                    .answering(asked)
-                    .with_landing(landing)
-                    .with_runs(runs);
+                })?
+                .answering(asked)
+                .with_landing(landing)
+                .with_runs(runs);
                 worker.work(stop).await
             }
         });
@@ -1120,18 +1045,6 @@ async fn run(scenario: Scenario) {
             );
         }
         let undoes = undone == Some(n);
-        if !undoes {
-            match bench.moves(&moved, to, held).await {
-                Ok(()) => {}
-                Err(Unmoved::Wrong(why)) => bench.fail(&format!("move {n} to {to}: {why}")),
-                Err(Unmoved::Load(why)) => {
-                    bench.check(&format!("move {n} to {to}, called off"), &[&moved_disk]);
-                    panic!(
-                        "INCOMPLETE, neither passed nor failed: this computer was too loaded for move {n} to {to}: {why}. Run it again on a quiet one: there it has to pass"
-                    );
-                }
-            }
-        }
         if undoes {
             // Worker-1's vmm built ahead refuses the machine's state, and the
             // vmm that would take it instead refuses to start it: worker-1
@@ -1143,9 +1056,15 @@ async fn run(scenario: Scenario) {
             starts
                 .refusing
                 .store(true, std::sync::atomic::Ordering::SeqCst);
-            if let Err(why) = bench.move_to(&moved, to).await {
-                bench.fail(&format!("move {n} to {to} is refused: {why}"));
-            }
+        }
+        if held {
+            bench
+                .holds
+                .armed
+                .store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+        if let Err(why) = bench.move_to(&moved, to).await {
+            bench.fail(&format!("move {n} to {to} is refused: {why}"));
         }
         let ends_on = if undoes { on } else { to };
         if undoes {
@@ -1371,27 +1290,19 @@ mod slowed {
 
         /// Proposes `switch` through `switching`: when armed, once a pass of
         /// the worker it goes to has taken its state and is held there, and
-        /// that pass is let go only once the switch is answered. The machine
-        /// is held still meanwhile and the switch has to be decided `by` then,
-        /// so a pass has half of what is left of that to come. A worker with
-        /// nothing to do makes its next one after seconds: the switch goes on
-        /// without it.
+        /// that pass is let go only once the switch is answered.
         async fn around<T, E>(
             &self,
             switch: &Switch,
-            by: std::time::Instant,
             switching: impl Future<Output = Result<T, E>>,
         ) -> Result<T, E> {
             if !self.armed.swap(false, std::sync::atomic::Ordering::SeqCst) {
                 return switching.await;
             }
             let held = self.of(&switch.to.0).arm();
-            let waiting = std::time::Instant::now();
-            let at_most = by.saturating_duration_since(waiting) / 2;
-            let reached = tokio::time::timeout(at_most, held.reached.cancelled())
+            let reached = tokio::time::timeout(Duration::from_secs(2), held.reached.cancelled())
                 .await
                 .is_ok();
-            let waited_ms = waiting.elapsed().as_millis();
             let answered = switching.await;
             let over = reached && answered.is_ok();
             if over {
@@ -1403,7 +1314,7 @@ mod slowed {
             // waiting on its storage server.
             tokio::time::sleep(HELD_PAST_THE_SWITCH).await;
             held.released.cancel();
-            tracing::info!(machine = %switch.machine, to = %switch.to, reached, over, waited_ms, "a switch was answered while a pass of the worker it goes to was held");
+            tracing::info!(machine = %switch.machine, to = %switch.to, reached, over, "a switch was answered while a pass of the worker it goes to was held");
             answered
         }
     }
@@ -1560,7 +1471,7 @@ mod slowed {
 
         async fn switch(&self, switch: Switch, by: std::time::Instant) -> Result<u64, Unswitched> {
             let shown = switch.clone();
-            self.3.around(&shown, by, self.0.switch(switch, by)).await
+            self.3.around(&shown, self.0.switch(switch, by)).await
         }
 
         fn grant(&self, layer: &AnyLayer) -> impl Future<Output = Result<Placed, Refused>> + Send {

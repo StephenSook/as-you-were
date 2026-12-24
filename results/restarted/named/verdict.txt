@@ -1,4 +1,0 @@
-1: 3 machines went on, and the worker has them
-2: 3 machines went on, and the worker has them
-3: 3 machines went on, and the worker has them
-3 of 3 as it has to be
