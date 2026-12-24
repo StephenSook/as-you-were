@@ -1,0 +1,10 @@
+A write is confirmed when it is in the page cache.
+--- a/virtax/worker/storage/src/engine/store.rs
++++ b/virtax/worker/storage/src/engine/store.rs
+@@ -451,5 +451,5 @@
+                 1,
+                 at as libc::off_t,
+-                libc::RWF_DSYNC,
++                0,
+             )
+         };

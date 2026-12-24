@@ -1,0 +1,14 @@
+
+running 1 test
+WARNED message=this Linux was started by a crash: disks are served from what was kept, until a worker opens the link crashed=fc40a133-c6d5-43e2-801e-e3b098e0c0c5 now="24deee4a-ea67-4436-8c8a-2577862f4fbf" ours=true
+WARNED message=a disk kept through a crash is not opened ahead of its machine volume=round error=reading layer round-live locally: failed to fill whole buffer
+DID server
+DID worker
+WARNED message=a volume cannot be served volume=round cause=reading layer round-live locally: failed to fill whole buffer
+NOT SERVED Unavailable: the volume cannot be served now
+LIFE ended
+test durability::disk_round ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 60 filtered out; finished in 0.03s
+
+[    0.551783] reboot: Power down

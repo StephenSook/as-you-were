@@ -1,0 +1,13 @@
+/* SPDX-License-Identifier: GPL-2.0-only
+ * What both halves share: one record per guest processor, in the header page of the kept region, behind the CPUID tables. Needs gs.h before it. */
+#define OFF_AVIC(i) (0x9C000 + (i) * 0x400)
+#define AVIC_NONE   0xA5A5	/* put into the exit code before each guest entry: no exit has happened since */
+#define AVIC_MAGIC  0x3143495641ULL
+struct avicrec {
+	pu64 magic, active;	/* active: AVIC of this processor was on (int_ctl bit 31), x2 mode is bit 30 */
+	pu64 code, info1, info2;	/* the last exit; code is AVIC_NONE when the guest was not left since the last entry */
+	pu64 done;		/* KVM's handler for that exit has returned */
+	pu64 int_ctl;
+	pu64 period, target, now, divide, cycle_ns, timer_mode, timer_mask, pending;	/* the timer that counts, not the one with a deadline */
+	pu64 in_handler_hits, entries;
+};

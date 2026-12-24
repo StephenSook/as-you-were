@@ -1,0 +1,96 @@
+// gt: the work inside the guest. One status line each second; every check counts its good and its bad results.
+#define _GNU_SOURCE
+#include <arpa/inet.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <netinet/tcp.h>
+#include <pthread.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/socket.h>
+#include <sys/timerfd.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+#include <sys/io.h>
+#include <sys/prctl.h>
+#include <sched.h>
+#include <linux/futex.h>
+#include <sys/syscall.h>
+typedef uint64_t u64;
+struct st { volatile u64 ctr, fpbad, ramok, rambad, dok, dbad, tmsg, tbad, treset, tconn, maxgap, ngap, sleeps; } *s;
+static u64 now(int c) { struct timespec t; clock_gettime(c, &t); return t.tv_sec * 1000000000ull + t.tv_nsec; }
+static u64 mix(u64 x) { x ^= x >> 33; x *= 0xff51afd7ed558ccdull; x ^= x >> 33; x *= 0xc4ceb9fe1a85ec53ull; return x ^ x >> 33; }
+static void counter(void) {	// user process that never sleeps: a counter in memory, and known values in all 16 vector registers, checked against a copy in MEMORY
+    if (nice(5)) {}	// (the first version compared registers with registers and could not see a zeroed FPU state)
+    static u64 pat[64] __attribute__((aligned(64))), got[64] __attribute__((aligned(64))); int avx = __builtin_cpu_supports("avx"); u64 k = 0; printf("GT fpu check: 16 registers of %d bits\n", avx ? 256 : 128);
+    for (;;) { k++; for (int i = 0; i < 64; i++) pat[i] = mix(k * 64 + i + 1);
+        if (avx) { asm volatile("vmovdqu 0(%1), %%ymm0\n vmovdqu 32(%1), %%ymm1\n vmovdqu 64(%1), %%ymm2\n vmovdqu 96(%1), %%ymm3\n vmovdqu 128(%1), %%ymm4\n vmovdqu 160(%1), %%ymm5\n vmovdqu 192(%1), %%ymm6\n vmovdqu 224(%1), %%ymm7\n vmovdqu 256(%1), %%ymm8\n vmovdqu 288(%1), %%ymm9\n vmovdqu 320(%1), %%ymm10\n vmovdqu 352(%1), %%ymm11\n vmovdqu 384(%1), %%ymm12\n vmovdqu 416(%1), %%ymm13\n vmovdqu 448(%1), %%ymm14\n vmovdqu 480(%1), %%ymm15\n mov $20000, %%rcx\n 1: incq %0\n dec %%rcx\n jnz 1b\n vmovdqu %%ymm0, 0(%2)\n vmovdqu %%ymm1, 32(%2)\n vmovdqu %%ymm2, 64(%2)\n vmovdqu %%ymm3, 96(%2)\n vmovdqu %%ymm4, 128(%2)\n vmovdqu %%ymm5, 160(%2)\n vmovdqu %%ymm6, 192(%2)\n vmovdqu %%ymm7, 224(%2)\n vmovdqu %%ymm8, 256(%2)\n vmovdqu %%ymm9, 288(%2)\n vmovdqu %%ymm10, 320(%2)\n vmovdqu %%ymm11, 352(%2)\n vmovdqu %%ymm12, 384(%2)\n vmovdqu %%ymm13, 416(%2)\n vmovdqu %%ymm14, 448(%2)\n vmovdqu %%ymm15, 480(%2)\n vzeroupper" : "+m"(s->ctr) : "r"(pat), "r"(got) : "rcx", "cc", "memory", "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6", "xmm7", "xmm8", "xmm9", "xmm10", "xmm11", "xmm12", "xmm13", "xmm14", "xmm15"); }
+        else { asm volatile("movdqu 0(%1), %%xmm0\n movdqu 32(%1), %%xmm1\n movdqu 64(%1), %%xmm2\n movdqu 96(%1), %%xmm3\n movdqu 128(%1), %%xmm4\n movdqu 160(%1), %%xmm5\n movdqu 192(%1), %%xmm6\n movdqu 224(%1), %%xmm7\n movdqu 256(%1), %%xmm8\n movdqu 288(%1), %%xmm9\n movdqu 320(%1), %%xmm10\n movdqu 352(%1), %%xmm11\n movdqu 384(%1), %%xmm12\n movdqu 416(%1), %%xmm13\n movdqu 448(%1), %%xmm14\n movdqu 480(%1), %%xmm15\n mov $20000, %%rcx\n 1: incq %0\n dec %%rcx\n jnz 1b\n movdqu %%xmm0, 0(%2)\n movdqu %%xmm1, 32(%2)\n movdqu %%xmm2, 64(%2)\n movdqu %%xmm3, 96(%2)\n movdqu %%xmm4, 128(%2)\n movdqu %%xmm5, 160(%2)\n movdqu %%xmm6, 192(%2)\n movdqu %%xmm7, 224(%2)\n movdqu %%xmm8, 256(%2)\n movdqu %%xmm9, 288(%2)\n movdqu %%xmm10, 320(%2)\n movdqu %%xmm11, 352(%2)\n movdqu %%xmm12, 384(%2)\n movdqu %%xmm13, 416(%2)\n movdqu %%xmm14, 448(%2)\n movdqu %%xmm15, 480(%2)\n " : "+m"(s->ctr) : "r"(pat), "r"(got) : "rcx", "cc", "memory", "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6", "xmm7", "xmm8", "xmm9", "xmm10", "xmm11", "xmm12", "xmm13", "xmm14", "xmm15"); }
+        int bad = 0; for (int i = 0; i < 64; i++) if ((avx || i % 4 < 2) && *(volatile u64 *)&got[i] != *(volatile u64 *)&pat[i]) bad++;
+        if (bad) { s->fpbad++; printf("GT FPU BAD: %d of %d words differ, first is %#llx\n", bad, avx ? 64 : 32, (unsigned long long)got[0]); } }
+}
+static u64 hash(const u64 *p, size_t n) { u64 h = 14695981039346656037ull; for (size_t i = 0; i < n; i++) { h ^= p[i]; h *= 1099511628211ull; h ^= h >> 32; } return h; }
+static void ram(int mb) {
+    size_t n = (size_t)mb << 20; int fd = open("/tmp/file", O_RDWR | O_CREAT, 0600); if (fd < 0 || ftruncate(fd, n)) { perror("file"); exit(1); } u64 *p = mmap(0, n, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    for (size_t i = 0; i < n / 8; i++) p[i] = mix(i + 1); u64 want = hash(p, n / 8); static u64 buf[32768];
+    for (;;) { u64 h = 14695981039346656037ull; for (size_t o = 0; o < n; o += sizeof buf) { if (pread(fd, buf, sizeof buf, o) != sizeof buf) s->rambad++; for (size_t i = 0; i < sizeof buf / 8; i++) { h ^= buf[i]; h *= 1099511628211ull; h ^= h >> 32; } } if (h == want) s->ramok++; else s->rambad++; usleep(20000); }
+}
+static void *diskth(void *a) {	// each thread owns 256 blocks of 4 KiB: write a numbered block, read an older one back
+    long id = (long)a; int fd = open("/dev/vda", O_RDWR | O_DIRECT); if (fd < 0) { perror("vda"); return 0; } u64 *w, *r, last[256] = {0}; posix_memalign((void **)&w, 4096, 4096); posix_memalign((void **)&r, 4096, 4096);
+    for (u64 n = 1;; n++) { int b = mix(n * 8 + id) % 256; for (int i = 0; i < 512; i++) w[i] = mix(n * 512 + i) ^ id; w[0] = n; if (pwrite(fd, w, 4096, (id * 256 + b) * 4096) != 4096) s->dbad++; else last[b] = n;
+        int c = mix(n * 8 + id + 77) % 256; if (last[c]) { int bad = pread(fd, r, 4096, (id * 256 + c) * 4096) != 4096 || r[0] != last[c]; for (int i = 1; i < 512 && !bad; i++) bad = r[i] != (mix(last[c] * 512 + i) ^ id); if (bad) s->dbad++; else __sync_fetch_and_add(&s->dok, 1); } }
+}
+static void disk(void) { pthread_t t; int k = getenv("GTDT") ? atoi(getenv("GTDT")) : 4; for (long i = 0; i < k; i++) pthread_create(&t, 0, diskth, (void *)i); pause(); }
+static int full(int f, void *b, int n, int w) { for (int k = 0; k < n; ) { int r = w ? write(f, (char *)b + k, n - k) : read(f, (char *)b + k, n - k); if (r <= 0) return r == 0 ? 0 : -1; k += r; } return n; }
+static void tcp(void) {	// numbered 64-byte messages: check the number, send it back with the guest's date
+    int l = socket(AF_INET, SOCK_STREAM, 0), one = 1; setsockopt(l, SOL_SOCKET, SO_REUSEADDR, &one, 4); struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons(7000) }; if (bind(l, (void *)&a, sizeof a) || listen(l, 4)) { perror("bind"); exit(1); }
+    for (;;) { int c = accept(l, 0, 0); if (c < 0) continue; setsockopt(c, IPPROTO_TCP, TCP_NODELAY, &one, 4); s->tconn++; u64 want = 1, m[8];
+        for (;;) { int r = full(c, m, 64, 0); if (r <= 0) { if (r < 0) { s->treset++; printf("GT tcp error %d\n", errno); } break; } int bad = m[0] != want; for (int i = 2; i < 8; i++) bad |= m[i] != mix(m[0] * 8 + i); if (bad) s->tbad++; want = m[0] + 1; s->tmsg++; m[1] = now(CLOCK_REALTIME); if (full(c, m, 64, 1) != 64) { s->treset++; break; } } close(c); }
+}
+static void pulse(void) {	// a count that leaves the guest: each value goes out through a port, one after the other, about every 0.1 ms
+    if (ioperm(0x510, 4, 1)) { perror("ioperm"); pause(); } prctl(PR_SET_TIMERSLACK, 1000); if (nice(-15)) {} for (unsigned n = 1;; n++) { outl(n, 0x510); struct timespec t = { 0, 50000 }; nanosleep(&t, 0); } }
+static void gap(void) { u64 p = now(CLOCK_MONOTONIC); for (;;) { struct timespec t = { 0, 1000000 }; nanosleep(&t, 0); u64 n = now(CLOCK_MONOTONIC); s->sleeps++; if (n < p) printf("GT CLOCK WENT BACK %llu ns\n", (unsigned long long)(p - n)); if (n - p > 300000000ull) { s->ngap++; s->maxgap = n - p; printf("GT GAP %.1f ms at up=%.3f\n", (n - p) / 1e6, p / 1e9); } p = n; } }
+// two guests on two servers pass one number back and forth over ONE TCP connection. A sends n, B answers n+1, A sends n+2. Both keep every number, with time and checksum, in their own memory.
+// At the end each side checks its own list and writes it to its disk (from 4 MiB on), so that the two lists can be compared outside
+struct ent { u64 v, t, dir, sum; }; static u64 esum(const struct ent *e) { return mix(e->v ^ mix(e->t * 2 + e->dir)); }
+#define PMAX 380000
+static void pair(const char *role, const char *peer, int endup) {
+    int isa = role[0] == 'A', one = 1, c = -1; struct ent *L = mmap(0, PMAX * 32 + 8192, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0), *E = L + 128; u64 n = 0, want = isa ? 1 : 0, maxgap = 0, ngap = 0, lp = 0; const char *how = "clean end"; int err = 0; struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons(7001) };
+    if (isa) { inet_aton(peer, &a.sin_addr); while (1) { c = socket(AF_INET, SOCK_STREAM, 0); if (!connect(c, (void *)&a, sizeof a)) break; close(c); usleep(100000); } } else { int l = socket(AF_INET, SOCK_STREAM, 0); setsockopt(l, SOL_SOCKET, SO_REUSEADDR, &one, 4); if (bind(l, (void *)&a, sizeof a) || listen(l, 1)) { perror("pair bind"); exit(1); } c = accept(l, 0, 0); close(l); }	/* one connection for the whole life: the listener is gone */
+    setsockopt(c, IPPROTO_TCP, TCP_NODELAY, &one, 4); struct sockaddr_in me; socklen_t ml = sizeof me; getsockname(c, (void *)&me, &ml); printf("PAIR %s connected, my port %d, at up=%.3f\n", role, ntohs(me.sin_port), now(CLOCK_MONOTONIC) / 1e9); u64 m[2], last = now(CLOCK_MONOTONIC);
+    #define PUT(val, d) do { E[n].v = (val); E[n].t = now(CLOCK_REALTIME); E[n].dir = (d); E[n].sum = esum(&E[n]); n++; } while (0)
+    for (u64 x = 0; n < PMAX - 4; ) {
+        if (isa) { if (now(CLOCK_MONOTONIC) > endup * 1000000000ull) { shutdown(c, SHUT_WR); if (read(c, m, 1) != 0) { how = "no clean end"; err = errno; } break; } m[0] = x; m[1] = mix(x); PUT(x, 0); if (full(c, m, 16, 1) != 16) { how = "write failed"; err = errno; break; } }
+        int r = full(c, m, 16, 0); if (r <= 0) { if (isa || r < 0) { how = r < 0 ? "read failed" : "closed by the other side"; err = r < 0 ? errno : 0; } break; }
+        u64 t = now(CLOCK_MONOTONIC); if (t - last > maxgap) maxgap = t - last; if (t - last > 60000000) { ngap++; printf("PAIR GAP %.1f ms, then number %llu, at up=%.3f\n", (t - last) / 1e6, (unsigned long long)m[0], t / 1e9); } last = t;
+        PUT(m[0], 1); if (m[0] != want || m[1] != mix(m[0])) { how = "WRONG NUMBER"; printf("PAIR WRONG: got %llu, want %llu\n", (unsigned long long)m[0], (unsigned long long)want); break; } want += 2;
+        if (!isa) { x = m[0] + 1; m[0] = x; m[1] = mix(x); PUT(x, 0); if (full(c, m, 16, 1) != 16) { how = "write failed"; err = errno; break; } } else { x = m[0] + 1; usleep(300); }
+        if (t - lp > 1000000000) { lp = t; printf("PAIR %s number %llu\n", role, (unsigned long long)m[0]); } }
+    struct tcp_info ti; socklen_t tl = sizeof ti; memset(&ti, 0, sizeof ti); getsockopt(c, IPPROTO_TCP, TCP_INFO, &ti, &tl); if (!isa && !err) shutdown(c, SHUT_WR); u64 bad = 0, h = 14695981039346656037ull; for (u64 i = 0; i < n; i++) { if (E[i].sum != esum(&E[i]) || E[i].v != i || E[i].dir != (isa ? i & 1 : !(i & 1))) bad++; h = (h ^ E[i].v) * 1099511628211ull; h ^= h >> 32; }
+    u64 *H = (u64 *)E - 512; H[0] = 0x5041495220464c45ull; H[1] = role[0]; H[2] = n; H[3] = bad; H[4] = h; H[5] = maxgap; int fd = open("/dev/vda", O_RDWR); size_t z = 4096 + n * 32; int wr = 0; for (size_t o = 0; o < z; ) { ssize_t k = pwrite(fd, (char *)H + o, z - o, (4 << 20) + o); if (k <= 0) { wr = 1; break; } o += k; } if (fsync(fd)) wr = 1;
+    printf("PAIR END %s numbers=%llu last=%llu bad=%llu how=%s errno=%d gaps=%llu maxgap_ms=%.1f retransmits=%u hash=%016llx disk=%s\n", role, (unsigned long long)n, (unsigned long long)(n ? E[n - 1].v : 0), (unsigned long long)bad, how, err, (unsigned long long)ngap, maxgap / 1e6, ti.tcpi_total_retrans, (unsigned long long)h, wr ? "WRITE FAILED" : "written"); pause();
+}
+// a watch on each processor: each counts for itself with its own timer. With GTIPI=1 they also wake each other all the time (reschedule interrupts) and one asks all others to run a function and WAITS for them
+struct pc { volatile u64 n, ping, pad[6]; }; static struct pc *pc; static int nc; static volatile u64 *askn; static volatile int *fx;
+static void pin(int i) { cpu_set_t c; CPU_ZERO(&c); CPU_SET(i, &c); if (sched_setaffinity(0, sizeof c, &c)) perror("pin"); }
+static void watch(int i) { pin(i); if (nice(-10)) {} for (;;) { struct timespec t = { 0, 1000000 }; nanosleep(&t, 0); pc[i].n++; } }
+static int lazy;	// 1: the one who wakes sleeps a little before, so the other one really sleeps when the wake-up comes
+static void ping(int me, int other) { pin(me); int mine = me != 0; unsigned rs = 12345 + me; if (nice(-5)) {} (void)other; for (;;) { while (*fx != mine) syscall(SYS_futex, fx, FUTEX_WAIT, !mine, 0, 0, 0); if (lazy) usleep(300 + rand_r(&rs) % 1500); *fx = !mine; syscall(SYS_futex, fx, FUTEX_WAKE, 1, 0, 0, 0); pc[me].ping++; } }
+static void askall(void) { pin(0); if (nice(-5)) {} for (;;) { if (syscall(SYS_membarrier, 2, 0, 0)) { perror("membarrier"); pause(); } (*askn)++; usleep(100); } }
+static void onproc(int i, int hammer) { pin(i); if (hammer) syscall(SYS_membarrier, 4, 0, 0); counter(); }
+static void cat(int pid, const char *f, int lines) { char n[64], b[4096]; snprintf(n, 64, "/proc/%d/%s", pid, f); int d = open(n, O_RDONLY); if (d < 0) return; int k = read(d, b, 4095); close(d); if (k <= 0) return; b[k] = 0; for (char *q = strtok(b, "\n"); q && lines--; q = strtok(0, "\n")) printf("STUCK %d %s: %s\n", pid, f, q); }
+int main(int c, char **v) {
+    int mb = c > 1 ? atoi(v[1]) : 32, burn = c > 2 ? atoi(v[2]) : 1; setvbuf(stdout, 0, _IOLBF, 0); s = mmap(0, 4096, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0); char id[40] = "?"; int f = open("/proc/sys/kernel/random/boot_id", O_RDONLY); if (read(f, id, 36) < 0) {} id[8] = 0;
+    nc = sysconf(_SC_NPROCESSORS_ONLN); if (nc > 8) nc = 8; pc = mmap(0, 4096, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0); askn = (u64 *)pc + 256; fx = (int *)pc + 768; int hammer = getenv("GTIPI") ? atoi(getenv("GTIPI")) : 0;
+    lazy = hammer == 3; for (int i = 0; i < nc; i++) if (!fork()) watch(i); if (hammer && nc > 1) { for (int i = 0; i < 2; i++) if (!fork()) ping(i, !i); if (!fork()) askall(); }
+    if (hammer) { for (int i = 0; i < (hammer >= 2 ? 1 : nc); i++) if (!fork()) onproc(i, 1); } else for (int i = 0; i < burn; i++) if (!fork()) counter(); if (!fork()) pulse(); if (c > 5 && !fork()) pair(v[3], v[4], atoi(v[5])); int pid[4]; void (*fn[4])(void) = { 0, disk, tcp, gap }; for (int i = 0; i < 4; i++) if (!(pid[i] = fork())) { if (i) fn[i](); else ram(mb); }
+    u64 seen[4] = {0}, still[4] = {0};
+    int t = timerfd_create(CLOCK_MONOTONIC, 0); struct itimerspec it = { { 1, 0 }, { 1, 0 } }; timerfd_settime(t, 0, &it, 0); u64 n = 0, x, lines = 0, base = now(CLOCK_MONOTONIC);
+    for (;;) { if (read(t, &x, 8) != 8) continue; n += x; lines++; for (int i = 0; i < 4; i++) { u64 y = i == 0 ? s->ramok : i == 1 ? s->dok : i == 2 ? s->tmsg : s->sleeps; if (y != seen[i]) { seen[i] = y; still[i] = 0; } else if (y && (++still[i] == 8 || still[i] == 14)) { printf("STUCK worker %d (0 ram, 1 disk, 2 tcp, 3 sleep) pid %d\n", i, pid[i]); cat(pid[i], "stack", 24); cat(pid[i], "syscall", 1); cat(pid[i], "wchan", 1); cat(pid[i], "status", 3); cat(pid[i], "sched", 40); FILE *z = fopen("/proc/net/tcp", "r"); char q[256]; while (z && fgets(q, 256, z)) printf("STUCK net %s", q); if (z) fclose(z); static const char *nf[] = { "/proc/net/snmp", "/proc/net/netstat", "/proc/net/softnet_stat", "/proc/net/dev", "/proc/net/arp", "/proc/interrupts", "/proc/softirqs" }; for (int j = 0; j < 7; j++) { static char b[8192]; FILE *y = fopen(nf[j], "r"); while (y && fgets(b, sizeof b, y)) printf("STUCK %s %s", nf[j] + 6, b); if (y) fclose(y); } } } u64 m = now(CLOCK_MONOTONIC), d = now(CLOCK_REALTIME); char id2[40]; lseek(f, 0, 0); if (read(f, id2, 36) < 0) {} id2[8] = 0;
+        char ws[400]; int wl = snprintf(ws, sizeof ws, " cpu="); for (int i = 0; i < nc; i++) wl += snprintf(ws + wl, sizeof ws - wl, "%s%llu", i ? "," : "", (unsigned long long)pc[i].n); if (hammer && nc > 1) snprintf(ws + wl, sizeof ws - wl, " ping=%llu,%llu ask=%llu", (unsigned long long)pc[0].ping, (unsigned long long)pc[1].ping, (unsigned long long)*askn);
+        printf("GT line=%llu fires=%llu late=%.1fms up=%.3f date=%.3f boot=%s ctr=%llu fp=%llu ram=%llu/%llu disk=%llu/%llu tcp=%llu/%llu/%llu conn=%llu sleeps=%llu gaps=%llu%s\n", (unsigned long long)lines, (unsigned long long)n, (double)(int64_t)(m - base - n * 1000000000ull) / 1e6, m / 1e9, d / 1e9, id2, (unsigned long long)s->ctr, (unsigned long long)s->fpbad, (unsigned long long)s->ramok, (unsigned long long)s->rambad, (unsigned long long)s->dok, (unsigned long long)s->dbad, (unsigned long long)s->tmsg, (unsigned long long)s->tbad, (unsigned long long)s->treset, (unsigned long long)s->tconn, (unsigned long long)s->sleeps, (unsigned long long)s->ngap, ws); }
+}

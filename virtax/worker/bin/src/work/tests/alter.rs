@@ -1,6 +1,6 @@
 use super::*;
 
-fn did_of(processes: &FakeProcesses, id: &str) -> Vec<Did> {
+pub(super) fn did_of(processes: &FakeProcesses, id: &str) -> Vec<Did> {
     processes
         .running
         .lock()
@@ -16,7 +16,11 @@ fn did_of(processes: &FakeProcesses, id: &str) -> Vec<Did> {
         .unwrap_or_default()
 }
 
-async fn until_did(processes: &FakeProcesses, id: &str, done: impl Fn(&[Did]) -> bool) -> Vec<Did> {
+pub(super) async fn until_did(
+    processes: &FakeProcesses,
+    id: &str,
+    done: impl Fn(&[Did]) -> bool,
+) -> Vec<Did> {
     tokio::time::timeout(Duration::from_secs(20), async {
         loop {
             let did = did_of(processes, id);

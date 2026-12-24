@@ -1,0 +1,4 @@
+- map virtax-net VIRTAX_NETS 10.64.0.3 = network 68d114268ef2630d place virtax-x0439a30 kind 1 moved 0
+- nft host table ip virtax-net: elements = { 10.64.0.2, 10.64.0.3 }
+- route host 4 10.64.0.3 dev virtax-net0 proto 157 scope link src 10.255.255.249
++ nft host table ip virtax-net: elements = { 10.64.0.2 }

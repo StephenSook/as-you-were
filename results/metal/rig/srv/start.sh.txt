@@ -1,0 +1,6 @@
+# a fresh guest here. usage: start.sh <run name> <cpus> <MiB> <extra rvmm options>
+cd /root/r; N=$1; V=$2; M=$3; shift 3; pkill -KILL -x rvmm; sleep 0.3; mkdir -p runs/$N; cd runs/$N
+C="console=ttyS0 loglevel=6 panic=-1 no_timer_check rcupdate.rcu_cpu_stall_timeout=6 g.ram=32 g.burn=1 $GX"
+[ -e /dev/khsave ] || set -- --nomod $*
+setsid nohup ../../rvmm boot --kernel ../../vmlinuz --initrd ../../ginitrd --mem $M --cpus $V --cpu0 2 --beatcpu 1 --rdisk 16 --tap gtap --con g.log --cmdline "$C" $* > v.log 2>&1 < /dev/null &
+for i in $(seq 1 80); do grep -q 'GT line=3 ' g.log 2>/dev/null && break; sleep 0.1; done; cat v.log; tail -1 g.log

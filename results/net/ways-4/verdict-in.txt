@@ -1,0 +1,5 @@
+in, the machine speaks first: 27 of 27 went on, of these held from the start 1 of 1, opened in the last 5 ms 2 of 2; opened after it 6 of 6
+in, the caller speaks first: 27 of 27 went on, of these held from the start 1 of 1, opened in the last 5 ms 2 of 2; opened after it 6 of 6
+in, UDP: 33 of 33 questions of before were answered after the crash, 9 of them had their first answer under way when the server died, 3 more never arrived
+the caller heard nothing for 2.948 s
+PASS (0 wrong, 0 not measured)

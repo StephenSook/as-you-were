@@ -1,0 +1,6 @@
+after crash 1, start 82189d45-2fbe-47f3-a564-e7e83c6a9382
+{"led":[{"broken":0,"kept":1204,"lost":null,"map":"worker: VIRTAX_FLOWS","no_room":0,"over":0,"unfit":0,"why":null},{"broken":0,"kept":0,"lost":null,"map":"worker: VIRTAX_ANSWERS","no_room":0,"over":0,"unfit":0,"why":null},{"broken":0,"kept":6,"lost":null,"map":"worker: VIRTAX_OPENED","no_room":0,"over":0,"unfit":0,"why":null},{"broken":0,"kept":0,"lost":null,"map":"worker: VIRTAX_LEFT","no_room":0,"over":0,"unfit":0,"why":null}],"number":1,"opened":{"broken":0,"not_a_machines":2349,"other_kinds":0,"over":0,"put":1,"refused":0,"why":null},"put":"/root/known.json","settings_refused":[],"steps_us":[["the right list",43],["modules",19],["silence",30861],["cards named",40372],["settings",2765],["host and namespace",4065],["connections of machines to the outside",52592],["connections of callers read",49855],["taps, programs and tables",2074940],["cards up",14307],["silence ended",8496],["worker: opened",1092688],["worker: taps",946400],["worker: connections",3826],["worker: routes, and closed",11407],["worker: tables",20604]],"taps":1,"us":2282293}
+index of virtax-xf156116 now: 9
+entries virtax-net VIRTAX_FLOWS 1204
+entries virtax-ingress VIRTAX_ENTERED 0
+exit 0

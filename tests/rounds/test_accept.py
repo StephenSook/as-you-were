@@ -13,6 +13,7 @@ import pytest
 from conftest import change, play
 import judge
 import record
+import virtax
 from witness import Witness
 from work import BLOCK, advance, ledger, record as block, sha
 
@@ -36,9 +37,17 @@ def drop(name):
 
 
 def answer(edit, op="challenge"):
-    """Edit the last answer to such a question."""
-    return lambda path: change(path, "guest.jsonl", lambda rows: edit(
-        [r for r in rows if r["op"] == op][-1]))
+    """Edit the last answer to such a question. The bytes that came in are then those of the new answer."""
+    def alter(path):
+        rows = record.rows(path / "guest.jsonl")
+        n = max(n for n, row in enumerate(rows) if row["op"] == op)
+        before = judge.answered_with(rows[n])
+        edit(rows[n])
+        more = judge.answered_with(rows[n]) - before
+        change(path, "guest.jsonl", lambda old: old.__setitem__(n, rows[n]))
+        change(path, "tcp.jsonl", lambda counted: [row["from_caller"].update(
+            {k: row["from_caller"][k] + more for k in ("read", "received")}) for row in counted[n+1:]])
+    return alter
 
 
 def devices(edit, op="challenge"):
@@ -60,30 +69,29 @@ def console(edit):
     return alter
 
 
-def silent_crash(path):
-    """The connection was quiet from the order to crash until the sight of it."""
-    start = record.rows(path / "meta.json")[0]["start_ns"]
-    step("panic", lambda d: d.update(asked_ms=d["seen_ms"], asked_ns=start + d["seen_ms"] * 1_000_000))(path)
+def quiet_crash(path):
+    """The request that waited longest was sent only when the machine was back."""
+    asked, answers = ([row["t_ms"] for row in record.rows(path / name)] for name in ("caller.jsonl", "guest.jsonl"))
+    n = max(range(3, len(answers)), key=lambda n: answers[n] - asked[n])
+    change(path, "caller.jsonl", lambda rows: rows[n].update(t_ms=answers[n] - 1))
 
 
-def seen(path, t_ms):
+def back(path, t_ms):
     def later(rows):
         for row in rows:
-            if row["step"] == "panic":
-                row["data"]["seen_ms"] = t_ms
-            if row["step"] in ("panic", "second_linux", "kernel_changed", "traffic_stopped"):
+            if row["step"] in ("second_linux", "kernel_changed", "traffic_stopped"):
                 row["t_ms"] = t_ms
     change(path, "events.jsonl", later)
 
 
-def seen_late(path):
-    """All answers on the old connection were there before anybody saw the crash."""
-    seen(path, record.rows(path / "guest.jsonl")[-1]["t_ms"])
+def back_late(path):
+    """All answers on the old connection were there before the next Linux was."""
+    back(path, record.rows(path / "guest.jsonl")[-1]["t_ms"])
 
 
 def buffered(path):
-    """What the guest said by itself was made before anybody saw the crash."""
-    seen(path, [m for m in record.rows(path / "caller.jsonl") if m["op"] == "pulse"][-1]["t_ms"])
+    """What the guest said by itself was made before the next Linux was there."""
+    back(path, [m for m in record.rows(path / "caller.jsonl") if m["op"] == "pulse"][-1]["t_ms"])
     def early(rows):
         arm, pulse = [(a, b) for a, b in zip(rows, rows[1:]) if b["op"] == "pulse"][-1]
         arm["clock"] = pulse["clock"] - 1
@@ -99,6 +107,7 @@ def other_pulse(path):
     chain, chains = data["open"]["session"], []
     [m for m in asked if m["op"] == "pulse"][-1]["nonce"] = "7" * 64
     for m, a in zip(asked, said):
+        a["found"] = [len(chains) * BLOCK, sha(b"".join(map(block, chains)))]
         chain = advance(chain, m["count"], m["nonce"])
         chains.append(chain)
         proof = sha((data["stream"]["verifier"] + chain).encode())
@@ -128,6 +137,35 @@ def no_one_to_ask(path):
     meta(lambda m: m.update(after=dict(phase="unknown")))(path)
 
 
+def later(path, longest=120_001):
+    """The last answer but one came after the longest wait that counts, and all that happened after it is later too."""
+    rows = record.rows(path / "caller.jsonl")
+    n = max(n for n, m in enumerate(rows) if m["op"] == "challenge")
+
+    def moved(rows, first):
+        for i, row in enumerate(rows):
+            if row["t_ms"] > asked or i >= first:
+                row["t_ms"] += longest
+    asked = rows[n]["t_ms"]
+    # The times of tcp.jsonl begin with a line from before the first question.
+    for file, first in (("events.jsonl", 10**6), ("caller.jsonl", n + 1), ("guest.jsonl", n), ("tcp.jsonl", n + 1)):
+        change(path, file, lambda rows, first=first: moved(rows, first))
+
+
+def before_it_was_asked(path):
+    asked = record.rows(path / "caller.jsonl")
+    n = max(n for n, m in enumerate(asked) if m["op"] == "challenge")
+    change(path, "guest.jsonl", lambda rows: rows[n].update(t_ms=asked[n]["t_ms"] - 1))
+
+
+def as_before(*fields):
+    """The last look brings what the first answer of the round said of the processors."""
+    def alter(path):
+        first = record.rows(path / "guest.jsonl")[0]["devices"]
+        step("inspection", lambda d: d["devices"].update({k: first[k] for k in fields}))(path)
+    return alter
+
+
 def one_more(digit):
     return ("0" if digit[0] != "0" else "1") + digit[1:]
 
@@ -137,7 +175,26 @@ def shorter(d):
 
 
 # The number of the rule in README.md, the check that holds it, what happened, the answer.
+# With 0 it is about the files themselves.
 CASES = {
+    "the mark of a round with another seed": (0, "server", step("boundary", lambda d: d.update(seed=d["seed"] + 1)),
+                                              "INCOMPLETE", "missing_trial"),
+    "the mark of a round with another name": (0, "server", step("boundary", lambda d: d.update(event_id="0" * 32)),
+                                              "INCOMPLETE", "missing_trial"),
+    "only one connection": (0, "server", step("open", lambda d: d.update(streams=1)), "INCOMPLETE", "missing_stream"),
+    "a crash that was not planted": (1, "crash", step("panic", lambda d: d.update(planted="hung")),
+                                     "INCOMPLETE", "missing_crash"),
+    "two crashes at once": (1, "crash", step("panic", lambda d: d.update(hits=2)), "INCOMPLETE", "missing_crash"),
+    "another Linux before the crash than at the start": (1, "crash", step(
+        "kernel_changed", lambda d: d.update(before=one_more(d["before"]))), "INCOMPLETE", "missing_crash"),
+    "a second Linux that does not say what it is": (1, "taken_over", step("second_linux", lambda d: d.update(build="")),
+                                                    "INCOMPLETE", "missing_second_linux"),
+    "at the end another Linux than the second one": (1, "taken_over", step(
+        "second_linux", lambda d: d.update(boot=one_more(d["boot"]))), "INCOMPLETE", "missing_second_linux"),
+    "a last line from before the order": (2, "requests", step("panic", lambda d: d.update(seen_ms=d["asked_ms"] - 1)),
+                                          "INCOMPLETE", "missing_crash_times"),
+    "an answer from before its question": (3, "replies", before_it_was_asked, "FAIL", "times_disagree"),
+    "an answer after the longest wait": (3, "replies", later, "FAIL", "guest_silent"),
     "more crashes than planted": (1, "crash", console(lambda s: s + ["[    9.0] Kernel panic - not syncing: hung"]),
                                   "FAIL", "server_crashed_again"),
     "a lockup of the second Linux": (1, "crash", console(lambda s: s + [
@@ -152,29 +209,45 @@ CASES = {
                                         "INCOMPLETE", "missing_second_linux"),
     "another second Linux": (1, "taken_over", step("second_linux", lambda d: d.update(release="7.1")),
                              "INCOMPLETE", "missing_second_linux"),
-    "no request in the crash": (2, "requests", silent_crash, "INCOMPLETE", "no_request_in_crash"),
+    "no request in the crash": (2, "requests", quiet_crash, "INCOMPLETE", "no_request_met_the_crash"),
     "times that do not fit": (2, "requests", step("panic", lambda d: d.update(asked_ms=d["asked_ms"] - 1)),
                               "INCOMPLETE", "missing_crash_times"),
     "a number twice": (3, "numbers", answer(lambda r: r.update(count=r["count"] - 1), "finish"),
                        "FAIL", "out_of_order"),
     "a wrong signature": (3, "proofs", answer(lambda r: r.update(proof=one_more(r["proof"])), "finish"),
                           "FAIL", "chain_or_challenge"),
-    "no answer after the crash": (3, "carried", seen_late, "INCOMPLETE", "no_reply_after_crash"),
+    "no answer after the crash": (3, "carried", back_late, "INCOMPLETE", "no_reply_after_crash"),
     "a line that is not the guest's": (4, "spoke", other_pulse, "FAIL", "wrong_pulse"),
     "a line from before the crash": (4, "spoke", buffered, "INCOMPLETE", "unproven_pulse"),
     "one start more on the disk": (5, "starts", devices(lambda d: d.update(starts=d["starts"] + 1)),
                                    "FAIL", "machine_started_again"),
+    "one start more by the word of a new connection": (5, "starts", step("inspection", lambda d: d.update(starts=d["starts"] + 1)),
+                                                       "FAIL", "machine_started_again"),
+    "a new connection without a count of starts": (5, "starts", step("inspection", lambda d: d.pop("starts")),
+                                                   "INCOMPLETE", "missing_starts"),
     "no count of starts": (5, "starts", devices(lambda d: d.pop("starts")), "INCOMPLETE", "missing_starts"),
     "virtax started it again": (5, "starts", meta(lambda m: m["after"].update(made="later")),
                                 "FAIL", "machine_changed"),
     "a whole server without virtax": (5, "starts", no_one_to_ask, "INCOMPLETE", "missing_machine"),
+    "a second Linux without virtax": (5, "starts", meta(lambda m: m.update(after=dict(id="m-played", phase="unknown"))),
+                                      "INCOMPLETE", "missing_machine"),
     "a new guest": (6, "new_connection", step("inspection", lambda d: d.update(boot=one_more(d["boot"]))),
                     "FAIL", "guest_restarted"),
     "a second guest with the same boot ID": (6, "new_connection", step(
         "inspection", lambda d: d.update(ram_hash=one_more(d["ram_hash"]))), "FAIL", "identity_changed"),
+    "another disk under the same guest": (6, "new_connection", step(
+        "inspection", lambda d: d.update(disk=one_more(d["disk"]))), "FAIL", "identity_changed"),
+    "another guest on a new connection beside the old ones": (6, "new_connection", step(
+        "new_connection", lambda d: d.update(boot=one_more(d["boot"]))), "FAIL", "guest_restarted"),
+    "a new connection to one without the word": (6, "new_connection", step(
+        "new_connection", lambda d: d.update(word_ok=False)), "FAIL", "wrong_word"),
     "no second look": (6, "new_connection", drop("inspection"), "INCOMPLETE", "missing_inspection"),
     "a processor that stands still": (7, "processors", lambda p: devices(lambda d: d["cpus"].update(
         {"1": record.rows(p / "guest.jsonl")[0]["devices"]["cpus"]["1"]}))(p), "FAIL", "processor_stalled"),
+    "a last look with the processors of before": (7, "processors", as_before("cpus", "timers"), "FAIL", "processor_stalled"),
+    "a last look with the timers of before": (7, "processors", as_before("timers"), "FAIL", "timer_stalled"),
+    "a last look with the counts of the question before it": (7, "processors", lambda p: step("inspection", lambda d: d["devices"].update(
+        cpus=record.rows(p / "guest.jsonl")[-2]["devices"]["cpus"]))(p), "FAIL", "processor_stalled"),
     "a timer that never fires": (7, "processors", devices(lambda d: d["timers"].update(
         {"1": [d["timers"]["1"][0]] * 2})), "FAIL", "timer_stalled"),
     "one processor less": (7, "processors", devices(lambda d: [d[k].pop("1") for k in ("cpus", "timers")]),
@@ -184,6 +257,14 @@ CASES = {
     "no timer of one processor": (7, "processors", devices(lambda d: d["timers"].pop("1")),
                                   "INCOMPLETE", "missing_timers"),
     "a confirmed number is gone": (8, "disk", lambda p: answer(shorter)(p), "FAIL", "disk_lost_writes"),
+    "numbers that were gone at the first look": (8, "disk", answer(lambda a: a.update(found=[0, sha(b"")]), "arm"),
+                                                 "FAIL", "disk_lost_writes"),
+    "something else at the first look": (8, "disk", answer(lambda a: a.update(found=[a["found"][0], "0" * 64]), "arm"),
+                                         "FAIL", "disk_lost_writes"),
+    "an answer without a look at the disk before it": (8, "disk", answer(lambda a: a.pop("found"), "arm"),
+                                                       "INCOMPLETE", "missing_disk"),
+    "an answer with a look that says nothing": (8, "disk", answer(lambda a: a.update(found=[0]), "arm"),
+                                                "INCOMPLETE", "missing_disk"),
     "a new write reads as the old one": (8, "disk", lambda p: devices(lambda d: d.update(
         readback=record.rows(p / "guest.jsonl")[0]["devices"]["readback"]))(p), "FAIL", "disk_readback"),
     "no look at the disk": (8, "disk", devices(lambda d: d.pop("kept")), "INCOMPLETE", "missing_disk"),
@@ -211,6 +292,20 @@ def test_everything_shown(survived, replay):
 def test_a_round_without_a_crash_says_so(played, replay):
     """Its PASS must not be taken for that of a crash round."""
     assert replay(played / "1-live") == ("PASS", "no_crash_continuous")
+
+
+def test_a_caller_that_asks_something_else(tmp_path, replay):
+    """Each answer is right. But the questions are not those of the plan, so it is not that round."""
+    with pytest.MonkeyPatch.context() as patch:
+        exchange = Witness.exchange
+
+        def one_more(self, op, timeout=None):
+            if op == "challenge":
+                exchange(self, "work", timeout)
+            return exchange(self, op, timeout)
+        patch.setattr(Witness, "exchange", one_more)
+        root = play(tmp_path, 1, "live")
+    assert replay(root / "1-live") == ("INCOMPLETE", "missing_questions")
 
 
 def test_what_is_wrong_stands_side_by_side(played, tmp_path, replay):
@@ -255,6 +350,7 @@ def weaker(tmp_path_factory):
     """The second judge without one of its checks."""
     folder, built = tmp_path_factory.mktemp("weaker"), {}
     source = SOURCE.read_text()
+    shutil.copy(SOURCE.with_name("bars.json"), folder)
     cut = {"platform_faults": ("fault.Match(b)", "len(b) < 0"),
            "scan": ('!ok || !bytes.HasPrefix(b, []byte("checked "))', "ok && b == nil")}
 
@@ -315,10 +411,33 @@ def test_the_memory_does_not_vouch_for_the_disk(tmp_path, replay, monkeypatch):
     """The disk lost a confirmed number. The guest lives on with its memory, where the file is whole."""
     root = play(tmp_path, 1, "panic", away=1, takeover=True, forgets=True)
     assert replay(root / "1-panic") == ("FAIL", "disk_lost_writes")
-    ledger, = [p.read_bytes() for p in tmp_path.glob("witness.numbers-*")]
-    lost = int((tmp_path / "lost-block").read_text())
+    server, = tmp_path.glob("server-*")
+    ledger, = [p.read_bytes() for p in server.glob("witness.numbers-*")]
+    lost = int((server / "lost-block").read_text())
     chains = judge.Round(root / "1-panic").chains
     assert ledger[lost*BLOCK:][:BLOCK] == block(chains[lost])
+
+
+def test_a_lost_number_that_was_written_again(tmp_path, replay):
+    """The disk lost a confirmed number, and the guest put it back before anybody asked. All later looks find it. It can
+    be on its way with one write when the server stops, so that the look before it is from before the crash."""
+    root = play(tmp_path, 2, "panic", away=1, takeover=True, forgets=2)
+    for name in ("1-panic", "2-panic"):
+        assert replay(root / name) == ("FAIL", "disk_lost_writes")
+        assert not judge.report(root / name)["on_disk"]
+
+
+def test_a_number_counts_only_if_every_look_found_it(recovered, tmp_path, replay):
+    raw = shutil.copytree(recovered / "1-panic", tmp_path / "raw")
+    before = replay(raw, all=True)
+    asked = [m["op"] for m in record.rows(raw / "caller.jsonl")].index("challenge") + 1
+    assert before["on_disk"] == before["confirmed"] == asked + 1
+    # Nothing is there after the crash. In the end all of it is.
+    devices(lambda d: d.update(kept=[0, sha(b"")]))(raw)
+    said = replay(raw, all=True)
+    assert (said["verdict"], said["on_disk"]) == ("FAIL", 1) and "disk_lost_writes" in said["reasons"]
+    devices(lambda d: d.update(kept=[BLOCK, "0" * 64]))(raw)
+    assert replay(raw, all=True)["on_disk"] is None
 
 
 @pytest.fixture
@@ -379,19 +498,77 @@ def test_what_helped_by_hand_does_not_count(survived, replay):
     assert not observed(survived, trial)
 
 
-COMMIT = "0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d"
+# virtax' own releases, each with the commit that its `vx` names, and a commit of ours.
+OLD, NEW = "0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d", "bf8e61e60e770c839b10fc7e5bd153cf838e2e04"
+OURS = "0123456789abcdef0123456789abcdef01234567"
 
 
-@pytest.mark.parametrize("version,answer", [
-    (f"vx 0.1.18, built from {COMMIT}.", "PASS"),
-    # The test servers give each build of ours a version of its own, made from its bytes.
-    (f"vx 0.1.18+ayw.0123456789ab, built from {COMMIT}.", "PASS"),
-    (f"vx 0.1.19, built from {COMMIT}.", "INCOMPLETE"),
-    (f"vx 0.1.18+other.0123456789ab, built from {COMMIT}.", "INCOMPLETE"),
-    ("vx 0.0.0, built from unknown.", "INCOMPLETE")])
-def test_which_build_may_take_over(survived, replay, version, answer):
-    meta(lambda m: m.update(virtax=version))(survived)
-    assert replay(survived)[0] == answer
+@pytest.mark.parametrize("version,plain,ours", [
+    (f"vx 0.1.18, built from {OLD}.", True, True),
+    (f"vx 0.1.19, built from {NEW}.", True, True),
+    # A build of ours says the release that it was made from, and our commit twice: in short and whole.
+    (f"vx 0.1.18+ayw.0123456789ab, built from {OURS}.", False, True),
+    (f"vx 0.1.19+ayw.0123456789ab, built from {OURS}.", False, True),
+    # Another commit than the one in the list of our builds, or not the same one twice.
+    (f"vx 0.1.19+ayw.1123456789ab, built from 1{OURS[1:]}.", False, False),
+    (f"vx 0.1.19+ayw.1123456789ab, built from {OURS}.", False, False),
+    (f"vx 0.1.19+ayw.0123456789ab, built from {NEW}.", False, False),
+    (f"vx 0.1.19+ayw.{NEW[:12]}, built from {NEW}.", False, False),
+    (f"vx 0.1.17+ayw.0123456789ab, built from {OURS}.", False, False),
+    (f"vx 0.1.19, built from {OURS}.", False, False),
+    (f"vx 0.1.19, built from {OLD}.", False, False),
+    (f"vx 0.1.18, built from {NEW}.", False, False),
+    (f"vx 0.1.18+other.0123456789ab, built from {OURS}.", False, False),
+    (f"vx 0x1.18, built from {OLD}.", False, False),
+    ("vx 0.0.0, built from unknown.", False, False)])
+def test_which_virtax_counts(survived, played, tmp_path, replay, version, plain, ours):
+    """Ours may take over. The control is a virtax as its makers publish it."""
+    control = shutil.copytree(played / "1-live", tmp_path / "control")
+    for path, right, name in ((survived, ours, "crash_survived"), (control, plain, "no_crash_continuous")):
+        meta(lambda m: (m.update(virtax=version), m["provenance"].update(build=OURS)))(path)
+        assert replay(path) == (("PASS", name) if right else ("INCOMPLETE", "other_virtax"))
+
+
+@pytest.mark.parametrize("build", [None, "0123456789ab", 7, ["0123456789ab"]])
+def test_a_build_of_ours_that_is_in_no_list(survived, replay, build):
+    meta(lambda m: (m.update(virtax=f"vx 0.1.19+ayw.0123456789ab, built from {OURS}."),
+                    m["provenance"].update(build=build)))(survived)
+    assert replay(survived) == ("INCOMPLETE", "other_virtax")
+    meta(lambda m: m.pop("provenance"))(survived)
+    assert replay(survived) == ("INCOMPLETE", "other_virtax")
+
+
+def test_the_list_of_our_build(tmp_path, monkeypatch):
+    """release.sh writes it. What the server says of itself is compared with that."""
+    made = tmp_path / "release.txt"
+    made.write_text(f"# Made by a script.\ncommit {OURS}\nvirtax {NEW}\nfrom https://server.example\n")
+    monkeypatch.setenv("AYW_BUILD", str(made))
+    assert virtax.Rig(7).build == OURS
+    made.write_text(f"commit {OURS[:12]}\n")
+    with pytest.raises(ValueError, match="commit"):
+        virtax.Rig(7)
+    monkeypatch.setenv("AYW_BUILD", str(tmp_path / "none"))
+    with pytest.raises(OSError):
+        virtax.Rig(7)
+
+
+def test_both_judges_know_the_release_of_today():
+    """tests/qemu/virtax.txt names the release that is loaded for new rounds, docs/VIRTAX-IMPORT.md its commit."""
+    root = Path(__file__).resolve().parents[2]
+    commit = judge.VIRTAX[virtax.TODAY]
+    assert f"version v{virtax.TODAY}, commit `{commit}`" in (root / "docs/VIRTAX-IMPORT.md").read_text()
+
+
+@pytest.mark.parametrize("line,right", [
+    (f"vx {virtax.TODAY}, built from {judge.VIRTAX[virtax.TODAY]}.", True),
+    (f"vx 0.1.18, built from {OLD}.", False), (f"vx 0.1.19+ayw.0123456789ab, built from {OURS}.", False)])
+def test_new_rounds_are_made_with_the_release_of_today(line, right):
+    rig = virtax.Rig(7)
+    rig.version = line
+    if right:
+        return rig.right_release()
+    with pytest.raises(ValueError, match="unexpected virtax build"):
+        rig.right_release()
 
 
 def test_a_plain_restart_is_no_takeover(survived, replay):

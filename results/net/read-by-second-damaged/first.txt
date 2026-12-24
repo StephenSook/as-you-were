@@ -1,0 +1,2 @@
+{"taken":"/root/known.json","taps":2,"us":210193}
+plant                  12288  0

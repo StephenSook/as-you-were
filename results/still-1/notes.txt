@@ -1,0 +1,12 @@
+Read with the raw lines of this round:
+- The monitor was built from the commit that facts.txt names. The round's script and the asker were an earlier form of
+  tests/strict/still.sh, still.py and tests/strict/save-cost that was not committed: without the step of the saver
+  that ends, without the time of each line, and with the clocks read at a moment when nothing opened the gate
+  (the step "the machine's clocks were read before and after" says NOT for that reason, not because of the machine).
+- 4 of 15,007 instants under load say "go on: the machine does not stand still for a save". Between Still and GoOn
+  the worker had resumed the machine with Vmm.Resume. This is the round that showed it; the next commit refuses that
+  order for a machine that stands still, and results/still-2 is the same round with it.
+- left-standing.txt holds the answers of the helper that lets a machine go on after a stand-in was ended; "does not
+  stand still" there means that nothing was left standing.
+- The server was a virtual computer on a shared lab under load (server.txt): the times are for comparing steps of
+  one round with each other.

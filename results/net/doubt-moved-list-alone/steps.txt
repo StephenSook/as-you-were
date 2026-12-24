@@ -1,0 +1,10 @@
+  1651 ms the worker is told of 3 machines
+  1772 ms the server's own drives are there
+  1821 ms the storage server is started
+  2054 ms machine mch_4e9b1547a4a23391f8ca does NOT go on: the crash wrote nothing down about machine 0x5671af4530271f81
+  4075 ms the network is there
+  4075 ms tap virtax-xe2b1831 leads nowhere yet: raise-net did not say why
+  4087 ms machine mch_63987ff7bf3ec77591aa goes on
+  4107 ms machine mch_8218c3e6279d46850a73 goes on
+  4127 ms /bin/raise-net failed, exit status: 1: raise-net: virtax-xe2b1831 is not in the list
+  4127 ms 3 processors run

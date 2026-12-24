@@ -1,0 +1,72 @@
+Every order to crash a server with virtax on it that was given to tests/rounds/run.py for the rounds of this folder, from the
+raw files of the rounds. Other parts of this work crashed servers for questions of their own; those are not here. The time is UTC. "build" is the commit of our programs, where the round names it, "rounds" that of run.py and the judges.
+"said" is what the judges of that commit said then, and what they say today of those that are kept stands in again.txt.
+"kept as" is the folder under results, or under results/vx for h-1 to h-5. The others were trials, on programs that were still
+being changed, beside other work on the same computer or with the kernel's trace on, and their raw files are not in this
+repository: this line is all that is left of them here.
+Not in the list, because run.py did not give the order: `first`, crashes of servers without virtax's machines (results/state-*
+and others), and crashes that a test of ours made without a judge. A run that stopped before its crash gave no order.
+
+The rounds of 24 December from own-2 on are not counted either. They came after the five and asked single questions: own-2 the
+product's own way from its installer to the crash, late-*, door-* and efi-* what a planted fault does, wrestart-crash-1 a crash
+after `systemctl restart virtax-worker`, living-* what a starter that is killed does. In door-*, efi-* and wrestart-crash-1
+raise-next and virtax-worker are of the commit named here, all other programs of 00354d0e3.
+
+time          name              build       rounds      said         reasons                                     kept as                 what was planted, or why it did not pass
+23 Dec 22:31  vx-a2             -           dfa2341d0   INCOMPLETE   missing_crash_record                        superseded/vx-a-2       the second Linux had not named itself on the console
+23 Dec 22:45  vx-b-1            -           dfa2341d0   PASS         crash_survived                              superseded/vx-b-1
+23 Dec 22:47  vx-b-2            -           dfa2341d0   PASS         crash_survived                              superseded/vx-b-2
+23 Dec 22:49  vx-b-3            -           dfa2341d0   PASS         crash_survived                              superseded/vx-b-3
+23 Dec 23:07  vx-c-1            -           dfa2341d0   PASS         crash_survived                              superseded/vx-c-1
+23 Dec 23:13  vx-d-1            -           f5ff0d8f5   PASS         crash_survived                              superseded/vx-d-1
+23 Dec 23:20  vx-e-1            -           f5ff0d8f5   PASS         crash_survived                              superseded/vx-e-1
+23 Dec 23:21  vx-e-2            -           f5ff0d8f5   PASS         crash_survived                              superseded/vx-e-2
+23 Dec 23:22  vx-e-3            -           f5ff0d8f5   PASS         crash_survived                              superseded/vx-e-3
+23 Dec 23:42  vx-f-1            -           f5ff0d8f5   PASS         crash_survived                              superseded/vx-f-1
+23 Dec 23:43  vx-f-2            -           f5ff0d8f5   PASS         crash_survived                              superseded/vx-f-2
+23 Dec 23:45  try-b             -           f5ff0d8f5   PASS         crash_survived                              -
+23 Dec 23:48  try-c             -           f5ff0d8f5   PASS         crash_survived                              -
+23 Dec 23:49  vx-g-1            -           f5ff0d8f5   PASS         crash_survived                              superseded/vx-g-1
+23 Dec 23:50  try-c-2           -           f5ff0d8f5   PASS         crash_survived                              -
+23 Dec 23:50  vx-g-2            -           f5ff0d8f5   PASS         crash_survived                              superseded/vx-g-2
+24 Dec 00:11  trace-a           -           f5ff0d8f5   PASS         crash_survived                              -
+24 Dec 00:14  trace-b           -           f5ff0d8f5   PASS         crash_survived                              -
+24 Dec 00:18  trace-c           -           f5ff0d8f5   PASS         crash_survived                              -
+24 Dec 00:22  trace-d           -           f5ff0d8f5   PASS         crash_survived                              -
+24 Dec 00:28  trace-f           -           f5ff0d8f5   PASS         crash_survived                              -
+24 Dec 00:30  vhost-a           -           -           INCOMPLETE   missing_meta                                -                       run.py broke off by itself, the machine beside went on; why is not known
+24 Dec 00:32  vhost-b           -           f5ff0d8f5   PASS         crash_survived                              -
+24 Dec 00:35  vhost-c           -           f5ff0d8f5   PASS         crash_survived                              -
+24 Dec 00:39  vhost-d           -           f5ff0d8f5   PASS         crash_survived                              -
+24 Dec 00:42  vhost-e           -           f5ff0d8f5   PASS         crash_survived                              -
+24 Dec 00:46  vhost-f           -           -           INCOMPLETE   missing_meta                                -                       run.py broke off, the server did not come back into the network; why is not known
+24 Dec 01:39  trial3-a          -           -           INCOMPLETE   missing_meta                                superseded/vx-memory    976 MiB for the second Linux, the kernel ended both monitors for want of memory; since then the installer reckons that size
+24 Dec 01:47  trial4-a          -           -           INCOMPLETE   missing_meta                                -                       ended by mistake by the person who ran it, after the crash
+24 Dec 01:52  trial4-b          ea1f77ab6   0eb313755   FAIL         guest_silent                                -                       6 of 11 machines, those made from a point, did not go on, repaired in cab37baa9; the judged one went on and hung then, as the pool of the test server was full
+24 Dec 02:15  trial9            ea1f77ab6   0eb313755   PASS         crash_survived                              -
+24 Dec 02:20  again9            ea1f77ab6   0eb313755   PASS         crash_survived                              -
+24 Dec 02:43  t10-ten           ea1f77ab6   0eb313755   PASS         crash_survived                              -
+24 Dec 02:54  t11-stuck         -           -           INCOMPLETE   missing_meta                                -                       planted: nft never ends in the second Linux; it was given up and the machines went on, but the server's own network stood still for 120 s, repaired since
+24 Dec 02:59  t11-two           ea1f77ab6   0eb313755   PASS         crash_survived                              -
+24 Dec 03:33  t12-stuck         ea1f77ab6   0eb313755   FAIL         guest_silent                                -                       planted as t11-stuck; the machines went on, and virtax's worker passed over their new network, repaired since
+24 Dec 03:38  t12-two           ea1f77ab6   0eb313755   PASS         crash_survived                              -
+24 Dec 04:09  t13-stuck         ea1f77ab6   048064b61   FAIL         original_connection_lost,connection_reset   -                       planted as t11-stuck; ended after its limit, the machines went on, the old connections were lost as docs/LIMITS.md says
+24 Dec 04:12  t13-two           ea1f77ab6   048064b61   PASS         crash_survived                              -
+24 Dec 04:37  t14               22907e04d   22907e04d   PASS         crash_survived                              -
+24 Dec 05:06  five-1            00354d0e3   00354d0e3   PASS         crash_survived                              h-1
+24 Dec 05:10  five-2            00354d0e3   00354d0e3   PASS         crash_survived                              h-2
+24 Dec 05:15  five-3            00354d0e3   00354d0e3   PASS         crash_survived                              h-3
+24 Dec 05:18  five-4            00354d0e3   00354d0e3   PASS         crash_survived                              h-4
+24 Dec 05:22  five-5            00354d0e3   00354d0e3   PASS         crash_survived                              h-5
+24 Dec 05:53  own-2             00354d0e3   00354d0e3   PASS         crash_survived                              -
+24 Dec 06:05  late-old-3        22907e04d   00354d0e3   FAIL         guest_silent                                late-monitor/old        planted: a monitor that listens 200 ms late; see results/late-monitor
+24 Dec 06:09  late-new-1        00354d0e3   00354d0e3   PASS         crash_survived                              late-monitor/new        planted as late-old-3; passed
+24 Dec 06:44  door-old-4        bb37648d0   00354d0e3   FAIL         guest_silent                                -                       planted: nft never ends in the second Linux, and nothing is kept of one machine labelled recovery=strict; both others ran again, and virtax's worker never took their taps, repaired since
+24 Dec 06:50  door-new-1        c9079b91c   00354d0e3   FAIL         original_connection_lost,connection_reset   -                       planted as door-old-4; the worker took both taps, the old connections of the judged machine were lost as docs/LIMITS.md says
+24 Dec 06:53  wrestart-crash-1  c9079b91c   00354d0e3   PASS         crash_survived                              -
+24 Dec 07:04  efi-old-1         bb37648d0   00354d0e3   FAIL         guest_silent                                -                       planted: nft never ends in the second Linux; one machine labelled recovery=strict was started by firmware, so it stays down. Both others ran again, and virtax's worker never took their taps, repaired since
+24 Dec 07:12  efi-new-1         c9079b91c   00354d0e3   FAIL         connection_silent,connection_closed         -                       planted as efi-old-1; the worker took both taps and a new connection was answered, the old connections were lost as docs/LIMITS.md says
+24 Dec 08:18  living-new-4      0619d1bbf   00354d0e3   PASS         crash_survived                              -                       planted: raise-next is killed by SIGKILL right after a machine was restored; passed
+24 Dec 08:28  living-old-1      0619d1bbf   00354d0e3   FAIL         guest_silent                                -                       planted as living-new-4, with raise-first of 26076fa2c, which starts the server again over the machine that runs; repaired in 0619d1bbf
+
+55 orders: 40 PASS, 15 not. 9 of those 15 had a fault planted into the second Linux, and so had 2 of the 40.

@@ -659,11 +659,13 @@ pub struct List {
     pub disk: Option<String>,
 }
 
+/// The machines, and what each waits for once one of them waits.
 pub fn machine_table(machines: &[Placed]) -> View {
+    let waits = machines.iter().any(|machine| machine.waiting.is_some());
     let rows = machines
         .iter()
         .map(|machine| {
-            vec![
+            let mut row = vec![
                 machine.id.to_string().into(),
                 present(machine.name.clone()),
                 machine.shape.kind.as_str().into(),
@@ -671,11 +673,19 @@ pub fn machine_table(machines: &[Placed]) -> View {
                 machine.shape.cpus.to_string().into(),
                 shown::bytes(machine.shape.memory.get()).into(),
                 machine.on.as_ref().map(ToString::to_string).into(),
-            ]
+            ];
+            if waits {
+                row.push(machine.waiting.clone().into());
+            }
+            row
         })
         .collect();
+    let mut headings = vec!["ID", "NAME", "KIND", "PHASE", "CPUS", "MEMORY", "WORKER"];
+    if waits {
+        headings.push("WAITING FOR");
+    }
     View::Table(Table {
-        headings: vec!["ID", "NAME", "KIND", "PHASE", "CPUS", "MEMORY", "WORKER"],
+        headings,
         rows,
         empty: "No machines.",
     })
@@ -897,10 +907,53 @@ pub struct Back {
         help = "the worker it moved to is down or cut off, and you have made sure it does not run the machine"
     )]
     pub silent: bool,
+    #[arg(
+        long,
+        requires = "silent",
+        help = "do so also while the cluster still calls that worker alive, since you know that it is off"
+    )]
+    pub now: bool,
+}
+
+/// How long the cluster is asked for the worker of a machine. Without an
+/// answer the machine is brought back as asked.
+const WORKER_KNOWN_WITHIN: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// The worker that `machine` moved to, when the cluster still calls it alive.
+async fn alive_there(cx: &mut Cx, machine: &str) -> Result<Option<String>, Failure> {
+    use virtax_client::api::cluster::{NodeRequest, node_answer::Node};
+    let machine = cx.client().await?.machines().get(machine).await?;
+    let (Some(on), Some(_)) = (machine.on, machine.arriving) else {
+        return Ok(None);
+    };
+    let node = String::from(on);
+    let request = NodeRequest { node: node.clone() };
+    let answer = cx.control().await?.cluster.node(request).await?;
+    Ok(match answer.into_inner().node {
+        Some(Node::Member(member)) if crate::cluster::health(&member) == Some("alive") => {
+            Some(node)
+        }
+        _ => None,
+    })
 }
 
 impl Back {
     async fn run(self, cx: &mut Cx) -> Ran {
+        if self.silent
+            && !self.now
+            && let Ok(Ok(Some(worker))) =
+                tokio::time::timeout(WORKER_KNOWN_WITHIN, alive_there(cx, &self.machine)).await
+        {
+            return Err(Failure::new(
+                crate::failure::Class::Conflict,
+                format!(
+                    "the cluster still calls {worker} alive, and a server with a second Linux is back within \
+                     seconds, with this machine. Wait until `vx node get {worker}` says dead, or add --now if \
+                     you know that it is off"
+                ),
+            )
+            .detail("worker", worker));
+        }
         let client = cx.client().await?.clone();
         let mut back = client.machine(self.machine).back();
         if self.silent {
@@ -1316,7 +1369,7 @@ async fn console(id: Id, cx: &mut Cx) -> Ran {
                 }
                 Err(status) => {
                     drop(raw);
-                    return Err(status.into());
+                    return Err(inside::broken(status));
                 }
             },
             _ = interrupt.recv() => {

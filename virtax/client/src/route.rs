@@ -26,6 +26,11 @@ const FIRST_PAUSE: Duration = Duration::from_millis(250);
 /// How long a connection to a leader at an address of its own may take before it is not followed.
 const LEADER_WITHIN: Duration = Duration::from_secs(1);
 const LONGEST_PAUSE: Duration = Duration::from_secs(30);
+/// How often a control node is pinged while calls are open, and how long a ping may go unanswered before the
+/// connection is closed and its calls fail: a server that stops says nothing, and an answer that goes on for as long
+/// as something runs would wait for it for ever.
+const PING: Duration = Duration::from_secs(5);
+const PING_ANSWER: Duration = Duration::from_secs(20);
 
 #[derive(Clone)]
 pub struct Route {
@@ -325,6 +330,9 @@ fn endpoint(at: SocketAddr) -> Endpoint {
         .build()
         .expect("a socket address is an authority");
     wide(Endpoint::from(uri))
+        .http2_keep_alive_interval(PING)
+        .keep_alive_timeout(PING_ANSWER)
+        .keep_alive_while_idle(false)
 }
 
 pub(crate) fn wide(endpoint: Endpoint) -> Endpoint {

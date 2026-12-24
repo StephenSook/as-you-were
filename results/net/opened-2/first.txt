@@ -1,0 +1,2 @@
+{"taken":"/root/known.json","taps":2,"us":9322}
+[   14.338795] ct: room for 524224, hook 0, struct nf_conn 248

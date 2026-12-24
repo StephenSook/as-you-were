@@ -1,0 +1,40 @@
+One round of ./try
+
+What ran
+  at             2026-12-24T01:42:04Z
+  as-you-were    commit 7c31fa48b82506f2a800f8875bf7cee77979ac46, tree 877ee4eeba99cabfc068aeb7d9942836b7663184
+  virtax         vx 0.1.18, built from 0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d.
+  server         Linux 7.0.0-56-generic, processor AMD EPYC 7763 64-Core Processor
+
+What it was made from (SHA-256)
+  c3978f8e68c3a92bd7da1d69eb5b40fd5918ea37048256b629ef60527e8c2633  base-57e56c39c9b3.qcow2: Ubuntu 24.04 with Linux 7.0
+  2b9f6a02a84b63ebbe7f9b2aa93e73be219ad5c5cba708ae3f85757df11040c6  manifest.json
+  88cd56f7724241a703f92ac99730e048965c6618b995e3b24dc65ce8376a0ac5  virtax-guest-x86_64.tar.gz
+  9d6ef57772a1cdd407c56288c32b8ea8c875b03f07d46a40754d2f1979afd0d2  virtax-host-dkms_0.1.18_all.deb
+  36f63eda8b32c4a8466a4496db59e1fe8140e31deeaac90f904c1c2c4d36a663  virtax-install-linux-x86_64
+  94096379270c213a70db60043c48a14eb0cee588a1b011752c13e8525b53c7f1  virtax-server-linux-x86_64.tar.gz
+  5aa2a9545ad07032f6cf77c70d1b27df808a98d37c85cdff02e8252eb31bd292  vx-linux-x86_64.tar.gz
+
+What came out
+  CONTROL plain virtax: connection silent, boot id different, value gone
+    try-20261224T011307Z: 66 answers before and 1 after the crash was asked for; server's boot id different; a new connection answered 269.4 s after it; the machine counts from 1 (it was at 68); the old connection got no answer for 125 s after the new Linux had answered a new connection
+  1 rounds: 1 lost everything, 0 did not, 0 incomplete, 0 invalid
+  
+  | When the server's Linux crashes           | with virtax alone | with As You Were        |
+  |-------------------------------------------|-------------------|-------------------------|
+  | The open connection is                    | silent            | not in this release yet |
+  | The machine                               | starts anew       | not in this release yet |
+  | A value that was only in its memory is    | gone              | not in this release yet |
+  | Seconds until it answers a new connection | 269.4             | not in this release yet |
+  | Rounds counted                            | 1                 | not in this release yet |
+
+What was counted (SHA-256)
+  be8100bd5a8c7aae3d70122d75670a02754467e489885487d16d47ead8675ce4  after.jsonl
+  d92ccba066a6fb16b555cda1a101c44eb22abc625605803153e64a27abbdd13a  caller.jsonl
+  d04514bf2ea672d43214eac63ab36a1c4a0f5959200bd912e05e31e80ffc45da  start.jsonl
+  bb5b25f81e917671d91cfa30469b2c475b2f7a005a20d36f3867d93615058339  console-1.txt
+  e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  faults.txt
+  ffcb17ca2dcc0a65b8ef5b064a7009959b5ab324dc18eabf6d60d89a92012ed3  meta.json
+
+How to count it again, on any computer with Python
+  ./try check /home/runner/.local/state/as-you-were/try-20261224T011307Z

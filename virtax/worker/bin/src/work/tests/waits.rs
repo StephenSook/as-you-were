@@ -207,6 +207,6 @@ async fn a_worker_started_again_tells_once_what_holds_a_machine_it_finds_running
     crate::waiting::says(&id, crate::waiting::Source::Worker, "the disk is not ready");
     crate::waiting::forget(&id);
     let before = crate::waiting::told(&id).len();
-    worker.take_in(socket).await;
+    worker.take_all_in([socket]).await;
     assert_eq!(crate::waiting::told(&id)[before..], [None]);
 }

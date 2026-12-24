@@ -1,0 +1,113 @@
+2026-12-24T05:18:48.306461Z  WARN virtax_storage::keep: this Linux was started by a crash: disks are served from what was kept, until a worker opens the link crashed=cec752b0-126f-4417-bba5-68565f3f7058 now="67fee07e-bc2e-4aee-9d8e-128173b2eff2" ours=true
+2026-12-24T05:18:48.308410Z  INFO virtax_storage: the local store is the one this server had store="789776b1a5879787e68d1a0165fcbe98" fresh=false
+2026-12-24T05:18:48.309728Z  INFO virtax_storage::pools: pool volume pool=local size=25769803776 took_ms=0
+2026-12-24T05:18:48.313946Z  INFO virtax_guest_program: listening at=/run/virtax/storage/blocks.sock
+2026-12-24T05:18:48.313968Z  INFO virtax_guest_program: listening at=/run/virtax/storage/link.sock
+2026-12-24T05:18:48.323651Z  WARN virtax_storage::engine::engine: this worker's copy of a layer is set aside, and the layer is read from the pool layer=lyr_56ffd8b2c0227d9650f0 why="its record does not name this layer"
+2026-12-24T05:18:48.324524Z  WARN virtax_storage::engine::engine: a layer whole in the pool still has places held for it: it is told whole again layer=lyr_c679709bfd8fe5845841 held=[(PoolName("local"), 268435456), (PoolName("local"), 1207959552)]
+2026-12-24T05:18:48.349630Z  INFO virtax_storage::engine::engine: a layer's log was read back from this worker's disk layer=lyr_e3d0980193e847da473e end=67112960 batches=10 from=4096 pushed=688128
+2026-12-24T05:18:48.349742Z  INFO virtax_storage::engine::engine: a layer's log was read back from this worker's disk layer=lyr_17484c7f97d1fe971d5e end=67112960 batches=12 from=4096 pushed=720896
+2026-12-24T05:18:48.350003Z  INFO virtax_storage::engine::engine: a layer's log was read back from this worker's disk layer=lyr_b9fb34053d264df2ff98 end=67112960 batches=10 from=4096 pushed=688128
+2026-12-24T05:18:48.350538Z  INFO virtax_storage::engine::engine: a layer's log was read back from this worker's disk layer=lyr_72a3b7ed23a4f12b1712 end=67112960 batches=10 from=4096 pushed=688128
+2026-12-24T05:18:48.353794Z  INFO virtax_storage::engine::engine: a layer's log was read back from this worker's disk layer=lyr_fd17de19e2979302ae02 end=67112960 batches=95 from=4096 pushed=618496
+2026-12-24T05:18:48.360386Z  INFO virtax_storage::engine::engine: a layer's log was read back from this worker's disk layer=lyr_7714748789a48dde2141 end=67112960 batches=5 from=4096 pushed=614400
+2026-12-24T05:18:48.360791Z  INFO virtax_storage::engine::engine: a volume is warm volume=dsk_52704c4dc5fa9664ca99 layers=3 extents=94 took=49.293117ms
+2026-12-24T05:18:48.361396Z  INFO virtax_storage::engine::engine: a layer's log was read back from this worker's disk layer=dsk_09685efbda1ffa805078.18f418e1e6848b75 end=67112960 batches=11 from=4096 pushed=704512
+2026-12-24T05:18:48.365566Z  INFO virtax_storage::engine::engine: a volume is warm volume=dsk_741577c9932008632af0 layers=3 extents=93 took=51.815ms
+2026-12-24T05:18:48.365708Z  INFO virtax_storage::engine::engine: a volume is warm volume=dsk_f55b08d1b2fe782b9c86 layers=3 extents=91 took=54.147938ms
+2026-12-24T05:18:48.367535Z  INFO virtax_storage::engine::engine: a volume is warm volume=dsk_9c4d9944f227232cd5c1 layers=3 extents=90 took=51.796896ms
+2026-12-24T05:18:48.372568Z  INFO virtax_storage::engine::engine: a volume is warm volume=dsk_8befd2dd3740381caa06 layers=2 extents=60 took=60.954879ms
+2026-12-24T05:18:48.375596Z  INFO virtax_storage::engine::engine: a volume is warm volume=dsk_97ea104592744f959e2e layers=3 extents=86 took=63.931548ms
+2026-12-24T05:18:48.375784Z  INFO virtax_storage::engine::engine: a volume is warm volume=dsk_09685efbda1ffa805078 layers=7 extents=93 took=64.06535ms
+2026-12-24T05:18:48.379664Z  WARN virtax_storage::engine::engine: a layer whole in the pool still has places held for it: it is told whole again layer=lyr_5c05d057a9e7794f5412 held=[(PoolName("local"), 201326592), (PoolName("local"), 738197504)]
+2026-12-24T05:18:48.379947Z  INFO virtax_storage::engine::engine: a layer's log was read back from this worker's disk layer=dsk_313ed77efc7654a9cc31.18f418e4bc83c104 end=67112960 batches=126 from=4096 pushed=2654208
+2026-12-24T05:18:48.380448Z  INFO virtax_storage::engine::engine: a volume is warm volume=dsk_313ed77efc7654a9cc31 layers=3 extents=258 took=63.91652ms
+2026-12-24T05:18:48.387492Z  WARN virtax_storage::engine::engine: a layer whole in the pool still has places held for it: it is told whole again layer=lyr_54d340515b5c77452e48 held=[(PoolName("local"), 671088640), (PoolName("local"), 1811939328)]
+2026-12-24T05:18:48.388299Z  WARN virtax_storage::engine::engine: a layer whole in the pool still has places held for it: it is told whole again layer=lyr_f2bb46fd11f69410a82c held=[(PoolName("local"), 1140850688), (PoolName("local"), 2013265920)]
+2026-12-24T05:18:48.388423Z  WARN virtax_storage::engine::engine: a layer whole in the pool still has places held for it: it is told whole again layer=lyr_d410c8d32362ebf9a14f held=[(PoolName("local"), 2415919104)]
+2026-12-24T05:18:48.390411Z  WARN virtax_storage::engine::engine: a layer whole in the pool still has places held for it: it is told whole again layer=lyr_990358088010093c6302 held=[(PoolName("local"), 2617245696)]
+2026-12-24T05:18:48.392557Z  WARN virtax_storage::engine::engine: a layer whole in the pool still has places held for it: it is told whole again layer=lyr_39e36c7ee505f9f4fa50 held=[(PoolName("local"), 3221225472)]
+2026-12-24T05:18:48.392694Z  WARN virtax_storage::engine::engine: a layer whole in the pool still has places held for it: it is told whole again layer=lyr_5a4d0d06156a282309e1 held=[(PoolName("local"), 3019898880)]
+2026-12-24T05:18:48.393196Z  INFO virtax_storage::engine::engine: a layer's log was read back from this worker's disk layer=lyr_0ca99bf4a3029d77a1ef end=67112960 batches=5 from=4096 pushed=614400
+2026-12-24T05:18:48.393257Z  INFO virtax_storage::engine::engine: a layer's log was read back from this worker's disk layer=lyr_16c7c2f0e8bb00a1a013 end=67112960 batches=96 from=4096 pushed=1187840
+2026-12-24T05:18:48.396312Z  INFO virtax_storage::engine::engine: a volume is warm volume=dsk_f5b9d9497dad9b5a5655 layers=3 extents=88 took=19.57172ms
+2026-12-24T05:18:48.396974Z  INFO virtax_storage::engine::engine: a volume is warm volume=dsk_8467bdbd5df2f44bc144 layers=2 extents=85 took=27.552449ms
+2026-12-24T05:18:48.412139Z  INFO virtax_storage::engine::engine: a layer's log was read back from this worker's disk layer=lyr_8b159e7741055f686542 end=67112960 batches=9 from=4096 pushed=671744
+2026-12-24T05:18:48.412471Z  INFO virtax_storage::engine::engine: a volume is warm volume=dsk_e17b82215b953797cb6e layers=6 extents=92 took=36.393927ms
+2026-12-24T05:18:48.413289Z  INFO virtax_storage::engine::engine: a layer's log was read back from this worker's disk layer=lyr_921524cf66a8f0259156 end=67112960 batches=10 from=4096 pushed=700416
+2026-12-24T05:18:48.413687Z  INFO virtax_storage::engine::engine: a volume is warm volume=dsk_5621ac405017226a30a3 layers=6 extents=95 took=37.369893ms
+2026-12-24T05:18:49.104010Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::blocks: attached volume=dsk_8467bdbd5df2f44bc144 pid=155 attachment=1798089528310806135
+2026-12-24T05:18:49.104025Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::link: a vmm attached a volume nothing was told of since this storage server started: it is told warm volume=dsk_8467bdbd5df2f44bc144 live=Some(LayerName("lyr_16c7c2f0e8bb00a1a013"))
+2026-12-24T05:18:49.104779Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::blocks: attached volume=dsk_9c4d9944f227232cd5c1 pid=135 attachment=1798089528310806136
+2026-12-24T05:18:49.104795Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::link: a vmm attached a volume nothing was told of since this storage server started: it is told warm volume=dsk_9c4d9944f227232cd5c1 live=Some(LayerName("lyr_e3d0980193e847da473e"))
+2026-12-24T05:18:49.106499Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::blocks: attached volume=dsk_f55b08d1b2fe782b9c86 pid=136 attachment=1798089528310806137
+2026-12-24T05:18:49.106512Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::link: a vmm attached a volume nothing was told of since this storage server started: it is told warm volume=dsk_f55b08d1b2fe782b9c86 live=Some(LayerName("lyr_72a3b7ed23a4f12b1712"))
+2026-12-24T05:18:49.106684Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::blocks: attached volume=dsk_5621ac405017226a30a3 pid=169 attachment=1798089528310806138
+2026-12-24T05:18:49.106699Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::link: a vmm attached a volume nothing was told of since this storage server started: it is told warm volume=dsk_5621ac405017226a30a3 live=Some(LayerName("lyr_921524cf66a8f0259156"))
+2026-12-24T05:18:49.110796Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::blocks: attached volume=dsk_741577c9932008632af0 pid=162 attachment=1798089528310806139
+2026-12-24T05:18:49.110812Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::link: a vmm attached a volume nothing was told of since this storage server started: it is told warm volume=dsk_741577c9932008632af0 live=Some(LayerName("lyr_b9fb34053d264df2ff98"))
+2026-12-24T05:18:49.110976Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::blocks: attached volume=dsk_97ea104592744f959e2e pid=183 attachment=1798089528310806140
+2026-12-24T05:18:49.110984Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::link: a vmm attached a volume nothing was told of since this storage server started: it is told warm volume=dsk_97ea104592744f959e2e live=Some(LayerName("lyr_7714748789a48dde2141"))
+2026-12-24T05:18:49.113734Z  INFO virtax_storage::blocks: the vmm connected volume=dsk_5621ac405017226a30a3 pid=169
+2026-12-24T05:18:49.116571Z  INFO virtax_storage::blocks: the vmm connected volume=dsk_97ea104592744f959e2e pid=183
+2026-12-24T05:18:49.116793Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::blocks: attached volume=dsk_09685efbda1ffa805078 pid=189 attachment=1798089528310806141
+2026-12-24T05:18:49.116803Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::link: a vmm attached a volume nothing was told of since this storage server started: it is told warm volume=dsk_09685efbda1ffa805078 live=Some(LayerName("dsk_09685efbda1ffa805078.18f418e1e6848b75"))
+2026-12-24T05:18:49.122573Z  INFO virtax_storage::blocks: the vmm connected volume=dsk_9c4d9944f227232cd5c1 pid=135
+2026-12-24T05:18:49.124892Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::blocks: attached volume=dsk_8befd2dd3740381caa06 pid=154 attachment=1798089528310806142
+2026-12-24T05:18:49.124910Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::link: a vmm attached a volume nothing was told of since this storage server started: it is told warm volume=dsk_8befd2dd3740381caa06 live=Some(LayerName("lyr_fd17de19e2979302ae02"))
+2026-12-24T05:18:49.125298Z  INFO virtax_storage::blocks: the vmm connected volume=dsk_8befd2dd3740381caa06 pid=154
+2026-12-24T05:18:49.125462Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::blocks: attached volume=dsk_e17b82215b953797cb6e pid=133 attachment=1798089528310806143
+2026-12-24T05:18:49.125475Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::link: a vmm attached a volume nothing was told of since this storage server started: it is told warm volume=dsk_e17b82215b953797cb6e live=Some(LayerName("lyr_8b159e7741055f686542"))
+2026-12-24T05:18:49.128758Z  INFO virtax_storage::blocks: the vmm connected volume=dsk_8467bdbd5df2f44bc144 pid=155
+2026-12-24T05:18:49.134015Z  INFO virtax_storage::blocks: the vmm connected volume=dsk_e17b82215b953797cb6e pid=133
+2026-12-24T05:18:49.143523Z  INFO virtax_storage::blocks: the vmm connected volume=dsk_741577c9932008632af0 pid=162
+2026-12-24T05:18:49.154665Z  INFO virtax_storage::blocks: the vmm connected volume=dsk_f55b08d1b2fe782b9c86 pid=136
+2026-12-24T05:18:49.157742Z  INFO virtax_storage::blocks: the vmm connected volume=dsk_09685efbda1ffa805078 pid=189
+2026-12-24T05:18:49.157811Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::blocks: attached volume=dsk_313ed77efc7654a9cc31 pid=146 attachment=1798089528310806144
+2026-12-24T05:18:49.157823Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::link: a vmm attached a volume nothing was told of since this storage server started: it is told warm volume=dsk_313ed77efc7654a9cc31 live=Some(LayerName("dsk_313ed77efc7654a9cc31.18f418e4bc83c104"))
+2026-12-24T05:18:49.162977Z  INFO virtax_storage::blocks: the vmm connected volume=dsk_313ed77efc7654a9cc31 pid=146
+2026-12-24T05:18:49.180594Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::blocks: attached volume=dsk_52704c4dc5fa9664ca99 pid=153 attachment=1798089528310806145
+2026-12-24T05:18:49.180617Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::link: a vmm attached a volume nothing was told of since this storage server started: it is told warm volume=dsk_52704c4dc5fa9664ca99 live=Some(LayerName("lyr_17484c7f97d1fe971d5e"))
+2026-12-24T05:18:49.180866Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::blocks: attached volume=dsk_f5b9d9497dad9b5a5655 pid=134 attachment=1798089528310806146
+2026-12-24T05:18:49.180884Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::link: a vmm attached a volume nothing was told of since this storage server started: it is told warm volume=dsk_f5b9d9497dad9b5a5655 live=Some(LayerName("lyr_0ca99bf4a3029d77a1ef"))
+2026-12-24T05:18:49.182164Z  INFO virtax_storage::blocks: the vmm connected volume=dsk_f5b9d9497dad9b5a5655 pid=134
+2026-12-24T05:18:49.182855Z  INFO virtax_storage::blocks: the vmm connected volume=dsk_52704c4dc5fa9664ca99 pid=153
+2026-12-24T05:18:52.043844Z  INFO virtax_guest_program: stopping
+2026-12-24T05:18:53.044042Z  WARN virtax_storage: stopping with layers not yet in the pool; they are on this worker's disk and are pushed when their volume is warm here again left=[LayerName("lyr_17484c7f97d1fe971d5e"), LayerName("lyr_b9fb34053d264df2ff98"), LayerName("lyr_72a3b7ed23a4f12b1712"), LayerName("lyr_e3d0980193e847da473e"), LayerName("lyr_fd17de19e2979302ae02"), LayerName("lyr_7714748789a48dde2141"), LayerName("dsk_09685efbda1ffa805078.18f418e1e6848b75"), LayerName("dsk_313ed77efc7654a9cc31.18f418e4bc83c104"), LayerName("lyr_0ca99bf4a3029d77a1ef"), LayerName("lyr_16c7c2f0e8bb00a1a013"), LayerName("lyr_8b159e7741055f686542"), LayerName("lyr_921524cf66a8f0259156")]
+2026-12-24T05:18:53.044105Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T05:18:53.044148Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T05:18:53.044157Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T05:18:53.044221Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T05:18:53.044226Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T05:18:53.044869Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T05:18:53.045051Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T05:18:53.045098Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T05:18:53.045132Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T05:18:53.045176Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T05:18:53.045181Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T05:18:53.045212Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T05:18:53.045251Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T05:18:53.045304Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T05:18:53.045336Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T05:18:53.045385Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T05:18:53.045778Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T05:18:53.045974Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T05:18:53.046031Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T05:18:53.046059Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T05:18:53.046191Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T05:18:53.046351Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T05:18:53.046448Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T05:18:53.046465Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T05:18:53.047455Z  INFO virtax_storage::blocks: the vmm disconnected volume=dsk_f55b08d1b2fe782b9c86
+2026-12-24T05:18:53.047576Z  INFO virtax_storage::blocks: the vmm disconnected volume=dsk_741577c9932008632af0
+2026-12-24T05:18:53.048567Z  INFO virtax_storage::blocks: the vmm disconnected volume=dsk_09685efbda1ffa805078
+2026-12-24T05:18:53.048670Z  INFO virtax_storage::blocks: the vmm disconnected volume=dsk_f5b9d9497dad9b5a5655
+2026-12-24T05:18:53.050264Z  INFO virtax_storage::blocks: the vmm disconnected volume=dsk_8befd2dd3740381caa06
+2026-12-24T05:18:53.050442Z  INFO virtax_storage::blocks: the vmm disconnected volume=dsk_97ea104592744f959e2e
+2026-12-24T05:18:53.050561Z  INFO virtax_storage::blocks: the vmm disconnected volume=dsk_5621ac405017226a30a3
+2026-12-24T05:18:53.050731Z  INFO virtax_storage::blocks: the vmm disconnected volume=dsk_9c4d9944f227232cd5c1
+2026-12-24T05:18:53.050816Z  INFO virtax_storage::blocks: the vmm disconnected volume=dsk_e17b82215b953797cb6e
+2026-12-24T05:18:53.051282Z  INFO virtax_storage::blocks: the vmm disconnected volume=dsk_52704c4dc5fa9664ca99
+2026-12-24T05:18:53.052062Z  INFO virtax_storage::blocks: the vmm disconnected volume=dsk_313ed77efc7654a9cc31
+2026-12-24T05:18:53.052132Z  INFO virtax_storage::blocks: the vmm disconnected volume=dsk_8467bdbd5df2f44bc144
+2026-12-24T05:18:53.056218Z  WARN virtax_storage::engine::engine: the engine stops with what was written when the stop was told not all in the pool; it is on this worker's disk and is pushed when opened here again deadline=0ns
