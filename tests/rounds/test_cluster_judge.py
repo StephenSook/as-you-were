@@ -143,6 +143,8 @@ def play_once(folder, servers, **kind):
     for n in (1, 2, 3):
         save(root / "servers.jsonl", dict(server=n, crash=n in servers, second_linux=rigs[0].takeover))
     save(root / "faults.json", dict.fromkeys("1234", 0))
+    save(root / "times.json", dict(asked_ns=int(crash.asked), leader_ns=seen + 4 * SEC, servers=[
+        dict(server=n, login_ns=seen + 5 * SEC, unit_ns=seen + 6 * SEC) for n in servers], health=[]))
     return root
 
 
@@ -261,10 +263,9 @@ def test_what_is_no_pass_with_one_of_three(one_of_three, tmp_path, name, edit, r
 @pytest.mark.parametrize("health,said", [("alive", "no server dead"), ("dead", "worker-3 dead after 31.0 s")])
 def test_a_server_that_virtax_gave_up_is_named(one_of_three, tmp_path, health, said):
     root = shutil.copytree(one_of_three, tmp_path / "copy")
-    start = 5 * SEC
-    save(root / "times.json", dict(asked_ns=start, leader_ns=start, servers=[], health=[
-        dict(at_ns=start + SEC, said={"worker-2": "alive", "worker-3": "alive"}),
-        dict(at_ns=start + 31 * SEC, said={"worker-2": "alive", "worker-3": health})]))
+    change(root, "times.json", lambda rows: rows[0].update(health=[
+        dict(at_ns=rows[0]["asked_ns"] + SEC, said={"worker-2": "alive", "worker-3": "alive"}),
+        dict(at_ns=rows[0]["asked_ns"] + 31 * SEC, said={"worker-2": "alive", "worker-3": health})]))
     assert f"virtax called {said}" in words(judge(root))
 
 
@@ -316,6 +317,13 @@ WRONG = [
     ("rounds", "3-panic/meta.json", lambda m: m[0].update(by_hand=["a hand"]), "INCOMPLETE", "round_does_not_count"),
     ("one_crash", "crash.jsonl", lambda rows: rows[0].update(asked_ns=str(int(rows[0]["asked_ns"]) - 2 * SEC)),
      "INCOMPLETE", "not_one_crash"),
+    ("every_server", "crash.jsonl", lambda rows: rows[0].update(panic="no panic"), "INCOMPLETE", "no_panic"),
+    ("every_server", "crash.jsonl", lambda rows: rows[0].update(planted="none"), "INCOMPLETE", "no_panic"),
+    ("every_server", "times.json", lambda rows: rows[0]["servers"][0].update(login_ns=None), "FAIL", "server_not_back"),
+    ("every_server", "times.json", lambda rows: rows[0]["servers"][2].update(unit_ns=None), "FAIL", "server_not_back"),
+    ("every_server", "times.json", lambda rows: rows[0]["servers"][0].update(login_ns=rows[0]["asked_ns"]),
+     "INCOMPLETE", "not_seen_to_come_back"),
+    ("every_server", "times.json", lambda rows: rows[0]["servers"].pop(0), "INCOMPLETE", "missing_every_server"),
     ("comeback", "crash.jsonl", lambda rows: rows[0].update(back="reset"), "FAIL", "server_started_again"),
     ("comeback", "servers.jsonl", lambda rows: rows[0].update(second_linux=False), "INCOMPLETE", "unknown_second_linux"),
     ("control_plane", *control("before", leader=None), "INCOMPLETE", "control_plane_before"),
@@ -353,7 +361,16 @@ def test_what_is_no_pass(copy, check, name, edit, verdict, reason):
         assert others["verdict"] == "PASS"
 
 
-@pytest.mark.parametrize("name", ["crash.jsonl", "servers.jsonl", "control.jsonl", "faults.json", "7-panic/guest.jsonl"])
+def test_two_servers_are_not_a_cluster(copy):
+    """Server 1 has no machines, so no round tells of it. A run in which it stayed up is not the crash of all three."""
+    change(copy, "servers.jsonl", lambda rows: rows[0].update(crash=False))
+    change(copy, "crash.jsonl", lambda rows: rows.pop(0))
+    found = judge(copy)
+    assert (found["verdict"], found["gaps"]) == ("INCOMPLETE", ["not_the_planned_servers"]) and not expected(found)
+    assert judge(copy, [c for c in CHECKS if c.__name__ != "every_server"])["verdict"] == "PASS"
+
+
+@pytest.mark.parametrize("name", ["times.json", "crash.jsonl", "servers.jsonl", "control.jsonl", "faults.json", "7-panic/guest.jsonl"])
 def test_a_missing_file_is_no_pass(copy, name):
     (copy / name).unlink()
     found = judge(copy)

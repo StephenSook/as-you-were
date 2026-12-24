@@ -26,6 +26,7 @@ FIELDS = ("node", "machine", "disk", "network", "port")
 NODES = {"ingress-1", *WORKERS}
 CONTROLS = {"ctl-1", "ctl-2", "ctl-3"}
 QUIET = 30 * 10**9  # virtax gives up a silent server after this time.
+PANIC = "Kernel panic - not syncing: sysrq"  # The end that cluster_crash.py plants.
 
 
 def together(said):
@@ -147,6 +148,24 @@ def one_crash(c):
         raise Missing("not_one_crash") from exc
 
 
+def every_server(c):
+    """The plan says which servers crash: all three, or the one whose machines have a round through a crash, or server 1
+    when no machine has one. Those and no others did. Each was seen to panic, and seen again from outside as another
+    Linux with virtax in it."""
+    on = {WORKERS[m["on"]] for m in c.machines.values() if m["case"] != "live"}
+    planned = [1, 2, 3] if len(on) == 2 else sorted(on) or [1]
+    if c.dying != planned or [row["server"] for row in c.crashes] != planned:
+        raise Missing("not_the_planned_servers")
+    if any(row["planted"] != "sysrq" or PANIC not in row["panic"] for row in c.crashes):
+        raise Missing("no_panic")
+    seen = {row["server"]: row for row in read(c.root / "times.json")[0][0]["servers"]}
+    for row in c.crashes:
+        if any(ns is None for ns in (seen[row["server"]]["login_ns"], seen[row["server"]]["unit_ns"])):
+            raise Violation("server_not_back")
+        if min(seen[row["server"]]["login_ns"], seen[row["server"]]["unit_ns"]) <= int(row["panic_seen_ns"]):
+            raise Missing("not_seen_to_come_back")
+
+
 def comeback(c):
     if [s["server"] for s in c.servers] != [1, 2, 3]:
         raise Missing("missing_servers")
@@ -189,7 +208,7 @@ def platform(c):
         raise Missing("unchecked_server")
 
 
-CHECKS = (rounds, others, one_crash, comeback, control_plane, once, platform)
+CHECKS = (rounds, others, one_crash, every_server, comeback, control_plane, once, platform)
 
 
 def judge(root, checks=CHECKS):

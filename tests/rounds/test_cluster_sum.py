@@ -92,8 +92,7 @@ def test_machines_beside_the_crash_are_counted_by_themselves(one_of_three, tmp_p
     """Four went on through the crash of their own server. The other four were only asked, and are in no sum with them."""
     folder = tmp_path / "results/one-of-three/played"
     shutil.copytree(one_of_three, folder / "1")
-    (folder / "1/times.json").write_text(json.dumps(dict(asked_ns=0, leader_ns=10**9, health=[], servers=[
-        dict(server=3, login_ns=5 * 10**9, unit_ns=7 * 10**9)])) + "\n")
+    change(folder / "1", "times.json", lambda rows: rows[0]["servers"][0].update(unit_ns=rows[0]["asked_ns"] + 7 * 10**9))
     assert cluster_sum.main([str(folder)]) == 0
     rows = [json.loads(line[5:]) for line in (folder / "summary.txt").read_text().splitlines() if line.startswith("FACT ")]
     assert all(row["id"].startswith("one-of-three-played-") and row["run"] == "one-of-three-played" for row in rows)
