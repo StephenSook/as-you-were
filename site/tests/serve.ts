@@ -132,3 +132,39 @@ export const said = (page: Page): Promise<string> =>
   })
 
 export const named = (page: Page) => page.locator('[data-run], [data-tally]').evaluateAll((all) => all.map((el) => (el as HTMLElement).dataset.run ?? (el as HTMLElement).dataset.tally!))
+
+// Goes down the road and gives the longest way on which no word of it can be read, in screens, and where it begins.
+export async function emptiest(page: Page, path: string, size: { width: number; height: number }): Promise<{ screens: number; from: number }> {
+  await page.setViewportSize({ width: size.width, height: size.height - 200 })
+  await page.goto(path)
+  await page.waitForFunction(() => document.documentElement.classList.contains('space') && !document.documentElement.dataset.loader?.includes('play'))
+  // The page follows the hand at once, so that it need not be waited for at each place. It hears of that with the new size.
+  await page.addStyleTag({ content: ':root { --time-lag: 1ms !important }' })
+  await page.setViewportSize(size)
+  await still(page)
+  return page.evaluate(async () => {
+    const frames = async (n: number) => {
+      for (let i = 0; i < n; i++) await new Promise(requestAnimationFrame)
+    }
+    const words = [...document.querySelectorAll<HTMLElement>('.road h2, .road h3, .road .silence, .road .events > li, .road .close p')]
+    const rail = document.querySelector('.rail')!.getBoundingClientRect()
+    const foot = rail.left < 1 ? rail.top : innerHeight
+    const read = () => words.some((el) => {
+      const { top, bottom } = el.getBoundingClientRect()
+      return Number(getComputedStyle(el.closest('.silence') ?? el).opacity) >= 0.5 && Math.min(bottom, foot) - top >= Math.min(24, (bottom - top) * 0.7)
+    })
+    // The ground has come to its place after a little more than half a screen.
+    let [y, longest, since, from] = [Math.ceil(innerHeight * 0.53), 0, -1, 0]
+    const end = document.documentElement.scrollHeight - innerHeight
+    for (; y <= end; y += 20) {
+      scrollTo(0, y)
+      await frames(3)
+      if (read()) since = -1
+      else {
+        if (since < 0) since = y
+        if (y - since > longest) [longest, from] = [y - since, since]
+      }
+    }
+    return { screens: longest / innerHeight, from }
+  })
+}

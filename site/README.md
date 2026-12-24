@@ -119,6 +119,8 @@ Scrolling is time. The scene shows the run at the time that lies at the lower ed
 back up the road it goes backwards. Button and scroll use the same `stateAt(run, t)`. The count is always a line of `guest.jsonl`. It is
 never made up between two lines. When the scroll rests, a move that has begun goes on to its end, but no event starts and the count stands.
 
+The road is to the scale of the time, but no stretch of it is without a word for more than a third of a screen. A longer one is made shorter. In the pause, between the crash and the first answer after it, lies the length of the pause.
+
 Without scripts, with reduced motion, or on a screen lower than 560 px nothing tips. The run is then a plain list under the first screen.
 
 ## Fonts and tools

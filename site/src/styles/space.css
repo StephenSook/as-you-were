@@ -133,6 +133,7 @@
 
 .space .road h2,
 .space .step,
+.space .silence,
 .space .close {
   position: absolute;
   left: var(--left);
@@ -151,6 +152,13 @@
 
 .space .step {
   padding: 0;
+}
+
+.space .silence p {
+  padding: 0;
+  font-size: calc(var(--road) * 0.072);
+  text-align: center;
+  white-space: nowrap;
 }
 
 /* Upright on the screen: way.ts says how much each of them must lean on the ground. */

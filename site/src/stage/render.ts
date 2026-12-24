@@ -116,7 +116,7 @@ const box = (faces: Record<string, string>): string =>
 
 // Where the ground breaks under a fallen server, seen from above. The server lies on the empty middle.
 const cracks =
-  '<svg class="crack" aria-hidden="true" viewBox="0 0 200 200" preserveAspectRatio="none"><path d="M52 34 38 38 27 31 8 40 26 35 37 43 52 41ZM52 78 41 84 33 81 14 92 0 88 14 95 34 86 40 90 52 87ZM52 118 40 126 36 138 18 148 14 162 21 151 40 142 45 130 58 124ZM66 130 64 146 54 156 58 174 48 192 61 174 58 158 69 149 74 130ZM98 130 101 144 94 154 100 170 97 154 105 145 105 130ZM126 130 128 142 140 153 136 168 150 186 141 168 144 151 134 140 133 130ZM148 124 160 132 164 144 182 150 192 166 185 147 168 141 165 129 148 116ZM148 84 164 90 176 84 198 92 176 80 164 85 148 76ZM148 40 160 34 176 40 190 28 175 36 160 30 148 33Z"/></svg>'
+  '<svg class="crack" aria-hidden="true" viewBox="0 0 200 200" preserveAspectRatio="none"><path d="M52 34 38 38 27 31 8 40 26 35 37 43 52 41ZM52 78 41 84 33 81 14 92 0 88 14 95 34 86 40 90 52 87ZM52 118 40 126 36 133.9 18 140.5 14 149.8 21 142.5 40 136.6 45 128.6 58 124ZM66 128.6 64 139.2 54 145.8 58 157.7 48 169.6 61 157.7 58 147.1 69 141.2 74 128.6ZM98 128.6 101 137.9 94 144.5 100 155 97 144.5 105 138.5 105 128.6ZM126 128.6 128 136.6 140 143.8 136 153.7 150 165.6 141 153.7 144 142.5 134 135.2 133 128.6ZM148 124 160 130 164 137.9 182 141.8 192 152.4 185 139.9 168 135.9 165 128 148 116ZM148 84 164 90 176 84 198 92 176 80 164 85 148 76ZM148 40 160 34 176 40 190 28 175 36 160 30 148 33Z"/></svg>'
 
 // The front of a server is a frame around the memory: a post on each side with three drives and a grille, and a lintel.
 // It is made of parts. A hole cut into one plate costs the browser a quarter of a second when the plate is seen from its edge.

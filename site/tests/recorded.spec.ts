@@ -1,9 +1,10 @@
 // The page as it goes out, built from the recorded rounds of this repository.
+import type { Page } from '@playwright/test'
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import type { Session } from '../src/data/run.ts'
 import { span } from '../src/stage/render.ts'
-import { aroundPause, expect, named, recorded, said, shown, sources, still, test } from './serve.ts'
+import { aroundPause, emptiest, expect, named, recorded, said, shown, sources, still, test } from './serve.ts'
 import { numbersIn, unknown } from './numbers.ts'
 
 test.use({ built: recorded })
@@ -169,6 +170,53 @@ test('no word of a chart lies on its line, on a wide screen and on a phone', asy
 })
 
 // Read from git at the commit that the link names, as a visitor of the repository gets it.
+for (const id of ids)
+  for (const size of [{ width: 1440, height: 900 }, { width: 768, height: 1024 }, { width: 390, height: 844 }])
+    test(`${id} at ${size.width} x ${size.height}: nowhere on the road is more than a third of a screen without a word`, async ({ page }) => {
+      const { screens, from } = await emptiest(page, `/?run=${id}`, size)
+      expect(screens, `it begins at ${from}`).toBeLessThanOrEqual(1 / 3)
+    })
+
+type Clip = { x: number; y: number; width: number; height: number }
+
+// How many dots of two pictures of the same size differ by more than the edge of a letter does when it is drawn anew.
+const differs = (page: Page, one: Buffer, other: Buffer) =>
+  page.evaluate(async (pictures) => {
+    const [a, b] = await Promise.all(pictures.map(async (text) => {
+      const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${text}`)).blob())
+      const pen = new OffscreenCanvas(picture.width, picture.height).getContext('2d')!
+      pen.drawImage(picture, 0, 0)
+      return pen.getImageData(0, 0, picture.width, picture.height).data
+    }))
+    let dots = 0
+    for (let i = 0; i < a!.length; i += 4) if ([0, 1, 2].some((c) => Math.abs(a![i + c]! - b![i + c]!) > 16)) dots++
+    return dots
+  }, [one, other].map((picture) => picture.toString('base64')))
+
+// The label says that this is a recording. When the server has fallen it has to be read as well as before.
+test('no crack runs through the words of the label or through the arrow, on every screen', { tag: '@picture' }, async ({ page }) => {
+  test.slow()
+  await page.clock.install({ time: 0 })
+  for (const path of ['/', '/?run=real'])
+    for (const [width, height] of [[1920, 1080], [1440, 900], [1024, 768], [834, 1194], [820, 1180], [768, 1024], [430, 932], [390, 844], [360, 740]] as const) {
+      await page.setViewportSize({ width, height })
+      await page.goto(path)
+      await page.clock.runFor(8000)
+      await page.locator('.crash').click()
+      await page.clock.runFor(900)
+      await expect(page.locator('.server[data-hit]')).not.toHaveCount(0)
+      // Without the words themselves: only the ground on which they lie.
+      await page.addStyleTag({ content: '.label, .down { visibility: hidden }' })
+      const seen: { what: string; clip: Clip; before: Buffer }[] = []
+      for (const what of ['.label', '.down']) {
+        const clip = (await page.locator(what).boundingBox())!
+        seen.push({ what, clip, before: await page.screenshot({ clip }) })
+      }
+      await page.addStyleTag({ content: '.crack { visibility: hidden }' })
+      for (const { what, clip, before } of seen) expect.soft(await differs(page, before, await page.screenshot({ clip })), `${path} at ${width} x ${height}: ${what}`).toBe(0)
+    }
+})
+
 test('every link to a file leads to lines that git holds, and they hold what the link says', async ({ page, run }) => {
   test.slow()
   const files = new Map<string, string[]>()

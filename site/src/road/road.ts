@@ -67,6 +67,13 @@ function answers(run: Run, of: Run | Control): string {
   return `<svg class="dashes" role="img" aria-label="${said}" viewBox="0 0 ${to - from} 1" preserveAspectRatio="none"><path d="${rows.map(({ t }) => `M${t - from} 0h${dash}v1h-${dash}z`).join('')}"/></svg>`
 }
 
+// The steps with the pause between them, where nothing happens but that no answer comes.
+function stepsHtml(run: Run, repo: string, all: RunEvent[][]): string {
+  const [, end] = run.silences.find(([a, b]) => b - a === run.pause_ms)!
+  const after = all.findIndex(([e]) => e!.t_ms >= end)
+  return all.map((events, i) => (i === after ? `<li class="silence"><p>No answer for ${shown(run.pause_ms)} ms.</p></li>\n` : '') + step(run, repo, events)).join('\n')
+}
+
 export function roadHtml(run: Run, repo: string, has: { proof: boolean }): string {
   const all = steps(run)
   return `<section class="road" id="run" data-repo="${escape(repo)}">
@@ -75,7 +82,7 @@ export function roadHtml(run: Run, repo: string, has: { proof: boolean }): strin
 ${all.map(([e]) => `<li><a href="#${id(e!)}"><span class="step-name">${nameOf(run, e!.step)}</span> <span class="t" data-t="${e!.t_ms}">${shown(e!.t_ms)} ms</span></a></li>`).join('\n')}
 </ol></nav>
 <ol class="steps">
-${all.map((events) => step(run, repo, events)).join('\n')}
+${stepsHtml(run, repo, all)}
 </ol>
 <div class="close">
 <p>${outcome(run)}</p>

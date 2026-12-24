@@ -56,6 +56,16 @@
   line-height: 1;
 }
 
+/* What the pause was: no event, so it has no rule and no link. */
+.silence p {
+  padding-block: var(--s-24) var(--s-48);
+  font-family: var(--type-display);
+  font-weight: 850;
+  font-stretch: 72%;
+  font-size: clamp(28px, 3.6vw, 50px);
+  line-height: 1;
+}
+
 .kind {
   font: var(--type-label) var(--type-text);
 }

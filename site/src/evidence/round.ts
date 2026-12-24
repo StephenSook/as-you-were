@@ -16,7 +16,7 @@ export function roundHtml(round: Run | Control, beside: Run, repo: string): stri
   const end = 'role' in round
     ? round.lost.broke
       ? `<p>The connection broke at ${shown(round.lost.t_ms)} ms: ${quote(round.lost)}. The machine started again: ${quote(round.again)}.</p>`
-      : `<p>The connection stayed open, and no answer came on it any more. At ${shown(round.lost.t_ms)} ms the caller stopped waiting, because a new start of the machine had answered on another one: ${quote(round.lost)}. The judges say: ${quote(round.again)}.</p>`
+      : `<p>The connection stayed open, and no answer came on it any more. At ${shown(round.lost.t_ms)} ms the caller stopped waiting, because a new start of the machine had answered on another one: ${quote(round.lost)}. The programs that judge the round say: ${quote(round.again)}.</p>`
     : '<p>Only a Linux that a crash started has <code>elfcorehdr</code> among its arguments.</p>'
 
   return `<figure class="round">

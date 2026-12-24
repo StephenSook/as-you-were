@@ -97,7 +97,8 @@
   background: var(--ink);
   color: var(--frost);
   border-radius: var(--shape-sheet);
-  overflow-x: auto;
+  /* A long command goes on in the next row. Cut off, nobody sees what it does. */
+  white-space: pre-wrap;
 }
 
 .evidence table.counts {
@@ -468,7 +469,19 @@
   }
 }
 
-@media (max-width: 900px) {
+/* A tablet has the table as it is, with less air. */
+@media (min-width: 681px) and (max-width: 900px) {
+  .evidence .counts :is(th, td) {
+    padding-right: var(--s-12);
+    font-size: 16px;
+  }
+
+  .evidence .counts thead th {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 680px) {
   .evidence .counts:is(table),
   .evidence .counts :is(tbody, tr) {
     display: block;

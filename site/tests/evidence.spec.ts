@@ -204,7 +204,7 @@ test('virtax alone has its own chart on the same scale, its line ends at the cra
     const [time, { text, broke }] = [shown(plain.lost.t_ms), plain.lost]
     await expect(figure.locator('.console')).toContainText(broke
       ? `The connection broke at ${time} ms: ${text}. The machine started again: ${plain.again.text}.`
-      : `The connection stayed open, and no answer came on it any more. At ${time} ms the caller stopped waiting, because a new start of the machine had answered on another one: ${text}. The judges say: ${plain.again.text}.`)
+      : `The connection stayed open, and no answer came on it any more. At ${time} ms the caller stopped waiting, because a new start of the machine had answered on another one: ${text}. The programs that judge the round say: ${plain.again.text}.`)
 
     // Both charts have the same scale, in time and in count, so that they can be compared.
     const span = async (of: string, axis: 't' | 'y') => {
@@ -218,16 +218,16 @@ test('virtax alone has its own chart on the same scale, its line ends at the cra
 test('when the judges looked at one machine of several, the page says how many there were', async ({ page, run }) => {
   await page.goto('/evidence/')
   const { on_server, folder, kept } = run('one')
-  const said = page.locator('#one > p', { hasText: 'judges' })
-  await expect(said).toHaveText(`On this server were ${on_server!.value} machines. The judges looked at one of them, and the chart shows that one. Virtax alone had one machine, and another program measured it.`)
+  const said = page.locator('#one > p', { hasText: 'programs that judge' })
+  await expect(said).toHaveText(`This server ran ${on_server!.value} machines. The programs that judge a round looked at one of them, and the chart shows that one. Virtax alone had one machine, and another program measured it.`)
   await expect(said.locator('a')).toHaveAttribute('href', new RegExp(`/blob/${kept}/${folder}/${on_server!.file}#L${on_server!.line}$`))
   // The real server had one machine, and the page says where the one was that called it.
   const real = run('real')
   const words = page.locator('#real > p')
-  await expect(words.nth(1)).toHaveText('On this server was 1 machine.')
+  await expect(words.nth(1)).toHaveText('This server ran 1 machine.')
   await expect(words.nth(1).locator('a')).toHaveAttribute('href', new RegExp(`/blob/${real.kept}/${real.folder}/${real.on_server!.file}#L${real.on_server!.line}$`))
   // Of three servers that crash together every machine was judged.
-  await expect(page.locator('#three > p', { hasText: 'judges' })).toHaveCount(0)
+  await expect(page.locator('#three > p', { hasText: 'programs that judge' })).toHaveCount(0)
 })
 
 test('the way to run it is the one of the README', async ({ page }) => {
@@ -254,6 +254,26 @@ test('beside each chart stands what the console of the server said: its panic, a
       // Only the second Linux of a crash is given the place of the dead one.
       expect(round.console.lines.some(({ text }) => text.includes('elfcorehdr'))).toBe(name === 'run')
     }
+})
+
+test('no command and no row of a log is cut off at the edge, at any width', async ({ page }) => {
+  await page.goto('/evidence/')
+  for (const width of [1440, 1024, 768, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    const cut = await page.locator('pre, .console, .talk ol, .talk li').evaluateAll((all) => all.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent!.trim().slice(0, 40)))
+    expect(cut, `at ${width}`).toEqual([])
+  }
+  expect(await page.locator('pre').count()).toBeGreaterThan(0)
+})
+
+test('a tablet shows the table as a table, and all of it', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 })
+  await page.goto('/evidence/')
+  const cells = await page.locator('table.counts tr[data-tally]').first().locator('th, td').evaluateAll((all) => all.map((cell) => cell.getBoundingClientRect()).map(({ top, right }) => ({ top, right })))
+  expect(new Set(cells.map(({ top }) => Math.round(top))).size, 'one row').toBe(1)
+  for (const { right } of cells) expect(right).toBeLessThanOrEqual(768)
+  const heads = await page.locator('table.counts thead th').evaluateAll((all) => all.map((th) => th.getBoundingClientRect().height))
+  expect(Math.min(...heads)).toBeGreaterThan(20)
 })
 
 test('on a phone the whole page can be read without moving it sideways', async ({ page }) => {

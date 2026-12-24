@@ -1,7 +1,7 @@
 // The road: the same run as a list, one item for each event, each with its line of the raw file.
 // The build writes it into the page, so it is there without scripts.
 import type { Page } from '@playwright/test'
-import { aroundPause, expect, shown, still, test } from './serve.ts'
+import { aroundPause, emptiest, expect, shown, still, test } from './serve.ts'
 
 test('one item for each event, in the run\'s order, with its time and its line', async ({ page, run }) => {
   const data = run('three')
@@ -47,7 +47,7 @@ test('what happened is said once for each step, over one lane for each server', 
   // As a plain list, so that no place on the screen comes from the depth.
   await page.addStyleTag({ content: '.road * { transform: none !important }' })
   const places: number[][] = []
-  const steps = page.locator('.road ol.steps > li')
+  const steps = page.locator('.road ol.steps > li.step')
   await expect(steps).toHaveCount(names.length)
   for (const [i, step] of (await steps.all()).entries()) {
     await expect(step).toHaveAttribute('data-step', names[i]!)
@@ -179,6 +179,29 @@ for (const id of ['three', 'one'])
       }
       // The scene has then come to the last count of the run.
       await expect(page.locator('.count')).toHaveText(shown(data.samples.at(-1)![1]))
+    })
+
+// The count stands in the pause, and that is what the page is about. The road says how long it was, in the pause itself.
+test('between the last step before the pause and the first one after it the road says how long no answer came', async ({ page, run }) => {
+  for (const id of ['three', 'real', 'one']) {
+    const { pause_ms, silences, events } = run(id)
+    const [from, to] = silences.find(([a, b]) => b - a === pause_ms)!
+    await page.goto(`/?run=${id}`)
+    await expect(page.locator('.stage')).toHaveAttribute('data-run', id)
+    const silence = page.locator('.road ol.steps > li.silence')
+    await expect(silence).toHaveText(`No answer for ${shown(pause_ms)} ms.`)
+    const [before, after] = await silence.evaluate((el) => [el.previousElementSibling, el.nextElementSibling].map((step) => [...step!.querySelectorAll<HTMLElement>('[data-t]')].map(({ dataset }) => Number(dataset.t))))
+    expect(Math.min(...before!)).toBeLessThan(to)
+    expect(Math.min(...after!), 'the machines run at the first answer').toBeGreaterThanOrEqual(to - 1)
+    expect(events.some(({ t_ms }) => t_ms >= from - 1 && t_ms < to)).toBe(true)
+  }
+})
+
+for (const id of ['three', 'real', 'one'])
+  for (const size of [{ width: 1440, height: 900 }, { width: 768, height: 1024 }, { width: 390, height: 844 }])
+    test(`${id} at ${size.width} x ${size.height}: nowhere on the road is more than a third of a screen without a word`, async ({ page }) => {
+      const { screens, from } = await emptiest(page, `/?run=${id}`, size)
+      expect(screens, `it begins at ${from}`).toBeLessThanOrEqual(1 / 3)
     })
 
 test('the rail leads to each step of the run, and nothing hidden can take the focus', async ({ page, run }) => {

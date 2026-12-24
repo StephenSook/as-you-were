@@ -1,6 +1,6 @@
 // Lays the run on the ground in front of the servers. Down the road is later. Each server has a lane, and the rule over its
 // item lies at its own time. The dashes beside the lanes are the answers that the caller got, one dash for each. In the
-// pause there are none.
+// pause there are none, and in the middle of it lie the words that say how long it was.
 // The road has one scale: so many pixels for a millisecond. Where the items of a step need more room it gets longer, and a
 // long time in which nothing happens but the count gets shorter.
 import type { Run } from '../data/run.ts'
@@ -9,7 +9,7 @@ import { comeback } from '../stage/render.ts'
 export type Way = {
   // For each step: where its statement begins, where its first and its last rule lie, and where its last word ends.
   steps: { el: HTMLElement; top: number; rule: number; last: number; end: number }[]
-  // The statements, the items and the closing line, each with its place.
+  // The statements, the items, the words in the pause and the closing line, each with its place.
   parts: { el: HTMLElement; top: number; end: number }[]
   end: number
   // The time of the run at a place of the ground.
@@ -30,13 +30,15 @@ export type Ground = {
 }
 
 export const PX_PER_MS = 1.5
-// The room for the heading before the first step, between two steps, and the longest stretch without a step.
+// The room for the heading before the first step, and between two steps.
 const HEAD = 720
 const GAP = 90
-const LONGEST = 1700
+// The longest stretch without a word, in screens. A reader who sees more free road than that thinks that nothing comes any more.
+const LONGEST = 0.6
 // After the last step only the count runs on. So much of a screen of ground shows that, and then comes the end.
 const AFTER = 1
-// In the pause the count stands. That is what this page is about, so between its steps lies so much of a screen of free road.
+// In the pause the count stands. That is what this page is about, so between its steps lies so much of a screen of free road,
+// and the words in the pause have the half of it on both sides.
 const QUIET = 0.5
 // Items of one step lie apart by their times, but not farther than this.
 const STAGGER = 120
@@ -56,11 +58,11 @@ export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTML
   // Letters that lie on the ground lean towards the point where all its lines meet. They are set against it, word by word
   // where they are large, so that they stand upright on the screen.
   const close = road.querySelector<HTMLElement>('.close')!
-  for (const text of road.querySelectorAll<HTMLElement>('h2, h3, .close p')) if (!text.querySelector('.w')) split(text)
+  for (const text of road.querySelectorAll<HTMLElement>('h2, h3, .silence p, .close p')) if (!text.querySelector('.w')) split(text)
   for (const el of road.querySelectorAll<HTMLElement>('.w, h3 .kind, .events > li, .close a')) {
     let x = el.offsetWidth / 2 - wide / 2
     // Up to the block that begins at the left edge of the road, and no farther: what lies above it changes when the page tips.
-    for (let at: HTMLElement | null = el; at && !at.matches('.step, .close, h2'); at = at.offsetParent as HTMLElement | null) x += at.offsetLeft
+    for (let at: HTMLElement | null = el; at && !at.matches('.step, .silence, .close, h2'); at = at.offsetParent as HTMLElement | null) x += at.offsetLeft
     el.style.setProperty('--lean', `${((Math.atan(-x * lean * long(heading)) * 180) / Math.PI).toFixed(2)}deg`)
   }
 
@@ -73,11 +75,16 @@ export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTML
   const pause = comeback(run)
   const quiet = (t: number): boolean => t >= run.samples[pause - 1]![0] && t < run.samples[pause]![0]
 
+  const silence = road.querySelector<HTMLElement>('.silence')!
   let free = start + HEAD
   let before = early
+  let ended = start
   const parts: Way['parts'] = []
   const steps = [...road.querySelectorAll<HTMLElement>('.step')].map((el) => {
     const stretch = long(el)
+    // The words of the pause lie before the step that ends it.
+    const pausing = el.previousElementSibling === silence ? silence.offsetHeight * stretch : 0
+    if (pausing) free = ended + QUIET * innerHeight + pausing
     const items = [...el.querySelectorAll<HTMLElement>('.events > li')]
     const times = items.map((item) => Number(item.dataset.t))
     const late = times.map((t) => (phone ? 0 : Math.min(STAGGER, (t - times[0]!) * PX_PER_MS)))
@@ -85,10 +92,17 @@ export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTML
     const words = el.querySelector('h3')!
     const statement = words.offsetHeight * stretch
     const last = knots.at(-1)!
-    const rule = Math.max(free + (knots.length > 1 ? statement : 0), Math.min(last.y + LONGEST, last.y + (times[0]! - before) * PX_PER_MS))
+    const far = knots.length > 1 ? ended + LONGEST * innerHeight * (pausing ? 2 : 1) + pausing + statement : Infinity
+    const rule = Math.max(free + (knots.length > 1 ? statement : 0), Math.min(far, last.y + (times[0]! - before) * PX_PER_MS))
     const top = rule - statement
     el.style.top = px(top)
     const end = top + el.offsetHeight * stretch
+    if (pausing) {
+      const begins = (ended + top - pausing) / 2
+      silence.style.top = px(begins)
+      parts.push({ el: silence, top: begins, end: begins + pausing })
+    }
+    ended = end
     // On a phone the items lie one after the other, so their places do not tell their times.
     times.forEach((t, i) => {
       const known = knots.at(-1)!
@@ -107,7 +121,7 @@ export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTML
   const done = Math.max(run.samples.at(-1)![0], run.events.at(-1)!.t_ms)
   const last = knots.at(-1)!
   const closing = close.offsetHeight * long(close)
-  const end = Math.max(free + closing, Math.min(last.y + AFTER * innerHeight, last.y + (done - last.t) * PX_PER_MS))
+  const end = Math.max(free + closing, Math.min(ended + LONGEST * innerHeight + closing, last.y + AFTER * innerHeight, last.y + (done - last.t) * PX_PER_MS))
   close.style.top = px(end - closing)
   parts.push({ el: close, top: end - closing, end })
   // The count has come to its end when the closing line is read, not at the last pixel under it.
