@@ -63,6 +63,8 @@ Most of that is making the server, which is done once; after that a round takes 
 
 Three virtual servers run one virtax cluster, with eight machines on two of them. The Linux of all three panics within one second, while a caller outside talks to every machine.
 
+Without us, virtax's page on [a failed worker](https://docs.virtax.dev/setup/worker-failure) says what to do then: "Its machines can't be started on another worker, so you bring the worker back, and it starts its machines again." With As You Were they go on instead of starting again, when it was the server's Linux that crashed. After a hard reset or a power cut of a virtual server they start again from their disks with our build too, and it is no better there than virtax alone ([one run of each](results/ways-to-die/README.md)).
+
 | After the crash | Three runs with As You Were | Three runs of virtax v0.1.19 alone |
 | --- | ---: | ---: |
 | Machines that went on where they were | 24 of 24 | 0 of 24 <!-- fact: cluster-ours-went-on, cluster-plain-old-went-on --> |
