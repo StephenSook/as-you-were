@@ -1,0 +1,57 @@
+[New LWP 1191]
+[New LWP 1190]
+[New LWP 1189]
+[New LWP 1188]
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+0x00007ae547b2716d in syscall () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 5 (Thread 0x7ae5479ff6c0 (LWP 1188) "tokio-rt-worker"):
+#0  0x00007ae547b2716d in syscall () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00005777963820b7 in <tokio::runtime::scheduler::multi_thread::worker::Context>::park_internal ()
+#2  0x000057779638045e in tokio::runtime::task::raw::poll::<tokio::runtime::blocking::task::BlockingTask<<tokio::runtime::scheduler::multi_thread::worker::Launch>::launch::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule> ()
+#3  0x000057779636b35c in std::sys::backtrace::__rust_begin_short_backtrace::<<tokio::runtime::blocking::pool::Spawner>::spawn_thread::{closure#0}, ()> ()
+#4  0x000057779637412a in <std::thread::lifecycle::spawn_unchecked<<tokio::runtime::blocking::pool::Spawner>::spawn_thread::{closure#0}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0} ()
+#5  0x000057779635cdb4 in <std::sys::thread::unix::Thread>::new::thread_start ()
+#6  0x00007ae547a9c874 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#7  0x00007ae547b29b0c in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 4 (Thread 0x7ae5477fe6c0 (LWP 1189) "tokio-rt-worker"):
+#0  0x00007ae547b2716d in syscall () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00005777963820b7 in <tokio::runtime::scheduler::multi_thread::worker::Context>::park_internal ()
+#2  0x000057779638045e in tokio::runtime::task::raw::poll::<tokio::runtime::blocking::task::BlockingTask<<tokio::runtime::scheduler::multi_thread::worker::Launch>::launch::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule> ()
+#3  0x000057779636b35c in std::sys::backtrace::__rust_begin_short_backtrace::<<tokio::runtime::blocking::pool::Spawner>::spawn_thread::{closure#0}, ()> ()
+#4  0x000057779637412a in <std::thread::lifecycle::spawn_unchecked<<tokio::runtime::blocking::pool::Spawner>::spawn_thread::{closure#0}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0} ()
+#5  0x000057779635cdb4 in <std::sys::thread::unix::Thread>::new::thread_start ()
+#6  0x00007ae547a9c874 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#7  0x00007ae547b29b0c in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 3 (Thread 0x7ae5475fd6c0 (LWP 1190) "tokio-rt-worker"):
+#0  0x00007ae547b2716d in syscall () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00005777963820b7 in <tokio::runtime::scheduler::multi_thread::worker::Context>::park_internal ()
+#2  0x000057779638045e in tokio::runtime::task::raw::poll::<tokio::runtime::blocking::task::BlockingTask<<tokio::runtime::scheduler::multi_thread::worker::Launch>::launch::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule> ()
+#3  0x000057779636b35c in std::sys::backtrace::__rust_begin_short_backtrace::<<tokio::runtime::blocking::pool::Spawner>::spawn_thread::{closure#0}, ()> ()
+#4  0x000057779637412a in <std::thread::lifecycle::spawn_unchecked<<tokio::runtime::blocking::pool::Spawner>::spawn_thread::{closure#0}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0} ()
+#5  0x000057779635cdb4 in <std::sys::thread::unix::Thread>::new::thread_start ()
+#6  0x00007ae547a9c874 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#7  0x00007ae547b29b0c in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 2 (Thread 0x7ae5473fc6c0 (LWP 1191) "tokio-rt-worker"):
+#0  0x00007ae547b29f12 in epoll_wait () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00005777963852c9 in <tokio::runtime::io::driver::Driver>::turn ()
+#2  0x0000577796384f13 in <tokio::runtime::time::Driver>::park_internal ()
+#3  0x0000577796381fbb in <tokio::runtime::scheduler::multi_thread::worker::Context>::park_internal ()
+#4  0x000057779638045e in tokio::runtime::task::raw::poll::<tokio::runtime::blocking::task::BlockingTask<<tokio::runtime::scheduler::multi_thread::worker::Launch>::launch::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule> ()
+#5  0x000057779636b35c in std::sys::backtrace::__rust_begin_short_backtrace::<<tokio::runtime::blocking::pool::Spawner>::spawn_thread::{closure#0}, ()> ()
+#6  0x000057779637412a in <std::thread::lifecycle::spawn_unchecked<<tokio::runtime::blocking::pool::Spawner>::spawn_thread::{closure#0}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0} ()
+#7  0x000057779635cdb4 in <std::sys::thread::unix::Thread>::new::thread_start ()
+#8  0x00007ae547a9c874 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#9  0x00007ae547b29b0c in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 1 (Thread 0x7ae547d29e80 (LWP 1184) "virtax-vmm"):
+#0  0x00007ae547b2716d in syscall () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00005777963757e6 in <tokio::runtime::park::Inner>::park ()
+#2  0x000057779612270a in virtax_vmm::main ()
+#3  0x00005777960cca33 in std::sys::backtrace::__rust_begin_short_backtrace::<fn() -> std::process::ExitCode, std::process::ExitCode> ()
+#4  0x00005777961895c1 in main ()
+[Inferior 1 (process 1184) detached]

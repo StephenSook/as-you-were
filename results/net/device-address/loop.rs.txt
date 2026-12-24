@@ -1,0 +1,106 @@
+//! net0loop <rounds> <settle: yes|no>: makes virtax-net0 again and again with the worker's own Network::open, waits for
+//! udev, and prints the address that the device has at the end. One line for each round, and the counts.
+//! net0loop <rounds> <settle> names: the same for the tap of a machine in a connected network and for the device for names
+//! of that network, which virtax makes with its first tap.
+use std::net::Ipv4Addr;
+use std::process::Command;
+
+const CARD: &str = "/sys/class/net/virtax-net0";
+
+fn read(what: &str) -> String {
+    of("virtax-net0", what)
+}
+
+fn of(device: &str, what: &str) -> String {
+    std::fs::read_to_string(format!("/sys/class/net/{device}/{what}")).map(|text| text.trim().to_owned()).unwrap_or_else(|error| error.to_string())
+}
+
+fn run(program: &str, arguments: &[&str]) {
+    let done = Command::new(program).args(arguments).status().expect("it runs");
+    assert!(done.success(), "{program} {arguments:?}: {done}");
+}
+
+fn settings() -> virtax_network::Settings {
+    virtax_network::Settings {
+        addresses: "10.64.0.0/10".parse().expect("a block"),
+        gateway: Ipv4Addr::new(10, 64, 0, 1),
+        this: Ipv4Addr::new(192, 168, 93, 12),
+        mtu: 1450,
+        name_servers: vec![Ipv4Addr::new(1, 1, 1, 1)],
+        underlay: Ipv4Addr::new(192, 168, 93, 12),
+        pins: "/sys/fs/bpf/net0loop".into(),
+        outside: None,
+        edges: Vec::new(),
+        answered_from: Vec::new(),
+        endpoint: None,
+        largest_segments: Vec::new(),
+        single_node: None,
+    }
+}
+
+fn names(rounds: u32) {
+    let mut network = virtax_network::Network::open(settings()).expect("the network opens");
+    let tap: virtax_network::TapName = "vx-net0loop".parse().expect("a name");
+    let (mut taps, mut devices) = (0, 0);
+    for round in 1..=rounds {
+        let vni = virtax_network::Vni::new(round + 100).expect("a number");
+        let before = links();
+        run("udevadm", &["settle", "--timeout=20"]);
+        network.tap(&tap, virtax_network::Scope::Evpn(vni), Ipv4Addr::new(10, 1, 2, 3)).expect("the tap");
+        let device = links().into_iter().find(|name| !before.contains(name) && name != "vx-net0loop").expect("a device for names");
+        run("udevadm", &["settle", "--timeout=20"]);
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        let said = [("vx-net0loop", &mut taps), (device.as_str(), &mut devices)].map(|(name, wrong)| {
+            let address = of(name, "address");
+            let good = address == "02:00:0a:40:00:01";
+            *wrong += u32::from(!good);
+            format!("{name} {} {address} type={}", if good { "right" } else { "WRONG" }, of(name, "addr_assign_type"))
+        });
+        println!("{round} {}", said.join("  "));
+        if of(&device, "address") != "02:00:0a:40:00:01" {
+            // What a new start of the worker does with a device for names that is there: it opens the network again.
+            drop(network);
+            network = virtax_network::Network::open(settings()).expect("the network opens again");
+            network.tap(&tap, virtax_network::Scope::Evpn(vni), Ipv4Addr::new(10, 1, 2, 3)).expect("the tap again");
+            run("udevadm", &["settle", "--timeout=20"]);
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            println!("  opened again: {device} {} type={}", of(&device, "address"), of(&device, "addr_assign_type"));
+        }
+        network.untap(&tap).expect("the tap goes");
+        run("ip", &["link", "del", &device]);
+    }
+    println!("made {rounds} times: wrong taps {taps}, wrong devices for names {devices}");
+}
+
+fn links() -> Vec<String> {
+    std::fs::read_dir("/sys/class/net").expect("devices").flatten().map(|link| link.file_name().to_string_lossy().into_owned()).collect()
+}
+
+fn main() {
+    let rounds: u32 = std::env::args().nth(1).expect("how many").parse().expect("a number");
+    let settle = std::env::args().nth(2).expect("yes or no") == "yes";
+    if std::env::args().nth(3).is_some() {
+        return names(rounds);
+    }
+    let (mut right, mut wrong) = (0, 0);
+    for round in 1..=rounds {
+        if std::path::Path::new(CARD).exists() {
+            run("ip", &["link", "del", "virtax-net0"]);
+        }
+        if settle {
+            run("udevadm", &["settle", "--timeout=20"]);
+        }
+        let network = virtax_network::Network::open(settings()).expect("the network opens");
+        let at_once = read("address");
+        if settle {
+            run("udevadm", &["settle", "--timeout=20"]);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        let (address, kind, index) = (read("address"), read("addr_assign_type"), read("ifindex"));
+        let good = address == "02:00:0a:40:00:01";
+        *(if good { &mut right } else { &mut wrong }) += 1;
+        println!("{round} {} {address} type={kind} index={index} at_once={at_once}", if good { "right" } else { "WRONG" });
+        drop(network);
+    }
+    println!("made {rounds} times: right {right}, wrong {wrong}");
+}

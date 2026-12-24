@@ -224,6 +224,16 @@ impl Host {
         sockets: &Sockets,
         records: Option<Records>,
     ) -> crate::work::Worker<Local, FakeProcesses> {
+        self.begins(cluster, sockets, records).unwrap()
+    }
+
+    /// The same, and why it does not start.
+    fn begins(
+        &self,
+        cluster: &Arc<Local>,
+        sockets: &Sockets,
+        records: Option<Records>,
+    ) -> anyhow::Result<crate::work::Worker<Local, FakeProcesses>> {
         let path = self.directory.path();
         let worker = Worker::taking_back(
             records,
@@ -245,12 +255,39 @@ impl Host {
                 network: self.network.clone(),
                 nets: nets(),
             },
-        )
-        .unwrap();
-        match &self.steps {
+        )?;
+        Ok(match &self.steps {
             Some(steps) => worker.with_steps(steps.clone()),
             None => worker,
+        })
+    }
+
+    /// Has the worker's file `name` say `broken`, or be a link that leads
+    /// nowhere but to itself, and asks a worker to start on it. Answers why it
+    /// does not, with the file as it was again.
+    fn unread(&self, name: &str, broken: Option<&str>) -> Option<String> {
+        let file = self.directory.path().join(name);
+        let before = std::fs::read(&file).ok();
+        let _ = std::fs::remove_file(&file);
+        match broken {
+            Some(broken) => std::fs::write(&file, broken).unwrap(),
+            None => std::os::unix::fs::symlink(&file, &file).unwrap(),
         }
+        let records = Some(self.records(NOW, false));
+        let why = self
+            .begins(&self.local, &Sockets::default(), records)
+            .err()
+            .map(|error| format!("{error:#}"));
+        std::fs::remove_file(&file).unwrap();
+        if let Some(before) = before {
+            std::fs::write(&file, before).unwrap();
+        }
+        assert!(
+            why.as_ref()
+                .is_none_or(|why| why.contains(&*file.to_string_lossy())),
+            "{why:?}"
+        );
+        why
     }
 
     pub(super) fn keeps(&self) -> crate::work::protection::Keeps {
@@ -816,19 +853,47 @@ async fn a_strict_machine_is_an_ordinary_one_while_its_linux_goes_on() {
     host.end();
 }
 
-/// What this worker kept of the Linux before cannot be read: a strict machine
-/// that does not run stands still.
+/// The host's Linux ended, and its machine goes on in the one after it. There
+/// a file of the worker does not read that says what must not be started: no
+/// worker starts, and nothing is done to the machine nor to its file. Once the
+/// worker's file reads, the next worker takes the machine back as it is.
 #[tokio::test]
-async fn a_record_of_the_linux_before_that_does_not_read_lets_no_strict_machine_start() {
-    let host = Host::new("strict-torn").await;
-    host.local.label_strict(&host.machine, true);
+async fn a_machine_that_came_back_runs_on_while_no_worker_starts() {
+    for name in ["held.json", "arriving.json", "said-not.json", "ended.json"] {
+        let host = Host::new(&format!("no-worker-{name}")).await;
+        host.write(&host.record());
+        for broken in [Some(""), Some("{\"m"), Some("7"), Some("null"), None] {
+            let why = host.unread(name, broken);
+            assert!(why.is_some(), "a worker starts with {broken:?} as {name}");
+        }
+        assert_eq!((host.starts(), host.processes.count()), (1, 1));
+        assert!(host.file().exists(), "{name}");
+        assert_eq!(host.phase(), Phase::Running);
+        let working = host.work(NOW);
+        soon("it is taken back", || !host.file().exists()).await;
+        working.passes(5, &host).await;
+        assert_eq!((host.starts(), host.processes.count()), (1, 1));
+        assert_eq!((host.phase(), host.told()), (Phase::Running, String::new()));
+        working.end().await;
+        host.end();
+    }
+}
+
+/// A machine is over for good, which only the worker's own file says: no worker
+/// starts while that does not read, since the machine would be started from its
+/// disks. It stands still once the file reads.
+#[tokio::test]
+async fn one_that_is_over_for_good_is_not_started_for_a_file_that_does_not_read() {
+    let host = Host::new("over-torn").await;
+    host.over_for_good("its vmm ended it");
     host.lose_the_vmms();
-    let kept = host.directory.path().join("ended.json");
-    assert!(kept.exists(), "the worker says which Linux it ran in");
-    std::fs::write(&kept, b"{\"boot\":").unwrap();
+    for broken in ["{\"boot\":", "null"] {
+        let why = host.unread("ended.json", Some(broken));
+        assert!(why.is_some(), "a worker starts and does not know of it");
+    }
     let working = host.work(BEFORE);
-    host.is_told(&["recovery=strict"]).await;
-    working.passes(5, &host).await;
+    host.is_told(&["its vmm ended it", "stop it"]).await;
+    working.passes(10, &host).await;
     assert_eq!(host.starts(), 1);
     working.end().await;
     host.end();
@@ -1042,6 +1107,46 @@ async fn a_stop_that_a_worker_saw_counts_for_the_next_one() {
     }
 }
 
+/// The same with a stop that the first worker writes down itself. It ends
+/// before the cluster has the machine stopped: after that the machine would be
+/// given up, and nothing kept of it.
+#[tokio::test]
+async fn a_stop_that_a_worker_saw_is_written_down_for_the_next_one() {
+    let host = Host::new("stopped-and-written").await;
+    host.local.label_strict(&host.machine, true);
+    host.lose_the_vmms();
+    let file = host.directory.path().join("ended.json");
+    let past = serde_json::json!({"boot": BEFORE, "ended": {&host.machine.0: {
+        "why": "its Linux ended", "strict": true, "stopped": false, "for_good": false, "came": false
+    }}});
+    std::fs::write(&file, past.to_string()).unwrap();
+    let says_stopped = || {
+        let kept = std::fs::read(&file).unwrap();
+        let kept: serde_json::Value = serde_json::from_slice(&kept).unwrap();
+        kept["ended"][&host.machine.0]["stopped"].as_bool()
+    };
+    host.local.drop_transitions(true);
+    let working = host.work(BEFORE);
+    host.is_told(&["recovery=strict", "stop it"]).await;
+    assert_eq!(says_stopped(), Some(false));
+    host.wants(Phase::Stopped).await;
+    soon("the stop is written down", || says_stopped() == Some(true)).await;
+    working.end().await;
+
+    host.local.drop_transitions(false);
+    host.local
+        .change(|state| {
+            let machine = state.machines.get_mut(&host.machine).unwrap();
+            (machine.phase, machine.wanted) = (Phase::Stopped, Phase::Running);
+        })
+        .unwrap();
+    let working = host.work(BEFORE);
+    soon("it is started", || host.starts() == 2).await;
+    assert_eq!(host.told(), "");
+    working.end().await;
+    host.end();
+}
+
 /// A machine that came back and that an older view has stopped says why nothing
 /// is done for it, also while the folder does not read.
 #[tokio::test]
@@ -1095,12 +1200,12 @@ async fn the_disks_of_a_machine_left_alone_stay_without_its_record() {
 
 /// A strict machine ended with the Linux before, and has come here from another
 /// server with its memory since: it does not say that it was started again from
-/// its disks.
+/// its disks. What counts is that it was strict then, not its label of today.
 #[tokio::test]
 async fn a_strict_machine_that_came_with_its_memory_was_not_started_again() {
-    for strict in [true, false] {
-        let host = Host::new(&format!("came-since-{strict}")).await;
-        host.local.label_strict(&host.machine, strict);
+    for (strict, today) in [(true, true), (false, false), (true, false), (false, true)] {
+        let host = Host::new(&format!("came-since-{strict}-{today}")).await;
+        host.local.label_strict(&host.machine, today);
         let file = host.directory.path().join("ended.json");
         let past = serde_json::json!({"boot": BEFORE, "ended": {&host.machine.0: {
             "why": "its Linux ended", "strict": strict, "stopped": false, "for_good": false, "came": false

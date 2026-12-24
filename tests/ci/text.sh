@@ -29,7 +29,7 @@ search 'a claim that no test can prove' \
   '\bnobody\b|\bno one else\b|\bnovel\b|\bimpossible\b|no data loss|world.?s first|first ever|first-ever|the first (system|project|tool|entry)\b|the first to\b(?! the last\b)|never been done|seamless|revolutionary' "${prose[@]}"
 search "virtax's core is source-available, not open source" 'open[ -]source' "${prose[@]}"
 
-crlf=$(git ls-files --cached --others --exclude-standard --eol -- ':!virtax' ':!LICENSES' | grep -E 'w/(crlf|mixed)' || true)
+crlf=$(git ls-files --cached --others --exclude-standard --eol -- ':!virtax' ':!LICENSES' | grep -E '^i/[^ ]* +w/(crlf|mixed)' || true)
 if [ -n "$crlf" ]; then
   printf '%s\n^ Windows line endings\n' "$crlf"
   bad=1
