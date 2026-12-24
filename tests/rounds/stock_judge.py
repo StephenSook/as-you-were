@@ -29,6 +29,9 @@ BARS = json.loads(Path(__file__).with_name("stock.json").read_text())
 N, MET = BARS["writes"]["value"], BARS["met_ms"]["value"]
 SESSIONS = "psql", "redis-cli", "curl"
 CASES = "live", "panic"
+# What Postgres writes when it finds a database that was not shut down, or a page or a file that is not whole.
+# A client that came too early gets a line too, and that one says nothing about the disk.
+RECOVERED = re.compile("(?!.*the database system is starting up).*(not properly shut down|interrupted|recovery|redo|invalid|corrupt|could not|PANIC|FATAL|ERROR)")
 RUN = re.compile("[0-9]+-(ours|plain)")
 
 
@@ -51,7 +54,7 @@ class Talk:
     """What the clients asked and were told, by client and kind of question."""
 
     def __init__(self, run, case):
-        path, self.witness = places(run, case)
+        path, self.witness = self.path, _ = places(run, case)
         self.lines = record.rows(path / "clients.jsonl")
         self.trial, = record.rows(path / "trial.json")
         self.panic = case == "panic"
@@ -108,7 +111,7 @@ def witness(t):
 def sessions(t):
     ends = [(named(line["client"]), line["ended"]) for line in t.lines if "ended" in line and line["client"] in SESSIONS]
     fail(*[(True, f"{client}_{'got_no_answer' if how == 'TimeoutError' else 'ended'}") for client, how in ends])
-    if any(line.get("ended") for line in t.lines) or not all(t.said(client, "id") for client in ("redis-cli", "curl")):
+    if any(line.get("ended") for line in t.lines if line["client"] != "vx") or not all(t.said(client, "id") for client in ("redis-cli", "curl")):
         raise Missing
 
 
@@ -145,7 +148,8 @@ def commit(t):
          (hidden != ["0"], "row_seen_before_commit"),
          (done != ["COMMIT"], "not_committed"),
          (0 not in numbers(seen), "row_not_there_after_commit"),
-         (t.one("psql", "checkpoint") != ["CHECKPOINT"], "no_checkpoint"))
+         (t.one("psql", "checkpoint") != ["CHECKPOINT"], "no_checkpoint"),
+         (t.said("psql", "later") != [["BEGIN"], ["INSERT 0 1"], ["COMMIT"]] or N + 1 not in numbers(seen), "no_new_transaction"))
 
 
 def writes(t):
@@ -156,7 +160,7 @@ def writes(t):
         raise Missing
     before = list(range(1, N + 1))
     tables = [t.said("another psql", "table"), t.said("another psql", "writes"), t.said("another psql", "bench")]
-    here = tables[0] == [["t"], ["t"]] and [n for n in numbers(*tables[1]) if n] == before == numbers(*tables[2])
+    here = tables[0] == [["t"], ["t"]] and [n for n in numbers(*tables[1]) if 1 <= n <= N] == before == numbers(*tables[2])
     counts = [int(n) for n, in t.said("redis-cli", "count")]
     (last,), (bench,) = t.one("another redis-cli", "count"), t.one("another redis-cli", "bench")
     server = t.said("another redis-cli", "server")
@@ -168,6 +172,19 @@ def writes(t):
          (server[0] != server[-1], "redis_started_again"))
     if len(server) != 2 or len(server[0]) != 2 or tables[0] != [["t"], ["t"]]:
         raise Missing
+
+
+def started_again(t):
+    if not (t.panic and t.trial["takeover"]):
+        return
+    fail((any("ended" in line for line in t.lines if line["client"] == "vx"), "postgres_did_not_start_again"))
+    kept = {table: numbers(t.one("a later psql", table)) for table in ("writes", "bench")}
+    said = (t.path / "postgres-again.log").read_text()
+    if [t.said("vx", what) for what in ("stop", "start")] != [[["done"]], [["done"]]] or said.count("starting PostgreSQL") != 1:
+        raise Missing
+    fail(("database system was shut down at" not in said or any(map(RECOVERED.match, said.splitlines())),
+          "postgres_had_to_recover"),
+         (kept != dict(writes=list(range(N + 2)), bench=list(range(1, N + 1))), "rows_lost_by_a_clean_stop"))
 
 
 def curl(t):
@@ -191,7 +208,7 @@ def met(t):
         raise Missing("no_question_met_the_crash")
 
 
-CHECKS = witness, sessions, connections, transaction, commit, writes, curl, met
+CHECKS = witness, sessions, connections, transaction, commit, writes, curl, started_again, met
 
 
 def report(run, case):
@@ -245,7 +262,7 @@ def terminal(run, case):
         return "psql did not get to its transaction.\n"
     shown = []
     for line in ours:
-        if line["sent_ns"] >= begin and line["what"] != "checkpoint":
+        if line["sent_ns"] >= begin and line["what"] not in ("checkpoint", "later"):
             shown.append((line["sent_ns"], "postgres=# " + line["asked"]))
             shown += [(line["t_ns"], text) for text in line.get("said", [f"({line.get('ended')}: psql has ended)"])]
     if (witness / "events.jsonl").exists() and (witness / "meta.json").exists():

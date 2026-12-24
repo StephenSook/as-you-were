@@ -36,6 +36,7 @@ N = stock_judge.BARS["writes"]["value"]
 LOST = OSError, RuntimeError, subprocess.SubprocessError  # What a client that has ended or gives no answer raises.
 KEY = 3  # How this ends when a file holds a key of the server: whoever makes a series has to stop it there.
 PAUSE = 0.1  # seconds between an answer and the next question of a client
+THERE = "SELECT coalesce(string_agg(n::text, ',' ORDER BY n), 'none') FROM {}.{}"
 WHO = "SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();"
 
 
@@ -241,7 +242,7 @@ class Clients:
             "curl", "-q", "--no-buffer", "--silent", "-T", ".", "--noproxy", "*", "telnet://" + ":".join(db.redis)])
         self.all = self.psql, self.redis, self.curl
 
-    def other(self, tool, what, asked):
+    def other(self, tool, what, asked, name="another "):
         """The same kind of question to a new process of that program, with a connection of its own."""
         def answer():
             words = ["-qAtc", asked] if tool == "psql" else asked.split()
@@ -249,7 +250,7 @@ class Clients:
             if result.returncode:
                 raise RuntimeError(f"{tool} exited {result.returncode}")
             return result.stdout.splitlines()
-        return self.book.ask("another " + tool, what, asked, answer)
+        return self.book.ask(name + tool, what, asked, answer)
 
     def before(self):
         psql, redis, curl, case = *self.all, self.case
@@ -306,25 +307,45 @@ class Clients:
             self.other("psql", "hidden", f"SELECT count(*) FROM {case}.writes WHERE n = 0")
             psql.ask("commit", "COMMIT;")
             psql.ask("checkpoint", "CHECKPOINT;")  # By itself it comes every five minutes, and its lines are in postgres.log.
-        there = "SELECT coalesce(string_agg(n::text, ',' ORDER BY n), 'none') FROM {}.{}"
+            for sql in "BEGIN;", f"INSERT INTO {case}.writes VALUES ({N + 1});", "COMMIT;":
+                psql.ask("later", sql)
         for table in "writes", "bench":
             present = self.other("psql", "table", f"SELECT to_regclass('{case}.{table}') IS NOT NULL")
             if present == ["t"]:
-                self.other("psql", table, there.format(case, table))
+                self.other("psql", table, THERE.format(case, table))
         for key in "count", "bench":
             self.other("redis-cli", key, f"GET {case}-{key}")
         self.other("redis-cli", "writes", "MGET " + " ".join(f"{case}-{n}" for n in range(1, N + 1)))
 
 
-def logs(rig, db, out):
+    def start_again(self, rig, out):
+        """A clean stop of Postgres on the disk that came back, and a start with the same one. All sessions are at an end
+        then, so it comes last. virtax keeps what a machine wrote only until it is stopped."""
+        def ask(what):
+            rig.vx("machine", what, self.db.machines["postgres"], "--wait")
+            if what == "start":
+                self.db.ready()
+            return ["done"]
+        logs(rig, self.db, out)
+        with suppress(*LOST):
+            for what in "stop", "start":
+                self.book.ask("vx", what, f"vx machine {what} --wait", lambda: ask(what))
+            for table in "writes", "bench":
+                self.other("psql", table, THERE.format(self.case, table), "a later ")
+        logs(rig, self.db, out, "postgres", "-again")
+
+
+def logs(rig, db, out, only="", more=""):
     """What both programs wrote about it themselves, whatever it is. Postgres writes to its standard error, and vx does too."""
     for name, machine in db.machines.items():
+        if only not in name or (out / f"{name}{more}.log").exists():
+            continue
         try:
             said = rig.again(rig.desk, "if test -r ./env; then . ./env; fi; exec timeout 60 vx machine logs "
                              + shlex.quote(machine) + " 2>&1")
         except LOST as e:
             said = f"virtax gave no log: {type(e).__name__}\n"
-        with (out / f"{name}.log").open("x") as f:
+        with (out / f"{name}{more}.log").open("x") as f:
             f.write(said)
 
 
@@ -340,6 +361,8 @@ def exercise(rig, bound, db, run, trial, keys, leaks):
             clients.before()
             run_trial(rig, bound, trial, seen)
             clients.after()
+            if trial["case"] == "panic" and trial["takeover"]:
+                clients.start_again(rig, out)
     finally:
         try:
             logs(rig, db, out)

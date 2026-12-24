@@ -66,13 +66,27 @@ def played():
     ask("another psql", "hidden", "SELECT count(*)", ["0"])
     ask("psql", "commit", "COMMIT;", ["COMMIT"])
     ask("psql", "checkpoint", "CHECKPOINT;", ["CHECKPOINT"])
-    for table, there in (("writes", everything), ("bench", everything[2:])):
+    for asked, said in ("BEGIN;", "BEGIN"), ("INSERT INTO panic.writes VALUES (17);", "INSERT 0 1"), ("COMMIT;", "COMMIT"):
+        ask("psql", "later", asked, [said])
+    tables = ("writes", f"{everything},{N + 1}"), ("bench", everything[2:])
+    for table, there in tables:
         ask("another psql", "table", "SELECT to_regclass", ["t"])
         ask("another psql", table, "SELECT string_agg", [there])
     ask("another redis-cli", "count", "GET panic-count", ["3"])
     ask("another redis-cli", "bench", "GET panic-bench", [str(N)])
     ask("another redis-cli", "writes", "MGET", [str(n) for n in range(1, N + 1)])
+    for what in "stop", "start":
+        ask("vx", what, f"vx machine {what} --wait", ["done"])
+    for table, there in tables:
+        ask("a later psql", table, "SELECT string_agg", [there])
     return lines
+
+
+AGAIN = """2026-12-24 08:14:40.194 UTC [1] LOG:  starting PostgreSQL 16.16 on x86_64-pc-linux-musl
+2026-12-24 08:14:40.259 UTC [23] LOG:  database system was shut down at 2026-12-24 08:14:36 UTC
+2026-12-24 08:14:40.260 UTC [24] FATAL:  the database system is starting up
+2026-12-24 08:14:40.317 UTC [1] LOG:  database system is ready to accept connections
+"""
 
 
 @pytest.fixture
@@ -90,10 +104,11 @@ def judged(tmp_path, monkeypatch):
         (seen / "meta.json").write_text('{"start_ns":0}\n')
         (seen / "events.jsonl").write_text(json.dumps(dict(step="panic", data=dict(
             asked_ns=ORDER, seen_ms=5200, line="Kernel panic - not syncing"))) + "\n")
+        (clients / "postgres-again.log").write_text(write.again)
         (clients / "clients.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines))
         (clients / "trial.json").write_text(json.dumps(dict(TRIAL, case=case, run="1-ours", key_scan=key_scan)) + "\n")
         return stock_judge.report(tmp_path, case)
-    write.path = tmp_path
+    write.path, write.again = tmp_path, AGAIN
     return write
 
 
@@ -155,6 +170,14 @@ REASONS = [  # What is changed in the round that went on, and what the judge has
     ("FAIL", "not_committed", say("psql", "commit", 0, ["ROLLBACK"])),
     ("FAIL", "no_checkpoint", say("psql", "checkpoint", 0, ["ERROR:  checkpoint request failed"])),
     ("FAIL", "psql_ended", ended("psql", "checkpoint")),
+    ("FAIL", "no_new_transaction", say("psql", "later", 2, ["ROLLBACK"])),
+    ("FAIL", "no_new_transaction", say("another psql", "writes", 0, [",".join(map(str, range(N + 1)))])),
+    ("FAIL", "postgres_did_not_start_again", ended("vx", "stop")),
+    ("FAIL", "postgres_did_not_start_again", ended("vx", "start")),
+    ("FAIL", "rows_lost_by_a_clean_stop", say("a later psql", "writes", 0, [",".join(map(str, range(N + 1)))])),
+    ("FAIL", "rows_lost_by_a_clean_stop", say("a later psql", "bench", 0, ["none"])),
+    ("INCOMPLETE", "missing_started_again", lambda lines: lines.remove(those("vx", "start", 0)(lines)[0])),
+    ("INCOMPLETE", "missing_started_again", lambda lines: lines.remove(those("a later psql", "bench", 0)(lines)[0])),
     ("FAIL", "row_not_there_after_commit", say("another psql", "writes", 0, [",".join(map(str, range(1, N + 1)))])),
     ("FAIL", "postgres_writes_lost", say("another psql", "writes", 0, [",".join(map(str, range(N)))])),
     ("FAIL", "postgres_writes_lost", say("another psql", "bench", 0, ["none"])),
@@ -187,6 +210,25 @@ def test_each_thing_that_can_be_wrong(judged, verdict, reason, change):
     assert not stock_judge.expected(TRIAL, said)
 
 
+@pytest.mark.parametrize("line", [
+    "LOG:  database system was not properly shut down; automatic recovery in progress",
+    "LOG:  database system was interrupted; last known up at 2026-12-24 08:14:36 UTC",
+    "LOG:  redo starts at 0/1508E78",
+    "LOG:  invalid record length at 0/1508EF0: expected at least 24, got 0",
+    "ERROR:  invalid page in block 0 of relation base/5/16385",
+    "PANIC:  could not locate a valid checkpoint record"])
+def test_a_postgres_that_had_to_recover(judged, line):
+    judged.again = AGAIN + f"2026-12-24 08:14:41.000 UTC [23] {line}\n"
+    assert judged(played())["reasons"] == ["postgres_had_to_recover"]
+
+
+def test_a_postgres_that_does_not_say_how_it_was_stopped(judged):
+    judged.again = "".join(line for line in AGAIN.splitlines(True) if "shut down at" not in line)
+    assert judged(played())["reasons"] == ["postgres_had_to_recover"]
+    judged.again = "virtax gave no log: RuntimeError\n"
+    assert judged(played()) == dict(verdict="INCOMPLETE", reasons=["missing_started_again"], waited_ms=dict.fromkeys(SESSIONS, 2000))
+
+
 def test_the_witness_decides_whether_there_was_a_crash(judged):
     assert judged(played(), verdict="FAIL") == dict(verdict="FAIL", reasons=["witness_did_not_go_on"], waited_ms=None)
     for witness in dict(verdict="INCOMPLETE"), dict(verdict="PASS", observed=False), dict(verdict="FAIL", observed=False):
@@ -217,7 +259,7 @@ def test_every_reason_stands_in_the_bars(judged):
     named = {name for point in BARS["points"] for kind in ("FAIL", "INCOMPLETE") for name in point[kind]}
     assert [point["check"] for point in BARS["points"]] == [check.__name__ for check in stock_judge.CHECKS]
     seen = {reason for _, reason, _ in REASONS} | {"witness_did_not_go_on", "witness_incomplete", "unchecked_keys", "holds_a_key"}
-    assert seen <= named and named - seen == {"missing_met"}
+    assert seen <= named and named - seen == {"missing_met", "postgres_had_to_recover"}  # These have tests of their own.
 
 
 def test_the_control_has_to_lose_all_three(judged):
@@ -568,6 +610,46 @@ def test_the_checker_is_never_beside_what_was_unpacked(tmp_path, monkeypatch):
     monkeypatch.setattr(stock_judge, "again", lambda root, checker, into: seen.update(checker=checker, into=into) or "said")
     stock_judge.main(tmp_path, False)
     assert seen["into"] not in seen["checker"].parents and seen["checker"].parent not in [seen["into"], *seen["into"].parents]
+
+
+@pytest.mark.parametrize("broken", [None, "stop", "start", "ready"])
+def test_postgres_is_stopped_and_started_in_the_usual_way(tmp_path, monkeypatch, broken):
+    """After its log was kept, because virtax has only what was written since the start."""
+    done = []
+
+    class Server:
+        def vx(self, *words):
+            done.append(words)
+            if broken == words[1]:
+                raise RuntimeError("vx machine " + broken)
+
+        def again(self, ask, command):
+            return f"log {len(done)}\n"
+        desk = None
+
+    class Stock:
+        machines, redis = dict(postgres="m-1", redis="m-2"), ["localhost", "1"]
+
+        def command(self, tool):
+            return ["echo"]
+
+        def ready(self):
+            if broken == "ready":
+                raise TimeoutError("database startup")
+
+    monkeypatch.setattr(stock.Client, "__init__", lambda *_: None)
+    clients = stock.Clients(None, Stock(), stock.Book(tmp_path / "clients.jsonl"), "panic")
+    clients.start_again(Server(), tmp_path)
+    stock.logs(Server(), Stock(), tmp_path)  # As at the end of each round. It changes none that is there.
+    words = [("machine", what, "m-1", "--wait") for what in ("stop", "start")][:1 if broken == "stop" else 2]
+    assert done == words
+    assert {path.name: path.read_text() for path in tmp_path.glob("*.log")} == {
+        "postgres.log": "log 0\n", "redis.log": "log 0\n", "postgres-again.log": f"log {len(words)}\n"}
+    said = [(line["client"], line["what"], "said" in line) for line in book(tmp_path)]
+    assert said == dict(stop=[("vx", "stop", False)], start=[("vx", "stop", True), ("vx", "start", False)],
+                        ready=[("vx", "stop", True), ("vx", "start", False)]).get(broken, [
+                            ("vx", "stop", True), ("vx", "start", True), ("a later psql", "writes", True),
+                            ("a later psql", "bench", True)])
 
 
 @pytest.fixture
