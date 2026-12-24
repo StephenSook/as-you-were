@@ -86,3 +86,14 @@ def test_the_copies_are_for_root_alone_as_the_kept_ones_are(server):
     copies[1].chmod(0o644)
     assert remember(server).wait(60) == 0
     assert copies[1].stat().st_mode & 0o777 == 0o600
+
+
+def test_nobody_else_reads_them_when_the_copy_fails(server):
+    copies = server / "var/lib/raise"
+    # What an earlier version wrote, and what it had begun when it was ended.
+    for name in ("wakes.jsonl", "went.json", "wakes.jsonl.new", "went.json.new"):
+        (copies / name).write_text(FIRST)
+        (copies / name).chmod(0o644)
+    assert remember(server, "sync").wait(60) == 1
+    assert {file.name: file.stat().st_mode & 0o777 for file in copies.iterdir() if file.stat().st_mode & 0o077} == {}
+    assert (copies / "wakes.jsonl").read_text() == FIRST

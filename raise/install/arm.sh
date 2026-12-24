@@ -136,9 +136,15 @@ remember() (
   umask 077
   put() { sync "$to/$1.new" && mv "$to/$1.new" "$to/$1" && sync "$to"; }
   copy() {
-    local names files
+    local names files file
     # The timer and the start of the second Linux may both do this. One that hangs keeps the other from it, not from its end.
     exec 8> "${SEEN:-}/run/raise/remember.lock" && flock -w 20 8 || return 1
+    # First, because all that follows can fail or be ended. Those of an earlier version could be read by everybody, and so
+    # could what one that was ended had begun: a file that is there keeps its mode when it is written again.
+    for file in wakes.jsonl went.json; do
+      rm -f "$to/$file.new" || return 1
+      [ ! -f "$to/$file" ] || chmod 0600 "$to/$file" || return 1
+    done
     if [ -f "$from/wakes.jsonl" ]; then
       # By its name in the folder: a file that cannot be read is there, and one that is not there is no history. The shell
       # looks itself, because a program that fails says no as well.
@@ -151,8 +157,6 @@ remember() (
     if [ -f "$from/went.json" ] && ! cmp -s "$from/went.json" "$to/went.json"; then
       cp "$from/went.json" "$to/went.json.new" && put went.json || return 1
     fi
-    # Those of an earlier time could be read by everybody.
-    for file in wakes.jsonl went.json; do [ ! -f "$to/$file" ] || chmod 0600 "$to/$file" || return 1; done
   }
   copy || { echo "note: what is known of crashes could not be copied to $to"; return 1; }
 )
