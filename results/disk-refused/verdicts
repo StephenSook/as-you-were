@@ -1,0 +1,6 @@
+1 short-log: blocks=0 lost=0 unanswered=0 twice=0: refused, as it must be
+2 no-log: blocks=0 lost=0 unanswered=0 twice=0: refused, as it must be
+3 no-pool: blocks=0 lost=0 unanswered=0 twice=0: refused, as it must be
+4 short-pool: blocks=0 lost=0 unanswered=0 twice=0: refused, as it must be
+5 other-pool: blocks=0 lost=0 unanswered=0 twice=0: refused, as it must be
+nothing went wrong in 5 of 5 rounds

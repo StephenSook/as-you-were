@@ -1,4 +1,5 @@
-1 storm-used-index: blocks=none lost=none unanswered=3 twice=3: LOST
-2 storm-used-index: blocks=none lost=none unanswered=7 twice=7: LOST
-3 storm-used-index: blocks=none lost=none unanswered=2 twice=2: LOST
-4 storm-used-index: blocks=none lost=none unanswered=2 twice=2: LOST
+1 storm-used-index: blocks=1005 lost=0 unanswered=0 twice=0: nothing lost
+2 storm-used-index: blocks=0 lost=0 unanswered=2 twice=2: LOST
+3 storm-used-index: blocks=1023 lost=0 unanswered=0 twice=0: nothing lost
+4 storm-used-index: blocks=1012 lost=0 unanswered=0 twice=0: nothing lost
+a control: something went wrong in 1 of 4 rounds
