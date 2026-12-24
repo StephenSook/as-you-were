@@ -381,14 +381,20 @@ fn running(processes: &Path) -> Result<BTreeMap<u32, Result<PathBuf, String>>, S
         let entry = entry.map_err(failed)?;
         let Some(process) = entry.file_name().to_str().and_then(|name| name.parse().ok()) else { continue };
         // One that has ended has none, and the kernel's own neither.
-        let Ok(program) = fs::read_link(entry.path().join("exe")) else { continue };
+        let exe = entry.path().join("exe");
+        let Ok(program) = fs::read_link(&exe) else { continue };
         let program = program.to_string_lossy();
         // After an update of virtax the file is another one, and the kernel says so behind the name.
         let program = Path::new(program.trim_end_matches(" (deleted)"));
-        if program.file_name() == Some(OsStr::new(MONITOR))
-            && let Some(socket) = orders(&entry.path()).transpose()
-        {
-            running.insert(process, socket);
+        if program.file_name() != Some(OsStr::new(MONITOR)) {
+            continue;
+        }
+        match orders(&entry.path()) {
+            Ok(None) => {}
+            Ok(Some(socket)) => drop(running.insert(process, Ok(socket))),
+            // It ended while we looked.
+            Err(_) if fs::read_link(&exe).is_err() => {}
+            Err(why) => drop(running.insert(process, Err(why))),
         }
     }
     Ok(running)
@@ -572,6 +578,26 @@ mod tests {
         assert!(said[&23].ends_with("/3: another program listens there"), "{said:?}");
         assert_eq!(said[&std::process::id()], "it gives no answer in 2 s");
         drop(mute);
+    }
+
+    #[test]
+    fn a_monitor_that_ends_while_it_is_looked_at_is_left_out() {
+        let here = Processes::new("ends");
+        for (process, file) in [(41, "status"), (42, "cmdline")] {
+            let monitor = here.runs(process, PROGRAM, me(), "virtax-vmm --orders a ");
+            let reads = monitor.join(file);
+            fs::remove_file(&reads).expect("removed");
+            let name = std::ffi::CString::new(reads.as_os_str().as_bytes()).expect("a name");
+            // SAFETY: the name ends with a zero, and it lives until the call is over.
+            assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
+            // This opens once somebody reads it. Then the process ends, and what is read is empty.
+            std::thread::spawn(move || {
+                let _reads = fs::File::options().write(true).open(reads).expect("it is read");
+                fs::remove_file(monitor.join("exe")).expect("removed");
+                fs::write(monitor.join("cmdline"), "").expect("its words");
+            });
+        }
+        assert_eq!(running(&here.0.join("proc")), Ok(BTreeMap::new()));
     }
 
     #[tokio::test]
