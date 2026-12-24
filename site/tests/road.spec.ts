@@ -59,7 +59,12 @@ test('what happened is said once for each step, over one lane for each server', 
     for (const { server, left } of lanes) (places[server] ??= []).push(left)
     for (const lane of await step.locator('ol.events > li').all()) await expect(lane).not.toContainText(statement)
   }
-  expect(places.filter(Boolean).map((lefts) => new Set(lefts.map(Math.round)).size)).toEqual([1, 1, 1])
+  const each = places.filter(Boolean).map((lefts) => [...new Set(lefts.map(Math.round))])
+  expect(each.map((lefts) => lefts.length)).toEqual([1, 1, 1])
+  // Server 1 has the lane on the left, and each next one lies a good way further to the right.
+  const [one, two, three] = each.map(([left]) => left!)
+  expect(two! - one!).toBeGreaterThan(100)
+  expect(three! - two!).toBeGreaterThan(100)
 })
 
 // The ground lies away from the reader, so a letter on it is smaller on the screen than its style says.
