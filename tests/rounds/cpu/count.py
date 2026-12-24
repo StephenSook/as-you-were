@@ -22,6 +22,7 @@ CONTROLS = {
     "CONTROL-registers": "registers: ",
     "CONTROL-clock": "the machine's date is -",
     "CONTROL-notes": " stands still",
+    "CONTROL-address": "the connection says nothing that was made after the crash",
 }
 TROUBLE = re.compile(r"BUG:|Oops|WARNING:|rcu: INFO|rcu_sched|soft lockup|clocksource: .*(unstable|skew)|"
                      r"Marking clocksource|hung task|Call Trace|general protection|Kernel panic")
@@ -94,7 +95,8 @@ class Round:
         # Rounds from before this was written down have no such file.
         tap = self.folder / "tap.txt"
         self.facts["tap"] = tap.read_text().strip() if tap.exists() else "not recorded"
-        if tap.exists() and self.facts["tap"] != NEIGHBOUR:
+        # A round that planted the address on purpose is a control, not a rig that let udev win: it is judged, not voided.
+        if tap.exists() and self.facts["tap"] != NEIGHBOUR and not self.about["kind"].startswith("CONTROL-address"):
             return "INVALID", [f"the tap had the address {self.facts['tap'] or '(none)'} before the crash and not {NEIGHBOUR}: "
                                "the machine looks for a neighbour that the second Linux does not have"]
         if about["notifiers"] != "N":

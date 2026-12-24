@@ -427,6 +427,15 @@ def _(this):
     del this.files["tap.txt"]
 
 
+@case("a planted wrong address, judged as the control and not voided", 0,
+      "the connection says nothing that was made after the crash", 2)
+def _(this):
+    this.about["kind"] = "CONTROL-address"
+    this.files["tap.txt"] = "02:00:00:00:00:92\n"
+    this.second.append("round: planted by this test: Address")
+    this.heard = lambda said, number: said if number <= STOP + 1 else None
+
+
 @case("a control in which nothing was planted", 2, "nothing was planted", 2)
 def _(this):
     this.about["kind"] = "CONTROL-registers"
