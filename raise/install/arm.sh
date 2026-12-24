@@ -85,7 +85,11 @@ now() {
     rm -f "$unready/image" "$early"
     ! "$lib/raise" loaded > /dev/null || { echo 'the second Linux that is loaded is as it would be made now'; return 0; }
   else
+    # A crash can come right after this, and the second Linux loads the next one from here. Without this the drive can have
+    # the name and an empty file.
+    sync "$work/image"
     mv "$work/image" "$image"
+    sync "$lib"
     find "$lib" -maxdepth 1 -name 'second-*.img' ! -path "$image" -delete
   fi
   doing 'it is loaded'
