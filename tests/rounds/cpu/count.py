@@ -32,9 +32,9 @@ LISTS = ("work", "tick", "late", "struck", "ran")
 NEIGHBOUR = "02:00:00:00:00:91"
 # So long may something of the machine stand still, in ns. On a slow computer a program does so without a crash too.
 STANDS = 1.5e9
-# A program may stand still longer where it stood long before the crash too, but only up to this. Above it the round
-# was too load-perturbed to judge the programs, so it is INCOMPLETE, not ever more lenient. Chosen after 1.98 s had
-# been seen on a nested runner; use it only for rounds played after that, and leave older verdicts as they are.
+# It may stand still for longer where it did so before the crash too. When that was longer than this, the round says
+# nothing for the machine: it is never RIGHT. Chosen after 1.98 s had been seen on a virtual test server of Intel, so it is
+# for the rounds after that, and older ones keep their verdicts.
 CAP = 3e9
 
 
@@ -81,8 +81,6 @@ class Round:
         self.wrong, self.missing, self.facts = [], [], {}
         # The longest standstill of a program before the crash, and in the first and the last piece of that length after it.
         self.pieces = None
-        # A program stood still so long before the crash that this round cannot be judged, or None.
-        self.too_perturbed = None
         self.about = json.loads((self.folder / "round.json").read_text())
         # Where a processor of the machine stood still at the crash (cpu/places).
         self.at = self.about["kind"].partition("-at-")[2]
@@ -112,11 +110,14 @@ class Round:
         # A record of an earlier crash may still lie there when the crash path was not made ready in this life.
         if "machines can be kept" not in self.text("arm.txt"):
             self.missing.append("the crash path was not made ready")
-        wakes = [json.loads(line) for line in self.text("wake.jsonl").splitlines()]
-        if len(wakes) != 1:
-            self.missing.append(f"{len(wakes)} second Linuxes woke up")
-        elif not wakes[0]["went_on"]:
-            self.wrong.append(f"the second Linux did not go on: {wakes[0]['reasons']}")
+        if console and not re.search(r"^raise-first: ", console, re.M):
+            self.wrong.append("no second Linux woke up")
+        else:
+            wakes = [json.loads(line) for line in self.text("wake.jsonl").splitlines()]
+            if len(wakes) != 1:
+                self.missing.append(f"{len(wakes)} second Linuxes woke up")
+            elif not wakes[0]["went_on"]:
+                self.wrong.append(f"the second Linux did not go on: {wakes[0]['reasons']}")
         # What a card of the dead Linux had still under way comes to the second one, which has no use for it.
         late = re.compile(r"No irq handler for 0\.(\d+)")
         names = dict(line.split(" ", 1) for line in self.text("vectors.txt").splitlines())
@@ -141,9 +142,11 @@ class Round:
         stopped = re.findall(r"^raise-first: all \d+ processors of the dead Linux stopped, (\d+) ms ago", console, re.M)
         if went and not stopped:
             self.missing.append("the second Linux does not say when the dead one stopped")
-        if self.missing or not stop:
-            return self.verdict()
-        self.after(json.loads(stop[1]), console, far, int(stopped[-1]) + int(went[1]) if went else 0)
+        if self.missing:
+            # Such a round was not the one that was asked for, so nothing in it speaks against the machine either.
+            return "INCOMPLETE", self.missing + self.wrong
+        if stop:
+            self.after(json.loads(stop[1]), console, far, int(stopped[-1]) + int(went[1]) if went else 0)
         return self.verdict()
 
     def after(self, stop, console, far, stood):
@@ -175,6 +178,8 @@ class Round:
         after = [line for line in lines if line["n"] > stop["sent"] + 1]
         if len(before) < 50:
             self.missing.append(f"{len(before)} lines came before the crash, too few for a limit of its own: 1.5 s")
+        if not before:
+            return
         if not after:
             self.wrong.append("the connection says nothing that was made after the crash")
             return
@@ -212,15 +217,13 @@ class Round:
             old = [(l["came"], l["work"][at]) for l in before if l["work"][at]]
             old = [point for point in old if point[0] >= old[-1][0] - (new[-1][0] - new[0][0])]
             known = longest(old) if len(before) >= 50 and old else None
-            too_long = known is not None and known > CAP
-            if too_long:
-                self.too_perturbed = f"{what} stood still for {known / 1e9:.1f} s before the crash, too long to judge"
-            else:
-                limit = max(STANDS, known or 0)
-                goes_on(what, stop["work"][at], new, limit=limit, cause=", cause open")
+            limit = max(STANDS, known or 0)
+            goes_on(what, stop["work"][at], new, limit=limit, cause=", cause open")
+            if limit > CAP:
+                self.missing.append(f"{what} stood still for {known / 1e9:.1f} s before the crash, too long to judge")
             self.facts.setdefault("standstill", {})[what] = {
                 "before_ms": None if known is None else round(known / 1e6), "after_ms": round(longest(new) / 1e6),
-                "limit_ms": None if too_long else round(limit / 1e6)}
+                "limit_ms": round(limit / 1e6)}
             if known is not None and again is None:
                 same = min(old[-1][0] - old[0][0], new[-1][0] - new[0][0])
                 piece = (longest([point for point in old if point[0] >= old[-1][0] - same]),
@@ -327,14 +330,10 @@ class Round:
                                   f"machine ran {ran:.0f} ms")
 
     def verdict(self):
-        if self.missing:
-            return "INCOMPLETE", self.missing + self.wrong
+        """What was seen to be wrong stays so, however little was seen."""
         if self.wrong:
-            return "WRONG", self.wrong
-        # A round too perturbed to judge, but only once nothing else in it is wrong: a real fault still makes it WRONG.
-        if self.too_perturbed:
-            return "INCOMPLETE", [self.too_perturbed]
-        return "RIGHT", []
+            return "WRONG", self.wrong + self.missing
+        return ("INCOMPLETE" if self.missing else "RIGHT"), self.missing
 
 
 def main():

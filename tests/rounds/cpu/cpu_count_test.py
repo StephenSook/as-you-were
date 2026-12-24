@@ -57,6 +57,7 @@ class Case:
         self.second = ["round: kernel <0> No irq handler for 0.35"]
         self.panic = PANIC
         self.after = ""
+        self.runs = "round: 12684 ms still runs\n"
         self.never = None  # What the judge must not say.
         self.stopped = 1250  # So many ms before the second Linux says so. It goes on with the machine 677 ms after that.
         self.step = STEP  # A case widens this to make a standstill of some seconds before the crash.
@@ -89,7 +90,7 @@ class Case:
             exits = [[0, 0, 1]] * self.processors
             console += f"raise-first: all 4 processors of the dead Linux stopped, {self.stopped} ms ago; processor 1 had crashed\n"
             console += f"round: stop {json.dumps(self.stop)}\nround: exits {exits}\nround:   677 ms went on\n"
-        console += "\n".join(after) + "\nround: 12684 ms still runs\n" + "\n".join(self.second) + "\n" + self.after
+        console += "\n".join(after) + "\n" + self.runs + "\n".join(self.second) + "\n" + self.after
         for name, text in (self.files | {"round.json": json.dumps(self.about), "far.txt": "\n".join(far) + "\n",
                                          "console.txt": console}).items():
             (folder / name).write_text(text)
@@ -473,11 +474,65 @@ def _(this):
     this.heard = stalled("work", 0, (30, 71), (110, 81))  # 2.8 s before, about 3.2 s after
 
 
-@case("a program over the cap, and a wrong register besides", 1, "registers: 1 wrong")
+@case("a program over the cap, and a wrong register besides", 1, "registers: 1 wrong; the program of processor 0 stood")
 def _(this):
     long_step(this)
-    this.never = "too long to judge"  # a real fault is named, the round is not excused
     this.heard = lambda said, number: put("bad_registers", 1)(stalled("work", 0, (20, 81))(said, number), number)
+
+
+@case("a program over the cap, that never goes on after the crash", 1, "the program of processor 1 stands still: 100", 2)
+def _(this):
+    long_step(this)
+    this.heard = lambda said, number: frozen("work", 1)(stalled("work", 1, (20, 81))(said, number), number)
+
+
+@case("a program over the cap, and after the crash longer than before", 1,
+      "the program of processor 0 stood still for 3.6 s after the comeback, cause open")
+def _(this):
+    long_step(this)
+    this.heard = stalled("work", 0, (20, 81), (110, 91))
+
+
+@case("a server that crashed and on which no second Linux came", 1, "no second Linux woke up")
+def _(this):
+    this.files["wake.jsonl"], this.second, this.stop = "", [], None
+
+
+@case("a second Linux whose own note is lost", 2, "wake.jsonl is not there or empty")
+def _(this):
+    this.files["wake.jsonl"] = ""
+
+
+# What was seen to be wrong stays so, however little was seen.
+def ended_early(this):
+    this.heard = lambda said, number: said if number <= STOP + 121 else None
+
+
+@case("a round of which little was seen", 2, "only 3.0 s were seen after the crash")
+def _(this):
+    ended_early(this)
+
+
+@case("a machine that ended three seconds after its comeback", 1, "the machine did not run to the end of the round")
+def _(this):
+    ended_early(this)
+    this.runs = ""
+
+
+@case("a wrong register in a round of which little was seen", 1, "registers: 1 wrong; only 3.0 s were seen after the crash")
+def _(this):
+    this.heard = lambda said, number: put("bad_registers", 1)(said, number) if number <= STOP + 121 else None
+
+
+@case("a wrong register after few lines before the crash", 1, "registers: 1 wrong")
+def _(this):
+    this.stop["sent"] = 40
+    this.heard = put("bad_registers", 1)
+
+
+@case("a round without a line before the crash", 2, "0 lines came before the crash")
+def _(this):
+    this.stop["sent"] = 0
 
 
 @case("a control in which nothing was planted", 2, "nothing was planted", 2)
