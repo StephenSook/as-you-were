@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        number: [1]
+        number: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - run: |
           lscpu
@@ -57,19 +57,17 @@ jobs:
           echo "AYW_STATE=$RUNNER_TEMP/state" >> "$GITHUB_ENV"
       - if: env.SKIP == ''
         env:
-          ROUNDS: 1
-          COUNTERS: 1
-          KINDS: 2-busy 2-busy-one 2-busy-unwatched 1-busy-nmi 2-quiet
+          ROUNDS: 6
         run: bash tests/rounds/intel.sh look 1 "$RUNNER_TEMP/built" "$RUNNER_TEMP/raw" ${{ matrix.number }} 2>&1 | tee "$RUNNER_TEMP/run.txt"
       - if: env.SKIP == ''
         run: |
-          for round in 1; do
+          for round in 1 2 3; do
             bash tests/rounds/comes-up.sh 1 "$RUNNER_TEMP/package" "$RUNNER_TEMP/raw/vx-$round" || echo "round $round ended with $?"
           done 2>&1 | tee "$RUNNER_TEMP/vx.txt"
       - if: always() && env.SKIP == ''
         run: |
           sudo dmesg | cat > "$RUNNER_TEMP/runner.txt"
-          { lscpu; sed -n 1,30p /proc/cpuinfo; grep -H . /sys/module/kvm_intel/parameters/*; } > "$RUNNER_TEMP/lscpu.txt"
+          { lscpu; sed -n 1,30p /proc/cpuinfo; grep -H . /sys/module/kvm_*/parameters/*; } > "$RUNNER_TEMP/lscpu.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && env.SKIP == ''
         with:
