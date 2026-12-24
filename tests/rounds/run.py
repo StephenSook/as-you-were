@@ -135,14 +135,13 @@ def origin(root=Path(__file__).resolve().parents[2]):
 
 
 def provenance(rig):
-    values = rig.call("ssh", "uname -r; grep -m1 '^model name' /proc/cpuinfo; "
-                      "sha256sum /root/cluster/SHA256SUMS; cat /proc/cmdline", timeout=10).splitlines()
-    kernel, cpu, release, arguments = values
+    kernel, cpu, arguments = rig.call("ssh", "uname -r; grep -m1 '^model name' /proc/cpuinfo; "
+                                      "cat /proc/cmdline", timeout=10).splitlines()
     shadow = "nousershstk" not in arguments.split()
     if shadow and rig.kind == "qemu":
         # Without it a server inside a server dies now and then by itself, see docs/ASSUMPTIONS.md.
         raise ValueError("the server runs with shadow stacks")
-    digest = release.split()[0]
+    digest = rig.desk("sha256sum /root/cluster/SHA256SUMS", timeout=10).split()[0]
     if not re.fullmatch("[0-9a-f]{64}", digest):
         raise ValueError("release manifest")
     commit, clean = origin()
@@ -290,6 +289,33 @@ def started_anew(r, case, reasons):
         stopped.get("reason") == "TimeoutError" and (r.silence or 0) >= RECOVERY * 1000)
 
 
+def counted(rig, bound, trial, out, keys, limit=recovery):
+    """One round, and its line for rounds.jsonl. The error that broke it off comes back beside it.
+    `limit` ends the whole of it. It works in the main thread only."""
+    offset, stream, error = -1, None, None
+    try:
+        offset = int(rig.call("console", "--size", timeout=5))
+        with limit():
+            _, stream = run_trial(rig, bound, trial, out)
+    except (Exception, KeyboardInterrupt) as e:
+        error = e
+    scan = rig.scan(out, offset)
+    found = report(out)
+    verdict, reason = found["verdict"], found["reasons"][0]
+    if scan == "INVALID":
+        verdict, reason = "INVALID", "server_fault"
+    elif error and verdict != "INVALID":
+        reason = type(error).__name__
+        verdict = "INCOMPLETE" if verdict == "PASS" else verdict
+    secret = key_scan(keys, out)
+    hit = not error and scan == secret == "checked" and observed(out, trial)
+    rows, _ = read(out / "meta.json")
+    beside = {k: rows[0].get(k) if rows else None for k in ("stage", "by_hand")}
+    beside.update({k: found[k] for k in SAID})
+    return dict(**trial, **beside, verdict=verdict, observed=reason, hits=int(hit), stream=stream,
+                console_scan=scan, key_scan=secret), error
+
+
 def key_scan(keys, out):
     """Is a key of this server in a file of the round? A search that does not find what it has planted by
     itself says nothing."""
@@ -309,36 +335,17 @@ def with_keys(rig, bound, trials, root, answers, keys):
     ok = True
     for trial in trials:
         out = root / f"{trial['round']}-{trial['case']}"
-        offset, stream, error = -1, None, None
-        try:
-            offset = int(rig.call("console", "--size", timeout=5))
-            with recovery(ROUND[rig.kind]):
-                _, stream = run_trial(rig, bound, trial, out)
-        except (Exception, KeyboardInterrupt) as e:
-            error = e
-        scan = rig.scan(out, offset)
-        found = report(out)
-        verdict, reason = found["verdict"], found["reasons"][0]
-        if scan == "INVALID":
-            verdict, reason = "INVALID", "server_fault"
-        elif error and verdict != "INVALID":
-            reason = type(error).__name__
-            verdict = "INCOMPLETE" if verdict == "PASS" else verdict
+        row, error = counted(rig, bound, trial, out, keys, lambda: recovery(ROUND[rig.kind]))
+        verdict, reason, hit = row["verdict"], row["observed"], row["hits"]
         answers.append(verdict)
-        secret = key_scan(keys, out)
-        hit = not error and scan == secret == "checked" and observed(out, trial)
-        rows, _ = read(out / "meta.json")
-        beside = {k: rows[0].get(k) if rows else None for k in ("stage", "by_hand")}
-        beside.update({k: found[k] for k in SAID})
-        save(root / "rounds.jsonl", dict(**trial, **beside, verdict=verdict, observed=reason,
-             hits=int(hit), stream=stream, console_scan=scan, key_scan=secret))
-        if secret == "FOUND":
+        save(root / "rounds.jsonl", row)
+        if row["key_scan"] == "FOUND":
             print(out.name, "holds a key of its server. Keep this folder private.", flush=True)
         if error:
             raise error
-        silent = "" if found["silence_ms"] is None else f"silent for {found['silence_ms']} ms, met a {found['met_by']}"
-        print(out.name, verdict, reason, silent, "hits", int(hit), flush=True)
-        ok &= hit and verdict == trial["expected"] and reason == trial["reason"]
+        silent = "" if row["silence_ms"] is None else f"silent for {row['silence_ms']} ms, met a {row['met_by']}"
+        print(out.name, verdict, reason, silent, "hits", hit, flush=True)
+        ok &= hit == 1 and verdict == trial["expected"] and reason == trial["reason"]
         if not hit:
             break
         if reason in SILENT:

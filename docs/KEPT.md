@@ -134,7 +134,7 @@ Files `order`, `devices`, `serial`, `hotplug`, `processors`, `plugged`: one reco
 | 4096 | S | slot 0 |
 | 4096 + S | S | slot 1 |
 
-A slot: u64 number, u64 length of the body, 32 bytes SHA-256 over number, length and body, and at 64 the body. The number is 0 while the slot is written. The whole slot with the higher number is the record.
+A slot: u64 number, u64 length of the body, 32 bytes SHA-256 over number, length and body, and at 64 the body. The number is 0 while the slot is written. The whole slot with the higher number is the record. <!-- not a result: the layout of a slot -->
 
 A record that does not fit makes both slots count for nothing, with the one store at 88: the one before is not what the machine is any more. The machine runs on and is not protected, `Protection` names the file and the bytes, and the next record that fits gives the protection back.
 
@@ -164,8 +164,8 @@ Only for a net whose frames the monitor sends itself, one at a time, instead of 
 |---|---|---|
 | 0 | 8 | `virtax-s` |
 | 8 | 4 | version, 1 |
-| 64 | 8 each | the names of 8 nets: the first 8 bytes of the SHA-256 of each, 0 for none |
-| 4096 + 512 n | 512 | net n: 64 words of 8 bytes, one for each transmit queue |
+| 64 | 8 each | the names of 8 nets: the first 8 bytes of the SHA-256 of each, 0 for none <!-- not a result: the layout of kept memory --> |
+| 4096 + 512 n | 512 | net n: 64 words of 8 bytes, one for each transmit queue <!-- not a result: the layout of kept memory --> |
 
 A word: in the upper 48 bits how many frames were taken out of the queue so far, in the lower 16 the ring's used index after the last of them is marked used.
 

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 /*
- * Stands for the program that goes on with the machines, one that never ends,
- * and then for the server's own system. For tests/qemu/first.sh.
+ * Stands for the program that goes on with the machines, and then for the
+ * server's own system. For tests/qemu/first.sh. With /why it ends badly and says
+ * why, with /killed something else ends it, and without both it never ends.
  */
 #include <fcntl.h>
 #include <signal.h>
@@ -62,6 +63,10 @@ int main(void)
 	must(!left, "/run/next");
 	fprintf(left, "%d\n", getpid());
 	fclose(left);
+	if (copy("/why", "/run/raise/why"))
+		return 1;
+	if (!access("/killed", F_OK))
+		raise(SIGKILL);
 	printf("planted: this program does not end\n");
 	fflush(stdout);
 	for (;;)

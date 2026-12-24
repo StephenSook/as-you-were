@@ -107,7 +107,7 @@ class Stand(Rig):
         self.shown = [f"folder={folder}", "address=server.example", "host_key=ssh-ed25519 AAAAserver",
                       "listener_address=listener.example", "listener_key=ssh-ed25519 AAAAlistener",
                       f"listener_boot={uuid4()}", f"login_file={folder / 'key'}"]
-        self.machine, self.version = "m-played", VERSION
+        self.machine, self.version, self.on = "m-played", VERSION, "played"
         self.boot, self.text = str(uuid4()), "a line of an earlier boot\n"
         self.start()
 
@@ -117,7 +117,6 @@ class Stand(Rig):
         made = {name: sha256(name.encode()).hexdigest() for name in ("virtax-vmm", "virtax-worker", "virtax_host", *ours)}
         there = {("/usr/lib/raise/" if name in ours else "/usr/local/bin/") + name: value
                  for name, value in made.items() if name != "virtax_host"}
-        there["/usr/local/bin/vx"] = sha256(b"vx").hexdigest()
         image = "/usr/lib/raise/second-6.8.0-played.img"
         if self.takeover:
             there[image] = sha256(b"image").hexdigest()
@@ -164,12 +163,16 @@ class Stand(Rig):
                 if not self.deaf:
                     self.text += "[   11.000000] " + args[0].split("<1>")[1].split("'")[0] + "\n"
                 return ""
+            if "/usr/local/bin/vx" in args[0]:
+                return f"{sha256(b'vx').hexdigest()}  /usr/local/bin/vx\n"
             if "/run/raise/load.json" in args[0]:
                 return json.dumps(self.holds())
             if "api-key" in args[0]:
                 return self.played["api"] + "\n"
             if "/proc/cpuinfo" in args[0]:
-                return f"6.8.0-played\nmodel name : played\n{'0' * 64}  SHA256SUMS\n{self.arguments}\n"
+                return f"6.8.0-played\nmodel name : played\n{self.arguments}\n"
+            if "SHA256SUMS" in args[0]:
+                return f"{'0' * 64}  SHA256SUMS\n"
             if "/proc/vmcore" in args[0]:
                 there = self.second_boot == self.boot
                 return f"{SECOND}\n#1 SMP played\n{self.boot}\n{up}\n" if there else ""
@@ -206,6 +209,7 @@ class Stand(Rig):
             # The last number can still be on its way. The one before it was confirmed.
             (self.folder / "lost-block").write_text(str(self.numbers() - 2))
         self.text += LINE + "\n"
+        self.died = clock()
         self.boot, self.began = str(uuid4()), clock()
         self.second_boot = self.boot if self.takeover else None
         release, record = (SECOND, " elfcorehdr=0x34000000") if self.takeover else ("6.8.0-played", "")
@@ -260,7 +264,7 @@ class Stand(Rig):
                 raise RuntimeError("vx machine get")
             up = self.children[-1].poll() is None
             return json.dumps(dict(id=self.machine, phase="running" if up else "stopped",
-                                   on="played", made="played", shape=dict(cpus=self.cpus)))
+                                   on=self.on, made="played", shape=dict(cpus=self.cpus)))
         if action == ("machine", "stop"):
             if not self.known:
                 raise RuntimeError("vx machine stop")

@@ -1,0 +1,55 @@
+Thu Dec 24 05:28:12 UTC 2026
+test_ctrl_c_in_the_middle_of_each_step_leaves_nothing_that_runs (__main__.Round.test_ctrl_c_in_the_middle_of_each_step_leaves_nothing_that_runs)
+From nothing: each start goes on from what the one before had finished, gets one step further and is stopped there. ... stopped while it was loading Ubuntu 24.04 from its makers: nothing runs on
+stopped while it was loading Linux 7.0 and what goes with it, from Ubuntu: nothing runs on
+stopped while it was making the server's disk, with Linux 7.0: nothing runs on
+stopped while it was loading virtax v0.1.19 from its makers: nothing runs on
+stopped while it was installing virtax on the server: nothing runs on
+stopped while it was starting the server and waiting for virtax: nothing runs on
+FAIL
+
+======================================================================
+FAIL: test_ctrl_c_in_the_middle_of_each_step_leaves_nothing_that_runs (__main__.Round.test_ctrl_c_in_the_middle_of_each_step_leaves_nothing_that_runs)
+From nothing: each start goes on from what the one before had finished, gets one step further and is stopped there.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tests/qemu/test_try.py", line 1279, in test_ctrl_c_in_the_middle_of_each_step_leaves_nothing_that_runs
+    self.assertEqual((code, left, cables), (2, "", []), f"stopped at: {says}\n{said}")
+AssertionError: Tuples differ: (2, '44386 qemu-system-x86_64 -name aywt253-1 [800 chars]-1']) != (2, '', [])
+
+First differing element 1:
+'44386 qemu-system-x86_64 -name aywt253-1 [773 chars]01\n'
+''
+
+Diff is 934 characters long. Set self.maxDiff to None to see it. : stopped at: starting a virtax machine on it
+  fine     all programs that it calls are installed
+  fine     KVM runs a virtual processor
+  fine     a virtual computer can run virtual ones itself
+  fine     4.8 GB of memory are needed, 29.0 GB are free
+  fine     1.0 GB of disk are needed, 13.0 GB are free at /tmp/tmpy_fjg5bu/cache
+
+A server with virtax v0.1.19 as its makers publish it is going to crash. This takes about 1 min.
+
+  now          looking over what is here already (0:02 last time)
+               what was loaded before is checked against its hash again
+  done  0:02   looking over what is here already
+  now          starting the server and waiting for virtax (0:12 on a boxd machine)
+               both of its nodes have to say that they are alive, and KVM has to run a processor in it
+  done  0:13   starting the server and waiting for virtax
+  now          starting a virtax machine on it (0:08 on a boxd machine)
+               a small program that counts, and answers whoever asks over TCP
+  stopping, and taking down what was put up
+  off   0:00   starting a virtax machine on it
+
+Not all of the server is down. Still there: its cable aywt253-1, its bridge aywt253, its process 44386. ./try forget takes it away.
+What was loaded and made so far stays, the next start goes on from there.
+The servers' disks are in /tmp/tmpy_fjg5bu, what they were made from in /tmp/tmpy_fjg5bu/cache.
+./try forget takes the servers and their disks away.
+
+
+----------------------------------------------------------------------
+Ran 1 test in 174.770s
+
+FAILED (failures=1)
+code 1
+Thu Dec 24 05:31:06 UTC 2026

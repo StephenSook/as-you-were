@@ -6,6 +6,8 @@ use super::*;
 use crate::waiting::Source;
 
 const FULL: &str = "/keep has no room";
+/// As a server's monitor said it after a real crash.
+const NOT_READY: &str = "nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it";
 
 fn shows(host: &Host) -> String {
     crate::waiting::reason(&host.machine, Source::Unprotected).unwrap_or_default()
@@ -345,6 +347,73 @@ async fn lost_protection_shows_also_while_the_machines_work_does_not_go_on() {
     }
 }
 
+/// After a crash nothing writes processors down until the host is restarted.
+/// That is no fault of a machine that came back or was started since: it is
+/// told what it waits for and what each way costs it. What it lacks beside
+/// that, or on a host that did not crash, is told as ever.
+#[tokio::test]
+async fn a_machine_on_a_host_that_crashed_waits_for_the_restart_of_that_host() {
+    for (after_a_crash, lacks, begins) in [
+        (true, NOT_READY, "a planned restart of this server"),
+        (true, FULL, "not protected: "),
+        (false, NOT_READY, "not protected: "),
+    ] {
+        let name = format!("crashed-{after_a_crash}-{}", lacks.len());
+        let mut host = Host::new(&name).await;
+        host.after_a_crash = after_a_crash;
+        host.keeping(|keeping| keeping.lacks = vec![lacks.into()]);
+        let working = host.work(BEFORE);
+        soon("it says so", || !shows(&host).is_empty()).await;
+        let says = shows(&host);
+        assert!(says.starts_with(begins), "{name}: {says}");
+        let reason = format!("not protected: {lacks}");
+        assert!(says.ends_with(&reason), "with the reason: {says}");
+        assert!(!says.contains('\n'), "in one line: {says}");
+        let costs = ["another crash would end it", "The restart ends it as well"];
+        for cost in costs {
+            assert_eq!(
+                says.contains(cost),
+                begins.starts_with("a planned"),
+                "{says}"
+            );
+        }
+        assert_eq!(host.phase(), Phase::Running);
+        host.keeping(|keeping| keeping.lacks.clear());
+        soon("it says no more", || shows(&host).is_empty()).await;
+        working.end().await;
+        host.end();
+    }
+}
+
+/// A worker that ended shows nothing any more, also when a vmm still answers
+/// it: the worker after it asks anew, and may know the host otherwise.
+#[tokio::test]
+async fn an_answer_that_comes_after_the_worker_ended_is_not_shown() {
+    const LATE: Duration = Duration::from_millis(300);
+    let host = Host::new("late-answer").await;
+    let asked = || host.processes.starts.keeping.lock().unwrap().questions;
+    let working = host.work(BEFORE);
+    soon("its vmm is asked", || asked() > 1).await;
+    host.keeping(|keeping| {
+        keeping.lacks = vec![FULL.into()];
+        keeping.answers_after = LATE;
+    });
+    let before = asked();
+    soon("its vmm is asked again", || asked() > before).await;
+    working.end().await;
+    assert_eq!(shows(&host), "", "its vmm has not answered yet");
+    tokio::time::sleep(LATE * 2).await;
+    assert_eq!(shows(&host), "");
+
+    let working = host.work(BEFORE);
+    soon("the next worker says so", || {
+        shows(&host) == format!("not protected: {FULL}")
+    })
+    .await;
+    working.end().await;
+    host.end();
+}
+
 /// A vmm of an earlier build, which runs on through an update, cannot say
 /// whether its machine is protected: that is what is shown.
 #[tokio::test]
@@ -361,26 +430,33 @@ async fn a_vmm_that_does_not_say_is_not_shown_as_protected() {
 }
 
 /// The host's Linux ends under a machine that ran unprotected: started again
-/// from its disks, it says what it had lacked.
+/// from its disks, it says what it had lacked, and no more of what it was told
+/// while that Linux ran.
 #[tokio::test]
 async fn a_machine_started_again_says_what_it_had_lacked() {
-    let host = Host::new("lacked").await;
-    host.keeping(|keeping| keeping.lacks = vec![FULL.into()]);
-    let working = host.work(BEFORE);
-    soon("it says so", || !shows(&host).is_empty()).await;
-    working.passes(2, &host).await;
-    working.end().await;
-    host.lose_the_vmms();
-    host.keeping(|keeping| keeping.lacks.clear());
-    let working = host.work_with(Some(host.records(NOW, true)), &host.local);
-    soon("it says why", || {
-        again(&host).contains(&format!(
-            "was not brought back; it was not protected: {FULL}, "
-        ))
-    })
-    .await;
-    working.end().await;
-    host.end();
+    for (name, after_a_crash, lacks) in
+        [("lacked", false, FULL), ("lacked-crashed", true, NOT_READY)]
+    {
+        let mut host = Host::new(name).await;
+        host.after_a_crash = after_a_crash;
+        host.keeping(|keeping| keeping.lacks = vec![lacks.into()]);
+        let working = host.work(BEFORE);
+        soon("it says so", || !shows(&host).is_empty()).await;
+        working.passes(2, &host).await;
+        working.end().await;
+        host.lose_the_vmms();
+        host.keeping(|keeping| keeping.lacks.clear());
+        host.after_a_crash = false;
+        let working = host.work_with(Some(host.records(NOW, true)), &host.local);
+        soon("it says why", || {
+            again(&host).contains(&format!(
+                "was not brought back; it was not protected: {lacks}, "
+            ))
+        })
+        .await;
+        working.end().await;
+        host.end();
+    }
 }
 
 /// A host without a folder for either: its worker asks no vmm anything of

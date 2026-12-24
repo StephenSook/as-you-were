@@ -52,6 +52,24 @@ def test_a_port_that_leads_to_the_wrong_one_of_two_machines_is_no_pass():
     assert late.judge(astray, 9.5, "1", "2", machines=2)[0] == ["late: 2 starts of machines answered at this port"]
 
 
+def test_nobody_answers_in_the_place_of_a_machine_that_did_not_come_back():
+    first, second, new = BOOT, "1" * 36, "2" * 36
+    lines = [line.replace(first, second) if line.startswith("2") else line for line in heard()]
+    silent = [line.replace(second, "silence") if float(line.split()[1]) >= 10 else line for line in lines]
+    wrong, answered = late.judge_gone(silent, 9.5, "1", "2")
+    assert not wrong and round(answered, 1) == 10.6
+    anew = [line.replace(second, new) if float(line.split()[1]) >= 40 else line for line in lines]
+    assert not late.judge_gone(anew, 9.5, "1", "2")[0], "virtax may start it anew"
+    for word, why in ((first, "the other machine answered"), (second, "it is there"), ("refused", "refused")):
+        wrong = late.judge_gone([line.replace(new, word) for line in anew], 9.5, "1", "2")[0]
+        assert len(wrong) == 1 and why in wrong[0], word
+    assert not late.judge_gone(anew, 8.5, "1", "2")[0], "it answered until the server really was gone"
+    assert late.judge_gone([line for line in silent if line.startswith("1")], 9.5, "1", "2")[0], "nobody asked"
+    assert late.judge_gone([line.replace(first, "silence") for line in silent], 9.5, "1", "2")[0], (
+        "the first one is away"
+    )
+
+
 def test_the_number_is_of_rounds_that_passed(tmp_path):
     for name, lines in (("one", heard()), ("two", heard(p2_30="refused"))):
         folder = tmp_path / name

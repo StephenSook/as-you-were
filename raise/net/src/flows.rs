@@ -159,7 +159,9 @@ impl Counted {
 }
 
 /// Reads the maps of both networks. A map that cannot be read is no reason to leave out the others. A connection of a
-/// machine or by a port that `waits` is found too: it goes on once virtax has said where its packets go.
+/// machine or by a port that `waits` is found too: it goes on once virtax has said where its packets go. To leave those
+/// out would end good connections. What it would keep away is an entry whose value is damaged into another public port of
+/// the same machine and port: then the caller, who stands in the key, gets answers from a port that he did not ask.
 pub fn find<M: Memory>(
     dead: &Dead<M>,
     known: &Known,

@@ -165,6 +165,7 @@ def test_what_the_server_says_of_its_programs(tmp_path):
         return sha(text.encode())
     vmm, old, tool = put("usr/local/bin/virtax-vmm", "new"), put("old/virtax-vmm", "old"), put("usr/lib/raise/raise", "r")
     put("usr/local/bin/other", "not ours")
+    vx = put("usr/local/bin/vx", "vx")
     image = put("root/raise/second.img", "image")
     put("usr/lib/raise/release", f"{vmm}  virtax-vmm\n{tool}  raise\n")
     for pid, target in (("1", "sbin/init"), ("20", "usr/local/bin/virtax-vmm"), ("21", "old/virtax-vmm"),
@@ -175,6 +176,7 @@ def test_what_the_server_says_of_its_programs(tmp_path):
     said = rig.programs()
     assert said["second"] is None and said["release"] == {"virtax-vmm": vmm, "raise": tool}
     assert said["running"].pop("virtax-vmm") == sorted([vmm, old])
+    assert said["programs"]["/usr/local/bin/vx"] == vx
     assert said["programs"]["/usr/local/bin/virtax-vmm"] == vmm and said["programs"]["/usr/lib/raise/raise"] == tool
     assert not [name for name in said["programs"] if name.endswith("other") or name.startswith("/old")]
     put("run/raise/load.json", json.dumps(dict(

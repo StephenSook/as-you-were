@@ -4,6 +4,7 @@
 //! it. As `/mount` it only mounts that system, for a server on which no machine goes on.
 
 mod bare;
+mod door;
 mod drive;
 mod files;
 mod machines;
@@ -19,6 +20,7 @@ use machines::Way;
 use programs::MACHINES;
 use raise_first::order::Order;
 use raise_first::{consoles, host};
+use raise_state::record::Record;
 use raise_state::room::Room;
 use std::collections::BTreeMap;
 use std::fs::{self, File};
@@ -44,6 +46,9 @@ const NET: &str = "/bin/raise-net";
 const NET_FILE: &str = "/keep/raise/net.json";
 const NET_LOG: &str = "/run/raise/net.txt";
 const NETWORK: &str = "the network is there";
+/// Why this program did not bring back what this server is kept for. The first program takes it into its own reason, as
+/// that is what stays when the server starts again.
+const WHY: &str = "/run/raise/why";
 /// What the server's own system shares with this one. The first program takes the same along when it goes over there.
 const ALONG: [&str; 5] = ["/dev", "/proc", "/sys", "/run", "/keep"];
 /// The first program's word for what this server is kept for, and the one for a server that has no worker.
@@ -81,9 +86,20 @@ fn main() -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(why) => {
             consoles::say(&format!("raise-next: {why}"));
+            if name == "next"
+                && let Err(error) = leave(Path::new(WHY), &why)
+            {
+                consoles::say(&format!("raise-next: {error}"));
+            }
             ExitCode::FAILURE
         }
     }
+}
+
+fn leave(file: &Path, why: &str) -> Result<(), String> {
+    let folder = file.parent().unwrap_or(Path::new("/"));
+    let done = fs::create_dir_all(folder).and_then(|()| fs::write(file, why));
+    done.map_err(|error| format!("{}: {error}", file.display()))
 }
 
 fn read(path: &str) -> Result<String, String> {
@@ -231,7 +247,10 @@ async fn before_machines<N, S>(far: bool, network: impl Future<Output = N>, stor
 }
 
 fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Steps) -> Result<(), String> {
-    let taps_of = |machine: &String| (machine.clone(), machines::taps_of(&Path::new(MACHINES).join(machine)));
+    let room = Arc::new(Room::open(room)?);
+    let record = Record::read(&room, order.number);
+    let written = |number| record.as_ref().is_ok_and(|record| record.machines().any(|(_, it)| it.machine == number));
+    let taps_of = |machine: &String| (machine.clone(), machines::taps_of(&Path::new(MACHINES).join(machine), written));
     let taps: BTreeMap<_, _> = kept.iter().map(taps_of).collect();
     // Its name leads to nothing any more once this program has gone over to the server's own drive.
     let program = File::open(NET).map_err(|error| format!("{NET}: {error}"));
@@ -266,20 +285,19 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
             done
         };
         let way = Way {
-            room: Arc::new(Room::open(room)?.to_vec()),
+            room: room.clone(),
             number: order.number,
             patience: PATIENCE,
             network: heard,
             // It has a limit of its own, which is over before this one. What else comes before the machines has none.
             network_patience: patience(taps.values().flatten().count()) + PATIENCE,
         };
-        let said = |machine: &str, result: &Result<(), String>| match result {
-            Ok(()) => steps.done(&format!("machine {machine} goes on")),
-            Err(why) => {
-                steps.done(&format!("machine {machine} does NOT go on: {why}"));
-                if let Err(error) = files.write(machine, Some(why), None) {
-                    steps.done(&error);
-                }
+        let said = |machine: &str, result: &Result<(), String>| {
+            steps.done(&told(machine, result));
+            if let Err(why) = result
+                && let Err(error) = files.write(machine, Some(why), None)
+            {
+                steps.done(&error);
             }
         };
         let machines = machines::each(kept, |machine| machines::go_on(machine, way.clone()), said);
@@ -287,7 +305,8 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
         if let Ok(server) = &mut storage
             && let Ok(Some(status)) = server.try_wait()
         {
-            steps.done(&format!("the storage server ended: {status}"));
+            let ended = format!("the storage server ended: {status}");
+            steps.done(&programs::with_last_words(ended, Path::new(programs::STORAGE_LOG)));
         }
         Ok::<_, String>((back, refused))
     })?;
@@ -300,6 +319,14 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
     }
     later(rest, steps);
     if all_refused { Err(none(&refused)) } else { Ok(()) }
+}
+
+/// raise-first and `raise status` read these words, with `NETWORK` and the ones of `nothing_kept`.
+fn told(machine: &str, result: &Result<(), String>) -> String {
+    match result {
+        Ok(()) => format!("machine {machine} goes on"),
+        Err(why) => format!("machine {machine} does NOT go on: {why}"),
+    }
 }
 
 /// Why the server starts again although machines were kept.
@@ -375,10 +402,10 @@ where
     }
 }
 
-/// Why the network's program made no tap of this name, in its own words.
+/// Why the network's program made no tap of this name, in its own words. It names each one that its list has.
 fn left_out<'log>(log: &'log str, tap: &str) -> &'log str {
     let line = log.lines().rfind(|line| line.split([' ', '(', ')']).any(|word| word == tap));
-    line.map_or("raise-net did not say why", |line| line.trim_start_matches("LEFT OUT: "))
+    line.map_or("it is not in the list of the network", |line| line.trim_start_matches("LEFT OUT: "))
 }
 
 /// Where an opened program can be started, whatever became of its name.
@@ -420,6 +447,24 @@ fn ended(program: &mut Child, most: Duration) -> Result<Option<ExitStatus>, Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_words_that_others_read_stay() {
+        assert_eq!(told("mch_1", &Ok(())), "machine mch_1 goes on");
+        assert_eq!(told("mch_1", &Err("it is gone".into())), "machine mch_1 does NOT go on: it is gone");
+        assert_eq!(NETWORK, "the network is there");
+        assert!(nothing_kept(false).contains("there is no list of the network"));
+    }
+
+    #[test]
+    fn the_reason_is_left_where_the_first_program_looks() {
+        let folder = std::env::temp_dir().join(format!("raise-next-why-{}", std::process::id()));
+        let file = folder.join("raise/why");
+        leave(&file, "no machine goes on: one: its tap is not there").expect("written");
+        assert_eq!(fs::read_to_string(&file).expect("it"), "no machine goes on: one: its tap is not there");
+        assert!(leave(&file.join("below"), "x").is_err_and(|why| why.contains("raise/why/below")));
+        fs::remove_dir_all(&folder).expect("removed");
+    }
 
     #[test]
     fn a_server_that_starts_again_says_why_for_each_machine() {
@@ -507,7 +552,7 @@ mod tests {
         let taps = ["tap7".to_owned()];
         // One that is back can have left a machine out.
         let made = or_bare(run("exit 0"), AT_ONCE * 5, &taps, |names| vec![(names.join(" "), Ok(()))]);
-        assert_eq!(made, Ok(vec!["tap tap7 leads nowhere yet: raise-net did not say why".to_owned()]));
+        assert_eq!(made, Ok(vec!["tap tap7 leads nowhere yet: it is not in the list of the network".to_owned()]));
         assert_eq!(or_bare(run("exit 0"), AT_ONCE * 5, &taps, |_| vec![]), Ok(vec![]));
         let log = "LEFT OUT: machine 10.64.0.3 (tap7) has no network: why\nLEFT OUT: machine 10.64.0.2 (tap70)\n{}\n";
         assert_eq!(left_out(log, "tap7"), "machine 10.64.0.3 (tap7) has no network: why");

@@ -5,17 +5,21 @@
 #   first.sh waits <raise-first>      what becomes of the server when the program that goes on with the machines never
 #                                     ends? <raise-first> is the build that goes on whatever it found
 #                                     (--features control-go-on-anyway). This takes three minutes and a half.
+#   first.sh ends <raise-first>       the same build, with a program that ends badly: is it said why, and does the server stay
+#                                     when a machine runs again?
+#   first.sh restart <raise-first>    a driver hangs when the server restarts, does its watchdog end that? This takes two
+#                                     minutes, and needs the headers of the kernel that runs.
 # It needs /dev/kvm, and root for the kernel's file. KERNEL names another one.
 # Exit code: 0 all as it has to be, 1 it is not.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-[ $# = 2 ] || { sed -n '3,7s/^# //p' "$0" >&2; exit 2; }
+[ $# = 2 ] || { sed -n '3,11s/^# //p' "$0" >&2; exit 2; }
 first=$2
 kernel=${KERNEL:-/boot/vmlinuz-$(uname -r)}
 work=$(mktemp -d)
 trap 'rm -r -- "$work"' EXIT
-failed=0
+failed=0 devices=()
 check() { # check <what> <wanted> <got>
   if [ "$2" = "$3" ]; then echo "ok    $1"; else printf 'FAIL  %s\n  wanted: %s\n  got:    %s\n' "$1" "$2" "$3"; failed=1; fi
 }
@@ -30,7 +34,7 @@ boot() { # boot <image> <what comes behind the serial port> <seconds> <words>...
   local begun=$SECONDS
   timeout "$3" qemu-system-x86_64 -nodefaults -no-reboot -display none -vga std -enable-kvm -cpu host -m 1024 -smp 1 \
     -kernel "$kernel" -initrd "$1" -chardev "$2" -serial chardev:port \
-    -append "${*:4} quiet kho=off maxcpus=1 oops=panic panic=-1" < /dev/null > "$1.said" 2>&1 ||
+    "${devices[@]}" -append "${*:4} quiet kho=off maxcpus=1 oops=panic panic=-1" < /dev/null > "$1.said" 2>&1 ||
     { cat "$1.said"; echo 'qemu ended with an error, or not at all'; }
   took=$((SECONDS - begun))
 }
@@ -73,13 +77,14 @@ except BlockingIOError: pass'
   done
 }
 
-waits() {
+said() { tr -d '\r' < "$work/$1.serial" | grep -c "$2" || [ $? = 1 ]; }
+one_goes_on='  1034 ms machine web-1 goes on'
+
+with_next() { # with_next <kind>...: a start for each folder of these names, all at once
   local kind
-  for kind in none one; do
-    mkdir "$work/$kind"
+  for kind; do
     # It stands for /next, and for the server's own system.
     "${CC:-cc}" -O2 -Wall -Wextra -Werror -static -o "$work/$kind/next" "$here/first/next.c"
-    [ "$kind" = none ] || echo '  1034 ms machine web-1 goes on' > "$work/$kind/steps"
     image "$work/$kind"
     (
       boot "$work/$kind.cpio" "file,id=port,path=$work/$kind.serial" 240 console=ttyS0
@@ -87,19 +92,61 @@ waits() {
     ) &
   done
   wait
-  for kind in none one; do
+  for kind; do
     tr -d '\r' < "$work/$kind.serial" | sed "s/^/$kind: /"
     echo "$kind: $(cat "$work/$kind.took") s"
   done
-  said() { tr -d '\r' < "$work/$1.serial" | grep -c "$2" || [ $? = 1 ]; }
+}
+
+ends() {
+  mkdir "$work"/{why,none,one}
+  echo 'no machine goes on: web-1: it is torn' > "$work/why/why"
+  echo '   812 ms the storage server is started' > "$work/none/steps"
+  echo "$one_goes_on" > "$work/one/steps"
+  touch "$work"/{none,one}/killed
+  with_next why none one
+  check 'its own words are the reason' 1 "$(said why '^raise-first: no machine goes on: web-1: it is torn; the server starts again$')"
+  check 'when it was killed, it is what it did last' 1 \
+    "$(said none '^raise-first: /next ended: signal: 9 (SIGKILL), after: the storage server is started; the server starts again$')"
+  check 'when one goes on, its server stays' '1 1 1 0' \
+    "$(said one '^raise-first: /next ended: .*, but there are machines that run again$') $(said one '^raise-first: it went on in a second Linux with 1 of 1 machines; the network did not come back with it$') $(said one '^planted: the own system runs') $(said one 'the server starts again')"
+}
+
+waits() {
+  mkdir "$work"/{none,one}
+  echo "$one_goes_on" > "$work/one/steps"
+  with_next none one
   check 'no machine goes on: the server starts again, and says why' '1 0 yes' \
     "$(said none '^raise-first: /next did not end in 180 s; the server starts again$') $(said none 'own system') $([ "$(cat "$work/none.took")" -lt 230 ] && echo yes)"
   check 'one goes on: its server stays, and /next with it' '1 1 0' \
     "$(said one '^raise-first: /next did not end in 180 s, but there are machines that run again$') $(said one '^planted: the own system runs, and /next is still there$') $(said one 'the server starts again')"
 }
 
+restart() {
+  local module
+  cp "$here/../rounds/still/hang.c" "$work"
+  echo 'obj-m := hang.o' > "$work/Makefile"
+  make -s -C "/lib/modules/$(uname -r)/build" "M=$work" modules
+  mkdir -p "$work/image/modules" "$work/image/raise"
+  mv "$work/hang.ko" "$work/image/modules"
+  module=$(modinfo -n i6300esb)
+  zstd -q -d -o "$work/image/modules/i6300esb.ko" "$module"
+  for module in hang i6300esb; do echo "$module.ko" > "$work/image/modules/$module"; done
+  # It is loaded as a watchdog that the dead Linux had, and is none.
+  echo hang > "$work/image/raise/watchdogs"
+  image "$work/image"
+  devices=(-device i6300esb)
+  boot "$work/image.cpio" "file,id=port,path=$work/serial" 240 console=ttyS0 watchdog.stop_on_reboot=0
+  tr -d '\r' < "$work/serial"
+  check 'planted: a driver hangs in the restart' 1 "$(tr -d '\r' < "$work/serial" | grep -c 'hang: planted: this driver')"
+  check 'the watchdog is named' 1 "$(tr -d '\r' < "$work/serial" | grep -c '^raise-first: i6300ESB timer ends this restart if it hangs')"
+  check 'and it ends that after two minutes' yes "$([ "$took" -ge 100 ] && [ "$took" -lt 200 ] && echo yes || echo "$took s")"
+}
+
 case $1 in
   consoles) consoles ;;
+  ends) ends ;;
+  restart) restart ;;
   waits) waits ;;
   *) echo "there is no $1" >&2; exit 2 ;;
 esac

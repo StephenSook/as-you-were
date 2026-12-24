@@ -237,6 +237,10 @@ def crashed(rig, w, prior, ident, offset, at, seen, reply):
     fields = dict(s.split("=", 1) for s in reply.splitlines() if "=" in s)
     start = int(fields["console_from"])
     asked = int(fields["asked_ns"])
+    if "seen_ns" in fields:  # A driver that had more to wait for says when it saw this crash.
+        if not asked <= int(fields["seen_ns"]) <= clock():
+            raise ValueError("unmatched sight")
+        seen = (int(fields["seen_ns"]) - w.start) // 1_000_000
     if (start < offset or fields["boot_before"] != prior or fields["planted"] != "sysrq"
             or not at <= asked <= clock()):
         raise ValueError("unmatched dispatch")

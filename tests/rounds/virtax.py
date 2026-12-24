@@ -114,7 +114,7 @@ def read(path):
     except FileNotFoundError:
         return None
 load = json.loads(read("/run/raise/load.json") or "null")
-places = ["/usr/local/bin/vx", "/usr/local/bin/virtax-*", "/usr/lib/raise/*", "/usr/lib/raise/units/*",
+places = ["/usr/local/bin/virtax-*", "/usr/lib/raise/*", "/usr/lib/raise/units/*",
           "/root/raise/server.sh", "/root/raise/programs/*"]
 found = [p for place in places for p in glob.glob(root + place)]
 if load:
@@ -187,7 +187,14 @@ class Rig:
             time.sleep(0.5)
 
     def programs(self):
-        return json.loads(self.call("ssh", shlex.join(["python3", "-I", "-c", PROGRAMS]), timeout=30))
+        said = json.loads(self.call("ssh", shlex.join(["python3", "-I", "-c", PROGRAMS]), timeout=30))
+        value, _ = self.desk('sha256sum "$AYW_ROOT/usr/local/bin/vx"', timeout=10).split()
+        said["programs"]["/usr/local/bin/vx"] = value
+        return said
+
+    def desk(self, command, timeout=120):
+        """Runs this where vx is. In a cluster that is another server than the one with the machine."""
+        return self.call("ssh", command, timeout=timeout)
 
     def key_files(self, folder):
         """The private keys of this server that this computer holds."""
@@ -202,7 +209,7 @@ class Rig:
         with tempfile.TemporaryDirectory(dir=folder) as d:
             own = Path(d) / "api"
             own.touch(0o600)
-            own.write_text(self.call("ssh", "cat /root/cluster/.virtax-state/api-key", timeout=10))
+            own.write_text(self.desk("cat /root/cluster/.virtax-state/api-key", timeout=10))
             yield [*self.key_files(folder), own]
 
     def scan(self, path, offset):
@@ -228,8 +235,7 @@ class Rig:
     def vx(self, *args, timeout=60):
         cmd = shlex.join(["timeout", str(timeout), "vx", *args])
         try:
-            return self.call("ssh", "set -e; if test -r ./env; then . ./env; fi; " + cmd,
-                             timeout=timeout + 5)
+            return self.desk("set -e; if test -r ./env; then . ./env; fi; " + cmd, timeout=timeout + 5)
         except RuntimeError as exc:
             raise RuntimeError("vx " + " ".join(args[:2])) from exc
 
@@ -257,7 +263,7 @@ class Rig:
         """A copy of the disk that was prepared on the server, or a new one from the image. A server
         without a network needs the prepared one: ~/python.disk holds the ID of a disk that virtax
         made of exactly this image. The hash in its name says so, from whatever place it was fetched."""
-        base = self.call("ssh", 'if test -s "$HOME/python.disk"; then cat "$HOME/python.disk"; fi').strip()
+        base = self.desk('if test -s "$HOME/python.disk"; then cat "$HOME/python.disk"; fi').strip()
         if base:
             row = json.loads(self.vx("disk", "get", base, "--json"))
             same = str(row["says"]["image"]).endswith("@" + self.image.split("@")[1])
@@ -304,7 +310,7 @@ class Rig:
         if callers and port.get("from") != callers:
             raise ValueError("the port is open to others")
         self.machine = machine
-        self.version = self.call("ssh", "if test -r ./env; then . ./env; fi; vx version").strip()
+        self.version = self.desk("if test -r ./env; then . ./env; fi; vx version").strip()
         self.right_release()
         self.target = f"{port['address']}:{port['port']}"
         self.inspection()
@@ -360,11 +366,15 @@ class Rig:
             raise ValueError("unexpected guest kernel")
         return w
 
+    def guests(self):
+        """The processes on this server that run a guest now. virtax keeps some more, for the next ones."""
+        return self.call("ssh", "for d in /proc/[0-9]*; do test \"$(cat $d/comm 2> /dev/null)\" = virtax-vmm "
+                         "&& ls -l $d/fd | grep -q kvm-vcpu && echo ${d#/proc/}; done; true", timeout=10).split()
+
     def stop_guest(self):
         """All processors of the guest stand still, from outside: the process that runs it is stopped.
         There is one process with processors of a guest on this server, or none is touched."""
-        found = self.call("ssh", "for d in /proc/[0-9]*; do test \"$(cat $d/comm 2> /dev/null)\" = virtax-vmm "
-                          "&& ls -l $d/fd | grep -q kvm-vcpu && echo ${d#/proc/}; done; true", timeout=10).split()
+        found = self.guests()
         if len(found) != 1 or not found[0].isdecimal():
             raise ValueError("the machine's process")
         self.call("ssh", halt(found[0]), timeout=15)
