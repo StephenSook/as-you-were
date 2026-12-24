@@ -21,10 +21,11 @@ CONTROLS = {
     "CONTROL-timer": "the timer of processor 1",
     "CONTROL-registers": "registers: ",
     "CONTROL-clock": "the machine's date is -",
+    "CONTROL-notes": " stands still",
 }
 TROUBLE = re.compile(r"BUG:|Oops|WARNING:|rcu: INFO|rcu_sched|soft lockup|clocksource: .*(unstable|skew)|"
                      r"Marking clocksource|hung task|Call Trace|general protection|Kernel panic")
-PLANTED = "Kernel panic - not syncing: sysrq triggered crash"
+PLANTED = "Kernel panic - not syncing: "
 LISTS = ("work", "tick", "late", "struck", "ran")
 
 
@@ -38,14 +39,14 @@ def values(line):
     return said
 
 
-def without_the_planted_panic(console):
+def without_the_planted_panic(console, planted):
     """The lines of the console, but for what the dying Linux says of the panic that this test made: its clock goes on
     there, and the next Linux begins at zero."""
     said, dying = [], None
     for line in console.splitlines():
         stamp = re.match(r"\[ *(\d+\.\d+)\]", line)
         at = float(stamp[1]) if stamp else None
-        if dying is None and PLANTED in line and at is not None:
+        if dying is None and PLANTED + planted in line and at is not None:
             dying = at
         elif dying is not None and at is not None and at < dying:
             dying = float("-inf")
@@ -59,6 +60,8 @@ class Round:
         self.folder = pathlib.Path(folder)
         self.wrong, self.missing, self.facts = [], [], {}
         self.about = json.loads((self.folder / "round.json").read_text())
+        # Where a processor of the machine stood still at the crash (cpu/places).
+        self.at = self.about["kind"].partition("-at-")[2]
 
     def text(self, name):
         path = self.folder / name
@@ -101,6 +104,8 @@ class Round:
             self.wrong.append("the machine did not run to the end of the round")
         if about["kind"].startswith("CONTROL-") and not re.search(r"^round: planted by this test: ", console, re.M):
             self.missing.append("nothing was planted")
+        if self.at and not re.search(rf"{PLANTED}planted: .* has a machine's at \"{self.at}\",", console):
+            self.missing.append(f"no processor stood at {self.at!r}")
         if self.missing or not stop:
             return self.verdict()
         self.after(json.loads(stop[1]), console, far)
@@ -114,6 +119,8 @@ class Round:
             exits = json.loads(exits[1])
             self.facts |= {"exits": [exit[0] for exit in exits], "open": sum(exit[1] for exit in exits),
                            "inside": sum(exit[2] for exit in exits)}
+        if self.at:
+            self.facts["at"] = self.at
         lines = []
         for line in far.splitlines():
             came, _, rest = line.partition(" ")
@@ -185,7 +192,7 @@ class Round:
         for name in ("bad_registers", "bad_rights", "bad_traps", "bad_blocks", "bad_words", "bad_alarms"):
             if last[name] or before[-1][name]:
                 self.wrong.append(f"{name.replace('bad_', '')}: {last[name]} wrong")
-        for line in without_the_planted_panic(console):
+        for line in without_the_planted_panic(console, "planted: " if self.at else "sysrq triggered crash"):
             if TROUBLE.search(line):
                 self.wrong.append(line.strip()[:200])
         self.clocks(before, after)
@@ -252,7 +259,7 @@ def main():
         this = Round(folder)
         kind = this.about["kind"]
         verdict, reasons = this.judge()
-        control = CONTROLS.get(kind)
+        control = CONTROLS.get(kind.partition("-at-")[0])
         good = verdict == "RIGHT"
         if control:
             good = verdict == "WRONG" and any(control in reason for reason in reasons)

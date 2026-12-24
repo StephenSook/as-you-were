@@ -15,13 +15,14 @@ use network::{Network, TAP};
 use prost::Message;
 use raise_first::host;
 use raise_first::order::Order;
-use raise_state::record::Record;
+use raise_state::record::{self, Record};
 use raise_state::room::Room;
 use raise_state::state;
 use serde::{Deserialize, Serialize};
 use std::ffi::CString;
 use std::fs::{self, File};
 use std::io::{Read, Write};
+use std::mem::offset_of;
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
@@ -68,6 +69,8 @@ enum Plant {
     Registers,
     /// The machine's time stands still for the pause, as after a save.
     Clock,
+    /// Nothing says that KVM was taking an interrupt from waiting to its processor.
+    Notes,
 }
 
 /// Where the selector of the code segment stands in what KVM says of a processor (kvm_sregs).
@@ -80,14 +83,29 @@ impl Plant {
             "timer" => Self::Timer,
             "registers" => Self::Registers,
             "clock" => Self::Clock,
+            "notes" => Self::Notes,
             _ => return None,
         })
+    }
+
+    /// The record, before it is read.
+    fn forget(self, room: &[u8]) -> Result<Vec<u8>, String> {
+        let mut record = room.get(..record::size(room)?).ok_or("the record is larger than its room")?.to_vec();
+        if self == Self::Notes {
+            let head = Record::any(&record)?.head;
+            for number in 0..head.processors_count as usize {
+                let at = head.processors as usize + number * head.processor_size as usize;
+                record[at + offset_of!(record::Processor, taken_in)..][..8].fill(0);
+            }
+            println!("round: planted by this test: {self:?}");
+        }
+        Ok(record)
     }
 
     fn change(self, state: &mut saved::State) {
         let (Some(last), Some(chips)) = (state.processors.last_mut(), state.chips.as_mut()) else { return };
         match self {
-            Self::Nothing => return,
+            Self::Nothing | Self::Notes => return,
             Self::Timer => last.msrs.retain(|msr| msr.index != 0x6e0),
             // The old registers from their 160th byte on, and what the header says of the others. In the machine's kernel
             // they may be of another program by now than of the one that looks, so it is a processor in a program.
@@ -298,6 +316,7 @@ async fn second() -> Result<(), String> {
     let order = Order::read(&line)?;
     // raise-first has loaded virtax's module, which writes over the crash path's room, and has copied that before.
     let room = Room::open(Path::new(host::ROOM))?;
+    let room = setting.plant.forget(&room)?;
     let record = Record::read(&room, order.number)?;
     let directory = Path::new(MACHINE);
     let kept = load(directory, After::Panic).map_err(|why| format!("refused: {why}"))?;

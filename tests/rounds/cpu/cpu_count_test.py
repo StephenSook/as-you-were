@@ -225,6 +225,40 @@ def _(this):
     this.about["notifiers"] = "Y"
 
 
+STANDS = 'planted: processor 2 has a machine\'s at "gone", kvm_apic_ack_interrupt+0x8b, for the 7th time'
+
+
+@case("a processor that stood at an instruction of KVM", 0, '"at": "gone"')
+def _(this):
+    this.about["kind"] = "1-busy-at-gone"
+    this.panic = PANIC.replace("sysrq triggered crash", STANDS)
+
+
+@case("a processor that stood at another one than the round is about", 2, "no processor stood at 'marked'")
+def _(this):
+    this.about["kind"] = "1-busy-at-marked"
+    this.panic = PANIC.replace("sysrq triggered crash", STANDS)
+
+
+@case("a place where none came", 2, "no processor stood at 'gone'")
+def _(this):
+    this.about["kind"] = "1-busy-at-gone"
+    this.panic = PANIC.replace("sysrq triggered crash", "planted: a machine's processor came to \"gone\" 0 times, not 7")
+
+
+@case("such a panic in a round that did not plant it", 1, "planted: processor 2")
+def _(this):
+    this.panic = PANIC.replace("sysrq triggered crash", STANDS)
+
+
+@case("a control without what the module noted", 0, "the timer of processor 0", 1)
+def _(this):
+    this.about["kind"] = "CONTROL-notes-at-gone"
+    this.panic = PANIC.replace("sysrq triggered crash", STANDS)
+    this.second.append("round: planted by this test: Notes")
+    this.heard = frozen("tick", 0)
+
+
 @case("a sick test server", 2, "died of the computer")
 def _(this):
     this.about["faults"] = 3
