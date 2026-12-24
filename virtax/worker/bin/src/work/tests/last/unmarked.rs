@@ -125,10 +125,11 @@ async fn called_off_as_its_last_comes(
     let brought = MemoryLayerName::from("m.brought");
     let now = std::time::Instant::now();
     lock(&coming.shared.bringing).insert(brought.clone(), now);
-    let mut expecting = lock(&coming.shared.expecting);
-    let expected = expecting.get_mut(&MachineId::from("m")).unwrap();
-    assert!(expected.layers.insert(brought.clone()));
-    drop(expecting);
+    {
+        let mut expecting = lock(&coming.shared.expecting);
+        let expected = expecting.get_mut(&MachineId::from("m")).unwrap();
+        assert!(expected.layers.insert(brought.clone()));
+    }
     let shared = Arc::clone(&coming.shared);
     coming.steps.watching(move || {
         let bringing = shared.bringing.try_lock();
