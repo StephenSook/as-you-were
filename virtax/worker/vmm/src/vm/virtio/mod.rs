@@ -1316,6 +1316,13 @@ impl Function for Transport {
         }
     }
 
+    fn give_up(&mut self) {
+        if std::mem::take(&mut self.due) {
+            tracing::error!(device = %self.label.name, "the host cannot start a device: what it goes on from is new each time it is written down");
+            self.status |= NEEDS_RESET;
+        }
+    }
+
     fn restore(&mut self, device: &saved::Device) -> anyhow::Result<()> {
         Self::restore(self, device)
     }

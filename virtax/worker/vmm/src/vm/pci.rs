@@ -94,6 +94,9 @@ pub trait Function: Send {
     }
     /// Starts what the driver started since.
     fn start_due(&mut self) {}
+    /// What the driver started was put off too often: it is not started, and
+    /// the driver is told so.
+    fn give_up(&mut self) {}
     fn restore(&mut self, device: &saved::Device) -> anyhow::Result<()>;
     /// The function is put in `slot`, which may not be the one it was made
     /// in: what it is known by there (its messages' device) follows it.
@@ -465,6 +468,10 @@ impl Root {
                 return;
             }
         }
+        if let Some(Some(function)) = self.functions.get_mut(slot) {
+            function.give_up();
+        }
+        self.mirror(slot);
     }
 
     /// Writes the function in `slot` down after the machine wrote to it, and

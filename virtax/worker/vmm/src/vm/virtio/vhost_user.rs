@@ -770,9 +770,12 @@ pub struct VhostUserBlock {
     /// Whether what [`Backend::disk`] says of the region changed since it was
     /// written down: no queue of a kept machine runs before it is.
     unwritten: bool,
-    /// Whether it was written down at all: a crash before that leaves no
-    /// machine that could go on.
-    recorded: bool,
+    /// What was written down last, if anything was: a crash before that leaves
+    /// no machine that could go on.
+    recorded: Option<kept::Disk>,
+    /// The queues that ran in a start that was put off. The next one is told
+    /// to begin them anew, and has them go on behind what was answered.
+    ran: Vec<usize>,
     /// Set when a stop was given up on: refused again until a new session.
     in_flight: Option<InFlight>,
     /// A stop given up on after a reset, off the PCI root's lock: taken up
@@ -816,7 +819,8 @@ impl VhostUserBlock {
             region: None,
             spent: false,
             unwritten: false,
-            recorded: false,
+            recorded: None,
+            ran: Vec::new(),
             in_flight: None,
             given_up: Arc::default(),
             started: Vec::new(),
@@ -854,7 +858,8 @@ impl VhostUserBlock {
             region: None,
             spent: false,
             unwritten: false,
-            recorded: false,
+            recorded: None,
+            ran: Vec::new(),
             in_flight: None,
             given_up: Arc::default(),
             started: Vec::new(),
@@ -962,9 +967,11 @@ impl VhostUserBlock {
         if self.beside.is_none() {
             return self.have_table(size);
         }
-        let before = self.disk();
         let answered = self.have_table(size);
-        self.unwritten |= self.recorded && self.disk() != before;
+        if answered {
+            // A new link that gives the answer of the last one says nothing new.
+            self.unwritten = self.recorded.is_some() && self.recorded != self.disk();
+        }
         answered
     }
 
@@ -1451,7 +1458,7 @@ impl Backend for VhostUserBlock {
     }
 
     fn written(&mut self) {
-        (self.unwritten, self.recorded) = (false, true);
+        (self.unwritten, self.recorded) = (false, self.disk());
     }
 
     fn unwritten(&self) -> bool {
@@ -1467,6 +1474,10 @@ impl Backend for VhostUserBlock {
         // The other half is to join the block again and start it there.
         self.until = Some(Instant::now() + left(until) / 2);
         self.taken_up();
+        let mut ran = std::mem::take(&mut self.ran);
+        if !ran.is_empty() {
+            go_on_behind_answers(&mut activation, &ran)?;
+        }
         let first = self.start(&activation);
         self.until = Some(until);
         let Err(first) = first else {
@@ -1474,15 +1485,18 @@ impl Backend for VhostUserBlock {
             return Ok(());
         };
         if self.unwritten {
+            self.ran = ran;
             return Err(first);
         }
         tracing::warn!(volume = %self.volume, error = format!("{first:#}"), "the block's link is down; the block is joined to the storage server again");
-        let ran: Vec<_> = self.started.iter().map(|started| started.index).collect();
+        ran.extend(self.started.iter().map(|started| started.index));
         let again = self
             .connect()
             .and_then(|()| go_on_behind_answers(&mut activation, &ran))
             .and_then(|()| self.start(&activation));
-        if !self.unwritten {
+        if self.unwritten {
+            self.ran = ran;
+        } else {
             self.until = None;
         }
         again.with_context(|| {
@@ -1518,6 +1532,7 @@ impl Backend for VhostUserBlock {
     /// had is waited for, once the PCI root's lock is let go.
     fn reset(&mut self) -> super::Ending {
         self.until = None;
+        self.ran.clear();
         self.taken_up();
         let mut ending = super::Ending::default();
         match self.asking() {
@@ -2502,7 +2517,15 @@ mod tests {
 
         /// The bus of a kept machine with `block` alone on it.
         fn root(&self, block: VhostUserBlock) -> Arc<Mutex<crate::vm::pci::Root>> {
-            let mut root = Self::bus(block);
+            self.root_with(Box::new(block), &machine().0)
+        }
+
+        fn root_with(
+            &self,
+            device: Box<dyn Backend>,
+            memory: &GuestMemoryMmap,
+        ) -> Arc<Mutex<crate::vm::pci::Root>> {
+            let mut root = Self::bus_with(device, memory);
             self.keeps(&mut root);
             Arc::new(Mutex::new(root))
         }
@@ -2519,29 +2542,25 @@ mod tests {
 
         /// The bus of a machine that is not kept yet.
         fn bus(block: VhostUserBlock) -> crate::vm::pci::Root {
+            Self::bus_with(Box::new(block), &machine().0)
+        }
+
+        fn bus_with(device: Box<dyn Backend>, memory: &GuestMemoryMmap) -> crate::vm::pci::Root {
             use crate::vm::pci::Function as _;
             let vm = crate::vm::arch::machine_for_tests();
             let routes = Arc::new(
                 crate::vm::interrupts::Routes::new(Arc::new(vm), Default::default())
                     .expect("routes"),
             );
-            let backing = vmm_sys_util::tempfile::TempFile::new().unwrap().into_file();
-            backing.set_len(0x10000).unwrap();
-            let memory = GuestMemoryMmap::from_ranges_with_files([(
-                GuestAddress(0),
-                0x10000,
-                Some(vm_memory::FileOffset::new(backing, 0)),
-            )])
-            .unwrap();
             let mut device = super::super::Transport::new(
                 super::super::Label {
                     kind: crate::proto::saved::Kind::Block,
                     name: String::from("root"),
                 },
-                Box::new(block),
+                device,
                 routes,
                 Arc::new(super::super::Windows(vec![(BASE, 0x1000_0000)])),
-                memory,
+                memory.clone(),
                 BASE,
                 0,
             )
@@ -2575,16 +2594,32 @@ mod tests {
 
     /// The driver sets the disk's one queue up and starts it.
     fn driver_starts(window: &mut crate::vm::pci::Window) {
+        driver_starts_with(window, 1);
+    }
+
+    /// The same with `queues` queues, whose rings are where [`activation`] has
+    /// them.
+    fn driver_starts_with(window: &mut crate::vm::pci::Window, queues: u16) {
         use crate::vm::bus::Device as _;
         window.write(BASE + 0x14, &[1 | 2]);
         window.write(BASE + 0x14, &[1 | 2 | 8]);
-        window.write(BASE + 0x16, &0u16.to_le_bytes());
-        window.write(BASE + 0x18, &16u16.to_le_bytes());
-        for (register, address) in [(0x20, 0x1000), (0x28, 0x2000), (0x30, 0x3000)] {
-            window.write(BASE + register, &u32::to_le_bytes(address));
+        for queue in 0..queues {
+            window.write(BASE + 0x16, &queue.to_le_bytes());
+            window.write(BASE + 0x18, &16u16.to_le_bytes());
+            let rings = u32::from(queue) * 0x4000;
+            for (register, address) in [(0x20, 0x1000), (0x28, 0x2000), (0x30, 0x3000)] {
+                window.write(BASE + register, &u32::to_le_bytes(rings + address));
+            }
+            window.write(BASE + 0x1c, &1u16.to_le_bytes());
         }
-        window.write(BASE + 0x1c, &1u16.to_le_bytes());
         window.write(BASE + 0x14, &[1 | 2 | 8 | 4]);
+    }
+
+    fn needs_reset(window: &mut crate::vm::pci::Window) -> bool {
+        use crate::vm::bus::Device as _;
+        let mut status = [0];
+        window.read(BASE + 0x14, &mut status);
+        status[0] & super::super::NEEDS_RESET != 0
     }
 
     /// Before the storage server is given a queue of a kept disk, it is
@@ -3164,56 +3199,70 @@ mod tests {
         }
     }
 
+    /// The rings of a disk's queue 0, where [`activation`] has them.
+    const FIRST: Rings = Rings {
+        descriptors: 0x1000,
+        asked: 0x2000,
+        answered: USED,
+    };
+
+    /// A link of two queues to a storage server that carries out what is asked
+    /// in the first as soon as that runs, and says what it has `written`. One
+    /// that `ends` does so as it is given the second queue.
+    fn of_two_queues(
+        memory: &GuestMemoryMmap,
+        written: &Arc<Mutex<Vec<u64>>>,
+        ends: bool,
+        table: Option<std::path::PathBuf>,
+    ) -> (Link, Asked, std::thread::JoinHandle<()>) {
+        let (ours, theirs) = UnixStream::pair().unwrap();
+        let (asked, queues) = (Asked::default(), std::cell::Cell::new(0));
+        let serving = std::thread::spawn({
+            let (asked, memory) = (asked.clone(), memory.clone());
+            let (sessions, written) = (asked.clone(), written.clone());
+            move || {
+                let watch = |request| {
+                    queues.set(queues.get() + u32::from(request == SET_VRING_NUM));
+                    if request == SET_VRING_ENABLE && queues.get() == 1 {
+                        let now = FIRST.carry_out(&memory, base(&sessions));
+                        written.lock().unwrap().extend(now);
+                    }
+                    !ends || queues.get() < 2
+                };
+                let gives = (|| table.as_deref().map(anew), watch);
+                let offers = offered() | VhostUserProtocolFeatures::MQ;
+                serve_offering(offers, theirs, asked, false, Duration::ZERO, gives);
+            }
+        });
+        let link = Link::open(ours, VolumeName::from("kept"), 2).unwrap();
+        (link, asked, serving)
+    }
+
+    /// The places that queues were begun from, in order.
+    fn bases(asked: &[(u32, Option<u64>)]) -> Vec<u64> {
+        let bases = asked.iter().filter(|(asked, _)| *asked == SET_VRING_BASE);
+        bases.map(|(_, base)| base.unwrap()).collect()
+    }
+
     /// A storage server can answer requests of one queue and end before it has
     /// the next one. On the next link the queue goes on behind them, and
     /// nothing is written twice. The disk is a kept one: its vmm hears at once
-    /// that a link broke.
+    /// that a link broke. The same table again is nothing new to it, nor is
+    /// the same word that there is none.
     #[test]
     #[ignore = "needs /dev/kvm"]
     fn a_queue_that_ran_on_a_link_that_broke_goes_on_behind_its_answers() {
         let (sessions, machine) = (Sessions::of(true), machine());
-        let rings = Rings {
-            descriptors: 0x1000,
-            asked: 0x2000,
-            answered: USED,
-        };
-        for activated in [Activated::ByDriver, Activated::AfterPause] {
+        let ways =
+            [Activated::ByDriver, Activated::AfterPause].map(|way| [(way, true), (way, false)]);
+        for (activated, gives) in ways.into_iter().flatten() {
             let used = GuestAddress(USED + 2);
             machine.0.write_obj(0u16, used).unwrap();
-            rings.write(&machine.0, &[70, 80, 90]);
-            let written = Arc::new(Mutex::new(Vec::new()));
-            // One that `ends` does so as it is given the second queue.
-            let link = |ends: bool| {
-                let (ours, theirs) = UnixStream::pair().unwrap();
-                let (asked, queues) = (Asked::default(), std::cell::Cell::new(0));
-                let serving = std::thread::spawn({
-                    let (asked, memory) = (asked.clone(), machine.0.clone());
-                    let (sessions, written) = (asked.clone(), written.clone());
-                    move || {
-                        let watch = |request| {
-                            queues.set(queues.get() + u32::from(request == SET_VRING_NUM));
-                            if request == SET_VRING_ENABLE && queues.get() == 1 {
-                                let now = rings.carry_out(&memory, base(&sessions));
-                                written.lock().unwrap().extend(now);
-                            }
-                            !ends || queues.get() < 2
-                        };
-                        let region =
-                            || Some(vmm_sys_util::tempfile::TempFile::new().unwrap().into_file());
-                        let offers = offered() | VhostUserProtocolFeatures::MQ;
-                        serve_offering(
-                            offers,
-                            theirs,
-                            asked,
-                            false,
-                            Duration::ZERO,
-                            (region, watch),
-                        );
-                    }
-                });
-                let link = Link::open(ours, VolumeName::from("kept"), 2).unwrap();
-                (link, asked, serving)
-            };
+            FIRST.write(&machine.0, &[70, 80, 90]);
+            let written = Arc::default();
+            let table = sessions.directory.path().join("table");
+            let table = gives.then_some(table);
+            let link = |ends| of_two_queues(&machine.0, &written, ends, table.clone());
             let mut block = disk();
             let (first, _, ended) = link(true);
             let (second, asked, serving) = link(false);
@@ -3226,12 +3275,103 @@ mod tests {
             block.activate(activation(&machine, activated, 2)).unwrap();
             ended.join().unwrap();
             let asked = closed(&mut block, &asked, serving);
-            let bases = asked.iter().filter(|(asked, _)| *asked == SET_VRING_BASE);
-            let bases: Vec<_> = bases.map(|(_, base)| base.unwrap()).collect();
-            assert_eq!(bases, [3, 0], "{activated:?}");
+            assert_eq!(bases(&asked), [3, 0], "{activated:?} {gives}");
             let written = written.lock().unwrap();
-            assert_eq!(*written, [70, 80, 90], "{activated:?}");
+            assert_eq!(*written, [70, 80, 90], "{activated:?} {gives}");
         }
+    }
+
+    /// The same by a storage server that has no table to give. The one after it
+    /// may have none either, which is nothing new, or give one: that is
+    /// written down before the queues go on.
+    #[test]
+    #[ignore = "needs /dev/kvm"]
+    fn a_disk_without_a_table_goes_on_behind_its_answers_too() {
+        for gives in [false, true] {
+            let (sessions, machine) = (Sessions::of(gives), machine());
+            FIRST.write(&machine.0, &[70, 80, 90]);
+            let written = Arc::default();
+            let table = sessions.directory.path().join("table");
+            let mut block = disk();
+            let (first, _, ended) = of_two_queues(&machine.0, &written, true, None);
+            let next = gives.then_some(table);
+            let (second, asked, serving) = of_two_queues(&machine.0, &written, false, next);
+            block.link = Some(first);
+            let lease = Lease::for_tests(sessions.storage(), "kept".into());
+            *block.ready.lock().unwrap() = Some((second, lease));
+            let root = sessions.root_with(Box::new(block), &machine.0);
+            let disk = || sessions.keep.devices().unwrap().disks[0].clone();
+            assert!(!disk().lack.is_empty(), "{:?}", disk());
+            let mut window = crate::vm::pci::Window { root, base: 0 };
+            driver_starts_with(&mut window, 2);
+            assert!(!needs_reset(&mut window));
+            let now = disk();
+            assert_eq!(now.table.is_some(), gives, "{now:?}");
+            assert_eq!(now.lack.is_empty(), gives, "{now:?}");
+            ended.join().unwrap();
+            drop(window);
+            serving.join().unwrap();
+            assert_eq!(bases(&asked.lock().unwrap()), [3, 0], "{gives}");
+            assert_eq!(*written.lock().unwrap(), [70, 80, 90], "{gives}");
+            sessions.end();
+        }
+    }
+
+    /// What it goes on from is new each time it is to start.
+    struct EachTimeNew(Arc<std::sync::atomic::AtomicUsize>);
+
+    impl Backend for EachTimeNew {
+        fn id(&self) -> u16 {
+            2
+        }
+        fn class(&self) -> u32 {
+            0x01_8000
+        }
+        fn features(&self) -> u64 {
+            VERSION_1
+        }
+        fn queues(&self) -> u16 {
+            1
+        }
+        fn queue_size(&self) -> u16 {
+            QUEUE_SIZE
+        }
+        fn read_config(&self, _offset: u64, data: &mut [u8]) {
+            data.fill(0);
+        }
+        fn activate(&mut self, _activation: Activation) -> anyhow::Result<()> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            anyhow::bail!("it is not written down yet")
+        }
+        fn unwritten(&self) -> bool {
+            true
+        }
+        fn quiesce(&mut self) -> anyhow::Result<Positions> {
+            Ok(Vec::new())
+        }
+        fn reset(&mut self) -> super::super::Ending {
+            super::super::Ending::default()
+        }
+    }
+
+    /// A start that is put off is tried again a few times, and then it has
+    /// failed: nothing starts the device behind its driver's back later.
+    #[test]
+    #[ignore = "needs /dev/kvm"]
+    fn a_device_whose_start_is_put_off_each_time_needs_a_reset() {
+        use crate::vm::bus::Device as _;
+        let (sessions, tries) = (Sessions::of(true), Arc::default());
+        let device = Box::new(EachTimeNew(Arc::clone(&tries)));
+        let root = sessions.root_with(device, &machine().0);
+        let mut window = crate::vm::pci::Window { root, base: 0 };
+        driver_starts(&mut window);
+        assert_eq!(tries.load(Ordering::SeqCst), 3);
+        assert!(needs_reset(&mut window));
+        let kept = sessions.keep.devices().unwrap();
+        let status = kept.devices[0].transport.as_ref().unwrap().status;
+        assert_eq!(status, 1 | 2 | 8 | 4 | 0x40, "as it is written down");
+        window.write(BASE + 0x16, &0u16.to_le_bytes());
+        assert_eq!(tries.load(Ordering::SeqCst), 3);
     }
 
     /// A kept disk's queue is started with the table it had, once the storage
