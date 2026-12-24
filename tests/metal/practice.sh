@@ -7,10 +7,16 @@
 #
 # What it does not show: the watchdog of the hardware, which virtual servers do not have and which a program that only says
 # yes stands in for; the firmware's minutes at each start; the provider's console and network. No round of it counts.
-# AYW_STATE, AYW_CACHE and AYW_NET are those of tests/rounds/three.sh. It takes the same server numbers, 60 to 63.
+# AYW_STATE, AYW_CACHE and AYW_NET are those of tests/rounds/three.sh. It takes the same server numbers, 60 to 63. It runs in
+# a network of its own, so nothing on this computer has to let its servers in.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 [ $# -ge 1 ] && [ ! -e "$1" ] || { sed -n '2,/^set -/s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+if [ "${PRACTICE:-}" != apart ]; then
+  PRACTICE=apart exec unshare --net --mount --propagation private bash "$0" "$@"
+fi
+mount -t sysfs -o ro,nosuid,nodev,noexec sysfs /sys
+ip link set lo up
 folder=$(realpath -m "$1")
 export AYW_NET=${AYW_NET:-160} AYW_STATE=${AYW_STATE:?a folder that is only for this}
 subnet=192.168.$AYW_NET virtual=$here/../qemu/server.sh

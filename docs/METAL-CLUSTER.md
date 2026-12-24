@@ -4,7 +4,7 @@
 
 ## What to rent
 
-Four servers in one place, on one network of their own:
+Four servers in one place, on one network of their own: <!-- not a result: what to rent -->
 
 | Server | Its part | It needs |
 | --- | --- | --- |
@@ -25,12 +25,13 @@ Ask the provider before the hour begins:
 | | Virtual servers | Rented servers | What the scripts do about it |
 | --- | --- | --- | --- |
 | Console | a file that the test computer writes | nothing keeps it | server 4 hears it: `tests/metal/hear.py` for the provider's serial console, or `tests/metal/listen.py` for one over the network card (`speak.sh` on the others) |
-| Three crashes at once | one program on the computer under them | three logins | each server is made ready by itself, then all wait until the last one is ready, and only then each gets the order (`AYW_TOGETHER` in `tests/metal/server.sh`). The judge still wants the last panic within one second |
+| Three crashes at once | one program on the computer under them | three logins | each server is made ready by itself, then all wait until the last one is ready, and only then each gets the order (`AYW_TOGETHER` in `tests/metal/server.sh`). The judge still wants the last panic within one second <!-- not a result: how the scripts do it --> |
 | Who sees a server come back | the computer under it counts resets | nothing does | another start of Linux that can be logged in to, or the first line of the second Linux on the console |
 | A server that hangs | is switched off by the test | stands there | the chipset's own watchdog runs from before each crash and each restart, and starts the server anew after 10 or 15 minutes. <!-- not a result: settings of the scripts --> After that only the provider's button is left |
 | A normal start | seconds | minutes, and another time on each | the rule that servers with the same kind of comeback are back within one second of each other holds for the second Linux only |
-| Between two rounds | the servers are stopped and started | cannot be switched off | all three restart in order, at the same time |
+| Between two rounds | the servers are stopped and started | cannot be switched off | all three restart in order, at the same time <!-- not a result: how the scripts do it --> |
 | Second address | made with the server | comes beside what the provider wrote for the card | a file for `systemd-networkd` next to the provider's own. A server that is not in its hands is refused |
+| The way back to the callers | in one network with the test | many providers let in nothing but logins | each machine opens a connection to its caller on server 4. Before anything is installed, server 1 knocks there once, and a closed door is named with the address that has to be let in |
 | The pool | a drive of its own | one file on the drive of server 4 | `tests/metal/cluster.sh` makes it, and refuses with less than 20 GiB free <!-- not a result: what the script asks for --> |
 | The firmware's store for crashes | none | a crash can fill it, and then the server does not start | `efi_pstore` is taken out and blocked before anything is crashed |
 | The internet | no way in | everybody can knock | a public port of virtax lets only the caller in (`vx port ... --from`) |

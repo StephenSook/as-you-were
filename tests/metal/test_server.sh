@@ -92,5 +92,25 @@ check 'the console holds no stranger and no half of a line' '6f6e650a5b20322e305
 printf ' <TASK>\r\n\376[    0.000000] Linux version 7\r\nM\303\274hle\n\376[ 3.0] [UFW BLOCK] SRC=192.0.2.7\n' | python3 -I "$here/hear.py" "$work/torn"
 check 'a new Linux begins a line, also behind a torn sign' '1' "$(grep -c '^\[    0\.000000\] Linux version 7' "$work/torn")"
 check 'other letters stay, and the stranger does not' 4dc3bc686c650a "$(tail -n 1 "$work/torn" | od -An -tx1 | tr -d ' ')"
+# A server that is asked to knock at the callers' door. The first one does it from here, the second one gets no way through.
+printf '60 127.0.0.1 127.0.0.2\n' > "$work/cluster.txt"
+cat > "$work/bin/knocks" <<'KNOCKS'
+#!/usr/bin/env bash
+exec bash -c "$3"
+KNOCKS
+printf '#!/usr/bin/env bash\n' > "$work/bin/silent"
+chmod +x "$work/bin/knocks" "$work/bin/silent"
+echo 'me 127.0.0.1' >> "$work/cluster.txt"
+# shellcheck disable=SC2016 # read by the other bash
+knock='die() { echo "$1"; exit 1; }; here=$1; . "$here/cluster.sh"; server=$2; fresh'
+door() { # door <the program in the place of server.sh>
+  local code=0
+  said=$(bash -c "$knock" - "$here" "$work/bin/$1" 2>&1) || code=$?
+  said="$code $said"
+}
+door knocks
+check 'a machine will reach its caller' '0 ' "$said"
+door silent
+check 'or this says who has to be let in' '1 server 60 cannot open a connection to 127.0.0.1, where the callers are. Let in there what comes from 127.0.0.1' "$said"
 echo "$failed failed"
 [ "$failed" = 0 ]

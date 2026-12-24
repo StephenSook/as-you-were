@@ -22,7 +22,27 @@ at() { where "$1" 2 || die "cluster.txt has no address for $1"; }
 control() { where "$(($1 + 59))" 3 || die "cluster.txt has no address for the control node on $(($1 + 59))"; }
 there() { srv ssh "$1" true 2> /dev/null; }
 only_ours() { :; }
-fresh() { :; }
+
+# Each machine also opens a connection to its caller, who runs here, and that one comes from server 1. Many rented servers let
+# in nothing but logins, and then no round begins. So this is asked before anything is installed.
+fresh() {
+  local here
+  here=$(ip -o route get "$(at 60)" | sed -n 's/.* src \([0-9.]*\) .*/\1/p')
+  python3 -I - "$server" "$here" <<'PY' || die "server 60 cannot open a connection to $here, where the callers are. Let in there what comes from $(at 60), for example: ufw allow from $(at 60)"
+import socket, subprocess, sys
+server, here = sys.argv[1:]
+with socket.create_server((here, 0)) as listener:
+    listener.settimeout(10)
+    knock = f"timeout 8 bash -c 'exec 3<> /dev/tcp/{here}/{listener.getsockname()[1]}'"
+    asked = subprocess.Popen([server, "ssh", "60", knock], stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        listener.accept()[0].close()
+    except TimeoutError:
+        sys.exit(1)
+    finally:
+        asked.wait(timeout=30)
+PY
+}
 known_hosts() { cat "$AYW_STATE"/metal-6[012]/known_hosts; }
 release_at=$(at me)
 served_at=$(where me 3) || served_at=$release_at
