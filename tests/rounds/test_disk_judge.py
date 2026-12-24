@@ -124,6 +124,34 @@ def test_a_cut_is_judged_by_what_was_confirmed_before_it():
         'NOT SHOWN: life 1 confirmed nothing'
 
 
+def test_a_cut_on_a_drive_that_forgets_says_what_the_drive_forgot():
+    plan = ['server,worker,attach,pace:500', 'power,server,worker,attach,check:0:CONFIRMED:1']
+    first = 'DID server\nDID worker\nDID attach\nPACED\nCONFIRMED 90.\nCUT after 5 s\n'
+    second = 'DID power\nDID server\nDID worker\nDID attach\nCHECK blocks=90 lost={}\nDID check:0:90:1\nLIFE ended\n'
+    gone = 'DRIVE unflushed=16 kept=0 kept-older=0\n'
+    some = 'DRIVE unflushed=16 kept=3 kept-older=1 seed=7 share=0.31\n'
+    for drive, said in ('forget-', gone), ('some-7-', some):
+        assert verdict(first + said, second.format(0), scenario=drive + 'cut-5-500', plan=plan) == 'nothing lost'
+        assert verdict(first + said, second.format(1), scenario=drive + 'cut-5-500', plan=plan) == 'LOST'
+        assert verdict(first, second.format(0), scenario=drive + 'cut-5-500', plan=plan).startswith('NOT SHOWN: life 1')
+    assert disk_judge.is_control('forget-cut-5-500-plain') and not disk_judge.is_control('forget-cut-5-500')
+
+
+@pytest.mark.parametrize('scenario, flushed, newest, older, good', [
+    ('probe', 2048, 2048, 0, True), ('probe', 2048, 0, 0, False),
+    ('forget-probe', 2048, 0, 0, True), ('forget-probe', 2048, 1, 0, False), ('forget-probe', 2047, 0, 0, False),
+    ('some-7-probe', 2048, 900, 800, True), ('some-7-probe', 2048, 2048, 0, False), ('some-7-probe', 2048, 0, 0, False),
+])
+def test_a_drive_is_what_it_is_said_to_be(scenario, flushed, newest, older, good):
+    first = 'PROBE wrote flushed=2048 unflushed=2048 cache=write back\nPACED\nCUT after 1 s\n'
+    if scenario != 'probe':
+        first += f'DRIVE unflushed=2048 kept={newest} kept-older={older}\n'
+    second = f'PROBE read flushed={flushed} unflushed={newest} older={older}\nLIFE ended\n'
+    said = verdict(first, second, scenario=scenario, plan=['probe:write', 'probe:read'])
+    assert (said in disk_judge.GOOD) == good
+    assert said.startswith('NOT SHOWN: life 2') != good
+
+
 def test_a_life_with_ordinary_memory_in_place_of_the_kept_disk_is_judged_like_the_others():
     plan = [PLAN[0], 'unprotected,plain-start,server,worker,attach,check:0:2000:1,panic']
     last = 'DID plain-start\nDID server\nDID worker\n'

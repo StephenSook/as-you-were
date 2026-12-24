@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""The drive of a virtual server, as a program that forgets.
+
+  drive.py FILE SOCKET UNFLUSHED [SEED]
+
+It serves FILE as a block device (NBD, one client, on the Unix socket SOCKET). What is written is kept in this
+program's memory alone. It goes into FILE when the client flushes, or at once with a write that asks for that (FUA).
+UNFLUSHED always holds how many sectors of 512 bytes are written and not flushed.
+
+A power cut is the end of this program. SIGKILL: all that was not flushed is gone. SIGTERM, with a SEED: of each such
+sector one of the contents it had since the last flush is in FILE, or the one from before it, by chance. So writes are
+kept in any order, and one write can be there in part. Both is what a drive with a volatile cache may do.
+
+A flush covers the writes that were answered before it was read here, and no other: a client that does not wait for
+its writes before it flushes has no right to them.
+"""
+import os
+import random
+import signal
+import socket
+import struct
+import sys
+
+SECTOR = 512
+OPTION, ANSWER, REQUEST, REPLY = b'IHAVEOPT', 0x3e889045565a9, 0x25609513, 0x67446698
+EXPORT_NAME, ABORT, INFO, GO = 1, 2, 6, 7
+ACK, IS, UNSUPPORTED = 1, 3, 0x80000001
+READ, WRITE, GOODBYE, FLUSH = 0, 1, 2, 3
+FUA = 1
+INVALID = 22
+MOST = 32 << 20
+# It has flags, and takes a flush and FUA. Nothing is said of trimming and of writing zeros, so QEMU writes them.
+ABLE = 1 | 4 | 8
+
+
+class Cut(Exception):
+    """The power is gone."""
+
+
+class Drive:
+    def __init__(self, file, unflushed):
+        self.file, self.said = file, unflushed
+        self.size = os.fstat(file).st_size
+        self.pending = {}  # sector: what it was given since it was last flushed, the newest at the end
+
+    def read(self, at, length):
+        data = bytearray(os.pread(self.file, length, at))
+        for sector in range(at // SECTOR, (at + length) // SECTOR) if self.pending else ():
+            if sector in self.pending:
+                start = sector * SECTOR - at
+                data[start:start + SECTOR] = self.pending[sector][-1]
+        return data
+
+    def write(self, at, data, through):
+        parts = {(at + start) // SECTOR: data[start:start + SECTOR] for start in range(0, len(data), SECTOR)}
+        if through:
+            os.pwrite(self.file, data, at)
+            for sector in parts:
+                self.pending.pop(sector, None)
+        else:
+            for sector, part in parts.items():
+                self.pending.setdefault(sector, []).append(part)
+
+    def flush(self):
+        for sector, contents in self.pending.items():
+            os.pwrite(self.file, contents[-1], sector * SECTOR)
+        self.pending = {}
+
+    def say(self):
+        os.pwrite(self.said, b'%012d\n' % len(self.pending), 0)
+
+    def cut(self, seed):
+        """The power goes: what is in FILE afterwards is all there is."""
+        chance = random.Random(seed)
+        share, newest, older = chance.random(), 0, 0
+        for sector, contents in sorted(self.pending.items()):
+            if chance.random() < share:
+                which = chance.randrange(len(contents))
+                os.pwrite(self.file, contents[which], sector * SECTOR)
+                newest += which == len(contents) - 1
+                older += which < len(contents) - 1
+        return (f'DRIVE unflushed={len(self.pending)} kept={newest} kept-older={older} '
+                f'seed={seed} share={share:.2f}')
+
+
+def exactly(client, length):
+    data = b''
+    while len(data) < length:
+        more = client.recv(length - len(data))
+        if not more:
+            raise EOFError
+        data += more
+    return data
+
+
+def agree(client, size):
+    """What a client and a server say to each other first. False if the client only asked."""
+    client.sendall(b'NBDMAGIC' + OPTION + struct.pack('>H', 1 | 2))
+    no_zeros = struct.unpack('>I', exactly(client, 4))[0] & 2
+    while True:
+        magic, option, length = struct.unpack('>8sII', exactly(client, 16))
+        if magic != OPTION:
+            raise ValueError('not an option')
+        exactly(client, length)
+
+        def answer(kind, data=b'', option=option):
+            client.sendall(struct.pack('>QIII', ANSWER, option, kind, len(data)) + data)
+
+        if option == EXPORT_NAME:
+            client.sendall(struct.pack('>QH', size, ABLE) + (b'' if no_zeros else bytes(124)))
+            return True
+        if option in (INFO, GO):
+            answer(IS, struct.pack('>HQH', 0, size, ABLE))
+            answer(IS, struct.pack('>HIII', 3, SECTOR, 4096, MOST))
+            answer(ACK)
+            if option == GO:
+                return True
+        elif option == ABORT:
+            answer(ACK)
+            return False
+        else:
+            answer(UNSUPPORTED)
+
+
+def requests(buffer):
+    """The whole requests that are in the buffer, taken out of it."""
+    taken = []
+    while len(buffer) >= 28:
+        magic, flags, kind, handle, at, length = struct.unpack_from('>IHHQQI', buffer)
+        if magic != REQUEST:
+            raise ValueError('not a request')
+        end = 28 + (length if kind == WRITE else 0)
+        if len(buffer) < end:
+            break
+        taken.append((kind, flags, handle, at, length, bytes(buffer[28:end])))
+        del buffer[:end]
+    return taken
+
+
+def serve(client, drive):
+    """Until the client says goodbye. One that ends without a word is a server whose power is gone."""
+    buffer = bytearray()
+    while True:
+        more = client.recv(1 << 18)
+        if not more:
+            raise Cut
+        buffer += more
+        # All that came at once: no write of these was answered before a flush of these was sent.
+        came = requests(buffer)
+        for kind, flags, handle, at, length, data in sorted(came, key=lambda request: request[0] != FLUSH):
+            if kind == GOODBYE:
+                drive.flush()
+                drive.say()
+                return
+            error, answer = 0, b''
+            if kind == FLUSH:
+                drive.flush()
+            elif kind not in (READ, WRITE) or at % SECTOR or length % SECTOR or at + length > drive.size:
+                error = INVALID
+            elif kind == READ:
+                answer = drive.read(at, length)
+            else:
+                drive.write(at, data, flags & FUA)
+            drive.say()
+            client.sendall(struct.pack('>IIQ', REPLY, error, handle) + answer)
+
+
+def main(path, at, unflushed, seed=None):
+    file = os.open(path, os.O_RDWR)
+    drive = Drive(file, os.open(unflushed, os.O_WRONLY | os.O_CREAT, 0o644))
+    drive.say()
+
+    def power_gone(*_):
+        raise Cut
+
+    signal.signal(signal.SIGTERM, power_gone)
+    try:
+        with socket.socket(socket.AF_UNIX) as listener:
+            listener.bind(at)
+            listener.listen(1)
+            while True:
+                client, _ = listener.accept()
+                with client:
+                    if agree(client, drive.size):
+                        serve(client, drive)
+                        return
+    except Cut:
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        if seed is not None:
+            print(drive.cut(int(seed)), flush=True)
+
+
+if __name__ == '__main__':
+    main(*sys.argv[1:])

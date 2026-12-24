@@ -10,6 +10,11 @@
 #                                       the storage server of the unit takes over, RUNS times (20);
 #                                       with --broken NAME before it, how long it is then
 #
+# With forget- before its name a scenario runs on the drive of drive.py, which loses at a power cut all
+# that was not flushed. With some-SEED- before it, it keeps a part of that, in any order, by the chance
+# of SEED. Without either the drive keeps all that the server gave it. probe asks from in the server
+# which of the three the drive is.
+#
 # With --broken the code is built with disk-broken/NAME.patch, and the run passes only if something
 # goes wrong: a scenario that finds nothing there finds nothing at all. storm-used-index is a
 # control too: in it the list of open requests is thrown away at the crash. So is each cut-...-plain.
@@ -26,8 +31,11 @@ if [[ ${1:-} == --broken ]]; then broken=${2:?a name}; shift 2; fi
 (( $# )) || { sed -n '3,20p' "$0"; exit 2; }
 if [[ -n ${RESULTS:-} ]]; then mkdir "$RESULTS"; fi
 
+# A scenario without the name of the drive it runs on.
+bare() { if [[ $1 =~ ^(forget|some-[0-9]+)-(.+)$ ]]; then echo "${BASH_REMATCH[2]}"; else echo "$1"; fi; }
 # Each line is one life. Without "worker" no worker runs in it: the disk is served from what was kept.
 lives() {
+  set -- "$(bare "$1")"
   case $1 in
     # Blocks written and flushed one by one.
     written) echo "server,worker,attach,write:0:20000:1,panic
@@ -67,6 +75,9 @@ $1,server,attach,check:0:2000:1" ;;
       if [[ $how == *-plain ]]; then plain=plain, how=${how%-plain}; fi
       echo "${plain}server,worker,attach,pace:${how#*-}
 ${plain}power,server,worker,attach,check:0:CONFIRMED:1" ;;
+    # The bare drive: 1 MiB is written and flushed, 1 MiB is written twice and not flushed, and the power is cut.
+    probe) echo "probe:write
+probe:read" ;;
     # The kept disk is refused at the next start, and that life has ordinary memory in its place, as
     # its system says. Then a plain start with the kept disk again, as an older life left it.
     refused-kept) echo "server,worker,attach,write:0:2000:1,panic
@@ -239,6 +250,21 @@ mount -t sysfs sysfs /sys
 mount -t devtmpfs devtmpfs /dev
 grep -qw disk_round_guest /proc/cmdline
 test "$$" = 1
+# Each dd goes past the memory of this Linux. fsync has the drive flush, and nothing else here does.
+sectors() { dd if=/dev/vda bs=1M skip="$1" count=1 iflag=direct 2> /dev/null | tr -cd "$2" | wc -c | awk '{print $1 / 512}'; }
+case $ROUND_LIFE in
+  probe:write)
+    for letter in A B C; do dd if=/dev/zero bs=1M count=1 2> /dev/null | tr '\0' "$letter" > "/$letter"; done
+    dd if=/A of=/dev/vda bs=1M seek=8 count=1 oflag=direct conv=notrunc,fsync 2> /dev/null
+    for letter in B C; do dd if="/$letter" of=/dev/vda bs=1M seek=16 count=1 oflag=direct conv=notrunc 2> /dev/null; done
+    echo "PROBE wrote flushed=$(sectors 8 A) unflushed=$(sectors 16 C) cache=$(cat /sys/block/vda/queue/write_cache)"
+    echo PACED
+    sleep 300 ;;
+  probe:read)
+    echo "PROBE read flushed=$(sectors 8 A) unflushed=$(sectors 16 C) older=$(sectors 16 B)"
+    echo "LIFE ended" ;;
+esac
+case $ROUND_LIFE in probe:*) poweroff -f ;; esac
 # Nothing reaches the drive by the kernel's own clock or for want of room: only what is synced is
 # there after a crash.
 echo 0 > /proc/sys/vm/dirty_writeback_centisecs
@@ -268,6 +294,24 @@ INIT
 chmod 755 "$root/init"
 (cd "$root" && find . -print0 | cpio --null -o -H newc --quiet) > "$out/initrd"
 
+# The drive of the next life, for the scenario $1 in the folder $2: a file, or the program that forgets, on it.
+drive() {
+  local seed='' socket
+  drive=file=$2/data.raw drive_pid='' forgets=''
+  case $1 in
+    forget-*) forgets=all ;;
+    some-*) forgets=some seed=${1#some-} seed=${seed%%-*} ;;
+    *) return 0 ;;
+  esac
+  socket=$(mktemp -u "$2/drive.XXXXXXXX")
+  python3 -I "$here/drive.py" "$2/data.raw" "$socket" "$2/unflushed" ${seed:+"$seed"} > "$2/drive" 2>&1 &
+  drive_pid=$!
+  for _ in {1..100}; do
+    if [[ -S $socket ]]; then break; fi
+    sleep 0.1
+  done
+  drive=file=nbd:unix:$socket
+}
 # A life is steps for the server that is told so.
 life() {
   # Each write waits for the drive, and other work on it makes that several times slower.
@@ -275,10 +319,11 @@ life() {
     -object "memory-backend-file,id=ram,share=on,mem-path=$1/memory,size=2G" -nodefaults \
     -display none -no-reboot -serial stdio -nic none -kernel "$kernel" -initrd "$out/initrd" \
     -append "console=ttyS0 quiet panic=1 nousershstk disk_round_guest memmap=256M!1G ROUND_LIFE=$2" \
-    -drive "file=$1/data.raw,format=raw,if=virtio,cache=writeback" -pidfile "$1/pid"
+    -drive "$drive,format=raw,if=virtio,cache=writeback" -pidfile "$1/pid"
 }
 # As life, and SECONDS after its first write its QEMU is killed, a power cut by the hypervisor:
-# what its Linux had not given to the drive yet is lost, and what was in its memory.
+# what its Linux had not given to the drive yet is lost, and what was in its memory. A drive that
+# forgets loses its power with it, never later: SIGKILL, or the word to keep a part and end.
 cut_life() {
   life "$1" "$2" &
   local ended=$! began='' pid='' cut=''
@@ -288,10 +333,17 @@ cut_life() {
   done
   if [[ -n $began ]]; then sleep "$3"; fi
   pid=$(cat "$1/pid") || true # ignored: a server that ended by itself has none, and was not cut
+  if [[ $forgets == some ]]; then kill -TERM "$drive_pid"; fi
+  if [[ $forgets == all ]]; then kill -KILL "$drive_pid"; fi
   if [[ -n $pid ]] && kill -KILL "$pid"; then cut=yes; fi
   wait "$ended" || true # ignored: it was killed a line above
   # What it said last can be half a line.
   if [[ -n $began && -n $cut ]]; then printf '\nCUT after %s s\n' "$3" >> "$1/1"; fi
+  if [[ -n $forgets ]]; then wait "$drive_pid" || true; fi # ignored: it was killed as well
+  case $forgets in
+    all) echo "DRIVE unflushed=$((10#$(cat "$1/unflushed"))) kept=0 kept-older=0" >> "$1/1" ;;
+    some) cat "$1/drive" >> "$1/1" ;;
+  esac
   empty_memory "$1/memory"
 }
 empty_memory() {
@@ -322,8 +374,14 @@ for scenario; do
   number=0 confirmed=0
   for steps in "${plan[@]}"; do
     number=$((number + 1))
+    drive "$scenario" "$dir"
+    if [[ $steps == probe:write ]]; then
+      : > "$dir/$number"
+      cut_life "$dir" "$steps" 1 >> "$dir/$number" 2>&1
+      continue
+    fi
     if [[ $steps == *pace:* ]]; then
-      seconds=${scenario#cut-}
+      seconds=$(bare "$scenario") seconds=${seconds#cut-}
       : > "$dir/$number"
       cut_life "$dir" "$steps" "${seconds%%-*}" >> "$dir/$number" 2>&1
       confirmed=$(grep -aoE '^CONFIRMED [0-9]+\.' "$dir/$number" | tail -n 1 | tr -dc 0-9) || confirmed=0
@@ -331,6 +389,7 @@ for scenario; do
       continue
     fi
     life "$dir" "${steps/CONFIRMED/$confirmed}" > "$dir/$number" 2>&1 || echo "QEMU ended with $?" >> "$dir/$number"
+    if [[ -n $drive_pid ]]; then wait "$drive_pid" || echo "the drive ended with $?" >> "$dir/$number"; fi
     # After a life that did not come to its crash the next one would show nothing.
     if (( number < ${#plan[@]} )) && ! grep -aqE 'Kernel panic.*sysrq' "$dir/$number"; then break; fi
   done
