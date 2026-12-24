@@ -300,7 +300,7 @@ round() { # round <kind> <number>
   fi
   running=$(on nproc)
   boot=$(on cat /proc/sys/kernel/random/boot_id)
-  hole=$(on 'if grep -q " : Unusable memory" /proc/iomem; then echo true; else echo false; fi')
+  hole=$(on 'if grep -q "memmap=[^ ]*%" /proc/cmdline; then echo true; else echo false; fi')
   from=$(server console "$n" --size)
   [ "$kind" != memory ] || breaks "$from" > "$work/breaks.txt" 2>&1 &
   timeout 5 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "bash /root/still/server.sh crash $crash $deaf $late $way" \
