@@ -1755,3 +1755,31 @@ fn a_disk_gets_places_from_the_ask_that_a_worker_makes() {
     refused_for(&mut s, ask("home", 9), NOT_THE_OWNER);
     done(&mut s, ask("peer", 9));
 }
+
+#[test]
+fn a_hibernation_is_called_off_by_the_owner_and_by_no_other() {
+    let mut s = running(true);
+    done(&mut s, wish(Phase::Hibernated));
+    let Some(Ok(())) = s.update::<Machines, _>(&"vm".into(), |m| m.from = Some("point".into()))
+    else {
+        panic!("missing machine")
+    };
+    let stays = |doing: p::Doing| {
+        Reported::Stayed(p::reported::Stayed {
+            machine: "vm".into(),
+            why: "its gate is closed".into(),
+            doing: doing as i32,
+            point: "point".into(),
+            ..Default::default()
+        })
+    };
+    let hibernation = || stays(p::Doing::Hibernation);
+    refused_for(&mut s, report("peer", 22, 2, hibernation()), NOT_THE_OWNER);
+    refused_for(
+        &mut s,
+        report("home", 11, 4, stays(p::Doing::Move)),
+        NOT_THE_OWNER,
+    );
+    done(&mut s, report("home", 11, 4, hibernation()));
+    assert_eq!(placed(&s).wanted(), Phase::Running);
+}

@@ -500,7 +500,8 @@ fn check_owner(
             || (m.on.is_none() && matches!(&v.reported, Some(Reported::Transition(t)) if t.to() != Phase::Stopped))
             || linux.is_some_and(|linux| r.boot != 0 && r.boot != linux && !stopped_after(m, r, linux, v))
             || matches!(&v.reported, Some(Reported::Transition(t)) if !t.on.is_empty() && t.on != v.by)
-            || matches!(&v.reported, Some(Reported::Moved(_) | Reported::Stayed(_)))
+            || matches!(&v.reported, Some(Reported::Moved(_)))
+            || matches!(&v.reported, Some(Reported::Stayed(s)) if s.doing() != proto::Doing::Hibernation)
     })) {
         return Err(refused(
             &m.id,
