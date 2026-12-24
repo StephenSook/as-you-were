@@ -142,8 +142,9 @@ if [ ! -f "$programs/raise-next" ]; then
 elif why=$("$programs/raise-next" check 2>&1); then need 'own system' 'its drive can be brought back after a crash' true
 else need 'own system' "$(head -n 1 <<< "${why#raise-next: }")" false; fi
 
-grub() { command -v update-grub && [ -d /etc/default/grub.d ] && [ -f /boot/grub/grub.cfg ]; }
-need 'boot menu' 'GRUB with /etc/default/grub.d' grub
+# python3 locks the packages while the menu is made (packages.sh).
+grub() { command -v update-grub && [ -d /etc/default/grub.d ] && [ -f /boot/grub/grub.cfg ] && command -v python3; }
+need 'boot menu' 'GRUB with /etc/default/grub.d, and python3' grub
 # Where GRUB cannot write, the first start is made from the Linux that runs (start.sh).
 starts() { [ "$(cat /proc/sys/kernel/kexec_load_disabled)" = 0 ] && command -v python3 && [ -f "/boot/vmlinuz-$release" ] && [ -f "/boot/initrd.img-$release" ]; }
 if on=$(bash "$here/writes.sh"); then need 'way back' "GRUB notes on $on that a start failed" true

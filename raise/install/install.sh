@@ -103,6 +103,8 @@ fi
 line="memmap=$((KEEP_SIZE >> 20))M!$KEEP_AT $SECOND_WORDS panic=10 kho=off"
 [ "$keeps" != machines ] || line="memmap=$((REGION_SIZE >> 20))M\$$REGION_AT $line"
 
+# shellcheck source=raise/install/packages.sh
+. "$here/packages.sh"
 mkdir -p "$state" "$lib/units"
 install -d -o root -m 0700 /keep
 if [ ! -d "$state/before" ]; then
@@ -198,14 +200,22 @@ has_ours() { # has_ours <boot menu>
   for words in "$line" ${behind:+"$behind"}; do grep -qxF -- "  set raise=\"${words/\$/\\\$}\"" "$1" || return 1; done
   grep -qE '^\s*linux\s.* \$\{raise\}( |$)' "$1"
 }
+lacks() { # lacks <boot menu>: the files that its Linuxes start from and that are not there. Those of other systems lie elsewhere
+  awk '$1 == "linux" { ours = / \$\{raise\}( |$)/; if (ours) print $2 } $1 == "initrd" && ours { for (i = 2; i <= NF; i++) print $i }' "$1" |
+    sort -u | while read -r file; do [ -f "/boot/${file##*/}" ] || echo "$file"; done
+}
 if ! has_ours "$grub"; then
   # update-grub writes over the menu that is there. A power cut in the middle of that would leave half of one.
   new=$(realpath "$grub").raise
   grub-mkconfig -o "$new" > /dev/null 2>&1 || { rm -f "$new"; echo 'grub-mkconfig failed, the boot menu is the old one'; exit 1; }
   has_ours "$new" || { echo "the new boot menu $new does not have our line, so it stays the old one: $line"; exit 1; }
+  missing=$(lacks "$new" | xargs)
+  [ -z "$missing" ] || { echo "the new boot menu $new names files that are not there, so it stays the old one: $missing"; exit 1; }
   sync "$new"
   mv "$new" "$(realpath "$grub")"
 fi
+# From here on packages may change again.
+exec 8>&-
 
 bash "$here/dumps.sh" off
 [ "$keeps" != machines ] || bash "$here/apic.sh" off

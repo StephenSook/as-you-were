@@ -28,9 +28,11 @@ if [ -x "$lib/raise" ] && [ -e /run/raise/load.json ] && [ "$(cat /sys/kernel/ke
   said=$("$lib/raise" disarm 2>&1) || {
     # ignored: the reason to stop here is the more important one.
     systemctl start --no-block raise-net.service raise-watch.timer || true
-    refuse 'The second Linux is loaded and could not be unloaded.'
-  fi
+    refuse "The second Linux that is loaded stays loaded: ${said#NOT PROTECTED: }."
+  }
 fi
+# shellcheck source=raise/install/packages.sh
+. "$here/packages.sh"
 
 [ "$(readlink "$command")" != "$lib/raise" ] || rm "$command"
 hangs=/etc/systemd/system.conf.d/90-raise.conf
