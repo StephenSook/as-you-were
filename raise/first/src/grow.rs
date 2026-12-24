@@ -16,6 +16,9 @@ pub const DOOR: &str = "/dev/virtax-next";
 pub const BLOCKS: &str = "/sys/devices/system/memory";
 const PAGE: u64 = 4096;
 const BELOW_4G: u64 = 1 << 32;
+/// A Linux that has memory above this takes more of it in blocks of up to 2 GiB (MEM_SIZE_FOR_LARGE_BLOCK in
+/// arch/x86/mm/init_64.c). Then much more of it stays away, and below 4 GiB there is no whole block for the next one.
+const SMALL_BLOCKS: u64 = 64 << 30;
 /// What a second Linux that runs above 4 GiB needs below: as much as the kernel sets aside at a start
 /// (DEFAULT_CRASH_KERNEL_LOW_SIZE), for devices that reach no further.
 const LOW: u64 = 256 << 20;
@@ -123,12 +126,13 @@ pub fn plan(known: &Known) -> Result<Plan, String> {
 }
 
 /// A row of whole blocks for the next second Linux: below 4 GiB, or above with a small one below. Where memory is short,
-/// both together are as much as it needs. The highest one each time, because what is lowest is what old devices need.
+/// both together are as much as it needs. The highest one each time, because what is lowest is what old devices need,
+/// but above [`SMALL_BLOCKS`] only when nothing else is left.
 fn place(whole: &BTreeSet<u64>, size: u64, second: u64) -> (Result<Span, String>, Option<Span>) {
-    let row = |bytes: u64, below: bool, beside: Span| {
+    let row = |bytes: u64, below: u64, beside: Span| {
         let bytes = bytes.next_multiple_of(size);
         let fits = |at: &u64| {
-            (!below || at + bytes <= BELOW_4G)
+            at + bytes <= below
                 && !beside.touches(&Span { at: *at, bytes })
                 && (0..bytes / size).all(|number| whole.contains(&(at + number * size)))
         };
@@ -138,19 +142,22 @@ fn place(whole: &BTreeSet<u64>, size: u64, second: u64) -> (Result<Span, String>
     if second == 0 {
         return (Err("nobody says how large the next second Linux has to be".into()), None);
     }
-    if let Some(place) = row(second, true, nothing) {
+    if let Some(place) = row(second, BELOW_4G, nothing) {
         return (Ok(place), None);
     }
-    let two = |place: u64, low: u64| {
-        let place = row(place, false, nothing)?;
-        Some((place, row(low, true, place)?))
+    let two = |place: u64, low: u64, below: u64| {
+        let place = row(place, below, nothing)?;
+        Some((place, row(low, BELOW_4G, place)?))
     };
     // The larger one holds the kernel and its image, so it is never the smaller half.
-    let lows = (LOW..=second / 2).step_by(usize::try_from(size).unwrap_or(usize::MAX));
-    if let Some((place, low)) = two(second, LOW).or_else(|| lows.into_iter().find_map(|low| two(second - low, low))) {
+    let lows = || (LOW..=second / 2).step_by(usize::try_from(size).unwrap_or(usize::MAX));
+    let found = [SMALL_BLOCKS, u64::MAX]
+        .into_iter()
+        .find_map(|below| two(second, LOW, below).or_else(|| lows().find_map(|low| two(second - low, low, below))));
+    if let Some((place, low)) = found {
         return (Ok(place), Some(low));
     }
-    let why = if row(LOW, true, nothing).is_none() {
+    let why = if row(LOW, BELOW_4G, nothing).is_none() {
         format!("below 4 GiB no {} MiB are free for the next second Linux", LOW >> 20)
     } else {
         format!("nowhere are {} MiB free in one piece or two for the next second Linux", second >> 20)
@@ -451,6 +458,25 @@ mod tests {
         server.second = 640 * MIB;
         let plan = server.plan();
         assert_eq!((plan.place, plan.low), (Ok(span(SIZE, 3 * SIZE)), Some(span(6 * SIZE, 2 * SIZE))));
+    }
+
+    #[test]
+    fn a_place_above_64_gib_is_the_last_that_is_taken() {
+        let mut server = Server::new();
+        server.second = 1024 * MIB;
+        // From 63 to 66 GiB, and two blocks that touch at 64 GiB are not one piece.
+        server.dead[2] = span(63 * 1024 * MIB - SIZE, 3 * 1024 * MIB + SIZE);
+        let plan = server.plan();
+        assert_eq!(plan.place, Ok(span(63 * 1024 * MIB, 1024 * MIB)));
+        assert_eq!(plan.low, Some(span(6 * SIZE, 2 * SIZE)));
+        // Less than all of it is there: a larger piece below 4 GiB makes up for it.
+        server.dead[2] = span(63 * 1024 * MIB + SIZE, 3 * 1024 * MIB - SIZE);
+        server.second = 1152 * MIB;
+        let plan = server.plan();
+        assert_eq!(plan.place, Ok(span(63 * 1024 * MIB + SIZE, 7 * SIZE)));
+        assert_eq!(plan.low, Some(span(6 * SIZE, 2 * SIZE)));
+        server.dead[2] = span(64 * 1024 * MIB, 2 * 1024 * MIB);
+        assert_eq!(server.plan().place, Ok(span(66 * 1024 * MIB - 9 * SIZE, 9 * SIZE)));
     }
 
     #[test]
