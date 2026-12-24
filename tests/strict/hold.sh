@@ -52,21 +52,33 @@ run() {
   [ -n "$udp" ] || { echo 'the machine or its ports are not there' >&2; exit 2; }
   python3 -I "$here/hold.py" "$address" "$tcp" "$udp" "$out" -- bash "$here/../qemu/server.sh" ssh "$n" | tee "$out/steps.txt" || code=$?
   if [ "$mode" != --not-strict ] && [ "$code" = 0 ]; then
-    # What the monitor writes into the machine's memory when frames leave has to be in the module's list of written
-    # pages, or a save taken after it would be wrong without a sign. Ten echoes wait; then the machine stands still,
-    # the list is emptied, the memory copied, the gate opened, the memory copied again and compared byte by byte.
-    python3 -I -c 'import socket, sys
+    # What the monitor writes into the machine's memory has to be in the module's list of written pages, or a save
+    # taken after it would be wrong without a sign. It writes the used ring when a queue takes a frame, and it takes
+    # each frame the moment the machine hands it over. So one taking is made to happen between two copies of the
+    # memory: with the gate closed the machine is asked for more echoes than a queue's buffer holds frames, so that
+    # the last ones wait in the ring; then only its processors are paused, the list is emptied, the memory copied,
+    # the gate opened, which makes room, and the memory copied again. The used index has to have moved, and its
+    # page has to differ and be in the list.
+    python3 -I -c 'import socket, sys, time
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-for number in range(10):
-    s.sendto(b"w%d" % number, (sys.argv[1], int(sys.argv[2])))' "$address" "$udp"
-    sleep 1
+for number in range(20000):
+    s.sendto(b"w%05d" % number, (sys.argv[1], int(sys.argv[2])))
+    if number % 50 == 49:
+        time.sleep(0.01)' "$address" "$udp"
+    sleep 2
     # shellcheck disable=SC2016
     server ssh "$n" 'set -e
       monitor=$(/root/save-cost busy /run/virtax/vmm/*.sock | cut -d" " -f1)
       read -r region size <<< "$(/root/save-cost regions | awk "\$3 == \"mapped=true\" { print \$1, \$2 }" | sed -n 1p)"
+      /root/save-cost look "$monitor"
       /root/save-cost shown "$monitor" "$region" "$size" 1' | tee "$out/shown.jsonl"
-    jq -e '.frames_waiting > 0 and .frames_left == 0 and .pages_changed > 0 and .changed_and_not_told == 0 and .stood_still_to_the_end' \
-      "$out/shown.jsonl" > /dev/null || { echo 'NOT  every page the monitor wrote is in the list of written pages'; code=1; }
+    if tail -n 1 "$out/shown.jsonl" | jq -e '.frames_in_the_ring == 0' > /dev/null; then
+      echo 'INCOMPLETE  no frame waited in the ring behind a full buffer: whether the used ring is in the list was not seen'
+      code=3
+    else
+      tail -n 1 "$out/shown.jsonl" | jq -e '.taken_while_paused > 0 and .used_index_moved > 0 and .used_index_pages_changed and .used_index_pages_told and .changed_and_not_told == 0 and .stood_still_to_the_end' \
+        > /dev/null || { echo 'NOT  the used ring that the monitor wrote while the processors stood is in the list of written pages'; code=1; }
+    fi
   fi
   server ssh "$n" "vx machine get $machine --json | jq -c '{phase, cpus, memory}'" > "$out/machine-after.json" || true # ignored: a look for the record, not a step
   server ssh "$n" 'uname -r; vx version | head -1; cut -d" " -f1-3 /proc/loadavg' > "$out/server.txt" || true # ignored: a look for the record, not a step

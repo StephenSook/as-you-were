@@ -11,9 +11,12 @@
 //!                                         the word that the save of that instant is agreed (Gate.Open): the copies
 //!                                         that the monitor held then may leave. Without a number, an instant first
 //!   save-cost shown <vmm socket> <region> <bytes of the region> <owner>
-//!                                         one instant, then pauses the machine, empties the module's list of written
-//!                                         pages, copies the memory, opens the gate for the instant, copies the
-//!                                         memory again and asks the list: every page that differs has to be in it
+//!                                         for a machine whose frames wait in the ring behind a full buffer: one
+//!                                         instant, then pauses the processors, empties the module's list of written
+//!                                         pages, copies the memory, opens the gate for the instant, so that the
+//!                                         queue takes frames and writes the used ring, copies the memory again and
+//!                                         asks the list: the used index has moved, its page differs and is in the
+//!                                         list, and so is every other page that differs
 //!   save-cost pump <vmm socket> <owner> <microseconds> [file [<region> <bytes of the region>]]
 //!                                         the stand-in for a saver, without any save: whenever frames wait, in the
 //!                                         monitor's buffer or in the ring, it makes the machine stand still for one
@@ -160,25 +163,51 @@ fn memory(control: &Control, region: &RegionName, size: u64) -> anyhow::Result<V
     Ok(into)
 }
 
-/// Whether what the monitor writes into the machine's memory while the processors are paused and the queue's
-/// thread runs (the used ring, when it takes a frame that waited there) shows up in the module's list of written
-/// pages. The processors stand still from the first copy to the last asking.
+/// Whether what the monitor writes into the machine's memory while only the processors are paused shows up in the
+/// module's list of written pages. What it writes there is the used ring of a strict net, when a queue takes a
+/// frame. Frames are taken the moment they are handed over, so one is made to happen between the two copies of
+/// the memory: frames wait in the ring behind a buffer that is full, and the opening makes room. Then the used
+/// index of that ring has to have moved, its page has to differ between the two copies, and it has to be in the
+/// list. A page that changed for another reason shows nothing here.
 async fn shown(socket: &str, region: &str, size: u64, owner: u64) -> anyhow::Result<()> {
     let region = RegionName::try_from(region).context("the region's name")?;
     let control = Control::open().context("the host module")?;
     let mut orders = VmmClient::new(virtax_program::unix_channel(socket));
     let mut gate =
         GateClient::new(virtax_program::unix_channel(socket)).max_decoding_message_size(usize::MAX);
-    // An instant first: an opening names its number, and the copies that the monitor held then may leave.
-    let instant = gate
+    let in_the_ring = |standing: &virtax_vmm::proto::gate::Standing| -> u64 {
+        let lanes = standing.lanes.iter();
+        lanes.map(|lane| lane.waiting_to - lane.taken_to).sum()
+    };
+    let taken = |standing: &virtax_vmm::proto::gate::Standing| -> u64 {
+        standing.lanes.iter().map(|lane| lane.taken_to).sum()
+    };
+    // An instant first: an opening names its number, the copies that the monitor held then may leave, and
+    // its state says where the rings lie.
+    let stilled = gate
         .still(StillRequest { owner })
         .await
         .context("still")?
-        .into_inner()
-        .instant;
+        .into_inner();
+    let instant = stilled.instant;
     gate.go_on(GoOnRequest { owner, instant })
         .await
         .context("go on")?;
+    let state = virtax_vmm::saved::decode(&stilled.state)
+        .map_err(|error| anyhow::anyhow!("the state does not decode: {error:?}"))?;
+    // The used ring of each transmit queue of a net: a net has pairs of rings, the second of each sends.
+    let mut used = Vec::new();
+    for device in &state.devices {
+        if device.kind() != virtax_vmm::proto::saved::Kind::Net || device.held.is_none() {
+            continue;
+        }
+        let queues = device.transport.iter().flat_map(|it| it.queues.iter());
+        for (ring, queue) in queues.enumerate() {
+            if queue.enabled && ring % 2 == 1 {
+                used.push((device.name.clone(), ring, queue.used));
+            }
+        }
+    }
     orders.pause(PauseRequest {}).await.context("pause")?;
     let listed = |control: &Control| -> anyhow::Result<std::collections::BTreeSet<u64>> {
         let runs = control
@@ -193,47 +222,65 @@ async fn shown(socket: &str, region: &str, size: u64, owner: u64) -> anyhow::Res
     listed(&control)?;
     let before = memory(&control, &region, size)?;
     let standing = gate.look(LookRequest {}).await?.into_inner();
-    let waiting: u64 = standing
-        .lanes
-        .iter()
-        .map(|lane| lane.waiting_to - lane.next)
-        .sum();
+    let (waiting, taken_before) = (in_the_ring(&standing), taken(&standing));
     gate.open(OpenRequest { owner, instant })
         .await
         .context("open")?;
-    let mut left = waiting;
-    for _ in 0..200 {
-        let standing = gate.look(LookRequest {}).await?.into_inner();
-        left = standing
-            .lanes
-            .iter()
-            .map(|lane| lane.waiting_to - lane.next)
-            .sum();
-        if left == 0 {
+    // Until the queues have taken what waited and take nothing more: two looks that say the same.
+    let mut taken_after = taken_before;
+    for _ in 0..300 {
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        let now = taken(&gate.look(LookRequest {}).await?.into_inner());
+        if now == taken_after && now > taken_before {
             break;
         }
-        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        taken_after = now;
     }
     let after = memory(&control, &region, size)?;
     let told = listed(&control)?;
     let resumed = orders.resume(ResumeRequest {}).await.is_ok();
     let page = usize::try_from(PAGE)?;
-    let changed: Vec<u64> = (0..size / PAGE)
+    let changed: std::collections::BTreeSet<u64> = (0..size / PAGE)
         .filter(|number| {
             let at = usize::try_from(*number).unwrap_or(usize::MAX) * page;
             before[at..at + page] != after[at..at + page]
         })
         .collect();
-    let untold: Vec<u64> = changed
-        .iter()
-        .copied()
-        .filter(|number| !told.contains(number))
-        .collect();
+    let untold = changed.iter().filter(|number| !told.contains(number));
+    let untold = untold.count();
+    // The used index of each ring in both copies: two bytes behind the ring's flags. The machine's memory
+    // below 3 GiB lies in the region at the same place.
+    let index = |memory: &[u8], at: u64| -> Option<u16> {
+        let at = usize::try_from(at + 2).ok()?;
+        Some(u16::from_le_bytes([*memory.get(at)?, *memory.get(at + 1)?]))
+    };
+    let (mut moved, mut rings) = (0u64, Vec::new());
+    let (mut all_changed, mut all_told) = (true, true);
+    for (net, ring, at) in &used {
+        let (Some(was), Some(is)) = (index(&before, *at), index(&after, *at)) else {
+            anyhow::bail!("the used ring of {net} at {at:#x} is not in the region");
+        };
+        let on = (at + 2) / PAGE;
+        let by = u64::from(is.wrapping_sub(was));
+        if by > 0 {
+            moved += by;
+            all_changed &= changed.contains(&on);
+            all_told &= told.contains(&on);
+        }
+        rings.push(format!(
+            "{{\"net\":\"{net}\",\"ring\":{ring},\"used_index_before\":{was},\"used_index_after\":{is},\"page\":{on},\"page_changed\":{},\"page_told\":{}}}",
+            changed.contains(&on),
+            told.contains(&on)
+        ));
+    }
     println!(
-        "{{\"frames_waiting\":{waiting},\"frames_left\":{left},\"pages_changed\":{},\"pages_told\":{},\"changed_and_not_told\":{},\"stood_still_to_the_end\":{resumed}}}",
+        "{{\"frames_in_the_ring\":{waiting},\"taken_while_paused\":{},\"used_index_moved\":{moved},\"used_index_pages_changed\":{},\"used_index_pages_told\":{},\"pages_changed\":{},\"pages_told\":{},\"changed_and_not_told\":{untold},\"stood_still_to_the_end\":{resumed},\"rings\":[{}]}}",
+        taken_after - taken_before,
+        moved > 0 && all_changed,
+        moved > 0 && all_told,
         changed.len(),
         told.len(),
-        untold.len()
+        rings.join(",")
     );
     Ok(())
 }
