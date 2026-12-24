@@ -37,9 +37,9 @@ jobs:
       matrix:
         include:
           - name: raft
-            words: --lib -- raft::
+            words: "--lib -- raft::"
           - name: the other parts of the library
-            words: --lib -- --skip raft::
+            words: "--lib -- --skip raft::"
           - name: the test programs
     name: tests, ${{ matrix.name }}
     steps:
