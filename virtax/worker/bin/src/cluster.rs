@@ -536,6 +536,7 @@ impl Local {
             strict: Arc::default(),
             #[cfg(test)]
             own_word: Mutex::default(),
+            #[cfg(test)]
             routing: std::sync::atomic::AtomicBool::new(false),
         })
     }
@@ -669,6 +670,7 @@ impl Local {
             as_asked: Mutex::default(),
             strict: self.strict.clone(),
             own_word: Mutex::default(),
+            #[cfg(test)]
             routing: std::sync::atomic::AtomicBool::new(false),
         }
     }

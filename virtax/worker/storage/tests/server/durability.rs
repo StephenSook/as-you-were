@@ -455,6 +455,10 @@ async fn serve(root: &Path, crashed: Option<&str>) -> Result<Server, virtax_stor
     if let Some(crashed) = crashed {
         fs::write(virtax_storage::raised_file(&sockets.link), crashed).unwrap();
     }
+    if std::env::var_os("ROUND_UNPROTECTED").is_some() {
+        let now = fs::read("/proc/sys/kernel/random/boot_id").unwrap();
+        fs::write(virtax_storage::unprotected_file(&sockets.link), now).unwrap();
+    }
     let config = Config::load(&config).unwrap();
     let (stop, module) = (CancellationToken::new(), FakeModule::default());
     let served = tokio::spawn({
@@ -468,7 +472,9 @@ async fn serve(root: &Path, crashed: Option<&str>) -> Result<Server, virtax_stor
         module,
     };
     let start = Instant::now();
-    while !server.blocks().exists() || !server.link().exists() {
+    // The file of a socket is there a moment before anything listens at it.
+    let listens = |socket: PathBuf| UnixStream::connect(socket).is_ok();
+    while !listens(server.blocks()) || !listens(server.link()) {
         if server.served.is_finished() {
             let ended = (&mut server.served).await.unwrap();
             return Err(ended.expect_err("it ended by itself"));
@@ -828,8 +834,9 @@ async fn disk_round() {
                 fs::rename(root.join("local/layers"), root.join("layers")).unwrap();
                 empty_pool(&root);
             }
-            // The Linux before this one did not crash: its power was cut.
-            "power" => crashed = None,
+            // No second Linux was loaded in the one before this: its power
+            // was cut, or its crash ended in a plain start.
+            "power" | "plain-start" => crashed = None,
             "short-pool" => {
                 let pool = File::options().write(true).open(root.join("pool")).unwrap();
                 pool.set_len(POOL / 2).unwrap();
