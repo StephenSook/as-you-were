@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
 # Says for each need whether this server has it, one line each, and ends with the number of failures.
-# Usage: preflight.sh [--region <GiB>] --keep <GiB> --second <MiB> [--strict] [--install] [--console]
+# Usage: preflight.sh [--region <GiB>] --keep <GiB> [--machines <number>] [--second <MiB>] [--programs <folder>] [--strict] [--install] [--console]
 # --region: only on a server with machines (role.sh).
+# --machines: how many it may have at most. --second: what is set aside for the second Linux. Both have a rule (size.sh).
+# --programs: where raise-next is, which knows the drives that it can bring back. On an installed server it is there.
 # --console: somebody can choose in the boot menu, so the server does not have to go back to the old line by itself.
 # --install: the installer asks, so what it changes by itself does not count as a failure.
 set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-region=0 keep=0 second=0 strict=0 install=0 console=0
+region=0 keep=0 machines='' second=least programs=/usr/lib/raise strict=0 install=0 console=0
 while [ $# -gt 0 ]; do
   case $1 in
     --region) region=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
     --keep) keep=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
+    --machines) machines=${2:-none}; shift $(($# > 1 ? 2 : 1)) ;;
     --second) second=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
+    --programs) programs=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
     --strict) strict=1; shift ;;
     --install) install=1; shift ;;
     --console) console=1; shift ;;
@@ -21,14 +25,23 @@ done
 [ "$(id -u)" = 0 ] || { echo 'run this as root'; exit 2; }
 # Most needs depend on this, so without an answer nothing else is looked at.
 keeps=$(bash "$here/role.sh" 2>&1) || { printf 'FAIL  %-13s %s\nfailures: 1\n' keeps "$keeps"; exit 1; }
-sizes=("$keep" "$second")
+sizes=("$keep")
+[ "$second" = least ] || sizes+=("$second")
 if [ "$keeps" = machines ]; then sizes+=("$region"); elif [ "$region" != 0 ]; then
   echo 'this server keeps connections, no machines: without --region'
   exit 2
 fi
 for size in "${sizes[@]}"; do
-  [[ $size =~ ^[1-9][0-9]{0,5}$ ]] || { echo "usage: preflight.sh --region <GiB> --keep <GiB> --second <MiB> [--strict]"; exit 2; }
+  [[ $size =~ ^[1-9][0-9]{0,5}$ && $machines =~ ^(0|[1-9][0-9]{0,5})?$ ]] ||
+    { echo "usage: preflight.sh --region <GiB> --keep <GiB> [--machines <number>] [--second <MiB>] [--strict]"; exit 2; }
 done
+least=$(bash "$here/size.sh" "$region" "$keep" ${machines:+"$machines"}) || exit 2
+if [ "$second" = least ]; then
+  second=${least%% *}
+  # The installer gives it more than before when it needs more.
+  # shellcheck source=/dev/null
+  [ ! -f /var/lib/raise/areas ] || [ "$install" = 1 ] || second=$(. /var/lib/raise/areas && echo "$SECOND_MIB")
+fi
 
 failures=0
 need() { # need <what> <what was found> <command that succeeds when it is good>
@@ -49,7 +62,6 @@ later() { # later <what> <command that says NOT PROTECTED with its reasons>
   elif [ -f /var/lib/raise/areas ] && [ "$install" = 0 ]; then need "$what" "${found//$'\n'/; }" false
   else printf 'note  %-13s %s (the installer switches it off)\n' "$what" "${found//$'\n'/; }"; fi
 }
-has() { local w; for w in "${@:2}"; do [[ " $1 " == *" $w "* ]] || return 1; done; }
 
 role=worker
 [ "$keeps" = machines ] || role=ingress
@@ -79,10 +91,8 @@ if [ "$keeps" = machines ]; then
   kvm=$([ -c /dev/kvm ] && echo there || echo 'not there: switch on virtualization in the firmware')
   need /dev/kvm "$kvm" test -c /dev/kvm
 
-  flags=$(sed -n '/^flags/{s/^[^:]*: //p;q}' /proc/cpuinfo)
-  model=$(sed -n '/^model name/{s/^[^:]*: //p;q}' /proc/cpuinfo)
-  known_processor() { { has "$flags" svm || has "$flags" vmx; } && has "$flags" constant_tsc nonstop_tsc xsave; }
-  need processor "$model (wanted: svm or vmx, constant_tsc, nonstop_tsc, xsave)" known_processor
+  if why=$(bash "$here/processor.sh" check); then need processor "$(sed -n '/^model name/{s/^[^:]*: //p;q}' /proc/cpuinfo)" true
+  else need processor "${why#NOT PROTECTED: }" false; fi
 fi
 
 encryption=$(grep -ow 'mem_encrypt=[a-z]*' /proc/cmdline)
@@ -95,6 +105,19 @@ need virtax "${version:-not installed} (wanted: $wanted, or our build of it)" fi
 
 later 'crash dumps' bash "$here/dumps.sh" check
 [ "$keeps" != machines ] || later 'interrupts' bash "$here/apic.sh" check
+
+# With such a driver a card writes where another computer says, and raise arm loads nothing. Ubuntu loads it by itself.
+rdma=$(sed -n 's/^ib_uverbs [0-9]* [0-9]* \([^ ]*\) .*/\1/p' /proc/modules | tr , '\n' | grep -vE '^(rdma_.*|ib_.*|iw_.*|-|)$' | xargs)
+if [ -n "$rdma" ]; then
+  told="$rdma lets other computers write into this one's memory, so nothing would be loaded. When nothing here uses RDMA: printf 'blacklist %s\\n' $rdma > /etc/modprobe.d/no-rdma.conf, update-initramfs -u and a restart"
+  if [ -f /var/lib/raise/areas ] && [ "$install" = 0 ]; then need rdma "$told" false; else printf 'note  %-13s %s\n' rdma "$told"; fi
+fi
+
+# The program that has to bring back this server's own system after a crash says itself whether it can.
+if [ ! -f "$programs/raise-next" ]; then
+  printf 'note  %-13s %s\n' 'own system' 'without the programs (--programs) nobody can say whether its drive comes back after a crash'
+elif why=$("$programs/raise-next" check 2>&1); then need 'own system' 'its drive can be brought back after a crash' true
+else need 'own system' "$(head -n 1 <<< "${why#raise-next: }")" false; fi
 
 grub() { command -v update-grub && [ -d /etc/default/grub.d ] && [ -f /boot/grub/grub.cfg ]; }
 need 'boot menu' 'GRUB with /etc/default/grub.d' grub
@@ -127,10 +150,16 @@ else
   # Firmware and the kernel's own tables have taken some already, so half a GiB is forgiven.
   want=$(((region + keep) * 1024 + second + 2048 - 512))
   need memory "wants $((region + keep)) GiB for the kept areas, $second MiB for the second Linux and 2 GiB for this one; has $((total / 1024)) GiB" test "$total" -ge "$want"
+  # At each start Linux puts itself somewhere else, also into the middle of what the kept areas leave free.
+  piece=0
+  while IFS=- read -r first last; do
+    [ $((0x$first)) -lt $((1 << 32)) ] || [ $((0x$last - 0x$first)) -le "$piece" ] || piece=$((0x$last - 0x$first))
+  done < <(sed -n 's/^\([0-9a-f]*-[0-9a-f]*\) : System RAM$/\1/p' /proc/iomem)
+  piece=$(((piece >> 20) - (region + keep) * 1024))
+  [ "$piece" -ge $((2 * second + 256)) ] || printf 'note  %-13s %s\n' 'its place' \
+    "above 4 GiB $piece MiB are free beside the kept areas. With less than $((2 * second + 256)) there may be no room for the second Linux after some starts. raise says so then, and one more start is the way out"
 fi
-# 576 of them for virtax's network: its tables have their full size however few machines there are.
-least=$((960 + 16 * keep))
-need 'second Linux' "$second MiB (at least $least MiB beside a kept disk of $keep GiB)" test "$second" -ge "$least"
+need 'second Linux' "$second MiB (at least $least)" test "$second" -ge "${least%% *}"
 
 if [ "$strict" = 1 ]; then
   cards=$(find /sys/class/infiniband -mindepth 1 -maxdepth 1 -printf '%f ' 2> /dev/null)

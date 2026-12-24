@@ -1,0 +1,117 @@
+ROUND uw4 in place, mode=one server=server-a cpus=2 kind=sysrq control=none watchdog=10 drive=after load=none quiet=1 mark=1 dummy=0 gov=asis omit=none avic=0 avic_small_kernel=0 ipi=1 gx2= rx= post_notifiers=0 stock_switches=0 board_watchdog=900 fed_in_small_kernel=0 old_hook=0 halt_poll=200000 load_after=60 bus_master_off=0 bus_master_off_first=1 serial_bridge_off=0 orders_under_way=1000_8,9_0,4,5,6,7,10,11 watch=none watch_before_driver=8 clock_rate_given=0 chain=1 kinds=none utc=2026-12-23T23:32:36Z
+server-a: efi_pstore: module loaded: 0 | backend: (null)
+server-a: efi_pstore: START firmware part in us: 40991682 | Startup finished in 40.991s (firmware) + 7.555s (loader) + 7.380s (kernel) + 8.800s (userspace) = 1min 4.727s 
+server-a: AVIC wanted=0, parameter now N, kernel lines since the last load: kvm_amd: Virtual VMLOAD VMSAVE supported;kvm_amd: Virtual GIF supported;kvm_amd: Virtual NMI enabled;kvm_amd: PMU virtualization is disabled;
+server-a: MODULES of mine loaded: khsave=1 kdie=0, kprobes in the kernel: 5
+server-a: PREP kernel=7.0.0-56-generic boot=d01d38e2 up=58.88 crash_kernel_loaded=0 post_notifiers=N panic=25 huge=HugePages_Free: 300 fence_ms=0 watchdog=10s hardlockup_panic=1 printk=1 no_auto_verbose=Y avic=N card=rocep1s0f0 dev=enp1s0f0np0 synced=yes
+server-a: OWN memory at physical address 0x400000000, 274 MiB, number of this run 0x1174b18a4dfb25f3
+server-a: GT line=3 fires=3 late=0.0ms up=3.149 date=1798068769.577 boot=7d10a539 ctr=7057824792 fp=0 ram=91/0 disk=32376/0 tcp=0/0/0 conn=0 sleeps=2581 gaps=0 cpu=2732,2742 ping=27395,27395 ask=13290
+server-a: log partition nvme0n1p1 marked: MINLOG-FREE-SPACE!
+server-a: sizes: kernel 17095048 bytes, file system 12482566 bytes | speed control amd-pstate-epp  12 powersave, now MHz: 5402 5408 5406 5409 5409 5409 5409 5406 5407 5396 5397 5409 
+server-a: start line of the second kernel: no clock rate given
+server-a: second kernel loaded: 1, reserved 1342177280 bytes, number of this run known: yes, post_notifiers N, saving module 1
+server-a: board watchdog 900 s
+server-a: d01d38e2
+server-a: GT line=8 fires=8 late=0.0ms up=8.149 date=1798068774.577 boot=7d10a539 ctr=21242199686 fp=0 ram=180/0 disk=87814/0 tcp=0/0/0 conn=0 sleeps=7265 gaps=0 cpu=7412,7477 ping=103440,103439 ask=41440
+server-b serves the load: 1
+server-a: MARKS written from 0x420000000 to 0x4fac00000
+server-a: UWAY 2 processors read from both drives, 7 write to the spare partition, 1000 orders of 128 KiB each and per drive, 11000 places, list at 0x2ca600000
+server-a: UWAY 1.0 s: 5.25 GB/s, errors 0
+server-b: 1798068792.026  1048576    1605             0.00               1604.91		   0.001605
+server-b: 1798068793.245  1048576    1600             0.00               1599.96		   0.001600
+server-b: 1798068793.382 [  5]  10.00-11.00  sec   575 MBytes  4.82 Gbits/sec  430612  
+server-b: 1798068793.383 [  7]  10.00-11.00  sec   581 MBytes  4.88 Gbits/sec  435412  
+server-a: UWAY 19.4 s: 5.29 GB/s, errors 0
+server-a: UWAY 20.4 s: 5.27 GB/s, errors 0
+server-a: dying: sysrq at 23:33:27
+server-a: waits -4038 ms
+[23:33:24] death at 23:33:23 by each server's own clock
+[23:33:37] server-a: its ordinary system does not answer
+[23:35:57] server-a is back in its ordinary system to give the log: boot d01d38e2 -> 3f2b1fff
+--- server-a
+STEPS seconds after the last tick of the dying kernel | clock of the second kernel | what
+0.691 0.38 the second kernel's first program runs
+0.692 0.39 before anything else: BM-END 10 devices without a driver, bus master was on in 7, is on in 0
+0.732 0.42 KVM is loaded: /dev/kvm avic=N
+0.749 0.44 RESULT last count before the crash 545488, first count after it 545489, the next one | OWN pause by the processor's coun
+0.749 0.44 PROCESSORS of the dead kernel that stopped and left their registers: 12 of 12, all
+1.407 1.10 the lists of this kernel are written: 387 lines
+1.409 1.10 load on card and drives begins
+12.103 11.80 card without its driver, bus master on: WATCH-END look after 9.3 s: 0 of 0 pages of the devices changed, 0 pages of the other 12287 MiB changed, planted change found: not planted
+12.103 11.80 BM-END 7 devices without a driver, bus master was on in 0, is on in 0
+23.183 22.88 card without its driver, bus master off: WATCH-END look after 9.0 s: 0 of 0 pages of the devices changed, 0 pages of the other 12287 MiB changed, planted change found: not planted
+23.449 23.14 network device eth0 is on
+23.557 23.25 the guest is on the network again
+61.411 61.10 load ends: DRIVES under load for 60.0 s: read 4241 MB/s from both, errors 0 | written and read back 756 MB/s, errors 0, WRONG DATA 0
+61.411 61.10 card: 
+61.412 61.11 lines of the IOMMU about faults: 0
+79.332 79.03 orders under way: UWAY OPEN when the kernel died: 2000 reads of drive 0, 2000 reads of drive 1, 7000 writes | UWAY-END first look at 705.135 ms: 0 pages (0.0 MiB) landed AFTER it; never landed: 17344 pages of 542 orders | 5484 looks in 8.00 s
+79.333 79.03 MARKS-END kept region 0x420000000 to 0x4fac00000: 0 words in 0 pages changed
+79.333 79.03 SELF-END 0 words of 256 MiB of this kernel's own memory changed, planted change found: yes
+79.333 79.03 end of the round
+DRIVE seconds after the last tick of the dying kernel | what
+61.4123 begin
+61.4124 driver loaded
+61.4124 device visible: /dev/nvme0n1p2
+61.4124 device visible: /dev/nvme1n1p2
+61.4128 first raw read of 4 KiB from /dev/nvme0n1p2: right length, 0.079 ms, RAID mark found
+61.4128 first raw read of 4 KiB from /dev/nvme1n1p2: right length, 0.070 ms, RAID mark found
+61.4310 RAID1 runs, read-only until the first write, 2 of 2 drives good
+61.4342 mounted read-only without the journal, took 3.205 ms
+61.4351 first 4 KiB read from a file: ok, took 0.972 ms, words that differ from before the crash: 0
+61.4446 mounted for writing, journal replayed, took 8.774 ms
+61.4475 first 4 KiB write with fsync: ok, took 1.620 ms
+61.6006 1000 more writes of 4 KiB with fsync: middle 0.024 ms, 99 of 100 under 2.918 ms, worst 3.087 ms
+61.6012 unmounted clean
+61.6012 end
+[    0.424330] kvm_amd: TSC scaling supported
+[    0.424336] kvm_amd: Nested Paging enabled
+[    0.424337] kvm_amd: LBR virtualization supported
+[    0.424341] kvm_amd: Virtual VMLOAD VMSAVE supported
+[    0.424341] kvm_amd: Virtual GIF supported
+[    0.424341] kvm_amd: Virtual NMI enabled
+[    0.424341] kvm_amd: PMU virtualization is disabled
+[    0.454410] nvme nvme1: pci function 0000:03:00.0
+[    0.454411] nvme nvme0: pci function 0000:02:00.0
+[    0.472728] nvme nvme0: D3 entry latency set to 8 seconds
+[    0.485489] nvme nvme0: 6/0/0 default/read/poll queues
+[    0.532903] nvme nvme1: D3 entry latency set to 8 seconds
+[    0.555089] nvme nvme1: 6/0/0 default/read/poll queues
+[   61.112514] md: async del_gendisk mode will be removed in future, please upgrade to mdadm-4.5+
+[   61.130500] md/raid1:md0: not clean -- starting background reconstruction
+[   61.130501] md/raid1:md0: active with 2 out of 2 mirrors
+[   61.132301] EXT4-fs (md0): Supports (experimental) DIO atomic writes awu_min: 4096, awu_max: 4096
+[   61.133709] EXT4-fs (md0): mounted filesystem (left out) ro without journal. Quota mode: none.
+[   61.134728] EXT4-fs (md0): unmounting filesystem (left out).
+[   61.136002] EXT4-fs (md0): Supports (experimental) DIO atomic writes awu_min: 4096, awu_max: 4096
+[   61.140027] md: resync of RAID array md0
+[   61.143148] EXT4-fs (md0): 2 orphan inodes deleted
+[   61.143149] EXT4-fs (md0): recovery complete
+[   61.144181] EXT4-fs (md0): mounted filesystem (left out) r/w with ordered data mode. Quota mode: none.
+[   61.300228] EXT4-fs (md0): unmounting filesystem (left out).
+AFTER THE FIRMWARE RESTART: no file list index out of range
+grep: /root/r/runs/uw4/v.log: binary file matches
+      1 PROCESSORS of the dead kernel that stopped and left their registers: 12 of 12, all
+SEAL from the crash path: "closed in the crash path, no panic notifier has run" | cpu 5 nmi=0 | saved 2 of 2 vCPUs, missing mask 0
+SEAL time of the panic by this server's clock 1798068807.084829
+SAVE of guest processor 0: 1.005 ms before the seal was closed
+SAVE of guest processor 1: 1.005 ms before the seal was closed
+SAVE panic path entered 0.009 ms before the seal was closed, this program runs 731.475 ms after it
+SPEED of the panicking processor 5 at the seal: 5411 MHz (APERF 541589, MPERF 389298 in 100.1 us), speed request 0x800014a6 | old kernel left for good 0.425 ms after the seal
+CHECK number of this run right, seal checksum right, state checksum right, vCPU tables right, all vCPUs yes
+OWN guest of 256 MiB, 2 vCPUs, memory disk 16 MiB, still at its old place, nothing is copied
+SETTLE clock: from the guest's kvmclock page: 40.886726 s (version 8, flags 0x1, page is 40.592 s old)
+SETTLE clock: flags 0xe, guest clock moved forward 0.741 s for the time that was lost
+OWN number of the next run 0xd30eb4ee7590c155
+RESULT last count before the crash 545488, first count after it 545489, the next one | OWN pause by the processor's counter, which ran on: from the save of the processors to the first run 741.324 ms, to the first count 746.272 ms
+DUMP 4096 bytes of the guest's own disk
+COUNT last 1718813, values 1718813, again 0, wrong 0 (first wrong: got 0, want 0)
+[  102.230573] sysrq: Trigger a crash
+[  102.230590] Kernel panic - not syncing: sysrq triggered crash
+GT line=119 fires=119 late=0.0ms up=119.149 date=1798068885.577 boot=7d10a539 ctr=324954222122 fp=0 ram=2051/0 disk=1303593/0 tcp=0/0/0 conn=0 sleeps=107275 gaps=4 cpu=105940,110129 ping=1659195,1659195 ask=631564
+errors:
+insmod: can't insert '/m/hkdf.ko': File exists
+insmod: can't insert '/m/nvme-auth.ko': File exists
+insmod: can't insert '/m/nvme-keyring.ko': File exists
+insmod: can't insert '/m/nvme-core.ko': File exists
+insmod: can't insert '/m/nvme.ko': File exists

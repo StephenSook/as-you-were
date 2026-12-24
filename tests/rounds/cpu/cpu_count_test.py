@@ -171,6 +171,16 @@ def _(this):
     this.about["kept"] = "0x1 1"
 
 
+@case("one that may get more processors than it has", 0, "", 2)
+def _(this):
+    this.about["most"], this.about["kept"] = 4, "0x1 4"
+
+
+@case("one of which only the processors that are on are listed", 2, "listed '0x1 2'", 2)
+def _(this):
+    this.about["most"] = 4
+
+
 @case("a panic with notifiers", 2, "notifiers was Y")
 def _(this):
     this.about["notifiers"] = "Y"

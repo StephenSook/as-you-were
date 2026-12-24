@@ -8,6 +8,7 @@ import socket
 import struct
 import subprocess
 import sys
+import tempfile
 
 import pytest
 
@@ -17,6 +18,17 @@ import record
 import run
 from stand import PROCESSORS, Stand
 import witness
+
+MEMORY = Path("/dev/shm")
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_configure(config):
+    """The files of a played round lie in memory. The guest has each number on its disk before it answers, so where
+    that is slow each answer is, and these tests are about times."""
+    if config.option.basetemp is None and os.access(MEMORY, os.W_OK):
+        config.option.basetemp = tempfile.mkdtemp(prefix="ayw-rounds-", dir=MEMORY)
+        config.add_cleanup(lambda: shutil.rmtree(config.option.basetemp, ignore_errors=True))
 
 
 collect_ignore_glob = ["*/*_test.py"]  # Programs of other tests, which have a script that runs them.

@@ -15,18 +15,50 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
 - It writes the list again when the kernel tells of a change of a device, an address, a route or a rule, when virtax' tables
   are not what they were (looked at every 200 ms), and when a setting has changed (every 5 s). <!-- not a result: settings -->
 - The list is exchanged whole, so a crash finds the old one or the new one. In it are the boot id of its start and its
-  number in that start. `put` refuses the list of another start than the one that crashed.
+  number in that start. `put` refuses the list of another start than the one that crashed. Which one that was is read in the
+  dead Linux' memory, or else in `RAISE_BOOT`, which `raise-first` sets. Where neither says it, the list is refused too.
+- `put` runs once in a Linux that has just started. Where a folder of virtax' pins is there already, it changes nothing and
+  ends with 1: that network is newer than the list. From before its first change until it is done there is the file
+  `/run/raise/net-begun`. A second `put` that finds it changes nothing and ends with 1, whether the other one still runs or
+  broke off half way: only a new start of the server makes such a network whole. A `put` that was refused before it changed
+  anything takes the file away again.
+- Who gets a packet is put back only where two say the same: the list, and virtax' tables as they stand in the dead Linux'
+  memory (nets, taps, public ports, nodes, services). The list can be a moment too old, and the memory of a Linux that
+  crashed can be damaged. A key that only one of them has, that they have with different values, or whose row cannot be
+  read is not put back: it waits until virtax itself writes it from the state of its cluster. A key that was gone by then
+  stays gone, and a machine that had no tap any more gets none. A machine gets its tap only if it had one alone and its
+  net pointed at that tap. The one exception is `VIRTAX_NODES`, which only forbids: there one that says so is enough. Of a
+  net, both may have a different position in the cluster's state; the earlier one is written, because virtax writes over
+  an entry only from the same position on.
+- What waits is counted (`keys` in the answer: `same`, `gone`, `different`, `unread`) and named, one line `LEFT OUT` for
+  each public port and each machine. A caller of a port that waits hears nothing, neither an answer nor a reset: the rules
+  for that are in the nft table `ip raise-net`, on the host and in the ingress node's namespace, and stay until this Linux
+  ends. Once virtax has written the port, its packets do not come there any more.
+- The connections are in the dead Linux' memory alone, so for them the list is not asked. Each is checked against the
+  machines and ports of both, and those of a machine or a port that waits are put back with it: they go on when virtax has
+  written where their packets go.
 - `raise-net status <file>` prints one line `NOT PROTECTED: <reason>` for each machine and public port that is not in the
-  list, for any other change that is missing, and when no program follows. It ends with 1 then, and with 0 without a line
+  list, for any other change that is missing, and when no program follows. It also reads this Linux' own memory
+  (`/proc/kcore`) in the very way in which `put` reads the dead one's, and compares what it finds with what virtax' maps
+  and the kernel's clock say themselves. If that fails or differs, it says `NOT PROTECTED` with the reason: after a crash
+  every public port and every machine would have to wait for virtax. It ends with 1 then, and with 0 without a line
   when everything is in the list. Only root can read the list and the file beside it, because it says where things lie in
   the kernel's memory; anybody else who asks gets `NOT PROTECTED` with that reason. That a program follows is told by its
   lock for writing on the file beside the list, and no other lock counts. `raise-net take <file>` writes the list once, for
   a server where the unit does not run.
-- `raise-net put <file> <tap>...` puts connections back only for the machines with these taps: those that were kept and are
-  about to go on. All machines keep their nets and public ports. Without a tap everyone's connections come back.
-- `raise-net end <file> <tap>...` is for a machine that was to go on and then did not. It takes its connections away again
-  while the dead Linux' memory can still be read. Whoever the machine had connected to outside gets a reset for the next
-  packet and does not wait. A caller of a public port still waits, because the port leads to the machine as before.
+- `raise-net put <file> <tap>...` puts connections back only for the machines of this server with these taps: those that
+  were kept and are about to go on. All machines keep their nets and public ports. Without a tap everyone's connections
+  come back. `--none` in place of the taps says that no machine of this server goes on. The machines behind an ingress node
+  of a cluster are on other servers, which did not crash: their connections come back with every one of these words.
+  So do those of a machine that moved to another server before the crash: virtax still sends what the machine opened here
+  out through this server (`VIRTAX_LEFT` there, the kernel's translation here), also when none of its machines goes on.
+- `raise-net end <file> <tap>...` is for a machine that was to go on and then did not. It takes its connections and its net
+  away again, out of the tables of the Linux that runs now: the dead Linux' memory may be other machines' by then. Whoever
+  the machine had connected to outside gets a reset for the next packet and does not wait. A caller of a public port hears
+  nothing: virtax' program for the outside drops what is for a machine without a net, as it does for one that is stopped.
+  `end` changes nothing and ends with 1 when virtax itself runs here, because it can have given the address to another
+  machine by then. It asks for the lock on the pin folders that virtax' own programs keep each other out with. A tap that
+  does not have the machine's address in this Linux is refused too; the others are ended, and `end` ends with 1.
 - What did not come back is said in one line for each machine: `LEFT OUT: machine <address> (<tap>): <n> entries of its
   connections did not come back: <reason>`. `put` and `end` print it, the unit writes it into the server's log when it
   starts, and `raise-net status` prints it until the server starts anew. It does not make `status` end with 1: it is about
@@ -86,7 +118,7 @@ All of it follows from `/etc/virtax/single-node.env`. A second run keeps what is
 | Tunnel `virtax-net-tun` (geneve, port 6082, hardware address by lot, `rp_filter=0`) | `worker/network/src/network.rs:30`, `:339-340` | settings |
 | `virtax-net0` (dummy, no ARP, hardware address `02:00:` + gateway, the gateway /32) | `network.rs:31`, `:341-346` | settings |
 | Programs `from_other_hosts` (tunnel, incoming), `from_this_host` (`virtax-net0`, outgoing) | `network.rs:320-456` | settings |
-| 34 pinned maps | `network.rs:34-70` | see part 6 |
+| 30 pinned maps | `network.rs:34-70` | see part 6 |
 | nft table `ip virtax-net`: set `nets`, masquerade of the machines' connections by the **name** of the card | `worker/network/src/outside.rs:13-48` | the rule: settings; the set: the machines |
 | Lock (flock) on the pin folder | `network.rs:2113` | none; the program that comes next takes it |
 | Listeners on the gateway, port 53, and on the worker's address, 7402 and 7403 | the worker | settings; back when the worker starts |

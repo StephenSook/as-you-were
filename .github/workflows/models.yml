@@ -126,7 +126,7 @@ jobs:
           github-token: ${{ github.token }}
       - run: bash models/long.sh "$SEARCH"
       - if: always()
-        run: cat "$STATES/long.txt"; df -h "$RUNNER_TEMP"; du -sh "$STATES/$SEARCH" || true
+        run: cat "$STATES/long.txt"; df -h "$RUNNER_TEMP"; if [ -d "$STATES/$SEARCH" ]; then du -sh "$STATES/$SEARCH"; fi
       # Only a search that did not end leaves a save.
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

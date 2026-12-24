@@ -1,0 +1,20 @@
+What both judges say of these crashes today: python3 tests/rounds/again.py results/vx
+
+round  judge.py    recheck.go  confirmed  on the disk  silence_ms  longest wait after it_ms  reasons
+a-2*   INCOMPLETE  INCOMPLETE  23         23           -           -                         recorded_before_form_5
+b-1*   INCOMPLETE  INCOMPLETE  20         20           -           -                         recorded_before_form_5
+b-2*   INCOMPLETE  INCOMPLETE  36         36           -           -                         recorded_before_form_5
+b-3*   INCOMPLETE  INCOMPLETE  20         20           -           -                         recorded_before_form_5
+c-1*   INCOMPLETE  INCOMPLETE  22         22           -           -                         recorded_before_form_5
+d-1*   INCOMPLETE  INCOMPLETE  86         86           -           -                         recorded_before_form_5
+e-1*   INCOMPLETE  INCOMPLETE  757        757          -           -                         recorded_before_form_5
+e-2*   INCOMPLETE  INCOMPLETE  114        114          -           -                         recorded_before_form_5
+e-3*   INCOMPLETE  INCOMPLETE  137        137          -           -                         recorded_before_form_5
+f-1*   INCOMPLETE  INCOMPLETE  71         71           -           -                         recorded_before_form_5
+f-2*   INCOMPLETE  INCOMPLETE  261        261          -           -                         recorded_before_form_5
+g-1*   INCOMPLETE  INCOMPLETE  119        119          -           -                         recorded_before_form_5
+g-2*   INCOMPLETE  INCOMPLETE  1710       1710         -           -                         recorded_before_form_5
+memory* -           -           -          -            -           -                         broke_off
+* was set aside: results/superseded/README.md
+Not counted, because the judges ask for more than their files have: a-2, b-1, b-2, b-3, c-1, d-1, e-1, e-2, e-3, f-1, f-2, g-1, g-2
+Broke off, so the judges have no word on it: memory

@@ -127,21 +127,31 @@ fn a_disk_that_no_driver_started_is_joined_once_its_storage_server_is_there() {
     assert!(!root.away_at(slot) && !root.lost_at(slot));
 }
 
-/// The machine's requests wait meanwhile, and a storage server is mostly away
-/// for moments: it is asked for often at first, and one that stays away less.
+/// A machine's requests wait meanwhile, and the storage server of a kept one is
+/// mostly away for moments: it is asked for often at first, and one that stays
+/// away less. For any other machine it is as it was before any was kept.
 #[test]
 #[ignore = "needs /dev/kvm"]
 fn a_storage_server_that_is_away_is_asked_for_often_at_first() {
-    let server = Arc::new(Server::default());
-    let (maker, _) = away(&server);
-    let mending = joining(&maker);
-    let asked = || server.asked.load(Ordering::SeqCst);
-    std::thread::sleep(Duration::from_millis(200));
-    let first = asked();
-    std::thread::sleep(Duration::from_millis(1000));
-    let later = asked() - first;
-    server.there.store(true, Ordering::SeqCst);
-    mending.join().unwrap();
-    assert!(first >= 10, "{first} times in 200 ms");
-    assert!(later <= 20, "{later} times in the second after");
+    for kept in [true, false] {
+        let server = Arc::new(Server::default());
+        let (maker, _) = away(&server);
+        let directory = tempfile::tempdir().unwrap();
+        if kept {
+            let owned = crate::keep::own(directory.path()).unwrap();
+            let keep = Keep::begin(directory.path(), owned, Default::default(), None).unwrap();
+            let answers = keep.answers(Part::Devices).unwrap();
+            lock(&maker.root).keep(answers, keep.word(Word::PciAddress), 0);
+        }
+        let mending = joining(&maker);
+        let asked = || server.asked.load(Ordering::SeqCst);
+        std::thread::sleep(Duration::from_millis(200));
+        let first = asked();
+        std::thread::sleep(Duration::from_millis(1000));
+        let later = asked() - first;
+        server.there.store(true, Ordering::SeqCst);
+        mending.join().unwrap();
+        assert_eq!(first >= 10, kept, "{first} times in 200 ms");
+        assert!(later <= 20, "{later} times in the second after");
+    }
 }

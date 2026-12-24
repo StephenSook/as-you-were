@@ -36,10 +36,9 @@ c-1, d-1  raise-next was an older build, which takes the empty folder of a remov
 e-1 to e-3 are one server, one after another, with an ordinary restart between them, and all programs of the three are the
         same (programs.txt). In each a request was on its way when the server crashed.
 f-1, f-2  As e-1 to e-3, and the second Linux wakes its other processors. The machines went on after 1457 and 1387 ms, the
-        caller had its answer a second later: the server's first question for the caller's address (ARP) did not reach the
-        wire, and Linux asks again only after a second. Why it was lost is not known.
-g-1, g-2  And the monitors open the machines' taps while the network is still coming back. Here the first question arrived.
-        In a try round that is not in this folder it was lost with these programs too: 1362 and 1811 ms are the good case.
+        caller had its answer a second later. Why the first data came a second late is not known.
+g-1, g-2  And the monitors open the machines' taps while the network is still coming back. Here the data did not come
+        late. In a try round that is not in this folder it did with these programs too: 1362 and 1811 ms are the good case.
 b-1 to b-3 are one server, one after another, with an ordinary restart between them and nothing changed.
 In b-2 and b-3 steps.txt names machines that do NOT go on. Those were removed before: their empty folders were still there.
 Before `first` two crashes failed: no machine could be reached afterwards, because the network's namespace was lost.

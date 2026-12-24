@@ -3,7 +3,7 @@ The guest has one processor. In a round it reads 4,096 pages one after the other
 asked-not: a round with no asking before it. asked-for: a round right after an asking (Control::written), which told the 87 pages.
 asked-faults: how many faults of the guest KVM handled in such a round (pf_taken). asked-answer: how long the asking took.
 before and again: virtax's module as it was imported, twice. kernel and kept: ours, with pages of the kernel and of a kept region.
-The module as imported protects everything from the first to the last page told, and KVM then takes all of it from the guest:
+The module as imported protects every page between the first and the last one told, and KVM then takes all of it from the guest:
 4,043 pages, and 87 faults more for the writes. Ours protects the 87 pages: each faults once as it is read and once as it is written.
 The same was measured in the kernel that starts after a crash.
 Each load of the module counts 25 rounds and says the middle one. Five turns, each beginning with another way.
