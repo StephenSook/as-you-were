@@ -36,6 +36,7 @@ case ${1:-} in
       done | sort)
       if [ "$whole" != "$split" ]; then
         echo "the parts of $script.sh leave a search out or run one twice:"
+        # ignored: diff ends with 1 because the lists differ, and the script fails on the next line
         diff <(echo "$whole") <(echo "$split") || true
         exit 1
       fi

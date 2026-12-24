@@ -153,6 +153,7 @@ run() {
   made=$(cut -d' ' -f1 <<< "$line")
   distinct=$(cut -d' ' -f4 <<< "$line")
   left=$(cut -d' ' -f8 <<< "$line")
+  # ignored: a search that was cut off has no such line, and the depth then stays empty
   depth=$(grep -oE 'depth of the complete state graph search is [0-9]+' "$STATES/$name/out.txt" | grep -oE '[0-9]+$' || true)
   # where a search stood when it was cut off
   sofar=$(grep 'distinct states found' "$STATES/$name/out.txt" | tail -1 | sed 's/^Progress([0-9]*) at [^:]*:[0-9]*:[0-9]*: //')
@@ -168,6 +169,7 @@ verdict_clean() {
   if [ "$rc" = 124 ] || [ "$rc" = 137 ]; then echo INCOMPLETE; return; fi
   if [ "$rc" = 0 ] && grep -q '^Model checking completed. No error has been found.$' "$STATES/$name/out.txt" \
      && [ "${distinct:-0}" -gt 0 ] && [ "${left:-1}" = 0 ]; then
+    # ignored: no such line in pins.txt is an answer of its own, UNPINNED
     want=$(grep -F -x "$name | $(bounds "$b") | $distinct" "$here/pins.txt" || true)
     if [ -n "$want" ]; then echo PASS; else echo UNPINNED; fi
     return
@@ -180,6 +182,7 @@ verdict_clean() {
 verdict_broken() {
   local name=$1 rule=$2 steps
   if [ "$rc" = 124 ] || [ "$rc" = 137 ]; then echo INCOMPLETE; return; fi
+  # ignored: grep ends with 1 when it counts no line, and 0 lines is NOT-CAUGHT below
   steps=$(grep -c '^State [0-9]*: ' "$STATES/$name/out.txt" || true)
   if { [ "$rc" = 12 ] || [ "$rc" = 13 ]; } && grep -qE "^Error: (Invariant|Action property) $rule is violated\.$" "$STATES/$name/out.txt" && [ "$steps" -ge 2 ]; then
     echo "CAUGHT $steps"; return
