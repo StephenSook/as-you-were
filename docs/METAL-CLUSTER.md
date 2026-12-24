@@ -46,9 +46,9 @@ virtax takes the packets for its public ports from the card before Linux' firewa
 | 1 | `ufw allow in on <card>` | no caller reached a machine, and control node 1 gave no answer to server 4 |
 | 2 and 3 | `ufw allow in on <card>` | a machine on that server was reached by its caller no more, nor by the machine on the other server, and `vx` could run nothing in it. The control node there gave no answer to server 4. On the server whose control node led the others, the other worker and the ingress were also called dead |
 | 2 and 3 | `ufw route allow from 10.64.0.0/10` | the machines of that server could open no connection to their caller. All else went on |
-| 4 | `ufw allow in on <card>` | no machine could open a connection to its caller, and `cluster.sh` refuses to install anything |
+| 4 | `ufw allow in on <card>` | no machine could open a connection to its caller, and `cluster.sh` refuses to install anything. A worker that was started again reached the pool no more, was not alive to the others, and no machine could be made there until the line was back |
 
-What the machines wrote still reached the pool on server 4 without its line, because that connection was there before. A new one was not tried. virtax itself names two more lines for servers 2 and 3, `ufw route allow in on virtax-net-tun` and `ufw route allow to 10.64.0.0/10`: nothing was seen to stop without them. And machines find no names until `ufw allow in on virtax-net0` is there too. The machines of these rounds ask for none.
+What the machines wrote still reached the pool on server 4 without its line, over the connections that were there before. ufw has the same lines in the second Linux, and there they were enough too: in the practice below all machines went on and full packets arrived. <!-- not a result: a practice, on virtual servers, that counts for no number --> virtax itself names two more lines for servers 2 and 3, `ufw route allow in on virtax-net-tun` and `ufw route allow to 10.64.0.0/10`: nothing was seen to stop without them. And machines find no names until `ufw allow in on virtax-net0` is there too. The machines of these rounds ask for none.
 
 ## The hour
 
