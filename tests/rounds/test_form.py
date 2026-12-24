@@ -1,6 +1,7 @@
 """What a round writes down, and where its limits lie."""
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -159,6 +160,17 @@ def test_not_the_processors_it_was_made_with(stand, tmp_path, cpus):
     rig.cpus = 2
     with pytest.raises(ValueError, match="processors_changed"):
         rig.witness(tmp_path / "other", "caller")
+
+
+def test_the_played_guest_keeps_its_processors(stand, tmp_path):
+    """A computer can take processors away from its programs at any time. A machine on it does not see that in
+    the ones it has, so the played one must not either."""
+    rig = stand()
+    w = rig.witness(tmp_path / "moved", "caller")
+    for thread in Path(f"/proc/{rig.children[-1].pid}/task").iterdir():
+        os.sched_setaffinity(int(thread.name), {max(os.sched_getaffinity(0))})
+    assert finish(w) == ("PASS", "continuous")
+    assert finish(rig.witness(tmp_path / "next", "caller")) == ("PASS", "continuous")
 
 
 def answered(size):

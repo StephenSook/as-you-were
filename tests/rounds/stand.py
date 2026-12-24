@@ -19,12 +19,23 @@ LINE = "[   12.000000] Kernel panic - not syncing: sysrq triggered crash"
 KERNEL = "6.18.66-played"
 ARGUMENTS = "console=ttyS0 nousershstk"
 SECOND = "7.0.0-played-second"
-# These tests may be allowed any part of a computer. A guest has all of its own and counts them from 0.
+# These tests may be allowed any part of a computer, and another part a moment later. A guest has all of its own,
+# counts them from 0, and does not see where the computer lets them run.
 PROCESSORS = """
-import os
-mine, allowed, bind = sorted(os.sched_getaffinity(0)), os.sched_getaffinity, os.sched_setaffinity
-os.sched_getaffinity = lambda pid: {mine.index(cpu) for cpu in allowed(pid)}
-os.sched_setaffinity = lambda pid, cpus: bind(pid, {mine[cpu] for cpu in cpus})
+import os, threading
+mine, bind, its = sorted(os.sched_getaffinity(0)), os.sched_setaffinity, threading.local()
+of_all = set(range(len(mine)))
+def set_processors(pid, cpus):
+    global of_all
+    its.cpus = set(cpus)
+    if threading.current_thread() is threading.main_thread():
+        of_all = its.cpus  # The other threads begin with those of the first one.
+    try:
+        bind(pid, {mine[cpu] for cpu in cpus})
+    except OSError:
+        pass  # Taken from these tests in the meantime. The thread runs on another one.
+os.sched_getaffinity = lambda pid: set(getattr(its, "cpus", of_all))
+os.sched_setaffinity = set_processors
 """
 # One Linux runs every guest here, so each start gets a boot ID and a kernel name of its own.
 GUEST = PROCESSORS + """
