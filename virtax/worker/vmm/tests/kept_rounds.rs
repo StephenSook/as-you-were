@@ -12,6 +12,8 @@ mod crash;
 mod far;
 #[path = "kept/storage.rs"]
 mod storage;
+#[path = "kept/tap.rs"]
+mod tap;
 #[path = "kept/vmm.rs"]
 mod vmm;
 
@@ -23,6 +25,7 @@ use std::time::{Duration, Instant};
 
 use prost::Message;
 use virtax_machine::proto as machine;
+use virtax_vmm::hold::STRICT_OWNER;
 use virtax_vmm::keep::access::Numbers;
 use virtax_vmm::keep::record::{Record, counts, newest};
 use virtax_vmm::keep::{After, load};
@@ -31,9 +34,12 @@ use virtax_vmm::*;
 
 use far::{Says, Seen};
 use storage::{Cluster, Refusing, Storage};
+use tap::{Edge, Sending};
 use vmm::Vmm;
 
 const MEMORY: u64 = 512 << 20;
+/// The number of a strict machine's owner.
+const OWNER: u64 = 1;
 const DRIVER_OK: u32 = 4;
 const FEATURES_OK: u32 = 8;
 /// What is typed counts up to this and begins again, as the guest knows.
@@ -248,6 +254,13 @@ struct Round {
     let_go: bool,
     /// How large it was then.
     size: Size,
+    /// The setting of a strict machine's vmm. Such a machine has no console
+    /// and takes no calls.
+    strict: &'static [(&'static str, &'static str)],
+    /// Where the vmm ends that sends a frame, instead of anywhere, and the
+    /// frame that it sent at its last end.
+    edge: Option<Edge>,
+    frame: Vec<u8>,
     console: Vec<Arc<Mutex<Vec<u8>>>>,
 }
 
@@ -299,11 +312,15 @@ impl Round {
     }
 
     async fn start(cpus: u32) -> Self {
-        Self::start_with(cpus, 0).await
+        Self::start_with(cpus, 0, &[]).await
     }
 
     /// A machine whose disk is reset every `resets` milliseconds.
-    async fn start_with(cpus: u32, resets: u64) -> Self {
+    async fn start_with(
+        cpus: u32,
+        resets: u64,
+        strict: &'static [(&'static str, &'static str)],
+    ) -> Self {
         let directory = tempfile::tempdir().unwrap();
         let at = directory.path();
         let keep = at.join("keep/machines/worker");
@@ -317,7 +334,10 @@ impl Round {
         let address = wanted("VIRTAX_TRY_ADDRESS");
         let (port, seen) = far::listen(&address);
         let machines = wanted("VIRTAX_TRY_MACHINES");
-        let mut vmm = Vmm::of(&vmm::program(), &at.join("keep"), &storage.blocks, &[]).await;
+        let mut vmm = Vmm::of(&vmm::program(), &at.join("keep"), &storage.blocks, strict).await;
+        if !strict.is_empty() {
+            tap::open(vmm.gate.clone(), OWNER);
+        }
         vmm.keep(&keep, None).await.unwrap();
         let before = Before::watch(keep.join("devices"));
         let command_line = format!(
@@ -392,6 +412,9 @@ impl Round {
             differs: false,
             let_go: false,
             size: Size::default(),
+            strict,
+            edge: None,
+            frame: Vec::new(),
             directory,
         };
         assert!(up, "the machine comes up:\n{}", round.said());
@@ -410,6 +433,9 @@ impl Round {
 
     /// Calls the machine through vsock, and holds on.
     fn call(&self) {
+        if !self.strict.is_empty() {
+            return;
+        }
         let mut orders = self.vmm().orders.clone();
         tokio::spawn(async move {
             let request = CallRequest {
@@ -424,7 +450,7 @@ impl Round {
     async fn work(&mut self, time: Duration) {
         let since = Instant::now();
         while since.elapsed() < time {
-            if self.typed < self.seen.says().number("typed") + 40 {
+            if self.strict.is_empty() && self.typed < self.seen.says().number("typed") + 40 {
                 let bytes = (self.typed..self.typed + 8).map(|at| (at % TYPED) as u8);
                 self.vmm().type_in(bytes.collect()).await;
                 self.typed += 8;
@@ -482,7 +508,14 @@ impl Round {
             if order == "both at once" {
                 both.spawn(freeze);
             }
-            vmm.freeze()
+            match self.edge {
+                Some(edge) => {
+                    let sending = Sending::at(vmm.id(), edge);
+                    self.frame.clone_from(&sending.frame);
+                    sending.freeze()
+                }
+                None => vmm.freeze(),
+            }
         });
         if order == "vmm first" {
             freeze();
@@ -617,9 +650,12 @@ impl Round {
             &vmm::program(),
             &self.directory.path().join("keep"),
             &self.blocks(),
-            &[],
+            self.strict,
         )
         .await;
+        if !self.strict.is_empty() {
+            tap::open(vmm.gate.clone(), OWNER);
+        }
         self.console.push(vmm.written.clone());
         vmm.keep(&self.keep, Some(left.exits)).await?;
         let refused = |status: tonic::Status| format!("refused: {}", status.message());
@@ -649,12 +685,16 @@ impl Round {
         let chain = String::from_utf8(chain.stdout).unwrap();
         let is = |name: &str| (name.to_owned(), says.text(name).to_owned());
         let mut wrong = Vec::new();
+        let strict = !self.strict.is_empty();
         for (name, right) in [
             ("me", self.first.text("me").to_owned()),
             ("checked", slots.to_string()),
             ("chain", chain.trim().to_owned()),
-            ("calls", (self.ends + 1).to_string()),
-            ("calls_ended", self.ends.to_string()),
+            ("calls", if strict { 0 } else { self.ends + 1 }.to_string()),
+            (
+                "calls_ended",
+                if strict { 0 } else { self.ends }.to_string(),
+            ),
         ]
         .into_iter()
         .chain(
@@ -829,7 +869,7 @@ async fn a_machine_does_not_wait_for_its_storage_server() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs what tests/rounds/monitor.sh gives it"]
 async fn a_disk_that_its_driver_let_go_is_taken_again() {
-    let mut round = Round::start_with(2, 200).await;
+    let mut round = Round::start_with(2, 200, &[]).await;
     let ends = number("VIRTAX_TRY_RESETS", 5);
     let mut let_go = 0;
     for at in 0..ends {
@@ -1335,4 +1375,89 @@ async fn a_machine_whose_disk_is_another_server_s_ends_at_once() {
         assert!(ended.contains(WHY), "{ended}");
         assert!(load(&round.keep, After::Vmm).is_err());
     }
+}
+
+/// A strict machine's vmm ends in the middle of the write that sends a frame,
+/// before the frame left and after it. The next one sends no frame again,
+/// and what the machine sends is all there. Without the word that is written
+/// before each frame, the frame that had left is sent again, and is seen.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs what tests/rounds/monitor.sh gives it"]
+async fn a_frame_of_a_strict_machine_leaves_once_wherever_its_vmm_ends() {
+    let ends = number("VIRTAX_TRY_ENDS", 3).max(2);
+    let mut wrong = 0;
+    for (edge, forgets) in [
+        (Edge::Before, false),
+        (Edge::After, false),
+        (Edge::After, true),
+    ] {
+        let tap = tap::Tap::watch(&wanted("VIRTAX_TRY_TAP"));
+        let mut round = Round::start_with(2, 0, &[(STRICT_OWNER, "1")]).await;
+        round.edge = Some(edge);
+        let (mut skipped, mut again) = (0, 0);
+        for _ in 0..ends {
+            round
+                .work(Duration::from_millis(200 + random() % 500))
+                .await;
+            let stopped = round.stop(Control::None).await;
+            let left = tap.took(&round.frame);
+            if forgets {
+                // The words of every queue of every net.
+                let words = std::fs::File::options()
+                    .write(true)
+                    .open(round.keep.join("sent"))
+                    .unwrap();
+                words.write_all_at(&[0; 8 * 64 * 8], 4096).unwrap();
+            }
+            let at = round.directory.path().to_owned();
+            let storage = Storage::start(&at, &Round::tables(&at), &round.cluster, true).await;
+            round.go_on(stopped.left).await.unwrap();
+            round.storage = Some(storage);
+            let says = round.seen.says().number("at_us");
+            let on = until(PATIENCE, || round.seen.says().number("at_us") > says).await;
+            let took = tap.took(&round.frame);
+            let standing = tap::standing(&mut round.vmm.as_mut().unwrap().gate).await;
+            let lane = standing.lanes.iter().map(|lane| lane.skipped).sum::<u64>();
+            skipped += lane;
+            again += took.saturating_sub(1);
+            let right = match (edge, forgets) {
+                (Edge::Before, _) => (left, took, lane) == (0, 0, 1),
+                (Edge::After, false) => (left, took, lane) == (1, 1, 1),
+                (Edge::After, true) => (left, took, lane) == (1, 2, 0),
+            };
+            wrong += u64::from(!right || !on);
+            result(&format!(
+                "sent {edge:?}, word {}: a frame of {} bytes, taken {left} times at the end and {took} times since, {lane} not sent again, the machine goes on: {on}",
+                if forgets { "gone" } else { "there" },
+                round.frame.len(),
+            ));
+        }
+        round.work(Duration::from_millis(300)).await;
+        let checked = round.check().await;
+        let gate = &mut round.vmm.as_mut().unwrap().gate;
+        // The machine still sends: its count is taken around the tap's.
+        let places = |standing: &virtax_vmm::proto::gate::Standing| {
+            let each = standing.lanes.iter();
+            each.map(|lane| lane.next).sum::<u64>()
+        };
+        let before = places(&tap::standing(gate).await);
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        let all = tap.all();
+        let after = places(&tap::standing(gate).await);
+        let left_too = if edge == Edge::After { skipped } else { 0 };
+        let sent = before - skipped + left_too..=after - skipped + left_too;
+        let (twice, missed) = (tap.twice(), tap.missed());
+        let whole = checked.is_ok() && missed == 0 && (forgets || sent.contains(&all));
+        wrong += u64::from(!whole || twice as u64 != again);
+        // Without its words the vmm counts from 0 again.
+        let sent = match forgets {
+            true => String::new(),
+            false => format!(" of {sent:?} sent"),
+        };
+        result(&format!(
+            "sent {edge:?}, word {}: {all} frames on the tap{sent}, {twice} of them twice, {missed} not seen, {checked:?}",
+            if forgets { "gone" } else { "there" },
+        ));
+    }
+    assert_eq!(wrong, 0);
 }

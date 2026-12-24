@@ -7,6 +7,8 @@ use tokio::sync::mpsc;
 use tokio_stream::wrappers::ReceiverStream;
 use tonic::transport::Channel;
 use virtax_program::testing::{Running, unix};
+use virtax_vmm::hold::STRICT_OWNER;
+use virtax_vmm::proto::gate::gate_client::GateClient;
 use virtax_vmm::proto::kept::keeping_client::KeepingClient;
 use virtax_vmm::proto::kept::{ComeBack, Exit, KeepRequest};
 use virtax_vmm::vmm_client::VmmClient;
@@ -23,6 +25,8 @@ pub struct Vmm {
     pub running: Running,
     pub orders: VmmClient<Channel>,
     pub keeping: KeepingClient<Channel>,
+    #[allow(dead_code)] // asked only for the machines whose frames wait
+    pub gate: GateClient<Channel>,
     pub typing: mpsc::Sender<ConsoleRequest>,
     pub written: Arc<Mutex<Vec<u8>>>,
 }
@@ -55,23 +59,27 @@ impl Vmm {
         let mut orders = VmmClient::new(channel.clone());
         let (typing, typed) = mpsc::channel(4);
         let written: Arc<Mutex<Vec<u8>>> = Arc::default();
-        let mut said = orders
-            .console(ReceiverStream::new(typed))
-            .await
-            .expect("the vmm opens its console")
-            .into_inner();
-        tokio::spawn({
-            let written = written.clone();
-            async move {
-                while let Ok(Some(characters)) = said.message().await {
-                    written.lock().unwrap().extend(characters.bytes);
+        // A strict machine has no console.
+        if !environment.iter().any(|(name, _)| *name == STRICT_OWNER) {
+            let mut said = orders
+                .console(ReceiverStream::new(typed))
+                .await
+                .expect("the vmm opens its console")
+                .into_inner();
+            tokio::spawn({
+                let written = written.clone();
+                async move {
+                    while let Ok(Some(characters)) = said.message().await {
+                        written.lock().unwrap().extend(characters.bytes);
+                    }
                 }
-            }
-        });
+            });
+        }
         Self {
             running,
             orders,
-            keeping: KeepingClient::new(channel),
+            keeping: KeepingClient::new(channel.clone()),
+            gate: GateClient::new(channel),
             typing,
             written,
         }
