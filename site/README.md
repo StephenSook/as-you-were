@@ -57,6 +57,8 @@ Only `scripts/rounds.ts` knows how the folders are laid out. It takes three form
 
 It counts the same once more from the folders beside the round, and stops when the two differ.
 
+No file of a round names the fourth server, which holds the shared storage and does not crash. The page takes that sentence from `docs/CLUSTER-TEST.md` and links to its line. Without the sentence there, three servers are refused.
+
 A link to a raw file leads to the commit that holds the file as it is now, not to the commit of the program that wrote it.
 
 A round is refused, and nothing is written, when for example: a folder or a file is missing, git does not hold it as it is, a judge did not say PASS (or, for virtax alone, the machine was not lost), somebody helped by hand, a console was not checked or does not show the panic and the Linux after it, a time or the count goes back, an answer is not the one to its question, there is a silence before the crash or at the end, the count after the silence is not the one before it plus 1, a confirmed write is not on the disk, or the facts and the files say different things. `tests/build-run.test.ts` has the whole list, each with a round that has this one fault.

@@ -31,7 +31,11 @@ for (const id of ids)
       await page.goto(`/?run=${id}`)
       await expect(page.locator(`.stage[data-run="${id}"] .crash`)).toBeEnabled()
       const label = page.locator('.label')
-      await expect(label).toHaveText(new RegExp(`^Recorded run, \\d+ December 2026, ${data.servers} ${data.real ? 'real' : 'virtual'} servers? on AMD, real time\\. I crashed (it|them) on purpose\\. Shown: (first run, machine 1|the first run)\\.$`))
+      await expect(label).toHaveText(new RegExp(`^Recorded run, \\d+ December 2026, ${data.servers} ${data.real ? 'real' : 'virtual'} servers? on AMD, real time\\. I crashed (it|them) on purpose\\. ${id === 'three' ? 'A fourth, with the shared storage, stays up\\. ' : ''}Shown: (first run, machine 1|the first run)\\.$`))
+      // On a phone the line has less room. What stays up is never left out, and nothing is for one server.
+      const seen = await label.innerText()
+      expect(seen.includes('A fourth, with the shared storage, stays up.')).toBe(id === 'three')
+      expect(seen.includes(', real time.')).toBe(id === 'one' || size.width > 640)
       const { before, after } = aroundPause(data)
       const beam = page.locator('.count')
       await expect(beam).toHaveText(shown(span(data).standing))
@@ -83,6 +87,40 @@ for (const id of ids)
         expect(box.y + box.height).toBeLessThanOrEqual(size.height)
       }
     })
+
+test('the line at the foot keeps clear of the button, of the result, of the way down and of the edge on every screen', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.crash')).toBeEnabled()
+  for (const over of ['.crash', '.after']) {
+    if (over === '.after') {
+      await page.locator('.crash').click()
+      await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
+    }
+    for (const [width, height] of [[1440, 900], [1366, 768], [1280, 720], [1152, 720], [1024, 768], [900, 700], [768, 1024], [700, 500], [640, 900], [414, 896], [390, 844], [375, 667], [360, 740], [320, 568]] as const) {
+      await page.setViewportSize({ width, height })
+      const { line, above, down, end } = await page.evaluate((over) => {
+        const words = document.createRange()
+        words.selectNodeContents(document.querySelector('.label')!)
+        const [line, above, down, stage] = [words, ...[over, '.down', '.stage'].map((name) => document.querySelector(name)!)].map((el) => el.getBoundingClientRect())
+        return { line: line!, above: above!, down: down!, end: stage!.bottom }
+      }, over)
+      expect.soft(line.top, `${over} at ${width}`).toBeGreaterThanOrEqual(above.bottom)
+      expect.soft(line.right, `the way down at ${width}`).toBeLessThanOrEqual(down.left)
+      expect.soft(line.left, `the edge at ${width}`).toBeGreaterThanOrEqual(8)
+      expect.soft(line.bottom, `the end at ${width}`).toBeLessThanOrEqual(end)
+    }
+    await page.setViewportSize({ width: 1440, height: 900 })
+  }
+})
+
+test('the evidence says at the head of three servers that a fourth one stays up, and links to where that is written', async ({ page, run }) => {
+  await page.goto('/evidence/')
+  const { path, line, kept } = run('three').storage!
+  const fourth = page.locator('#three > p').first().locator('a', { hasText: /^A fourth, with the shared storage, stays up\.$/ })
+  await expect(fourth).toBeVisible()
+  await expect(fourth).toHaveAttribute('href', new RegExp(`/blob/${kept}/${path}#L${line}$`))
+  await expect(page.locator('#one', { hasText: 'A fourth' })).toHaveCount(0)
+})
 
 test('every number on it comes from a file of a round', async ({ page }) => {
   let checked = 0
@@ -140,7 +178,7 @@ test('every link to a file leads to lines that git holds, and they hold what the
       const [, commit, file, from, to] = /\/blob\/([0-9a-f]{40})\/([^#]+)#L(\d+)(?:-L(\d+))?$/.exec(href)!
       const lines = held(commit!, file!).slice(Number(from) - 1, Number(to ?? from)).join('\n')
       // For one server it was counted how often virtax alone lost the machine, and the page says how often it went on.
-      const holds = /^0 of \d+$/.test(text) && to ? ['lost', text.split(' ').at(-1)!] : text === 'started again' ? [''] : /^[\d,.]+( of [\d,]+| m?s)?$/.test(text) ? text.replaceAll(',', '').match(/[\d.]+/g)! : [text]
+      const holds = /^0 of \d+$/.test(text) && to ? ['lost', text.split(' ').at(-1)!] : text === 'started again' ? [''] : /^A fourth/.test(text) ? ['fourth server', 'stays up'] : /^[\d,.]+( of [\d,]+| m?s)?$/.test(text) ? text.replaceAll(',', '').match(/[\d.]+/g)! : [text]
       expect(lines.trim(), href).not.toBe('')
       checked += 1
       // One form of a round has its times in ns, and the page counts them from the first question on. It says so over its rows.

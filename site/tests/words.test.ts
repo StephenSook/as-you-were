@@ -20,6 +20,12 @@ test('a recorded run says when it was, on what, and that the crash was on purpos
   expect(label(run({ cpu: 'QEMU Virtual CPU' }))).toContain('3 virtual servers, real time.')
 })
 
+test('for three servers it says that a fourth one stays up', () => {
+  const storage = { text: 'fourth server, with the pool, stays up', path: 'docs/CLUSTER-TEST.md', line: 9, kept: 'c' }
+  expect(label(run({ storage }))).toBe('Recorded run, 20 December 2026, 3 virtual servers on AMD, real time. I crashed them on purpose. A fourth, with the shared storage, stays up. Shown: first run, machine 1.')
+  expect(label(run({ storage, sample: true }))).toBe('Made-up sample of 3 servers. Not a run.')
+})
+
 test('a crash that was not planted is not called one', () => {
   const [event] = run({}).events
   expect(label(run({ events: [{ ...event!, kind: 'recorded' }] }))).not.toMatch(/crashed|purpose/)

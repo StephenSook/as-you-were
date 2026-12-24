@@ -1,7 +1,7 @@
 // The evidence page as HTML text, written by the build.
-import { escape, lineOf } from '../data/link.ts'
+import { escape, lineOf, linesOf } from '../data/link.ts'
 import type { Run } from '../data/run.ts'
-import { crashOf, label } from '../stage/render.ts'
+import { crashOf, fourth, label } from '../stage/render.ts'
 import { roundHtml } from './round.ts'
 import { countsHtml } from './table.ts'
 
@@ -54,9 +54,10 @@ function beside(run: Run, repo: string): string {
 }
 
 function crash(run: Run, repo: string): string {
+  const said = escape(label(run))
   return `<section id="${run.id}">
 <h2>${crashOf(run)}</h2>
-<p>${escape(label(run))} <a href="../?run=${run.id}">Play it</a></p>
+<p>${run.storage ? said.replace(fourth, `<a href="${linesOf(repo, run.storage)}">${fourth}</a>`) : said} <a href="../?run=${run.id}">Play it</a></p>
 ${beside(run, repo)}${roundHtml(run, run, repo)}
 ${roundHtml(run.plain, run, repo)}
 </section>`

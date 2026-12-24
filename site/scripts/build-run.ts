@@ -14,12 +14,14 @@ type Kept = (path: string) => string | null
 class Results {
   private facts: Record<string, Fact>
   readonly root: string
+  private docs: string
   private path: string
   private sample: boolean
   private keptAt: Kept
 
-  constructor(root: string, path: string, sample: boolean, keptAt: Kept) {
+  constructor(root: string, docs: string, path: string, sample: boolean, keptAt: Kept) {
     this.root = root
+    this.docs = docs
     this.path = path
     this.sample = sample
     this.keptAt = keptAt
@@ -60,6 +62,19 @@ class Results {
     const to = own.findIndex((text, i) => i > from && /^\s*\}/.test(text))
     if (from < 0 || !own.slice(from, to).some((text) => holds.test(text))) throw new Refused(`no line holds the ${key} of ${id}`)
     return { value, unit, path: `${this.path}/facts.json`, line: from + 1, to: to + 1, kept: this.at('facts.json').kept }
+  }
+
+  // The files of a round do not name the server that did not crash. The description of the test does, and without it the page
+  // may not say so.
+  storage(): NonNullable<Run['storage']> {
+    const [name, words] = ['CLUSTER-TEST.md', /fourth server, with the pool, stays up/]
+    const file = join(this.docs, name)
+    const lines = existsSync(file) ? readFileSync(file, 'utf8').split('\n') : []
+    const i = lines.findIndex((line) => words.test(line))
+    if (i < 0) throw new Refused(`docs/${name} does not say that a fourth server with the pool stays up`)
+    const kept = this.keptAt(file)
+    if (!kept) throw new Refused(`git does not hold docs/${name} as it is, so no link can lead to its lines`)
+    return { text: words.exec(lines[i]!)![0], path: `docs/${name}`, line: i + 1, kept }
   }
 
   // The folders of a series: they differ in the number at the end.
@@ -167,7 +182,7 @@ function toRun(id: string, name: string, results: Results, sample: boolean, plai
   if (pause_ms > ms(longest) + (longest.unit === 's' ? 50 : 0)) {
     throw new Refused(`the longest silence of all is ${longest.value} ${longest.unit}, and the one that is shown is ${pause_ms} ms`)
   }
-  return { id, ...results.at(name), ...run, pause_ms, silences, ...counts, longest, plain }
+  return { id, storage: run.servers > 1 ? results.storage() : null, ...results.at(name), ...run, pause_ms, silences, ...counts, longest, plain }
 }
 
 function toControl(name: string, results: Results, sample: boolean): Control {
@@ -203,6 +218,7 @@ function main(args: string[]): number {
   const repo = join(site, '..')
   const sample = args.includes('--sample')
   const out = flag('--out', join(site, 'public', 'data'))
+  const docs = flag('--docs', join(repo, 'docs'))
   const root = flag('--results', sample ? join(site, 'tests', 'rounds', 'sample') : join(repo, 'results'))
   const named = JSON.parse(readFileSync(flag('--rounds', join(site, 'rounds.json')), 'utf8')) as Record<string, { ours: string; plain: string }>
 
@@ -214,7 +230,7 @@ function main(args: string[]): number {
   const runs: Run[] = []
   let name = 'the results'
   try {
-    const results = new Results(root, sample ? 'site/tests/rounds/sample' : 'results', sample, keptAt)
+    const results = new Results(root, docs, sample ? 'site/tests/rounds/sample' : 'results', sample, keptAt)
     for (const [id, { ours, plain }] of Object.entries(named)) {
       const control = toControl(name = plain, results, sample)
       runs.push(toRun(id, name = ours, results, sample, control))

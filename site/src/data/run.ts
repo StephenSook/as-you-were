@@ -62,6 +62,8 @@ export type Control = Round & {
 
 export type Run = Round & {
   id: string
+  // Three servers share a storage on a fourth one, which does not crash. This is where the repository says so. Null for one server.
+  storage: { text: string; path: string; line: number; kept: string } | null
   pause_ms: number
   // [last answer before, first answer after] for each time in which the caller asked and got no answer.
   silences: [number, number][]

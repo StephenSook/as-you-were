@@ -79,6 +79,9 @@ test('three servers that crash together become one run on the clock of the machi
   ])
   expect([run.rounds.value, run.went_on.value, run.of.value, run.writes?.kept.value, run.writes?.of.value, run.longest.value]).toEqual([1, 4, 4, 5358, 5358, 1.2])
 
+  // What these servers need, and what did not crash with them. The sentence stands in the description of the test.
+  expect(run.storage).toMatchObject({ text: 'fourth server, with the pool, stays up', path: 'docs/CLUSTER-TEST.md' })
+
   // The same crash on virtax alone.
   expect(run.plain).toMatchObject({ role: 'control', version: 'vx 0.1.19', servers: 3, folder: 'site/tests/rounds/sample/cluster-plain-old/1' })
   expect(run.plain.events.map((e) => e.step)).toEqual(['panic', 'panic', 'panic'])
@@ -93,7 +96,7 @@ test('one server that crashes becomes one run, with a round of another form besi
   const out = temp('data')
   expect(build('--sample', '--out', out).status).toBe(0)
   const run = load(out, 'one')
-  expect(run).toMatchObject({ id: 'one', servers: 1, machine: { n: 1, of: 1 }, pause_ms: 1100, writes: null })
+  expect(run).toMatchObject({ id: 'one', servers: 1, machine: { n: 1, of: 1 }, pause_ms: 1100, writes: null, storage: null })
   // There were more machines on the server than the one that the judges looked at, and the page has to say so.
   expect(run.on_server).toMatchObject({ value: 3, text: 'the worker is told of 3 machines', file: 'steps.txt', line: 2 })
   expect(run.plain.on_server).toBe(null)
@@ -115,7 +118,7 @@ function places(run: Run): { file: string; line: number; to: number; holds: stri
     [round.rounds, round.went_on, round.of, ...(round.writes ? [round.writes.kept, round.writes.of] : [])].map(counted)
       // With one server it was counted how often virtax alone lost the machine: each time.
       .map((one) => (one.holds === '0' && one.to > one.line ? { ...one, holds: 'lost' } : one)),
-  )).concat(counted(run.longest))
+  )).concat(counted(run.longest), run.storage ? [{ file: run.storage.path, line: run.storage.line, to: run.storage.line, holds: run.storage.text }] : [])
 }
 
 test('every text and every number of a run stands on the line that it names', () => {
@@ -203,6 +206,17 @@ test('a round that cannot be trusted is refused, and nothing is written', () => 
   console.log(`refusals checked: ${faults.length}`)
 })
 
+test('without the sentence about the fourth server three servers are refused', () => {
+  const [docs, out] = [temp('docs'), temp('data')]
+  const text = readFileSync(join(site, '..', 'docs', 'CLUSTER-TEST.md'), 'utf8')
+  writeFileSync(join(docs, 'CLUSTER-TEST.md'), text)
+  expect(build('--results', copy(), '--docs', docs, '--out', out)).toMatchObject({ status: 0, stderr: '' })
+  const before = bytes(out)
+  edit(docs, 'CLUSTER-TEST.md', (all) => all.replace(/^.*fourth server.*stays up.*\n/m, ''))
+  expect(build('--results', copy(), '--docs', docs, '--out', out)).toMatchObject({ status: 1, stderr: expect.stringMatching(/^refused .*fourth server/) })
+  expect(bytes(out)).toEqual(before)
+})
+
 test('two answers in one millisecond, a slow caller and one that rests are taken as they came', () => {
   const cases: [string, (rows: Asked[]) => Asked[]][] = [
     ['two answers in one millisecond', (all) => all.map((row) => (row.t === 900 ? { ...row, asked: 800, t: 800 } : row))],
@@ -241,7 +255,7 @@ test('the recorded rounds of this repository are taken', () => {
     expect(run.went_on.value).toBe(run.of.value)
     expect(run.plain.went_on.value).toBe(0)
     for (const { file, line, to, holds } of places(run)) {
-      const kept = [run, run.plain, run.went_on, run.of, run.longest, run.plain.went_on, run.plain.of, run.writes?.kept, run.plain.writes?.kept]
+      const kept = [run, run.plain, run.went_on, run.of, run.longest, run.plain.went_on, run.plain.of, run.writes?.kept, run.plain.writes?.kept, run.storage]
         .find((one) => one && ('path' in one ? one.path === file : file.startsWith(`${one.folder}/`)))!.kept
       const at = `${kept}:${file}`
       if (!held.has(at)) held.set(at, git('show', at).stdout.split('\n'))

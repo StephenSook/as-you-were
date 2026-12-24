@@ -37,6 +37,9 @@ export function outcome({ machine, went_on, of }: Pick<Run, 'machine' | 'went_on
 export const alone = ({ version, went_on, of }: Pick<Control, 'version' | 'went_on' | 'of'>): string =>
   `Plain virtax ${version.replace('vx ', 'v')}: ${shown(went_on.value)} of ${shown(of.value)}.`
 
+// What did not crash with the three.
+export const fourth = 'A fourth, with the shared storage, stays up.'
+
 export function label(run: Run): string {
   // The band above can be cut off a picture. This line then still says what the numbers are.
   if (run.sample) return `Made-up sample of ${run.servers} server${run.servers === 1 ? '' : 's'}. Not a run.`
@@ -47,8 +50,15 @@ export function label(run: Run): string {
   return [
     `Recorded run, ${date}, ${run.servers} ${kind} server${run.servers === 1 ? '' : 's'}${maker ? ` on ${maker}` : ''}, real time.`,
     planted ? `I crashed ${run.servers === 1 ? 'it' : 'them'} on purpose.` : '',
+    run.storage ? fourth : '',
     rule(run),
   ].filter(Boolean).join(' ')
+}
+
+// With the fourth server the line is too long for a phone. The style sheet leaves these words out there.
+const labelHtml = (run: Run): string => {
+  const text = escape(label(run))
+  return run.storage ? text.replace(', real time', '<span class="spare">, real time</span>') : text
 }
 
 // What a server's line says after each step of the run.
@@ -167,7 +177,7 @@ ${Array.from({ length: run.servers }, (_, i) => server(i + 1, run.servers, digit
 <button class="crash" type="button" disabled>${burst}${press(run.servers)}</button>
 <p class="after">${outcome(run)} <span class="alone">${alone(run.plain)}${proof}</span></p>
 </div>
-<p class="label">${escape(label(run))}</p>
+<p class="label">${labelHtml(run)}</p>
 <a class="down" href="#run" aria-label="The run, event by event">${arrow}</a>
 <p class="said" role="status" aria-live="polite"></p>
 </section>`
