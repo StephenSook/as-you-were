@@ -1,0 +1,10 @@
+9acb7165-6a03-4847-9b0d-28c2f31f4f4e
+50.29 47.63
+262144 bytes (256.0KB) copied, 0.023421 seconds, 10.7MB/s
+b8139f80a3c4af5dfbefe6070d9f55f3dcb9a8e9ac503768546b155c18297083  -
+b8139f80a3c4af5dfbefe6070d9f55f3dcb9a8e9ac503768546b155c18297083  -
+[   13.022647] random: crng reseeded due to virtual machine fork
+[   13.082819] virtax-init: INFO told by the guest module that the machine came back; the clock is set restored=1 carried
+[   13.111730] virtax-init: INFO the net is set net=eth0 interface=eth0 address=10.64.0.8 gateway=10.64.0.1 first=true
+[   35.555652] virtio_blk virtio0: [vda] new size: 20971520 512-byte logical blocks (10.7 GB/10.0 GiB)
+[   41.294510] virtax-init: INFO the net is set net=eth0 interface=eth0 address=10.64.0.8 gateway=10.64.0.1 first=true
