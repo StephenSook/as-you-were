@@ -36,19 +36,34 @@ pub enum NotHeld {
 /// is not there. A vmm does it before it runs a machine that is to be kept
 /// there, whether that machine can then be kept or not.
 pub fn own(directory: &Path) -> Result<Arc<File>, NotHeld> {
-    if let Err(error) = std::fs::create_dir_all(directory) {
-        let none = directory.symlink_metadata().is_err_and(|error| {
-            matches!(
-                error.kind(),
-                io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
-            )
-        });
-        return Err(match none {
-            true => NotHeld::Nowhere(error),
-            false => NotHeld::Failed(error),
-        });
+    loop {
+        if let Err(error) = std::fs::create_dir_all(directory) {
+            let none = directory.symlink_metadata().is_err_and(|error| {
+                matches!(
+                    error.kind(),
+                    io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+                )
+            });
+            return Err(match none {
+                true => NotHeld::Nowhere(error),
+                false => NotHeld::Failed(error),
+            });
+        }
+        match hold(directory) {
+            // Another vmm took it away since: its machine is over.
+            Err(NotHeld::Failed(error)) if error.kind() == io::ErrorKind::NotFound => {}
+            held => return held,
+        }
     }
-    hold(directory)
+}
+
+/// Lets go of `directory`, which has nothing of a machine any more, and takes
+/// it away. A crash before that leaves an empty one, which is no machine.
+pub fn leave(directory: &Path, owned: Arc<File>) {
+    if let Err(error) = std::fs::remove_dir(directory) {
+        tracing::warn!(directory = %directory.display(), %error, "the directory of a machine that is over cannot be taken away");
+    }
+    drop(owned);
 }
 
 /// As [`own`], of a directory that is there.
@@ -72,6 +87,11 @@ pub fn hold(directory: &Path) -> Result<Arc<File>, NotHeld> {
             TryLockError::Error(error) => return Err(error.into()),
         }
     }
+    // The vmm before may have taken it away as it let go of it.
+    let there = directory.metadata()?;
+    if (there.dev(), there.ino()) != is {
+        return Err(io::Error::from(io::ErrorKind::NotFound).into());
+    }
     let held = Arc::new(file);
     holds.push((is, Arc::downgrade(&held)));
     Ok(held)
@@ -83,4 +103,47 @@ pub fn forget(directory: &Path) {
     let metadata = std::fs::metadata(directory).unwrap();
     let is: Is = (metadata.dev(), metadata.ino());
     lock(&HOLDS).retain(|(held, _)| *held != is);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A vmm can wait for a directory that the one before takes away with the
+    /// last of its machine: it would hold one that no other vmm can see.
+    #[test]
+    fn a_directory_that_was_taken_away_meanwhile_is_made_and_held_anew() {
+        let machines = tempfile::tempdir().unwrap();
+        let directory = machines.path().join("one");
+        let before = own(&directory).unwrap();
+        forget(&directory);
+        let waits = std::thread::spawn({
+            let directory = directory.clone();
+            move || own(&directory)
+        });
+        // Until it has opened it.
+        let is = std::fs::metadata(&directory).unwrap().ino();
+        while opened(is) < 2 {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        std::fs::remove_dir(&directory).unwrap();
+        drop(before);
+        let held = waits.join().unwrap().unwrap();
+        let (holds, there) = (held.metadata().unwrap(), directory.metadata().unwrap());
+        assert_eq!((holds.dev(), holds.ino()), (there.dev(), there.ino()));
+        forget(&directory);
+        let another = own(&directory);
+        assert!(matches!(another, Err(NotHeld::ByAnother)), "{another:?}");
+    }
+
+    /// How often this process has the file with the number `is` open.
+    fn opened(is: u64) -> usize {
+        let files = std::fs::read_dir("/proc/self/fd").unwrap();
+        files
+            .filter(|file| {
+                let metadata = std::fs::metadata(file.as_ref().unwrap().path());
+                metadata.is_ok_and(|metadata| metadata.ino() == is)
+            })
+            .count()
+    }
 }

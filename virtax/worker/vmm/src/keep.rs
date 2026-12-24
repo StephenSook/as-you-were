@@ -42,7 +42,7 @@ pub mod crash;
 mod held;
 #[cfg(test)]
 pub use held::forget;
-pub use held::{NotHeld, own};
+pub use held::{NotHeld, leave, own};
 pub mod plugged;
 pub mod record;
 pub mod sent;

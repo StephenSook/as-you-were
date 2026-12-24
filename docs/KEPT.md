@@ -97,6 +97,8 @@ A machine comes back once from what is kept: the new monitor writes on in the sa
 
 A monitor holds its machine's directory with a lock (`flock` on the directory itself) for as long as it lives. The kernel takes the lock back when the monitor ends, in any way. A second monitor that is told to keep a machine there, or to go on with it, waits two seconds for that and then refuses, and changes nothing.
 
+When the machine is over (stopped, or its monitor ended with SIGTERM or SIGINT), its monitor takes everything away: `order` first, which is written through before the next one goes, then the other files, and the directory last. So wherever a crash comes in between, there is the whole machine or none. A directory without `order` is no machine: `load` says `Nothing`, and who lists all machines passes over it. The next monitor of the same machine uses it again. A machine that came back keeps its assets, and with them its directory, until its monitor ends, because it may be started again and has them nowhere else. A monitor that is killed takes nothing away, also when its machine is not wanted any more.
+
 The files, in this order when the machine starts: `access`, `devices`, `serial`, `hotplug`, `processors`, `plugged`, `memory`, and `order` with the phase `STARTING`. A machine with a net whose frames the monitor sends itself has `sent` too, and `Order.sent` says so. The phase becomes `RUNNING` or `PAUSED` when the machine is whole.
 
 What a comeback opens depends on what the machine has: always `order`, `access`, `devices`, `serial`, `hotplug` and `processors`, `plugged` when it has the memory device, `sent` when `Order.sent` is set, `memory` in its full length when its memory is that file, the table of each disk, and the assets. One function looks at all of them (`standing` in `keep.rs`), for `protection`, for `load` and for the monitor that takes the machine up. So a machine without one of them is not protected and says which. The running monitor also compares the files it writes with the ones that have their names, because it writes on in a file that was moved away or replaced by a copy, and a comeback would open the other one. While a machine is taken up nothing that is missing is made anew.
@@ -135,7 +137,7 @@ Files `order`, `devices`, `serial`, `hotplug`, `processors`, `plugged`: one reco
 | 4096 | S | slot 0 |
 | 4096 + S | S | slot 1 |
 
-A slot: u64 number, u64 length of the body, 32 bytes SHA-256 over number, length and body, and at 64 the body. The number is 0 while the slot is written. The whole slot with the higher number is the record.
+A slot: u64 number, u64 length of the body, 32 bytes SHA-256 over number, length and body, and at 64 the body. The number is 0 while the slot is written. The whole slot with the higher number is the record. <!-- not a result: the size of a field -->
 
 A record that does not fit makes both slots count for nothing, with the one store at 88: the one before is not what the machine is any more. The machine runs on and is not protected, `Protection` names the file and the bytes, and the next record that fits gives the protection back.
 
@@ -165,8 +167,8 @@ Only for a net whose frames the monitor sends itself, one at a time, instead of 
 |---|---|---|
 | 0 | 8 | `virtax-s` |
 | 8 | 4 | version, 1 |
-| 64 | 8 each | the names of 8 nets: the first 8 bytes of the SHA-256 of each, 0 for none |
-| 4096 + 512 n | 512 | net n: 64 words of 8 bytes, one for each transmit queue |
+| 64 | 8 each | the names of 8 nets: the first 8 bytes of the SHA-256 of each, 0 for none <!-- not a result: the size of a field --> |
+| 4096 + 512 n | 512 | net n: 64 words of 8 bytes, one for each transmit queue <!-- not a result: the size of a field --> |
 
 A word: in the upper 48 bits how many frames were taken out of the queue so far, in the lower 16 the ring's used index after the last of them is marked used.
 

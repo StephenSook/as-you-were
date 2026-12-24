@@ -604,6 +604,7 @@ virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_byte_is_received_once_where_kvm_wou
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_byte_is_sent_once_where_kvm_would_send_it_again	not run	needs /dev/kvm, root and bpftrace
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_byte_of_seven_is_sent_once_where_kvm_would_lose_it	not run	needs /dev/kvm, root and bpftrace
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_byte_typed_is_read_once_wherever_the_vmm_ends	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_crash_while_a_machine_is_taken_away_leaves_all_of_it_or_none	not run	needs /dev/kvm and a C compiler
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_full_disk_costs_a_machine_its_protection_and_nothing_else	not run	needs /dev/kvm and root
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_machine_needs_none_of_the_files_it_was_started_from	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_machine_that_is_not_kept_is_not_given_to_the_host_module	not run	needs /dev/kvm and a C compiler
@@ -619,6 +620,7 @@ virtax-vmm	virtax/worker/vmm/tests/kept.rs	bytes_read_by_one_instruction_are_rea
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	every_machine_of_a_vmm_that_is_started_so_is_kept_by_its_id	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	nothing_written_to_the_serial_port_is_handed_on_twice	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	the_memory_device_of_a_machine_from_a_state_is_kept_before_it_answers	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/tests/kept.rs	twenty_machines_made_and_removed_leave_no_directory	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_disk_that_its_driver_let_go_is_taken_again	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_frame_of_a_strict_machine_leaves_once_wherever_its_vmm_ends	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_machine_does_not_wait_for_its_storage_server	not run	needs what tests/rounds/monitor.sh gives it
