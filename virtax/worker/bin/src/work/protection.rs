@@ -99,6 +99,19 @@ impl Keeps {
         Ok(Some(keeps.after_a_crash(Path::new(DEAD).exists())))
     }
 
+    /// The machines of which something is kept, each with its folder.
+    pub(super) fn machines(&self) -> BTreeMap<MachineId, PathBuf> {
+        let folders = std::fs::read_dir(&self.folder).into_iter().flatten();
+        folders
+            .flatten()
+            .filter(|entry| entry.file_type().is_ok_and(|is| is.is_dir()))
+            .filter_map(|entry| Some((entry.file_name().into_string().ok()?, entry.path())))
+            // What the machines share.
+            .filter(|(name, _)| !name.starts_with('.'))
+            .map(|(name, folder)| (MachineId(name), folder))
+            .collect()
+    }
+
     fn host_lacks(&self) -> Vec<String> {
         let behind = self.behind.as_ref();
         behind.map(SecondLinux::lacks).unwrap_or_default()

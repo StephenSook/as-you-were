@@ -1327,6 +1327,8 @@ struct Shared<C, P> {
     start_unsaid: AtomicBool,
     /// Where each vmm keeps its machine, on such a host.
     keeps: Option<protection::Keeps>,
+    /// What is kept there of machines that are over, as it is taken away.
+    clearing: Arc<clearing::Clearing>,
     /// Told after each pass.
     passed: tokio::sync::Notify,
     /// held.json, written one state at a time, the newest last.
@@ -3082,6 +3084,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 over: Mutex::new(over),
                 start_unsaid: AtomicBool::new(false),
                 keeps: None,
+                clearing: Arc::default(),
                 passed: tokio::sync::Notify::new(),
                 left_over_file: Arc::new(durable::Kept::new(
                     left_over::path(&held_path),
@@ -6803,6 +6806,7 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
     /// but its state. Without that told, or with a vmm that cannot, the
     /// machine is taken and started at its carry-on as before.
     async fn prepare(&self, id: &MachineId, ahead: &tokio::sync::watch::Sender<Ahead>) {
+        self.clearing.is_over(id).await;
         let started = Instant::now();
         let building = match self.building(id) {
             Ok(building) => building,
@@ -9746,6 +9750,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         };
         let mut begin_started_at = None;
         let started = async {
+            self.shared.clearing.is_over(id).await;
             let strictly = self.keep_strictly(id, wanted, socket.socket()).await?;
             let known = Known::at_its_start(id, socket.vmm());
             match strictly.is_some() && !carried_on {
@@ -12216,6 +12221,7 @@ mod tests;
 mod again;
 mod alter;
 mod built;
+mod clearing;
 mod deleting;
 mod disks;
 pub(crate) mod durable;
