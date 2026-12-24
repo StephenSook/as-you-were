@@ -94,6 +94,11 @@ struct Server {
     dir: tempfile::TempDir,
 }
 
+/// The id of the boot that a test calls `name`.
+fn boot(name: &str) -> String {
+    format!("{name:0>8}-0000-4000-8000-000000000000")
+}
+
 impl Server {
     fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
@@ -122,10 +127,10 @@ impl Server {
         let raised = self.dir.path().join("raised");
         let _ = fs::remove_file(&raised);
         if let Some(crashed) = crashed {
-            fs::write(&raised, format!("{crashed}\n")).unwrap();
+            fs::write(&raised, format!("{}\n", boot(crashed))).unwrap();
         }
-        let keep = Keep::open(&self.root(), &raised, node, now).unwrap();
-        keep.with_store(store.into(), &self.local());
+        let keep = Keep::open(&self.root(), &raised, node, &boot(now)).unwrap();
+        keep.with_store(store.into(), &self.local()).unwrap();
         Arc::new(keep)
     }
 
@@ -215,6 +220,37 @@ fn a_whole_layer_keeps_the_places_it_is_made_of_alone() {
     );
 }
 
+/// The answer is one file, written again with each place that is granted: less
+/// than a page for a new disk, and hundreds of them for one with 1 TiB in the
+/// pool.
+#[test]
+fn an_answer_of_any_size_is_kept_whole() {
+    for (count, bytes) in [
+        (1, 0..4096),
+        (16 << 10, 200 * 4096..crate::keep::RESERVE / 2),
+    ] {
+        let server = Server::new();
+        let first = server.boots("a", None);
+        let live = "3f1c9a52-7d0e-4c1b-9a53-0a6f2f6f7a11";
+        let places = (1000..1000 + count)
+            .map(|at| held(at, live))
+            .collect::<Vec<_>>();
+        let kept = opens(&first, Worker::with(volume(&[], live), places.clone()));
+        let before = std::time::Instant::now();
+        let granted = kept.segment(disk(live)).unwrap();
+        println!(
+            "{count} places: one more was kept in {:?}",
+            before.elapsed()
+        );
+        drop(first);
+        let size = fs::metadata(server.answer()).unwrap().len();
+        assert!(bytes.contains(&size), "{count} places are {size} bytes");
+        let after = server.boots("b", Some("a"));
+        let (_, found) = after.saved(&name()).expect("raised").unwrap();
+        assert_eq!(found, [vec![granted], places].concat());
+    }
+}
+
 /// The answer was written down before the grant, and comes after it.
 #[test]
 fn a_place_granted_while_the_answer_is_on_its_way_is_kept() {
@@ -290,8 +326,8 @@ fn what_is_not_of_this_crash_this_server_and_this_store_is_refused() {
     assert_eq!(
         why(server.boots("c", Some("b")).saved(&name()).expect("raised")),
         Refusal::OtherLife {
-            kept: "a".into(),
-            crashed: "b".into()
+            kept: boot("a"),
+            crashed: boot("b")
         }
     );
     assert!(!server.answer().exists());
@@ -428,7 +464,7 @@ fn a_place_that_cannot_be_kept_is_not_used_and_one_given_back_is_not_kept() {
 fn a_disk_is_refused_when_the_folder_has_no_room_for_it() {
     let server = Server::new();
     let raised = server.dir.path().join("raised");
-    let mut keep = Keep::open(&server.root(), &raised, "here", "a").unwrap();
+    let mut keep = Keep::open(&server.root(), &raised, "here", &boot("a")).unwrap();
     keep.reserve = u64::MAX;
     let kept = Kept {
         keep: Arc::new(keep),
@@ -532,6 +568,55 @@ fn a_disk_writes_no_place_that_the_cluster_does_not_have_as_its_own() {
         assert_eq!(second.waits_for_word(&"l1".into()), !agrees, "{case}");
         assert_eq!(second.unsure(&name()), !agrees, "{case}");
         assert!(second.still_ours(&name()).is_ok(), "{case}");
+    }
+}
+
+/// What an emptied local store had before is no reason to refuse a new pool.
+#[test]
+fn only_disks_of_this_very_store_bind_a_start_to_its_pools() {
+    use crate::pools::After;
+    let server = Server::new();
+    let after = |raised, store| after(&server.root(), raised, store).unwrap();
+    assert_eq!(after(true, "store"), After::Crash { disks: false });
+    assert_eq!(after(false, "store"), After::Nothing);
+    let one = || Worker::with(volume(&[], "l1"), vec![held(1, "l1")]);
+    let kept = opens(&server.boots("a", None), one());
+    assert_eq!(after(false, "store"), After::Restart);
+    assert_eq!(after(false, "emptied since"), After::Nothing);
+    assert_eq!(after(true, "store"), After::Crash { disks: true });
+    fs::write(server.answer(), b"ayw-ans1 torn").unwrap();
+    assert_eq!(after(true, "store"), After::Crash { disks: true });
+    drops(&kept);
+    assert_eq!(after(false, "store"), After::Nothing);
+}
+
+/// Two files that a full or torn write left with the same rest name no life.
+#[test]
+fn a_life_is_the_one_that_crashed_only_by_its_whole_id() {
+    let life = format!("{}\n", boot("a")).into_bytes();
+    let whole = life.len() - 1;
+    let noise = vec![0xff; life.len()];
+    for bytes in 0..=whole {
+        let server = Server::new();
+        let (raised, kept) = (server.dir.path().join("raised"), server.root().join(LIFE));
+        let one = Worker::with(volume(&[], "l1"), vec![held(1, "l1")]);
+        opens(&server.boots("a", None), one);
+        let opened = || Keep::open(&server.root(), &raised, "here", &boot("b"));
+
+        fs::write(&raised, &life[..bytes]).unwrap();
+        fs::write(&kept, &life[..bytes]).unwrap();
+        if bytes < whole {
+            let why = opened().err().expect("no boot is named").to_string();
+            assert!(why.contains("raised"), "{bytes} bytes: {why}");
+            assert!(server.answer().exists(), "{bytes} bytes: put aside");
+        }
+        // What is damaged on the kept side is some other life's.
+        fs::write(&raised, &life).unwrap();
+        let ours = opened().unwrap().adopted;
+        assert_eq!(ours, bytes == whole, "{bytes} bytes");
+        assert_eq!(server.answer().exists(), ours, "{bytes} bytes");
+        fs::write(&kept, &noise).unwrap();
+        assert!(!opened().unwrap().adopted);
     }
 }
 
@@ -841,6 +926,64 @@ fn the_worker_is_told_of_a_place_given_back_once_no_kept_answer_names_it() {
     assert_eq!(places, [held(2, "l1")]);
 }
 
+/// A storage server since a crash. The worker, once it is asked, says that
+/// another server has the disk.
+pub(crate) struct Lost {
+    server: Server,
+    pub(crate) engine: Arc<crate::engine::Engine>,
+    pub(crate) volume: VolumeName,
+}
+
+impl Lost {
+    pub(crate) fn since_a_crash() -> Self {
+        let server = Server::new();
+        let answer = volume(&[], "l1");
+        let of = |keep: &Arc<Keep>, answer| {
+            let file = crate::config::PoolSource::File {
+                path: server.dir.path().join("pool"),
+                size: 4 * crate::engine::CHUNK,
+            };
+            let engine = crate::engine::Engine::new(crate::engine::EngineConfig {
+                node: "here".into(),
+                local: server.local(),
+                pools: crate::pools::open(&[("pool".to_owned(), file)].into()).unwrap(),
+                chunk: crate::engine::CHUNK,
+                segment: crate::engine::SEGMENT,
+                cluster: Arc::new(asking(keep, Worker::with(answer, Vec::new()))),
+                pieces: 4,
+            })
+            .unwrap();
+            engine.keep_through_crash(keep.clone());
+            engine
+        };
+        let first = of(&server.boots("a", None), answer.clone());
+        first.warm(&name()).unwrap();
+        assert!(first.stop());
+        fs::write(server.answer().with_file_name("inflight"), []).unwrap();
+        let gone = Volume {
+            open: Some("w2".into()),
+            ..answer
+        };
+        let engine = of(&server.boots("b", Some("a")), gone);
+        Self {
+            server,
+            engine,
+            volume: name(),
+        }
+    }
+
+    /// The worker comes and is asked, as the link has it done.
+    pub(crate) fn word_comes(&self) {
+        let keep = self.engine.kept().unwrap();
+        assert_eq!(keep.worker_is_back().unwrap(), [name()]);
+        assert!(self.engine.agree(&name()).is_err());
+    }
+
+    pub(crate) fn folder(&self) -> &Path {
+        self.server.dir.path()
+    }
+}
+
 fn until(done: impl Fn() -> bool) {
     let began = std::time::Instant::now();
     while !done() {
@@ -1092,6 +1235,56 @@ fn how_far_a_log_was_answered_is_known_after_a_crash_or_the_disk_is_refused() {
         fs::write(&path, damaged).unwrap();
         assert!(answered("l1").unwrap_err().contains("its mark is damaged"));
     }
+}
+
+/// Without the answers nothing would say that its marks count.
+#[test]
+fn a_server_that_cannot_read_what_it_kept_does_not_start() {
+    let server = Server::new();
+    let first = server.boots("a", None);
+    opens(&first, Worker::with(volume(&[], "l1"), Vec::new()));
+    fs::remove_file(server.answer()).unwrap();
+    fs::create_dir(server.answer()).unwrap();
+    let raised = server.dir.path().join("raised");
+    let again = Keep::open(&server.root(), &raised, "here", &boot("a")).unwrap();
+    let why = again.with_store("store".into(), &server.local());
+    let why = why.unwrap_err().to_string();
+    assert!(why.contains("answer cannot be read"), "{why}");
+}
+
+/// A damaged answer names no disk, and the marks of its layers are all that
+/// says what was answered.
+#[test]
+fn the_mark_of_a_disk_whose_answer_is_damaged_counts_until_the_disk_was_another_server_s() {
+    for answer in [Some("here"), Some("there"), None] {
+        let server = Server::new();
+        let first = server.boots("a", None);
+        first.mark(&"l1".into(), 7).unwrap();
+        opens(&first, Worker::with(volume(&["l0"], "l1"), Vec::new()));
+        fs::write(server.answer(), b"ayw-ans1 torn").unwrap();
+        let second = server.boots("b", Some("a"));
+        assert_eq!(why(second.saved(&name()).unwrap()), Refusal::Damaged);
+        second.worker_is_back().unwrap();
+        if let Some(on) = answer {
+            asking(&second, elsewhere(on)).volume(&name()).unwrap();
+        }
+        let counts = (answer != Some("there")).then_some(7);
+        assert_eq!(second.answered(&"l1".into()).unwrap(), counts, "{answer:?}");
+    }
+}
+
+/// It is written down, but the server that reads it next has it as no disk of
+/// its own.
+#[test]
+fn the_marks_of_a_disk_that_was_another_server_s_do_not_count_after_a_restart_either() {
+    let server = Server::new();
+    let first = server.boots("a", None);
+    first.mark(&"l1".into(), 7).unwrap();
+    opens(&first, Worker::with(volume(&["l0"], "l1"), Vec::new()));
+    first.closed(&name());
+    asking(&first, elsewhere("there")).volume(&name()).unwrap();
+    let again = server.boots("a", None);
+    assert_eq!(again.answered(&"l1".into()).unwrap(), None);
 }
 
 /// The other server can have gone on from what the pool had.

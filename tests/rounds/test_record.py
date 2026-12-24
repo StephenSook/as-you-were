@@ -7,9 +7,12 @@ import sys
 
 import pytest
 
-from conftest import change
-from judge import judge, report
+from conftest import SEEDS, change
+from judge import VIRTAX, judge, report
 import record
+import run
+from virtax import TODAY
+from witness import save
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "results/witness-checks"
@@ -177,6 +180,103 @@ def test_every_counted_verdict_is_ours(checker):
     wrong = [p.relative_to(results).as_posix() for p in counted
              if json.loads((p / "verdict.json").read_text())["verdict"] == "PASS" and judge(p) != "PASS"]
     assert not wrong
+
+
+def test_two_versions_of_virtax_are_not_one_number(tmp_path, played, checker):
+    """All rounds of one fact ran on the same virtax, and the fact says on which."""
+    root = tmp_path / "results"
+    checks = shutil.copytree(played, root / "witness-checks")
+    save(checks / "cases.json", list(record.schedule(record.catalog(), SEEDS)), "x")
+    plain = record.controls(root, checker)["control-plain"]
+    assert plain["virtax"] == TODAY and plain["rig"] == "qemu"
+    other = next(name for name in VIRTAX if name != TODAY)
+    change(checks / "2-live", "meta.json", lambda rows: rows[0].update(
+        virtax=f"vx {other}, built from {VIRTAX[other]}."))
+    with pytest.raises(ValueError, match="one virtax"):
+        record.controls(root, checker)
+
+
+@pytest.fixture
+def earlier(tmp_path, played):
+    """A repository in which the judges of the round's commit wanted form 4, and a round of that commit."""
+    repo = tmp_path / "repository"
+    for name in ("rounds", "qemu"):
+        shutil.copytree(ROOT / "tests" / name, repo / "tests" / name, ignore=shutil.ignore_patterns("__pycache__"))
+    for name, now, then in (("judge.py", "SCHEMA = 5 ", "SCHEMA = 4 "), ("recheck.go", "const form = 5", "const form = 4")):
+        file = repo / "tests/rounds" / name
+        text = file.read_text()
+        assert text.count(now) == 1
+        file.write_text(text.replace(now, then))
+
+    def git(*args):
+        return subprocess.run(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@localhost", *args],
+                              check=True, capture_output=True, text=True).stdout.strip()
+    git("init", "-q")
+    git("add", ".")
+    git("commit", "-q", "-m", "judges of form 4")
+    raw = shutil.copytree(played / "1-live", tmp_path / "raw")
+    change(raw, "meta.json", lambda rows: (rows[0].update(schema=4), rows[0]["provenance"].update(
+        commit=git("rev-parse", "HEAD"), source_sha256=run.sources(repo / "tests/rounds"))))
+    return repo, raw, git
+
+
+def test_the_judges_of_its_time(earlier, tmp_path, checker):
+    """A round of an older form can be asked about with the judges that knew it."""
+    repo, raw, _ = earlier
+    assert [a["reasons"] for a in record.ask(raw, checker)] == [["recorded_before_form_5"]] * 2
+    record.pack(raw, tmp_path / "run-old", checker)
+    for folder in (raw, tmp_path / "run-old"):
+        before = {p.name: p.read_bytes() for p in folder.iterdir()}
+        commit, answers = record.then(folder, repo)
+        assert len(commit) == 40 and [a["reasons"] for a in answers] == [["no_crash_continuous"]] * 2
+        assert before == {p.name: p.read_bytes() for p in folder.iterdir()}
+
+
+def test_judges_that_were_changed_since(earlier):
+    """The round names the hash of each program that ran. Another one is not the judge of its time."""
+    repo, raw, _ = earlier
+    assert {"judge.py", "recheck.go", "cases.json", "plan.sha256", "guest.sh"} <= run.sources().keys()
+    change(raw, "meta.json", lambda rows: rows[0]["provenance"]["source_sha256"].update({"recheck.go": "0" * 64}))
+    with pytest.raises(ValueError, match="recheck.go"):
+        record.then(raw, repo)
+    change(raw, "meta.json", lambda rows: rows[0]["provenance"].update(commit="0" * 40))
+    with pytest.raises(ValueError, match="history"):
+        record.then(raw, repo)
+
+
+def test_no_program_of_a_stranger_runs(earlier, tmp_path):
+    """The round itself names the commit and the hashes. Whoever sends a round could name a commit of their
+    own, which lies in the store of a repository as soon as somebody has fetched a pull request."""
+    repo, raw, git = earlier
+    ours, ran = git("rev-parse", "HEAD"), tmp_path / "ran"
+    git("checkout", "-q", "-b", "stranger")
+    with (repo / "tests/rounds/record.py").open("a") as f:
+        f.write(f"\nPath({str(ran)!r}).touch()\n")
+    git("commit", "-q", "-a", "-m", "not ours")
+    change(raw, "meta.json", lambda rows: rows[0]["provenance"].update(
+        commit=git("rev-parse", "HEAD"), source_sha256=run.sources(repo / "tests/rounds")))
+    git("checkout", "-q", ours)
+    with pytest.raises(ValueError, match="not in the history"):
+        record.then(raw, repo)
+    assert not ran.exists()
+    # Taken in, it is one of ours. A clone in which another branch is checked out has it in origin/main.
+    git("update-ref", "refs/remotes/origin/main", "stranger")
+    assert len(record.then(raw, repo)[1]) == 2 and ran.exists()
+
+
+@pytest.mark.parametrize("named", [{}, None, "judge.py", "recheck.go", "witness.py", "cases.json"])
+def test_every_program_has_to_be_named(earlier, named):
+    """The hashes say which programs the round used. One that is not among them is not asked."""
+    repo, raw, _ = earlier
+
+    def lose(rows):
+        if isinstance(named, str):
+            del rows[0]["provenance"]["source_sha256"][named]
+        else:
+            rows[0]["provenance"]["source_sha256"] = named
+    change(raw, "meta.json", lose)
+    with pytest.raises(ValueError, match=named if isinstance(named, str) else "names no"):
+        record.then(raw, repo)
 
 
 def test_facts_leave_out_what_is_set_aside(tmp_path, monkeypatch):

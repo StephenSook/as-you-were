@@ -35,7 +35,7 @@ MODULE_PARM_DESC(keep_anew, "after a crash: lay the kept region out anew, althou
 
 /* What became of the parameters, for whoever tells people whether their machines are kept. */
 static char keep_state[160] = "off";
-module_param_string(keep_state, keep_state, sizeof(keep_state), 0444);
+module_param_string(keep_state, keep_state, sizeof(keep_state), 0400);
 MODULE_PARM_DESC(keep_state, "off, armed, or why the region asked for is not used (read only)");
 
 #if defined(CONFIG_X86_64) && defined(CONFIG_ZONE_DEVICE) && VIRTAX_CAN_INSERT
@@ -93,7 +93,7 @@ static bool virtax_keep_has(const struct page *page)
 }
 
 /* How many layers have the page. */
-static atomic_long_t *virtax_keep_count(struct page *page)
+static atomic_long_t *virtax_keep_count(const struct page *page)
 {
 	return (atomic_long_t *)&page->zone_device_data;
 }
@@ -825,7 +825,6 @@ static const char *virtax_keep_begin(void)
 {
 	struct virtax_keep_head head;
 	const char *refused;
-	unsigned long at;
 	int cpu;
 
 	virtax_keep_lay_out(&head);
@@ -897,7 +896,7 @@ void virtax_keep_say_refused(const char *region, const char *own, u32 why)
 {
 	static const char *const said[] = { "", "a page of it is lost", "what the tables say of it is damaged",
 					    "a layer of it is not there",
-					    "a layer of it comes from a file, and not all of that was in memory" };
+					    "a layer of it comes from a file" };
 
 	pr_err("virtax_host: %.64s with the layer %.64s is not made again: %s\n", *region ? region : "a region without a name",
 	       *own ? own : "(none is known)", why < ARRAY_SIZE(said) ? said[why] : "");

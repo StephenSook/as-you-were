@@ -797,6 +797,40 @@ mod tests {
         assert!(engine.warm_volumes().is_ok() && engine.followed_volumes().is_ok());
     }
 
+    /// The word that another server has the disk finds no attachment to end.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_disk_lost_between_its_opening_and_its_attachment_is_not_served() {
+        for word in [false, true] {
+            let lost = crate::keep::tests::Lost::since_a_crash();
+            let blocks = Blocks::new(
+                lost.engine.clone(),
+                crate::link::Link::new(),
+                vhost::Watcher::start(Arc::new(Plenty), vhost::BUDGET).unwrap(),
+                lost.folder().join("vhost"),
+                1,
+            );
+            lost.engine.warm(&lost.volume).unwrap();
+            let changing = blocks.inner.changing.lock().await;
+            let pid = Pid(std::process::id().cast_signed());
+            let mut attaching = Box::pin(blocks.attach(pid, lost.volume.clone(), "boot".into()));
+            let opened = tokio::time::timeout(Duration::from_millis(500), &mut attaching).await;
+            assert!(opened.is_err(), "it waits for its turn");
+            if word {
+                lost.word_comes();
+                blocks.let_go(&lost.volume, LetGo::Elsewhere);
+            }
+            drop(changing);
+            let attached = attaching.await;
+            if word {
+                assert!(matches!(attached, Err(Refused::NotServed(_))));
+            } else {
+                attached.unwrap();
+            }
+            assert_eq!(blocks.open_count(), u64::from(!word));
+            blocks.stop();
+        }
+    }
+
     #[test]
     fn a_volume_given_up_after_a_move_is_said_at_info_and_one_dropped_under_a_vmm_warns() {
         assert_eq!(LetGo::GivenUp.said().0, tracing::Level::INFO);

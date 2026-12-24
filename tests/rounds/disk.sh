@@ -6,6 +6,9 @@
 #   disk.sh [--broken NAME] SCENARIO...
 #   disk.sh latency                     how long one write of a machine takes, on this server and
 #                                       with no crash: with a folder that is kept, and without
+#   disk.sh handover                    how long a machine that writes all the time has no disk when
+#                                       the storage server of the unit takes over, RUNS times (20);
+#                                       with --broken NAME before it, how long it is then
 #
 # With --broken the code is built with disk-broken/NAME.patch, and the run passes only if something
 # goes wrong: a scenario that finds nothing there finds nothing at all. storm-used-index is a
@@ -20,7 +23,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 virtax=$(cd "$here/../../virtax" && pwd)
 broken=''
 if [[ ${1:-} == --broken ]]; then broken=${2:?a name}; shift 2; fi
-(( $# )) || { sed -n '3,17p' "$0"; exit 2; }
+(( $# )) || { sed -n '3,20p' "$0"; exit 2; }
 if [[ -n ${RESULTS:-} ]]; then mkdir "$RESULTS"; fi
 
 # Each line is one life. Without "worker" no worker runs in it: the disk is served from what was kept.
@@ -74,7 +77,7 @@ server,forget-open,attach-again,settle" ;;
     *) echo "no scenario $1" >&2; exit 2 ;;
   esac
 }
-[[ $1 == latency ]] || for scenario; do lives "$scenario" > /dev/null; done
+[[ $1 == latency || $1 == handover ]] || for scenario; do lives "$scenario" > /dev/null; done
 
 out=$(mktemp -d "${CARGO_TARGET_DIR:-/tmp}/disk.XXXXXXXX")
 echo "results in $out"
@@ -90,7 +93,7 @@ if [[ -n $broken ]]; then
 fi
 # What a write takes is asked of the code as it is delivered; a round wants its checks too.
 fast=''
-if [[ $1 == latency ]]; then fast=--release; fi
+if [[ $1 == latency || $1 == handover ]]; then fast=--release; fi
 (cd "$virtax" && cargo test --locked ${fast:+"$fast"} -p virtax-storage --test server --no-run --message-format=json-render-diagnostics) > "$out/build"
 exe=$(python3 -I - "$out/build" <<'PY'
 import json, sys
@@ -106,6 +109,54 @@ seal() {
   cp "$out/sums" "$RESULTS/SHA256SUMS"
 }
 
+built() {
+  local commit
+  commit=$(git -C "$here" rev-parse HEAD)
+  if [[ -n $(git -C "$here" status --porcelain -- "$here/../../virtax/worker/storage" "$here") ]]; then commit="$commit with changes"; fi
+  echo "$commit"
+}
+# Where and when a time was measured.
+place() {
+  echo "kernel $(uname -r)"
+  echo "processor $(sed -n 's/^model name.*: //p' /proc/cpuinfo | sed -n 1p)"
+  echo "file system $(findmnt -no FSTYPE -T "$out")"
+  echo "drive $(lsblk -sno MODEL "$(findmnt -no SOURCE -T "$out")" | awk 'NF && !seen { print; seen = 1 }')"
+  echo "load before and after $(sed 's/.*load average: //' "$out/load" | paste -sd'|' | sed 's/|/ | /')"
+}
+
+if [[ $1 == handover ]]; then
+  uptime > "$out/load"
+  for (( run = 1; run <= ${RUNS:-20}; run++ )); do
+    TMPDIR="$out" "$exe" --nocapture --exact \
+      handover::a_storage_server_takes_over_from_the_one_of_the_comeback_with_writes_open > "$out/handover-$run" 2>&1
+    grep -o 'AWAY_NS [0-9]* OPEN [0-9]*' "$out/handover-$run" | tee -a "$out/away"
+  done
+  uptime >> "$out/load"
+  python3 -I - "$out/away" "$(built)" "$broken" > "$out/facts" <<'PY'
+import json, sys
+from pathlib import Path
+broken = sys.argv[3]
+times = sorted(int(line.split()[1]) for line in Path(sys.argv[1]).read_text().splitlines())
+fact = {'id': 'disk-away-at-takeover' + (broken and '-broken-' + broken),
+        'value': round(times[(len(times) - 1) // 2] / 1e6, 1), 'unit': 'milliseconds',
+        'n': len(times), 'worst': round(times[-1] / 1e6, 1), 'commit': sys.argv[2],
+        'run': f'bash tests/rounds/disk.sh {broken and "--broken " + broken + " "}handover'}
+print('FACT', json.dumps(fact))
+PY
+  {
+    echo 'A storage server that was started after a crash serves a disk whose machine writes all the time.'
+    echo 'The one of the unit takes over. AWAY_NS: from the moment the machine loses its disk to the moment'
+    echo 'it has it again, in nanoseconds; it tries every 5 ms. OPEN: its requests that wait then. Each is'
+    echo 'answered once, and what was confirmed is read back. Both servers are processes here: there is no'
+    echo 'systemd and no crash, and the machine is a program of the test.'
+    echo "broken by ${broken:-nothing}"
+    place
+    cat "$out/away" "$out/facts"
+  } > "$out/handover.txt"
+  tail -n +7 "$out/handover.txt"
+  if [[ -n ${RESULTS:-} ]]; then cp "$out/handover.txt" "$RESULTS/"; seal; fi
+  exit 0
+fi
 if [[ $1 == latency ]]; then
   # In turn, so that what else this server does falls on both. A run is long enough for two
   # changes of the log's file, which is where a write can wait.
@@ -125,9 +176,7 @@ if [[ $1 == latency ]]; then
     done
   done
   uptime >> "$out/load"
-  commit=$(git -C "$here" rev-parse HEAD)
-  if [[ -n $(git -C "$here" status --porcelain -- "$here/../../virtax/worker/storage" "$here") ]]; then commit="$commit with changes"; fi
-  python3 -I - "$out/times" "$runs" "$commit" > "$out/facts" <<'PY'
+  python3 -I - "$out/times" "$runs" "$(built)" > "$out/facts" <<'PY'
 import json, sys
 from pathlib import Path
 folder, runs, commit = Path(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
@@ -146,11 +195,7 @@ PY
     echo 'runs it. kept: with one, so that each write is on the drive before its answer. That folder is'
     echo 'in the memory of this Linux here (tmpfs), and not in memory that outlives it.'
     echo "$runs runs of each, in turn. The times of each write, in nanoseconds, are in times/."
-    echo "kernel $(uname -r)"
-    echo "processor $(sed -n 's/^model name.*: //p' /proc/cpuinfo | sed -n 1p)"
-    echo "file system $(findmnt -no FSTYPE -T "$out")"
-    echo "drive $(lsblk -sno MODEL "$(findmnt -no SOURCE -T "$out")" | awk 'NF && !seen { print; seen = 1 }')"
-    echo "load before and after $(sed 's/.*load average: //' "$out/load" | paste -sd'|' | sed 's/|/ | /')"
+    place
     cat "$out/facts"
   } > "$out/latency.txt"
   cat "$out/latency.txt"
