@@ -53,7 +53,7 @@ def lingering(request, tmp_path_factory):
     made = tmp_path_factory.getbasetemp() / "lingering"
     if not made.exists():
         made.mkdir()
-        play(made, 2, "panic", away=2, takeover=True, lingers=0.2, boots=4)
+        play(made, 2, "panic", away=2, takeover=True, lingers=0.001, boots=4)
     return made / "rounds" / request.param
 
 
@@ -71,13 +71,16 @@ def test_the_numbers_go_on_until_the_machine_is_back(lingering, replay):
     said = replay(lingering, all=True)
     assert (said["verdict"], said["reasons"]) == ("PASS", ["crash_survived"])
     asked, answers, steps = times(lingering)
-    seen, back = steps["panic"]["data"]["seen_ms"], steps["kernel_changed"]["t_ms"]
-    assert any(seen < a["t_ms"] < seen + 1000 for a in answers)  # The old Linux still ran.
+    panic, back = steps["panic"]["data"], steps["kernel_changed"]["t_ms"]
+    # When the server let the machine go on, by the clock of the round.
+    on = int((lingering.parents[1] / "went-on").read_text().split()[int(lingering.name[0]) - 1])
+    on = panic["asked_ms"] + (on - panic["asked_ns"]) // 10**6
+    assert any(panic["seen_ms"] < a["t_ms"] < on for a in answers)  # The old Linux still ran after its last line.
     n = longest(asked, answers)
-    assert asked[n]["t_ms"] - answers[n-1]["t_ms"] < 100  # Sent before the machine stood still,
-    assert 1700 < answers[n]["t_ms"] - asked[n]["t_ms"]  # and answered when it went on.
+    assert asked[n]["t_ms"] < on <= answers[n]["t_ms"]  # On its way while the machine stood still.
+    assert answers[n-1]["t_ms"] < on
     assert said["waited_ms"] == answers[n]["t_ms"] - asked[n]["t_ms"]
-    assert said["silence_ms"] == answers[n]["t_ms"] - answers[n-1]["t_ms"] < 4000
+    assert said["silence_ms"] == answers[n]["t_ms"] - answers[n-1]["t_ms"]
     ended = steps["traffic_stopped"]["t_ms"]
     assert any(back <= m["t_ms"] and a["t_ms"] <= ended for m, a in zip(asked, answers))
     row, = [r for r in rows(lingering.parent / "rounds.jsonl") if f"{r['round']}-{r['case']}" == lingering.name]

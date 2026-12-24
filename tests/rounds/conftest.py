@@ -21,8 +21,8 @@ MEMORY = Path("/dev/shm")
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_configure(config):
-    """The files of a played round lie in memory. A witness has each line on the disk before it asks for the next one.
-    Where the disk is slow it pauses for that, and a crash that falls into the pause meets no request."""
+    """The files of a played round lie in memory. The guest has each number on its disk before it answers, so where
+    that is slow each answer is, and these tests are about times."""
     if config.option.basetemp is None and os.access(MEMORY, os.W_OK):
         config.option.basetemp = tempfile.mkdtemp(prefix="ayw-rounds-", dir=MEMORY)
         config.add_cleanup(lambda: shutil.rmtree(config.option.basetemp, ignore_errors=True))

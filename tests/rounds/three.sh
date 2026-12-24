@@ -4,12 +4,12 @@
 #
 #   three.sh plain <new folder> [options]    virtax as its makers publish it. Every machine is lost: the control
 #   three.sh ours <new folder> <our release> [options]   our build with a second Linux on each server. All goes on
-#   three.sh ways <new folder> <way> [our release]   server 3 dies by a reset, a hang or without power (ways.py)
+#   three.sh ways <new folder> <way> [our release]   server 3 dies by a reset, a hang or without power (died.py)
 #   three.sh behind <new folder> [options]   one worker crashes again and again: when does it follow the cluster again?
 #
 # The options are those of: cluster.py run (--only N: that server alone crashes, --normal N: server N comes back without a
 # second Linux, --moved: one of the machines was moved between the workers before, --point: one was made from a point of
-# another one), ways.py and behind.py. What the files in the folder mean is in README.md.
+# another one), died.py and behind.py. What the files in the folder mean is in README.md.
 #
 # <our release> is the unpacked archive with the programs that tests/qemu/release.sh made. The release.txt that it wrote
 # lies beside this folder, or AYW_BUILD names it: a round counts only with a build of the commit in that list.
@@ -91,7 +91,7 @@ case ${1:-} in
         set -- --takeover "${@:2}" ;;
       ways)
         [ $# -ge 1 ] || usage
-        program=(ways.py "$1")
+        program=(died.py "$1")
         shift
         if [ $# -gt 0 ]; then
           [ -s "$1/manifest.json" ] || usage

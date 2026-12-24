@@ -11,6 +11,7 @@ In work. One line per belief about virtax, the Linux kernel or the hardware, wit
 - KVM offers the same processor in both Linuxes when it is loaded with the same settings and the kernel line has the same switches. The first program compares it at each comeback: CPUID, the registers that KVM saves, and their values, the microcode's number among them. Shown false by: `tests/rounds/still.sh`, kinds `switches` and `other`.
 - A watchdog that runs is stopped or wound by its own driver when that loads (i6300esb, iTCO_wdt). Shown false by: `tests/rounds/still.sh`, kinds `watchdog` and `CONTROL-watchdog`.
 - With `watchdog.stop_on_reboot=0` Linux leaves a watchdog on when it restarts, but systemd 255 stops it before that, although it says that it does not, and runs its shutdown programs after. So one of those starts it again. Shown false by: `tests/rounds/still.sh`, kinds `restart` and `CONTROL-restart`.
+- systemd runs a generator before it reads its units, at each start and each `daemon-reload`, and takes a unit that is only linked in there as one that is enabled. Shown false by: `tests/qemu/install.sh`.
 - `memremap_pages()` puts the struct pages of the region where it is told to, inside the region, one after the other. Checked at each load (`virtax_keep_structs_lie` in `virtax/worker/kernel/c/keep.c`); without it the region is not used.
 - `/sys/firmware/memmap` names as memory (`System RAM`) only what the firmware leaves to Linux, and does so for an area that `memmap=` takes from Linux too. Shown false by: the regions that `virtax/worker/kernel/try/in-vm` wants refused, one with a piece of the firmware's own in it.
 - The kernel makes the struct pages of a region all alike, and nothing but it writes there. Shown false by: `kept::every_struct_page_of_the_region_is_as_the_kernel_made_it`, which compares all bytes of each.
@@ -97,6 +98,15 @@ Network after a crash:
   for it runs in the kernel that dies. Addresses and the places of structure members are asked from the healthy kernel and
   hold for its build id and its present start alone; with another one nothing is read. A module `nf_conntrack` that is
   taken out and loaded again after `raise-net take` lies elsewhere, and then its table is not found or is refused.
+- The table of connections is whole when the kernel's `nf_conntrack_generation` is even: the kernel makes it odd before it
+  moves the entries into a table of another size, and even after it. An odd one is refused, and then no connection to the
+  outside comes back. The row of an entry follows from its addresses, `nf_conntrack_hash_rnd` and `hash_mix` of the
+  network namespace, by SipHash-2-4. With another hash each entry stands in the wrong row, so none is put back, and
+  `raise-net status` says so before a crash. Shown false by: `tests/rounds/network.sh`, on a server whose machines have
+  connections to the outside.
+- What `/proc/kcore` shows of the running kernel is what the second Linux finds in `/proc/vmcore` after a crash, at the
+  same addresses. So `raise-net status` can try the reader before it is needed. Shown false by: a crash round after a
+  `status` without a line, in which `put` says that something cannot be read.
 - The packet programs' own maps are read the same way (`raise/net/src/hash.rs`): the kernel's list of maps by number
   (`map_idr`), the rows of a hash map, and the hash that kernel 7.0 works out from a key (`jhash2`). An entry whose hash is
   not that of its key is taken for damaged, so a kernel with another hash gives no connections back and never wrong ones.
@@ -138,4 +148,5 @@ The crash and the second Linux:
 - The models take as given, for the control log: the disk of a server holds every entry that the server counted in its own memory. Shown false by: a control server stopped right after it counted an entry, whose disk lacks that entry. Not written yet.
 - The models take as given: while no owner is attached, the node where the callers come in answers a packet for the machine with a reset or with nothing, and a rule on that node can drop every such reset. Shown false by: a round that counts resets at the caller during a take-over with the rule on, and finds one.
 - With `kho=off` Linux sets no memory aside for an orderly change of kernels. As Ubuntu builds it, it sets aside twice what is reserved by then, and only pages that can be moved may go there (`kernel/liveupdate/kexec_handover.c`). Shown false by: `tests/qemu/install.sh`, which looks for `CmaFree` in `/proc/meminfo`.
+- cloud-init leaves the server alone when the kernel line has `cloud-init=disabled`: each of its units has a condition on that word (version 26.2 in Ubuntu 24.04). Shown false by: `systemctl status cloud-init-local.service` in a second Linux that does not name that condition as the one that was not met.
 - `/dev/console` is one console, the last one on the kernel line if the kernel takes it, and `/sys/class/tty/console/active` names each one that the kernel writes to. A line that is written there without waiting goes into the port's buffer. Shown false by: `tests/qemu/first.sh`.

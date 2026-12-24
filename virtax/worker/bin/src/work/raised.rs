@@ -31,6 +31,8 @@ const BOOT: &str = "/proc/sys/kernel/random/boot_id";
 const LOADER: &str = "/proc/sys/kernel/bootloader_type";
 /// What `LOADER` says, shifted, of a Linux that another Linux started.
 const BY_KEXEC: u32 = 0xd;
+/// How the name of a file ends while it is taken away.
+const ASIDE: &str = "taking";
 /// The ways of keeping a machine this worker knows.
 const MODES: [&str; 2] = ["keep", "strict"];
 
@@ -145,8 +147,29 @@ impl Records {
         self.folder.join(format!("{id}.json"))
     }
 
-    fn entry(&self, id: &MachineId, file: &Path) -> std::io::Result<Entry> {
-        let bytes = std::fs::read(file)?;
+    /// The name a file has while it is taken away. Whoever writes the files
+    /// does not write to it.
+    fn aside(&self, id: &MachineId) -> PathBuf {
+        self.folder.join(format!("{id}.{ASIDE}"))
+    }
+
+    /// Has a file that was not taken away in the end be the machine's again,
+    /// unless a newer one is.
+    fn put_back(&self, id: &MachineId) -> std::io::Result<()> {
+        let aside = self.aside(id);
+        match std::fs::hard_link(&aside, self.file(id)) {
+            Err(error) if error.kind() != std::io::ErrorKind::AlreadyExists => Err(error),
+            _ => std::fs::remove_file(aside),
+        }
+    }
+
+    fn entry(&self, id: &MachineId) -> std::io::Result<Entry> {
+        self.read(id, &self.file(id))
+    }
+
+    /// What the file of `id` says, as it is `at` now.
+    fn read(&self, id: &MachineId, at: &Path) -> std::io::Result<Entry> {
+        let (bytes, file) = (std::fs::read(at)?, self.file(id));
         let unreadable =
             |why: String| Entry::Unreadable(format!("{} does not read: {why}", file.display()));
         Ok(match serde_json::from_slice::<Record>(&bytes) {
@@ -156,8 +179,9 @@ impl Records {
         })
     }
 
-    /// Every machine that has a file, or why the folder does not say.
-    fn all(&self) -> Result<BTreeMap<MachineId, Entry>, String> {
+    /// Every machine that has a file, or why the folder does not say. A file
+    /// that a worker before this one did not come to take away counts.
+    pub(super) fn all(&self) -> Result<BTreeMap<MachineId, Entry>, String> {
         let failed = |error: std::io::Error| {
             format!(
                 "{}, which names the machines that did not come back, does not read: {error}",
@@ -167,14 +191,16 @@ impl Records {
         let mut all = BTreeMap::new();
         for file in std::fs::read_dir(&self.folder).map_err(failed)? {
             let file = file.map_err(failed)?.path();
-            if file.extension().is_none_or(|extension| extension != "json") {
-                continue;
-            }
             let Some(id) = file.file_stem().and_then(|stem| stem.to_str()) else {
                 continue;
             };
             let id = MachineId::from(id);
-            match self.entry(&id, &file) {
+            match file.extension().and_then(|extension| extension.to_str()) {
+                Some("json") => {}
+                Some(ASIDE) => self.put_back(&id).map_err(failed)?,
+                _ => continue,
+            }
+            match self.entry(&id) {
                 Ok(entry) => {
                     all.insert(id, entry);
                 }
@@ -218,9 +244,10 @@ pub(super) struct Raised {
     pub(super) awaited: BTreeMap<PathBuf, Option<MachineId>>,
     /// The machines nothing is done for, each with the reason it is told.
     pub(super) alone: BTreeMap<MachineId, String>,
-    /// Those of them that may run here all the same: whoever asks this worker
-    /// whether they do is told that it cannot tell.
-    untold: BTreeSet<MachineId>,
+    /// Those that may run here all the same, and those that run here and are
+    /// not known to be this worker's: whoever asks this worker whether it runs
+    /// them is told that it cannot tell.
+    pub(super) untold: BTreeSet<MachineId>,
     /// Those a person stopped: a start asked for before the stop was seen to
     /// be over does not take that back.
     given_up: BTreeSet<MachineId>,
@@ -293,6 +320,20 @@ fn refusal(why: &str, free: bool) -> String {
 }
 
 impl<C: Cluster, P: Processes> Shared<C, P> {
+    /// Why the vmm at `socket`, which cannot be asked, is not known to have
+    /// ended: a program listens there still, though the file is gone. Looked
+    /// at only where machines come back.
+    pub(super) fn without_file(&self, socket: &Path) -> Option<String> {
+        self.raised.as_ref()?;
+        match without_socket(&self.parts.paths.vmms) {
+            Ok(living) => living
+                .into_iter()
+                .find(|(at, _)| at == socket)
+                .map(|(at, process)| not_reached(&at, process)),
+            Err(why) => Some(format!("whether a vmm still runs it is not known: {why}")),
+        }
+    }
+
     /// Why `id` is not to be started here from its disks, as its file and its
     /// label say now.
     pub(super) fn not_from_disks(&self, id: &MachineId) -> Option<String> {
@@ -303,7 +344,7 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
     pub(super) fn not_started(&self, id: &MachineId) -> Option<String> {
         let records = self.raised.as_ref()?;
         let file = records.file(id);
-        match records.entry(id, &file) {
+        match records.entry(id) {
             Ok(entry) => Some(refusal(&entry.why(), entry.until() == Until::Stop)),
             Err(error)
                 if error.kind() == std::io::ErrorKind::NotFound && records.folder.is_dir() =>
@@ -402,6 +443,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 if stopping {
                     if !follows {
                         alone.insert(id.clone(), format!("it runs, and {WAITS_FOR_VIEW}"));
+                        if self.is_the_one(&records, entry, id).is_err() {
+                            untold.insert(id.clone());
+                        }
                     } else if let Some(on) = state.machines.get(id).and_then(|it| it.on.clone()) {
                         if on != node && self.raised.elsewhere.get(id) != Some(&on) {
                             tracing::error!(%id, %on, "a machine that came back here is another worker's since: it is ended here. What it answered in between cannot be called back");
@@ -410,14 +454,25 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     }
                     continue;
                 }
+                // The worker before did not come to end it: its next work here
+                // does.
+                if follows
+                    && self.phase_of(id) != Some(Phase::Stopped)
+                    && self.shared.over_for_good(id).is_some()
+                {
+                    continue;
+                }
                 let judged = self.socket_of(id).map(|socket| (entry.clone(), socket));
                 let known = judged.is_some() && self.raised.taken_back.get(id) == judged.as_ref();
                 let one = match known {
                     true => Ok(()),
                     false => self.is_the_one(&records, entry, id),
                 };
-                if one.is_err() {
-                    self.ask_whether_over(id).await;
+                match one {
+                    // Ended for what it lacks it would lose what it came back
+                    // with.
+                    Ok(()) => self.shared.strict_start(id, false),
+                    Err(_) => self.ask_whether_over(id).await,
                 }
                 match one {
                     // Where it belongs shows only in a view that follows.
@@ -449,6 +504,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                                 "a vmm here has it, and this worker does not take it back: {why}. It is left as it is, and nothing is done for it but a stop"
                             ),
                         );
+                        untold.insert(id.clone());
                     }
                 }
                 continue;
@@ -509,7 +565,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 untold.insert(id.clone());
             }
         }
-        let standing = self.ended_before(&state, follows, &all, &alone);
+        let standing = self.ended_before(&state, follows, &all, &alone, &mut elsewhere);
         alone.extend(standing);
         for id in self.raised.alone.keys() {
             if !alone.contains_key(id) {
@@ -620,27 +676,35 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     /// An error unless the file of `id` is still as it was `judged`, or gone.
     /// Whoever writes these files may have refused the machine since.
     fn says_still(records: &Records, id: &MachineId, judged: &Entry) -> Result<(), String> {
-        let file = records.file(id);
-        match records.entry(id, &file) {
+        match records.entry(id) {
             Ok(entry) if entry == *judged => Ok(()),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            _ => Err(format!(
-                "{} was written anew while this worker looked at the machine: it is looked at again",
-                file.display()
-            )),
+            _ => Err(written_anew(&records.file(id))),
         }
     }
 
-    /// Takes the file of `id` away if it is still as it was `judged`.
+    /// Takes the file of `id` away if it is still as it was `judged`. It is
+    /// read under a name that is written to no more, so that what goes is what
+    /// was read.
     fn take_away(&self, records: &Records, id: &MachineId, judged: &Entry) -> Result<(), String> {
-        Self::says_still(records, id, judged)?;
-        let file = records.file(id);
-        durable::remove(&*self.shared.steps, &file, durable::Keeping::Synced).map_err(|error| {
+        let (file, aside) = (records.file(id), records.aside(id));
+        let steps = &*self.shared.steps;
+        let stays = |error: &dyn std::fmt::Display| {
             format!(
                 "{}, which keeps it from being started from its disks, cannot be taken away: {error}",
                 file.display()
             )
-        })
+        };
+        match steps.rename(&file, &aside) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            moved => moved.map_err(|error| stays(&error))?,
+        }
+        if records.read(id, &aside).is_ok_and(|entry| entry == *judged) {
+            return durable::remove(steps, &aside, durable::Keeping::Synced)
+                .map_err(|error| stays(&error));
+        }
+        records.put_back(id).map_err(|error| stays(&error))?;
+        Err(written_anew(&file))
     }
 
     /// Whether the vmm known here for `id` is still there; one that ended is
@@ -652,7 +716,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         let Some(running) = &slot.running else {
             return false;
         };
-        if crate::vmm::listened(&running.socket) {
+        if crate::vmm::listened(&running.socket)
+            || self.shared.without_file(&running.socket).is_some()
+        {
             return true;
         }
         slot.running = None;
@@ -744,21 +810,17 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 .find(|(at, _)| {
                     socket.map_or_else(|| !known.contains(at.as_path()), |socket| socket == at)
                 })
-                .map(|(at, process)| {
-                    let process = process.map_or_else(
-                        || String::from("a process that is not known"),
-                        |process| format!("process {process}"),
-                    );
-                    format!(
-                        "it may run in a vmm this worker cannot reach: {process} listens on {}, whose file is gone. It is neither ended nor started a second time; once that process has ended it can be stopped",
-                        at.display()
-                    )
-                }),
-            Err(why) => Some(format!(
-                "whether a vmm still runs it is not known: {why}"
-            )),
+                .map(|(at, process)| not_reached(&at, process)),
+            Err(why) => Some(format!("whether a vmm still runs it is not known: {why}")),
         }
     }
+}
+
+fn written_anew(file: &Path) -> String {
+    format!(
+        "{} was written anew while this worker looked at the machine: it is looked at again",
+        file.display()
+    )
 }
 
 /// Whether the memory regions this worker's record had for `id` are the
@@ -798,26 +860,39 @@ fn same_memory(
                 ));
             }
             None => {
-                let refused = memory
-                    .refused()
-                    .map_err(|error| {
-                        format!(
-                            "the host module does not say what became of region {name}: {error:#}"
-                        )
-                    })?
-                    .into_iter()
-                    .find(|(refused, _)| refused == name)
-                    .map_or_else(
-                        || String::from("the host module does not have it"),
-                        |(_, why)| why,
-                    );
-                return Err(format!(
-                    "its memory region {name} did not come back: {refused}"
-                ));
+                let refused = memory.refused().map_err(|error| {
+                    format!("the host module does not say what became of region {name}: {error:#}")
+                })?;
+                let why = |of: Option<&RegionName>| {
+                    refused
+                        .iter()
+                        .find(|(region, _)| region.as_ref() == of)
+                        .map(|(_, why)| why)
+                };
+                let why = match (why(Some(name)), why(None)) {
+                    (Some(why), _) => why.clone(),
+                    (None, Some(why)) => format!(
+                        "the host module does not have it, and of a region whose name does not read it says: {why}"
+                    ),
+                    (None, None) => "the host module does not have it".to_owned(),
+                };
+                return Err(format!("its memory region {name} did not come back: {why}"));
             }
         }
     }
     Ok(())
+}
+
+/// What is told of a machine whose vmm may be the one that `process` is.
+fn not_reached(at: &Path, process: Option<u32>) -> String {
+    let process = process.map_or_else(
+        || String::from("a process that is not known"),
+        |process| format!("process {process}"),
+    );
+    format!(
+        "it may run in a vmm this worker cannot reach: {process} listens on {}, whose file is gone. It is neither ended nor started a second time; once that process has ended it can be stopped",
+        at.display()
+    )
 }
 
 /// The sockets in `folder` that a program listens on though their files are

@@ -202,6 +202,14 @@ says 'and is no control' 'CALM plain virtax v0.1.18: connection kept, boot id sa
 says 'a round after which nobody says a word to the old caller ends with 0' 0 ends "$results/try-github-6"
 says 'and says so' 'CONTROL plain virtax v0.1.18: connection silent, boot id different, value gone' \
   bash -c "bash '$rounds/plain.sh' check '$results/try-github-6' | head -1"
+# A caller whose last question had arrived never finds out. One whose question had not is another case, and nothing is said of it.
+for left in 0 10; do
+  copy_of try-github-6 "arrived-$left"
+  sed -i "s/\"end\": \"TimeoutError: timed out\"/&, \"unconfirmed\": $left/" "$dir/arrived-$left/caller.jsonl"
+  again "arrived-$left"
+  says "a silence with $left bytes that were not confirmed" "$((left == 0))" \
+    bash -c "bash '$rounds/plain.sh' check '$dir/arrived-$left' | grep -c 'new connection. Its last question had arrived before the crash' || [ \$? = 1 ]"
+done
 copy_of plain-1 changed
 change "$dir/changed/caller.jsonl"
 says 'a round with one byte changed ends with 2' 2 ends "$dir/changed"
@@ -351,4 +359,62 @@ numbers=$(grep -nE '[0-9]+\.[0-9]+\.[0-9]+' "$here"/{image,server,release,common
 if [ -z "$numbers" ]; then ok 'no script names the release of virtax'; else no "a script names the release of virtax: $(head -1 <<< "$numbers")"; fi
 says 'the page names this release' "virtax v$virtax" bash -c "sed '/made by tests/,/end of what/d' '$here/../../README.md' | grep -oE 'virtax v[0-9.]*[0-9]' | sort -u"
 
-finish selftest 102
+# A command that fails where nobody expected it: each script says where it broke off. The same line is planted into all of
+# them, right behind the one by which they get their common words.
+cp -R "$here/.." "$dir/planted"
+for script in qemu/image qemu/server qemu/release qemu/servertest rounds/plain; do
+  file=$dir/planted/$script.sh
+  sed -i '/^\. ".*\/\(common\|checks\)\.sh"$/a planted() { ls -d /not/there; }\nplanted' "$file"
+  line=$(grep -n '^planted()' "$file" | cut -d: -f1)
+  stops "$script.sh breaks off" "^STOPPED at ${file##*/}:$line: ls -d /not/there (ended with 2)" bash "$file" show 1
+done
+# And the same behind all that the script defines itself, right before it looks at its words: by then a function of its own
+# could have taken the place of one of the common ones. It has to say so at once.
+cp -R "$here/.." "$dir/late"
+for script in image server; do
+  file=$dir/late/qemu/$script.sh
+  # shellcheck disable=SC2016 # these are the words of the script
+  line=$(grep -nE '^case ("\$\{1:-\}:\$#"|\$what) in' "$file" | tail -1 | cut -d: -f1)
+  sed -i "${line}i ls -d /not/there" "$file"
+  AYW_CACHE=$dir/late/cache AYW_STATE=$dir/late/state stops "$script.sh breaks off behind its own functions" \
+    "^STOPPED at $script.sh:$line: ls -d /not/there (ended with 2)" timeout 10 bash "$file" show 1
+done
+# So no script gives a second meaning to a common name.
+defines() { sed -nE 's/^ *([a-z_]+)\(\).*/\1/p' "$@" | sort -u; }
+twice() { # twice <folder>: which script defines a common name again, and which one
+  local file common looked=0
+  for file in "$1"/qemu/*.sh "$1"/rounds/*.sh; do
+    case $(grep -oE '^\. ".*/(common|checks)\.sh"$' "$file") in
+      *common.sh\") common=("$1/qemu/common.sh") ;;
+      *checks.sh\") common=("$1/qemu/common.sh" "$1/qemu/checks.sh") ;;
+      *) continue ;;
+    esac
+    looked=$((looked + 1))
+    comm -12 <(defines "${common[@]}") <(defines "$file") | sed "s,^,${file##*/}: ,"
+  done
+  [ "$looked" -ge 7 ] || echo "only $looked scripts were looked at"
+}
+says 'no script defines a common name again' '' twice "$here/.."
+echo 'need() { :; }' >> "$dir/late/qemu/image.sh"
+says 'and one that does is found' 'image.sh: need' twice "$dir/late"
+# What is looked at by the script itself is no such end.
+# shellcheck disable=SC2016 # the script puts these in
+printf '. "%s"\nplanted() { ls -d /not/there; }\nif planted; then exit 3; fi\n[ -z "$(planted || true)" ]\necho through\n' "$here/common.sh" > "$dir/calm.sh"
+says 'a failure that a script looks at itself does not count as one' 'through' bash -c "bash -euo pipefail '$dir/calm.sh' 2> '$dir/calm.txt'; grep STOPPED '$dir/calm.txt' || [ \$? = 1 ]"
+
+
+# The console of a server is read while it is written.
+seen_so_far() { printf '[   21.6] sysrq: Trigger a crash\n[   21.6] Kernel panic - not syncing: sysrq t%s' "$1" | whole_line 'Kernel panic' || echo 'not yet'; }
+says 'half a line is not taken for a line' 'not yet' seen_so_far ''
+says 'and the whole one is' '[   21.6] Kernel panic - not syncing: sysrq triggered crash' seen_so_far $'riggered crash\n[   21.7] CPU: 2'
+
+# A place on the internet that does not answer, and one that does not have what we ask for.
+fetches() { # fetches <what apt says>: the last line and the code of a test script in which this is all that happens
+  # shellcheck disable=SC2016 # the shell in there puts these in
+  bash -c '. "$0"; takes planted bash -c "echo \"E: Failed to fetch https://archive/package  $1\"; exit 100"; finish planted 1' "$here/checks.sh" "$1" | tail -1
+  echo "ended with ${PIPESTATUS[0]}"
+}
+says 'a place that does not answer is no failure, and no success' $'planted: 0 of 1, 1 not reached\nended with 2' fetches '503  Service Unavailable'
+says 'one that does not have it is a failure' $'planted: 0 of 1\nended with 1' fetches '404  Not Found'
+
+finish selftest 118

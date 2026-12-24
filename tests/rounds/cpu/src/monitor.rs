@@ -7,7 +7,7 @@ use tonic::transport::Channel;
 use virtax_program::testing::{Running, unix};
 use virtax_vmm::ConsoleRequest;
 use virtax_vmm::proto::kept::keeping_client::KeepingClient;
-use virtax_vmm::proto::kept::{ComeBack, Exit, KeepRequest, Protection, ProtectionRequest};
+use virtax_vmm::proto::kept::{ComeBack, KeepRequest, Protection, ProtectionRequest};
 use virtax_vmm::vmm_client::VmmClient;
 
 pub struct Monitor {
@@ -53,12 +53,8 @@ impl Monitor {
         Ok(Self { running, orders, keeping: KeepingClient::new(channel), _typing: typing })
     }
 
-    pub async fn keep(&mut self, directory: &Path, back: Option<Vec<Exit>>) -> Result<(), String> {
-        let request = KeepRequest {
-            directory: directory.display().to_string(),
-            back: back.map(|exits| ComeBack { exits }),
-            or_unprotected: false,
-        };
+    pub async fn keep(&mut self, directory: &Path, back: Option<ComeBack>) -> Result<(), String> {
+        let request = KeepRequest { directory: directory.display().to_string(), back, or_unprotected: false };
         self.keeping.keep(request).await.map(drop).map_err(|status| said(&status))
     }
 

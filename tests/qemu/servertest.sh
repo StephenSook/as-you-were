@@ -6,18 +6,18 @@
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-bad=0 n=${1:-9} build=${2:-} least=64
+bad=0 n=${1:-9} build=${2:-} least=71
 dir=$(mktemp -d)
 # Not from the root on: that has to work too.
 cd "$dir"
 export AYW_STATE=state
 server() { bash "$here/server.sh" "$@"; }
 leave() { # with a fault, what the server said last is kept
-  if [ "$bad" = 0 ]; then
-    server forget "$n" 2> /dev/null || true
+  # Stopped from outside, one of its commands may still run and have the server. The folder is the way to it, so it stays then.
+  if [ "$bad" = 0 ] && server forget "$n"; then
     rm -r -- "$dir"
   else
-    server down "$n" --hard
+    server down "$n" --hard || echo "server $n still runs: AYW_STATE=$dir/state bash $here/server.sh forget $n"
     echo "to look at: $dir"
   fi
 }
@@ -122,7 +122,7 @@ says 'the added package' 'install ok installed' server ssh "$n" "dpkg-query -W -
 says 'the added argument counts, not the one of that package' $((640 << 20)) server ssh "$n" cat /sys/kernel/kexec_crash_size
 # It would load a second Linux of its own.
 server ssh "$n" 'systemctl -q disable --now kdump-tools; kexec -p -u'
-says 'the exit code of a command in it goes through' 7 bash -c "bash '$here/server.sh' ssh $n 'exit 7'; echo \$?"
+says 'the exit code of a command in it goes through, at once and without a word' 7 bash -c "timeout 15 bash '$here/server.sh' ssh $n 'exit 7'; echo \$?"
 
 # One that runs is never changed in silence.
 pid=$(field pid)
@@ -160,6 +160,21 @@ takes 'an orderly end' server down "$n"
 if [ "$(server console "$n" | grep -ac 'reboot: Power down')" -ge 1 ]; then ok 'its Linux shut down by itself'; else no 'no orderly end on the console'; fi
 stops 'up with virtax on a disk without it' '--fresh' server up "$n" --virtax release
 
+# The disk that was installed once lies under the server's own disk. One other byte in it, and nothing starts from it.
+laid=$(cat "$dir/state/ayw$net-$n/disk.from")
+middle=$(($(stat -c %s "$laid") / 2))
+byte=$(od -An -tu1 -j "$middle" -N 1 "$laid")
+put() { python3 -I -c 'import sys; f = open(sys.argv[1], "r+b"); f.seek(int(sys.argv[2])); f.write(bytes([int(sys.argv[3])]))' "$laid" "$middle" "$1"; }
+put $((byte ^ 1))
+stops 'one byte changed in the installed disk' 'not as it was made' server up "$n" "${with[@]}"
+put "$byte"
+mv "$laid.sha256" "$dir/kept.sha256"
+stops 'an installed disk of which nothing says how it was made' 'has no checksum beside it, as when an older version' server up "$n" "${with[@]}"
+mv "$dir/kept.sha256" "$laid.sha256"
+mv "$laid" "$dir/kept.disk"
+stops 'no installed disk under the disk of the server' 'not there any more' server up "$n" "${with[@]}"
+mv "$dir/kept.disk" "$laid"
+
 # Files that are laid over / before the system starts, once per set of files.
 mkdir -p "$dir/files/etc/ayw" "$dir/files/usr/local/bin"
 echo one > "$dir/files/etc/ayw/note"
@@ -178,7 +193,11 @@ server ssh "$n" 'k=$(uname -r)
   kexec -s -p "/boot/vmlinuz-$k" --initrd="/boot/initrd.img-$k" \
     --command-line="$(sed -E "s/crashkernel=[^ ]*//" /proc/cmdline) nr_cpus=1 reset_devices ayw_second=1"'
 first=$(boot) pid=$(field pid)
-said=$(server crash "$n" 2>&1) || true
+# On a computer with much else to do a login takes seconds. The order has to come through all the same.
+mkdir "$dir/slow"
+printf '#!/bin/sh\nsleep 3\nexec %s "$@"\n' "$(command -v ssh)" > "$dir/slow/ssh"
+chmod 755 "$dir/slow/ssh"
+said=$(PATH=$dir/slow:$PATH server crash "$n" 2>&1) || true
 from=$(sed -n 's/^console_from=//p' <<< "$said")
 if grep -q '^panic=.*Kernel panic - not syncing: sysrq' <<< "$said"; then ok 'a real panic'; else no "no panic: $said"; fi
 takes 'it can be logged in to again' server wait "$n"
@@ -209,6 +228,25 @@ stops 'down while somebody starts it' 'right now' server down "$n" --hard
 stops 'forget while somebody starts it' 'right now' server forget "$n"
 says 'it is still there' "$pid" field pid
 wait $!
+server down "$n" --hard
+put $((byte ^ 1))
+# shellcheck disable=SC2154 # checks.sh sets it
+so_far=$missed
+takes 'one byte changed in the installed disk, with --fresh: it is made again' server up "$n" "${with[@]}" --fresh
+if [ "$missed" = "$so_far" ]; then
+  takes 'and is whole' bash -c "sha256sum --check --quiet '$laid.sha256' < '$laid'"
+  # The same again, and this time the start breaks off before the new installation is there.
+  server down "$n" --hard
+  rm -- "$laid.sha256"
+  mkdir "$dir/planted"
+  # shellcheck disable=SC2016 # the planted program puts these in
+  printf '#!/bin/sh\n[ "$1" != create ] || { echo planted >&2; exit 1; }\nexec %s "$@"\n' "$(command -v qemu-img)" > "$dir/planted/qemu-img"
+  chmod 755 "$dir/planted/qemu-img"
+  stops 'a start with --fresh that breaks off' planted env PATH="$dir/planted:$PATH" bash "$here/server.sh" up "$n" "${with[@]}" --fresh
+  says 'leaves no old disk that the next one would lay over a new installation' no bash -c "[ ! -e '$name/disk.qcow2' ] && echo no"
+else
+  for what in 'and is whole' 'a start with --fresh that breaks off' 'leaves no old disk'; do unreached "$what: it was not made"; done
+fi
 takes 'forget' server forget "$n"
 if [ ! -e "$name" ] && ! ip link show "${name##*/}" > /dev/null 2>&1; then ok 'nothing of it is left'; else no "something of $name or $bridge is left"; fi
 
