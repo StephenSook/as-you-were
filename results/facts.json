@@ -274,6 +274,26 @@
     "value": 1887.4,
     "worst": 1953.5
   },
+  "dead-card-takes-data-at": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 3,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:346",
+    "source_sha256": "9d75f955297ab2b7f1c125b1cecbc0a7171072e2d5fe50f4a719cf99daecbbcb",
+    "unit": "MB/s",
+    "value": 1782.0,
+    "worst": 2804.0
+  },
+  "dead-card-takes-data-for": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 3,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:345",
+    "source_sha256": "9d75f955297ab2b7f1c125b1cecbc0a7171072e2d5fe50f4a719cf99daecbbcb",
+    "unit": "s",
+    "value": 12.77,
+    "worst": 12.83
+  },
   "first-touch-before-before-the-crash": {
     "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
     "n": 5,
@@ -1555,6 +1575,16 @@
     "unit": "s the machine stood still in all",
     "value": 22.3,
     "worst": 22.3
+  },
+  "stopped-card-takes-data-for": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 3,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:347",
+    "source_sha256": "9d75f955297ab2b7f1c125b1cecbc0a7171072e2d5fe50f4a719cf99daecbbcb",
+    "unit": "s",
+    "value": 1.34,
+    "worst": 1.35
   },
   "try-from-nothing-1": {
     "commit": "e99f9d93e288aa0129fbc7e07a5989a39bf799f7",
