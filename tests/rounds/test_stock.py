@@ -527,15 +527,17 @@ def without(series, name, pid=None, **other):
 
 
 @pytest.mark.parametrize("pid", [71, 72])
-@pytest.mark.parametrize("name", ["2-ours", "2-plain"])
-def test_a_round_that_lost_its_memory_is_neither_for_nor_against(series, name, pid):
+@pytest.mark.parametrize("name, waited, ours", [("2-ours", None, 2), ("2-ours", (1900, 2000, 2100), 2), ("2-plain", None, 1)])
+def test_a_round_that_lost_its_memory_is_never_a_point_for_us(series, name, waited, ours, pid):
+    """One of ours counts as a machine that did not go on, also when its sessions did. One of virtax alone is in no number."""
     series("1-ours", waited=(1900, 2000, 2100))
     series("1-plain")
-    (stock_judge.places(series(name), "panic")[0] / "verdict.json").unlink()
+    (stock_judge.places(series(name, **dict(waited=waited) if waited else {}), "panic")[0] / "verdict.json").unlink()
     without(series, name, pid)
     without(series, "3-ours", no_result="NOT STARTED")
     text = series.again()
-    assert [facts(text)[f"stock-went-on-{kind}"]["n"] for kind in ("ours", "plain")] == [1, 1]
+    assert [facts(text)[f"stock-went-on-{kind}"]["n"] for kind in ("ours", "plain")] == [ours, 1]
+    assert facts(text)["stock-went-on-ours"]["value"] == facts(text)["stock-wait-psql"]["n"] == 1
     assert f"\n{name} panic" in text and "no_result:lack_of_memory" in text
     assert re.search("(?m)^3-ours .* not_started:lack_of_memory$", text) and "1-ours, 1-plain, " + name in text
 

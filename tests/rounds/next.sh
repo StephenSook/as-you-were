@@ -12,8 +12,8 @@
 #   next.sh play <run> -- <command>
 #                               one round: the command that calls run.py with that name for --run. When it ends with 75 and
 #                               says NOT STARTED or NOT A RESULT, the computer under the server had no memory left. That is
-#                               neither for nor against, and it is written into the list of the orders. The round is not
-#                               played again by itself: it needs a new order with another name.
+#                               written into the list of the orders. An order to crash our build counts all the same. The
+#                               round is not played again by itself: it needs a new order with another name.
 #   next.sh more <n> <build>    server n, which runs with this build already, as each server of a cluster does. One
 #                               without a worker keeps only the connections of callers, and has no region.
 #
