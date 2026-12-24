@@ -2,9 +2,9 @@
 
 When a virtax server crashes, the machines on it should carry on where they were: same memory, same open connections, same confirmed writes. This repository builds that on virtax v0.1.19.
 
-**State: in work since 23 December 2026.** The parts are here. A second Linux waits in the same server and starts at the crash. A memory module finds the machines' memory again, the crash path writes their processors down, and the network, the storage server and the monitors go on from what was kept. Whether a whole machine goes on after a crash of its server is being judged anew: the two judges of a crash round now ask for more than the crashes recorded so far have in their files. Those are set aside, `results/superseded/README.md` says why, and no sentence here rests on them. <!-- the judged crashes of results/vx/again.txt go here -->
+**State: in work since 23 December 2026.** The parts are here. A second Linux waits in the same server and starts at the crash. A memory module finds the machines' memory again, the crash path writes their processors down, and the network, the storage server and the monitors go on from what was kept. Whole machines go on after a crash of three virtual servers at once, see below. For one server alone this is being judged anew: the two judges of a crash round now ask for more than the crashes recorded so far have in their files. Those are set aside, `results/superseded/README.md` says why, and no sentence here rests on them. <!-- the judged crashes of results/vx/again.txt go here -->
 
-Not shown yet: a machine of virtax that goes on after a crash of its server, a virtual or a real one. `./try` shows only what is lost today, so the right column below is still empty. Results appear on this page only when a file in `results/` shows them.
+Not shown yet: a machine of virtax that goes on after a crash of a real server. `./try` shows only what is lost today, so the right column of the next table is still empty. Results appear on this page only when a file in `results/` shows them.
 
 ## What a crash does
 
@@ -26,6 +26,25 @@ With virtax v0.1.18, which came before and is not counted above: connection rese
 Silent: after the server's new Linux had answered a new connection, the old one got neither an answer nor a reset for two minutes or longer.
 
 Every round has its raw files in `results/plain-*` and `results/try-*`, and `./try check` counts them again, also on a Mac or on Windows. The round `results/plain-0.1.19-calm`, without a crash, kept all three: so it is the crash that takes them.
+
+## Three servers crash at once
+
+Three virtual servers run one virtax cluster, with eight machines on two of them. The Linux of all three panics within one second, while a caller outside talks to every machine.
+
+| After the crash | Three runs with As You Were | Three runs of virtax v0.1.19 alone |
+| --- | ---: | ---: |
+| Machines that went on where they were | 24 of 24 | 0 of 24 <!-- fact: cluster-ours-went-on, cluster-plain-old-went-on --> |
+| Confirmed writes that were on the machines' disks | 2,897 of 2,897 | 0 of 1,487 <!-- fact: cluster-ours-confirmed-on-disk, cluster-plain-old-confirmed-on-disk --> |
+
+A machine counts as gone on only if it was not started again, still has two secrets that were only in its memory, and answers on both connections that were open before the crash. Two programs in two languages judge that from the raw files of each run.
+
+What this does not show:
+
+- The three servers are virtual ones on one computer. No real server is in these runs.
+- The crash is a panic of the servers' Linux. After a loss of power nothing is left in memory, and a machine starts again from its disk.
+- A fourth server holds the shared storage and stays up.
+
+`docs/CLUSTER-TEST.md` has every number, the other six runs of virtax alone, and the command. The files are in `results/cluster-ours` and `results/cluster-plain-old`.
 
 ## Try it
 

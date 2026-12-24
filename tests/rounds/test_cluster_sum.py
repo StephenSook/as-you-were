@@ -80,6 +80,17 @@ def test_machines_that_went_on_have_a_silence(kept, tmp_path):  # noqa: F811
     shutil.copytree(kept, folder / "1")
     assert cluster_sum.main([str(folder)]) == 0
     assert facts(folder)["went-on"] == (8, 8, 8) and facts(folder)["silent-s"][1] == 8
+    on_disk, confirmed, _ = facts(folder)["confirmed-on-disk"]
+    assert on_disk == confirmed > 0
+
+
+def test_a_write_counts_as_kept_only_when_it_was_confirmed_and_is_on_the_disk(kept):  # noqa: F811
+    found = cluster_sum.judge(kept)
+    machines = list(found["machines"].values())
+    for machine, on_disk in zip(machines, (0, 7, 11, None, 10, 10, 10, 10), strict=True):
+        machine.update(confirmed=10, on_disk=on_disk)
+    said = [json.loads(line[5:]) for line in cluster_sum.numbers("x", [found], "1" * 40)]
+    assert [(row["value"], row["n"]) for row in said if row["id"] == "x-confirmed-on-disk"] == [(57, 70)]
 
 
 def test_a_packed_series_says_the_same(series, tmp_path, capsys):

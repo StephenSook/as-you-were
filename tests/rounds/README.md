@@ -389,6 +389,7 @@ the same judges as any other round. What the rounds have in common lies beside t
 | File | Meaning |
 |---|---|
 | `cases.json` `rounds.jsonl` `totals.json` | The plan of the sixteen rounds, a line for each as above, and how many had which verdict. |
+| `N-live/` `N-panic/` | The files of machine N's two rounds. The `verdict.json` in `N-panic/` is the caller's own word from before the judges looked: `INCOMPLETE` with `recovery_checks_pending` is as it has to be there. What the judges say of each round is in `rounds.jsonl`. |
 | `servers.jsonl` | One line for each server just before the crash: whether it is one of those that crash (`crash`), whether a second Linux was loaded there, how long its Linux had been running, after how many hundredths of a second it writes changed files out, and the line that it was started with (`line`). |
 | `machines.jsonl` | One line for each machine: its worker, the worker that it was made on and moved away from before the crash (`made_on`), whether it began from a point of another machine (`from_point`), and when virtax said that it was there (`ready_ns`). |
 | `looked-up.jsonl` | What a user sees who asks virtax for a machine: the whole answers of `vx machine get <id> --json` and `vx machine get <id>`, for each machine 10 s after the last server came back, and once more after 60 s when not all of them went on. |
