@@ -456,6 +456,12 @@ async fn a_machine_whose_last_came_runs_on_being_told_with_the_memory_and_state_
 /// another machine since. That region does not come to be the memory of the
 /// machine that comes here: neither in the record nor in what the cluster is
 /// told, and it stays as it is.
+///
+/// Three parts see to that, and each would be enough here: the name goes from
+/// the record as the machine's own regions are made, so that a worker that ends
+/// then leaves none behind; a region is read only after the module was asked
+/// whose it is (`its_own`); and none is removed that is another machine's
+/// (`remove_one`).
 #[tokio::test]
 async fn a_machine_that_comes_here_has_no_region_of_another_machine() {
     let mut coming = coming().await;
@@ -477,6 +483,12 @@ async fn a_machine_that_comes_here_has_no_region_of_another_machine() {
         let mut held = lock(&coming.shared.held);
         held.0.entry(id.clone()).or_default().regions = vec![had.clone()];
     }
+    let keeping = durable::Keeping::Synced;
+    let made = coming.shared.receive(&id, &BTreeSet::new(), keeping).await;
+    made.expect("its regions are made");
+    let had_still = lock(&coming.shared.held).0.get(&id).cloned();
+    let had_still = had_still.map_or_else(Vec::new, |held| held.regions);
+    assert!(had_still.is_empty(), "not a moment longer: {had_still:?}");
     coming.sent().await;
     coming.agreed(Phase::Running);
     coming

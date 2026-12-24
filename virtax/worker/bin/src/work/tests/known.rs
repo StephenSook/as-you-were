@@ -316,6 +316,46 @@ async fn a_machine_on_its_way_here_waits_for_the_word_that_it_arrived() {
     host.end();
 }
 
+/// So it is with a paused one, which the worker's view shows as this worker's
+/// and wanted running by its own word alone: the worker that it comes from may
+/// have it still, so it is let run only once the cluster has agreed that it is
+/// here.
+#[tokio::test]
+async fn a_paused_machine_on_its_way_here_runs_once_it_is_agreed_that_it_arrived() {
+    let host = Host::new("own-word-arrives-paused").await;
+    let working = host.work(BEFORE);
+    host.wants(Phase::Paused).await;
+    want(&host.local, phase_of(&host.machine.0, Phase::Paused)).await;
+    working.end().await;
+    host.write(&host.record());
+    host.is_given_to("worker-1");
+    let node = host.local.node().clone();
+    host.local
+        .change(|state| {
+            let machine = state.machines.get_mut(&host.machine).unwrap();
+            (machine.wanted, machine.phase) = (Phase::Running, Phase::Running);
+            machine.moving = Some(node.clone());
+        })
+        .unwrap();
+    host.says_that_it_is_here();
+    let working = host.work(NOW);
+    working.passes(10, &host).await;
+    let paused = Some(i32::from(machine::Phase::Paused));
+    assert_eq!((host.in_its_vmm(), host.vmms_told_to_end()), (paused, 0));
+    host.local
+        .change(|state| {
+            let machine = state.machines.get_mut(&host.machine).unwrap();
+            (machine.on, machine.moving) = (Some(node.clone()), None);
+        })
+        .unwrap();
+    host.local.refuses_what_it_said();
+    let running = Some(i32::from(machine::Phase::Running));
+    soon("it is let run", || host.in_its_vmm() == running).await;
+    assert_eq!((host.starts(), host.vmms_told_to_end()), (1, 0));
+    working.end().await;
+    host.end();
+}
+
 /// That a machine is over for good is taken back by a person's stop, and not
 /// by one that an older view shows.
 #[tokio::test]
