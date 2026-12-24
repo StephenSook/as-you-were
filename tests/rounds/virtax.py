@@ -148,19 +148,23 @@ print(json.dumps(dict(
 
 class Rig:
     patience = ASK
+    # Never written down: see run.target. One for all, since the rounds of a run have several of these for one server.
+    salt = secrets.token_hex(16)
     image = ("docker.io/library/python:3.12-alpine@sha256:"
              "3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc")
 
-    def __init__(self, number, script=None, kind="qemu"):
-        """`kind`: a virtual server on this computer, or a real one that this computer listens to."""
+    def __init__(self, number, script=None, kind=None):
+        """`kind`: a virtual server on this computer (qemu), or a real one that this computer listens to (metal). Without
+        the word it is what AYW_RIG says, or a virtual one."""
+        kind = kind or os.getenv("AYW_RIG", "qemu")
         if type(number) is not int or number < 1:
             raise ValueError("server number")
         self.number, self.kind, self.wait = str(number), kind, WAIT[kind]
         self.script = str(script or DRIVERS[kind])
         self.build = our_build()
-        self.salt = secrets.token_hex(16)  # Never written down: see run.target.
         self.cpus = 2
         self.takeover = False  # Does this server hold a second Linux of ours?
+        self.new_worker = False  # Is virtax's worker started again before each crash?
         self.orders = Path(os.getenv("AYW_ORDERS", "results/orders.jsonl"))  # Each order to crash that it was given.
         self.word = secrets.token_hex(16)
         self.session = None  # The newest one: a later look asks for its numbers.
@@ -385,6 +389,21 @@ class Rig:
 
     def go_on(self, process):
         self.call("ssh", f"kill -CONT {process}", timeout=10)
+
+    def restart_worker(self):
+        """virtax's worker is started again, as an update of virtax does it, and the machine runs on. Before the crash the
+        new worker has to have found the machine: it says so, with the machine's name, in its own part of the journal."""
+        which = "systemctl show -P InvocationID virtax-worker"
+        before, after = self.call("ssh", f"set -e; {which}; systemctl restart virtax-worker; {which}", timeout=60).split()
+        end = time.monotonic() + self.patience
+        look = (f"journalctl --no-pager -o cat _SYSTEMD_INVOCATION_ID={after}"
+                # ignored: grep ends with 1 as long as the line is not there, and the loop looks for the line itself
+                " | grep -a 'found a machine running' || true")
+        while self.machine not in self.again(self.call, "ssh", look, timeout=30):
+            if self.deadline or time.monotonic() >= end:
+                raise RuntimeError("the new worker did not find the machine")
+            time.sleep(0.5)
+        return dict(before=before, after=after)
 
     def second(self):
         """Which Linux runs there, if a crash started it: only such a one has the crash's memory."""

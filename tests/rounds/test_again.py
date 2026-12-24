@@ -303,27 +303,6 @@ def test_an_order_whose_files_are_not_here_counts(two, checker):
     assert counts(text) == {WENT_ON: (1, 3), "vx-went-on-qemu-plain-bbbbbbbb": (0, 1)}
 
 
-LIE = 'FACT {"id": "vx-went-on-qemu-plain", "value": 9}'
-
-
-@pytest.mark.parametrize("name", (f"e-7\n{LIE}", f"e-7\r{LIE}", f"e-7\u2028{LIE}", "e-7\n", "../e-7", "E-7", "e" * 41, "", 7, None))
-@pytest.mark.parametrize("lost", (False, True))
-def test_no_name_in_the_list_of_the_orders_becomes_a_line(two, checker, name, lost):
-    """An order without its files has no folder whose name could be looked at, and its line comes from somebody else's file."""
-    listed(two, two / "e-2/judged", run=name, event_id="7" * 32, **(dict(no_result="NOT STARTED") if lost else {}))
-    with pytest.raises(ValueError, match="is no name of a run"):
-        again.again(two, checker)
-
-
-@pytest.mark.parametrize("end", ("\n", "\r", "\v", "\f", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"))
-@pytest.mark.parametrize("cells", ((f"e-2{{}}{LIE}", "PASS"), ("e-2", f"{{}}{LIE}"), ("e-2", "PASS{}")))
-def test_a_line_of_the_table_is_one_line(cells, end):
-    """Wherever the words come from. It ends lines as tests/facts.py does."""
-    with pytest.raises(ValueError, match="no line of a table"):
-        again.one_line((6, 0), [cell.replace("{}", end) for cell in cells])
-    assert again.one_line((6, 0), ("e-2", None)) == "e-2    -"
-
-
 def test_one_name_for_two_numbers(two, checker):
     """Two versions of virtax with one commit of ours. Neither number may stand for the other."""
     listed(two, two / "e-2/judged", run="e-7", event_id="7" * 32, virtax="vx 0.9.9, built from it.")
@@ -356,13 +335,14 @@ def test_a_folder_without_a_crash(tmp_path, checker):
 
 KILLED = ("2026-12-24T08:11:26+00:00 kernel: oom-kill:constraint=CONSTRAINT_NONE,global_oom,"
           "task_memcg=/quiet.slice/run-1.scope,task=qemu-system-x86,pid=1,uid=0")
+OTHER = KILLED.replace("/quiet.slice/run-1.scope,task=qemu-system-x86,pid=1,", "/user.slice,task=rustc,pid=77,")
 
 
 def ended(root, run, *said, tmp, began="2026-12-24T08:08:00+00:00"):
-    """What next.sh play does when the command for one round ends with 75."""
+    """What next.sh play does when the command for one round ends with 75. The folder of the run has its name there."""
     (tmp / "said").write_text("\n".join(("memory free at the start: 17 GB", *said)) + "\n")
-    return subprocess.run([sys.executable, again.__file__, "--ended", root / "orders.jsonl", run, tmp / "said", began],
-                          capture_output=True, text=True)
+    return subprocess.run([sys.executable, again.__file__, "--ended", root / "orders.jsonl", run, tmp / "said", began,
+                           root / run / "judged"], capture_output=True, text=True)
 
 
 def dated(run, date):
@@ -371,13 +351,17 @@ def dated(run, date):
 
 def test_a_round_in_which_the_computer_under_the_server_had_no_memory(two, checker, tmp_path):
     """It says nothing about the machine, whatever the judges say. It keeps its line and is in no number."""
-    listed(two, two / "e-2/judged")
+    listed(two, two / "e-2/judged", qemu_pid=1, caller_pid=2)
     dated(two / "e-2/judged", "2026-12-24T08:09:00+00:00")
     assert counts(again.again(two, checker)) == {WENT_ON: (1, 2)}
     assert ended(two, "e-2", "NOT A RESULT: the kernel killed a process of this half for lack of memory:",
-                 KILLED.replace(" kernel", " a-name kernel", 1), tmp=tmp_path).returncode == 0
+                 KILLED.replace(" kernel", " a-name kernel", 1), OTHER.replace(" kernel", " a-name kernel", 1),
+                 tmp=tmp_path).returncode == 0
+    # The folder can be published. The name of the computer is not in it, and nothing of what else ran there.
+    assert (two / "e-2/judged/kernel.txt").read_text() == KILLED + "\n"
+    assert "a-name" not in (two / "orders.jsonl").read_text()
     text = again.again(two, checker)
-    assert counts(text) == {WENT_ON: (0, 1)} and "silence-e-2" not in text and "a-name" not in text
+    assert counts(text) == {WENT_ON: (0, 1)} and "silence-e-2" not in text
     assert row(text, "e-2")[1:4] == ["PASS", "PASS", "-"] and row(text, "e-2")[-1] == "no_result:lack_of_memory"
     assert "Neither for nor against, because the computer under the server had no memory left: e-2\n" in text
     # Its files have to be there all the same.
@@ -392,26 +376,45 @@ def test_a_round_in_which_the_computer_under_the_server_had_no_memory(two, check
 @pytest.mark.parametrize("began, said", (
     ("2026-12-24T08:08:00+00:00", ["NOT A RESULT: somebody says so"]),
     ("2026-12-24T08:12:00+00:00", ["NOT A RESULT: the kernel did it some other time", KILLED]),
+    ("2026-12-24T08:08:00+00:00", ["NOT A RESULT: the kernel ended a program of another one", KILLED.replace("=1,", "=13,")]),
     ("2026-12-24T08:08:00+00:00", ["the round failed", KILLED])))
 def test_a_crash_is_not_taken_out_of_the_number_without_the_line_of_the_kernel(two, checker, tmp_path, began, said):
-    listed(two, two / "e-2/judged")
+    """It has to name the server of this very round, or its caller. Others may work on that computer in the same minute."""
+    listed(two, two / "e-2/judged", qemu_pid=1, caller_pid=2)
     done = ended(two, "e-2", *said, tmp=tmp_path, began=began)
     assert done.returncode == 1 and "stays in the number" in done.stderr
     assert counts(again.again(two, checker)) == {WENT_ON: (1, 2)}
 
 
-@pytest.mark.parametrize("said, date", (
-    (["NOT A RESULT: of another round", KILLED], "2026-12-24T08:07:00+00:00"),
-    (["NOT STARTED: 9 GB of memory free after 20 minutes, 16 are needed"], "2026-12-24T08:09:00+00:00")))
+@pytest.mark.parametrize("said, date, pid, changed", (
+    (["NOT A RESULT: of another round", KILLED], "2026-12-24T08:07:00+00:00", 1, None),
+    (["NOT STARTED: 9 GB of memory free after 20 minutes, 16 are needed"], "2026-12-24T08:09:00+00:00", 1, None),
+    (["NOT A RESULT: the line is of another program now", KILLED], "2026-12-24T08:09:00+00:00", 1, ("=1,", "=3,")),
+    (["NOT A RESULT: the line is of another time now", KILLED], "2026-12-24T08:09:00+00:00", 1, ("T08:11", "T07:11"))))
 @pytest.mark.parametrize("finished", (True, False))
-def test_a_line_that_does_not_fit_its_crash(two, checker, tmp_path, said, date, finished):
-    listed(two, two / "e-2/judged", at=date)
+def test_a_line_that_does_not_fit_its_crash(two, checker, tmp_path, said, date, pid, changed, finished):
+    listed(two, two / "e-2/judged", at=date, qemu_pid=pid, caller_pid=2)
     dated(two / "e-2/judged", date)
     if not finished:
         (crash(two / "e-2/judged") / "meta.json").unlink()
     assert ended(two, "e-2", *said, tmp=tmp_path).returncode == 0
+    if changed:
+        kernel = two / "e-2/judged/kernel.txt"
+        kernel.write_text(kernel.read_text().replace(*changed))
     with pytest.raises(ValueError, match="e-2 .* no result"):
         again.again(two, checker)
+
+
+def test_a_failed_round_beside_a_program_that_the_kernel_ended(two, checker, tmp_path):
+    """A build may end in the minute in which a machine of ours is lost. That stays a loss."""
+    lost = shutil.copytree(two / "e-2/judged", two / "e-3/judged")
+    renamed(lost)
+    listed(two, lost, qemu_pid=1, caller_pid=2, at="2026-12-24T08:09:00+00:00")
+    (crash(lost) / "meta.json").unlink()
+    assert ended(two, "e-3", "NOT A RESULT: the kernel killed a process:", OTHER, tmp=tmp_path).returncode == 1
+    assert not (lost / "kernel.txt").exists()
+    text = again.again(two, checker)
+    assert counts(text) == {WENT_ON: (1, 3)} and row(text, "e-3")[3] == "no"
 
 
 def test_a_round_that_did_not_start_for_lack_of_memory(two, checker, tmp_path):
@@ -439,8 +442,41 @@ def test_the_end_of_a_round_that_has_no_result(tmp_path, command, code, lines):
         assert (tmp_path / "played").read_text() == "x\n"
 
 
-@pytest.mark.parametrize("name", (f"p-1\n{LIE}", "p-1\n", "../p-1", "p 1", "p" * 41, ""))
-def test_a_round_whose_name_the_list_cannot_have_is_not_played(tmp_path, name):
-    play = ["bash", Path(again.__file__).with_name("next.sh"), "play", name, "--", "touch", tmp_path / "played"]
-    done = subprocess.run(play, env=dict(os.environ, AYW_ORDERS=str(tmp_path / "orders.jsonl")), capture_output=True, text=True)
-    assert done.returncode == 2 and "is no name of a run" in done.stderr and not [*tmp_path.iterdir()]
+TYPED = 'e-7\nFACT {"id": "typed", "value": 9, "unit": "crashes", "n": 9, "worst": null, "commit": "x", "run": "x"}'
+
+
+@pytest.mark.parametrize("name", (TYPED, "e-7\u2028FACT {}", "e-7\r", "E-7", "e 7", "", "../e-7", 7, None))
+@pytest.mark.parametrize("line", ("an order", "no result"))
+def test_a_name_that_run_py_would_not_take(two, checker, name, line):
+    """The name of a run comes out of a file and goes into the table. With a line break in it, it would be a line of its
+    own there, and facts.py would read what it says as a number of ours."""
+    if line == "an order":
+        listed(two, two / "e-2/judged", run=name, event_id="7" * 32)
+    else:
+        (two / "orders.jsonl").write_text(json.dumps(dict(run=name, no_result="NOT STARTED")) + "\n")
+    with pytest.raises(ValueError, match="name of a run"):
+        again.again(two, checker)
+
+
+def test_a_folder_whose_name_run_py_would_not_give(two, checker):
+    os.rename(two / "e-2", two / "e-2\nFACT {}")
+    with pytest.raises(ValueError, match="name of a run"):
+        again.again(two, checker)
+
+
+@pytest.mark.parametrize("cell", ("a\nb", "a\n", "a\rb", "a\x0bb", "a\x85b", "a\u2028b"))
+def test_a_row_is_one_line(cell):
+    assert again.one_line((4, 0), ("e-1", None)) == "e-1  -"
+    with pytest.raises(ValueError, match="no line of a table"):
+        again.one_line((4, 0), ("e-1", cell))
+    with pytest.raises(ValueError, match="no line of a table"):
+        again.one_line((4, 0), (cell, "e-1"))
+
+
+def test_a_round_without_a_result_needs_such_a_name_too(two, tmp_path):
+    done = ended(two, TYPED, "NOT STARTED: 9 GB of memory free", tmp=tmp_path)
+    assert done.returncode == 1 and "name of a run" in done.stderr and not (two / "orders.jsonl").exists()
+    # next.sh does not even begin such a round.
+    script = Path(again.__file__).with_name("next.sh")
+    done = subprocess.run(["bash", script, "play", TYPED, "--", "touch", tmp_path / "played"], capture_output=True, text=True)
+    assert done.returncode == 2 and "name of a run" in done.stderr and not (tmp_path / "played").exists()

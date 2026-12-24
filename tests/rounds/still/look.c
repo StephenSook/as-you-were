@@ -8,13 +8,16 @@
  * The dead Linux writes no more and this one leaves its memory alone, so
  * whatever changes there was written by somebody else.
  *
- * /look.how can have it stay for some time after that, or have the server's own
- * system start, with two stand-ins for the monitors of machines beside it.
+ * /look.how can have it stay for some time after that, or have every processor
+ * work, or have the server's own system start, with two stand-ins for the
+ * monitors of machines beside it.
  *
  * Its lines on the console are read by tests/rounds/still.sh.
  */
+#define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
+#include <sched.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,6 +28,8 @@
 #include <sys/stat.h>
 #include <sys/socket.h>
 #include <sys/un.h>
+#include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 #include <linux/vhost.h>
 
@@ -244,6 +249,47 @@ static void monitor(const char *name, const char *group)
 }
 
 /*
+ * Wakes every processor and has all of them work. A counter of the dead Linux
+ * that still counts runs over in that time, and its interrupt ends this Linux
+ * on a server that is set so.
+ */
+static void work(int seconds)
+{
+	int processors = sysconf(_SC_NPROCESSORS_CONF), worked = 0;
+	time_t end;
+
+	put("/proc/sys/kernel/unknown_nmi_panic", "1");
+	for (int number = 0; number < processors; number++) {
+		char path[64];
+		int asleep;
+
+		snprintf(path, sizeof(path), "/sys/devices/system/cpu/cpu%d/online", number);
+		asleep = open(path, O_WRONLY | O_CLOEXEC);
+		/* The one that is awake already takes no order to wake. */
+		if (asleep >= 0 && write(asleep, "1", 1) < 0)
+			printf("look: processor %d is awake or stays asleep: %s\n", number, strerror(errno));
+		if (asleep >= 0)
+			close(asleep);
+	}
+	end = time(NULL) + seconds;
+	for (int number = 0; number < processors; number++)
+		if (!fork()) {
+			cpu_set_t here;
+
+			CPU_ZERO(&here);
+			CPU_SET(number, &here);
+			if (sched_setaffinity(0, sizeof(here), &here))
+				_exit(1);
+			while (time(NULL) < end)
+				;
+			_exit(0);
+		}
+	for (int status; wait(&status) > 0;)
+		worked += WIFEXITED(status) && !WEXITSTATUS(status);
+	printf("look: %d processors worked for %d s\n", worked, seconds);
+}
+
+/*
  * Has the server's own system start: every card is found anew, because its
  * leave to use the bus is gone, and the root file system is mounted at /real.
  * The cards of one driver may be left as they are.
@@ -294,7 +340,7 @@ int main(int count, char **words)
 	char kind[8];
 	word *mine, beats;
 	char device[64] = "", leave[32] = "";
-	int stay = 0, monitors = 0, words_left = 0;
+	int stay = 0, working = 0, monitors = 0, words_left = 0;
 	FILE *how = fopen("/look.how", "r");
 	const char *keeps = getenv("RAISE_KEEPS");
 	int machines = !keeps || strcmp(keeps, "connections");
@@ -306,6 +352,7 @@ int main(int count, char **words)
 		else if (!strcmp(kind, "say"))
 			words_left = 1;
 		else if (!strcmp(kind, "stay")    ? fscanf(how, "%d", &stay) != 1
+		    : !strcmp(kind, "work")  ? fscanf(how, "%d", &working) != 1
 		    : !strcmp(kind, "leave") ? fscanf(how, "%31s", leave) != 1
 					     : fscanf(how, "%63s", device) != 1)
 			return 1;
@@ -377,6 +424,8 @@ int main(int count, char **words)
 		sleep(10);
 		printf("look: still here after %d s\n", now);
 	}
+	if (working)
+		work(working);
 	if (monitors) {
 		monitor("placed", "system.slice/still-monitors.service");
 		monitor("loose", NULL);

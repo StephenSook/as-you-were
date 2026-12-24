@@ -1,0 +1,1 @@
+server 192.168.93.12, machines mch_b8bf85922a3dd67d4955, port 32650 is in the list, and PLANTED: port 30728 is not, and the server has lost the machine mch_2f75eb67196e3b8a33c9 before

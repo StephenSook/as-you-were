@@ -34,7 +34,7 @@ def contents(root):
     return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
 
 
-def unpack(packed, place):
+def unpack(packed, place, mark="cases.json"):
     """The run of one archive, in a new folder of its own. An archive holds the files of the run that it is named after and
     nothing else, and each of them once: so none can write over what another one held."""
     name = packed.name.removesuffix(".tar.xz")
@@ -44,7 +44,7 @@ def unpack(packed, place):
             parts = member.name.split("/")
             if parts[0] != name or {"", ".", ".."} & set(parts) or not (member.isfile() or member.isdir()):
                 raise ValueError(f"{packed} holds {member.name}, which is no file of run {name}")
-        if len({member.name for member in members}) != len(members) or f"{name}/cases.json" not in tar.getnames():
+        if len({member.name for member in members}) != len(members) or f"{name}/{mark}" not in tar.getnames():
             raise ValueError(f"{packed} has a file twice, or is no run")
         place.mkdir()
         tar.extractall(place, filter="data")
@@ -52,12 +52,12 @@ def unpack(packed, place):
 
 
 @contextmanager
-def runs(folder):
+def runs(folder, mark="cases.json"):
     """Every run in there, by its name. A packed one is unpacked for this time."""
     with tempfile.TemporaryDirectory() as d:
-        found = {p.parent.name: p.parent for p in folder.glob("*/cases.json")}
+        found = {p.parent.name: p.parent for p in folder.glob(f"*/{mark}")}
         for n, packed in enumerate(sorted(folder.glob("*.tar.xz"))):
-            run = unpack(packed, Path(d) / str(n))
+            run = unpack(packed, Path(d) / str(n), mark)
             if (folder / run.name).is_dir() and contents(folder / run.name) != contents(run):
                 raise ValueError(f"{folder / run.name} is not what {packed.name} holds")
             found[run.name] = run
@@ -201,6 +201,14 @@ def name_of(folder):
     return "-".join(parts[parts.index("results") + 1:]) if "results" in parts else folder.name
 
 
+def with_numbers(lines, facts):
+    """The text of a summary: its lines, and then the numbers that a text may name. What the files of a run say stands in
+    these lines, and a name or an error in there can have a line of its own. It must not read as one of the numbers."""
+    if any(line.lstrip().startswith("FACT") for text in lines for line in text.splitlines()):
+        raise ValueError("the files of a run hold a line that would read as a number of ours")
+    return "\n".join([*lines, *facts]) + "\n"
+
+
 def summary(folder):
     order = ordered.match(folder)
     with runs(folder) as roots:
@@ -228,16 +236,16 @@ def summary(folder):
                 lines.append(f"Something is wrong with this run itself ({', '.join(one['of_run'] + one['gaps'])}). So none "
                              "of its machines counts as one that went on, and all of them stay in every count below")
         lines.append("")
-    return "\n".join(lines + numbers(name_of(folder), list(found.values()), commit)) + "\n"
+    return with_numbers(lines, numbers(name_of(folder), list(found.values()), commit))
 
 
-def main(argv):
+def main(argv, pack=pack, summary=summary, usage=__doc__):
     if len(argv) == 3 and argv[0] == "--pack":
         pack(*map(Path, argv[1:]))
         argv = argv[2:]
     check, folders = argv[:1] == ["--check"], [Path(a) for a in argv if a != "--check"]
     if not folders:
-        print(__doc__, file=sys.stderr)
+        print(usage, file=sys.stderr)
         return 2
     good = True
     for folder in folders:

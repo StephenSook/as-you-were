@@ -2,7 +2,7 @@
 
   reset    the computer under it presses reset
   hang     one of its processors stands still with its interrupts off, and Linux' own watchdog has to find it
-  off      its plug is pulled. After 45 seconds, when virtax has given it up, it gets power again
+  off      the computer under it switches it off in an instant, and on again after 45 seconds, when virtax has given it up
 
 A server that nobody hears of within 90 seconds gets a reset, as a person would do it, and that is written down. Not
 later: the program in each machine ends a connection on which nobody asked for 150 seconds (work.py).
@@ -93,6 +93,15 @@ def hang():
     return subprocess.Popen(
         ["timeout", "60", HERE.parent / "qemu/server.sh", "ssh", str(HIT.number), "timeout 3 insmod /root/hang/hang.ko"],
         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def alarm(begun, wait=wait_for):
+    """When Linux said on its console that a processor hangs, however it goes on after that."""
+    def said():
+        with (folder_of_the_server() / "console.txt").open("rb") as f:
+            f.seek(begun)
+            return b"detected hard LOCKUP" in f.read()
+    return wait(said, time.monotonic() + PATIENCE)[0]
 
 
 def off():
@@ -190,9 +199,12 @@ def run(args, stack):
         w.mark("boundary", {"case": args.way})
     asks = [pool.submit(w.check) for w in witnesses]
     event.beside.wait(timeout=120)
+    begun, heard = (folder_of_the_server() / "console.txt").stat().st_size, None
     with dying(event):
         print(f"now server {SERVER}: {args.way}", flush=True)
         {"reset": reset, "hang": hang, "off": off}[args.way]()
+        if args.way == "hang":
+            heard = stack.enter_context(ThreadPoolExecutor(1)).submit(alarm, begun)
         there, pressed = came_back(before)
         # ignored: the word it says is looked at, whatever the exit code
         works, _ = wait_for(lambda: HIT.call("ssh", "systemctl is-active virtax-worker || true",
@@ -200,11 +212,13 @@ def run(args, stack):
         second = bool(HIT.second()) if there else None
         event.back = works
     results = [ask.result() for ask in asks]
+    heard = heard and heard.result()
     control_plane(root, "after", seconds=120)
     rows = [seen(root, rig, i, w, event.asked, said) for i, (rig, w, said) in enumerate(zip(rigs, witnesses, results))]
     control = [json.loads(line) for line in (root / "control.jsonl").read_text().splitlines()]
     found = dict(way=args.way, takeover=args.takeover, stray_nmi=args.stray_nmi, asked_ns=event.asked, second_linux=second, load=os.getloadavg()[0],
                  reset_by_hand_s=pressed and round((pressed - event.asked) / SEC, 1),
+                 alarm_s=heard and round((heard - event.asked) / SEC, 1),
                  login_s=there and round((there - event.asked) / SEC, 1),
                  worker_s=works and round((works - event.asked) / SEC, 1),
                  leader=[row["said"]["ctl-1"] and row["said"]["ctl-1"]["leader"] for row in control],
@@ -228,11 +242,13 @@ def as_promised(found):
 def words(found):
     lines = [f"{found['way']} of server {SERVER}, " + ("with" if found["takeover"] else "without") + " a second Linux of ours: "
              + ("that one came up" if found["second_linux"] else "the server started again as a computer does")
+             + (f" after Linux' alarm at {found['alarm_s']} s" if found.get("alarm_s") else "")
              + (f" after a reset by hand at {found['reset_by_hand_s']} s" if found.get("reset_by_hand_s") else "")
              + f", login after {found['login_s']} s, virtax's worker after {found['worker_s']} s, load {found['load']:.0f}"]
     for m in found["machines"]:
         lines.append(f"machine {m['machine']} on {m['on']}, then on {m['then_on']}: "
-                     + ("went on" if m["went_on"] else f"started again ({m['old_connections']})")
+                     + ("went on" if m["went_on"] else f"started again ({m['old_connections']})" if m["starts"] > 1 else
+                        f"did not start again, but its old connections ended ({m['old_connections']})")
                      + f"; no answer for at most {m['silent_s']} s; marker on its disk {m['marker']}")
     lines.append("as docs/LIMITS.md says" if as_promised(found) else "NOT as docs/LIMITS.md says")
     return "\n".join(lines)

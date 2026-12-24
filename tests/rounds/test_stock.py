@@ -3,6 +3,7 @@ import json
 from contextlib import ExitStack, contextmanager
 import io
 import re
+import shlex
 import shutil
 import socketserver
 import subprocess
@@ -10,6 +11,7 @@ import sys
 import tarfile
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -257,9 +259,10 @@ def test_files_that_are_not_there(judged):
 
 def test_every_reason_stands_in_the_bars(judged):
     """And each of them was seen here, but for those of a check that broke off."""
-    named = {name for point in BARS["points"] for kind in ("FAIL", "INCOMPLETE") for name in point[kind]}
+    named = {name for point in [*BARS["points"], dict(BARS["region"], FAIL=[])] for kind in ("FAIL", "INCOMPLETE") for name in point[kind]}
     assert [point["check"] for point in BARS["points"]] == [check.__name__ for check in stock_judge.CHECKS]
-    seen = {reason for _, reason, _ in REASONS} | {"witness_did_not_go_on", "witness_incomplete", "unchecked_keys", "holds_a_key"}
+    seen = {reason for _, reason, _ in REASONS} | {"witness_did_not_go_on", "witness_incomplete", "unchecked_keys", "holds_a_key",
+                                                "region_too_small"}
     assert seen <= named and named - seen == {"missing_met", "postgres_had_to_recover"}  # These have tests of their own.
 
 
@@ -448,7 +451,8 @@ def series(tmp_path, monkeypatch):
         if order:
             with (root / "orders.jsonl").open("a") as f:
                 f.write(json.dumps(dict(run=name, round=1, case="panic", seed=seed, event_id=name, rig="qemu",
-                                        virtax=OURS if ours else PLAIN, build="b", commit=commit)) + "\n")
+                                        virtax=OURS if ours else PLAIN, build="b", commit=commit,
+                                        qemu_pid=71, caller_pid=72)) + "\n")
         plan = [dict(case=case, round=1, seed=seed, takeover=ours) for case in ("panic", "live")]
         for trial in plan:
             clients, seen = stock_judge.places(root / name, trial["case"])
@@ -490,6 +494,17 @@ def test_a_series_is_counted(series):
     assert "given in this order: 1-ours, 1-plain, 2-plain, 2-ours" in text
 
 
+def test_a_round_of_virtax_alone_that_went_on_counts_and_gives_no_wait_of_ours(series):
+    series("1-plain", waited=(900, 900, 900))
+    counted = facts(series.again())
+    assert list(counted) == ["stock-went-on-plain"]
+    assert (counted["stock-went-on-plain"]["value"], counted["stock-went-on-plain"]["n"]) == (1, 1)
+    series("1-ours", waited=(300, 200, 100))
+    counted = facts(series.again())
+    assert [(counted[f"stock-wait-{client}"]["value"], counted[f"stock-wait-{client}"]["n"])
+            for client in ("psql", "redis_cli", "curl")] == [(300, 1), (200, 1), (100, 1)]
+
+
 def test_an_order_without_its_round_counts_as_a_failure(series):
     """Also when nothing at all is left of the run, and when its folder has no order."""
     series("1-ours", waited=(1900, 2000, 2100))
@@ -500,32 +515,36 @@ def test_an_order_without_its_round_counts_as_a_failure(series):
     assert "its_files_are_not_here" in text
 
 
-def without(series, name, **other):
-    """The line that `next.sh play` puts into the list of the orders."""
-    line = dict(run=name, no_result="NOT A RESULT", said="NOT A RESULT: the kernel killed", killed=["2026-12-24T08:11:00+00:00 oom-kill:"],
-                began="2026-12-24T08:09:00+00:00", ended="2026-12-24T08:12:00+00:00") | other
+def without(series, name, pid=None, **other):
+    """What `next.sh play` puts into the list of the orders, and into the folder of the run: that the kernel ended this program."""
+    line = dict(run=name, no_result="NOT A RESULT", why="lack of memory", began="2026-12-24T08:09:00+00:00",
+                ended="2026-12-24T08:12:00+00:00") | other
     with (series.root / "orders.jsonl").open("a") as f:
         f.write(json.dumps(line) + "\n")
+    if pid:
+        (series.root / name / "kernel.txt").write_text(
+            f"2026-12-24T08:11:00+00:00 kernel: oom-kill:constraint=CONSTRAINT_NONE,task=qemu-system-x86,pid={pid},uid=0\n")
 
 
+@pytest.mark.parametrize("pid", [71, 72])
 @pytest.mark.parametrize("name", ["2-ours", "2-plain"])
-def test_a_round_that_lost_its_memory_is_neither_for_nor_against(series, name):
+def test_a_round_that_lost_its_memory_is_neither_for_nor_against(series, name, pid):
     series("1-ours", waited=(1900, 2000, 2100))
     series("1-plain")
     (stock_judge.places(series(name), "panic")[0] / "verdict.json").unlink()
-    without(series, name)
-    without(series, "3-ours", no_result="NOT STARTED", killed=[])
+    without(series, name, pid)
+    without(series, "3-ours", no_result="NOT STARTED")
     text = series.again()
     assert [facts(text)[f"stock-went-on-{kind}"]["n"] for kind in ("ours", "plain")] == [1, 1]
     assert f"\n{name} panic" in text and "no_result:lack_of_memory" in text
     assert re.search("(?m)^3-ours .* not_started:lack_of_memory$", text) and "1-ours, 1-plain, " + name in text
 
 
-@pytest.mark.parametrize("other", [dict(killed=[]), dict(no_result="NOT STARTED"), dict(ended="2026-12-24T08:09:30+00:00")])
+@pytest.mark.parametrize("other", [dict(pid=None), dict(pid=73), dict(no_result="NOT STARTED"), dict(ended="2026-12-24T08:09:30+00:00")])
 def test_a_round_does_not_leave_the_number_without_the_words_of_the_kernel(series, other):
     series("1-ours", waited=(1900, 2000, 2100))
     series("2-ours")
-    without(series, "2-ours", **other)
+    without(series, "2-ours", **dict(pid=71) | other)
     with pytest.raises(ValueError, match="does not fit this crash"):
         series.again()
 
@@ -598,7 +617,7 @@ def test_no_name_in_the_list_of_the_orders_becomes_a_line(series, name, lost):
     """An order without its files has no folder whose name could be looked at."""
     series("1-ours", waited=(1900, 2000, 2100))
     if lost:
-        without(series, name, no_result="NOT STARTED", killed=[])
+        without(series, name, no_result="NOT STARTED")
     else:
         series("2-ours")
         shutil.rmtree(series.root / "2-ours")
@@ -738,11 +757,15 @@ def played_server(tmp_path, monkeypatch):
             return "0"
 
         def scan(self, path, offset):
-            path.mkdir()
+            path.mkdir(exist_ok=True)
             step("scan")
 
         def create(self, owner):
             pass
+
+        def again(self, *_, **__):
+            raise RuntimeError("this server answers nothing")
+        desk = vx = None
         keys = nothing
 
     class Clients:
@@ -843,3 +866,200 @@ def test_kept_rounds_that_nobody_asked_about(tmp_path):
     said = subprocess.run([sys.executable, stock_judge.record.HERE.parent / "facts.py", "check"], cwd=tmp_path,
                           capture_output=True, text=True)
     assert said.returncode == 1 and "no again.txt: python3 tests/rounds/stock_judge.py results/stock" in said.stderr
+
+
+MIB = 1 << 20
+FITS = dict(keeps=True, size=4096 * MIB, pages=3072 * MIB, free=2400 * MIB, machines=[512 * MIB] * 3)
+SMALL = dict(FITS, size=3073 * MIB, pages=3071 * MIB)
+ALONE = dict(keeps=False, error="Inappropriate ioctl for device", machines=[512 * MIB] * 3)
+
+
+@pytest.mark.parametrize("read,word", [
+    (FITS, None), (SMALL, "region_too_small"), (dict(FITS, machines=[512 * MIB] * 4), "region_too_small"),
+    (ALONE, "region_unread"), (dict(keeps=False, error="TimeoutExpired"), "region_unread"), (None, "region_unread"),
+    (dict(FITS, machines=[]), "region_unread"), (dict(FITS, pages="many"), "region_unread")])
+def test_all_machines_fit_the_region_twice(judged, read, word):
+    """The bytes of its pages count and not its size, in which the module's own tables are. Nothing read is no reason to
+    leave a crash out: it counts, and the table says it."""
+    assert judged(played())["verdict"] == "PASS"
+    if read:
+        (stock_judge.places(judged.path, "panic")[0] / "region.json").write_text(json.dumps(read) + "\n")
+    assert stock_judge.region(judged.path, TRIAL) == word
+    assert stock_judge.region(judged.path, dict(TRIAL, case="live")) is None
+    assert stock_judge.region(judged.path, dict(TRIAL, takeover=False)) is None
+    said = stock_judge.report(judged.path, "panic")
+    assert (said["verdict"], said["reasons"]) == (
+        ("INCOMPLETE", ["region_too_small"]) if word == "region_too_small" else ("PASS", ["sessions_went_on"]))
+    assert stock_judge.expected(TRIAL, said) == (word != "region_too_small")
+
+
+def test_the_region_takes_no_pass_from_virtax_alone(judged, monkeypatch):
+    """Its sessions went on, and its files speak of a region that is too small."""
+    monkeypatch.setattr(stock_judge, "observed", lambda path, trial: True)
+    judged(played())
+    clients = stock_judge.places(judged.path, "panic")[0]
+    (clients / "region.json").write_text(json.dumps(SMALL) + "\n")
+    (clients / "trial.json").write_text(json.dumps(dict(TRIAL, takeover=False, run="1-plain", key_scan="checked")) + "\n")
+    assert stock_judge.report(judged.path, "panic")["verdict"] == "PASS"
+
+
+def test_virtax_alone_counts_whatever_its_files_say_of_a_region(series):
+    held(series, "1-plain", dict(SMALL), waited=(1900, 2000, 2100))
+    text = series.again()
+    assert (facts(text)["stock-went-on-plain"]["value"], facts(text)["stock-went-on-plain"]["n"]) == (1, 1)
+    assert ["1-plain", "panic", "PASS", "yes", "1900", "2000", "2100", "sessions_went_on"] in lines(text)
+
+
+class Real(stock.Rig):
+    """A server on which the two machines are made. `said` is what virtax says of a port, if not what it was told."""
+
+    def __init__(self, kind, listener=None, address="198.51.100.9", said=None):
+        super().__init__(7, kind=kind)
+        self.listener, self.address, self.said, self.made = listener, address, said, []
+
+    def call(self, action, *args, timeout=120):
+        return f"listener_address={self.listener}\n" if action == "show" else ""
+
+    def make(self, owner, kind, *args, command=()):
+        self.made.append((kind, *args))
+        let = [args[i + 1] for i, word in enumerate(args) if word == "--from"]
+        return dict(id=kind + "_1", address=self.address, port=20001, **{"from": let if self.said is None else self.said})
+
+
+def opened(rig):
+    stock.service(rig, SimpleNamespace(run="r"), "postgres", 5432)
+    port, = [args for kind, *args in rig.made if kind == "port"]
+    return port[port.index("--to") + 2:]
+
+
+@pytest.mark.parametrize("kind,listener,address,let", [
+    ("metal", "192.0.2.7", "8.8.8.8", ["--from", "192.0.2.7/32"]), ("metal", "2001:db8::7", "8.8.8.8", ["--from", "2001:db8::7/128"]),
+    ("qemu", None, "192.168.77.101", [])])
+def test_only_the_caller_reaches_a_database_without_a_password(kind, listener, address, let):
+    assert opened(Real(kind, listener, address)) == let
+
+
+@pytest.mark.parametrize("kind,listener,address,said", [
+    ("metal", "192.0.2.7", "8.8.8.8", []), ("metal", "192.0.2.7", "8.8.8.8", ["0.0.0.0/0"]),
+    ("metal", "192.0.2.7", "8.8.8.8", ["192.0.2.7/32", "0.0.0.0/0"]), ("qemu", None, "8.8.8.8", None)])
+def test_a_database_that_is_open_to_the_world_ends_the_run(kind, listener, address, said):
+    with pytest.raises(ValueError, match="open to others"):
+        opened(Real(kind, listener, address, said))
+
+
+@pytest.mark.parametrize("listener", ["", "0.0.0.0", "listener.example"])
+def test_no_database_is_made_without_the_callers_address(listener):
+    rig = Real("metal", listener)
+    with pytest.raises(ValueError):
+        opened(rig)
+    assert not rig.made
+
+
+def test_the_region_is_asked_on_the_server():
+    """keep_status is request 17 of the module, and the memory is what virtax says of all machines there."""
+    asked = []
+
+    class Server:
+        def again(self, ask, *args, **kind):
+            return ask(*args, **kind)
+
+        def desk(self, command, timeout):
+            asked.append(command)
+            return json.dumps(dict(keeps=True, size=9, pages=8, free=5))
+
+        def vx(self, *args, timeout):
+            assert args == ("machine", "list", "--json")
+            return json.dumps(dict(machines=[dict(shape=dict(memory=n)) for n in (1, 2, 3)]))
+    assert stock.region(Server()) == dict(keeps=True, size=9, pages=8, free=5, machines=[1, 2, 3])
+    compile(stock.REGION, "region", "exec")
+    assert asked == ["python3 -I -c " + shlex.quote(stock.REGION)]
+    abi = (stock_judge.record.HERE.parents[1] / "virtax/worker/kernel/zig/Keep.zig").read_text()
+    assert re.search(r"\.size = .*\.free = .*\.layers = .*\.regions = .*\.pages = .*\.armed = .*\.found = ", abi)
+    Server.vx = lambda *_, **__: "{}"
+    assert stock.region(Server()) == dict(keeps=False, error="KeyError")
+
+
+@pytest.mark.parametrize("read,ends,ordered", [(FITS, 1, 1), (SMALL, 5, 0), (ALONE, 1, 1)])
+def test_no_crash_is_ordered_when_the_machines_do_not_fit(played_server, monkeypatch, capsys, read, ends, ordered):
+    """It ends in a way of its own, and what the round has so far is searched for keys and kept."""
+    orders = []
+    monkeypatch.setattr(stock, "region", lambda rig: read)
+    monkeypatch.setattr(stock.Clients, "start_again", lambda *_: None, raising=False)
+    monkeypatch.setattr(stock, "run_trial", lambda rig, bound, trial, out: orders.append(trial["case"]))
+    monkeypatch.setattr(stock, "schedule", lambda *_: [dict(TRIAL, case="panic"), dict(TRIAL, case="live")])
+    code, begun = played_server()
+    assert (code, orders.count("panic")) == (ends, ordered) and begun == ["panic", "live"][:1 + ordered]
+    row = played_server.rows[0]
+    assert (row["key_scan"], row["verdict"]) == ("checked", "INCOMPLETE")
+    assert (row["reasons"] == ["region_too_small"]) == ("no crash was ordered" in capsys.readouterr().out) == (not ordered)
+
+
+def held(series, name, read, **kind):
+    """A round of a series with this reading. What the judge says of it is what it says of a real one."""
+    folder = series(name, **kind)
+    clients = stock_judge.places(folder, "panic")[0]
+    (clients / "region.json").write_text(json.dumps(read) + "\n")
+    if read is SMALL:
+        for file in "says.json", "verdict.json":
+            (clients / file).write_text(json.dumps(dict(verdict="INCOMPLETE", reasons=["region_too_small"], waited_ms=None)) + "\n")
+
+
+def lines(text):
+    return [line.split() for line in text.splitlines() if " panic " in line]
+
+
+@pytest.mark.parametrize("plain", ["there", "gone"])
+def test_a_round_that_was_refused_takes_its_pair_along(series, plain):
+    """Ours had no crash. That virtax alone had lost its sessions in this pair is then no point for us."""
+    went = dict(waited=(1900, 2000, 2100))
+    held(series, "1-ours", FITS, **went)
+    held(series, "1-plain", ALONE)
+    held(series, "2-plain", ALONE)
+    held(series, "2-ours", SMALL, order=False, ordered=False)
+    if plain == "gone":
+        shutil.rmtree(series.root / "2-plain")
+    text = series.again()
+    assert [facts(text)[f"stock-went-on-{kind}"][n] for kind in ("ours", "plain") for n in ("value", "n")] == [1, 1, 0, 1]
+    assert ["2-ours", "panic", "INCOMPLETE", "-", "-", "-", "-", "region_too_small"] in lines(text)
+    left, = [line.split() for line in text.splitlines() if "pair_left_out" in line]
+    assert (left[0], left[-1]) == ("2-plain", "pair_left_out:region_too_small")
+    assert "1-ours, 1-plain, 2-plain\n" in text
+
+
+def test_a_crash_that_was_ordered_counts_whatever_the_region_had(series):
+    """Also when its sessions went on, and its pair stays. So no result can be taken out after it is known."""
+    held(series, "1-ours", FITS, waited=(1900, 2000, 2100))
+    held(series, "1-plain", ALONE)
+    held(series, "2-ours", SMALL, waited=(1900, 2000, 2100))
+    held(series, "2-plain", ALONE)
+    text = series.again()
+    assert [facts(text)[f"stock-went-on-{kind}"][n] for kind in ("ours", "plain") for n in ("value", "n")] == [1, 2, 0, 2]
+    assert ["2-ours", "panic", "INCOMPLETE", "no", "-", "-", "-", "region_too_small"] in lines(text)
+    assert "pair_left_out" not in text
+
+
+@pytest.mark.parametrize("name,order", [("2-ours", True), ("2-plain", False)])
+def test_a_round_of_ours_never_leaves_the_number_with_its_pair(series, name, order):
+    """Neither when its own files say that it had no order, but the list has one, nor for what a round of virtax alone says,
+    also when that one says it had a second Linux."""
+    held(series, "1-ours", FITS, waited=(1900, 2000, 2100))
+    held(series, "2-ours", SMALL if order else FITS, ordered=not order)
+    held(series, "2-plain", ALONE if order else SMALL, order=order, ordered=order)
+    if not order:
+        plan = series.root / "2-plain/cases.json"
+        plan.write_text(plan.read_text().replace('"takeover": false', '"takeover": true'))
+        for file in (series.root / "2-plain").glob("*/trial.json"):
+            file.write_text(file.read_text().replace('"takeover": false', '"takeover": true'))
+    text = series.again()
+    assert (facts(text)["stock-went-on-ours"]["value"], facts(text)["stock-went-on-ours"]["n"]) == (1, 2)
+    assert "pair_left_out" not in text
+
+
+def test_a_region_that_could_not_be_read_is_shown(series):
+    held(series, "1-ours", dict(keeps=False, error="TimeoutExpired"), waited=(1900, 2000, 2100))
+    held(series, "1-plain", ALONE)
+    series("2-ours")
+    text = series.again()
+    assert facts(text)["stock-went-on-ours"]["n"] == 2
+    assert [(line[0], line[3], line[-1]) for line in lines(text)] == [
+        ("1-ours", "yes", "region_unread"), ("1-plain", "no", "psql_ended"), ("2-ours", "no", "region_unread")]
