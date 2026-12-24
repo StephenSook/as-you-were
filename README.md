@@ -10,14 +10,15 @@ Not shown yet: a real server, a processor by Intel, a loss of power, and a serve
 
 <!-- made by tests/rounds/arms.py readme -->
 
-| When the server's Linux crashes                    | with virtax v0.1.19 alone | with As You Were, build 00354d0e3820 |
-|----------------------------------------------------|---------------------------|--------------------------------------|
-| The open connection is                             | reset                     | kept                                 |
-| The machine                                        | starts anew               | goes on                              |
-| A value that was only in its memory is             | gone                      | kept                                 |
-| Longest silence on the open connection, in seconds | for good                  | 1.9 to 2.6                           |
-| Seconds until it answers a new connection          | 12.7 to 13.5              | -                                    |
-| Rounds counted                                     | 3                         | 5                                    |
+| When the server's Linux crashes                            | with virtax v0.1.19 alone | with As You Were, build 00354d0e3820 |
+|------------------------------------------------------------|---------------------------|--------------------------------------|
+| The open connection is                                     | reset                     | kept                                 |
+| The machine                                                | starts anew               | goes on                              |
+| A value that was only in its memory is                     | gone                      | kept                                 |
+| Writes confirmed before the crash and on the disk after it | 0 of 117                  | 188 of 188                           <!-- fact: control-plain-confirmed-before-on-disk, vx-confirmed-before-on-disk-qemu-00354d0e-00354d0e --> |
+| Longest silence on the open connection, in seconds         | for good                  | 1.9 to 2.6                           |
+| Seconds until it answers a new connection                  | 12.7 to 13.5              | -                                    |
+| Rounds counted                                             | 3                         | 5                                    |
 
 With virtax v0.1.18, which came before and is not counted above: connection reset, silent, machine starts anew, value gone; seconds until it answers a new connection: 19.6 to 269.4; rounds counted: 17.
 
@@ -28,6 +29,7 @@ What the table leaves out:
 - Both columns are virtual servers with processors by AMD, and the crash is a panic of the server's Linux.
 - Two programs measured them, both from outside and over connections through `vx port`. The left one had one machine on the server, the right one twelve.
 - The judges look at one machine of the twelve. The other eleven went on too, but only a simple listener heard them.
+- The writes are the ones that the machine had confirmed to the caller when the panic was seen on the server's console. The program on the left writes nothing to a disk, so its cell comes from three other crashes of virtax v0.1.19 alone, made and judged by the programs on the right: `results/witness-checks`. What virtax alone loses there is its documented design and no fault. <!-- fact: control-plain-confirmed-before-on-disk, vx-confirmed-before-on-disk-qemu-00354d0e-00354d0e -->
 - On the right the servers were newly installed and crashed once. Our test loaded the second Linux there, from the parts that the installer brings, and not the installer's own service.
 - The dash: the program on the right opens a new connection only when the old ones are done, so it does not show how soon one is answered.
 

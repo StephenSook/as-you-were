@@ -977,6 +977,19 @@
     "virtax": "0.1.19",
     "worst": null
   },
+  "control-plain-confirmed-before-on-disk": {
+    "commit": "3014dffa418d4dca43f24a90ea0281ba4df513d4",
+    "console_scan": "checked",
+    "must_fail": true,
+    "n": 117,
+    "rig": "qemu",
+    "run": "run-plain",
+    "source_line": "results/witness-checks/rounds.jsonl:2",
+    "unit": "writes",
+    "value": 0,
+    "virtax": "0.1.19",
+    "worst": null
+  },
   "copy-up-before-before-the-crash": {
     "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
     "n": 5,
@@ -2017,12 +2030,22 @@
     "value": 2478,
     "worst": 0
   },
+  "late-monitor-confirmed-before-on-disk-qemu-00354d0e-00354d0e": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 22,
+    "run": "python3 tests/rounds/again.py results/late-monitor",
+    "source_line": "results/late-monitor/again.txt:11",
+    "source_sha256": "04b2f37ed13adc5daf68b0e4db0adca77aa3a8c46bf36df6cc6b2bf3fcb51faa",
+    "unit": "writes",
+    "value": 22,
+    "worst": null
+  },
   "late-monitor-later-new": {
     "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
     "n": 1,
     "run": "python3 tests/rounds/again.py results/late-monitor",
     "source_line": "results/late-monitor/again.txt:9",
-    "source_sha256": "7d36683764846a54af108ed33e9b7cd32ea31f69da6b0b9dd3a29d3c7a0d4ce1",
+    "source_sha256": "04b2f37ed13adc5daf68b0e4db0adca77aa3a8c46bf36df6cc6b2bf3fcb51faa",
     "unit": "ms, the longest wait for work after the comeback",
     "value": 371,
     "worst": null
@@ -2032,7 +2055,7 @@
     "n": 1,
     "run": "python3 tests/rounds/again.py results/late-monitor",
     "source_line": "results/late-monitor/again.txt:8",
-    "source_sha256": "7d36683764846a54af108ed33e9b7cd32ea31f69da6b0b9dd3a29d3c7a0d4ce1",
+    "source_sha256": "04b2f37ed13adc5daf68b0e4db0adca77aa3a8c46bf36df6cc6b2bf3fcb51faa",
     "unit": "ms without an answer",
     "value": 7731,
     "worst": null
@@ -2042,7 +2065,7 @@
     "n": 1,
     "run": "python3 tests/rounds/again.py results/late-monitor",
     "source_line": "results/late-monitor/again.txt:10",
-    "source_sha256": "7d36683764846a54af108ed33e9b7cd32ea31f69da6b0b9dd3a29d3c7a0d4ce1",
+    "source_sha256": "04b2f37ed13adc5daf68b0e4db0adca77aa3a8c46bf36df6cc6b2bf3fcb51faa",
     "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.00354d0e3820)",
     "value": 1,
     "worst": null
@@ -2051,8 +2074,8 @@
     "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
     "n": 1,
     "run": "python3 tests/rounds/again.py results/late-monitor",
-    "source_line": "results/late-monitor/again.txt:11",
-    "source_sha256": "7d36683764846a54af108ed33e9b7cd32ea31f69da6b0b9dd3a29d3c7a0d4ce1",
+    "source_line": "results/late-monitor/again.txt:12",
+    "source_sha256": "04b2f37ed13adc5daf68b0e4db0adca77aa3a8c46bf36df6cc6b2bf3fcb51faa",
     "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.22907e04d5c9)",
     "value": 0,
     "worst": null
@@ -2897,12 +2920,22 @@
     "value": 4.2,
     "worst": 4.2
   },
+  "vx-confirmed-before-on-disk-qemu-00354d0e-00354d0e": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 188,
+    "run": "python3 tests/rounds/again.py results/vx",
+    "source_line": "results/vx/again.txt:33",
+    "source_sha256": "a11377410a358c6942a2c4f048dac597f0c05731612ab01b3d1d08aac59d52ba",
+    "unit": "writes",
+    "value": 188,
+    "worst": null
+  },
   "vx-silence-h-1": {
     "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
     "n": 1,
     "run": "python3 tests/rounds/again.py results/vx",
     "source_line": "results/vx/again.txt:27",
-    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
+    "source_sha256": "a11377410a358c6942a2c4f048dac597f0c05731612ab01b3d1d08aac59d52ba",
     "unit": "ms without an answer",
     "value": 1927,
     "worst": null
@@ -2912,7 +2945,7 @@
     "n": 1,
     "run": "python3 tests/rounds/again.py results/vx",
     "source_line": "results/vx/again.txt:28",
-    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
+    "source_sha256": "a11377410a358c6942a2c4f048dac597f0c05731612ab01b3d1d08aac59d52ba",
     "unit": "ms without an answer",
     "value": 2190,
     "worst": null
@@ -2922,7 +2955,7 @@
     "n": 1,
     "run": "python3 tests/rounds/again.py results/vx",
     "source_line": "results/vx/again.txt:29",
-    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
+    "source_sha256": "a11377410a358c6942a2c4f048dac597f0c05731612ab01b3d1d08aac59d52ba",
     "unit": "ms without an answer",
     "value": 2640,
     "worst": null
@@ -2932,7 +2965,7 @@
     "n": 1,
     "run": "python3 tests/rounds/again.py results/vx",
     "source_line": "results/vx/again.txt:30",
-    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
+    "source_sha256": "a11377410a358c6942a2c4f048dac597f0c05731612ab01b3d1d08aac59d52ba",
     "unit": "ms without an answer",
     "value": 2513,
     "worst": null
@@ -2942,7 +2975,7 @@
     "n": 1,
     "run": "python3 tests/rounds/again.py results/vx",
     "source_line": "results/vx/again.txt:31",
-    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
+    "source_sha256": "a11377410a358c6942a2c4f048dac597f0c05731612ab01b3d1d08aac59d52ba",
     "unit": "ms without an answer",
     "value": 2485,
     "worst": null
@@ -2952,7 +2985,7 @@
     "n": 5,
     "run": "python3 tests/rounds/again.py results/vx",
     "source_line": "results/vx/again.txt:32",
-    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
+    "source_sha256": "a11377410a358c6942a2c4f048dac597f0c05731612ab01b3d1d08aac59d52ba",
     "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.00354d0e3820)",
     "value": 5,
     "worst": null
@@ -2961,8 +2994,8 @@
     "commit": "0eb31375537c95d6dc4893db21b837eb4e6b495a",
     "n": 1,
     "run": "python3 tests/rounds/again.py results/vx",
-    "source_line": "results/vx/again.txt:33",
-    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
+    "source_line": "results/vx/again.txt:34",
+    "source_sha256": "a11377410a358c6942a2c4f048dac597f0c05731612ab01b3d1d08aac59d52ba",
     "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.ea1f77ab61c0)",
     "value": 0,
     "worst": null
