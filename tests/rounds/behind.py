@@ -145,11 +145,11 @@ def main():
     with ExitStack() as stack:
         for number in (*SERVERS, DESK):
             stack.enter_context(locked_server(Rig(number)))
-        m = Machine(2)  # One for worker-3.
-        save(args.folder / "about.json", dict(virtax=m.vx("version").strip(), plan=plan))
+        save(args.folder / "about.json", dict(virtax=Machine(2).vx("version").strip(), plan=plan))
         for n, kind in enumerate(plan, 1):
             with session(f"behind-{os.getpid()}-{n}") as owner:
-                once(args.folder, n, kind, m, owner)
+                # A new one for worker-3 each time: the time limit of the last clean-up stays with the old one.
+                once(args.folder, n, kind, Machine(2), owner)
 
 
 if __name__ == "__main__":
