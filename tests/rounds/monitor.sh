@@ -69,7 +69,7 @@ env TMPDIR="$out/tmp" VIRTAX_LOG="${VIRTAX_LOG:-warn}" VIRTAX_TRY_RESULTS="$out/
   VIRTAX_TRY_CONTROLS="$controls" \
   ip netns exec "$net" "$tests" --ignored --nocapture --test-threads=1 ${ONLY:+"$ONLY"} > "$out/rounds.log" 2>&1 || code=$?
 
-count() { grep -cE "$1" "$out/results.txt" || true; }
+count() { grep -cE "$1" "$out/results.txt" || true; } # ignored: none found is the count 0
 # What is said, the lines it is counted from, and how many there have to be when all tests ran.
 counted() {
   local found
@@ -84,8 +84,8 @@ for control in BeforeFeatures BeforeStart IndexAlone; do
   counted "control $control, its own failure:" "^control $control [0-9]+ wrong: " "$controls"
   counted "control $control, all:" "^control $control " "$controls"
 done
-grep -E '^(held back|kept is|elsewhere|reset|restart|size|arrived|called|cost|sent)' "$out/results.txt" || true
-grep -E '^test result|panicked' "$out/rounds.log" || true
+grep -E '^(held back|kept is|elsewhere|reset|restart|size|arrived|called|cost|sent)' "$out/results.txt" || true # ignored: the counts above say what is missing
+grep -E '^test result|panicked' "$out/rounds.log" || true # ignored: the next line looks for the right one
 grep -qE '^test result: ok\. [1-9][0-9]* passed; 0 failed; 0 ignored' "$out/rounds.log" ||
   { echo "monitor.sh: no test ran to its end${ONLY:+ that has $ONLY in its name}" >&2; code=1; }
 exit "$code"
