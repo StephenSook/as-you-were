@@ -109,84 +109,151 @@ async fn while_one_machine_is_marked_the_pages_of_another_are_laid() {
     coming.end().await;
 }
 
-/// A move is called off while the last of its machine is taken. Whichever comes
-/// first, the machine is not marked as one that arrives here afterwards.
+/// A move of attempt "newer" is called off while the last of its machine is
+/// taken, by a call that names `attempt`: what the last was answered.
+async fn called_off_as_its_last_comes(
+    attempt: &str,
+    last_is_first: bool,
+) -> (Coming, Result<(), tonic::Status>) {
+    let wanted = |state: &mut State| {
+        let its = state.machines.get_mut(&MachineId::from("m")).unwrap();
+        its.wanted = Phase::Running;
+    };
+    let mut coming = coming_to(None, wanted, None, true).await;
+    coming.expect_attempt("newer").await;
+    // A layer that was brought for it, to be cleaned up behind the call.
+    let brought = MemoryLayerName::from("m.brought");
+    let now = std::time::Instant::now();
+    lock(&coming.shared.bringing).insert(brought.clone(), now);
+    {
+        let mut expecting = lock(&coming.shared.expecting);
+        let expected = expecting.get_mut(&MachineId::from("m")).unwrap();
+        assert!(expected.layers.insert(brought.clone()));
+    }
+    let shared = Arc::clone(&coming.shared);
+    coming.steps.watching(move || {
+        let bringing = shared.bringing.try_lock();
+        let is_there = bringing.is_ok_and(|layers| layers.contains_key(&brought));
+        is_there.to_string()
+    });
+    let first = crate::proto::PageChunk {
+        attempt: "newer".into(),
+        ..page(0, 0xab)
+    };
+    let first = tokio_stream::iter(vec![first]);
+    coming.client.pages(first).await.expect("held");
+    let (sends, sent) = tokio::sync::mpsc::unbounded_channel();
+    for mut chunk in last(&[9, 9], 4096, 0xcd) {
+        chunk.attempt = "newer".into();
+        sends.send(chunk).unwrap();
+    }
+    let mut client = coming.client.clone();
+    let its_last = tokio::spawn(async move {
+        let sent = tokio_stream::wrappers::UnboundedReceiverStream::new(sent);
+        client.last(sent).await
+    });
+    let until = async |what: &str, so: &dyn Fn() -> bool| {
+        let waits = async {
+            while !so() {
+                tokio::time::sleep(Duration::from_millis(2)).await;
+            }
+        };
+        let waited = tokio::time::timeout(Duration::from_secs(10), waits).await;
+        waited.unwrap_or_else(|_| panic!("{what}"));
+    };
+    let laid = ("virtax-m".to_owned(), 4096);
+    until("its pages are laid", &|| {
+        coming.memory.0.lock().unwrap().pages.contains_key(&laid)
+    })
+    .await;
+
+    // Both wait for the lock of the machine, one after the other.
+    let id = MachineId::from("m");
+    let machine = coming.shared.receive_lock(&id);
+    let held_up = machine.lock().await;
+    let before = Arc::strong_count(&machine);
+    let mut sends = Some(sends);
+    if last_is_first {
+        drop(sends.take());
+        until("its last waits", &|| {
+            its_last.is_finished() || Arc::strong_count(&machine) > before
+        })
+        .await;
+    }
+    let waiting = Arc::strong_count(&machine);
+    let mut client = coming.client.clone();
+    let call = crate::proto::ForgetRequest {
+        attempt: attempt.into(),
+        machine: "m".into(),
+        from: "worker-0".into(),
+    };
+    let called_off = tokio::spawn(async move { client.forget(call).await });
+    until("the call waits", &|| Arc::strong_count(&machine) > waiting).await;
+    let waiting = Arc::strong_count(&machine);
+    if !last_is_first {
+        drop(sends.take());
+        until("its last waits", &|| {
+            its_last.is_finished() || Arc::strong_count(&machine) > waiting
+        })
+        .await;
+    }
+    drop(held_up);
+    called_off.await.unwrap().expect("it is called off");
+    let answer = its_last.await.unwrap().map(drop);
+    assert!(coming.memory.0.lock().unwrap().regions.is_empty());
+    (coming, answer)
+}
+
+/// Whether the machine is marked as one that arrives here, by what the worker
+/// has in its memory and by what is on the drive.
+fn marked(coming: &Coming) -> (bool, bool) {
+    let marks = coming._directory.path().join("arriving.json");
+    let marks = std::fs::read_to_string(marks).unwrap_or_default();
+    let here = lock(&coming.shared.arriving).contains(&MachineId::from("m"));
+    (here, marks.contains("\"m\""))
+}
+
+/// Whichever comes first, the last or the call that calls its own attempt off,
+/// the machine is not marked as one that arrives here afterwards.
 #[tokio::test]
 async fn a_move_called_off_as_its_last_comes_leaves_no_mark() {
     for last_is_first in [true, false] {
-        let wanted = |state: &mut State| {
-            let its = state.machines.get_mut(&MachineId::from("m")).unwrap();
-            its.wanted = Phase::Running;
-        };
-        let mut coming = coming_to(None, wanted, None, true).await;
-        let first = tokio_stream::iter(vec![page(0, 0xab)]);
-        coming.client.pages(first).await.expect("held");
-        let (sends, sent) = tokio::sync::mpsc::unbounded_channel();
-        for chunk in last(&[9, 9], 4096, 0xcd) {
-            sends.send(chunk).unwrap();
-        }
-        let mut client = coming.client.clone();
-        let its_last = tokio::spawn(async move {
-            let sent = tokio_stream::wrappers::UnboundedReceiverStream::new(sent);
-            client.last(sent).await
-        });
-        let until = async |what: &str, so: &dyn Fn() -> bool| {
-            let waits = async {
-                while !so() {
-                    tokio::time::sleep(Duration::from_millis(2)).await;
-                }
-            };
-            let waited = tokio::time::timeout(Duration::from_secs(10), waits).await;
-            waited.unwrap_or_else(|_| panic!("{what}"));
-        };
-        let laid = ("virtax-m".to_owned(), 4096);
-        until("its pages are laid", &|| {
-            coming.memory.0.lock().unwrap().pages.contains_key(&laid)
-        })
-        .await;
-
-        // Both wait for the lock of the machine, one after the other.
-        let id = MachineId::from("m");
-        let machine = coming.shared.receive_lock(&id);
-        let held_up = machine.lock().await;
-        let before = Arc::strong_count(&machine);
-        let mut sends = Some(sends);
-        if last_is_first {
-            drop(sends.take());
-            until("its last waits", &|| {
-                its_last.is_finished() || Arc::strong_count(&machine) > before
-            })
-            .await;
-        }
-        let waiting = Arc::strong_count(&machine);
-        let mut client = coming.client.clone();
-        let called_off = tokio::spawn(async move {
-            let call = crate::proto::ForgetRequest {
-                attempt: String::new(),
-                machine: "m".into(),
-                from: "worker-0".into(),
-            };
-            client.forget(call).await
-        });
-        until("the call waits", &|| Arc::strong_count(&machine) > waiting).await;
-        let waiting = Arc::strong_count(&machine);
-        if !last_is_first {
-            drop(sends.take());
-            until("its last waits", &|| {
-                its_last.is_finished() || Arc::strong_count(&machine) > waiting
-            })
-            .await;
-        }
-        drop(held_up);
-        called_off.await.unwrap().expect("it is called off");
-        let answer = its_last.await.unwrap();
-        let marked = lock(&coming.shared.arriving).clone();
-        assert!(marked.is_empty(), "{last_is_first}: {marked:?}, {answer:?}");
+        let (coming, answer) = called_off_as_its_last_comes("newer", last_is_first).await;
+        assert_eq!(marked(&coming), (false, false), "{answer:?}");
         assert_eq!(answer.is_ok(), last_is_first, "{answer:?}");
-        let marks = coming._directory.path().join("arriving.json");
-        let marks = std::fs::read_to_string(marks).unwrap_or_default();
-        assert!(!marks.contains("\"m\""), "{marks}");
-        assert!(coming.memory.0.lock().unwrap().regions.is_empty());
+        if last_is_first {
+            // Before all other cleaning: a worker that ends in it leaves none.
+            use durable::recording::Step;
+            let marks = coming._directory.path().join("arriving.json");
+            let watched = coming.steps.watched();
+            let taken_back = watched.iter().rfind(|(step, _)| match step {
+                Step::Rename(_, to) | Step::Remove(to) => *to == marks,
+                _ => false,
+            });
+            let (_, still_to_clean) = taken_back.expect("it was marked");
+            assert_eq!(still_to_clean, "true", "{watched:?}");
+        }
         coming.end().await;
     }
+}
+
+/// A call that names no attempt, as a worker that started again sends one, comes
+/// late and meets a newer move, whose sender is told that its last is here. The
+/// machine stays marked. Switched here, it is not started from its disks: the
+/// worker that it left still has its memory.
+#[tokio::test]
+async fn a_late_call_that_names_no_attempt_leaves_the_mark_of_a_newer_move() {
+    let (mut coming, answer) = called_off_as_its_last_comes("", true).await;
+    answer.expect("the sender is told that it is here");
+    super::restarted::switched(&coming);
+    let told = coming.client.run(crate::proto::RunRequest {
+        machine: "m".into(),
+        at: coming.local.position(),
+        sends_again: true,
+    });
+    let told = told.await;
+    assert_eq!(coming.processes.ran(), 0, "from its disks: {told:?}");
+    assert!(told.is_err(), "{told:?}");
+    assert_eq!(marked(&coming), (true, true));
+    coming.end().await;
 }

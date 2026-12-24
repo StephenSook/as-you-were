@@ -909,7 +909,9 @@ async fn a_move_takes_no_written_page_from_the_saves_of_its_machine() {
         module.failing_ask = Some(1);
     })
     .await;
-    assert!(failed.saves.expect("its saves").is_err());
+    let lost = failed.saves.expect("its saves");
+    let why = std::io::Error::from_raw_os_error(libc::EFAULT).to_string();
+    assert_eq!(lost.expect_err("what the module lost of it"), why);
 }
 
 /// A worker that does not say, expecting the machine, that it takes chunks
