@@ -1062,6 +1062,9 @@ struct Shared<C, P> {
     /// until a look reads it again.
     outside_unread: AtomicBool,
     routed: Mutex<Option<virtax_network::Routes>>,
+    /// Whether the last apply put in every route but those to taps that are
+    /// not there.
+    routes_in: AtomicBool,
     /// The addresses whose connections are to be forgotten, and where the
     /// network's maps are pinned: both used without the network's lock.
     to_forget: Option<(Arc<Mutex<virtax_network::Marks>>, PathBuf)>,
@@ -1250,9 +1253,11 @@ pub struct Worker<C, P> {
     /// The phase in which each machine that shows a text for as long as it
     /// runs was told it last.
     told: BTreeMap<MachineId, Phase>,
-    /// The nets of the machines found running at start, whose taps take this
-    /// worker's program once the first pass has applied the routes.
-    found_running: Option<Vec<(MachineId, Vec<crate::state::Net>)>>,
+    /// The nets of the machines found running, whose taps still have to take
+    /// this worker's program: see `take_the_taps`.
+    found_running: Option<found::Found>,
+    /// Why some of them do not have it, as it was said last.
+    untaken: found::Why,
     /// The still copies of machines that moved away, and what their workers
     /// were asked: see `still_copies`.
     copies: BTreeMap<MachineId, Copy>,
@@ -2839,6 +2844,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 outside_looked: Mutex::default(),
                 outside_unread: AtomicBool::new(false),
                 routed: Mutex::default(),
+                routes_in: AtomicBool::new(false),
                 speaker: None,
                 announced: None,
                 early: Mutex::default(),
@@ -2919,6 +2925,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             before: again::Before::default(),
             told: BTreeMap::new(),
             found_running: Some(Vec::new()),
+            untaken: found::Why::new(),
             copies: BTreeMap::new(),
             send_again: BTreeMap::new(),
             gone_copies: BTreeMap::new(),
@@ -3710,16 +3717,15 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         Ok(())
     }
 
-    /// Once, after the first pass whose routes were applied: puts this
-    /// worker's program on the taps of
-    /// the machines that ran on through its restart. Each tap is told its
-    /// net's address, as the vmm says it, and its scope, as the cluster's
-    /// state gives it; a tap whose net the state does not give keeps the
-    /// program it had, which the network says.
+    /// After each pass whose routes are in, for as long as one is left: puts
+    /// this worker's program on the taps of the machines that ran on through
+    /// its restart, or were brought back since. Each tap is told its net's
+    /// address, as the vmm says it, and its scope, as the cluster's state
+    /// gives it. Until then a tap keeps the program it had, or its door.
     fn take_the_taps(&mut self) {
         // Only once the routes are in: a pass held up, or one whose apply
         // failed, leaves the old programs on their old maps, as before.
-        if self.found_running.is_none() || lock(&self.shared.routed).is_none() {
+        if !self.shared.routes_in.load(Ordering::SeqCst) {
             return;
         }
         let Some(found) = self.found_running.take() else {
@@ -3729,30 +3735,29 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             return;
         };
         let state = self.shared.parts.cluster.state();
-        let mut taps = Vec::new();
-        for (id, nets) in &found {
-            let wanted = state.machines.get(id);
-            for net in nets {
-                let scope = wanted
-                    .and_then(|machine| machine.shape.nets.iter().find(|wanted| wanted.is(net)))
-                    .and_then(crate::net::scope_of_net);
-                let tap = crate::vmm::tap_name(&self.shared.parts.paths.taps, &id.0, &net.name.0);
-                match (tap.parse(), net.address.parse(), scope) {
-                    (Ok(tap), Ok(address), Some(scope)) => taps.push(virtax_network::FoundTap {
-                        tap,
-                        scope,
-                        address,
-                    }),
-                    _ => {
-                        tracing::warn!(%id, %tap, "the state does not say this net of a machine found running: its tap keeps the program it had")
-                    }
-                }
+        let nets = |id: &MachineId| state.machines.get(id).map(|it| it.shape.nets.as_slice());
+        let slots = &self.slots;
+        let runs = |id: &MachineId| {
+            let slot = slots.get(id);
+            slot.is_some_and(|slot| slot.running.is_some() || slot.busy.is_some())
+        };
+        let prefix = &self.shared.parts.paths.taps;
+        let name = |id: &MachineId, net: &crate::state::Net| {
+            crate::vmm::tap_name(prefix, &id.0, &net.name.0)
+        };
+        let (left, why) = found::taps(found, runs, nets, name, |taps| {
+            let mut network = network.lock().expect("the network is not poisoned");
+            network.take_the_taps(taps)
+        });
+        for (tap, why) in &why {
+            if self.untaken.get(tap) != Some(why) {
+                tracing::error!(%tap, "the tap of a machine found running does not have this worker's program: {why}");
             }
         }
-        network
-            .lock()
-            .expect("the network is not poisoned")
-            .take_the_taps(&taps);
+        self.untaken = why;
+        if !left.is_empty() {
+            self.found_running = Some(left);
+        }
     }
 
     /// Looks at one vmm found on this worker: a spare one is kept spare, one
@@ -3812,9 +3817,8 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             }
             Ok(Holding::Machine(id, phase, has, boots, ..)) => {
                 tracing::info!(%id, %phase, socket = %socket.display(), "found a machine running");
-                if let Some(found) = &mut self.found_running {
-                    found.push((id.clone(), has.nets.clone()));
-                }
+                let found = self.found_running.get_or_insert_with(Vec::new);
+                found.push((id.clone(), has.nets.clone()));
                 // Reached and answered for only once it is known to be this
                 // worker's.
                 let refused = self.shared.not_started(&id).is_some();
@@ -4690,6 +4694,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             }
             network.apply(&routes)
         };
+        self.shared
+            .routes_in
+            .store(found::routed(&applied), Ordering::SeqCst);
         // A failed apply is tried again at the next pass, though its routes
         // are the same: what was last applied is not these.
         if applied.is_err() {
@@ -11790,6 +11797,7 @@ mod deleting;
 mod disks;
 pub(crate) mod durable;
 mod forgotten;
+mod found;
 mod guard;
 mod laying;
 mod left_over;

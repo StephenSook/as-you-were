@@ -223,6 +223,8 @@ pub struct Network {
     /// device it was set up on and the address its net carries. A tap asked
     /// for again as it was set up is left as it is.
     tapped: HashMap<TapName, Tapped>,
+    /// The pinned taps that no machine has, as far as it was said.
+    strange: HashSet<String>,
     /// The names of `tapped`, shared with the worker so that it tells which
     /// taps are made without taking the network's lock.
     taps_here: Arc<Mutex<BTreeSet<TapName>>>,
@@ -437,6 +439,7 @@ impl Network {
             may_sweep: false,
             shut: crate::shut::Shut::default(),
             tapped: HashMap::new(),
+            strange: HashSet::new(),
             taps_here: Arc::default(),
             again: Arc::default(),
             connected_applied: None,
@@ -489,12 +492,19 @@ impl Network {
     /// never left without one. A found machine's tap that has no pin was
     /// never set up, as when its host's Linux ended and whoever brought the
     /// machine back had no network for it: it is set up as a new one is.
-    pub fn take_the_taps(&mut self, found: &[FoundTap]) {
+    ///
+    /// The answer is every tap of `found` that this did not come to its end
+    /// with, and why. It is asked for again until there is none.
+    pub fn take_the_taps(&mut self, found: &[FoundTap]) -> Vec<(TapName, String)> {
+        let mut left = Vec::new();
         let pinned = match pinned_in(&self.settings.pins.join(TAPS)) {
             Ok(pinned) => pinned,
             Err(error) => {
-                error!(error = %error, "the taps' pins cannot be read: every running machine keeps the program it had");
-                return;
+                let why = format!("the taps' pins cannot be read: {error}");
+                return found
+                    .iter()
+                    .map(|tap| (tap.tap.clone(), why.clone()))
+                    .collect();
             }
         };
         for pin in pinned {
@@ -512,22 +522,23 @@ impl Network {
                 continue;
             }
             let Some(tap) = found.iter().find(|tap| tap.tap.as_str() == name) else {
-                error!(
-                    tap = name,
-                    index, "no machine found running has this tap: it keeps the program it had"
-                );
+                if self.strange.insert(name.to_owned()) {
+                    error!(
+                        tap = name,
+                        index, "no machine found running has this tap: it keeps the program it had"
+                    );
+                }
                 continue;
             };
             if matches!(tap.scope, Scope::Evpn(_)) && !self.connected {
-                error!(
-                    tap = name,
-                    index,
-                    "the tap carries a net of a connected network, whose program the kernel refused: it keeps the program it had"
-                );
+                let why = "it carries a net of a connected network, whose program the kernel refused: it keeps the program it had";
+                left.push((tap.tap.clone(), why.to_owned()));
                 continue;
             }
             if let Err(error) = self.enter_tap(index, tap.scope, tap.address) {
-                error!(tap = name, index, error = %error, "the tap's entry cannot be written: it keeps the program it had");
+                let why =
+                    format!("its entry cannot be written, it keeps the program it had: {error}");
+                left.push((tap.tap.clone(), why));
                 continue;
             }
             let program = Program::at_the_tap(tap.scope);
@@ -553,7 +564,10 @@ impl Network {
                     );
                 }
                 Err(error) => {
-                    error!(tap = name, index, error = %error, "the tap's link cannot take this worker's program: it keeps the program it had");
+                    let why = format!(
+                        "its link cannot take this worker's program, it keeps the program it had: {error}"
+                    );
+                    left.push((tap.tap.clone(), why));
                 }
             }
         }
@@ -568,17 +582,17 @@ impl Network {
             }
             // A new device in its place would carry nothing to the machine.
             if system::index(name).is_none() {
-                error!(
-                    tap = name,
-                    "the tap of a machine that ran on is gone: the machine has no network on it"
-                );
+                let why = "it is gone: its machine has no network on it";
+                left.push((tap.tap.clone(), why.to_owned()));
                 continue;
             }
             if let Err(error) = self.tap(&tap.tap, tap.scope, tap.address) {
-                error!(tap = name, error = %error, "the tap of a machine that ran on has no program and cannot be given one: the machine has no network on it");
+                let why = format!("it cannot be set up, its machine has no network on it: {error}");
+                left.push((tap.tap.clone(), why));
             }
         }
         self.share_taps();
+        left
     }
 
     /// Puts `program` in the link pinned at `pin`, in place: the link is

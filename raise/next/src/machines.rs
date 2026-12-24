@@ -15,7 +15,7 @@ use tokio::process::Child;
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 use virtax_vmm::RestoreRequest;
-use virtax_vmm::keep::{After, load, record};
+use virtax_vmm::keep::{self, After, load, record};
 use virtax_vmm::proto::kept::keeping_client::KeepingClient;
 use virtax_vmm::proto::kept::{ComeBack, Exit, KeepRequest, Order, Phase};
 use virtax_vmm::proto::saved;
@@ -24,6 +24,8 @@ use virtax_vmm::vmm_client::VmmClient;
 /// The file without which nothing in a machine's folder is a machine (docs/KEPT.md). The folder of one that ended stays,
 /// and so does the one of a machine that was never kept: they are not here to go on, and virtax starts what is to run.
 const ORDER: &str = "order";
+/// How many bytes the reason of one machine may have.
+const REASON: usize = 700;
 
 /// The names of all machines that were kept. A name that begins with a dot is none (docs/KEPT.md).
 pub fn kept(folder: &Path) -> Result<Vec<String>, String> {
@@ -57,8 +59,8 @@ pub fn taps_of(directory: &Path, written: impl Fn(u64) -> bool) -> Vec<String> {
     if !runs || !order.unprotected.is_empty() || !written(order.crash) {
         return Vec::new();
     }
-    let fittings = order.prepare.and_then(|prepare| prepare.fittings).unwrap_or_default();
-    fittings.taps.into_iter().map(|tap| tap.tap).collect()
+    // One whose devices cannot be read does not go on either, and says so itself.
+    keep::taps(order, directory).unwrap_or_default()
 }
 
 /// Has each machine go on by `go_on`, all at the same time. `said` hears of each one as soon as it is over, and the
@@ -85,6 +87,7 @@ where
             Err(error) => (error.id(), Err(format!("bringing it back broke off: {error}"))),
         };
         let Some(machine) = names.remove(&id) else { continue };
+        let result = result.map_err(|why| programs::brief(&why, REASON));
         said(&machine, &result);
         if let Err(why) = result {
             refused.insert(machine, why);
@@ -99,8 +102,16 @@ async fn within<T>(patience: Duration, step: impl Future<Output = Result<T, Stri
     tokio::time::timeout(patience, step).await.unwrap_or_else(late)
 }
 
-/// Waits until every one of these taps is up, or until it is over with the network, whatever became of it.
-async fn taps(devices: &Path, taps: impl Iterator<Item = &String>, mut network: watch::Receiver<bool>) {
+/// There once it is over with the network, whatever became of it: why each tap that this program was to make is not up.
+pub type Over = Option<Arc<BTreeMap<String, String>>>;
+
+/// Waits until every one of these taps is up. When it is over with the network and one is not, its machine must not go
+/// on: at a tap that is down is no door, and this server's own Linux would hear what the machine sends.
+async fn taps(
+    devices: &Path,
+    taps: impl Iterator<Item = &String>,
+    mut network: watch::Receiver<Over>,
+) -> Result<(), String> {
     for tap in taps {
         let flags = devices.join(tap).join("flags");
         // IFF_UP is the lowest bit. virtax sets it once the tap can be opened by a monitor.
@@ -110,12 +121,19 @@ async fn taps(devices: &Path, taps: impl Iterator<Item = &String>, mut network: 
                 .is_some_and(|flags| flags.ends_with(['1', '3', '5', '7', '9', 'b', 'd', 'f']))
         };
         while !fs::read_to_string(&flags).is_ok_and(up) {
-            let over = network.wait_for(|over| *over);
-            if tokio::time::timeout(Duration::from_millis(2), over).await.is_ok() {
-                return;
+            let over = network.wait_for(Option::is_some);
+            let over = tokio::time::timeout(Duration::from_millis(2), over).await;
+            // It is asked once more, as it can have come up just before the word.
+            if let Ok(over) = over.map(|over| over.ok().and_then(|over| over.clone()))
+                && !fs::read_to_string(&flags).is_ok_and(up)
+            {
+                let why = over.and_then(|closed| closed.get(tap).cloned());
+                let why = why.unwrap_or_else(|| "the network left it so".into());
+                return Err(format!("its tap {tap} is not up: {why}"));
             }
         }
     }
+    Ok(())
 }
 
 /// A monitor that is ended when nothing says that its machine runs. Not in an orderly way: that would take away what
@@ -164,7 +182,7 @@ pub struct Way {
     /// How long one step of a machine may take. The network has patience of its own.
     pub patience: Duration,
     /// Whether it is over with the network, and how long a machine waits for that word.
-    pub network: watch::Receiver<bool>,
+    pub network: watch::Receiver<Over>,
     pub network_patience: Duration,
 }
 
@@ -175,7 +193,7 @@ pub struct Way {
 /// that comes before the machine runs then waits in the tap, and is not lost.
 pub async fn go_on(machine: String, way: Way) -> Result<(), String> {
     let log = programs::socket(&machine).with_extension("log");
-    bring(machine, way).await.map_err(|why| programs::with_last_words(why, &log))
+    bring(machine, way).await.map_err(|why| programs::with_last_words(&why, &log))
 }
 
 async fn bring(machine: String, way: Way) -> Result<(), String> {
@@ -214,15 +232,15 @@ async fn bring(machine: String, way: Way) -> Result<(), String> {
     let late = tokio::time::Instant::now() + way.network_patience;
     let fittings = prepare.fittings.clone().unwrap_or_default();
     let all = taps(Path::new("/sys/class/net"), fittings.taps.iter().map(|tap| &tap.tap), network.clone());
-    // ignored: the monitor itself says which tap is not there
-    let _ = tokio::time::timeout_at(late, all).await;
+    let none = |_| Err("its taps were not up, and there was no word of the network".into());
+    tokio::time::timeout_at(late, all).await.unwrap_or_else(none)?;
     let prepared = async { orders.prepare(prepare).await.map_err(refused("it cannot be prepared")) };
     within(way.patience, prepared).await?;
 
     // What it sends while its way is not whole is answered with an error, and that can end a connection. A machine that
     // never goes on is worse.
     // ignored: it fails when nobody brings the network back any more, and then there is nothing to wait for
-    let _ = tokio::time::timeout_at(late, network.wait_for(|over| *over)).await;
+    let _ = tokio::time::timeout_at(late, network.wait_for(Option::is_some)).await;
     let restored = async { orders.restore(restore).await.map_err(refused("it cannot go on")) };
     within(way.patience, restored).await?;
     // From here on it runs, and its monitor stays when this program ends.
@@ -264,7 +282,7 @@ mod tests {
 
     #[test]
     fn only_a_machine_that_can_go_on_has_its_taps_named() {
-        use virtax_vmm::proto::kept::Unprotected;
+        use virtax_vmm::proto::kept::{Devices, Unprotected};
         use virtax_vmm::{Fittings, PrepareRequest, Tap};
         let folder = std::env::temp_dir().join(format!("raise-next-taps-of-{}", std::process::id()));
         fs::create_dir_all(&folder).expect("a folder");
@@ -273,6 +291,17 @@ mod tests {
         let taps = taps.map(|(net, tap)| Tap { net: net.into(), tap: tap.into(), ..Default::default() }).into();
         let prepare = PrepareRequest { fittings: Some(Fittings { taps, ..Default::default() }), ..Default::default() };
         let mut kept = record::Record::create(&folder.join(ORDER), 4096).expect("a record");
+        let mut devices = record::Record::create(&folder.join("devices"), 4096).expect("a record");
+        let mut has = |nets: &[&str]| {
+            let net = |name: &&str| saved::Device {
+                name: (*name).into(),
+                kind: saved::Kind::Net.into(),
+                ..Default::default()
+            };
+            let devices_now = Devices { devices: nets.iter().map(net).collect(), ..Default::default() };
+            assert!(devices.put(&devices_now.encode_to_vec()));
+        };
+        has(&["eth0", "eth1"]);
         let mut named = |phase: Phase, unprotected: &[&str], written: u64| {
             let unprotected =
                 unprotected.iter().map(|why| Unprotected { why: (*why).into(), by_panic: true }).collect();
@@ -287,18 +316,22 @@ mod tests {
         assert!(named(Phase::HandedOut, &[], 0x57).is_empty());
         assert!(named(Phase::Running, &["it has a shadow stack"], 0x57).is_empty());
         assert!(named(Phase::Running, &[], 0x58).is_empty(), "the crash wrote another one down");
+        // As when the Linux ended between the order for a net and its device.
+        has(&["eth0"]);
+        assert_eq!(named(Phase::Running, &[], 0x57), ["tap7"]);
         fs::remove_dir_all(&folder).expect("removed");
     }
 
     #[tokio::test]
     async fn one_machine_that_cannot_go_on_holds_up_no_other() {
-        let machines = ["bad", "good", "late", "wrong"].map(String::from);
+        let machines = ["bad", "good", "late", "long", "wrong"].map(String::from);
         let patience = Duration::from_millis(50);
         let mut heard = Vec::new();
         let go_on = |machine: String| async move {
             match &*machine {
                 "bad" => Err("its tap is not there".into()),
                 "late" => within(patience, std::future::pending()).await,
+                "long" => Err("a line\n".repeat(10_000)),
                 "wrong" => panic!("planted by this test"),
                 _ => Ok(()),
             }
@@ -306,36 +339,44 @@ mod tests {
         let said = |machine: &str, result: &Result<(), String>| heard.push((machine.to_owned(), result.is_ok()));
         let all = tokio::time::timeout(Duration::from_secs(5), each(&machines, go_on, said));
         let refused = all.await.expect("a machine that takes for ever is given up");
-        assert_eq!(refused.keys().collect::<Vec<_>>(), ["bad", "late", "wrong"]);
+        assert_eq!(refused.keys().collect::<Vec<_>>(), ["bad", "late", "long", "wrong"]);
         assert_eq!(refused["bad"], "its tap is not there");
         assert_eq!(refused["late"], "it was not back after 50 ms");
         assert!(refused["wrong"].contains("broke off"), "{}", refused["wrong"]);
+        assert_eq!((refused["long"].len(), refused["long"].contains('\n')), (REASON, false));
         // Each one is heard of once, and the good one does not wait for the late one.
-        assert_eq!(heard.len(), 4);
+        assert_eq!(heard.len(), 5);
         assert_eq!(heard.last(), Some(&("late".into(), false)));
         assert!(heard.contains(&("good".into(), true)));
     }
     #[tokio::test]
     async fn a_monitor_opens_its_taps_as_soon_as_they_are_up_and_not_before() {
         let folder = std::env::temp_dir().join(format!("raise-next-taps-{}", std::process::id()));
-        let (over, network) = watch::channel(false);
+        let (over, network) = watch::channel(None);
         let names = ["one", "two"].map(String::from);
         let set = |tap: &str, flags: &str| {
             fs::create_dir_all(folder.join(tap)).expect("a folder");
             fs::write(folder.join(tap).join("flags"), flags).expect("the flags");
         };
         let mut wait = Box::pin(taps(&folder, names.iter(), network.clone()));
-        let mut soon = async || tokio::time::timeout(Duration::from_millis(40), &mut wait).await.is_ok();
+        let mut soon = async || tokio::time::timeout(Duration::from_millis(40), &mut wait).await;
         set("one", "0x1003\n");
-        assert!(!soon().await, "the second one is not there");
+        assert!(soon().await.is_err(), "the second one is not there");
         set("two", "0x1002\n");
-        assert!(!soon().await, "the second one is down");
+        assert!(soon().await.is_err(), "the second one is down");
         set("two", "0x1003\n");
-        assert!(soon().await, "both are up");
-        // The monitor itself says which one is not there.
+        assert_eq!(soon().await, Ok(Ok(())), "both are up");
+        // One that is up is good, whatever was said of it. One that is down has no door.
+        let why = names.clone().map(|name| (name, "no door".to_owned()));
+        over.send_replace(Some(Arc::new(why.into())));
+        assert_eq!(taps(&folder, names.iter(), network.clone()).await, Ok(()));
+        set("two", "0x1002\n");
+        let refused = taps(&folder, names.iter(), network.clone()).await;
+        assert_eq!(refused, Err("its tap two is not up: no door".into()));
         fs::remove_dir_all(&folder).expect("removed");
-        over.send_replace(true);
-        taps(&folder, names.iter(), network).await;
+        over.send_replace(Some(Arc::default()));
+        let refused = taps(&folder, names.iter(), network).await;
+        assert_eq!(refused, Err("its tap one is not up: the network left it so".into()));
     }
     #[tokio::test]
     async fn the_monitor_of_a_machine_that_does_not_go_on_is_ended() {
