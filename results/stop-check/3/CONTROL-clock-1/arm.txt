@@ -1,0 +1,8 @@
+loaded: Linux 7.0.0-56-generic and /root/still/second.img, 7 cards that can write
+line: memmap=1024M$0x100000000 memmap=1024M!0x140000000 no-kvmclock console=tty1 console=ttyS0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 raise.still=ef4551827f02272a@0x101000000 raise.boot=80418d0b-6f8f-45fc-a8c7-ba0525d72086
+CONTROL BUILD: the second Linux gets no rate of the time counter and measures it itself
+note: after a crash the clocks of machines run a little too fast or too slow: its own words for the processor leave no room for ours
+note: the image has no bin/raise-net, so after a crash machines come back without their network
+note: /usr/lib/raise/release is not there, so nothing says whether these programs were made together
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
