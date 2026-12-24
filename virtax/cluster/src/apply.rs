@@ -3252,14 +3252,24 @@ fn create_machine(state: &mut State, change: proto::CreateMachine) -> Applied {
     };
     let requested = rescue::strict(&by);
     let by = match &start.from {
-        Some(point) => inherited(by, &point.labels, &point.tags),
+        Some(point) => {
+            if crate::rules::rescue(state)
+                && point.labels.get("recovery").is_some_and(|v| v == "strict")
+                && !requested
+                && by
+                    .labels
+                    .as_ref()
+                    .and_then(|l| l.labels.get("recovery"))
+                    .is_none_or(|v| v != "keep")
+            {
+                return Err(malformed(
+                    "add recovery=strict to restore a strict point or recovery=keep for a new ordinary machine",
+                ));
+            }
+            inherited(by, &point.labels, &point.tags)
+        }
         None => by,
     };
-    if rescue::strict(&by) != requested {
-        return Err(malformed(
-            "set recovery=strict explicitly when restoring a strict point",
-        ));
-    }
     let mut machine = proto::Placed {
         recovery: requested.then(|| proto::Recovery {
             epoch: 1,

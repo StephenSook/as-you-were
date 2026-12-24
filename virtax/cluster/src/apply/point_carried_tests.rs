@@ -412,3 +412,63 @@ fn the_taking_a_hibernated_machine_wakes_from_stays_when_a_point_on_it_is_remove
     );
     assert_eq!(state_at(&state, 0), "sealed");
 }
+
+#[test]
+fn restoring_a_strict_point_requires_a_deliberate_recovery_label() {
+    let mut s = captured_while_hibernated();
+    disk(&mut s, "p1-copy");
+    s.set_rules(crate::APPLIES.to);
+    s.update::<Points, _>(&"p1".into(), |p| {
+        p.labels.insert("recovery".into(), "strict".into());
+    })
+    .unwrap()
+    .unwrap();
+    let restore = |mode: Option<&str>| {
+        let mut labels = HashMap::from([("tier".into(), "a".into())]);
+        if let Some(v) = mode {
+            labels.insert("recovery".into(), v.into());
+        }
+        change(Change::CreateMachine(proto::CreateMachine {
+            id: "m2".into(),
+            described: Some(model::Described {
+                labels: Some(model::Labels { labels }),
+                ..Default::default()
+            }),
+            start: Some(model::Start {
+                from: Some(model::start::From::Point(model::FromPoint {
+                    point: "p1".into(),
+                    disk: "p1-copy".into(),
+                })),
+            }),
+            devices: vec![proto::NewDevice {
+                kind: Some(proto::new_device::Kind::Net(proto::NewNet {
+                    name: "eth0".into(),
+                    network: "n1".into(),
+                    address: "10.1.0.9".into(),
+                    ..Default::default()
+                })),
+            }],
+            ..Default::default()
+        }))
+    };
+    let before = s.clone();
+    for mode in [None, Some("typo")] {
+        let Outcome::Refused(r) = apply(&mut s, restore(mode)) else {
+            panic!("silently lost strict recovery")
+        };
+        assert!(
+            r.decode::<proto::Malformed>()
+                .unwrap()
+                .what
+                .contains("recovery=strict"),
+            "{}",
+            r.reason
+        );
+        assert!(s == before);
+    }
+    for mode in ["strict", "keep"] {
+        let made: proto::Placed = done(apply(&mut s.clone(), restore(Some(mode))));
+        assert_eq!(made.recovery.is_some(), mode == "strict");
+        assert_eq!(made.labels["tier"], "a");
+    }
+}
