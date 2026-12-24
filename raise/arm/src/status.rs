@@ -12,6 +12,7 @@ use raise_first::last::LAST;
 use raise_first::went::{self, Went};
 use serde::{Deserialize, Serialize};
 
+use crate::server::Region;
 use crate::{gap, load, server};
 
 const WAKES: &str = "/keep/raise/wakes.jsonl";
@@ -34,6 +35,11 @@ pub struct Status {
     machines: Vec<String>,
     /// The machines that run and that a crash would end all the same, each with its reason. Null when nobody can tell.
     unprotected: Option<BTreeMap<String, String>>,
+    /// What the kept region has left for the machines, and what they may still take. Null when nobody can tell, and on a
+    /// server without machines.
+    region: Option<Region>,
+    /// What follows when that is not enough.
+    short: Option<String>,
     kernel: String,
     boot: String,
     /// Seconds since 1970.
@@ -104,6 +110,11 @@ pub fn status(why: Vec<String>, mut notes: Vec<String>, comeback: bool) -> Resul
     notes.extend(
         unprotected.as_ref().err().map(|why| format!("whether each machine here is protected is not known: {why}")),
     );
+    let region = (keeps != Some(Keeps::Connections)).then(server::region).transpose();
+    notes.extend(
+        region.as_ref().err().map(|why| format!("whether all machines fit the kept region is not known: {why}")),
+    );
+    let region = region.ok().flatten();
     let without = gap::whole();
     notes.extend(without.as_ref().err().cloned());
     Ok(Status {
@@ -120,6 +131,8 @@ pub fn status(why: Vec<String>, mut notes: Vec<String>, comeback: bool) -> Resul
         keeps: keeps.map(Keeps::name),
         machines: machines(Path::new(MACHINES)).map_err(|error| format!("{MACHINES}: {error}"))?,
         unprotected: unprotected.ok(),
+        short: region.as_ref().and_then(Region::short),
+        region,
         kernel: read("/proc/sys/kernel/osrelease")?.trim().to_owned(),
         boot: load::boot()?,
         server_started: since.saturating_sub(gap::now() / 1000),
@@ -224,26 +237,33 @@ fn date(utc: u64) -> String {
     format!("{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z", second / 3600, second % 3600 / 60, second % 60)
 }
 
-/// A protected server can have a machine that is not.
-fn answer(protected: bool, without: usize) -> String {
+/// A protected server can have a machine that is not, and more machines than it has memory for.
+fn answer(protected: bool, without: usize, short: bool) -> String {
+    let but = if short { ", but the kept region is too small for all machines" } else { "" };
     match (protected, without) {
         (false, _) => "no".into(),
-        (true, 0) => "yes".into(),
-        (true, 1) => "yes, except 1 machine".into(),
-        (true, more) => format!("yes, except {more} machines"),
+        (true, 0) => format!("yes{but}"),
+        (true, 1) => format!("yes, except 1 machine{but}"),
+        (true, more) => format!("yes, except {more} machines{but}"),
     }
 }
 
 pub fn print(status: &Status) {
     let unprotected = status.unprotected.iter().flatten();
     for Level { against, protected, .. } in &status.levels {
-        println!("protected against {against}: {}", answer(*protected, unprotected.clone().count()));
+        println!(
+            "protected against {against}: {}",
+            answer(*protected, unprotected.clone().count(), status.short.is_some())
+        );
     }
     for why in &status.why {
         println!("NOT PROTECTED: {why}");
     }
     for (machine, why) in unprotected {
         println!("NOT PROTECTED: the machine {machine}: {why}");
+    }
+    if let Some(short) = &status.short {
+        println!("TOO SMALL: {short}");
     }
     match status.keeps {
         Some("machines") => println!("this server keeps machines: {} now", status.machines.len()),
@@ -340,8 +360,16 @@ mod tests {
 
     #[test]
     fn a_machine_that_is_not_protected_shows_in_the_first_line() {
-        let said = [(true, 0), (true, 1), (true, 2), (false, 2)].map(|(server, machines)| answer(server, machines));
+        let said =
+            [(true, 0), (true, 1), (true, 2), (false, 2)].map(|(server, machines)| answer(server, machines, false));
         assert_eq!(said, ["yes", "yes, except 1 machine", "yes, except 2 machines", "no"]);
+    }
+
+    #[test]
+    fn a_region_that_is_promised_twice_shows_in_the_first_line() {
+        let said = [(true, 0), (true, 1), (false, 0)].map(|(server, machines)| answer(server, machines, true));
+        let but = ", but the kept region is too small for all machines";
+        assert_eq!(said, [format!("yes{but}"), format!("yes, except 1 machine{but}"), "no".into()]);
     }
 
     #[test]
