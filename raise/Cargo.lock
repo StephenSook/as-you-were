@@ -441,7 +441,6 @@ dependencies = [
  "libc",
  "raise-dead",
  "raise-first",
- "raise-state",
  "serde",
  "serde_json",
  "sha2",

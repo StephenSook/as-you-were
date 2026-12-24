@@ -367,54 +367,6 @@ struct page *virtax_store_offer(struct xarray *store, u64 index, struct page *pa
 	return xa_is_value(old) ? NULL : old;
 }
 
-/* The entry at `index`, which mostly is in the node that `xas` is at already. */
-static void *virtax_store_beside(struct xa_state *xas, u64 index)
-{
-	/* A store whose only page is its first one has no node. */
-	if (!xas_is_node(xas) || xas->xa_node->shift || (xas->xa_index ^ index) >> XA_CHUNK_SHIFT) {
-		xas_set(xas, index);
-		return xas_load(xas);
-	}
-	xas_advance(xas, index);
-	return xas_reload(xas);
-}
-
-static void virtax_batch_step(u64 laid, u64 count)
-{
-	if (laid == 1)
-		VIRTAX_STEP("batch-begun");
-	else if (laid == count)
-		VIRTAX_STEP("batch-laid");
-	else if (laid == count / 2)
-		VIRTAX_STEP("batch-half");
-}
-
-/*
- * Gives the store pages that it had when the kernel crashed: `pages[i]` at
- * `first + at[i]`, under one lock. They are near each other, so that one way
- * down the tree does for most of them. Says how many it took: at the next one
- * it has a page already, or `failed` says what is wrong.
- */
-u64 virtax_store_again(struct xarray *store, u64 first, const u8 *at, struct page **pages, u64 count, int *failed)
-{
-	XA_STATE(xas, store, first);
-	u64 laid = 0;
-
-	do {
-		xas_lock(&xas);
-		while (laid < count && !virtax_store_beside(&xas, first + at[laid]) &&
-		       virtax_store_lay_one(store, &xas, first + at[laid], pages[laid]))
-			virtax_batch_step(++laid, count);
-		xas_unlock(&xas);
-		VIRTAX_STEP("batch-let-go");
-		if (xas_error(&xas) && virtax_refuse_memory())
-			break;
-	} while (xas_nomem(&xas, GFP_KERNEL));
-	virtax_holds(store, laid);
-	*failed = xas_error(&xas);
-	return laid;
-}
-
 /*
  * Lays the fresh pages of a write into the store in one pass under its
  * lock: `pages[i]` at `first + i` where `fresh[i]`, each already holding the

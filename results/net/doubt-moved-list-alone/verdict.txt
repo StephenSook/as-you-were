@@ -1,5 +1,0 @@
-listed: the first new caller was answered 4.87 s after the crash
-late: the first new caller was answered 4.89 s after the crash
-the second port waited 0.02 s longer
-  late: 2 starts of machines answered at this port
-FAIL
