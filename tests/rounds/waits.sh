@@ -18,6 +18,7 @@ on() { server ssh "$n" "$@"; }
 [ $# -ge 3 ] || usage
 n=$1 out=$2 rounds=$3 machines=${4:-3} callers=()
 mkdir "$out"
+echo "$rounds" > "$out/rounds"
 trap '[ ${#callers[@]} = 0 ] || kill "${callers[@]}" 2> /dev/null || true' EXIT
 address=$(server show "$n" | sed -n 's/^address=//p')
 
@@ -60,6 +61,7 @@ crash() { # crash <kind> <folder>
   done < "$out/machines"
   sleep 5
   uptime > "$2/load.txt"
+  python3 -I "$here/next/waits.py" clocks > "$2/clocks.json"
   server crash "$n" > "$2/crash.txt"
   sleep 25
   kill -TERM "${callers[@]}"; wait "${callers[@]}" || true
@@ -69,7 +71,8 @@ crash() { # crash <kind> <folder>
     number=$((number + 1))
     timeout 10 python3 -I "$here/next/waits.py" ask "$address" "$stood" > "$2/stood-$number.json" || true
   done < "$out/machines"
-  on 'cat /run/raise/steps.txt; free -m; nproc; uptime' > "$2/steps.txt"
+  # In the control that program is away, so this does not end with 0.
+  on 'cat /run/raise/steps.txt; free -m; nproc; uptime; /usr/lib/raise/raise loaded 2>&1; echo "loaded ends with $?"' > "$2/steps.txt"
   boot=$(on cat /proc/sys/kernel/random/boot_id)
   [ "$1" = grows ] || on 'mv /usr/lib/raise/raise.away /usr/lib/raise/raise; sync'
   on 'systemctl reboot' || true # ignored: the connection ends with the server
