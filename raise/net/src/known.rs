@@ -251,12 +251,20 @@ impl Known {
             let mut bytes = [0; 16];
             dead.read(self.kernel.address(BOOT_ID)?, &mut bytes).map(|()| written(bytes))
         });
-        match (from_memory.ok(), told.filter(|told| !told.is_empty())) {
-            (Some(crashed), _) if crashed != self.boot => Err(crashed),
-            (None, Some(crashed)) if crashed != self.boot => Err(crashed.to_owned()),
-            _ => Ok(()),
+        let crashed = match (from_memory, told.filter(|told| !told.is_empty())) {
+            (Ok(crashed), _) => crashed,
+            (Err(_), Some(crashed)) => crashed.to_owned(),
+            (Err(why), None) => {
+                let list = &self.boot;
+                return Err(format!(
+                    "the list is of start {list}, and which one crashed cannot be known: {why}, and there is no RAISE_BOOT"
+                ));
+            }
+        };
+        if crashed == self.boot {
+            return Ok(());
         }
-        .map_err(|crashed| format!("the list is of start {} of this server, and start {crashed} crashed", self.boot))
+        Err(format!("the list is of start {} of this server, and start {crashed} crashed", self.boot))
     }
 
     pub fn read(path: &Path) -> Result<Self, String> {
@@ -732,9 +740,10 @@ mod tests {
         let unread = || Err::<&Dead<&made_up::Pages>, _>("encrypted".to_owned());
         assert_eq!(list.is_of(unread(), Some(&list.boot)), Ok(()));
         assert!(list.is_of(unread(), Some("another")).is_err());
-        // Then nothing is known about it, and the answer of `put` says that no connection was found.
-        assert_eq!(list.is_of(unread(), None), Ok(()));
-        assert_eq!(list.is_of(unread(), Some("")), Ok(()));
+        for told in [None, Some("")] {
+            let why = list.is_of(unread(), told).expect_err("nobody knows which start crashed");
+            assert!(why.contains("encrypted") && why.contains("RAISE_BOOT"), "{why}");
+        }
     }
 
     #[test]

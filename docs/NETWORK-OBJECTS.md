@@ -15,7 +15,8 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
 - It writes the list again when the kernel tells of a change of a device, an address, a route or a rule, when virtax' tables
   are not what they were (looked at every 200 ms), and when a setting has changed (every 5 s). <!-- not a result: settings -->
 - The list is exchanged whole, so a crash finds the old one or the new one. In it are the boot id of its start and its
-  number in that start. `put` refuses the list of another start than the one that crashed.
+  number in that start. `put` refuses the list of another start than the one that crashed. Which one that was is read in the
+  dead Linux' memory, or else in `RAISE_BOOT`, which `raise-first` sets. Where neither says it, the list is refused too.
 - What changed between the last list and the crash is not lost. `put` reads virtax' tables of nets, taps, public ports,
   nodes and services out of the dead Linux' memory, as they were at its end, and they count, key by key. A key of the list
   counts only where that table, or the row of it to which the key belongs, cannot be read. A machine that had no tap any
