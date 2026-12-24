@@ -848,3 +848,26 @@ def test_kept_rounds_that_nobody_asked_about(tmp_path):
     said = subprocess.run([sys.executable, stock_judge.record.HERE.parent / "facts.py", "check"], cwd=tmp_path,
                           capture_output=True, text=True)
     assert said.returncode == 1 and "no again.txt: python3 tests/rounds/stock_judge.py results/stock" in said.stderr
+
+
+@pytest.mark.parametrize("region,verdict,reasons", [
+    ({"keeps": True, "size": 3 << 30, "promise": {"postgres": 512 << 20, "redis": 512 << 20}}, "PASS", ["sessions_went_on"]),
+    ({"keeps": True, "size": 900 << 20, "promise": {"postgres": 512 << 20, "redis": 512 << 20}}, "INCOMPLETE", ["region_overcommit"]),
+    ({"keeps": False, "promise": {"postgres": 512 << 20, "redis": 512 << 20}}, "PASS", ["sessions_went_on"]),
+    ({"error": "no such device", "keeps": False, "promise": {}}, "PASS", ["sessions_went_on"]),
+])
+def test_a_pair_that_promised_more_than_the_region_has_is_incomplete(judged, region, verdict, reasons):
+    """Right before the crash all judged machines must fit the kept region. A pair that promised it more than it had is
+    no clean number: INCOMPLETE, neither for us nor against us. A region that keeps nothing says so, and so does a read
+    that failed; then the round counts as before."""
+    assert judged(played())["verdict"] == "PASS"
+    (stock_judge.places(judged.path, "panic")[0] / "region.json").write_text(json.dumps(region) + "\n")
+    said = stock_judge.report(judged.path, "panic")
+    assert (said["verdict"], said["reasons"]) == (verdict, reasons)
+
+
+def test_a_round_without_the_region_reading_is_no_over_commit(judged):
+    """Older rounds and the live case have no reading, and the plain control keeps nothing: none of them is an over-commit."""
+    judged(played())
+    assert stock_judge.over_committed(judged.path, "panic") is False  # no region.json written
+    assert stock_judge.over_committed(judged.path, "live") is False

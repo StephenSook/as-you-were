@@ -40,6 +40,29 @@ THERE = "SELECT coalesce(string_agg(n::text, ',' ORDER BY n), 'none') FROM {}.{}
 WHO = "SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();"
 
 
+# How much of the kept region is free, read on the server right before the crash. Control::keep_status: ioctl 'x' 17 on
+# /dev/virtax-control, the same that tests/rounds/worker.py reads. All judged machines must fit the region, or the round is
+# no clean number. A region that keeps nothing (virtax alone) says so.
+REGION = ("import fcntl, json, struct\n"
+          'R = struct.Struct("<5Q2I")\n'
+          'try:\n'
+          '    with open("/dev/virtax-control", "rb", buffering=0) as c:\n'
+          '        size, free, *_, keeps, _ = R.unpack(fcntl.ioctl(c, 3 << 30 | R.size << 16 | ord("x") << 8 | 17, bytes(R.size)))\n'
+          '    print(json.dumps({"size": size, "free": free, "keeps": True} if keeps else {"keeps": False}))\n'
+          'except OSError as e:\n'
+          '    print(json.dumps({"error": str(e), "keeps": False}))\n')
+
+
+def region(rig, db):
+    """What the kept region has right now, and what the machines promised it (their memory). The judge reads both and says
+    INCOMPLETE when the promise is larger than the region, so no over-commit becomes a clean pass or fail."""
+    read = {"error": "unread", "keeps": False}
+    # A region read that fails must never break the round: it degrades to "unread", and the judge then counts as before.
+    with suppress(*LOST, ValueError, AttributeError, TypeError):
+        read = json.loads(rig.again(rig.desk, "python3 -I -c " + shlex.quote(REGION), timeout=10))
+    return dict(read, promise={name: 512 << 20 for name in getattr(db, "machines", {}) or {}})
+
+
 def invoke(args, script=None, timeout=30):
     result = subprocess.run(args, input=script, capture_output=True, text=True, timeout=timeout)
     if result.returncode or not result.stdout.strip():
@@ -359,6 +382,8 @@ def exercise(rig, bound, db, run, trial, keys, leaks):
         with ExitStack() as stack, recovery(ROUND + RECOVERY):
             clients = Clients(stack, db, Book(out / "clients.jsonl"), trial["case"])
             clients.before()
+            if trial["case"] == "panic":  # Right before the crash: all judged machines must fit the kept region.
+                save(out / "region.json", region(rig, db), "x")
             run_trial(rig, bound, trial, seen)
             clients.after()
             if trial["case"] == "panic" and trial["takeover"]:

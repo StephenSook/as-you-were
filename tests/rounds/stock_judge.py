@@ -213,12 +213,26 @@ def met(t):
 CHECKS = witness, sessions, connections, transaction, commit, writes, curl, started_again, met
 
 
+def over_committed(run, case):
+    """Whether the machines promised the kept region more than it had right before the crash. Then the round is no clean
+    number: it is neither a pass nor a fail. A region that keeps nothing, and an older round without the reading, say no."""
+    if case != "panic":
+        return False
+    path = places(run, case)[0] / "region.json"
+    if not path.exists():
+        return False
+    r = record.rows(path)[0]
+    return bool(r.get("keeps")) and sum(r.get("promise", {}).values()) > r.get("size", 0)
+
+
 def report(run, case):
     """All that is wrong, side by side. With nothing wrong, the first thing that is missing."""
     waited = None
     try:
         if record.rows(places(run, case)[0] / "trial.json")[0]["key_scan"] == "FOUND":  # Also when nothing else is there.
             return dict(verdict="INCOMPLETE", reasons=["holds_a_key"], waited_ms=None)
+        if over_committed(run, case):
+            return dict(verdict="INCOMPLETE", reasons=["region_overcommit"], waited_ms=None)
         t = Talk(run, case)
         if judge.report(t.witness)["verdict"] == "INVALID":
             return dict(verdict="INVALID", reasons=["server_fault"], waited_ms=None)
