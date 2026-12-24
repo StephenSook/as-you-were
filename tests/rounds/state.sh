@@ -25,6 +25,10 @@ SIZE=0x40000000
 
 build() { # build <folder>: everything the server gets, made from this tree
   local to=$1 cargo=${CARGO:-cargo}
+  if [ -n "${BUILT:-}" ]; then
+    cp -R "$BUILT/." "$to/"
+    return
+  fi
   if [ -n "${HOST_MODULE:-}" ]; then
     cp "$HOST_MODULE" "$to/virtax_host.ko"
   else
@@ -64,7 +68,7 @@ run() {
   server down "$n"
   server up "$n" --fresh --virtax none --mem 6144 --cpus 4 --append "nousershstk memmap=$((SIZE >> 30))G\$$AT"
   tar -C "$work" -c virtax_host.ko against_virtax raise-state | on 'mkdir -p /root/state && tar -x -C /root/state'
-  on "insmod /root/state/virtax_host.ko keep_at=$AT keep_size=$SIZE && modprobe kvm_amd && /root/state/raise-state arm" \
+  on "insmod /root/state/virtax_host.ko keep_at=$AT keep_size=$SIZE && if grep -q GenuineIntel /proc/cpuinfo; then modprobe -r kvm_intel; modprobe kvm_intel enable_apicv=0; else modprobe kvm_amd; fi && { grep -H . /sys/module/kvm_*/parameters/* || true; } && /root/state/raise-state arm" \
     > "$out/arm.txt"
   from=$(server console "$n" --size)
   seed=$((RANDOM * 32768 + RANDOM))
@@ -118,6 +122,7 @@ check() {
 }
 
 case ${1:-} in
+  build) mkdir "$2"; build "$2" ;;
   run) shift; run "$@" ;;
   check) [ $# = 2 ] || usage; check "$2" ;;
   *) usage ;;

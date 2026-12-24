@@ -303,6 +303,7 @@ async fn second() -> Result<(), String> {
     let line = fs::read_to_string("/proc/cmdline").map_err(|error| error.to_string())?;
     let order = Order::read(&line)?;
     room::copy(order.at, Path::new(ROOM))?;
+    fs::copy(ROOM, "/keep/cpu-room").map_err(|error| error.to_string())?;
     module("virtax_host.ko", &setting.module)?;
     // A record that is still there now would be taken for that of the next crash.
     match room::copy(order.at, Path::new("/run/cpu/late")) {

@@ -15,6 +15,15 @@ const TRIED: &[(Maker, [&str; 4])] = &[
             "5e839a7fe57fcb948ef3f509bfccdd712d526ecd",
         ],
     ),
+    (
+        Maker::Intel,
+        [
+            "7.0.0-56-generic",
+            "b52107d44f2b94bf14679e3d25276c83a2597fe5",
+            "178853d4bfdd7bd20119da7ecdfc31fc6afa3806",
+            "5cdf504f864fa640fac22a34c1e2ad67d3c27a4a",
+        ],
+    ),
 ];
 
 pub fn check(build: &Build) -> Result<(), String> {
@@ -52,5 +61,9 @@ mod tests {
                 assert!(error.contains(&format!("the {name} of")), "{error}");
             }
         }
+        // One maker's module is not the other's.
+        let [amd, intel] = [Maker::Amd, Maker::Intel]
+            .map(|maker| TRIED.iter().filter(|(of, _)| *of == maker).map(|(_, tried)| tried[3]).collect::<Vec<_>>());
+        assert!(!amd.is_empty() && !intel.is_empty() && amd.iter().all(|build| !intel.contains(build)));
     }
 }
