@@ -61,12 +61,14 @@ os.sched_getaffinity = lambda pid: all_of_them(pid) - ({1} if pathlib.Path("proc
 opened = os.open
 def lossy(path, flags, *a, **k):
     lost, again = pathlib.Path("lost-block"), pathlib.Path("written-again")
+    if not str(path).startswith("witness.numbers-"):
+        return opened(path, flags, *a, **k)
     if flags & os.O_APPEND and again.exists():  # So many numbers later the program puts the lost one back.
         again.write_text(str(left := int(again.read_text()) - 1))
         if not left:
             lost.unlink()
             again.unlink()
-    if flags & os.O_DIRECT and str(path).startswith("witness.numbers-") and lost.exists():
+    if flags & os.O_DIRECT and lost.exists():
         data, at = bytearray(read_bytes(path)), int(lost.read_text()) * 4096
         data[at:at+4096] = bytes(4096)
         path = "surface"
@@ -109,6 +111,8 @@ class Stand(Rig):
         self.listener = ["tail", "-n", "0", "-F", str(folder / "witness.console")]
         self.children = []
         self.deaf = False  # Does the console show nothing of what the server says?
+        self.worker, self.found = uuid4().hex, 0  # This start of virtax's worker, and when it had found the machine.
+        self.finds = 0.3  # So many seconds after its start it has.
         self.began = clock() - 100 * 10**9  # Since when does this Linux run?
         self.played = {name: 2 * uuid4().hex for name in ("login", "host", "api")}  # Its keys.
         for name, file in (("login", "key"), ("host", "ssh_host_ed25519_key")):
@@ -173,6 +177,12 @@ class Stand(Rig):
                 if not self.deaf:
                     self.text += "[   11.000000] " + args[0].split("<1>")[1].split("'")[0] + "\n"
                 return ""
+            if "systemctl restart virtax-worker" in args[0]:
+                old, self.worker, self.found = self.worker, uuid4().hex, clock() + self.finds * 10**9
+                return f"{old}\n{self.worker}\n"
+            if "journalctl" in args[0]:
+                assert f"_SYSTEMD_INVOCATION_ID={self.worker} " in args[0]
+                return f"found a machine running id={self.machine}\n" if clock() >= self.found else ""
             if "/usr/local/bin/vx" in args[0]:
                 return f"{sha256(b'vx').hexdigest()}  /usr/local/bin/vx\n"
             if "/run/raise/load.json" in args[0]:
@@ -193,7 +203,11 @@ class Stand(Rig):
             if args[0].startswith("kill -"):
                 how, pid = args[0].split()[1:3]
                 assert int(pid) == self.children[-1].pid
-                self.children[-1].send_signal(dict([("-STOP", signal.SIGSTOP), ("-CONT", signal.SIGCONT)])[how])
+                if how == "-STOP":
+                    self.halt(self.children[-1], signal.SIGSTOP)
+                else:
+                    assert how == "-CONT"
+                    self.children[-1].send_signal(signal.SIGCONT)
                 return ""
             return f"{self.boot}\nN\n{up}\n"
         if action == "console":
@@ -259,9 +273,16 @@ class Stand(Rig):
         self.end(child)
 
     def end(self, child):
-        child.send_signal(signal.SIGKILL if self.reset else signal.SIGSTOP)
+        self.halt(child, signal.SIGKILL if self.reset else signal.SIGSTOP)
         if self.away is not None:
             self.later(self.away, self.wake, child)
+
+    @staticmethod
+    def halt(child, how):
+        """Only when Linux says so do all threads of the guest stand still, or are gone. Until then some of them run on."""
+        child.send_signal(how)
+        if child.returncode is None:
+            os.waitid(os.P_PID, child.pid, os.WSTOPPED | os.WEXITED | os.WNOWAIT)
 
     def wake(self, child):
         with (self.folder / "went-on").open("a") as file:
