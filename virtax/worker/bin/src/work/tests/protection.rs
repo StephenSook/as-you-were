@@ -149,22 +149,23 @@ async fn a_strict_machine_that_lacks_something_is_ended_at_its_start() {
 /// A strict machine that is ended after it began to run is started once for
 /// each start that a person asks for, also by the worker after this one: what
 /// it did meanwhile would be done again. That its vmm does not say in time
-/// whether it runs counts as that it ran.
+/// whether it runs, or that its answer is lost, counts as that it ran.
 #[tokio::test]
 async fn a_strict_machine_that_ran_and_was_ended_is_not_tried_again_by_itself() {
-    for silent in [false, true] {
-        let name = format!("ran-and-ended-{silent}");
+    for (case, word) in [
+        ("lacks", "disk root has no table"),
+        ("silent", "does not say in time that it runs"),
+        // The stand-in loses the answer of each machine of this name.
+        ("resume-reply-lost", "the answer was lost on the way"),
+    ] {
+        let name = format!("ran-and-ended-{case}");
         let host = stopped(&name, true).await;
-        host.keeping(|keeping| match silent {
-            true => keeping.silent_resume = true,
-            false => keeping.lacks_once_it_ran = vec!["disk root has no table".into()],
+        host.keeping(|keeping| match case {
+            "lacks" => keeping.lacks_once_it_ran = vec![word.into()],
+            _ => keeping.silent_resume = case == "silent",
         });
         let working = host.work(BEFORE);
         host.wants(Phase::Running).await;
-        let word = match silent {
-            true => "does not say in time that it runs",
-            false => "disk root has no table",
-        };
         host.is_told(&["recovery=strict", word, "had begun to run", "stop it"])
             .await;
         soon("its vmm is ended", || host.processes.count() == 0).await;
@@ -183,6 +184,10 @@ async fn a_strict_machine_that_ran_and_was_ended_is_not_tried_again_by_itself() 
             assert_eq!((host.starts(), ran(&host)), (2, 2), "{name} in {boot}");
             working.end().await;
         }
+        if case == "resume-reply-lost" {
+            host.end();
+            continue;
+        }
 
         host.keeping(|keeping| {
             (keeping.silent_resume, keeping.lacks_once_it_ran) = Default::default();
@@ -200,6 +205,23 @@ async fn a_strict_machine_that_ran_and_was_ended_is_not_tried_again_by_itself() 
         working.end().await;
         host.end();
     }
+}
+
+/// A strict machine that its vmm refuses to let run did not run, and says so
+/// itself: its start is tried again as that of any other.
+#[tokio::test]
+async fn a_strict_machine_that_its_vmm_did_not_let_run_is_tried_again() {
+    let host = stopped("not-let-run", true).await;
+    let refusing = &host.processes.starts.refusing_resume;
+    refusing.store(true, std::sync::atomic::Ordering::SeqCst);
+    let working = host.work(BEFORE);
+    host.wants(Phase::Running).await;
+    soon("it is tried again", || host.starts() > 2).await;
+    refusing.store(false, std::sync::atomic::Ordering::SeqCst);
+    want(&host.local, phase_of("not-let-run", Phase::Running)).await;
+    assert_eq!(ran(&host), 2);
+    working.end().await;
+    host.end();
 }
 
 /// The time a start has ends the look at the running machine too, however

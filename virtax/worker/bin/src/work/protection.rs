@@ -18,8 +18,8 @@ use virtax_vmm::proto::kept;
 use virtax_vmm::proto::kept::keeping_client::KeepingClient;
 
 use super::{
-    ASKING, Cluster, Hand, Leaving, Orders, Processes, Shared, Worker, durable, lock, phase,
-    refused, vmm,
+    ASKING, Cluster, Hand, Holding, Leaving, Orders, Processes, Shared, Worker, durable, holding,
+    lock, phase, refused, vmm,
 };
 use crate::names::MachineId;
 use crate::second_linux::SecondLinux;
@@ -375,17 +375,30 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             return Ok(None);
         }
         let resumed = orders.resume(vmm::ResumeRequest {});
-        let ran = match tokio::time::timeout_at(until.into(), resumed).await {
-            Ok(resumed) => {
-                let busy = resumed.map_err(refused("run the machine"))?.into_inner();
-                if phase(busy.phase)? != Phase::Running {
-                    bail!("the vmm does not run the machine");
-                }
-                match carried_on {
-                    true => Ok(busy),
-                    false => protected(keeps, socket, true, until).await.map(|()| busy),
+        let resumed = tokio::time::timeout_at(until.into(), resumed).await;
+        let ran = match resumed {
+            Ok(Ok(resumed)) => {
+                let busy = resumed.into_inner();
+                match (phase(busy.phase)?, carried_on) {
+                    (Phase::Paused, _) => bail!("the vmm does not run the machine"),
+                    (Phase::Running, false) => {
+                        protected(keeps, socket, true, until).await.map(|()| busy)
+                    }
+                    (Phase::Running, true) => Ok(busy),
+                    (ended, _) => Err(format!("it was {ended:?} as soon as it ran")),
                 }
             }
+            // The vmm may have let it run and its answer was lost: only the vmm
+            // can say that it did not.
+            Ok(Err(status)) => match holding(orders).await {
+                Ok(Holding::Machine(_, Phase::Paused, ..)) => {
+                    return Err(refused("run the machine")(status));
+                }
+                _ => Err(format!(
+                    "its vmm did not say whether it let it run: {}",
+                    status.message()
+                )),
+            },
             Err(_) => Err(String::from("its vmm does not say in time that it runs")),
         };
         let busy = ran.map_err(|why| self.shared.ended_at_its_start(id, &why))?;
