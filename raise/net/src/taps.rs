@@ -70,11 +70,22 @@ impl Watch {
     }
 }
 
+/// What stands here already is newer than any list: another `put` or virtax itself has made it.
+fn not_yet(pins: &[&str]) -> Result<(), String> {
+    let there = pins.iter().find(|pins| Path::new(pins).exists());
+    there.map_or(Ok(()), |pins| {
+        Err(format!("{pins} is there: virtax has a network here, and only a Linux without one gets it back"))
+    })
+}
+
 /// Has to come before this Linux takes any of the dead one's memory for itself: the connections are read out of it. What
 /// was given away already is refused, and then the machines come back without those connections. `back` are the taps of
 /// the machines that go on, or nothing if all of them do.
 pub fn put(list: &Known, back: &[&str]) -> Result<Done, String> {
     let mut watch = Watch::new("");
+    watch.step("a Linux without a network of virtax", || {
+        not_yet(&[PIN_DIRECTORY, INGRESS_PINS, SINGLE_NODE_PIN_DIRECTORY])
+    })?;
     let dead = list.kernel.dead();
     let dead = || dead.as_ref().map_err(String::clone);
     watch.step("the right list", || list.is_of(dead(), std::env::var("RAISE_BOOT").ok().as_deref()))?;
@@ -428,6 +439,18 @@ mod tests {
             [(Ok(broken), Ok(maps)), (Err(secret()), Err(secret()))].map(|(opened, led)| missing(&opened, &led));
         assert_eq!(some, ["2 rows of nf_conntrack break off", "3 rows of one break off", "two could not be read"]);
         assert_eq!(none, ["nf_conntrack could not be read", "the maps of virtax could not be read"]);
+    }
+
+    #[test]
+    fn it_is_put_back_only_once() {
+        let root = std::env::temp_dir().join(format!("raise-net-once-{}", std::process::id()));
+        let [one, two] =
+            ["virtax-net", "virtax-ingress"].map(|name| root.join(name).to_str().expect("text").to_owned());
+        assert_eq!(not_yet(&[&one, &two]), Ok(()));
+        fs::create_dir_all(&two).expect("a folder");
+        let why = not_yet(&[&one, &two]).expect_err("the second one is there");
+        fs::remove_dir_all(&root).expect("the folder goes");
+        assert!(why.starts_with(&two), "{why}");
     }
 
     #[test]
