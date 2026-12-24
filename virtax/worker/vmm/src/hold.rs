@@ -73,22 +73,56 @@ impl Way for ToTap {
 pub const PLACES: u64 = 1 << 48;
 
 /// An instant's number is the life of its gate in the upper 24 bits and a
-/// count in the lower 40. A gate's life is one above the life that is
-/// written down for its machine: in kept memory, or in the state that the
+/// count in the lower 40. A gate's life is one above the highest life that is
+/// written down for its machine: in kept memory, and in the state that the
 /// machine goes on from. So the numbers of a monitor that takes a machine up
 /// lie above every number of the monitor before it, whatever the server's
 /// clock says, and a word that names an instant of the monitor before names
-/// none of this one's. Only a machine of which nothing is written down takes
-/// its life from the clock, in minutes.
+/// none of this one's.
+///
+/// A gate of whose machine nothing is written down has no life. It takes no
+/// frame, begins no instant and opens for no word: a monitor that cannot know
+/// which numbers one before it used under the same owner number uses none.
+/// No number is 0, and neither a count nor the lives wrap: at the last count
+/// of a life the next frame and the next instant are refused.
 const COUNT_BITS: u32 = 40;
 const LIVES: u32 = 1 << 24;
+/// The last count of a life.
+const LAST_COUNT: u64 = (1 << COUNT_BITS) - 1;
 
-fn life_by_the_clock() -> u32 {
-    // 1 January 2026, in seconds since 1970.
-    const BEGAN: u64 = 1_767_225_600;
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
-    let minutes = now.map_or(0, |now| now.as_secs().saturating_sub(BEGAN) / 60);
-    u32::try_from(minutes).unwrap_or(LIVES).clamp(1, LIVES - 2)
+fn life_of(instant: u64) -> u32 {
+    u32::try_from(instant >> COUNT_BITS).unwrap_or(u32::MAX)
+}
+
+/// Why a gate has no life.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum NoLife {
+    #[error(
+        "nothing is written down of this machine from which its gate's instants could begin above those of a monitor before it: neither kept memory nor a state says a life. Such a gate takes no frame and opens for no word; a machine of which something is kept, under a new owner number, is what helps"
+    )]
+    NothingWritten,
+    #[error(
+        "the lives of this machine's gate are used up: {0} is written down, and there is none above it. A new owner number is what helps"
+    )]
+    LastLife(u32),
+}
+
+/// Why no instant begins.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum NoInstant {
+    #[error("the gate has no life: {0}")]
+    NoLife(#[from] NoLife),
+    #[error(
+        "the instants of the gate's life {life} are used up: no instant begins and no frame is taken until the gate has a new life"
+    )]
+    UsedUp { life: u32 },
+}
+
+/// What is written down of a gate's life with its machine, and how the next
+/// one is written there.
+pub struct Written {
+    pub life: u32,
+    pub write: Box<dyn Fn(u32) + Send + Sync>,
 }
 
 /// How many bytes of frames one queue's buffer holds at most. A limit that
@@ -342,9 +376,11 @@ impl Lane {
 
     /// The number a frame gets that is taken now: that of the next instant.
     /// To be read BEFORE the frame is taken from the ring (see the head of
-    /// this file).
-    pub fn number(&self) -> u64 {
-        self.instants.load(Ordering::Acquire) + 1
+    /// this file). None while no frame may be taken: the gate has no life,
+    /// or the instants of its life are used up.
+    pub fn number(&self) -> Option<u64> {
+        let last = self.instants.load(Ordering::Acquire);
+        (last != 0 && last & LAST_COUNT != LAST_COUNT).then(|| last + 1)
     }
 
     /// Whether the buffer takes one more frame, however large.
@@ -525,6 +561,14 @@ pub enum Unopened {
     NewerOwner { has: u64, seen: u64 },
     #[error("the gate is refused and stays so: {0}")]
     Refused(String),
+    #[error("the gate has no life and opens for no word: {0}")]
+    NoLife(NoLife),
+    #[error(
+        "the instant {instant} is none of this gate's life {life}: a word for an instant of another monitor, or for none, opens nothing"
+    )]
+    OtherLife { instant: u64, life: u32 },
+    #[error("the instant {instant} has not begun: the gate's last one is {last}")]
+    NotBegun { instant: u64, last: u64 },
 }
 
 /// The calls into a strict machine that stay open; every other one is
@@ -593,10 +637,6 @@ pub enum GoOn {
     TooFar { queue: u16, place: u64 },
     #[error("a transmit queue cannot be watched: {0}")]
     NoLane(std::io::Error),
-    #[error(
-        "the state was taken at the instant {saved}, and the numbers of this gate, now {gate}, cannot be set above it"
-    )]
-    NotAbove { saved: u64, gate: u64 },
 }
 
 /// The gate of one machine. Closed when it is made.
@@ -604,13 +644,20 @@ pub struct Gate {
     owner: u64,
     before: AtomicU64,
     lanes: Mutex<Vec<Arc<Lane>>>,
-    /// The number of the last instant. The numbers of one gate rise, and
-    /// begin above those of any gate that this server made before it, so a
-    /// word that names an instant of a monitor before this one names none of
-    /// this one's.
+    /// The number of the last instant: the gate's life and a count. 0 while
+    /// the gate has no life.
     instants: Arc<AtomicU64>,
     /// The highest instant that an opening named.
     opened: Arc<AtomicU64>,
+    /// What is written down of the gate's life in kept memory, if the
+    /// machine is kept, and how the next life is written there.
+    written: Mutex<Option<Written>>,
+    /// The life of the state that the machine goes on from; 0 without one.
+    from_state: std::sync::atomic::AtomicU32,
+    /// The highest life that this gate has had.
+    lived: std::sync::atomic::AtomicU32,
+    /// Why the gate has no life, while it has none.
+    lifeless: Mutex<Option<NoLife>>,
     /// The instant for which the machine stands now, 0 while it does not.
     stands: AtomicU64,
     /// The highest owner number that a word to this gate came under, or that
@@ -632,17 +679,18 @@ pub struct Why {
 }
 
 impl Gate {
+    /// A gate without a life: it has one from [`Gate::begin_life`] on.
     pub fn closed(owner: u64) -> Arc<Self> {
-        Self::closed_in_life(owner, life_by_the_clock())
-    }
-
-    fn closed_in_life(owner: u64, life: u32) -> Arc<Self> {
         Arc::new(Self {
             owner,
             before: AtomicU64::new(0),
             lanes: Mutex::default(),
-            instants: Arc::new(AtomicU64::new(u64::from(life) << COUNT_BITS)),
+            instants: Arc::default(),
             opened: Arc::default(),
+            written: Mutex::default(),
+            from_state: std::sync::atomic::AtomicU32::new(0),
+            lived: std::sync::atomic::AtomicU32::new(0),
+            lifeless: Mutex::new(Some(NoLife::NothingWritten)),
             stands: AtomicU64::new(0),
             seen: AtomicU64::new(owner),
             refused: Arc::default(),
@@ -650,28 +698,133 @@ impl Gate {
         })
     }
 
-    /// The life of this gate: the upper bits of each of its instants.
-    pub fn life(&self) -> u32 {
-        u32::try_from(self.instant() >> COUNT_BITS).unwrap_or(u32::MAX)
+    /// For tests: a gate in its first life, as that of a machine in whose
+    /// kept memory no life was written yet.
+    #[cfg(test)]
+    pub fn alive(owner: u64) -> Arc<Self> {
+        let gate = Self::closed(owner);
+        gate.before_a_machine(Some(Written {
+            life: 0,
+            write: Box::new(|_| {}),
+        }));
+        gate.begin_life().expect("a first life");
+        gate
     }
 
-    /// The machine had a gate of the life `before`, as kept memory or a state
-    /// says: this gate's life is above it afterwards, and so is each of its
-    /// numbers above each of that one's. Whether it is: a gate that has taken
-    /// an instant keeps the life it has, and so does one at the last life.
-    pub fn live_after(&self, before: u32) -> bool {
-        let own = self.life();
-        if own > before {
-            return true;
+    /// For tests: a gate in the life `life`, whose last instant has the
+    /// count `count`.
+    #[cfg(test)]
+    pub fn in_life(owner: u64, life: u32, count: u64) -> Arc<Self> {
+        let gate = Self::alive(owner);
+        gate.lived.store(life, Ordering::Release);
+        gate.instants
+            .store(u64::from(life) << COUNT_BITS | count, Ordering::Release);
+        gate
+    }
+
+    /// The life of this gate: the upper bits of each of its instants. 0
+    /// while it has none.
+    pub fn life(&self) -> u32 {
+        life_of(self.instant())
+    }
+
+    /// Why the gate has no life, in words; none while it has one.
+    pub fn no_life(&self) -> Option<NoLife> {
+        self.lifeless
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// A machine is about to be built behind this gate, anew or from a
+    /// state. The gate has no life from here until [`Gate::begin_life`], so
+    /// that no frame is taken before every word of an earlier life is known;
+    /// the queues of the machine before, and their copies, end here. `written`
+    /// is what the machine's kept memory says of the gate's life, if the
+    /// machine is kept.
+    pub fn before_a_machine(&self, written: Option<Written>) {
+        self.lived.fetch_max(self.life(), Ordering::AcqRel);
+        self.instants.store(0, Ordering::Release);
+        self.from_state.store(0, Ordering::Release);
+        *self.written.lock().unwrap_or_else(PoisonError::into_inner) = written;
+        *self.lifeless.lock().unwrap_or_else(PoisonError::into_inner) =
+            Some(NoLife::NothingWritten);
+        let ended = std::mem::take(&mut *self.lanes.lock().unwrap_or_else(PoisonError::into_inner));
+        for lane in ended {
+            lane.throw_away();
         }
-        let Some(life) = before.checked_add(1).filter(|life| *life < LIVES) else {
-            return false;
+    }
+
+    /// The machine goes on from a state that was taken at `instant`.
+    fn came_from(&self, instant: u64) {
+        self.from_state
+            .fetch_max(life_of(instant), Ordering::AcqRel);
+    }
+
+    /// Begins the gate's life: one above the highest life that is written
+    /// down, in the machine's kept memory and in the state it goes on from,
+    /// and above every life that this gate had. The new life is written into
+    /// kept memory before this returns, and so before a frame is taken: a
+    /// gate without a life takes none. To be called when both are known,
+    /// after the machine is built and its state restored.
+    ///
+    /// Without either, and at the last life, the gate has no life.
+    pub fn begin_life(&self) -> Result<u32, NoLife> {
+        let mut written = self.written.lock().unwrap_or_else(PoisonError::into_inner);
+        let from_state = self.from_state.load(Ordering::Acquire);
+        let known = match (written.as_ref(), from_state) {
+            (None, 0) => None,
+            (kept, state) => Some(kept.map_or(0, |kept| kept.life).max(state)),
         };
-        let from = u64::from(own) << COUNT_BITS;
-        let to = u64::from(life) << COUNT_BITS;
-        self.instants
-            .compare_exchange(from, to, Ordering::AcqRel, Ordering::Acquire)
-            .is_ok()
+        let began = match known {
+            None => Err(NoLife::NothingWritten),
+            Some(known) => {
+                let highest = known.max(self.lived.load(Ordering::Acquire));
+                match highest.checked_add(1).filter(|life| *life < LIVES) {
+                    None => Err(NoLife::LastLife(highest)),
+                    Some(life) => Ok(life),
+                }
+            }
+        };
+        let mut lifeless = self.lifeless.lock().unwrap_or_else(PoisonError::into_inner);
+        match &began {
+            Ok(life) => {
+                if let Some(kept) = written.as_mut() {
+                    (kept.write)(*life);
+                    kept.life = *life;
+                }
+                self.lived.store(*life, Ordering::Release);
+                self.instants
+                    .store(u64::from(*life) << COUNT_BITS, Ordering::Release);
+                *lifeless = None;
+            }
+            Err(why) => {
+                self.instants.store(0, Ordering::Release);
+                *lifeless = Some(why.clone());
+            }
+        }
+        drop(lifeless);
+        drop(written);
+        // A queue's thread that found no life takes what waits now.
+        for lane in self.lanes() {
+            let _ = lane.wake.write(1);
+        }
+        began
+    }
+
+    /// The transmit queues of the net `net` end: the net is unplugged, or its
+    /// machine is over. Their copies go with them. A net of the same name
+    /// that is plugged later has queues of its own, and an opening reaches
+    /// nothing of these.
+    pub fn retire(&self, net: &str) {
+        let mut lanes = self.lanes.lock().unwrap_or_else(PoisonError::into_inner);
+        let (ended, stay): (Vec<_>, Vec<_>) = lanes.drain(..).partition(|lane| lane.net == net);
+        *lanes = stay;
+        drop(lanes);
+        // Emptied, so that whoever still holds one of them sends nothing of it.
+        for lane in ended {
+            lane.throw_away();
+        }
     }
 
     /// The queues that a thread serves now, each by its net and its number.
@@ -688,10 +841,35 @@ impl Gate {
 
     /// The machine stands from now on for a new instant: its number. The
     /// copies that its queues took before carry this number or a lower one.
-    pub fn begin_instant(&self) -> u64 {
-        let instant = self.instants.fetch_add(1, Ordering::AcqRel) + 1;
-        self.stands.store(instant, Ordering::Release);
-        instant
+    /// A gate without a life begins none, and neither does one at the last
+    /// count of its life.
+    pub fn begin_instant(&self) -> Result<u64, NoInstant> {
+        let begun = self
+            .instants
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |last| {
+                (last != 0 && last & LAST_COUNT != LAST_COUNT).then(|| last + 1)
+            });
+        match begun {
+            Ok(last) => {
+                self.stands.store(last + 1, Ordering::Release);
+                Ok(last + 1)
+            }
+            Err(0) => Err(self.no_life().unwrap_or(NoLife::NothingWritten).into()),
+            Err(last) => Err(NoInstant::UsedUp {
+                life: life_of(last),
+            }),
+        }
+    }
+
+    /// Whether an instant can begin now, or why not.
+    pub fn can_begin_an_instant(&self) -> Result<(), NoInstant> {
+        match self.instant() {
+            0 => Err(self.no_life().unwrap_or(NoLife::NothingWritten).into()),
+            last if last & LAST_COUNT == LAST_COUNT => Err(NoInstant::UsedUp {
+                life: life_of(last),
+            }),
+            _ => Ok(()),
+        }
     }
 
     /// Ends the instant `instant`. False when the machine does not stand
@@ -869,14 +1047,9 @@ impl Gate {
             }
         }
         self.before.store(kept.before, Ordering::Release);
-        // The numbers of this gate lie above those of the gate that the state came from: no word for an
-        // instant of that gate names one of this gate's.
-        if !self.live_after(u32::try_from(kept.instant >> COUNT_BITS).unwrap_or(LIVES)) {
-            return Err(GoOn::NotAbove {
-                saved: kept.instant,
-                gate: self.instant(),
-            });
-        }
+        // The life of this gate begins above that of the gate that the state came from
+        // ([`Gate::begin_life`]): no word for an instant of that gate names one of this gate's.
+        self.came_from(kept.instant);
         for stood in kept.queues {
             self.lane(net, stood.queue)
                 .map_err(GoOn::NoLane)?
@@ -938,8 +1111,24 @@ impl Gate {
     /// that is not taken off its ring.
     pub fn open(&self, owner: u64, instant: u64) -> Result<(), Unopened> {
         self.word_of(owner)?;
-        self.opened
-            .fetch_max(instant.min(self.instant()), Ordering::AcqRel);
+        let last = self.instant();
+        if last == 0 {
+            let why = self.no_life().unwrap_or(NoLife::NothingWritten);
+            return Err(Unopened::NoLife(why));
+        }
+        // A word for an instant of another life is a word of the monitor before, or of none: 0 is of no
+        // life, since a gate that has one has a life above 0. It is the owner's own word, so the gate is
+        // not refused by it; it opens nothing.
+        if life_of(instant) != life_of(last) {
+            return Err(Unopened::OtherLife {
+                instant,
+                life: life_of(last),
+            });
+        }
+        if instant > last {
+            return Err(Unopened::NotBegun { instant, last });
+        }
+        self.opened.fetch_max(instant, Ordering::AcqRel);
         for lane in self.lanes() {
             let _ = lane.wake.write(1);
         }
@@ -960,9 +1149,9 @@ mod tests {
     /// instant, which ends. The instant's number.
     fn hands(gate: &Gate, lane: &Lane, frames: usize) -> u64 {
         for _ in 0..frames {
-            lane.take(lane.number(), vec![0; 60]);
+            lane.take(lane.number().expect("a number"), vec![0; 60]);
         }
-        let instant = gate.begin_instant();
+        let instant = gate.begin_instant().expect("an instant");
         assert!(gate.end_instant(instant));
         instant
     }
@@ -979,7 +1168,7 @@ mod tests {
 
     #[test]
     fn a_gate_is_closed_when_it_is_made_and_opens_only_to_the_instant_named_by_its_owner() {
-        let gate = Gate::closed(7);
+        let gate = Gate::alive(7);
         let lane = gate.lane("eth0", 0).expect("a lane");
         let first = hands(&gate, &lane, 3);
         assert_eq!(
@@ -994,15 +1183,28 @@ mod tests {
         );
         assert_eq!(leaves(&lane), [0u64; 0], "an older owner opens nothing");
         // Two more frames are handed over after the instant: they carry the next number.
-        lane.take(lane.number(), vec![0; 60]);
-        lane.take(lane.number(), vec![0; 60]);
+        lane.take(lane.number().expect("a number"), vec![0; 60]);
+        lane.take(lane.number().expect("a number"), vec![0; 60]);
         gate.open(7, first).expect("its owner opens it");
         assert_eq!(leaves(&lane), [0, 1, 2], "it opens to the instant named");
         assert_eq!((lane.next(), lane.open_to()), (3, 3));
         gate.open(7, first - 1).expect("an older instant");
         assert_eq!(lane.open_to(), 3, "an opening is not taken back");
-        // An instant that has not begun is no instant: naming it opens no more than the last one.
-        gate.open(7, u64::MAX).expect("the order is taken");
+        // An instant that has not begun is no instant, 0 is no number, and a number of another life is
+        // none of this gate's: each is refused by name and opens nothing.
+        assert_eq!(
+            gate.open(7, first + 1),
+            Err(Unopened::NotBegun {
+                instant: first + 1,
+                last: first
+            })
+        );
+        for instant in [0, u64::MAX, first + (1 << COUNT_BITS)] {
+            assert_eq!(
+                gate.open(7, instant),
+                Err(Unopened::OtherLife { instant, life: 1 })
+            );
+        }
         assert_eq!(
             leaves(&lane),
             [0u64; 0],
@@ -1015,12 +1217,12 @@ mod tests {
 
     #[test]
     fn an_opening_reaches_its_own_number_and_every_older_one_and_no_later_one() {
-        let gate = Gate::closed(1);
+        let gate = Gate::alive(1);
         let lane = gate.lane("eth0", 0).expect("a lane");
         // The save of the first instant is never agreed: its saver ends. The copies keep their number.
         let never_agreed = hands(&gate, &lane, 2);
         let second = hands(&gate, &lane, 3);
-        lane.take(lane.number(), vec![0; 60]);
+        lane.take(lane.number().expect("a number"), vec![0; 60]);
         assert!(second > never_agreed);
         gate.open(1, second).expect("opened");
         assert_eq!(
@@ -1033,11 +1235,14 @@ mod tests {
 
     #[test]
     fn a_buffer_takes_no_frame_when_it_has_no_room_for_the_largest_one() {
-        let gate = Gate::closed(1);
+        let gate = Gate::alive(1);
         let large = gate.lane("eth0", 0).expect("a lane");
         let mut taken = 0u64;
         while large.has_room() {
-            large.take(large.number(), vec![0; LARGEST_FRAME as usize]);
+            large.take(
+                large.number().expect("a number"),
+                vec![0; LARGEST_FRAME as usize],
+            );
             taken += 1;
         }
         assert_eq!(taken, BUFFER_BYTES / LARGEST_FRAME);
@@ -1050,7 +1255,7 @@ mod tests {
         let small = gate.lane("eth0", 1).expect("a lane");
         let mut taken = 0;
         while small.has_room() {
-            small.take(small.number(), vec![0; 60]);
+            small.take(small.number().expect("a number"), vec![0; 60]);
             taken += 1;
         }
         assert_eq!(taken, BUFFER_FRAMES);
@@ -1168,7 +1373,7 @@ mod tests {
             instant: 0,
             queues,
         };
-        let gate = Gate::closed(1);
+        let gate = Gate::alive(1);
         gate.go_on_from("eth0", 3, state(vec![stood(2), stood(0), stood(1)]))
             .expect("each queue once, in any order");
         for queue in 0..3 {
@@ -1180,15 +1385,15 @@ mod tests {
             );
         }
         assert!(matches!(
-            Gate::closed(1).go_on_from("eth0", 3, state(vec![stood(0), stood(2)])),
+            Gate::alive(1).go_on_from("eth0", 3, state(vec![stood(0), stood(2)])),
             Err(GoOn::Missing(1))
         ));
         assert!(matches!(
-            Gate::closed(1).go_on_from("eth0", 2, state(vec![stood(0), stood(1), stood(2)])),
+            Gate::alive(1).go_on_from("eth0", 2, state(vec![stood(0), stood(1), stood(2)])),
             Err(GoOn::Beyond { queue: 2, pairs: 2 })
         ));
         assert!(matches!(
-            Gate::closed(1).go_on_from("eth0", 2, state(vec![stood(0), stood(0)])),
+            Gate::alive(1).go_on_from("eth0", 2, state(vec![stood(0), stood(0)])),
             Err(GoOn::Doubled(0))
         ));
         let far = Stood {
@@ -1196,10 +1401,10 @@ mod tests {
             ..stood(1)
         };
         assert!(matches!(
-            Gate::closed(1).go_on_from("eth0", 2, state(vec![stood(0), far])),
+            Gate::alive(1).go_on_from("eth0", 2, state(vec![stood(0), far])),
             Err(GoOn::TooFar { queue: 1, place }) if place == PLACES
         ));
-        let untouched = Gate::closed(1);
+        let untouched = Gate::alive(1);
         let _ = untouched.go_on_from("eth0", 2, state(vec![stood(1)]));
         assert!(
             untouched.lanes().is_empty(),
@@ -1221,7 +1426,7 @@ mod tests {
                 end: 12,
             }],
         };
-        let own = Gate::closed(4);
+        let own = Gate::alive(4);
         own.go_on_from("eth0", 1, saved.clone())
             .expect("its own state");
         let lane = own.lane("eth0", 0).expect("the lane");
@@ -1242,7 +1447,7 @@ mod tests {
         );
         assert_eq!(own.before(), 2);
 
-        let older = Gate::closed(3);
+        let older = Gate::alive(3);
         assert!(matches!(
             older.go_on_from("eth0", 1, saved),
             Err(GoOn::NotTaken(NotTaken::NewerOwner { saved: 4, gate: 3 }))
@@ -1265,11 +1470,11 @@ mod tests {
             }],
         };
         // Owner 2 has the machine now. Its queue starts and takes the three frames off the ring.
-        let gate = Gate::closed(2);
+        let gate = Gate::alive(2);
         gate.go_on_from("eth0", 1, saved).expect("taken over");
         let lane = gate.lane("eth0", 0).expect("the lane");
         for _ in 0..3 {
-            lane.take(lane.number(), vec![0; 60]);
+            lane.take(lane.number().expect("a number"), vec![0; 60]);
         }
         assert_eq!(
             gate.open(1, u64::MAX),
@@ -1278,8 +1483,11 @@ mod tests {
         );
         assert_eq!(leaves(&lane), [0u64; 0], "and nothing leaves on it");
         // A word of owner 2 that names an instant of the monitor before: those numbers lie below this gate's.
-        gate.open(2, gate.instant() - 1)
-            .expect("the owner's own word is taken");
+        let before = gate.instant() - 1;
+        assert!(matches!(
+            gate.open(2, before),
+            Err(Unopened::OtherLife { instant, .. }) if instant == before
+        ));
         assert_eq!(
             leaves(&lane),
             [0u64; 0],
@@ -1292,7 +1500,7 @@ mod tests {
 
     #[test]
     fn a_gate_that_waits_says_why_and_a_refused_gate_never_opens_again() {
-        let gate = Gate::closed(2);
+        let gate = Gate::alive(2);
         let lane = gate.lane("eth0", 0).expect("a lane");
         let first = hands(&gate, &lane, 3);
         assert_eq!(
@@ -1341,7 +1549,7 @@ mod tests {
 
     #[test]
     fn a_word_under_a_higher_owner_number_refuses_the_gate() {
-        let gate = Gate::closed(2);
+        let gate = Gate::alive(2);
         let lane = gate.lane("eth0", 0).expect("a lane");
         let first = hands(&gate, &lane, 1);
         assert_eq!(
@@ -1366,7 +1574,7 @@ mod tests {
 
     #[test]
     fn a_refused_gate_takes_no_word_of_waiting_and_a_refusal_without_a_reason_is_one() {
-        let gate = Gate::closed(2);
+        let gate = Gate::alive(2);
         gate.wait(2, "the neighbour does not answer")
             .expect("the owner's word");
         gate.refuse(2, "").expect("refused");
@@ -1382,7 +1590,7 @@ mod tests {
         assert_eq!(gate.why().waiting, "the neighbour does not answer");
 
         // A word of waiting under a higher number refuses the gate, as every word does.
-        let gate = Gate::closed(2);
+        let gate = Gate::alive(2);
         assert!(matches!(
             gate.wait(3, "it only waits"),
             Err(Unopened::NewerOwner { has: 2, seen: 3 })
@@ -1392,7 +1600,7 @@ mod tests {
 
     #[test]
     fn a_gate_keeps_the_highest_owner_number_that_was_seen_at_it() {
-        let gate = Gate::closed(5);
+        let gate = Gate::alive(5);
         assert_eq!(gate.highest_seen(), 5);
         gate.refuse(9, "the receiver said no").expect("refused");
         assert_eq!(gate.highest_seen(), 9);
@@ -1405,19 +1613,19 @@ mod tests {
 
     #[test]
     fn a_copy_carries_the_number_of_the_next_instant_and_never_a_lower_one() {
-        let gate = Gate::closed(1);
+        let gate = Gate::alive(1);
         let lane = gate.lane("eth0", 0).expect("a lane");
         // (a) Read and taken before the instant: it is in that instant's state, and leaves with it.
-        let read_before = lane.number();
+        let read_before = lane.number().expect("a number");
         lane.take(read_before, vec![1; 60]);
         // (b) The number is read, then the instant begins, then the frame is taken, still before the queue's
         // thread has ended: it is in that instant's state too, and carries that instant's number.
-        let read_just_before = lane.number();
-        let instant = gate.begin_instant();
+        let read_just_before = lane.number().expect("a number");
+        let instant = gate.begin_instant().expect("an instant");
         lane.take(read_just_before, vec![2; 60]);
         // (c) The thread reads the number after the instant has begun and takes one more frame before it is
         // ended: the state holds the frame as sent, and its copy carries the number after.
-        let read_late = lane.number();
+        let read_late = lane.number().expect("a number");
         lane.take(read_late, vec![3; 60]);
         assert!(gate.end_instant(instant));
         assert_eq!(
@@ -1444,14 +1652,14 @@ mod tests {
 
     #[test]
     fn a_state_holds_what_was_taken_as_sent_and_no_owner_sends_a_lost_copy_again() {
-        let gate = Gate::closed(1);
+        let gate = Gate::alive(1);
         let lane = gate.lane("eth0", 0).expect("a lane");
         // Four frames are taken; two more wait in the ring because the queue has not come to them.
         let first = hands(&gate, &lane, 2);
         gate.open(1, first).expect("opened");
         assert_eq!(leaves(&lane), [0, 1]);
-        lane.take(lane.number(), vec![0; 60]);
-        lane.take(lane.number(), vec![0; 60]);
+        lane.take(lane.number().expect("a number"), vec![0; 60]);
+        lane.take(lane.number().expect("a number"), vec![0; 60]);
         lane.seen(2);
         let state = gate.kept("eth0");
         assert_eq!(
@@ -1463,13 +1671,13 @@ mod tests {
         drop((lane, gate));
 
         // The same owner goes on from the state in another monitor.
-        let after = Gate::closed(1);
+        let after = Gate::alive(1);
         after.go_on_from("eth0", 1, state).expect("its own state");
         let lane = after.lane("eth0", 0).expect("the lane");
         assert_eq!((lane.next(), lane.taken_to(), lane.waiting_to()), (4, 4, 6));
         // Its queue takes the two frames that wait in the state's ring.
-        lane.take(lane.number(), vec![0; 60]);
-        lane.take(lane.number(), vec![0; 60]);
+        lane.take(lane.number().expect("a number"), vec![0; 60]);
+        lane.take(lane.number().expect("a number"), vec![0; 60]);
         let own = hands(&after, &lane, 0);
         after.open(1, own).expect("opened");
         assert_eq!(
@@ -1493,12 +1701,12 @@ mod tests {
                 end: 7,
             }],
         };
-        let gate = Gate::closed(3);
+        let gate = Gate::alive(3);
         gate.go_on_from("eth0", 1, saved).expect("its own state");
         let lane = gate.lane("eth0", 0).expect("the lane");
         // Two frames wait in the state's ring: the one at place 5 is older than the owner before.
-        lane.take(lane.number(), vec![0; 60]);
-        lane.take(lane.number(), vec![0; 60]);
+        lane.take(lane.number().expect("a number"), vec![0; 60]);
+        lane.take(lane.number().expect("a number"), vec![0; 60]);
         assert_eq!((lane.skipped(), lane.taken_to(), lane.next()), (1, 7, 6));
         let own = hands(&gate, &lane, 0);
         gate.open(3, own).expect("opened");
@@ -1507,14 +1715,14 @@ mod tests {
 
     #[test]
     fn an_instant_ends_by_its_number_once_and_by_no_other() {
-        let gate = Gate::closed(1);
+        let gate = Gate::alive(1);
         assert_eq!(gate.stands(), None);
-        let first = gate.begin_instant();
+        let first = gate.begin_instant().expect("an instant");
         assert_eq!(gate.stands(), Some(first));
         assert!(gate.end_instant(first));
         assert_eq!(gate.stands(), None);
         // The owner makes the machine stand again. The word that ended the first instant arrives once more.
-        let second = gate.begin_instant();
+        let second = gate.begin_instant().expect("an instant");
         assert!(second > first, "the numbers rise");
         assert!(
             !gate.end_instant(first),
@@ -1529,67 +1737,278 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_gate_s_instants_lie_above_those_of_the_gate_before_it_whatever_the_clock_says() {
-        // The gate before, with many instants. Its last number is written down with its machine.
-        let before = Gate::closed_in_life(1, 500);
-        let mut last = 0;
-        for _ in 0..1000 {
-            last = before.begin_instant();
-        }
-        let written_down = before.life();
-        // The clock of the server went back before the next monitor started; or it stands in the same minute.
-        for clock in [3, 500] {
-            let after = Gate::closed_in_life(1, clock);
-            assert!(after.live_after(written_down), "before it takes anything");
-            assert!(
-                after.instant() > last,
-                "clock {clock}: {} > {last}",
-                after.instant()
-            );
-            // A word for the last instant of the gate before reaches nothing here, also after an instant.
-            let lane = after.lane("eth0", 0).expect("a lane");
-            let own = hands(&after, &lane, 1);
-            after.open(1, last).expect("the order is taken");
-            assert_eq!(leaves(&lane), [0u64; 0], "clock {clock}");
-            after.open(1, own).expect("opened");
-            assert_eq!(leaves(&lane), [0]);
-        }
-        // A clock that is ahead of what is written down counts: the life never goes back.
-        let ahead = Gate::closed_in_life(1, 900);
-        assert!(ahead.live_after(written_down));
-        assert_eq!(ahead.life(), 900);
-        // A gate that has taken an instant keeps its life: it is above a lower one, and not above a higher.
-        ahead.begin_instant();
-        assert!(ahead.live_after(written_down));
-        assert!(!ahead.live_after(2000));
-        assert_eq!(ahead.life(), 900);
-        // And there is no life above the last one.
-        assert!(!Gate::closed_in_life(1, 5).live_after(LIVES - 1));
+    /// What is written down of a gate's life in a machine's kept memory, as a test has it.
+    fn kept_word(life: u32) -> (Arc<std::sync::atomic::AtomicU32>, Written) {
+        let word = Arc::new(std::sync::atomic::AtomicU32::new(life));
+        let written = word.clone();
+        let write = Box::new(move |life| written.store(life, Ordering::Release));
+        (word, Written { life, write })
     }
 
     #[test]
-    fn a_gate_that_goes_on_from_a_state_begins_a_life_above_the_state_s() {
-        let first = Gate::closed_in_life(1, 500);
-        let lane = first.lane("eth0", 0).expect("a lane");
-        let last = hands(&first, &lane, 1);
-        let state = first.kept("eth0");
-        assert_eq!(state.instant, last);
+    fn a_gate_of_whose_machine_nothing_is_written_down_takes_no_frame_and_opens_for_no_word() {
+        let gate = Gate::closed(7);
+        let lane = gate.lane("eth0", 0).expect("a lane");
+        assert_eq!(gate.begin_life(), Err(NoLife::NothingWritten));
+        assert_eq!((gate.life(), gate.instant()), (0, 0));
+        assert_eq!(gate.no_life(), Some(NoLife::NothingWritten));
+        assert_eq!(
+            lane.number(),
+            None,
+            "no frame is taken: none could be given a number"
+        );
+        assert_eq!(
+            gate.begin_instant(),
+            Err(NoInstant::NoLife(NoLife::NothingWritten))
+        );
+        assert_eq!(gate.stands(), None);
+        for instant in [0, 1, 1 << COUNT_BITS, u64::MAX] {
+            assert_eq!(
+                gate.open(7, instant),
+                Err(Unopened::NoLife(NoLife::NothingWritten)),
+                "{instant}"
+            );
+        }
+        assert!(!gate.refused(), "it is not refused: it has no life");
+    }
 
-        let after = Gate::closed_in_life(1, 7);
-        after
-            .go_on_from("eth0", 1, state.clone())
-            .expect("its own state");
-        assert_eq!(after.life(), 501);
-        assert!(after.instant() > last);
+    #[test]
+    fn a_gate_s_life_is_one_above_what_is_written_down_and_is_written_before_a_frame_is_taken() {
+        let gate = Gate::closed(1);
+        let lane = gate.lane("eth0", 0).expect("a lane");
+        let (word, written) = kept_word(500);
+        gate.before_a_machine(Some(written));
+        let lane_before = lane;
+        let lane = gate.lane("eth0", 0).expect("a lane");
+        assert_eq!(
+            lane.number(),
+            None,
+            "before its life begins no frame is taken"
+        );
+        assert_eq!(word.load(Ordering::Acquire), 500, "and nothing is written");
 
-        // A gate that has taken an instant in a life that is not above the state's cannot go on from it.
-        let late = Gate::closed_in_life(1, 7);
-        late.begin_instant();
+        assert_eq!(gate.begin_life(), Ok(501));
+
+        assert_eq!(word.load(Ordering::Acquire), 501, "written down");
+        assert_eq!((gate.life(), gate.no_life()), (501, None));
+        assert_eq!(lane.number(), Some((501 << COUNT_BITS) + 1));
+        assert_eq!(lane_before.number(), Some((501 << COUNT_BITS) + 1));
+        assert_eq!(
+            gate.lanes().len(),
+            1,
+            "the queues of the machine before ended when this one was to be built"
+        );
+    }
+
+    #[test]
+    fn a_gate_s_life_is_above_the_kept_word_and_above_the_state_s_whichever_is_higher() {
+        for (kept, state, life) in [
+            (Some(500u32), 700u32, 701u32),
+            (Some(500), 300, 501),
+            (Some(500), 0, 501),
+            (None, 700, 701),
+            (Some(0), 0, 1),
+        ] {
+            let gate = Gate::closed(1);
+            let (seen, written) = kept_word(kept.unwrap_or(0));
+            gate.before_a_machine(kept.map(|_| written));
+            if state != 0 {
+                let from = Kept {
+                    owner: 1,
+                    before: 0,
+                    instant: (u64::from(state) << COUNT_BITS) + 77,
+                    queues: vec![Stood {
+                        queue: 0,
+                        next: 0,
+                        skip: 0,
+                        began: 0,
+                        end: 0,
+                    }],
+                };
+                gate.go_on_from("eth0", 1, from).expect("its own state");
+            }
+            assert_eq!(gate.life(), 0, "no life before both are known");
+            assert_eq!(gate.begin_life(), Ok(life), "{kept:?} {state}");
+            assert_eq!(gate.life(), life);
+            if kept.is_some() {
+                assert_eq!(seen.load(Ordering::Acquire), life, "{kept:?} {state}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_word_for_an_instant_of_the_monitor_before_reaches_nothing_whatever_the_clock_says() {
+        // The monitor before: its machine's kept memory said 500. It took a frame and an instant, and its
+        // saver's word for that instant is still on its way when it ends.
+        let (word, written) = kept_word(500);
+        let before = Gate::closed(7);
+        before.before_a_machine(Some(written));
+        before.begin_life().expect("a life");
+        let lane = before.lane("eth0", 0).expect("a lane");
+        let late = hands(&before, &lane, 1);
+
+        // The monitor after it, for the same owner, in the same minute or an earlier one: no clock is
+        // asked. It takes another frame and its own first instant.
+        let after = Gate::closed(7);
+        let (_, written) = kept_word(word.load(Ordering::Acquire));
+        after.before_a_machine(Some(written));
+        assert_eq!(after.begin_life(), Ok(502));
+        let lane = after.lane("eth0", 0).expect("a lane");
+        let own = hands(&after, &lane, 1);
+        assert!(own > late);
+
+        assert_eq!(
+            after.open(7, late),
+            Err(Unopened::OtherLife {
+                instant: late,
+                life: 502
+            }),
+            "the old word is refused by name"
+        );
+        assert_eq!(leaves(&lane), [0u64; 0], "and nothing leaves by it");
+        assert!(
+            !after.refused(),
+            "it is the owner's own word: the gate is not refused"
+        );
+        // Nor a word for an instant of a life that is not there yet, nor for one that has not begun.
+        let later = (503 << COUNT_BITS) + 1;
         assert!(matches!(
-            late.go_on_from("eth0", 1, state),
-            Err(GoOn::NotAbove { saved, .. }) if saved == last
+            after.open(7, later),
+            Err(Unopened::OtherLife { .. })
         ));
+        assert_eq!(
+            after.open(7, own + 1),
+            Err(Unopened::NotBegun {
+                instant: own + 1,
+                last: own
+            })
+        );
+        assert_eq!(leaves(&lane), [0u64; 0]);
+        after.open(7, own).expect("its own instant");
+        assert_eq!(leaves(&lane), [0]);
+    }
+
+    #[test]
+    fn at_the_last_count_of_a_life_the_next_frame_and_the_next_instant_are_refused() {
+        let gate = Gate::in_life(1, 5, LAST_COUNT - 1);
+        let lane = gate.lane("eth0", 0).expect("a lane");
+        assert_eq!(lane.number(), Some((5 << COUNT_BITS) | LAST_COUNT));
+        let last = gate.begin_instant().expect("the last instant of the life");
+        assert_eq!(last, (5 << COUNT_BITS) | LAST_COUNT);
+        assert!(gate.end_instant(last));
+
+        assert_eq!(
+            lane.number(),
+            None,
+            "no frame is taken that would need the next number"
+        );
+        assert_eq!(gate.begin_instant(), Err(NoInstant::UsedUp { life: 5 }));
+        assert_eq!(
+            gate.instant(),
+            last,
+            "the number has not moved: nothing wraps into the life after"
+        );
+        assert_eq!((gate.life(), gate.stands()), (5, None));
+        // What was taken before still leaves on the word for its instant.
+        gate.open(1, last).expect("opened");
+    }
+
+    #[test]
+    fn at_the_last_life_a_gate_has_none() {
+        let gate = Gate::closed(1);
+        let (word, written) = kept_word(LIVES - 1);
+        gate.before_a_machine(Some(written));
+        assert_eq!(gate.begin_life(), Err(NoLife::LastLife(LIVES - 1)));
+        assert_eq!(gate.life(), 0);
+        assert_eq!(
+            word.load(Ordering::Acquire),
+            LIVES - 1,
+            "nothing is written"
+        );
+        let lane = gate.lane("eth0", 0).expect("a lane");
+        assert_eq!(lane.number(), None);
+        assert!(matches!(gate.begin_instant(), Err(NoInstant::NoLife(_))));
+        // The one before the last is a life like any other.
+        let gate = Gate::closed(1);
+        gate.before_a_machine(Some(kept_word(LIVES - 2).1));
+        assert_eq!(gate.begin_life(), Ok(LIVES - 1));
+    }
+
+    #[test]
+    fn a_machine_that_is_built_anew_behind_a_gate_gets_a_life_above_the_one_the_gate_had() {
+        let gate = Gate::alive(1);
+        let lane = gate.lane("eth0", 0).expect("a lane");
+        let first = hands(&gate, &lane, 2);
+        assert_eq!(gate.life(), 1);
+
+        // The machine is stopped and started afresh in the same monitor. Nothing is kept of the new one.
+        gate.before_a_machine(None);
+        assert!(
+            gate.lanes().is_empty(),
+            "the queues of the machine before have ended"
+        );
+        let fresh = gate.lane("eth0", 0).expect("a lane");
+        assert_eq!(fresh.number(), None);
+        assert_eq!(gate.begin_life(), Err(NoLife::NothingWritten));
+        assert_eq!(
+            gate.open(1, first),
+            Err(Unopened::NoLife(NoLife::NothingWritten))
+        );
+
+        // With kept memory that says less than the gate had: its own life counts too.
+        gate.before_a_machine(Some(kept_word(0).1));
+        let fresh = gate.lane("eth0", 0).expect("a lane");
+        assert_eq!(gate.begin_life(), Ok(2));
+        let own = hands(&gate, &fresh, 1);
+        assert!(matches!(
+            gate.open(1, first),
+            Err(Unopened::OtherLife { .. })
+        ));
+        gate.open(1, own).expect("opened");
+        assert_eq!(
+            leaves(&fresh),
+            [0],
+            "its own frame, and neither of the two before"
+        );
+        assert_eq!(
+            leaves(&lane),
+            [0u64; 0],
+            "what the machine before handed over leaves no more"
+        );
+    }
+
+    #[test]
+    fn a_net_that_is_unplugged_takes_its_queues_and_their_copies_with_it() {
+        let gate = Gate::alive(1);
+        let (old, other) = (
+            gate.lane("eth0", 0).expect("a lane"),
+            gate.lane("eth1", 0).expect("a lane"),
+        );
+        hands(&gate, &old, 1);
+        other.take(other.number().expect("a number"), vec![0; 60]);
+
+        gate.retire("eth0");
+
+        assert_eq!(gate.lanes().len(), 1, "the other net keeps its queue");
+        assert_eq!(
+            gate.kept("eth0").queues.len(),
+            0,
+            "a state says nothing of the net that is gone"
+        );
+        // A net of the same name that is plugged later has a queue of its own, without the copy.
+        let new = gate.lane("eth0", 0).expect("a lane");
+        assert_eq!(
+            (new.next(), new.taken_to(), new.buffered_bytes()),
+            (0, 0, 0)
+        );
+        let now = hands(&gate, &new, 0);
+        gate.open(1, now).expect("opened");
+        assert_eq!(
+            leaves(&new),
+            [0u64; 0],
+            "the copy of the net before does not leave through it"
+        );
+        assert_eq!(leaves(&other), [0], "the other net's does");
     }
 
     #[test]
@@ -1603,7 +2022,7 @@ mod tests {
             // SAFETY: polled is one valid pollfd that outlives the call.
             unsafe { libc::poll(&mut polled, 1, 0) > 0 }
         };
-        let gate = Gate::closed(1);
+        let gate = Gate::alive(1);
         let (zero, one) = (
             gate.lane("eth0", 0).expect("a lane"),
             gate.lane("eth0", 1).expect("a lane"),
@@ -1623,16 +2042,16 @@ mod tests {
     #[test]
     fn two_queues_are_opened_by_the_number_each_copy_carries_and_not_by_their_order_among_each_other()
      {
-        let gate = Gate::closed(1);
+        let gate = Gate::alive(1);
         let (zero, one) = (
             gate.lane("eth0", 0).expect("a lane"),
             gate.lane("eth0", 1).expect("a lane"),
         );
         // Queue 0 reads the number, 90; the instant 90 begins; queue 1 reads 91 and puts its copy first; then
         // queue 0 puts its copy, with 90. Both threads are ended before the state is read.
-        let read_by_zero = zero.number();
-        let ninety = gate.begin_instant();
-        one.take(one.number(), vec![1; 60]);
+        let read_by_zero = zero.number().expect("a number");
+        let ninety = gate.begin_instant().expect("an instant");
+        one.take(one.number().expect("a number"), vec![1; 60]);
         zero.take(read_by_zero, vec![0; 60]);
         assert!(gate.end_instant(ninety));
 
@@ -1647,7 +2066,7 @@ mod tests {
 
     #[test]
     fn a_copy_leaves_once_also_when_every_opening_comes_one_instant_late() {
-        let gate = Gate::closed(1);
+        let gate = Gate::alive(1);
         let lane = gate.lane("eth0", 0).expect("a lane");
         let first = hands(&gate, &lane, 1);
         let mut left = Vec::new();
@@ -1664,7 +2083,7 @@ mod tests {
 
     #[test]
     fn two_openings_at_once_let_each_copy_leave_once() {
-        let gate = Gate::closed(1);
+        let gate = Gate::alive(1);
         let lane = gate.lane("eth0", 0).expect("a lane");
         let first = hands(&gate, &lane, 200);
         let left = std::sync::Mutex::new(Vec::new());
@@ -1686,7 +2105,7 @@ mod tests {
 
     #[test]
     fn a_refusal_comes_back_only_when_the_copy_that_was_on_its_way_has_left() {
-        let gate = Gate::closed(1);
+        let gate = Gate::alive(1);
         let lane = gate.lane("eth0", 0).expect("a lane");
         let first = hands(&gate, &lane, 2);
         gate.open(1, first).expect("opened");
@@ -1730,7 +2149,7 @@ mod tests {
 
     #[test]
     fn a_lane_goes_on_at_a_later_place_and_never_at_an_earlier_one() {
-        let gate = Gate::closed(1);
+        let gate = Gate::alive(1);
         let lane = gate.lane("eth0", 0).expect("a lane");
         lane.not_before(7);
         assert_eq!((lane.next(), lane.taken_to(), lane.waiting_to()), (7, 7, 7));
@@ -1741,7 +2160,7 @@ mod tests {
         );
         lane.not_before(3);
         assert_eq!(lane.taken_to(), 7);
-        lane.take(lane.number(), vec![0; 60]);
+        lane.take(lane.number().expect("a number"), vec![0; 60]);
         assert_eq!(
             (lane.next(), lane.taken_to()),
             (7, 8),
@@ -1751,7 +2170,7 @@ mod tests {
 
     #[test]
     fn a_lane_keeps_its_places_when_it_is_asked_for_again() {
-        let gate = Gate::closed(1);
+        let gate = Gate::alive(1);
         let lane = gate.lane("eth0", 1).expect("a lane");
         let first = hands(&gate, &lane, 1);
         gate.open(1, first).expect("opened");

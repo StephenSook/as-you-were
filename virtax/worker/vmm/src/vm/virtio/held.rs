@@ -310,6 +310,22 @@ pub(super) fn pass(
     if !ring::reachable(queue, memory) {
         return false;
     }
+    let took = take(queue, memory, stop, lane, sent);
+    look(queue, memory, lane);
+    // So that the machine says when the next frame comes to wait.
+    let _ = queue.enable_notification(memory);
+    took
+}
+
+/// Takes the frames that wait in the ring into the buffer, while it has room
+/// and the gate gives a number. Whether it took any.
+fn take(
+    queue: &mut Queue,
+    memory: &GuestMemoryMmap,
+    stop: &Stop,
+    lane: &Lane,
+    sent: Option<&Sent>,
+) -> bool {
     let mut took = false;
     let mut pass = ring::Pass::new(stop);
     while lane.has_room() {
@@ -318,8 +334,11 @@ pub(super) fn pass(
             ring::wrong(queue, "the queue has sent more frames than are counted");
             break;
         }
-        // Read before the frame is taken: see the head of this file.
-        let number = lane.number();
+        // Read before the frame is taken: see the head of this file. Without a number no frame is taken:
+        // the gate has no life, or its instants are used up.
+        let Some(number) = lane.number() else {
+            break;
+        };
         let Some(chain) = pass.next(queue, memory) else {
             break;
         };
@@ -347,9 +366,6 @@ pub(super) fn pass(
         lane.take(number, frame);
         took = true;
     }
-    look(queue, memory, lane);
-    // So that the machine says when the next frame comes to wait.
-    let _ = queue.enable_notification(memory);
     took
 }
 

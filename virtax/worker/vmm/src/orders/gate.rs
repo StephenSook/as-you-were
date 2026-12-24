@@ -25,6 +25,10 @@ fn as_seen(gate: &hold::Gate) -> proto::Standing {
         instant: gate.instant(),
         stands: gate.stands().unwrap_or(0),
         stood_us: 0,
+        no_life: gate
+            .no_life()
+            .map(|why| why.to_string())
+            .unwrap_or_default(),
         lanes: gate
             .lanes()
             .iter()
@@ -249,13 +253,28 @@ impl proto::gate_server::Gate for Orders {
             let (super::Phase::Running, Some(vm)) = (held.phase, &held.vm) else {
                 return Err(super::wrong_phase(held.phase));
             };
+            // Asked before the machine is touched: a gate without a life begins no instant, and neither
+            // does one whose instants are used up.
+            if let Err(none) = gate.can_begin_an_instant() {
+                return Err(Status::failed_precondition(none.to_string()));
+            }
             let started = std::time::Instant::now();
             *lock(&shared.stood_since) = Some(started);
             vm.pause();
             let pause_us = started.elapsed().as_micros();
-            // The machine stands: the instant has its number before the first queue stops, so that what
-            // waits is copied under it.
-            let instant = gate.begin_instant();
+            // The machine stands: the instant has its number before the first queue stops, so that a frame
+            // that a queue takes from here on carries the number of the instant after this one.
+            let instant = match gate.begin_instant() {
+                Ok(instant) => instant,
+                Err(none) => {
+                    // Nothing else begins instants, and the question above was asked under the same lock.
+                    if vm.go_on().is_err() {
+                        held.phase = super::Phase::Paused;
+                        shared.publish(&holding);
+                    }
+                    return Err(Status::failed_precondition(none.to_string()));
+                }
+            };
             let taking = std::time::Instant::now();
             let taken = vm
                 .save_timed()
