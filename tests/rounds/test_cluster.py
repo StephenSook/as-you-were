@@ -8,6 +8,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -239,3 +240,19 @@ def test_a_machine_is_waited_for_only_when_asked(monkeypatch, words):
     monkeypatch.setattr(cluster.Rig, "vx", lambda self, *args, timeout=60: json.dumps(dict(phase=next(phases))))
     assert cluster.Machine(2).make(None, "machine", "create", "d-1", *words) == {"id": "m-1"}
     assert asked == [("create", "d-1", "--on", "worker-3")] and list(phases) == ([] if words else ["starting", "running"])
+
+
+def test_a_machine_whose_making_broke_off_is_stopped_too(monkeypatch):
+    """It runs, but it never got a port, so the round has no name for it. The journal has."""
+    said, phases = [], iter(["stopping", "stopped"])
+
+    def vx(self, *args, timeout=60):
+        said.append(args)
+        return json.dumps(dict(id="m-1", phase=next(phases))) if args[1] == "get" else ""
+
+    monkeypatch.setattr(cluster.Rig, "vx", vx)
+    monkeypatch.setattr(cluster.Rig, "remove", lambda self, kind, row, end: said.append(("removed", row["phase"])))
+    rig = cluster.Machine(0)
+    assert rig.machine is None
+    rig.remove("machine", dict(id="m-1", phase="running"), time.monotonic() + 9)
+    assert said[0] == ("machine", "stop", "m-1", "--force") and said[-1] == ("removed", "stopped")
