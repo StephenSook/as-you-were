@@ -85,6 +85,8 @@
 # (as much as raise/install/size.sh asks for), and MEM the server's memory without the region (7168). With HOLE=1 one MiB in
 # the middle of the server's memory is broken, as the firmware says it of some, and nobody may ever get that.
 # With NODES=2 the server has two nodes, and memory has to come back to the one that it belongs to.
+# With LOAD the drive and the second network card are at full load for so many seconds between `raise grow` and the crash after
+# it, in twice. Each byte has to come back as it was sent, and what nobody may get has to stay as it was.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -291,7 +293,11 @@ round() { # round <kind> <number>
   on 'bash /root/still/server.sh load'
   server ssh "$n" 'cat > /dev/null' < /dev/zero > /dev/null 2>&1 &
   flood=$!
-  sleep 2
+  if [ "$kind" = again ] && [ -n "${LOAD:-}" ]; then
+    on "bash /root/still/server.sh busy $LOAD $port" > "$to/busy.txt" 2>&1 || true # ignored: count.py reads how far it came
+  else
+    sleep 2
+  fi
   # A stand-in for the storage server, which writes there in which boot it runs.
   case $kind in
     old) on 'bash /root/still/server.sh kept this' ;;
@@ -336,8 +342,8 @@ round() { # round <kind> <number>
   # What the dead Linux could still write to its disk about programs that died before the crash.
   # ignored: in most kinds none died.
   on "journalctl -k -o cat _BOOT_ID=${boot//-/} | grep segfault" > "$to/segfaults.txt" || true
-  printf '{"kind":"%s","keeps":"%s","processors":%s,"crash":%s,"deaf":%s,"boot":"%s","khz":%s,"hole":%s,"loaded_by":"%s","utc":"%s"}\n' \
-    "$kind" "$keeps" "$running" "$crash" "$deaf" "$boot" "${khz:-null}" "$hole" "$loaded_by" "$(date -u +%FT%TZ)" > "$to/round.json"
+  printf '{"kind":"%s","keeps":"%s","processors":%s,"crash":%s,"deaf":%s,"boot":"%s","khz":%s,"hole":%s,"loaded_by":"%s","load":%s,"utc":"%s"}\n' \
+    "$kind" "$keeps" "$running" "$crash" "$deaf" "$boot" "${khz:-null}" "$hole" "$loaded_by" "${LOAD:-0}" "$(date -u +%FT%TZ)" > "$to/round.json"
   # ignored: whatever becomes of this Linux then, it is given what is not its own.
   [ "$kind" != CONTROL-grow ] || on 'bash /root/still/server.sh further raise-take-used' > "$to/further.txt" 2>&1 || true
   if [ "$kind" = memory ]; then
@@ -528,14 +534,16 @@ steps() {
 }
 
 run() {
-  local rounds=${3:-4} number kind sender
+  local rounds=${3:-4} number kind sender echo
   [ $# -ge 2 ] || usage
   [ $# -le 3 ] || kinds=("${@:4}")
   fresh "$1" "$2"
   python3 -I "$here/still/send.py" "$port" &
   sender=$!
-  # shellcheck disable=SC2064 # this very folder and this very process
-  trap "rm -r -- '$work'; kill $sender" EXIT
+  python3 -I "$here/still/busy.py" echo "$port" &
+  echo=$!
+  # shellcheck disable=SC2064 # this very folder and these very processes
+  trap "rm -r -- '$work'; kill $sender $echo" EXIT
   for number in $(seq "$rounds"); do
     for kind in "${kinds[@]}"; do round "$kind" "$number"; done
   done

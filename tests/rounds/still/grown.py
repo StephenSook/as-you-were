@@ -6,6 +6,7 @@
                            anything else, or for another node
   grown.py before <file>   what nobody may get, with a hash of each page; standard input is what `raise old` says
   grown.py after <file> <file of ram>   the same pages again, once all free memory was written over
+  grown.py held <file>     only the same pages again, some time later
   grown.py lists           how much memory the server has, and how much of it the next second Linux
 """
 
@@ -106,11 +107,8 @@ def lists():
     print(f"lists: memory {whole} kB, place {place} kB")
 
 
-def after(file, ram):
-    known = json.loads(Path(file).read_text())
-    server = json.loads(Path(ram).read_text())
-    size, now = blocks()
-    new = sorted(now - set(known["own"]))
+def look(pieces):
+    """What became of the pages that nobody may get, for each kind of them."""
     kinds = defaultdict(Counter)
     ram, places = named("System RAM"), named("Crash kernel")
 
@@ -119,7 +117,7 @@ def after(file, ram):
         mine = any(first <= at <= last for first, last in ram) and not mark >> OFFLINE & 1 and not mark >> RESERVED & 1
         return mine or any(first <= at <= last for first, last in places)
 
-    for piece in known["held"]:
+    for piece in pieces:
         kind = kinds[re.sub(r" of .*", "", piece["what"])]
         marks = flags(piece["at"], piece["bytes"])
         look = zip(range(piece["at"], piece["at"] + piece["bytes"], PAGE), marks, piece["hashes"], pages(piece["at"], piece["bytes"]))
@@ -128,6 +126,25 @@ def after(file, ram):
             kind["changed"] += was != short(page)
             kind["written over"] += page == FILLED
             kind["given"] += given(at, mark)
+    return kinds
+
+
+def tell(kinds):
+    for what, kind in kinds.items():
+        numbers = ", ".join(f"{name} {kind[name]}" for name in ("pages", "changed", "written over", "given"))
+        print(f"held: {what}: {numbers}")
+
+
+def held(file):
+    tell(look(json.loads(Path(file).read_text())["held"]))
+
+
+def after(file, ram):
+    known = json.loads(Path(file).read_text())
+    server = json.loads(Path(ram).read_text())
+    size, now = blocks()
+    new = sorted(now - set(known["own"]))
+    kinds = look(known["held"])
     # A page that was never memory of this server belongs to somebody else.
     others = kinds["no memory of this server"]
     came = Counter()
@@ -144,9 +161,7 @@ def after(file, ram):
             if not mark >> OFFLINE & 1 and not mark >> RESERVED & 1:
                 came["pages"] += 1
                 came["written over"] += page == FILLED
-    for what, kind in kinds.items():
-        numbers = ", ".join(f"{name} {kind[name]}" for name in ("pages", "changed", "written over", "given"))
-        print(f"held: {what}: {numbers}")
+    tell(kinds)
     print(f"came: {len(new)} blocks of {size >> 20} MiB, pages {came['pages']}, written over {came['written over']}")
     print(f"memory: before {known['memory']} kB, after {memory()} kB")
     # The size of a block is not the same in each Linux of a large server.
@@ -156,4 +171,4 @@ def after(file, ram):
     lists()
 
 
-{"ram": ram, "before": before, "after": after, "lists": lists}[sys.argv[1]](*sys.argv[2:])
+{"ram": ram, "before": before, "after": after, "held": held, "lists": lists}[sys.argv[1]](*sys.argv[2:])

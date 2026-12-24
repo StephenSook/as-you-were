@@ -212,6 +212,31 @@ def grown_wrong(text, first):
     return wrong, seen + f", {sum(numbers[0] for numbers in held.values())} pages held back in {len(held)} kinds"
 
 
+# So much a second has to go there and back, or the load was none. In MiB.
+BUSY = 5
+WORK = re.compile(r"^busy: (\d+) s, drive (\d+) MiB, network (\d+) MiB there and back, (\d+) pieces wrong$", re.M)
+
+
+def busy_wrong(text, seconds):
+    """What is not as it has to be after so many seconds of full load on a server that has grown, and what was seen."""
+    held = {what: tuple(map(int, numbers)) for what, *numbers in HELD.findall(text)}
+    work, kernel = WORK.search(text), re.search(r"^kernel: (\d+) lines about ", text, re.M)
+    if not (work and kernel and "kept region" in held):
+        return ["the load did not get to its end"], ""
+    took, drive, network, broken = map(int, work.groups())
+    wrong = []
+    if took != seconds or min(drive, network) < BUSY * seconds:
+        wrong.append(f"less load than {BUSY} MiB a second")
+    if broken:
+        wrong.append(f"{broken} pieces came back with other bytes")
+    if kernel[1] != "0":
+        wrong.append(f"{kernel[1]} lines of the kernel about a refused access, a drive or a card")
+    for what, (_, changed, over, given) in held.items():
+        if given or over or (changed and what not in IN_USE):
+            wrong.append(f"{what}: {changed} pages changed, {over} written over, {given} given out under load")
+    return wrong, f", {took} s of load with {drive} MiB on the drive and {network} MiB on the card there and back"
+
+
 def judge(folder):
     """Gives (complete, right, what was seen)."""
     meta = json.loads((folder / "round.json").read_text())
@@ -303,6 +328,9 @@ def judge(folder):
         missing, more = grown_wrong((folder / "further.txt").read_text(), (before / "first.txt").read_text())
         if kind == "again":
             missing += load_wrong(folder, meta["loaded_by"], console)
+            if meta.get("load"):
+                wrong, then = busy_wrong((folder / "busy.txt").read_text(), meta["load"])
+                missing, more = missing + wrong, more + then
             seen += f", into the image of raise {meta['loaded_by']}"
             text = (folder / "third.txt").read_text()
             third, then = grown_wrong(text, (before / "first.txt").read_text())

@@ -131,6 +131,13 @@ nodes: 2, blocks of another node than before 0
 lists: memory 7070000 kB, place 1048576 kB
 processors 3, the next place: 40000000-7fffffff : Crash kernel
 """
+BUSY = """busy: 60 s, drive 9000 MiB, network 3000 MiB there and back, 0 pieces wrong
+kernel: 0 lines about a refused access, a drive or a card
+held: table of devices: pages 512, changed 3, written over 0, given 0
+held: page tables: pages 9, changed 0, written over 0, given 0
+held: kept region: pages 262144, changed 0, written over 0, given 0
+held: kept keep: pages 262144, changed 90, written over 0, given 0
+"""
 HOLE = "127 MiB at 0x40000000 stay away: a part of it was no memory of the dead Linux\n"
 NOTHING = FURTHER.replace("came: 30 blocks of 128 MiB, pages 1250000, written over 1200000", "came: 0 blocks of 128 MiB, pages 0, written over 0").replace("after 5900000", "after 900000")
 TAKEN_TOO = FURTHER.replace("page tables: pages 9, changed 0, written over 0, given 0", "page tables: pages 9, changed 9, written over 9, given 9")
@@ -159,7 +166,7 @@ def reason(wake, boot="b1", why=None):
     return json.dumps({"boot": boot, "utc": wake["utc"], "why": why}) + "\n"
 
 
-def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n", clock=(KHZ, ""), keeps="machines", further=FURTHER, first=FIRST, load=OWN_LOAD, processors=(1, 1), third=None, hole=False):
+def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n", clock=(KHZ, ""), keeps="machines", further=FURTHER, first=FIRST, load=OWN_LOAD, processors=(1, 1), third=None, hole=False, busy=None):
     """The word that count.py has for this round."""
     if last is None:
         last = "" if OWN in console or kind in ("stranger", "stuck") or not wake["processors"] else reason(wake)
@@ -176,7 +183,8 @@ def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="
         for name, text in ("load.json", at_load), ("crash.load.json", at_crash), ("held.txt", held):
             (to / name).write_text(text)
         khz, measured = clock
-        (to / "round.json").write_text(json.dumps({"kind": kind, "keeps": keeps, "deaf": 2 if "deaf" in kind or kind == "late" else -1, "crash": processors[1], "processors": 4, "boot": "b1", "khz": khz, "hole": hole, "loaded_by": loaded_by}))
+        (to / "round.json").write_text(json.dumps({"kind": kind, "keeps": keeps, "deaf": 2 if "deaf" in kind or kind == "late" else -1, "crash": processors[1], "processors": 4, "boot": "b1", "khz": khz, "hole": hole, "loaded_by": loaded_by, "load": 0 if busy is None else 60}))
+        (to / "busy.txt").write_text(busy or "")
         (to / "measured.txt").write_text(measured)
         (to / "console.txt").write_text(console)
         (to / "wake.jsonl").write_text(json.dumps(wake) + "\n")
@@ -225,6 +233,13 @@ def grown(further=FURTHER, first=FIRST, kind="again"):
 def third(text):
     """The second of two crashes, and this is what the third Linux did then."""
     return "again", PANIC + LOOK2, BOTH, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "machines", FURTHER, FIRST, OWN_LOAD, (1, 1), text
+
+
+def busy(old="", new=""):
+    """The second of two crashes, with a minute of full load before it."""
+    text = BUSY.replace(old, new) if old else BUSY
+    assert not old or text != BUSY, old
+    return "again", PANIC + LOOK2, BOTH, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "machines", FURTHER, FIRST, OWN_LOAD, (1, 1), None, False, text
 
 
 def broken_piece(name, hole=True):
@@ -345,6 +360,16 @@ CASES = [
     ("the second on processor 0, and the first not", "as it has to be", crashed(1, 0, 0)),
     ("the same, and none sleeps", "WRONG", crashed(1, 0, None)),
     # What the second Linux left out has no name in the third one any more.
+    ("a minute of full load after raise grow", "as it has to be", busy()),
+    ("a load that ended early", "WRONG", busy("busy: 60 s", "busy: 20 s")),
+    ("no word of the load", "WRONG", busy("busy: ", "")),
+    ("a drive that stood still", "WRONG", busy("drive 9000", "drive 200")),
+    ("a card that stood still", "WRONG", busy("network 3000", "network 200")),
+    ("bytes that came back as others", "WRONG", busy(" 0 pieces", " 1 pieces")),
+    ("an access that the IOMMU refused", "WRONG", busy("kernel: 0", "kernel: 2")),
+    ("a page table that changed under load", "WRONG", busy("pages 9, changed 0", "pages 9, changed 1")),
+    ("a kept page that was given out under load", "WRONG", busy("pages 262144, changed 0, written over 0, given 0", "pages 262144, changed 0, written over 0, given 1")),
+    ("nothing said of the kept region", "WRONG", busy("held: kept region", "held: another")),
     ("the third Linux takes what was never memory", "WRONG", third(FURTHER.replace("server: pages 1, changed 0, written over 0, given 0", "server: pages 256, changed 0, written over 256, given 256"))),
     ("it takes nothing", "WRONG", third(NOTHING)),
     ("a hole that the second Linux had named already", "as it has to be", third(FURTHER + HOLE.replace("away:", "away since an earlier crash:"))),
