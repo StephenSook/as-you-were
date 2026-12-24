@@ -39,7 +39,6 @@ import threading
 import time
 
 
-
 def unexpected(kind, error, trace):
     """Python ends with 1 when nobody expected an error. Here that would mean that the control failed, and nothing was found."""
     sys.__excepthook__(kind, error, trace)
@@ -248,7 +247,9 @@ class Server:
     def there(self):
         """Which parts of it are made already: base, virtax, installed. And why that could not be seen, if so."""
         said = subprocess.run(["bash", str(SERVER), "there", "1"], env=self.environment, stdin=subprocess.DEVNULL, capture_output=True, text=True)
-        why = said.stderr.strip()[-300:] or f"the look ended with {said.returncode} and without a word"
+        # Each script on the way says that it stopped. The reason is what the first program said, or else the first of these.
+        words = said.stderr.split("\n") if said.stderr.strip() else [f"the look ended with {said.returncode} and without a word"]
+        why = " ".join([x for x in words if x and not x.startswith("STOPPED at ")] or words[:1])[-300:]
         return {line.split()[0] for line in said.stdout.splitlines() if line}, why if said.returncode else ""
 
     def left(self):
@@ -530,6 +531,24 @@ def report(folder, said, disk):
     (folder / "report.txt").write_text(f"One round of ./try\n\n{text}\n", encoding="utf-8")
 
 
+def repaired(report=None):
+    """What ./try has installed here so far, and whom it put into the group: ./try forget says how to take that back. With a
+    report, what this one lacks is added, before it is installed."""
+    note = STATE / "repaired.json"
+    packages, member = [], None
+    try:
+        packages, member = json.loads(note.read_text())
+    except (OSError, ValueError, TypeError):
+        pass  # nothing was installed yet, or nothing says so
+    if report:
+        packages, member = sorted({*packages, *report.packages}), report.member or member
+        # A start that is stopped here must not leave half a note: then the way back would be forgotten.
+        new = note.with_name(f"{note.name}.{os.getpid()}")
+        new.write_text(json.dumps([packages, member]))
+        new.replace(note)
+    return packages, member
+
+
 def look(memory, server):
     # Estimates, rounded up from the size of the files after a run: the most that is there at once was not measured.
     there, broken = server.there()
@@ -554,7 +573,11 @@ def prepare(yes, memory):
     if report.missing:
         if not commands or not (yes or asks):
             sys.exit(2)
-        if not yes and input("Shall I run it now? [Y/n] ").strip().lower() not in ("", "y", "yes"):
+        try:
+            if not yes and input("Shall I run it now? [Y/n] ").strip().lower() not in ("", "y", "yes"):
+                sys.exit(2)
+        except EOFError:  # Ctrl+D
+            print()
             sys.exit(2)
     if doctor.password():
         if not asks:
@@ -568,6 +591,7 @@ def prepare(yes, memory):
             stop(now.missing[0])
     if report.missing:
         screen, last, times = Screen(), [""], Times(STATE / "times.json")
+        repaired(report)
         screen.begin("running that line", times.said("repair"))
 
         def react(said):
@@ -685,10 +709,9 @@ def control(memory, server, step=False):
 def forget():
     if STATE.exists():
         own_folder(STATE)
-    servers = Server.made()
+    servers, stays = Server.made(), doctor.leaves(*repaired())
     if not servers:
         print(f"There is no server of ./try in {STATE}.")
-        return 0
     # All of them first: or the first is gone when it turns out that the second is in use.
     for server in servers:
         server.take()
@@ -701,6 +724,9 @@ def forget():
             print(f"{server.name}: taking it away ended with {code}. Still there: {', '.join(left) or 'nothing'}")
         if not left:
             print(f"{server.name} and its disk are gone. What it was made from is still in {CACHE}.")
+    if stays:
+        print("./try also changed this computer so that it could run. To take that back too, if nothing else needs it by now:")
+        print(*(f"  {shlex.join(command)}" for command in stays), sep="\n")
     return worst
 
 

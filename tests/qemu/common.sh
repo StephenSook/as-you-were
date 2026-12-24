@@ -1,7 +1,14 @@
 # shellcheck shell=bash
-# Words that image.sh and server.sh share. Read in by them, not run by itself.
+# Words that the scripts in here and tests/rounds/plain.sh share. Read in by them, not run by itself.
 # Else a command that fails inside $(...) is passed over there, and what comes after it is taken for its result.
 shopt -s inherit_errexit
+
+# A script that ends by a command of which that was not expected says which one. Such an end must never read like a result.
+broke_off_at() { # broke_off_at <line> <command> <its code>
+  echo "STOPPED at ${BASH_SOURCE[1]##*/}:$1: ${2%%$'\n'*} (ended with $3)" >&2 || true # ignored: whoever reads this may be gone
+}
+set -E
+trap 'broke_off_at "$LINENO" "$BASH_COMMAND" $?' ERR
 
 die() { say "$*"; exit 1; }
 may_kvm() {
@@ -21,6 +28,17 @@ own_folder() { # own_folder <path>: makes it if it is not there; stops when anyb
 }
 
 whole() { if [[ $1 = /* ]]; then echo "$1"; else echo "$PWD/$1"; fi; } # a path from the root on: programs here change folder
+
+whole_line() { # whole_line <words>: the first line of the input that has them, and only when it is written to its end
+  local line
+  while IFS= read -r line; do
+    if [[ $line = *"$1"* ]]; then
+      printf '%s\n' "$line"
+      return
+    fi
+  done
+  return 1
+}
 
 serve() { # serve <folder> <file for its words>: hands the folder out on this computer's loopback; sets web (process) and port
   local folder
