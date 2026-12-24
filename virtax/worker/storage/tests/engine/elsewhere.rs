@@ -1055,6 +1055,38 @@ fn a_disk_given_away_is_opened_only_once_an_order_let_it_go() {
     third.ends();
 }
 
+/// Another disk is let go while the layer it stands on waits for the word about
+/// a disk that was not opened. No disk open here has the layer then, and it
+/// stays all the same: what it holds is nowhere else.
+#[test]
+fn a_layer_in_doubt_stays_though_no_disk_open_here_has_it() {
+    let place = Place::small();
+    let pool = GoesAt::new(&place, At::Header(SegmentKind::Map));
+    let (third, go_on) = left_behind(&place, &pool, false);
+    other_disk(&place, HERE);
+    drop(third.engine.warm(&w()).expect("the other disk opens"));
+    answers(&place, false);
+    let asked = third.engine.give_up_elsewhere(&v(), IN_TIME);
+    assert!(asked.is_err(), "no answer");
+    go_on.send(()).expect("the push goes on");
+    answers(&place, true);
+    let mut record = place.record.state.lock().expect("record");
+    record.volumes.remove(&w()).expect("a record");
+    drop(record);
+    third.engine.drop_volume(&w()).expect("dropped");
+    let here = third.engine.log_stats(&LayerName::from("v-0"));
+    assert!(here.is_some(), "the layer is gone");
+
+    let on = Some(THERE);
+    place.record.put("v", SIZE, &["v-0"], Some("v-2"), on);
+    third
+        .engine
+        .give_up_elsewhere(&v(), IN_TIME)
+        .expect("given up");
+    until("v-0 is whole", || told_whole(&place, "v-0"));
+    third.ends();
+}
+
 /// The drop of a disk that was not opened gets no answer. Another worker has the
 /// disk after that, writes the layer that waits here, and the machine comes back
 /// from there: the disk is served as that one left it, or not at all.
