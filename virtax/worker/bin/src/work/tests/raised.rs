@@ -1633,8 +1633,9 @@ fn region_of(host: &Host) -> (RegionName, MemoryLayerName) {
 /// A machine whose memory the host module does not have as the worker's
 /// record names it is not taken back, with the module's reason where it has
 /// one; so is one whose region's name has another machine's memory now, by
-/// what the module lists or by the record. It stays so however often the
-/// worker starts again, also when one of them ended before it had looked.
+/// what the module lists or by the record where the layer's name does not say
+/// whose it is. It stays so however often the worker starts again, also when
+/// one of them ended before it had looked.
 #[tokio::test]
 async fn a_machine_whose_memory_is_not_the_one_it_had_is_not_taken_back() {
     let host = Host::new("other-memory").await;
@@ -1703,7 +1704,16 @@ async fn a_machine_whose_memory_is_not_the_one_it_had_is_not_taken_back() {
     // Another machine of the record has a region of this name. It has a file
     // too, so nothing is given up for it.
     put_back();
-    let mut record: serde_json::Value = serde_json::from_slice(&recorded).unwrap();
+    let unnamed = String::from("a-layer-of-any");
+    let named_so = String::from_utf8(recorded.clone()).unwrap();
+    let named_so = named_so.replace(&own.0, &unnamed);
+    host.memory
+        .0
+        .lock()
+        .unwrap()
+        .regions
+        .insert(name.clone(), (Vec::new(), unnamed.into()));
+    let mut record: serde_json::Value = serde_json::from_str(&named_so).unwrap();
     record["newer"] = record["other-memory"].clone();
     std::fs::write(&held, serde_json::to_vec(&record).unwrap()).unwrap();
     let newer = Record {

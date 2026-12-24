@@ -8,10 +8,11 @@ use crate::work::raised::Record;
 
 const LATER: &str = "44444444-4444-4444-8444-444444444444";
 
-/// The host started again in the ordinary way: no vmm is left, and the module
-/// began anew.
+/// The host started again in the ordinary way: no vmm is left, the storage
+/// server has no disk open, and the module began anew.
 fn restart(host: &Host) {
     host.lose_the_vmms();
+    host.here.lock().unwrap().warmed.clear();
     *host.memory.0.lock().unwrap() = Module::default();
 }
 
