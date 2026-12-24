@@ -16,8 +16,9 @@ STATES = ('PROVEN', 'EARLIER', 'SPIKE', 'CUT')
 UNPUBLISHED = 'raw files not published'
 # "all", "every", "each" or a number word beside crash, round or server needs a fact in which all n did.
 # A measured number: with a unit of measurement, or "N of M".
-MEASURED = re.compile(r'(?<![\w.])(\d[\d,]*(?:\.\d+)?)\s?(ms|s|seconds?|milliseconds?|microseconds?|nanoseconds?|us|ns|'
-                      r'minutes?|hours?|TiB|GiB|MiB|KiB|TB|GB|MB|KB|bytes?|%|rounds?|crashes|times|pages)(?![\w-])')
+MEASURED = re.compile(r'(?<![\w.])(\d[\d,]*(?:\.\d+)?)\s?((?:ms|s|seconds?|milliseconds?|microseconds?|nanoseconds?|us|ns|'
+                      r'minutes?|hours?|TiB|GiB|MiB|KiB|TB|GB|MB|KB|bytes?|%|rounds?|crashes|times|pages)'
+                      r'(?:/[A-Za-z]+)?)(?![\w-])')
 # A count of these may be the n of a fact: "over 7 rounds".
 COUNTS = ('round', 'crash', 'time', 'page')
 SAME = {'second': 's', 'millisecond': 'ms', 'microsecond': 'us', 'nanosecond': 'ns', 'crashe': 'crash'}
@@ -101,7 +102,7 @@ def check_claim(row):
 def unit_of(word):
     """One name for a unit: "seconds" and "s", "rounds continued" and "rounds"."""
     word = (word.split() or [''])[0]
-    if len(word) > 2 and word.endswith('s'):
+    if len(word) > 2 and word.endswith('s') and '/' not in word:
         word = word[:-1]
     return SAME.get(word, word)
 
