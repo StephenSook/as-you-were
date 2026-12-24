@@ -186,7 +186,8 @@ def run_trial(rig, bound, trial, out, by_hand=()):
                 raise ValueError("server changed before dispatch")
             order = dict(run=out.parent.name, round=trial["round"], case=case, seed=trial["seed"], event_id=ident,
                          rig=rig.kind, virtax=rig.version, build=build["build"], commit=build["commit"],
-                         at=datetime.now(timezone.utc).isoformat())
+                         at=datetime.now(timezone.utc).isoformat(), caller_pid=os.getpid(),
+                         **{k: bound[1][k] for k in ("qemu_pid",) if k in bound[1]})
             diagnostic = BARRIERS["random_panic"](rig, w, prior, ident, order) or rig.inspection
         elif case in ("stopped", "cut"):
             stopped = rig.stop_guest() if case == "stopped" else w.cut()

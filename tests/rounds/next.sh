@@ -150,7 +150,8 @@ play() {
   began=$(date -u +%FT%T+00:00)
   said=$(mktemp)
   "$@" 2>&1 | tee "$said" || code=${PIPESTATUS[0]}
-  [ "$code" != 75 ] || python3 "$here/again.py" --ended "$orders" "$run" "$said" "$began" || true # ignored: it has said why
+  # ignored: it has said why the round stays in the number
+  [ "$code" != 75 ] || python3 "$here/again.py" --ended "$orders" "$run" "$said" "$began" "results/$run" || true
   rm -- "$said"
   exit "$code"
 }
