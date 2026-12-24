@@ -121,10 +121,10 @@ fn needed(name: &str, keeps: Keeps) -> bool {
 
 /// The programs of virtax that run. One that was started before an update runs on as what it was, so it is not enough
 /// to look at the drive.
-pub fn running(release: Option<&Release>) -> Vec<String> {
-    let all = match fs::read_dir("/proc") {
+pub fn running(processes: &Path, release: Option<&Release>) -> Vec<String> {
+    let all = match fs::read_dir(processes) {
         Ok(all) => all,
-        Err(error) => return vec![format!("/proc: {error}")],
+        Err(error) => return vec![format!("{}: {error}", processes.display())],
     };
     let (mut reasons, mut right) = (Vec::new(), BTreeSet::new());
     for process in all.flatten() {
@@ -133,13 +133,12 @@ pub fn running(release: Option<&Release>) -> Vec<String> {
         let Ok(path) = fs::read_link(&exe) else { continue };
         let path = path.to_string_lossy().into_owned();
         let name = path.strip_suffix(" (deleted)").unwrap_or(&path).rsplit('/').next().unwrap_or_default();
-        if !name.starts_with("virtax-") || !by_root(&process.path()) {
+        if !name.starts_with("virtax-") || by_another(&process.path()) {
             continue;
         }
         // Many monitors run from one file.
-        let Ok(found) = fs::metadata(&exe) else { continue };
-        let place = (found.dev(), found.ino());
-        if right.contains(&place) {
+        let place = fs::metadata(&exe).ok().map(|found| (found.dev(), found.ino()));
+        if place.is_some_and(|place| right.contains(&place)) {
             continue;
         }
         let words = fs::read_to_string(process.path().join("cmdline")).unwrap_or_default();
@@ -151,7 +150,7 @@ pub fn running(release: Option<&Release>) -> Vec<String> {
             None => fs::read(&exe).map(|program| ignorant(name, &what, &program)),
         };
         match judged {
-            Ok(None) => drop(right.insert(place)),
+            Ok(None) => right.extend(place),
             Ok(Some(reason)) => reasons.push(reason),
             // It ended while we looked.
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
@@ -161,11 +160,14 @@ pub fn running(release: Option<&Release>) -> Vec<String> {
     reasons
 }
 
-/// Whether root runs it, as all of virtax's. Any other user can give a program one of their names too.
-fn by_root(process: &Path) -> bool {
-    let status = fs::read_to_string(process.join("status")).unwrap_or_default();
+/// Whether it says that another user than root runs it. All of virtax's run as root, and any user can give a program one of
+/// their names too. One that says nothing may be virtax's.
+fn by_another(process: &Path) -> bool {
+    let status = fs::read(process.join("status")).unwrap_or_default();
+    // The name of the process stands there too, and its user can take any bytes for that.
+    let status = String::from_utf8_lossy(&status);
     let users = status.lines().find_map(|line| line.strip_prefix("Uid:"));
-    users.is_some_and(|users| users.split_whitespace().all(|user| user == "0"))
+    users.is_some_and(|users| users.split_whitespace().any(|user| user != "0"))
 }
 
 /// The reason, when a program does not have a word that it needs for machines that come back.
@@ -242,16 +244,34 @@ mod tests {
     }
 
     #[test]
-    fn only_what_root_runs_is_ours() {
-        let process = std::env::temp_dir().join(format!("raise-user-{}", std::process::id()));
-        fs::create_dir(&process).expect("a folder");
-        assert!(!by_root(&process), "it has ended");
-        for (users, ours) in [("0\t0\t0\t0", true), ("1000\t1000\t1000\t1000", false), ("1000\t0\t0\t0", false)] {
-            fs::write(process.join("status"), format!("Name:\tvirtax-vmm\nUid:\t{users}\nGid:\t0\t0\t0\t0\n"))
-                .expect("users");
-            assert_eq!(by_root(&process), ours, "{users}");
-        }
-        fs::remove_dir_all(&process).expect("removed");
+    fn what_another_user_runs_is_not_judged_and_what_cannot_be_looked_at_is() {
+        let folder = std::env::temp_dir().join(format!("raise-running-{}", std::process::id()));
+        let process = |number: u32, status: Option<&[u8]>| {
+            let process = folder.join("proc").join(number.to_string());
+            fs::create_dir_all(&process).expect("a folder");
+            // Each is a file of its own, or the second one would not be read again.
+            let program = folder.join(number.to_string()).join("virtax-vmm");
+            fs::create_dir(program.parent().expect("a folder")).expect("a folder");
+            fs::write(&program, "an older one").expect("a program");
+            std::os::unix::fs::symlink(program, process.join("exe")).expect("a link");
+            if let Some(status) = status {
+                fs::write(process.join("status"), status).expect("a status");
+            }
+            process
+        };
+        process(1, Some(b"Name:\tvirtax-vmm\nUid:\t0\t0\t0\t0\nGid:\t0\t0\t0\t0\n"));
+        process(2, Some(b"Name:\tvirtax-vmm\nUid:\t1000\t1000\t1000\t1000\nGid:\t0\t0\t0\t0\n"));
+        process(3, Some(b"Name:\tvirtax-vmm\nUid:\t1000\t0\t0\t0\n"));
+        process(4, None);
+        // A user can give a process any bytes for a name.
+        process(5, Some(b"Name:\t\xff\nUid:\t1000\t1000\t1000\t1000\n"));
+        // It has ended.
+        fs::remove_file(process(6, None).join("exe")).expect("removed");
+        let release = Release::read(&list("")).expect("a list");
+        let mut said = running(&folder.join("proc"), Some(&release));
+        said.sort();
+        assert_eq!(said, [1, 4].map(|number| format!("the monitor, process {number}, is of another build")));
+        fs::remove_dir_all(&folder).expect("removed");
     }
 
     #[test]

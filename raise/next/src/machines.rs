@@ -342,15 +342,21 @@ pub async fn unprotected(processes: &Path, kept: &Path) -> Result<Told, String> 
 }
 
 async fn ask(processes: &Path, kept: &Path) -> Result<Told, String> {
-    let mut asked = JoinSet::new();
+    let (mut told, mut asked) = (Told::default(), JoinSet::new());
     for (process, socket) in running(processes)? {
+        let socket = match socket {
+            Ok(socket) => socket,
+            Err(why) => {
+                told.silent.insert(process, why);
+                continue;
+            }
+        };
         let kept = kept.to_owned();
         asked.spawn(async move {
             let said = tokio::time::timeout(ANSWER, lacking(process, &socket, &kept)).await;
             (process, said.unwrap_or_else(|_| Err(format!("it gives no answer in {} s", ANSWER.as_secs()))))
         });
     }
-    let mut told = Told::default();
     for (process, said) in asked.join_all().await {
         match said {
             Ok(machine) => told.without.extend(machine),
@@ -366,35 +372,45 @@ fn me() -> u32 {
     unsafe { libc::geteuid() }
 }
 
-/// The monitors that run here, each with the socket at which it should listen. Any user can give a program the words of one,
-/// and run the installed one, so it has to run as we do. Its file has to have the name as well: `sudo` runs as root for
-/// everybody while it asks for the password. What is not ours is left out, or everybody could make this server look worse.
-fn running(processes: &Path) -> Result<BTreeMap<u32, PathBuf>, String> {
+/// The monitors that run here, each with the socket at which it should listen, or with the reason why that is not known.
+/// Its file has to have the name: `sudo` runs as root for everybody while it asks for the password.
+fn running(processes: &Path) -> Result<BTreeMap<u32, Result<PathBuf, String>>, String> {
     let failed = |error: std::io::Error| format!("{}: {error}", processes.display());
-    let me = me().to_string();
     let mut running = BTreeMap::new();
     for entry in fs::read_dir(processes).map_err(failed)? {
         let entry = entry.map_err(failed)?;
         let Some(process) = entry.file_name().to_str().and_then(|name| name.parse().ok()) else { continue };
-        let of = |what| entry.path().join(what);
-        // One that has ended meanwhile does not read, and has no words any more.
-        let (Ok(program), Ok(status), Ok(words)) =
-            (fs::read_link(of("exe")), fs::read_to_string(of("status")), fs::read(of("cmdline")))
-        else {
-            continue;
-        };
+        // One that has ended has none, and the kernel's own neither.
+        let Ok(program) = fs::read_link(entry.path().join("exe")) else { continue };
         let program = program.to_string_lossy();
         // After an update of virtax the file is another one, and the kernel says so behind the name.
         let program = Path::new(program.trim_end_matches(" (deleted)"));
-        // The real one, the effective one, and two more.
-        let mut users = status.lines().find_map(|line| line.strip_prefix("Uid:")).unwrap_or("none").split_whitespace();
-        if program.file_name() != Some(OsStr::new(MONITOR)) || !users.all(|user| user == me) || words.is_empty() {
-            continue;
+        if program.file_name() == Some(OsStr::new(MONITOR))
+            && let Some(socket) = orders(&entry.path()).transpose()
+        {
+            running.insert(process, socket);
         }
-        let mut words = words.split(|byte| *byte == 0).skip_while(|word| *word != b"--orders").skip(1);
-        running.insert(process, words.next().map(|socket| OsStr::from_bytes(socket).into()).unwrap_or_default());
     }
     Ok(running)
+}
+
+/// Where a monitor takes orders. Any user can run the installed one, with any words, and could make this server look worse
+/// with that: one that says that another user than ours runs it is left out.
+fn orders(monitor: &Path) -> Result<Option<PathBuf>, String> {
+    let look = |what| fs::read(monitor.join(what)).map_err(|error| format!("it cannot be looked at: {what}: {error}"));
+    let status = look("status")?;
+    // The name of the process stands there too, and its user can take any bytes for that.
+    let status = String::from_utf8_lossy(&status);
+    let me = me().to_string();
+    // The real one, the effective one, and two more.
+    let users = status.lines().find_map(|line| line.strip_prefix("Uid:")).unwrap_or_default();
+    if users.split_whitespace().any(|user| user != me) {
+        return Ok(None);
+    }
+    let words = look("cmdline")?;
+    let mut words = words.split(|byte| *byte == 0).skip_while(|word| *word != b"--orders").skip(1);
+    let socket = words.next().filter(|socket| !socket.is_empty()).ok_or("it does not say where it takes orders")?;
+    Ok(Some(OsStr::from_bytes(socket).into()))
 }
 
 /// The machine of the monitor that is this process, when a crash would end it, with the reason. Or why nobody can say it.
@@ -491,7 +507,7 @@ mod tests {
             Self(folder)
         }
 
-        fn runs(&self, process: u32, program: &str, user: u32, words: &str) {
+        fn runs(&self, process: u32, program: &str, user: u32, words: &str) -> PathBuf {
             let process = self.0.join("proc").join(process.to_string());
             fs::create_dir(&process).expect("a folder");
             fs::write(process.join("comm"), format!("{MONITOR}\n")).expect("a name");
@@ -499,6 +515,7 @@ mod tests {
             let me = me();
             fs::write(process.join("status"), format!("Name:\tx\nUid:\t{user}\t{me}\t{me}\t{me}\n")).expect("users");
             fs::write(process.join("cmdline"), words.replace(' ', "\0")).expect("its words");
+            process
         }
 
         /// A socket with this name, and the words of a monitor that should listen there.
@@ -527,8 +544,8 @@ mod tests {
     async fn a_monitor_that_does_not_say_what_it_holds_is_named() {
         use std::os::unix::net::UnixListener;
         let here = Processes::new("silent");
-        // This one has ended, and its parent has not heard of it yet.
-        here.runs(12, PROGRAM, me(), "");
+        // This one has ended, and its parent has not heard of it yet. The kernel's own threads look like that too.
+        fs::remove_file(here.runs(12, PROGRAM, me(), "").join("exe")).expect("removed");
         assert_eq!(here.silent().await, BTreeMap::new(), "nothing was started");
         let ((gone, one), (file, two), (mute, three)) = (here.orders("1"), here.orders("2"), here.orders("3"));
         // Nobody listens any more, a file has the name, another program listens there, and nothing is there.
@@ -539,9 +556,18 @@ mod tests {
             here.runs(process, PROGRAM, me(), words);
         }
         here.runs(25, "/usr/local/bin/virtax-vmm (deleted)", me(), "virtax-vmm --other ");
+        // These run, and cannot be looked at.
+        fs::remove_file(here.runs(26, PROGRAM, me(), &one).join("status")).expect("removed");
+        fs::remove_file(here.runs(27, PROGRAM, me(), &one).join("cmdline")).expect("removed");
+        here.runs(28, PROGRAM, me(), "");
         here.runs(std::process::id(), PROGRAM, me(), &three);
         let said = here.silent().await;
-        assert_eq!(said.len(), 6, "{said:?}");
+        assert_eq!(said.len(), 9, "{said:?}");
+        for (process, what) in [(26, "status"), (27, "cmdline")] {
+            let why = format!("it cannot be looked at: {what}: No such file or directory (os error 2)");
+            assert_eq!(said[&process], why);
+        }
+        assert_eq!([25, 28].map(|process| &*said[&process]), ["it does not say where it takes orders"; 2]);
         assert!(said[&21].ends_with("/1: Connection refused (os error 111)"), "{said:?}");
         assert!(said[&23].ends_with("/3: another program listens there"), "{said:?}");
         assert_eq!(said[&std::process::id()], "it gives no answer in 2 s");
@@ -574,6 +600,14 @@ mod tests {
         here.runs(32, PROGRAM, me() + 1, &two);
         // As while it asks for the password.
         here.runs(33, "/usr/bin/sudo", me(), &one);
+        // A user can give a process any bytes for a name.
+        let status = here.runs(34, PROGRAM, me() + 1, &one).join("status");
+        let other = me() + 1;
+        fs::write(
+            status,
+            [&b"Name:\t\xff\n"[..], format!("Uid:\t{other}\t{other}\t{other}\t{other}\n").as_bytes()].concat(),
+        )
+        .expect("a status");
         assert_eq!(here.silent().await, BTreeMap::new());
         here.runs(std::process::id(), PROGRAM, me(), &two);
         let said = here.silent().await;

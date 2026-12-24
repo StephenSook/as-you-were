@@ -243,7 +243,7 @@ pub fn reasons(keeps: Keeps, network_too: bool) -> Vec<String> {
     match Release::open() {
         Ok(release) => {
             reasons.extend(release.iter().flat_map(|release| release.strangers(keeps)));
-            reasons.extend(release::running(release.as_ref()));
+            reasons.extend(release::running(Path::new("/proc"), release.as_ref()));
         }
         Err(error) => reasons.push(error),
     }
