@@ -61,4 +61,4 @@ virtax is its makers' work. New here since 23 December 2026 is everything outsid
 
 ## Limits
 
-`./try` was run on Ubuntu 24.04 with processors by AMD and Intel, not on another Linux. Ten of its rounds ran on ten fresh public computers of GitHub: `results/ten-github.txt`. Its servers are virtual computers: `docs/LIMITS.md` says what that leaves out, and gets a line with each part that comes in.
+`./try` was run on Ubuntu 24.04 with processors by AMD and Intel, not on another Linux. Ten of its rounds ran on ten fresh public computers of GitHub: `results/ten-github.txt`. Our build keeps machines only on processors by AMD so far: on a computer with one by Intel, `./try` runs the half with virtax alone and says so. Its servers are virtual computers: `docs/LIMITS.md` says what that leaves out, and gets a line with each part that comes in.
