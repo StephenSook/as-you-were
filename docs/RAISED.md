@@ -35,8 +35,8 @@ This is `docs/raised/mch_comes_back.json`, and `docs/raised/mch_refused.json` is
 
 | what it finds | what it does |
 |---|---|
-| the machine runs, and it is the one of the file | takes it back: no start, no question to the machine, the monitor counts its starts on. The file goes |
-| the machine runs, and the cluster has it on another server by now | ends it, writes that into its log, and takes the file away. The other server speaks for the machine, so nothing is told to the cluster |
+| the machine runs, and it is the one of the file | takes it back: no start, no question to the machine, the monitor counts its starts on. The file goes once the cluster has agreed that the machine runs on this server |
+| the machine runs, and the cluster has it on another server by now | ends it, writes that into its log, and takes the file away. The other server speaks for the machine, so nothing is told to the cluster. That this worker has said before that the machine runs here changes nothing: only what the cluster agreed counts |
 | the monitor ended the machine because its storage server refused one of its disks, and the cluster still has it here | does not start it from its disks, also not after a restart of the worker. Its `waiting` text says why, until a person stops it. This is so with and without a file |
 | the machine runs, and something does not fit | leaves it running and does nothing for it but a stop, and with `until` at `reset` not even that before the reset. To whoever asks whether the machine runs here it says that it cannot tell |
 | the machine runs, and the worker before had written down that it is over for good and had not ended it yet | ends it. It stands still until a person stops it. This is so with and without a file |
@@ -46,7 +46,8 @@ This is `docs/raised/mch_comes_back.json`, and `docs/raised/mch_refused.json` is
 | a monitor at `socket` that does not say which machine it has | asks it again at each look. Until then nothing is done for the machine and nothing of it is let go, and its `waiting` text names the monitor |
 | the same, and the cluster has the machine on another server by now, or not at all | ends that monitor by its process, without an answer. The file goes once the process is gone |
 | the file was written anew while the worker looked at the machine | leaves the file and looks again |
-| no monitor, and `why` is still empty in the Linux of now | the same as in the next row, and to whoever asks whether the machine runs here it says that it cannot tell |
+| no monitor yet, and `why` is still empty in the Linux of now | says that the machine is being brought back and does nothing for it, no stop either. To whoever asks whether the machine runs here it says that it cannot tell |
+| no monitor any more, and `why` is still empty | the same as in the next row. That the monitor was there the worker writes down beside the file, in `<the machine's id>.came` with the boot id of now, also for the worker after it |
 | no monitor | does not start the machine: not later, not after a restart of the worker or of the control, not when it is asked to hibernate or to move it |
 
 "The one of the file" means: the mode is one of the two, `boot` is this Linux, `from` is another one, `owner` and `why` are `null`, `socket` is `null` or the one of the monitor that has it, and each memory region that the worker's own record had for the machine is in the host module under its name with the layer it had, and is no other machine's.
@@ -66,7 +67,13 @@ A server that lost its power, that restarted through its firmware or whose secon
 
 The label is read when the worker finds that the machine ended. Taking it away later frees nothing; adding it to a machine that was not started yet counts. A machine whose start was under way when the Linux ended counts as one that ran. While a server's Linux goes on, the label changes nothing here.
 
-Right after a crash the worker's view of the cluster may be older than what the cluster agreed: from before the machine came here, was started or got its label. So until the view has caught up, no file is taken away, no stop counts as a person's, no machine that runs is ended for what the view says, and a machine with a file or with the label stands still and says that it waits for this view. Of an ordinary machine the worker cannot know in an old view that it is one. virtax's storage server opens a disk only once the view has caught up; for a machine whose disks it kept open, and for one without a disk, the worker waits by itself (`view_follows`). Then it looks at the file and the label once more.
+A worker that was started again knows two things only later: what the cluster agreed meanwhile, and what each monitor here holds. It takes each step that cannot be undone only once it knows both for the machine in question (`virtax/worker/bin/src/work/known.rs`). Such steps are to start, stop, pause, resume, change, move or save a machine, to end a monitor, to let a disk or a memory region go and to take a file away.
+
+- The view of the cluster may be older than what the cluster agreed: from before the machine came here, was started or got its label. It counts once the cluster has taken in a first report of this worker. Until then what runs here runs on, and each machine that is to be otherwise says "not known yet: it waits for this server's view of the cluster to catch up". What other servers ask is answered: each request carries the position it was made at, and one from a later position than this view is refused.
+- What this worker has said itself counts only once the cluster has taken it.
+- A monitor that does not answer may still hold its machine. It counts as gone once its process is gone, and the process is the one that the kernel names for its socket.
+
+Two steps do not wait. A monitor's own word that it ended its machine for good is written down at once, because it is lost with the monitor. And a monitor in which no machine ever ran is ended by what it says itself.
 
 `VIRTAX_RAISED_ENDED=<file>` names a file on the server's own drive, not in what a reset empties: `/var/lib/virtax/raised/last.json`. Whoever gives up on the machines of a Linux leaves the reason there before the reset, as `{"boot": "<the boot id of the Linux that ended>", "utc": <seconds>, "why": "<the reason>"}`. When `boot` is the Linux that the worker ran in last, it adds the first line of `why` to both texts. Without that, the texts say only that the server's Linux ended and the machine was not brought back.
 

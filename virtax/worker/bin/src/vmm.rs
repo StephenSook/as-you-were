@@ -1,4 +1,5 @@
 use std::future::Future;
+use std::os::fd::{AsFd, AsRawFd, OwnedFd};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -8,10 +9,16 @@ use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, bail};
+use nix::errno::Errno;
+use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
+use nix::sys::signal::Signal;
+use nix::sys::socket::{self, AddressFamily, SockFlag, SockType, UnixAddr, sockopt};
 use tonic::transport::Channel;
 use virtax_program::telemetry::grpc::{GrpcClientService, measured_channel, orders_trace_mode};
 use virtax_program::telemetry::{BatchKind, VmmBatch, VmmForwarder};
 use virtax_vmm::vmm_client::VmmClient;
+
+use crate::work::known::MayEnd;
 
 const STARTING: Duration = Duration::from_secs(20);
 /// How long a vmm is given to exit once it is told to, before it is killed.
@@ -20,6 +27,9 @@ const _: () = assert!(
     virtax_vmm::STOPS_WITHIN.as_secs() < ENDING.as_secs(),
     "a vmm must end by itself before the worker kills it"
 );
+/// How long a vmm that is killed has to be gone. The memory of a large machine
+/// takes a while to be freed.
+const KILLED: Duration = Duration::from_secs(10);
 /// How long a vmm whose machine is stopped is given to exit: it has nothing
 /// left to do, and exits at once.
 pub const STOPPED: Duration = Duration::from_secs(1);
@@ -103,11 +113,11 @@ pub fn spawn_telemetry_pump(
 pub trait Processes: Send + Sync + 'static {
     fn spawn(&self, socket: &Path) -> anyhow::Result<()>;
 
-    /// Ends the vmm listening on `socket`, which is killed when it has not
-    /// exited `within` that time.
+    /// Ends `vmm`, which is killed when it has not exited `within` that time.
+    /// An error leaves its socket as it is: it may be there still.
     fn end(
         &self,
-        socket: &Path,
+        vmm: &MayEnd,
         within: Duration,
     ) -> impl Future<Output = anyhow::Result<()>> + Send;
 
@@ -177,8 +187,8 @@ impl Processes for Program {
         Ok(())
     }
 
-    async fn end(&self, socket: &Path, within: Duration) -> anyhow::Result<()> {
-        end(socket, within).await
+    async fn end(&self, vmm: &MayEnd, within: Duration) -> anyhow::Result<()> {
+        end(vmm, within).await
     }
 
     fn make_tap(&self, tap: &str) -> anyhow::Result<()> {
@@ -194,12 +204,95 @@ impl Processes for Program {
 /// not there or its connection is refused, as when the process it belonged
 /// to is gone. A vmm that is slow, busy or answers with an error listens.
 pub fn listened(socket: &Path) -> bool {
-    match std::os::unix::net::UnixStream::connect(socket) {
-        Ok(_) => true,
-        Err(error) => !matches!(
-            error.kind(),
-            std::io::ErrorKind::NotFound | std::io::ErrorKind::ConnectionRefused
-        ),
+    !matches!(reach(socket), Err(Errno::ENOENT | Errno::ECONNREFUSED))
+}
+
+/// A connection to `socket`, never waited for: a program that takes none for
+/// now, since enough wait for it already, answers EAGAIN.
+fn reach(socket: &Path) -> nix::Result<OwnedFd> {
+    let flags = SockFlag::SOCK_NONBLOCK | SockFlag::SOCK_CLOEXEC;
+    let stream = socket::socket(AddressFamily::Unix, SockType::Stream, flags, None)?;
+    socket::connect(stream.as_raw_fd(), &UnixAddr::new(socket)?)?;
+    Ok(stream)
+}
+
+/// A process, by a descriptor and not by its number, which another one has
+/// after it.
+#[derive(Debug)]
+pub struct Process {
+    descriptor: OwnedFd,
+    number: i32,
+}
+
+impl Process {
+    /// The one that listens on `socket`; none when nothing does. An error does
+    /// not say whether there is one.
+    pub fn on(socket: &Path) -> anyhow::Result<Option<Self>> {
+        let not_told = || format!("which process listens on {} is not known", socket.display());
+        let stream = match reach(socket) {
+            Err(Errno::ENOENT | Errno::ECONNREFUSED) => return Ok(None),
+            reached => reached.with_context(not_told)?,
+        };
+        let descriptor = socket::getsockopt(&stream, sockopt::PeerPidfd).with_context(not_told)?;
+        let number =
+            socket::getsockopt(&stream, sockopt::PeerCredentials).with_context(not_told)?;
+        Ok(Some(Self {
+            descriptor,
+            number: number.pid(),
+        }))
+    }
+
+    /// The process with this number, for a test that knows it is there.
+    #[cfg(test)]
+    pub fn of_a_test(number: u32) -> Self {
+        let number = i32::try_from(number).unwrap();
+        // SAFETY: the call reads two numbers and answers with a descriptor.
+        let descriptor = unsafe { libc::syscall(libc::SYS_pidfd_open, number, 0) };
+        let descriptor = i32::try_from(descriptor).unwrap();
+        assert!(descriptor >= 0, "{}", std::io::Error::last_os_error());
+        // SAFETY: the descriptor is new, and this alone has it.
+        let descriptor = unsafe { <OwnedFd as std::os::fd::FromRawFd>::from_raw_fd(descriptor) };
+        Self { descriptor, number }
+    }
+
+    pub fn number(&self) -> i32 {
+        self.number
+    }
+
+    pub fn is_gone(&self) -> bool {
+        // The descriptor of a process reads as ready once it has ended.
+        let mut look = [PollFd::new(self.descriptor.as_fd(), PollFlags::POLLIN)];
+        poll(&mut look, PollTimeout::ZERO).is_ok_and(|ready| ready > 0)
+    }
+
+    async fn is_gone_within(&self, within: Duration) -> bool {
+        let started = Instant::now();
+        while !self.is_gone() {
+            if started.elapsed() >= within {
+                return false;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        true
+    }
+
+    fn signal(&self, signal: Signal) -> anyhow::Result<()> {
+        // SAFETY: the descriptor is open as long as `self`, and no more is told of the signal.
+        let sent = unsafe {
+            libc::syscall(
+                libc::SYS_pidfd_send_signal,
+                self.descriptor.as_raw_fd(),
+                signal as libc::c_int,
+                std::ptr::null::<libc::siginfo_t>(),
+                0,
+            )
+        };
+        match Errno::result(sent) {
+            Ok(_) | Err(Errno::ESRCH) => Ok(()),
+            Err(error) => {
+                Err(error).with_context(|| format!("process {} is not sent {signal}", self.number))
+            }
+        }
     }
 }
 
@@ -214,33 +307,30 @@ pub async fn connect(socket: &Path) -> anyhow::Result<Orders> {
     Ok(orders(socket))
 }
 
-fn peer(socket: &Path) -> anyhow::Result<nix::unistd::Pid> {
-    let stream = std::os::unix::net::UnixStream::connect(socket)
-        .with_context(|| format!("nothing listens on {}", socket.display()))?;
-    let credentials =
-        nix::sys::socket::getsockopt(&stream, nix::sys::socket::sockopt::PeerCredentials)?;
-    Ok(nix::unistd::Pid::from_raw(credentials.pid()))
-}
-
-async fn end(socket: &Path, within: Duration) -> anyhow::Result<()> {
-    let pid = match peer(socket) {
-        Ok(pid) => pid,
-        Err(error) => {
-            tracing::warn!("{error:#}");
-            let _ = std::fs::remove_file(socket);
-            return Ok(());
-        }
+async fn end(vmm: &MayEnd, within: Duration) -> anyhow::Result<()> {
+    let socket = vmm.socket();
+    let process = match vmm.process() {
+        Some(process) => Some(Arc::clone(process)),
+        None => Process::on(socket)?.map(Arc::new),
     };
-    nix::sys::signal::kill(pid, nix::sys::signal::Signal::SIGTERM)?;
-    let started = Instant::now();
-    while nix::sys::signal::kill(pid, None).is_ok() && started.elapsed() < within {
-        tokio::time::sleep(Duration::from_millis(20)).await;
+    match process {
+        None => tracing::warn!("nothing listens on {}", socket.display()),
+        Some(process) => {
+            let pid = process.number();
+            process.signal(Signal::SIGTERM)?;
+            if !process.is_gone_within(within).await {
+                process.signal(Signal::SIGKILL)?;
+                if !process.is_gone_within(KILLED).await {
+                    bail!("process {pid} was killed and has not ended yet");
+                }
+            }
+            tracing::info!(%pid, socket = %socket.display(), "a vmm is ended");
+        }
     }
-    if nix::sys::signal::kill(pid, None).is_ok() {
-        nix::sys::signal::kill(pid, nix::sys::signal::Signal::SIGKILL)?;
+    // Another one may listen there since.
+    if !listened(socket) {
+        let _ = std::fs::remove_file(socket);
     }
-    let _ = std::fs::remove_file(socket);
-    tracing::info!(%pid, socket = %socket.display(), "a vmm is ended");
     Ok(())
 }
 
@@ -291,7 +381,129 @@ fn remove_tap(name: &str) {
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::net::{UnixDatagram, UnixListener};
+
     use super::*;
+
+    /// The socket this program listens on when a test starts it as a vmm.
+    const LISTENS: &str = "VIRTAX_TEST_VMM_LISTENS";
+    /// Set when that vmm does not end when it is asked to.
+    const STUBBORN: &str = "VIRTAX_TEST_VMM_STUBBORN";
+
+    /// What such a vmm runs. Nothing without [`LISTENS`].
+    #[test]
+    fn as_a_vmm() {
+        let Some(socket) = std::env::var_os(LISTENS).map(PathBuf::from) else {
+            return;
+        };
+        if std::env::var_os(STUBBORN).is_some() {
+            // SAFETY: the signal is ignored, so no handler runs.
+            unsafe {
+                nix::sys::signal::signal(Signal::SIGTERM, nix::sys::signal::SigHandler::SigIgn)
+            }
+            .unwrap();
+        }
+        let _listener = UnixListener::bind(socket).unwrap();
+        std::thread::sleep(Duration::from_secs(60));
+    }
+
+    struct Vmm(std::process::Child);
+
+    impl Vmm {
+        fn on(socket: &Path, stubborn: bool) -> Self {
+            let mut program = std::process::Command::new(std::env::current_exe().unwrap());
+            program
+                .args(["--exact", "vmm::tests::as_a_vmm"])
+                .env(LISTENS, socket)
+                .stdout(Stdio::null());
+            if stubborn {
+                program.env(STUBBORN, "1");
+            }
+            let vmm = Self(program.spawn().unwrap());
+            let started = Instant::now();
+            while !listened(socket) {
+                assert!(started.elapsed() < Duration::from_secs(20), "it listens");
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            vmm
+        }
+
+        fn runs(&mut self) -> bool {
+            self.0.try_wait().unwrap().is_none()
+        }
+    }
+
+    impl Drop for Vmm {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
+    fn by_its_socket(socket: &Path) -> MayEnd {
+        MayEnd::of_a_test(socket, None)
+    }
+
+    #[tokio::test]
+    async fn a_vmm_is_gone_and_its_socket_with_it_once_it_is_ended() {
+        let directory = tempfile::tempdir().unwrap();
+        let socket = directory.path().join("a.sock");
+        for stubborn in [false, true] {
+            let mut vmm = Vmm::on(&socket, stubborn);
+            let within = Duration::from_millis(300);
+            end(&by_its_socket(&socket), within).await.unwrap();
+            assert!(!vmm.runs(), "stubborn: {stubborn}");
+            assert!(!socket.exists());
+        }
+    }
+
+    /// Which process listens cannot always be told. Then none is ended, and
+    /// the socket stays for the next look.
+    #[tokio::test]
+    async fn a_vmm_whose_process_is_not_known_is_not_said_to_be_ended() {
+        let directory = tempfile::tempdir().unwrap();
+        let socket = directory.path().join("a.sock");
+        let _other_kind = UnixDatagram::bind(&socket).unwrap();
+        let ended = end(&by_its_socket(&socket), Duration::ZERO).await;
+        assert!(ended.is_err(), "nothing was seen to end");
+        assert!(socket.exists(), "the socket is there to be looked at again");
+    }
+
+    /// A vmm is ended as the process it was known by, and what listens on the
+    /// same socket after it is not.
+    #[tokio::test]
+    async fn what_took_a_vmms_place_is_not_ended_for_it() {
+        let directory = tempfile::tempdir().unwrap();
+        let socket = directory.path().join("a.sock");
+        let first = Vmm::on(&socket, false);
+        let process = Process::on(&socket).unwrap().unwrap();
+        assert!(!process.is_gone());
+        drop(first);
+        assert!(process.is_gone());
+        std::fs::remove_file(&socket).unwrap();
+        let mut second = Vmm::on(&socket, false);
+        let known = MayEnd::of_a_test(&socket, Some(process));
+        end(&known, Duration::from_secs(5)).await.unwrap();
+        assert!(second.runs(), "the other one runs on");
+        assert!(listened(&socket), "and is reached");
+    }
+
+    /// A vmm that takes no connection for now has a queue of them, which may be
+    /// full: whether it listens is told at once all the same.
+    #[test]
+    fn a_vmm_whose_queue_is_full_listens() {
+        let directory = tempfile::tempdir().unwrap();
+        let socket = directory.path().join("a.sock");
+        let _listener = UnixListener::bind(&socket).unwrap();
+        let mut queued = Vec::new();
+        while let Ok(stream) = reach(&socket) {
+            queued.push(stream);
+        }
+        let (said, says) = std::sync::mpsc::channel();
+        std::thread::spawn(move || said.send(listened(&socket)));
+        assert_eq!(says.recv_timeout(Duration::from_secs(5)), Ok(true));
+        assert!(!queued.is_empty());
+    }
 
     #[test]
     fn a_tap_is_named_the_same_for_the_same_net_of_the_same_machine() {
