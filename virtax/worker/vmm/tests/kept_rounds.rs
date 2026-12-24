@@ -214,8 +214,16 @@ fn open(keep: &Path) -> Open {
         let avail = read(queue.avail, 4 + 2 * usize::from(size));
         let used = half(&read(queue.used, 4), 2);
         let head = |at: u16| half(&avail, 4 + 2 * usize::from(at % size));
+        // As the table counts fewer answers than the used ring, the last one
+        // was given and its mark was still to go.
+        let table = &marks[index * row..];
+        let given = (half(table, 14) != used).then(|| half(table, 12));
+        let is_marked = |head: u16| table[16 + 16 * usize::from(head)] == 1;
+        if given.is_some_and(is_marked) {
+            println!("a request was answered and still marked as all ended");
+        }
         let mut marked: Vec<u16> = (0..size)
-            .filter(|head| marks[index * row + 16 + 16 * usize::from(*head)] == 1)
+            .filter(|head| is_marked(*head) && Some(*head) != given)
             .collect();
         let taken = used.wrapping_add(u16::try_from(marked.len()).unwrap());
         let mut by_index: Vec<u16> = (0..taken.wrapping_sub(used))
