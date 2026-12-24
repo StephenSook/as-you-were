@@ -7424,7 +7424,10 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                 position,
                 regions,
             } => {
-                caught_up(&*self.parts.cluster, position).await;
+                let caught_up = caught_up(&*self.parts.cluster, position).await;
+                if !caught_up && self.shared.view().followed.is_none() {
+                    bail!("{}", raised::WAITS_FOR_VIEW);
+                }
                 self.expect(&machine, from, built, attempt, shows, regions)
                     .await
             }

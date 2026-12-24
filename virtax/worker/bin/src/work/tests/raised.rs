@@ -48,12 +48,12 @@ impl Working {
         self.working.await.unwrap().unwrap();
     }
 
-    fn is_reached(&self, host: &Host) -> bool {
+    pub(super) fn is_reached(&self, host: &Host) -> bool {
         self.sockets.read().unwrap().contains_key(&host.machine)
     }
 
     /// What it answers to whoever asks whether the machine runs here.
-    fn says_that_it_runs(&self, host: &Host) -> bool {
+    pub(super) fn says_that_it_runs(&self, host: &Host) -> bool {
         use crate::work::runs::{Answer, answer};
         answer(&self.runs, &host.machine, None, true) != Answer::CannotTell
     }
@@ -182,12 +182,26 @@ impl Host {
     }
 
     pub(super) fn work_with(&self, records: Option<Records>, cluster: &Arc<Local>) -> Working {
+        self.work_asked(records, cluster, None)
+    }
+
+    /// The same, for other workers that ask something of it.
+    pub(super) fn work_asked(
+        &self,
+        records: Option<Records>,
+        cluster: &Arc<Local>,
+        asked: Option<mpsc::Receiver<crate::peers::Asking>>,
+    ) -> Working {
         let sockets = Sockets::default();
         let runs = crate::work::runs::Runs::default();
         let worker = self
             .worker(cluster, &sockets, records.clone())
             .with_runs(runs.clone())
             .with_keeps(records.map(|_| self.keeps()));
+        let worker = match asked {
+            Some(asked) => worker.answering(asked),
+            None => worker,
+        };
         let (passes, shared) = (worker.passes(), worker.shared());
         let stop = CancellationToken::new();
         let working = tokio::spawn(worker.work(stop.clone()));
@@ -314,7 +328,7 @@ impl Host {
     }
 
     /// Whether the worker's record has the machine, with its disks.
-    fn has(&self, working: &Working) -> bool {
+    pub(super) fn has(&self, working: &Working) -> bool {
         let held = lock(&working.shared.held).0.get(&self.machine).cloned();
         held.is_some_and(|held| !held.volumes.is_empty())
     }
@@ -1743,7 +1757,7 @@ async fn a_spare_vmm_of_the_worker_before_is_given_no_machine() {
 /// How the view of a worker that was just started again may differ from what
 /// the cluster agreed: it is from before the machine came here, from before a
 /// person started it, or from before it was made.
-const OLDER: [&str; 3] = ["elsewhere", "stopped", "unknown"];
+pub(super) const OLDER: [&str; 3] = ["elsewhere", "stopped", "unknown"];
 
 impl Host {
     fn without_disks(&self) {
@@ -1757,7 +1771,7 @@ impl Host {
 
     /// Has the worker's view be an older one, which does not follow yet, and
     /// answers what the cluster agreed since.
-    fn older(&self, what: &str) -> State {
+    pub(super) fn older(&self, what: &str) -> State {
         let agreed = (*self.local.state()).clone();
         self.local.behind(true);
         self.local
@@ -1777,7 +1791,7 @@ impl Host {
     }
 
     /// The volumes that the storage server was told to let go, in whatever way.
-    fn let_go(&self) -> Vec<String> {
+    pub(super) fn let_go(&self) -> Vec<String> {
         let here = self.here.lock().unwrap();
         let ways = here
             .disks
@@ -1790,12 +1804,12 @@ impl Host {
             .collect()
     }
 
-    fn volume(&self) -> String {
+    pub(super) fn volume(&self) -> String {
         format!("{}.root", self.machine)
     }
 
     /// The view catches up with what the cluster agreed.
-    fn follows(&self, agreed: State) {
+    pub(super) fn follows(&self, agreed: State) {
         self.local.change(|state| *state = agreed.clone()).unwrap();
         self.local.behind(false);
     }

@@ -429,6 +429,7 @@ mod gone;
 mod handover;
 mod held;
 mod hibernation;
+mod known;
 mod lacking;
 mod last;
 mod layers;
@@ -1173,6 +1174,8 @@ struct StartsOf {
     /// How many of the next calls asking a vmm that holds a machine what it
     /// holds fail as a broken channel would, while the vmm lives on.
     holding_fails: std::sync::atomic::AtomicUsize,
+    /// The machines whose vmm does not say that it holds them.
+    unsaid: Mutex<BTreeSet<String>>,
     /// Until when a vmm that holds a machine takes this long to say so.
     holding_takes: Mutex<Option<(std::time::Instant, Duration)>>,
     /// How many times any vmm was asked what it holds.
@@ -1381,7 +1384,14 @@ impl Vmm for FakeVmm {
             .holding
             .as_ref()
             .is_some_and(|(machine, _)| PAUSE_REPLY_LOST.lock().unwrap().contains(&machine.id));
-        if silenced {
+        let unsaid = self
+            .0
+            .lock()
+            .unwrap()
+            .holding
+            .as_ref()
+            .is_some_and(|(machine, _)| self.6.unsaid.lock().unwrap().contains(&machine.id));
+        if silenced || unsaid {
             return Err(Status::unavailable("this vmm says nothing now"));
         }
         self.6
