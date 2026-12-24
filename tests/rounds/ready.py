@@ -25,7 +25,13 @@ PLAIN = re.compile(r"\(?(?:[A-Za-z_']+(?:-[A-Za-z_']+){0,2}|\d{1,8}|/(?:run|usr/
 BOOT = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 
+# Behind this one `raise` quotes a line of the kernel, so the sentence ends here.
+HARDWARE = "the hardware of the dead Linux had reported an error"
+
+
 def plain(line):
+    if HARDWARE in line:
+        return "NOT PROTECTED: " * line.startswith("NOT PROTECTED: ") + HARDWARE
     return " ".join(word if PLAIN.fullmatch(word) else "<cut>" for word in line.split())
 
 

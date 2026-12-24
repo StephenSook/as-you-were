@@ -125,6 +125,14 @@ def test_an_answer_that_cannot_be_read_is_not_shown(tmp_path):
     assert "192" not in str(error.value) and error.value.__suppress_context__
 
 
+@pytest.mark.parametrize("before", ["", "NOT PROTECTED: "])
+def test_a_line_of_the_kernel_is_not_quoted(before):
+    """`raise` quotes one, about an error of the hardware. A name of letters alone in it would pass as a word."""
+    why = "the hardware of the dead Linux had reported an error"
+    said = f"{before}{why} (alpha kernel: EDAC sbridge: error on alpha), and which memory is broken is not known here"
+    assert ready.plain(said) == before + why == ready.plain(before + why)
+
+
 def test_the_words_of_raise_stay_readable():
     for line in ("NOT PROTECTED: no second Linux is loaded yet. One is being made ready (/run/raise/growing)",
                  "NOT PROTECTED: the monitor, process 4711, does not know VIRTAX_KEEP_MACHINES",
