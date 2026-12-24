@@ -11,7 +11,7 @@ Node 22.18 or newer.
 |---|---|
 | `npm ci` | installs the pinned tools |
 | `npm run build` | reads the rounds that `rounds.json` names, writes `public/data/`, builds `dist/`. Stops when one of them is missing or cannot be trusted |
-| `npm run publish-check` | stops when `dist/` holds sample data. Run it before every publish |
+| `npm run publish-check` | stops when `dist/` holds sample data or the address of a computer. Run it before every publish, after `npm run build`: the tests leave the sample in `dist/` |
 | `npm run build:sample` | the same build from the made-up rounds in `tests/rounds/sample/`. The page then says "Sample data. Not a run." in large letters |
 | `npm test` | all tests, the pages in Chromium. The page tests build two pages first: `dist/` from the sample, on which most tests run, and `dist-recorded/` from the recorded rounds, which `recorded.spec.ts` looks at. `npm test -- tokens` runs one group |
 | `BROWSERS=all npm test` | the pages in Firefox and WebKit too. Install them with `npx playwright install firefox webkit`. On Windows WebKit has to run on a Linux, `playwright.config.ts` says how |

@@ -1,4 +1,4 @@
-// Stops a publish of the made-up sample. Run it on the built folder before anything goes to a public address.
+// Stops a publish of the made-up sample, and of a page that names the address of a computer. Run it on the built folder before anything goes to a public address.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -17,6 +17,9 @@ function marked(value: unknown): boolean {
   return Object.entries(value).some(([key, inner]) => (key === 'sample' && inner === true) || marked(inner))
 }
 
+// The address of a computer: no page and no file of a run needs one. The computer's own ones, 127.x and 0.0.0.0, name nobody.
+const address = /(?<![\d.])(?!127\.|0\.0\.0\.0)(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d.]*\d)|(?<![\w:])[23][0-9a-f]{3}:(?:[0-9a-f]{0,4}:){2,6}[0-9a-f]{0,4}(?![\w:])/i
+
 export function faults(dir: string): { faults: string[]; runs: number; pages: number } {
   const found: string[] = []
   const series = files(join(dir, 'data'), '.json')
@@ -29,6 +32,9 @@ export function faults(dir: string): { faults: string[]; runs: number; pages: nu
     const isRun = typeof data === 'object' && data !== null && 'samples' in data
     if (isRun) runs += 1
     if ((isRun && (data as { sample?: unknown }).sample !== false) || marked(data)) found.push(`data/${name} is sample data`)
+  }
+  for (const name of [...series.map((one) => `data/${one}`), ...pages]) {
+    if (address.test(readFileSync(join(dir, name), 'utf8'))) found.push(`${name} holds the address of a computer`)
   }
   if (runs === 0) found.push('no run file in data/')
   for (const name of pages) {

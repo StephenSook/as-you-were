@@ -46,6 +46,17 @@ test('the sample build is not for publishing, and a build without any sample is'
   const run = JSON.parse(readFileSync(file, 'utf8')) as Run
   writeFileSync(file, JSON.stringify({ ...run, plain: { ...run.plain, sample: true } }))
   expect(check(clean)).toMatchObject({ status: 1, stderr: expect.stringContaining('data/three.json is sample data') })
+  writeFileSync(file, JSON.stringify(run))
+
+  // An address of a computer has no business on the page, in no file of it.
+  for (const name of ['index.html', join('data', 'real.json')]) {
+    const page = join(clean, name)
+    const was = readFileSync(page, 'utf8')
+    writeFileSync(page, was.replace('Kernel panic', 'Kernel 203.0.113.7 panic'))
+    expect(readFileSync(page, 'utf8'), 'planted').not.toBe(was)
+    expect(check(clean).stderr, name).toContain('holds the address of a computer')
+    writeFileSync(page, was)
+  }
 
   // An empty folder is not a pass.
   rmSync(join(clean, 'data'), { recursive: true })

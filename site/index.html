@@ -30,6 +30,22 @@
         for (const name of ['keydown', 'pointerdown', 'wheel'])
           addEventListener(name, () => (entrance.hurry = true), { once: true, passive: true })
         setTimeout(() => (root.dataset.loader = 'done'), short ? 200 : 3500)
+        // When the script of the page does not come, only this one is left to say so.
+        const say = () => {
+          root.dataset.loader = 'done'
+          const box = document.createElement('p')
+          box.className = 'notice'
+          box.setAttribute('role', 'alert')
+          box.innerHTML = 'The script of this page could not be loaded, so the button cannot play the run. <a href="./">Load the page again</a>'
+          document.querySelector('.stage').prepend(box)
+        }
+        const missing = (error) => {
+          if (error.target.tagName !== 'SCRIPT') return
+          removeEventListener('error', missing, true)
+          if (document.readyState === 'loading') addEventListener('DOMContentLoaded', say)
+          else say()
+        }
+        addEventListener('error', missing, true)
       })()
     </script>
     <script type="module" src="/src/main.ts"></script>
