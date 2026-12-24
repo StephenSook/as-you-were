@@ -705,6 +705,7 @@ virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_tap_of_no_machi
 virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_tap_that_could_not_be_taken_is_asked_for_again	root	needs root: ./check runs it with sudo
 virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_tap_that_has_a_program_keeps_it_until_the_view_follows	root	needs root: ./check runs it with sudo
 virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_view_that_does_not_follow_opens_no_tap	root	needs root: ./check runs it with sudo
+virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_way_that_an_older_view_lacks_stays	root	needs root: ./check runs it with sudo
 virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_worker_that_is_held_up_later_opens_no_tap	root	needs root: ./check runs it with sudo
 virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_worker_that_takes_no_machine_back_takes_the_tap_also_when_held_up	root	needs root: ./check runs it with sudo
 virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_the_tap_of_a_machine_that_belongs_elsewhere_is_left	root	needs root: ./check runs it with sudo
