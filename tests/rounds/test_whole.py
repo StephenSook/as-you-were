@@ -1,6 +1,7 @@
 """Does next/whole.py see when a server is not whole again after a crash, and refuse a row that shows nothing?"""
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -38,7 +39,7 @@ def judge(folder, *linuxes, crashes=None):
     for number, one in enumerate(linuxes):
         # The order of the files says nothing.
         (folder / f"{9 - number}.json").write_text(json.dumps(one))
-    done = subprocess.run([sys.executable, "-I", JUDGE, "judge", folder, str(crashes or len(linuxes) - 1)], capture_output=True, text=True)
+    done = subprocess.run([sys.executable, "-I", JUDGE, "judge", folder, str(len(linuxes) - 1 if crashes is None else crashes)], capture_output=True, text=True)
     assert not done.stderr, done.stderr
     return done.returncode, done.stdout
 
@@ -46,7 +47,7 @@ def judge(folder, *linuxes, crashes=None):
 def test_three_crashes_in_a_row(tmp_path):
     code, said = judge(tmp_path, *map(linux, range(4)))
     assert code == 0, said
-    assert "crash 3: whole again; 256 MiB less than at the start, 3 processors; 128 MiB: this Linux woke in it; 128 MiB: Reserved is in it" in said
+    assert "crash 3: whole again; 256 MiB less than at the start, 98.0 % are there, 3 processors; 128 MiB: this Linux woke in it; 128 MiB: Reserved is in it" in said
     assert "whole again after 3 of 3 crashes in a row" in said
 
 
@@ -70,10 +71,31 @@ def test_what_is_not_whole(tmp_path, other, why):
     assert why in next(line for line in said.splitlines() if line.startswith("crash 2: WRONG")), said
 
 
-def test_less_than_the_part_that_has_to_come_back(tmp_path):
+def test_what_stays_away_on_a_large_server_and_on_a_small_one(tmp_path):
+    """Six blocks with a name each: 768 MiB are allowed, and 94 % are too little where that is not much."""
     names = dict(reasons=[], left=[left(block, "its own reason") for block in (0, 1, 2, 3, 4, 99)])
     code, said = judge(tmp_path, linux(0), linux(1, grown=names, memory=[[5 * BLOCK, 50 * BLOCK], [58 * BLOCK, END - BLOCK]]))
-    assert code == 1 and "it has 94.0 % of the memory" in said and "without a name" not in said, said
+    assert code == 1 and "WRONG, it has less than 95 % of the memory; 768 MiB less" in said and "94.0 % are there" in said, said
+
+    names["left"] += [left(block, "its own reason") for block in range(60, 99)]
+    small = [[5 * BLOCK, 50 * BLOCK], [58 * BLOCK, 60 * BLOCK]]
+    code, said = judge(tmp_path, linux(0, memory=[[0, 60 * BLOCK]]), linux(1, grown=names, memory=small))
+    assert code == 0 and "640 MiB less than at the start, 91.7 % are there" in said, said
+
+
+def test_more_than_may_stay_away(tmp_path):
+    names = dict(reasons=[], left=[left(block, "its own reason") for block in (0, 1, 2, 3, 4, 5, 6)])
+    first = linux(0, memory=[[0, 60 * BLOCK]])
+    code, said = judge(tmp_path, first, linux(1, grown=names, memory=[[7 * BLOCK, 50 * BLOCK], [58 * BLOCK, 60 * BLOCK]]))
+    assert code == 1 and "WRONG, more than 768 MiB stay away; 896 MiB less" in said and "without a name" not in said, said
+
+
+def test_the_other_judge_allows_as_much():
+    """still/count.py is a script that cannot be loaded, so its line is read."""
+    folder = Path(__file__).resolve().parent
+    allowed = [re.findall(r"^LOST = ([\d +*]+)$", (folder / name).read_text(), re.M) for name in ("still/count.py", "next/whole.py")]
+    assert [len(found) for found in allowed] == [1, 1]
+    assert eval(allowed[0][0]) == eval(allowed[1][0])
 
 
 @pytest.mark.parametrize("row, crashes, why", [
@@ -82,6 +104,8 @@ def test_less_than_the_part_that_has_to_come_back(tmp_path):
     ([linux(0), linux(1), linux(3)], 3, "1 answers are of no Linux in the row"),
     ([linux(0), linux(0, boot="b9")], 1, "2 starts of the server"),
     ([linux(1), linux(2)], 1, "0 starts of the server"),
+    # A server that never crashed is whole, and that says nothing.
+    ([linux(0)], 0, "0 crashes in a row"),
 ])
 def test_a_row_that_shows_nothing(tmp_path, row, crashes, why):
     code, said = judge(tmp_path, *row, crashes=crashes)

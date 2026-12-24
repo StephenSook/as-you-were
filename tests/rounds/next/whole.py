@@ -14,8 +14,12 @@ import sys
 RECORD = Path("/run/raise/grow.json")
 BLOCK = Path("/sys/devices/system/memory/block_size_bytes")
 MIB = 1 << 20
-# At least this part of the memory that the server's first Linux had. What the next second Linux waits in counts too.
+# What the next second Linux waits in counts as memory that came back. In MiB, at most this may stay away, as in
+# still/count.py. It is about the same on every server and so a larger part of a small one: from LARGE on, at least this
+# part has to come back too.
+LOST = 768
 PART = 0.95
+LARGE = 10 * 1024
 # What may be missing without a name, all together: pages at the edges, which no list of whole blocks can name. In MiB.
 EDGES = 8
 # What the worker says of the server's memory and what Linux says of it are asked a moment apart.
@@ -64,6 +68,10 @@ def every(linux):
     return linux["memory"] + without(linux["place"], linux["memory"])
 
 
+def share(first, linux):
+    return size(every(linux)) / size(every(first))
+
+
 def words(linux):
     return dict(re.findall(r"(?:^| )(elfcorehdr|raise\.boot)=(\S+)", linux["line"]))
 
@@ -90,12 +98,14 @@ def wrong(first, linux):
     missing = without(every(first), every(linux))
     away = size(missing) / MIB
     unnamed = size(without(missing, [(left["at"], left["at"] + linux["block"]) for left in grown["left"]])) / MIB
-    part = size(every(linux)) / size(every(first))
+    part = share(first, linux)
     found = list(grown["reasons"])
     if linux["loaded"][0] != 0 or "NOT PROTECTED" in linux["loaded"][1] or not linux["place"]:
         found.append(f"no second Linux waits: {linux['loaded'][1].strip()}")
-    if part < PART:
-        found.append(f"it has {100 * part:.1f} % of the memory")
+    if away > LOST:
+        found.append(f"more than {LOST} MiB stay away")
+    if part < PART and size(every(first)) >= LARGE * MIB:
+        found.append(f"it has less than {100 * PART:.0f} % of the memory")
     if unnamed > EDGES:
         found.append(f"{unnamed:.0f} MiB stay away without a name")
     if extra := size(without(linux["memory"], every(first))):
@@ -123,9 +133,10 @@ def judge(folder, crashes):
         for left in (linux["grown"] or {}).get("left", []):
             names[left["why"]] = names.get(left["why"], 0) + left["bytes"] / MIB
         print(f"crash {number}: {'WRONG, ' + '; '.join(found) if found else 'whole again'}; "
-              + (f"{away:.0f} MiB less than at the start, {linux['processors']} processors" if away is not None else "nothing is known")
+              + (f"{away:.0f} MiB less than at the start, {100 * share(first, linux):.1f} % are there, {linux['processors']} processors"
+                 if away is not None else "nothing is known")
               + "".join(f"; {mib:.0f} MiB: {why}" for why, mib in names.items()))
-    if len(others) != crashes:
+    if not others or len(others) != crashes:
         print(f"NOTHING SHOWN: {len(others)} crashes in a row, and there were {crashes}")
         return 1
     print(f"whole again after {crashes - bad} of {crashes} crashes in a row")
