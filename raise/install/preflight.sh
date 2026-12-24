@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# Says for each need whether this server has it, one line each, and ends with the number of failures.
+# Usage: preflight.sh [--region <GiB>] --keep <GiB> --second <MiB> [--strict] [--install] [--console]
+# --region: only on a server with machines (role.sh).
+# --console: somebody can choose in the boot menu, so the server does not have to go back to the old line by itself.
+# --install: the installer asks, so what it changes by itself does not count as a failure.
+set -uo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+region=0 keep=0 second=0 strict=0 install=0 console=0
+while [ $# -gt 0 ]; do
+  case $1 in
+    --region) region=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
+    --keep) keep=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
+    --second) second=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
+    --strict) strict=1; shift ;;
+    --install) install=1; shift ;;
+    --console) console=1; shift ;;
+    *) echo "unknown word $1"; exit 2 ;;
+  esac
+done
+[ "$(id -u)" = 0 ] || { echo 'run this as root'; exit 2; }
+# Most needs depend on this, so without an answer nothing else is looked at.
+keeps=$(bash "$here/role.sh" 2>&1) || { printf 'FAIL  %-13s %s\nfailures: 1\n' keeps "$keeps"; exit 1; }
+sizes=("$keep" "$second")
+if [ "$keeps" = machines ]; then sizes+=("$region"); elif [ "$region" != 0 ]; then
+  echo 'this server keeps connections, no machines: without --region'
+  exit 2
+fi
+for size in "${sizes[@]}"; do
+  [[ $size =~ ^[1-9][0-9]{0,5}$ ]] || { echo "usage: preflight.sh --region <GiB> --keep <GiB> --second <MiB> [--strict]"; exit 2; }
+done
+
+failures=0
+need() { # need <what> <what was found> <command that succeeds when it is good>
+  local what=$1 found=$2
+  shift 2
+  if "$@" > /dev/null 2>&1; then printf 'ok    %-13s %s\n' "$what" "$found"; else
+    printf 'FAIL  %-13s %s\n' "$what" "$found"
+    failures=$((failures + 1))
+  fi
+}
+# What the installer changes by itself is no reason to refuse the installation. On an installed server it is one.
+later() { # later <what> <command that says NOT PROTECTED with its reasons>
+  local what=$1 found rc=0
+  shift
+  found=$("$@") || rc=$?
+  found=${found//NOT PROTECTED: /}
+  if [ "$rc" = 0 ]; then need "$what" 'as it has to be' true
+  elif [ -f /var/lib/raise/areas ] && [ "$install" = 0 ]; then need "$what" "${found//$'\n'/; }" false
+  else printf 'note  %-13s %s (the installer switches it off)\n' "$what" "${found//$'\n'/; }"; fi
+}
+has() { local w; for w in "${@:2}"; do [[ " $1 " == *" $w "* ]] || return 1; done; }
+
+role=worker
+[ "$keeps" = machines ] || role=ingress
+need keeps "$keeps" true
+
+release=$(uname -r)
+known_kernel() { [[ $release =~ ^7\.0\.0-[0-9]+-generic$ ]]; }
+need kernel "$release (wanted: 7.0.0-*-generic of Ubuntu)" known_kernel
+
+missing=
+for option in KEXEC_FILE CRASH_HOTPLUG FUNCTION_TRACER X86_PMEM_LEGACY FS_DAX PROC_KCORE DEVMEM; do
+  grep -q "^CONFIG_$option=y" "/boot/config-$release" 2> /dev/null || missing+=" $option"
+done
+for module in nd_pmem nd_btt; do modinfo -k "$release" "$module" > /dev/null 2>&1 || missing+=" $module"; done
+need options "missing:${missing:- none}" test -z "$missing"
+
+lock=$(grep -o '\[.*\]' /sys/kernel/security/lockdown 2> /dev/null || echo '[none]')
+need lockdown "$lock (wanted: none, kept memory is read by its address)" test "$lock" = '[none]'
+
+boot=$(od -An -tu1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2> /dev/null | tr -d ' ')
+need 'secure boot' "${boot:-not there} (wanted: 0 or not there, it locks kept memory)" test "${boot:-0}" = 0
+
+late=$(cat /sys/module/kernel/parameters/crash_kexec_post_notifiers 2> /dev/null)
+need 'crash path' "crash_kexec_post_notifiers is ${late:-unknown} (wanted: N, nothing may run before the second Linux)" test "$late" = N
+
+if [ "$keeps" = machines ]; then
+  kvm=$([ -c /dev/kvm ] && echo there || echo 'not there: switch on virtualization in the firmware')
+  need /dev/kvm "$kvm" test -c /dev/kvm
+
+  flags=$(sed -n '/^flags/{s/^[^:]*: //p;q}' /proc/cpuinfo)
+  model=$(sed -n '/^model name/{s/^[^:]*: //p;q}' /proc/cpuinfo)
+  known_processor() { { has "$flags" svm || has "$flags" vmx; } && has "$flags" constant_tsc nonstop_tsc xsave; }
+  need processor "$model (wanted: svm or vmx, constant_tsc, nonstop_tsc, xsave)" known_processor
+fi
+
+encryption=$(grep -ow 'mem_encrypt=[a-z]*' /proc/cmdline)
+need encryption "${encryption:-not switched on} (wanted: off, the second Linux has another key)" test "$encryption" != mem_encrypt=on
+
+version=$(head -n 1 "/var/lib/virtax/installed-server-version-$role" 2> /dev/null)
+wanted=0.1.19 # as in tests/qemu/virtax.txt: tests/qemu/test_preflight.py compares them
+fits() { [[ $version =~ ^"$wanted"(\+ayw\.[0-9a-f]{12})?$ ]]; }
+need virtax "${version:-not installed} (wanted: $wanted, or our build of it)" fits
+
+later 'crash dumps' bash "$here/dumps.sh" check
+[ "$keeps" != machines ] || later 'interrupts' bash "$here/apic.sh" check
+
+grub() { command -v update-grub && [ -d /etc/default/grub.d ] && [ -f /boot/grub/grub.cfg ]; }
+need 'boot menu' 'GRUB with /etc/default/grub.d' grub
+# Where GRUB cannot write, the first start is made from the Linux that runs (start.sh).
+starts() { [ "$(cat /proc/sys/kernel/kexec_load_disabled)" = 0 ] && command -v python3 && [ -f "/boot/vmlinuz-$release" ] && [ -f "/boot/initrd.img-$release" ]; }
+if on=$(bash "$here/writes.sh"); then need 'way back' "GRUB notes on $on that a start failed" true
+elif [ "$console" = 1 ]; then
+  printf 'note  %-13s %s\n' 'way back' "GRUB cannot write to $on, and with --console the first start is no try: only a person there can go back to the old line"
+else
+  need 'way back' "GRUB cannot write to $on, so the first start is made from this Linux and GRUB gets the new line after it (wanted: kexec, python3, the kernel in /boot; without them --console, with somebody there)" starts
+fi
+
+# With our areas in force the memory is taken already, and to ask for it again would be wrong.
+if [ -f /var/lib/raise/areas ]; then
+  need memory 'set aside by an earlier install' true
+  # shellcheck source=/dev/null
+  asked=$(. /var/lib/raise/areas && echo "$SECOND_MIB")
+  has=$(($(cat /sys/kernel/kexec_crash_size) >> 20))
+  # Before the restart that puts it in force, there is nothing to compare.
+  if grep -qF "crashkernel=${asked}M" /proc/cmdline; then
+    # Another crashkernel= may count instead of ours, or there was no piece of memory of that size.
+    words=$(grep -o 'crashkernel=[^ ]*' /proc/cmdline | xargs)
+    need 'its place' "$asked MiB were asked for the second Linux, the kernel has set aside $has MiB ($words)" test "$has" -ge "$asked"
+  fi
+else
+  foreign=$(grep -owE 'memmap=[^ ]*' /proc/cmdline | xargs)
+  need 'kernel line' "areas of others on it: ${foreign:-none}" test -z "$foreign"
+  # A place for a dump tool's own second Linux comes back, because ours takes its place.
+  total=$((($(sed -n 's/^MemTotal: *\([0-9]*\) kB/\1/p' /proc/meminfo) + $(cat /sys/kernel/kexec_crash_size) / 1024) / 1024))
+  # Firmware and the kernel's own tables have taken some already, so half a GiB is forgiven.
+  want=$(((region + keep) * 1024 + second + 2048 - 512))
+  need memory "wants $((region + keep)) GiB for the kept areas, $second MiB for the second Linux and 2 GiB for this one; has $((total / 1024)) GiB" test "$total" -ge "$want"
+fi
+# 576 of them for virtax's network: its tables have their full size however few machines there are.
+least=$((960 + 16 * keep))
+need 'second Linux' "$second MiB (at least $least MiB beside a kept disk of $keep GiB)" test "$second" -ge "$least"
+
+if [ "$strict" = 1 ]; then
+  cards=$(find /sys/class/infiniband -mindepth 1 -maxdepth 1 -printf '%f ' 2> /dev/null)
+  need card "${cards:-no card with RDMA}" test -n "$cards"
+fi
+
+echo "failures: $failures"
+[ "$failures" = 0 ]

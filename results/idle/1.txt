@@ -1,0 +1,31 @@
+[    0.000000] Command line: BOOT_IMAGE=/vmlinuz-7.0.0-56-generic root=UUID=49f4dbbd-3903-43fd-a853-f3182dc12f52 ro console=tty1 console=ttyS0
+Ubuntu 24.04.5 LTS ayw89-1 ttyS0
+
+ayw89-1 login:                                                    [ 2107.130366] Kernel panic - not syncing: Attempted to kill init! exitcode=0x0000008b
+[ 2107.133670] CPU: 1 UID: 0 PID: 1 Comm: systemd Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[ 2107.135368] Hardware name: QEMU Standard PC (Q35 + ICH9, 2009), BIOS 1.16.3-debian-1.16.3-2 04/01/2014
+[ 2107.137803] Call Trace:
+[ 2107.138482]  <TASK>
+[ 2107.138822]  dump_stack_lvl+0x27/0xa0
+[ 2107.140934]  dump_stack+0x10/0x20
+[ 2107.141437]  vpanic+0x38c/0x450
+[ 2107.143567]  panic+0x5f/0x60
+[ 2107.144010]  ? acct_update_integrals+0x60/0xa0
+[ 2107.146964]  do_exit+0x495/0x4c0
+[ 2107.147491]  do_group_exit+0x34/0x90
+[ 2107.148270]  get_signal+0x8a4/0x8b0
+[ 2107.149115]  arch_do_signal_or_restart+0x38/0x110
+[ 2107.150356]  irqentry_exit+0x23a/0x640
+[ 2107.151638]  exc_page_fault+0x92/0x1c0
+[ 2107.155179]  asm_exc_page_fault+0x27/0x30
+[ 2107.155877] RIP: 0033:0x58bb7f824fdf
+[ 2107.156474] Code: f5 41 54 41 89 fc 53 48 8d 9d 30 ff ff ff 48 89 df 48 81 ec 48 01 00 00 64 48 8b 04 25 28 00 00 00 48 89 45 c8 31 c0 f3 48 ab <e8> 8c 7b ff ff 83 f8 01 0f 85 5a 02 00 00 80 3d 7c 92 00 00 00 0f
+[ 2107.159271] RSP: 002b:00007ffc89f8f7c0 EFLAGS: 00010246
+[ 2107.160058] RAX: 0000000000000000 RBX: 00007ffc89f8f860 RCX: 0000000000000000
+[ 2107.161469] RDX: 00007ffc89f8f940 RSI: 00007ffc89f8fa70 RDI: 00007ffc89f8f8f8
+[ 2107.163237] RBP: 00007ffc89f8f930 R08: 00007ffc8a78ad57 R09: 0000000000000000
+[ 2107.164319] R10: 00007823ace2f7d0 R11: 0000000000000202 R12: 000000000000000b
+[ 2107.165410] R13: 00007ffc89f8fa70 R14: 00007ffc8a78b0a0 R15: 000000000000000f
+[ 2107.166650]  </TASK>
+[ 2107.171031] Kernel Offset: 0x34000000 from 0xffffffff81000000 (relocation range: 0xffffffff80000000-0xffffffffbfffffff)
+[ 2107.172889] ---[ end Kernel panic - not syncing: Attempted to kill init! exitcode=0x0000008b ]---

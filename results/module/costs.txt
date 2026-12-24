@@ -1,0 +1,288 @@
+What a machine's memory costs with pages from the kernel (kernel), from a kept region of 8 GiB (kept), and with virtax's module
+before this change (before): five turns in rotated order, in the first kernel and in the one that starts after a crash.
+Commit: 859f0b77b86e58e45fa3ea3e4e248bd4927a41bd
+
+The server was busy with other work, more of it than it has processors (8): see the lines "load" (1, 5 and 15 minutes).
+How much of a difference that alone makes shows "before" against "kernel", which take the same way through the module.
+
+before-the-crash  copy-up              kernel      1887.4 ns/page  (1815.3 to 1953.5, 5 turns)  x1.0
+before-the-crash  copy-up              kept        2473.6 ns/page  (1768.0 to 4340.6, 5 turns)  x1.311
+before-the-crash  copy-up              before      1847.4 ns/page  (1741.5 to 2010.7, 5 turns)  x0.979
+before-the-crash  first-touch          kernel      1066.4 ns/page  (1005.2 to 1132.8, 5 turns)  x1.0
+before-the-crash  first-touch          kept        1181.4 ns/page  (1090.0 to 1414.7, 5 turns)  x1.108
+before-the-crash  first-touch          before      1057.8 ns/page  (1019.1 to 1375.2, 5 turns)  x0.992
+before-the-crash  freeze               kernel        53.1 ns/page  (43.1 to 56.2, 5 turns)  x1.0
+before-the-crash  freeze               kept          53.8 ns/page  (46.8 to 87.1, 5 turns)  x1.013
+before-the-crash  freeze               before        52.1 ns/page  (36.0 to 57.9, 5 turns)  x0.981
+before-the-crash  give-back            kernel       204.5 ns/page  (180.0 to 270.8, 5 turns)  x1.0
+before-the-crash  give-back            kept         132.4 ns/page  (91.2 to 149.1, 5 turns)  x0.647
+before-the-crash  give-back            before       216.6 ns/page  (185.4 to 239.5, 5 turns)  x1.059
+before-the-crash  merge                kernel       143.9 ns/page  (130.9 to 151.7, 5 turns)  x1.0
+before-the-crash  merge                kept         136.1 ns/page  (132.9 to 147.0, 5 turns)  x0.946
+before-the-crash  merge                before       144.4 ns/page  (130.9 to 147.6, 5 turns)  x1.003
+before-the-crash  first-touch-by-four  kernel       586.8 ns/page  (513.4 to 778.5, 5 turns)  x1.0
+before-the-crash  first-touch-by-four  kept         901.8 ns/page  (716.8 to 1981.4, 5 turns)  x1.537
+before-the-crash  first-touch-by-four  before       903.6 ns/page  (698.9 to 1443.8, 5 turns)  x1.54
+before-the-crash  guest-first-touch    kernel     41798.4 ns/page  (40508.5 to 42533.6, 5 turns)  x1.0
+before-the-crash  guest-first-touch    kept       42038.6 ns/page  (41118.9 to 44476.2, 5 turns)  x1.006
+before-the-crash  guest-first-touch    before     42691.7 ns/page  (42092.6 to 43476.2, 5 turns)  x1.021
+before-the-crash  guest-fill           kernel     16982.7 MiB/s    (15385.3 to 18520.6, 5 turns)  x1.0
+before-the-crash  guest-fill           kept       18636.2 MiB/s    (14675.1 to 21276.5, 5 turns)  x1.097
+before-the-crash  guest-fill           before     17329.3 MiB/s    (16733.5 to 19315.2, 5 turns)  x1.02
+before-the-crash  guest-copy           kernel     12764.8 MiB/s    (10957.1 to 15653.0, 5 turns)  x1.0
+before-the-crash  guest-copy           kept       11742.0 MiB/s    (9885.1 to 14833.4, 5 turns)  x0.92
+before-the-crash  guest-copy           before     13376.8 MiB/s    (12916.0 to 14528.1, 5 turns)  x1.048
+after-the-crash   guest-first-touch    kernel     43520.8 ns/page  (42338.3 to 47429.7, 5 turns)  x1.0
+after-the-crash   guest-first-touch    kept       42497.5 ns/page  (40523.0 to 45160.7, 5 turns)  x0.976
+after-the-crash   guest-first-touch    before     43196.2 ns/page  (42209.5 to 43797.5, 5 turns)  x0.993
+after-the-crash   guest-fill           kernel     17990.0 MiB/s    (17327.7 to 19560.9, 5 turns)  x1.0
+after-the-crash   guest-fill           kept       18693.5 MiB/s    (15290.7 to 20691.4, 5 turns)  x1.039
+after-the-crash   guest-fill           before     18524.4 MiB/s    (17982.3 to 21078.5, 5 turns)  x1.03
+after-the-crash   guest-copy           kernel     14181.3 MiB/s    (11501.5 to 15588.2, 5 turns)  x1.0
+after-the-crash   guest-copy           kept       15518.7 MiB/s    (11525.6 to 16440.2, 5 turns)  x1.094
+after-the-crash   guest-copy           before     13238.6 MiB/s    (12095.1 to 15751.9, 5 turns)  x0.934
+
+virtax-costs: before-the-crash 1 kernel copy-up 1953.5 ns/page
+virtax-costs: before-the-crash 1 kernel first-touch 1099.1 ns/page
+virtax-costs: before-the-crash 1 kernel freeze 46.1 ns/page
+virtax-costs: before-the-crash 1 kernel give-back 184.7 ns/page
+virtax-costs: before-the-crash 1 kernel merge 144.2 ns/page
+virtax-costs: before-the-crash 1 kernel first-touch-by-four 586.8 ns/page
+virtax-costs: before-the-crash 1 kernel guest-first-touch 42533.6 ns/page
+virtax-costs: before-the-crash 1 kernel guest-fill 15385.3 MiB/s
+virtax-costs: before-the-crash 1 kernel guest-copy 12764.8 MiB/s
+virtax-costs: before-the-crash 1 kept copy-up 2414.3 ns/page
+virtax-costs: before-the-crash 1 kept first-touch 1414.7 ns/page
+virtax-costs: before-the-crash 1 kept freeze 87.1 ns/page
+virtax-costs: before-the-crash 1 kept give-back 138.0 ns/page
+virtax-costs: before-the-crash 1 kept merge 136.1 ns/page
+virtax-costs: before-the-crash 1 kept first-touch-by-four 901.8 ns/page
+virtax-costs: before-the-crash 1 kept guest-first-touch 44476.2 ns/page
+virtax-costs: before-the-crash 1 kept guest-fill 14675.1 MiB/s
+virtax-costs: before-the-crash 1 kept guest-copy 11742.0 MiB/s
+virtax-costs: before-the-crash 1 before copy-up 1974.3 ns/page
+virtax-costs: before-the-crash 1 before first-touch 1375.2 ns/page
+virtax-costs: before-the-crash 1 before freeze 52.0 ns/page
+virtax-costs: before-the-crash 1 before give-back 192.3 ns/page
+virtax-costs: before-the-crash 1 before merge 144.4 ns/page
+virtax-costs: before-the-crash 1 before first-touch-by-four 903.6 ns/page
+virtax-costs: before-the-crash 1 before guest-first-touch 42092.6 ns/page
+virtax-costs: before-the-crash 1 before guest-fill 17329.3 MiB/s
+virtax-costs: before-the-crash 1 before guest-copy 13712.9 MiB/s
+virtax-costs: before-the-crash 2 kept copy-up 4340.6 ns/page
+virtax-costs: before-the-crash 2 kept first-touch 1090.0 ns/page
+virtax-costs: before-the-crash 2 kept freeze 48.4 ns/page
+virtax-costs: before-the-crash 2 kept give-back 118.9 ns/page
+virtax-costs: before-the-crash 2 kept merge 147.0 ns/page
+virtax-costs: before-the-crash 2 kept first-touch-by-four 1981.4 ns/page
+virtax-costs: before-the-crash 2 kept guest-first-touch 42038.6 ns/page
+virtax-costs: before-the-crash 2 kept guest-fill 16384.2 MiB/s
+virtax-costs: before-the-crash 2 kept guest-copy 9885.1 MiB/s
+virtax-costs: before-the-crash 2 before copy-up 2010.7 ns/page
+virtax-costs: before-the-crash 2 before first-touch 1213.9 ns/page
+virtax-costs: before-the-crash 2 before freeze 57.9 ns/page
+virtax-costs: before-the-crash 2 before give-back 230.4 ns/page
+virtax-costs: before-the-crash 2 before merge 147.6 ns/page
+virtax-costs: before-the-crash 2 before first-touch-by-four 1169.1 ns/page
+virtax-costs: before-the-crash 2 before guest-first-touch 43476.2 ns/page
+virtax-costs: before-the-crash 2 before guest-fill 17345.0 MiB/s
+virtax-costs: before-the-crash 2 before guest-copy 13262.8 MiB/s
+virtax-costs: before-the-crash 2 kernel copy-up 1887.4 ns/page
+virtax-costs: before-the-crash 2 kernel first-touch 1066.4 ns/page
+virtax-costs: before-the-crash 2 kernel freeze 53.1 ns/page
+virtax-costs: before-the-crash 2 kernel give-back 270.8 ns/page
+virtax-costs: before-the-crash 2 kernel merge 143.9 ns/page
+virtax-costs: before-the-crash 2 kernel first-touch-by-four 513.4 ns/page
+virtax-costs: before-the-crash 2 kernel guest-first-touch 41798.4 ns/page
+virtax-costs: before-the-crash 2 kernel guest-fill 17238.9 MiB/s
+virtax-costs: before-the-crash 2 kernel guest-copy 10957.1 MiB/s
+virtax-costs: before-the-crash 3 before copy-up 1847.4 ns/page
+virtax-costs: before-the-crash 3 before first-touch 1057.8 ns/page
+virtax-costs: before-the-crash 3 before freeze 36.0 ns/page
+virtax-costs: before-the-crash 3 before give-back 239.5 ns/page
+virtax-costs: before-the-crash 3 before merge 144.9 ns/page
+virtax-costs: before-the-crash 3 before first-touch-by-four 698.9 ns/page
+virtax-costs: before-the-crash 3 before guest-first-touch 42312.9 ns/page
+virtax-costs: before-the-crash 3 before guest-fill 16733.5 MiB/s
+virtax-costs: before-the-crash 3 before guest-copy 13376.8 MiB/s
+virtax-costs: before-the-crash 3 kernel copy-up 1844.3 ns/page
+virtax-costs: before-the-crash 3 kernel first-touch 1052.5 ns/page
+virtax-costs: before-the-crash 3 kernel freeze 43.1 ns/page
+virtax-costs: before-the-crash 3 kernel give-back 204.5 ns/page
+virtax-costs: before-the-crash 3 kernel merge 151.7 ns/page
+virtax-costs: before-the-crash 3 kernel first-touch-by-four 535.9 ns/page
+virtax-costs: before-the-crash 3 kernel guest-first-touch 42210.3 ns/page
+virtax-costs: before-the-crash 3 kernel guest-fill 16982.7 MiB/s
+virtax-costs: before-the-crash 3 kernel guest-copy 13892.1 MiB/s
+virtax-costs: before-the-crash 3 kept copy-up 2488.6 ns/page
+virtax-costs: before-the-crash 3 kept first-touch 1181.4 ns/page
+virtax-costs: before-the-crash 3 kept freeze 53.8 ns/page
+virtax-costs: before-the-crash 3 kept give-back 91.2 ns/page
+virtax-costs: before-the-crash 3 kept merge 136.0 ns/page
+virtax-costs: before-the-crash 3 kept first-touch-by-four 716.8 ns/page
+virtax-costs: before-the-crash 3 kept guest-first-touch 41179.0 ns/page
+virtax-costs: before-the-crash 3 kept guest-fill 18636.2 MiB/s
+virtax-costs: before-the-crash 3 kept guest-copy 11487.0 MiB/s
+virtax-costs: before-the-crash 4 kernel copy-up 1895.5 ns/page
+virtax-costs: before-the-crash 4 kernel first-touch 1132.8 ns/page
+virtax-costs: before-the-crash 4 kernel freeze 55.4 ns/page
+virtax-costs: before-the-crash 4 kernel give-back 249.6 ns/page
+virtax-costs: before-the-crash 4 kernel merge 138.0 ns/page
+virtax-costs: before-the-crash 4 kernel first-touch-by-four 778.5 ns/page
+virtax-costs: before-the-crash 4 kernel guest-first-touch 40508.5 ns/page
+virtax-costs: before-the-crash 4 kernel guest-fill 16700.1 MiB/s
+virtax-costs: before-the-crash 4 kernel guest-copy 11885.3 MiB/s
+virtax-costs: before-the-crash 4 kept copy-up 2473.6 ns/page
+virtax-costs: before-the-crash 4 kept first-touch 1224.4 ns/page
+virtax-costs: before-the-crash 4 kept freeze 57.8 ns/page
+virtax-costs: before-the-crash 4 kept give-back 149.1 ns/page
+virtax-costs: before-the-crash 4 kept merge 137.7 ns/page
+virtax-costs: before-the-crash 4 kept first-touch-by-four 1048.7 ns/page
+virtax-costs: before-the-crash 4 kept guest-first-touch 41118.9 ns/page
+virtax-costs: before-the-crash 4 kept guest-fill 20990.9 MiB/s
+virtax-costs: before-the-crash 4 kept guest-copy 14573.5 MiB/s
+virtax-costs: before-the-crash 4 before copy-up 1813.1 ns/page
+virtax-costs: before-the-crash 4 before first-touch 1054.8 ns/page
+virtax-costs: before-the-crash 4 before freeze 52.1 ns/page
+virtax-costs: before-the-crash 4 before give-back 216.6 ns/page
+virtax-costs: before-the-crash 4 before merge 133.7 ns/page
+virtax-costs: before-the-crash 4 before first-touch-by-four 867.5 ns/page
+virtax-costs: before-the-crash 4 before guest-first-touch 42873.5 ns/page
+virtax-costs: before-the-crash 4 before guest-fill 19315.2 MiB/s
+virtax-costs: before-the-crash 4 before guest-copy 14528.1 MiB/s
+virtax-costs: before-the-crash 5 kept copy-up 1768.0 ns/page
+virtax-costs: before-the-crash 5 kept first-touch 1098.4 ns/page
+virtax-costs: before-the-crash 5 kept freeze 46.8 ns/page
+virtax-costs: before-the-crash 5 kept give-back 132.4 ns/page
+virtax-costs: before-the-crash 5 kept merge 132.9 ns/page
+virtax-costs: before-the-crash 5 kept first-touch-by-four 763.7 ns/page
+virtax-costs: before-the-crash 5 kept guest-first-touch 43469.3 ns/page
+virtax-costs: before-the-crash 5 kept guest-fill 21276.5 MiB/s
+virtax-costs: before-the-crash 5 kept guest-copy 14833.4 MiB/s
+virtax-costs: before-the-crash 5 before copy-up 1741.5 ns/page
+virtax-costs: before-the-crash 5 before first-touch 1019.1 ns/page
+virtax-costs: before-the-crash 5 before freeze 56.9 ns/page
+virtax-costs: before-the-crash 5 before give-back 185.4 ns/page
+virtax-costs: before-the-crash 5 before merge 130.9 ns/page
+virtax-costs: before-the-crash 5 before first-touch-by-four 1443.8 ns/page
+virtax-costs: before-the-crash 5 before guest-first-touch 42691.7 ns/page
+virtax-costs: before-the-crash 5 before guest-fill 16910.0 MiB/s
+virtax-costs: before-the-crash 5 before guest-copy 12916.0 MiB/s
+virtax-costs: before-the-crash 5 kernel copy-up 1815.3 ns/page
+virtax-costs: before-the-crash 5 kernel first-touch 1005.2 ns/page
+virtax-costs: before-the-crash 5 kernel freeze 56.2 ns/page
+virtax-costs: before-the-crash 5 kernel give-back 180.0 ns/page
+virtax-costs: before-the-crash 5 kernel merge 130.9 ns/page
+virtax-costs: before-the-crash 5 kernel first-touch-by-four 750.1 ns/page
+virtax-costs: before-the-crash 5 kernel guest-first-touch 40812.6 ns/page
+virtax-costs: before-the-crash 5 kernel guest-fill 18520.6 MiB/s
+virtax-costs: before-the-crash 5 kernel guest-copy 15653.0 MiB/s
+virtax-costs: after-the-crash 1 kernel guest-first-touch 42338.3 ns/page
+virtax-costs: after-the-crash 1 kernel guest-fill 19560.9 MiB/s
+virtax-costs: after-the-crash 1 kernel guest-copy 15163.7 MiB/s
+virtax-costs: after-the-crash 1 kept guest-first-touch 41080.6 ns/page
+virtax-costs: after-the-crash 1 kept guest-fill 20691.4 MiB/s
+virtax-costs: after-the-crash 1 kept guest-copy 15518.7 MiB/s
+virtax-costs: after-the-crash 1 before guest-first-touch 43797.5 ns/page
+virtax-costs: after-the-crash 1 before guest-fill 21078.5 MiB/s
+virtax-costs: after-the-crash 1 before guest-copy 15751.9 MiB/s
+virtax-costs: after-the-crash 2 kept guest-first-touch 40523.0 ns/page
+virtax-costs: after-the-crash 2 kept guest-fill 20249.7 MiB/s
+virtax-costs: after-the-crash 2 kept guest-copy 16440.2 MiB/s
+virtax-costs: after-the-crash 2 before guest-first-touch 42209.5 ns/page
+virtax-costs: after-the-crash 2 before guest-fill 18524.4 MiB/s
+virtax-costs: after-the-crash 2 before guest-copy 13238.6 MiB/s
+virtax-costs: after-the-crash 2 kernel guest-first-touch 47429.7 ns/page
+virtax-costs: after-the-crash 2 kernel guest-fill 18644.2 MiB/s
+virtax-costs: after-the-crash 2 kernel guest-copy 14181.3 MiB/s
+virtax-costs: after-the-crash 3 before guest-first-touch 43196.2 ns/page
+virtax-costs: after-the-crash 3 before guest-fill 18843.2 MiB/s
+virtax-costs: after-the-crash 3 before guest-copy 12129.9 MiB/s
+virtax-costs: after-the-crash 3 kernel guest-first-touch 42503.1 ns/page
+virtax-costs: after-the-crash 3 kernel guest-fill 17990.0 MiB/s
+virtax-costs: after-the-crash 3 kernel guest-copy 15588.2 MiB/s
+virtax-costs: after-the-crash 3 kept guest-first-touch 42535.9 ns/page
+virtax-costs: after-the-crash 3 kept guest-fill 15290.7 MiB/s
+virtax-costs: after-the-crash 3 kept guest-copy 11525.6 MiB/s
+virtax-costs: after-the-crash 4 kernel guest-first-touch 46085.2 ns/page
+virtax-costs: after-the-crash 4 kernel guest-fill 17697.2 MiB/s
+virtax-costs: after-the-crash 4 kernel guest-copy 11501.5 MiB/s
+virtax-costs: after-the-crash 4 kept guest-first-touch 45160.7 ns/page
+virtax-costs: after-the-crash 4 kept guest-fill 17217.7 MiB/s
+virtax-costs: after-the-crash 4 kept guest-copy 14612.4 MiB/s
+virtax-costs: after-the-crash 4 before guest-first-touch 43699.9 ns/page
+virtax-costs: after-the-crash 4 before guest-fill 18225.6 MiB/s
+virtax-costs: after-the-crash 4 before guest-copy 13247.7 MiB/s
+virtax-costs: after-the-crash 5 kept guest-first-touch 42497.5 ns/page
+virtax-costs: after-the-crash 5 kept guest-fill 18693.5 MiB/s
+virtax-costs: after-the-crash 5 kept guest-copy 15663.2 MiB/s
+virtax-costs: after-the-crash 5 before guest-first-touch 42995.4 ns/page
+virtax-costs: after-the-crash 5 before guest-fill 17982.3 MiB/s
+virtax-costs: after-the-crash 5 before guest-copy 12095.1 MiB/s
+virtax-costs: after-the-crash 5 kernel guest-first-touch 43520.8 ns/page
+virtax-costs: after-the-crash 5 kernel guest-fill 17327.7 MiB/s
+virtax-costs: after-the-crash 5 kernel guest-copy 13549.5 MiB/s
+exit 0
+load before: 24.79 20.17 17.26
+load after: 29.95 23.34 18.81
+
+FACT {"id": "copy-up-kernel-before-the-crash", "value": 1887.4, "unit": "ns/page", "n": 5, "worst": 1953.5, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "copy-up-kept-before-the-crash", "value": 2473.6, "unit": "ns/page", "n": 5, "worst": 4340.6, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "copy-up-kept-before-the-crash-ratio", "value": 1.311, "unit": "times the kernel's own pages", "n": 5, "worst": 2.3, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "copy-up-before-before-the-crash", "value": 1847.4, "unit": "ns/page", "n": 5, "worst": 2010.7, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "copy-up-before-before-the-crash-ratio", "value": 0.979, "unit": "times the kernel's own pages", "n": 5, "worst": 1.065, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "first-touch-kernel-before-the-crash", "value": 1066.4, "unit": "ns/page", "n": 5, "worst": 1132.8, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "first-touch-kept-before-the-crash", "value": 1181.4, "unit": "ns/page", "n": 5, "worst": 1414.7, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "first-touch-kept-before-the-crash-ratio", "value": 1.108, "unit": "times the kernel's own pages", "n": 5, "worst": 1.287, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "first-touch-before-before-the-crash", "value": 1057.8, "unit": "ns/page", "n": 5, "worst": 1375.2, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "first-touch-before-before-the-crash-ratio", "value": 0.992, "unit": "times the kernel's own pages", "n": 5, "worst": 1.251, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "freeze-kernel-before-the-crash", "value": 53.1, "unit": "ns/page", "n": 5, "worst": 56.2, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "freeze-kept-before-the-crash", "value": 53.8, "unit": "ns/page", "n": 5, "worst": 87.1, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "freeze-kept-before-the-crash-ratio", "value": 1.013, "unit": "times the kernel's own pages", "n": 5, "worst": 1.889, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "freeze-before-before-the-crash", "value": 52.1, "unit": "ns/page", "n": 5, "worst": 57.9, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "freeze-before-before-the-crash-ratio", "value": 0.981, "unit": "times the kernel's own pages", "n": 5, "worst": 1.128, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "give-back-kernel-before-the-crash", "value": 204.5, "unit": "ns/page", "n": 5, "worst": 270.8, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "give-back-kept-before-the-crash", "value": 132.4, "unit": "ns/page", "n": 5, "worst": 149.1, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "give-back-kept-before-the-crash-ratio", "value": 0.647, "unit": "times the kernel's own pages", "n": 5, "worst": 0.747, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "give-back-before-before-the-crash", "value": 216.6, "unit": "ns/page", "n": 5, "worst": 239.5, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "give-back-before-before-the-crash-ratio", "value": 1.059, "unit": "times the kernel's own pages", "n": 5, "worst": 1.171, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "merge-kernel-before-the-crash", "value": 143.9, "unit": "ns/page", "n": 5, "worst": 151.7, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "merge-kept-before-the-crash", "value": 136.1, "unit": "ns/page", "n": 5, "worst": 147.0, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "merge-kept-before-the-crash-ratio", "value": 0.946, "unit": "times the kernel's own pages", "n": 5, "worst": 1.022, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "merge-before-before-the-crash", "value": 144.4, "unit": "ns/page", "n": 5, "worst": 147.6, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "merge-before-before-the-crash-ratio", "value": 1.003, "unit": "times the kernel's own pages", "n": 5, "worst": 1.026, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "first-touch-by-four-kernel-before-the-crash", "value": 586.8, "unit": "ns/page", "n": 5, "worst": 778.5, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "first-touch-by-four-kept-before-the-crash", "value": 901.8, "unit": "ns/page", "n": 5, "worst": 1981.4, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "first-touch-by-four-kept-before-the-crash-ratio", "value": 1.537, "unit": "times the kernel's own pages", "n": 5, "worst": 3.859, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "first-touch-by-four-before-before-the-crash", "value": 903.6, "unit": "ns/page", "n": 5, "worst": 1443.8, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "first-touch-by-four-before-before-the-crash-ratio", "value": 1.54, "unit": "times the kernel's own pages", "n": 5, "worst": 2.277, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-first-touch-kernel-before-the-crash", "value": 41798.4, "unit": "ns/page", "n": 5, "worst": 42533.6, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-first-touch-kept-before-the-crash", "value": 42038.6, "unit": "ns/page", "n": 5, "worst": 44476.2, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-first-touch-kept-before-the-crash-ratio", "value": 1.006, "unit": "times the kernel's own pages", "n": 5, "worst": 1.065, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-first-touch-before-before-the-crash", "value": 42691.7, "unit": "ns/page", "n": 5, "worst": 43476.2, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-first-touch-before-before-the-crash-ratio", "value": 1.021, "unit": "times the kernel's own pages", "n": 5, "worst": 1.058, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-fill-kernel-before-the-crash", "value": 16982.7, "unit": "MiB/s", "n": 5, "worst": 15385.3, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-fill-kept-before-the-crash", "value": 18636.2, "unit": "MiB/s", "n": 5, "worst": 14675.1, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-fill-kept-before-the-crash-ratio", "value": 1.097, "unit": "times the kernel's own pages", "n": 5, "worst": 0.95, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-fill-before-before-the-crash", "value": 17329.3, "unit": "MiB/s", "n": 5, "worst": 16733.5, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-fill-before-before-the-crash-ratio", "value": 1.02, "unit": "times the kernel's own pages", "n": 5, "worst": 0.913, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-copy-kernel-before-the-crash", "value": 12764.8, "unit": "MiB/s", "n": 5, "worst": 10957.1, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-copy-kept-before-the-crash", "value": 11742.0, "unit": "MiB/s", "n": 5, "worst": 9885.1, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-copy-kept-before-the-crash-ratio", "value": 0.92, "unit": "times the kernel's own pages", "n": 5, "worst": 0.827, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-copy-before-before-the-crash", "value": 13376.8, "unit": "MiB/s", "n": 5, "worst": 12916.0, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-copy-before-before-the-crash-ratio", "value": 1.048, "unit": "times the kernel's own pages", "n": 5, "worst": 0.825, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-first-touch-kernel-after-the-crash", "value": 43520.8, "unit": "ns/page", "n": 5, "worst": 47429.7, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-first-touch-kept-after-the-crash", "value": 42497.5, "unit": "ns/page", "n": 5, "worst": 45160.7, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-first-touch-kept-after-the-crash-ratio", "value": 0.976, "unit": "times the kernel's own pages", "n": 5, "worst": 1.001, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-first-touch-before-after-the-crash", "value": 43196.2, "unit": "ns/page", "n": 5, "worst": 43797.5, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-first-touch-before-after-the-crash-ratio", "value": 0.993, "unit": "times the kernel's own pages", "n": 5, "worst": 1.034, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-fill-kernel-after-the-crash", "value": 17990.0, "unit": "MiB/s", "n": 5, "worst": 17327.7, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-fill-kept-after-the-crash", "value": 18693.5, "unit": "MiB/s", "n": 5, "worst": 15290.7, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-fill-kept-after-the-crash-ratio", "value": 1.039, "unit": "times the kernel's own pages", "n": 5, "worst": 0.85, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-fill-before-after-the-crash", "value": 18524.4, "unit": "MiB/s", "n": 5, "worst": 17982.3, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-fill-before-after-the-crash-ratio", "value": 1.03, "unit": "times the kernel's own pages", "n": 5, "worst": 0.994, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-copy-kernel-after-the-crash", "value": 14181.3, "unit": "MiB/s", "n": 5, "worst": 11501.5, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-copy-kept-after-the-crash", "value": 15518.7, "unit": "MiB/s", "n": 5, "worst": 11525.6, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-copy-kept-after-the-crash-ratio", "value": 1.094, "unit": "times the kernel's own pages", "n": 5, "worst": 0.739, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-copy-before-after-the-crash", "value": 13238.6, "unit": "MiB/s", "n": 5, "worst": 12095.1, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "guest-copy-before-after-the-crash-ratio", "value": 0.934, "unit": "times the kernel's own pages", "n": 5, "worst": 0.778, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "bash virtax/worker/kernel/try/costs"}

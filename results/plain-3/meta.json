@@ -3,11 +3,11 @@
   "virtax": "vx 0.1.18, built from 0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d.",
   "processor": "AMD EPYC 4345P 8-Core Processor",
   "phase_after": "running",
-  "utc": "2026-12-23T19:41:22Z",
-  "tree": "f6feadd455af80e4f2baab1c71d12366abc500e4",
+  "utc": "2026-12-23T20:17:09Z",
+  "tree": "5036e8d99431e958bd94af27388d158080c5e625",
   "planted": 1,
-  "crash_ns": 62393630295142,
-  "value": "265e4c7fb5f0c54b400dcc52950986cd",
-  "server_boot_before": "6e595bb5-bcf6-46e7-bb38-95edc5bc49a1",
-  "server_boot_after": "0d67888a-516e-45e1-8291-8a7d6bf0868e"
+  "crash_ns": 64547396924376,
+  "value": "cc42e94b23043c0cecc6792e54134962",
+  "server_boot_before": "a2f28681-33fb-4fad-94fe-5ecb2a583f4c",
+  "server_boot_after": "735e12ae-8c34-47e7-9037-591e6cc3f14b"
 }

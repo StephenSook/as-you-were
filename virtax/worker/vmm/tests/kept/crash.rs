@@ -45,7 +45,7 @@ pub struct Traced {
 
 impl Drop for Traced {
     fn drop(&mut self) {
-        // SAFETY: the vmm is this test's own child, and nobody waited for it.
+        // SAFETY: the vmm is this test's own child, not waited for yet.
         unsafe { libc::kill(self.process, libc::SIGKILL) };
         // Its first thread is left to whoever started it.
         let others = self.threads.iter().filter(|it| **it != self.process);

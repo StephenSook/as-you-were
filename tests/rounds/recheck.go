@@ -26,6 +26,24 @@ type gap string       // not measured
 const recovery = 120000 // ms
 const block = 4096
 
+// The caller asks again within some ms. A crash with the start of another Linux takes far longer.
+const rest = 500 // ms
+
+// virtax' releases that count, each with the commit that its vx names. A build of ours names the release
+// it was made from and a commit of ours: it may take over, and it is no control.
+var releases = map[string]string{
+	"0.1.18": "0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d",
+	"0.1.19": "bf8e61e60e770c839b10fc7e5bd153cf838e2e04",
+}
+
+// What shows that it is one and the same server all the time. Beneath a virtual one there is a computer
+// that hears it. A real one has another server for that.
+var rigs = map[string][]string{
+	"qemu": {"qemu_pid", "start_ticks", "end_ticks"},
+	"metal": {"server_id_before", "server_id_after", "listener_id_before", "listener_id_after",
+		"listener_boot_before", "listener_boot_after"},
+}
+
 func violate(bad bool, name string) {
 	if bad {
 		panic(violation(name))
@@ -186,6 +204,12 @@ func read(path string) (out []row, whole bool) {
 	return out, whole
 }
 
+// The form of a round's files that counts today.
+const form = 5
+
+// The two connections, by who opened them.
+var connections = []string{"from_caller", "from_guest"}
+
 type probe struct {
 	n       int
 	devices row
@@ -195,6 +219,7 @@ type round struct {
 	dir                    string
 	lost                   string
 	events, asked, answers []row
+	tcp                    []row
 	meta, result           row
 	steps                  map[string]row
 	stamps                 map[string]any
@@ -210,19 +235,19 @@ func newRound(dir string) *round {
 	r := &round{dir: dir, meta: row{}, result: row{}, steps: map[string]row{}, stamps: map[string]any{}, open: row{}}
 	files := [][]row{}
 	for _, f := range [][2]string{{"witness.jsonl", "events"}, {"caller.jsonl", "caller"}, {"guest.jsonl", "guest"},
-		{"server.json", "meta"}, {"close.json", "verdict"}} {
+		{"tcp.jsonl", "tcp"}, {"server.json", "meta"}, {"close.json", "verdict"}} {
 		rows, whole := read(filepath.Join(dir, f[0]))
 		if !whole && r.lost == "" {
 			r.lost = "missing_" + f[1]
 		}
 		files = append(files, rows)
 	}
-	r.events, r.asked, r.answers = files[0], files[1], files[2]
-	if len(files[3]) == 1 {
-		r.meta = files[3][0]
-	}
+	r.events, r.asked, r.answers, r.tcp = files[0], files[1], files[2], files[3]
 	if len(files[4]) == 1 {
-		r.result = files[4][0]
+		r.meta = files[4][0]
+	}
+	if len(files[5]) == 1 {
+		r.result = files[5][0]
 	}
 	for _, e := range r.events {
 		step, named := e["step"].(string)
@@ -413,48 +438,56 @@ func numbers(r *round) {
 func replies(r *round) {
 	heard, tick := int64(-1), int64(-1)
 	nonces := map[any]bool{}
-	every(r.pairs(), func(i int) {
-		m, a := r.asked[i], r.answers[i]
-		fields, whole := 0, true
-		for _, k := range append([]string{"proof", "clock", "count", "op", "chain"}, identity...) {
-			_, ok := a[k]
-			whole = whole && ok
-			fields++
-		}
-		for _, k := range []string{"t_ms", "proof_ok", "word_ok", "reverse", "devices"} {
-			if _, ok := a[k]; ok {
-				fields++
-			}
-		}
-		if whole {
-			violate(len(a) != fields, "guest_fields")
-			for _, k := range []string{"pid", "start_ticks", "clock", "count"} {
-				violate(!positive(a[k]), "guest_fields")
-			}
-			for _, k := range []string{"build", "disk", "shell_hash", "ram_hash", "proof", "chain"} {
-				violate(!isDigest(a[k]), "guest_fields")
-			}
-			op, _ := a["op"].(string)
-			violate(!isBoot(a["boot"]) || !regexp.MustCompile("^(work|arm|pulse|challenge|finish)$").MatchString(op),
-				"guest_fields")
-		}
-		clock := number(a["clock"])
-		violate(clock <= tick, "clock_not_advancing")
-		sent, got := number(m["t_ms"]), number(a["t_ms"])
-		violate(sent < heard || got < sent, "times_disagree")
-		heard, tick = got, clock
-		sender := "caller"
-		if m["op"] == "pulse" {
-			sender = "guest"
-		}
-		need(a["chain"] != nil && m["op"] != nil && a["op"] != nil && m["session"] != nil && m["sender"] != nil, "")
-		violate(a["chain"] != r.chains[i] || m["op"] != a["op"] || m["session"] != r.open["session"] ||
-			m["sender"] != sender || nonces[m["nonce"]], "chain_or_challenge")
-		nonces[m["nonce"]] = true
-		need(a["reverse"] != nil, "")
-		violate(a["reverse"] != a["chain"], "reverse_sequence")
+	each(func() {
+		every(r.pairs(), func(i int) { r.reply(i, &heard, nonces) })
+	}, func() {
+		every(len(r.answers), func(i int) {
+			clock := number(r.answers[i]["clock"])
+			violate(clock <= tick, "clock_not_advancing")
+			tick = clock
+		})
 	})
 	digest(r.open["session"])
+}
+
+func (r *round) reply(i int, heard *int64, nonces map[any]bool) {
+	m, a := r.asked[i], r.answers[i]
+	fields, whole := 0, true
+	for _, k := range append([]string{"proof", "clock", "count", "op", "chain"}, identity...) {
+		_, ok := a[k]
+		whole = whole && ok
+		fields++
+	}
+	for _, k := range []string{"t_ms", "proof_ok", "word_ok", "reverse", "devices"} {
+		if _, ok := a[k]; ok {
+			fields++
+		}
+	}
+	if whole {
+		violate(len(a) != fields, "guest_fields")
+		for _, k := range []string{"pid", "start_ticks", "clock", "count"} {
+			violate(!positive(a[k]), "guest_fields")
+		}
+		for _, k := range []string{"build", "disk", "shell_hash", "ram_hash", "proof", "chain"} {
+			violate(!isDigest(a[k]), "guest_fields")
+		}
+		op, _ := a["op"].(string)
+		violate(!isBoot(a["boot"]) || !regexp.MustCompile("^(work|arm|pulse|challenge|finish)$").MatchString(op),
+			"guest_fields")
+	}
+	sent, got := number(m["t_ms"]), number(a["t_ms"])
+	violate(sent < *heard || got < sent, "times_disagree")
+	*heard = got
+	sender := "caller"
+	if m["op"] == "pulse" {
+		sender = "guest"
+	}
+	need(a["chain"] != nil && m["op"] != nil && a["op"] != nil && m["session"] != nil && m["sender"] != nil, "")
+	violate(a["chain"] != r.chains[i] || m["op"] != a["op"] || m["session"] != r.open["session"] ||
+		m["sender"] != sender || nonces[m["nonce"]], "chain_or_challenge")
+	nonces[m["nonce"]] = true
+	need(a["reverse"] != nil, "")
+	violate(a["reverse"] != a["chain"], "reverse_sequence")
 }
 
 func proofs(r *round) {
@@ -576,6 +609,77 @@ func (r *round) onDisk() int64 {
 	return n
 }
 
+// waiting names what waits for the answer to a number: a request of ours, or a line of the guest while
+// nothing of ours was under way.
+func waiting(m row) string {
+	if m["op"] == "pulse" {
+		return "guest_line"
+	}
+	return "request"
+}
+
+// nextWait is the longest wait after the order to crash beside the one that met it, and when it began
+// after that order. It is told and never judged.
+func (r *round) nextWait() (wait, at int64, by string, ok bool) {
+	_, _, _, met := r.meeting()
+	if met < 0 {
+		return
+	}
+	broken := attempt(func() {
+		order := number(r.steps["panic"]["asked_ms"])
+		for i := 0; i < r.pairs(); i++ {
+			sent, got := number(r.asked[i]["t_ms"]), number(r.answers[i]["t_ms"])
+			if i != met && got > order && (!ok || got-sent > wait) {
+				wait, at, by, ok = got-sent, sent-order, waiting(r.asked[i]), true
+			}
+		}
+	})
+	return wait, at, by, ok && broken == nil
+}
+
+// meeting says how long the request waited that met the crash, how long the caller heard nothing
+// around it, what it was, and its place among the requests. -1: nothing shows that one met it. A pause of
+// the caller could hide the stop of the machine, so there is none from the order to crash on, until the
+// next Linux was there or until a long wait has lasted past the old one's last line.
+func (r *round) meeting() (waited, silence int64, by string, at int) {
+	at = -1
+	if !r.crash {
+		return
+	}
+	met := false
+	hidden := attempt(func() {
+		p := r.steps["panic"]
+		order, line := number(p["asked_ms"]), number(p["seen_ms"])
+		for i := 1; i < len(r.asked); i++ {
+			sent, last := number(r.asked[i]["t_ms"]), number(r.answers[i-1]["t_ms"])
+			var got int64
+			if i < len(r.answers) {
+				got = number(r.answers[i]["t_ms"])
+			} else if end := r.stamps["traffic_stopped"]; end != nil {
+				got = number(end)
+			} else {
+				got = number(r.stamps["stream"])
+			}
+			if got <= order {
+				continue
+			}
+			paused := sent-last > rest
+			need(met || !paused, "")
+			if wait := got - sent; !paused && (wait > waited || wait == waited && got-last > silence) {
+				waited, silence, by, at = wait, got-last, waiting(r.asked[i]), i
+			}
+			met = met || got > line && got-sent > rest
+			if back := r.stamps["kernel_changed"]; back != nil && sent >= number(back) {
+				break
+			}
+		}
+	})
+	if hidden != nil || waited <= rest {
+		at = -1
+	}
+	return waited, silence, by, at
+}
+
 func disk(r *round) {
 	each(func() {
 		every(len(r.probes), func(i int) {
@@ -645,7 +749,7 @@ func carried(r *round) {
 		return
 	}
 	for _, m := range r.asked[:r.pairs()] {
-		if m["op"] == "challenge" && number(m["t_ms"]) >= number(r.steps["panic"]["seen_ms"]) {
+		if m["op"] == "challenge" && number(m["t_ms"]) >= number(r.stamps["kernel_changed"]) {
 			return
 		}
 	}
@@ -655,7 +759,7 @@ func carried(r *round) {
 func spoke(r *round) {
 	var over int64
 	if r.crash {
-		over = number(r.steps["panic"]["seen_ms"])
+		over = number(r.stamps["kernel_changed"])
 	} else {
 		over = number(r.asked[2]["t_ms"])
 	}
@@ -671,19 +775,49 @@ func spoke(r *round) {
 	need(fresh, "unproven_pulse")
 }
 
+// kindOf gives the kind of the server, if the record has what belongs to it and nothing of the other.
+func kindOf(m row) string {
+	kind, _ := m["rig"].(string)
+	if rigs[kind] == nil {
+		return ""
+	}
+	for name, keys := range rigs {
+		for _, k := range keys {
+			x, has := m[k]
+			right := positive(x)
+			if name == "metal" {
+				right = isDigest(x)
+				if strings.Contains(k, "_boot_") {
+					right = isBoot(x)
+				}
+			}
+			if has != (name == kind) || has && !right {
+				return ""
+			}
+		}
+	}
+	return kind
+}
+
 func server(r *round) {
 	m := r.meta
+	kind := kindOf(m)
 	id, _ := m["event_id"].(string)
 	virtax, ok := m["virtax"].(string)
-	need(ok && m["post_notifiers"] == false && isBoot(m["server_boot_before"]) && isBoot(m["server_boot_after"]) &&
+	need(ok && kind != "" && m["post_notifiers"] == false && isBoot(m["server_boot_before"]) && isBoot(m["server_boot_after"]) &&
 		regexp.MustCompile("^[0-9a-f]{32}$").MatchString(id), "missing_server")
-	for _, k := range []string{"server", "start_ns", "start_ticks", "end_ticks", "qemu_pid"} {
+	for _, k := range []string{"server", "start_ns"} {
 		need(positive(m[k]), "missing_server")
 	}
 	schema, ok := m["schema"].(json.Number)
-	need(ok && schema == "4" && number(m["server"]) <= 99, "missing_server")
-	violate(m["start_ticks"] != m["end_ticks"], "server_replaced")
+	need(ok && schema.String() == strconv.Itoa(form) && number(m["server"]) <= 99, "missing_server")
+	violate(m["start_ticks"] != m["end_ticks"] || m["server_id_before"] != m["server_id_after"], "server_replaced")
 	violate(!r.crash && m["server_boot_before"] != m["server_boot_after"], "server_restarted")
+	if kind == "metal" {
+		id, boot := m["listener_id_before"], m["listener_boot_before"]
+		need(id == m["listener_id_after"] && id != m["server_id_before"] && boot == m["listener_boot_after"] &&
+			boot != m["server_boot_before"] && boot != m["server_boot_after"], "missing_listener")
+	}
 	trial, mark := r.trial(), r.step("boundary", "missing_boundary")
 	plan, whole := load(filepath.Join(r.dir, "cases.json"))
 	need(whole && json.Valid(plan), "missing_trial")
@@ -693,10 +827,13 @@ func server(r *round) {
 	need(trial["case"] == r.kind && trial["first"] == m["first"] && r.open["first"] == trial["first"] &&
 		mark["case"] == r.kind && mark["seed"] != nil && mark["seed"] == trial["seed"] && mark["event_id"] == id,
 		"missing_trial")
-	if trial["takeover"].(bool) {
-		need(regexp.MustCompile(`^vx 0\.1\.18(\+ayw\.[0-9a-f]{8,40})?, built from [0-9a-f]{40}\.$`).MatchString(virtax), "other_virtax")
+	made := regexp.MustCompile(`^vx ([0-9.]+)(?:\+ayw\.([0-9a-f]{8,40}))?, built from ([0-9a-f]{40})\.$`).FindStringSubmatch(virtax)
+	need(made != nil && releases[made[1]] != "", "other_virtax")
+	if made[2] == "" {
+		need(made[3] == releases[made[1]], "other_virtax")
 	} else {
-		need(virtax == "vx 0.1.18, built from 0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d.", "other_virtax")
+		ran, _ := m["provenance"].(row)
+		need(trial["takeover"] == true && ran["build"] == made[3] && strings.HasPrefix(made[3], made[2]), "other_virtax")
 	}
 	need(number(r.open["streams"]) == 2, "missing_stream")
 }
@@ -704,6 +841,7 @@ func server(r *round) {
 const prefix = `^(?:<\d+>)?(?:\[\s*\d+(?:\.\d+)?\]\s*)?`
 
 var (
+	markLine  = regexp.MustCompile(prefix + `as-you-were round ([0-9a-f]{32})$`)
 	panicLine = regexp.MustCompile(prefix + `Kernel panic`)
 	planted   = regexp.MustCompile(prefix + `Kernel panic - not syncing: sysrq triggered crash$`)
 	otherLine = regexp.MustCompile(prefix + `(?:Oops\b|BUG:|(?:NMI )?watchdog: (?:BUG: soft lockup|(?:CPU\d+: )?Watchdog detected hard LOCKUP))`)
@@ -716,7 +854,8 @@ var (
 type life struct {
 	release string
 	crashes []string
-	record  bool // Was it started by a crash, with the record of it?
+	marks   []string // The names of rounds that it said before it crashed.
+	record  bool     // Was it started by a crash, with the record of it?
 }
 
 func lives(log string) []*life {
@@ -733,6 +872,10 @@ func lives(log string) []*life {
 				}
 			}
 			now.record = now.record || records == 1
+		} else if m := markLine.FindStringSubmatch(s); m != nil {
+			if len(now.crashes) == 0 && !slices.Contains(now.marks, m[1]) {
+				now.marks = append(now.marks, m[1])
+			}
 		} else if panicLine.MatchString(s) {
 			now.crashes = append(now.crashes, s)
 		} else if m := otherLine.FindString(s); m != "" {
@@ -758,6 +901,13 @@ func plantedLine(ran []*life) string {
 	return ran[0].crashes[0]
 }
 
+// anew: since the order to crash more time has passed than this Linux runs.
+func (r *round) anew(name string) {
+	up, whole := r.steps[name]["up_ms"].(json.Number)
+	need(whole && number(up) >= 0, "missing_uptime")
+	violate(number(r.stamps[name])-number(up) < number(r.steps["panic"]["asked_ms"]), "started_before_the_crash")
+}
+
 func crash(r *round) {
 	if !r.crash {
 		return
@@ -771,11 +921,14 @@ func crash(r *round) {
 		number(p["hits"]) == 1 && number(p["console_from"]) >= number(d["offset"]) &&
 		k["before"] == r.meta["server_boot_before"] && k["after"] == r.meta["server_boot_after"], "missing_crash")
 	violate(k["before"] == k["after"], "same_kernel")
+	r.anew("kernel_changed")
 	ran := lives(text(filepath.Join(r.dir, p["console"].(string)), "missing_crash"))
 	need(plantedLine(ran) == p["line"], "missing_crash")
 	for _, l := range ran[1:] {
 		violate(len(l.crashes) > 0, "server_crashed_again")
 	}
+	id, _ := r.meta["event_id"].(string)
+	need(slices.Contains(ran[0].marks, id), "missing_planted_line") // Beside it there can be those of other callers.
 }
 
 func takenOver(r *round) {
@@ -785,6 +938,7 @@ func takenOver(r *round) {
 	ran := lives(text(filepath.Join(r.dir, r.steps["panic"]["console"].(string)), "missing_crash_record"))
 	need(len(ran) > 1 && ran[1].record, "missing_crash_record")
 	second := r.step("second_linux", "missing_second_linux")
+	r.anew("second_linux")
 	build, _ := second["build"].(string)
 	stage := r.meta["stage"]
 	need(r.trial()["takeover"] == true && build != "" && second["release"] == ran[1].release &&
@@ -801,12 +955,14 @@ func requests(r *round) {
 	asked, seen := number(p["asked_ms"]), number(p["seen_ms"])
 	need(asked == (number(p["asked_ns"])-number(r.meta["start_ns"]))/1000000 && asked <= seen &&
 		number(r.stamps["dispatch"]) <= asked && seen <= number(r.stamps["panic"]), "missing_crash_times")
-	for _, m := range r.asked {
-		if t := number(m["t_ms"]); m["sender"] == "caller" && asked < t && t < seen {
-			return
-		}
+	_, _, _, met := r.meeting()
+	need(met >= 0, "no_request_met_the_crash")
+	if met < len(r.answers) {
+		// The answer can have come in time and lain there while the caller slept.
+		at := r.tcp[met+1]
+		came := number(at["t_ms"]) - min(number(at["from_caller"].(row)["unread_ms"]), number(at["from_guest"].(row)["unread_ms"]))
+		need(came > seen && came-number(r.asked[met]["t_ms"]) > rest, "answer_read_late")
 	}
-	panic(gap("no_request_in_crash"))
 }
 
 func questions(r *round) {
@@ -816,7 +972,7 @@ func questions(r *round) {
 	}
 	first, running, last := "ww", "w*", "apcf"
 	if r.open["first"] == "guest" {
-		first, running, last = "wa", "(pa)*", "pcf"
+		first, running, last = "wa", "(pa)*", "p(ap)?cf"
 	}
 	if !r.crash {
 		running = ""
@@ -854,6 +1010,72 @@ func closing(r *round) {
 	need(r.kind == "live" || r.kind == "panic", "event_not_observed")
 }
 
+// What the caller's own Linux counted on the two connections: open all the time, with the same two ends,
+// and every byte that was said on them once.
+func oneConnection(r *round) {
+	answered := len(r.answers)
+	if answered > 0 && r.answers[answered-1]["op"] == "finish" {
+		answered-- // The guest closes its side then, and nothing is counted any more.
+	}
+	first, before := map[string]row{}, map[string]row{}
+	each(func() {
+		every(len(r.tcp), func(i int) {
+			for _, name := range connections {
+				now := r.tcp[i][name].(row)
+				if first[name] == nil {
+					first[name] = now
+				}
+				state := number(now["state"])
+				violate(state == 7, "connection_reset")
+				violate(state != 1, "connection_closed")
+				digest(now["ends"])
+				number(now["socket"])
+				number(now["unread_ms"])
+				counted := []string{"sent", "read", "acked", "received", "resent", "segs_out", "segs_in"}
+				for _, k := range counted {
+					number(now[k])
+				}
+				violate(now["socket"] != first[name]["socket"] || now["ends"] != first[name]["ends"], "other_connection")
+				for _, k := range counted {
+					violate(before[name] != nil && number(now[k]) < number(before[name][k]), "counters_went_back")
+				}
+				before[name] = now
+			}
+		})
+	}, func() {
+		every(min(answered, len(r.tcp)-1), func(i int) {
+			n := i + 1
+			at, m := r.tcp[n], r.asked[i]
+			need(number(at["count"]) == int64(n), "")
+			t := number(at["t_ms"])
+			violate(t < number(r.answers[i]["t_ms"]) || n < len(r.asked) && t > number(r.asked[n]["t_ms"]), "times_disagree")
+			// The bytes of the question as the caller sends it: one line of JSON, and 32 more on the other one.
+			sent := map[string]int64{}
+			if m["op"] != "pulse" {
+				line := fmt.Sprintf(`{"op": "%s", "count": %d, "nonce": "%s"`, m["op"].(string), number(m["count"]), m["nonce"].(string))
+				if wait, has := m["wait_ms"]; has {
+					line += fmt.Sprintf(`, "wait_ms": %d`, number(wait))
+				}
+				sent["from_caller"], sent["from_guest"] = int64(len(line)+len("}\n")), 32
+			}
+			for _, name := range connections {
+				of := func(n int) func(string) int64 {
+					c := r.tcp[n][name].(row)
+					return func(k string) int64 { return number(c[k]) }
+				}
+				now, last, start := of(n), of(i), of(0)
+				violate(now("sent")-last("sent") != sent[name], "bytes_unaccounted")
+				violate(now("acked")-now("sent") != start("acked")-start("sent"), "bytes_unaccounted")
+				violate(now("received")-now("read") < start("received")-start("read"), "bytes_unaccounted")
+				if name == "from_guest" {
+					heard := len(fmt.Sprintf(`{"count": %d, "chain": "%s"}`, n, r.chains[i])) + 1
+					violate(now("read")-last("read") != int64(heard), "bytes_unaccounted")
+				}
+			}
+		})
+	}, func() { need(len(r.tcp) > answered && number(r.tcp[0]["count"]) == 0, "") })
+}
+
 var checks = []struct {
 	name  string
 	check func(*round)
@@ -867,6 +1089,7 @@ var checks = []struct {
 	{"proofs", proofs},
 	{"word", word},
 	{"stream", stream},
+	{"one_connection", oneConnection},
 	{"processors", processors},
 	{"starts", starts},
 	{"disk", disk},
@@ -892,6 +1115,14 @@ type answer struct {
 	Reasons   []string `json:"reasons"`
 	Confirmed int      `json:"confirmed"`
 	OnDisk    *int64   `json:"on_disk"`
+	Waited    *int64   `json:"waited_ms"`
+	Silence   *int64   `json:"silence_ms"`
+	MetBy     *string  `json:"met_by"`
+	Next      *int64   `json:"next_wait_ms"`
+	NextAt    *int64   `json:"next_wait_at_ms"`
+	NextBy    *string  `json:"next_wait_by"`
+	Resent    *int64   `json:"resent"`
+	Rig       *string  `json:"rig"`
 }
 
 func judge(dir string) (a answer) {
@@ -903,6 +1134,25 @@ func judge(dir string) (a answer) {
 	a.Confirmed = len(r.answers)
 	if n := r.onDisk(); n >= 0 {
 		a.OnDisk = &n
+	}
+	if waited, silence, by, met := r.meeting(); met >= 0 {
+		a.Waited, a.Silence, a.MetBy = &waited, &silence, &by
+	}
+	if wait, at, by, ok := r.nextWait(); ok {
+		a.Next, a.NextAt, a.NextBy = &wait, &at, &by
+	}
+	if kind := kindOf(r.meta); kind != "" {
+		a.Rig = &kind
+	}
+	attempt(func() {
+		var sum int64
+		for _, name := range connections {
+			sum += number(r.tcp[len(r.tcp)-1][name].(row)["resent"])
+		}
+		a.Resent = &sum
+	})
+	if _, err := os.Lstat(filepath.Join(dir, "SHA256SUMS")); os.IsNotExist(err) {
+		return say("INCOMPLETE", "not_packed")
 	}
 	if !manifest(dir) {
 		return say("INCOMPLETE", "wrong_checksum")
@@ -917,6 +1167,11 @@ func judge(dir string) (a answer) {
 		return say("INCOMPLETE", "unchecked_server")
 	}
 	wrong, missing := []string{}, ""
+	attempt(func() {
+		if n := number(r.meta["schema"]); 0 < n && n < form {
+			missing = fmt.Sprintf("recorded_before_form_%d", form)
+		}
+	})
 	for _, c := range checks {
 		switch found := attempt(func() { c.check(r) }).(type) {
 		case violation:

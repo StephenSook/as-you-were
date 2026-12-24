@@ -25,8 +25,8 @@ from witness import Witness
 def crash(rig, path, first="caller"):
     prior = rig.boot
     w = rig.witness(path, first)
-    w.mark("boundary", dict(case="panic", event_id="1", seed=1))
-    look = faults.random_panic(rig, w, prior, "1")
+    w.mark("boundary", dict(case="panic", event_id="1" * 32, seed=1))
+    look = faults.random_panic(rig, w, prior, "1" * 32)
     result = w.check(diagnostic=look or rig.inspection, recovery=True)
     return result, {e["step"]: e["data"] for e in rows(path / "events.jsonl")}
 
@@ -39,8 +39,12 @@ def rows(path):
     return [json.loads(line) for line in path.read_text().splitlines()]
 
 
-def requests(path):
-    return [r["t_ms"] for r in rows(path / "caller.jsonl") if r["sender"] == "caller"]
+def silence(path):
+    asked, answered = rows(path / "caller.jsonl"), rows(path / "guest.jsonl")
+    steps = {e["step"]: e for e in rows(path / "events.jsonl")}
+    return witness.meeting(asked, [a["t_ms"] for a in answered], steps["panic"]["data"]["asked_ms"],
+                           steps["panic"]["data"]["seen_ms"], steps["kernel_changed"]["t_ms"],
+                           steps["traffic_stopped"]["t_ms"])[1]
 
 
 @pytest.fixture
@@ -57,23 +61,52 @@ def test_slow_comeback(stand, tmp_path, first):
     assert steps["stream"]["result"] == "continuous"
     assert said(result) == ("INCOMPLETE", "recovery_checks_pending")
     assert steps["traffic_stopped"]["reason"] == "answered"
-    assert 5500 < steps["traffic_stopped"]["silence_ms"] < 30_000
+    assert 5500 < silence(tmp_path / "slow") < 30_000
 
 
 @pytest.mark.parametrize("first", ["caller", "guest"])
-def test_numbers_run_until_the_crash_is_seen(stand, tmp_path, first):
+def test_numbers_run_until_the_server_crashes(stand, tmp_path, first):
     """A server that takes long to crash must not be hit while the connection is silent."""
     path = tmp_path / "late"
     result, steps = crash(stand(away=1, slow=5), path, first)
-    asked = steps["panic"]["asked_ms"]
-    assert asked > 4900
-    assert any(asked < t < asked + 100 for t in requests(path))
+    assert steps["panic"]["asked_ms"] > 4900
+    assert 900 < silence(path) < 30_000
     assert result["reason"] == "recovery_checks_pending"
 
 
-def test_a_crash_that_the_driver_did_not_see(stand, tmp_path, monkeypatch):
-    """A direct jump into the second Linux has no panic line. The caller finds the crash itself. Then
-    its time is a latest one, and the event says so."""
+def test_a_slow_disk_is_no_pause(stand, tmp_path, monkeypatch):
+    """The caller's own disk can take long while the test servers write. The caller asks on all the same."""
+    sync = os.fsync
+    monkeypatch.setattr(os, "fsync", lambda fd: (time.sleep(0.6), sync(fd)))
+    result, steps = crash(stand(away=3), tmp_path / "disk")
+    assert said(result) == ("INCOMPLETE", "recovery_checks_pending")
+    assert steps["traffic_stopped"]["reason"] == "answered"
+
+
+def test_an_answer_that_the_caller_read_late(tmp_path, replay):
+    """The server was away for a moment only, and the answer came. It was the caller that slept, and for it
+    that looks like a server that is away for long. Its Linux knows when the bytes came in."""
+    def asleep(rig):
+        ask, slept = witness.packet, []
+
+        def late(sock, end, over=None, buf=None):
+            if rig.after_crash and not slept:
+                slept.append(1)
+                time.sleep(3)
+            return ask(sock, end, over, buf)
+        monkeypatch.setattr(witness, "packet", late)
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        root = play(tmp_path, 1, "panic", away=0.1, takeover=True, boots=4, prepare=asleep)
+    said = replay(root / "1-panic", all=True)
+    assert said["waited_ms"] > 2500
+    assert (said["verdict"], said["reasons"]) == ("INCOMPLETE", ["answer_read_late"])
+
+
+@pytest.mark.parametrize("line", ["[   12.000000] BUG: kernel NULL pointer", LINE])
+def test_a_crash_that_the_driver_did_not_see(stand, tmp_path, monkeypatch, line):
+    """A direct jump into the second Linux has no panic line, and of a line that is just being printed the
+    driver can have read a part only. The caller finds the crash itself. Then its time is a latest one,
+    and the event says so."""
     rig = stand(away=1, takeover=True)
     call = rig.call
 
@@ -81,7 +114,7 @@ def test_a_crash_that_the_driver_did_not_see(stand, tmp_path, monkeypatch):
         answer = call(action, *args, timeout=timeout)
         if action == "crash":
             rig.text = rig.text.replace(LINE, "[   12.000000] sysrq: Trigger a crash\n"
-                                        "[   12.000000] BUG: kernel NULL pointer") + rig.after_crash
+                                        + line) + rig.after_crash
             rig.after_crash = ""
             time.sleep(0.5)
             raise RuntimeError("no panic banner")
@@ -91,6 +124,7 @@ def test_a_crash_that_the_driver_did_not_see(stand, tmp_path, monkeypatch):
     _, steps = crash(rig, tmp_path / "older")
     panic = steps["panic"]
     assert (panic["seen_by"], panic["clock_source"]) == ("search", "dispatch")
+    assert panic["line"] == line.replace(" kernel NULL pointer", "")
     assert panic["seen_ms"] - panic["asked_ms"] >= 500
 
 
@@ -138,8 +172,9 @@ def test_a_silent_crash_is_no_evidence(stand, tmp_path):
     w.mark("boundary", {"case": "panic"})
     w.mark("dispatch", {})
     time.sleep(0.05)
-    w.mark("panic", {"seen_ms": w.elapsed()})
-    assert said(w.check()) == ("INCOMPLETE", "no_request_in_crash")
+    w.mark("panic", {})
+    w.mark("kernel_changed", {})
+    assert said(w.check()) == ("INCOMPLETE", "no_request_met_the_crash")
 
 
 def test_a_caller_of_its_own_waits_as_long(stand, tmp_path):
@@ -154,6 +189,7 @@ def test_a_caller_of_its_own_waits_as_long(stand, tmp_path):
     threading.Timer(2, guest.send_signal, [signal.SIGCONT]).start()
     w.exchange("work")
     w.mark("panic", {})
+    w.mark("kernel_changed", {})
     assert said(w.check()) == ("INCOMPLETE", "recovery_checks_pending")
     end = w.steps[-2]["data"]
     assert (end["result"], end["count"]) == ("continuous", 7)
@@ -179,7 +215,7 @@ def test_reset_ends_the_wait(stand, tmp_path):
 def test_both_sides_of_the_recovery_time(stand, tmp_path, short, away, reason, answer):
     result, steps = crash(stand(away=away), tmp_path / "limit")
     assert steps["traffic_stopped"]["reason"] == reason
-    assert (steps["traffic_stopped"]["silence_ms"] >= 2000) == (reason == "TimeoutError")
+    assert (silence(tmp_path / "limit") >= 2000) == (reason == "TimeoutError")
     assert said(result) == answer
 
 

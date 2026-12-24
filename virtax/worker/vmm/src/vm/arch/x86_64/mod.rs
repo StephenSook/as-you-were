@@ -1,6 +1,7 @@
 mod acpi;
 mod boot;
 mod cpu;
+mod crashed;
 mod firmware;
 mod layout;
 mod legacy;
@@ -19,6 +20,7 @@ use kvm_ioctls::{Kvm, SyncReg, VcpuFd, VmFd};
 use tokio::sync::mpsc::UnboundedSender;
 use vm_memory::GuestMemoryMmap;
 
+pub use crashed::Crash;
 pub use layout::{COMEBACK, GENERATION, Stretch, ram};
 pub use legacy::Clock;
 pub use shown::{NotShown, Shown};
