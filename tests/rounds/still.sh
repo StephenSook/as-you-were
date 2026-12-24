@@ -67,13 +67,15 @@
 # CONTROL-deaf. RAISE_NET names the built program that keeps the list of the network, and CONTROL the number of a second
 # server, for virtax's control node (the one after n).
 #
+# CPUS is the number of processors (4, as `less` needs it). UEFI names the folder with OVMF_CODE_4M.fd and
+# OVMF_VARS_4M.fd (Ubuntu's package ovmf): the server starts with that firmware.
+#
 # No real machine runs in these rounds: a small program (still/look.c) stands where they would go on.
 # Exit code: 0 all as it has to be, 1 it is not, 2 a round is not complete or not valid.
 # HOST_MODULE names a virtax_host.ko that is built already, for the kernel of the test server; without it zig has to be
 # on the PATH. Which kernel the computer outside has does not matter: what is made for a kernel is made in the server.
-# REGION is the size of the kept region in GiB (1), CPUS the number of processors (4, as `less` needs it). IOMMU=amd-iommu or
-# IOMMU=intel-iommu gives the server one, which then stands between the memory and the second network card and the drive.
-# UEFI names the folder with OVMF_CODE_4M.fd and OVMF_VARS_4M.fd (Ubuntu's package ovmf): the server starts with that firmware.
+# REGION is the size of the kept region in GiB (1). IOMMU=amd-iommu or IOMMU=intel-iommu gives the server one, which
+# then stands between the memory and the second network card and the drive.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
