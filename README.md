@@ -49,13 +49,13 @@ The numbers in the picture are those of the list below it.
 ```mermaid
 flowchart TB
     subgraph one["First Linux"]
-        virtax["(1) virtax: worker,<br/>monitors,<br/>storage server"]
-        panic["(2) panic: the<br/>kernel module saves<br/>the processors"]
+        virtax["(1) virtax runs<br/>the machines"]
+        panic["(2) panic: the<br/>processors are saved"]
     end
-    memory["Memory that stays:<br/>the machines<br/>and their state"]
+    memory["Memory that stays:<br/>machines and their state"]
     subgraph two["Second Linux"]
-        checks["(3) raise-first:<br/>cards stopped,<br/>server checked"]
-        back["(4) raise-next,<br/>raise-net: network,<br/>storage server"]
+        checks["(3) raise-first<br/>checks the server"]
+        back["(4) raise-next: network<br/>and storage are back"]
         monitors["(5) new monitors:<br/>machines go on"]
         worker["(6) virtax's worker<br/>takes them back"]
     end
