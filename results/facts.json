@@ -2777,12 +2777,72 @@
     "value": 4.2,
     "worst": 4.2
   },
+  "vx-silence-h-1": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/vx",
+    "source_line": "results/vx/again.txt:27",
+    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
+    "unit": "ms without an answer",
+    "value": 1927,
+    "worst": null
+  },
+  "vx-silence-h-2": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/vx",
+    "source_line": "results/vx/again.txt:28",
+    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
+    "unit": "ms without an answer",
+    "value": 2190,
+    "worst": null
+  },
+  "vx-silence-h-3": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/vx",
+    "source_line": "results/vx/again.txt:29",
+    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
+    "unit": "ms without an answer",
+    "value": 2640,
+    "worst": null
+  },
+  "vx-silence-h-4": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/vx",
+    "source_line": "results/vx/again.txt:30",
+    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
+    "unit": "ms without an answer",
+    "value": 2513,
+    "worst": null
+  },
+  "vx-silence-h-5": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/vx",
+    "source_line": "results/vx/again.txt:31",
+    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
+    "unit": "ms without an answer",
+    "value": 2485,
+    "worst": null
+  },
+  "vx-went-on-qemu-00354d0e-00354d0e": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 5,
+    "run": "python3 tests/rounds/again.py results/vx",
+    "source_line": "results/vx/again.txt:32",
+    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
+    "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.00354d0e3820)",
+    "value": 5,
+    "worst": null
+  },
   "vx-went-on-qemu-ea1f77ab-0eb31375": {
     "commit": "0eb31375537c95d6dc4893db21b837eb4e6b495a",
     "n": 1,
     "run": "python3 tests/rounds/again.py results/vx",
-    "source_line": "results/vx/again.txt:22",
-    "source_sha256": "4d3e635f41e5ef27d21bb5041edff36e12fe039a132db685bc2c1b8a2f7dcd40",
+    "source_line": "results/vx/again.txt:33",
+    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
     "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.ea1f77ab61c0)",
     "value": 0,
     "worst": null
