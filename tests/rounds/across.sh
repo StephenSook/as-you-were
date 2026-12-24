@@ -9,7 +9,8 @@
 #                                               turns, and the folder has to be on a disk that keeps it.
 #   across.sh end <folder>                      after the comeback: waits for the last turn, fetches what the machine wrote
 #                                               on its own disk, says what became of it (traps.py across), and takes the
-#                                               machine away. Exit code: 0 no trap missed, 1 some, 2 no answer
+#                                               machine away. Exit code: 0 no trap missed, 1 some, 2 no answer. Without a
+#                                               line that begins with RIGHT or WRONG there is no answer either
 #
 # The control: with PLANTED=<turn> one write of the machine is left out in this turn, which has to come after the crash. Then
 # the answer has to be 1, and to name this turn.
@@ -23,7 +24,7 @@ wakes=/keep/raise/wakes.jsonl
 start() {
   local disk net machine
   [ "$(cat /sys/kernel/kexec_crash_loaded)" = 1 ] || { echo 'no second Linux is loaded here' >&2; exit 2; }
-  [ ! -s "$kept" ] || { echo 'there are machines on this server' >&2; exit 2; }
+  ! grep -q . "$kept" || { echo 'there are machines on this server' >&2; exit 2; }
   mkdir "$2"
   {
     uname -r
@@ -43,7 +44,12 @@ start() {
     jq -r .id)
   printf '%s\n' "$machine" "$disk" "$net" > "$2/made.txt"
   for _ in $(seq 60); do
-    [ ! -s "$kept" ] || { cat "$kept" > "$2/kept.txt"; sync -f "$2"; echo "$machine is protected: $(cat "$2/kept.txt")"; return; }
+    if grep . "$kept" > "$2/kept.txt"; then
+      # A file that is young when the server crashes is empty afterwards, this script too: then `end` would say nothing.
+      sync
+      echo "$machine is protected: $(cat "$2/kept.txt")"
+      return
+    fi
     sleep 0.5
   done
   echo "$machine is not protected" >&2
