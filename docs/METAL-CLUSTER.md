@@ -26,7 +26,7 @@ Ask the provider before the hour begins:
 | --- | --- | --- | --- |
 | Console | a file that the test computer writes | nothing keeps it | server 4 hears it: `tests/metal/hear.py` for the provider's serial console, or `tests/metal/listen.py` for one over the network card (`speak.sh` on the others) |
 | Three crashes at once | one program on the computer under them | three logins | each server is made ready by itself, then all wait until the last one is ready, and only then each gets the order (`AYW_TOGETHER` in `tests/metal/server.sh`). The judge still wants the last panic within one second |
-| Who sees a server come back | the computer under it counts resets | nobody | another start of Linux that can be logged in to, or the first line of the second Linux on the console |
+| Who sees a server come back | the computer under it counts resets | nothing does | another start of Linux that can be logged in to, or the first line of the second Linux on the console |
 | A server that hangs | is switched off by the test | stands there | the chipset's own watchdog runs from before each crash and each restart, and starts the server anew after 10 or 15 minutes. <!-- not a result: settings of the scripts --> After that only the provider's button is left |
 | A normal start | seconds | minutes, and another time on each | the rule that servers with the same kind of comeback are back within one second of each other holds for the second Linux only |
 | Between two rounds | the servers are stopped and started | cannot be switched off | all three restart in order, at the same time |
@@ -39,7 +39,7 @@ Ask the provider before the hour begins:
 
 On server 4, as root, in a copy of this repository. `$AYW_STATE` is a new folder that only root may read.
 
-1. **Ways in.** For each server make the folder `$AYW_STATE/metal-60` to `metal-63` with `ssh.conf`, `known_hosts` and `lock` (the head of `tests/metal/server.sh` says what is in them), and the file `cluster.txt` with the addresses (the head of `tests/metal/cluster.sh`). Try each: `tests/metal/server.sh show 60`.
+1. **Ways in.** Make the folders `$AYW_STATE/metal-60` to `metal-63`, one for a server, with `ssh.conf`, `known_hosts` and `lock` (the head of `tests/metal/server.sh` says what is in them), and the file `cluster.txt` with the addresses (the head of `tests/metal/cluster.sh`). Try each: `tests/metal/server.sh show 60`.
 2. **Ears.** Start what hears the console of servers 1 to 3, one program each. It writes to `$AYW_STATE/metal-<n>/console.txt`.
 3. **One crash of a bare server.** Before virtax is there: `tests/metal/server.sh crash 61 --restart 2`, then `tests/metal/server.sh wait 61`. This shows that the ear hears a dying server, that the watchdog runs, and that the server comes back at all. Do it for all three.
 4. **Everything else is one order.** It makes the pool, installs virtax, puts the second Linux on all three, and plays one whole round:
@@ -48,7 +48,7 @@ On server 4, as root, in a copy of this repository. `$AYW_STATE` is a new folder
    AYW_RIG=metal tests/rounds/three.sh ours /root/runs/1 /root/release/unpacked
    ```
 
-5. **More rounds.** The same order with a new folder. The servers restart in order between two rounds.
+5. **More rounds.** The same order with a new folder. Before the next one begins the servers restart in the usual way.
 6. **The control.** Plain virtax on the same servers needs an `$AYW_STATE` of its own and servers without a second Linux (`tests/metal/raise.sh remove`, or installed anew by the provider).
 7. **Before the servers are given back:** the folders of the runs, packed, with `tests/metal/clean.py check` run over them. No address and no key of a rented server gets into this repository.
 
