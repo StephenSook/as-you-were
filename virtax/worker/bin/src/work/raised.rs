@@ -632,16 +632,21 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             let unsettled = lock(&self.shared.unsettled).contains(id);
             runs::opening(&self.shared.runs, id, unsettled || untold.contains(id));
         }
-        self.raised.unsure = match follows {
-            true => BTreeSet::new(),
-            false => lock(&self.shared.held)
-                .0
-                .keys()
-                .chain(self.slots.keys())
-                .filter(|id| here(id).is_none())
-                .cloned()
-                .collect(),
+        // A vmm that does not say which machine it has may have any that this
+        // worker knows no vmm of.
+        let silent = !self.unanswered.is_empty();
+        let known = |id: &MachineId| {
+            let slot = self.slots.get(id);
+            slot.is_some_and(|slot| slot.running.is_some())
         };
+        self.raised.unsure = lock(&self.shared.held)
+            .0
+            .keys()
+            .chain(self.slots.keys())
+            .chain(state.here(&node).map(|(id, _)| id))
+            .filter(|id| (!follows && here(id).is_none()) || (silent && !known(id)))
+            .cloned()
+            .collect();
         // One that was taken back in a view that did not follow yet can be
         // reached: no longer, when its file refuses it since.
         for id in &untold {

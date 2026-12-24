@@ -44,13 +44,24 @@ This is `docs/raised/mch_comes_back.json`, and `docs/raised/mch_refused.json` is
 | a monitor that runs on and whose socket's file is gone | names its process; neither ends it nor starts a second one |
 | a monitor that listens at `socket` only after the worker started | finds it at its next look, 5 seconds later at most <!-- not a result: how often the worker looks --> |
 | the file was written anew while the worker looked at the machine | leaves the file and looks again |
-| no monitor, `why` says why or the file is from a Linux before, `until` is `stop`, and the cluster has the machine running or paused here and wants nothing else of it | tells the cluster that the machine is stopped, as of one that ended by itself, lets go of its disks and takes the file away. Then its `waiting` text says on which server it ran, why it did not come back and that a start is one from its disks. It is started only when a person asks for it |
+| no monitor, `why` says why or the file is from a Linux before, `until` is `stop`, and the cluster has the machine running here and wants nothing else of it | has the cluster stop it, step by step (below). A move that it was on is called off first, with the reason. It is started only when a person asks for it |
+| no monitor, and another monitor here does not say which machine it has | does nothing for the machine, since that monitor may have it: no stop goes through, and the cluster is not told that the machine is stopped. The `waiting` text names the monitor's socket, the worker's log also each machine that it may have |
 | no monitor, and `why` is still empty in the Linux of now | the same as in the next row, and to whoever asks whether the machine runs here it says that it cannot tell |
 | no monitor, in every other case | does not start the machine: not later, not after a restart of the worker or of the control, not when it is asked to hibernate or to move it |
 
 "The one of the file" means: the mode is one of the two, `boot` is this Linux, `from` is another one, `owner` and `why` are `null`, `socket` is `null` or the one of the monitor that has it, and each memory region that the worker's own record had for the machine is in the host module under its name with the layer it had, and is no other machine's.
 
 In every row but the first two the reason is the machine's `waiting` text, together with what a person can do. Where the worker does not tell the cluster that the machine is stopped, it stays `running` for the cluster, on this server, with its disks held here. So no other server starts it.
+
+To have the cluster stop a machine that did not come back, the worker does this (`virtax/worker/bin/src/work/not_back.rs`):
+
+1. It writes into `/var/lib/virtax/worker/ended.json` that it says so.
+2. It reads the machine's file once more. When that says something else by now, it stops here.
+3. It reports the machine as stopped, as it does with one that ends by itself.
+4. Once the cluster has agreed to that, it reports why: the `waiting` text then says on which server the machine ran, why it did not come back and that a start is one from its disks.
+5. Only once the cluster has agreed to that too does it give up what is kept of the machine: first the file, then the entry in `ended.json`, then its memory and its disks.
+
+A report can be lost with the worker that sent it. So a worker that is started in between goes on from what is written down and what the cluster agreed, and asks again for what is not there. A report of the worker before that arrives later than one of its own changes nothing: the cluster passes over it. When a person has started the machine again by then, here or on another server, that is what counts. A start on another server waits until this one has let go of the disks.
 
 A person who stops the machine gives up what it had in its memory. When the cluster has the stop, the worker takes the file away, and a later start is an ordinary one from the disks. With `until` at `reset` the stop waits until the server was restarted through its firmware. A file that does not read counts as `reset`.
 

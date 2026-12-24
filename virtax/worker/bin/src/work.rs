@@ -4490,7 +4490,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
 
     /// The disks of every machine this worker has or works on, as the state
     /// lists them and as their vmms hold them, and those of the machines it
-    /// leaves alone.
+    /// leaves alone or does not know enough of.
     fn in_use(&self, state: &State) -> BTreeSet<VolumeName> {
         self.slots
             .iter()
@@ -4508,6 +4508,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 self.raised
                     .alone
                     .keys()
+                    .chain(&self.raised.unsure)
                     .filter_map(|id| state.machines.get(id))
                     .flat_map(|machine| machine.disks.iter().map(|disk| disk.volume.clone())),
             )

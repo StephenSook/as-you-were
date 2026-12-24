@@ -400,7 +400,7 @@ impl Host {
     /// The cluster has the machine stopped and on no worker, and what was
     /// told last says these words and that a start is one from its disks.
     async fn is_lost(&self, words: &[&str]) {
-        soon(&format!("it is stopped, for {words:?}"), || {
+        let is_so = || {
             let state = self.local.state();
             let machine = &state.machines[&self.machine];
             let told = crate::waiting::told(&self.machine);
@@ -410,8 +410,17 @@ impl Host {
                 && told.contains("it ran on worker-0 when")
                 && told.contains("a start is one from its disks")
                 && words.iter().all(|word| told.contains(word))
-        })
-        .await;
+        };
+        let from = tokio::time::Instant::now();
+        while !is_so() {
+            assert!(
+                from.elapsed() < Duration::from_secs(10),
+                "it is stopped, for {words:?}: {:?}, told {:#?}",
+                self.local.state().machines.get(&self.machine),
+                crate::waiting::told(&self.machine)
+            );
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
     }
 
     pub(super) fn end(&self) {
@@ -683,7 +692,8 @@ async fn a_refusal_that_is_written_anew_before_the_stop_is_said_stands() {
 
 /// While a vmm here does not say which machine it has, it may be this one: the
 /// cluster is not told that this one is stopped, a person's stop waits as well,
-/// and both say which vmm it is that does not answer.
+/// and both say which vmm it is that does not answer. The disk of the machine
+/// that runs in that vmm is not let go either.
 #[tokio::test]
 async fn a_vmm_that_does_not_answer_is_named_by_what_waits_for_it() {
     for stopped in [false, true] {
@@ -714,6 +724,7 @@ async fn a_vmm_that_does_not_answer_is_named_by_what_waits_for_it() {
         let failing = &host.processes.starts.holding_fails;
         failing.store(usize::MAX, std::sync::atomic::Ordering::SeqCst);
         let before = host.starts();
+        assert_eq!(host.let_go(), [""; 0], "{stopped}: before");
         let working = host.work(NOW);
         let words = ["a page is missing", "does not say which machine", &socket];
         host.is_told(&words).await;
@@ -724,7 +735,7 @@ async fn a_vmm_that_does_not_answer_is_named_by_what_waits_for_it() {
         host.is_told(&words).await;
         assert_eq!((host.phase(), host.starts()), (Phase::Running, before));
         assert!(host.file().exists(), "{stopped}");
-        assert_eq!(host.let_go(), [""; 0], "{stopped}: its disks stay");
+        assert_eq!(host.let_go(), [""; 0], "{stopped}: no disk is let go");
         assert_eq!(
             crate::work::runs::answer(&working.runs, &host.machine, None, true),
             crate::work::runs::Answer::CannotTell,
@@ -738,6 +749,12 @@ async fn a_vmm_that_does_not_answer_is_named_by_what_waits_for_it() {
         .await;
         assert_eq!(host.starts(), before, "{stopped}");
         assert_eq!(host.processes.count(), 1, "{stopped}: the other one runs");
+        let let_go: BTreeSet<String> = host.let_go().into_iter().collect();
+        assert_eq!(
+            let_go,
+            [host.volume()].into(),
+            "{stopped}: and has its disk"
+        );
         working.end().await;
         host.end();
     }

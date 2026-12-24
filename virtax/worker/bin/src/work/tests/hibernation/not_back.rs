@@ -19,25 +19,24 @@ use crate::work::raised::{Record, Records, Until};
 const REFUSED: &str = "the machine is not protected: block boot: its storage server keeps no table of its requests in flight beside what is kept of the machine";
 const SHOWN: &str = "it ran on worker-0 when the Linux of that server ended, and it did not come back: the machine is not protected: block boot: its storage server keeps no table of its requests in flight beside what is kept of the machine. What it had in its memory is lost. It is not started by itself; a start is one from its disks";
 
-/// Hands the cluster what the worker says of `machine` from now on, in its
-/// order, as the worker's program does (`waiting::report_with` in `main`): a
-/// process has one place for that, which another test has.
-fn tells(staged: &Staged, machine: &'static str) -> tokio::task::JoinHandle<()> {
+/// Has the cluster told what the worker says of `machine` from now on, at the
+/// moment it says it, as the worker's program does (`waiting::report_with` in
+/// `main`): a process has one place for that, which another test has.
+fn tells(staged: &Staged, machine: &str) {
     let real = Arc::clone(&staged.real);
-    let machine = MachineId::from(machine);
-    let mut said = crate::waiting::told(&machine).len();
-    tokio::spawn(async move {
-        loop {
-            for why in crate::waiting::told(&machine).drain(..).skip(said) {
-                said += 1;
-                real.register(Change::Waiting {
-                    machine: machine.clone(),
-                    why,
-                });
-            }
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-    })
+    crate::waiting::tell_also(
+        &MachineId::from(machine),
+        Some(Box::new(move |machine, why| {
+            real.register(Change::Waiting {
+                machine: machine.clone(),
+                why,
+            });
+        })),
+    );
+}
+
+fn tells_no_more(machine: &str) {
+    crate::waiting::tell_also(&MachineId::from(machine), None);
 }
 
 /// Waits until the cluster shows `machine` so, and answers what it shows.
@@ -182,12 +181,26 @@ impl Staged {
     }
 
     /// The worker's program ends at once, with its part in the cluster.
-    async fn killed(&mut self, machine: &str, telling: tokio::task::JoinHandle<()>) {
+    async fn killed(&mut self, machine: &str) {
         self.kill_worker().await;
-        telling.abort();
-        let _ = telling.await;
+        tells_no_more(machine);
         crate::waiting::forget(&MachineId::from(machine));
         self.steps = None;
+    }
+
+    /// Another server is in the cluster. No worker answers there.
+    async fn another_joins(&self) {
+        self.propose(cluster::change::Change::Join(cluster::JoinNode {
+            name: "worker-1".into(),
+            at: "127.0.0.1".into(),
+            kind: cluster::NodeKind::Worker as i32,
+            applies: Some(virtax_cluster::APPLIES),
+            has: Some(virtax_machine::proto::Has {
+                architecture: virtax_machine::proto::Architecture::X8664 as i32,
+                interrupt_controllers: Vec::new(),
+            }),
+        }))
+        .await;
     }
 
     async fn start(&self, machine: &str, on: &str) {
@@ -363,7 +376,6 @@ impl Staged {
     /// Starts the worker of the Linux in which `machine` did not come back, and
     /// ends it `at` a step of giving it up.
     async fn ended_at(&mut self, machine: &'static str, at: At) {
-        let silent = tokio::spawn(std::future::pending());
         match at {
             At::Sent => {
                 let real = Arc::clone(&self.real);
@@ -376,7 +388,7 @@ impl Staged {
                     machine.is_some_and(|it| it.phase == crate::state::Phase::Stopped)
                 })
                 .await;
-                self.killed(machine, silent).await;
+                self.killed(machine).await;
             }
             At::Applied => {
                 self.start_worker();
@@ -384,14 +396,14 @@ impl Staged {
                     placed.phase() == model::Phase::Stopped
                 })
                 .await;
-                self.killed(machine, silent).await;
+                self.killed(machine).await;
             }
             _ => {
                 let done = self.watch(at, machine, || panic!("the worker is ended here"));
-                let telling = tells(self, machine);
+                tells(self, machine);
                 self.start_worker();
                 reached(at, &done).await;
-                self.killed(machine, telling).await;
+                self.killed(machine).await;
             }
         }
     }
@@ -420,10 +432,10 @@ async fn a_machine_that_did_not_come_back_says_so_to_whoever_asks_the_cluster() 
     let mut staged = Staged::up(49).await;
     let machine = "mch-not-back";
     staged.lost(machine).await;
-    let telling = tells(&staged, machine);
+    tells(&staged, machine);
     staged.start_worker();
     given_up(&staged, machine).await;
-    telling.abort();
+    tells_no_more(machine);
     staged.down().await;
 }
 
@@ -482,14 +494,19 @@ async fn ended_and_started(place: u8, machine: &'static str, at: At, kept: Kept)
     let placed = staged.placed(machine).unwrap();
     let agreed = !matches!(at, At::Noted | At::Sent);
     let told = !matches!(at, At::Noted | At::Sent | At::Applied);
-    assert_eq!(placed.phase() == model::Phase::Stopped, agreed, "{at:?}");
-    assert_eq!(placed.waiting.as_deref() == Some(SHOWN), told, "{at:?}");
+    let shows = (placed.phase(), placed.waiting.as_deref());
+    assert_eq!(
+        shows.0 == model::Phase::Stopped,
+        agreed,
+        "{at:?}: {shows:?}"
+    );
+    assert_eq!(shows.1 == Some(SHOWN), told, "{at:?}: {shows:?}");
 
     staged.start_node().await;
-    let telling = tells(&staged, machine);
+    tells(&staged, machine);
     staged.start_worker();
     given_up(&staged, machine).await;
-    telling.abort();
+    tells_no_more(machine);
     staged
 }
 
@@ -515,7 +532,7 @@ async fn a_stop_that_was_sent_and_lost_is_sent_again_and_passed_over_when_it_arr
     let (incarnation, sequence) = staged.reported();
 
     staged.start_node().await;
-    let telling = tells(&staged, machine);
+    tells(&staged, machine);
     staged.start_worker();
     given_up(&staged, machine).await;
     assert!(staged.reported().0 > incarnation, "another worker spoke");
@@ -525,7 +542,7 @@ async fn a_stop_that_was_sent_and_lost_is_sent_again_and_passed_over_when_it_arr
     let placed = staged.placed(machine).unwrap();
     assert_eq!(placed.phase(), model::Phase::Running, "it runs on");
     assert_eq!((staged.starts(), staged.vmms()), (2, 1));
-    telling.abort();
+    tells_no_more(machine);
     staged.down().await;
 }
 
@@ -573,25 +590,14 @@ async fn ended_once_the_record_was_cleared_the_next_worker_lets_go_of_the_rest()
 async fn a_stop_that_arrives_late_leaves_nothing_of_a_machine_that_was_started_elsewhere_since() {
     let machine = "mch-late";
     let mut staged = Staged::up(57).await;
-    staged
-        .propose(cluster::change::Change::Join(cluster::JoinNode {
-            name: "worker-1".into(),
-            at: "127.0.0.1".into(),
-            kind: cluster::NodeKind::Worker as i32,
-            applies: Some(virtax_cluster::APPLIES),
-            has: Some(virtax_machine::proto::Has {
-                architecture: virtax_machine::proto::Architecture::X8664 as i32,
-                interrupt_controllers: Vec::new(),
-            }),
-        }))
-        .await;
+    staged.another_joins().await;
     staged.lost(machine).await;
     staged.ended_at(machine, At::Sent).await;
     let (incarnation, sequence) = staged.reported();
 
     staged.start_node().await;
     staged.real.hold_reports_back(true);
-    let telling = tells(&staged, machine);
+    tells(&staged, machine);
     staged.start_worker();
     let stands = async |staged: &Staged, when: &str| {
         tokio::time::sleep(Duration::from_secs(2)).await;
@@ -628,7 +634,49 @@ async fn a_stop_that_arrives_late_leaves_nothing_of_a_machine_that_was_started_e
     let placed = staged.placed(machine).unwrap();
     assert_eq!(placed.on.as_deref(), Some("worker-1"));
     assert_eq!(placed.waiting, None, "it is not said to be lost any more");
-    telling.abort();
+    tells_no_more(machine);
+    staged.down().await;
+}
+
+/// A move that can no longer happen ends with its reason, and whoever waits for
+/// it reads that reason before the machine is said to be stopped.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_move_of_a_machine_that_did_not_come_back_ends_with_its_reason_first() {
+    let machine = "mch-was-moving";
+    let mut staged = Staged::up(58).await;
+    staged.another_joins().await;
+    staged.lost(machine).await;
+    staged
+        .propose(cluster::change::Change::MoveMachine(cluster::MoveMachine {
+            machine: machine.into(),
+            to: "worker-1".into(),
+            held_still_at_most: None,
+            draining: String::new(),
+        }))
+        .await;
+    let placed = staged.placed(machine).unwrap();
+    assert_eq!(placed.moving.as_deref(), Some("worker-1"));
+
+    tells(&staged, machine);
+    staged.start_worker();
+    let placed = shown(&staged, machine, "its move is called off", |placed| {
+        placed.moving.is_none()
+    })
+    .await;
+    let off = placed.called_off.expect("the move says why it ended");
+    let ends = |doing, why: &str| {
+        doing == cluster::Doing::Move && why.contains("did not come back") && why.contains(REFUSED)
+    };
+    assert!(ends(off.doing(), &off.why), "{off:?}");
+    assert_eq!(placed.phase, model::Phase::Running as i32);
+    assert_eq!(placed.on.as_deref(), Some("worker-0"), "it is still here");
+    assert_eq!(staged.kept(machine).disk.as_deref(), Some("worker-0"));
+
+    given_up(&staged, machine).await;
+    let off = staged.said_called_off(machine).expect("it is still told");
+    assert!(ends(off.doing(), &off.why), "{off:?}");
+    assert_eq!(off.times, 1, "it is called off once");
+    tells_no_more(machine);
     staged.down().await;
 }
 
