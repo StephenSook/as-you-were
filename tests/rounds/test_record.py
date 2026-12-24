@@ -7,9 +7,10 @@ import sys
 
 import pytest
 
-from conftest import change
+from conftest import SEEDS, change
 from judge import judge, report
 import record
+from witness import save
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "results/witness-checks"
@@ -177,6 +178,19 @@ def test_every_counted_verdict_is_ours(checker):
     wrong = [p.relative_to(results).as_posix() for p in counted
              if json.loads((p / "verdict.json").read_text())["verdict"] == "PASS" and judge(p) != "PASS"]
     assert not wrong
+
+
+def test_two_versions_of_virtax_are_not_one_number(tmp_path, played, checker):
+    """All rounds of one fact ran on the same virtax, and the fact says on which."""
+    root = tmp_path / "results"
+    checks = shutil.copytree(played, root / "witness-checks")
+    save(checks / "cases.json", list(record.schedule(record.catalog(), SEEDS)), "x")
+    plain = record.controls(root, checker)["control-plain"]
+    assert plain["virtax"] == "0.1.18" and plain["rig"] == "qemu"
+    change(checks / "2-live", "meta.json", lambda rows: rows[0].update(
+        virtax="vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04."))
+    with pytest.raises(ValueError, match="one virtax"):
+        record.controls(root, checker)
 
 
 def test_facts_leave_out_what_is_set_aside(tmp_path, monkeypatch):
