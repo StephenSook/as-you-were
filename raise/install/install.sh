@@ -27,7 +27,6 @@ menu=/etc/default/grub.d/zz-raise.cfg grub=/boot/grub/grub.cfg
 panics=/etc/sysctl.d/90-raise.conf
 hangs=/etc/systemd/system.conf.d/90-raise.conf
 command=/usr/local/sbin/raise last=/usr/lib/systemd/system-shutdown/raise.shutdown
-border=$((128 << 20))
 
 region=0 keep=0 machines='' second=least programs='' console=''
 while [ $# -gt 0 ]; do
@@ -57,19 +56,6 @@ sizes=(--region "$region" --keep "$keep" ${machines:+--machines "$machines"})
 [ "$second" = least ] || sizes+=(--second "$second")
 bash "$here/preflight.sh" "${sizes[@]}" ${programs:+--programs "$programs"} --install $console || { echo 'Nothing was changed.'; exit 1; }
 
-# The start of the largest piece of memory above 4 GiB. What is below is short, and the second Linux
-# and old devices need it.
-place() { # place <bytes>
-  local best=0 at='' range first last start
-  while IFS=- read -r first last; do
-    start=$(((0x$first + border - 1) / border * border)) range=$((0x$last + 1 - 0x$first))
-    if [ $((0x$first)) -ge $((1 << 32)) ] && [ $((start + $1)) -le $((0x$last + 1)) ] && [ "$range" -gt "$best" ]; then
-      best=$range at=$start
-    fi
-  done < <(sed -n 's/^\([0-9a-f]*-[0-9a-f]*\) : System RAM$/\1/p' /proc/iomem)
-  [ -n "$at" ] && printf '0x%x\n' "$at"
-}
-
 asked=$second
 if [ "$asked" = least ]; then
   second=$(bash "$here/size.sh" "$region" "$keep" ${machines:+"$machines"})
@@ -79,14 +65,16 @@ if [ -f "$state/areas" ]; then
   # shellcheck source=/dev/null
   . "$state/areas"
   # What it has is never made less without being told so.
+  before=$SECOND_MIB
   if [ "$asked" != least ] || [ "$SECOND_MIB" -lt "$second" ]; then SECOND_MIB=$second; fi
+  [ "$SECOND_MIB" = "$before" ] || SECOND_WORDS=''
   if [ "$((REGION_SIZE)) $((KEEP_SIZE))" != "$((region << 30)) $((keep << 30))" ]; then
     echo "Installed are a region of $((REGION_SIZE >> 30)) GiB and a kept disk of $((KEEP_SIZE >> 30)) GiB."
     echo 'Other sizes need a removal first. Nothing was changed.'
     exit 1
   fi
 else
-  at=$(place $(((region + keep) << 30))) || { echo "No single piece of memory above 4 GiB has $((region + keep)) GiB. Nothing was changed."; exit 1; }
+  at=$(bash "$here/place.sh" areas $((region + keep))) || { echo "No single piece of memory above 4 GiB has $((region + keep)) GiB. Nothing was changed."; exit 1; }
   REGION_AT=$at
   [ "$region" != 0 ] || REGION_AT=0x0
   REGION_SIZE=$(printf '0x%x' $((region << 30)))
@@ -95,11 +83,18 @@ else
   KEEP_ID=$(cat /proc/sys/kernel/random/uuid)
   SECOND_MIB=$second
 fi
+# Asked only when the size is another one: the map of a later start can differ a little, and other words need a restart.
+if [ -z "${SECOND_WORDS:-}" ]; then
+  at=$REGION_AT
+  [ "$keeps" = machines ] || at=$KEEP_AT
+  said=$(bash "$here/place.sh" second "$SECOND_MIB" "$at" $((REGION_SIZE + KEEP_SIZE)))
+  SECOND_WORDS=${said%%$'\n'*}
+fi
 # A crashkernel= with an address of its own failed in some starts, because the kernel had put itself there. And a start
 # that ends in a panic has to go on to the next one, not stand still. For an orderly change of kernels this one would set
 # aside twice what is reserved at the start, and the place of the second Linux counts there: then its own programs ran out
 # of memory. That is kho.
-line="memmap=$((KEEP_SIZE >> 20))M!$KEEP_AT crashkernel=${SECOND_MIB}M panic=10 kho=off"
+line="memmap=$((KEEP_SIZE >> 20))M!$KEEP_AT $SECOND_WORDS panic=10 kho=off"
 [ "$keeps" != machines ] || line="memmap=$((REGION_SIZE >> 20))M\$$REGION_AT $line"
 
 mkdir -p "$state" "$lib/units"
@@ -133,7 +128,8 @@ REGION_SIZE=$REGION_SIZE
 KEEP_AT=$KEEP_AT
 KEEP_SIZE=$KEEP_SIZE
 KEEP_ID=$KEEP_ID
-SECOND_MIB=$SECOND_MIB"
+SECOND_MIB=$SECOND_MIB
+SECOND_WORDS='$SECOND_WORDS'"
 write "$lib/line" 644 <<< "$line"
 for script in apic arm came-up dumps keep kept processor restart role size start watchdog; do write "$lib/$script.sh" 755 < "$here/$script.sh"; done
 [ "$keeps" != machines ] ||

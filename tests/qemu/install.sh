@@ -304,7 +304,11 @@ check 'and nothing is changed' "$two" "$(state)"
 check 'the kernel keeps no memory for a change of kernels' 'CmaFree: 0 kB' "$(on 'grep ^CmaFree /proc/meminfo' | xargs)"
 
 echo '== more machines than the second Linux has memory for'
-in_menu() { on "sudo grep -c 'set raise=.* crashkernel=$1M ' /boot/grub/grub.cfg"; }
+in_menu() { # in_menu <MiB>: whether the boot menu asks for so much, in one piece or in two
+  local words
+  words=$(areas SECOND_WORDS | tr -d "'")
+  [ $(($(grep -oE '[0-9]+M' <<< "$words" | tr -d M | paste -sd+))) = "$1" ] && on "sudo grep -c 'set raise=.* $words ' /boot/grub/grub.cfg"
+}
 check 'these machines are few enough' '. 0' "$(on 'bash /usr/lib/raise/size.sh check'). $?"
 on 'mkdir /keep/machines/many-{1..20} /keep/machines/.none; touch /keep/machines/.none/order'
 check 'folders of machines that ended do not count' '. 0' "$(on 'bash /usr/lib/raise/size.sh check'). $?"

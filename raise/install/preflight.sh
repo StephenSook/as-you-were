@@ -149,9 +149,11 @@ if [ -f /var/lib/raise/areas ]; then
   need memory 'set aside by an earlier install' true
   # shellcheck source=/dev/null
   asked=$(. /var/lib/raise/areas && echo "$SECOND_MIB")
+  # shellcheck source=/dev/null
+  wanted=$(. /var/lib/raise/areas && echo "${SECOND_WORDS:-crashkernel=${SECOND_MIB}M}")
   has=$(($(cat /sys/kernel/kexec_crash_size) >> 20))
   # Before the restart that puts it in force, there is nothing to compare.
-  if grep -qF "crashkernel=${asked}M" /proc/cmdline; then
+  if grep -qF -- "$wanted" /proc/cmdline; then
     # Another crashkernel= may count instead of ours, or there was no piece of memory of that size.
     words=$(grep -o 'crashkernel=[^ ]*' /proc/cmdline | xargs)
     need 'its place' "$asked MiB were asked for the second Linux, the kernel has set aside $has MiB ($words)" test "$has" -ge "$asked"
@@ -165,13 +167,15 @@ else
   want=$(((region + keep) * 1024 + second + 2048 - 512))
   need memory "wants $((region + keep)) GiB for the kept areas, $second MiB for the second Linux and 2 GiB for this one; has $((total / 1024)) GiB" test "$total" -ge "$want"
   # At each start Linux puts itself somewhere else, also into the middle of what the kept areas leave free.
-  piece=0
-  while IFS=- read -r first last; do
-    [ $((0x$first)) -lt $((1 << 32)) ] || [ $((0x$last - 0x$first)) -le "$piece" ] || piece=$((0x$last - 0x$first))
-  done < <(sed -n 's/^\([0-9a-f]*-[0-9a-f]*\) : System RAM$/\1/p' /proc/iomem)
-  piece=$(((piece >> 20) - (region + keep) * 1024))
-  [ "$piece" -ge $((2 * second + 256)) ] || printf 'note  %-13s %s\n' 'its place' \
-    "above 4 GiB $piece MiB are free beside the kept areas. With less than $((2 * second + 256)) there may be no room for the second Linux after some starts. raise says so then, and one more start is the way out"
+  if at=$(bash "$here/place.sh" areas $((region + keep))) &&
+    said=$(bash "$here/place.sh" second "$second" "$at" $(((region + keep) << 30))); then
+    read -r one best <<< "${said#*$'\n'}"
+    if [ "$best" != 0 ]; then
+      printf 'note  %-13s %s\n' 'its place' "about $best of 100 starts will have no room for the second Linux beside this one. raise status says so then, and one more start is the way out"
+    elif [ "$one" != 0 ]; then
+      printf 'note  %-13s %s\n' 'its place' "in one piece the second Linux would have no room in about $one of 100 starts, so it gets two"
+    fi
+  else need 'its place' "no single piece of memory above 4 GiB has $((region + keep)) GiB for the kept areas" false; fi
 fi
 need 'second Linux' "$second MiB (at least $least)" test "$second" -ge "${least%% *}"
 
