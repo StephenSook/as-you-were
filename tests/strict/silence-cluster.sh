@@ -8,9 +8,11 @@
 #                                    SERVER_SH=<path> to use another server.sh than the one beside this script.
 #                                    ASKER=<path> to the built asker (tests/strict/save-cost), default from
 #                                    CARGO_TARGET_DIR.
+#                                    CASES="removed" for some of the cases alone, by the names in silence.py.
 #
 # Cases, in this order: the monitor frozen and let go on; the monitor killed; the machine stopped by virtax with
-# --force; and LAST the machine's server switched off (server.sh down --hard): after it the cluster is not whole.
+# --force; the machine removed, with its port still there; and LAST the machine's server switched off
+# (server.sh down --hard): after it the cluster is not whole.
 # For each: silence, a reset or an answer on a connection made before and on a new one, at once and 20 s later, and
 # each reset that came from the public port with the hardware address of the computer that sent it (tcpdump here).
 set -euo pipefail
@@ -34,7 +36,7 @@ run() {
   for n in 60 61 62; do
     echo "$n $(server show "$n" | sed -n 's/^address=//p') $(server ssh "$n" 'cat /sys/class/net/$(ip -o route get 1.1.1.1 | sed -n "s/.* dev \([^ ]*\).*/\1/p")/address')"
   done > "$out/servers.txt"
-  for case in stopped killed ended off; do
+  for case in ${CASES:-stopped killed ended removed off}; do
     # Each machine has a copy of the disk for itself: the machine before can still be on its way out.
     own=$(server ssh 63 "vx disk copy $disk --name silence-$case --json 2> /dev/null | jq -r '.id // empty'" || true)
     if [ -n "$own" ]; then echo "$case: its own copy of the disk"; else echo "$case: the disk itself, no copy could be made"; fi >> "$out/rounds.txt"
@@ -66,7 +68,7 @@ run() {
   python3 -I "$here/silence.py" facts "$out" "${COMMIT:-$(git -C "$here" rev-parse HEAD)}" "bash tests/strict/silence-cluster.sh run <out>"
   sums=$(cd "$out" && find . -type f -print0 | sort -z | xargs -0 sha256sum)
   printf '%s\n' "$sums" > "$out/SHA256SUMS"
-  echo "the server that was switched off stays off: server $n"
+  [ "$case" != off ] || echo "the server that was switched off stays off: server $n"
 }
 
 case ${1:-}:$# in

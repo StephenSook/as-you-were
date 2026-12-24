@@ -6,7 +6,8 @@
 #
 # Each of the two is a command that runs its last word as a shell line there; one server may be both.
 # Cases: "stopped" (the monitor is frozen, then let go on), "killed" (the monitor is killed), "ended" (virtax stops
-# the machine), "off" (the machine's server loses its power: the shell line in SILENCE_OFF is run here).
+# the machine), "removed" (virtax stops it and then removes it, and the port that pointed at it stays), "off" (the
+# machine's server loses its power: the shell line in SILENCE_OFF is run here).
 # In each: a connection made before, then one line on it and a new connection, at once and again later.
 import json
 import os
@@ -77,6 +78,13 @@ def main(address, port, machine, out, case, remote, control):
         on_server(f"kill -KILL {pid}")
     elif case == "ended":
         with_vx(f"vx machine stop {machine} --force > /dev/null 2>&1 || true")
+    elif case == "removed":
+        with_vx(f"vx machine stop {machine} --force --wait; vx machine remove {machine}")
+        there = with_vx("vx port list --json")
+        if not any(row["port"] == int(port) for row in json.loads(there)["ports"]):
+            raise SystemExit("the port went with the machine, so this case has nothing to ask")
+        if with_vx(f"vx machine get {machine} --json"):
+            raise SystemExit("the machine is still there")
     elif case == "off":
         subprocess.run(os.environ["SILENCE_OFF"], shell=True, check=False, timeout=120)
     else:
