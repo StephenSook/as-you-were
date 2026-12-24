@@ -14,12 +14,12 @@ import tempfile
 if __package__:
     from .judge import OUTCOMES, SAID, form_of, read, release, report
     from .faults import catalog, schedule
-    from .run import NAME, observed
+    from .run import observed
     from .witness import SILENT
 else:
     from judge import OUTCOMES, SAID, form_of, read, release, report
     from faults import catalog, schedule
-    from run import NAME, observed
+    from run import observed
     from witness import SILENT
 
 HERE = Path(__file__).resolve().parent
@@ -33,22 +33,6 @@ RAW = {"events.jsonl": "witness.jsonl", "meta.json": "server.json",
 
 # A round of an older form can be packed too, and the judges say so. The packets need a right.
 NEEDED = RAW.keys() - {"tcp.jsonl", "packets.pcap"}
-
-
-def named(name):
-    """The name of a run that was read from a file or a folder. Any other one could bring a line of its own into a table,
-    and facts.py takes each line that begins with FACT for a number of ours."""
-    if not isinstance(name, str) or not NAME.fullmatch(name):
-        raise ValueError(f"{name!r} is not the name of a run")
-    return name
-
-
-def row(widths, cells):
-    """One line of a table. What is not known is a dash."""
-    line = " ".join(f"{'-' if c is None else c:<{w}}" for w, c in zip(widths, cells, strict=True))
-    if line.splitlines() != [line]:
-        raise ValueError(f"{line!r} is not one line")
-    return line
 
 
 def rows(path):

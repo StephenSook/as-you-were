@@ -466,11 +466,11 @@ def test_a_folder_whose_name_run_py_would_not_give(two, checker):
 
 @pytest.mark.parametrize("cell", ("a\nb", "a\n", "a\rb", "a\x0bb", "a\x85b", "a\u2028b"))
 def test_a_row_is_one_line(cell):
-    assert record.row((4, 0), ("e-1", None)) == "e-1  -"
-    with pytest.raises(ValueError, match="one line"):
-        record.row((4, 0), ("e-1", cell))
-    with pytest.raises(ValueError, match="one line"):
-        record.row((4, 0), (cell, "e-1"))
+    assert again.one_line((4, 0), ("e-1", None)) == "e-1  -"
+    with pytest.raises(ValueError, match="no line of a table"):
+        again.one_line((4, 0), ("e-1", cell))
+    with pytest.raises(ValueError, match="no line of a table"):
+        again.one_line((4, 0), (cell, "e-1"))
 
 
 def test_a_round_without_a_result_needs_such_a_name_too(two, tmp_path):
