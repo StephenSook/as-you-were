@@ -268,7 +268,7 @@ impl Host {
         let mut past: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
         past["ended"][&self.machine.0] = serde_json::json!({
-            "why": why, "strict": false, "stopped": false, "for_good": true, "arriving": false
+            "why": why, "strict": false, "stopped": false, "for_good": true, "came": false
         });
         std::fs::write(file, past.to_string()).unwrap();
     }
