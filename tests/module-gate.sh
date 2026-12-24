@@ -4,11 +4,6 @@
 # repository. In our folder virtax/ they are not there, and the gate would go on without them: a commit
 # made while it runs would then go unseen. So the gate gets a repository of its own that begins at
 # virtax/, with the very tree of the commit in it.
-# It needs four processors that nothing else uses for as long as it runs. A call into the module that
-# needs room waits 2 s for the thread that puts pages away (room_bound_ms in zig/Away.zig), then it is
-# told NoRoom, and the tests count on that thread getting its turn. On a busy machine a test then fails
-# with NoRoom, and tests after it with what that one left behind. Such a run is no verdict on the
-# module: run it again with nothing beside it.
 #   module-gate.sh KERNEL [COMMIT]       KERNEL such as 7.0.0-56-generic, COMMIT is HEAD if not given
 #   module-gate.sh --in FOLDER KERNEL    in a repository that is there; refused unless it begins at virtax
 set -euo pipefail
@@ -50,7 +45,6 @@ GIT_AUTHOR_DATE=$date GIT_COMMITTER_DATE=$date git -C "$tree" -c user.name=as-yo
 begins_at_virtax "$tree"
 
 echo "module-gate: virtax/ of $commit, tree $want"
-echo "module-gate: it needs four processors of its own (here: $(nproc), load $(cut -d' ' -f1 /proc/loadavg)); with NoRoom in a test on a busy machine the run is no verdict"
 VIRTAX_TRY_CACHE=${VIRTAX_TRY_CACHE:-$ours/virtax/target/virtax-try} "$tree/worker/kernel/try/gate" "$1"
 line=$(grep " commit=$(git -C "$tree" rev-parse HEAD) " "$tree/release/module-passed") || stop 'the gate wrote no line for this commit'
 echo "module-gate: passed: $line"

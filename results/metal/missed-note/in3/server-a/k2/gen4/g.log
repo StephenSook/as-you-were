@@ -1,6 +1,0 @@
-GT GAP 797.0 ms at up=23.942
-GT line=24 fires=24 late=601.1ms up=24.739 date=1798054432.844 boot=51c3a005 ctr=52136636353 fp=0 ram=528/0 disk=262540/0 tcp=0/0/0 conn=0 sleeps=19570 gaps=4 cpu=18871,19947 ping=271638,271638 ask=109631
-GT line=25 fires=25 late=0.0ms up=25.138 date=1798054433.242 boot=51c3a005 ctr=52845527856 fp=0 ram=535/0 disk=269490/0 tcp=0/0/0 conn=0 sleeps=19938 gaps=4 cpu=18994,20317 ping=273086,273085 ask=110273
-GT line=26 fires=26 late=0.0ms up=26.138 date=1798054434.242 boot=51c3a005 ctr=54964619765 fp=0 ram=570/0 disk=282714/0 tcp=0/0/0 conn=0 sleeps=20863 gaps=4 cpu=19933,21242 ping=287549,287549 ask=116007
-GT line=27 fires=27 late=0.0ms up=27.138 date=1798054435.242 boot=51c3a005 ctr=57799508369 fp=0 ram=587/0 disk=294232/0 tcp=0/0/0 conn=0 sleeps=21809 gaps=4 cpu=20868,22188 ping=302843,302843 ask=121668
-GT line=28 fires=28 late=0.0ms up=28.138 date=1798054436.242 boot=51c3a005 ctr=60691388956 fp=0 ram=604/0 disk=305552/0 tcp=0/0/0 conn=0 sleeps=22758 gaps=4 cpu=21807,23137 ping=318191,318191 ask=127343
