@@ -642,6 +642,7 @@ suite_base() { # virtax with three crates: one that runs in halves, one with a t
   : > "$repo/tests/ci/left-out.txt"
   echo 0 > "$repo/tests/ci/left-out-count.txt"
   : > "$repo/tests/ci/alone.txt"
+  : > "$repo/tests/ci/alone-root.txt"
   : > "$repo/tests/ci/as-root.txt"
 }
 
@@ -731,6 +732,17 @@ suite_group() {
     "${root[@]}" bash "$suite" part worker-root "$repo"
   sed -i 's/fn as_root_c() {}/fn as_root_c() { panic!("planted"); }/' "$repo/virtax/worker/bin/src/main.rs"
   want 1 'planted' 'suite: a failing test of the worker for root' "${root[@]}" bash "$suite" part worker-root "$repo"
+  # A test for root that must not run beside the others: it fails unless it was asked for by its own name.
+  sed -i 's/fn as_root_c() { panic!("planted"); }/fn as_root_c() {}/' "$repo/virtax/worker/bin/src/main.rs"
+  printf '#[test]\n#[ignore = "needs root: ./check runs it with sudo"]\nfn as_root_d() { assert!(std::env::args().any(|a| a == "--exact"), "planted: beside others"); }\n' \
+    >> "$repo/virtax/worker/bin/src/main.rs"
+  (cd "$repo" && "$python" tests/ci/ignored.py > tests/ci/virtax-ignored.txt)
+  printf 'virtax-worker\t--bin virtax-worker\tas_root_d\n' > "$repo/tests/ci/alone-root.txt"
+  want 0 'run alone as root: virtax-worker as_root_d: ok' 'suite: a test for root that runs alone' \
+    "${root[@]}" bash "$suite" part worker-root "$repo"
+  sed -i 's/a == "--exact"/a == "--never"/' "$repo/virtax/worker/bin/src/main.rs"
+  want 1 'run alone as root: virtax-worker as_root_d: FAILED' 'suite: and its failure is red' \
+    "${root[@]}" bash "$suite" part worker-root "$repo"
 
   suite_base tmp
   mkdir -p "$repo/virtax/worker/vmm/src"
@@ -1070,7 +1082,7 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=54
+    planned=56
     suite_group
     ;;
   workflow)
