@@ -1,0 +1,282 @@
+//! Whole machines whose disks a storage server serves that does what each
+//! test needs of it.
+
+use std::os::unix::net::UnixListener;
+use std::sync::atomic::AtomicBool;
+
+use tokio::sync::mpsc::unbounded_channel;
+use tokio_util::sync::CancellationToken;
+use virtax_machine::{Block, BlockName, Blocks, Boot, By, Bytes as Size, Machine, MachineId, Most};
+use virtax_storage::{AttachAnswer, AttachRequest, DetachAnswer, DetachRequest};
+
+use super::*;
+use crate::fitting::{self, Fittings};
+use crate::keep::Keep;
+use crate::vm::memory::Backing;
+use crate::vm::vcpu::Wanted;
+use crate::vm::virtio::{DRIVER_OK, NO_VECTOR};
+use crate::vm::{Beginning, Built, How, NotRestored, Setup, Shape, Vm};
+
+const MEMORY: u64 = 64 << 20;
+const DISKS: [&str; 2] = ["first", "second"];
+/// Where each disk's queue has its rings.
+const RINGS: [Rings; 2] = [rings(0x10_0000), rings(0x11_0000)];
+
+const fn rings(at: u64) -> Rings {
+    Rings {
+        descriptors: at,
+        asked: at + 0x1000,
+        answered: at + 0x2000,
+    }
+}
+
+/// What the storage server has of one disk.
+#[derive(Default)]
+struct Disk {
+    asked: Asked,
+    refuses: AtomicBool,
+    /// The sectors that it was told to write.
+    written: Mutex<Vec<u64>>,
+}
+
+struct Attaches;
+
+#[tonic::async_trait]
+impl virtax_storage::storage_server::Storage for Attaches {
+    async fn attach(
+        &self,
+        request: tonic::Request<AttachRequest>,
+    ) -> Result<tonic::Response<AttachAnswer>, tonic::Status> {
+        Ok(tonic::Response::new(AttachAnswer {
+            attached: request.into_inner().volume,
+            attachment: 1,
+        }))
+    }
+
+    async fn detach(
+        &self,
+        request: tonic::Request<DetachRequest>,
+    ) -> Result<tonic::Response<DetachAnswer>, tonic::Status> {
+        Ok(tonic::Response::new(DetachAnswer {
+            detached: request.into_inner().volume,
+            superseded: false,
+        }))
+    }
+}
+
+/// A machine with two disks, and its storage server.
+struct Served {
+    directory: tempfile::TempDir,
+    runtime: tokio::runtime::Runtime,
+    stop: CancellationToken,
+    storage: crate::storage::Storage,
+    disks: [Arc<Disk>; 2],
+    memory: Arc<std::fs::File>,
+    machine: Machine,
+    fittings: Fittings,
+}
+
+impl Drop for Served {
+    fn drop(&mut self) {
+        self.stop.cancel();
+    }
+}
+
+impl Served {
+    fn new() -> Self {
+        let directory = tempfile::tempdir().unwrap();
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+            .unwrap();
+        let (blocks, stop) = (
+            directory.path().join("blocks.sock"),
+            CancellationToken::new(),
+        );
+        runtime.block_on(async {
+            let service = virtax_storage::storage_server::StorageServer::new(Attaches);
+            let router = tonic::transport::Server::builder().add_service(service);
+            let (at, stopping) = (blocks.clone(), stop.clone());
+            tokio::spawn(async move { virtax_program::serve_unix(router, &at, stopping).await });
+            while !blocks.exists() {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+        });
+        let memory = Arc::new(crate::vm::memory::plain(MEMORY).unwrap());
+        let vhost = directory.path().join("vhost");
+        std::fs::create_dir(&vhost).unwrap();
+        let place = |at: usize| (DISKS[at], RINGS[at]);
+        let disks = [place(0), place(1)].map(|(name, rings)| {
+            let disk = Arc::new(Disk::default());
+            let socket = crate::storage::socket(&vhost, &VolumeName::from(name));
+            let sessions = UnixListener::bind(socket).unwrap();
+            let table = directory.path().join(name);
+            let (of, memory) = (disk.clone(), seen(&memory));
+            std::thread::spawn(move || {
+                for session in sessions.incoming().map_while(Result::ok) {
+                    of.serve(session, &memory, &rings, &table);
+                }
+            });
+            disk
+        });
+        let block = |name: &str| Block {
+            name: BlockName::from(name),
+            volume: VolumeName::from(name),
+        };
+        let machine = Machine {
+            id: MachineId::from("served"),
+            cpus: 1,
+            memory: Size(MEMORY),
+            most: Most {
+                cpus: 1,
+                memory: Size(MEMORY),
+            },
+            blocks: Blocks {
+                first: block(DISKS[0]),
+                rest: vec![block(DISKS[1])],
+            },
+            boot: Boot {
+                by: By::Kernel,
+                block: BlockName::from(DISKS[0]),
+            },
+            nets: Vec::new(),
+        };
+        let fittings = Fittings {
+            boot: fitting::Boot::Kernel {
+                kernel: std::path::PathBuf::from("/nowhere/kernel").into(),
+                command_line: String::new(),
+                initramfs: None,
+            },
+            taps: Default::default(),
+            memory: None,
+            files: Default::default(),
+            state: None,
+            seen: None,
+            assets: None,
+            interrupt_controller: fitting::InterruptController::GicV3,
+        };
+        Self {
+            storage: crate::storage::Storage::new(&blocks, runtime.handle().clone()),
+            directory,
+            runtime,
+            stop,
+            disks,
+            memory,
+            machine,
+            fittings,
+        }
+    }
+
+    fn setup<T>(&self, with: impl FnOnce(Setup<'_>) -> T) -> T {
+        let _entered = self.runtime.enter();
+        with(Setup {
+            machine: &self.machine,
+            fittings: &self.fittings,
+            memory: &Backing::File(self.memory.clone()),
+            storage: &self.storage,
+            assets: None,
+            out: unbounded_channel().0,
+            endings: unbounded_channel().0,
+        })
+    }
+
+    /// The state of the machine with a driver at each disk, which has left one
+    /// write in the queue of the first.
+    fn state(&self) -> saved::State {
+        let mut state = self.setup(|setup| {
+            let shape = Shape::of_machine(setup.machine).unwrap();
+            let built = Built::make(setup, shape, false, None, None).unwrap();
+            let vm = built.finish(Wanted::Pause, How::Booted).unwrap();
+            vm.save().unwrap()
+        });
+        for (name, rings) in DISKS.into_iter().zip(RINGS) {
+            let device = state.devices.iter_mut().find(|device| device.name == name);
+            let transport = device.unwrap().transport.as_mut().unwrap();
+            transport.status = u32::from(1 | 2 | 8 | DRIVER_OK);
+            transport.driver_features = VERSION_1;
+            transport.queues[0] = saved::Queue {
+                size: 16,
+                vector: u32::from(NO_VECTOR),
+                enabled: true,
+                desc: rings.descriptors,
+                avail: rings.asked,
+                used: rings.answered,
+                position: Some(saved::Position::default()),
+            };
+        }
+        RINGS[0].write(&seen(&self.memory), &[7]);
+        state
+    }
+
+    /// The machine goes on from `state` in a new vmm, held, and is kept there.
+    fn go_on(&self, state: &saved::State, carried: bool) -> anyhow::Result<(Vm, Arc<Keep>)> {
+        let kept = self.directory.path().join("kept");
+        let owned = crate::keep::own(&kept).unwrap();
+        let keep = Arc::new(Keep::begin(&kept, owned, Default::default(), None)?);
+        let vm = self.setup(|setup| match carried {
+            true => Vm::start_kept(setup, Beginning::Carry(state), true, keep.clone()),
+            false => Vm::prepare_kept(setup, Shape::of_state(state)?, keep.clone())?
+                .restore(state, true)
+                .map_err(|not| match not {
+                    NotRestored::NotAsBuilt(_) => anyhow::anyhow!("it is built otherwise"),
+                    NotRestored::Failed(error) => error,
+                }),
+        })?;
+        Ok((vm, keep))
+    }
+}
+
+/// The machine's memory as its storage server has it.
+fn seen(memory: &std::fs::File) -> GuestMemoryMmap {
+    let file = vm_memory::FileOffset::new(memory.try_clone().unwrap(), 0);
+    let all = (GuestAddress(0), MEMORY as usize, Some(file));
+    GuestMemoryMmap::from_ranges_with_files([all]).unwrap()
+}
+
+impl Disk {
+    fn serve(&self, session: UnixStream, memory: &GuestMemoryMmap, rings: &Rings, table: &Path) {
+        let watch = |request| {
+            if request == SET_VRING_ENABLE {
+                let written = rings.carry_out(memory, base(&self.asked));
+                self.written.lock().unwrap().extend(written);
+            }
+            true
+        };
+        serve_offering(
+            offered(),
+            session,
+            self.asked.clone(),
+            self.refuses.load(Ordering::SeqCst),
+            Duration::ZERO,
+            (|| Some(anew(table)), watch),
+        );
+    }
+}
+
+/// What a machine left in the queue of a disk is carried out as soon as that
+/// queue runs, and a second try from the same state would do it again. So
+/// none runs before each disk has the table it goes on with.
+#[test]
+#[ignore = "needs /dev/kvm"]
+fn no_disk_of_a_state_runs_before_every_one_has_its_table() {
+    for carried in [true, false] {
+        let served = Served::new();
+        let state = served.state();
+        let [first, second] = &served.disks;
+        second.refuses.store(true, Ordering::SeqCst);
+        let refused = served.go_on(&state, carried).err().expect("it is refused");
+        let why = format!("{refused:#}");
+        assert!(why.contains("refuses the table"), "{why}");
+        assert_eq!(*first.written.lock().unwrap(), [0u64; 0], "{why}");
+
+        second.refuses.store(false, Ordering::SeqCst);
+        let (vm, keep) = served.go_on(&state, carried).expect("it goes on");
+        assert_eq!(*first.written.lock().unwrap(), [7]);
+        assert_eq!(*second.written.lock().unwrap(), [0u64; 0]);
+        for disk in keep.devices().unwrap().disks {
+            assert!(disk.table.is_some() && disk.lack.is_empty(), "{disk:?}");
+        }
+        drop(vm);
+    }
+}

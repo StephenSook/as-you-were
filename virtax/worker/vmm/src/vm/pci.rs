@@ -49,6 +49,11 @@ pub trait Function: Send {
     /// machine runs on; until then nothing of it is written down. What it goes
     /// on from is chosen for that already now, as a state starts its queues.
     fn will_keep(&mut self, _beside: u64) {}
+    /// Has what serves the function take what it goes on from, before any
+    /// function goes on from a state.
+    fn hand_over(&mut self) -> anyhow::Result<()> {
+        Ok(())
+    }
     /// What is kept of a disk beside [`Function::describe`].
     fn disk(&self) -> Option<kept::Disk> {
         None
@@ -854,6 +859,10 @@ impl Root {
             "the state has {} devices where the machine has {count}",
             devices.len()
         );
+        // A queue that runs carries out what the machine left in it, and that
+        // is not taken back when the next device cannot go on.
+        self.functions()
+            .try_for_each(|function| function.hand_over())?;
         if devices.iter().all(|device| device.slot == 0) {
             return self
                 .functions()

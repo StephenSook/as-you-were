@@ -243,6 +243,8 @@ struct Link {
     inflight: bool,
     /// Whether the storage server says when it refuses what it is told.
     answers: bool,
+    /// Whether it said on this link that it takes the table that counts.
+    taken: bool,
 }
 
 /// The region a storage server keeps a block's requests in flight in,
@@ -404,6 +406,24 @@ impl Link {
             .set_inflight_fd(&region.description, region.file.as_raw_fd())
     }
 
+    /// Has the storage server take the table of a kept machine's disk, once.
+    fn hand(&mut self, region: &Region) -> anyhow::Result<()> {
+        if self.taken {
+            return Ok(());
+        }
+        let volume = self.volume.clone();
+        anyhow::ensure!(
+            self.takes_table(true),
+            "the storage server does not take the table of what {volume} has in flight"
+        );
+        self.frontend.set_hdr_flags(VhostUserHeaderFlag::NEED_REPLY);
+        self.give(region).with_context(|| {
+            format!("the storage server refuses the table of requests in flight of {volume}")
+        })?;
+        self.taken = true;
+        Ok(())
+    }
+
     /// Has `ask` ask the storage server and wait for its answers, for no
     /// longer than `most`, if it says how long: the link is broken off then.
     /// One that is stuck answers nothing, and the machine may be waiting.
@@ -479,6 +499,7 @@ impl Link {
             watching: false,
             inflight,
             answers: wanted.contains(VhostUserProtocolFeatures::REPLY_ACK),
+            taken: false,
         })
     }
 
@@ -694,6 +715,9 @@ pub struct VhostUserBlock {
     /// Whether what [`Backend::disk`] says of the region changed since it was
     /// written down: no queue of a kept machine runs before it is.
     unwritten: bool,
+    /// Whether it was written down at all: a crash before that leaves no
+    /// machine that could go on.
+    recorded: bool,
     /// Set when a stop was given up on: refused again until a new session.
     in_flight: Option<InFlight>,
     /// A stop given up on after a reset, off the PCI root's lock: taken up
@@ -731,6 +755,7 @@ impl VhostUserBlock {
             region: None,
             spent: false,
             unwritten: false,
+            recorded: false,
             in_flight: None,
             given_up: Arc::default(),
             started: Vec::new(),
@@ -767,6 +792,7 @@ impl VhostUserBlock {
             region: None,
             spent: false,
             unwritten: false,
+            recorded: false,
             in_flight: None,
             given_up: Arc::default(),
             started: Vec::new(),
@@ -861,7 +887,7 @@ impl VhostUserBlock {
         }
         let before = self.disk();
         let answered = self.have_table(size);
-        self.unwritten |= self.disk() != before;
+        self.unwritten |= self.recorded && self.disk() != before;
         answered
     }
 
@@ -907,7 +933,25 @@ impl VhostUserBlock {
         };
         self.region = region;
         self.spent = false;
+        link.taken = false;
         true
+    }
+
+    /// Asks for the table that the disk of a kept machine goes on with, and
+    /// has the storage server take it, if that one keeps one.
+    fn hand_table(&mut self) -> anyhow::Result<()> {
+        let answered = self.ask_for_table(QUEUE_SIZE);
+        let volume = &self.volume;
+        anyhow::ensure!(
+            answered,
+            "the storage server gives no table for what {volume} has in flight"
+        );
+        match (&mut self.link, &self.region) {
+            (Some(link), Some(region)) => {
+                link.within(Some(TABLE_MOST), |link| link.hand(region))
+            }
+            _ => Ok(()),
+        }
     }
 
     /// Starts the queues of `activation` on the block's link.
@@ -937,10 +981,6 @@ impl VhostUserBlock {
             .link
             .as_mut()
             .with_context(|| format!("the block {volume} is not joined to the storage server"))?;
-        anyhow::ensure!(
-            !kept || self.region.is_none() || link.takes_table(kept),
-            "the storage server does not take the table of what {volume} has in flight"
-        );
         let (region, started) = (self.region.as_ref(), &mut self.started);
         link.within(kept.then_some(IN_FLIGHT), |link| {
             Self::set_up(link, region, activation, kept, started)
@@ -957,24 +997,18 @@ impl VhostUserBlock {
         started: &mut Vec<Started>,
     ) -> anyhow::Result<()> {
         let (memory, volume) = (&activation.memory, link.volume.clone());
-        if link.inflight {
-            // A kept machine's disk has the table, or it has nothing: without
-            // it a request could be carried out twice after a comeback.
-            if kept && link.answers {
+        if kept {
+            if link.inflight && link.answers {
                 link.frontend.set_hdr_flags(VhostUserHeaderFlag::NEED_REPLY);
             }
-            if let Some(region) = region
-                && let Err(error) = link.give(region)
-            {
-                if kept {
-                    return Err(error).with_context(|| {
-                        format!(
-                            "the storage server refuses the table of requests in flight of {volume}"
-                        )
-                    });
-                }
-                tracing::error!(%volume, %error, "the storage server refuses the block's region of requests in flight; this session goes on without it, and a session that ends without a save takes up its rings from the used index alone");
-            }
+            // A kept machine's disk has the table, or it has nothing: without
+            // it a request could be carried out twice after a comeback.
+            region.map_or(Ok(()), |region| link.hand(region))?;
+        } else if link.inflight
+            && let Some(region) = region
+            && let Err(error) = link.give(region)
+        {
+            tracing::error!(%volume, %error, "the storage server refuses the block's region of requests in flight; this session goes on without it, and a session that ends without a save takes up its rings from the used index alone");
         }
         link.frontend
             .set_features(activation.features | PROTOCOL_FEATURES)?;
@@ -1328,8 +1362,24 @@ impl Backend for VhostUserBlock {
         due
     }
 
+    fn hand_over(&mut self) -> anyhow::Result<()> {
+        if self.beside.is_none() || self.away {
+            return Ok(());
+        }
+        let Err(first) = self.hand_table() else {
+            return Ok(());
+        };
+        tracing::warn!(volume = %self.volume, error = format!("{first:#}"), "the block is joined to the storage server again for its table of requests");
+        self.connect()
+            .and_then(|()| self.hand_table())
+            .with_context(|| {
+                let volume = &self.volume;
+                format!("the block of {volume} cannot go on ({first:#})")
+            })
+    }
+
     fn written(&mut self) {
-        self.unwritten = false;
+        (self.unwritten, self.recorded) = (false, true);
     }
 
     fn unwritten(&self) -> bool {
@@ -1466,6 +1516,8 @@ mod tests {
     use crate::vm::virtio::{Activated, Active, Interrupt};
 
     use super::*;
+
+    mod served;
 
     const GET_FEATURES: u32 = 1;
     const GET_PROTOCOL_FEATURES: u32 = 15;
@@ -2911,6 +2963,63 @@ mod tests {
         }
     }
 
+    const SET_VRING_ENABLE: u32 = 18;
+    /// The kind of a request that writes (VIRTIO_BLK_T_OUT).
+    const WRITE: u32 = 1;
+
+    /// Where a queue of 16 places has its descriptors, and what the machine
+    /// and the storage server write in it.
+    #[derive(Clone, Copy)]
+    struct Rings {
+        descriptors: u64,
+        asked: u64,
+        answered: u64,
+    }
+
+    impl Rings {
+        /// The machine writes each of `sectors`, and waits for no answer.
+        fn write(&self, memory: &GuestMemoryMmap, sectors: &[u64]) {
+            for (at, sector) in (0u64..).zip(sectors) {
+                let request = self.descriptors + 0x800 + 16 * at;
+                let put = |value: u64, at| memory.write_obj(value, GuestAddress(at)).unwrap();
+                put(u64::from(WRITE), request);
+                put(*sector, request + 8);
+                put(request, self.descriptors + 16 * at);
+                let place = GuestAddress(self.asked + 4 + 2 * at);
+                memory.write_obj(at as u16, place).unwrap();
+            }
+            let all = GuestAddress(self.asked + 2);
+            memory.write_obj(sectors.len() as u16, all).unwrap();
+        }
+
+        /// Carries out and answers what the machine asked from the place
+        /// `from` on, as a storage server does once the queue runs: the
+        /// sectors that were written.
+        fn carry_out(&self, memory: &GuestMemoryMmap, from: u16) -> Vec<u64> {
+            let half = |at| memory.read_obj::<u16>(GuestAddress(at)).unwrap();
+            let long = |at| memory.read_obj::<u64>(GuestAddress(at)).unwrap();
+            let to = half(self.asked + 2);
+            let places = (0..to.wrapping_sub(from)).map(|next| from.wrapping_add(next));
+            let written = places.map(|place| {
+                let head = half(self.asked + 4 + 2 * u64::from(place % 16));
+                let request = long(self.descriptors + 16 * u64::from(head));
+                assert_eq!(long(request), u64::from(WRITE));
+                long(request + 8)
+            });
+            let written = written.collect();
+            let answered = GuestAddress(self.answered + 2);
+            memory.write_obj(to, answered).unwrap();
+            written
+        }
+    }
+
+    /// The place that a session was told last to go on from.
+    fn base(asked: &Asked) -> u16 {
+        let asked = asked.lock().unwrap();
+        let mut bases = asked.iter().rev().filter(|(it, _)| *it == SET_VRING_BASE);
+        bases.next().and_then(|(_, base)| *base).unwrap() as u16
+    }
+
     /// The memory of a machine, and what interrupts it for its disk.
     fn machine() -> (GuestMemoryMmap, Arc<crate::vm::interrupts::Msix>) {
         let vm = crate::vm::arch::machine_for_tests();
@@ -2962,28 +3071,38 @@ mod tests {
     }
 
     /// A storage server can answer requests of one queue and end before it has
-    /// the next one. On the next link the queue goes on behind them. The disk
-    /// is a kept one: its vmm hears at once that a link broke.
+    /// the next one. On the next link the queue goes on behind them, and
+    /// nothing is written twice. The disk is a kept one: its vmm hears at once
+    /// that a link broke.
     #[test]
     #[ignore = "needs /dev/kvm"]
     fn a_queue_that_ran_on_a_link_that_broke_goes_on_behind_its_answers() {
         let (sessions, machine) = (Sessions::of(true), machine());
+        let rings = Rings {
+            descriptors: 0x1000,
+            asked: 0x2000,
+            answered: USED,
+        };
         for activated in [Activated::ByDriver, Activated::AfterPause] {
             let used = GuestAddress(USED + 2);
             machine.0.write_obj(0u16, used).unwrap();
-            let link = |answers: Option<u16>| {
+            rings.write(&machine.0, &[70, 80, 90]);
+            let written = Arc::new(Mutex::new(Vec::new()));
+            // One that `ends` does so as it is given the second queue.
+            let link = |ends: bool| {
                 let (ours, theirs) = UnixStream::pair().unwrap();
                 let (asked, queues) = (Asked::default(), std::cell::Cell::new(0));
                 let serving = std::thread::spawn({
                     let (asked, memory) = (asked.clone(), machine.0.clone());
+                    let (sessions, written) = (asked.clone(), written.clone());
                     move || {
                         let watch = |request| {
                             queues.set(queues.get() + u32::from(request == SET_VRING_NUM));
-                            let Some(answers) = answers.filter(|_| queues.get() == 2) else {
-                                return true;
-                            };
-                            memory.write_obj(answers, used).unwrap();
-                            false
+                            if request == SET_VRING_ENABLE && queues.get() == 1 {
+                                let now = rings.carry_out(&memory, base(&sessions));
+                                written.lock().unwrap().extend(now);
+                            }
+                            !ends || queues.get() < 2
                         };
                         let region =
                             || Some(vmm_sys_util::tempfile::TempFile::new().unwrap().into_file());
@@ -3002,8 +3121,8 @@ mod tests {
                 (link, asked, serving)
             };
             let mut block = disk();
-            let (first, _, ended) = link(Some(3));
-            let (second, asked, serving) = link(None);
+            let (first, _, ended) = link(true);
+            let (second, asked, serving) = link(false);
             block.link = Some(first);
             block.keep(0);
             assert!(block.ask_for_table(16));
@@ -3016,6 +3135,8 @@ mod tests {
             let bases = asked.iter().filter(|(asked, _)| *asked == SET_VRING_BASE);
             let bases: Vec<_> = bases.map(|(_, base)| base.unwrap()).collect();
             assert_eq!(bases, [3, 0], "{activated:?}");
+            let written = written.lock().unwrap();
+            assert_eq!(*written, [70, 80, 90], "{activated:?}");
         }
     }
 
@@ -3043,6 +3164,7 @@ mod tests {
             let mut block = disk();
             block.recall(&known(), with).unwrap();
             block.keep(beside);
+            block.written();
             block
         };
 

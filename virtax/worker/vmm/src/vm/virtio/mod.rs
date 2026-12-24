@@ -194,6 +194,11 @@ pub trait Backend: Send {
     /// The machine is kept, on the file system `beside`: what the backend
     /// goes on from has to be there too.
     fn keep(&mut self, _beside: u64) {}
+    /// The machine goes on from a state: what serves the device has to take
+    /// what the device goes on from before a queue of any of them runs.
+    fn hand_over(&mut self) -> anyhow::Result<()> {
+        Ok(())
+    }
     /// What of the backend is kept beside the device's state.
     fn disk(&self) -> Option<kept::Disk> {
         None
@@ -1266,7 +1271,10 @@ impl Function for Transport {
 
     fn will_keep(&mut self, beside: u64) {
         self.backend.keep(beside);
-        self.backend.written();
+    }
+
+    fn hand_over(&mut self) -> anyhow::Result<()> {
+        self.backend.hand_over()
     }
 
     fn keep(&mut self, beside: u64) {
