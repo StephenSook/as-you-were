@@ -35,6 +35,7 @@ look() {
   server ssh "$n" 'cat > /root/traps && chmod +x /root/traps' < "$built/traps" || true
   { echo 'in a server without our parts'; server ssh "$n" 'uname -r; lsmod | grep -c virtax; /root/traps 60 2'; } >> "$out/traps.txt" 2>&1 || true
   cat "$out/traps.txt"
+  bash "$here/nmi.sh" run "$n" "$NMI" "$out/nmi.txt" || echo "nmi.sh ended with $?"
   server forget "$n" --hard || true
   if grep -q GenuineIntel /proc/cpuinfo; then
     BUILT=$built/state bash "$here/state.sh" run "$n" "$out/state" 30 || echo "state.sh ended with $?"

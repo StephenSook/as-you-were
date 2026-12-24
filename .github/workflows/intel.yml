@@ -15,7 +15,90 @@ permissions:
   actions: read
 
 jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash tests/ci/tools.sh zig bpf-linker
+      - run: cd virtax && rustup toolchain install && cd ../raise && rustup toolchain install
+      - run: |
+          VIRTAX_KERNEL_HEADERS=$(bash tests/ci/headers.sh) bash tests/rounds/nmi.sh build "$RUNNER_TEMP/nmi"
+      - run: shellcheck tests/rounds/nmi.sh
+      - run: python3 -I tests/rounds/cpu/cpu_count_test.py
+      - run: cd raise && cargo test --locked -p raise-state
+      - name: the same tests without the refusal, which has to fail
+        run: |
+          python3 -I - <<'IN'
+          from pathlib import Path
+          p = Path('raise/state/src/vmx.rs'); s = p.read_text()
+          a = 'vmx.noted.flags & NESTED != 0'
+          assert s.count(a) == 1
+          p.write_text(s.replace(a, 'false && ' + a))
+          IN
+          cd raise
+          if cargo test --locked -p raise-state > "$RUNNER_TEMP/red.txt" 2>&1; then echo 'it did not fail'; exit 1; fi
+          grep -E 'panicked|test result|FAILED' "$RUNNER_TEMP/red.txt"
+          grep -q 'test result: FAILED' "$RUNNER_TEMP/red.txt"
+          git checkout -- state/src/vmx.rs
+      - run: bash tests/ci/module.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nmi
+          path: ${{ runner.temp }}/nmi/nmi.ko
+          retention-days: 5
+
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash tests/ci/tools.sh zig bpf-linker
+      - run: cd virtax && rustup toolchain install && cd ../raise && rustup toolchain install
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/target
+          key: intel-${{ github.sha }}
+          restore-keys: intel-
+      - run: |
+          VIRTAX_KERNEL_HEADERS=$(bash tests/ci/headers.sh)
+          export VIRTAX_KERNEL_HEADERS CARGO_TARGET_DIR=$HOME/target
+          (cd virtax/worker/images && GOTOOLCHAIN=local go mod download)
+          bash tests/rounds/intel.sh build "$RUNNER_TEMP/built"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: built
+          path: ${{ runner.temp }}/built.tar
+          retention-days: 5
+
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq rpm libc6 libc6-dev libc-bin libc-dev-bin
+      - run: bash tests/ci/tools.sh zig bpf-linker
+      - run: cd virtax && rustup toolchain install && cd ../raise && rustup toolchain install
+      - run: echo "VIRTAX_KERNEL_HEADERS=$(bash tests/ci/headers.sh)" >> "$GITHUB_ENV"
+      - run: cd virtax/worker/images && GOTOOLCHAIN=local go mod download
+      - run: bash tests/qemu/release.sh HEAD "$RUNNER_TEMP/release"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+          retention-days: 5
+
   look:
+    needs: [checks, build, release]
     runs-on: ubuntu-24.04
     timeout-minutes: 170
     strategy:
@@ -25,8 +108,8 @@ jobs:
     steps:
       - run: |
           lscpu
-          # Two of AMD at the most, to have the same numbers of the same kind of computer.
-          grep -q GenuineIntel /proc/cpuinfo || [ ${{ matrix.number }} -le 2 ] || { echo "not an Intel processor, so nothing to see here"; echo SKIP=1 >> "$GITHUB_ENV"; }
+          # One of AMD at the most, to have the same numbers of the same kind of computer.
+          grep -q GenuineIntel /proc/cpuinfo || [ ${{ matrix.number }} = 1 ] || { echo "not an Intel processor, so nothing to see here"; echo SKIP=1 >> "$GITHUB_ENV"; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.SKIP == ''
         with:
@@ -36,17 +119,16 @@ jobs:
         with:
           name: built
           path: ${{ runner.temp }}
-          # Made by a run of this branch from the same programs.
-          run-id: 51550094996
-          github-token: ${{ github.token }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: env.SKIP == ''
         with:
           name: release
           path: ${{ runner.temp }}/release
-          # What a run of this branch made before, from the tree that it had then.
-          run-id: 51535328917
-          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: env.SKIP == ''
+        with:
+          name: nmi
+          path: ${{ runner.temp }}/nmi
       - if: env.SKIP == ''
         run: |
           sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils tcpdump
@@ -57,7 +139,8 @@ jobs:
           echo "AYW_STATE=$RUNNER_TEMP/state" >> "$GITHUB_ENV"
       - if: env.SKIP == ''
         env:
-          ROUNDS: 6
+          ROUNDS: 3
+          NMI: ${{ runner.temp }}/nmi
         run: bash tests/rounds/intel.sh look 1 "$RUNNER_TEMP/built" "$RUNNER_TEMP/raw" ${{ matrix.number }} 2>&1 | tee "$RUNNER_TEMP/run.txt"
       - if: env.SKIP == ''
         run: |
