@@ -2,10 +2,11 @@
 # udev reads a drive anew after each program that wrote to it. At a start after a crash that is the check of the file
 # system, and it still writes. When udev's read fails then, udev takes every name of that drive away. systemd knows a drive of
 # /etc/fstab by its name: it leaves /boot out, or stops in emergency mode, where nobody can log in over the network.
-# So a drive that had a file system before, and has none now, is read some more times: names.sh, for two seconds at most. The tag
+# So a drive that had a file system before, and has none now, is read some more times: names.sh, for about two seconds. The tag
 # stays as long as the server runs, and says that this has helped. The names are those of 60-persistent-storage.rules.
 # An array of drives (md) is read by udev only after this, in 63-md-raid-arrays.rules. So it never has a file system yet here, and
-# is read here each time. That keeps its names when the later read fails, but nobody knows here whether it will: no tag.
+# is read here each time that one was known from the look before, which is not so when it first appears. That keeps its names
+# when the later read fails, but nobody knows here whether it will: no tag.
 ACTION=="remove", GOTO="raise_names_end"
 SUBSYSTEM!="block", GOTO="raise_names_end"
 ENV{ID_FS_USAGE}=="?*", GOTO="raise_names_end"

@@ -182,8 +182,13 @@ on 'rm /etc/grub.d/43_planted; rm -f /boot/vmlinuz-7.0.0-1-planted'
 out=$(on 'python3 -I -c "import fcntl, time; lock = open(\"/var/lib/dpkg/lock-frontend\", \"w\"); fcntl.lockf(lock, fcntl.LOCK_EX); time.sleep(30)" & sleep 1
   bash tree/raise/install/install.sh '"$sizes"' > /dev/null; echo "$?"; kill -0 $! 2> /dev/null && echo early || echo after')
 check 'while packages change the installer waits' '0 after' "$(xargs <<< "$out")"
+# A file that stays ends the removal while it cleans up.
+on 'chattr +i /var/lib/raise/before/cmdline'
 out=$(on 'sudo bash tree/raise/install/remove.sh 2>&1'); rc=$?
-check 'that one is taken back too' 0 $rc
+check 'that one is taken back too, up to a file that does not go away' '1 1' "$rc $(grep -c '^Removed\.' <<< "$out")"
+out=$(on 'sudo bash tree/raise/install/remove.sh 2>&1'); rc=$?
+check 'and a second call has nothing to do' '0 1' "$rc $(grep -c '^Nothing of ours is installed' <<< "$out")"
+on 'chattr -i /var/lib/raise.removed/before/cmdline'
 
 echo '== first call'
 cmdline=$(on 'cat /proc/cmdline')
@@ -193,7 +198,7 @@ echo "$out"
 check 'install' 0 $rc
 check 'without the programs it says that nothing is loaded' 1 "$(grep -c '^The programs are not here' <<< "$out")"
 out=$(on 'sudo bash tree/raise/install/remove.sh 2>&1'); rc=$?
-check 'before the restart it can be taken back' 0 $rc
+check 'before the restart it can be taken back, with what the removal before it left' '0 0' "$rc $(on 'ls -d /var/lib/raise* 2> /dev/null | wc -l')"
 # What is loaded is the dump tool's own again.
 check 'and the server is as it was' 'none 1' \
   "$(diff <(cat <<< "$usual") <(whole) || true; echo none) $(on 'cat /sys/kernel/kexec_crash_loaded')" # ignored: the check shows what differs.
@@ -401,7 +406,8 @@ in_menu() { # in_menu <MiB>: whether the boot menu asks for so much, in one piec
   [ $(($(grep -oE '[0-9]+M' <<< "$words" | tr -d M | paste -sd+))) = "$1" ] && on "sed -n '/raise_now}\" = 1 /,/^fi/p' /boot/grub/grub.cfg | grep -c 'set raise=.* $words '"
 }
 check 'these machines are few enough' '. 0' "$(on 'bash /usr/lib/raise/size.sh check'). $?"
-on 'mkdir /keep/machines/many-{1..20} /keep/machines/.none; touch /keep/machines/.none/order'
+# The worker takes away what is kept of machines that it does not know.
+on 'systemctl stop virtax-worker; mkdir /keep/machines/many-{1..20} /keep/machines/.none; touch /keep/machines/.none/order'
 check 'folders of machines that ended do not count' '. 0' "$(on 'bash /usr/lib/raise/size.sh check'). $?"
 on 'touch /keep/machines/many-{1..20}/order'
 out=$(on 'bash /usr/lib/raise/size.sh check'); rc=$?
@@ -410,7 +416,7 @@ check 'with twenty more the reason is said, with the sum' '1 1' \
   "$rc $(grep -c "^NOT PROTECTED: the second Linux has $second MiB, and with 2[0-9] machines it needs [0-9]* MiB: 576 for" <<< "$out")"
 check 'a small one is better than none, so it is loaded all the same, and raise status says what that means' '0 1 1 1' \
   "$(on 'raise arm > /dev/null; echo $?; cat /sys/kernel/kexec_crash_loaded; raise status > said; echo $?; grep -c "^NOT PROTECTED: .*some of these machines may end because it runs out of memory$" said' | xargs)"
-on 'rm -r /keep/machines/many-{1..20} /keep/machines/.none'
+on 'rm -r /keep/machines/many-{1..20} /keep/machines/.none; systemctl start virtax-worker'
 more=$(bash raise/install/size.sh 1 1 24 4)
 more=${more%% *}
 out=$(install "$sizes --machines 24"); rc=$?
@@ -667,7 +673,15 @@ before=$(units) files=$(state)
 out=$(remove); rc=$?
 check 'nothing is taken back while the boot menu is out of reach' '1 /boot has no drive: systemctl status boot.mount. Nothing was changed.' "$rc $(tail -n 1 <<< "$out")"
 check '  and all is as before' "$before $files" "$(units) $(state)"
-on 'systemctl unmask --runtime --quiet boot.mount; systemctl start boot.mount raise-watch.timer'
+on 'systemctl unmask --runtime --quiet boot.mount; systemctl start boot.mount'
+# Without its line in /etc/fstab systemd does not know that there is such a drive, as on a server that never had one.
+on 'umount -R /boot; cp -p /etc/fstab fstab; sed -i "\|[[:space:]]/boot[[:space:]]|d" /etc/fstab; systemctl daemon-reload'
+check 'planted: systemd knows no drive of /boot' not-found "$(on 'systemctl show --property LoadState --value boot.mount')"
+before=$(units) files=$(state)
+out=$(remove); rc=$?
+check 'and nothing is taken back then either' '1 /boot is not mounted, and it was before the installation: mount /boot. Nothing was changed.' "$rc $(tail -n 1 <<< "$out")"
+check '  and all is as before' "$before $files" "$(units) $(state)"
+on 'cp -p fstab /etc/fstab; systemctl daemon-reload; systemctl start boot.mount raise-watch.timer'
 
 echo '== a drive that udev cannot read for a moment'
 # So it is after a crash, while the check of that file system still writes. Planted by the switch with which udev leaves out
