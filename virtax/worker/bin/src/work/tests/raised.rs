@@ -2249,7 +2249,10 @@ async fn an_older_view_gives_up_nothing_that_this_worker_has() {
                 .change(|state| drop(state.machines.remove(&host.machine)))
                 .unwrap();
             soon("it goes with the machine", || !has()).await;
-            assert_eq!(host.let_go(), [host.volume()], "{what} {reads}");
+            // It is told as the machine leaves, and in the same look as a disk
+            // that no machine here uses.
+            let let_go: BTreeSet<String> = host.let_go().into_iter().collect();
+            assert_eq!(let_go, [host.volume()].into(), "{what} {reads}");
             assert_eq!(host.starts(), 1, "{what} {reads}");
             working.end().await;
             host.end();
