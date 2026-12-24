@@ -133,9 +133,9 @@ pub fn find<M: Memory>(
         for map in &node.flows {
             let mut count = Counted { map: format!("{whose}: {}", map.name), ..Counted::default() };
             match hash::read(dead, &known.kernel, map) {
-                Ok((entries, broken)) => {
-                    (count.broken, count.why) = (broken.rows, broken.why);
-                    fits.sort(node, &map.name, entries, &mut flows, &mut count, left_out);
+                Ok(held) => {
+                    (count.broken, count.why) = (held.broken.rows.len(), held.broken.why);
+                    fits.sort(node, &map.name, held.entries, &mut flows, &mut count, left_out);
                 }
                 Err(why) => count.lost = Some(why),
             }
@@ -178,7 +178,7 @@ fn part<const N: usize>(bytes: &[u8], at: usize) -> Option<[u8; N]> {
 impl Fits {
     fn new(known: &Known, now: u64) -> Result<Self, String> {
         let entries = |node: &'_ Node, name: &str| {
-            let of = node.tables.iter().find(|table| table.name == name).map(|table| table.entries.clone());
+            let of = node.tables.iter().find(|table| table.map.name == name).map(|table| table.entries.clone());
             of.ok_or(format!("{name} is not known"))
         };
         let public = known.ingress.as_ref().map(|node| {
@@ -544,7 +544,7 @@ mod tests {
         ];
         let sorted = |back: &[&str]| {
             let (mut flows, mut count, mut left_out) =
-                (Flows::default(), Counted::default(), LeftOut::new(&taps, back));
+                (Flows::default(), Counted::default(), LeftOut::new(&taps, crate::left::back(back)));
             fits.sort(&node(), names::FLOWS, entries.to_vec(), &mut flows, &mut count, &mut left_out);
             (flows.connections.public.len(), [count.kept, count.away, count.unfit], left_out.lines(&taps, []))
         };

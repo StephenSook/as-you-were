@@ -94,6 +94,7 @@ In work. What this does not do, and what it costs.
 - Between the crash and the worker's word a disk is served on trust. If an operator gave it to another server meanwhile, what its machine here answered is out, and what it wrote stays on this server's drive alone. A second crash while that word is being written down is the same as one a moment before it came: the disk is served again until the worker repeats it. If `/keep` cannot be written then, the word is kept with the local store. If that cannot be written either, this lasts until one of them can.
 - If the cluster comes back without a place in the pool that it had granted to a disk, it can grant it to another one. So the writes of the first disk stay on the server's own drive, as before the worker's word. The storage server's log names the place and says so until the cluster has it again. A disk that was not open yet when the worker said so is opened with the places the worker names.
 - After a crash and until the worker has said whose the disk is, writes stay on the server's own drive alone, and the disk's log grows there with each of them. They wait once more of it than virtax's own bound (`BUDGET` in `virtax/worker/storage/src/vhost/room.rs`) is not in the pool, or once that drive runs short. Once the word is there and more is outside the pool than virtax's bound, virtax slows each write until the pool has caught up, as it does after its pool was away.
+- A machine's writes wait while the pool has no room, after a crash too: virtax keeps the last free places for new disks, and one that exists already waits until something is freed. The machine has come back then, but what it writes does not end. The storage server's log says so ("a write waits for room in the pool"). So a pool needs more room than its disks have taken.
 - A machine that did not come back stays down until a person stops it, which gives up what it had in its memory, and starts it again. It is never started from its disks by itself. When a processor of the Linux that ended did not stop, the server has to be restarted through its firmware as well (`docs/RAISED.md`).
 - The second Linux brings up the server's own drives by itself, and it knows ext4 and xfs on a partition or a whole drive, also with two ways to it. It also knows two or more drives with the same content (RAID1 of md, records of the form 1.0, 1.1 and 1.2). Every other drive that is put together from others (RAID0, 4, 5, 6, 10, LVM, encryption), btrfs and ZFS are refused by name when the image is made (`raise-next image`, `raise-next check`), so before any crash. So is a RAID1 that has not all of its drives or is being given another shape.
 - After a crash the drives of a RAID1 differ in what was on its way to them, and md makes them equal again. That begins only when the machines go on, or when the server's own system starts, and until it is done the server has one good copy and not two.
@@ -132,10 +133,13 @@ Network after a crash:
 - Of the connections that machines opened to the outside only TCP, UDP and ping over IPv4 are put back. A put-back
   connection is not ended when the server's own address changes later, as the kernel does for others.
 - Where the dead kernel's table of connections is damaged, the connections behind that place in the same row are lost and
-  counted (`broken` in the answer of `raise-net put`). If the table cannot be read at all, because the server encrypts its
+  counted (`broken` in the answer of `raise-net put`). An entry whose answers went to an address that this server does not
+  have is left out and counted (`unfit`). Other damage inside of an entry is not seen. If the table cannot be read at all, because the server encrypts its
   memory or does not tell its kernel's addresses, the machines go on without those connections.
-- A public port, or a net of a machine, that came after the last list of the network is not put back, and neither are its
-  connections: nothing that is known says where they may lead. In the running server a new one was in the list 220 ms after
+- A machine that got its tap after the last list of the network has no network after a crash: the tap's name is not in
+  virtax' tables. `raise-net put` says so with the machine's address. Public ports and machines that went away after the
+  last list are right, because these tables are read out of the dead Linux' memory. Where that cannot be read, they are as
+  the list has them, also when they had changed since. In the running server a new one was in the list 220 ms after
   `vx` was done at the latest (`tests/rounds/follow.sh` with 20 ports and 5 nets on a test server; a little later in one of
   the rounds before, `results/net`). While it is not,
   `raise-net status` says `NOT PROTECTED` with its name. It looks twice and tells what is missing both times.

@@ -5,6 +5,9 @@ objects.py take                    prints them; runs on the server as root. Noth
 objects.py compare <one> <two>     what is only in one of the two files. Exit code 1 when something is.
   --drop <kind>                    the same without the lines of this kind; may be given again
   --second-linux                   <two> is from a Linux in which only the network was put back: see NOT_YET below
+objects.py answer <file>           counts what the answer of raise-net put in this file calls lost. Exit code 1 when
+                                   something is, or when there is no answer: the program itself ends with 0 then,
+                                   because machines without some old connections are better than none.
 
 A line begins with its kind: device, tap, address, route, rule, neighbour, sysctl, nft, pin, program, map, listen, lock,
 module, file. What differs at every start and means nothing (numbers of devices and programs, counters, times) is left out
@@ -256,10 +259,26 @@ def compare(arguments):
     return 1 if gone or new else 0
 
 
+def answer(path):
+    said = [json.loads(line) for line in open(path).read().splitlines() if line.startswith("{")]
+    said = [one for one in said if "put" in one]
+    if not said:
+        print("no answer of raise-net put")
+        return 1
+    parts = [part for kind in ("opened", "led") for part in
+             (lambda found: found if isinstance(found, list) else [found])(said[-1].get(kind, []))]
+    lost = {what: sum(1 if isinstance(part.get(what), str) else part.get(what) or 0 for part in parts)
+            for what in ("lost", "broken", "unfit", "no_room", "refused")}
+    print(", ".join(f"{what} {count}" for what, count in lost.items()))
+    return 1 if any(lost.values()) else 0
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["take"]:
         take()
     elif len(sys.argv) >= 4 and sys.argv[1] == "compare":
         sys.exit(compare(sys.argv[2:]))
+    elif len(sys.argv) == 3 and sys.argv[1] == "answer":
+        sys.exit(answer(sys.argv[2]))
     else:
         sys.exit(__doc__)

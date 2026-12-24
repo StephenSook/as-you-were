@@ -11,13 +11,15 @@ use std::path::Path;
 use std::time::Instant;
 use std::{io, thread};
 
+use raise_dead::{Dead, Vmcore};
 use virtax_network::{Edge, Network, Outside, Scope, Settings};
 use virtax_network_maps::{PIN_DIRECTORY, SINGLE_NODE_PIN_DIRECTORY, names};
 
 use crate::flows::{self, Flows, NoRoom, OF_INGRESS, OF_WORKER, REMEMBERED};
 use crate::ground;
 use crate::known::{CARDS, Card, INGRESS_PINS, Known, Node, PLACE, Tap, address, is_here, run};
-use crate::left::LeftOut;
+use crate::last::{self, Keys};
+use crate::left::{Back, LeftOut};
 use crate::nat;
 use crate::tables::{Pinned, Table, write};
 
@@ -33,6 +35,9 @@ pub type Steps = Vec<(String, u128)>;
 #[derive(Debug)]
 pub struct Done {
     pub steps: Steps,
+    /// From where virtax' tables come, and how many machines have a tap.
+    pub keys: Keys,
+    pub taps: usize,
     /// Settings of the kernel that this one does not take.
     pub refused: Vec<String>,
     /// What became of the connections that machines had opened to the outside. If they cannot be had, that is no reason
@@ -65,15 +70,34 @@ impl Watch {
     }
 }
 
+/// What stands here already is newer than any list: another `put` or virtax itself has made it.
+fn not_yet(pins: &[&str]) -> Result<(), String> {
+    let there = pins.iter().find(|pins| Path::new(pins).exists());
+    there.map_or(Ok(()), |pins| {
+        Err(format!("{pins} is there: virtax has a network here, and only a Linux without one gets it back"))
+    })
+}
+
 /// Has to come before this Linux takes any of the dead one's memory for itself: the connections are read out of it. What
 /// was given away already is refused, and then the machines come back without those connections. `back` are the taps of
-/// the machines that go on, or nothing if all of them do.
-pub fn put(known: &Known, back: &[&str]) -> Result<Done, String> {
+/// the machines that go on.
+pub fn put(list: &Known, back: Back) -> Result<Done, String> {
     let mut watch = Watch::new("");
-    let mut left_out = LeftOut::new(&known.taps, back);
-    let dead = known.kernel.dead();
+    watch.step("a Linux without a network of virtax", || {
+        not_yet(&[PIN_DIRECTORY, INGRESS_PINS, SINGLE_NODE_PIN_DIRECTORY])
+    })?;
+    let dead = list.kernel.dead();
     let dead = || dead.as_ref().map_err(String::clone);
-    watch.step("the right list", || known.is_of(dead(), std::env::var("RAISE_BOOT").ok().as_deref()))?;
+    watch.step("the right list", || list.is_of(dead(), std::env::var("RAISE_BOOT").ok().as_deref()))?;
+    let (known, keys, new) = watch.step("tables of the end", || {
+        let found = last::at_the_end(list, &dead());
+        // Memory that this Linux has begun to use can say anything.
+        Ok(dead()
+            .and_then(Dead::is_untouched)
+            .map_or_else(|why| last::at_the_end::<Vmcore>(list, &Err(why)), |()| found))
+    })?;
+    let known = &known;
+    let mut left_out = LeftOut::new(&known.taps, back);
     watch.step("modules", ground::prepare)?;
     watch.step("silence", || run("nft", &["-f", "-"], &silence(known)?))?;
     watch.step("cards named", || name(&known.cards))?;
@@ -139,10 +163,14 @@ pub fn put(known: &Known, back: &[&str]) -> Result<Done, String> {
     watch.step("cards up", || known.cards.iter().try_for_each(raise))?;
     watch.step("silence ended", || run("nft", &["delete", "table", "ip", SILENCE], ""))?;
     watch.steps.extend(parts);
-    let not_there = back.iter().filter(|name| !known.taps.iter().any(|tap| tap.name == **name));
-    let not_there = not_there.map(|name| format!("{name} is not in the list, so its machine has no network"));
-    let left_out = left_out.lines(&known.taps, missing(&opened, &led)).into_iter().chain(not_there).collect();
-    Ok(Done { steps: watch.steps, refused, opened, led, left_out })
+    let named = |known: &Known, name: &str| known.taps.iter().any(|tap| tap.name == name);
+    let not_there = back.unwrap_or_default().iter().filter(|name| !named(known, name)).map(|name| {
+        let why = if named(list, name) { "was gone before the crash" } else { "is not in the list" };
+        format!("{name} {why}, so its machine has no network")
+    });
+    let left_out =
+        left_out.lines(&known.taps, missing(&opened, &led)).into_iter().chain(new).chain(not_there).collect();
+    Ok(Done { steps: watch.steps, keys, taps: known.taps.len(), refused, opened, led, left_out })
 }
 
 /// Tables that could not be read, or not to their end. Which machines had what was there, nobody knows. The reasons can
@@ -175,7 +203,7 @@ pub fn end(known: &Known, tap: &str) -> Result<usize, String> {
         known.worker.iter().flat_map(|_| OF_WORKER).map(|map| (PIN_DIRECTORY, map)).collect::<Vec<_>>(),
         known.ingress.iter().flat_map(|_| OF_INGRESS).map(|map| (ingress, map)).collect(),
     ];
-    let mut ended = nat::end(&known.kernel.dead()?, known, tap.address)?;
+    let mut ended = if known.connections.is_some() { nat::end(tap.address)? } else { 0 };
     for (pins, map) in maps.concat() {
         let path = Path::new(pins).join(map);
         let failed = |error: io::Error| format!("{}: {error}", path.display());
@@ -337,7 +365,7 @@ fn node(
             run("nft", &["-f", "-"], &format!("add element ip virtax-net nets {{ {} }}\n", machines.join(", ")))?;
         }
         for table in &node.tables {
-            if table.name == names::NETS {
+            if table.map.name == names::NETS {
                 with_numbers(table, &numbers)?.write(pins)?;
             } else {
                 table.write(pins)?;
@@ -387,6 +415,7 @@ fn with_numbers(nets: &Table, taps: &[(Ipv4Addr, u32)]) -> Result<Table, String>
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::hash::Map;
     use virtax_network_maps::place;
 
     fn net(place: u32, kind: u8) -> Vec<u8> {
@@ -413,11 +442,21 @@ mod tests {
     }
 
     #[test]
+    fn it_is_put_back_only_once() {
+        let root = std::env::temp_dir().join(format!("raise-net-once-{}", std::process::id()));
+        let [one, two] =
+            ["virtax-net", "virtax-ingress"].map(|name| root.join(name).to_str().expect("text").to_owned());
+        assert_eq!(not_yet(&[&one, &two]), Ok(()));
+        fs::create_dir_all(&two).expect("a folder");
+        let why = not_yet(&[&one, &two]).expect_err("the second one is there");
+        fs::remove_dir_all(&root).expect("the folder goes");
+        assert!(why.starts_with(&two), "{why}");
+    }
+
+    #[test]
     fn a_net_here_gets_the_number_of_its_new_tap_and_one_elsewhere_stays() {
         let nets = Table {
-            name: names::NETS.to_owned(),
-            key: 4,
-            value: 24,
+            map: Map { name: names::NETS.to_owned(), id: 1, key: 4, value: 24, most: 9 },
             entries: vec![(vec![10, 0, 0, 2], net(41, place::HERE)), (vec![10, 0, 0, 3], net(42, place::THERE))],
         };
         let taps = [(Ipv4Addr::new(10, 0, 0, 2), 9)];

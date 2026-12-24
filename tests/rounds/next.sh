@@ -3,11 +3,12 @@
 # installed by its own installer from a release with our build in it, and the kept areas and the second Linux are in
 # force. What becomes of a machine there is for tests/rounds/run.py to say (see README.md).
 #
-#   next.sh ready <n> <release>   server n of tests/qemu/server.sh, new, with this release: a folder for its option --virtax
+#   next.sh ready <n> <build>   server n of tests/qemu/server.sh, new, with this build: what tests/qemu/release.sh packs,
+#                               unpacked. Or virtax-vmm, virtax-worker and the module's package alone; then our own
+#                               programs come from the folder TOOLS, or are built here.
 #
-# TOOLS names a folder with raise-first, raise, raise-state, raise-net and raise-next that are built already; without it
-# they are built here. REGION is the size of the kept region for machines in GiB (1), SECOND that of the memory set aside
-# for the second Linux in MiB (1536).
+# REGION is the size of the kept region for machines in GiB (1), MACHINES how many the server may have at most. SECOND is
+# what is set aside for the second Linux in MiB: without it as much as raise/install/install.sh asks for by itself.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -17,21 +18,27 @@ usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/next.sh" >&2; exit 2; }
 say() { printf '%s %s\n' "$(date -u +%T)" "$*" >&2; }
 on() { server ssh "$n" "$@"; }
 
-tools() { # tools <folder>: the programs that the server gets
-  local part made
-  if [ -n "${TOOLS:-}" ]; then
-    cp "$TOOLS"/{raise-first,raise,raise-state,raise-net,raise-next} "$1/"
-    return
-  fi
-  for part in . net next; do
-    made=$(cd "$repo/raise/$part" && cargo build --release --locked --quiet --bins --message-format=json |
-      python3 -I -c 'import json, sys
+tools() { # tools <build> <folder>: the programs that the server gets, and which of them were made together
+  local part made name
+  for name in "$1"/virtax-*; do
+    [[ $name == *.service ]] || [ ! -f "$name" ] || cp "$name" "$2/"
+  done
+  if [ -d "$1/raise/bin" ]; then
+    cp "$1"/raise/bin/* "$2/"
+  elif [ -n "${TOOLS:-}" ]; then
+    cp "$TOOLS"/{raise-first,raise,raise-state,raise-net,raise-next} "$2/"
+  else
+    for part in . net next; do
+      made=$(cd "$repo/raise/$part" && cargo build --release --locked --quiet --bins --message-format=json |
+        python3 -I -c 'import json, sys
 for said in map(json.loads, sys.stdin):
     if said.get("executable"):
         print(said["executable"])')
-    # shellcheck disable=SC2086 # one path in each line
-    cp $made "$1/"
-  done
+      # shellcheck disable=SC2086 # one path in each line
+      cp $made "$2/"
+    done
+  fi
+  bash "$repo/raise/install/list.sh" "$2" >&2
 }
 
 restarted() { # restarted <boot id>: wait until another Linux than this one can be logged in to
@@ -51,16 +58,20 @@ ready() {
   work=$(mktemp -d)
   # shellcheck disable=SC2064 # this very folder
   trap "rm -r -- '$work'" EXIT
-  tools "$work"
+  mkdir "$work/programs"
+  tools "$2" "$work/programs"
   mkdir -p "$work/tree/raise/net" "$work/tree/virtax/worker/storage/systemd"
   cp -R "$repo/raise/install" "$repo/raise/image" "$work/tree/raise/"
   cp "$repo/virtax/worker/storage/systemd/keep.conf" "$work/tree/virtax/worker/storage/systemd/"
   cp "$repo/raise/net/image.sh" "$repo/raise/net/raise-net.service" "$work/tree/raise/net/"
   cp "$here/next/server.sh" "$work/"
   say 'a new server'
-  server up "$n" --fresh --virtax "$2" --mem $((6144 + region * 1024)) --cpus 4
+  # Linux puts itself somewhere else at each start. The second one needs a place in one piece, so there is room for it
+  # on either side of the first, above the 2 GiB below 4 GiB and beside both kept areas.
+  server up "$n" --fresh --virtax "$2" --mem $((3328 + region * 1024 + 2 * ${SECOND:-2048})) --cpus 4
   tar -C "$work" -c . | on 'mkdir -p /root/raise && tar -x --no-same-owner -C /root/raise'
-  on "bash /root/raise/tree/raise/install/install.sh --region $region --keep 1 --second ${SECOND:-1536}" >&2
+  on "bash /root/raise/tree/raise/install/install.sh --region $region --keep 1 ${MACHINES:+--machines $MACHINES} \
+    ${SECOND:+--second $SECOND} --programs /root/raise/programs" >&2
   on 'bash /root/raise/server.sh settings'
   boot=$(on cat /proc/sys/kernel/random/boot_id)
   on 'systemctl reboot' || true
@@ -71,6 +82,6 @@ ready() {
 }
 
 case ${1:-} in
-  ready) [ $# = 3 ] || usage; ready "$2" "$3" ;;
+  ready) [ $# = 3 ] && [ -d "$3" ] || usage; ready "$2" "$3" ;;
   *) usage ;;
 esac

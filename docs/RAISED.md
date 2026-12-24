@@ -66,3 +66,23 @@ The label is read when the worker finds that the machine ended. Taking it away l
 Right after a crash the worker's view of the cluster may be older than what the cluster agreed: from before the machine came here, was started or got its label. So until the view has caught up, no file is taken away, no stop counts as a person's, no machine that runs is ended for what the view says, and a machine with a file or with the label stands still and says that it waits for this view. Of an ordinary machine the worker cannot know in an old view that it is one. virtax's storage server opens a disk only once the view has caught up; for a machine whose disks it kept open, and for one without a disk, the worker waits by itself (`view_follows`). Then it looks at the file and the label once more.
 
 `VIRTAX_RAISED_ENDED=<file>` names a file on the server's own drive, not in what a reset empties: `/var/lib/virtax/raised/last.json`. Whoever gives up on the machines of a Linux leaves the reason there before the reset, as `{"boot": "<the boot id of the Linux that ended>", "utc": <seconds>, "why": "<the reason>"}`. When `boot` is the Linux that the worker ran in last, it adds the first line of `why` to both texts. Without that, the texts say only that the server's Linux ended and the machine was not brought back.
+
+## How long a comeback waits, and for what
+
+`raise-next` brings the machines back in the second Linux. The table has each thing it waits for before the last machine goes on, in this order. What it gave up is in `/run/raise/steps.txt` with the reason and the time.
+
+| it waits for | at most | what happens then |
+|---|---|---|
+| each of the server's own drives, by its file system's id | 8 s; 3 s for the second drive of a RAID1 once one is there | no machine goes on, the server starts again and says which drive: virtax's programs are on it. With one drive of a RAID1 it goes on |
+| `raise-net put`, the server's network | 5 s, and 0.2 s more for each tap | it is ended with all that it started. The machines go on without a network: `raise-next` makes their taps, with nothing behind them. Their connections are lost, and new ones work once virtax's worker has made its network anew. The same when it fails or refuses |
+| the end of `raise-net put` after that | 1 s | it is left alone: the kernel is stuck in what it asked for |
+| these taps | 1 s | the monitor of a machine whose tap is not there refuses it, with that reason |
+| the storage server | not at all: it is started, and nothing waits for its answer. When its pool is behind the network it starts after that | a machine goes on without it, and its requests to a disk wait |
+| a monitor, from its start until it has taken a machine back | 30 s for each machine | this machine does not go on, its monitor is ended, the others go on |
+| a machine's taps, and the word that it is over with the network | 30 s longer than `raise-net put` may take | the machine goes on as it is |
+| the monitor's answer that it has the machine's devices | 30 s | as for its start |
+| the monitor's answer that the machine runs | 30 s | as for its start |
+
+After the last machine it still waits for `raise-net end` (as long as for `put`, and then says so) and for the server's other processors, where the kernel itself gives each one up. The server's own system starts after both.
+
+Two things have no limit here. A call into the kernel that does not come back, such as a read from a drive that is there and does not answer, holds this program for as long as the kernel lets it. And `raise-first` waits for the end of `raise-next` without a limit of its own.
