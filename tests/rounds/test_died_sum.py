@@ -10,6 +10,7 @@ import cluster_sum
 import died_sum
 
 RECORDED = Path(__file__).resolve().parents[2] / "results/ways-to-die"
+SERIES = sorted(path.name for path in RECORDED.iterdir() if path.is_dir())
 
 
 def facts(text):
@@ -36,8 +37,10 @@ def change(path, old, new, count=-1):
     path.write_text(text.replace(old, new, count))
 
 
-@pytest.mark.parametrize("series", ["ours", "plain"])
+@pytest.mark.parametrize("series", SERIES)
 def test_the_recorded_runs_say_what_their_summary_says(series):
+    """Every folder there, also one that has no summary yet."""
+    assert {"ours", "ours-35828c8be", "plain"} <= set(SERIES)
     assert died_sum.summary(RECORDED / series) == (RECORDED / series / "summary.txt").read_text()
 
 

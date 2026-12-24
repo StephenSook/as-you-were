@@ -88,6 +88,48 @@ def test_two_folders_can_share_a_list(tmp_path):
     assert ordered.match(tmp_path / "plain") == {"1": ("a/two", 1)}
 
 
+LATER = """24 December 2026
+written at 11:00:00.500
+  b/four ours NEW release
+  11:00:01 b/four begins
+  11:05:00 b/four ended with 0
+"""
+
+
+@pytest.fixture
+def three(tmp_path):
+    """Two series that share a list, and one that was ordered later and has its own beside it."""
+    (tmp_path / "orders.txt").write_text(TEXT)
+    show(tmp_path / "ours", "1", "one", "10:01:00")
+    show(tmp_path / "plain", "1", "two", "10:06:00")
+    show(tmp_path / "later", "1", "four", "11:01:00")
+    (tmp_path / "later/orders.txt").write_text(LATER)
+    return tmp_path
+
+
+def test_a_series_with_a_list_of_its_own_is_held_against_that_one(three):
+    assert {name: ordered.match(three / name) for name in ("ours", "plain", "later")} == {
+        "ours": {"1": ("a/one", 0)}, "plain": {"1": ("a/two", 1)}, "later": {"1": ("b/four", 0)}}
+    show(three / "later", "2", "five", "11:02:00")
+    with pytest.raises(ValueError, match="2 is no run that .*later.orders.txt has"):
+        ordered.match(three / "later")
+
+
+@pytest.mark.parametrize("asked", ["ours", "plain", "later"])
+def test_a_series_that_no_list_knows_is_refused(three, asked):
+    """Whichever of them is asked about. Else a run could be shown there that nobody ordered."""
+    (three / "later/orders.txt").unlink()
+    with pytest.raises(ValueError, match="later.1 is no run that"):
+        ordered.match(three / asked)
+
+
+def test_a_list_of_its_own_takes_no_run_out_of_the_shared_one(three):
+    """One that ended badly could go there."""
+    (three / "plain/1").rename(three / "later/2")
+    with pytest.raises(ValueError, match="does not say where a/two is"):
+        ordered.match(three / "ours")
+
+
 def test_without_a_list_there_is_nothing_to_say(tmp_path):
     show(tmp_path, "1", "one", "10:01:00")
     assert ordered.match(tmp_path) is None
