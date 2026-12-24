@@ -5790,6 +5790,26 @@
     "value": 0,
     "worst": null
   },
+  "watched-rented-1-s": {
+    "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
+    "n": 3,
+    "run": "python3 tests/rounds/watched.py",
+    "source_line": "results/watched.txt:13",
+    "source_sha256": "148f5e3a49e771bfc3086e942f2db1fb57a10af024305f4c21c68e8ddfda65dd",
+    "unit": "seconds from the first answer after the crash to the last one that was asked for; the longest round, and as worst the shortest",
+    "value": 9.2,
+    "worst": 8.0
+  },
+  "watched-vx-s": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 5,
+    "run": "python3 tests/rounds/watched.py",
+    "source_line": "results/watched.txt:14",
+    "source_sha256": "148f5e3a49e771bfc3086e942f2db1fb57a10af024305f4c21c68e8ddfda65dd",
+    "unit": "seconds from the first answer after the crash to the last one that was asked for; the longest round, and as worst the shortest",
+    "value": 6.3,
+    "worst": 4.1
+  },
   "ways-to-die-ours-35828c8be-hang-alarm-s": {
     "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
     "n": 1,

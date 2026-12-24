@@ -42,6 +42,8 @@ Our installer put it on that server and its own service loaded the second Linux.
 
 One server, one kind of processor (AMD EPYC 4245P), one small machine, a server that had just been started, and a panic that was ordered: no hang, no loss of power, no broken drive.
 
+The three rounds asked the open connection for another 8.0 to 9.2 s after the machine was back, and then they ended. They do not show what comes later. <!-- fact: watched-rented-1-s -->
+
 ## How it works
 
 The numbers in the picture are those of the list below it.
@@ -105,6 +107,7 @@ With virtax v0.1.18, which came before and is not counted above: connection rese
 Two programs measured the two columns, both from outside. [`docs/NUMBERS.md`](docs/NUMBERS.md) says what else the table leaves out.
 
 - On the right the servers were newly installed and crashed once. Our test loaded the second Linux there, not the installer's own service.
+- "Kept" means that the open connections answered for another 4.1 to 6.3 s after the machine was back. Then the round ended. <!-- fact: watched-vx-s -->
 - The dash: the program on the right opens a new connection only when the old ones are done, so it does not show how soon one is answered.
 - Before the five came 40 trial crashes while our programs were still being changed, and 9 of them did not pass, three with a fault that we had planted: [`results/vx/orders.txt`](results/vx/orders.txt). <!-- not a result: counts of results/vx/orders.txt -->
 
