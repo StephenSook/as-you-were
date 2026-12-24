@@ -20,6 +20,7 @@ unsafe extern "C" {
     ) -> i32;
     fn card_pair(p: *mut c_void, wire: *const u8, sizes: *const usize) -> i32;
     fn card_io(p: *mut c_void, slot: i32, off: usize, data: *mut u8, n: usize, write: i32) -> i32;
+    #[cfg(not(test))]
     fn card_revoke(p: *mut c_void) -> i32;
     fn card_drop(p: *mut c_void) -> i32;
 }
@@ -113,6 +114,7 @@ impl Link {
             Err(Gone::Transport(rc))
         }
     }
+    #[cfg(not(test))]
     pub(crate) fn revoke(&mut self) -> Result<(), Gone> {
         let rc = unsafe { card_revoke(self.p.as_ptr()) };
         if rc != 0 {
@@ -189,13 +191,20 @@ impl Real {
         cfg.validate()?;
         let rt = runtime()?;
         for &l in &cfg.lanes {
-            let answer = rt.block_on(call(cfg, cfg.proof(), request(cfg, l, Action::Prepare)))?;
-            if answer.ticket.len() != 32 || answer.endpoint.len() != 128 {
-                return Err(Gone::Refused);
+            let mut q = request(cfg, l, Action::Prepare);
+            for name in ["ready", "ready-next"] {
+                let answer = rt.block_on(call(cfg, cfg.proof(), q.clone()))?;
+                if answer.ticket.len() != 32
+                    || answer.endpoint.len() != 128
+                    || answer.ticket == q.ticket
+                {
+                    return Err(Gone::Refused);
+                }
+                q.ticket.clone_from(&answer.ticket);
+                let mut bytes = answer.ticket;
+                bytes.extend_from_slice(&answer.endpoint);
+                cfg.save(name, l, &bytes)?;
             }
-            let mut bytes = answer.ticket;
-            bytes.extend_from_slice(&answer.endpoint);
-            cfg.save("ready", l, &bytes)?;
         }
         Ok(())
     }
@@ -204,25 +213,29 @@ impl Real {
         let rt = runtime()?;
         let mut lanes = BTreeMap::new();
         for &l in &cfg.lanes {
-            let data = cfg.consume(l)?;
-            let mut link = Link::make(&cfg, None)?;
-            let mut q = request(&cfg, l, Action::Attach);
-            q.ticket = data[..32].to_vec();
-            q.endpoint = link.endpoint.to_vec();
-            let ticket = q.ticket.clone();
-            rt.block_on(call(&cfg, cfg.proof(), q))?;
-            link.pair(
-                data[32..].try_into().map_err(|_| Gone::Refused)?,
-                &cfg.lengths,
-            )?;
-            lanes.insert(
-                l,
-                Active {
+            let attach = || {
+                let mut link = Link::make(&cfg, None)?;
+                let data = cfg.consume(l)?;
+                let mut q = request(&cfg, l, Action::Attach);
+                q.ticket = data[..32].to_vec();
+                let ticket = q.ticket.clone();
+                let wire = data[32..].try_into().map_err(|_| Gone::Refused)?;
+                if link.pair(wire, &cfg.lengths).is_ok() {
+                    q.endpoint = link.endpoint.to_vec();
+                }
+                // Pair locally first. Only a confirmed refusal permits a second attempt.
+                rt.block_on(call(&cfg, cfg.proof(), q))?;
+                Ok(Active {
                     link,
                     ticket,
                     closed: false,
-                },
-            );
+                })
+            };
+            let active = match attach() {
+                Err(Gone::Refused) => attach()?,
+                result => result?,
+            };
+            lanes.insert(l, active);
         }
         Ok(Self { cfg, lanes })
     }

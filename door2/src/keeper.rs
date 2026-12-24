@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! One process per machine and grant generation. Its fixed mappings outlive the worker.
-use crate::card::{Gone, Lane, Layout, real::Link};
+#[cfg(not(test))]
+use crate::card::real::Link;
+use crate::card::{Gone, Lane, Layout};
+#[cfg(test)]
+use tests::Link;
+#[cfg(test)]
+mod tests;
 use std::{
     collections::BTreeMap,
     fs::{File, OpenOptions},
@@ -21,7 +27,7 @@ use virtax_cluster::{
     },
 };
 
-#[derive(serde::Deserialize)]
+#[derive(Clone, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
     pub machine: u64,
@@ -107,28 +113,62 @@ impl Config {
             .map_err(|_| Gone::Storage)
     }
     pub(crate) fn consume(&self, l: Lane) -> Result<[u8; 160], Gone> {
-        let path = self.path("ready", l);
-        private(&path, false)?;
-        let mut bytes = [0; 160];
-        let mut f = File::open(path).map_err(|_| Gone::Storage)?;
-        if f.metadata().map_err(|_| Gone::Storage)?.len() != 160 {
-            return Err(Gone::Refused);
+        for (ready, spent) in [("ready", "spent"), ("ready-next", "spent-next")] {
+            let path = self.path(ready, l);
+            private(&path, false)?;
+            let mut bytes = [0; 160];
+            let mut f = File::open(path).map_err(|_| Gone::Storage)?;
+            if f.metadata().map_err(|_| Gone::Storage)?.len() != 160 {
+                return Err(Gone::Refused);
+            }
+            f.read_exact(&mut bytes).map_err(|_| Gone::Storage)?;
+            // Only a collision permits moving on. Never return an unsynced ticket.
+            let mark = match OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
+                .open(self.path(spent, l))
+            {
+                Ok(mark) => mark,
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(_) => return Err(Gone::Storage),
+            };
+            mark.sync_all()
+                .and_then(|_| File::open(&self.state)?.sync_all())
+                .map_err(|_| Gone::Storage)?;
+            return Ok(bytes);
         }
-        f.read_exact(&mut bytes).map_err(|_| Gone::Storage)?;
-        // A crash here can spend a spare. It must never give it to two readers.
-        self.save("spent", l, &[])?;
-        Ok(bytes)
+        Err(Gone::Refused)
     }
 }
 
-struct Grant {
+struct Spare {
     link: Link,
     ticket: [u8; 32],
-    attached: bool,
+    retired: bool,
+}
+impl Spare {
+    fn new(cfg: &Config, files: &[File]) -> Result<Self, Gone> {
+        let mut ticket = [0; 32];
+        File::open("/dev/urandom")
+            .and_then(|mut f| f.read_exact(&mut ticket))
+            .map_err(|_| Gone::Storage)?;
+        Ok(Self {
+            link: Link::make(cfg, Some(files))?,
+            ticket,
+            retired: false,
+        })
+    }
+}
+struct Grant {
+    spares: [Spare; 2],
+    attached: Option<usize>,
     closed: bool,
 }
 struct Keeper {
     layout: Layout,
+    cfg: Config,
+    files: Vec<File>,
     grants: Mutex<BTreeMap<Lane, Grant>>,
 }
 impl Keeper {
@@ -162,17 +202,11 @@ impl Keeper {
         }
         let mut grants = BTreeMap::new();
         for &lane in &cfg.lanes {
-            let link = Link::make(cfg, Some(&files))?;
-            let mut ticket = [0; 32];
-            File::open("/dev/urandom")
-                .and_then(|mut f| f.read_exact(&mut ticket))
-                .map_err(|_| Gone::Storage)?;
             grants.insert(
                 lane,
                 Grant {
-                    link,
-                    ticket,
-                    attached: false,
+                    spares: [Spare::new(cfg, &files)?, Spare::new(cfg, &files)?],
+                    attached: None,
                     closed: false,
                 },
             );
@@ -181,6 +215,8 @@ impl Keeper {
         cfg.save("served", Lane { writer: 0, boot: 0 }, &[])?;
         Ok(Self {
             layout: cfg.layout(),
+            cfg: cfg.clone(),
+            files,
             grants: Mutex::new(grants),
         })
     }
@@ -201,23 +237,47 @@ impl Nodes for Keeper {
             })
             .ok_or_else(refuse)?;
         let mut answer = CardAnswer::default();
+        let index = g
+            .spares
+            .iter()
+            .position(|s| !s.retired && q.ticket == s.ticket);
         match q.action() {
-            Action::Prepare
-                if !g.closed && !g.attached && q.ticket.is_empty() && q.endpoint.is_empty() =>
-            {
-                answer.ticket = g.ticket.to_vec();
-                answer.endpoint = g.link.endpoint.to_vec();
+            Action::Prepare if !g.closed && g.attached.is_none() && q.endpoint.is_empty() => {
+                // Present the first ticket to ask for the second endpoint.
+                let i = match (q.ticket.is_empty(), index) {
+                    (true, _) => 0,
+                    (false, Some(0)) => 1,
+                    _ => return Err(refuse()),
+                };
+                let s = &g.spares[i];
+                if s.retired {
+                    return Err(refuse());
+                }
+                answer.ticket = s.ticket.to_vec();
+                answer.endpoint = s.link.endpoint.to_vec();
             }
-            Action::Attach if !g.closed && !g.attached && q.ticket == g.ticket => {
-                let wire = q.endpoint.as_slice().try_into().map_err(|_| refuse())?;
-                g.attached = true;
-                g.link
-                    .pair(wire, &self.layout.lengths)
-                    .map_err(|_| refuse())?;
+            Action::Attach if !g.closed && g.attached.is_none() => {
+                let i = index.ok_or_else(refuse)?;
+                let s = &mut g.spares[i];
+                // An empty endpoint retires a ticket after a client-side pair failure.
+                let paired = q
+                    .endpoint
+                    .as_slice()
+                    .try_into()
+                    .is_ok_and(|wire| s.link.pair(wire, &self.layout.lengths).is_ok());
+                if !paired {
+                    s.retired = true;
+                    s.link.revoke().map_err(|_| refuse())?;
+                    *s = Spare::new(&self.cfg, &self.files).map_err(|_| refuse())?;
+                    return Err(refuse());
+                }
+                g.attached = Some(i);
             }
-            Action::Close if q.ticket == g.ticket && q.endpoint.is_empty() => {
+            Action::Close if index.is_some() && index == g.attached && q.endpoint.is_empty() => {
                 g.closed = true;
-                g.link.revoke().map_err(|_| refuse())?;
+                for s in &mut g.spares {
+                    s.link.revoke().map_err(|_| refuse())?;
+                }
             }
             _ => return Err(refuse()),
         }
