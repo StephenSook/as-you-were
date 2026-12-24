@@ -11,7 +11,8 @@ use std::net::Ipv4Addr;
 use std::ops::RangeInclusive;
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::Path;
-use std::time::Instant;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
 use std::{io, thread};
 
 use raise_dead::{Dead, Vmcore};
@@ -36,6 +37,8 @@ const PROTOCOL: &str = "157";
 const BEGUN: &str = "/run/raise/net-begun";
 /// The nft table that keeps this Linux from answering for machines that are not back.
 const SILENCE: &str = "raise-net";
+/// So long the names of the cards wait for the silence. It takes some milliseconds.
+const NFT_PATIENCE: Duration = Duration::from_secs(1);
 /// Every port that a program can have been given.
 const ANY: RangeInclusive<u16> = 1024..=65535;
 
@@ -122,6 +125,26 @@ fn once<T>(mark: &Path, make: impl FnOnce(&mut bool) -> Result<T, String>) -> Re
     }
 }
 
+/// Does both, the second one when the first is done or has taken so long. The answer comes when both are done.
+fn one_after_the_other<A: Send, B>(
+    first: impl FnOnce() -> A + Send,
+    most: Duration,
+    second: impl FnOnce() -> B,
+) -> (A, B) {
+    thread::scope(|both| {
+        let (done, heard) = mpsc::channel::<()>();
+        let first = both.spawn(move || {
+            let said = first();
+            drop(done);
+            said
+        });
+        // Nothing is ever sent: it ends with the other end of the channel, or with the time.
+        heard.recv_timeout(most).unwrap_or_default();
+        let second = second();
+        (first.join().unwrap_or_else(|broken| std::panic::resume_unwind(broken)), second)
+    })
+}
+
 fn make(list: &Known, back: Back, changes: &mut bool) -> Result<Done, String> {
     let mut watch = Watch::new("");
     watch.step("a Linux without a network of virtax", || {
@@ -141,12 +164,14 @@ fn make(list: &Known, back: Back, changes: &mut bool) -> Result<Done, String> {
     let mut left_out = LeftOut::new(&list.taps, &waits.unnamed, back);
     *changes = true;
     watch.step("modules", ground::prepare)?;
-    // The names come first, because the server's own system waits for its cards by them, also when a later step here fails
-    // or hangs. No packet can reach a machine or be answered between them and the silence: every card that gets its name
-    // is taken down for it, and goes up only when all is there. Whatever becomes of the names, the silence has to come.
-    let named = watch.step("cards named", || name(&known.cards));
-    watch.step("silence", || run("nft", &["-f", "-"], &silence(list, waits)?))?;
-    named?;
+    // A card that has its name is brought up by the server's own system, also when all this is ended in the middle. So the
+    // silence comes first. But the names do not wait for it for ever: without them that system waits for its cards, also
+    // when nft hangs. Every card that gets its name is taken down for it, and goes up only when all is there.
+    watch.step("silence, and cards named", || {
+        let quiet = || run("nft", &["-f", "-"], &silence(list, waits)?);
+        let (quiet, named) = one_after_the_other(quiet, NFT_PATIENCE, || name(&known.cards));
+        quiet.and(named)
+    })?;
     let stays = silent(list, waits)?;
     let mut refused = watch.step("settings", || Ok(ground::set(&known.settings)))?;
     watch.step("host and namespace", || {
@@ -603,6 +628,7 @@ mod tests {
     use crate::hash::Map;
     use crate::known::{Alone, made_up};
     use crate::shape::Shape;
+    use std::sync::Mutex;
     use virtax_network_maps::place;
 
     fn net(place: u32, kind: u8) -> Vec<u8> {
@@ -723,6 +749,26 @@ mod tests {
         drop(virtax);
         hold(&pins).expect("it is free again");
         fs::remove_dir(&pins).expect("it is empty");
+    }
+
+    #[test]
+    fn the_second_waits_for_the_first_but_not_for_ever() {
+        let order = Mutex::new(Vec::new());
+        let say = |word: &'static str| order.lock().expect("both are well").push(word);
+        let long = Duration::from_secs(60);
+        assert_eq!(one_after_the_other(|| say("silence"), long, || say("names")), ((), ()));
+        // One that hangs until the other one is done, however long that takes.
+        let (done, heard) = mpsc::channel::<()>();
+        let hangs = move || {
+            assert_eq!(heard.recv_timeout(long), Err(mpsc::RecvTimeoutError::Disconnected));
+            say("silence");
+        };
+        let names = move || {
+            say("names");
+            drop(done);
+        };
+        one_after_the_other(hangs, Duration::from_millis(20), names);
+        assert_eq!(*order.lock().expect("both are well"), ["silence", "names", "names", "silence"]);
     }
 
     #[test]

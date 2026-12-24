@@ -1,6 +1,7 @@
 cluster-ours: 3 runs, vx 0.1.19+ayw.00354d0e3820, built from 00354d0e382012ab06546da6e6a9bf002b944e12. Tests at 50bfad96c47d4b7b59a6df0bc751111cad011ccb: 3 PASS
+Which runs there would be was written down before the first one began, and each of them is accounted for
 
-run 1, as planned
+run 1, ordered as all-1, as planned
 machine 1 on worker-2, moved there from worker-3, 65.1 s old: PASS crash_survived; confirmed 128 (64 before the order to crash, 71 until the panic was seen), on its disk 128; marker True; silent for 1.9 s
 machine 2 on worker-2, 68.4 s old: PASS crash_survived; confirmed 101 (44 before the order to crash, 48 until the panic was seen), on its disk 101; marker True; silent for 2.0 s
 machine 3 on worker-3, 66.9 s old: PASS crash_survived; confirmed 131 (64 before the order to crash, 70 until the panic was seen), on its disk 131; marker True; silent for 1.9 s
@@ -18,7 +19,7 @@ virtax called no server dead
 leader: ctl-1 before, ctl-1 after
 PASS: 8 of 8 machines went on
 
-run 2, as planned
+run 2, ordered as all-2, as planned
 machine 1 on worker-2, moved there from worker-3, 65.5 s old: PASS crash_survived; confirmed 116 (55 before the order to crash, 62 until the panic was seen), on its disk 116; marker True; silent for 1.4 s
 machine 2 on worker-2, 68.2 s old: PASS crash_survived; confirmed 117 (49 before the order to crash, 55 until the panic was seen), on its disk 117; marker True; silent for 1.4 s
 machine 3 on worker-3, 66.7 s old: PASS crash_survived; confirmed 136 (58 before the order to crash, 65 until the panic was seen), on its disk 136; marker True; silent for 1.4 s
@@ -36,7 +37,7 @@ virtax called no server dead
 leader: ctl-1 before, ctl-1 after
 PASS: 8 of 8 machines went on
 
-run 3, as planned
+run 3, ordered as all-3, as planned
 machine 1 on worker-2, moved there from worker-3, 66.0 s old: PASS crash_survived; confirmed 147 (61 before the order to crash, 67 until the panic was seen), on its disk 147; marker True; silent for 1.4 s
 machine 2 on worker-2, 68.7 s old: PASS crash_survived; confirmed 125 (50 before the order to crash, 55 until the panic was seen), on its disk 125; marker True; silent for 1.4 s
 machine 3 on worker-3, 67.0 s old: PASS crash_survived; confirmed 130 (70 before the order to crash, 78 until the panic was seen), on its disk 130; marker True; silent for 1.6 s
@@ -57,6 +58,7 @@ PASS: 8 of 8 machines went on
 FACT {"id": "cluster-ours-runs", "value": 3, "unit": "runs", "n": 3, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours"}
 FACT {"id": "cluster-ours-went-on", "value": 24, "unit": "machines", "n": 24, "worst": 8, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours"}
 FACT {"id": "cluster-ours-marker-kept", "value": 24, "unit": "machines", "n": 24, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours"}
+FACT {"id": "cluster-ours-disks-read", "value": 24, "unit": "machines", "n": 24, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours"}
 FACT {"id": "cluster-ours-confirmed-on-disk", "value": 2897, "unit": "writes", "n": 2897, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours"}
 FACT {"id": "cluster-ours-confirmed-before-on-disk", "value": 1431, "unit": "writes", "n": 1431, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours"}
 FACT {"id": "cluster-ours-confirmed-before-order-on-disk", "value": 1282, "unit": "writes", "n": 1282, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours"}

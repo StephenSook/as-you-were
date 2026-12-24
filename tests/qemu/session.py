@@ -7,8 +7,10 @@ import threading
 STARTUP = 600
 RECOVERY = 120
 SHUTDOWN = 30
-# A whole crash round. One reply alone may take the recovery time, so a round has to take longer.
-ROUND = 300
+# A whole crash round of a virtual server. Its driver gives it up to 300 s to come back with virtax. Beside that there
+# is room for the crash, for one reply that takes the whole recovery time, and for what is asked once more.
+ROUND = 700
+LONGEST = 3600
 
 
 def bounded(argv, timeout=RECOVERY):
@@ -56,13 +58,13 @@ def startup():
     return deadline("startup", STARTUP)
 
 
-def recovery():
-    return deadline("recovery", ROUND)
+def recovery(seconds=ROUND):
+    return deadline("recovery", seconds)
 
 
 @contextmanager
 def deadline(phase, seconds):
-    if not 0 < seconds <= STARTUP:
+    if not 0 < seconds <= LONGEST:
         raise ValueError("phase timeout")
     def expired(signum, frame):
         raise Deadline(phase)

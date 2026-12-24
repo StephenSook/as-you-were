@@ -10,7 +10,7 @@ import sys
 import pytest
 
 import bars
-from conftest import change
+from conftest import apart, change
 from faults import catalog, schedule
 import judge
 from record import rows
@@ -64,7 +64,7 @@ def silent(raw, waited):
     ("connections", 3, "live", ("PASS", "no_crash_continuous"), ("INCOMPLETE", "missing_stream"))])
 def test_both_judges_read_each_limit(played, recovered, tmp_path, name, value, case, before, after):
     """One that stood in the program too would not move with the file."""
-    raw = shutil.copytree(recovered / "1-panic" if case == "panic" else played / "1-live", tmp_path / "raw")
+    raw = apart(recovered / "1-panic" if case == "panic" else played / "1-live", tmp_path)
     if case == "silent":
         silent(raw, 115_000)
     tree = tmp_path / "tree"
@@ -116,8 +116,8 @@ def test_each_point_has_the_checks_and_names_that_the_judges_have():
 @pytest.mark.parametrize("what", CASES)
 def test_each_lie_is_caught_at_its_point(what):
     point, check, _, verdict, name = CASES[what]
-    bar = bars.BARS["points"][point - 1]
-    assert bar["point"] == point and name in bar[verdict]
+    bar = bars.BARS["points"][point - 1] if point else bars.BARS["files"]
+    assert bar.get("point", 0) == point and name in bar[verdict]
     assert check in bar["checks"] or point == 10 and not bar["checks"]
 
 
@@ -130,13 +130,13 @@ def test_what_is_only_measured_moves_no_verdict(recovered, monkeypatch):
     class Slow(judge.Round):
         def __init__(self, path):
             super().__init__(path)
-            self.waited = self.silence = self.resent = huge
+            self.waited = self.silence = self.resent = self.newcomer = huge
             self.next = (huge, huge, "request")
     monkeypatch.setattr(judge, "Round", Slow)
     said = judge.report(raw)
     assert (said["verdict"], said["reasons"]) == ("PASS", ["crash_survived"])
     assert {k for k, v in said.items() if v == huge} == {
-        "waited_ms", "silence_ms", "resent", "next_wait_ms", "next_wait_at_ms"}
+        "waited_ms", "silence_ms", "resent", "next_wait_ms", "next_wait_at_ms", "new_connection_ms"}
 
 
 def test_the_planted_faults_are_those_of_the_rounds():

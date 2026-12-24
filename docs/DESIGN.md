@@ -12,8 +12,8 @@ Seen so far:
 - One machine went on without its disk (`results/vx/first`), and after the crashes tried before it none could be reached; their files are not kept (`results/vx/README.txt`).
 - In our own rig a machine with two busy processors went on after each of six crashes. After one its test program missed 48 traps of a hardware breakpoint; in three other rounds some were missed before the crash. We do not know the cause. `results/crash-controls-1`, `results/crash-busy-1` <!-- fact: counted-busy-went-on -->
 
-All the crashes above are planted panics of virtual servers on an AMD processor: no loss of power, and no real server. The rounds of one server are on an AMD EPYC 4345P with Linux 7.0.0-56-generic, ended by `echo c > /proc/sysrq-trigger`, with at most 2 processors in a machine. <!-- not a result: the setting of those rounds -->
-The rounds of our own rig were on virtax v0.1.18; the counted rounds and the cluster test are on v0.1.19. There too, a machine made by `vx` gave new callers the boot ID from before after each of three planted crashes of a virtual server (`results/net/late-wait-1` and two more). Neither judge was asked there, and old connections were not looked at. No comeback is recorded of a real server with our parts (with throwaway programs a small test machine went on there, `results/metal`), or of a machine that sleeps in the moment of the crash. <!-- fact: counted-late-wait-boot -->
+All the counted crashes above are planted panics of virtual servers on an AMD processor: no loss of power, and no real server. The rounds of one server are on an AMD EPYC 4345P with Linux 7.0.0-56-generic, ended by `echo c > /proc/sysrq-trigger`, with at most 2 processors in a machine. <!-- not a result: the setting of those rounds -->
+The rounds of our own rig were on virtax v0.1.18; the counted rounds and the cluster test are on v0.1.19. There too, a machine made by `vx` gave new callers the boot ID from before after each of three planted crashes of a virtual server (`results/net/late-wait-1` and two more). Neither judge was asked there, and old connections were not looked at. On a real server there are only trials: with our parts a virtax machine went on there after each planted crash of `results/metal/shut-way`, which were made to find a fault of ours and are not counted, and before that a small test machine went on with throwaway programs (`results/metal`). No comeback is recorded of a machine that sleeps in the moment of the crash. <!-- fact: counted-late-wait-boot -->
 
 Kept memory is one copy: a server that loses power loses it. More limits are in [LIMITS.md](LIMITS.md), what we believe in [ASSUMPTIONS.md](ASSUMPTIONS.md), who can read and change what in [SECURITY.md](SECURITY.md).
 
@@ -25,7 +25,7 @@ Kept memory is one copy: a server that loses power loses it. More limits are in 
 | Monitor: a machine goes on | the five counted crashes, 5 of 5 (`results/vx`); 200 of 200 stops made each access once (`results/stops`) | a machine that sleeps at the crash <!-- fact: vx-went-on-qemu-00354d0e-00354d0e, counted-stops --> |
 | Storage: confirmed writes stay | the cluster runs, shared pool: 1,431 of 1,431 writes confirmed before the crash (`results/cluster-ours`) | lost power, a lying drive, a crash of the pool <!-- fact: cluster-ours-confirmed-before-on-disk --> |
 | Network: objects and connections are back | virtual servers: callers without a machine 3 of 3, objects 3 of 3 (`results/net`) | real network cards <!-- fact: counted-callers, counted-network-objects --> |
-| Second Linux: starts at the crash and takes over | the five counted crashes, 5 of 5 (`results/vx`), AMD processor | the installed service loading it (the rig did); a real server <!-- fact: vx-went-on-qemu-00354d0e-00354d0e --> |
+| Second Linux: starts at the crash and takes over | the five counted crashes, 5 of 5 (`results/vx`), AMD processor | the installed service loading it (the rig did); a counted round of a real server (trials: `results/metal/shut-way`) <!-- fact: vx-went-on-qemu-00354d0e-00354d0e --> |
 | Worker: what came back is not started again | no file of its own; seen only inside whole rounds (`results/vx`) | its own behaviour, apart from those rounds |
 | Gate: answers of a strict machine wait | one virtual server, virtax v0.1.18 (`results/hold-1`, `results/still-2`) | nothing opens it by itself; no receiver outside the server |
 | Cluster: its servers crash at once | three virtual servers, 24 of 24 machines (`results/cluster-ours`) | real servers; the pool server crashing <!-- fact: cluster-ours-went-on --> |
@@ -54,7 +54,7 @@ Machine, monitor (`virtax-vmm`), worker, storage server and layer are virtax's w
 ## What must hold
 
 `tests/rounds/judge.py` asks these ten points of a round. `tests/rounds/recheck.go` asks them again, and `tests/rounds/again.py` lets both ask about all crashes kept here. <!-- not a result: what the programs do -->
-Points 2 and 10 are about the measurement. **Both say PASS for the five counted crashes of a virtual server (`results/vx/h-1` to `h-5`), and no round of a real server is recorded.** <!-- fact: vx-went-on-qemu-00354d0e-00354d0e --> "Also" names results of narrower tests.
+Points 2 and 10 are about the measurement. **Both say PASS for the five counted crashes of a virtual server (`results/vx/h-1` to `h-5`), and no counted round of a real server is recorded.** What was tried there is in `results/metal`. <!-- fact: vx-went-on-qemu-00354d0e-00354d0e --> "Also" names results of narrower tests.
 
 **1. The server crashed, and another Linux took over.**
 - Code: `raise/arm/src/load.rs::load` puts the second Linux in place, `raise/first/src/main.rs::begin` is what it does first.
@@ -140,7 +140,7 @@ If no machine goes on, the reason goes to the console and, once nothing of the d
 | Another build of the kernel or of the module | `raise arm` refuses to load it. The module asks again after the crash. | nothing; at a crash, the end | `raise/arm/src/load.rs::the_module_in_the_image_is_the_one_that_runs` |
 | Another build of our own programs | `raise arm` compares what runs, the drive and the image with the list of the release (`raise/arm/src/release.rs`). | nothing; at a crash, a pause or the end | `raise/arm/src/release.rs::another_build_is_named`, `raise/arm/src/release.rs::the_image_is_looked_into` |
 | The first start with kept memory does not come up | The start after it is as before the installation (`raise/install/menu.sh`). | the end | `tests/qemu/install.sh` |
-| The network does not come back | The server sends no reset if that fails half way (`raise/net/src/taps.rs::silence`). The machines go on, with taps that lead nowhere until virtax makes its network anew (`raise/next/src/bare.rs::taps`). | silence, then the end | `raise/next/src/main.rs::a_network_that_never_comes_back_holds_up_no_machine`; without a machine `results/net/opened-gives-up` |
+| The network does not come back | The server sends no reset if that fails half way (`raise/net/src/taps.rs::silence`). The machines go on, with taps that lead nowhere until virtax makes its network anew (`raise/next/src/bare.rs::taps`). | silence, then the end | `raise/next/src/main.rs::a_network_that_never_comes_back_holds_up_no_machine`; ended in the middle `results/net/ended-tap`; without a machine `results/net/opened-gives-up` |
 | One machine cannot go on | It holds up no other. | the end, for that machine | `raise/next/src/machines.rs::one_machine_that_cannot_go_on_holds_up_no_other` |
 
 ## How it is built
