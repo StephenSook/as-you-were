@@ -78,6 +78,15 @@ fn stand_still(shared: &Arc<super::Shared>, gate: &hold::Gate) {
     held.gate_refused(&why);
     if let (super::Phase::Running, Some(vm)) = (held.phase, &held.vm) {
         vm.pause();
+        // Its devices are made quiet as for a state, which is thrown away: the queues' threads are stopped
+        // and joined, and the kernel's vhost writes no frame into the machine any more. A frame that the
+        // gate had let go before may still have left; nothing leaves after this returns.
+        if let Err(error) = vm.save() {
+            tracing::error!(
+                error = format!("{error:#}"),
+                "a refused machine's devices cannot all be made quiet"
+            );
+        }
         held.phase = super::Phase::Paused;
         tracing::error!(
             why,
