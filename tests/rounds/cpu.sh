@@ -10,10 +10,12 @@
 # The kinds are <processors>-quiet and <processors>-busy: in a busy one every processor of the machine always has work
 # and its disk is never idle. 2of4 are the processors of a machine that has 2, and may get 4. With -kvmclock behind it, the machine takes its date from KVM's clock.
 # With -moved, the interrupts of the server's own network cards are moved away from the processor that crashes.
-# With -at-<name>, a processor of the machine is at one instruction of KVM when the server crashes: cpu/places has them all.
-# cpu/count.py says what has to go on, and measures each processor by itself. Four controls have to go wrong, each for its
-# own reason: CONTROL-timer, CONTROL-registers, CONTROL-clock and CONTROL-notes-at-gone. In them the second Linux changes
-# one thing of what it has read (Plant in cpu/src/main.rs). cpu/cpu_count_test.py tests the judge alone.
+# With -nmi, an interrupt from outside makes processor 0 panic wherever it is, and the machine's processor 0 is put there:
+# so a busy machine is most often hit while its own code runs. With -at-<name>, a processor of the machine is at one
+# instruction of KVM when the server crashes: cpu/places has them all. cpu/count.py says what has to go on, and measures
+# each processor by itself. Four controls have to go wrong, each for its own reason: CONTROL-timer, CONTROL-registers,
+# CONTROL-clock and CONTROL-notes-at-gone. In them the second Linux changes one thing of what it has read (Plant in
+# cpu/src/main.rs). cpu/cpu_count_test.py tests the judge alone.
 #
 # Exit code: 0 all as it has to be, 1 it is not, 2 a round is not complete or not valid.
 # HOST_MODULE names a kernel module that is built already, and PROGRAMS a folder with virtax-vmm and virtax-worker;
@@ -147,24 +149,26 @@ setup() { # a new server with our areas in force and virtax's own services switc
   address=$(server show "$n" | sed -n 's/^address=\(.*\)\.[0-9]*$/\1.200/p')
 }
 
-unmade() { # only on this branch: a busy machine for a minute with no kernel module of virtax or of us in the server
-  local far boot
-  mkdir "$out/unmade"
-  on 'rmmod virtax_host; lsmod | grep virtax || echo "no module of virtax"' > "$out/unmade/modules.txt" 2>&1 || true
-  on 'mkfs.ext4 -q -F /dev/nvme0n1'
+unmade() { # unmade <new folder>: only on this branch: a busy machine with no kernel module of virtax or of us in the server
+  local far turns=0 to=$1
+  mkdir "$to"
+  on 'rmmod virtax_host; lsmod | grep virtax || echo "no module of virtax"' > "$to/modules.txt" 2>&1 || true
+  on "rm -rf /keep/machines /keep/disks /keep/cpu.json /root/cpu/unmade.txt; blkdiscard -f -z /dev/nvme0n1 2> /dev/null; mkfs.ext4 -q -F /dev/nvme0n1"
   on "systemd-run --quiet --unit cpu-unmade --property StandardOutput=append:/root/cpu/unmade.txt \
     --property StandardError=append:/root/cpu/unmade.txt --setenv VIRTAX_LOG=warn \
     /root/cpu/cpu-round start $address $port /dev/nvme0n1 2 256 1 12 plain"
-  python3 -I "$here/cpu/far.py" "$address" "$port" "$out/unmade/far.txt" &
+  python3 -I "$here/cpu/far.py" "$address" "$port" "$to/far.txt" &
   far=$!
-  for _ in $(seq 240); do [ ! -s "$out/unmade/far.txt" ] || break; sleep 0.5; done
-  sleep 60
-  on 'lsmod | grep virtax || echo "no module of virtax"; systemctl kill --signal=KILL cpu-unmade; cat /root/cpu/unmade.txt' > "$out/unmade/start.txt" 2>&1 || true
+  # By turns and not by time: a server that loses a trap in some hundred turns shows nothing in fewer.
+  for _ in $(seq 60); do
+    sleep 10
+    turns=$(($(grep -o ' work=[0-9,]*' "$to/far.txt" | tail -n 1 | tr -dc '0-9,' | tr ',' '+' || true) + 0))
+    [ "$turns" -lt 1300 ] || break
+  done
+  on 'lsmod | grep virtax || echo "no module of virtax"; systemctl kill --signal=KILL cpu-unmade; cat /root/cpu/unmade.txt' > "$to/start.txt" 2>&1 || true
+  on dmesg --level=emerg,alert,crit,err,warn | cleaned > "$to/first.txt" || true
   kill "$far" 2> /dev/null || true
-  say "without a module: $(tail -n 1 "$out/unmade/far.txt" | cut -c1-20), $(grep -o 'odd=[0-9]*' "$out/unmade/far.txt" | tail -n 1)"
-  boot=$(on cat /proc/sys/kernel/random/boot_id)
-  on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
-  back "$boot"
+  say "without a module: $turns turns, $(tail -n 1 "$to/far.txt" | cut -c1-20), $(grep -o 'bad_traps=[0-9]*' "$to/far.txt" | tail -n 1) $(grep -o 'odd=[0-9]*' "$to/far.txt" | tail -n 1)"
 }
 
 stand() { # stand <name> <processor> <file>: this processor of the server panics when one of the machine's is at the place
@@ -173,6 +177,12 @@ stand() { # stand <name> <processor> <file>: this processor of the server panics
   # The login may end in order or with the server.
   timeout 5 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "insmod /root/cpu/stand.ko place=$1 function=$function \
     offset=$offset after=$((1 + RANDOM % 200)) on=$2" > "$3" 2>&1 < /dev/null || true # ignored: the caller looks whether another Linux came
+}
+
+# Addresses and hashes of public certificates look like secrets to a scanner, and Ubuntu's list of programs with a profile
+# of their own says nothing here. Apart from that a kernel's lines are kept as they came.
+cleaned() {
+  sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/; /operation=.profile_load./d"
 }
 
 round() { # round <kind> <number>
@@ -190,15 +200,13 @@ round() { # round <kind> <number>
   # shellcheck disable=SC2016 # the server's shell reads this
   [ "$kind" = "${kind%-moved}" ] || moved='for irq in /sys/class/net/*/device/../msi_irqs/*; do
     echo '$(((crash + 1) % 4))' > "/proc/irq/${irq##*/}/smp_affinity_list"; done'
-  # An interrupt from outside that nothing asked for makes processor 0 panic wherever it is. The machine's own one is put there.
   # shellcheck disable=SC2016 # the server's shell reads this
   [ "$kind" = "${kind%-nmi}" ] || { crash=0; moved='for task in /proc/[0-9]*/task/*; do
-    [ "$(cat "$task/comm" 2> /dev/null)" != virtax-cpu-0 ] || taskset -pc 0 "${task##*/}"; done'; }
+    [ "$(cat "$task/comm" 2> /dev/null)" != virtax-cpu-0 ] || taskset -pc 0 "${task##*/}" > /dev/null; done'; }
   # A machine and a disk of its own for each round.
   on "rm -rf /keep/machines /keep/disks /keep/cpu.json /root/cpu/start.txt && blkdiscard -f -z /dev/nvme0n1 2> /dev/null && mkfs.ext4 -q /dev/nvme0n1"
   on 'bash /root/cpu/server.sh module && /root/cpu/raise-state arm' > "$to/arm.txt"
   on '/root/cpu/raise arm --image /root/cpu/second.img' >> "$to/arm.txt"
-  on 'echo > /sys/kernel/tracing/trace; echo 1 > /sys/kernel/tracing/events/kvmmmu/kvm_mmu_set_spte/enable'
   on "systemd-run --quiet --unit cpu-round --property StandardOutput=append:/root/cpu/start.txt \
     --property StandardError=append:/root/cpu/start.txt --setenv VIRTAX_LOG=warn \
     /root/cpu/cpu-round start $address $port /dev/nvme0n1 $processors 256 $busy ${AFTER:-12} $plant $clock"
@@ -209,16 +217,6 @@ round() { # round <kind> <number>
   on 'for _ in $(seq 120); do grep -q "^round: \(kept\|FAILED\)" /root/cpu/start.txt && exit; sleep 0.5; done' || true # ignored: the count says when it never was protected
   # A Linux in a virtual computer that is in another one itself can take half a minute.
   for _ in $(seq 240); do [ ! -s "$to/far.txt" ] || break; sleep 0.5; done
-  # How KVM maps the machine's pages: a line for each GiB of the server's memory, the lowest bits of the entries, and the level.
-  on 'echo 0 > /sys/kernel/tracing/events/kvmmmu/kvm_mmu_set_spte/enable; cat /proc/cmdline; python3 -I -c "
-import collections, re
-seen = collections.Counter()
-for line in open(\"/sys/kernel/tracing/trace\"):
-    if found := re.search(r\"spte ([0-9a-f]+) .*level ([0-9])\", line):
-        entry = int(found[1], 16)
-        seen[entry >> 30 & 0x3fffff, entry & 0xff, int(found[2])] += 1
-for (place, low, level), count in sorted(seen.items()):
-    print(f\"GiB {place} low bits {low:#04x} memory type {low >> 3 & 7} level {level}: {count}\")"' > "$to/entries.txt" || true
   on "$moved" > "$to/moved.txt" 2>&1 || true
   sleep $((4 + RANDOM % 4)).$((RANDOM % 1000))
   # What is on the server's own disk may be lost with the crash.
@@ -226,8 +224,10 @@ for (place, low, level), count in sorted(seen.items()):
   kept=$(sed -n 's/^round: kept //p' "$to/start.txt")
   notifiers=$(on cat /sys/module/kernel/parameters/crash_kexec_post_notifiers)
   on python3 -I - < "$here/cpu/vectors.py" > "$to/vectors.txt"
-  boot=$(on cat /proc/sys/kernel/random/boot_id)
   on cat /sys/class/net/cpu0/address > "$to/tap.txt"
+  # What the first Linux complains about by itself, before anything has crashed.
+  on dmesg --level=emerg,alert,crit,err,warn | cleaned > "$to/first.txt"
+  boot=$(on cat /proc/sys/kernel/random/boot_id)
   from=$(server console "$n" --size)
   # Only on this branch: what goes over the wire, seen from this computer.
   sudo -n tcpdump -Z root -l -i any -n -tt -s 96 host "$address" > "$to/wire.txt" 2>&1 &
@@ -236,7 +236,7 @@ for (place, low, level), count in sorted(seen.items()):
   if [ "$kind" != "${kind%-at-*}" ]; then
     stand "${kind##*-at-}" "$crash" "$to/stand.txt"
   elif [ "$kind" != "${kind%-nmi}" ]; then
-    server crash "$n" --by nmi | sed '/^boot_before=/d'
+    server crash "$n" --by nmi > /dev/null
   else
     # The login never ends in order: its server is gone.
     timeout 5 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "taskset -c $crash sh -c 'echo c > /proc/sysrq-trigger'" \
@@ -245,10 +245,7 @@ for (place, low, level), count in sorted(seen.items()):
   back "$boot"
   kill "$far" 2> /dev/null || true # ignored: it may have ended by itself
   sudo -n kill "$wire" 2> /dev/null || true
-  # Addresses and hashes of public certificates look like secrets to a scanner, and Ubuntu's list of programs with a
-  # profile of their own says nothing here. Apart from that it is kept as it came.
-  server console "$n" --from "$from" | tr -d '\r' |
-    sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/; /operation=.profile_load./d" > "$to/console.txt"
+  server console "$n" --from "$from" | tr -d '\r' | cleaned > "$to/console.txt"
   server faults "$n" --from "$from" > "$to/faults.txt" || faults=$?
   on "grep -F '$boot' /keep/raise/wakes.jsonl" > "$to/wake.jsonl" || true # ignored: an empty file is counted as no answer
   on 'gzip -c /keep/cpu-room; rm -f /keep/cpu-room' > "$to/room.gz" || true
@@ -284,7 +281,12 @@ run() {
   build "$work"
   say 'a new server'
   setup
-  [ -z "${UNMADE:-}" ] || unmade
+  if [ -n "${UNMADE:-}" ]; then
+    unmade "$out/unmade"
+    from=$(on cat /proc/sys/kernel/random/boot_id)
+    on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
+    back "$from"
+  fi
   for number in $(seq "$rounds"); do
     for kind in "${kinds[@]}"; do
       # Only on this branch: <kind>:<most rounds of it>
@@ -293,6 +295,7 @@ run() {
       round "$kind" "$number"
     done
   done
+  [ -z "${UNMADE:-}" ] || unmade "$out/unmade2"
   finish
   check "$out"
 }

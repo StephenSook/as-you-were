@@ -3,7 +3,6 @@
 
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::io::ErrorKind;
 use std::process::Command;
 
 pub const TAP: &str = "cpu0";
@@ -32,12 +31,11 @@ fn ip(arguments: &str) -> Result<String, String> {
 }
 
 /// udev gives a new card an address of its own making, and may do so after this program has: it looks whether somebody
-/// has chosen one before it sets its own. So it has to be done with the card first. The second Linux has no udev.
+/// has chosen one before it sets its own. So it has to be done with the card first.
 fn settled() -> Result<(), String> {
     match Command::new("udevadm").args(["settle", "--timeout=10"]).status() {
         Ok(done) if done.success() => Ok(()),
         Ok(done) => Err(format!("udevadm settle: {done}")),
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
         Err(error) => Err(format!("udevadm settle: {error}")),
     }
 }
@@ -74,10 +72,13 @@ impl Network {
             .ok_or(format!("no network card has the address {}", self.card))
     }
 
-    pub fn up(&self, another: bool) -> Result<(), String> {
+    /// `udev`: whether it runs here. The second Linux has none, and a machine there waits for nothing.
+    pub fn up(&self, udev: bool, another: bool) -> Result<(), String> {
         let (card, address) = (self.name()?, if another { ANOTHER } else { TAP_MAC });
         ip(&format!("tuntap add dev {TAP} mode tap multi_queue vnet_hdr"))?;
-        settled()?;
+        if udev {
+            settled()?;
+        }
         ip(&format!("link set {TAP} address {address} up"))?;
         ip(&format!("address replace {} dev {card}", self.server))?;
         ip(&format!("link set {card} up"))?;

@@ -16,6 +16,8 @@
 #                               played again by itself: it needs a new order with another name.
 #   next.sh more <n> <build>    server n, which runs with this build already, as each server of a cluster does. One
 #                               without a worker keeps only the connections of callers, and has no region.
+#   next.sh left <n> <folder>   one crash of server n, which is ready: what whoever has a connection to a machine is told
+#                               when it cannot come back, or what is kept of it is damaged. Raw output into the new folder.
 #
 # REGION is the size of the kept region for machines in GiB (1), MACHINES how many the server may have at most. SECOND is
 # what is set aside for the second Linux in MiB: without it as much as raise/install/install.sh asks for by itself.
@@ -54,7 +56,8 @@ for said in map(json.loads, sys.stdin):
 
 restarted() { # restarted <boot id>: wait until another Linux than this one can be logged in to
   local id
-  for _ in $(seq 240); do
+  local end=$((SECONDS + 1200))
+  while [ "$SECONDS" -lt "$end" ]; do
     id=$(on cat /proc/sys/kernel/random/boot_id 2> /dev/null || true) # ignored: no answer is asked again, up to the end of the loop
     [ -z "$id" ] || [ "$id" = "$1" ] || return 0
     sleep 0.5
@@ -63,11 +66,16 @@ restarted() { # restarted <boot id>: wait until another Linux than this one can 
   exit 2
 }
 
+room() { # what this Linux has set aside for the second one. While that is being loaded, the kernel says that this is busy
+  # shellcheck disable=SC2016 # this shell is on the server
+  on 'for _ in $(seq 60); do cat /sys/kernel/kexec_crash_size 2> /dev/null && exit; sleep 1; done; cat /sys/kernel/kexec_crash_size'
+}
+
 # Linux puts itself at a random place at each start, and then no free piece may be left that is large enough. Such a
 # server is not protected and says so. That is no round, but how often it was so is part of the result.
 placed() {
   local boot size none=0
-  size=$(on cat /sys/kernel/kexec_crash_size)
+  size=$(room)
   while [ "$size" = 0 ]; do
     none=$((none + 1))
     [ "$none" -lt 10 ] || { echo 'ten starts, and none had room for the second Linux' >&2; exit 2; }
@@ -75,7 +83,7 @@ placed() {
     on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
     restarted "$boot"
     server wait "$n" >&2
-    size=$(on cat /sys/kernel/kexec_crash_size)
+    size=$(room)
   done
   echo "starts without room for the second Linux: $none"
 }
@@ -117,6 +125,8 @@ prepare() { # prepare <build>
   on "bash /root/raise/tree/raise/install/install.sh $sizes ${SECOND:+--second $SECOND} --programs /root/raise/programs" >&2
   [ -n "$itself" ] || on 'bash /root/raise/server.sh settings'
   boot=$(on cat /proc/sys/kernel/random/boot_id)
+  # A rented one that hangs as it goes down starts by itself. The watchdog runs until the wait below stops it.
+  [ "${AYW_RIG:-qemu}" = qemu ] || on 'python3 -I - restart 900' < "$here/../metal/watchdog.py" >&2
   on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
   restarted "$boot"
   server wait "$n"
@@ -158,10 +168,44 @@ play() {
   exit "$code"
 }
 
+# A machine that does not come back leaves connections behind. Whoever has one waits for ever when nothing answers for it.
+left() { # left <n> <folder>
+  local out=$2 at hears before name machines
+  n=$1
+  mkdir "$out"
+  # shellcheck disable=SC2016 # the server's own word for it
+  at=$(on 'echo "$SSH_CONNECTION"' | cut -d ' ' -f 1) # our address, as the server sees it
+  python3 -I "$here/next/far.py" "$at" 7700 "$out/far.jsonl" &
+  hears=$!
+  # shellcheck disable=SC2064 # this very process
+  trap "kill $hears 2> /dev/null || true" EXIT # ignored: it has ended before, when the round went well
+  say 'three machines'
+  on 'cat > /root/reach.py' < "$here/next/reach.py"
+  machines=$(on "bash -s machines $at 7700" < "$here/next/left.sh")
+  echo "$machines" | tee "$out/machines.txt" >&2
+  for name in stays wide broken; do
+    for _ in $(seq 60); do ! grep -q "\"$name\", \"began\"" "$out/far.jsonl" || break; sleep 0.5; done
+    grep -q "\"$name\", \"began\"" "$out/far.jsonl" || { echo "$name has no connection to the outside" >&2; exit 2; }
+  done
+  before=$(on cat /proc/sys/kernel/random/boot_id)
+  say 'a planted fault: one byte of what is kept of the machine "broken" is written over; then a planted crash'
+  on "bash -s damage $(sed -n 's/^broken //p' <<< "$machines")" < "$here/next/left.sh" | tee "$out/before.txt" >&2
+  server crash "$n" | tee "$out/crash.txt" >&2
+  restarted "$before"
+  # Longer than a machine may take to come back, so that whoever is told nothing by now is told nothing.
+  sleep 45
+  kill "$hears"
+  wait "$hears" || true # ignored: it ends by the signal, and its file says what it heard
+  on 'cat /run/raise/steps.txt' | tee "$out/steps.txt" >&2
+  on 'cat /run/raise/net.txt' > "$out/net.txt"
+  python3 -I "$here/next/left.py" "$out"
+}
+
 case ${1:-} in
   ready) [ $# = 3 ] && [ -d "$3" ] || usage; ready "$2" "$3" ;;
   placed) [ $# = 2 ] || usage; n=$2; placed; loaded ;;
   play) [ $# -ge 4 ] && [ "$3" = -- ] || usage; shift; play "$@" ;;
+  left) [ $# = 3 ] && [ ! -e "$3" ] || usage; left "$2" "$3" ;;
   more) [ $# = 3 ] && [ -d "$3" ] || usage; n=$2; prepare "$3" ;;
   *) usage ;;
 esac

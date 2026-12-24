@@ -29,9 +29,11 @@ ends() { # ends <what is written into the kernel's own trigger>: the server ends
   exit 1
 }
 # shellcheck disable=SC2016 # for the server's own shell
-make() { # make <words for vx machine create>
+make() { # make <words for vx machine create>: one with a disk of its own
   on 'set -e; [ -s net ] || vx network create --json | jq -r .id > net
-    timeout 180 vx machine create $(cat /root/python.disk) --cpus 1 --memory 256M --net eth0=$(cat net) --json '"$1"' -- sleep infinity | jq -r .id'
+    disk=$(vx disk copy $(cat /root/python.disk) --json | jq -r .id)
+    vx disk wait $disk > /dev/null 2>&1
+    timeout 180 vx machine create $disk --cpus 1 --memory 256M --net eth0=$(cat net) --json '"$1"' -- sleep infinity | jq -r .id'
 }
 inside() { on "vx machine exec $1 -- cat /proc/sys/kernel/random/boot_id" 2> /dev/null; }
 waits() { on "vx machine get $1 --json | jq -r '.waiting // empty'"; }
@@ -58,7 +60,7 @@ check 'both machines are kept, and no other word is there of them' '0 yes 1 0' \
   "$(status before) $(says before '^this server keeps machines: 2 now$') $(says before 'the machine ')"
 on "mv /keep/machines/$usual /keep/aside"
 check 'planted: what is kept of one is gone, and raise status names it' '0 yes, except 1 machine 1' \
-  "$(status gone) $(says gone "^NOT PROTECTED: the machine $usual: nothing of it is kept any more$")"
+  "$(status gone) $(says gone "^NOT PROTECTED: the machine $usual: .*no machine is kept in ")"
 on "mv /keep/aside /keep/machines/$usual"
 check 'with it back all is well' '0 yes' "$(status back)"
 
@@ -76,7 +78,8 @@ check 'raise status says why no crash is survived' '1 no 1' "$said $(says refuse
 check 'and names the machine' 1 "$(says refused "^NOT PROTECTED: the machine $usual: ")"
 check 'the machine itself says it too' 1 "$(waits "$usual" | tee "$out/usual.txt" | grep -c 'not protected: ')"
 check 'the strict one does not run' no "$(runs "$strict" && echo yes || echo no)"
-check 'and says why' 1 "$(waits "$strict" | tee "$out/strict.txt" | grep -c 'it is not let run without protection')"
+# The end of the server took it, and nobody but a person may give up what was in its memory.
+check 'and says why' 1 "$(waits "$strict" | tee "$out/strict.txt" | grep -c 'label recovery=strict, so it is not started from its disks by itself')"
 check 'no second Linux is loaded' 0 "$(on 'cat /sys/kernel/kexec_crash_loaded')"
 begun=$(inside "$usual")
 ends c
@@ -108,8 +111,10 @@ was=$(boot)
 on 'systemctl reboot' > /dev/null 2>&1
 another() { local now; now=$(boot); [ -n "$now" ] && [ "$now" != "$was" ]; }
 until_true 240 another
-until_true 240 runs "$strict"
+until_true 240 runs "$usual"
 until_true 180 is_protected
+on "vx machine stop $strict --wait; vx machine start $strict"
+until_true 120 runs "$strict"
 sleep 6
 check 'both machines run and are kept' "0 yes yes yes" "$(status after) $(runs "$usual" && echo yes) $(runs "$strict" && echo yes)"
 check 'no service failed' none "$(on 'systemctl --failed --plain --no-legend; echo none' | cut -d' ' -f1 | xargs)"

@@ -60,6 +60,9 @@ pub enum Source {
     /// cluster has caught up, as it does right after the worker started, or
     /// until the worker can follow the cluster again.
     View,
+    /// What the worker would do for the machine cannot be undone, and it does
+    /// not know enough of the machine yet: it runs on, or stays as it is.
+    Unknown,
 }
 
 const BETWEEN: &str = "; ";

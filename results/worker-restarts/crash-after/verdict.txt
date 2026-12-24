@@ -1,0 +1,61 @@
+turn-4-crash-after: tree 1b0e67cc97644e51d936ed08b09b0217a15b8da9. A real crash: [   91.352895] Kernel panic - not syncing: sysrq triggered crash
+  yes before: all four machines answer
+  yes before: each was started once
+  yes before: stays, lost and strict are protected
+  yes before: plain is not, and says so: 'not protected: cannot keep the machine in /keep/machines/mch_ebd2442107f4b6fc8349: no room in what is kept for its records: 62889984 bytes are left, it takes 0, and 67108864 have to stay free'
+  yes before: machines and worker are those of turn-4-restarts, after its last restart
+  yes another Linux runs on the server since the crash, and the same one until the end
+  yes later virtax-control was started once more, and it is another run of the service
+  yes later virtax-worker was started once more, and it is another run of the service
+  yes after: each is on the worker that it was on: ['worker-0']
+  yes after-again: each is on the worker that it was on: ['worker-0']
+  yes at-the-end: each is on the worker that it was on: ['worker-0']
+  yes before: the kept region was in use and not full: 1522 MiB of 1982 MiB were free
+  yes each machine that was called protected came back, but for the damaged one: ['stays', 'lost', 'strict']
+  stays, which was kept (its file was taken away after 2.8 s)
+  yes the worker took it back
+  yes after: it runs, in one monitor [(130, 93)]
+  yes after: it says that another crash would end it, and nothing else: "a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it; whether this server is ready for a crash is not known: /run/raise/server.json does not read: No such file or directory (os error 2)"
+  yes after: exec works, the machine's own Linux is the same, its disk takes a write
+  yes after: nothing else was started from its disk: 1 start
+  yes after-again: it runs, in one monitor [(130, 93)]
+  yes after-again: it says that another crash would end it, and nothing else: "a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it; whether this server is ready for a crash is not known: /run/raise/server.json does not read: No such file or directory (os error 2)"
+  yes after-again: exec works, the machine's own Linux is the same, its disk takes a write
+  yes after-again: nothing else was started from its disk: 1 start
+  yes at-the-end: it runs, in one monitor [(130, 93)]
+  yes at-the-end: it says that another crash would end it, and nothing else: "a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it; whether this server is ready for a crash is not known: /run/raise/server.json does not read: No such file or directory (os error 2)"
+  yes at-the-end: exec works, the machine's own Linux is the same, its disk takes a write
+  yes at-the-end: nothing else was started from its disk: 1 start
+  yes one TCP connection was open all the time: 711 answers, none missing
+  yes every answer came from the Linux that ran in it before: 0 others
+  yes 367 of the answers came during the step 'again'
+  yes 69 of the answers came during the step 'use'
+      (the longest time between two answers was 2540 ms)
+  yes the value that is only in its memory was right in 711 of 711 answers
+  yes 692 of the answers came later than 2 s after the crash was asked for
+  yes a point of it was made and is ready: pnt_fc599ac869f1fc446e5a
+  strict, which was kept (its file was taken away after 0.0 s)
+  yes the worker took it back
+  yes after: it runs, in one monitor [(131, 94)]
+  yes after: it says that another crash would end it, and nothing else: "a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it; whether this server is ready for a crash is not known: /run/raise/server.json does not read: No such file or directory (os error 2)"
+  yes after: exec works, the machine's own Linux is the same, its disk takes a write
+  yes after: nothing else was started from its disk: 1 start
+  yes after-again: it runs, in one monitor [(131, 94)]
+  yes after-again: it says that another crash would end it, and nothing else: "a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it; whether this server is ready for a crash is not known: /run/raise/server.json does not read: No such file or directory (os error 2)"
+  yes after-again: exec works, the machine's own Linux is the same, its disk takes a write
+  yes after-again: nothing else was started from its disk: 1 start
+  yes at-the-end: it runs, in one monitor [(131, 94)]
+  yes at-the-end: it says that another crash would end it, and nothing else: "a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it; whether this server is ready for a crash is not known: /run/raise/server.json does not read: No such file or directory (os error 2)"
+  yes at-the-end: exec works, the machine's own Linux is the same, its disk takes a write
+  yes at-the-end: nothing else was started from its disk: 1 start
+  lost, which was kept, and a record of it was damaged
+  yes after: it is not started: "it ran when this server's Linux ended and did not come back: serial cannot be read: it is not a record of this vmm's. It is not started from its disks by itself; to give up what it had in its memory, stop it: after that it can be started from its disks"
+  yes after-again: it is not started: "it ran when this server's Linux ended and did not come back: serial cannot be read: it is not a record of this vmm's. It is not started from its disks by itself; to give up what it had in its memory, stop it: after that it can be started from its disks"
+  yes a person stopped and started it: it runs from its disks
+  yes that was its second start: 2
+  plain, which was not kept
+  yes after: it was started again from its disks and says so: "started again from its disks: this server's Linux ended and the machine was not brought back; it was not protected: cannot keep the machine in /keep/machines/mch_ebd2442107f4b6fc8349: no room in what is kept for its records: 62889984 bytes are left, it takes 0, and 67108864 have to stay free, 2026-12-24T12:24:41Z; a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it; whether this server is ready for a crash is not known: /run/raise/server.json does not read: No such file or directory (os error 2)"
+  yes after-again: it was started again from its disks and says so: "started again from its disks: this server's Linux ended and the machine was not brought back; it was not protected: cannot keep the machine in /keep/machines/mch_ebd2442107f4b6fc8349: no room in what is kept for its records: 62889984 bytes are left, it takes 0, and 67108864 have to stay free, 2026-12-24T12:24:41Z; a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it; whether this server is ready for a crash is not known: /run/raise/server.json does not read: No such file or directory (os error 2)"
+  yes at-the-end: it was started again from its disks and says so: "started again from its disks: this server's Linux ended and the machine was not brought back; it was not protected: cannot keep the machine in /keep/machines/mch_ebd2442107f4b6fc8349: no room in what is kept for its records: 62889984 bytes are left, it takes 0, and 67108864 have to stay free, 2026-12-24T12:24:41Z; a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it; whether this server is ready for a crash is not known: /run/raise/server.json does not read: No such file or directory (os error 2)"
+  yes it was started again once
+turn-4-crash-after: 0 of the points above are not as they have to be. Load of the computer at the end: 32.52 33.41 37.56

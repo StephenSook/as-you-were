@@ -8,6 +8,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 STOP, PAUSE = 100, 2000  # The number of the last line before the crash, and the pause in ms.
+STEP = 25  # Ms between two lines; a case widens it to reach a standstill of some seconds before the crash.
 DATE = 1_798_000_000_000_000_000
 PANIC = (
     "[   27.8] sysrq: Trigger a crash\n"
@@ -22,7 +23,7 @@ LISTS = ("work", "tick", "late", "struck", "ran")
 
 def line(number, processors):
     """What the machine says at its line of this number; there are 25 ms between two of them, and once the pause."""
-    up = 25 * number + (PAUSE if number > STOP else 0)
+    up = STEP * number + (PAUSE if number > STOP else 0)
     said = {
         "me": "2ba4", "clock": "tsc", "used": 2500 * number, "stat": number // 4, "disk": number, "got": number - 1,
         "bad_registers": 0, "bad_rights": 0, "bad_traps": 0, "bad_blocks": 0, "bad_words": 0, "bad_alarms": 0,
@@ -51,18 +52,29 @@ class Case:
             "arm.txt": "2 machines can be kept\n",
             "wake.jsonl": json.dumps({"boot": "b1", "went_on": True, "reasons": []}) + "\n",
             "vectors.txt": "0.35 60 nvme0q1\n1.35 61 virtio0-input.0\n",
+            "tap.txt": "02:00:00:00:00:91\n",
         }
         self.second = ["round: kernel <0> No irq handler for 0.35"]
         self.panic = PANIC
         self.after = ""
+        self.runs = "round: 12684 ms still runs\n"
         self.never = None  # What the judge must not say.
         self.stopped = 1250  # So many ms before the second Linux says so. It goes on with the machine 677 ms after that.
+        self.step = STEP  # A case widens this to make a standstill of some seconds before the crash.
         self.stop = {"me": "2ba4", "sent": STOP, "got": STOP - 1, "lines": STOP // 10, "disk": STOP,
                      "work": [STOP] * processors, "tick": [5 * STOP] * processors, "holds": [0] * processors}
         self.heard = lambda said, number: said
         self.shown = lambda said, number: said
 
     def judged(self, folder):
+        global STEP
+        STEP = self.step
+        try:
+            return self._judged(folder)
+        finally:
+            STEP = 25
+
+    def _judged(self, folder):
         far, before, after = ["1 called"], [], []
         for number in range(1, 501):
             came = line(number, self.processors)["date"] + 1_000_000
@@ -78,7 +90,7 @@ class Case:
             exits = [[0, 0, 1]] * self.processors
             console += f"raise-first: all 4 processors of the dead Linux stopped, {self.stopped} ms ago; processor 1 had crashed\n"
             console += f"round: stop {json.dumps(self.stop)}\nround: exits {exits}\nround:   677 ms went on\n"
-        console += "\n".join(after) + "\nround: 12684 ms still runs\n" + "\n".join(self.second) + "\n" + self.after
+        console += "\n".join(after) + "\n" + self.runs + "\n".join(self.second) + "\n" + self.after
         for name, text in (self.files | {"round.json": json.dumps(self.about), "far.txt": "\n".join(far) + "\n",
                                          "console.txt": console}).items():
             (folder / name).write_text(text)
@@ -116,6 +128,16 @@ def deaf(first, last):
     return change
 
 
+def stalled(name, at, *stalls):
+    """From this line on, this number of that processor stands for so many lines."""
+    def change(said, number):
+        for first, lines in stalls:
+            if first <= number < first + lines:
+                said[name][at] = line(first - 1, len(said[name]))[name][at]
+        return said
+    return change
+
+
 def put(name, value):
     return lambda said, number: said | ({name: value} if number > STOP + 1 else {})
 
@@ -143,6 +165,17 @@ wrong("what the machine hears", "what the machine hears stands still", heard=fro
 wrong("what the machine hears, for longer than the caller waits", "what the machine hears stood still for 3.6 s",
       heard=deaf(STOP, STOP + 146))
 wrong("what the machine hears, later", "what the machine hears stood still for 2.0 s", heard=deaf(300, 381))
+# A program may stand still for 1.5 s, or for as long as it did in the same round before the crash.
+wrong("a program that stood for longer than before", "program of processor 1 stood still for 1.6 s after the comeback, cause open",
+      2, heard=stalled("work", 1, (20, 36), (300, 64)))
+wrong("a program that stood for longer than before, though that was long", "program of processor 1 stood still for 1.8 s", 2,
+      heard=stalled("work", 1, (20, 68), (300, 72)))
+wrong("a program that stood, and before the crash another one", "program of processor 1 stood still for 1.6 s", 2,
+      heard=lambda said, number: stalled("work", 0, (20, 68))(stalled("work", 1, (300, 64))(said, number), number))
+wrong("a program that had not begun for long", "program of processor 1 stood still for 1.6 s", 2,
+      heard=stalled("work", 1, (1, 68), (300, 64)))
+wrong("a timer that stood for as long as before", "timer of processor 1 stood still for 1.6 s", 2,
+      heard=stalled("tick", 1, (20, 68), (300, 64)))
 wrong("the console", "the console says nothing", shown=lambda said, number: said if number <= STOP + 10 else None)
 wrong("the connection", "connection says nothing", heard=lambda said, number: said if number <= STOP + 1 else None)
 wrong("a line that is missing", "not one after the other", heard=lambda said, number: said if number != 300 else None)
@@ -268,26 +301,6 @@ def _(this):
     this.about["notifiers"] = "Y"
 
 
-@case("a second Linux that does not say when the dead one stopped", 2, "does not say when")
-def _(this):
-    this.stopped = ""
-
-
-@case("a server that an interrupt from outside made panic", 0, "RIGHT")
-def _(this):
-    this.about["kind"], this.panic = "1-busy-nmi", INTERRUPTED
-
-
-@case("a server that panicked by such an interrupt where none was planted", 1, "NMI: Not continuing")
-def _(this):
-    this.panic = INTERRUPTED
-
-
-@case("a server that panicked by another cause before the planted interrupt", 1, "sysrq triggered crash")
-def _(this):
-    this.about["kind"] = "1-busy-nmi"
-
-
 STANDS = 'planted: processor 2 has a machine\'s at "gone", kvm_apic_ack_interrupt+0x8b, for the 7th time'
 
 
@@ -320,6 +333,26 @@ def _(this):
     this.panic = PANIC.replace("sysrq triggered crash", STANDS)
     this.second.append("round: planted by this test: Notes")
     this.heard = frozen("tick", 0)
+
+
+@case("a second Linux that does not say when the dead one stopped", 2, "does not say when")
+def _(this):
+    this.stopped = ""
+
+
+@case("a server that an interrupt from outside made panic", 0, "RIGHT")
+def _(this):
+    this.about["kind"], this.panic = "1-busy-nmi", INTERRUPTED
+
+
+@case("a server that panicked by such an interrupt where none was planted", 1, "NMI: Not continuing")
+def _(this):
+    this.panic = INTERRUPTED
+
+
+@case("a server that panicked by another cause before the planted interrupt", 1, "sysrq triggered crash")
+def _(this):
+    this.about["kind"] = "1-busy-nmi"
 
 
 @case("a sick test server", 2, "died of the computer")
@@ -364,6 +397,142 @@ def _(this):
 def _(this):
     this.about["kind"] = "CONTROL-registers"
     this.second.append(PLANTED)
+
+
+@case("a program that stood for no longer than before", 0,
+      '"the program of processor 1": {"before_ms": 1700, "after_ms": 1600, "limit_ms": 1700}', 2)
+def _(this):
+    this.heard = stalled("work", 1, (20, 68), (300, 64))
+
+
+@case("the numbers of a round in which no program stood", 0,
+      '"the program of processor 0": {"before_ms": 0, "after_ms": 0, "limit_ms": 1500}')
+def _(this):
+    pass
+
+
+@case("a round with few lines before the crash", 2, "40 lines came before the crash, too few for a limit of its own: 1.5 s")
+def _(this):
+    this.stop["sent"] = 40
+
+
+@case("a standstill right after the comeback, in the table", 1, "before the crash in 0 of 1 rounds, "
+      "in the first piece after it in 1, in the last in 0; left out 0", 2)
+def _(this):
+    this.heard = stalled("work", 1, (102, 64))
+
+
+@case("a standstill at the end, in the table", 1, "before the crash in 0 of 1 rounds, "
+      "in the first piece after it in 0, in the last in 1; left out 0", 2)
+def _(this):
+    this.heard = stalled("work", 1, (430, 64))
+
+
+@case("a neighbour that udev gave another address", 2, "the tap had the address 02:00:00:00:00:92 before the crash")
+def _(this):
+    this.files["tap.txt"] = "02:00:00:00:00:92\n"
+
+
+@case("a round that did not write down the neighbour's address", 0, '"tap": "not recorded"')
+def _(this):
+    del this.files["tap.txt"]
+
+
+@case("a planted wrong address, judged as the control and not voided", 0,
+      "the connection says nothing that was made after the crash", 2)
+def _(this):
+    this.about["kind"] = "CONTROL-address"
+    this.files["tap.txt"] = "02:00:00:00:00:92\n"
+    this.second.append("round: planted by this test: Address")
+    this.heard = lambda said, number: said if number <= STOP + 1 else None
+
+
+# The cap on how long a program may have stood still before the crash: 3.0 s (count.py CAP). A case widens STEP so the
+# standstill before the crash can reach some seconds within the 100 lines before it.
+def long_step(this):
+    this.step = 40  # 100 lines before the crash span 4.0 s.
+
+
+@case("a program that stood for more than the cap before the crash", 2,
+      "the program of processor 0 stood still for 3.2 s before the crash, too long to judge")
+def _(this):
+    long_step(this)
+    this.heard = stalled("work", 0, (20, 81))  # lines 20..100 frozen: about 3.2 s before the crash
+
+
+@case("a program just under the cap, and after the crash no longer than before", 0,
+      '"the program of processor 0": {"before_ms": 2840, "after_ms": 0, "limit_ms": 2840}')
+def _(this):
+    long_step(this)
+    this.heard = stalled("work", 0, (30, 71))  # lines 30..100 frozen: about 2.8 s, under the cap
+
+
+@case("a program just under the cap, and after the crash longer than before", 1,
+      "the program of processor 0 stood still for 3.2 s after the comeback, cause open")
+def _(this):
+    long_step(this)
+    this.heard = stalled("work", 0, (30, 71), (110, 81))  # 2.8 s before, about 3.2 s after
+
+
+@case("a program over the cap, and a wrong register besides", 1, "registers: 1 wrong; the program of processor 0 stood")
+def _(this):
+    long_step(this)
+    this.heard = lambda said, number: put("bad_registers", 1)(stalled("work", 0, (20, 81))(said, number), number)
+
+
+@case("a program over the cap, that never goes on after the crash", 1, "the program of processor 1 stands still: 100", 2)
+def _(this):
+    long_step(this)
+    this.heard = lambda said, number: frozen("work", 1)(stalled("work", 1, (20, 81))(said, number), number)
+
+
+@case("a program over the cap, and after the crash longer than before", 1,
+      "the program of processor 0 stood still for 3.6 s after the comeback, cause open")
+def _(this):
+    long_step(this)
+    this.heard = stalled("work", 0, (20, 81), (110, 91))
+
+
+@case("a server that crashed and on which no second Linux came", 1, "no second Linux woke up")
+def _(this):
+    this.files["wake.jsonl"], this.second, this.stop = "", [], None
+
+
+@case("a second Linux whose own note is lost", 2, "wake.jsonl is not there or empty")
+def _(this):
+    this.files["wake.jsonl"] = ""
+
+
+# What was seen to be wrong stays so, however little was seen.
+def ended_early(this):
+    this.heard = lambda said, number: said if number <= STOP + 121 else None
+
+
+@case("a round of which little was seen", 2, "only 3.0 s were seen after the crash")
+def _(this):
+    ended_early(this)
+
+
+@case("a machine that ended three seconds after its comeback", 1, "the machine did not run to the end of the round")
+def _(this):
+    ended_early(this)
+    this.runs = ""
+
+
+@case("a wrong register in a round of which little was seen", 1, "registers: 1 wrong; only 3.0 s were seen after the crash")
+def _(this):
+    this.heard = lambda said, number: put("bad_registers", 1)(said, number) if number <= STOP + 121 else None
+
+
+@case("a wrong register after few lines before the crash", 1, "registers: 1 wrong")
+def _(this):
+    this.stop["sent"] = 40
+    this.heard = put("bad_registers", 1)
+
+
+@case("a round without a line before the crash", 2, "0 lines came before the crash")
+def _(this):
+    this.stop["sent"] = 0
 
 
 @case("a control in which nothing was planted", 2, "nothing was planted", 2)

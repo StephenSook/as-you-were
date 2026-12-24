@@ -58,6 +58,7 @@ on 'journalctl -b -o cat -u raise-watch' > "$out/watch.txt"
 for file in steps net; do on "cat /run/raise/$file.txt" > "$out/$file.txt"; done
 check 'raise status says that no other second Linux waits' '1 1' "$rc $(grep -c '^NOT PROTECTED: this Linux is the second one, awake since a crash' "$out/status.txt" || true)" # ignored: 0 is an answer
 check 'the minute timer wrote it down' yes "$([ ! -s "$out/watch.txt" ] || echo yes)"
+check 'it says that this Linux is a smaller one until the next start' 1 "$(grep -cE "^note: until the next start this server's own Linux has [1-9][0-9]* MiB of memory, " "$out/status.txt" || true)" # ignored: 0 is an answer
 if [ "${ON:-1}" = 0 ]; then
   check 'all processors run' "$of" "$(on nproc)"
 else

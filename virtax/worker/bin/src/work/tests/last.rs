@@ -6,11 +6,12 @@ mod receiving;
 mod redirected;
 mod restarted;
 mod transport;
+mod unmarked;
 mod unfrozen;
 mod unopened;
 mod unsaved;
 
-pub(super) use prepared::{on_a_real_network, run};
+pub(super) use prepared::{on_a_real_network, opened, run};
 
 /// A worker a machine is moving to, with the machine expected and its regions
 /// known: what each test of a move's last starts from.
@@ -48,6 +49,16 @@ async fn coming_networked(
     built: Option<vmm::AsBuilt>,
     shape: impl FnOnce(&mut State),
     network: Option<Arc<Mutex<virtax_network::Network>>>,
+) -> Coming {
+    coming_to(built, shape, network, false).await
+}
+
+/// As [`coming_networked`], to a worker that brings machines back when `raises`.
+async fn coming_to(
+    built: Option<vmm::AsBuilt>,
+    shape: impl FnOnce(&mut State),
+    network: Option<Arc<Mutex<virtax_network::Network>>>,
+    raises: bool,
 ) -> Coming {
     let mut shape = Some(shape);
     let directory = tempfile::tempdir().unwrap();
@@ -144,7 +155,12 @@ async fn coming_networked(
             .await
         })
     };
-    let worker = Worker::new(Parts {
+    let raised = raises.then(|| {
+        let folder = directory.path().join("raised");
+        std::fs::create_dir(&folder).unwrap();
+        crate::work::raised::Records::new(folder, "this-linux".into(), false)
+    });
+    let parts = Parts {
         cluster: local.clone(),
         link: Link::open(directory.path().join("link.sock"), local.clone()),
         memory: Arc::new(memory.clone()),
@@ -161,9 +177,10 @@ async fn coming_networked(
         maker: None,
         network,
         nets: nets(),
-    })
-    .unwrap()
-    .answering(asked);
+    };
+    let worker = Worker::taking_back(raised, parts)
+        .unwrap()
+        .answering(asked);
     let steps = Arc::new(durable::recording::Recording::default());
     local.written_with(steps.clone());
     let worker = worker.with_steps(steps.clone());
@@ -448,6 +465,68 @@ async fn a_machine_whose_last_came_runs_on_being_told_with_the_memory_and_state_
         "held.json is written in the window: {windows:?}"
     );
     coming.ran_from_its_last();
+    coming.end().await;
+}
+
+/// This worker's record can have the name of a region that the machine had here
+/// before the host started again, and the module may have given that name to
+/// another machine since. That region does not come to be the memory of the
+/// machine that comes here: neither in the record nor in what the cluster is
+/// told, and it stays as it is.
+///
+/// Three parts see to that, and each would be enough here: the name goes from
+/// the record as the machine's own regions are made, so that a worker that ends
+/// then leaves none behind; a region is read only after the module was asked
+/// whose it is (`its_own`); and none is removed that is another machine's
+/// (`remove_one`).
+#[tokio::test]
+async fn a_machine_that_comes_here_has_no_region_of_another_machine() {
+    let mut coming = coming().await;
+    let (id, name) = (MachineId::from("m"), RegionName::from("region-of-another"));
+    let anothers = (Vec::new(), MemoryLayerName::from("another-one.1f"));
+    {
+        let mut module = coming.memory.0.lock().unwrap();
+        module.regions.insert(name.clone(), anothers.clone());
+    }
+    let had = HeldRegion {
+        name: name.clone(),
+        at: 0,
+        size: 64 * MIB,
+        under: Vec::new(),
+        own: "m.1e".into(),
+        unsure: false,
+    };
+    {
+        let mut held = lock(&coming.shared.held);
+        held.0.entry(id.clone()).or_default().regions = vec![had.clone()];
+    }
+    let keeping = durable::Keeping::Synced;
+    let made = coming.shared.receive(&id, &BTreeSet::new(), keeping).await;
+    made.expect("its regions are made");
+    let had_still = lock(&coming.shared.held).0.get(&id).cloned();
+    let had_still = had_still.map_or_else(Vec::new, |held| held.regions);
+    assert!(had_still.is_empty(), "not a moment longer: {had_still:?}");
+    coming.sent().await;
+    coming.agreed(Phase::Running);
+    coming
+        .client
+        .run(crate::proto::RunRequest {
+            machine: "m".into(),
+            at: 1,
+            ..Default::default()
+        })
+        .await
+        .expect("it runs");
+    let recorded = lock(&coming.shared.held).0[&id].regions.clone();
+    assert_eq!(recorded.len(), 1, "{recorded:?}");
+    assert_ne!(recorded[0].name, name);
+    let told = coming.local.state().machines[&id].regions.clone();
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(!told[0].layers.contains(&had.own), "{told:?}");
+    {
+        let module = coming.memory.0.lock().unwrap();
+        assert_eq!(module.regions.get(&name), Some(&anothers));
+    }
     coming.end().await;
 }
 

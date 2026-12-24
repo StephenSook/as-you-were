@@ -69,7 +69,7 @@ const PROCESSOR: [&str; 47] = [
 /// and then it takes away the routes that were put back. What it wrote for netplan stays in force. The last two: a second
 /// Linux that fails starts the server again.
 const OWN: &str =
-    "maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled reset_devices quiet oops=panic panic=-1 trace_event=skb:kfree_skb trace_buf_size=2M";
+    "maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled reset_devices quiet oops=panic panic=-1";
 
 /// A driver can hang while the server restarts. Without this word the kernel stops most watchdogs before the drivers.
 pub const STRIKES: &str = "watchdog.stop_on_reboot=0";

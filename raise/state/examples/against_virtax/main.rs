@@ -595,7 +595,9 @@ fn scatter(random: &mut Random, processor: &mut saved::Processor, counters: [u32
         match msr.index {
             0x174 => msr.data = random.next() & 0xffff,
             0x175 | 0x176 => msr.data = random.next() & 0xffff_ffff,
-            0xc000_0081 | 0xc000_0084 => msr.data = random.next() & 0xffff_ffff,
+            // Only on this branch: what Linux has in it. Some computers below refuse a random one.
+            0xc000_0081 => msr.data = 0x0023_0010 << 32,
+            0xc000_0084 => msr.data = random.next() & 0xffff_ffff,
             0xc000_0082 | 0xc000_0083 | 0xc000_0102 => msr.data = random.address(),
             0xc000_0103 => msr.data = random.next() & 0xffff_ffff,
             0x277 => msr.data = 0x0007_0406_0007_0406,

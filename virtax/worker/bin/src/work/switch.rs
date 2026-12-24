@@ -812,6 +812,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         // the worker it moved to makes its regions for the pages from them.
         // That worker, the one the machine is on, tells them to the cluster:
         // they go with the expect.
+        self.with_its_own(id).await?;
         let regions: Vec<crate::proto::SentRegion> = lock(&self.held)
             .0
             .get(id)

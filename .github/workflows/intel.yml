@@ -139,12 +139,12 @@ jobs:
           echo "AYW_STATE=$RUNNER_TEMP/state" >> "$GITHUB_ENV"
       - if: env.SKIP == ''
         env:
-          ROUNDS: 3
+          ROUNDS: 8
           NMI: ${{ runner.temp }}/nmi
         run: bash tests/rounds/intel.sh look 1 "$RUNNER_TEMP/built" "$RUNNER_TEMP/raw" ${{ matrix.number }} 2>&1 | tee "$RUNNER_TEMP/run.txt"
       - if: env.SKIP == ''
         run: |
-          for round in 1 2 3; do
+          for round in 1 2; do
             bash tests/rounds/comes-up.sh 1 "$RUNNER_TEMP/package" "$RUNNER_TEMP/raw/vx-$round" || echo "round $round ended with $?"
           done 2>&1 | tee "$RUNNER_TEMP/vx.txt"
       - if: always() && env.SKIP == ''

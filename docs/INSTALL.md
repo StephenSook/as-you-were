@@ -39,7 +39,7 @@ Where GRUB cannot write, as with `/boot` on RAID or LVM, it cannot note that a s
 
 ## The kept disk
 
-`/keep` is a file system in the kept memory. It is made at the start after the installation, and made anew after a loss of power, because then that memory is empty.
+`/keep` is a file system in the kept memory. It is made at the start after the installation, and made anew after a loss of power, because then that memory is empty. 32 MiB of it are set aside for what is written after a crash, in the file `/keep/raise/spare`. <!-- not a result: the size that raise gives the file -->
 
 - **What is somebody else's there is never made anew.** When the server finds a file system or a partition table in this memory that is not ours, it says what it is and how to give it up. It is never made anew by itself, also when it lies over an old one of ours.
 - **One of ours that is damaged beyond a simple repair** stays too, because it says which machines are not to be started again without a person. All of it is checked at every start. To throw it away: `/usr/lib/raise/keep.sh new`, then restart the server.
@@ -63,6 +63,6 @@ After each start it takes some seconds until the second Linux waits. On that ser
 
 ## How to take it back
 
-`bash raise/install/remove.sh` puts the boot menu, the settings and the services back as they were. The memory comes back with the next restart. A second Linux that something else has loaded stays loaded. When that was done over ours, the removal changes nothing and says so: `kexec -p -u` takes the other one out if nobody needs it.
+`bash raise/install/remove.sh` puts the boot menu, the settings and the services back as they were. The memory comes back with the next restart. A second Linux that something else has loaded stays loaded. When that was done over ours, the removal changes nothing and says so: `kexec -p -u` takes the other one out when it is not needed.
 
 virtax's own programs stay those of our build, and they run on without protection. To have those of its makers again, restart the server first. Then set `url` and `version` in `cluster.toml` back to their release, take `virtax-install` and `vx` from there, and call `./virtax-install up cluster.toml`. That was done on one rented server without machines running, and the disks of its machines stayed. With machines running it was not tried.

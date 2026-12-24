@@ -14,6 +14,7 @@ pub mod named;
 pub mod needed;
 pub mod order;
 pub mod processor;
+pub mod spare;
 pub mod still;
 pub mod watchdogs;
 pub mod went;

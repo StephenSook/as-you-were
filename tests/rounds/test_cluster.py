@@ -156,6 +156,14 @@ def test_two_ways_to_come_back():
         bound(three(back="second_linux", back_ns=4))
 
 
+def test_the_firmware_of_a_rented_server_takes_its_own_time():
+    """There only those that come back by a second Linux have to be back together."""
+    rows = [dict(r, rig="metal") for r in three(back_ns=90 * SEC)]
+    assert bound(rows) == 3
+    with pytest.raises(ValueError, match="second_linux"):
+        bound([dict(r, back="second_linux") for r in rows])
+
+
 class Dying:
     """The console of a server that just crashed, and the line on which its own computer tells of a reset."""
 

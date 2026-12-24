@@ -1,0 +1,357 @@
+{
+ "at": 1798115195.591561,
+ "boot": "c1e9a1ef-078b-46d3-a6ce-dcf448a402e6",
+ "machines": {
+  "stays": {
+   "get": {
+    "id": "mch_4b3dd78c4a90e12e0479",
+    "inside": {
+     "args": [
+      "python",
+      "-I",
+      "-c",
+      "import os\nwith open(\"/starts\", \"a\") as starts:\n    starts.write(open(\"/proc/sys/kernel/random/boot_id\").read())\n    starts.flush()\n    os.fsync(starts.fileno())\n# Runs in the machine. Keeps one value in its memory only and answers over TCP, one JSON object per line.\nimport hashlib\nimport json\nimport socket\nimport threading\n\nboot = open(\"/proc/sys/kernel/random/boot_id\").read().strip()\nvalue = None\ncount = 0\n\n\ndef talk(connection):\n    global value, count\n    with connection, connection.makefile(\"rw\") as f:\n        for line in f:\n            asked = json.loads(line)\n            count += 1\n            if \"keep\" in asked:\n                value = asked[\"keep\"]\n            proof = hashlib.sha256(f\"{value} {asked['q']}\".encode()).hexdigest() if value else None\n            f.write(json.dumps({\"q\": asked[\"q\"], \"count\": count, \"boot\": boot, \"proof\": proof}) + \"\\n\")\n            f.flush()\n\n\ndoor = socket.create_server((\"0.0.0.0\", 8080))\nwhile True:\n    threading.Thread(target=talk, args=(door.accept()[0],), daemon=True).start()\n"
+     ],
+     "command": [],
+     "envFrom": [],
+     "files": [],
+     "services": [],
+     "workdir": "/"
+    },
+    "labels": {},
+    "made": "2026-12-24T12:25:43.006720781Z",
+    "name": "stays",
+    "needs": {
+     "architecture": "x86-64"
+    },
+    "on": "worker-0",
+    "phase": "running",
+    "shape": {
+     "cpus": 2,
+     "devices": [
+      {
+       "disk": "dsk_425dd0d7dee18a8638df",
+       "kind": "block",
+       "name": "boot"
+      },
+      {
+       "address": "10.64.0.2",
+       "egress": true,
+       "kind": "net",
+       "name": "eth0",
+       "names": [],
+       "network": "net_64f81a737d8dff75f6f6"
+      }
+     ],
+     "kind": "oci",
+     "memory": 469762048,
+     "most": {
+      "cpus": 2,
+      "memory": 469762048
+     }
+    },
+    "tags": [],
+    "waiting": "a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it; whether this server is ready for a crash is not known: /run/raise/server.json does not read: No such file or directory (os error 2)",
+    "wanted": "running"
+   },
+   "monitors": [
+    {
+     "pid": 137,
+     "cards": [
+      "virtax-x4b9ffdc",
+      "virtax-x4b9ffdc"
+     ],
+     "began": 121,
+     "orders": "/run/virtax/vmm/raised-mch_4b3dd78c4a90e12e0479.sock"
+    }
+   ],
+   "inside": {
+    "code": 0,
+    "out": [
+     "a5194ea6-0f84-47c0-bef3-4ddd23e88de3",
+     "1798115196",
+     "2",
+     "1"
+    ],
+    "err": ""
+   }
+  },
+  "lost": {
+   "get": {
+    "id": "mch_8241cc0b592462c1175c",
+    "inside": {
+     "args": [
+      "python",
+      "-I",
+      "-c",
+      "import os\nwith open(\"/starts\", \"a\") as starts:\n    starts.write(open(\"/proc/sys/kernel/random/boot_id\").read())\n    starts.flush()\n    os.fsync(starts.fileno())\n# Runs in the machine. Keeps one value in its memory only and answers over TCP, one JSON object per line.\nimport hashlib\nimport json\nimport socket\nimport threading\n\nboot = open(\"/proc/sys/kernel/random/boot_id\").read().strip()\nvalue = None\ncount = 0\n\n\ndef talk(connection):\n    global value, count\n    with connection, connection.makefile(\"rw\") as f:\n        for line in f:\n            asked = json.loads(line)\n            count += 1\n            if \"keep\" in asked:\n                value = asked[\"keep\"]\n            proof = hashlib.sha256(f\"{value} {asked['q']}\".encode()).hexdigest() if value else None\n            f.write(json.dumps({\"q\": asked[\"q\"], \"count\": count, \"boot\": boot, \"proof\": proof}) + \"\\n\")\n            f.flush()\n\n\ndoor = socket.create_server((\"0.0.0.0\", 8080))\nwhile True:\n    threading.Thread(target=talk, args=(door.accept()[0],), daemon=True).start()\n"
+     ],
+     "command": [],
+     "envFrom": [],
+     "files": [],
+     "services": [],
+     "workdir": "/"
+    },
+    "labels": {},
+    "made": "2026-12-24T12:25:46.173911602Z",
+    "name": "lost",
+    "needs": {
+     "architecture": "x86-64"
+    },
+    "on": "worker-0",
+    "phase": "running",
+    "shape": {
+     "cpus": 2,
+     "devices": [
+      {
+       "disk": "dsk_06d00e461de7229b0a12",
+       "kind": "block",
+       "name": "boot"
+      },
+      {
+       "address": "10.64.0.3",
+       "egress": true,
+       "kind": "net",
+       "name": "eth0",
+       "names": [],
+       "network": "net_64f81a737d8dff75f6f6"
+      }
+     ],
+     "kind": "oci",
+     "memory": 469762048,
+     "most": {
+      "cpus": 2,
+      "memory": 469762048
+     }
+    },
+    "tags": [],
+    "waiting": "a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it; whether this server is ready for a crash is not known: /run/raise/server.json does not read: No such file or directory (os error 2)",
+    "wanted": "running"
+   },
+   "monitors": [
+    {
+     "pid": 1693,
+     "cards": [
+      "virtax-xf2cebd5",
+      "virtax-xf2cebd5"
+     ],
+     "began": 1619,
+     "orders": "/run/virtax/vmm/vmm.18f43038e50a6063.sock"
+    }
+   ],
+   "inside": {
+    "code": 0,
+    "out": [
+     "39b31490-5bcc-4bb3-9bc7-735cd6461d1b",
+     "1798115195",
+     "2",
+     "2"
+    ],
+    "err": ""
+   }
+  },
+  "strict": {
+   "get": {
+    "id": "mch_aa46bea94948185f81c3",
+    "inside": {
+     "args": [
+      "python",
+      "-I",
+      "-c",
+      "import os\nwith open(\"/starts\", \"a\") as starts:\n    starts.write(open(\"/proc/sys/kernel/random/boot_id\").read())\n    starts.flush()\n    os.fsync(starts.fileno())\n# Runs in the machine. Keeps one value in its memory only and answers over TCP, one JSON object per line.\nimport hashlib\nimport json\nimport socket\nimport threading\n\nboot = open(\"/proc/sys/kernel/random/boot_id\").read().strip()\nvalue = None\ncount = 0\n\n\ndef talk(connection):\n    global value, count\n    with connection, connection.makefile(\"rw\") as f:\n        for line in f:\n            asked = json.loads(line)\n            count += 1\n            if \"keep\" in asked:\n                value = asked[\"keep\"]\n            proof = hashlib.sha256(f\"{value} {asked['q']}\".encode()).hexdigest() if value else None\n            f.write(json.dumps({\"q\": asked[\"q\"], \"count\": count, \"boot\": boot, \"proof\": proof}) + \"\\n\")\n            f.flush()\n\n\ndoor = socket.create_server((\"0.0.0.0\", 8080))\nwhile True:\n    threading.Thread(target=talk, args=(door.accept()[0],), daemon=True).start()\n"
+     ],
+     "command": [],
+     "envFrom": [],
+     "files": [],
+     "services": [],
+     "workdir": "/"
+    },
+    "labels": {
+     "recovery": "strict"
+    },
+    "made": "2026-12-24T12:25:48.336627668Z",
+    "name": "strict",
+    "needs": {
+     "architecture": "x86-64"
+    },
+    "on": "worker-0",
+    "phase": "running",
+    "shape": {
+     "cpus": 2,
+     "devices": [
+      {
+       "disk": "dsk_0be5212d7d90d25c3cc2",
+       "kind": "block",
+       "name": "boot"
+      },
+      {
+       "address": "10.64.0.4",
+       "egress": true,
+       "kind": "net",
+       "name": "eth0",
+       "names": [],
+       "network": "net_64f81a737d8dff75f6f6"
+      }
+     ],
+     "kind": "oci",
+     "memory": 469762048,
+     "most": {
+      "cpus": 2,
+      "memory": 469762048
+     }
+    },
+    "tags": [],
+    "waiting": "a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it; whether this server is ready for a crash is not known: /run/raise/server.json does not read: No such file or directory (os error 2)",
+    "wanted": "running"
+   },
+   "monitors": [
+    {
+     "pid": 138,
+     "cards": [
+      "virtax-x537e2cf",
+      "virtax-x537e2cf"
+     ],
+     "began": 122,
+     "orders": "/run/virtax/vmm/raised-mch_aa46bea94948185f81c3.sock"
+    }
+   ],
+   "inside": {
+    "code": 0,
+    "out": [
+     "c8af6ff0-b18f-45a2-ad7f-3ed8ea09c538",
+     "1798115195",
+     "2",
+     "1"
+    ],
+    "err": ""
+   }
+  },
+  "plain": {
+   "get": {
+    "id": "mch_709ec4b725b77220f0ba",
+    "inside": {
+     "args": [
+      "python",
+      "-I",
+      "-c",
+      "import os\nwith open(\"/starts\", \"a\") as starts:\n    starts.write(open(\"/proc/sys/kernel/random/boot_id\").read())\n    starts.flush()\n    os.fsync(starts.fileno())\n# Runs in the machine. Keeps one value in its memory only and answers over TCP, one JSON object per line.\nimport hashlib\nimport json\nimport socket\nimport threading\n\nboot = open(\"/proc/sys/kernel/random/boot_id\").read().strip()\nvalue = None\ncount = 0\n\n\ndef talk(connection):\n    global value, count\n    with connection, connection.makefile(\"rw\") as f:\n        for line in f:\n            asked = json.loads(line)\n            count += 1\n            if \"keep\" in asked:\n                value = asked[\"keep\"]\n            proof = hashlib.sha256(f\"{value} {asked['q']}\".encode()).hexdigest() if value else None\n            f.write(json.dumps({\"q\": asked[\"q\"], \"count\": count, \"boot\": boot, \"proof\": proof}) + \"\\n\")\n            f.flush()\n\n\ndoor = socket.create_server((\"0.0.0.0\", 8080))\nwhile True:\n    threading.Thread(target=talk, args=(door.accept()[0],), daemon=True).start()\n"
+     ],
+     "command": [],
+     "envFrom": [],
+     "files": [],
+     "services": [],
+     "workdir": "/"
+    },
+    "labels": {},
+    "made": "2026-12-24T12:25:50.813993153Z",
+    "name": "plain",
+    "needs": {
+     "architecture": "x86-64"
+    },
+    "on": "worker-0",
+    "phase": "running",
+    "shape": {
+     "cpus": 2,
+     "devices": [
+      {
+       "disk": "dsk_edb48298d47c57e35661",
+       "kind": "block",
+       "name": "boot"
+      },
+      {
+       "address": "10.64.0.5",
+       "egress": true,
+       "kind": "net",
+       "name": "eth0",
+       "names": [],
+       "network": "net_64f81a737d8dff75f6f6"
+      }
+     ],
+     "kind": "oci",
+     "memory": 469762048,
+     "most": {
+      "cpus": 2,
+      "memory": 469762048
+     }
+    },
+    "tags": [],
+    "waiting": "started again from its disks: this server's Linux ended and the machine was not brought back; it was not protected: cannot keep the machine in /keep/machines/mch_709ec4b725b77220f0ba: no room in what is kept for its records: 62894080 bytes are left, it takes 0, and 67108864 have to stay free, 2026-12-24T12:26:08Z; a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it; whether this server is ready for a crash is not known: /run/raise/server.json does not read: No such file or directory (os error 2)",
+    "wanted": "running"
+   },
+   "monitors": [
+    {
+     "pid": 1243,
+     "cards": [
+      "virtax-x7041c17",
+      "virtax-x7041c17"
+     ],
+     "began": 603,
+     "orders": "/run/virtax/vmm/vmm.18f4303687251b5f.sock"
+    }
+   ],
+   "inside": {
+    "code": 0,
+    "out": [
+     "ba6a575f-c135-48a9-8620-aa7a65970c9c",
+     "1798115196",
+     "2",
+     "2"
+    ],
+    "err": ""
+   }
+  }
+ },
+ "monitors": {
+  "137": {
+   "cards": [
+    "virtax-x4b9ffdc",
+    "virtax-x4b9ffdc"
+   ],
+   "began": 121,
+   "orders": "/run/virtax/vmm/raised-mch_4b3dd78c4a90e12e0479.sock"
+  },
+  "138": {
+   "cards": [
+    "virtax-x537e2cf",
+    "virtax-x537e2cf"
+   ],
+   "began": 122,
+   "orders": "/run/virtax/vmm/raised-mch_aa46bea94948185f81c3.sock"
+  },
+  "1243": {
+   "cards": [
+    "virtax-x7041c17",
+    "virtax-x7041c17"
+   ],
+   "began": 603,
+   "orders": "/run/virtax/vmm/vmm.18f4303687251b5f.sock"
+  },
+  "1685": {
+   "cards": [],
+   "began": 1617,
+   "orders": "/run/virtax/vmm/vmm.18f43038e3ac42ba.sock"
+  },
+  "1693": {
+   "cards": [
+    "virtax-xf2cebd5",
+    "virtax-xf2cebd5"
+   ],
+   "began": 1619,
+   "orders": "/run/virtax/vmm/vmm.18f43038e50a6063.sock"
+  },
+  "1979": {
+   "cards": [],
+   "began": 3778,
+   "orders": "/run/virtax/vmm/vmm.18f4303dc1da4f6d.sock"
+  }
+ },
+ "room": {
+  "pages": 2078277632,
+  "free": 1586958336
+ },
+ "worker": {
+  "ActiveState": "active",
+  "InvocationID": "da650ff42ec14814a587f004223ee4b8"
+ },
+ "files": []
+}

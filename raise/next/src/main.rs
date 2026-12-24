@@ -81,6 +81,8 @@ fn main() -> ExitCode {
     if matches!((name.to_str(), &words[1..]), (Some("next" | "mount"), [])) {
         // In the second Linux. Whoever started this program still has them open, and sees to it that all is sent.
         consoles::open();
+        // Before all else: with this program ended between two machines, the monitor of the second one waits for ever.
+        programs::spare_self();
     }
     let done = match (name.to_str(), &words[1..]) {
         (Some("next"), []) => next(),
@@ -185,6 +187,8 @@ fn next() -> Result<(), String> {
     // Before anything can go wrong with one of them, and without it none may go on.
     kept.iter().try_for_each(|machine| files.write(machine, None, Some(&programs::socket(machine))))?;
     steps.done(&format!("the worker is told of {} machines", kept.len()));
+    let score = read("/proc/self/oom_score_adj").unwrap_or_else(|why| why);
+    steps.done(&format!("this program's place among those that are ended when memory runs out: {score}"));
 
     let done = go_on(&order, room, &kept, &files, &steps).map_err(|why| programs::brief(&why, WHY_MOST));
     if let Err(why) = &done {

@@ -16,6 +16,7 @@
 static unsigned int heard;
 static int wrong;
 static u64 word;
+/* Read by a debug trap, which the compiler does not see: without READ_ONCE and WRITE_ONCE it leaves the changes out. */
 static bool interrupts;
 
 /* A condition that is too weak: in a non-maskable interrupt, as the kernel counts, and none came since the noted one. */
@@ -38,13 +39,14 @@ static void look(const char *place, const struct pt_regs *want, bool wants_weak)
 /* Called after the one that notes. */
 static int hears(unsigned int type, struct pt_regs *regs)
 {
-	const char *place = interrupts ? "in an interrupt that broke off a debug trap" : "in the interrupt";
+	bool below = READ_ONCE(interrupts);
+	const char *place = below ? "in an interrupt that broke off a debug trap" : "in the interrupt";
 
 	if (READ_ONCE(heard) != 1)
 		return NMI_DONE;
 	WRITE_ONCE(heard, 2);
 	look(place, regs, true);
-	if (virtax_crash_nmi_nested(regs) != interrupts) {
+	if (virtax_crash_nmi_nested(regs) != below) {
 		pr_info("nmi: %s: WRONG about what lay below it\n", place);
 		wrong++;
 	}
@@ -92,8 +94,10 @@ static struct kprobe probe = { .addr = nmi_step, .pre_handler = breaks, .post_ha
 
 static void traps(struct perf_event *event, struct perf_sample_data *data, struct pt_regs *regs)
 {
-	look(interrupts ? "in a debug trap, before the interrupt" : "in a debug trap", NULL, true);
-	if (interrupts) {
+	bool interrupted = READ_ONCE(interrupts);
+
+	look(interrupted ? "in a debug trap, before the interrupt" : "in a debug trap", NULL, true);
+	if (interrupted) {
 		interrupt_me();
 		look("in a debug trap, after the interrupt", NULL, true);
 	}
@@ -142,9 +146,9 @@ static int __init asks(void)
 	preempt_disable();
 	interrupt_me();
 	WRITE_ONCE(word, 1);
-	interrupts = true;
+	WRITE_ONCE(interrupts, true);
 	WRITE_ONCE(word, 2);
-	interrupts = false;
+	WRITE_ONCE(interrupts, false);
 	preempt_enable();
 	unregister_wide_hw_breakpoint(watched);
 	pr_info("nmi: %d wrong\n", wrong);

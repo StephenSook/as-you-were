@@ -1209,6 +1209,26 @@
     "value": 2.6,
     "worst": 2.7
   },
+  "cold-keep": {
+    "commit": "dffc494511ea62de98d5019c3e9bf6eebc720723",
+    "n": 50,
+    "run": "bash tests/qemu/cold.sh <server> 50",
+    "source_line": "results/cold-starts/starts.txt:55",
+    "source_sha256": "16a029b6371fe09af833b9fe110c3012933f7d0d3ecf8b906a710d5a50ebdc75",
+    "unit": "ms in which raise-keep.service made and mounted the kept disk, middle",
+    "value": 1146,
+    "worst": 1253
+  },
+  "cold-without": {
+    "commit": "dffc494511ea62de98d5019c3e9bf6eebc720723",
+    "n": 50,
+    "run": "bash tests/qemu/cold.sh <server> 50",
+    "source_line": "results/cold-starts/starts.txt:54",
+    "source_sha256": "16a029b6371fe09af833b9fe110c3012933f7d0d3ecf8b906a710d5a50ebdc75",
+    "unit": "starts after the power was off that had no kept disk",
+    "value": 0,
+    "worst": 0
+  },
   "control-plain": {
     "cases": {
       "live": {
@@ -1819,6 +1839,16 @@
     "unit": "rounds",
     "value": 0,
     "worst": null
+  },
+  "exchange-gap": {
+    "commit": "dffc494511ea62de98d5019c3e9bf6eebc720723",
+    "n": 20,
+    "run": "bash tests/qemu/exchange.sh <server> 20",
+    "source_line": "results/exchange-gap/exchanges.txt:22",
+    "source_sha256": "6986ca17f9c205e693be6de10831cf789f44e2950a072a339d9d69f6329be711",
+    "unit": "ms without a second Linux while raise arm loads another one, middle",
+    "value": 213,
+    "worst": 389
   },
   "first-touch-before-before-the-crash": {
     "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
@@ -3098,6 +3128,46 @@
     "source_sha256": "6f4c2230d5fef15a4442dc71061455938e0842828d3b84d8b60748b17794da6e",
     "unit": "s in which the caller heard nothing",
     "value": 1.901,
+    "worst": null
+  },
+  "new-worker-confirmed-before-on-disk-qemu-35828c8b-406fa80d": {
+    "commit": "406fa80d1b62feb38ef93bacebb43cca5a83ffa7",
+    "n": 21,
+    "run": "python3 tests/rounds/again.py results/new-worker",
+    "source_line": "results/new-worker/again.txt:10",
+    "source_sha256": "a3656a1d463883d47725870b3efba6fa5615fa813115d849d2a83334a8068297",
+    "unit": "writes",
+    "value": 21,
+    "worst": null
+  },
+  "new-worker-new-w7-worker-2": {
+    "commit": "406fa80d1b62feb38ef93bacebb43cca5a83ffa7",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/new-worker",
+    "source_line": "results/new-worker/again.txt:8",
+    "source_sha256": "a3656a1d463883d47725870b3efba6fa5615fa813115d849d2a83334a8068297",
+    "unit": "ms from the order to crash to an answer on a new connection",
+    "value": 2352,
+    "worst": null
+  },
+  "new-worker-silence-w7-worker-2": {
+    "commit": "406fa80d1b62feb38ef93bacebb43cca5a83ffa7",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/new-worker",
+    "source_line": "results/new-worker/again.txt:7",
+    "source_sha256": "a3656a1d463883d47725870b3efba6fa5615fa813115d849d2a83334a8068297",
+    "unit": "ms without an answer",
+    "value": 1689,
+    "worst": null
+  },
+  "new-worker-went-on-qemu-35828c8b-406fa80d": {
+    "commit": "406fa80d1b62feb38ef93bacebb43cca5a83ffa7",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/new-worker",
+    "source_line": "results/new-worker/again.txt:9",
+    "source_sha256": "a3656a1d463883d47725870b3efba6fa5615fa813115d849d2a83334a8068297",
+    "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.35828c8be2ca)",
+    "value": 1,
     "worst": null
   },
   "one-of-three-ours-beside-answered": {

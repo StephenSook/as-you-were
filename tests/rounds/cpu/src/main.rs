@@ -185,7 +185,7 @@ async fn start(
     let programs = std::env::current_exe().map_err(|error| error.to_string())?;
     let programs = programs.parent().expect("a folder").to_owned();
     let network = Network::find(address)?;
-    network.up(after.is_some_and(|(_, plant)| plant == Plant::Address))?;
+    network.up(true, after.is_some_and(|(_, plant)| plant == Plant::Address))?;
     let sockets = Path::new(SOCKETS);
     let mut server = storage::start(&programs, Path::new(STORAGE), sockets, Path::new(disk), None).await?;
     let mut monitor = Monitor::start(&programs, sockets, Path::new(ASSETS), "").await?;
@@ -321,7 +321,7 @@ async fn second() -> Result<(), String> {
     let waking = (!Path::new("/keep/cpu-one").exists())
         .then(|| std::thread::spawn(|| processors::wake(Path::new(processors::FOLDER))));
     drivers()?;
-    setting.network.up(false)?;
+    setting.network.up(false, false)?;
     steps.done("network");
 
     let order = Order::read(&line)?;
