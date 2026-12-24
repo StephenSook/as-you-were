@@ -429,6 +429,7 @@ mod gone;
 mod handover;
 mod held;
 mod hibernation;
+mod known;
 mod lacking;
 mod last;
 mod layers;
@@ -1175,6 +1176,11 @@ struct StartsOf {
     /// How many of the next calls asking a vmm that holds a machine what it
     /// holds fail as a broken channel would, while the vmm lives on.
     holding_fails: std::sync::atomic::AtomicUsize,
+    /// The machines whose vmm does not say that it holds them.
+    unsaid: Mutex<BTreeSet<String>>,
+    /// A file, and what stood in it each time a vmm was told to end.
+    looked_at: Mutex<Option<PathBuf>>,
+    stood_in_it: Mutex<Vec<String>>,
     /// Until when a vmm that holds a machine takes this long to say so.
     holding_takes: Mutex<Option<(std::time::Instant, Duration)>>,
     /// How many times any vmm was asked what it holds.
@@ -1202,6 +1208,8 @@ struct FakeKeeping {
     ended: Option<String>,
     /// No vmm answers that it let its machine run.
     silent_resume: bool,
+    /// How long each takes to answer that.
+    resume_takes: Duration,
     /// What the worker asked for, in order.
     asked: Vec<kept::KeepRequest>,
     /// How many times a vmm was asked whether its machine is protected, and
@@ -1383,7 +1391,14 @@ impl Vmm for FakeVmm {
             .holding
             .as_ref()
             .is_some_and(|(machine, _)| PAUSE_REPLY_LOST.lock().unwrap().contains(&machine.id));
-        if silenced {
+        let unsaid = self
+            .0
+            .lock()
+            .unwrap()
+            .holding
+            .as_ref()
+            .is_some_and(|(machine, _)| self.6.unsaid.lock().unwrap().contains(&machine.id));
+        if silenced || unsaid {
             return Err(Status::unavailable("this vmm says nothing now"));
         }
         self.6
@@ -1656,6 +1671,8 @@ impl Vmm for FakeVmm {
         if self.6.keeping.lock().unwrap().silent_resume {
             std::future::pending::<()>().await;
         }
+        let takes = self.6.keeping.lock().unwrap().resume_takes;
+        tokio::time::sleep(takes).await;
         let lost = self
             .0
             .lock()
@@ -2101,6 +2118,11 @@ impl Processes for FakeProcesses {
     }
 
     fn spawn(&self, socket: &Path) -> anyhow::Result<()> {
+        // As the program does.
+        if let Some(directory) = socket.parent() {
+            std::fs::create_dir_all(directory)?;
+        }
+        std::fs::write(socket.with_extension("log"), "")?;
         let stop = CancellationToken::new();
         self.starts
             .spawned
@@ -2140,8 +2162,13 @@ impl Processes for FakeProcesses {
         Ok(())
     }
 
-    async fn end(&self, socket: &Path, within: Duration) -> anyhow::Result<()> {
+    async fn end(&self, vmm: &MayEnd, within: Duration) -> anyhow::Result<()> {
+        let socket = vmm.socket();
         self.ended_within.lock().unwrap().push(within);
+        if let Some(file) = self.starts.looked_at.lock().unwrap().as_ref() {
+            let stands = std::fs::read_to_string(file).unwrap_or_default();
+            self.starts.stood_in_it.lock().unwrap().push(stands);
+        }
         let ends = *self.ends.lock().unwrap();
         assert!(ends != Ends::Panics, "ending a vmm panics");
         if ends == Ends::Outlived {

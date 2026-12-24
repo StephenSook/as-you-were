@@ -266,10 +266,19 @@ async fn a_worker_killed_as_it_ends_a_start_leaves_word_of_it() {
                 _ => false,
             }
         }));
+        let held = host.directory.path().join("held.json");
+        *host.processes.starts.looked_at.lock().unwrap() = Some(held);
         let working = host.work(BEFORE);
         host.wants(Phase::Running).await;
         host.is_told(&["had begun to run"]).await;
         soon("its vmm is ended", || host.processes.count() == 0).await;
+        {
+            // The worker may be killed at any moment after this one.
+            let stood = host.processes.starts.stood_in_it.lock().unwrap();
+            let first = stood.first().expect("its vmm was told to end");
+            let word = if full { AT_START } else { "had begun to run" };
+            assert!(first.contains(word), "{name}: {first}");
+        }
         working.passes(5, &host).await;
         working.end().await;
         crate::waiting::forget(&host.machine);
@@ -1030,6 +1039,38 @@ async fn a_start_gone_on_with_ends_in_its_time_or_with_a_stop() {
         working.end().await;
         host.end();
     }
+}
+
+/// The time is one for both halves of such a start: what the answer to the
+/// resume took is not given again to the look at the running machine.
+#[tokio::test]
+async fn a_start_gone_on_with_has_its_time_once() {
+    const HAS: Duration = Duration::from_secs(4);
+    let mut host = stopped("one-time-for-both", true).await;
+    host.within = Duration::from_secs(60);
+    host.keeping(|keeping| keeping.lacks = vec!["the module is not ready".into()]);
+    let working = host.work(BEFORE);
+    host.wants(Phase::Running).await;
+    soon("it is started held", || host.starts() == 2).await;
+    working.end().await;
+
+    host.within = HAS;
+    host.keeping(|keeping| {
+        keeping.lacks.clear();
+        keeping.lacks_once_it_ran = vec!["root has no table".into()];
+        keeping.resume_takes = HAS * 3 / 4;
+    });
+    let working = host.work(BEFORE);
+    soon("its vmm lets it run", || ran(&host) == 2).await;
+    let began = Instant::now();
+    soon("its vmm is ended", || host.processes.count() == 0).await;
+    let took = began.elapsed();
+    assert!(took >= HAS * 3 / 4, "the resume was answered: {took:?}");
+    assert!(took < HAS * 3 / 2, "the time began again: {took:?}");
+    host.is_told(&["root has no table", "had begun to run"])
+        .await;
+    working.end().await;
+    host.end();
 }
 
 /// The files that tell the worker after the end of this Linux that a machine
