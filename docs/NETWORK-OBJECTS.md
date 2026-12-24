@@ -19,10 +19,21 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
   dead Linux' memory, or else in `RAISE_BOOT`, which `raise-first` sets. Where neither says it, the list is refused too.
 - `put` runs once in a Linux that has just started. Where a folder of virtax' pins is there already, it changes nothing and
   ends with 1: that network is newer than the list.
-- What changed between the last list and the crash is not lost. `put` reads virtax' tables of nets, taps, public ports,
-  nodes and services out of the dead Linux' memory, as they were at its end, and they count, key by key. A key of the list
-  counts only where that table, or the row of it to which the key belongs, cannot be read. A machine that had no tap any
-  more gets none. One line says how many keys came from which side (`keys` in the answer), and how many were newer.
+- Who gets a packet is put back only where two say the same: the list, and virtax' tables as they stand in the dead Linux'
+  memory (nets, taps, public ports, nodes, services). The list can be a moment too old, and the memory of a Linux that
+  crashed can be damaged. A key that only one of them has, that they have with different values, or whose row cannot be
+  read is not put back: it waits until virtax itself writes it from the state of its cluster. A key that was gone by then
+  stays gone, and a machine that had no tap any more gets none. A machine gets its tap only if it had one alone and its
+  net pointed at that tap. The one exception is `VIRTAX_NODES`, which only forbids: there one that says so is enough. Of a
+  net, both may have a different position in the cluster's state; the earlier one is written, because virtax writes over
+  an entry only from the same position on.
+- What waits is counted (`keys` in the answer: `same`, `gone`, `different`, `unread`) and named, one line `LEFT OUT` for
+  each public port and each machine. A caller of a port that waits hears nothing, neither an answer nor a reset: the rules
+  for that are in the nft table `ip raise-net`, on the host and in the ingress node's namespace, and stay until this Linux
+  ends. Once virtax has written the port, its packets do not come there any more.
+- The connections are in the dead Linux' memory alone, so for them the list is not asked. Each is checked against the
+  machines and ports of both, and those of a machine or a port that waits are put back with it: they go on when virtax has
+  written where their packets go.
 - `raise-net status <file>` prints one line `NOT PROTECTED: <reason>` for each machine and public port that is not in the
   list, for any other change that is missing, and when no program follows. It ends with 1 then, and with 0 without a line
   when everything is in the list. Only root can read the list and the file beside it, because it says where things lie in

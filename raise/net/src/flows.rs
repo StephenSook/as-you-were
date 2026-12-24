@@ -14,6 +14,7 @@ use virtax_network_maps::{host, names, protocol};
 
 use crate::hash::{self, Entry};
 use crate::known::{Known, Node};
+use crate::last::Waits;
 use crate::left::LeftOut;
 use crate::shape::{Shape, Wanted};
 
@@ -119,13 +120,15 @@ impl Counted {
     }
 }
 
-/// Reads the maps of both networks. A map that cannot be read is no reason to leave out the others.
+/// Reads the maps of both networks. A map that cannot be read is no reason to leave out the others. A connection of a
+/// machine or by a port that `waits` is found too: it goes on once virtax has said where its packets go.
 pub fn find<M: Memory>(
     dead: &Dead<M>,
     known: &Known,
+    waits: &Waits,
     left_out: &mut LeftOut,
 ) -> Result<([Flows; 2], Vec<Counted>), String> {
-    let fits = Fits::new(known, now(dead, &known.kernel)?)?;
+    let fits = Fits::new(known, waits, now(dead, &known.kernel)?)?;
     let mut counted = Vec::new();
     let found = [("worker", &known.worker), ("ingress", &known.ingress)].map(|(whose, node)| {
         let mut flows = Flows::default();
@@ -161,8 +164,8 @@ fn now<M: Memory>(dead: &Dead<M>, shape: &Shape) -> Result<u64, String> {
 struct Fits {
     machines: HashSet<[u8; 4]>,
     /// The machine's address and port behind each public address, port and protocol, on a server that knows them: a worker
-    /// of a cluster has no list of public ports.
-    public: Option<HashMap<[u8; 7], [u8; 6]>>,
+    /// of a cluster has no list of public ports. A port that waits can have two.
+    public: Option<HashMap<[u8; 7], Vec<[u8; 6]>>>,
     /// Those public addresses for which such a worker answers by itself.
     answered_from: Vec<Block>,
     reached: HashSet<([u8; 6], u8)>,
@@ -176,29 +179,34 @@ fn part<const N: usize>(bytes: &[u8], at: usize) -> Option<[u8; N]> {
 }
 
 impl Fits {
-    fn new(known: &Known, now: u64) -> Result<Self, String> {
+    fn new(known: &Known, waits: &Waits, now: u64) -> Result<Self, String> {
         let entries = |node: &'_ Node, name: &str| {
             let of = node.tables.iter().find(|table| table.map.name == name).map(|table| table.entries.clone());
             of.ok_or(format!("{name} is not known"))
         };
         let public = known.ingress.as_ref().map(|node| {
-            let ports = entries(node, names::PUBLIC)?;
-            let ports = ports.iter().filter_map(|(key, value)| Some((part::<7>(key, 0)?, part::<6>(value, 0)?)));
-            Ok::<HashMap<_, _>, String>(ports.collect())
+            let mut ports: HashMap<_, Vec<_>> = HashMap::new();
+            for (key, value) in entries(node, names::PUBLIC)?.iter().chain(&waits.public) {
+                if let (Some(from), Some(to)) = (part::<7>(key, 0), part::<6>(value, 0)) {
+                    ports.entry(from).or_default().push(to);
+                }
+            }
+            Ok::<_, String>(ports)
         });
         let public = public.transpose()?;
         // The machines that an ingress node leads to are on other servers.
-        let (node, machines) = match (&known.worker, &known.ingress) {
+        let (node, mut machines): (_, HashSet<_>) = match (&known.worker, &known.ingress) {
             (Some(node), _) => (node, known.taps.iter().map(|tap| tap.address.octets()).collect()),
             (None, Some(node)) => {
                 (node, entries(node, names::NETS)?.iter().filter_map(|(key, _)| part::<4>(key, 0)).collect())
             }
             (None, None) => return Err("no network of virtax is known".to_owned()),
         };
+        machines.extend(waits.machines.keys().map(Ipv4Addr::octets));
         let answered_from = node.answered_from.iter().map(|block| block.parse());
         Ok(Self {
             machines,
-            reached: public.iter().flatten().map(|(from, to)| (*to, from[6])).collect(),
+            reached: public.iter().flatten().flat_map(|(from, to)| to.iter().map(|to| (*to, from[6]))).collect(),
             public,
             answered_from: answered_from
                 .collect::<Result<_, _>>()
@@ -237,7 +245,9 @@ impl Fits {
     fn leads(&self, public: [u8; 6], key: &[u8]) -> bool {
         let [a, b, c, d, high, low] = public;
         match &self.public {
-            Some(ports) => ports.get(&[a, b, c, d, high, low, key[12]]) == Some(&Self::machine(key)),
+            Some(ports) => {
+                ports.get(&[a, b, c, d, high, low, key[12]]).is_some_and(|to| to.contains(&Self::machine(key)))
+            }
             None => self.answered_from.iter().any(|block| block.contains(Ipv4Addr::new(a, b, c, d))),
         }
     }
@@ -357,7 +367,7 @@ mod tests {
         let to = [10, 64, 0, 2, 0x1f, 0x90];
         Fits {
             machines: HashSet::from([MACHINE]),
-            public: Some(HashMap::from([([192, 0, 2, 7, 0x78, 0xa8, protocol::TCP], to)])),
+            public: Some(HashMap::from([([192, 0, 2, 7, 0x78, 0xa8, protocol::TCP], vec![to])])),
             answered_from: Vec::new(),
             reached: HashSet::from([(to, protocol::TCP)]),
             nodes: HashMap::from([(WORKER, host::WORKER), (INGRESS, host::INGRESS)]),
@@ -457,6 +467,62 @@ mod tests {
         assert_eq!(flows.connections.public[0].answers, Some("192.0.2.7:30888".parse().expect("an address")));
     }
 
+    /// The dead kernel had these connections, and the list knows nothing of them.
+    #[test]
+    fn a_connection_goes_on_that_only_the_memory_has() {
+        use crate::hash::{Map, made_up};
+        use crate::known::made_up::a_list;
+        use crate::last::{self, End};
+        use crate::tables::Table;
+        use raise_dead::made_up::{BEGINS, BUILD, TOLD};
+        use virtax_network_maps::place;
+
+        const LATER: [u8; 4] = [10, 64, 0, 3];
+        let table = |id: u32, name: &str, entries: &[(Vec<u8>, Vec<u8>)]| {
+            let (key, value) = (entries[0].0.len(), entries[0].1.len());
+            Table { map: Map { name: name.to_owned(), id, key, value, most: 8 }, entries: entries.to_vec() }
+        };
+        let net = |tap: u8| [&[0; 16][..], &[tap, 0, 0, 0, place::HERE, 0, 0, 0]].concat();
+        let public = |low: u8, machine: [u8; 4]| {
+            ([&PUBLIC[..], &[0x78, low, protocol::TCP, 0]].concat(), [&machine[..], &[0x1f, 0x90, 1, 0]].concat())
+        };
+        let entered = |low: u8| [&PUBLIC[..], &[0x78, low, 0, 0]].concat();
+        let nets = table(64, names::NETS, &[(MACHINE.to_vec(), net(7)), (LATER.to_vec(), net(8))]);
+        let ports = table(65, names::PUBLIC, &[public(0xa8, MACHINE), public(0xa9, LATER)]);
+        let tapped =
+            table(66, names::TAPS, &[(vec![7, 0, 0, 0], MACHINE.to_vec()), (vec![8, 0, 0, 0], LATER.to_vec())]);
+        let hosts = table(67, names::HOSTS, &[(INGRESS.to_vec(), vec![0, 0, 0, 0, host::INGRESS, 0, 0, 0])]);
+        let [one, later] = [MACHINE, LATER].map(|machine| key(machine, 8080, protocol::TCP));
+        let flows = table(68, names::FLOWS, &[(one.clone(), INGRESS.to_vec()), (later.clone(), INGRESS.to_vec())]);
+        let callers = table(69, names::ENTERED, &[(one, entered(0xa8)), (later, entered(0xa9))]);
+
+        let every = [&nets, &ports, &tapped, &hosts, &flows, &callers];
+        let (pages, shape) = made_up::kernel(&every.map(|table| (table.map.clone(), table.entries.clone())));
+        let mut list = a_list(shape);
+        // The second machine and its port came after the list.
+        let first = |table: &Table| Table { entries: table.entries[..1].to_vec(), ..table.clone() };
+        let worker = list.worker.as_mut().expect("it has one");
+        (worker.tables, worker.flows) = (vec![first(&nets), hosts.clone()], vec![flows.map.clone()]);
+        let ingress = list.ingress.as_mut().expect("it has one");
+        (ingress.tables, ingress.flows) = (vec![first(&nets), hosts.clone(), first(&ports)], vec![callers.map]);
+        list.tapped = Some(first(&tapped));
+        list.taps = vec![Tap { name: "one".into(), address: MACHINE.into(), device: 7 }];
+
+        let dead = Dead::new(&pages, TOLD, BUILD, BEGINS).expect("it is the kernel that was asked");
+        let End { known, waits, .. } = last::at_the_end(&list, &Ok(&dead));
+        assert_eq!((known.taps.len(), waits.machines.len(), waits.public.len()), (1, 1, 1));
+        let fits = Fits::new(&known, &waits, 0).expect("everything is known");
+        let sorted = |node: &Option<Node>| {
+            let (node, mut flows) = (node.as_ref().expect("it has one"), Flows::default());
+            let (map, mut count) = (&node.flows[0], Counted::default());
+            let held = hash::read(&dead, &list.kernel, map).expect("it can be read");
+            fits.sort(node, &map.name, held.entries, &mut flows, &mut count, &mut LeftOut::default());
+            (flows.connections.public.len() + flows.entered.len(), count.unfit)
+        };
+        // That of the second one waits with its machine: nobody else puts it back later.
+        assert_eq!([sorted(&known.worker), sorted(&known.ingress)], [(2, 0), (2, 0)]);
+    }
+
     #[test]
     fn answers_that_leave_straight_from_the_worker_join_their_connection() {
         let (fits, node) = (fits(), node());
@@ -535,7 +601,8 @@ mod tests {
     fn a_machine_that_does_not_go_on_gets_no_connection_and_each_lost_one_is_said() {
         const OTHER: [u8; 4] = [10, 64, 0, 3];
         let fits = Fits { machines: HashSet::from([MACHINE, OTHER]), public: None, ..fits() };
-        let taps = [("one", MACHINE), ("two", OTHER)].map(|(name, at)| Tap { name: name.into(), address: at.into() });
+        let taps = [("one", MACHINE), ("two", OTHER)];
+        let taps = taps.map(|(name, at)| Tap { name: name.into(), address: at.into(), device: 7 });
         let entries = [
             (key(MACHINE, 8080, protocol::TCP), INGRESS.to_vec()),
             (key(OTHER, 8080, protocol::TCP), INGRESS.to_vec()),

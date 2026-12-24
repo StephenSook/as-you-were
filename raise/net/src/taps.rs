@@ -4,6 +4,7 @@
 //! and pins that the worker looks for. The card stays down until all of it is there, so no packet meets a half-made
 //! network.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::net::Ipv4Addr;
 use std::ops::RangeInclusive;
@@ -17,8 +18,8 @@ use virtax_network_maps::{PIN_DIRECTORY, SINGLE_NODE_PIN_DIRECTORY, names};
 
 use crate::flows::{self, Flows, NoRoom, OF_INGRESS, OF_WORKER, REMEMBERED};
 use crate::ground;
-use crate::known::{CARDS, Card, INGRESS_PINS, Known, Node, PLACE, Tap, address, is_here, run};
-use crate::last::{self, Keys};
+use crate::known::{CARDS, Card, INGRESS_PINS, Known, Node, PLACE, Tap, address, is_here, number, parts, run};
+use crate::last::{self, End, Keys, Waits};
 use crate::left::{Back, LeftOut};
 use crate::nat;
 use crate::tables::{Pinned, Table, write};
@@ -28,6 +29,8 @@ const DEVICE: &str = "virtax-net0";
 const PROTOCOL: &str = "157";
 /// The nft table that keeps this Linux from answering for machines that are not back.
 const SILENCE: &str = "raise-net";
+/// Every port that a program can have been given.
+const ANY: RangeInclusive<u16> = 1024..=65535;
 
 /// What was done and how many microseconds it took, in the order in which it ended.
 pub type Steps = Vec<(String, u128)>;
@@ -35,7 +38,7 @@ pub type Steps = Vec<(String, u128)>;
 #[derive(Debug)]
 pub struct Done {
     pub steps: Steps,
-    /// From where virtax' tables come, and how many machines have a tap.
+    /// What became of the keys of virtax' tables, and how many machines have a tap.
     pub keys: Keys,
     pub taps: usize,
     /// Settings of the kernel that this one does not take.
@@ -45,7 +48,8 @@ pub struct Done {
     pub opened: Result<nat::Counted, String>,
     /// The same for the connections that virtax' packet programs lead themselves.
     pub led: Result<Vec<flows::Counted>, String>,
-    /// One line for each machine that lost connections, and for what nobody can know of.
+    /// One line for each machine and each public port that waits for virtax, for each machine that lost connections, and
+    /// for what cannot be known.
     pub left_out: Vec<String>,
 }
 
@@ -89,17 +93,18 @@ pub fn put(list: &Known, back: Back) -> Result<Done, String> {
     let dead = list.kernel.dead();
     let dead = || dead.as_ref().map_err(String::clone);
     watch.step("the right list", || list.is_of(dead(), std::env::var("RAISE_BOOT").ok().as_deref()))?;
-    let (known, keys, new) = watch.step("tables of the end", || {
+    let End { known, keys, waits } = watch.step("tables of the end", || {
         let found = last::at_the_end(list, &dead());
         // Memory that this Linux has begun to use can say anything.
         Ok(dead()
             .and_then(Dead::is_untouched)
             .map_or_else(|why| last::at_the_end::<Vmcore>(list, &Err(why)), |()| found))
     })?;
-    let known = &known;
-    let mut left_out = LeftOut::new(&known.taps, back);
+    let (known, waits) = (&known, &waits);
+    let mut left_out = LeftOut::new(&list.taps, back);
     watch.step("modules", ground::prepare)?;
-    watch.step("silence", || run("nft", &["-f", "-"], &silence(known)?))?;
+    watch.step("silence", || run("nft", &["-f", "-"], &silence(list, waits)?))?;
+    let stays = silent(list, waits)?;
     watch.step("cards named", || name(&known.cards))?;
     let refused = watch.step("settings", || Ok(ground::set(&known.settings)))?;
     watch.step("host and namespace", || {
@@ -114,10 +119,11 @@ pub fn put(list: &Known, back: Back) -> Result<Done, String> {
         nat::make_room(known)
     })?;
     let opened = watch.step("connections of machines to the outside", || {
-        nat::carry(dead()?, known, |from| known.is_a_machines(from), &mut left_out)
+        let is_one = |from| known.is_a_machines(from) || waits.machines.contains_key(&from);
+        nat::carry(dead()?, known, is_one, &mut left_out)
     });
     let found = watch.step("connections of callers read", || {
-        let found = flows::find(dead()?, known, &mut left_out)?;
+        let found = flows::find(dead()?, known, waits, &mut left_out)?;
         dead()?.is_untouched().map(|()| found)
     });
     let ([of_worker, of_ingress], led) = match found {
@@ -128,16 +134,19 @@ pub fn put(list: &Known, back: Back) -> Result<Done, String> {
         let made = thread::scope(|both| {
             let pins = Path::new(PIN_DIRECTORY);
             let ingress = known.ingress.as_ref().map(|of| {
+                let stays = stays.as_deref();
                 both.spawn(move || match &known.alone {
                     Some(alone) => {
                         enter(&alone.namespace)?;
-                        node("ingress: ", of, (Path::new(INGRESS_PINS), None), &[], of_ingress)
+                        stays.map_or(Ok(String::new()), |stays| run("nft", &["-f", "-"], stays))?;
+                        node("ingress: ", of, (Path::new(INGRESS_PINS), None), waits, &[], of_ingress)
                     }
-                    None => node("ingress: ", of, (pins, None), &[], of_ingress),
+                    None => node("ingress: ", of, (pins, None), waits, &[], of_ingress),
                 })
             });
             let single = known.alone.as_ref().map(|_| Path::new(SINGLE_NODE_PIN_DIRECTORY));
-            let worker = known.worker.as_ref().map(|of| node("worker: ", of, (pins, single), &known.taps, of_worker));
+            let worker =
+                known.worker.as_ref().map(|of| node("worker: ", of, (pins, single), waits, &known.taps, of_worker));
             let stopped = |_| Err("ingress: it stopped by itself".to_owned());
             let ingress = ingress.map(|thread| thread.join().unwrap_or_else(stopped));
             let (mut parts, mut led) = (Steps::new(), led);
@@ -161,15 +170,24 @@ pub fn put(list: &Known, back: Back) -> Result<Done, String> {
         Ok(made)
     })?;
     watch.step("cards up", || known.cards.iter().try_for_each(raise))?;
-    watch.step("silence ended", || run("nft", &["delete", "table", "ip", SILENCE], ""))?;
+    watch.step("silence ended", || {
+        // In one step, so no packet comes between the two.
+        let text = format!("delete table ip {SILENCE}\n{}", stays.as_deref().unwrap_or_default());
+        run("nft", &["-f", "-"], &text)
+    })?;
     watch.steps.extend(parts);
-    let named = |known: &Known, name: &str| known.taps.iter().any(|tap| tap.name == name);
-    let not_there = back.unwrap_or_default().iter().filter(|name| !named(known, name)).map(|name| {
-        let why = if named(list, name) { "was gone before the crash" } else { "is not in the list" };
-        format!("{name} {why}, so its machine has no network")
+    let tap = |known: &Known, name: &str| known.taps.iter().find(|tap| tap.name == name).map(|tap| tap.address);
+    let not_there = back.unwrap_or_default().iter().filter(|name| tap(known, name).is_none());
+    let not_there = not_there.filter_map(|name| {
+        let why = match tap(list, name) {
+            Some(at) if waits.machines.contains_key(&at) => return None,
+            Some(_) => "was gone before the crash",
+            None => "is not in the list",
+        };
+        Some(format!("{name} {why}, so its machine has no network"))
     });
-    let left_out =
-        left_out.lines(&known.taps, missing(&opened, &led)).into_iter().chain(new).chain(not_there).collect();
+    let lines = left_out.lines(&list.taps, missing(&opened, &led)).into_iter().chain(waits.lines.iter().cloned());
+    let left_out = lines.chain(not_there).collect();
     Ok(Done { steps: watch.steps, keys, taps: known.taps.len(), refused, opened, led, left_out })
 }
 
@@ -215,26 +233,85 @@ pub fn end(known: &Known, tap: &str) -> Result<usize, String> {
 /// While a connection of a machine is not known here, this Linux would answer its packets with a reset, and that ends
 /// the connection for ever. So it keeps quiet on every port that can be a machine's. When this fails half way the rule
 /// stays, whoever brings the card up later: the far ends then wait, as for a server that is dead.
-fn silence(known: &Known) -> Result<String, String> {
-    let span = |ports: &RangeInclusive<u16>| format!("{}-{}", ports.start(), ports.end());
-    let mut ports = known.public_ports()?;
+fn silence(known: &Known, waits: &Waits) -> Result<String, String> {
+    let mut ports = known.public_ports(&waits.public)?;
+    if waits.more_ports && known.alone.is_none() {
+        ports = vec![ANY];
+    }
     if let Some(way) = known.worker.as_ref().and_then(|worker| worker.outside.as_ref()) {
         // Without a span of its own a connection to the outside keeps the port that the machine took.
-        ports.push(way.ports.clone().unwrap_or(1024..=65535));
+        ports.push(way.ports.clone().unwrap_or(ANY));
     }
-    let resets = match ports.iter().map(span).collect::<Vec<_>>().join(", ") {
+    Ok(table(&[no_resets(&ports)]))
+}
+
+/// What of the silence stays: a caller of a public port that waits is told nothing, neither here nor where the ingress
+/// node has its own network. Once virtax has written the port again its packets do not come to these rules any more. A
+/// port that is given back after that stays silent until this Linux ends.
+fn silent(known: &Known, waits: &Waits) -> Result<Option<String>, String> {
+    let (mut chains, mut rules) = (Vec::new(), BTreeSet::new());
+    for (address, port, protocol) in waits.public.iter().filter_map(|(key, _)| parts(key)) {
+        rules.extend(of_protocol(protocol).map(|of| (format!("ip daddr . {of} dport"), format!("{address} . {port}"))));
+    }
+    // The host's own key of such a port: its protocol above its number.
+    for key in waits.handed.iter().filter_map(|key| number(key).ok()) {
+        let [_, protocol, high, low] = key.to_be_bytes();
+        let port = u16::from_be_bytes([high, low]);
+        rules.extend(of_protocol(protocol).map(|of| (format!("{of} dport"), port.to_string())));
+    }
+    if waits.more_ports {
+        if known.alone.is_some() {
+            let spans = known.public_ports(&[])?;
+            let of = "meta l4proto { tcp, udp } th dport";
+            rules.extend(spans.iter().map(|span| (of.to_owned(), written(span))));
+        } else {
+            // This server is not told from which ports virtax takes them.
+            chains.push(no_resets(&[ANY]));
+        }
+    }
+    let mut kinds: Vec<&str> = rules.iter().map(|(kind, _)| kind.as_str()).collect();
+    kinds.dedup();
+    let rules = kinds.iter().map(|kind| {
+        let ports = rules.iter().filter(|(of, _)| of == kind).map(|(_, port)| port.as_str());
+        format!("\t\tiifname != \"lo\" {kind} {{ {} }} drop\n", ports.collect::<Vec<_>>().join(", "))
+    });
+    let rules: String = rules.collect();
+    if !rules.is_empty() {
+        chains
+            .push(format!("\tchain in {{\n\t\ttype filter hook input priority filter; policy accept;\n{rules}\t}}\n"));
+    }
+    Ok((!chains.is_empty()).then(|| table(&chains)))
+}
+
+fn table(chains: &[String]) -> String {
+    format!("table ip {SILENCE} {{\n{}}}\n", chains.concat())
+}
+
+/// Lets no answer out that ends a connection by one of these ports.
+fn no_resets(ports: &[RangeInclusive<u16>]) -> String {
+    let resets = match ports.iter().map(written).collect::<Vec<_>>().join(", ") {
         none if none.is_empty() => String::new(),
-        ports => format!("tcp flags rst tcp sport {{ {ports} }} drop"),
+        ports => format!("\t\ttcp flags rst tcp sport {{ {ports} }} drop\n"),
     };
-    Ok(format!(
-        "table ip {SILENCE} {{\n\
-         \tchain out {{\n\
+    format!(
+        "\tchain out {{\n\
          \t\ttype filter hook output priority filter; policy accept;\n\
-         \t\t{resets}\n\
+         {resets}\
          \t\ticmp type destination-unreachable drop\n\
-         \t}}\n\
-         }}\n"
-    ))
+         \t}}\n"
+    )
+}
+
+fn written(ports: &RangeInclusive<u16>) -> String {
+    format!("{}-{}", ports.start(), ports.end())
+}
+
+fn of_protocol(protocol: u8) -> Option<&'static str> {
+    match i32::from(protocol) {
+        libc::IPPROTO_TCP => Some("tcp"),
+        libc::IPPROTO_UDP => Some("udp"),
+        _ => None,
+    }
 }
 
 /// Gives every card its name and addresses. A card is found by its hardware address, because the kernel numbers cards in
@@ -320,6 +397,7 @@ fn node(
     name: &'static str,
     node: &Node,
     (pins, single): (&Path, Option<&Path>),
+    waits: &Waits,
     taps: &[Tap],
     mut flows: Flows,
 ) -> Result<(Steps, Result<NoRoom, String>), String> {
@@ -346,7 +424,8 @@ fn node(
         for service in node.addresses_in(names::SERVICES)?.iter().filter(|at| **at != node.gateway) {
             lines.push(format!("address replace {service}/32 dev {DEVICE}"));
         }
-        for machine in &machines {
+        // An answer for a machine that waits ends at virtax' device and does not leave by the card.
+        for machine in machines.iter().chain(waits.machines.keys()) {
             lines.push(format!("route replace {machine} dev {DEVICE} proto {PROTOCOL} scope link src {}", node.this));
         }
         thread::scope(|both| {
@@ -416,6 +495,8 @@ fn with_numbers(nets: &Table, taps: &[(Ipv4Addr, u32)]) -> Result<Table, String>
 mod tests {
     use super::*;
     use crate::hash::Map;
+    use crate::known::{Alone, made_up};
+    use crate::shape::Shape;
     use virtax_network_maps::place;
 
     fn net(place: u32, kind: u8) -> Vec<u8> {
@@ -439,6 +520,45 @@ mod tests {
             [(Ok(broken), Ok(maps)), (Err(secret()), Err(secret()))].map(|(opened, led)| missing(&opened, &led));
         assert_eq!(some, ["2 rows of nf_conntrack break off", "3 rows of one break off", "two could not be read"]);
         assert_eq!(none, ["nf_conntrack could not be read", "the maps of virtax could not be read"]);
+    }
+
+    #[test]
+    fn a_port_that_waits_stays_silent_and_nothing_else_does() {
+        let list = made_up::a_list(Shape::of(&[], &[]));
+        assert_eq!(silent(&list, &Waits::default()), Ok(None));
+        let port = |port: u16, protocol: u8| {
+            let [high, low] = port.to_be_bytes();
+            (vec![192, 0, 2, 7, high, low, protocol, 0], vec![1])
+        };
+        let mut waits = Waits { public: vec![port(30888, 6), port(30888, 6), port(30889, 17)], ..Waits::default() };
+        let of_ports = "\t\tiifname != \"lo\" ip daddr . tcp dport { 192.0.2.7 . 30888 } drop\n\
+                        \t\tiifname != \"lo\" ip daddr . udp dport { 192.0.2.7 . 30889 } drop\n";
+        let text = |rules: &str| {
+            format!(
+                "table ip raise-net {{\n\tchain in {{\n\t\ttype filter hook input priority filter; policy accept;\n\
+                 {rules}\t}}\n}}\n"
+            )
+        };
+        assert_eq!(silent(&list, &waits), Ok(Some(text(of_ports))));
+
+        // Ports that are not in the list can be missing. An ingress node of a cluster does not know which.
+        waits.more_ports = true;
+        let some = silent(&list, &waits).expect("it can be said").expect("ports wait");
+        assert!(some.contains("tcp flags rst tcp sport { 1024-65535 } drop\n") && some.contains(of_ports), "{some}");
+        assert!(silence(&list, &waits).expect("it can be said").contains("sport { 1024-65535 }"));
+
+        // A server by itself does.
+        let ports = Table {
+            map: Map { name: names::SINGLE_NODE_PORTS.to_owned(), id: 1, key: 4, value: 1, most: 9 },
+            entries: Vec::new(),
+        };
+        let up = ["--public-ports", "30000-32767"].map(str::to_owned).to_vec();
+        let list = Known { alone: Some(Alone { up, namespace: "vx-ingress".to_owned(), ports }), ..list };
+        let handed = vec![virtax_network_maps::single_node_port(6, 443).to_ne_bytes().to_vec()];
+        let rules = "\t\tiifname != \"lo\" meta l4proto { tcp, udp } th dport { 30000-32767 } drop\n\
+                     \t\tiifname != \"lo\" tcp dport { 443 } drop\n";
+        let waits = Waits { handed, more_ports: true, ..Waits::default() };
+        assert_eq!(silent(&list, &waits), Ok(Some(text(rules))));
     }
 
     #[test]

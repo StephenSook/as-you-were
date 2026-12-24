@@ -36,8 +36,11 @@ pub fn back<'a>(words: &'a [&'a str]) -> Back<'a> {
 
 impl LeftOut {
     pub fn new(taps: &[Tap], back: Back) -> Self {
-        let away = taps.iter().filter(|tap| back.is_some_and(|back| !back.contains(&tap.name.as_str())));
-        Self { away: away.map(|tap| tap.address).collect(), of: BTreeMap::new() }
+        let goes_on = |tap: &&Tap| back.is_none_or(|back| back.contains(&tap.name.as_str()));
+        // A machine can have had two taps for a moment.
+        let goes_on: HashSet<Ipv4Addr> = taps.iter().filter(goes_on).map(|tap| tap.address).collect();
+        let all = taps.iter().map(|tap| tap.address);
+        Self { away: all.filter(|machine| !goes_on.contains(machine)).collect(), of: BTreeMap::new() }
     }
 
     /// Whether this machine does not go on. Then one more entry of it is left out.
@@ -98,7 +101,7 @@ mod tests {
     fn whoever_does_not_go_on_is_away() {
         let addresses = [Ipv4Addr::new(10, 64, 0, 2), Ipv4Addr::new(10, 64, 0, 3)];
         let taps = ["one", "two"].into_iter().zip(addresses);
-        let taps: Vec<Tap> = taps.map(|(name, address)| Tap { name: name.to_owned(), address }).collect();
+        let taps: Vec<Tap> = taps.map(|(name, address)| Tap { name: name.to_owned(), address, device: 7 }).collect();
         for (words, away) in [
             (&[][..], [false, false]),
             (&["one"][..], [false, true]),
