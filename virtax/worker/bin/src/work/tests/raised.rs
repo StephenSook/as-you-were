@@ -1099,24 +1099,41 @@ async fn a_machine_whose_vmm_lost_its_socket_is_never_run_twice() {
 
 /// The same for a machine that this worker has and that has no file: what its
 /// vmm does not answer once its socket's file is gone does not mean that it
-/// ended. Once the vmm has ended the machine is stopped, as ever.
+/// ended. While its process is known to be there, it is asked over the
+/// connection that this worker has. Once the vmm has ended the machine is
+/// stopped, as ever.
 #[tokio::test]
 async fn a_machine_whose_vmm_lost_its_socket_while_it_runs_is_not_said_to_be_stopped() {
     let host = Host::new("lost-while-it-runs").await;
     let working = host.work(BEFORE);
     working.passes(3, &host).await;
     let says = || host.is_not_done();
-    std::fs::remove_file(host.socket()).unwrap();
-    let failing = &host.processes.starts.holding_fails;
-    failing.store(1, std::sync::atomic::Ordering::SeqCst);
+    let socket = host.socket();
+    std::fs::remove_file(&socket).unwrap();
     let process = format!("process {}", std::process::id());
+    let gone = |says: String| says.contains("whose file is gone") && says.contains(&process);
     soon("it says why", || {
         host.wake();
-        says().contains("whose file is gone") && says().contains(&process)
+        gone(says())
     })
     .await;
     let is = || (host.phase(), host.starts(), host.processes.count());
     assert_eq!(is(), (Phase::Running, 1, 1));
+    let mut vmm = std::process::Command::new("sleep")
+        .arg("60")
+        .spawn()
+        .unwrap();
+    let failing = &host.processes.starts.holding_fails;
+    failing.store(1000, std::sync::atomic::Ordering::SeqCst);
+    let its = crate::vmm::Process::of_a_test(vmm.id());
+    working.shared.says_as(&host.machine, &socket, its);
+    soon("it was asked over the connection there is", || {
+        host.wake();
+        gone(crate::waiting::reason(&host.machine, Source::Worker).unwrap_or_default())
+    })
+    .await;
+    assert_eq!(is(), (Phase::Running, 1, 1));
+    failing.store(0, std::sync::atomic::Ordering::SeqCst);
     soon("it says nothing more", || {
         host.wake();
         says().is_empty()
@@ -1124,6 +1141,8 @@ async fn a_machine_whose_vmm_lost_its_socket_while_it_runs_is_not_said_to_be_sto
     .await;
     assert_eq!(is(), (Phase::Running, 1, 1), "its vmm answers again");
     host.lose_the_vmms();
+    vmm.kill().unwrap();
+    vmm.wait().unwrap();
     soon("it is reported stopped", || {
         host.wake();
         host.phase() == Phase::Stopped

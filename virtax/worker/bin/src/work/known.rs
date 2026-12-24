@@ -568,6 +568,13 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
 
 #[cfg(test)]
 impl<C: Cluster, P: Processes> Shared<C, P> {
+    /// As [`Self::says`], for a vmm that a test runs in its own process and
+    /// that `process` stands for.
+    pub(super) fn says_as(&self, id: &MachineId, socket: &Path, process: Process) {
+        let said = (id.clone(), Arc::new(process));
+        lock(&self.vmms).said.insert(socket.to_owned(), said);
+    }
+
     /// Lets `volumes` go as the work for `id` does, in the view there is.
     pub(super) async fn drop_volumes(
         &self,
