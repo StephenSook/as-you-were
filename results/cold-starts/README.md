@@ -14,6 +14,15 @@
 
 `planted.txt` has each start. The first line was measured in two parts, of two starts and of one.
 
+`bash tests/qemu/cold.sh <server> <starts> unnamed`: udev gives the disk no name under `/dev/disk/by-uuid`, as when it is never told of the new file system. The scripts from before the repair waited 90 s for that name.
+
+| Scripts of | Starts | Without the kept disk |
+|---|---|---|
+| commit 66821538d, before the repair | 2 | 2 |
+| commit d6c742e3f, with it | 3 | 0 |
+
+`unnamed.txt` has each start.
+
 ## Many starts, nothing planted
 
 `bash tests/qemu/cold.sh <server> 50`, 50 starts in a row, twice. Each start had its kept disk.
