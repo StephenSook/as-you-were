@@ -55,6 +55,11 @@ fact("looks", len(looks), "looks, one each minute", len(looks))
 keep = [int(x["keep_kb"]) for x in looks]
 fact("keep-grew", max(keep) - min(keep), "KiB between the smallest and the largest /keep", len(looks))
 
+steps = {what: int(ms) for ms, what in re.findall(r"^ *(\d+) ms (.*)$", text("steps.txt"), re.M)}
+on = next(ms for what, ms in steps.items() if what.endswith(" goes on"))
+fact("goes-on", on, "ms after the processors stopped", 1)
+fact("waits-for-the-card", steps["the network is there"] - steps["the storage server is started"], "ms in which all but the network was ready", 1)
+
 answers = [(float(m[1]), int(m[2])) for m in re.finditer(r"^([\d.]+) (\d+)$", text("card-queues-ping.txt"), re.M)]
 print(f"the ping every 5 ms: {len(answers)} answers of {answers[-1][1] - answers[0][1] + 1}")
 took, holes, lost = [], [], []

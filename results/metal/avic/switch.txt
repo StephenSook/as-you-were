@@ -1,0 +1,17 @@
+# AVIC on server-a, 24 December 2026, as the logs of the installs, of a removal and of two rounds have it. Times are UTC.
+
+## 04:33, an install of ours: what it noted before it changed anything
+note  interrupts    the processors of this server run the interrupt controllers of the machines themselves (kvm_amd avic=Y) (the installer switches it off)
+
+## 08:01, in a round after that install and a restart
+kvm_amd.avic=N
+
+## 08:15, after remove.sh and a restart: < with ours, > the makers' build alone
+< /sys/module/kvm_amd/parameters/avic:N
+> /sys/module/kvm_amd/parameters/avic:Y
+
+## the second install of ours: what it noted before it changed anything
+note  interrupts    the processors of this server run the interrupt controllers of the machines themselves (kvm_amd avic=Y) (the installer switches it off)
+
+## in the round after that install and a restart
+kvm_amd.avic=N

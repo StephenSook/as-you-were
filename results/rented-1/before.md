@@ -18,6 +18,8 @@ This page is a plan. It says nothing about how the rounds end. `order.txt` has t
 
 **Between two rounds.** The second Linux is restarted with `systemctl reboot`, as a person would do it. The server then comes up in its usual way. Nothing is installed or repaired in between.
 
+**The clocks.** The machine writes its own clock into each answer, and `server-b` notes with its own clock when it asked and when the answer came. An answer cannot leave before its question or after it has come, so each exchange says between which two values the difference of the two clocks lies. One difference has to fit all exchanges of a round, from before the crash until after it; two good clocks may drift apart by 100 millionths of the time. If none fits, one of the clocks was wrong or set, and an answer that came too early could hide in it: the round is then called INCOMPLETE, whatever the judges say. If one fits, a second computer has seen that the machine's clock counted the time in which it stood still. `tests/metal/clocks.py` looks at this after each round. It is not one of the judges.
+
 **What is measured beside it, and does not count.** `server-b` pings `server-a` every 20 ms. The serial port of `server-a` is recorded from outside, because the judges need to see the panic. The recording costs the comeback about 0.15 s, measured in one pair of trials. It stays on, and the times of the rounds hold it.
 
 **Traffic.** Less than 0.1 GB for all rounds together.
