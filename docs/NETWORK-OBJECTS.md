@@ -159,7 +159,7 @@ this second network loses every connection through a public port: the answers of
 | Connections that nodes opened to machines | `VIRTAX_BY_NODES`: state, and for ended ones a time | the node's connection, whose other end is dead as well |
 | When a machine was last heard | `VIRTAX_SEEN` | nothing breaks |
 | **Address and port translation of connections to the outside** | the kernel's connection table (nf_conntrack) | the far end's data meets no connection, and the host answers with a reset |
-| Hardware addresses of the neighbours | the kernel | asked for again |
+| Hardware addresses of the neighbours | the kernel | asked for again, every 50 ms and not every second as Linux does by itself, because a switch often passes nothing in the first moment after a card came up. The packets wait until the answer is there. An address kept from before the crash would send them into the closed switch, and a wrong one to a wrong computer |
 
 Two kinds of values cannot be copied as they are:
 

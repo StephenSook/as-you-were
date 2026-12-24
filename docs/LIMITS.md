@@ -92,6 +92,13 @@ Network after a crash:
 - If `raise-net put` ends before it has given the network cards their names back, for example because its list cannot be
   read, the machines go on, but virtax and SSH come back up to two minutes later: the server's own system waits that long
   for a card under a name that is not there any more.
+- While the second Linux asks its cards' neighbours for their hardware addresses, 1 MiB of packets waits for each
+  address, counted with what Linux needs for each packet itself: 455 packets of 1,400 bytes, or 1,092 small ones
+  (`results/net/neighbours`). All machines share that room for their router. When it is full, the oldest packet is
+  lost, and its connection sends it again later. A machine that sends to many addresses that do not answer can fill this
+  room for each of them, and has each asked for 20 times a second for up to 5 s. All this ends when `raise-net follow`
+  starts in the server's own system. If that never starts, the cards go on so until the server's next ordinary
+  restart: a router that does not answer for 150 ms is then asked for anew, and the packets wait for it.
 - If `put` is told which machines go on, one that is not in the list is not among them and loses its connections: another
   machine could have its address by the time that somebody answers in them.
 - If a row of virtax' table of servers cannot be read, a server that was added after the last list is missing in it, and
