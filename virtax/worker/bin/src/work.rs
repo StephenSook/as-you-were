@@ -4495,10 +4495,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 continue;
             }
             if !asked.contains(&id) {
-                let unknown = self.known(&view, &id).await.err();
-                match unknown.or_else(|| self.is_held_up(&state, &id)) {
-                    None => waiting::over(&id, waiting::Source::Unknown),
-                    Some(why) => {
+                match self.known(&view, &id).await {
+                    Ok(_) => waiting::over(&id, waiting::Source::Unknown),
+                    Err(why) => {
                         self.shared.says_unknown(&id, &why);
                         continue;
                     }
