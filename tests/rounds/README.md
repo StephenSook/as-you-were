@@ -596,6 +596,17 @@ asks for less. If the region is smaller, `stock.py` orders no crash and ends wit
 count either, also when it had its crash already: both stay in `again.txt` with the reason, and a new pair with another number is
 played. An order to crash that was given all the same counts as one after which the sessions did not go on.
 
+## A crash after an ordinary restart
+
+    bash tests/rounds/next.sh ready <n> <build>
+    bash tests/rounds/restarted.sh <n> <folder> 3
+
+The server is restarted in the usual way, three machines start again side by side from their disks, and then it
+crashes, three times one after the other. Each machine has to be the same start after the crash as before it, and
+virtax's worker has to have it again. The worker's record of their memory is read before and after each crash, and a piece
+that it gives to two machines is a failure, also when this crash did no harm: the next one can end both. No caller
+asks anything here, so how long the machines stood still, their connections and their disks are not looked at.
+
 ## The network alone
 
 These have their own form and no judge of the list above. Only `port.sh`, `opened.sh`, `asked.sh` and `late.sh` have a
