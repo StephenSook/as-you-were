@@ -340,10 +340,11 @@ check 'no unit waits for itself in a circle' '0 1' \
   "$(on 'sudo journalctl -b -o cat | grep -c "ordering cycle"; sudo journalctl -b -o cat | grep -c "Finished raise-keep"' | xargs)"
 # The generator with the line of a second Linux, and with that of this one.
 # shellcheck disable=SC2016 # it runs over there
-check 'only the second Linux waits for any card, and not for long, and only a usual one says that it came up' '1 0 0 0 1' "$(on 'cd /run; mkdir gen-second gen-now; sed "s/$/ raise.boot=x/" /proc/cmdline > second.line
+check 'only the second Linux waits for any card, and not for long, has a watchdog for its restart and copies what is known of the crash, and only a usual one says that it came up' '1 0 0 0 1 2 0' "$(on 'cd /run; mkdir gen-second gen-now; sed "s/$/ raise.boot=x/" /proc/cmdline > second.line
   unshare -m sh -c "mount --bind second.line /proc/cmdline; /usr/lib/systemd/system-generators/raise /run/gen-second"; /usr/lib/systemd/system-generators/raise /run/gen-now
   for made in gen-second gen-now; do grep -hc -- "--any .*--timeout=15" $made/systemd-networkd-wait-online.service.d/raise.conf 2> /dev/null || echo 0; done
-  ls gen-now/systemd-networkd-wait-online.service.d 2> /dev/null | wc -l; for made in gen-second gen-now; do find $made -name raise-came-up.service -path "*wants*" | wc -l; done; rm -r gen-second gen-now second.line' | xargs)"
+  ls gen-now/systemd-networkd-wait-online.service.d 2> /dev/null | wc -l; for made in gen-second gen-now; do find $made -name raise-came-up.service -path "*wants*" | wc -l; done
+  for made in gen-second gen-now; do find $made -path "*wants*" \( -name raise-watchdog.service -o -name raise-remember.service \) | wc -l; done; rm -r gen-second gen-now second.line' | xargs)"
 # shellcheck disable=SC2016 # it runs over there
 check 'in a second Linux the minute timer says that none waits behind it, and its service does not fail' '0 1' \
   "$(on 'sed "s/$/ raise.boot=x/" /proc/cmdline > second.line
@@ -764,6 +765,22 @@ check 'planted: a device that needs long is not there yet, and the kept disk is'
 on 'rm /etc/udev/rules.d/99-planted.rules'
 check 'the same file system' "/keep ext4 $id" "$(on 'findmnt -no TARGET,FSTYPE,UUID /keep' | tr -s ' ')"
 check 'the mark is still there' here "$(on 'cat /keep/mark')"
+
+echo '== a drive that hangs while the second Linux starts'
+# Planted: what is copied goes to a drive of its own, and that one is held. This is a usual start, so the units are not there.
+# shellcheck disable=SC2016 # it runs over there
+check 'the watchdog is ready without it, and the copy is given up' '0 active timeout' "$(on 'systemctl stop raise-watch.timer raise-watch.service
+  truncate -s 64M held; mkfs.ext4 -q held; mount -o loop held /var/lib/raise; echo planted > /keep/raise/wakes.jsonl
+  cp /usr/lib/raise/units/raise-watchdog.service /usr/lib/raise/units/raise-remember.service /run/systemd/system; systemctl daemon-reload
+  fsfreeze --freeze /var/lib/raise; systemctl start --no-block raise-remember; timeout 20 systemctl start raise-watchdog; echo $?
+  systemctl show --property ActiveState --value raise-watchdog
+  for _ in $(seq 90); do [ "$(systemctl show --property ActiveState --value raise-remember)" = activating ] || break; sleep 1; done
+  systemctl show --property Result --value raise-remember; fsfreeze --unfreeze /var/lib/raise' | xargs)"
+# The watchdog is in use from now on, so a restart comes next.
+# shellcheck disable=SC2016 # it runs over there
+on 'systemctl stop raise-watchdog raise-remember; systemctl reset-failed raise-remember; rm -f /run/finalrd/raise.finalrd /keep/raise/wakes.jsonl
+  rm /run/systemd/system/raise-watchdog.service /run/systemd/system/raise-remember.service; systemctl daemon-reload
+  for _ in $(seq 10); do umount /var/lib/raise && break; sleep 1; done; rm held'
 
 echo '== a start without kept memory, chosen in the boot menu'
 on 'grub-reboot raise-without'
