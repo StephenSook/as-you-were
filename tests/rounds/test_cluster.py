@@ -362,3 +362,23 @@ def test_a_machine_whose_making_broke_off_is_stopped_too(monkeypatch):
     assert rig.machine is None
     rig.remove("machine", dict(id="m-1", phase="running"), time.monotonic() + 9)
     assert said[0] == ("machine", "stop", "m-1", "--force") and said[-1] == ("removed", "stopped")
+
+
+def test_a_worker_whose_machines_cannot_get_out_is_named_before_the_round(monkeypatch):
+    # What `ip -j address` says of the device, with the address that udev had put there on a virtual server.
+    own = [dict(family="inet6", local="fe80::1"), dict(family="inet", local="10.64.0.1")]
+    good = dict(address="02:00:0a:40:00:01", addr_info=own)
+    said = {61: good, 62: good}
+
+    class Server:
+        def __init__(self, n):
+            self.n = n
+
+        def call(self, *_, **__):
+            return json.dumps([said[self.n]])
+
+    monkeypatch.setattr(cluster, "Rig", Server)
+    cluster.gateways()
+    said[62] = dict(good, address="2a:df:d1:d4:c2:fa")
+    with pytest.raises(ValueError, match="server 3: virtax-net0 has the hardware address 2a:df:d1:d4:c2:fa"):
+        cluster.gateways()
