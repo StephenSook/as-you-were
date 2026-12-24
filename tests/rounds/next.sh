@@ -66,7 +66,9 @@ ready() {
   cp "$repo/raise/net/image.sh" "$repo/raise/net/raise-net.service" "$work/tree/raise/net/"
   cp "$here/next/server.sh" "$work/"
   say 'a new server'
-  server up "$n" --fresh --virtax "$2" --mem $((6144 + region * 1024)) --cpus 4
+  # Linux puts itself somewhere else at each start. The second one needs a place in one piece, so there is room for it
+  # on either side of the first, above the 2 GiB below 4 GiB and beside both kept areas.
+  server up "$n" --fresh --virtax "$2" --mem $((3328 + region * 1024 + 2 * ${SECOND:-2048})) --cpus 4
   tar -C "$work" -c . | on 'mkdir -p /root/raise && tar -x --no-same-owner -C /root/raise'
   on "bash /root/raise/tree/raise/install/install.sh --region $region --keep 1 ${MACHINES:+--machines $MACHINES} \
     ${SECOND:+--second $SECOND} --programs /root/raise/programs" >&2
