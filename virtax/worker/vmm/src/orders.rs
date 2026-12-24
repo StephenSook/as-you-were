@@ -1921,12 +1921,16 @@ impl vmm_server::Vmm for Orders {
             // sent, and nothing here lets them leave before the machine is given away: they would be lost
             // where virtax's own move loses none. Until that last sending is built, the order is refused
             // for such a machine. Its saver takes its states with `Gate.Still`.
+            //
+            // Asked under the lock of the machine, which is held until the state is taken: a gate is
+            // closed only for a vmm that has no machine, under this same lock, so no gate is closed and no
+            // machine taken between this question and the state.
+            let mut holding = lock(&shared.holding);
             if lock(&shared.gate).is_some() {
                 return Err(Status::failed_precondition(
                     crate::hold::PLANNED_MOVE_OF_A_STRICT_MACHINE,
                 ));
             }
-            let mut holding = lock(&shared.holding);
             let Holding::Busy(held) = &mut *holding else {
                 return Err(unoccupied());
             };
