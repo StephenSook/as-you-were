@@ -5,17 +5,19 @@
 #   first.sh waits <raise-first>      what becomes of the server when the program that goes on with the machines never
 #                                     ends? <raise-first> is the build that goes on whatever it found
 #                                     (--features control-go-on-anyway). This takes three minutes and a half.
+#   first.sh restart <raise-first>    a driver hangs when the server restarts, does its watchdog end that? This takes two
+#                                     minutes, and needs the headers of the kernel that runs.
 # It needs /dev/kvm, and root for the kernel's file. KERNEL names another one.
 # Exit code: 0 all as it has to be, 1 it is not.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-[ $# = 2 ] || { sed -n '3,7s/^# //p' "$0" >&2; exit 2; }
+[ $# = 2 ] || { sed -n '3,9s/^# //p' "$0" >&2; exit 2; }
 first=$2
 kernel=${KERNEL:-/boot/vmlinuz-$(uname -r)}
 work=$(mktemp -d)
 trap 'rm -r -- "$work"' EXIT
-failed=0
+failed=0 devices=()
 check() { # check <what> <wanted> <got>
   if [ "$2" = "$3" ]; then echo "ok    $1"; else printf 'FAIL  %s\n  wanted: %s\n  got:    %s\n' "$1" "$2" "$3"; failed=1; fi
 }
@@ -30,7 +32,7 @@ boot() { # boot <image> <what comes behind the serial port> <seconds> <words>...
   local begun=$SECONDS
   timeout "$3" qemu-system-x86_64 -nodefaults -no-reboot -display none -vga std -enable-kvm -cpu host -m 1024 -smp 1 \
     -kernel "$kernel" -initrd "$1" -chardev "$2" -serial chardev:port \
-    -append "${*:4} quiet kho=off maxcpus=1 oops=panic panic=-1" < /dev/null > "$1.said" 2>&1 ||
+    "${devices[@]}" -append "${*:4} quiet kho=off maxcpus=1 oops=panic panic=-1" < /dev/null > "$1.said" 2>&1 ||
     { cat "$1.said"; echo 'qemu ended with an error, or not at all'; }
   took=$((SECONDS - begun))
 }
@@ -98,8 +100,30 @@ waits() {
     "$(said one '^raise-first: /next did not end in 180 s, but there are machines that run again$') $(said one '^planted: the own system runs, and /next is still there$') $(said one 'the server starts again')"
 }
 
+restart() {
+  local module
+  cp "$here/../rounds/still/hang.c" "$work"
+  echo 'obj-m := hang.o' > "$work/Makefile"
+  make -s -C "/lib/modules/$(uname -r)/build" "M=$work" modules
+  mkdir -p "$work/image/modules" "$work/image/raise"
+  mv "$work/hang.ko" "$work/image/modules"
+  module=$(modinfo -n i6300esb)
+  zstd -q -d -o "$work/image/modules/i6300esb.ko" "$module"
+  for module in hang i6300esb; do echo "$module.ko" > "$work/image/modules/$module"; done
+  # It is loaded as a watchdog that the dead Linux had, and is none.
+  echo hang > "$work/image/raise/watchdogs"
+  image "$work/image"
+  devices=(-device i6300esb)
+  boot "$work/image.cpio" "file,id=port,path=$work/serial" 240 console=ttyS0 watchdog.stop_on_reboot=0
+  tr -d '\r' < "$work/serial"
+  check 'planted: a driver hangs in the restart' 1 "$(tr -d '\r' < "$work/serial" | grep -c 'hang: planted: this driver')"
+  check 'the watchdog is named' 1 "$(tr -d '\r' < "$work/serial" | grep -c '^raise-first: i6300ESB timer ends this restart if it hangs')"
+  check 'and it ends that after two minutes' yes "$([ "$took" -ge 100 ] && [ "$took" -lt 200 ] && echo yes || echo "$took s")"
+}
+
 case $1 in
   consoles) consoles ;;
+  restart) restart ;;
   waits) waits ;;
   *) echo "there is no $1" >&2; exit 2 ;;
 esac

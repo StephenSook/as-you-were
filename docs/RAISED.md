@@ -82,6 +82,6 @@ One program: cloud-init. The first program has put the network back before the s
 | the server's own drive, for the reason that it leaves there | 10 s until it is mounted, 10 s until the file is written | the server starts again without it, and the worker's texts say only that the server's Linux ended <!-- not a result: a limit in the program --> |
 | every drive, for what is still to be written | 10 s | the server starts again <!-- not a result: a limit in the program --> |
 | a kernel module that it loads, a card that it takes off the bus | no limit of ours: the kernel's | it runs before anything else, so no machine goes on before it is done |
-| the restart of the server | no limit of ours | a driver that hangs in it is ended by a watchdog of the hardware when one runs, else by a person who presses reset |
+| the restart of the server | two minutes, when the server has a watchdog of the hardware that this program knows: it starts it before it asks for the restart | the watchdog restarts the server. Without one a driver that hangs there is ended by a person who presses reset <!-- not a result: a setting in the program --> |
 
 What a machine loses when a comeback ends in a restart, for example because a drive hangs: what it had in its memory and had not flushed to its disk, and its connections. It is as after a power cut. An ordinary machine starts again from its disks, and its `waiting` text says so. One with `recovery=strict` waits for a person.

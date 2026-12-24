@@ -150,6 +150,12 @@ fn main() {
     if limits::within(PATIENCE, sys::sync).is_none() {
         say("some drive does not take what is still to be written");
     }
+    // From here on a driver can hang. Its own load may do so as well.
+    match limits::within(PATIENCE, || watchdogs::strike(|driver| load(driver, ""))) {
+        Some(Ok(name)) => say(&format!("{name} ends this restart if it hangs")),
+        Some(Err(error)) => say(&format!("no watchdog ends this restart if it hangs: {error}")),
+        None => say("no watchdog ends this restart if it hangs: its driver does not answer"),
+    }
     consoles::finish();
     sys::restart()
 }
