@@ -85,6 +85,18 @@ fn stand_still(shared: &Arc<super::Shared>, gate: &hold::Gate) {
         return;
     };
     held.gate_refused(&why);
+    // A machine that an order paused has only its processors stopped: the threads of its queues run.
+    // They are stopped here too, and waited for, so that nothing of the machine moves after the refusal
+    // is answered: a queue that marked a frame used while the gate was refused has put it by then, and
+    // the gate has thrown it away and counted it.
+    if let (super::Phase::Paused, Some(vm)) = (held.phase, &held.vm)
+        && let Err(error) = vm.save()
+    {
+        tracing::error!(
+            error = format!("{error:#}"),
+            "a refused machine's devices cannot all be made quiet"
+        );
+    }
     if let (super::Phase::Running, Some(vm)) = (held.phase, &held.vm) {
         vm.pause();
         // Its devices are made quiet as for a state, which is thrown away: the queues' threads are stopped
