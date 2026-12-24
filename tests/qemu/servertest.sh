@@ -6,7 +6,7 @@
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-bad=0 n=${1:-9} build=${2:-} least=56
+bad=0 n=${1:-9} build=${2:-} least=64
 dir=$(mktemp -d)
 # Not from the root on: that has to work too.
 cd "$dir"
@@ -28,7 +28,11 @@ field() { server show "$n" | sed -n "s/^$1=//p"; }
 admin() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo "$@"; fi; }
 there() { if ip link show "$1" > /dev/null 2>&1; then echo yes; else echo no; fi; }
 boot() { server ssh "$n" cat /proc/sys/kernel/random/boot_id; }
-linuxes() { server console "$n" --from "$1" | grep -ac 'Linux version'; }
+linuxes() { # grep ends with 1 when there is none, which is an answer too
+  local said
+  said=$(server console "$n" --from "$1") || return
+  grep -ac 'Linux version' <<< "$said" || [ $? = 1 ]
+}
 
 # Two servers at once in a new folder, twenty times: they stop at the cache, after the key was made.
 hung=0 keys=0
@@ -64,6 +68,9 @@ admin ip link add ayw251 type bridge
 AYW_NET=251 stops 'a bridge that somebody else made is not taken' 'not one of ours' server up "$other" --virtax none
 AYW_NET=251 server down "$other" || true
 says 'and not taken away' yes there ayw251
+admin ip address add 192.168.251.1/24 dev ayw251
+AYW_NET=251 stops 'also when it has the address that ours would have' 'not one of ours' server up "$other" --virtax none
+AYW_NET=251 server down "$other" || true
 admin ip link delete ayw251 2> /dev/null || true
 
 # Ctrl+C at a keyboard goes to all programs of the command, in the middle of the start.
@@ -90,9 +97,16 @@ if [ -d "$dir/state/ayw$net-$n" ]; then ok 'nothing was deleted through it'; els
 server forget "$n"
 
 with=(--virtax none --mem 3072 --add kdump-tools --append 'crashkernel=640M ayw_mark=1')
-takes 'a new server' server up "$n" "${with[@]}"
+# As after a power cut: one half of each key is there. And a session: until it ends nobody else touches this server, and
+# the server that was started in it does not keep the session open.
+mkdir -p "$dir/state/ayw$net-$n"
+chmod 700 "$dir/state/ayw$net-$n"
+rm -- "$dir/state/key.pub"
+echo 'half a key' > "$dir/state/ayw$net-$n/ssh_host_ed25519_key"
+takes 'a new server, after a start that broke off between the halves of its keys' \
+  server session "$n" bash "$here/server.sh" up "$n" "${with[@]}"
 says 'Linux 7.0' 7.0.0-56-generic server ssh "$n" uname -r
-says 'no shadow stacks in it' 0 server ssh "$n" grep -c user_shstk /proc/cpuinfo
+says 'no shadow stacks in it' 0 server ssh "$n" 'grep -c user_shstk /proc/cpuinfo || [ $? = 1 ]'
 # One program that asks for one, on processor 1. There, all the others have to live on.
 ask='import ctypes; print(ctypes.CDLL(None).syscall(158, 0x5001, 1))'
 says 'a program that asks for a shadow stack gets none' -1 server ssh "$n" "taskset -c 1 python3 -I -c '$ask'"
@@ -114,6 +128,14 @@ says 'the exit code of a command in it goes through' 7 bash -c "bash '$here/serv
 pid=$(field pid)
 # shellcheck disable=SC2016 # awk's own fields
 says 'it may open as many files as the user may' yes awk '/^Max open files/ {print $4 == $5 ? "yes" : "no: " $4}' "/proc/$pid/limits"
+server session "$n" sleep 5 &
+sleep 0.5
+stops 'down in the session of somebody else' 'in use (process [0-9]*, since' server down "$n"
+stops 'forget in the session of somebody else' 'in use' server forget "$n"
+stops 'a crash in the session of somebody else' 'in use' server crash "$n"
+stops 'a session in the session of somebody else' 'in use' server session "$n" true
+wait $!
+says 'none of them touched it' "$pid" field pid
 takes 'up once more with the same options' server up "$n" "${with[@]}"
 stops 'up with other options on one that runs' 'down first' server up "$n" --virtax none --mem 2048
 stops 'up with --fresh on one that runs' 'down first' server up "$n" "${with[@]}" --fresh
@@ -167,6 +189,9 @@ says 'the console after the crash holds one more Linux' 1 linuxes "${from:-0}"
 
 # With none in memory it stays dead, and nothing here changes that.
 second=$(server console "$n" --size)
+# No login works any more, as in a server that hangs: the interrupt has to do without.
+server ssh "$n" 'systemctl stop ssh.socket ssh.service' || true
+stops 'a server without a login' 'refused' server ssh "$n" true
 said=$(server crash "$n" --by nmi 2>&1) || true
 if grep -q '^panic=.*Kernel panic - not syncing: NMI' <<< "$said"; then ok 'a panic by an interrupt from outside'; else no "no panic: $said"; fi
 sleep 10
@@ -177,6 +202,13 @@ says 'its process is still there to be looked at' "$pid" field pid
 bridge=$(field bridge) name=$(field folder)
 # The bridge goes with the last server on it. Meanwhile no other one may put its cable there.
 says 'the network is changed by one at a time' 124 bash -c "flock /sys/class/net timeout 3 bash '$here/server.sh' down $other; echo \$?"
+# Whoever starts a server or changes it has its lock. Meanwhile it is not stopped and not deleted.
+flock "$name/lock" sleep 14 &
+sleep 0.3
+stops 'down while somebody starts it' 'right now' server down "$n" --hard
+stops 'forget while somebody starts it' 'right now' server forget "$n"
+says 'it is still there' "$pid" field pid
+wait $!
 takes 'forget' server forget "$n"
 if [ ! -e "$name" ] && ! ip link show "${name##*/}" > /dev/null 2>&1; then ok 'nothing of it is left'; else no "something of $name or $bridge is left"; fi
 
