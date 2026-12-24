@@ -931,6 +931,11 @@ class Forget(unittest.TestCase):
         add = "import importlib, sys; sys.path.insert(0, sys.argv[1]); t = importlib.import_module('try'); r = t.doctor.Report(); r.packages = sys.argv[2:]; t.repaired(r)"
         for packages in (["jq"], ["git"]):  # two starts, and the second one knows of the first
             subprocess.run([sys.executable, "-I", "-B", "-c", add, HERE, *packages], env={**os.environ, "AYW_STATE": str(self.state)}, check=True)
+        # A third one cannot write it down: not a byte may be written to a file. What the others wrote is still there.
+        full = f"import resource; resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0)); {add}"
+        run = subprocess.run([sys.executable, "-I", "-B", "-c", full, HERE, "curl"], env={**os.environ, "AYW_STATE": str(self.state)},
+                             capture_output=True, text=True)
+        self.assertIn("File too large", run.stderr)
         run = self.forget()
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertIn("apt-get remove --auto-remove git jq\n", run.stdout)
