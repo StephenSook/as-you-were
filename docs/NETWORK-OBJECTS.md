@@ -104,6 +104,7 @@ All of it follows from `/etc/virtax/single-node.env`. A second run keeps what is
 |---|---|
 | Namespace `vx-ingress` (`/run/netns/vx-ingress`) | `single_node.rs:293` |
 | Pair `vx-ing` (host) and `vx-ing0` (namespace, hardware address `02:76:78:69:6e:67`) | `single_node.rs:297`, `:21` |
+| The hardware address of `vx-ing`. The kernel makes one up, and udev gives the device a lasting one as soon as the server's own system runs. The ingress node is not told: it would send to the one from before, until something from the host's side asks for it. So `put` gives the device the address that it had before the crash, right after the pair is made and before a packet can pass; udev leaves one alone that was set. Of the other devices that are there before udev it changes only `virtax-net-tun`, and no packet carries that address: the inner ones are made from the IP addresses | the kernel, then udev |
 | On `vx-ing`: the worker's and the control's address; on `vx-ing0`: the ingress node's; on the namespace's `lo`: the public address /32; its default route over the worker | `single_node.rs:301-335` |
 | In the namespace `arp_announce=2` and `ip_forward=1` | `single_node.rs:345-350` |
 | nft table `ip virtax-single-node`: masquerade of the ingress node's own connections | `single_node.rs:374` |

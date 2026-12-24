@@ -21,7 +21,8 @@ use virtax_network_maps::{PIN_DIRECTORY, SINGLE_NODE_PIN_DIRECTORY, names};
 use crate::flows::{self, Flows, NoRoom, OF_INGRESS, OF_WORKER, REMEMBERED};
 use crate::ground;
 use crate::known::{
-    CARDS, Card, INGRESS_PINS, Known, Node, OWNERS, PLACE, Tap, address, is_here, now, number, parts, run,
+    CARDS, Card, HOST_END, INGRESS_PINS, Known, Node, OWNERS, PLACE, Tap, address, is_here, keep_hardware, now, number,
+    parts, run,
 };
 use crate::last::{self, End, Keys, Waits};
 use crate::left::{Back, LeftOut};
@@ -147,12 +148,14 @@ fn make(list: &Known, back: Back, changes: &mut bool) -> Result<Done, String> {
     watch.step("silence", || run("nft", &["-f", "-"], &silence(list, waits)?))?;
     named?;
     let stays = silent(list, waits)?;
-    let refused = watch.step("settings", || Ok(ground::set(&known.settings)))?;
+    let mut refused = watch.step("settings", || Ok(ground::set(&known.settings)))?;
     watch.step("host and namespace", || {
         if let Some(alone) = &known.alone {
             let words: Vec<&str> =
                 ["single-node", "up"].into_iter().chain(alone.up.iter().map(String::as_str)).collect();
             run("virtax-ingress", &words, "")?;
+            // Before a packet can pass: the ingress node notes the address with the first one.
+            refused.extend(keep_hardware(HOST_END, &alone.hardware).err());
         }
         if !fs::read_to_string("/proc/sys/net/ipv4/ip_forward").is_ok_and(|on| on.trim() == "1") {
             return Err("forwarding is off".to_owned());
@@ -684,7 +687,10 @@ mod tests {
             entries: Vec::new(),
         };
         let up = ["--public-ports", "30000-32767"].map(str::to_owned).to_vec();
-        let list = Known { alone: Some(Alone { up, namespace: "vx-ingress".to_owned(), ports }), ..list };
+        let list = Known {
+            alone: Some(Alone { up, namespace: "vx-ingress".to_owned(), hardware: String::new(), ports }),
+            ..list
+        };
         let handed = vec![virtax_network_maps::single_node_port(6, 443).to_ne_bytes().to_vec()];
         let rules = "\t\tiifname != \"lo\" meta l4proto { tcp, udp } th dport { 30000-32767 } drop\n\
                      \t\tiifname != \"lo\" tcp dport { 443 } drop\n";
