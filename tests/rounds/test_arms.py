@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 
+import arms as program
 import pytest
 from test_judge import unanswered
 
@@ -123,6 +124,45 @@ def judged(folder, change=lambda name, meta: None, facts=lambda text: text):
     return folder
 
 
+INSTALLED = {"second": {"image": "/usr/lib/raise/second-7.0.0-22-generic.img"}}
+
+
+def newer(*rounds, went_on=None):
+    """These rounds as if a later build had crashed there, each with a new connection. This is a test of arms.py and no result."""
+    def change(name, meta):
+        if name in rounds:
+            meta["virtax"] = "vx 0.1.19+ayw.aaaaaaaaaaaa, built from aaaaaaaa."
+            meta["provenance"].update(INSTALLED, build="a" * 40, commit="a" * 40, date_utc="2026-12-30T00:00:00+00:00")
+
+    def facts(text):
+        rest = len([1 for n in range(1, 6) if f"h-{n}" not in rounds])
+        counts = dict(value=len(rounds) if went_on is None else went_on, n=len(rounds)), dict(value=rest, n=rest)
+        there = [line for line in text.splitlines() if "vx-went-on-qemu-00354d0e" not in line]
+        there += ["FACT " + json.dumps(dict(id=f"vx-went-on-qemu-{name}", **count)) for name, count in zip(("aaaaaaaa-aaaaaaaa", "00354d0e-00354d0e"), counts)]
+        return "\n".join(there + ["FACT " + json.dumps(dict(id=f"vx-new-{name}", value=2100 + 100 * i)) for i, name in enumerate(rounds)])
+
+    return change, facts
+
+
+def test_the_table_is_of_the_build_that_crashed_last_and_no_crash_before_is_left_out(tmp_path):
+    root = judged(copy(tmp_path, "0.1.19"), *newer("h-2", "h-4"))
+    run = arms(root, "readme")
+    assert run.returncode == 0, run.stderr
+    said = (root / "README.md").read_text(encoding="utf-8").split("made by")[1].split("end of what")[0]
+    cells = [line.split("|")[3].strip() for line in said.splitlines() if line.startswith("| ")]
+    assert cells == ["with As You Were, build aaaaaaaaaaaa", "kept", "goes on", "kept", "2.2 to 2.5", "2.1 to 2.2", "2"]
+    assert ("With our build 00354d0e3820, which came before and is not counted above: the machine went on after 3 of 3 crashes of a virtual "
+            "server; longest silence on the open connection, in seconds: 1.9 to 2.6.\n") in said
+
+
+def test_what_the_readme_says_about_the_right_column_is_so_in_its_rounds():
+    """The list under the table is written by hand. These are its sentences that another series of rounds makes untrue."""
+    said = (ROOT / "README.md").read_text(encoding="utf-8")
+    newest = program.judged(ROOT / "results/vx", "0.1.19")["qemu"][0]
+    assert ("Our test loaded the second Linux" in said) != newest["installed"]
+    assert ("- The dash:" in said) != bool(newest["new"])
+
+
 def test_the_column_with_our_build_has_what_both_judges_say(tmp_path):
     root = judged(copy(tmp_path, "0.1.19"))
     assert arms(root, "readme").returncode == 0
@@ -143,8 +183,10 @@ def test_a_crash_after_which_the_machine_did_not_go_on_is_in_the_column(tmp_path
 
 
 @pytest.mark.parametrize("change, facts, words", [
-    (lambda name, meta: name == "h-2" and meta.update(virtax="vx 0.1.19+ayw.ea1f77ab61c0, built from ea1f77ab."), None, "with 2 builds, and one column is for one"),
-    (lambda name, meta: name == "h-2" and meta["provenance"].update(commit="ea1f77ab"), None, "with 2 builds, and one column is for one"),
+    (lambda name, meta: name == "h-2" and meta.update(virtax="vx 0.1.19+ayw.ea1f77ab61c0, built from ea1f77ab."), None, "again.txt does not have what these crashes show"),
+    (lambda name, meta: name == "h-2" and meta["provenance"].update(commit="ea1f77ab"), None, "again.txt does not have what these crashes show"),
+    (lambda name, meta: name == "h-2" and meta["provenance"].update(INSTALLED), None, "in some crashes with vx 0.1.19+ayw.00354d0e3820 the installer had loaded the second Linux and in some our test"),
+    (None, lambda text: text + '\nFACT {"id": "vx-new-h-3", "value": 6000}\n', "again.txt does not have what these crashes show"),
     (lambda name, meta: meta.update(virtax=meta["virtax"].replace("0.1.19", "0.1.20")), None, "and the table is for v0.1.19"),
     (None, lambda text: "\n".join(line for line in text.splitlines() if '"vx-silence-h-3"' not in line), "again.txt does not have what these crashes show"),
     (None, lambda text: text.replace("vx-went-on-qemu-00354d0e", "vx-went-on-qemu-other"), "again.txt does not have what these crashes show"),
