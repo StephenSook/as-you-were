@@ -62,12 +62,12 @@ prepare() { # prepare <build>
   # shellcheck disable=SC2064 # this very folder
   trap "rm -r -- '$work'" EXIT
   mkdir "$work/programs"
-  tools "$2" "$work/programs"
+  tools "$1" "$work/programs"
   # A build brings the scripts that were made with its programs. Those in here may be newer. A build without a list of its
   # programs is one of before 24 December 2026, and its installer misses a file: it gets those in here.
-  if [ -f "$2/raise/bin/release" ]; then
+  if [ -f "$1/raise/bin/release" ]; then
     mkdir "$work/tree"
-    cp -R "$2/raise" "$work/tree/"
+    cp -R "$1/raise" "$work/tree/"
     rm -r -- "$work/tree/raise/bin"
   else
     mkdir -p "$work/tree/raise/net" "$work/tree/virtax/worker/storage/systemd"
