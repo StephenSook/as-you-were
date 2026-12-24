@@ -19,7 +19,9 @@ use virtax_network_maps::{PIN_DIRECTORY, SINGLE_NODE_PIN_DIRECTORY, names};
 
 use crate::flows::{self, Flows, NoRoom, OF_INGRESS, OF_WORKER, REMEMBERED};
 use crate::ground;
-use crate::known::{CARDS, Card, INGRESS_PINS, Known, Node, OWNERS, PLACE, Tap, address, is_here, number, parts, run};
+use crate::known::{
+    CARDS, Card, INGRESS_PINS, Known, Node, OWNERS, PLACE, Tap, address, is_here, now, number, parts, run,
+};
 use crate::last::{self, End, Keys, Waits};
 use crate::left::{Back, LeftOut};
 use crate::nat;
@@ -248,20 +250,55 @@ fn missing(opened: &Result<nat::Counted, String>, led: &Result<Vec<flows::Counte
 
 /// Takes the connections of a machine away that did not go on after all. Nobody would answer in them, and their far ends
 /// would wait. Says how many there were.
-pub fn end(known: &Known, tap: &str) -> Result<usize, String> {
-    let tap = known.taps.iter().find(|one| one.name == tap).ok_or_else(|| format!("{tap} is not in the list"))?;
+///
+/// Only for the time before virtax runs here: it gives addresses to other machines, and a name in the list says nothing
+/// about those.
+pub fn end(known: &Known, taps: &[&str]) -> Result<Vec<Result<usize, String>>, String> {
     let ingress = if known.alone.is_some() { INGRESS_PINS } else { PIN_DIRECTORY };
-    let maps = [
-        known.worker.iter().flat_map(|_| OF_WORKER).map(|map| (PIN_DIRECTORY, map)).collect::<Vec<_>>(),
-        known.ingress.iter().flat_map(|_| OF_INGRESS).map(|map| (ingress, map)).collect(),
+    let nodes = [
+        known.worker.as_ref().map(|_| (Path::new(PIN_DIRECTORY), OF_WORKER.as_slice())),
+        known.ingress.as_ref().map(|_| (Path::new(ingress), OF_INGRESS.as_slice())),
     ];
-    let mut ended = if known.connections.is_some() { nat::end(tap.address)? } else { 0 };
-    for (pins, map) in maps.concat() {
-        let path = Path::new(pins).join(map);
-        let failed = |error: io::Error| format!("{}: {error}", path.display());
-        ended += Pinned::open(&path)?.without(&tap.address.octets()).map_err(failed)?;
+    let nodes: Vec<_> = nodes.into_iter().flatten().collect();
+    let _held = nodes.iter().map(|(pins, _)| hold(pins)).collect::<Result<Vec<_>, _>>()?;
+    let now = now()?;
+    let gone = |tap: &&str| {
+        let machine = still(&known.taps, &now, tap)?;
+        let gone = |pins: &Path, map: &str| {
+            let path = pins.join(map);
+            Pinned::open(&path)?.without(&machine.octets()).map_err(|error| format!("{}: {error}", path.display()))
+        };
+        // Without its net it is a machine that is stopped, and virtax drops whatever callers go on sending.
+        nodes.iter().try_for_each(|(pins, _)| gone(pins, names::NETS).map(drop))?;
+        let mut ended = if known.connections.is_some() { nat::end(machine)? } else { 0 };
+        for (pins, maps) in &nodes {
+            for map in *maps {
+                ended += gone(pins, map)?;
+            }
+        }
+        Ok(ended)
+    };
+    Ok(taps.iter().map(gone).collect())
+}
+
+/// Keeps virtax out of these pins as long as this lives, the way in which two of its own programs keep each other out.
+fn hold(pins: &Path) -> Result<fs::File, String> {
+    let folder = fs::File::open(pins).map_err(|error| format!("{}: {error}", pins.display()))?;
+    folder.try_lock().map_err(|error| match error {
+        fs::TryLockError::WouldBlock => format!("virtax itself runs here and has {}", pins.display()),
+        fs::TryLockError::Error(error) => format!("{}: {error}", pins.display()),
+    })?;
+    Ok(folder)
+}
+
+/// The address of the machine that has this tap, if that is so in the list and in the tables of this Linux.
+fn still(list: &[Tap], now: &[Tap], name: &str) -> Result<Ipv4Addr, String> {
+    let tap = |taps: &[Tap]| taps.iter().find(|tap| tap.name == name).map(|tap| tap.address);
+    let listed = tap(list).ok_or_else(|| format!("{name} is not in the list"))?;
+    match tap(now) {
+        Some(address) if address == listed => Ok(address),
+        _ => Err(format!("{name} is not the tap of its machine here")),
     }
-    Ok(ended)
 }
 
 /// While a connection of a machine is not known here, this Linux would answer its packets with a reset, and that ends
@@ -593,6 +630,30 @@ mod tests {
                      \t\tiifname != \"lo\" tcp dport { 443 } drop\n";
         let waits = Waits { handed, more_ports: true, ..Waits::default() };
         assert_eq!(silent(&list, &waits), Ok(Some(text(rules))));
+    }
+
+    #[test]
+    fn a_machine_is_ended_only_by_the_tap_that_it_has_now() {
+        let tap =
+            |name: &str, last, device| Tap { name: name.to_owned(), address: Ipv4Addr::new(10, 64, 0, last), device };
+        let list = [tap("one", 2, 7), tap("two", 3, 8), tap("three", 4, 9)];
+        // Numbers of devices are others in each Linux.
+        let now = [tap("one", 2, 3), tap("two", 4, 4), tap("four", 5, 5)];
+        assert_eq!(still(&list, &now, "one"), Ok(Ipv4Addr::new(10, 64, 0, 2)));
+        for name in ["two", "three", "four"] {
+            assert!(still(&list, &now, name).is_err(), "{name}");
+        }
+    }
+
+    #[test]
+    fn nothing_is_ended_while_virtax_has_the_pins() {
+        let pins = std::env::temp_dir().join(format!("raise-net-pins-{}", std::process::id()));
+        fs::create_dir(&pins).expect("a new folder");
+        let virtax = hold(&pins).expect("it is free");
+        assert!(hold(&pins).expect_err("another one has it").contains("virtax itself runs here"));
+        drop(virtax);
+        hold(&pins).expect("it is free again");
+        fs::remove_dir(&pins).expect("it is empty");
     }
 
     #[test]

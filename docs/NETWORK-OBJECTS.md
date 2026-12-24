@@ -46,10 +46,13 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
 - `raise-net put <file> <tap>...` puts connections back only for the machines with these taps: those that were kept and are
   about to go on. All machines keep their nets and public ports. Without a tap everyone's connections come
   back, and with `--none` in place of the taps not a single one.
-- `raise-net end <file> <tap>...` is for a machine that was to go on and then did not. It takes its connections away again,
-  out of the tables of the Linux that runs now: the dead Linux' memory may be other machines' by then. Whoever the machine
-  had connected to outside gets a reset for the next packet and does not wait. A caller of a public port still waits,
-  because the port leads to the machine as before.
+- `raise-net end <file> <tap>...` is for a machine that was to go on and then did not. It takes its connections and its net
+  away again, out of the tables of the Linux that runs now: the dead Linux' memory may be other machines' by then. Whoever
+  the machine had connected to outside gets a reset for the next packet and does not wait. A caller of a public port hears
+  nothing: virtax' program for the outside drops what is for a machine without a net, as it does for one that is stopped.
+  `end` changes nothing and ends with 1 when virtax itself runs here, because it can have given the address to another
+  machine by then. It asks for the lock on the pin folders that virtax' own programs keep each other out with. A tap that
+  does not have the machine's address in this Linux is refused too; the others are ended, and `end` ends with 1.
 - What did not come back is said in one line for each machine: `LEFT OUT: machine <address> (<tap>): <n> entries of its
   connections did not come back: <reason>`. `put` and `end` print it, the unit writes it into the server's log when it
   starts, and `raise-net status` prints it until the server starts anew. It does not make `status` end with 1: it is about

@@ -419,6 +419,11 @@ pub fn look() -> Vec<Result<Table, String>> {
     found
 }
 
+/// The machines that have a net in the Linux that runs now, each by its tap.
+pub fn now() -> Result<Vec<Tap>, String> {
+    names_of(&Table::read(Path::new(PIN_DIRECTORY), names::TAPS)?)
+}
+
 /// The machines here, each by its tap.
 fn names_of(tapped: &Table) -> Result<Vec<Tap>, String> {
     let devices = devices()?;
