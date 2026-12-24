@@ -39,11 +39,25 @@ rules() {
 module() { case $1 in doors-*) echo Doors ;; log-*) echo OneWay2 ;; esac; }
 
 long() {
-  local b=$1 pid t0 rc=0 why='' word last secs from=() saved
+  local b=$1 pid t0 rc=0 why='' word last secs from=() saved mark
   # a save of an earlier run, if there is one
   saved=$(find "$STATES/$b/meta" -mindepth 1 -maxdepth 1 -type d 2> /dev/null | sort | tail -1)
   cfg "$b" "$b" ours "$(rules "$b")"
-  [ -z "$saved" ] || from=(-recover "$saved")
+  # A save holds the states of the model and the bounds that made it. Going on
+  # from it over another model would end with COMPLETE for a search that was
+  # never made. So the save carries the hash of both, and another hash is refused.
+  mark=$(cat "$here/$(module "$b").tla" "$STATES/$b/run.cfg" | sha256sum | cut -d' ' -f1)
+  if [ -n "$saved" ]; then
+    if [ "$(cat "$STATES/$b/meta/model.sha256" 2> /dev/null)" != "$mark" ]; then
+      bad=1
+      echo "ERROR $b | $(module "$b"), right version, bounds $(bounds "$b") | the save is of another model or of other bounds, it is not used: start without it | nothing ran" | tee -a "$out"
+      return
+    fi
+    from=(-recover "$saved")
+  else
+    mkdir -p "$STATES/$b/meta"
+    echo "$mark" > "$STATES/$b/meta/model.sha256"
+  fi
   t0=$(date +%s)
   # A run that goes on from a save must use the same hash function and seed
   # as the run that made it, so both are fixed here.
