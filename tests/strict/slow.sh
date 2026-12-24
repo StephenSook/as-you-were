@@ -60,7 +60,12 @@ case $1 in
     found
     case $2 in
       nothing) ;;
-      pump) pump ;;
+      pump) # the second word "listed": the list of written pages is asked at each instant, as a saver has to
+        if [ "${3:-}" = listed ]; then
+          nohup ./save-cost pump "$monitor" 1 1000 mode-pump-listed.jsonl "$region" "$size" < /dev/null > /dev/null 2>&1 & echo $! >> running.pid
+        else
+          nohup ./save-cost pump "$monitor" 1 1000 mode-pump-.jsonl < /dev/null > /dev/null 2>&1 & echo $! >> running.pid
+        fi ;;
       still) # the fourth word "unlisted": without asking the list of written pages
         # shellcheck disable=SC2086 # no fourth word is no word
         nohup ./save-cost still "$monitor" 1 "$region" "$size" 1000000 "$3" ${4:-} < /dev/null > "mode-still-$3${4:-}.jsonl" 2>&1 & echo $! >> running.pid ;;
@@ -97,8 +102,9 @@ case $1 in
     fi ;;
   went) # how the stopping and starting of a mode went, in the last line it wrote: "went still 2000 unlisted"
     shift
-    file=mode-$1-$2${3:-}.jsonl
+    file=mode-$1-${2:-}${3:-}.jsonl
     last=$(tail -n 1 "$file")
+    case $last in '{'*) ;; *) last="\"$last\"" ;; esac # a line that is not JSON is given as words
     printf '{"lines": %s, "lines_with_broken": %s, "last": %s}\n' "$(wc -l < "$file")" "$(grep -c '"broken":"' "$file" || true)" "${last:-null}" ;; # ignored: grep ends with 1 when it counts 0
   stand) # the machine stands, and stays so
     found
@@ -123,6 +129,9 @@ esac
 ON
   if [ "$kind" = strict ]; then server ssh "$n" '/root/slow.sh pump-all; sleep 0.3'; fi
   server ssh "$n" 'systemctl show virtax-worker -p Environment' > "$out/worker-environment.txt"
+  # Which memory module the server runs: the makers' own, or one made from this tree (image.sh module).
+  # shellcheck disable=SC2016 # the server puts these in
+  server ssh "$n" 'dkms status 2> /dev/null | grep -i virtax; for m in /sys/module/virtax*; do echo "$m $(cat "$m/srcversion" 2> /dev/null)"; done; vx version | head -1' > "$out/module.txt" || true # ignored: a look, not a step
   # shellcheck disable=SC2016 # the server puts these in
   read -r machine tcp udp <<< "$(server ssh "$n" 'set -e
     program=$(cat)

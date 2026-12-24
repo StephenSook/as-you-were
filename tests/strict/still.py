@@ -292,6 +292,53 @@ def main(address, tcp_port, udp_port, out, remote):
         json.dump({"left": left, "phase": phase, "resume_said": said, "go_on_said": went, "waiting": [at_first, after_wait, after_resume, after_word]}, f)
     on_server("/root/still.sh pump")
     time.sleep(1)
+
+    # 5. A word under a higher owner number reaches a machine that RUNS: a newer owner has it. The gate is refused
+    # for good, the machine is paused and its devices are made quiet, and nothing sets it going again here. This is
+    # the last step: the machine does not come back from it.
+    drain()
+    back = echoes(50, 200, b"r")
+    step(len(back) == 50, f"before the word the machine runs and answers: {len(back)} of 50 echoes")
+    said = on_server("/root/still.sh higher").strip()
+    try:
+        gate = json.loads(on_server("/root/still.sh gate").strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        gate = {}
+        missing.append("the gate after the word")
+        print("INCOMPLETE  the gate could not be looked at after the word", flush=True)
+    phase = on_server("/root/still.sh phase").strip()
+    step("owner 2 was seen" in said and gate.get("is_refused") is True and phase == "PHASE_PAUSED", f"the word refuses the gate and pauses the machine that ran: {said!r}; the gate says refused: {gate.get('is_refused')}, {gate.get('refused')!r}; the vmm says {phase}")
+    drain()
+    silent = echoes(50, 200, b"q")
+    step(len(silent) == 0, f"nothing leaves after the refusal was answered: {len(silent)} of 50 echoes came back")
+    flood = threading.Event()
+
+    def pour_in():
+        number = 0
+        while not flood.is_set():
+            udp.sendto(b"f%06d" % number, where)
+            number += 1
+            time.sleep(0.001)
+
+    pouring = threading.Thread(target=pour_in)
+    pouring.start()
+    time.sleep(0.3)
+    text = on_server("/root/still.sh asis")
+    flood.set()
+    pouring.join()
+    try:
+        row = json.loads(text.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        row = {}
+        missing.append("the look at the refused machine's memory")
+        print(f"INCOMPLETE  the refused machine's memory could not be compared: {text.strip()[-160:]}", flush=True)
+    step(row.get("pages_changed") == 0, f"its devices are quiet: with frames coming in, {row.get('pages_changed')} pages of it change")
+    resumed = on_server("/root/still.sh resume").strip()
+    gone_on = on_server("/root/still.sh go-on").strip()
+    after = echoes(20, 200, b"z")
+    step("gate is refused" in resumed and "refused and stays so" in gone_on and len(after) == 0, f"no order sets it going again: resume says {resumed!r}, the owner's own word says {gone_on!r}, {len(after)} of 20 echoes came back")
+    with open(f"{out}/refused.json", "w", encoding="utf-8") as f:
+        json.dump({"word_said": said, "gate": gate, "phase": phase, "echoes_after": len(silent), "memory": row, "resume_said": resumed, "go_on_said": gone_on}, f)
     if missing:
         print(f"INCOMPLETE  {len(missing)} things could not be asked: the round proves nothing where they are missing")
     raise SystemExit(1 if bad else 3 if missing else 0)

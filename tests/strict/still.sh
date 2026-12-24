@@ -68,6 +68,15 @@ case $1 in
   look)
     found
     ./save-cost look "$monitor" ;;
+  higher) # a word under a higher owner number than the gate's: a newer owner has the machine
+    found
+    ./save-cost word "$monitor" 2 ;;
+  gate)
+    found
+    ./save-cost gate "$monitor" ;;
+  asis) # is anything of the machine's memory changed, as it is now, within 300 ms?
+    found
+    ./save-cost stands "$monitor" "$region" "$size" asis 300 ;;
   leave | resume | phase | go-on)
     [ "$1" != leave ] || quiet
     found

@@ -117,7 +117,8 @@ def main(address, tcp_port, udp_port, out, kind, remote):
                 "out_ms_middle": middle(out_of), "out_ms_worst_1_in_100": worst(out_of), "line_ms_middle": middle(waits), "line_ms_worst_1_in_100": worst(waits)}
 
     if kind == "strict":
-        modes = [("pump", "the machine never stands; its gate is opened 1,000 us after frames wait"),
+        modes = [("pump", "an instant when output waits, and the gate opened 1,000 us after it; the list of written pages is not asked"),
+                 ("pump listed", "an instant when output waits, the list of written pages asked at it, and the gate opened 1,000 us after it: what a saver does, without the copy"),
                  ("still 2000", "an instant of a save every 2,000 us"),
                  ("still 2000 unlisted", "the same, but the list of written pages is never asked"),
                  ("still 20000", "an instant of a save every 20,000 us"),
@@ -132,6 +133,11 @@ def main(address, tcp_port, udp_port, out, kind, remote):
                  ("saved 2000", "paused, its state taken, resumed every 2,000 us"),
                  ("paused 20000 listed", "only its processors paused and resumed every 20,000 us, and the list of written pages asked each time"),
                  ("paused 2000 listed", "only its processors paused and resumed every 2,000 us, and the list of written pages asked each time")]
+    # SLOW_MODES names the modes to run, with ; between them, when not all are wanted.
+    import os
+    only = [name.strip() for name in os.environ.get("SLOW_MODES", "").split(";") if name.strip()]
+    if only:
+        modes = [mode for mode in modes if mode[0] in only]
     rows = []
 
     def ways(some):
@@ -150,7 +156,7 @@ def main(address, tcp_port, udp_port, out, kind, remote):
                 row["kvm"] = {"broken": counted[-200:]}
             with open(f"{out}/ways.jsonl", "a", encoding="utf-8") as f:
                 f.write(json.dumps(row) + "\n")
-            if mode not in ("pump", "nothing"):
+            if mode != "nothing":
                 # How the stopping and starting itself went meanwhile: without this a mode that did nothing looks fast.
                 went = on_server("/root/slow.sh went " + mode).strip()
                 try:
