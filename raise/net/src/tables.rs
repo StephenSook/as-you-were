@@ -34,6 +34,7 @@ pub struct Pinned {
 
 const MAP_LOOKUP: libc::c_long = 1;
 const MAP_UPDATE: libc::c_long = 2;
+const MAP_DELETE: libc::c_long = 3;
 const MAP_NEXT_KEY: libc::c_long = 4;
 const OBJECT_GET: libc::c_long = 7;
 const PROGRAM_BY_ID: libc::c_long = 13;
@@ -217,6 +218,19 @@ impl Pinned {
             )));
         }
         bpf(MAP_UPDATE, &mut self.element(at(key), at(value))).map(drop)
+    }
+
+    /// Takes away every entry whose key begins like this, and says how many there were.
+    pub fn without(&self, begins: &[u8]) -> io::Result<usize> {
+        let mut gone = 0;
+        for (key, _) in self.entries()?.iter().filter(|(key, _)| key.starts_with(begins)) {
+            match bpf(MAP_DELETE, &mut self.element(at(key), 0)) {
+                Ok(_) => gone += 1,
+                Err(error) if error.raw_os_error() == Some(libc::ENOENT) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(gone)
     }
 }
 
