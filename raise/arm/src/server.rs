@@ -10,13 +10,17 @@ use crate::release::{self, Release};
 
 /// The installer's own checks, where it puts them. Each prints a line per reason and ends with 0 when there is none.
 const CHECKS: [&str; 3] = ["/usr/lib/raise/came-up.sh", "/usr/lib/raise/dumps.sh", "/usr/lib/raise/kept.sh"];
-/// This one is about the interrupts of machines.
+const SIZE: &str = "/usr/lib/raise/size.sh";
+/// These are about machines: whether their state can be read on this processor, and their interrupts.
+const PROCESSOR: &str = "/usr/lib/raise/processor.sh";
 const INTERRUPTS: &str = "/usr/lib/raise/apic.sh";
 /// Says what this server keeps, or why that cannot be told.
 const ROLE: &str = "/usr/lib/raise/role.sh";
 /// Keeps the list of this server's network, and says whether it is right.
 const NETWORK: &str = "/usr/lib/raise/raise-net";
 const KNOWN: &str = "/keep/raise/net.json";
+/// Brings back this server's own system in the second Linux, and says whether it can.
+const NEXT: &str = "/usr/lib/raise/raise-next";
 /// Whether the kernel runs other parts' work after a crash before it starts the second Linux.
 const LATE: &str = "/sys/module/kernel/parameters/crash_kexec_post_notifiers";
 /// Whether KVM can encrypt machines, which needs a processor beside the main one that the second Linux does not start.
@@ -33,6 +37,10 @@ const SWITCHES: &str = "/proc/sys/kernel";
 
 /// Where the second Linux finds what was written down for it, and writes down what it did.
 const KEEP: &str = "/keep";
+const WHY: &str = "journalctl -b -u raise-keep.service -u keep.mount";
+/// Nobody but a person decides that, because a damaged one may have the only copy of machines.
+const ANEW: &str =
+    "To give up what is in a damaged one: /usr/lib/raise/keep.sh new && systemctl start multi-user.target";
 
 /// What of this server has to live on. Nothing is loaded when nobody can tell: the wrong half would be kept.
 pub fn keeps() -> Result<Keeps, String> {
@@ -51,11 +59,30 @@ fn network() -> Vec<String> {
     run(Command::new(NETWORK).args(["status", KNOWN]), "raise-net status")
 }
 
-pub fn reasons(keeps: Keeps) -> Vec<String> {
+/// Why this server's own system would not come back beside the machines. A server without the program has another one in
+/// its image, or none, and then its machines alone would.
+fn system() -> Vec<String> {
+    match Command::new(NEXT).arg("check").output() {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
+        Err(error) => vec![format!("{NEXT}: {error}")],
+        Ok(output) => cannot(output.status.success(), &output.stdout, &output.status.to_string()),
+    }
+}
+
+fn cannot(right: bool, output: &[u8], status: &str) -> Vec<String> {
+    match String::from_utf8_lossy(output).trim() {
+        _ if right => Vec::new(),
+        "" => vec![format!("raise-next: {status}")],
+        why => why.lines().map(str::to_owned).collect(),
+    }
+}
+
+/// `network` says whether the second Linux that is loaded puts back the network of machines, so that its list counts.
+pub fn reasons(keeps: Keeps, network_too: bool) -> Vec<String> {
     let mut reasons: Vec<String> = CHECKS.iter().flat_map(|check| script(check)).collect();
     match keeps {
         Keeps::Machines => {
-            reasons.extend(script(INTERRUPTS));
+            reasons.extend([PROCESSOR, INTERRUPTS].iter().flat_map(|check| script(check)));
             // Only kvm_amd has it, so a server without the file is fine.
             if fs::read_to_string(ENCRYPTED).is_ok_and(|text| matches!(text.trim(), "Y" | "1")) {
                 reasons.push(
@@ -63,10 +90,14 @@ pub fn reasons(keeps: Keeps) -> Vec<String> {
                 );
             }
         }
-        Keeps::Connections => reasons.extend(network()),
+        Keeps::Connections => {}
     }
+    if network_too || keeps == Keeps::Connections {
+        reasons.extend(network());
+    }
+    reasons.extend(system());
     if !fs::read_to_string("/proc/self/mounts").is_ok_and(|mounts| kept(&mounts)) {
-        reasons.push(format!("no kept disk is mounted on {KEEP}: journalctl -u raise-keep.service"));
+        reasons.push(format!("no kept disk is mounted on {KEEP}, why is in {WHY}. {ANEW}"));
     }
     match fs::read_to_string(LATE) {
         Ok(text) if text.trim() == "N" => {}
@@ -129,11 +160,20 @@ fn goes_on(read: impl Fn(&str) -> Option<String>) -> Vec<String> {
     reasons
 }
 
+/// Whether the second Linux has the memory for as many machines as there are now. This does not keep `raise arm` from
+/// loading it: with too little some of them may still go on, and without it none.
+pub fn too_many() -> Vec<String> {
+    script(SIZE)
+}
+
 fn too_small(place: &str, areas: &str) -> Option<String> {
     let has = place.trim().parse::<u64>().unwrap_or(0) >> 20;
     let asked = areas.lines().find_map(|line| line.strip_prefix("SECOND_MIB=")?.parse::<u64>().ok());
     match asked {
         Some(asked) if has >= asked => None,
+        Some(asked) if has == 0 => Some(format!(
+            "this start found no single free piece of {asked} MiB in the memory for the second Linux: restart this server"
+        )),
         Some(asked) => Some(format!("the second Linux has a place of {has} MiB, and {asked} MiB were asked for")),
         None => Some(format!("{AREAS} does not say how large the place of the second Linux has to be")),
     }
@@ -156,7 +196,7 @@ fn kept(mounts: &str) -> bool {
 }
 
 fn script(check: &str) -> Vec<String> {
-    run(Command::new("bash").args([check, "check"]), check)
+    run(Command::new("bash").args([check, "check"]), &format!("{check} check"))
 }
 
 fn run(program: &mut Command, name: &str) -> Vec<String> {
@@ -184,8 +224,17 @@ mod tests {
         assert_eq!(too_small("536870912\n", "KEEP_ID=1\nSECOND_MIB=512\n"), None);
         let reason = too_small("268435456\n", "SECOND_MIB=512\n").expect("too small");
         assert!(reason.contains("256 MiB") && reason.contains("512 MiB"), "{reason}");
+        let reason = too_small("0\n", "SECOND_MIB=512\n").expect("no place");
+        assert!(reason.contains("no single free piece of 512 MiB"), "{reason}");
         assert!(too_small("536870912\n", "KEEP_ID=1\n").is_some());
         assert!(too_small("", "SECOND_MIB=512\n").is_some());
+    }
+
+    #[test]
+    fn a_system_that_would_not_come_back_is_named() {
+        assert_eq!(cannot(true, b"", "exit status: 0"), [] as [&str; 0]);
+        assert_eq!(cannot(false, b"raise-next: md0 is a raid0\n", "exit status: 1"), ["raise-next: md0 is a raid0"]);
+        assert_eq!(cannot(false, b"", "exit status: 2"), ["raise-next: exit status: 2"]);
     }
 
     #[test]

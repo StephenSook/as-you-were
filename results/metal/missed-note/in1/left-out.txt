@@ -1,0 +1,2 @@
+server-a/k2/last 16
+server-a/k2/state.bin 671744

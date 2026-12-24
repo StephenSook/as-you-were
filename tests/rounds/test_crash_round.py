@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import threading
 import time
@@ -219,6 +220,18 @@ def test_both_sides_of_the_recovery_time(stand, tmp_path, short, away, reason, a
     assert said(result) == answer
 
 
+def test_a_silence_is_waited_for_to_its_end(stand, tmp_path, monkeypatch, short):
+    """The ordinary clock can run faster than the one that the judges read, and here it does. By it a real wait of
+    120 s was 2 ms too short for them, and the control that had to be FAIL was INCOMPLETE."""
+    monkeypatch.setattr(time, "monotonic", lambda: time.clock_gettime(time.CLOCK_MONOTONIC_RAW) * 1.02)
+    w = stand().witness(tmp_path / "silent", "caller")
+    w.mark("boundary", {"case": "cut"})
+    w.cut()
+    w.mark("silenced", {})
+    w.check()
+    assert next(e["data"] for e in w.steps if e["step"] == "stream")["waited_ms"] >= 2000
+
+
 def test_no_answer_after_the_server_came_back(stand, tmp_path, short):
     result, steps = crash(stand(), tmp_path / "gone")
     assert result == {"verdict": "FAIL", "reason": "guest_silent"}
@@ -249,6 +262,27 @@ def test_silence_is_counted_and_the_run_goes_on(tmp_path):
 def test_silence_without_a_crash(hushed, case, answer):
     row, = [r for r in rows(hushed / "rounds.jsonl") if r["case"] == case]
     assert (row["verdict"], row["reasons"], row["hits"]) == ("FAIL", [answer], 1)
+
+
+def test_a_cut_holds_when_memory_is_short(tmp_path, monkeypatch):
+    """Linux then gives a reader what is below the low-water mark, for a second or longer. Here it always
+    does: the mark can be read back, and that is all."""
+    marks, change, read = {}, socket.socket.setsockopt, socket.socket.getsockopt
+
+    def told(self, level, option, *value):
+        if (level, option) != (socket.SOL_SOCKET, socket.SO_RCVLOWAT):
+            return change(self, level, option, *value)
+        marks[self.fileno()] = min(value[0], 1 << 24)
+
+    def asked(self, level, option, *size):
+        if (level, option) == (socket.SOL_SOCKET, socket.SO_RCVLOWAT):
+            return marks.get(self.fileno(), 1)
+        return read(self, level, option, *size)
+
+    monkeypatch.setattr(socket.socket, "setsockopt", told)
+    monkeypatch.setattr(socket.socket, "getsockopt", asked)
+    row, = rows(play(tmp_path, 1, "cut", recovery=2, suite="S") / "rounds.jsonl")
+    assert (row["verdict"], row["reasons"], row["hits"]) == ("FAIL", ["connection_silent"], 1)
 
 
 @pytest.mark.parametrize("waited,same,answer", [

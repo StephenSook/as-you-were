@@ -222,6 +222,8 @@ pub struct Gate {
     name: String,
     unpushed: Box<dyn Fn() -> u64 + Send + Sync>,
     holding: Mutex<Holding>,
+    /// A ring has taken again what was left open in it.
+    again: Condvar,
     /// Whether a request waits for the answers of those before it, as one of
     /// a disk that goes on after a crash of the server's Linux has to.
     ordered: AtomicBool,
@@ -252,6 +254,7 @@ impl Gate {
         let wakes = {
             let mut holding = locked(&self.holding);
             holding.behind.remove(&ring);
+            self.again.notify_all();
             match holding.behind.is_empty() {
                 true => std::mem::take(&mut holding.wakes),
                 false => return,
@@ -262,6 +265,23 @@ impl Gate {
             if let Err(error) = wake.write(1) {
                 tracing::error!(volume = %self.name, %error, "a ring that waited for another cannot be woken");
             }
+        }
+    }
+
+    /// Waits until each ring that `runs` has taken again what was left open in
+    /// it, which it does before anything else: what a stop sends on would
+    /// overtake it. One that does not run is not waited for, as the caller is
+    /// who starts it.
+    pub fn wait_taken_again(&self, runs: impl Fn(usize) -> bool) {
+        let holding = locked(&self.holding);
+        let (holding, _) = self
+            .again
+            .wait_timeout_while(holding, crate::blocks::SERVED, |holding| {
+                holding.behind.iter().any(|ring| runs(*ring))
+            })
+            .unwrap_or_else(PoisonError::into_inner);
+        if !holding.behind.is_empty() {
+            tracing::warn!(volume = %self.name, behind = ?holding.behind, "a queue is stopped before those behind are there again: what they left open is done after what this one has");
         }
     }
 
@@ -474,6 +494,7 @@ impl Watcher {
             name,
             unpushed: Box::new(unpushed),
             holding: Mutex::new(Holding::default()),
+            again: Condvar::new(),
             ordered: AtomicBool::new(false),
         });
         locked(&self.gates).push(Arc::downgrade(&gate));

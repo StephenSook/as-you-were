@@ -1,0 +1,19 @@
+# the lists of the ordinary kernel and of the small second kernel of one round, compared. usage: python factsdiff.py <folder of one round>
+import os, re, sys
+D = sys.argv[1]
+def load(p): return [l.rstrip('\n').rstrip('\r') for l in open(p, errors='replace')]
+for s in ('server-a', 'server-b'):
+    a, b = os.path.join(D, s, 'facts.txt'), os.path.join(D, s, 'k2', 'facts.txt')
+    if not os.path.exists(a): continue
+    if not os.path.exists(b): print(s, 'NO LIST of the small kernel'); continue
+    A, B = load(a), load(b); g = lambda L, k: [l for l in L if l.split(' ')[0] == k]
+    for L in (A, B):	# the number of the processor on which the list was made is no difference
+        for i, l in enumerate(L):
+            if l.startswith('CPUID 0x1.0 '): L[i] = re.sub(r'ebx=..', 'ebx=**', l)
+            if re.match(r'CPUID 0x(b|1f|80000026)\.', l): L[i] = re.sub(r'edx=\w+', 'edx=(number of the asking processor)', l)
+    for k, name in (('CPUID', 'supported CPUID leaves'), ('CPUID-EMULATED', 'emulated CPUID leaves'), ('MSR', 'MSRs to save'), ('MSR-FEATURE', 'feature MSRs with values'), ('CAP', 'abilities of KVM'), ('TSCKHZ', 'clock rate for guests'), ('SWITCH', 'switches of kvm, kvm_amd, ccp'), ('WEAKNESS', 'processor weaknesses and cures')):
+        x, y = g(A, k), g(B, k); X, Y = set(x), set(y); d = [('ordinary', l) for l in x if l not in Y] + [('small', l) for l in y if l not in X]
+        print('%s | %s: ordinary %d, small %d, DIFFERENT LINES %d' % (s, name, len(x), len(y), len(d))); [print('      %-8s %s' % (w, l[:230])) for w, l in d[:24]]
+    fa, fb = (set(' '.join(g(L, 'FLAGS')).split()) for L in (A, B)); print('%s | processor flags: only ordinary: %s | only small: %s' % (s, ' '.join(sorted(fa - fb)) or 'none', ' '.join(sorted(fb - fa)) or 'none'))
+    for k in ('SYSTEM', 'DRIVE', 'CARD', 'CHANNELS', 'IOMMU', 'KERNEL'):
+        for w, L in (('ordinary', A), ('small', B)): [print('      %-8s %s' % (w, l[:420])) for l in g(L, k)]

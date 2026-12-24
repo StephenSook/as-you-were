@@ -1,0 +1,10 @@
+LPC before /dev/ttyS0: 82 of 82 bytes written, drained yes after 10.70 ms (at 115200 baud 82 bytes need 7.12 ms)
+LPC before /dev/ttyS1: 82 of 82 bytes written, drained yes after 9.42 ms (at 115200 baud 82 bytes need 7.12 ms)
+LPC before port 0x3f8: line status 0x60, 16 bytes through the loop of the chip, wrong 0
+LPC before port 0x2f8: line status 0x60, 16 bytes through the loop of the chip, wrong 0
+LPC 0000:00:14.3 command register was 0x000f, read back 0x000f
+LPC after /dev/ttyS0: 81 of 81 bytes written, drained yes after 8.89 ms (at 115200 baud 81 bytes need 7.03 ms)
+LPC after /dev/ttyS1: 81 of 81 bytes written, drained yes after 9.51 ms (at 115200 baud 81 bytes need 7.03 ms)
+LPC after port 0x3f8: line status 0x60, 16 bytes through the loop of the chip, wrong 0
+LPC after port 0x2f8: line status 0x60, 16 bytes through the loop of the chip, wrong 0
+LPC-END bridge 00:14.3: bus master was ON, reads back STILL ON | serial ports before and after: both send and both loops are right

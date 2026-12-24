@@ -1,0 +1,4 @@
+ #!/bin/bash
+# new code onto both servers, built there; the module is loaded again by the next prep.sh. usage: deploy.sh server-a server-b
+cd "$(dirname "$0")"; . /tmp/rescue-hosts.sh; V=v$(date +%s)
+for h in $*; do tar c src srv | ssh -F $SSHC -o BatchMode=yes $h "pkill -KILL -x rvmm; sleep 0.5; [ -e /dev/khsave ] && rmmod khsave; cd /root/r && mkdir -p up/$V && tar x -C up/$V && cp up/$V/src/* src/ && cp up/$V/srv/* . && bash build.sh > build.log 2>&1; tail -1 build.log | grep BUILD-OK || { echo BUILD-FAILED; grep -A2 error build.log | cut -c1-200 | head; }; sync; md5sum src/khsave.c src/rvmm.c src/take.h | cut -c1-8 | tr '\n' ' '"; echo $h; done
