@@ -899,7 +899,7 @@ class Halves(unittest.TestCase):
         said = {"build": ("image.sh", "image: downloading as-you-were-0-x86_64.tar.xz"), "install": ("server.sh", "server 2: installing"),
                 "start": ("server.sh", "server 2: starting"), "keep": ("server.sh", "server 2: it is up"),
                 "again": ("../../raise/install/install.sh", "Restart this server now"), "second": ("../rounds/next.sh", "03:00:00 the server gets its second Linux ready by itself"),
-                "machine": ("../rounds/next.sh", "03:00:00 ready"), "talk": ("../rounds/plain.sh", "round: the caller is connected"),
+                "machine": ("../rounds/next.sh", "03:00:00 server 2 is ready and keeps machines"), "talk": ("../rounds/plain.sh", "round: the caller is connected"),
                 "crash": ("../rounds/plain.sh", "round: planted crash"), "old": ("../rounds/plain.sh", "round: a new connection"),
                 "end": ("../rounds/plain.sh", "round: the old connection")}
         steps = {step[0]: step[2] for step in try_py.OURS if step[0] not in ("look", "ubuntu", "packages", "disk", "virtax")}
@@ -907,7 +907,9 @@ class Halves(unittest.TestCase):
         for key, (file, line) in said.items():
             self.assertRegex(line, f"^(?:{steps[key]})")
             word = re.sub(r"^(image: |server 2: |round: |03:00:00 )", "", line)
-            text = (HERE / file).read_text(encoding="utf-8").replace("$name", "as-you-were-0-x86_64.tar.xz")
+            text = (HERE / file).read_text(encoding="utf-8")
+            for name, value in (("$name", "as-you-were-0-x86_64.tar.xz"), ("server $n is", "server 2 is"), ("$keeps", "machines")):
+                text = text.replace(name, value)
             self.assertRegex(text, rf"(?m)^[^#\n]*\b(?:say|echo) .*{re.escape(word)}", key)
 
 

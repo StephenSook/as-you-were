@@ -131,7 +131,7 @@ OURS = [
     # An older build, given with --build, is helped with this, and then that is where the step begins.
     ("second", "putting the second Linux into its place", r"\S+ the server gets its second Linux ready by itself|\S+/net: \d+ bytes",
      ["the server does it by itself at every start. It lies ready in memory and does nothing until the first one crashes"]),
-    ("machine", "starting a virtax machine on it", r"\S+ ready$", SAME["machine"][3]),
+    ("machine", "starting a virtax machine on it", r"\S+ server \d+ is ready and keeps ", SAME["machine"][3]),
     SAME["talk"],
     ("crash", "the server's Linux has crashed, the second one takes over", r"round: planted crash",
      ["it finds the machine in memory, and gives it its processors, its network and its disk again"]),
