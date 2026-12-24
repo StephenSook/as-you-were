@@ -3820,13 +3820,23 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         }
     }
 
-    /// Looks at the vmms found on this worker, and asks those that have a
-    /// machine whether it is protected: all at once, so that no number of them
-    /// that do not answer holds up the others. The cluster is told nothing of
-    /// a machine before.
+    /// Asks the vmms found on this worker what they hold, looks at each, and
+    /// asks those that have a machine whether it is protected. Each question
+    /// goes to all at once, so that no number of them that do not answer holds
+    /// up the others. The cluster is told nothing of a machine before.
     async fn take_all_in(&mut self, sockets: impl IntoIterator<Item = PathBuf>) {
-        for socket in sockets {
-            self.take_in(socket).await;
+        let mut asked = tokio::task::JoinSet::new();
+        for (place, socket) in sockets.into_iter().enumerate() {
+            asked.spawn(async move {
+                let mut orders = crate::vmm::orders(&socket);
+                let holds = holding(&mut orders).await;
+                (place, socket, orders, holds)
+            });
+        }
+        let mut answers = asked.join_all().await;
+        answers.sort_by_key(|(place, ..)| *place);
+        for (_, socket, orders, holds) in answers {
+            self.take_in(socket, orders, holds).await;
         }
         let mut asked = tokio::task::JoinSet::new();
         for (id, socket) in std::mem::take(&mut self.unasked) {
@@ -3845,9 +3855,19 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     /// on any more is removed. A vmm that is there but does not answer, or
     /// answers with an error, keeps its socket and is looked at again at the
     /// next pass.
-    async fn take_in(&mut self, socket: PathBuf) {
-        let mut orders = crate::vmm::orders(&socket);
-        let holds = holding(&mut orders).await;
+    async fn take_in(
+        &mut self,
+        socket: PathBuf,
+        mut orders: Orders,
+        mut holds: anyhow::Result<Holding>,
+    ) {
+        // It may have been given a machine since, or have let it run.
+        if matches!(
+            holds,
+            Ok(Holding::Nothing | Holding::Machine(_, _, _, _, _, _, true))
+        ) {
+            holds = holding(&mut orders).await;
+        }
         let unused = holds.as_ref().ok();
         let unused = unused.and_then(|holds| MayEnd::unused(&socket, holds));
         match holds {
