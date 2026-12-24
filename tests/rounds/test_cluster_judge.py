@@ -3,6 +3,8 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 import json
 import shutil
+import signal
+import threading
 import time
 from uuid import uuid4
 
@@ -28,7 +30,15 @@ class Together(cluster.Crash):
 
     def __init__(self, root, rigs, servers, beside):
         super().__init__(root, len(rigs), servers, beside)
-        self.rigs = rigs
+        self.rigs, self.ready = rigs, threading.Barrier(len(rigs), self.die)
+
+    def die(self):
+        """One order for all. How long a machine writes to a slow disk before it is ready for that is no part of the crash."""
+        self.asked = clock()
+        for rig in self.rigs:
+            rig.children[-1].send_signal(signal.SIGSTOP)
+        # A new guest needs its time to start. That is the comeback and not the crash.
+        self.seen = clock() + 20_000_000
 
     def past(self):
         """The fifty seconds that virtax has after a crash are played as one."""
@@ -38,15 +48,13 @@ class Together(cluster.Crash):
         self.beside.wait(timeout=60)
         with ThreadPoolExecutor(8) as pool:
             said = list(pool.map(lambda rig: Stand.call(rig, "crash"), self.rigs))
-        # A new guest needs its time to start. That is the comeback and not the crash.
-        seen = max(rig.died for rig in self.rigs) + 20_000_000
-        time.sleep(.02)
+        time.sleep(max(0, self.seen - clock()) / SEC)
         for n in [n + 59 for n in self.servers]:
             fields = [dict(s.split("=", 1) for s in text.splitlines()) for rig, text in zip(self.rigs, said)
                       if rig.number == str(n) or n == 60]
             # Each server died at its own moment.
-            self.rows.append(dict(fields[0], asked_ns=min(f["asked_ns"] for f in fields), server=n - 59,
-                                  panic_seen_ns=seen - (n == 61) * 5_000_000, back_ns=seen + n,
+            self.rows.append(dict(fields[0], server=n - 59,
+                                  panic_seen_ns=self.seen - (n == 61) * 5_000_000, back_ns=self.seen + n,
                                   back="second_linux" if self.rigs[0].takeover else "reset"))
         for row in [*self.rows, dict(panic_window_ns=1)]:
             save(self.root / "crash.jsonl", row)
@@ -55,6 +63,11 @@ class Together(cluster.Crash):
 
 class Member(Stand):
     crash, beside = None, False
+
+    def order(self):
+        self.run_on(.3)
+        self.crash.ready.wait(timeout=60)
+        return self.crash.asked
 
     def witness(self, out, first):
         w = super().witness(out, first)

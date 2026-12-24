@@ -163,8 +163,7 @@ class Stand(Rig):
         assert action == "crash"
         before, start = self.boot, len(self.text)
         time.sleep(self.slow)
-        asked = clock()
-        self.run_on(0.3)
+        asked = self.order()
         child = self.children[-1]
         if self.lingers:
             self.dying = child
@@ -185,6 +184,12 @@ class Stand(Rig):
             self.start()
         return (f"planted=sysrq\nasked_ns={asked}\nconsole_from={start}\n"
                 f"boot_before={before}\npanic={LINE}\n")
+
+    def order(self):
+        """When the order to crash went out. The machine ran on for a moment after it."""
+        asked = clock()
+        self.run_on(0.3)
+        return asked
 
     def numbers(self):
         """How many numbers the guest has on its disk for the newest caller."""
