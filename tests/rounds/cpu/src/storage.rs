@@ -142,6 +142,7 @@ pub async fn start(programs: &Path, kept: &Path, sockets: &Path, disk: &Path, ag
             let Some(talk_answer::Said::Asked(asked)) = message.said else { continue };
             let to = asked.ask.map(|ask| cluster.answer(ask));
             let answered = Answered { question: asked.question, to };
+            // ignored: the storage server has gone then, and the round sees that
             let _ = says.send(TalkRequest { from_worker: Some(talk_request::FromWorker::Answered(answered)) });
         }
     });
