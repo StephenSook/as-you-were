@@ -73,6 +73,10 @@ Network after a crash:
   Damage in the rest of an entry (its state, its time) is not seen. If the table cannot be read at all, because the server
   encrypts its memory, does not tell its kernel's addresses or was changing the table's size, the machines go on without
   those connections.
+- In virtax' own tables of connections nothing says a second time from which public address and port a caller is answered.
+  If exactly that is damaged, and what stands there then leads to the same port of the same machine, the caller gets
+  answers from an address that he did not ask, and this connection ends. It does not reach another machine or caller. On a
+  worker of a cluster that answers by itself, any port of its public addresses is taken for right.
 - The kernel's table says which address opened a connection, not which machine. virtax leaves such an entry there when a
   machine goes away, so another machine that gets the address soon after can receive packets of the old one's connection.
   That is so with and without a crash.
