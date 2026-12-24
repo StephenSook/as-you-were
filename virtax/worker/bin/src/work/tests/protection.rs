@@ -385,6 +385,35 @@ async fn a_machine_on_a_host_that_crashed_waits_for_the_restart_of_that_host() {
     }
 }
 
+/// A worker that ended shows nothing any more, also when a vmm still answers
+/// it: the worker after it asks anew, and may know the host otherwise.
+#[tokio::test]
+async fn an_answer_that_comes_after_the_worker_ended_is_not_shown() {
+    const LATE: Duration = Duration::from_millis(300);
+    let host = Host::new("late-answer").await;
+    let asked = || host.processes.starts.keeping.lock().unwrap().questions;
+    let working = host.work(BEFORE);
+    soon("its vmm is asked", || asked() > 1).await;
+    host.keeping(|keeping| {
+        keeping.lacks = vec![FULL.into()];
+        keeping.answers_after = LATE;
+    });
+    let before = asked();
+    soon("its vmm is asked again", || asked() > before).await;
+    working.end().await;
+    assert_eq!(shows(&host), "", "its vmm has not answered yet");
+    tokio::time::sleep(LATE * 2).await;
+    assert_eq!(shows(&host), "");
+
+    let working = host.work(BEFORE);
+    soon("the next worker says so", || {
+        shows(&host) == format!("not protected: {FULL}")
+    })
+    .await;
+    working.end().await;
+    host.end();
+}
+
 /// A vmm of an earlier build, which runs on through an update, cannot say
 /// whether its machine is protected: that is what is shown.
 #[tokio::test]

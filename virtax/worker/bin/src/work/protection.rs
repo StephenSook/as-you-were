@@ -407,10 +407,16 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
                 let shared = Arc::clone(&self);
                 asked.spawn(async move { shared.show_protection_of(&id, &socket).await });
             }
-            while asked.join_next().await.is_some() {}
+            let round = async {
+                while asked.join_next().await.is_some() {}
+                tokio::select! {
+                    () = self.passed.notified() => {}
+                    () = tokio::time::sleep(every) => {}
+                }
+            };
+            // An answer still to come is not shown: the next worker asks anew.
             tokio::select! {
-                () = self.passed.notified() => {}
-                () = tokio::time::sleep(every) => {}
+                () = round => {}
                 () = stop.cancelled() => return,
             }
         }
