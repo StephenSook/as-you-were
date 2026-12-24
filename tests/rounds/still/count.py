@@ -144,7 +144,8 @@ def grown_wrong(text, first):
     had = re.search(r"^memory: (\d+) kB, processors (\d+)$", first, re.M)
     if not (came and memory and end and had and "kept region" in held):
         return ["it did not get to its end"], ""
-    got, written = int(came[2]), int(came[3])
+    blocks, got, written = map(int, came.groups())
+    grew = int(memory[2]) - int(memory[1])
     part = int(memory[2]) / int(had[1])
     wrong = [f"{what}: {numbers[3]} pages given out" for what, numbers in held.items() if numbers[3]]
     if "\ndoor: 0 wrong\n" not in text or "door: module loaded True, device not there\n" not in first:
@@ -158,6 +159,11 @@ def grown_wrong(text, first):
         wrong.append("less than 95 % of the memory of the first Linux")
     if int(end[1]) < int(had[2]) - 1:
         wrong.append(f"{end[1]} processors, and the first Linux had {had[2]}")
+    # The kernel's count of its memory and its flags of each new page are two sources, and a page has 4 KiB.
+    if min(blocks, got, grew) <= 0:
+        wrong.append(f"nothing came: {blocks} blocks, {got} pages, {grew} kB more")
+    elif abs(grew - 4 * got) > 0.05 * grew:
+        wrong.append(f"{got} new pages, and {grew} kB more memory")
     if written < 0.9 * got:
         wrong.append(f"only {written} of {got} new pages were written over, which shows nothing")
     seen = f", memory {memory[1]} kB, then {memory[2]} kB, {100 * part:.1f} % of the first Linux' and {lost} MiB less, {end[1]} processors"

@@ -122,10 +122,11 @@ held: page tables: pages 9, changed 0, written over 0, given 0
 held: kept region: pages 262144, changed 0, written over 0, given 0
 held: kept keep: pages 262144, changed 40, written over 0, given 0
 held: no memory of the dead Linux: pages 1, changed 0, written over 0, given 0
-came: 30 blocks of 128 MiB, pages 982519, written over 940000
+came: 30 blocks of 128 MiB, pages 1250000, written over 1200000
 memory: before 900000 kB, after 5900000 kB
 processors 3, the next place: 40000000-7fffffff : Crash kernel
 """
+NOTHING = FURTHER.replace("came: 30 blocks of 128 MiB, pages 1250000, written over 1200000", "came: 0 blocks of 128 MiB, pages 0, written over 0").replace("after 5900000", "after 900000")
 TAKEN_TOO = FURTHER.replace("page tables: pages 9, changed 0, written over 0, given 0", "page tables: pages 9, changed 9, written over 9, given 9")
 
 
@@ -362,7 +363,9 @@ CASES += [("two monitors", "as it has to be", beside())] + [
     ("nothing given out where it has to be so", "WRONG", grown(kind="CONTROL-grow")),
     ("a change in the kept region", "WRONG", grown(FURTHER.replace("262144, changed 0", "262144, changed 1"))),
     ("a page that is somebody else's", "WRONG", grown(FURTHER.replace("pages 1, changed 0, written over 0, given 0", "pages 1, changed 0, written over 0, given 1"))),
-    ("new memory that was not written over", "WRONG", grown(FURTHER.replace("over 940000", "over 400"))),
+    ("new memory that was not written over", "WRONG", grown(FURTHER.replace("over 1200000", "over 400"))),
+    ("a server that got nothing", "WRONG", grown(NOTHING, first=FIRST.replace("6000000", "900000"))),
+    ("new pages, and no new memory", "WRONG", grown(FURTHER.replace("before 900000", "before 5900000"))),
     ("two processors less", "WRONG", grown(FURTHER.replace("processors 3", "processors 2"))),
     ("it broke off", "WRONG", grown(FURTHER.partition("came:")[0])),
     ("a door that lets somebody in", "WRONG", grown(FURTHER.replace("door: 0 wrong", "door: 1 wrong"))),
