@@ -550,6 +550,7 @@ virtax-vmm	virtax/worker/vmm/src/vm/virtio/transport_tests.rs	a_block_whose_link
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/transport_tests.rs	a_device_the_host_cannot_start_is_not_named_as_left_needing_a_reset	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/transport_tests.rs	a_driver_s_start_over_a_running_device_leaves_no_thread_on_its_ring	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/transport_tests.rs	a_driver_s_start_over_a_running_device_starts_nothing_and_ends_it_with_the_root_free	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/src/vm/virtio/transport_tests.rs	a_kept_device_s_new_configuration_is_told_when_it_is_written_down	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/transport_tests.rs	a_queue_address_written_once_the_driver_is_ok_changes_nothing_a_pause_or_a_restore_takes_up	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/transport_tests.rs	a_reset_written_to_the_status_is_done_when_the_write_returns	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/transport_tests.rs	a_restored_device_whose_ring_crosses_two_regions_comes_back_needing_a_reset	kvm	needs /dev/kvm
@@ -603,6 +604,7 @@ virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_byte_typed_is_read_once_wherever_th
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_full_disk_costs_a_machine_its_protection_and_nothing_else	not run	needs /dev/kvm and root
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_machine_needs_none_of_the_files_it_was_started_from	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_machine_that_is_not_kept_is_not_given_to_the_host_module	not run	needs /dev/kvm and a C compiler
+virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_machine_that_is_stopped_and_started_has_its_files_beside_it_again	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_running_machine_says_that_a_crash_would_lose_it	not run	needs /dev/kvm and a C compiler
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_vmm_that_only_prepares_changes_nothing_that_is_kept	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_write_is_made_wherever_the_vmm_ends	kvm	needs /dev/kvm

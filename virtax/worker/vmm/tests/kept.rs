@@ -720,6 +720,29 @@ async fn a_machine_needs_none_of_the_files_it_was_started_from() {
     assert_eq!(std::fs::read_dir(shared).unwrap().count(), 0);
 }
 
+/// A machine that was stopped and is started again by the same vmm has the
+/// files it is started from beside what is kept of it as before.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs /dev/kvm"]
+async fn a_machine_that_is_stopped_and_started_has_its_files_beside_it_again() {
+    let mut little = Start::of(Program::Writes).run().await;
+    little.counted(100).await;
+    let first = load(&little.kept, After::Vmm).unwrap();
+    assert!(!first.assets.is_empty());
+    let mut orders = little.vmm().orders.clone();
+    for _ in 0..2 {
+        orders.stop(StopRequest::default()).await.unwrap();
+        orders.start(StartRequest::default()).await.unwrap();
+        little.said = Said::of(&little.kept.join("memory"));
+        little.counted(little.said.count() + 100).await;
+        let lacks = protection(&little.kept).unwrap().lacks;
+        assert!(!lacks.iter().any(|why| why.contains("asset")), "{lacks:?}");
+        let again = load(&little.kept, After::Vmm).unwrap();
+        assert_eq!(again.assets, first.assets);
+        assert_eq!(again.prepare.fittings, first.prepare.fittings);
+    }
+}
+
 /// A file system in memory with room for `bytes`, which only this thread and
 /// what it starts see.
 struct SmallDisk(std::ffi::CString);

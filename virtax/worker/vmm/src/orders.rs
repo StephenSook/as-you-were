@@ -62,6 +62,8 @@ struct Keeping {
     back: Option<kept::ComeBack>,
     /// The fittings as they were asked for.
     fittings: proto::Fittings,
+    /// What it is started from, in this run's files beside what is kept.
+    boot: Option<proto::fittings::Boot>,
     /// The file of the assets it sees.
     seen: Option<proto::Seen>,
     /// Its state was handed out, and it has not run since.
@@ -82,6 +84,7 @@ impl Keeping {
             or_unprotected: asked.or_unprotected,
             lack: None,
             back: asked.back,
+            boot: fittings.boot.clone(),
             fittings,
             seen: None,
             handed_out: false,
@@ -127,7 +130,7 @@ impl Keeping {
                 }
                 Err(error) => lack = Some(format!("{error:#}")),
             };
-        if let Some(proto::fittings::Boot::Kernel(boot)) = &mut self.fittings.boot {
+        if let Some(proto::fittings::Boot::Kernel(boot)) = &mut self.boot {
             beside(&mut boot.kernel, None);
             if let Some(initramfs) = &mut boot.initramfs {
                 beside(initramfs, None);
@@ -168,6 +171,7 @@ impl Keeping {
                         file: file.to_string(),
                     })
                     .collect(),
+                boot: self.boot.clone(),
                 ..self.fittings.clone()
             }),
             built: None,
@@ -198,6 +202,8 @@ impl Held {
         };
         kept.remember(&self.machine.blocks);
         kept.handed_out = false;
+        // The files beside what was kept of the run before went with it.
+        kept.boot.clone_from(&kept.fittings.boot);
         kept.seen = None;
         kept.lack = None;
         let order = kept.order(&self.machine, &self.fittings);
