@@ -6,9 +6,9 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 origin=https://github.com/boxd-sh/virtax
-version=v0.1.19
-theirs=bf8e61e60e770c839b10fc7e5bd153cf838e2e04
-planned=2478
+version=v0.1.20
+theirs=29f53836edd998a25ee6ca6dd8ad66c9b3f6311c
+planned=2501
 note=docs/VIRTAX-IMPORT.md
 
 # shellcheck disable=SC2016 # the backticks are part of the page
