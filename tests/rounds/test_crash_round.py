@@ -9,6 +9,7 @@ import socket
 import subprocess
 import threading
 import time
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -433,3 +434,21 @@ def test_a_round_is_longer_than_all_its_waits(kind):
     assert longest == dict(qemu=300, metal=900)[kind] < virtax.WAIT[kind]
     assert run.ROUND[kind] >= virtax.WAIT[kind] + 2 * session.RECOVERY + virtax.ASK
     assert virtax.ASK == 60 == virtax.Rig.patience
+
+
+@pytest.mark.parametrize("silence", [20, 90, 200])
+def test_the_goodbye_is_longer_than_the_longest_pause_of_linux(monkeypatch, silence):
+    """The caller's Linux sends its last bytes again after a pause as long as all pauses before it, and at most after 120 s.
+    Only then the new guest can say that it does not know this connection. A real server starts anew in 90 s."""
+    clock = [silence]
+    ended = silence + min(silence, 120)
+    counted = []
+    caller = object.__new__(witness.Witness)
+    caller.sock = caller.reverse = SimpleNamespace(setsockopt=lambda *option: None)
+    monkeypatch.setattr(witness, "now", lambda: clock[0])
+    monkeypatch.setattr(witness.time, "sleep", lambda seconds: clock.__setitem__(0, clock[0] + seconds))
+    monkeypatch.setattr(witness, "counters", lambda sock, salt: dict(
+        state=witness.CLOSED if clock[0] >= ended else witness.OPEN))
+    monkeypatch.setattr(caller, "count_tcp", lambda: counted.append(witness.counters(None, b"")["state"]))
+    caller.farewell()
+    assert counted == [witness.CLOSED]
