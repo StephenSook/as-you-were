@@ -12,7 +12,7 @@ import time
 from faults import catalog, new_seeds, schedule
 from judge import judge, totals
 from run import locked_server, observed, run_trial
-from virtax import Rig, SERVER, recovery, session, startup
+from virtax import Rig, recovery, session, startup
 from session import ROUND, STARTUP
 from witness import clock, save
 
@@ -247,7 +247,7 @@ def main():
         p.error("run id")
     root = Path("results") / args.run
     root.mkdir(parents=True)
-    rig = Rig(args.server, os.getenv("AYW_SERVER", SERVER))
+    rig = Rig(args.server, os.getenv("AYW_SERVER"))
     try:
         with locked_server(rig) as bound, session(args.run) as owner:
             with startup():

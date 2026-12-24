@@ -895,6 +895,64 @@ fn the_worker_is_told_of_a_place_given_back_once_no_kept_answer_names_it() {
     assert_eq!(places, [held(2, "l1")]);
 }
 
+/// A storage server since a crash. The worker, once it is asked, says that
+/// another server has the disk.
+pub(crate) struct Lost {
+    server: Server,
+    pub(crate) engine: Arc<crate::engine::Engine>,
+    pub(crate) volume: VolumeName,
+}
+
+impl Lost {
+    pub(crate) fn since_a_crash() -> Self {
+        let server = Server::new();
+        let answer = volume(&[], "l1");
+        let of = |keep: &Arc<Keep>, answer| {
+            let file = crate::config::PoolSource::File {
+                path: server.dir.path().join("pool"),
+                size: 4 * crate::engine::CHUNK,
+            };
+            let engine = crate::engine::Engine::new(crate::engine::EngineConfig {
+                node: "here".into(),
+                local: server.local(),
+                pools: crate::pools::open(&[("pool".to_owned(), file)].into()).unwrap(),
+                chunk: crate::engine::CHUNK,
+                segment: crate::engine::SEGMENT,
+                cluster: Arc::new(asking(keep, Worker::with(answer, Vec::new()))),
+                pieces: 4,
+            })
+            .unwrap();
+            engine.keep_through_crash(keep.clone());
+            engine
+        };
+        let first = of(&server.boots("a", None), answer.clone());
+        first.warm(&name()).unwrap();
+        assert!(first.stop());
+        fs::write(server.answer().with_file_name("inflight"), []).unwrap();
+        let gone = Volume {
+            open: Some("w2".into()),
+            ..answer
+        };
+        let engine = of(&server.boots("b", Some("a")), gone);
+        Self {
+            server,
+            engine,
+            volume: name(),
+        }
+    }
+
+    /// The worker comes and is asked, as the link has it done.
+    pub(crate) fn word_comes(&self) {
+        let keep = self.engine.kept().unwrap();
+        assert_eq!(keep.worker_is_back().unwrap(), [name()]);
+        assert!(self.engine.agree(&name()).is_err());
+    }
+
+    pub(crate) fn folder(&self) -> &Path {
+        self.server.dir.path()
+    }
+}
+
 fn until(done: impl Fn() -> bool) {
     let began = std::time::Instant::now();
     while !done() {
