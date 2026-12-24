@@ -1,0 +1,125 @@
+name: ours
+
+# Only on this branch: the half of ./try with our build, from its first step to its last one with the crash, on public
+# computers, judged by its own judge. The build is made here from the commit whose ./try plays it, and nothing is published.
+# Every job counts and is told. The server runs in a virtual machine itself, so no time from here is a measurement.
+on:
+  push:
+    branches: ['look/ours']
+
+permissions:
+  contents: read
+
+env:
+  BUILT: 9f075e0ac7ffd765628d4a9860c14946d06af507
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ env.BUILT }}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq rpm libc6 libc6-dev libc-bin libc-dev-bin
+      - run: bash tests/ci/tools.sh zig bpf-linker
+      - run: cd virtax && rustup toolchain install && cd ../raise && rustup toolchain install
+      - run: echo "VIRTAX_KERNEL_HEADERS=$(bash tests/ci/headers.sh)" >> "$GITHUB_ENV"
+      - run: cd virtax/worker/images && GOTOOLCHAIN=local go mod download
+      - run: bash tests/qemu/release.sh HEAD "$RUNNER_TEMP/release"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+          retention-days: 14
+
+  ours:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        try: [1, 2, 3, 4, 5, 6]
+    steps:
+      - name: This computer
+        run: |
+          processor=$(sed -n '/^model name/ {s/^[^:]*: //p;q}' /proc/cpuinfo)
+          echo "$processor, $(nproc) processors, $(free -m | awk '/^Mem/ {print $2}') MiB, Linux $(uname -r)" | tee -a "$GITHUB_STEP_SUMMARY"
+          case $processor in
+            *'EPYC 7763'* | *Intel*)
+              echo "SKIP=1" >> "$GITHUB_ENV"
+              echo "::notice title=not played::$processor: chosen before the first job, this processor is left out" ;;
+          esac
+          echo "AYW_STATE=$RUNNER_TEMP/new/state" >> "$GITHUB_ENV"
+      - if: env.SKIP == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ env.BUILT }}
+      - if: env.SKIP == ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+      - name: ./try ours --yes
+        if: env.SKIP == ''
+        run: |
+          mkdir "$RUNNER_TEMP/new" "$RUNNER_TEMP/package"
+          tar -xJf "$RUNNER_TEMP"/release/*-x86_64.tar.xz -C "$RUNNER_TEMP/package"
+          code=0 began=$SECONDS
+          ./try ours --yes --build "$RUNNER_TEMP/package" 2>&1 | python3 tests/qemu/record.py "$RUNNER_TEMP/new/try.cast" || code=$?
+          echo "::notice title=./try ours ended with $code::after $((SECONDS - began)) s"
+          echo "./try ours ended with $code after $((SECONDS - began)) s" >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      # The files have to say it too: one round, new, with a crash, of this very checkout.
+      - name: ./try check
+        if: env.SKIP == ''
+        run: |
+          shopt -s nullglob
+          rounds=("$AYW_STATE"/ours-*Z)
+          [ "${#rounds[@]}" = 1 ] || { echo "::error::${#rounds[@]} rounds are there, and not one"; exit 1; }
+          ./try check "${rounds[0]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -e --arg tree "$(git rev-parse 'HEAD^{tree}')" '.planted == 1 and .tree == $tree and .ours != null' "${rounds[0]}/meta.json"
+      # The control of the judge: with one answer less in the record, and new check sums over it, it has to refuse the round.
+      - name: ./try check refuses a round that is not whole
+        if: env.SKIP == ''
+        run: |
+          cp -R "$AYW_STATE"/ours-*Z "$RUNNER_TEMP/damaged"
+          cd "$RUNNER_TEMP/damaged"
+          answers=$(grep -c '"answer"' caller.jsonl)
+          awk -v out=$((answers / 2)) '!/"answer"/ || ++n != out' caller.jsonl > less
+          mv less caller.jsonl
+          [ "$(grep -c '"answer"' caller.jsonl)" = $((answers - 1)) ]
+          sed -i "s/^[0-9a-f]*  caller.jsonl\$/$(sha256sum < caller.jsonl | cut -d' ' -f1)  caller.jsonl/" SHA256SUMS
+          sha256sum --quiet -c SHA256SUMS
+          cd "$GITHUB_WORKSPACE"
+          code=0
+          ./try check "$RUNNER_TEMP/damaged" > said || code=$?
+          cat said
+          [ "$code" = 2 ] && grep -q '^INCOMPLETE damaged: caller.jsonl: line ' said
+      - name: No key in what is given out
+        id: keys
+        if: always() && env.SKIP == ''
+        run: |
+          shopt -s nullglob
+          raw=$RUNNER_TEMP/new/raw
+          mkdir "$raw"
+          for left in "$AYW_STATE"/ours-* "$RUNNER_TEMP/new/try.cast"; do cp -R "$left" "$raw/"; done
+          for key in "$AYW_STATE/key" "$AYW_STATE"/*/ssh_host_ed25519_key; do
+            if [ -f "$key" ]; then bash tests/ci/keys.sh "$key" "$raw"; fi
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.keys.outcome == 'success'
+        with:
+          name: ours-${{ matrix.try }}
+          path: ${{ runner.temp }}/new/raw
+          if-no-files-found: warn
+          retention-days: 14
