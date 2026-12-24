@@ -93,6 +93,8 @@ run() {
     [ "$build" != release ] || build=$(bash "$here/../qemu/image.sh" ours)
     ours=$(jq -c --arg sum "$(sha256sum < "$build/manifest.json" | cut -d' ' -f1)" '{commit, manifest_sha256: $sum}' "$build/manifest.json")
     bash "$here/next.sh" ready "$n" "$build"
+    # An older build is helped by next.sh with a unit of the test, and a round has to say which of the two it was.
+    ours=$(jq -c --arg unit "$(server ssh "$n" systemctl show -P FragmentPath raise-arm.service)" '. + {armed_by: $unit}' <<< "$ours")
     limit=300
   else
     next 'A server starts, a virtual computer with Linux 7.0 and with virtax as its makers publish it'
