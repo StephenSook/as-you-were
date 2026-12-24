@@ -147,6 +147,15 @@ def form_5(path):
     change(path, "meta.json", older)
 
 
+@pytest.fixture(scope="session", autouse=True)
+def without_packets():
+    """Root may read packets, and others may not. The tests play the same rounds for both of them, without. `seen` has
+    those with packets, in a network of its own."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(packets.Capture, "__init__", lambda self, *_: vars(self).update(writer=None, said=None))
+        yield
+
+
 SEEDS = [350397805, 1596285792]  # The same rounds each time. The caller speaks first in the first one.
 
 
