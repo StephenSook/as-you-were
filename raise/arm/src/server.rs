@@ -1,17 +1,23 @@
 //! What has to be so on this server besides the load itself. The installer sets it, and anybody can change it later.
 
-use std::fs;
+use std::fs::{self, File, TryLockError};
 use std::io;
+use std::path::Path;
 use std::process::Command;
+use std::thread;
+use std::time::Duration;
 
 use raise_first::keeps::Keeps;
+use raise_state::device;
 
+use crate::gap;
 use crate::release::{self, Release};
 
 /// The installer's own checks, where it puts them. Each prints a line per reason and ends with 0 when there is none.
 const CHECKS: [&str; 3] = ["/usr/lib/raise/came-up.sh", "/usr/lib/raise/dumps.sh", "/usr/lib/raise/kept.sh"];
 const SIZE: &str = "/usr/lib/raise/size.sh";
-/// This one is about the interrupts of machines.
+/// These are about machines: whether their state can be read on this processor, and their interrupts.
+const PROCESSOR: &str = "/usr/lib/raise/processor.sh";
 const INTERRUPTS: &str = "/usr/lib/raise/apic.sh";
 /// Says what this server keeps, or why that cannot be told.
 const ROLE: &str = "/usr/lib/raise/role.sh";
@@ -36,6 +42,13 @@ const SWITCHES: &str = "/proc/sys/kernel";
 
 /// Where the second Linux finds what was written down for it, and writes down what it did.
 const KEEP: &str = "/keep";
+/// The installer's words for the kernel, and what is there since a start with them came up.
+const LINE: &str = "/usr/lib/raise/line";
+const CAME_UP: &str = "/usr/lib/raise/came-up";
+/// Of raise/install/arm.sh.
+const LOCK: &str = "/run/raise/arm.lock";
+const MAKING: &str = "/run/raise/making";
+const EARLY: &str = "/run/raise/early";
 const WHY: &str = "journalctl -b -u raise-keep.service -u keep.mount";
 /// Nobody but a person decides that, because a damaged one may have the only copy of machines.
 const ANEW: &str =
@@ -53,13 +66,27 @@ pub fn keeps() -> Result<Keeps, String> {
     }
 }
 
+/// Why a crash would write down no processor of a machine, asked of virtax's module itself. A server where `raise-state
+/// arm` never ran has nothing else that says so.
+pub fn untold() -> Option<String> {
+    match File::options().read(true).write(true).open(device::PATH).and_then(|crash| device::ready(&crash)) {
+        Ok(true) => None,
+        Ok(false) => Some(
+            "after a crash no machine could go on: virtax's module was not told where this KVM keeps a machine's state. \
+             Say: systemctl restart raise-arm"
+                .into(),
+        ),
+        Err(error) => Some(format!("after a crash no machine could go on: {}: {error}", device::PATH)),
+    }
+}
+
 /// Why the network would not come back after a crash: the list of it is what a server without machines has to keep.
 fn network() -> Vec<String> {
     run(Command::new(NETWORK).args(["status", KNOWN]), "raise-net status")
 }
 
 /// Why this server's own system would not come back beside the machines. A server without the program has another one in
-/// its image, or none, and then its machines alone would.
+/// its image, which nobody can ask here, or none, and then `load` refuses the image.
 fn system() -> Vec<String> {
     match Command::new(NEXT).arg("check").output() {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
@@ -81,7 +108,7 @@ pub fn reasons(keeps: Keeps, network_too: bool) -> Vec<String> {
     let mut reasons: Vec<String> = CHECKS.iter().flat_map(|check| script(check)).collect();
     match keeps {
         Keeps::Machines => {
-            reasons.extend(script(INTERRUPTS));
+            reasons.extend([PROCESSOR, INTERRUPTS].iter().flat_map(|check| script(check)));
             // Only kvm_amd has it, so a server without the file is fine.
             if fs::read_to_string(ENCRYPTED).is_ok_and(|text| matches!(text.trim(), "Y" | "1")) {
                 reasons.push(
@@ -105,7 +132,7 @@ pub fn reasons(keeps: Keeps, network_too: bool) -> Vec<String> {
         }
         Err(error) => reasons.push(format!("{LATE}: {error}")),
     }
-    match (fs::read_to_string(PLACE), fs::read_to_string(AREAS)) {
+    match (place(), fs::read_to_string(AREAS)) {
         (Ok(place), Ok(areas)) => reasons.extend(too_small(&place, &areas)),
         (Err(error), _) => reasons.push(format!("{PLACE}: {error}")),
         (_, Err(error)) => reasons.push(format!("{AREAS}: {error}")),
@@ -127,14 +154,34 @@ pub fn reasons(keeps: Keeps, network_too: bool) -> Vec<String> {
     reasons
 }
 
-/// What a person should know although it is no reason against the server: nothing here can switch it on.
+/// Since when raise/install/arm.sh makes a second Linux ready, and what it is at. It holds the lock as long as it does.
+pub fn making() -> Option<String> {
+    let held = File::open(LOCK).is_ok_and(|lock| matches!(lock.try_lock_shared(), Err(TryLockError::WouldBlock)));
+    let text = fs::read_to_string(MAKING).ok().filter(|_| held)?;
+    let (since, what) = text.trim().split_once(' ')?;
+    Some(format!("for {} s now: {what}", (gap::now() / 1000).saturating_sub(since.parse().ok()?)))
+}
+
+/// Whether what is loaded was made in an earlier start and has not been held against a new one yet.
+pub fn is_early() -> bool {
+    Path::new(EARLY).exists()
+}
+
+/// What a person should know although it is no reason against the server as it runs now.
 pub fn notes() -> Vec<String> {
-    match read("nmi_watchdog").as_deref() {
-        Some("1") => Vec::new(),
-        _ => {
-            vec!["kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed".into()]
-        }
+    let mut notes = Vec::new();
+    if read("nmi_watchdog").as_deref() != Some("1") {
+        notes.push(
+            "kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed".into(),
+        );
     }
+    if Path::new(LINE).exists() && !Path::new(CAME_UP).exists() {
+        notes.push(format!(
+            "the start with kept memory is still on trial, and the next one may be without it: journalctl -b -u \
+             raise-came-up. If all is well here, say: {CAME_UP}.sh done"
+        ));
+    }
+    notes
 }
 
 fn read(name: &str) -> Option<String> {
@@ -163,6 +210,22 @@ fn goes_on(read: impl Fn(&str) -> Option<String>) -> Vec<String> {
 /// loading it: with too little some of them may still go on, and without it none.
 pub fn too_many() -> Vec<String> {
     script(SIZE)
+}
+
+/// Whether this start has nothing set aside for a second Linux, which is always one of the reasons too.
+pub fn has_no_place() -> bool {
+    place().is_ok_and(|place| place.trim() == "0")
+}
+
+/// While a second Linux is being loaded the kernel does not say it, and that takes a second or two.
+fn place() -> io::Result<String> {
+    for _ in 0..100 {
+        match fs::read_to_string(PLACE) {
+            Err(error) if error.kind() == io::ErrorKind::ResourceBusy => thread::sleep(Duration::from_millis(100)),
+            read => return read,
+        }
+    }
+    fs::read_to_string(PLACE)
 }
 
 fn too_small(place: &str, areas: &str) -> Option<String> {

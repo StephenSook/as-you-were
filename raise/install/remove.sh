@@ -6,6 +6,7 @@ set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 state=/var/lib/raise lib=/usr/lib/raise generator=/usr/lib/systemd/system-generators/raise
 menu=/etc/default/grub.d/zz-raise.cfg grub=/boot/grub/grub.cfg
+command=/usr/local/sbin/raise
 [ $# = 0 ] || { echo 'usage: remove.sh'; exit 2; }
 [ "$(id -u)" = 0 ] || { echo 'run this as root'; exit 2; }
 [ -d "$state" ] || { echo 'Nothing of ours is installed. Nothing was changed.'; exit 0; }
@@ -17,17 +18,28 @@ refuse() { echo "$1 Nothing was changed."; exit 1; }
 # ignored: where that folder is not there, nobody waits.
 waiting=$(find /keep/worker -name '*.json' -printf '%f ' 2> /dev/null) || true
 [ -z "$waiting" ] || refuse "Machines that did not come back after a crash wait for a person: ${waiting//.json/}. Stop each of them (vx machine stop), then the worker takes its file away."
-# From here on virtax's services would know nothing of what a second Linux has kept for them.
-if [ "$(cat /sys/kernel/kexec_crash_loaded)" != 0 ]; then
+# From here on virtax's services would know nothing of what a second Linux has kept for them. These two would load it again.
+for unit in raise-watch.timer raise-watch.service raise-arm.service raise-net.service; do
+  # Before the first restart there are none.
+  if [ "$(systemctl show --property LoadState --value "$unit")" = loaded ]; then systemctl stop "$unit"; fi
+done
+# Before the first start with our line nothing of ours can be loaded: that one is a dump tool's, and it stays.
+theirs=$([ ! -f "$state/areas" ] || grep -qF "M!$(sed -n 's/^KEEP_AT=//p' "$state/areas") " /proc/cmdline || echo yes)
+if [ -z "$theirs" ] && [ "$(cat /sys/kernel/kexec_crash_loaded)" != 0 ]; then
   # ignored: the next line asks the kernel itself.
-  kexec -p -u > /dev/null 2>&1 || true
-  [ "$(cat /sys/kernel/kexec_crash_loaded)" = 0 ] || refuse 'The second Linux is loaded and could not be unloaded: raise disarm.'
+  "$lib/raise" disarm > /dev/null 2>&1 || kexec -p -u > /dev/null 2>&1 || true
+  if [ "$(cat /sys/kernel/kexec_crash_loaded)" != 0 ]; then
+    # ignored: the reason to stop here is the more important one.
+    systemctl start --no-block raise-net.service raise-watch.timer || true
+    refuse 'The second Linux is loaded and could not be unloaded.'
+  fi
 fi
 
-[ ! -e "$lib/raise-net" ] || systemctl stop raise-net.service
+[ "$(readlink "$command")" != "$lib/raise" ] || rm "$command"
 hangs=/etc/systemd/system.conf.d/90-raise.conf
 rm -f "$generator" /etc/modprobe.d/raise.conf /etc/sysctl.d/90-raise.conf "$hangs" /usr/lib/systemd/system-shutdown/raise.shutdown
 [ ! -d "${hangs%/*}" ] || rmdir --ignore-fail-on-non-empty "${hangs%/*}"
+[ ! -f "$state/panics" ] || sysctl -q -p "$state/panics"
 bash "$here/apic.sh" on
 bash "$here/dumps.sh" on
 systemctl daemon-reload

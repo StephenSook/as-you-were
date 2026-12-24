@@ -126,6 +126,8 @@ fn held(process: libc::pid_t) -> BTreeMap<u32, [u32; 5]> {
         .output()
         .expect("bpftrace runs, by sudo where this is not root");
     let text = String::from_utf8_lossy(&said.stdout);
+    let why = String::from_utf8_lossy(&said.stderr);
+    assert!(said.status.success(), "bpftrace: {}: {why}", said.status);
     let held: BTreeMap<_, _> = text
         .lines()
         .filter_map(|line| {
@@ -134,7 +136,6 @@ fn held(process: libc::pid_t) -> BTreeMap<u32, [u32; 5]> {
             Some((id, held))
         })
         .collect();
-    let why = String::from_utf8_lossy(&said.stderr);
     assert!(!held.is_empty(), "bpftrace says {text} and {why}");
     held
 }

@@ -69,11 +69,12 @@ const Runs = struct {
 const bridged_words = 2;
 const streak_words = 256;
 
-/// The runs that one asking protects each by itself. A streak protected as
-/// one takes the pages between its runs from every guest that has them
-/// mapped, for KVM drops all of the range: the guest then faults on pages it
-/// only reads. That is dear for whoever asks often for a few pages; past so
-/// many runs a call for each would be, and the streaks are for those.
+/// The runs that one asking protects each by itself: its first ones. A streak
+/// protected as one takes the pages between its runs from every guest that has
+/// them mapped, for KVM drops all of the range: the guest then faults on pages
+/// it only reads. That is dear for whoever asks often for a few pages; past so
+/// many runs a call for each would be, and what is left of the streak and each
+/// one after it is protected as one.
 const runs_apart = 512;
 
 const Run = struct { low: u6, length: u7, bits: u64 };
@@ -116,29 +117,25 @@ const Streak = struct {
     }
 
     fn protect(streak: *Streak, region: *Region) void {
-        const taken = streak.taken[0..streak.words];
-        var runs: u64 = 0;
-        for (taken) |bits| {
-            var starts = bits & ~(bits << 1);
-            while (starts != 0) : (starts &= starts - 1) runs += 1;
-        }
-        if (runs > streak.apart) return region.protect(streak.first, streak.last - streak.first + 1);
-        streak.apart -= runs;
-        var start: u64 = 0;
-        var end: u64 = 0;
-        for (taken, streak.word..) |bits, word| {
+        var start = streak.first;
+        var end = start;
+        for (streak.taken[0..streak.words], streak.word..) |bits, word| {
             var left = bits;
             while (left != 0) {
                 const run = firstRun(left);
-                if (word * 64 + run.low != end) {
-                    if (end != start) region.protect(start, end - start);
-                    start = word * 64 + run.low;
+                const at = word * 64 + run.low;
+                if (at != end) {
+                    region.protect(start, end - start);
+                    streak.apart -= 1;
+                    start = at;
                 }
-                end = word * 64 + run.low + run.length;
+                if (streak.apart == 0) return region.protect(start, streak.last - start + 1);
+                end = at + run.length;
                 left &= ~run.bits;
             }
         }
-        if (end != start) region.protect(start, end - start);
+        region.protect(start, end - start);
+        streak.apart -= 1;
     }
 
     /// Write-protects and cleans the streak's pages, then, under each word's

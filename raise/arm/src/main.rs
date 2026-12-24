@@ -37,6 +37,8 @@ const AREAS: &str = "/var/lib/raise/areas";
 /// What raise/install/arm.sh could not do, a file for each part with a line for each reason. It takes a file away as soon
 /// as that part is right.
 const UNREADY: [&str; 2] = ["/run/raise/unready/state", "/run/raise/unready/image"];
+/// What `judge` found last, for whoever asks more often than that takes. A worker with VIRTAX_PROTECTED reads it.
+const TOLD: &str = "/run/raise/server.json";
 /// Loads a second Linux again when there is none (raise/install/raise-watch.timer).
 const WATCH: &str = "/run/systemd/generator/raise-watch.timer";
 
@@ -78,6 +80,10 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    if matches!(words.first(), Some(&"arm" | &"disarm")) {
+        // The file is about the load from before.
+        judge();
+    }
     match done {
         Ok(()) => ExitCode::SUCCESS,
         Err(reasons) => {
@@ -289,14 +295,37 @@ fn comeback() -> bool {
         .is_ok_and(|line| line.split_whitespace().any(|word| word.starts_with("raise.boot=")))
 }
 
-/// Every reason against protection as this server is now, and the record of the load when there is one.
+/// Every reason against protection as this server is now, and the record of the load when there is one. The answer is also
+/// left in a file. Who reads that has to see how old it is: nobody may have looked since.
 fn judge() -> (Vec<String>, Option<load::Record>) {
+    let (reasons, record) = reasons();
+    let told = load::boot().and_then(|boot| {
+        let text = serde_json::json!({ "boot": boot, "at_ms": gap::now(), "lacks": reasons }).to_string();
+        load::write(Path::new(TOLD), text.as_bytes()).map_err(|error| format!("{TOLD}: {error}"))
+    });
+    if let Err(error) = told {
+        eprintln!("{error}");
+    }
+    (reasons, record)
+}
+
+fn reasons() -> (Vec<String>, Option<load::Record>) {
     let record = load::record();
-    let mut reasons = match &record {
+    let making = server::making();
+    let mut reasons = match (&record, &making) {
         // What else is missing does not count while there is no place for one.
-        Err(_) if comeback() => return (vec![SECOND.into()], None),
-        Err(reason) => vec![reason.clone()],
-        Ok(_) => Vec::new(),
+        (Err(_), _) if comeback() => return (vec![SECOND.into()], None),
+        // To load one is no way out then, and the reason that is one comes from the server.
+        (Err(_), _) if server::has_no_place() => Vec::new(),
+        (Err(reason), Some(how)) if reason == load::NONE => {
+            vec![format!("no second Linux is loaded yet. One is being made ready {how}")]
+        }
+        (Err(reason), _) => vec![reason.clone()],
+        (Ok(_), _) if server::is_early() => vec![format!(
+            "the second Linux that is loaded is of an earlier time, and whether it still fits this server is {}",
+            making.map_or("not known".into(), |how| format!("being looked at {how}"))
+        )],
+        (Ok(_), _) => Vec::new(),
     };
     let record = record.ok();
     reasons.extend(record.iter().flat_map(load::check));
@@ -307,6 +336,10 @@ fn judge() -> (Vec<String>, Option<load::Record>) {
             }));
             reasons.extend(server::reasons(keeps, record.as_ref().is_some_and(|record| record.network)));
             reasons.extend(server::too_many());
+            // Without that file nobody tried, or what the module was told is gone since then.
+            if keeps == Keeps::Machines && !Path::new(UNREADY[0]).exists() {
+                reasons.extend(server::untold());
+            }
         }
         Err(reason) => reasons.push(reason),
     }

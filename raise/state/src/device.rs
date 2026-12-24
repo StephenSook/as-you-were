@@ -47,10 +47,11 @@ fn call<T>(file: &File, request: u32, value: &mut T) -> io::Result<()> {
     if result < 0 { Err(io::Error::last_os_error()) } else { Ok(()) }
 }
 
+const NOT_READY: &str = "the crash path is not ready";
 /// Why the module does not keep a processor: enum virtax_crash_why.
 const WHY: [&str; 15] = [
     "",
-    "the crash path is not ready",
+    NOT_READY,
     "the crash path has no room for another one",
     "it is no processor of a machine",
     "its processor is of another maker than the crash path is ready for",
@@ -84,6 +85,14 @@ pub fn keep(device: &File, machine: u64, processor: &impl AsRawFd) -> Result<(),
         Some(why) => Err((*why).into()),
         None => Err(format!("the module gives a reason {} that is not known here", keep.why)),
     }
+}
+
+/// Whether the module knows where everything is in this kernel. It forgets that without a word when KVM is loaded anew, so
+/// it is asked: with a file that is no processor of a machine, which it looks at only when it knows.
+pub fn ready(device: &File) -> io::Result<bool> {
+    let mut keep = Keep { machine: 0, processor: device.as_raw_fd(), why: 0 };
+    call(device, KEEP, &mut keep)?;
+    Ok(WHY.get(keep.why as usize) != Some(&NOT_READY))
 }
 
 /// The record that a crash would leave now of the machine this file keeps. Its processors must not be running.

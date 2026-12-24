@@ -231,6 +231,8 @@ virtax-network	virtax/worker/network/src/tests.rs	a_reopened_network_puts_its_ow
 virtax-network	virtax/worker/network/src/tests.rs	a_restart_never_lets_go_of_the_hosts_addresses_while_the_old_programs_run	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests.rs	a_restarted_worker_keeps_its_tunnel_to_the_fabric_and_gives_it_the_program_anew	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests.rs	a_restarted_worker_sweeps_as_its_view_follows_though_no_route_changes	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
+virtax-network	virtax/worker/network/src/tests.rs	a_running_machines_tap_keeps_its_door_until_everything_of_the_worker_is_there	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
+virtax-network	virtax/worker/network/src/tests.rs	a_running_machines_tap_that_was_never_set_up_is_set_up_and_answers	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests.rs	a_single_nodes_masquerade_keeps_its_source_ports_off_the_range	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests.rs	a_tap_carries_its_net_and_untap_takes_it_all_away	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests.rs	a_tap_set_up_as_asked_is_left_as_it_is_and_anything_else_is_set_up_again	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
@@ -550,6 +552,7 @@ virtax-vmm	virtax/worker/vmm/src/vm/virtio/transport_tests.rs	a_block_whose_link
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/transport_tests.rs	a_device_the_host_cannot_start_is_not_named_as_left_needing_a_reset	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/transport_tests.rs	a_driver_s_start_over_a_running_device_leaves_no_thread_on_its_ring	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/transport_tests.rs	a_driver_s_start_over_a_running_device_starts_nothing_and_ends_it_with_the_root_free	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/src/vm/virtio/transport_tests.rs	a_kept_device_s_new_configuration_is_told_when_it_is_written_down	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/transport_tests.rs	a_queue_address_written_once_the_driver_is_ok_changes_nothing_a_pause_or_a_restore_takes_up	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/transport_tests.rs	a_reset_written_to_the_status_is_done_when_the_write_returns	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/transport_tests.rs	a_restored_device_whose_ring_crosses_two_regions_comes_back_needing_a_reset	kvm	needs /dev/kvm
@@ -561,6 +564,7 @@ virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user.rs	a_disk_that_runs_before
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user.rs	a_driver_s_start_without_a_reset_starts_nothing_and_the_device_needs_one	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user.rs	a_kept_disk_s_queue_starts_with_its_table_or_not_at_all	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user.rs	a_kept_disk_s_table_is_written_down_before_a_queue_starts	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user.rs	a_repaired_disk_s_new_table_is_written_down_before_a_queue_starts	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vsock/mod.rs	a_device_stopped_with_buffers_untold_tells_them_as_it_stops	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vsock/mod.rs	a_guest_is_told_of_every_buffer_given_before_a_stop_after_a_pause_and_a_restore	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vsock/mod.rs	a_guest_is_told_of_every_buffer_given_though_the_pass_that_gave_it_spent_its_budget	kvm	needs /dev/kvm
@@ -602,7 +606,9 @@ virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_byte_typed_is_read_once_wherever_th
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_full_disk_costs_a_machine_its_protection_and_nothing_else	not run	needs /dev/kvm and root
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_machine_needs_none_of_the_files_it_was_started_from	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_machine_that_is_not_kept_is_not_given_to_the_host_module	not run	needs /dev/kvm and a C compiler
+virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_machine_that_is_stopped_and_started_has_its_files_beside_it_again	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_running_machine_says_that_a_crash_would_lose_it	not run	needs /dev/kvm and a C compiler
+virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_start_takes_so_long	not run	needs /dev/kvm; takes times, so it wants a build with --release and an idle computer
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_vmm_that_only_prepares_changes_nothing_that_is_kept	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_write_is_made_wherever_the_vmm_ends	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_write_to_a_port_is_made_once_where_kvm_would_repeat_it	not run	needs /dev/kvm, root and bpftrace
@@ -611,11 +617,14 @@ virtax-vmm	virtax/worker/vmm/tests/kept.rs	an_access_takes_so_long	not run	needs
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	bytes_read_by_one_instruction_are_read_once_wherever_the_vmm_ends	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	every_machine_of_a_vmm_that_is_started_so_is_kept_by_its_id	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	nothing_written_to_the_serial_port_is_handed_on_twice	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/tests/kept.rs	the_memory_device_of_a_machine_from_a_state_is_kept_before_it_answers	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_disk_that_its_driver_let_go_is_taken_again	not run	needs what tests/rounds/monitor.sh gives it
+virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_frame_of_a_strict_machine_leaves_once_wherever_its_vmm_ends	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_machine_does_not_wait_for_its_storage_server	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_machine_goes_on_wherever_its_vmm_and_its_storage_server_end	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_machine_that_restarts_itself_before_its_disk_is_there_has_it	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_machine_whose_disk_is_another_server_s_ends_at_once	not run	needs what tests/rounds/monitor.sh gives it
+virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_machine_whose_size_changes_as_all_ends_gets_that_size	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	each_queue_is_called_when_its_machine_comes_back	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	the_checks_find_a_machine_that_goes_on_from_less	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	what_is_kept_is_what_a_save_gives	not run	needs what tests/rounds/monitor.sh gives it

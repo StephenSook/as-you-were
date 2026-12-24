@@ -61,7 +61,7 @@ boot() { # boot <image> <words for the kernel's line> [<drive>...]: a virtual se
   timeout 120 qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -smp 2 -m 2048 -display none -no-reboot -nic none \
     -serial stdio -kernel "$tree/vmlinuz" -initrd "$image" -append "console=ttyS0 panic=-1 $words" "${with[@]}" \
     -drive "file=$work/out,if=virtio,format=raw,cache=unsafe" -drive "file=$work/in,if=virtio,format=raw,cache=unsafe" \
-    < /dev/null 2>&1 | tr -d '\r' | tee -a "$work/$layout.log" > "$work/said" || true
+    < /dev/null 2>&1 | tr -d '\r' | tee -a "$work/$layout.log" > "$work/said" || true  # ignored: this Linux ends by itself or at the time limit; the callers check what it said
 }
 said() { grep -a "^SAYS $1" "$work/said" | tail -1 | cut -c6-; }
 
