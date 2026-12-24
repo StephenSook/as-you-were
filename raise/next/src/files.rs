@@ -1,7 +1,7 @@
 //! The file for each machine that keeps virtax's worker from starting it from its disks (docs/RAISED.md). It is there
 //! before anything can go wrong with the machine, and only the worker takes it away.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -20,6 +20,13 @@ struct Record<'a> {
     socket: Option<&'a Path>,
 }
 
+/// What counts of a file that was written after an earlier crash.
+#[derive(Deserialize)]
+struct Old {
+    boot: String,
+    why: Option<String>,
+}
+
 pub struct Files {
     pub folder: PathBuf,
     /// The boot id of the Linux that died, and of this one.
@@ -28,6 +35,14 @@ pub struct Files {
 }
 
 impl Files {
+    /// Why this machine had not gone on in the Linux that died now. The file is still there, so nobody has stopped it, and
+    /// the worker did not start it: it did not run there, and nothing of it can go on.
+    pub fn stayed_down(&self, machine: &str) -> Option<String> {
+        let old = fs::read(self.folder.join(format!("{machine}.json"))).ok()?;
+        let old: Old = serde_json::from_slice(&old).ok()?;
+        old.why.filter(|_| old.boot == self.from)
+    }
+
     /// Every processor of the dead Linux has stopped when this program runs, so a person's stop is enough to free a
     /// machine that does not go on.
     pub fn write(&self, machine: &str, why: Option<&str>, socket: Option<&Path>) -> Result<(), String> {
@@ -71,6 +86,23 @@ mod tests {
         assert_eq!(two["socket"], "/run/virtax/vmm/two.sock");
         // The worker reads every file that ends with .json, so nothing half written has that ending.
         assert_eq!(fs::read_dir(&folder).expect("the folder").count(), 2);
+        fs::remove_dir_all(folder).expect("removed");
+    }
+
+    #[test]
+    fn a_machine_that_was_down_when_the_server_crashed_again_stays_down() {
+        let folder = std::env::temp_dir().join(format!("raise-next-down-{}", std::process::id()));
+        let linux = |from: &str, boot: &str| Files { folder: folder.clone(), from: from.into(), boot: boot.into() };
+        let (second, third) = (linux("a", "b"), linux("b", "c"));
+        assert_eq!(third.stayed_down("one"), None);
+        second.write("one", Some("its tap is not there"), None).expect("written");
+        assert_eq!(third.stayed_down("one").as_deref(), Some("its tap is not there"));
+        // One that went on, and an old file about another Linux.
+        second.write("two", None, None).expect("written");
+        assert_eq!(third.stayed_down("two"), None);
+        assert_eq!(linux("x", "y").stayed_down("one"), None);
+        fs::write(folder.join("half.json"), "{\"boot\":").expect("written");
+        assert_eq!(third.stayed_down("half"), None);
         fs::remove_dir_all(folder).expect("removed");
     }
 

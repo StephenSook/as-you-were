@@ -1,6 +1,7 @@
 //! The machines that were kept, each one brought back on its own: one that cannot go on is named with its reason and
 //! holds up none of the others.
 
+use crate::cause::Cause;
 use crate::programs;
 use prost::Message;
 use raise_state::record::Record;
@@ -151,6 +152,7 @@ pub struct Way {
     /// The room of the crash path, and the number of the record in it that counts.
     pub room: Arc<Vec<u8>>,
     pub number: u64,
+    pub cause: Arc<Cause>,
     /// How long one step of a machine may take. The network has patience of its own.
     pub patience: Duration,
     /// Whether it is over with the network, and how long a machine waits for that word.
@@ -168,6 +170,7 @@ pub async fn go_on(machine: String, way: Way) -> Result<(), String> {
     let begun = async {
         let directory = Path::new(programs::MACHINES).join(&machine);
         let kept = load(&directory, After::Panic).map_err(|why| why.to_string())?;
+        way.cause.may_go_on(&machine, kept.crash)?;
         let record = Record::read(&way.room, way.number)?;
         let left = state::machine(&record, kept.crash).map_err(|why| why.to_string())?;
         // The reader has virtax's messages from the same file, but not the same types.

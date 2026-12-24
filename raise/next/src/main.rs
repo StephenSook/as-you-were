@@ -4,6 +4,7 @@
 //! it. As `/mount` it only mounts that system, for a server on which no machine goes on.
 
 mod bare;
+mod cause;
 mod drive;
 mod files;
 mod grow;
@@ -13,6 +14,7 @@ mod programs;
 mod raid;
 mod steps;
 
+use cause::Cause;
 use drive::{REAL, SETTING, Setting};
 use files::Files;
 use machines::Way;
@@ -129,6 +131,14 @@ fn next() -> Result<(), String> {
     }
     let boot = read("/proc/sys/kernel/random/boot_id")?;
     let files = Files { folder: files::FOLDER.into(), from: order.boot.clone(), boot };
+    let (kept, down) = apart(kept, |machine| files.stayed_down(machine));
+    for (machine, why) in &down {
+        steps.done(&format!("machine {machine} was down before this crash and stays down: {why}"));
+        files.write(machine, Some(why), None)?;
+    }
+    if kept.is_empty() {
+        return without_machines(&steps);
+    }
     // Before anything can go wrong with one of them, and without it none may go on.
     kept.iter().try_for_each(|machine| files.write(machine, None, Some(&programs::socket(machine))))?;
     steps.done(&format!("the worker is told of {} machines", kept.len()));
@@ -143,6 +153,13 @@ fn next() -> Result<(), String> {
         steps.done(why);
     }
     done
+}
+
+/// The machines that ran when the server crashed, and those that were down since an earlier crash, with the reason.
+fn apart(kept: Vec<String>, stayed_down: impl Fn(&str) -> Option<String>) -> (Vec<String>, BTreeMap<String, String>) {
+    let down: BTreeMap<_, _> =
+        kept.iter().filter_map(|machine| Some((machine.clone(), stayed_down(machine)?))).collect();
+    (kept.into_iter().filter(|machine| !down.contains_key(machine)).collect(), down)
 }
 
 /// An ingress node, a control server, or a worker on which no machine ran. The callers' connections that go through it
@@ -235,6 +252,8 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
     let network = network(&all);
     let rest = go_over(steps)?;
     let far = programs::pool_is_far(fs::read_to_string(programs::CONFIG).as_deref().unwrap_or_default());
+    let copy = Arc::new(Room::open(room)?.to_vec());
+    let cause = Arc::new(Cause::read(&copy, order.number, &order.boot)?);
     // No machine waits for the reading of another one.
     let mut runtime = tokio::runtime::Builder::new_multi_thread();
     let runtime = runtime.worker_threads(4).enable_all().build().map_err(|error| format!("no runtime: {error}"))?;
@@ -261,8 +280,9 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
             done
         };
         let way = Way {
-            room: Arc::new(Room::open(room)?.to_vec()),
+            room: copy,
             number: order.number,
+            cause: cause.clone(),
             patience: PATIENCE,
             network: heard,
             // It has a limit of its own, which is over before this one. What else comes before the machines has none.
@@ -286,15 +306,18 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
         }
         Ok::<_, String>((back, refused))
     })?;
-    let all_refused = refused.len() == kept.len();
+    let (down, said) = cause.over();
+    said.iter().for_each(|what| steps.done(what));
+    // A start of the whole server would start the one that stays down from its disks, and it would crash the server again.
+    let restarts = refused.len() == kept.len() && !(kept.len() == 1 && down.is_some());
     // Their connections came back with the network, and nobody would answer in them.
     let left: Vec<_> = refused.keys().filter_map(|machine| taps.get(machine)).flatten().cloned().collect();
-    if back && !left.is_empty() && !all_refused {
+    if back && !left.is_empty() && !restarts {
         let done = program.and_then(|program| end(&program, &left));
         steps.done(&done.map_or_else(|why| why, |()| format!("the connections over {} are ended", left.join(", "))));
     }
     later(rest, steps);
-    if all_refused { Err(none(&refused)) } else { Ok(()) }
+    if restarts { Err(none(&refused)) } else { Ok(()) }
 }
 
 /// Why the server starts again although machines were kept.
@@ -400,6 +423,14 @@ mod tests {
             none(&refused),
             "no machine goes on: one: its tap is not there; two: the machine was still being started"
         );
+    }
+
+    #[test]
+    fn a_machine_that_was_down_is_not_brought_back() {
+        let down = |machine: &str| (machine == "two").then(|| "it crashed the server".to_owned());
+        let (kept, down) = apart(["one", "two", "three"].map(String::from).into(), down);
+        assert_eq!(kept, ["one", "three"]);
+        assert_eq!(down.into_iter().collect::<Vec<_>>(), [("two".into(), "it crashed the server".into())]);
     }
 
     #[test]

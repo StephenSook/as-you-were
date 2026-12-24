@@ -113,6 +113,8 @@ The kernel looks for that place in a struct of its own, `crashk_res`, and offers
 
 Who can ask the module for this: `/dev/virtax-next` is there only in a Linux that woke after a crash. Only root can open it, and each call asks for the right to administer the system (`CAP_SYS_ADMIN`) as well (`tests/rounds/still/door.py`).
 
+A server that goes on after each crash would also go on crashing. So the crash path writes down for which machine the crashed processor was at work: the kernel's code ran there for that machine's monitor, and no interrupt had only happened to come (`virtax/worker/kernel/c/crash.c`, `guilty`). The third such crash within ten minutes for one machine, and that machine stays down with the reason in `vx machine get`, while the others go on (`raise/next/src/cause.rs::may_go_on`). It stays down also when the server crashes again (`raise/next/src/files.rs::stayed_down`). A crash of which no machine is known to be the cause counts for none. Each one has a line in `/keep/raise/crashes.jsonl`.
+
 One processor may be missing at the end. The one that a server starts with cannot be started a second time by another processor. When the crash was on another one, it sleeps until the server is restarted.
 
 ## The bad moments
