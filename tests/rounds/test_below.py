@@ -41,6 +41,14 @@ def whole(lost, console="[    1.5] a line\n[  100.500000] reboot: Restarting sys
     return {"traps.txt": "\n".join(lines), "console.txt": console}
 
 
+def planted(lost):
+    """The same with one trap left out on purpose in turn 700."""
+    text = whole([turn for turn, _ in lost])["traps.txt"].replace('"turns": 1100}', '"turns": 1100, "planted": 700}', 1)
+    for turn, many in lost:
+        text = text.replace(f'"turn": {turn}, "lost": 1,', f'"turn": {turn}, "lost": {many},')
+    return {"traps.txt": text}
+
+
 @pytest.mark.parametrize("missed, says", [
     ((0, 0, 0, 0), (0, None)),
     ((0, 0, 0, 1), (0, 250)),
@@ -89,6 +97,11 @@ def test_the_facts_are_what_was_counted(tmp_path, capsys, monkeypatch):
     pack(after / "apart-1.tar.xz", {"a": told(clean)})
     pack(after / "loose-1.tar.xz", {"a": told(missed)})
     pack(after / "whole-1.tar.xz", {"a": whole((105,))})
+    # The loss in turn 700 of the second one is planted, but only one trap of the two.
+    (tmp_path / "at-once").mkdir()
+    pack(tmp_path / "at-once" / "two.tar.xz", {"a": {"where.txt": "a server"}, "a/1": whole((7, 100, 105)), "a/2": planted(((3, 1), (700, 1))),
+                                               "a/3": planted(((700, 2),))})
+    (tmp_path / "at-once" / "two.txt").write_text("build abc\n")
     (after / "apart.txt").write_text("tree apart of a build\n")
     late = [line(1, 1, 0), line(2, 1, 1), line(3, 1, 0), line(4, 2, 5_000_000_000)]
     silent = [line(1, 0, 0), line(2, 0, 1)]
@@ -105,7 +118,7 @@ def test_the_facts_are_what_was_counted(tmp_path, capsys, monkeypatch):
     assert {fact["id"]: (fact["value"], fact["n"]) for fact in facts} == {
         "traps-below-loose": (3, 9), "traps-below-mixed": (5, 9), "traps-apart-after-a-crash": (1, 1),
         "traps-loose-after-a-crash": (3, 5), "traps-loose-soon-after-a-crash": (603, 2),
-        "traps-loose-latest-after-a-crash": (5000, 3)}
+        "traps-loose-latest-after-a-crash": (5000, 3), "traps-at-once-before": (2, 594), "traps-at-once-after": (3, 6006)}
     assert "1 more did not go on" in said
 
 

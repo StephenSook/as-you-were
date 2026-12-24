@@ -66,4 +66,34 @@ line is left out of its `console.txt`. In a round of our own rig the machine say
 something until then, `bad_traps` in `far.txt`. From these lines, and from the turns of `whole-1`, comes the end of
 `count.txt`.
 
+**Three machines at once.** `at-once/three-2` was a try of `tests/rounds/traps-crash.sh`, whether it can judge several machines
+over one crash. It had one server with four processors and loose threads, three machines with two busy processors each, and
+one planted loss. All three went on, and the answer named the planted turn, turn 3000 of machine 3. But all three also missed
+some that were not planted, so it is WRONG for all three:
+
+| | Turns | Something missed |
+|---|---|---|
+| before the crash | 9,456 | 61 |
+| from the crash on | 38,544 | 5, the first 6,936 ms after the comeback |
+
+So it was rarer after the crash than before it. That is one round, with loose threads, and the cause is not proven. More
+machines than processors share a server here, and before the crash the last ones were still being made while the first ones
+counted. That is why it is not one of the 88 above, which had one machine each. The attempt before it, `three-1`, got no
+server for want of the internet, and so no crash. It says nothing.
+
+**The next test, written down before it was played.** Is a pause enough, without a crash and without anything of ours?
+`tests/rounds/paused.sh` makes one test server with virtax as published. It has one processor, which both processors of the
+machine share, as in our own rig after a crash, and its thread is loose. The monitor of the machine is stopped 120 times for
+1.3 s. What counts is after how many of these pauses the machine misses something within 407 ms.
+
+| Pauses with a loss | What we say then |
+|---|---|
+| 4 or more | A pause is enough. The losses soon after a crash need neither the crash nor anything of ours. |
+| none | A pause is not enough. It takes the crash or our part, and it may be ours. |
+| 1 to 3 | Nothing. It is not played again for another number. |
+
+The two limits come from the numbers above. After a crash 4 of the 88 missed something in these 407 ms. If the pause alone
+does that, 5.5 of 120 are to be expected, none in 0.4 of 100 such tests, and four or more in 80 of 100. At the pace of before
+the crashes it would be 0.8 of 120, and four or more in 1 of 100. <!-- not a result: a rule for a test that is not played yet -->
+
 **What was not counted.** A real server, where no KVM lies below, and anything on Intel.
