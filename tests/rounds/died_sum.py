@@ -98,7 +98,7 @@ def words(found):
     for at, m in enumerate(found["machines"], 1):
         text[at] += f"; {m['answered']} of {m['looks']} questions answered"
         if m["gone_s"]:
-            text[at] = text[at].replace("marker on its disk False", "nobody could look for the marker on its disk")
+            text[at] = text[at].replace("marker on its disk False", "the marker on its disk could not be looked for")
             text[at] += f", and none in the last {m['gone_s']:.0f} s"
     return "\n".join(text)
 
