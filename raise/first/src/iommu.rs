@@ -27,6 +27,10 @@ const CONTROL: u64 = 0x18;
 /// Rings that the IOMMU reads or writes: their registers have the size in the same bits.
 const RINGS: [(u64, &str); 4] =
     [(0x08, "ring of commands"), (0x10, "log of events"), (0x38, "log of page requests"), (0xe0, "log of interrupts")];
+/// With SNP, the page into which it writes that a command is done. Linux after a crash goes on with the dead one's page.
+/// Without SNP it is the begin of a range that the firmware set, so it is left out whatever the features say: Linux takes
+/// them from the firmware's list, and that may say something else than the register.
+const DONE: u64 = 0x20;
 /// Where it writes how far the log of interrupts is.
 const LOG_END: u64 = 0xe8;
 
@@ -135,9 +139,11 @@ fn of_one(
             add(value & PLACE, (16 << (value >> 56 & 15)).max(PAGE), what.into());
         }
     }
-    let end = register(LOG_END)? & PLACE;
-    if end != 0 {
-        add(end, PAGE, "end of the log of interrupts".into());
+    for (place, what) in [(DONE, "page for finished commands"), (LOG_END, "end of the log of interrupts")] {
+        let page = register(place)? & PLACE;
+        if page != 0 {
+            add(page, PAGE, what.into());
+        }
     }
 
     let value = register(DEVICES)?;
@@ -278,6 +284,7 @@ mod tests {
                 (0x08, ring(0x8000)),
                 (0x10, ring(0xa000)),
                 (0x38, 0),
+                (DONE, 0),
                 (0xe0, 0),
                 (LOG_END, 0),
             ]);
@@ -322,6 +329,18 @@ mod tests {
         assert_eq!(tables.areas().expect("areas"), ALWAYS);
         tables.register(CONTROL, 0);
         assert_eq!(tables.areas(), Ok(Vec::new()));
+    }
+
+    #[test]
+    fn the_page_that_says_how_far_the_commands_are_stays_away() {
+        let mut tables = Tables::new();
+        tables.register(DONE, FROM + 0x3_0000);
+        let areas = tables.areas().expect("areas");
+        assert_eq!(areas[..3], ALWAYS);
+        assert_eq!(areas[3..], ["0x130000 0x1000 page for finished commands"]);
+        // One of this Linux' own, or of a Linux before the dead one.
+        tables.register(DONE, 0x7000_0000);
+        assert_eq!(tables.areas().expect("areas"), ALWAYS);
     }
 
     #[test]
