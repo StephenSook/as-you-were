@@ -1,0 +1,265 @@
+diff --git a/virtax/worker/bin/src/work/tests.rs b/virtax/worker/bin/src/work/tests.rs
+index 4c1b27db0..38697c367 100644
+--- a/virtax/worker/bin/src/work/tests.rs
++++ b/virtax/worker/bin/src/work/tests.rs
+@@ -1154,6 +1154,8 @@ struct StartsOf {
+     /// How many of the next calls asking a vmm that holds a machine what it
+     /// holds fail as a broken channel would, while the vmm lives on.
+     holding_fails: std::sync::atomic::AtomicUsize,
++    /// Until when a vmm that holds a machine takes this long to say so.
++    holding_takes: Mutex<Option<(std::time::Instant, Duration)>>,
+     /// How many times any vmm was asked what it holds.
+     holdings: std::sync::atomic::AtomicUsize,
+ }
+@@ -1250,6 +1252,13 @@ impl Vmm for FakeVmm {
+         _: Request<vmm::HoldingRequest>,
+     ) -> Result<Response<vmm::HoldingAnswer>, Status> {
+         self.6.gate.pass(overtaken::Step::Holding).await;
++        let late = *self.6.holding_takes.lock().unwrap();
++        if let Some((until, takes)) = late
++            && std::time::Instant::now() < until
++            && self.0.lock().unwrap().holding.is_some()
++        {
++            tokio::time::sleep(takes).await;
++        }
+         let silenced = self
+             .0
+             .lock()
+diff --git a/virtax/worker/bin/src/work/tests/two_workers.rs b/virtax/worker/bin/src/work/tests/two_workers.rs
+index 7a62f2493..156ef96db 100644
+--- a/virtax/worker/bin/src/work/tests/two_workers.rs
++++ b/virtax/worker/bin/src/work/tests/two_workers.rs
+@@ -19,6 +19,7 @@ use super::*;
+ use crate::real::{Fitted, Real};
+ 
+ mod guest;
++mod late;
+ mod record;
+ use guest::Guest;
+ use record::Journal;
+diff --git a/virtax/worker/bin/src/work/tests/two_workers/guest.rs b/virtax/worker/bin/src/work/tests/two_workers/guest.rs
+index 6d56382fc..2cc0fde9d 100644
+--- a/virtax/worker/bin/src/work/tests/two_workers/guest.rs
++++ b/virtax/worker/bin/src/work/tests/two_workers/guest.rs
+@@ -8,7 +8,7 @@ use std::fs::File;
+ use std::os::fd::{AsRawFd, FromRawFd};
+ use std::os::unix::net::UnixStream;
+ 
+-use vhost::vhost_user::message::VhostUserProtocolFeatures;
++use vhost::vhost_user::message::{VhostUserInflight, VhostUserProtocolFeatures};
+ use vhost::vhost_user::{Frontend, VhostUserFrontend};
+ use vhost::{VhostBackend, VhostUserMemoryRegionInfo, VringConfigData};
+ use vm_memory::mmap::MmapRegion;
+@@ -65,6 +65,9 @@ pub(super) struct Guest {
+     /// The requests in flight, by their chain's head: the write, or none for
+     /// a read.
+     in_flight: BTreeMap<u16, Option<u64>>,
++    /// Where the storage server marks what is in flight, kept as a vmm keeps
++    /// it: the next session goes on from it.
++    region: Option<(VhostUserInflight, File)>,
+     free: Vec<u16>,
+     /// How many writes it handed over, and the last of each slot.
+     next_write: u64,
+@@ -83,6 +86,13 @@ pub(super) struct Session {
+     _call: EventFd,
+ }
+ 
++impl Session {
++    /// Whether the storage server ended the link.
++    pub(super) fn is_down(&self) -> bool {
++        self.frontend.get_features().is_err()
++    }
++}
++
+ impl Guest {
+     pub(super) fn new() -> Self {
+         let file = memfd();
+@@ -103,6 +113,7 @@ impl Guest {
+             available: 0,
+             used: 0,
+             in_flight: BTreeMap::new(),
++            region: None,
+             free: (0..DEPTH).map(|slot| slot * 3).collect(),
+             next_write: 0,
+             last: BTreeMap::new(),
+@@ -119,6 +130,18 @@ impl Guest {
+             self.in_flight.is_empty(),
+             "nothing in flight across sessions"
+         );
++        self.region = None;
++        self.join(socket, self.available)
++    }
++
++    /// Opens a session after one whose link went down: what was in flight is
++    /// done by this one.
++    pub(super) fn connect_again(&mut self, socket: &Path) -> Session {
++        self.reap();
++        self.join(socket, self.used)
++    }
++
++    fn join(&mut self, socket: &Path, base: u16) -> Session {
+         let mut frontend =
+             Frontend::from_stream(UnixStream::connect(socket).expect("connected"), 1);
+         frontend.set_owner().expect("owned");
+@@ -135,16 +158,18 @@ impl Guest {
+                     | VhostUserProtocolFeatures::INFLIGHT_SHMFD,
+             )
+             .expect("protocol features set");
+-        let (given, inflight) = frontend
+-            .get_inflight_fd(&vhost::vhost_user::message::VhostUserInflight {
++        let (given, inflight) = self.region.get_or_insert_with(|| {
++            let wanted = VhostUserInflight {
+                 mmap_size: 0,
+                 mmap_offset: 0,
+                 num_queues: 1,
+                 queue_size: SIZE,
+-            })
+-            .expect("a region of what is in flight");
++            };
++            let region = frontend.get_inflight_fd(&wanted);
++            region.expect("a region of what is in flight")
++        });
+         frontend
+-            .set_inflight_fd(&given, inflight.as_raw_fd())
++            .set_inflight_fd(given, inflight.as_raw_fd())
+             .expect("the region is taken");
+         frontend
+             .set_mem_table(&[VhostUserMemoryRegionInfo {
+@@ -170,9 +195,7 @@ impl Guest {
+                 },
+             )
+             .expect("the ring");
+-        frontend
+-            .set_vring_base(0, self.available)
+-            .expect("the base");
++        frontend.set_vring_base(0, base).expect("the base");
+         let call = EventFd::new(libc::EFD_NONBLOCK).expect("an eventfd");
+         let kick = EventFd::new(0).expect("an eventfd");
+         frontend.set_vring_call(0, &call).expect("call");
+diff --git a/virtax/worker/bin/src/work/tests/two_workers/late.rs b/virtax/worker/bin/src/work/tests/two_workers/late.rs
+new file mode 100644
+index 000000000..4ae0557b8
+--- /dev/null
++++ b/virtax/worker/bin/src/work/tests/two_workers/late.rs
+@@ -0,0 +1,121 @@
++//! A worker started again while the vmm of a machine needs longer to say which
++//! machine it has than the worker waits for that, as on a host that is busy
++//! after a crash. The machine runs, and writes its disk all along.
++
++use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
++use std::time::Instant;
++
++use super::*;
++
++const MACHINE: &str = "vm-late";
++const DISK_OF_IT: &str = "dsk-vm-late";
++/// How long the vmm needs for each answer, and for how long that goes on.
++const TAKES: Duration = Duration::from_secs(3);
++const LATE_FOR: Duration = Duration::from_secs(15);
++
++/// What the guest saw of its disk, and what the cluster has of it.
++#[derive(Debug)]
++struct Saw {
++    /// How often the storage server ended the link. The guest's vmm joins the
++    /// disk to it again each time, as virtax's does.
++    links_ended: usize,
++    /// The longest that it went without an answer, all its requests handed
++    /// over.
++    longest: Duration,
++    answered: u64,
++    failed: Vec<(Option<u64>, u8)>,
++    /// The blocks that do not hold what was written last.
++    wrong: Vec<(u64, u64, u64)>,
++    /// The worker that the cluster says holds the disk, once the vmm answers.
++    held_by: Option<String>,
++}
++
++/// Writes `volume` until `end`, reads it back, and says what it saw.
++fn write_on(serves: &Serves, volume: &str, end: &AtomicBool, answered: &AtomicU64) -> Saw {
++    let runtime = tokio::runtime::Handle::current();
++    let socket = virtax_storage::vhost_socket(&serves.blocks, &volume.into());
++    let mut guest = Guest::new();
++    let mut number = attach(&runtime, serves, volume);
++    let mut session = guest.connect(&socket);
++    let (began, mut at) = (Instant::now(), Instant::now());
++    let (mut links_ended, mut longest) = (0, Duration::ZERO);
++    while !end.load(Ordering::SeqCst) {
++        let allowed = u64::try_from(began.elapsed().as_millis()).unwrap() * WRITES_PER_SECOND;
++        guest.write_on(&session, allowed / 1000);
++        if guest.answered != answered.swap(guest.answered, Ordering::SeqCst) {
++            longest = longest.max(at.elapsed());
++            at = Instant::now();
++        } else if at.elapsed() > Duration::from_millis(100) && session.is_down() {
++            links_ended += 1;
++            number = attach(&runtime, serves, volume);
++            session = guest.connect_again(&socket);
++        }
++        std::thread::sleep(Duration::from_micros(200));
++    }
++    longest = longest.max(at.elapsed());
++    let wrong = guest.read_back(&session);
++    guest.disconnect(session);
++    detach(&runtime, serves, volume, number);
++    Saw {
++        links_ended,
++        longest,
++        answered: guest.answered,
++        failed: guest.failed,
++        wrong,
++        held_by: None,
++    }
++}
++
++/// Starts the worker of a machine again while its vmm answers late, and has the
++/// machine write before, meanwhile and after.
++async fn beside_a_late_vmm(bench: &mut Bench) -> Saw {
++    let (end, answered) = (
++        Arc::new(AtomicBool::new(false)),
++        Arc::<AtomicU64>::default(),
++    );
++    let writing = tokio::task::spawn_blocking({
++        let (end, answered) = (Arc::clone(&end), Arc::clone(&answered));
++        let serves = bench.serves().remove(0);
++        move || write_on(&serves, DISK_OF_IT, &end, &answered)
++    });
++    let written = async |more: u64, when: &str| {
++        let from = answered.load(Ordering::SeqCst);
++        let begun = Instant::now();
++        while answered.load(Ordering::SeqCst) < from + more {
++            assert!(begun.elapsed() < PATIENCE, "{when}: the machine writes");
++            tokio::time::sleep(Duration::from_millis(20)).await;
++        }
++    };
++    written(2000, "before").await;
++    let starts = &bench.sides[0].processes.starts;
++    *starts.holding_takes.lock().unwrap() = Some((Instant::now() + LATE_FOR, TAKES));
++    let before = answered.load(Ordering::SeqCst);
++    bench.restart_worker(0).await;
++    tokio::time::sleep(LATE_FOR).await;
++    let meanwhile = answered.load(Ordering::SeqCst) - before;
++    // The worker looks again every five seconds.
++    tokio::time::sleep(Duration::from_secs(8)).await;
++    written(2000, "after").await;
++    let volume = String::from(DISK_OF_IT);
++    let volumes = bench.agreed();
++    let volumes = volumes.table::<virtax_cluster::state::Volumes>();
++    let held_by = volumes.get(&volume).and_then(|volume| volume.held.clone());
++    end.store(true, Ordering::SeqCst);
++    let mut saw = writing.await.unwrap();
++    saw.held_by = held_by;
++    eprintln!("SEEN {meanwhile} blocks written while the vmm was late; {saw:?}");
++    let starts = &bench.sides[0].processes.starts;
++    assert_eq!(starts.asked.load(Ordering::SeqCst), 1, "one start");
++    saw
++}
++
++#[tokio::test(flavor = "multi_thread")]
++async fn a_plain_worker_beside_a_vmm_that_answers_late() {
++    let mut bench = Bench::up(15, None).await;
++    bench.machine(MACHINE, "worker-0").await;
++    let saw = beside_a_late_vmm(&mut bench).await;
++    assert_eq!(saw.links_ended, 0, "{saw:?}");
++    assert_eq!((saw.failed.len(), saw.wrong.len()), (0, 0), "{saw:?}");
++    assert_eq!(saw.held_by.as_deref(), Some("worker-0"), "{saw:?}");
++    bench.down().await;
++}

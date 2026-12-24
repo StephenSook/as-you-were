@@ -21,10 +21,12 @@ search() { # search <what it means> <pattern> <files...>: any hit is a fault
 
 search 'a dash or a curly quote that is not plain ASCII' '[\x{2013}\x{2014}\x{2018}\x{2019}\x{201C}\x{201D}]' "${files[@]}"
 
-mapfile -t prose < <(printf '%s\n' "${files[@]}" | grep -E '\.(md|html|txt)$' | grep -v '^tests/ci/')
+# A text file of a round holds what programs said. That stays as it was said, so only the texts that we wrote beside it count.
+mapfile -t prose < <(printf '%s\n' "${files[@]}" | grep -E '\.(md|html|txt)$' | grep -v '^tests/ci/' |
+  grep -vP '^results/(?!(.*/)?(orders|left-out|summary|import)\.txt$).*\.txt$')
 [ "${#prose[@]}" -ge 2 ] || { echo "only ${#prose[@]} text files seen"; exit 1; }
 search 'a claim that no test can prove' \
-  '\bnobody\b|\bno one else\b|\bnovel\b|\bimpossible\b|no data loss|world.?s first|first ever|first-ever|the first (system|project|tool|entry|to)\b|never been done|seamless|revolutionary' "${prose[@]}"
+  '\bnobody\b|\bno one else\b|\bnovel\b|\bimpossible\b|no data loss|world.?s first|first ever|first-ever|the first (system|project|tool|entry)\b|the first to\b(?! the last\b)|never been done|seamless|revolutionary' "${prose[@]}"
 search "virtax's core is source-available, not open source" 'open[ -]source' "${prose[@]}"
 
 crlf=$(git ls-files --cached --others --exclude-standard --eol -- ':!virtax' ':!LICENSES' | grep -E 'w/(crlf|mixed)' || true)
@@ -37,7 +39,8 @@ mapfile -t scripts < <(printf '%s\n' "${files[@]}" | while read -r f; do
   [ -f "$f" ] || continue
   line=''
   IFS= read -r -n 64 line < <(tr -d '\0' < "$f") || true
-  if [[ $line =~ ^#!.*(/|[[:space:]])(ba)?sh([[:space:]]|$) ]]; then echo "$f"; fi
+  # A script that others read in has no "#!". Its first line names the shell for shellcheck instead.
+  if [[ $line =~ ^#!.*(/|[[:space:]])(ba)?sh([[:space:]]|$) || $line =~ ^#\ shellcheck\ shell=(ba)?sh$ ]]; then echo "$f"; fi
 done)
 [ "${#scripts[@]}" -ge 3 ] || { echo "only ${#scripts[@]} shell scripts seen"; exit 1; }
 # Another version finds other faults, so only the pinned one may say "clean".

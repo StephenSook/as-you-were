@@ -1,0 +1,17 @@
+What a crash leaves of the memory of ten machines that virtax made, on Ubuntu's kernel 7.0.0-56-generic in a virtual server with an installed virtax.
+Commit: 949c523a2907739f8810d1ec470bee1e43221f79. The raw output of each round is in layers/. The memory is read in the Linux that starts after the crash; the machines do not run on in it.
+Commands, one after the other, on a server with 16 processors that others used too (load 12 to 28):
+tests/rounds/layers.sh run 1 layers-1
+tests/rounds/layers.sh run 1 layers-2-changed --changed      (the control: one byte of one machine is changed after the crash, and the check has to see it)
+tests/rounds/layers.sh run 1 layers-3 --region 8192
+virtax-worker and virtax-vmm were built once for the three rounds, the module's package from this commit.
+
+tests/rounds/layers.sh check layers-1 layers-2-changed layers-3:
+SAME layers-1: 10 machines, 6 of them made from points; 22 layers, 238179 pages in a region of 4096 MiB; 10 of 10 regions have the same names and the same SHA-256 after the crash
+DIFFERS layers-2-changed: 10 machines, 6 of them made from points; 22 layers, 249261 pages in a region of 4096 MiB; 9 of 10 regions have the same names and the same SHA-256 after the crash
+  region-9 differs
+SAME layers-3: 10 machines, 6 of them made from points; 22 layers, 275405 pages in a region of 8192 MiB; 10 of 10 regions have the same names and the same SHA-256 after the crash
+3 rounds: 2 with every name and byte, 1 without, 0 incomplete, 0 invalid
+
+FACT {"id": "layers-regions-the-same", "value": 20, "unit": "of 20 machines with the same names and the same SHA-256 of their memory after the crash, in 2 rounds", "n": 20, "worst": 10, "commit": "949c523a2907739f8810d1ec470bee1e43221f79", "run": "tests/rounds/layers.sh check results/module/layers/layers-1 results/module/layers/layers-3"}
+FACT {"id": "layers-found-again", "value": 22.7, "unit": "ms until the module had found 10 machines, 22 layers and 238179 pages again", "n": 2, "worst": 60.9, "commit": "949c523a2907739f8810d1ec470bee1e43221f79", "run": "tests/rounds/layers.sh check results/module/layers/layers-1 results/module/layers/layers-3"}

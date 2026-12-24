@@ -1,0 +1,8 @@
+# who came to the place where guest processors are saved, and when. usage: python who.py <folder k2> ...
+import struct, sys, os
+for p in sys.argv[1:]:
+    f = os.path.join(p, 'state.bin')
+    if not os.path.exists(f): print(p, 'no state.bin'); continue
+    b = open(f, 'rb').read(); s = struct.unpack_from('<18Q', b, 0x2000); w = struct.unpack_from('<42Q', b, 0x2900); seal = s[15] or w[41]
+    print('%s: record closed by processor %d, %d of %d guest processors saved, missing mask %#x' % (p, s[9], s[17], s[5], s[6])); print('   processors at the place, ms before the record was closed: ' + ', '.join('%d: %.3f' % (i, (w[41] - w[i]) / 3892.7e3) for i in range(32) if w[i] and abs(w[41] - w[i]) < 3892.7e3 * 60000))
+    print('   guest processors: ' + ', '.join('%d was loaded on processor %d, mode %d' % (i, w[32 + 2 * i], w[33 + 2 * i]) for i in range(s[5])) + ' | missed calls of the probe: %d' % w[40])

@@ -1,0 +1,15 @@
+0.668 0.36 the second kernel's first program runs
+0.701 0.39 KVM is loaded: /dev/kvm avic=N
+0.713 0.40 RESULT last count before the crash 70449, first count after it 70450, the next one | OWN pause by the processor's counte
+0.713 0.40 PROCESSORS of the dead kernel that stopped and left their registers: 12 of 12, all
+1.357 1.05 the lists of this kernel are written: 416 lines
+2.361 2.05 BM-END 7 devices without a driver, bus master was on in 4, is on in 4
+4.633 4.32 watch: WATCH 0 MiB from 0x600000000: 0 pages not used in this mode in 0.00 s, 0 left out READY 4.301 
+10.534 10.22 card without its driver, bus master on: WATCH-END look after 8.7 s: 432 of 700846 pages of the devices changed, 0 words of the other 0 MiB changed, planted change found: not planted
+10.535 10.23 BM-END 7 devices without a driver, bus master was on in 4, is on in 0
+20.505 20.20 card without its driver, bus master off: WATCH-END look after 8.8 s: 0 of 700846 pages of the devices changed, 0 words of the other 0 MiB changed, planted change found: not planted
+20.761 20.45 network device eth0 is on
+20.867 20.56 the guest is on the network again
+26.619 26.31 WATCH-END look after 22.0 s: 285 of 1398595 pages of the devices changed, 0 words of the other 0 MiB changed, planted change found: not planted
+26.620 26.31 BM-END 6 devices without a driver, bus master was on in 0, is on in 0
+41.371 41.06 end of the round

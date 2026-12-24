@@ -2,12 +2,14 @@ use virtio_queue::desc::split::Descriptor;
 use vm_memory::{Bytes, GuestAddress, GuestMemoryBackend, GuestMemoryMmap};
 
 use super::Block;
+use crate::tail::Writes;
 
 pub const SECTOR: u64 = 512;
 pub const ID_BYTES: usize = 20;
 pub const LARGEST: u64 = 32 << 20;
 const HEADER: u64 = 16;
 const RANGE: u64 = 16;
+const MOST_RANGES: u64 = 16;
 const UNMAP: u32 = 1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -143,6 +145,49 @@ pub enum Order {
 pub struct Asked(Result<(Kind, u64), Status>);
 
 impl Asked {
+    /// Discard and zero can name several disjoint ranges in mutable guest
+    /// memory. Fence the disk for them instead of parsing that list twice.
+    pub fn span(self, descriptors: &[Descriptor]) -> std::ops::Range<u64> {
+        let Ok((kind, sector)) = self.0 else {
+            return 0..0;
+        };
+        let (write_only, skip) = match kind {
+            Kind::In => (true, 1),
+            Kind::Out => (false, HEADER),
+            Kind::Flush | Kind::Discard | Kind::WriteZeroes => return 0..u64::MAX,
+            _ => return 0..0,
+        };
+        let len = descriptors
+            .iter()
+            .filter(|d| d.is_write_only() == write_only)
+            .map(|d| u64::from(d.len()))
+            .sum::<u64>()
+            .saturating_sub(skip);
+        let start = sector.saturating_mul(SECTOR);
+        start..start.saturating_add(len)
+    }
+
+    /// What it writes at most. One that is refused writes nothing.
+    pub fn writes(self, descriptors: &[Descriptor]) -> Writes {
+        let data = descriptors
+            .iter()
+            .filter(|descriptor| !descriptor.is_write_only())
+            .map(|descriptor| u64::from(descriptor.len()))
+            .sum::<u64>()
+            .saturating_sub(HEADER);
+        match self.0 {
+            Ok((Kind::Out, _)) if data <= LARGEST => Writes {
+                bytes: data,
+                zeroes: 0,
+            },
+            Ok((Kind::Discard | Kind::WriteZeroes, _)) if data <= RANGE * MOST_RANGES => Writes {
+                bytes: 0,
+                zeroes: data / RANGE,
+            },
+            _ => Writes::default(),
+        }
+    }
+
     /// Whether the request may wait for room: one that changes the disk, a
     /// flush among them, may; a read never does.
     pub fn order(self) -> Order {
@@ -345,7 +390,7 @@ fn ranges<B: Block>(
     kind: Kind,
 ) -> Result<(), Status> {
     let len = data.len();
-    if len == 0 || !len.is_multiple_of(RANGE) || len > RANGE * 16 {
+    if len == 0 || !len.is_multiple_of(RANGE) || len > RANGE * MOST_RANGES {
         return Err(Status::Failed);
     }
     let mut bytes = vec![0u8; usize::try_from(len).map_err(|_| Status::Failed)?];

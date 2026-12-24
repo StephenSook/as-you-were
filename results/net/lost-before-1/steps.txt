@@ -1,0 +1,9 @@
+  1631 ms the worker is told of 2 machines
+  1732 ms the server's own drives are there
+  1795 ms the storage server is started
+  1809 ms machine mch_fe3ea92543f26e7ea1a0 does NOT go on: the machine is not protected: block boot: its table of requests /keep/storage/a68d764b0ff7a11fd4665a07c043727ee7310259aa3c65bdc7368fbd05bead3b/inflight: No such file or directory (os error 2); /keep/machines/mch_fe3ea92543f26e7ea1a0/asset-272533abfd9e03c438644331abd9390ddfda771116cf53d9ecd40c7c2d48ce50 cannot be read: No such file or directory (os error 2); /keep/machines/mch_fe3ea92543f26e7ea1a0/asset-2339e4269e65b5e938b345ca4e69216cf240e03061484094fa62f32f3b4b223f cannot be read: No such file or directory (os error 2)
+  2913 ms the network is there
+  2914 ms tap virtax-xe5d34ec leads nowhere yet: virtax-xe5d34ec is not in the list, so its machine has no network
+  2923 ms machine mch_677eb6c48dbdff9b98b1 goes on
+  2929 ms /bin/raise-net failed, exit status: 1: raise-net: virtax-xe5d34ec is not in the list; done: {"end":"/keep/raise/net.json","ended":{}}
+  2932 ms 3 processors run

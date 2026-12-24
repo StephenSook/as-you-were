@@ -4,7 +4,7 @@ mod disk;
 #[allow(clippy::module_inception)]
 mod engine;
 mod extents;
-mod format;
+pub(crate) mod format;
 #[cfg(feature = "testing")]
 pub use format::{BLOCK, SegmentHeader, SegmentKind};
 mod import;
@@ -32,7 +32,8 @@ pub use cluster::{
 };
 pub use disk::{Chunks, Disk};
 pub use engine::{
-    DropFor, Engine, Followed, InUse, Marks, Refused, Released, STOP_WAITS_MOST, Tail, holding,
+    DropFor, Engine, Followed, InUse, Marks, NotPut, Refused, Released, STOP_WAITS_MOST, Strict,
+    Tail, holding,
 };
 pub use import::Imported;
 pub use layer::NewestCheckpoint;
@@ -40,7 +41,7 @@ pub use layer::NewestCheckpoint;
 pub use layer::Twice;
 pub use layer::{KEPT_FOR_FOLLOWER_MOST, LOG_BOUND_PERCENT, LogStats};
 pub use place::{Readability, readability};
-pub use pool::{FilePool, LetGo, PoolFailure, PoolIo, ReadDone, WriteDone};
+pub use pool::{FilePool, LetGo, PoolFailure, PoolIo, ReadDone, Which, WriteDone};
 pub use room::RoomKept;
 pub use virtax_host_module::Pages;
 
@@ -85,6 +86,16 @@ pub enum EngineError {
     NotWarm(VolumeName),
     #[error("volume {volume} is open on {on}, not here")]
     OpenElsewhere { volume: VolumeName, on: NodeName },
+    #[error("volume {volume} is not served: {why}")]
+    Refused {
+        volume: VolumeName,
+        why: crate::keep::Refusal,
+    },
+    #[error("layer {layer} is not as a machine was told: {why}")]
+    NotAsAnswered { layer: LayerName, why: String },
+    /// Which volume that is of is said by who opens it.
+    #[error("{0}")]
+    TwoEnds(crate::keep::Refusal),
     #[error("volume {0} has no live layer")]
     NoLiveLayer(VolumeName),
     #[error("{0} is not whole in the pool")]
@@ -104,6 +115,17 @@ pub enum EngineError {
     NoSuchPool(PoolName),
     #[error("{0}")]
     Invalid(String),
+    #[error("volume {volume} is not put to the state that a save of its machine has: {why}")]
+    NotPut { volume: VolumeName, why: NotPut },
+    #[error(
+        "volume {volume} is half way to the state that a save of its machine has ({state}): it is opened once that is done"
+    )]
+    HalfPut { volume: VolumeName, state: String },
+    #[error("volume {volume} is not {what} while its machine is strict: that has to end first")]
+    Strict {
+        volume: VolumeName,
+        what: &'static str,
+    },
     #[error("volume {0} is not released: its live layer takes writes here and is not given up")]
     TakesWrites(VolumeName),
     #[error("{0} in the pool is not readable: {1}")]

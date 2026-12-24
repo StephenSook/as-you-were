@@ -2,7 +2,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo::rerun-if-changed=proto");
     println!("cargo::rerun-if-changed=../../machine/proto");
     let files = protox::compile(
-        ["virtax/vmm/vmm.proto", "virtax/vmm/saved.proto"],
+        [
+            "virtax/vmm/vmm.proto",
+            "virtax/vmm/saved.proto",
+            "virtax/vmm/gate.proto",
+            "virtax/vmm/kept.proto",
+        ],
         ["proto", "../../machine/proto"],
     )?;
     methods(&files)?;

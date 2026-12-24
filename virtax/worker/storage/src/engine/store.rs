@@ -1,11 +1,12 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
-use std::os::unix::fs::FileExt;
+use std::os::fd::AsRawFd;
+use std::os::unix::fs::{FileExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError, RwLock};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use super::format::{HAVE_BYTES, LayerState, PIECE, decode_have, encode_have};
 
@@ -166,13 +167,14 @@ fn chunk_writer_with(
 ) -> ChunkWriter {
     let (keeping, queue) = Keeping::new(most);
     let droppable = super::shared::Droppable::default();
+    let mut threads = Vec::new();
     for _ in 0..keepers {
         let (queue, tight, said) = (
             Arc::clone(&queue),
             Arc::clone(&tight),
             Arc::clone(&droppable),
         );
-        std::thread::Builder::new()
+        let started = std::thread::Builder::new()
             .name("virtax-chunks".to_owned())
             .spawn(move || {
                 while let Some(batch) = queue.batch(KEEP_BATCH) {
@@ -188,12 +190,13 @@ fn chunk_writer_with(
                     }
                 }
             })
-            .map_err(|error| tracing::error!(%error, "a chunk keeper did not start"))
-            .ok();
+            .map_err(|error| tracing::error!(%error, "a chunk keeper did not start"));
+        threads.extend(started);
     }
     ChunkWriter {
         chunks: keeping,
         droppable,
+        threads,
     }
 }
 
@@ -283,6 +286,29 @@ impl Keeping {
         waiting.0.push_back(stored);
         queue.more.notify_one();
         Ok(())
+    }
+
+    /// Ends the keepers, each once a write or a sync that it has begun is done.
+    /// All else, waiting, in hand or still on its way from the pool, is a copy
+    /// of what the pool has, and is not kept.
+    pub fn stop(&self) {
+        let queue = &self.handle.queue;
+        let left = {
+            let mut waiting = queue.waiting.lock().unwrap_or_else(PoisonError::into_inner);
+            waiting.1 = true;
+            std::mem::take(&mut waiting.0)
+        };
+        queue.more.notify_all();
+        for stored in left {
+            queue.went(stored.store.chunk);
+            stored.store.fetch_ended(stored.fetch.chunk);
+        }
+    }
+
+    fn stopped(&self) -> bool {
+        let queue = &self.handle.queue;
+        let waiting = queue.waiting.lock().unwrap_or_else(PoisonError::into_inner);
+        waiting.1
     }
 
     /// The memory fetched chunks hold while they wait to be kept, now and at
@@ -389,9 +415,152 @@ impl KeepQueue {
 pub struct ChunkWriter {
     pub chunks: Keeping,
     pub droppable: super::shared::Droppable,
+    pub threads: Vec<std::thread::JoinHandle<()>>,
+}
+
+struct Filling {
+    done: std::thread::JoinHandle<io::Result<()>>,
+    retired: Arc<Mutex<bool>>,
+}
+
+/// The segment that the log comes to next, in its layer's directory: all
+/// zeros, on the drive, and not yet part of the log. A server that opens the
+/// layer again finds it and need not wait for one to be filled.
+const SPARE: &str = "spare";
+/// When a spare says it was last changed: set once its zeros are on the drive,
+/// and gone with whatever is written to it later.
+const FILLED: SystemTime = SystemTime::UNIX_EPOCH;
+
+fn is_filled(spare: &fs::Metadata, bytes: u64) -> bool {
+    spare.is_file() && spare.len() == bytes && spare.modified().is_ok_and(|at| at == FILLED)
+}
+
+fn no_spare(dir: &Path) -> io::Result<()> {
+    match fs::remove_file(dir.join(SPARE)) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
+}
+
+/// Sees to it that `dir` has a spare: the one that is there when it is whole,
+/// or one filled now, which has no name before it is. None is left when it is
+/// `retired` meanwhile.
+fn fill(dir: &Path, bytes: u64, retired: &Mutex<bool>) -> io::Result<()> {
+    match fs::symlink_metadata(dir.join(SPARE)) {
+        Ok(spare) if is_filled(&spare, bytes) => return Ok(()),
+        Ok(_) => no_spare(dir)?,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error),
+    }
+    let mut file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .custom_flags(libc::O_TMPFILE)
+        .mode(0o600)
+        .open(dir)?;
+    let zeros = vec![0; bytes.min(1 << 20) as usize];
+    let mut left = bytes;
+    while left > 0 {
+        let now = left.min(zeros.len() as u64) as usize;
+        file.write_all(&zeros[..now])?;
+        left -= now as u64;
+    }
+    file.sync_all()?;
+    file.set_modified(FILLED)?;
+    file.sync_all()?;
+    let directory = File::open(dir)?;
+    // Held until it has its name: who retires it removes it after that.
+    let retired = retired.lock().unwrap_or_else(PoisonError::into_inner);
+    if *retired {
+        return Ok(());
+    }
+    #[cfg(test)]
+    tests::naming();
+    name_spare(&file, &directory)?;
+    drop(retired);
+    directory.sync_all()
+}
+
+fn name_spare(file: &File, directory: &File) -> io::Result<()> {
+    let name = std::ffi::CString::new(SPARE).expect("letters");
+    let source =
+        std::ffi::CString::new(format!("/proc/self/fd/{}", file.as_raw_fd())).expect("digits");
+    // SAFETY: both names and both open files outlive linkat. It never replaces a name.
+    if unsafe {
+        libc::linkat(
+            libc::AT_FDCWD,
+            source.as_ptr(),
+            directory.as_raw_fd(),
+            name.as_ptr(),
+            libc::AT_SYMLINK_FOLLOW,
+        )
+    } != 0
+    {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+/// Makes the spare segment `ordinal` of the log, only if that is still absent.
+/// The file is opened by its new name alone: what is written is then in the
+/// log, whichever spare it was.
+fn publish(dir: &Path, bytes: u64, ordinal: u32) -> io::Result<()> {
+    fill(dir, bytes, &Mutex::new(false))?;
+    let directory = File::open(dir)?;
+    let name = |name: &str| std::ffi::CString::new(name).expect("letters or digits");
+    let (from, to) = (name(SPARE), name(&ordinal.to_string()));
+    // SAFETY: both names and the open directory outlive renameat2.
+    if unsafe {
+        libc::renameat2(
+            directory.as_raw_fd(),
+            from.as_ptr(),
+            directory.as_raw_fd(),
+            to.as_ptr(),
+            libc::RENAME_NOREPLACE,
+        )
+    } != 0
+    {
+        return Err(io::Error::last_os_error());
+    }
+    directory.sync_all()
+}
+
+fn write_through(file: &File, mut at: u64, mut data: &[u8]) -> io::Result<()> {
+    while !data.is_empty() {
+        let part = libc::iovec {
+            iov_base: data.as_ptr().cast_mut().cast(),
+            iov_len: data.len(),
+        };
+        // SAFETY: pwritev2 reads one live slice, and retains neither pointer.
+        let n = unsafe {
+            libc::pwritev2(
+                file.as_raw_fd(),
+                &raw const part,
+                1,
+                at as libc::off_t,
+                libc::RWF_DSYNC,
+            )
+        };
+        if n < 0 {
+            let error = io::Error::last_os_error();
+            if error.kind() == io::ErrorKind::Interrupted {
+                continue;
+            }
+            return Err(error);
+        }
+        if n == 0 {
+            return Err(io::ErrorKind::WriteZero.into());
+        }
+        at += n as u64;
+        data = &data[n as usize..];
+    }
+    Ok(())
 }
 
 pub struct LayerStore {
+    spare: Mutex<Option<Filling>>,
+    /// Whether what is written of the log is on the drive before its answer.
+    through: AtomicBool,
     name: String,
     dir: PathBuf,
     segment: u64,
@@ -534,6 +703,8 @@ impl LayerStore {
             segment,
             chunk,
             local_from: AtomicU64::new(local_from),
+            spare: Mutex::new(None),
+            through: AtomicBool::new(false),
             files: RwLock::new(HashMap::new()),
             places: RwLock::new(BTreeMap::new()),
             have: RwLock::new(have),
@@ -934,9 +1105,102 @@ impl LayerStore {
         Ok(file)
     }
 
+    /// From here on each write of the log is on the drive before its answer.
+    pub fn write_through(&self) {
+        self.through.store(true, Ordering::Relaxed);
+    }
+
+    pub fn writes_through(&self) -> bool {
+        self.through.load(Ordering::Relaxed)
+    }
+
+    /// Pay for the initial segment during open, before enabling the ring.
+    pub fn prime(&self) {
+        if let Err(error) = fill(&self.dir, self.segment, &Mutex::new(false)) {
+            // The write that needs it tries again, and answers for it.
+            tracing::warn!(layer = %self.name, %error, "no segment is filled ahead for the log");
+        }
+    }
+
+    fn prepare(&self) {
+        let mut spare = self.spare.lock().unwrap_or_else(PoisonError::into_inner);
+        if spare.is_none() {
+            let dir = self.dir.clone();
+            let size = self.segment;
+            let retired = Arc::new(Mutex::new(false));
+            let until = Arc::clone(&retired);
+            *spare = std::thread::Builder::new()
+                .name("virtax-fill".into())
+                .spawn(move || fill(&dir, size, &until))
+                .ok()
+                .map(|done| Filling { done, retired });
+        }
+    }
+
+    pub fn retire_spare(&self) {
+        let mut spare = self.spare.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(filling) = spare.take() {
+            *filling
+                .retired
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner) = true;
+        }
+        if let Err(error) = no_spare(&self.dir) {
+            tracing::warn!(layer = %self.name, %error, "the segment filled for the log is not removed");
+        }
+    }
+
+    fn log_file(&self, ordinal: u32) -> Result<Arc<File>, StoreError> {
+        if let Some(file) = self
+            .files
+            .read()
+            .map_err(|_| StoreError::Stopped)?
+            .get(&ordinal)
+        {
+            return Ok(file.clone());
+        }
+        let mut files = self.files.write().map_err(|_| StoreError::Stopped)?;
+        if let Some(file) = files.get(&ordinal) {
+            return Ok(file.clone());
+        }
+        let path = self.dir.join(ordinal.to_string());
+        let file = match OpenOptions::new().read(true).write(true).open(&path) {
+            Ok(file) => {
+                File::open(&self.dir)
+                    .and_then(|dir| dir.sync_all())
+                    .map_err(io("syncing an existing log segment's directory"))?;
+                file
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                let filling = self.spare.lock().map_err(|_| StoreError::Stopped)?.take();
+                if let Some(filling) = filling {
+                    // What it failed on, if it did, is tried again below.
+                    let _ = filling.done.join();
+                }
+                publish(&self.dir, self.segment, ordinal)
+                    .and_then(|()| OpenOptions::new().read(true).write(true).open(&path))
+                    .map_err(io(format!("adding {}", path.display())))?
+            }
+            Err(error) => return Err(io(format!("opening {}", path.display()))(error)),
+        };
+        let file = Arc::new(file);
+        files.insert(ordinal, file.clone());
+        drop(files);
+        self.prepare();
+        Ok(file)
+    }
+
     pub fn write_local(&self, address: u64, data: &[u8]) -> Result<(), StoreError> {
-        let ordinal = self.ordinal(address);
-        self.file(ordinal)?
+        if !self.writes_through() {
+            return self.cache_write(address, data);
+        }
+        let file = self.log_file(self.ordinal(address))?;
+        write_through(&file, address % self.segment, data)
+            .map_err(io(format!("writing through layer {}", self.name)))
+    }
+
+    fn cache_write(&self, address: u64, data: &[u8]) -> Result<(), StoreError> {
+        self.file(self.ordinal(address))?
             .write_all_at(data, address % self.segment)
             .map_err(io(format!("writing layer {} locally", self.name)))
     }
@@ -947,6 +1211,18 @@ impl LayerStore {
             .map_err(io(format!("syncing layer {} locally", self.name)))?;
         #[cfg(test)]
         tests::synced_segment(ordinal);
+        Ok(())
+    }
+
+    /// Syncs the segments of the log this worker's disk has from `from` up to
+    /// `end`.
+    pub fn sync_log(&self, from: u64, end: u64) -> Result<(), StoreError> {
+        let first = self.ordinal(from.max(self.local_from()));
+        for ordinal in first..=self.ordinal(end.saturating_sub(1)) {
+            if self.has_ordinal(ordinal) {
+                self.sync(ordinal)?;
+            }
+        }
         Ok(())
     }
 
@@ -1242,6 +1518,9 @@ impl LayerStore {
         let written: Vec<Option<u32>> = fetches
             .iter()
             .map(|fetch| {
+                if self.writer.stopped() {
+                    return None;
+                }
                 self.write_chunk(fetch)
                     .map_err(|error| tracing::warn!(layer = self.name, chunk = fetch.chunk, %error, "a fetched chunk was not kept"))
                     .ok()
@@ -1250,6 +1529,7 @@ impl LayerStore {
         let ordinals: std::collections::BTreeSet<u32> = written.iter().flatten().copied().collect();
         let synced: std::collections::BTreeSet<u32> = ordinals
             .into_iter()
+            .take_while(|_| !self.writer.stopped())
             .filter(|ordinal| {
                 self.sync(*ordinal)
                     .map_err(|error| tracing::warn!(layer = self.name, ordinal, %error, "fetched chunks were not kept: their segment did not sync"))
@@ -1305,7 +1585,7 @@ impl LayerStore {
         let address = fetch.chunk * self.chunk;
         let whole = fetch.whole.get().ok_or(StoreError::Stopped)?;
         for (from, data) in &whole.0 {
-            self.write_local(address + from, data)?;
+            self.cache_write(address + from, data)?;
         }
         Ok(self.ordinal(address))
     }
@@ -1350,8 +1630,209 @@ mod tests {
         Recorded(u64),
     }
 
+    #[test]
+    fn a_roll_uses_a_filled_segment_without_exposing_it_to_replay_early() {
+        use std::os::unix::fs::MetadataExt as _;
+        let root = tempfile::tempdir().unwrap();
+        let store = opened(root.path(), "rolling", Opening::Fresh { local_from: 0 });
+        store.write_through();
+        store.write_local(4096, &[5; 4096]).unwrap();
+        assert!(!store.has_ordinal(1));
+        let first = store.existing(0).unwrap();
+        assert!(first.metadata().unwrap().blocks() * 512 >= RECORDED_SEGMENT);
+        store
+            .write_local(RECORDED_SEGMENT + 4096, &[8; 4096])
+            .unwrap();
+        let next = store.existing(1).unwrap();
+        let mut bytes = vec![0; RECORDED_SEGMENT as usize];
+        next.read_exact_at(&mut bytes, 0).unwrap();
+        assert!(bytes[..4096].iter().all(|v| *v == 0));
+        assert_eq!(&bytes[4096..8192], &[8; 4096]);
+        assert!(bytes[8192..].iter().all(|v| *v == 0));
+    }
+
+    fn inode(path: &Path) -> Option<u64> {
+        use std::os::unix::fs::MetadataExt as _;
+        fs::metadata(path).ok().map(|file| file.ino())
+    }
+
+    /// The store of a server that was killed once the segment after its first
+    /// was filled, and that one's inode, whose number is no other's as long as
+    /// the file is open.
+    fn with_a_spare(root: &Path) -> (PathBuf, u64, File) {
+        let store = opened(root, "left", Opening::Fresh { local_from: 0 });
+        store.write_through();
+        store.write_local(4096, &[5; 4096]).unwrap();
+        let spare = store.dir().join("spare");
+        let began = std::time::Instant::now();
+        while inode(&spare).is_none() {
+            assert!(began.elapsed() < Duration::from_secs(30), "none is filled");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        let number = inode(&spare).unwrap();
+        let file = OpenOptions::new().read(true).write(true).open(spare);
+        (store.dir().to_owned(), number, file.unwrap())
+    }
+
+    /// To fill one takes longer than all else at the opening of a disk, and
+    /// after a crash the machine waits for it.
+    #[test]
+    fn the_segment_that_a_server_before_filled_is_the_next_one_of_the_log() {
+        let root = tempfile::tempdir().unwrap();
+        let (dir, filled, _open) = with_a_spare(root.path());
+        let store = opened(root.path(), "left", Opening::Recover);
+        store.write_through();
+        store.prime();
+        assert_eq!(inode(&dir.join("spare")), Some(filled), "it is filled anew");
+        store
+            .write_local(RECORDED_SEGMENT + 4096, &[8; 4096])
+            .unwrap();
+        assert_eq!(inode(&dir.join("1")), Some(filled));
+        let mut bytes = vec![1; RECORDED_SEGMENT as usize];
+        let next = store.existing(1).unwrap();
+        next.read_exact_at(&mut bytes, 0).unwrap();
+        assert_eq!(&bytes[4096..8192], &[8; 4096]);
+        bytes[4096..8192].fill(0);
+        assert!(bytes.iter().all(|byte| *byte == 0));
+        assert_ne!(inode(&dir.join("spare")), Some(filled), "it is used twice");
+    }
+
+    /// It is only taken when it is all zeros: it is as long as a segment, and
+    /// was not written to since its zeros were on the drive.
+    #[test]
+    fn a_segment_that_is_half_filled_or_was_written_to_is_filled_anew() {
+        let size = RECORDED_SEGMENT;
+        let half = vec![0; size as usize / 2];
+        for how in ["short", "half filled", "with old records"] {
+            let root = tempfile::tempdir().unwrap();
+            let (dir, filled, open) = with_a_spare(root.path());
+            let spare = dir.join("spare");
+            match how {
+                "short" => {
+                    open.set_len(size - 4096).unwrap();
+                    open.set_modified(std::time::SystemTime::UNIX_EPOCH)
+                        .unwrap();
+                }
+                "half filled" => {
+                    fs::remove_file(&spare).unwrap();
+                    fs::write(&spare, &half).unwrap();
+                    let file = OpenOptions::new().write(true).open(&spare).unwrap();
+                    file.set_len(size).unwrap();
+                }
+                _ => open.write_all_at(&[7; 4096], 4096).unwrap(),
+            }
+            let had = inode(&spare).unwrap();
+            assert_eq!(had == filled, how != "half filled");
+            let store = opened(root.path(), "left", Opening::Recover);
+            store.write_through();
+            store.prime();
+            let bytes = fs::read(&spare).unwrap();
+            assert_eq!(bytes.len() as u64, size, "{how}");
+            assert!(bytes.iter().all(|byte| *byte == 0), "{how}");
+            use std::os::unix::fs::MetadataExt as _;
+            let blocks = fs::metadata(&spare).unwrap().blocks();
+            assert!(blocks * 512 >= size, "{how}: only {blocks} blocks");
+        }
+    }
+
+    /// The same process can have the layer open once more while the thread of
+    /// the time before still fills one: the names are what counts.
+    #[test]
+    fn what_is_written_is_in_the_log_whichever_segment_was_the_filled_one() {
+        for there in [false, true] {
+            let root = tempfile::tempdir().unwrap();
+            let store = opened(root.path(), "twice", Opening::Fresh { local_from: 0 });
+            store.write_through();
+            store.prime();
+            let spare = store.dir().join("spare");
+            fs::remove_file(&spare).unwrap();
+            if there {
+                fill(store.dir(), RECORDED_SEGMENT, &Mutex::new(false)).unwrap();
+            }
+            store.write_local(4096, &[8; 4096]).unwrap();
+            let bytes = fs::read(store.dir().join("0")).unwrap();
+            assert_eq!(bytes.len() as u64, RECORDED_SEGMENT);
+            assert_eq!(&bytes[4096..8192], &[8; 4096], "another there: {there}");
+        }
+    }
+
+    /// Also when it is told so while the segment is filled.
+    #[test]
+    fn a_log_that_ends_leaves_no_filled_segment() {
+        for wait in [0, 1, 5, 200] {
+            let root = tempfile::tempdir().unwrap();
+            let store = opened(root.path(), "ends", Opening::Fresh { local_from: 0 });
+            store.write_through();
+            store.write_local(4096, &[5; 4096]).unwrap();
+            std::thread::sleep(Duration::from_millis(wait));
+            let filling = Arc::clone(&store.spare.lock().unwrap().as_ref().unwrap().retired);
+            store.retire_spare();
+            let began = std::time::Instant::now();
+            while Arc::strong_count(&filling) > 1 {
+                assert!(began.elapsed() < Duration::from_secs(30), "one is filled");
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            assert!(!store.dir().join("spare").exists(), "after {wait} ms");
+        }
+    }
+
+    /// The end can come when the thread has already seen that there is none.
+    #[test]
+    fn a_log_that_ends_as_the_filled_segment_gets_its_name_leaves_none() {
+        let root = tempfile::tempdir().unwrap();
+        let store = opened(root.path(), "ends", Opening::Fresh { local_from: 0 });
+        let retired = Arc::new(Mutex::new(false));
+        *store.spare.lock().unwrap() = Some(Filling {
+            done: std::thread::spawn(|| Ok(())),
+            retired: Arc::clone(&retired),
+        });
+        let (dir, ends) = (store.dir().to_owned(), Arc::new(Mutex::new(None)));
+        let ended = Arc::clone(&ends);
+        NAMING.set(Some(Box::new(move || {
+            let log = Arc::clone(&store);
+            let end = std::thread::spawn(move || log.retire_spare());
+            // It has all the time it can use, if it need not wait for the name.
+            let began = std::time::Instant::now();
+            while !end.is_finished() && began.elapsed() < Duration::from_millis(500) {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            *ended.lock().unwrap() = Some(end);
+        })));
+        fill(&dir, RECORDED_SEGMENT, &retired).unwrap();
+        let end = ends
+            .lock()
+            .unwrap()
+            .take()
+            .expect("it was about to name it");
+        end.join().unwrap();
+        assert!(!dir.join("spare").exists());
+    }
+
+    #[test]
+    fn a_log_that_is_not_written_through_has_nothing_filled_ahead() {
+        use std::os::unix::fs::MetadataExt as _;
+        let root = tempfile::tempdir().unwrap();
+        let store = opened(root.path(), "plain", Opening::Fresh { local_from: 0 });
+        for ordinal in 0..2 {
+            store
+                .write_local(ordinal * RECORDED_SEGMENT + 4096, &[5; 4096])
+                .unwrap();
+            let file = store.existing(ordinal as u32).unwrap();
+            assert!(file.metadata().unwrap().blocks() * 512 <= 8192);
+        }
+        assert!(store.spare.lock().unwrap().is_none());
+    }
+
     thread_local! {
         static EVENTS: std::cell::RefCell<Vec<Event>> = const { std::cell::RefCell::new(Vec::new()) };
+        static NAMING: std::cell::Cell<Option<Box<dyn FnOnce()>>> = const { std::cell::Cell::new(None) };
+    }
+
+    /// Between the look at whether the log has ended and the segment's name.
+    pub(super) fn naming() {
+        if let Some(then) = NAMING.take() {
+            then();
+        }
     }
 
     pub(super) fn synced() {
@@ -1974,6 +2455,73 @@ mod tests {
         reopened.read_local(0, &mut local).expect("a local read");
         assert_eq!(local, bytes, "the kept bytes are the pool's");
         drop(pool);
+    }
+
+    /// The engine's stop waits for a keeper, and a machine can wait for that.
+    #[test]
+    fn at_the_stop_a_keeper_begins_no_write_of_what_it_has_in_hand() {
+        let root = tempfile::tempdir().expect("a temporary directory");
+        let bytes = layer_bytes();
+        let (kept, queue) = Keeping::new(u64::MAX);
+        let (store, _pool) = pooled_store(root.path(), kept.clone(), &bytes);
+        let mut read = vec![0; bytes.len()];
+        let three = 3 * store.chunk as usize;
+        store
+            .read(0, &mut read[..three])
+            .expect("a read of three chunks");
+        let in_hand: Vec<Stored> = (0..2)
+            .map(|_| {
+                kept.next(Duration::from_secs(5))
+                    .expect("a chunk waits to be kept")
+            })
+            .collect();
+        // A reader has the third a moment before it waits to be kept.
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while queue.waiting.lock().unwrap().0.is_empty() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        kept.stop();
+        assert!(!keep_all(&in_hand), "none is kept");
+        // The reader has its bytes a moment before the last chunk is offered.
+        let began = Instant::now();
+        while !store.fetching.lock().unwrap().is_empty() {
+            assert!(began.elapsed() < Duration::from_secs(30), "one is awaited");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert!(!store.dir().join("0").exists(), "none is written");
+        assert_eq!(kept.held().0, 0, "none is held in memory");
+        read.fill(0);
+        store.read(0, &mut read).expect("a read of the pool");
+        assert_eq!(read, bytes, "the pool's bytes");
+    }
+
+    /// One that comes from the pool after the stop is awaited by no one then:
+    /// closing its layer would wait for it.
+    #[test]
+    fn a_chunk_on_its_way_at_the_stop_is_let_go_when_it_comes() {
+        let root = tempfile::tempdir().expect("a temporary directory");
+        let bytes = layer_bytes();
+        let (kept, _queue) = Keeping::new(u64::MAX);
+        let (store, _pool) = pooled_store(root.path(), kept.clone(), &bytes);
+        let late = Arc::new(Fetch {
+            chunk: 2,
+            started: Instant::now(),
+            recorded: std::sync::atomic::AtomicBool::new(false),
+            state: Mutex::new(FetchState {
+                parts: vec![(0, None)],
+                pieces: vec![PieceState::Waiting; store.chunk.div_ceil(GRAIN) as usize],
+            }),
+            arrived: Condvar::new(),
+            whole: std::sync::OnceLock::new(),
+        });
+        store.fetching.lock().unwrap().insert(2, Arc::clone(&late));
+        kept.stop();
+        assert!(!store.fetching.lock().unwrap().is_empty(), "it is awaited");
+        let (from, to) = (2 * store.chunk as usize, 3 * store.chunk as usize);
+        store.arrived(&late, 0, Ok(bytes[from..to].to_vec()));
+        assert!(store.fetching.lock().unwrap().is_empty(), "none is awaited");
+        assert_eq!(kept.held().0, 0, "none is held in memory");
+        assert!(!store.has(2), "it is not kept");
     }
 
     /// Past the bound on the memory waiting to be kept, a fetched chunk is

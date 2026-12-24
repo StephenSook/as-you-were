@@ -1,0 +1,61 @@
+"""Works out again what the rounds of the folder shut-way show: python shutway.py <folder>
+
+For each round: when the network device between the server and its ingress node got its second hardware address, how many
+packets of callers Linux dropped there because they were for the first one, when the server asked for the ingress node and
+so told it the second one, and how long the callers waited for their answers.
+"""
+import json
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+LINE = re.compile(r"^ *([\d.]+)  (\S+(?: \S+)?) +(in, OTHER|in, to all|in, to many|in|out|passes) +(.*)$")
+
+
+def packets(path):
+    for line in path.read_text(encoding="utf-8").splitlines():
+        found = LINE.match(line)
+        if found:
+            yield float(found[1]), found[2], found[3], found[4]
+
+
+def show(folder):
+    rows = [row for row in packets(folder / "passed.txt") if row[1] == "server vx-ing"]
+    notes = (folder / "link.txt").read_text(encoding="utf-8").splitlines()
+    told = [float(line.split()[0]) for line in notes if "is told of" in line]
+    asked = [json.loads(line) for line in (folder / "asked.jsonl").read_text(encoding="utf-8").splitlines()]
+    longest = {}
+    for connection, _, _, _, ms, *_ in asked:
+        longest[connection] = max(ms, longest.get(connection, 0))
+    print(f"=== {folder.name}: {len(longest)} connections, {sum(row[5] is not True for row in asked)} answers wrong or missing")
+    print("the second address: " + (f"{told[0]:.3f} s after this Linux began" if told else "never, the first one stayed"))
+    callers = [(at, way) for at, _, way, what in rows if what.startswith("TCP caller")]
+    dropped = [at for at, way in callers if way == "in, OTHER"]
+    print(f"packets of callers that Linux dropped because they were for the first address: {len(dropped)}"
+          + (f", from {dropped[0]:.3f} to {dropped[-1]:.3f} s" if dropped else ""))
+    if dropped:
+        asks = [at for at, _, way, what in rows if way == "out" and what.startswith("ARP who has 10.255.255.250") and at > told[0]]
+        print(f"the server asked for the ingress node, and so told it the second address: {asks[0]:.3f} s")
+        print(f"the next packet of a caller that got through: {next(at for at, way in callers if way == 'in' and at > asks[0]):.3f} s")
+    waits = sorted(longest.values())
+    silent(asked)
+    print(f"the longest wait of each connection: {waits[0] / 1000:.2f} to {waits[-1] / 1000:.2f} s, by whole seconds "
+          f"{dict(sorted(Counter(int(ms // 1000) for ms in waits).items()))}")
+
+
+def silent(asked):
+    """Some callers say nothing for a while after the first late answer, and then ask again. Their rows count those questions."""
+    first = {}
+    for connection, _, _, when, ms, _, _, *after in asked:
+        if after == [0]:
+            first[connection] = when + ms / 1000
+    again = [(when - first[connection], ms) for connection, _, _, when, ms, _, _, *after in asked if after == [1]]
+    if again:
+        waits = [ms for _, ms in again]
+        print(f"after that answer nothing was said for {min(pause for pause, _ in again):.1f} s, and then the answer took "
+              f"{min(waits) / 1000:.3f} to {max(waits) / 1000:.3f} s, more than 0.5 s for {sum(ms > 500 for ms in waits)} of {len(waits)} connections")
+
+
+for one in sorted(path.parent for path in Path(sys.argv[1]).glob("*/passed.txt")):
+    show(one)

@@ -1,0 +1,56 @@
+# in-place rounds, one block per round, from the raw files only. usage: python ownsum.py <folder with the rounds>
+import os, re, struct, sys
+from alive import alive, nmis, after as strictly
+D = sys.argv[1]; M = (1 << 64) - 1; rd = lambda *p: open(os.path.join(D, *p), errors='replace').read().replace('\r', '') if os.path.exists(os.path.join(D, *p)) else ''
+def mix(x): x &= M; x ^= x >> 33; x = x * 0xff51afd7ed558ccd & M; x ^= x >> 33; x = x * 0xc4ceb9fe1a85ec53 & M; return x ^ x >> 33
+def plist(p):
+    if not os.path.exists(p): return None
+    b = open(p, 'rb').read()
+    if len(b) < 4096 or struct.unpack_from('<Q', b)[0] != 0x5041495220464c45: return None
+    n, bad = struct.unpack_from('<2Q', b, 16); e = list(struct.iter_unpack('<4Q', b[4096:4096 + n * 32])); cs = sum(s != mix(v ^ mix(t * 2 + d)) for v, t, d, s in e); return dict(role=chr(b[8]), n=n, e=e, badsum=cs, short=len(e) != n)
+stat = {}; pauses = []
+for n in sorted((x for x in os.listdir(D) if os.path.isdir(os.path.join(D, x))), key=lambda x: (re.sub(r'\d+', '', x), int(re.sub(r'\D', '', x) or 0))):
+    r = rd(n, 'round.txt'); h = re.search(r'mode=(\w+) server=([\w ]+?) cpus=(\d) kind=(.*?) control=(\w+) watchdog=(\d+)', r)
+    if not h or n.startswith('chain') or int((re.search(r' chain=(\d+)', r) or [0, 1])[1]) > 1: continue
+    om = (re.search(r' omit=(\S+)', r) or [0, 'none'])[1]; pn = (re.search(r'post_notifiers=([NY])', r) or [0, '?'])[1]; gx = (re.search(r' gx2=(\S+)', r) or [0, ''])[1]
+    mode, hs, cpus, kind, ctrl, wt = h[1], h[2].split(), h[3], h[4], h[5], h[6]; why = []; parts = []; t = {}; L = {}
+    for s in hs:
+        v = rd(n, s, 'k2', 'v.log'); con = rd(n, s, 'k2', 'pair.bin.console'); pt = rd(n, s, 'k2', 'panic.txt'); st = rd(n, s, 'k2', 'steps'); R = re.search(r'RESULT last count before the crash (\d+), first count after it (\d+), .*?first run ([\d.]+) ms, to the first count ([\d.]+) ms', v); C = re.search(r'COUNT last (\d+), values (\d+), again (\d+), wrong (\d+)', v); ref = re.search(r'REFUSED: (.*)', v); tm = re.search(r'time of the panic by this server.s clock ([\d.]+)', v); g = re.findall(r'GT line=\d+ .*?up=([\d.]+) date=([\d.]+) boot=(\w+) .*?fp=(\d+) ram=(\d+)/(\d+) disk=(\d+)/(\d+) tcp=(\d+)/(\d+)/(\d+)', con); net = re.search(r'(?m)^([\d.]+) [\d.]+ the guest is on the network again', st)
+        if tm: t[s] = float(tm[1])
+        if not R: why.append(s + ': guest did not go on' + (' (' + ref[1] + ')' if ref else ' (no log)' if not v else ''))
+        elif int(R[2]) != int(R[1]) + 1: why.append(s + ': count jumped')
+        if R and (not C or C[3] != '0' or C[4] != '0'): why.append(s + ': numbers again or wrong')
+        if R and C and int(C[1]) - int(R[2]) < 50000: why.append(s + ': guest watched too short after the crash, %d counts' % (int(C[1]) - int(R[2])))
+        if R and (not g or len({x[2] for x in g}) != 1): why.append(s + ': not the same guest all the time')
+        if R and g and (any(int(g[-1][i]) for i in (3, 5, 7, 9, 10))): why.append(s + ': guest found wrong data')
+        if not re.search(r'Kernel panic - not syncing|\] Oops: ', pt) and R: why.append(s + ': no panic in the old log')
+        if R: pauses.append(float(R[4])); aw, at = alive(v, rd(n, s, 'k2', 'g.log')); why += [s + ': ' + aw] if aw else []; a2, a2t = strictly(rd(n, s, 'k2', 'g.log')); why += [s + ': stricter check: ' + a2t] if a2 == 'BAD' else []; at = at + ' | stricter check: ' + {'ok': 'right', 'slow': 'right but slow at the end', 'too short': 'NOT TESTED'}.get(a2, a2) + ', ' + a2t; nw, nt = nmis(con, int(cpus)); why += [s + ': ' + nw] if nw else []; at = at + (', ' + nt if nt else ''); av = re.findall(r'SETTLE cpu\d: AVIC ([^|]+?) \|', v); ax = re.search(r'\bavic=([NY])\b', r[r.find(s + ': '):]) or re.search(r'\bavic=([NY])\b', r); AV = ' | AVIC in the first kernel: %s | whole guest: %s' % (', '.join(av) if av else {'N': 'off', 'Y': 'on'}.get(ax and ax[1], 'NOT RECORDED'), at or 'NOT ALIVE')
+        pc = re.search(r'left their registers: (\d+) of (\d+)', st); sv = re.findall(r'SAVE of guest processor \d+: (-?[\d.]+) ms', v); se = re.search(r'this program runs ([\d.]+) ms after it', v)
+        if pc and pc[1] != pc[2]: why.append(s + ': ONLY %s OF %s PROCESSORS STOPPED' % (pc[1], pc[2]))
+        parts.append('%s: %s | %s | panic in its own log: %s%s' % (s, 'count %s -> %s, pause %s ms, then to %s, again %s, wrong %s' % (R[1], R[2], R[4], C and C[1], C and C[3], C and C[4]) if R else 'guest did NOT go on', 'guest %s, RAM checks %s good %s bad, disk checks %s good %s bad' % (g[-1][2], g[-1][4], g[-1][5], g[-1][6], g[-1][7]) if g else 'no guest console', re.sub(r'^\[.*?\] ', '', ([l for l in pt.split('\n') if 'Kernel panic' in l] or [l for l in pt.split('\n') if '] Oops: ' in l] or ['none'])[0])[:90], ' | on the network again after %s s' % net[1] if net and R else '') + (' | processors that stopped: %s of %s' % (pc[1], pc[2]) if pc else ' | processors that stopped: not recorded') + (' | saved %s ms before the seal' % ' and '.join(sv) if sv else '') + (AV if R else ''))
+        L[s] = plist(os.path.join(D, n, s, 'k2', 'pair.bin'))
+    if mode == 'call':
+        c = ''.join(rd(n, o, 'c.log') for o in ('server-a', 'server-b') if o not in hs); e = re.search(r'CLIENT END sent=(\d+) back=(\d+) wrong=(\d+) error=(.*?) silences_ms=(\S+)', c); lg = max([float(x) for x in e[5].split(',')]) if e and e[5] != 'none' else None
+        if not e: why.append('no end of the client')
+        elif e[1] != e[2] or e[3] != '0' or e[4] != 'none' or c.count('CLIENT connected') != 1: why.append('connection: ' + e[0][:100])
+        elif lg is None: why.append('client saw no gap: was there a crash?')
+        parts.append('caller on the other server, one connection: %s sent, %s back in order, %s wrong, error %s, longest silence %s ms' % (e[1], e[2], e[3], e[4], lg) if e else 'caller: NO END LINE')
+    if mode == 'pair':
+        a, b = L.get('server-a'), L.get('server-b'); ends = {s: re.search(r'PAIR END \w numbers=(\d+) last=(\d+) bad=(\d+) how=(.*?) errno=(\d+) gaps=(\d+) maxgap_ms=([\d.]+) retransmits=(\d+)', rd(n, s, 'k2', 'pair.bin.console')) for s in hs}
+        if not a or not b: why.append('a list is missing')
+        else:
+            va, vb = [x[0] for x in a['e']], [x[0] for x in b['e']]; k = min(len(va), len(vb)); diff = sum(x != y for x, y in zip(va, vb)); order = sum(x != i for i, x in enumerate(va)) + sum(x != i for i, x in enumerate(vb))
+            if diff or order or a['badsum'] or b['badsum'] or a['short'] or b['short'] or abs(len(va) - len(vb)) > 1 or k < 1000: why.append('lists differ')
+            tc = max(t.values()) if t else 0; after = sum(x[1] > tc * 1e9 for x in a['e'])
+            if after < 100: why.append('nothing passed after the crash')
+            parts.append('lists compared outside: A holds %d numbers, B %d, different %d, out of order %d, wrong checksums %d and %d; %d numbers of A are from after the crash' % (len(va), len(vb), diff, order, a['badsum'], b['badsum'], after))
+        for s in hs:
+            e = ends[s]; c = rd(n, s, 'k2', 'pair.bin.console')
+            if not e: why.append(s + ': no end of the game')
+            elif e[4] != 'clean end' or e[3] != '0': why.append(s + ': ' + e[4])
+            if c.count(' connected, my port') != 1: why.append(s + ': not exactly one connection')
+            if e: parts.append('%s: end "%s", longest silence %s ms, retransmits %s' % (s, e[4], e[7], e[8]))
+        if len(t) == 2: d = abs(t['server-a'] - t['server-b']); parts.append('the two panics were %.3f s apart by the servers\' clocks' % d); d > 1 and why.append('panics more than 1 s apart')
+    good = not why if ctrl == 'none' else bool(why) and all('guest did not go on (' in w and 'no log' not in w for w in why if 'did not go on' in w) and sum('did not go on' in w for w in why) == len(hs); key = 'control' if ctrl != 'none' else 'only my rule, not the copy' if om == 'ackcopy' else 'repair left out on purpose' if re.search('ackcopy|avic', om) else 'forced stop at the worst place' if re.match('ackpanic|avicpanic', kind) else mode; stat.setdefault(key, [0, 0]); stat[key][0] += 1; stat[key][1] += good
+    print('%s | %s | cpus %s | %s%s | %s' % (n, {'one': 'own guest in place', 'call': 'in place, caller on the other server', 'pair': 'BOTH servers panic, two guests on one connection'}[mode], cpus, kind, (' watchdog %s s' % wt if kind == 'hang' else '') + (' | LEFT OUT: ' + om if om != 'none' else '') + (' | guest options ' + gx if gx else '') + ' | panic notifiers first: %s' % {'N': 'no', 'Y': 'yes'}.get(pn, 'not recorded'), ('PASS' if good else 'FAIL: ' + '; '.join(why)) if ctrl == 'none' else 'CONTROL %s: %s' % ({'nostate': 'without the copy of the processors', 'nomem': 'without the kept memory'}[ctrl], ('fails as it must: ' if good else 'DID NOT FAIL AS EXPECTED: ') + '; '.join(w for w in why if 'did not go on' in w)))); [print('      ' + p) for p in parts]
+p = sorted(pauses); print('\n' + ' | '.join('%s: %d rounds, %d %s' % (k, *stat[k], 'as they must' if k == 'control' else 'passed') for k in stat) + (' | pause of the guest, all resumed guests (%d): %.1f / %.1f / %.1f ms (shortest / middle / longest)' % (len(p), p[0], p[len(p) // 2], p[-1]) if p else ''))
