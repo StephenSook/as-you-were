@@ -1,6 +1,6 @@
 # Rounds for the network of a server that crashed
 
-All on 23 December 2026, on virtual servers with Ubuntu 24.04 and Linux 7.0.0-56-generic. Each crash is planted: a real
+All on 23 and 24 December 2026, on virtual servers with Ubuntu 24.04 and Linux 7.0.0-56-generic. Each crash is planted: a real
 panic through `/proc/sysrq-trigger`. After it a second Linux runs with one processor.
 
 A fault of QEMU with shadow stacks can kill such a server by itself. All rounds ran with `nousershstk` on the kernel line,
@@ -85,7 +85,7 @@ dying Linux wrote it, 64 bytes for each entry. `second.txt` is what the second L
 ## The same, read out of the dead kernel's memory
 
 The rig is the one from above, but no module and no code of ours runs in the kernel that dies. `raise-net` finds the table in
-the memory of the dead kernel (`raise/net/src/dead.rs`) and puts the connections back. In each of these rounds a caller of a
+the memory of the dead kernel (`raise/dead/src/lib.rs`) and puts the connections back. In each of these rounds a caller of a
 public port sends all the time.
 
 | Folder | What was planted | Put back | Held connections that went on | Opened just before | UDP answers | Resets and ICMP errors after the crash |
@@ -163,6 +163,23 @@ own image for the ingress node:
 |---|---|---|---|---|---|---|
 | `network-worker` | a worker with one machine | 1,406 | 1,406 | 0 | 0 | PASS |
 | `network-ingress` | the ingress node | 1,236 | 1,236 | 0 | 0 | PASS |
+
+The same, with a change between the last list of the network and the crash (`LATE`, what it was stands in `late.txt`). The
+crash came about a second after it, but no list was written in between: in these rounds `raise-net take` writes one list, and
+nothing follows. `before.txt` is from after the change, so it is what the server really had at its end. Both servers are of
+the cluster, and the second Linux has Ubuntu's own image. One line is taken out of `late.txt` where `vx` prints the
+machine: the fingerprint of a key of the makers of the machine's image, which the search for secrets takes for a secret.
+
+| Folder | What changed after the list | What was planted | Before | After | Gone | New | Verdict |
+|---|---|---|---|---|---|---|---|
+| `late-port` | a public port went to another machine, and one is new | nothing | 1,242 | 1,242 | 0 | 0 | PASS |
+| `late-port-from-the-list` | the same, and one was given back | none of virtax' tables is found in the dead Linux' memory | 1,242 | 1,242 | 3 | 3 | FAIL, as it has to: the port leads to the wrong machine |
+| `late-gone` | the only machine of a worker was stopped | nothing | 1,273 | 1,273 | 0 | 0 | PASS |
+| `late-gone-from-the-list` | the same | as above | 1,273 | 1,406 | 1 | 134 | FAIL, as it has to: the machine has a tap again |
+| `late-new` | a machine was started on a worker without one | nothing | 1,406 | 1,274 | 133 | 1 | FAIL: this is a limit, and `second.txt` says that this machine has no network |
+
+"From the list" is also what the program did before it read these tables in the dead Linux' memory. The answer of `put` says
+in `keys` how many keys came from which side. To read them took 21 to 85 ms, on a computer with much other work.
 
 The connections, with the rig of the rounds above: no machine goes on, its end is a program on the fourth server, and a program
 carries every packet between it and the machine's tap on server 61. The callers come in by the public address of server 60.

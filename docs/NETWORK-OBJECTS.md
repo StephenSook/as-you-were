@@ -15,7 +15,14 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
 - It writes the list again when the kernel tells of a change of a device, an address, a route or a rule, when virtax' tables
   are not what they were (looked at every 200 ms), and when a setting has changed (every 5 s). <!-- not a result: settings -->
 - The list is exchanged whole, so a crash finds the old one or the new one. In it are the boot id of its start and its
-  number in that start. `put` refuses the list of another start than the one that crashed.
+  number in that start. `put` refuses the list of another start than the one that crashed. Which one that was is read in the
+  dead Linux' memory, or else in `RAISE_BOOT`, which `raise-first` sets. Where neither says it, the list is refused too.
+- `put` runs once in a Linux that has just started. Where a folder of virtax' pins is there already, it changes nothing and
+  ends with 1: that network is newer than the list.
+- What changed between the last list and the crash is not lost. `put` reads virtax' tables of nets, taps, public ports,
+  nodes and services out of the dead Linux' memory, as they were at its end, and they count, key by key. A key of the list
+  counts only where that table, or the row of it to which the key belongs, cannot be read. A machine that had no tap any
+  more gets none. One line says how many keys came from which side (`keys` in the answer), and how many were newer.
 - `raise-net status <file>` prints one line `NOT PROTECTED: <reason>` for each machine and public port that is not in the
   list, for any other change that is missing, and when no program follows. It ends with 1 then, and with 0 without a line
   when everything is in the list. Only root can read the list and the file beside it, because it says where things lie in
@@ -23,10 +30,12 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
   lock for writing on the file beside the list, and no other lock counts. `raise-net take <file>` writes the list once, for
   a server where the unit does not run.
 - `raise-net put <file> <tap>...` puts connections back only for the machines with these taps: those that were kept and are
-  about to go on. All machines keep their nets and public ports. Without a tap everyone's connections come back.
-- `raise-net end <file> <tap>...` is for a machine that was to go on and then did not. It takes its connections away again
-  while the dead Linux' memory can still be read. Whoever the machine had connected to outside gets a reset for the next
-  packet and does not wait. A caller of a public port still waits, because the port leads to the machine as before.
+  about to go on. All machines keep their nets and public ports. Without a tap it puts back the connections of every machine in
+  the list, and with `--none` in place of the taps those of no machine of this server.
+- `raise-net end <file> <tap>...` is for a machine that was to go on and then did not. It takes its connections away again,
+  out of the tables of the Linux that runs now: the dead Linux' memory may be other machines' by then. Whoever the machine
+  had connected to outside gets a reset for the next packet and does not wait. A caller of a public port still waits,
+  because the port leads to the machine as before.
 - What did not come back is said in one line for each machine: `LEFT OUT: machine <address> (<tap>): <n> entries of its
   connections did not come back: <reason>`. `put` and `end` print it, the unit writes it into the server's log when it
   starts, and `raise-net status` prints it until the server starts anew. It does not make `status` end with 1: it is about

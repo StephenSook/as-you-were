@@ -37,24 +37,59 @@ in both directions.
 Every point has to be shown by files of the round. One point violated: FAIL with its name. One point
 not measured, or its file missing or empty: INCOMPLETE with its name. No switch turns a point off.
 
-| | What has to be shown | Checks | Names of a violation | Names of a gap |
-|---|---|---|---|---|
+The bars stand in `bars.json`: what has to be shown, the four limits, what counts as caught for each
+planted fault, and what is only measured. Both judges read their limits from there and hold none of
+their own. `plan.sha256` has its hash, so none of them moves by accident, and `test_bars.py` moves each
+one and looks whether both judges follow.
+
+<!-- made by tests/rounds/bars.py readme -->
+
+|  | What has to be shown | Checks | FAIL | INCOMPLETE |
+| --- | --- | --- | --- | --- |
 | 1 | The planted crash is on this server's console. A second kernel started after it with the record of the crash, and the server has another boot ID. It is known which kernel that was, and it runs for less time than has passed since the order to crash. Just before it this server said the random name of the round on the same console. | `crash` `taken_over` | `server_crashed_again` `same_kernel` `started_before_the_crash` | `missing_crash` `missing_planted_line` `missing_crash_record` `missing_second_linux` `missing_uptime` |
-| 2 | When the server stopped, a request of the caller was on its way, or a line that the guest had been asked for, and it came through when the machine went on. `met_by` says which of the two. The caller asked without a pause from the order to crash until another Linux was there. | `requests` | | `no_request_met_the_crash` `answer_read_late` `missing_crash_times` |
-| 3 | The old connections carry replies to what was asked when another Linux was there. No number is missing, doubled or wrong. Each reply is signed with a secret that lies only in the guest's memory. For the caller's own Linux it was one and the same connection all the time, each of the two: open, between the same ends, and with every byte counted once. | `numbers` `replies` `proofs` `word` `stream` `carried` `one_connection` | `out_of_order` `chain_or_challenge` `reverse_sequence` `clock_not_advancing` `times_disagree` `guest_fields` `wrong_word` `guest_silent` `connection_silent` `connection_reset` `connection_closed` `other_connection` `counters_went_back` `bytes_unaccounted` | `missing_tcp` `missing_one_connection` `missing_numbers` `missing_replies` `missing_proofs` `missing_verifier` `missing_word` `missing_stream` `no_reply_after_crash` |
+| 2 | When the server stopped, a request of the caller was on its way, or a line that the guest had been asked for, and it came through when the machine went on. `met_by` says which of the two. The caller asked without a pause from the order to crash until another Linux was there. | `requests` |  | `no_request_met_the_crash` `answer_read_late` `missing_crash_times` |
+| 3 | The old connections carry replies to what was asked when another Linux was there. No number is missing, doubled or wrong. Each reply is signed with a secret that lies only in the guest's memory. For the caller's own Linux it was one and the same connection all the time, each of the two: open, between the same ends, and with every byte counted once. | `numbers` `replies` `proofs` `word` `stream` `carried` `one_connection` | `out_of_order` `chain_or_challenge` `reverse_sequence` `clock_not_advancing` `times_disagree` `guest_fields` `wrong_word` `guest_silent` `connection_silent` `connection_reset` `connection_closed` `other_connection` `counters_went_back` `bytes_unaccounted` `guest_error` `oversized_reply` `extra_reply` `reconnected` `reconnect` `shell_challenge` `malformed_reply` `original_connection_lost` | `missing_tcp` `missing_one_connection` `missing_numbers` `missing_replies` `missing_proofs` `missing_verifier` `missing_word` `missing_stream` `no_reply_after_crash` |
 | 4 | The guest spoke by itself on the old connection, with a line made when another Linux was there. | `spoke` | `wrong_pulse` | `unproven_pulse` |
 | 5 | It is the same life of the guest: same boot ID, same secret, same count of starts. virtax has the same record of the machine. | `same_guest` `starts` | `guest_restarted` `identity_changed` `machine_started_again` `machine_changed` | `missing_same_guest` `missing_starts` `missing_machine` |
 | 6 | A new connection finds the same guest, and the checks of 5, 7, 8 and 9 find it well there too. | `new_connection` | `guest_restarted` `identity_changed` | `missing_inspection` `missing_new_connection` |
 | 7 | Every processor of the guest ran again, and a timer that was bound to it started and fired. There are as many as the machine was made with. | `processors` | `processor_stalled` `timer_stalled` `processors_changed` `guest_kernel` | `missing_processors` `missing_timers` `missing_kernel` `missing_devices` |
 | 8 | Every write that was confirmed before is on the disk. A new one was taken, confirmed and read back. | `disk` | `disk_lost_writes` `disk_readback` `confirmed_twice` | `missing_disk` |
 | 9 | The host's end of the guest's serial port showed a new line after the crash. | `console` | `console_stalled` | `missing_console` |
-| 10 | The server did not die by itself, see docs/ASSUMPTIONS.md. | before all others | `server_fault`, and the verdict is INVALID | `unchecked_server` |
+| 10 | The server did not die by itself, see docs/ASSUMPTIONS.md. This is asked before all others, and a round in which it did is INVALID. |  | `server_fault` | `unchecked_server` |
+|  | The files themselves are whole, of this form, from one server and one planned round, and in order. | `files` `events` `server` `questions` `order` `closing` | `step_twice` `server_replaced` `server_restarted` | `missing_meta` `missing_server` `missing_listener` `missing_trial` `missing_boundary` `missing_questions` `unexpected_step` `other_virtax` `event_not_observed` |
 
-`files` `events` `server` `questions` `order` and `closing` look at the files themselves: are they
-whole, of this form, from one server and one planned round, and in order? Their names: `step_twice`
-`server_replaced` `server_restarted` `missing_meta` `missing_server` `missing_listener` `missing_trial`
-`missing_boundary` `missing_questions` `unexpected_step` `other_virtax` `event_not_observed` and
-`missing_` with the name of a file or check. A folder whose checksums do not fit is `wrong_checksum`.
+| Limit |  | What it means |
+| --- | --- | --- |
+| `recovery_ms` | 120,000 | What a request gets that is on its way when the server dies. One that waited for longer counts as never answered, and the round is FAIL `guest_silent` or `connection_silent`. |
+| `rest_ms` | 500 | The caller sends its next request sooner than this after an answer. If it rested for longer around the crash, nothing was on its way, and the round is INCOMPLETE. |
+| `timer_ms` | 10 | A timer that was bound to a processor of the guest fired this long after its start, or later. One that shows less did not run. |
+| `connections` | 2 | One was opened by the caller, one by the guest. Both have to live on. |
+
+| Case | What is done | Caught if the round is | with one of | and never with |
+| --- | --- | --- | --- | --- |
+| `live` | Nothing happens to the server. A judge that finds a crash here is wrong. | PASS `no_crash_continuous` |  |  |
+| `restart` | virtax restarts the machine in good order. Its memory and its connections are gone, its disk stays. | FAIL `guest_restarted` | `connection_reset` `connection_closed` | `disk_lost_writes` |
+| `panic` | The server's Linux crashes, with virtax alone on it. | FAIL `guest_restarted` | `connection_reset` `connection_closed` |  |
+| `panic` | The server's Linux crashes, with our second Linux asleep on it. | PASS `crash_survived` |  |  |
+| `stopped` | The program in the guest is stopped. The server is well. | FAIL `guest_silent` |  |  |
+| `cut` | The old connections bring nothing more. The guest is well, and a new connection finds it. | FAIL `connection_silent` |  |  |
+
+| Only measured | What it says |
+| --- | --- |
+| `silence_ms` | For how long the caller heard nothing around the crash. No round fails because this is long, as long as the answer comes within `recovery_ms`. |
+| `waited_ms` | For how long the request waited that met the crash. |
+| `met_by` | Which of the two it was: a request, or a line that the guest was asked for. |
+| `next_wait_ms` | The second longest wait after the order to crash. |
+| `next_wait_at_ms` | When it began, counted from the order to crash. |
+| `next_wait_by` | Which of the two it was. |
+| `resent` | How many segments the caller's Linux sent once more. |
+| `confirmed` | How many numbers the guest had confirmed. |
+| `on_disk` | How many of those are on the disk. That one is missing is judged by point 8. This says how many. |
+
+<!-- end of what bars.py made -->
+
+A check that cannot read what it needs says `missing_` and its own name, and a file that is not there
+`missing_` and the name of the file. A folder whose checksums do not fit is `wrong_checksum`.
 `recheck.go` alone reads packed folders only, and calls one without checksums `not_packed`. That is no
 sign of a change: `record.py` packs it.
 
@@ -340,6 +375,20 @@ The names that the caller can write besides those above: `guest_error` `oversize
 makes ten machines that share layers, crashes the server, and compares a SHA-256 of each machine's
 whole memory before and after. Its files and its check (`layers/check.py`) are its own, and the two
 judges here do not read them.
+
+## The network alone
+
+These have their own form and no judge of the list above. None of them shows a machine that goes on after a crash.
+
+| Program | What it does | What it shows, and what it does not |
+|---|---|---|
+| `network.sh` | A real crash, and `raise-net put` in the second Linux. | Every network object is there as before, and `put` calls no connection lost, broken, unfit, refused or without room: its answer stands in the line of the verdict. With `LATE` something of virtax changes between the last list and the crash. Whether a connection goes on is not looked at. |
+| `follow.sh` | Changes the network of a running server, and tries to disturb the program that keeps the list. | The list is kept, and `raise-net status` says so when it is not. No crash. |
+| `again.sh` | Puts the network of a running server back over itself, and then virtax starts anew. A caller and a real machine send all the time. | That new start loses no packet and no connection. No crash, and what `put` itself costs is only shown, not judged: it finds no dead Linux to read. |
+
+Whether connections go on through a crash is shown by the rounds with a caller above, which count what a real machine
+answers. `raise-net put` ends with 0 also when it had to leave connections out, because machines without some of them are
+better than none. So a round that looks at `put` alone has to read its answer, as `network.sh` does.
 
 ## Tests
 

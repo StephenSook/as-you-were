@@ -1,0 +1,18 @@
+// files in kept memory (at 19 GiB, Linux leaves it alone): they outlive every crash until the firmware restarts. keep put|get <slot> <file>; keep clear
+#include <fcntl.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#define BASE 0x4c0000000ull
+#define SLOT (32ull << 20)
+typedef uint64_t u64;
+int main(int c, char **v) {
+    int m = open("/dev/mem", O_RDWR); if (c < 2 || m < 0) return 2;
+    if (!strcmp(v[1], "clear")) { for (int i = 0; i < 32; i++) { u64 *p = mmap(0, 4096, 3, MAP_SHARED, m, BASE + i * SLOT); if (p == MAP_FAILED) return 3; memset(p, 0, 4096); munmap(p, 4096); } return 0; }
+    u64 *p = mmap(0, SLOT, 3, MAP_SHARED, m, BASE + atoi(v[2]) * SLOT); if (p == MAP_FAILED) return 3; unsigned char *d = (void *)(p + 512); u64 h = 14695981039346656037ull;
+    if (!strcmp(v[1], "put")) { int f = open(v[3], O_RDONLY); struct stat s; if (f < 0 || fstat(f, &s) || s.st_size > SLOT - 4096) return 4; p[0] = 0; for (u64 o = 0; o < s.st_size; ) { long k = read(f, d + o, s.st_size - o); if (k <= 0) return 5; o += k; } for (u64 i = 0; i < s.st_size; i++) h = (h ^ d[i]) * 1099511628211ull; p[1] = s.st_size; p[2] = h; __sync_synchronize(); p[0] = 0x4b45455054484953ull; return 0; }
+    if (p[0] != 0x4b45455054484953ull || p[1] > SLOT - 4096) return 6; for (u64 i = 0; i < p[1]; i++) h = (h ^ d[i]) * 1099511628211ull; if (h != p[2]) return 7; int f = open(v[3], O_WRONLY | O_CREAT | O_TRUNC, 0600); for (u64 o = 0; o < p[1]; ) { long k = write(f, d + o, p[1] - o); if (k <= 0) return 8; o += k; } return 0; }

@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# A rented server in the place of a virtual one: what tests/rounds/run.py --rig metal needs of it. This program runs on
+# another server, and there lies what the crashed one said last.
+#   server.sh show <n>               which server it is and which one listens, one name=value on each line
+#   server.sh ssh <n> <command>      runs it there as root
+#   server.sh console <n>            all it said on its console, --size for the length, --from <byte> for the rest
+#   server.sh crash <n> --restart <seconds>   a real panic of its Linux, with its hardware watchdog running before it.
+#                                    <seconds> after a panic that starts no second Linux it starts anew
+#   server.sh wait <n>               until its next Linux can be logged in to, and stops the watchdog there
+#
+# $AYW_STATE/metal-<n> is a folder that only this user may read, with
+#   ssh.conf       how ssh reaches it: one host with the name "server", its address, user and key
+#   known_hosts    its host key alone, which has to be the same after the crash
+#   console.txt    its console, written by a program that runs all the time and only adds to it: hear.py for the serial
+#                  console that a provider gives, or listen.py for what wire/ sends
+#   lock           an empty file
+# WATCHDOG is the time in seconds that a crash has until the watchdog starts the server anew (600).
+set -euo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+die() { echo "$1" >&2; exit 1; }
+usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/server.sh" >&2; exit 2; }
+[ $# -ge 2 ] || usage
+what=$1 n=$2
+shift 2
+[[ $n =~ ^[1-9][0-9]?$ ]] || usage
+dir=${AYW_STATE:?a folder that is only for this}/metal-$n
+if [ -L "$dir" ] || [ ! -d "$dir" ] || [ ! -O "$dir" ] || [ "$(stat -c %a "$dir")" != 700 ]; then
+  die "$dir is not a folder that only this user may read"
+fi
+
+# A login of its own each time, and only at the server with this key.
+login=(-F "$dir/ssh.conf" -o BatchMode=yes -o ConnectTimeout=5 -o ControlPath=none -o StrictHostKeyChecking=yes
+  -o UserKnownHostsFile="$dir/known_hosts" -o GlobalKnownHostsFile=/dev/null)
+on() { ssh "${login[@]}" -o LogLevel=ERROR server "$@"; }
+now() { python3 -I -c 'import time; print(time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW))'; }
+size() { stat -c %s "$dir/console.txt"; }
+from() { tail -c "+$(($1 + 1))" "$dir/console.txt" | tr -d '\r'; }
+
+show() {
+  local way
+  # shellcheck disable=SC2016 # it is a name on the other side
+  way=$(on 'echo "$SSH_CONNECTION"') || die 'no login'
+  echo "folder=$dir"
+  echo "address=$(cut -d' ' -f3 <<< "$way")"
+  echo "host_key=$(awk 'NF == 3 && !/^#/ { print $2, $3 }' "$dir/known_hosts")"
+  echo "listener_address=$(cut -d' ' -f1 <<< "$way")"
+  echo "listener_key=$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
+  echo "listener_boot=$(cat /proc/sys/kernel/random/boot_id)"
+  # The secret key that logs in: the runner looks through all it wrote that no part of it is in there.
+  echo "login_file=$(ssh -G -F "$dir/ssh.conf" server | sed -n 's/^identityfile //p' | head -n 1)"
+}
+
+crash() {
+  local boot start at end line mark
+  { [ $# = 2 ] && [ "$1" = --restart ]; } || usage
+  # Is this the console of that server, and does it still speak? Without it a crash proves nothing.
+  mark="as-you-were heard $(python3 -I -c 'import secrets; print(secrets.token_hex(16))')"
+  start=$(size)
+  on "echo '<1>$mark' > /dev/kmsg" || die 'no login'
+  end=$((SECONDS + 10))
+  until grep -aqF "$mark" <(from "$start"); do
+    [ "$SECONDS" -lt "$end" ] || die 'its console is not heard here. NOTHING WAS CRASHED'
+    sleep 0.1
+  done
+  on "python3 -I - crash ${WATCHDOG:-600}" < "$here/watchdog.py" >&2 || die 'no watchdog runs there. NOTHING WAS CRASHED'
+  boot=$(on "sysctl -qw kernel.panic=$2; cat /proc/sys/kernel/random/boot_id") || die 'no login'
+  start=$(size)
+  at=$(now)
+  # The login never ends in order: its server is gone. So it is cut after two seconds.
+  timeout 2 ssh "${login[@]}" -o LogLevel=QUIET server 'echo c > /proc/sysrq-trigger' > /dev/null 2>&1 < /dev/null &
+  end=$((SECONDS + 20))
+  until line=$(grep -am1 'Kernel panic' <(from "$start")); do
+    [ "$SECONDS" -lt "$end" ] || die 'no panic on its console after 20 s'
+    sleep 0.05
+  done
+  [[ $line == *'Kernel panic - not syncing: sysrq triggered crash'* ]] ||
+    die "it panicked by itself, before the planted crash: $line"
+  # Times are CLOCK_MONOTONIC_RAW of this computer in nanoseconds.
+  printf 'planted=sysrq\nasked_ns=%s\nconsole_from=%s\nboot_before=%s\npanic=%s\n' "$at" "$start" "$boot" "$line"
+}
+
+wait_for() {
+  local end=$((SECONDS + ${WATCHDOG:-600} + 300))
+  until on true 2> /dev/null; do
+    [ "$SECONDS" -lt "$end" ] || die 'it does not come back'
+    sleep 0.2
+  done
+  on 'python3 -I - off' < "$here/watchdog.py" >&2 || die 'its watchdog still runs, and would start it anew'
+}
+
+case $what in
+  show) show ;;
+  ssh) on "$@" ;;
+  crash) crash "$@" ;;
+  wait) wait_for ;;
+  console)
+    case ${1:-} in
+      '') cat "$dir/console.txt" ;;
+      --size) size ;;
+      --from) tail -c "+$(($2 + 1))" "$dir/console.txt" ;;
+      *) usage ;;
+    esac
+    ;;
+  *) usage ;;
+esac
