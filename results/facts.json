@@ -262,6 +262,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
     "source_line": "results/module/sizes.txt:84",
+    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
     "unit": "ms until one processor had found a machine that has all 248832 pages of the region again, kept region of 1 GiB, module with its test hooks",
     "value": 10.6,
     "worst": 10.8
@@ -271,6 +272,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
     "source_line": "results/module/sizes.txt:88",
+    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
     "unit": "ms until one processor had found a machine that has all 4111872 pages of the region again, kept region of 16 GiB, module with its test hooks",
     "value": 221.8,
     "worst": 285.2
@@ -280,6 +282,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_KEEP_MIB=2048 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
     "source_line": "results/module/sizes.txt:85",
+    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
     "unit": "ms until one processor had found a machine that has all 506368 pages of the region again, kept region of 2 GiB, module with its test hooks",
     "value": 23.1,
     "worst": 35.1
@@ -289,6 +292,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_KEEP_MIB=4096 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
     "source_line": "results/module/sizes.txt:86",
+    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
     "unit": "ms until one processor had found a machine that has all 1021440 pages of the region again, kept region of 4 GiB, module with its test hooks",
     "value": 49.7,
     "worst": 85.7
@@ -298,6 +302,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
     "source_line": "results/module/sizes.txt:87",
+    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
     "unit": "ms until one processor had found a machine that has all 2051584 pages of the region again, kept region of 8 GiB, module with its test hooks",
     "value": 139.2,
     "worst": 187.6
@@ -307,6 +312,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
     "source_line": "results/module/sizes.txt:95",
+    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
     "unit": "GiB, the largest kept region in which the time to find machines again was measured",
     "value": 16,
     "worst": 16
@@ -316,6 +322,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
     "source_line": "results/module/sizes.txt:94",
+    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
     "unit": "GiB, the smallest kept region in which the time to find machines again was measured",
     "value": 1,
     "worst": 1
@@ -325,6 +332,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
     "source_line": "results/module/sizes.txt:89",
+    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
     "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 1 GiB, module with its test hooks",
     "value": 3.3,
     "worst": 3.5
@@ -334,6 +342,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
     "source_line": "results/module/sizes.txt:93",
+    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
     "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 16 GiB, module with its test hooks",
     "value": 37.7,
     "worst": 41.0
@@ -343,6 +352,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_KEEP_MIB=2048 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
     "source_line": "results/module/sizes.txt:90",
+    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
     "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 2 GiB, module with its test hooks",
     "value": 5.5,
     "worst": 6.1
@@ -352,6 +362,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_KEEP_MIB=4096 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
     "source_line": "results/module/sizes.txt:91",
+    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
     "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 4 GiB, module with its test hooks",
     "value": 10.0,
     "worst": 10.4
@@ -361,6 +372,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
     "source_line": "results/module/sizes.txt:92",
+    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
     "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 8 GiB, module with its test hooks",
     "value": 19.3,
     "worst": 19.9
@@ -850,6 +862,7 @@
     "n": 33,
     "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic CASE...",
     "source_line": "results/module/crashes.txt:487",
+    "source_sha256": "79e74608b137bd32aac32d392e57f95f7fd6d220d35486889aefd60310362a86",
     "unit": "of 33 crash cases came back as they must, kept region of 1 GiB",
     "value": 33,
     "worst": 33
@@ -859,6 +872,7 @@
     "n": 35,
     "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic CASE...",
     "source_line": "results/module/crashes.txt:488",
+    "source_sha256": "79e74608b137bd32aac32d392e57f95f7fd6d220d35486889aefd60310362a86",
     "unit": "of 35 crash cases came back as they must, kept region of 8 GiB",
     "value": 35,
     "worst": 35
@@ -868,6 +882,7 @@
     "n": 748,
     "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic merges@N...",
     "source_line": "results/module/crash-merges.txt:764",
+    "source_sha256": "8e2e4fb04ec0d34b02929ef968ea66a11d8744c5487441bca9756071203423ba",
     "unit": "of 748 crashes in 80 merges came back as they must",
     "value": 748,
     "worst": 748
@@ -877,6 +892,7 @@
     "n": 390,
     "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic steps@all",
     "source_line": "results/module/crash-steps.txt:407",
+    "source_sha256": "aba5d9f606cdd1347f14b0c6e15555759a43154cdfcf101a5cc04d717d4358bd",
     "unit": "of 390 crashes, one at each step, came back as they must",
     "value": 390,
     "worst": 390
@@ -886,6 +902,7 @@
     "n": 365,
     "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic lost-and-crashed-again^all struct-page-lost-and-crashed-again^all steps@250^all",
     "source_line": "results/module/crashes.txt:489",
+    "source_sha256": "79e74608b137bd32aac32d392e57f95f7fd6d220d35486889aefd60310362a86",
     "unit": "of 365 second crashes, at each step of finding the machines again, came back as they must",
     "value": 365,
     "worst": 365
