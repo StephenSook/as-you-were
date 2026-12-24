@@ -40,6 +40,27 @@ def test_our_build_counts_only_with_our_release(monkeypatch):
                 rig.right_release()
 
 
+def test_the_callers_hear_the_end_when_the_crash_itself_goes_wrong(monkeypatch):
+    """Else they ask without end, and the program that waits for them never ends either."""
+    now = [100 * SEC]
+    monkeypatch.setattr(died, "clock", lambda: now[0])
+    event = died.Event(8)
+    with pytest.raises(RuntimeError, match="no module"), died.dying(event):
+        assert not event.past()
+        raise RuntimeError("no module")
+    now[0] += 200 * SEC
+    assert event.past()
+
+
+@pytest.mark.parametrize("watched", ["1", "0"])
+def test_a_hang_is_not_begun_on_a_server_that_would_not_see_it(watched):
+    sent = []
+    make = lambda: died.ready_to_hang(lambda kind, command, timeout: sent.append(command) or watched + "\n")  # noqa: E731
+    with nullcontext() if watched == "1" else pytest.raises(RuntimeError, match="no watchdog"):
+        make()
+    assert "hang.ko" not in sent[0] and "echo 1 > nmi_watchdog" in sent[1]
+
+
 def machine(i, **new):
     return lambda f: f["machines"][i].update(new)
 

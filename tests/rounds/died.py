@@ -11,7 +11,7 @@ its disk. What is written down is what was seen, also when it is something else.
   died.py <way> <folder> [--takeover]     run by three.sh"""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 import json
 import os
 from pathlib import Path
@@ -64,10 +64,21 @@ def reset():
     qmp("system_reset")
 
 
-def hang():
-    """The module is made on the server itself, and loading it never comes back."""
-    if HIT.call("ssh", "cat /proc/sys/kernel/nmi_watchdog", timeout=10).strip() != "1":
+def ready_to_hang(call):
+    """Makes the module on the server itself. The watchdog that sees such a hang is on where Linux runs on a real
+    computer. In a virtual one Linux leaves it off by default, so it is switched on here."""
+    call("ssh", f"""set -e; mkdir -p hang; cd hang
+cat > hang.c <<'C'
+{HANG}
+C
+echo 'obj-m := hang.o' > Makefile
+make -s -C /lib/modules/$(uname -r)/build M=$PWD modules > make.txt 2>&1 || {{ cat make.txt; exit 1; }}""", timeout=180)
+    if call("ssh", "cd /proc/sys/kernel; echo 1 > nmi_watchdog; cat nmi_watchdog", timeout=10).strip() != "1":
         raise RuntimeError("this server has no watchdog that sees it")
+
+
+def hang():
+    """Loading it never comes back."""
     subprocess.run([HERE.parent / "qemu/server.sh", "ssh", str(HIT.number), "timeout 3 insmod /root/hang/hang.ko"],
                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
 
@@ -92,6 +103,17 @@ class Event:
         """Virtax would have given the server up, and the server has been there again for a while."""
         return (self.asked is not None and self.back is not None
                 and clock() > max(self.asked + GIVEN_UP * SEC, self.back + 15 * SEC))
+
+
+@contextmanager
+def dying(event):
+    """The callers ask until they hear that the server is back. They hear it also when something goes wrong here, or they
+    would ask without end, and so would this program."""
+    event.asked = clock()
+    try:
+        yield
+    finally:
+        event.back = event.back or clock()
 
 
 def made_for(takeover):
@@ -125,12 +147,7 @@ def run(args, stack):
         for n in (*SERVERS, DESK):
             stack.enter_context(locked_server(Rig(n)))
     if args.way == "hang":
-        HIT.call("ssh", f"""set -e; mkdir -p hang; cd hang
-cat > hang.c <<'C'
-{HANG}
-C
-echo 'obj-m := hang.o' > Makefile
-make -s -C /lib/modules/$(uname -r)/build M=$PWD modules > make.txt 2>&1 || {{ cat make.txt; exit 1; }}""", timeout=180)
+        ready_to_hang(HIT.call)
     rigs = made_for(args.takeover)
     owners = [stack.enter_context(session(f"{root.name}-{i + 1}")) for i in range(MACHINES)]
     pool = stack.enter_context(ThreadPoolExecutor(MACHINES))
@@ -150,15 +167,15 @@ make -s -C /lib/modules/$(uname -r)/build M=$PWD modules > make.txt 2>&1 || {{ c
         w.mark("boundary", {"case": args.way})
     asks = [pool.submit(w.check) for w in witnesses]
     event.beside.wait(timeout=120)
-    event.asked = clock()
-    print(f"now server {SERVER}: {args.way}", flush=True)
-    {"reset": reset, "hang": hang, "off": off}[args.way]()
-    there, _ = wait_for(lambda: boot(HIT) != before, time.monotonic() + 180)
-    # ignored: the word it says is looked at, whatever the exit code
-    works, _ = wait_for(lambda: HIT.call("ssh", "systemctl is-active virtax-worker || true",
-                                         timeout=6).strip() == "active", time.monotonic() + 120)
-    second = bool(HIT.second()) if there else None
-    event.back = works or clock()
+    with dying(event):
+        print(f"now server {SERVER}: {args.way}", flush=True)
+        {"reset": reset, "hang": hang, "off": off}[args.way]()
+        there, _ = wait_for(lambda: boot(HIT) != before, time.monotonic() + 180)
+        # ignored: the word it says is looked at, whatever the exit code
+        works, _ = wait_for(lambda: HIT.call("ssh", "systemctl is-active virtax-worker || true",
+                                             timeout=6).strip() == "active", time.monotonic() + 120)
+        second = bool(HIT.second()) if there else None
+        event.back = works
     results = [ask.result() for ask in asks]
     control_plane(root, "after", seconds=120)
     rows = [seen(root, rig, i, w, event.asked, said) for i, (rig, w, said) in enumerate(zip(rigs, witnesses, results))]
