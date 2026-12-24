@@ -7,7 +7,9 @@ leaves the machine stopped. A loser keeps serving memory.
 1. The cluster records a reservation against the last owner number. Before
    agreement a retry can lose. After it, a new claim must use a higher
    number, even if the last writer stopped here.
-2. Each writer uses a fresh slot. It writes its promise and reads all
+2. Each writer uses a fresh slot. After 340 attempts, stop and agree
+   a new generation. The directory cannot roll over on its own.
+   It writes its promise and reads all
    slots back in each memory. It needs two good reads. A stopped program
    can leave a readable memory. A hard reset loses that vote. An empty
    writer reads both peers before voting. Its own lost memory stays out.

@@ -85,6 +85,19 @@ pub struct Won {
 pub enum Refused {
     Lost(u64),
     CannotSay,
+    SlotsExhausted(usize),
+}
+impl std::fmt::Display for Refused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Lost(n) => write!(f, "lost to owner {n}"),
+            Self::CannotSay => f.write_str("cannot determine the owner"),
+            Self::SlotsExhausted(n) => write!(
+                f,
+                "no fresh writer slot in this directory of {n}. Stop and agree a new generation before retrying"
+            ),
+        }
+    }
 }
 pub type Outcome = Result<Won, Refused>;
 
@@ -310,6 +323,9 @@ impl<'a> Attempt<'a> {
             writer: req.destination,
             boot: req.boot,
         };
+        if req.slot >= book.writers.len() {
+            return Err(Refused::SlotsExhausted(book.writers.len()));
+        }
         let mut sorted = order;
         sorted.sort_unstable();
         if sorted != [0, 1, 2]

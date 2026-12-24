@@ -45,3 +45,37 @@ fn directory_bound_and_owner_exhaustion() {
     assert!(Attempt::new(&b, req, [0, 1, 2]).is_ok());
     assert!(Attempt::new(&b, req, [0, 0, 2]).is_err());
 }
+
+#[test]
+fn spent_directory_names_the_limit_and_the_next_step() {
+    use door2::card::Lane;
+    let lanes = (1..=340).map(|writer| Lane { writer, boot: 1 }).collect();
+    let b = Book::new(
+        1,
+        1,
+        lanes,
+        Head {
+            owner: 1,
+            save: 0,
+            sent: 0,
+            digest: [1; 32],
+        },
+    )
+    .unwrap();
+    assert_eq!(b.bytes(), 65376);
+    let req = Request {
+        machine: 1,
+        expected_epoch: 341,
+        slot: 340,
+        destination: 341,
+        boot: 1,
+        copy: Source::Save,
+        empty: None,
+    };
+    let e = Attempt::new(&b, req, [0, 1, 2]).err().expect("slot reused");
+    let why = e.to_string();
+    assert!(
+        why.contains("340") && why.contains("new generation"),
+        "{why}"
+    );
+}
