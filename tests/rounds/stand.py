@@ -54,6 +54,9 @@ def nap(seconds):
         sleep(0.05)
     sleep(seconds)
 time.sleep = nap
+# A processor that Linux no longer has.
+all_of_them = os.sched_getaffinity
+os.sched_getaffinity = lambda pid: all_of_them(pid) - ({1} if pathlib.Path("processor-1-gone").exists() else set())
 # A disk that lost one block. Linux still has it in its memory and shows it to an ordinary read.
 opened = os.open
 def lossy(path, flags, *a, **k):

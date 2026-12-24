@@ -358,10 +358,7 @@ def test_a_processor_that_was_taken_away(stand, tmp_path):
     rig = stand()
     w = rig.witness(tmp_path / "round", "caller")
     w.mark("boundary", {"case": "live"})
-    guest = rig.children[0].pid
-    left = sorted(os.sched_getaffinity(guest))[0]
-    for thread in os.listdir(f"/proc/{guest}/task"):
-        os.sched_setaffinity(int(thread), {left})
+    (rig.folder / "processor-1-gone").touch()
     result = w.check()
     assert (result["verdict"], result["reason"]) == ("FAIL", "processor_stalled")
 
