@@ -2,6 +2,7 @@
 import json
 from contextlib import ExitStack, contextmanager
 import io
+import re
 import shutil
 import socketserver
 import subprocess
@@ -454,7 +455,8 @@ def series(tmp_path, monkeypatch):
             said, steps = crash, [dict(step="open", data={}), dict(step="dispatch", data=dict(event_id=name))][:1 + ordered]
             if trial["case"] == "live":
                 said, steps = dict(verdict="PASS", reasons=["no_crash"], waited_ms=None), steps[:1]
-            for file, text in ((clients / "says.json", said), (clients / "verdict.json", said), (seen / "meta.json", {}),
+            for file, text in ((clients / "says.json", said), (clients / "verdict.json", said),
+                               (seen / "meta.json", dict(provenance=dict(date_utc="2026-12-24T08:10:00+00:00"))),
                                (clients / "trial.json", dict(trial, run=name, key_scan="checked"))):
                 file.parent.mkdir(parents=True, exist_ok=True)
                 file.write_text(json.dumps(text) + "\n")
@@ -485,7 +487,7 @@ def test_a_series_is_counted(series):
         "stock-went-on-ours": (2, 2), "stock-went-on-plain": (0, 2),
         "stock-wait-psql": (2500, 2), "stock-wait-redis_cli": (2000, 2), "stock-wait-curl": (2100, 2)}
     assert {fact["commit"] for fact in found.values()} == {"c" * 40}
-    assert "given in this order: ours, plain, plain, ours" in text
+    assert "given in this order: 1-ours, 1-plain, 2-plain, 2-ours" in text
 
 
 def test_an_order_without_its_round_counts_as_a_failure(series):
@@ -496,6 +498,36 @@ def test_an_order_without_its_round_counts_as_a_failure(series):
     text = series.again()
     assert (facts(text)["stock-went-on-ours"]["value"], facts(text)["stock-went-on-ours"]["n"]) == (1, 2)
     assert "its_files_are_not_here" in text
+
+
+def without(series, name, **other):
+    """The line that `next.sh play` puts into the list of the orders."""
+    line = dict(run=name, no_result="NOT A RESULT", said="NOT A RESULT: the kernel killed", killed=["2026-12-24T08:11:00+00:00 oom-kill:"],
+                began="2026-12-24T08:09:00+00:00", ended="2026-12-24T08:12:00+00:00") | other
+    with (series.root / "orders.jsonl").open("a") as f:
+        f.write(json.dumps(line) + "\n")
+
+
+@pytest.mark.parametrize("name", ["2-ours", "2-plain"])
+def test_a_round_that_lost_its_memory_is_neither_for_nor_against(series, name):
+    series("1-ours", waited=(1900, 2000, 2100))
+    series("1-plain")
+    (stock_judge.places(series(name), "panic")[0] / "verdict.json").unlink()
+    without(series, name)
+    without(series, "3-ours", no_result="NOT STARTED", killed=[])
+    text = series.again()
+    assert [facts(text)[f"stock-went-on-{kind}"]["n"] for kind in ("ours", "plain")] == [1, 1]
+    assert f"\n{name} panic" in text and "no_result:lack_of_memory" in text
+    assert re.search("(?m)^3-ours .* not_started:lack_of_memory$", text) and "1-ours, 1-plain, " + name in text
+
+
+@pytest.mark.parametrize("other", [dict(killed=[]), dict(no_result="NOT STARTED"), dict(ended="2026-12-24T08:09:30+00:00")])
+def test_a_round_does_not_leave_the_number_without_the_words_of_the_kernel(series, other):
+    series("1-ours", waited=(1900, 2000, 2100))
+    series("2-ours")
+    without(series, "2-ours", **other)
+    with pytest.raises(ValueError, match="does not fit this crash"):
+        series.again()
 
 
 def test_a_round_before_the_order_is_shown_and_not_counted(series):

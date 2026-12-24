@@ -575,7 +575,11 @@ transaction. After a comeback virtax then stops the machine of Postgres in the u
 
     python3 tests/rounds/stock_judge.py results/stock
 
-asks the judge again about every round of a series and counts them.
+asks the judge again about every round of a series and counts them. A series has rounds with our build and with virtax alone in
+turns, each on a server made anew, and what stands under "Before a series" holds for it too:
+
+    tests/rounds/next.sh play 1-ours -- python3 tests/rounds/stock.py --server 6 --run 1-ours --takeover
+    tests/rounds/next.sh play 1-plain -- python3 tests/rounds/stock.py --server 5 --run 1-plain
 
 ## The network alone
 

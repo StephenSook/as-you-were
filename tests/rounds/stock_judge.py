@@ -5,23 +5,25 @@ stock_judge.py results/stock --check    fails when that file differs from what t
 
 The folder holds the runs of stock.py, named <n>-ours and <n>-plain, each as a folder or as <name>.tar.xz, and orders.jsonl,
 in which each order to crash was written down before it was given. An order without its round counts as one that did not go
-on. The runs can be somebody else's: no name out of them becomes a path or a line of again.txt."""
+on. A round counts neither for nor against only when that list says, with the words of the kernel, that the computer under
+the server had no memory left (next.sh play). The runs can be somebody else's: no name out of them becomes a path or a line of again.txt."""
 import json
 from pathlib import Path
 import re
 import sys
 import tarfile
 import tempfile
+from types import SimpleNamespace
 
 if __package__:
     from . import judge, record
-    from .again import listed, once
+    from .again import listed, once, without_result
     from .run import observed
     from .witness import OPEN
 else:
     import judge
     import record
-    from again import listed, once
+    from again import listed, once, without_result
     from run import observed
     from witness import OPEN
 
@@ -307,7 +309,7 @@ def again(root, checker, into):
             "round           verdict     went on  psql_ms  redis-cli_ms  curl_ms  reasons"]
     kinds = {"ours": [], "plain": []}
     waited = {client: [] for client in SESSIONS}
-    orders, series, rounds = listed(root), {}, []
+    (orders, lost), series, rounds, neither = listed(root), {}, [], []
 
     def tell(name, *cells):
         text.append(" ".join(f"{'-' if c is None else c:<{w}}" for c, w in zip((name, *cells), (15, 11, 8, 8, 13, 8, 0))))
@@ -347,9 +349,13 @@ def again(root, checker, into):
             order, good = orders[event], said["verdict"] == "PASS"
             if [order[k] for k in ("run", "rig", "round", "case", "seed")] != [name, "qemu", 1, trial["case"], trial["seed"]]:
                 raise ValueError(f"{root}/orders.jsonl has the crash of {name} as one of another run or another trial")
-            kind = count(order, good)
-            if (kind == "ours") != trial["takeover"] or not name.endswith(kind):
+            if not name.endswith("ours" if "+ayw." in order["virtax"] else "plain") or name.endswith("ours") != trial["takeover"]:
                 raise ValueError(f"{name} is not of the kind that its name says")
+            if without_result(SimpleNamespace(folder=seen), order, lost):
+                neither.append(event)
+                tell(f"{name} {trial['case']}", said["verdict"], None, *took.values(), " ".join([*said["reasons"], "no_result:lack_of_memory"]))
+                continue
+            count(order, good)
             if good:
                 for client in SESSIONS:
                     waited[client].append(took[client])
@@ -357,11 +363,14 @@ def again(root, checker, into):
              *took.values(), " ".join(said["reasons"]))
     for event in orders.keys() - {event for *_, event in rounds}:
         tell(f"an order, {count(orders[event], False)}", None, "no", None, None, None, "its_files_are_not_here")
-    if sum(map(len, kinds.values())) != len(orders):
+    for name, line in lost.items():
+        if line["no_result"] == "NOT STARTED":
+            tell(name, None, None, None, None, None, "not_started:lack_of_memory")
+    if sum(map(len, kinds.values())) + len(neither) != len(orders):
         raise ValueError(f"{root}: there are {len(orders)} orders to crash, and {kinds} was counted")
     if any(len(made) > 1 for made in series.values()):
         raise ValueError(f"rounds of two builds or of two trees of the tests are in one number: {series}")
-    given = ["ours" if "+ayw." in order["virtax"] else "plain" for order in orders.values()]
+    given = [order["run"] for order in orders.values()]
     text += ["", "The orders to crash were given in this order: " + ", ".join(given)]
     for kind, goods in kinds.items():
         if goods:
