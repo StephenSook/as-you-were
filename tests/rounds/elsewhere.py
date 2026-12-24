@@ -23,12 +23,14 @@ machine. With `--alive` the server does not crash at all, it only loses its netw
 With `--late` the operator waits until the cluster calls the other server dead. Then our vx does not refuse either.
 
   elsewhere.py run <folder> --from <server> --to <server> [--either] [--cut] [--plain] [--alive] [--late]
-                       [--desk <server>]
+                       [--desk <server>] [--caller <address>]
         One round, with its raw output in the new folder. A server is a number of tests/qemu/server.sh, or a name or
         address to log in to with ssh as root. `--to` is the one that crashes: it has a second Linux of ours loaded, and
         the control node that leads must not be on it: with `--either` the two are named the other way round then. `--desk`
         is where vx is (63, as tests/qemu/cluster.sh has it),
         with the ID of a disk made from the machines' image in ~/python.disk (cluster.py prepare).
+        `--caller` is the address that this computer has for the servers. Only it may reach the machine's port then. Without
+        it nothing begins, unless all servers are virtual ones of server.sh.
   elsewhere.py check <folder>...
         What the raw output shows, counted again from the files.
 
@@ -40,6 +42,7 @@ What it cannot show: what a caller was told by the machine here between its come
 """
 import argparse
 import hashlib
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -303,6 +306,9 @@ class Round:
         self.cut = args.cut or args.alive
         self.machine = self.caller = None
         self.made, self.listening = [], []
+        # virtax takes a public port off the network card before the server's own filter sees the packet. The servers of
+        # server.sh have a private network on this computer. On any other server only the caller is let in.
+        self.callers = [str(ipaddress.ip_network(args.caller))] if args.caller else []
 
     def vx(self, *words, seconds=60, fails=False):
         """What vx says as JSON. With `fails` its exit code and all that it said, also of a refusal."""
@@ -354,15 +360,11 @@ class Round:
         self.machine = self.vx("machine", "create", disk, "--name", name, "--cpus", "2", "--memory", "512M", "--net", f"eth0={net}",
                                "--on", worker, "--", "python", "-I", "-c", (HERE / "elsewhere_guest.py").read_text())["id"]
         self.made.append(("machine", "remove", self.machine))
-        # This opens port 8080 of the guest without a `--from`, so virtax lets any address on the server's networks
-        # reach it. On the qemu rig the servers have a network of their own, so that is private to the host. On the
-        # metal rig the address is on the rented servers' inter-node network: a provider firewall keeps 8080 off the
-        # internet, but nothing here narrows it to the one caller, the way tests/rounds/virtax.py Rig.create does with
-        # callers() and `--from <caller>/32`. A host firewall does not help (see docs/LIMITS.md, virtax takes the port
-        # off the card first). So run elsewhere.py on metal only on an inter-node network you trust; the narrowing of
-        # the port to the caller is a follow-up once it can be tried on metal. On qemu this is private and safe.
-        port = self.vx("port", "allocate", "ports", "tcp", "--to", f"{self.machine}:eth0:8080")
+        port = self.vx("port", "allocate", "ports", "tcp", "--to", f"{self.machine}:eth0:8080",
+                       *(word for block in self.callers for word in ("--from", block)))
         self.made.append(("port", "release", port["id"]))
+        if self.callers and port.get("from") != self.callers:
+            raise ValueError("the port is open to others")
         self.until("the machine runs", lambda: self.on_worker(worker), 120)
         self.caller = Caller(port["address"], port["port"], self.folder / "caller.jsonl")
         self.caller.start()
@@ -828,6 +830,18 @@ def check(folder):
     return code
 
 
+def virtual():
+    return os.environ.get("AYW_RIG", "qemu") == "qemu"
+
+
+def caller(said):
+    """The one address from which this computer reaches the machine's port."""
+    address = ipaddress.ip_address(said)
+    if address.is_unspecified:
+        raise ValueError(said)
+    return address
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     does = p.add_subparsers(dest="what", required=True)
@@ -836,6 +850,7 @@ def main():
     r.add_argument("--from", dest="source", required=True)
     r.add_argument("--to", required=True)
     r.add_argument("--desk", default="63")
+    r.add_argument("--caller", type=caller)
     r.add_argument("--either", action="store_true")
     r.add_argument("--cut", action="store_true")
     r.add_argument("--plain", action="store_true")
@@ -851,6 +866,8 @@ def main():
         p.error("--late needs --cut or --alive: a server that crashed and has its network is heard of again too soon")
     if args.what == "run" and (args.cut or args.alive) and not args.to.isdigit():
         p.error("--cut and --alive take the cable out of a server of server.sh, and only of one")
+    if args.what == "run" and not args.caller and not (virtual() and all(s.isdigit() for s in (args.source, args.to, args.desk))):
+        p.error("--caller is missing: these are not all virtual servers of server.sh, and the machine's port would be open to all")
     if args.what == "part":
         if (found := PARTS[args.name](*args.rest)) is not None:
             print(json.dumps(found))

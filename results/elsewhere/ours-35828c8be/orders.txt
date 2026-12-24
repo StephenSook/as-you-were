@@ -12,6 +12,11 @@ The list was written at 14:53:08.008878802. Tests of commit 35828c8be2ca0dca2aee
   straight-1 elsewhere NEW release
   alive-1 elsewhere NEW release --alive
 
+What of this page is older than the rounds: the list above with its time and its commit was written by the computer that ran
+them, before it began, and so were the lines with begins and ended, each in its turn. All other sentences were put into this file
+after the last round. They come from a draft of the same morning, which was in no commit, so its age cannot be shown here. One
+half sentence of the draft was put into other words afterwards: that no caller can reach B while it has no network.
+
 Three times cut, because with 00354d0e3 chance decided whether the second machine was ended or stayed.
 
 New since then: vx refuses `--silent` while the cluster still calls the other server alive. So each run asks without `--now`,

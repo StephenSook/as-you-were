@@ -15,17 +15,17 @@ A machine runs on server A and moves to server B. The control nodes do not hear 
 | `straight-1` | it crashes and keeps its network | ours, 00354d0e3 | one machine all the time, on B, with its memory. virtax asked B's worker, which ran again within the 5 s that it waits, and refused to bring the machine back |
 | `plain-alive-2` | it does not crash and has no network for 18 s | virtax 0.1.19 alone | two, for at least 73.1 s, until the test stopped looking. The disk did not start again |
 | `alive-1` | the same | ours, 00354d0e3 | the same, for at least 92.9 s |
-| `cut-1`, `cut-2`, `cut-3` | it crashes and has no network for 18 s | ours, 35828c8be | two, for at most 37 s after the crash: then B had its network again, heard the machine is A's, and ended its one within 30 s. The disk started again, with the lines the machine had confirmed on A. All three PASS |
+| `cut-1`, `cut-2`, `cut-3` | it crashes and has no network for 18 s | ours, 35828c8be | two, for at most 37.0 s: B had its network again after 18 s, heard that the machine is A's, and ended its one 38.6 s after the crash at the latest. The disk started again, with the lines the machine had confirmed on A after it was given back. All three PASS |
 | `straight-1` | it crashes and keeps its network | ours, 35828c8be | one machine all the time, on B. virtax refused to give it back. INCOMPLETE: there never were two |
 | `alive-1` | it does not crash and has no network | ours, 35828c8be | two, for at least 73.1 s. The disk did not start again. This is the LIMIT: B did not crash, so the operator's word was false from the start |
 
-One round each, `cut` twice. None of them counts for more than what it shows. In all, `cut` was played 4 times with the build 00354d0e3, and the disk did not start again in 4 of 4. The other two are not here: they were for trying a newer `vx`, one of them with an operator who waited 20 seconds. `orders.txt` says what was expected of each before it began. `summary.txt` in each folder is counted from the files of its rounds: `python3 tests/rounds/elsewhere_sum.py --check results/elsewhere/ours-00354d0e3 results/elsewhere/ours-35828c8be results/elsewhere/plain-0.1.19` counts again.
+With 00354d0e3 and with virtax alone it is one round each, and `cut` twice. With 35828c8be `cut` is there three times. None of them counts for more than what it shows. In all, `cut` was played 4 times with the build 00354d0e3, and the disk did not start again in 4 of 4. The other two are not here: they were for trying a newer `vx`, one of them with an operator who waited 20 seconds. `orders.txt` says what was expected of each before it began. For 35828c8be it also says which part of it is older than the rounds. `summary.txt` in each folder is counted from the files of its rounds: `python3 tests/rounds/elsewhere_sum.py --check results/elsewhere/ours-00354d0e3 results/elsewhere/ours-35828c8be results/elsewhere/plain-0.1.19` counts again.
 
 ## What the two could do
 
 - Only A's machine answered callers. No answer came from B's one after the machine had been given away.
 - B's machine wrote on: 394 lines in `cut-2`, 485 in `alive-1`, 388 in `plain-alive-2`. They were found on B's own drive, and none of them on the machine's disk.
-- What the machine had done on B after its move is lost by the operator's word, with virtax alone too: of 32 lines confirmed between the order to move and the crash 2 are on the disk in `plain-crash-3`, and 3 of 33 in `cut-2`.
+- What the machine had done on B after its move is lost by the operator's word, with virtax alone too: of 32 lines confirmed between the order to move and the crash 2 are on the disk in `plain-crash-3`, and 3 of 33 in `cut-2`. With 35828c8be it is 4 of 35, 3 of 34 and 3 of 34 in the three `cut`.
 
 ## Why the disk does not start again
 
@@ -50,5 +50,5 @@ When B hears from the cluster again, its worker first tells the cluster that the
 
 - How often this happens. An operator has to give the machine away in the seconds after a crash, while the control nodes do not know yet that it moved.
 - What becomes of more than one such machine, or of one with several disks.
-- That the operator must act in that window for it to happen at all.
+- What becomes of the machines when all three servers crash. In each `cut` one server crashes, and its machine is given to the neighbour, where it starts again from its disk. The crash of all three is in `results/cluster-ours`.
 - Real servers: these are virtual ones.
