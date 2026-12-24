@@ -98,14 +98,14 @@ If no machine goes on, the reason goes to the console and, once nothing of the d
 
 ### Whole again
 
-1. **What may be taken** (`raise/first/src/grow.rs::plan`). Not the kept region and the kept disk, and nothing that a device may still use: the IOMMU's old table of devices, its rings and its page tables. Their addresses are read from the IOMMU itself. A card without a driver loses the bus, and that is read back. If one of these cannot be told, nothing is taken.
+1. **What may be taken** (`raise/first/src/grow.rs::plan`). Not the kept region and the kept disk, and nothing that a device may still use: the IOMMU's old table of devices, its rings and its page tables. Their addresses are read from the IOMMU itself. A card without a driver loses the bus, and that is read back. A card that can only name low addresses gets its data copied by the kernel; on a kernel that would not do that, the server names the card as the reason (`raise/first/src/devices.rs::narrow`). If one of these cannot be told, nothing is taken.
 2. **A note** that the dead Linux' memory is no longer what it was. From then on no program reads it (`raise/dead/src/lib.rs::give_away`).
 3. **The place for the next second Linux.** It comes first, because later all memory is in use.
 4. **As much memory as loading needs**, and then the next second Linux is loaded.
 5. **The rest**, block by block, each to the kernel's own way of adding memory (`virtax/worker/kernel/c/next.c::virtax_next_take`).
 6. **A look at the end:** what the kernel holds is what was loaded, and its list names all of the memory (`raise/arm/src/grow.rs::forgotten`).
 
-The server says that it is not protected until the last step is done.
+The server says that it is not protected until the last step is done. Its own system waits for that, but not longer than a minute (`raise/next/src/grow.rs`): if the kernel is stuck there, somebody still has to be able to log in.
 
 The place has to look like the one the kernel sets aside at a start: memory that is online, with pages that are reserved. Memory that was added but is offline does not do: `/proc/kcore` shows only zeros of it, so there would be no way to check whether the kernel really holds what it was given.
 
