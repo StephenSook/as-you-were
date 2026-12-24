@@ -8,8 +8,8 @@
 # is one whose monitor never ended. Nothing in this round shows that a machine survives the end of a Linux.
 #
 # `crash` is one: a real panic of the server's Linux, and a second Linux brings the machines back. Of the four machines two
-# are kept (one of them has the label recovery=strict), what is kept of the third is damaged right before, and the fourth is
-# too large for the kept region, so it was never kept. What is looked at is what the worker makes of each of them.
+# are kept (one of them has the label recovery=strict), what is kept of the third is damaged right before, and the fourth
+# was started while the kept disk had no room for it, so it was never kept. What is looked at is what the worker makes of each of them.
 #
 # `restarts` is no crash either. On a server that is ready for one, the worker of the same four machines is started again three
 # times with `systemctl restart`, as an update or a person does it. All four machines have to run on as if nothing had been.

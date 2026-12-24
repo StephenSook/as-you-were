@@ -17,11 +17,12 @@ def look(boot, worker_run="a", **machines):
     seen = {}
     for name in worker.NAMES:
         pid, guest, starts, waiting = machines[name]
-        seen[name] = {"get": {"on": "worker-0", "phase": "running" if pid else "stopped", "waiting": waiting},
+        seen[name] = {"get": {"on": "worker-0", "phase": "running" if pid else "stopped", "waiting": waiting,
+                              "shape": {"memory": 448 << 20}},
                       "monitors": [{"pid": pid, "began": pid}] if pid else []}
         if pid:
             seen[name]["inside"] = {"code": 0, "out": [guest, "1", "2", str(starts)], "err": ""}
-    return {"boot": boot, "machines": seen, "files": [], "room": {"size": 2 << 30, "free": 1 << 30},
+    return {"boot": boot, "machines": seen, "files": [], "room": {"pages": 1982 << 20, "free": 1 << 30},
             "worker": {"InvocationID": worker_run, "ActiveState": "active"}}
 
 
@@ -217,10 +218,6 @@ def the_kept_region_was_full(said):
     said["before"]["room"]["free"] = 0
 
 
-def nothing_was_in_the_kept_region(said):
-    said["before"]["room"] = {}
-
-
 def the_caller_ended_by_itself(said):
     said["answers"][-1]["end"] = "ConnectionResetError: reset"
 
@@ -231,7 +228,7 @@ def the_caller_never_ended(said):
 
 @pytest.mark.parametrize("fault", [
     one_that_was_called_protected_was_started_from_its_disk, nothing_says_that_another_crash_would_end_it, it_waits_for_something,
-    the_kept_region_was_full, nothing_was_in_the_kept_region, the_caller_ended_by_itself, the_caller_never_ended,
+    the_kept_region_was_full, the_caller_ended_by_itself, the_caller_never_ended,
     both_restarts_failed, restarts_that_were_none, another_worker_has_it, another_linux_answered_in_between, the_point_failed,
     its_disk_was_started_from_once_more, its_monitor_is_gone, none_answered, the_server_went_on, it_was_not_protected_before,
     nothing_says_that_one_was_not_kept, strict_was_started_from_its_disk, the_damaged_one_was_started,
@@ -361,6 +358,16 @@ def test_a_round_that_did_not_keep_all_is_not_complete(tmp_path, name):
     judged(tmp_path, good())
     (tmp_path / name).unlink()
     assert worker.check(tmp_path) == 2
+
+
+@pytest.mark.parametrize("good", [good_crash, good_restarts])
+def test_machines_that_do_not_fit_the_kept_region_together_say_nothing(tmp_path, good):
+    said = good()
+    said["before"]["machines"]["plain"]["get"]["shape"]["memory"] = 768 << 20
+    assert judged(tmp_path, said) == 2
+    said = good()
+    said["before"]["room"] = {}
+    assert judged(tmp_path, said) == 2
 
 
 def test_a_log_without_a_line_is_not_a_log(tmp_path):
