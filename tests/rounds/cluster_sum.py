@@ -109,6 +109,9 @@ def numbers(name, found, commit):
                                    sum(m["confirmed"] for m in looked), None),
              "confirmed-before-on-disk": (sum(min(m["on_disk"], m["confirmed_before"] or 0) for m in looked), "writes",
                                           sum(m["confirmed_before"] or 0 for m in looked), None),
+             "confirmed-before-order-on-disk": (
+                 sum(min(m["on_disk"], m["confirmed_before_order"] or 0) for m in looked), "writes",
+                 sum(m["confirmed_before_order"] or 0 for m in looked), None),
              "met-request": (sum(f["met"].get("request", 0) for f in found), "machines", len(machines), None),
              "met-guest-line": (sum(f["met"].get("guest_line", 0) for f in found), "machines", len(machines), None)}
     if beside:
@@ -131,6 +134,9 @@ def numbers(name, found, commit):
         middle, worst, n = spread(values)
         if n:
             lines[key] = (round(middle, 1), "seconds", n, round(worst, 1))
+    middle, worst, n = spread([f["load"] for f in found])
+    if n:
+        lines["load-before"] = (round(middle, 2), "load", n, round(worst, 2))
     return ["FACT " + json.dumps(dict(id=f"{name}-{key}", value=value, unit=unit, n=n, worst=worst, commit=commit, run=name))
             for key, (value, unit, n, worst) in lines.items()]
 

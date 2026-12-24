@@ -34,10 +34,12 @@ The control in the last column is the kind "Old" of the next section. It is the 
 | What was looked at after the crash | Three runs with our build | Three runs of plain virtax |
 | --- | ---: | ---: |
 | Machines that went on | 24 of 24 | 0 of 24 <!-- fact: cluster-ours-went-on, cluster-plain-old-went-on --> |
-| Writes confirmed in the last seconds before the crash that were on the disk afterwards | 1,431 of 1,431 | 0 of 1,487 <!-- fact: cluster-ours-confirmed-before-on-disk, cluster-plain-old-confirmed-before-on-disk --> |
+| Writes confirmed until the panic was seen that were on the disk afterwards | 1,431 of 1,431 | 0 of 1,487 <!-- fact: cluster-ours-confirmed-before-on-disk, cluster-plain-old-confirmed-before-on-disk --> |
+| Those of them that were confirmed before the order to crash was given | 1,282 of 1,282 | 0 of 1,337 <!-- fact: cluster-ours-confirmed-before-order-on-disk, cluster-plain-old-confirmed-before-order-on-disk --> |
 | Machines with the old marker on their disk | 24 of 24 | 24 of 24 <!-- fact: cluster-ours-marker-kept, cluster-plain-old-marker-kept --> |
 
-The writes in the table were all confirmed in the last 2.7 s before the crash (rounded). <!-- fact: cluster-ours-wrote-s, cluster-plain-old-wrote-s -->
+The moment at which a server's Linux stops is not known to the millisecond. What is known is when the order to crash was given and when the panic was seen on the server's console, about 0.3 s later. So the table counts the writes until each of the two. A write that was confirmed between them came while the order was on its way. <!-- fact: cluster-ours-last-panic-s, cluster-plain-old-last-panic-s -->
+From the first of these writes until the panic was seen it was 2.7 s at the longest. <!-- fact: cluster-ours-wrote-s, cluster-plain-old-wrote-s -->
 That plain virtax does not have them afterwards is its documented design and no fault. Its page on [disks](https://docs.virtax.dev/concepts/disks) says: "A worker that fails without warning loses what it hadn't pushed, at most 2 GiB per disk." <!-- not a result: a quote from virtax's page -->
 What it had written about two minutes earlier, the marker, was on every disk. With our build the callers wrote on after the crash. With those writes it is 2,897 of 2,897. <!-- fact: cluster-ours-confirmed-on-disk -->
 
@@ -49,6 +51,12 @@ All three control nodes then named the same members, machines, disks, networks a
 One run more stands beside these three and is never added to them: [results/cluster-ours-22907e04d](../results/cluster-ours-22907e04d/summary.txt), with the build before this one. 8 of 8 machines went on there. <!-- fact: cluster-ours-22907e04d-went-on -->
 While it ran, a fault was found in that build: a machine's monitor could get its order before it listened, and then the machine stayed down. That did not happen in this run, and the build of the table has it repaired.
 
+The two kinds of runs are not alike in everything. With our build the machines were 64.3 s old when their servers crashed, and 141.9 s old in the control. <!-- fact: cluster-ours-machine-age-s, cluster-plain-old-machine-age-s -->
+The servers had been up for 87.8 s, and for 160.9 s in the control (middle values). <!-- fact: cluster-ours-server-up-s, cluster-plain-old-server-up-s -->
+The load of the computer under them, in the minute before the order, was 1.17, and 0.59 in the control (middle values). <!-- fact: cluster-ours-load-before, cluster-plain-old-load-before -->
+Server 1 has 5,632 MiB of memory with our build and 2,048 in the control, and servers 2 and 3 have 8,704 and 5,120, because the second Linux and what it keeps need room of their own. Only the runs with our build had a moved machine and one made from a point. <!-- not a result: what tests/rounds/three.sh gives the servers -->
+None of this can be why a machine of the control began anew. It was in the memory of a Linux that ended, and nothing was there to take it over, whatever its age and the size of that memory. Every one answered with another boot ID and without the secrets that were only in its memory, so 0 of 24 went on. <!-- fact: cluster-plain-old-went-on -->
+
 The files: [three runs](../results/cluster-ours/summary.txt), each with the log of its run. The log ends with what the second Linux of each server wrote down of its own steps. <!-- not a result: where the files lie -->
 
 ## When one server crashes and the others stay up
@@ -58,7 +66,8 @@ This happens far more often than a crash of all three. Server 2 or server 3 cras
 | What was looked at | Three runs with our build | One run of plain virtax |
 | --- | ---: | ---: |
 | Machines of the crashed server that went on | 12 of 12 | 0 of 4 <!-- fact: one-of-three-ours-went-on, one-of-three-plain-went-on --> |
-| Their writes confirmed in the last seconds before the crash that were on the disk afterwards | 670 of 670 | 0 of 238 <!-- fact: one-of-three-ours-confirmed-before-on-disk, one-of-three-plain-confirmed-before-on-disk --> |
+| Their writes confirmed until the panic was seen that were on the disk afterwards | 670 of 670 | 0 of 238 <!-- fact: one-of-three-ours-confirmed-before-on-disk, one-of-three-plain-confirmed-before-on-disk --> |
+| Those of them that were confirmed before the order to crash was given | 560 of 560 | 0 of 198 <!-- fact: one-of-three-ours-confirmed-before-order-on-disk, one-of-three-plain-confirmed-before-order-on-disk --> |
 | Machines of the other worker that went on | 12 of 12 | 4 of 4 <!-- fact: one-of-three-ours-beside-went-on, one-of-three-plain-beside-went-on --> |
 | Questions to them that were answered | 2,095 of 2,095 | 705 of 705 <!-- fact: one-of-three-ours-beside-answered, one-of-three-plain-beside-answered --> |
 | The longest that one of these answers took | 135 ms | 80 ms <!-- fact: one-of-three-ours-beside-slowest-ms, one-of-three-plain-beside-slowest-ms --> |
@@ -111,7 +120,7 @@ The table shows the cause of it. The servers were equally old in all three kinds
 
 This is what virtax says of itself. On its page about [writes and flushes](https://docs.virtax.dev/internals/storage#writes-and-flushes) a flush waits for the storage server and not for the server's drive.
 
-Each caller's last session began at most 2.7 s before the crash (rounded). <!-- fact: cluster-plain-old-wrote-s, cluster-plain-young-wrote-s, cluster-plain-young-written-wrote-s -->
+The first confirmed write of each caller's last session came 2.7 s before the panic was seen, or later. <!-- fact: cluster-plain-old-wrote-s, cluster-plain-young-wrote-s, cluster-plain-young-written-wrote-s -->
 Nothing that a machine confirmed in that time was on its disk afterwards, in all three kinds. The third kind shows no more than this: a marker of about 20 seconds is on the drive when Linux writes early. <!-- not a result: the third row of the table --> It does not make a confirmed write safe.
 
 ## What this does not show

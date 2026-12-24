@@ -116,10 +116,11 @@ def test_a_write_counts_as_kept_only_when_it_was_confirmed_and_is_on_the_disk(ke
     found = cluster_sum.judge(kept)
     machines = list(found["machines"].values())
     for machine, on_disk in zip(machines, (0, 7, 11, None, 10, 10, 10, 10), strict=True):
-        machine.update(confirmed=10, confirmed_before=8, on_disk=on_disk)
+        machine.update(confirmed=10, confirmed_before=8, confirmed_before_order=6, on_disk=on_disk)
     said = [json.loads(line[5:]) for line in cluster_sum.numbers("x", [found], "1" * 40)]
     assert {row["id"]: (row["value"], row["n"]) for row in said if "confirmed" in row["id"]} == {
-        "x-confirmed-on-disk": (57, 70), "x-confirmed-before-on-disk": (47, 56)}
+        "x-confirmed-on-disk": (57, 70), "x-confirmed-before-on-disk": (47, 56),
+        "x-confirmed-before-order-on-disk": (36, 42)}
 
 
 def test_a_packed_series_says_the_same(series, tmp_path, capsys):
