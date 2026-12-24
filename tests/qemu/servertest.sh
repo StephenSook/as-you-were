@@ -188,7 +188,11 @@ server ssh "$n" 'k=$(uname -r)
   kexec -s -p "/boot/vmlinuz-$k" --initrd="/boot/initrd.img-$k" \
     --command-line="$(sed -E "s/crashkernel=[^ ]*//" /proc/cmdline) nr_cpus=1 reset_devices ayw_second=1"'
 first=$(boot) pid=$(field pid)
-said=$(server crash "$n" 2>&1) || true
+# On a computer with much else to do a login takes seconds. The order has to come through all the same.
+mkdir "$dir/slow"
+printf '#!/bin/sh\nsleep 3\nexec %s "$@"\n' "$(command -v ssh)" > "$dir/slow/ssh"
+chmod 755 "$dir/slow/ssh"
+said=$(PATH=$dir/slow:$PATH server crash "$n" 2>&1) || true
 from=$(sed -n 's/^console_from=//p' <<< "$said")
 if grep -q '^panic=.*Kernel panic - not syncing: sysrq' <<< "$said"; then ok 'a real panic'; else no "no panic: $said"; fi
 takes 'it can be logged in to again' server wait "$n"
@@ -221,6 +225,7 @@ says 'it is still there' "$pid" field pid
 wait $!
 server down "$n" --hard
 put $((byte ^ 1))
+# shellcheck disable=SC2154 # checks.sh sets it
 so_far=$missed
 takes 'one byte changed in the installed disk, with --fresh: it is made again' server up "$n" "${with[@]}" --fresh
 if [ "$missed" = "$so_far" ]; then

@@ -373,6 +373,7 @@ done
 cp -R "$here/.." "$dir/late"
 for script in image server; do
   file=$dir/late/qemu/$script.sh
+  # shellcheck disable=SC2016 # these are the words of the script
   line=$(grep -nE '^case ("\$\{1:-\}:\$#"|\$what) in' "$file" | tail -1 | cut -d: -f1)
   sed -i "${line}i ls -d /not/there" "$file"
   AYW_CACHE=$dir/late/cache AYW_STATE=$dir/late/state stops "$script.sh breaks off behind its own functions" \
