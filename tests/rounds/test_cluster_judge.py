@@ -9,6 +9,7 @@ from uuid import uuid4
 import pytest
 
 import cluster
+from cluster_crash import bound
 import cluster_judge
 from cluster_judge import CHECKS, expected, judge, main, words
 from conftest import change
@@ -54,7 +55,8 @@ class Member(Stand):
 
 
 class Missed(Exception):
-    """On a slow computer a caller can pause just when the servers die. Such a crash shows nothing and does not count."""
+    """On a slow computer a caller can pause just when the servers die, or they do not die together. Such a crash shows
+    nothing and does not count."""
 
 
 def play_all(folder, **kind):
@@ -90,6 +92,10 @@ def play_once(folder, **kind):
                     assert error is None, row
                     if row["hits"] != 1:
                         raise Missed(row)
+        try:
+            bound(Member.crash.rows)
+        except ValueError as exc:
+            raise Missed("the three played crashes took more than a second") from exc
     finally:
         for rig in rigs:
             rig.stop()
