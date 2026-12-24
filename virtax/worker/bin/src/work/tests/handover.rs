@@ -326,7 +326,7 @@ pub(super) struct Handed {
     pub(super) pauses: usize,
     /// For a machine that is saved beside its move ("saved-beside"): what
     /// its saves were told that it wrote, from before the move to its end.
-    pub(super) saves: Option<anyhow::Result<Vec<crate::work::straight::Run>>>,
+    pub(super) saves: Option<Result<Vec<crate::work::straight::Run>, String>>,
 }
 
 /// What worker-0 kept of a machine that moved and was not run.
@@ -951,13 +951,7 @@ pub(super) async fn hand_over_shaped(
         )
     };
     let chunks = taken.lock().unwrap().clone();
-    let saves = match saved {
-        Some(shared) => {
-            let told = shared.written.written_for(&module, &id, saving, Vec::new());
-            Some(told.await)
-        }
-        None => None,
-    };
+    let saves = saved.map(|shared| shared.written.left_for(&id, saving));
     Handed {
         saves,
         comings,

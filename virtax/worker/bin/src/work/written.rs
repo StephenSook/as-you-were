@@ -40,11 +40,16 @@ type Lists = BTreeMap<Target, List>;
 
 /// The lists of every machine.
 #[derive(Default)]
-pub(super) struct Written(Mutex<BTreeMap<MachineId, Arc<Mutex<Lists>>>>);
+pub(super) struct Written {
+    lists: Mutex<BTreeMap<MachineId, Arc<Mutex<Lists>>>>,
+    /// The lists of each forgotten machine, as they were then.
+    #[cfg(test)]
+    forgotten: Mutex<BTreeMap<MachineId, Lists>>,
+}
 
 impl Written {
     fn of(&self, id: &MachineId) -> Arc<Mutex<Lists>> {
-        Arc::clone(lock(&self.0).entry(id.clone()).or_default())
+        Arc::clone(lock(&self.lists).entry(id.clone()).or_default())
     }
 
     /// Begins the list of `target`: from now on it is told what is written.
@@ -119,8 +124,25 @@ impl Written {
     /// Forgets a machine whose memory is given up: whoever still asks for it
     /// has no list any more.
     pub(super) fn forget(&self, id: &MachineId) {
-        if let Some(lists) = lock(&self.0).remove(id) {
-            lock(&lists).clear();
+        if let Some(lists) = lock(&self.lists).remove(id) {
+            let lists = std::mem::take(&mut *lock(&lists));
+            #[cfg(test)]
+            lock(&self.forgotten).insert(id.clone(), lists);
+            #[cfg(not(test))]
+            drop(lists);
+        }
+    }
+
+    /// What `target` had still to bring over of a machine as it was forgotten,
+    /// or else has now; or why that is not known.
+    #[cfg(test)]
+    pub(super) fn left_for(&self, id: &MachineId, target: Target) -> Result<Vec<Run>, String> {
+        let forgotten = lock(&self.forgotten).remove(id);
+        let mut lists = forgotten.unwrap_or_else(|| std::mem::take(&mut *lock(&self.of(id))));
+        let list = lists.remove(&target).ok_or("it has no list")?;
+        match list.lost {
+            Some(why) => Err(why),
+            None => Ok(merged(list.told, list.fresh)),
         }
     }
 }
