@@ -194,6 +194,17 @@ fn a_device_comes_back_with_everything_it_had() {
             blocks: vec![1],
         }),
         next_port: 1024,
+        held: Some(saved::Held {
+            owner: 7,
+            before: 6,
+            queues: vec![saved::HeldQueue {
+                next: 5,
+                skip: 2,
+                began: 1,
+                end: 9,
+                queue: 0,
+            }],
+        }),
     };
     let mut devices = keep.answers(Part::Devices).unwrap();
     devices.changed(

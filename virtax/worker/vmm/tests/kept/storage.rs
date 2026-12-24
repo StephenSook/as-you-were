@@ -190,7 +190,7 @@ impl Storage {
     }
 
     /// Stops it where it is, with the requests it has. It ends when it is
-    /// dropped, and never runs again.
+    /// dropped, and does not run again without [`Storage::thaw`].
     pub fn freeze(&self) {
         let id = libc::pid_t::try_from(self.running.id().unwrap()).unwrap();
         // SAFETY: it is this test's own child.
@@ -199,6 +199,12 @@ impl Storage {
         // SAFETY: `status` is a valid place for the answer.
         let of = unsafe { libc::waitpid(id, &raw mut status, libc::WUNTRACED) };
         assert!(of == id && libc::WIFSTOPPED(status), "it stops");
+    }
+
+    pub fn thaw(&self) {
+        let id = libc::pid_t::try_from(self.running.id().unwrap()).unwrap();
+        // SAFETY: it is this test's own child.
+        assert_eq!(unsafe { libc::kill(id, libc::SIGCONT) }, 0);
     }
 }
 

@@ -29,7 +29,7 @@ A storage server that keeps disks locks the directory of its local store (`flock
 - Then it sends one SIGTERM to the process that listens at its `blocks.sock`, if that one has this very store open, waits for the lock, and only then opens the store. The other one stops as virtax stops it: what it took it carries out or leaves open in `inflight`. It pushes nothing if no worker came since the crash.
 - Without the variable, or without a kept folder, it ends at once with an error.
 
-The server that the second Linux started is in the control group of the unit. By default systemd ends all that is left in that group when the unit's own process fails, so the drop-in sets `KillMode=process`.
+The server that the second Linux started is in the control group of the unit. By default systemd ends all that is left in that group when the unit's own process fails, so the drop-in sets `KillMode=process`. `disk-unit.sh` shows both under a real systemd, with a unit that cannot serve until its pool is there.
 
 All of this holds between storage servers of one build. One from before does not know the lock or the change: it opens the same store and fails only when it finds the sockets taken. `raise arm` compares the programs and refuses with "is of another build".
 
