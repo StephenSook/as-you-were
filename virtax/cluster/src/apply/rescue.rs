@@ -120,9 +120,9 @@ pub(super) fn owner_said(
     })
 }
 
+/// A wish that its server had not carried out yet, such as a stop, goes along: the next owner carries it out.
 fn eligible(state: &State, m: &proto::Placed, from: &str, to: &str) -> Result<(), Refusal> {
     if m.on.as_deref() != Some(from)
-        || m.phase != m.wanted
         || !matches!(m.phase(), Phase::Running | Phase::Paused)
         || m.moving.is_some()
         || m.arriving.is_some()

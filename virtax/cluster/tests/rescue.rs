@@ -931,8 +931,11 @@ fn a_claim_names_the_place_of_the_machine_and_a_server_that_can_take_it() {
         placement,
     );
 
-    let mut s = running(true);
-    done(&mut s, stop());
+    let mut s = lost();
+    let Some(Ok(())) = s.update::<Machines, _>(&"vm".into(), |m| m.set_phase(Phase::Stopped))
+    else {
+        panic!("missing machine")
+    };
     refused_for(&mut s, Change::ReserveRescue(claim("peer")), placement);
 
     let mut s = running(true);
@@ -1657,4 +1660,22 @@ fn a_late_stop_of_the_linux_before_does_not_end_the_run_of_a_silent_one() {
     done(&mut s, runs_on("home", 22, 22));
     done(&mut s, transition("home", 22, 1, Phase::Stopped));
     assert_eq!(owner(&s), (3, 0));
+}
+
+#[test]
+fn a_wish_that_was_not_carried_out_goes_along_with_a_rescue() {
+    for to in [Phase::Stopped, Phase::Paused, Phase::Hibernated] {
+        let mut s = running(true);
+        done(&mut s, wish(to));
+        done(&mut s, found("home", p::Found::Dead));
+        done(&mut s, Change::ReserveRescue(claim("peer")));
+        done(&mut s, Change::TakeOverMachine(take()));
+        done(&mut s, finish());
+        let m = placed(&s);
+        assert_eq!((m.phase(), m.wanted()), (Phase::Running, to));
+        if to != Phase::Hibernated {
+            done(&mut s, transition("peer", 22, 2, to));
+            assert_eq!(placed(&s).phase(), to);
+        }
+    }
 }

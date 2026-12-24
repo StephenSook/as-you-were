@@ -21,6 +21,7 @@ RESTARTED = "rescue:restarted_destination_can_be_replaced_at_either_boundary"
 NEXT = "rescue:the_linux_after_one_that_said_nothing_may_claim"
 LOCKED_OUT = "another Linux since the claim"
 IN_A_MOVE = "rescue:a_machine_in_a_move_is_not_claimed"
+WISH = "rescue:a_wish_that_was_not_carried_out_goes_along_with_a_rescue"
 AFTER = "rescue:a_machine_whose_linux_ended_can_be_stopped_and_only_then_by_the_next_linux"
 NOT_THE_OWNER = "not from the active owner"
 WRONG = "rescue:wrong_disk"
@@ -39,7 +40,10 @@ ACCEPTED = "accepted, and not refused for|instead of"
 CHANGED = "assertion failed: matches!(apply(state, change), Outcome::Refused(_))"
 FIRST = [
     ("claim of another place", "if m.on.as_deref() != Some(from)\n", "if false\n", PLACE, ACCEPTED),
-    ("claim during a stop", "        || m.phase != m.wanted\n", "", PLACE, ACCEPTED),
+    ("claim of one that does not run", "        || !matches!(m.phase(), Phase::Running | Phase::Paused)\n", "", PLACE,
+     ACCEPTED),
+    ("claim with a wish left", "        || m.moving.is_some()\n",
+     "        || m.phase != m.wanted\n        || m.moving.is_some()\n", WISH, "phase or move changed"),
     ("claim while it leaves", "        || m.moving.is_some()\n", "", IN_A_MOVE, ACCEPTED),
     ("claim while it arrives", "        || m.arriving.is_some()\n", "", IN_A_MOVE, ACCEPTED),
     ("claim before it is let go", "        || m.from.is_some()\n", "", IN_A_MOVE, ACCEPTED),
