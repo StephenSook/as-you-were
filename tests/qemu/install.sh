@@ -121,6 +121,11 @@ out=$(install "$sizes"); rc=$?
 echo "$out"
 check 'install' 0 $rc
 check 'without the program it says that machines lose their network' 1 "$(grep -c '^There is no raise-net here' <<< "$out")"
+out=$(on 'sudo bash tree/raise/install/remove.sh 2>&1'); rc=$?
+check 'before the restart it can be taken back' 0 $rc
+# What is loaded is the dump tool's own again.
+check 'and the server is as it was' 'none 1' \
+  "$(diff <(cat <<< "$usual") <(whole) || true; echo none) $(on 'cat /sys/kernel/kexec_crash_loaded')"
 out=$(install "$sizes --programs tree/programs"); rc=$?
 check 'a further call brings the program' '0 0' "$rc $(grep -c 'raise-net' <<< "$out")"
 check 'and the list of what was made together' 1 "$(on 'cmp tree/programs/release /usr/lib/raise/release && grep -c raise-net /usr/lib/raise/release')"
