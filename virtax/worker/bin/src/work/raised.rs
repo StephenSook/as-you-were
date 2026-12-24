@@ -582,7 +582,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             // Of one that is on another worker, that one speaks.
             let runs = |slot: &super::Slot| slot.running.is_some();
             if here(id).is_some() || self.slots.get(id).is_some_and(runs) {
-                waiting::says(id, waiting::Source::Raised, why.clone());
+                let _ = why;
             }
         }
         for id in self.raised.untold.symmetric_difference(&untold) {
