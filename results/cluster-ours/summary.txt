@@ -57,8 +57,7 @@ PASS: 8 of 8 machines went on
 FACT {"id": "cluster-ours-runs", "value": 3, "unit": "runs", "n": 3, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours"}
 FACT {"id": "cluster-ours-went-on", "value": 24, "unit": "machines", "n": 24, "worst": 8, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours"}
 FACT {"id": "cluster-ours-marker-kept", "value": 24, "unit": "machines", "n": 24, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours"}
-FACT {"id": "cluster-ours-confirmed", "value": 2897, "unit": "writes", "n": 24, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours"}
-FACT {"id": "cluster-ours-confirmed-on-disk", "value": 2897, "unit": "writes", "n": 24, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours"}
+FACT {"id": "cluster-ours-confirmed-on-disk", "value": 2897, "unit": "writes", "n": 2897, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours"}
 FACT {"id": "cluster-ours-met-request", "value": 18, "unit": "machines", "n": 24, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours"}
 FACT {"id": "cluster-ours-met-guest-line", "value": 6, "unit": "machines", "n": 24, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours"}
 FACT {"id": "cluster-ours-silent-s", "value": 1.6, "unit": "seconds", "n": 24, "worst": 2.3, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours"}

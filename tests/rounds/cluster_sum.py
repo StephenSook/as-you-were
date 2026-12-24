@@ -93,8 +93,8 @@ def numbers(name, found, commit):
     lines = {"runs": (len(found), "runs", started, None),
              "went-on": (sum(kept), "machines", len(machines), min(kept, default=None)),
              "marker-kept": (sum(m["disk_survived"] is True for m in machines), "machines", len(machines), None),
-             "confirmed": (sum(m["confirmed"] or 0 for m in machines), "writes", len(machines), None),
-             "confirmed-on-disk": (sum(min(m["on_disk"], m["confirmed"]) for m in looked), "writes", len(looked), None),
+             "confirmed-on-disk": (sum(min(m["on_disk"], m["confirmed"]) for m in looked), "writes",
+                                   sum(m["confirmed"] for m in looked), None),
              "met-request": (sum(f["met"].get("request", 0) for f in found), "machines", len(machines), None),
              "met-guest-line": (sum(f["met"].get("guest_line", 0) for f in found), "machines", len(machines), None)}
     for key, values in (("silent-s", [m["silence_ms"] / 1000 for m in machines if m["verdict"] == "PASS"]),
