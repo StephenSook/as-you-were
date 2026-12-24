@@ -1,0 +1,17 @@
+     the fastest question and answer took 3.12 ms: the machine's clock is known to half of that
+     the machine never stands; its gate is opened 1,000 us after frames wait:
+       1500 of 1500 echoes back in 10.0 s; into the machine 1.43 ms (worst 1 in 100: 1.61), out of it 2.09 ms (3.75); a line and its answer 2.91 ms (4.97)
+     an instant of a save every 2,000 us:
+       1500 of 1500 echoes back in 25.84 s; into the machine 13635.01 ms (worst 1 in 100: 17555.89), out of it 6.83 ms (32.69); a line and its answer 42.14 ms (80.47)
+     the same, but the list of written pages is never asked:
+       1500 of 1500 echoes back in 10.0 s; into the machine 1.39 ms (worst 1 in 100: 2.43), out of it 2.88 ms (5.18); a line and its answer 4.74 ms (8.44)
+     an instant of a save every 20,000 us:
+       1500 of 1500 echoes back in 10.0 s; into the machine 1.42 ms (worst 1 in 100: 8.62), out of it 13.02 ms (18.11); a line and its answer 23.74 ms (24.31)
+     an instant of a save every 100,000 us:
+       1500 of 1500 echoes back in 10.01 s; into the machine 1.4 ms (worst 1 in 100: 8.36), out of it 52.89 ms (97.24); a line and its answer 103.88 ms (109.38)
+     only its processors paused and resumed every 2,000 us; the gate opened as in the first line:
+       1500 of 1500 echoes back in 10.0 s; into the machine 1.36 ms (worst 1 in 100: 1.69), out of it 2.19 ms (3.69); a line and its answer 2.9 ms (5.82)
+     paused, its state taken, resumed every 2,000 us, by virtax's own orders; the gate opened as in the first line:
+       1500 of 1500 echoes back in 10.0 s; into the machine 1.35 ms (worst 1 in 100: 2.59), out of it 2.19 ms (3.85); a line and its answer 3.03 ms (6.04)
+     only its processors paused and resumed every 2,000 us, and the list of written pages asked each time:
+       1500 of 1500 echoes back in 143.36 s; into the machine 65961.63 ms (worst 1 in 100: 134011.74), out of it 7.97 ms (341.8); a line and its answer 1286.14 ms (2205.44)

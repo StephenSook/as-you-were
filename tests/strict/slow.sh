@@ -72,6 +72,29 @@ case $1 in
           nohup ./save-cost blink "$monitor" 1000000 "$3" "$2" < /dev/null > "mode-$2-$3.jsonl" 2>&1 & echo $! >> running.pid
         fi ;;
     esac ;;
+  counted) # "counted begin" before a mode, "counted end" after it: what KVM dropped and caught meanwhile.
+    # Each asking of the list of written pages tells KVM that ranges of the machine's memory are no longer valid;
+    # KVM drops its mappings of all of them, and the machine faults each page in again. The ranges are in KVM's own
+    # trace, the faults in its counters.
+    trace=/sys/kernel/tracing
+    faults() { cat /sys/kernel/debug/kvm/*/pf_fixed 2> /dev/null | awk '{ sum += $1 } END { print sum + 0 }'; }
+    if [ "$2" = begin ]; then
+      echo 65536 > "$trace/buffer_size_kb" || true # ignored: without the trace the counters still say
+      echo 1 > "$trace/events/kvm/kvm_unmap_hva_range/enable" || true # ignored: as the line before
+      : > "$trace/trace" || true # ignored: as above
+      faults > faults-before.txt
+    else
+      after=$(faults)
+      echo 0 > "$trace/events/kvm/kvm_unmap_hva_range/enable" || true # ignored: as above
+      ranges=0 pages=0
+      while read -r from to; do
+        ranges=$((ranges + 1))
+        pages=$((pages + (to - from) / 4096))
+      done < <(sed -n 's/.*unmap range: \(0x[0-9a-f]*\) -- \(0x[0-9a-f]*\).*/\1 \2/p' "$trace/trace")
+      lost=$(grep -c 'LOST' "$trace/trace" || true) # ignored: grep ends with 1 when it counts 0
+      printf '{"ranges_dropped": %d, "pages_in_them": %d, "faults_fixed": %d, "trace_lines_lost": %d}\n' \
+        "$ranges" "$pages" "$((after - $(cat faults-before.txt)))" "$lost"
+    fi ;;
   went) # how the stopping and starting of a mode went, in the last line it wrote: "went still 2000 unlisted"
     shift
     file=mode-$1-$2${3:-}.jsonl

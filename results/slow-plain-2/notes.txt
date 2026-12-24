@@ -1,0 +1,10 @@
+Read with the raw lines of this round:
+- A machine that is NOT strict: both rings of its net are the kernel's, and it has no gate.
+- The monitor and the asker were built from the commit that facts.txt names; tests/strict/slow.sh and slow.py were
+  the form of the commit that holds this folder.
+- "one packet that came in while the machine stood": the answer was there before the order to go on had returned
+  to the script, which is why the middle says 0.0 ms.
+- The long looks: a call into the machine was made just before each (vx machine exec), because the monitor pings
+  only on a connection that a call has made and gives it up when a paused machine does not answer.
+- The server was a virtual computer on a shared lab under load (server.txt): the times are for comparing steps of
+  one round with each other.

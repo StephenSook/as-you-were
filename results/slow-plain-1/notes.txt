@@ -1,0 +1,6 @@
+Read with the raw lines of this round:
+- A machine that is NOT strict. The round ended early with 1 for the same reason as results/slow-2 (one TCP line
+  not answered within 5 s in the mode that asks the list of written pages each time). No ways.jsonl, no step with
+  one packet, no long look, no facts.txt: what was measured is in steps.txt as it was printed.
+- results/slow-plain-2 is the same round, whole.
+- The monitor was that of commit 3b0b80efe. The server was a virtual computer on a shared lab under load.

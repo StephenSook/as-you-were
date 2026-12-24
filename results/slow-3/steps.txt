@@ -1,0 +1,30 @@
+     the fastest question and answer took 4.48 ms: the machine's clock is known to half of that
+     KVM in the mode that follows: {"ranges_dropped": 62476, "pages_in_them": 7976758, "faults_fixed": 31, "trace_lines_lost": 0}
+     the machine never stands; its gate is opened 1,000 us after frames wait:
+       1500 of 1500 echoes back in 10.0 s; into the machine 2.19 ms (worst 1 in 100: 2.33), out of it 2.69 ms (4.46); a line and its answer 4.19 ms (5.68)
+     KVM in the mode that follows: {"ranges_dropped": 532735, "pages_in_them": 44143067, "faults_fixed": 898441, "trace_lines_lost": 0}
+     an instant of a save every 2,000 us:
+       1500 of 1500 echoes back in 28.32 s; into the machine 13374.53 ms (worst 1 in 100: 18189.24), out of it 5.82 ms (25.52); a line and its answer 41.84 ms (99.25)
+     KVM in the mode that follows: {"ranges_dropped": 85944, "pages_in_them": 10980358, "faults_fixed": 647, "trace_lines_lost": 0}
+     the same, but the list of written pages is never asked:
+       1500 of 1500 echoes back in 10.0 s; into the machine 2.14 ms (worst 1 in 100: 3.16), out of it 2.06 ms (4.01); a line and its answer 4.89 ms (5.41)
+     KVM in the mode that follows: {"ranges_dropped": 51704, "pages_in_them": 4315380, "faults_fixed": 126864, "trace_lines_lost": 0}
+     an instant of a save every 20,000 us:
+       1500 of 1500 echoes back in 10.0 s; into the machine 2.17 ms (worst 1 in 100: 9.25), out of it 12.34 ms (17.54); a line and its answer 23.83 ms (24.31)
+     KVM in the mode that follows: {"ranges_dropped": 16332, "pages_in_them": 1544522, "faults_fixed": 51373, "trace_lines_lost": 0}
+     an instant of a save every 100,000 us:
+       1500 of 1500 echoes back in 10.1 s; into the machine 2.13 ms (worst 1 in 100: 9.24), out of it 52.52 ms (96.7); a line and its answer 103.76 ms (104.22)
+     KVM in the mode that follows: {"ranges_dropped": 62402, "pages_in_them": 7971618, "faults_fixed": 649, "trace_lines_lost": 0}
+     only its processors paused and resumed every 2,000 us; the gate opened as in the first line:
+       1500 of 1500 echoes back in 10.0 s; into the machine 2.08 ms (worst 1 in 100: 2.42), out of it 2.73 ms (5.57); a line and its answer 4.2 ms (7.45)
+     KVM in the mode that follows: {"ranges_dropped": 1039013, "pages_in_them": 132729796, "faults_fixed": 342, "trace_lines_lost": 0}
+     paused, its state taken, resumed every 2,000 us, by virtax's own orders; the gate opened as in the first line:
+       1500 of 1500 echoes back in 10.09 s; into the machine 2.16 ms (worst 1 in 100: 3.3), out of it 461.71 ms (2651.65); a line and its answer 490.95 ms (2511.37)
+     one packet that came in while the machine stood, 20 times: answered without another packet 20 times (middle 4.2 ms after the order to go on had returned), only after another packet 0 times
+     11 s, processors paused only, on the connection that the machine's start made, nothing sent to it: 3 pages changed, 0 of them not in the list of written pages
+     KVM in the mode that follows: {"ranges_dropped": 87744, "pages_in_them": 9139474, "faults_fixed": 143251, "trace_lines_lost": 0}
+     only its processors paused and resumed every 20,000 us, and the list of written pages asked each time:
+       1500 of 1500 echoes back in 10.0 s; into the machine 2.12 ms (worst 1 in 100: 9.23), out of it 3.26 ms (6.14); a line and its answer 4.4 ms (15.31)
+     KVM in the mode that follows: {"ranges_dropped": 8571000, "pages_in_them": 316256213, "faults_fixed": 23116223, "trace_lines_lost": 0}
+     only its processors paused and resumed every 2,000 us, and the list of written pages asked each time:
+       1500 of 1500 echoes back in 651.91 s; into the machine 296669.03 ms (worst 1 in 100: 635114.04), out of it 127.06 ms (413.01); a line and its answer 1134.64 ms (1824.53)

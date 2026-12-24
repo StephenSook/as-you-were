@@ -1176,6 +1176,916 @@
     "value": 10.0,
     "worst": 10.0
   },
+  "slow-3-long-0-pages": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:57",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "pages that changed in 11 s with nothing sent to the machine; processors paused only, on the connection that the machine's start made",
+    "value": 3,
+    "worst": 0
+  },
+  "slow-3-one-packet-answered": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 20,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:55",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "times one packet that came in while the machine stood was answered without another packet",
+    "value": 20,
+    "worst": 0
+  },
+  "slow-3-one-packet-ms": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 20,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:56",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms from the return of the order to go on until that answer, middle",
+    "value": 4.2,
+    "worst": 5.0
+  },
+  "slow-3-paused-2000-back": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:36",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "echoes that came back; only its processors paused and resumed every 2,000 us; the gate opened as in the first line",
+    "value": 1500,
+    "worst": 0
+  },
+  "slow-3-paused-2000-faults": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:34",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "faults of the machine that KVM fixed while the echoes and lines of this mode ran; only its processors paused and resumed every 2,000 us; the gate opened as in the first line",
+    "value": 649,
+    "worst": 7971618
+  },
+  "slow-3-paused-2000-into": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:31",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms into the machine, middle; only its processors paused and resumed every 2,000 us; the gate opened as in the first line",
+    "value": 2.08,
+    "worst": 2.42
+  },
+  "slow-3-paused-2000-line": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 60,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:33",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms for a line and its answer, middle; only its processors paused and resumed every 2,000 us; the gate opened as in the first line",
+    "value": 4.2,
+    "worst": 7.45
+  },
+  "slow-3-paused-2000-listed-back": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:54",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "echoes that came back; only its processors paused and resumed every 2,000 us, and the list of written pages asked each time",
+    "value": 1500,
+    "worst": 0
+  },
+  "slow-3-paused-2000-listed-faults": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:52",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "faults of the machine that KVM fixed while the echoes and lines of this mode ran; only its processors paused and resumed every 2,000 us, and the list of written pages asked each time",
+    "value": 23116223,
+    "worst": 316256213
+  },
+  "slow-3-paused-2000-listed-into": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:49",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms into the machine, middle; only its processors paused and resumed every 2,000 us, and the list of written pages asked each time",
+    "value": 296669.03,
+    "worst": 635114.04
+  },
+  "slow-3-paused-2000-listed-line": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 60,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:51",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms for a line and its answer, middle; only its processors paused and resumed every 2,000 us, and the list of written pages asked each time",
+    "value": 1134.64,
+    "worst": 1824.53
+  },
+  "slow-3-paused-2000-listed-out": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:50",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms out of the machine, middle; only its processors paused and resumed every 2,000 us, and the list of written pages asked each time",
+    "value": 127.06,
+    "worst": 413.01
+  },
+  "slow-3-paused-2000-listed-took": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:53",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "s until the echoes of 10 s of sending were back; only its processors paused and resumed every 2,000 us, and the list of written pages asked each time",
+    "value": 651.91,
+    "worst": 651.91
+  },
+  "slow-3-paused-2000-out": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:32",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms out of the machine, middle; only its processors paused and resumed every 2,000 us; the gate opened as in the first line",
+    "value": 2.73,
+    "worst": 5.57
+  },
+  "slow-3-paused-2000-took": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:35",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "s until the echoes of 10 s of sending were back; only its processors paused and resumed every 2,000 us; the gate opened as in the first line",
+    "value": 10.0,
+    "worst": 10.0
+  },
+  "slow-3-paused-20000-listed-back": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:48",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "echoes that came back; only its processors paused and resumed every 20,000 us, and the list of written pages asked each time",
+    "value": 1500,
+    "worst": 0
+  },
+  "slow-3-paused-20000-listed-faults": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:46",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "faults of the machine that KVM fixed while the echoes and lines of this mode ran; only its processors paused and resumed every 20,000 us, and the list of written pages asked each time",
+    "value": 143251,
+    "worst": 9139474
+  },
+  "slow-3-paused-20000-listed-into": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:43",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms into the machine, middle; only its processors paused and resumed every 20,000 us, and the list of written pages asked each time",
+    "value": 2.12,
+    "worst": 9.23
+  },
+  "slow-3-paused-20000-listed-line": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 60,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:45",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms for a line and its answer, middle; only its processors paused and resumed every 20,000 us, and the list of written pages asked each time",
+    "value": 4.4,
+    "worst": 15.31
+  },
+  "slow-3-paused-20000-listed-out": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:44",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms out of the machine, middle; only its processors paused and resumed every 20,000 us, and the list of written pages asked each time",
+    "value": 3.26,
+    "worst": 6.14
+  },
+  "slow-3-paused-20000-listed-took": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:47",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "s until the echoes of 10 s of sending were back; only its processors paused and resumed every 20,000 us, and the list of written pages asked each time",
+    "value": 10.0,
+    "worst": 10.0
+  },
+  "slow-3-pump-back": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:6",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "echoes that came back; the machine never stands; its gate is opened 1,000 us after frames wait",
+    "value": 1500,
+    "worst": 0
+  },
+  "slow-3-pump-faults": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:4",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "faults of the machine that KVM fixed while the echoes and lines of this mode ran; the machine never stands; its gate is opened 1,000 us after frames wait",
+    "value": 31,
+    "worst": 7976758
+  },
+  "slow-3-pump-into": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:1",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms into the machine, middle; the machine never stands; its gate is opened 1,000 us after frames wait",
+    "value": 2.19,
+    "worst": 2.33
+  },
+  "slow-3-pump-line": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 60,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:3",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms for a line and its answer, middle; the machine never stands; its gate is opened 1,000 us after frames wait",
+    "value": 4.19,
+    "worst": 5.68
+  },
+  "slow-3-pump-out": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:2",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms out of the machine, middle; the machine never stands; its gate is opened 1,000 us after frames wait",
+    "value": 2.69,
+    "worst": 4.46
+  },
+  "slow-3-pump-took": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:5",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "s until the echoes of 10 s of sending were back; the machine never stands; its gate is opened 1,000 us after frames wait",
+    "value": 10.0,
+    "worst": 10.0
+  },
+  "slow-3-saved-2000-back": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:42",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "echoes that came back; paused, its state taken, resumed every 2,000 us, by virtax's own orders; the gate opened as in the first line",
+    "value": 1500,
+    "worst": 0
+  },
+  "slow-3-saved-2000-faults": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:40",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "faults of the machine that KVM fixed while the echoes and lines of this mode ran; paused, its state taken, resumed every 2,000 us, by virtax's own orders; the gate opened as in the first line",
+    "value": 342,
+    "worst": 132729796
+  },
+  "slow-3-saved-2000-into": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:37",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms into the machine, middle; paused, its state taken, resumed every 2,000 us, by virtax's own orders; the gate opened as in the first line",
+    "value": 2.16,
+    "worst": 3.3
+  },
+  "slow-3-saved-2000-line": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 60,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:39",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms for a line and its answer, middle; paused, its state taken, resumed every 2,000 us, by virtax's own orders; the gate opened as in the first line",
+    "value": 490.95,
+    "worst": 2511.37
+  },
+  "slow-3-saved-2000-out": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:38",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms out of the machine, middle; paused, its state taken, resumed every 2,000 us, by virtax's own orders; the gate opened as in the first line",
+    "value": 461.71,
+    "worst": 2651.65
+  },
+  "slow-3-saved-2000-took": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:41",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "s until the echoes of 10 s of sending were back; paused, its state taken, resumed every 2,000 us, by virtax's own orders; the gate opened as in the first line",
+    "value": 10.09,
+    "worst": 10.09
+  },
+  "slow-3-still-100000-back": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:30",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "echoes that came back; an instant of a save every 100,000 us",
+    "value": 1500,
+    "worst": 0
+  },
+  "slow-3-still-100000-faults": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:28",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "faults of the machine that KVM fixed while the echoes and lines of this mode ran; an instant of a save every 100,000 us",
+    "value": 51373,
+    "worst": 1544522
+  },
+  "slow-3-still-100000-into": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:25",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms into the machine, middle; an instant of a save every 100,000 us",
+    "value": 2.13,
+    "worst": 9.24
+  },
+  "slow-3-still-100000-line": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 60,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:27",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms for a line and its answer, middle; an instant of a save every 100,000 us",
+    "value": 103.76,
+    "worst": 104.22
+  },
+  "slow-3-still-100000-out": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:26",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms out of the machine, middle; an instant of a save every 100,000 us",
+    "value": 52.52,
+    "worst": 96.7
+  },
+  "slow-3-still-100000-took": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:29",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "s until the echoes of 10 s of sending were back; an instant of a save every 100,000 us",
+    "value": 10.1,
+    "worst": 10.1
+  },
+  "slow-3-still-2000-back": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:12",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "echoes that came back; an instant of a save every 2,000 us",
+    "value": 1500,
+    "worst": 0
+  },
+  "slow-3-still-2000-faults": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:10",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "faults of the machine that KVM fixed while the echoes and lines of this mode ran; an instant of a save every 2,000 us",
+    "value": 898441,
+    "worst": 44143067
+  },
+  "slow-3-still-2000-into": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:7",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms into the machine, middle; an instant of a save every 2,000 us",
+    "value": 13374.53,
+    "worst": 18189.24
+  },
+  "slow-3-still-2000-line": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 60,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:9",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms for a line and its answer, middle; an instant of a save every 2,000 us",
+    "value": 41.84,
+    "worst": 99.25
+  },
+  "slow-3-still-2000-out": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:8",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms out of the machine, middle; an instant of a save every 2,000 us",
+    "value": 5.82,
+    "worst": 25.52
+  },
+  "slow-3-still-2000-took": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:11",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "s until the echoes of 10 s of sending were back; an instant of a save every 2,000 us",
+    "value": 28.32,
+    "worst": 28.32
+  },
+  "slow-3-still-2000-unlisted-back": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:18",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "echoes that came back; the same, but the list of written pages is never asked",
+    "value": 1500,
+    "worst": 0
+  },
+  "slow-3-still-2000-unlisted-faults": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:16",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "faults of the machine that KVM fixed while the echoes and lines of this mode ran; the same, but the list of written pages is never asked",
+    "value": 647,
+    "worst": 10980358
+  },
+  "slow-3-still-2000-unlisted-into": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:13",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms into the machine, middle; the same, but the list of written pages is never asked",
+    "value": 2.14,
+    "worst": 3.16
+  },
+  "slow-3-still-2000-unlisted-line": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 60,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:15",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms for a line and its answer, middle; the same, but the list of written pages is never asked",
+    "value": 4.89,
+    "worst": 5.41
+  },
+  "slow-3-still-2000-unlisted-out": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:14",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms out of the machine, middle; the same, but the list of written pages is never asked",
+    "value": 2.06,
+    "worst": 4.01
+  },
+  "slow-3-still-2000-unlisted-took": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:17",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "s until the echoes of 10 s of sending were back; the same, but the list of written pages is never asked",
+    "value": 10.0,
+    "worst": 10.0
+  },
+  "slow-3-still-20000-back": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:24",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "echoes that came back; an instant of a save every 20,000 us",
+    "value": 1500,
+    "worst": 0
+  },
+  "slow-3-still-20000-faults": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:22",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "faults of the machine that KVM fixed while the echoes and lines of this mode ran; an instant of a save every 20,000 us",
+    "value": 126864,
+    "worst": 4315380
+  },
+  "slow-3-still-20000-into": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:19",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms into the machine, middle; an instant of a save every 20,000 us",
+    "value": 2.17,
+    "worst": 9.25
+  },
+  "slow-3-still-20000-line": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 60,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:21",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms for a line and its answer, middle; an instant of a save every 20,000 us",
+    "value": 23.83,
+    "worst": 24.31
+  },
+  "slow-3-still-20000-out": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:20",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "ms out of the machine, middle; an instant of a save every 20,000 us",
+    "value": 12.34,
+    "worst": 17.54
+  },
+  "slow-3-still-20000-took": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-3/facts.txt:23",
+    "source_sha256": "9beb4b323f6a1c13dc7de981ab15a680d5dab94d3348c631c4cee022d7451f67",
+    "unit": "s until the echoes of 10 s of sending were back; an instant of a save every 20,000 us",
+    "value": 10.0,
+    "worst": 10.0
+  },
+  "slow-plain-2-long-0-pages": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:33",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "pages that changed in 11 s with nothing sent to the machine; processors paused only, after a call",
+    "value": 3,
+    "worst": 0
+  },
+  "slow-plain-2-long-1-pages": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:34",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "pages that changed in 11 s with nothing sent to the machine; paused and its state taken, which makes its devices quiet, after a call",
+    "value": 0,
+    "worst": 0
+  },
+  "slow-plain-2-nothing-back": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:6",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "echoes that came back; the machine never stands",
+    "value": 1500,
+    "worst": 0
+  },
+  "slow-plain-2-nothing-faults": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:4",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "faults of the machine that KVM fixed while the echoes and lines of this mode ran; the machine never stands",
+    "value": 31,
+    "worst": 31
+  },
+  "slow-plain-2-nothing-into": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:1",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "ms into the machine, middle; the machine never stands",
+    "value": 0.2,
+    "worst": 0.36
+  },
+  "slow-plain-2-nothing-line": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 60,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:3",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "ms for a line and its answer, middle; the machine never stands",
+    "value": 0.14,
+    "worst": 0.49
+  },
+  "slow-plain-2-nothing-out": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:2",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "ms out of the machine, middle; the machine never stands",
+    "value": 0.17,
+    "worst": 0.24
+  },
+  "slow-plain-2-nothing-took": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:5",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "s until the echoes of 10 s of sending were back; the machine never stands",
+    "value": 10.0,
+    "worst": 10.0
+  },
+  "slow-plain-2-one-packet-answered": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 20,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:31",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "times one packet that came in while the machine stood was answered without another packet",
+    "value": 20,
+    "worst": 0
+  },
+  "slow-plain-2-one-packet-ms": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 20,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:32",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "ms from the return of the order to go on until that answer, middle",
+    "value": 0.0,
+    "worst": 0.0
+  },
+  "slow-plain-2-paused-2000-back": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:12",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "echoes that came back; only its processors paused and resumed every 2,000 us",
+    "value": 1500,
+    "worst": 0
+  },
+  "slow-plain-2-paused-2000-faults": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:10",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "faults of the machine that KVM fixed while the echoes and lines of this mode ran; only its processors paused and resumed every 2,000 us",
+    "value": 8,
+    "worst": 9
+  },
+  "slow-plain-2-paused-2000-into": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:7",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "ms into the machine, middle; only its processors paused and resumed every 2,000 us",
+    "value": 0.2,
+    "worst": 0.51
+  },
+  "slow-plain-2-paused-2000-line": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 60,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:9",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "ms for a line and its answer, middle; only its processors paused and resumed every 2,000 us",
+    "value": 0.16,
+    "worst": 0.6
+  },
+  "slow-plain-2-paused-2000-listed-back": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:30",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "echoes that came back; only its processors paused and resumed every 2,000 us, and the list of written pages asked each time",
+    "value": 1500,
+    "worst": 0
+  },
+  "slow-plain-2-paused-2000-listed-faults": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:28",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "faults of the machine that KVM fixed while the echoes and lines of this mode ran; only its processors paused and resumed every 2,000 us, and the list of written pages asked each time",
+    "value": 9814956,
+    "worst": 149260941
+  },
+  "slow-plain-2-paused-2000-listed-into": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:25",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "ms into the machine, middle; only its processors paused and resumed every 2,000 us, and the list of written pages asked each time",
+    "value": 135766.12,
+    "worst": 239951.04
+  },
+  "slow-plain-2-paused-2000-listed-line": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 60,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:27",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "ms for a line and its answer, middle; only its processors paused and resumed every 2,000 us, and the list of written pages asked each time",
+    "value": 729.25,
+    "worst": 1099.65
+  },
+  "slow-plain-2-paused-2000-listed-out": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:26",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "ms out of the machine, middle; only its processors paused and resumed every 2,000 us, and the list of written pages asked each time",
+    "value": 52.71,
+    "worst": 119.08
+  },
+  "slow-plain-2-paused-2000-listed-took": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:29",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "s until the echoes of 10 s of sending were back; only its processors paused and resumed every 2,000 us, and the list of written pages asked each time",
+    "value": 251.91,
+    "worst": 251.91
+  },
+  "slow-plain-2-paused-2000-out": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:8",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "ms out of the machine, middle; only its processors paused and resumed every 2,000 us",
+    "value": 0.19,
+    "worst": 0.32
+  },
+  "slow-plain-2-paused-2000-took": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:11",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "s until the echoes of 10 s of sending were back; only its processors paused and resumed every 2,000 us",
+    "value": 10.0,
+    "worst": 10.0
+  },
+  "slow-plain-2-paused-20000-listed-back": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:24",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "echoes that came back; only its processors paused and resumed every 20,000 us, and the list of written pages asked each time",
+    "value": 1500,
+    "worst": 0
+  },
+  "slow-plain-2-paused-20000-listed-faults": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:22",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "faults of the machine that KVM fixed while the echoes and lines of this mode ran; only its processors paused and resumed every 20,000 us, and the list of written pages asked each time",
+    "value": 132217,
+    "worst": 1985712
+  },
+  "slow-plain-2-paused-20000-listed-into": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:19",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "ms into the machine, middle; only its processors paused and resumed every 20,000 us, and the list of written pages asked each time",
+    "value": 0.21,
+    "worst": 7.25
+  },
+  "slow-plain-2-paused-20000-listed-line": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 60,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:21",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "ms for a line and its answer, middle; only its processors paused and resumed every 20,000 us, and the list of written pages asked each time",
+    "value": 0.2,
+    "worst": 8.0
+  },
+  "slow-plain-2-paused-20000-listed-out": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:20",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "ms out of the machine, middle; only its processors paused and resumed every 20,000 us, and the list of written pages asked each time",
+    "value": 0.23,
+    "worst": 1.01
+  },
+  "slow-plain-2-paused-20000-listed-took": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:23",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "s until the echoes of 10 s of sending were back; only its processors paused and resumed every 20,000 us, and the list of written pages asked each time",
+    "value": 10.0,
+    "worst": 10.0
+  },
+  "slow-plain-2-saved-2000-back": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:18",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "echoes that came back; paused, its state taken, resumed every 2,000 us",
+    "value": 1500,
+    "worst": 0
+  },
+  "slow-plain-2-saved-2000-faults": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:16",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "faults of the machine that KVM fixed while the echoes and lines of this mode ran; paused, its state taken, resumed every 2,000 us",
+    "value": 0,
+    "worst": 11204290
+  },
+  "slow-plain-2-saved-2000-into": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:13",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "ms into the machine, middle; paused, its state taken, resumed every 2,000 us",
+    "value": 0.24,
+    "worst": 1.39
+  },
+  "slow-plain-2-saved-2000-line": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 60,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:15",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "ms for a line and its answer, middle; paused, its state taken, resumed every 2,000 us",
+    "value": 0.11,
+    "worst": 1.34
+  },
+  "slow-plain-2-saved-2000-out": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:14",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "ms out of the machine, middle; paused, its state taken, resumed every 2,000 us",
+    "value": 0.21,
+    "worst": 1.28
+  },
+  "slow-plain-2-saved-2000-took": {
+    "commit": "7b4669b61871e258f71808414998cfaba0e5ca91",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out> --not-strict",
+    "source_line": "results/slow-plain-2/facts.txt:17",
+    "source_sha256": "7b5964de7adb1f466e9c8181ed146079fe5d123453626d9832f11801ebeca6b5",
+    "unit": "s until the echoes of 10 s of sending were back; paused, its state taken, resumed every 2,000 us",
+    "value": 10.0,
+    "worst": 10.0
+  },
   "still-1-idle-differ": {
     "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
     "n": 200,

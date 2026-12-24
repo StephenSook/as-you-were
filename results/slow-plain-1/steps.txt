@@ -1,0 +1,9 @@
+     the fastest question and answer took 0.27 ms: the machine's clock is known to half of that
+     the machine never stands:
+       1500 of 1500 echoes back in 10.0 s; into the machine 0.19 ms (worst 1 in 100: 0.33), out of it 0.17 ms (0.25); a line and its answer 0.15 ms (0.54)
+     only its processors paused and resumed every 2,000 us:
+       1500 of 1500 echoes back in 10.0 s; into the machine 0.19 ms (worst 1 in 100: 0.57), out of it 0.2 ms (0.36); a line and its answer 0.17 ms (0.54)
+     paused, its state taken, resumed every 2,000 us:
+       1500 of 1500 echoes back in 10.0 s; into the machine 0.22 ms (worst 1 in 100: 1.43), out of it 0.22 ms (0.36); a line and its answer 0.13 ms (1.38)
+     only its processors paused and resumed every 2,000 us, and the list of written pages asked each time:
+       1500 of 1500 echoes back in 299.55 s; into the machine 149567.05 ms (worst 1 in 100: 286217.9), out of it 62.63 ms (144.61); a line and its answer 787.46 ms (1081.43)

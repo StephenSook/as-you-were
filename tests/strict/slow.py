@@ -100,14 +100,20 @@ def main(address, tcp_port, udp_port, out, kind, remote):
         took = time.monotonic() - started
         into = [(seen[n][0] - sent[n]) / 1e6 for n in seen]
         out_of = [(seen[n][1] - seen[n][0]) / 1e6 for n in seen]
-        waits = []
+        # A line that gets no answer in 30 s ends the lines of this mode, and is said: it is a result.
+        waits, unanswered = [], 0
+        tcp.settimeout(30)
         for number in range(60):
             asked = time.monotonic()
-            lines.write(f"line {number}\n")
-            lines.flush()
-            lines.readline()
+            try:
+                lines.write(f"line {number}\n")
+                lines.flush()
+                lines.readline()
+            except OSError:
+                unanswered = 60 - number
+                break
             waits.append((time.monotonic() - asked) * 1000)
-        return {"sent": count, "back": len(seen), "took_s": round(took, 2), "into_ms_middle": middle(into), "into_ms_worst_1_in_100": worst(into),
+        return {"lines_answered": len(waits), "lines_not_answered_in_30_s": unanswered, "sent": count, "back": len(seen), "took_s": round(took, 2), "into_ms_middle": middle(into), "into_ms_worst_1_in_100": worst(into),
                 "out_ms_middle": middle(out_of), "out_ms_worst_1_in_100": worst(out_of), "line_ms_middle": middle(waits), "line_ms_worst_1_in_100": worst(waits)}
 
     if kind == "strict":
@@ -118,41 +124,50 @@ def main(address, tcp_port, udp_port, out, kind, remote):
                  ("still 100000", "an instant of a save every 100,000 us"),
                  ("paused 2000", "only its processors paused and resumed every 2,000 us; the gate opened as in the first line"),
                  ("saved 2000", "paused, its state taken, resumed every 2,000 us, by virtax's own orders; the gate opened as in the first line"),
-                 ("paused 2000 listed", "only its processors paused and resumed every 2,000 us, and the list of written pages asked each time"),
-                 ("saved 2000 listed", "paused, its state taken, resumed every 2,000 us, and the list of written pages asked each time")]
+                 ("paused 20000 listed", "only its processors paused and resumed every 20,000 us, and the list of written pages asked each time"),
+                 ("paused 2000 listed", "only its processors paused and resumed every 2,000 us, and the list of written pages asked each time")]
     else:
         modes = [("nothing", "the machine never stands"),
                  ("paused 2000", "only its processors paused and resumed every 2,000 us"),
                  ("saved 2000", "paused, its state taken, resumed every 2,000 us"),
-                 ("paused 2000 listed", "only its processors paused and resumed every 2,000 us, and the list of written pages asked each time"),
-                 ("saved 2000 listed", "paused, its state taken, resumed every 2,000 us, and the list of written pages asked each time"),
-                 ("saved 20000", "paused, its state taken, resumed every 20,000 us"),
-                 ("saved 100000", "paused, its state taken, resumed every 100,000 us")]
+                 ("paused 20000 listed", "only its processors paused and resumed every 20,000 us, and the list of written pages asked each time"),
+                 ("paused 2000 listed", "only its processors paused and resumed every 2,000 us, and the list of written pages asked each time")]
     rows = []
-    for mode, what in modes:
-        on_server("/root/slow.sh mode " + mode)
-        time.sleep(1.0)
-        drain()
-        row = measure(1500, 150)
-        row.update({"mode": mode, "what": what})
-        if mode not in ("pump", "nothing"):
-            # How the stopping and starting itself went meanwhile: without this a mode that did nothing looks fast.
-            went = on_server("/root/slow.sh went " + mode).strip()
-            try:
-                row["stopping_and_starting"] = json.loads(went)
-            except ValueError:
-                row["stopping_and_starting"] = {"broken": went[-200:]}
-                bad.append(f"how {mode} went is not known")
-                print(f"NOT  how the stopping and starting went is known ({mode}): {went[-120:]!r}")
-        rows.append(row)
-        print(f"     {what}:\n       {row['back']} of {row['sent']} echoes back in {row['took_s']} s; into the machine {row['into_ms_middle']} ms (worst 1 in 100: {row['into_ms_worst_1_in_100']}), out of it {row['out_ms_middle']} ms ({row['out_ms_worst_1_in_100']}); a line and its answer {row['line_ms_middle']} ms ({row['line_ms_worst_1_in_100']})", flush=True)
-    with open(f"{out}/ways.jsonl", "w", encoding="utf-8") as f:
-        for row in rows:
-            f.write(json.dumps(row) + "\n")
-    if rows[0]["back"] != rows[0]["sent"]:
-        bad.append("echoes are lost while nothing stops the machine")
-        print("NOT  each echo comes back while nothing stops the machine")
 
+    def ways(some):
+        for mode, what in some:
+            on_server("/root/slow.sh mode " + mode)
+            time.sleep(1.0)
+            drain()
+            on_server("/root/slow.sh counted begin")
+            row = measure(1500, 150)
+            row.update({"mode": mode, "what": what})
+            # What KVM dropped of the machine's memory meanwhile, and how many faults it fixed: its own counts.
+            counted = on_server("/root/slow.sh counted end").strip()
+            try:
+                row["kvm"] = json.loads(counted.splitlines()[-1])
+            except (ValueError, IndexError):
+                row["kvm"] = {"broken": counted[-200:]}
+            with open(f"{out}/ways.jsonl", "a", encoding="utf-8") as f:
+                f.write(json.dumps(row) + "\n")
+            if mode not in ("pump", "nothing"):
+                # How the stopping and starting itself went meanwhile: without this a mode that did nothing looks fast.
+                went = on_server("/root/slow.sh went " + mode).strip()
+                try:
+                    row["stopping_and_starting"] = json.loads(went)
+                except ValueError:
+                    row["stopping_and_starting"] = {"broken": went[-200:]}
+                    bad.append(f"how {mode} went is not known")
+                    print(f"NOT  how the stopping and starting went is known ({mode}): {went[-120:]!r}")
+            rows.append(row)
+            if row["lines_not_answered_in_30_s"]:
+                print(f"     {row['lines_not_answered_in_30_s']} of 60 lines were not answered within 30 s in the mode that follows")
+            print(f"     KVM in the mode that follows: {json.dumps(row['kvm'])}")
+            print(f"     {what}:\n       {row['back']} of {row['sent']} echoes back in {row['took_s']} s; into the machine {row['into_ms_middle']} ms (worst 1 in 100: {row['into_ms_worst_1_in_100']}), out of it {row['out_ms_middle']} ms ({row['out_ms_worst_1_in_100']}); a line and its answer {row['line_ms_middle']} ms ({row['line_ms_worst_1_in_100']})", flush=True)
+
+    # The modes that ask the list of written pages while only the processors are paused make the machine very
+    # slow: they come last, after everything else has been asked of the machine.
+    ways([mode for mode in modes if mode[0].split()[-1] != "listed"])
     # One packet comes in while the machine stands. Nothing else is sent for a second after it goes on.
     on_server("/root/slow.sh mode " + ("pump" if kind == "strict" else "nothing"))
     time.sleep(1.0)
@@ -214,6 +229,14 @@ def main(address, tcp_port, udp_port, out, kind, remote):
     with open(f"{out}/long.jsonl", "w", encoding="utf-8") as f:
         for row in seen:
             f.write(json.dumps(row) + "\n")
+    ways([mode for mode in modes if mode[0].split()[-1] == "listed"])
+    with open(f"{out}/ways-with-how-each-mode-went.jsonl", "w", encoding="utf-8") as f:
+        for row in rows:
+            f.write(json.dumps(row) + "\n")
+    if rows[0]["back"] != rows[0]["sent"]:
+        bad.append("echoes are lost while nothing stops the machine")
+        print("NOT  each echo comes back while nothing stops the machine")
+
     on_server("/root/slow.sh mode " + ("pump" if kind == "strict" else "nothing"))
     raise SystemExit(1 if bad else 0)
 
@@ -239,7 +262,9 @@ def facts(folder, commit, run):
         mode = row["mode"].replace(" ", "-")
         fact(f"{mode}-into", row["into_ms_middle"], f"ms into the machine, middle; {row['what']}", row["back"], row["into_ms_worst_1_in_100"])
         fact(f"{mode}-out", row["out_ms_middle"], f"ms out of the machine, middle; {row['what']}", row["back"], row["out_ms_worst_1_in_100"])
-        fact(f"{mode}-line", row["line_ms_middle"], f"ms for a line and its answer, middle; {row['what']}", 60, row["line_ms_worst_1_in_100"])
+        fact(f"{mode}-line", row["line_ms_middle"], f"ms for a line and its answer, middle; {row['what']}", row.get("lines_answered", 60), row["line_ms_worst_1_in_100"])
+        if "faults_fixed" in row.get("kvm", {}):
+            fact(f"{mode}-faults", row["kvm"]["faults_fixed"], f"faults of the machine that KVM fixed while the echoes and lines of this mode ran; {row['what']}", row["sent"], row["kvm"]["pages_in_them"])
         fact(f"{mode}-took", row["took_s"], f"s until the echoes of 10 s of sending were back; {row['what']}", row["sent"], row["took_s"])
         fact(f"{mode}-back", row["back"], f"echoes that came back; {row['what']}", row["sent"], row["sent"] - row["back"])
     ones = lines("one-packet.jsonl")

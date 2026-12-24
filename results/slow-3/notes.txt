@@ -1,0 +1,15 @@
+Read with the raw lines of this round:
+- The monitor and the asker were built from the commit that facts.txt names; tests/strict/slow.sh and slow.py were
+  the form of the commit that holds this folder.
+- The mode "paused, its state taken, resumed every 2,000 us, by virtax's own orders; the gate opened as in the first
+  line" is NOT comparable with the same mode of results/slow-1: since the commit named, the stand-in that opens the
+  gate makes an instant itself (Gate.Still, Gate.GoOn) before each opening, and in this mode it fought with the other
+  stand-in over the same machine. Its 490.95 ms a line say that two savers on one machine hinder each other, and
+  nothing about virtax's orders.
+- ways-with-how-each-mode-went.jsonl says for each mode how the stopping and starting itself went (how many times,
+  how many of them broken). "broken" in the modes with only the processors paused are times at which the worker had
+  resumed the machine first.
+- "KVM in the mode that follows" are KVM's own counts on the server, for all its machines together: the ranges of
+  memory whose mappings it dropped, the pages in them, and the faults it fixed. The server ran one machine.
+- The server was a virtual computer on a shared lab under load (server.txt): the times are for comparing steps of
+  one round with each other, and NO number of this round says what a strict machine costs on a real server.

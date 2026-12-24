@@ -1,0 +1,8 @@
+Read with the raw lines of this round:
+- The round ended early with 1: in the mode "paused, its state taken, resumed every 2,000 us, and the list of written
+  pages asked each time" one TCP line was not answered within the 5 s that the script then allowed, and the script
+  stopped. So there is no ways.jsonl, no step with one packet and no long look. What was measured before that is in
+  steps.txt as it was printed, and nowhere else: this round has no facts.txt.
+- What it shows: an instant of a save every 2,000 us WITHOUT asking the list of written pages is fast, and only the
+  processors paused and resumed WITH the list asked each time is very slow. results/slow-3 is the same round, whole.
+- The monitor was that of commit 3b0b80efe. The server was a virtual computer on a shared lab under load.
