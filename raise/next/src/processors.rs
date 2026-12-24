@@ -28,26 +28,6 @@ pub fn wake(folder: &Path) -> (usize, Vec<String>) {
     (count - asleep.len(), asleep)
 }
 
-/// The processor that this Linux left out, by its APIC id: the first program wrote it into the last of these lines, and
-/// this Linux does not name it among its processors.
-pub fn left_out(wakes: &str) -> Result<Option<u64>, String> {
-    let wake = wakes.lines().last().unwrap_or_default();
-    let wake: serde_json::Value = serde_json::from_str(wake).map_err(|error| error.to_string())?;
-    Ok(wake["asleep"].as_u64())
-}
-
-/// How many run after `wake`, in the words of `raise status`.
-pub fn count(run: usize, asleep: usize, left_out: Option<u64>) -> String {
-    match left_out {
-        None => format!("{run} processors run"),
-        Some(apic) => {
-            let all = run + asleep + 1;
-            let first = format!("the one that this server started with (APIC id {apic})");
-            format!("{run} of {all} processors run: {first} stays out until the next start")
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -70,19 +50,5 @@ mod tests {
         assert_eq!(run, 3);
         assert_eq!(asleep.len(), 1, "{asleep:?}");
         assert!(asleep[0].starts_with("processor 10 "), "{asleep:?}");
-    }
-
-    #[test]
-    fn the_processor_that_linux_leaves_out_is_counted_and_named() {
-        let wakes = "{\"asleep\":5}\n{\"boot\":\"b\",\"asleep\":0}\n";
-        assert_eq!(left_out(wakes), Ok(Some(0)), "the last crash counts");
-        assert_eq!(left_out("{\"asleep\":5}\n{\"asleep\":null}\n"), Ok(None));
-        assert!(left_out("").is_err() && left_out("{\"asleep\"").is_err());
-        assert_eq!(count(4, 0, None), "4 processors run");
-        assert_eq!(
-            count(3, 0, Some(0)),
-            "3 of 4 processors run: the one that this server started with (APIC id 0) stays out until the next start"
-        );
-        assert!(count(2, 1, Some(0)).starts_with("2 of 4 processors run: "));
     }
 }

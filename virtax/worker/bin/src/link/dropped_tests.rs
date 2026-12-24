@@ -139,7 +139,6 @@ async fn a_volume_is_given_up_only_once_the_storage_server_says_so() {
             order: Some(wire::Ordered {
                 order: Some(wire::ordered::Order::GiveUp(wire::OrderGiveUp {
                     volume: "dsk_a".into(),
-                    elsewhere: false,
                 })),
                 trace: None,
             }),
@@ -163,7 +162,6 @@ async fn a_volume_is_given_up_only_once_the_storage_server_says_so() {
             order: Some(wire::Ordered {
                 order: Some(wire::ordered::Order::GiveUp(wire::OrderGiveUp {
                     volume: "dsk_a".into(),
-                    elsewhere: false,
                 })),
                 trace: None,
             }),

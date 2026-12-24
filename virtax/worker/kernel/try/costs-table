@@ -5,10 +5,7 @@ pages of the kernel. With --facts, one line of JSON each in place of the table,
 as results/ wants them: what COMMIT measured, `worst` the worst turn.
 
 Fails when a guest with pages of the kept region is less than half as fast as
-one with the kernel's: that is no cost but a region mapped the wrong way. Fails
-too when a guest whose written pages were asked for had more than two faults for
-each page told, one as it read the page and one as it wrote it: then pages that
-were not told were taken from it as well.
+one with the kernel's: that is no cost but a region mapped the wrong way.
 
 usage: costs-table [--facts COMMIT] LOG
 """
@@ -33,15 +30,8 @@ def gathered(lines):
     return figures
 
 
-def plain(number):
-    """87 and not 87.0: a text that names the number is held against it as it is written here."""
-    return int(number) if float(number).is_integer() else number
-
-
 def fact(commit, name, value, unit, turns, worst):
-    # The unit's own word stands alone, as it does in a text that names the fact.
-    unit = unit.replace("/", " per ") if unit != "MiB/s" else unit
-    said = {"id": name, "value": plain(value), "unit": unit, "n": turns, "worst": plain(worst), "commit": commit}
+    said = {"id": name, "value": value, "unit": unit, "n": turns, "worst": worst, "commit": commit}
     print("FACT " + json.dumps(said | {"run": "bash virtax/worker/kernel/try/costs"}))
 
 
@@ -56,12 +46,12 @@ def main():
         figures = gathered(lines)
     if not figures:
         sys.exit(f"{log} has no line that try/costs measured")
-    wrong = []
+    slow = []
     guests = 0
     for (where, what, unit), ways in figures.items():
         stock = ways["kernel"]
-        # A rate is worse when it is lower, a time or a count when it is more.
-        worst = min if unit == "MiB/s" else max
+        # A time is worse when it is longer, a rate when it is lower.
+        worst = max if unit.startswith("ns") else min
         for way, turns in ways.items():
             if turns.keys() != stock.keys():
                 sys.exit(f"{where} {what}: {way} has turns {sorted(turns)}, the kernel's pages {sorted(stock)}")
@@ -70,12 +60,7 @@ def main():
             if way == "kept" and what.startswith("guest-"):
                 guests += 1
                 if ratio > 2 if worst is max else ratio < 0.5:
-                    wrong.append(f"{where} {what}: a guest with kept pages has x{ratio} of the kernel's {unit}")
-            if what == "asked-faults" and way not in ("before", "again"):
-                told = figures[where, "asked-told", "pages/answer"][way]
-                if any(count > 2 * told[turn] for turn, count in turns.items()):
-                    most = max(turns.values())
-                    wrong.append(f"{where} {what}: {way} has {most:.0f}, more than two for each page told")
+                    slow.append(f"{where} {what}: a guest with kept pages has x{ratio} of the kernel's {unit}")
             if commit is None:
                 least, most = min(turns.values()), max(turns.values())
                 print(
@@ -90,8 +75,8 @@ def main():
                 fact(commit, f"{name}-ratio", ratio, "times the kernel's own pages", len(turns), worst(by_turn))
     if not guests:
         sys.exit(f"{log} has no figure of a guest with kept pages")
-    if wrong:
-        sys.exit("\n".join(wrong))
+    if slow:
+        sys.exit("\n".join(slow))
 
 
 if __name__ == "__main__":

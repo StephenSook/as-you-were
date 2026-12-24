@@ -1,5 +1,0 @@
-Dec 24 04:15:27 server-a kernel: Command line: elfcorehdr=0x789000000 memmap=8192M$0x100000000 memmap=2048M!0x300000000 console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0 maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled reset_devices quiet oops=panic panic=-1 tsc_early_khz=3892685 setcpuid=tsc_known_freq raise.still=8fdbcc6a68dd85ac@0x101e00000 raise.boot=6aa648c2-9266-4bce-a27c-e0e2598bd6cc
-Dec 24 04:15:27 server-a kernel: Kernel command line: elfcorehdr=0x789000000 memmap=8192M$0x100000000 memmap=2048M!0x300000000 console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0 maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled reset_devices quiet oops=panic panic=-1 tsc_early_khz=3892685 setcpuid=tsc_known_freq raise.still=8fdbcc6a68dd85ac@0x101e00000 raise.boot=6aa648c2-9266-4bce-a27c-e0e2598bd6cc
-Dec 24 04:15:27 server-a kernel: Unknown kernel command line parameters "cloud-init=disabled", will be passed to user space.
-Dec 24 04:15:27 server-a kernel:     cloud-init=disabled
-Dec 24 04:15:36 server-a systemd[1]: Started cloud-init-log-reader.service - Cloud-Init TTY4 Log Reader.

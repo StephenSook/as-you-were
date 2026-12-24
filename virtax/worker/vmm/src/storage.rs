@@ -1,5 +1,4 @@
 use std::future::Future;
-use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -59,16 +58,6 @@ pub struct Lease {
 }
 
 impl Lease {
-    #[cfg(test)]
-    pub fn for_tests(storage: Storage, volume: VolumeName) -> Self {
-        Self {
-            storage,
-            volume,
-            socket: PathBuf::new(),
-            attachment: 1,
-        }
-    }
-
     pub fn storage(&self) -> &Storage {
         &self.storage
     }
@@ -79,11 +68,6 @@ impl Lease {
 
     pub fn volume(&self) -> &VolumeName {
         &self.volume
-    }
-
-    /// Lets the volume go, and waits at most `bound` for the answer.
-    pub fn let_go_within(mut self, bound: Duration) {
-        self.storage.detach_bound = bound.min(self.storage.detach_bound);
     }
 
     /// The number the storage server answered this attachment with: 0 from
@@ -145,22 +129,12 @@ impl Storage {
     }
 
     pub fn attach(&self, volume: &VolumeName, block: &BlockName) -> Result<Lease, Refused> {
-        self.attach_within(volume, block, self.attach_bound)
-    }
-
-    /// As [`Self::attach`], and waits at most `bound`.
-    pub fn attach_within(
-        &self,
-        volume: &VolumeName,
-        block: &BlockName,
-        bound: Duration,
-    ) -> Result<Lease, Refused> {
         let mut client = self.client.clone();
         let request = AttachRequest {
             volume: volume.to_string(),
             r#as: block.to_string(),
         };
-        let bound = bound.min(self.attach_bound);
+        let bound = self.attach_bound;
         let answered = wait(&self.runtime, async move {
             tokio::time::timeout(bound, client.attach(request)).await
         })
@@ -198,18 +172,6 @@ impl Storage {
                 },
             }),
         }
-    }
-}
-
-impl Storage {
-    /// Connects to `socket` when it can be done at once: a storage server that
-    /// takes no connection up would hold who waits for it.
-    pub fn connect_now(&self, socket: &Path) -> std::io::Result<UnixStream> {
-        let stream = wait(&self.runtime, async {
-            tokio::net::UnixStream::connect(socket).await?.into_std()
-        })?;
-        stream.set_nonblocking(false)?;
-        Ok(stream)
     }
 }
 

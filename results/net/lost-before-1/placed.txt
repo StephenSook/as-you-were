@@ -1,8 +1,0 @@
-starts without room for the second Linux: 0
-loaded: /boot/vmlinuz-7.0.0-56-generic and /root/raise/second.img, as written down
-note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
-note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
-starts without room for the second Linux: 0
-loaded: /boot/vmlinuz-7.0.0-56-generic and /root/raise/second.img, as written down
-note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
-note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed

@@ -88,9 +88,8 @@ takes 'our build from the cache, put into virtax' theirs virtax ours
 change "$got/raise/first"
 stops 'one byte changed in it afterwards' 'another hash' theirs virtax ours
 
-# A download that goes silent in the middle ends, and says so. A second instead of up to sixty, or this takes long. The rest of
-# loading is in test_loading.py.
-sed -i "s/10 200000.n20 50000.n60 5000/1 2000/" "$at/image.sh"
+# A download that goes silent in the middle ends, and says so. Three seconds instead of thirty, or this takes long.
+sed -i 's/--speed-time 30/--speed-time 3/; s/--retry 3/--retry 0/' "$at/image.sh"
 python3 -I - "$dir/port" << 'PY' &
 import os, socket, sys, time
 door = socket.create_server(("127.0.0.1", 0))
@@ -105,7 +104,7 @@ silent=$!
 until [ -f "$dir/port" ]; do sleep 0.1; done
 none=$(printf '0%.0s' {1..64})
 printf 'from http://127.0.0.1:%s\nfile %s 100000 %s\n' "$(cat "$dir/port")" "$none" "${name/0123/3210}" > "$at/release.txt"
-stops 'a download that goes silent' 'did not come in . s from any address' timeout 20 bash "$at/image.sh" ours
+stops 'a download that goes silent' 'stopped coming in' timeout 20 bash "$at/image.sh" ours
 kill "$silent"
 
 copy=$dir/cache/$(basename "$disk")
@@ -118,30 +117,6 @@ rm -- "$copy"
 # The download is looked at before anything is made of it.
 printf 'something else' > "$dir/cache/ubuntu-24.04-ce8aacfc51dc.img"
 stops 'another file in the place of the Ubuntu image' 'another hash' timeout 20 bash "$here/image.sh" base
-
-# A disk that is not finished: a person has to read why. A program with QEMU's name stands in for a slow or broken computer.
-small=$dir/small.qcow2
-qemu-img create -q -f qcow2 "$small" 1M
-sum=$(sha256sum < "$small" | cut -d' ' -f1)
-cp "$small" "$dir/cache/ubuntu-24.04-${sum:0:12}.img"
-sed -i "s/^ubuntu_sha=.*/ubuntu_sha=$sum/; s/most=900/most=2/" "$at/image.sh"
-mkdir "$dir/cache/packages"
-echo 'no package' > "$dir/cache/packages/none_1_all.deb"
-echo "$(sha256sum < "$dir/cache/packages/none_1_all.deb" | cut -d' ' -f1) 11 pool/none_1_all.deb" > "$at/packages.txt"
-mkdir "$dir/qemu"
-cat > "$dir/qemu/qemu-system-x86_64" << 'PLANTED'
-#!/bin/bash
-for word in "$@"; do case $word in file:*) console=${word#file:} ;; esac; done
-printf '[    1.0] Linux says something\r\nE: %s (planted)\r\n' "$SAYS" > "$console"
-[ "$SAYS" != broken ] || echo AYW-IMAGE-FAILED >> "$console"
-[ "$SAYS" != slow ] || sleep 20
-PLANTED
-chmod 755 "$dir/qemu/qemu-system-x86_64"
-for says in 'slow:not finished after 0 min 2 s, so its virtual computer was stopped' 'broken:a step on the way to the disk failed after 0 min' 'gone:ended after 0 min 0 s with 0, before'; do
-  export SAYS=${says%%:*}
-  PATH=$dir/qemu:$PATH stops "a disk that is not finished, $SAYS" "${says#*:}" bash "$at/image.sh" base
-  PATH=$dir/qemu:$PATH stops 'and what was said last' "^E: $SAYS (planted)" bash "$at/image.sh" base
-done
 
 # Whose folder it is.
 chmod 755 "$dir/cache"
@@ -199,17 +174,6 @@ says 'and says what happened' 'CONTROL plain virtax v0.1.18: connection reset, b
 says 'a round without a crash that kept everything ends with 0' 0 ends "$results/plain-calm"
 says 'and is no control' 'CALM plain virtax v0.1.18: connection kept, boot id same, value kept' \
   bash -c "bash '$rounds/plain.sh' check '$results/plain-calm' | head -1"
-says 'a round after which nobody says a word to the old caller ends with 0' 0 ends "$results/try-github-6"
-says 'and says so' 'CONTROL plain virtax v0.1.18: connection silent, boot id different, value gone' \
-  bash -c "bash '$rounds/plain.sh' check '$results/try-github-6' | head -1"
-# A caller whose last question had arrived never finds out. One whose question had not is another case, and nothing is said of it.
-for left in 0 10; do
-  copy_of try-github-6 "arrived-$left"
-  sed -i "s/\"end\": \"TimeoutError: timed out\"/&, \"unconfirmed\": $left/" "$dir/arrived-$left/caller.jsonl"
-  again "arrived-$left"
-  says "a silence with $left bytes that were not confirmed" "$((left == 0))" \
-    bash -c "bash '$rounds/plain.sh' check '$dir/arrived-$left' | grep -c 'new connection. Its last question had arrived before the crash' || [ \$? = 1 ]"
-done
 copy_of plain-1 changed
 change "$dir/changed/caller.jsonl"
 says 'a round with one byte changed ends with 2' 2 ends "$dir/changed"
@@ -218,7 +182,6 @@ says 'a round with one byte changed ends with 2' 2 ends "$dir/changed"
 spoil() { # spoil <new name> <what> <beginning of the reason> <change in Python>
   local of=plain-1 said code=0
   [[ $1 != calm* ]] || of=plain-calm
-  [[ $1 != silent* ]] || of=try-github-6
   copy_of "$of" "$1"
   python3 -I - "$dir/$1" "$4" << 'PY'
 import json, pathlib, sys
@@ -245,12 +208,6 @@ spoil quiet 'no answers in the last second before the crash' 'no answer shortly 
   'x = [y for y in x if y["ns"] < m["crash_ns"] - 1e9 or "end" in y]'
 spoil open 'nothing says how the connection ended' 'caller.jsonl: line' 'x = [y for y in x if "end" not in y]'
 spoil slow 'the connection ended, but not with a reset' 'the connection ended with TimeoutError' 'x[-1]["end"] = "TimeoutError: timed out"'
-spoil silent-short 'a silence that was cut short' 'the connection ended with TimeoutError' 'x[-1]["ns"] -= 300 * 10 ** 9'
-spoil silent-idle 'a silence without a question' 'the connection ended with TimeoutError' 'del x[-2]'
-spoil silent-late 'a silence after a question that was asked late' 'the connection ended with TimeoutError' 'x[-2]["ns"] = x[-1]["ns"] - 10 ** 9'
-spoil silent-alive 'a silence after an answer that did come after the crash' 'the connection ended with TimeoutError: timed out, which is no reset, and it had still answered' \
-  'x[-3]["ns"], x[-2]["ns"] = m["crash_ns"] + 4 * 10 ** 9, m["crash_ns"] + 4 * 10 ** 9 + 1'
-spoil silent-alone 'a silence beside a new Linux that never answered' 'after.jsonl: line' 'lines("after.jsonl", lambda said: said.__delitem__(-2))'
 spoil itself 'a panic that is not the planted one' '1 panics on the console, 0 of them by sysrq' \
   'c = c.replace("syncing: sysrq triggered crash", "syncing: Fatal exception")'
 spoil twice 'one more panic' '2 panics on the console, 1 of them' 'c += "\n[    9.9] Kernel panic - not syncing: Fatal exception\n"'
@@ -359,62 +316,4 @@ numbers=$(grep -nE '[0-9]+\.[0-9]+\.[0-9]+' "$here"/{image,server,release,common
 if [ -z "$numbers" ]; then ok 'no script names the release of virtax'; else no "a script names the release of virtax: $(head -1 <<< "$numbers")"; fi
 says 'the page names this release' "virtax v$virtax" bash -c "sed '/made by tests/,/end of what/d' '$here/../../README.md' | grep -oE 'virtax v[0-9.]*[0-9]' | sort -u"
 
-# A command that fails where nobody expected it: each script says where it broke off. The same line is planted into all of
-# them, right behind the one by which they get their common words.
-cp -R "$here/.." "$dir/planted"
-for script in qemu/image qemu/server qemu/release qemu/servertest qemu/clean-seat rounds/plain; do
-  file=$dir/planted/$script.sh
-  sed -i '/^\. ".*\/\(common\|checks\)\.sh"$/a planted() { ls -d /not/there; }\nplanted' "$file"
-  line=$(grep -n '^planted()' "$file" | cut -d: -f1)
-  stops "$script.sh breaks off" "^STOPPED at ${file##*/}:$line: ls -d /not/there (ended with 2)" bash "$file" show 1
-done
-# And the same behind all that the script defines itself, right before it looks at its words: by then a function of its own
-# could have taken the place of one of the common ones. It has to say so at once.
-cp -R "$here/.." "$dir/late"
-for script in image server; do
-  file=$dir/late/qemu/$script.sh
-  # shellcheck disable=SC2016 # these are the words of the script
-  line=$(grep -nE '^case ("\$\{1:-\}:\$#"|\$what) in' "$file" | tail -1 | cut -d: -f1)
-  sed -i "${line}i ls -d /not/there" "$file"
-  AYW_CACHE=$dir/late/cache AYW_STATE=$dir/late/state stops "$script.sh breaks off behind its own functions" \
-    "^STOPPED at $script.sh:$line: ls -d /not/there (ended with 2)" timeout 10 bash "$file" show 1
-done
-# So no script gives a second meaning to a common name.
-defines() { sed -nE 's/^ *([a-z_]+)\(\).*/\1/p' "$@" | sort -u; }
-twice() { # twice <folder>: which script defines a common name again, and which one
-  local file common looked=0
-  for file in "$1"/qemu/*.sh "$1"/rounds/*.sh; do
-    case $(grep -oE '^\. ".*/(common|checks)\.sh"$' "$file") in
-      *common.sh\") common=("$1/qemu/common.sh") ;;
-      *checks.sh\") common=("$1/qemu/common.sh" "$1/qemu/checks.sh") ;;
-      *) continue ;;
-    esac
-    looked=$((looked + 1))
-    comm -12 <(defines "${common[@]}") <(defines "$file") | sed "s,^,${file##*/}: ,"
-  done
-  [ "$looked" -ge 7 ] || echo "only $looked scripts were looked at"
-}
-says 'no script defines a common name again' '' twice "$here/.."
-echo 'need() { :; }' >> "$dir/late/qemu/image.sh"
-says 'and one that does is found' 'image.sh: need' twice "$dir/late"
-# What is looked at by the script itself is no such end.
-# shellcheck disable=SC2016 # the script puts these in
-printf '. "%s"\nplanted() { ls -d /not/there; }\nif planted; then exit 3; fi\n[ -z "$(planted || true)" ]\necho through\n' "$here/common.sh" > "$dir/calm.sh"
-says 'a failure that a script looks at itself does not count as one' 'through' bash -c "bash -euo pipefail '$dir/calm.sh' 2> '$dir/calm.txt'; grep STOPPED '$dir/calm.txt' || [ \$? = 1 ]"
-
-
-# The console of a server is read while it is written.
-seen_so_far() { printf '[   21.6] sysrq: Trigger a crash\n[   21.6] Kernel panic - not syncing: sysrq t%s' "$1" | whole_line 'Kernel panic' || echo 'not yet'; }
-says 'half a line is not taken for a line' 'not yet' seen_so_far ''
-says 'and the whole one is' '[   21.6] Kernel panic - not syncing: sysrq triggered crash' seen_so_far $'riggered crash\n[   21.7] CPU: 2'
-
-# A place on the internet that does not answer, and one that does not have what we ask for.
-fetches() { # fetches <what apt says>: the last line and the code of a test script in which this is all that happens
-  # shellcheck disable=SC2016 # the shell in there puts these in
-  bash -c '. "$0"; takes planted bash -c "echo \"E: Failed to fetch https://archive/package  $1\"; exit 100"; finish planted 1' "$here/checks.sh" "$1" | tail -1
-  echo "ended with ${PIPESTATUS[0]}"
-}
-says 'a place that does not answer is no failure, and no success' $'planted: 0 of 1, 1 not reached\nended with 2' fetches '503  Service Unavailable'
-says 'one that does not have it is a failure' $'planted: 0 of 1\nended with 1' fetches '404  Not Found'
-
-finish selftest 119
+finish selftest 89

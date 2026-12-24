@@ -1323,23 +1323,7 @@ async fn a_machine_switched_here_whose_tap_was_made_for_another_address_has_it_m
 /// Runs a machine moving here on a real network in a namespace of its own:
 /// expected, sent, its vmm built ahead, then `between` with its tap's name,
 /// then switched and run. Answers what the worker and the network logged.
-fn moved_on_a_real_network(between: impl FnOnce(&str) + Send) -> String {
-    on_a_real_network(async |network, _| {
-        let mut coming = coming_networked(Some(built()), |_| {}, Some(network)).await;
-        coming.sent().await;
-        prepared(&coming.processes).await;
-        between(&crate::vmm::tap_name("vx", "m", "eth0"));
-        coming.switched(Phase::Running);
-        coming.told_to_run().await;
-        coming.end().await;
-    })
-}
-
-/// Runs `test` with a real network in a namespace of its own and the place
-/// of its pins. Answers what the worker and the network logged.
-pub(in crate::work::tests) fn on_a_real_network(
-    test: impl AsyncFnOnce(Arc<Mutex<virtax_network::Network>>, &Path) + Send,
-) -> String {
+fn on_a_real_network(between: impl FnOnce(&str) + Send) -> String {
     std::thread::scope(|scope| {
         scope
             .spawn(|| {
@@ -1405,11 +1389,6 @@ pub(in crate::work::tests) fn on_a_real_network(
                 .expect("the network opens");
                 let network = Arc::new(Mutex::new(network));
                 let kept = Kept::default();
-                // Tests beside this one have no log. With one alone, tracing
-                // asks the thread that comes to a line first whether it wants
-                // that line, and goes by its answer from then on.
-                let _not_alone =
-                    tracing::Dispatch::new(tracing::subscriber::NoSubscriber::default());
                 let logs = tracing::Dispatch::new(
                     tracing_subscriber::fmt()
                         .with_ansi(false)
@@ -1428,40 +1407,26 @@ pub(in crate::work::tests) fn on_a_real_network(
                         .unwrap()
                 };
                 let _logs = tracing::dispatcher::set_default(&logs);
-                let test = std::panic::AssertUnwindSafe(|| runtime.block_on(test(network, &pins)));
-                let ended = std::panic::catch_unwind(test);
+                runtime.block_on(async {
+                    let mut coming =
+                        coming_networked(Some(built()), |_| {}, Some(Arc::clone(&network))).await;
+                    coming.sent().await;
+                    prepared(&coming.processes).await;
+                    between(&crate::vmm::tap_name("vx", "m", "eth0"));
+                    coming.switched(Phase::Running);
+                    coming.told_to_run().await;
+                    coming.end().await;
+                });
                 drop(runtime);
                 drop(std::fs::remove_dir_all(&pins));
-                let logged = String::from_utf8(kept.0.lock().unwrap().clone()).unwrap();
-                println!("{logged}");
-                if let Err(panicked) = ended {
-                    std::panic::resume_unwind(panicked);
-                }
-                logged
+                String::from_utf8(kept.0.lock().unwrap().clone()).unwrap()
             })
             .join()
-            .unwrap_or_else(|panicked| std::panic::resume_unwind(panicked))
+            .expect("the test's thread")
     })
 }
 
-/// What a test on a real network logs is there, also when a thread of a
-/// test beside it came to the same line first.
-#[test]
-#[ignore = "needs root: ./check runs it with sudo"]
-fn as_root_a_line_that_a_thread_without_a_log_came_to_first_is_kept() {
-    let line = || tracing::info!("a line of two threads");
-    let logged = on_a_real_network(async |_, _| {
-        std::thread::spawn(line).join().expect("the other thread");
-        line();
-    });
-    assert_eq!(
-        logged.matches("a line of two threads").count(),
-        1,
-        "{logged}"
-    );
-}
-
-pub(in crate::work::tests) fn run(command: &str, arguments: &[&str]) {
+fn run(command: &str, arguments: &[&str]) {
     let status = std::process::Command::new(command)
         .args(arguments)
         .status()
@@ -1491,7 +1456,7 @@ fn set_up(logged: &str, tap: &str) -> Vec<String> {
 #[test]
 #[ignore = "needs root: ./check runs it with sudo"]
 fn as_root_a_machine_switched_here_asks_the_network_for_no_tap_in_the_switch() {
-    let logged = moved_on_a_real_network(|_| {});
+    let logged = on_a_real_network(|_| {});
     let tap = crate::vmm::tap_name("vx", "m", "eth0");
     assert_eq!(
         set_up(&logged, &tap).len(),
@@ -1513,7 +1478,7 @@ fn as_root_a_machine_switched_here_asks_the_network_for_no_tap_in_the_switch() {
 #[test]
 #[ignore = "needs root: ./check runs it with sudo"]
 fn as_root_a_tap_removed_from_outside_after_the_expect_is_set_up_again_in_the_switch() {
-    let logged = moved_on_a_real_network(|tap| run("ip", &["link", "del", tap]));
+    let logged = on_a_real_network(|tap| run("ip", &["link", "del", tap]));
     let tap = crate::vmm::tap_name("vx", "m", "eth0");
     let set = set_up(&logged, &tap);
     assert_eq!(

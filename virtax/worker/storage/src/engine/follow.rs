@@ -516,7 +516,6 @@ impl Engine {
                 .as_ref()
                 .is_some_and(|live| live.name == tail.live)
             {
-                self.still_ours(volume)?;
                 return Ok(Arc::clone(disk));
             }
             return Err(EngineError::Invalid(format!(
@@ -726,20 +725,13 @@ impl Engine {
     /// it holds are that worker's now.
     /// A volume not warm here is given up already: that is told at once.
     pub fn give_up_volume(&self, volume: &VolumeName) -> Result<(), EngineError> {
-        self.put_away_released(volume)?;
-        // As a drop: told only once none of its layers' give-backs is kept
-        // for a put on its way (see `Engine::tell_dropped`).
-        self.tell_dropped(volume)
-    }
-
-    /// As [`Self::give_up_volume`], without a word to the worker.
-    pub(super) fn put_away_released(&self, volume: &VolumeName) -> Result<(), EngineError> {
         let opening = self.forgetting.read().map_err(|_| EngineError::Stopped)?;
         let Some(disk) = self.disk(volume) else {
             drop(opening);
             tracing::info!(%volume, "a volume to be given up is not warm here: it is given up already");
             self.forget_empty_slot(volume);
             self.forget_held_strays_of(volume);
+            self.tell_dropped(volume)?;
             return Ok(());
         };
         self.forget_held_strays_of(volume);
@@ -772,6 +764,9 @@ impl Engine {
         self.give_up_unused(&frozen)?;
         self.whole_again_before_letting_go(volume, &frozen);
         tracing::info!(%volume, "a volume another worker has now is let go here, its live layer still live");
+        // As a drop: told only once none of its layers' give-backs is kept
+        // for a put on its way (see `Engine::tell_dropped`).
+        self.tell_dropped(volume)?;
         Ok(())
     }
 

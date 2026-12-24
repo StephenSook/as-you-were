@@ -101,15 +101,6 @@ def shifted(names, ms):
     return change
 
 
-def deaf(first, last):
-    """In these lines the machine hears nothing: the caller sends again what was lost, and each time waits twice as long."""
-    def change(said, number):
-        if first <= number < last:
-            said["got"] = first - 1
-        return said
-    return change
-
-
 def put(name, value):
     return lambda said, number: said | ({name: value} if number > STOP + 1 else {})
 
@@ -133,10 +124,6 @@ wrong("the timer of a processor", "timer of processor 1 stands still", 2, heard=
 wrong("the timer as the kernel counts it", "timer of processor 1, as its kernel", 2, heard=frozen("struck", 1))
 wrong("the disk", "the disk stands still", heard=frozen("disk"))
 wrong("what the machine hears", "what the machine hears stands still", heard=frozen("got"))
-# The pause is 2 s, and 40 lines are one second.
-wrong("what the machine hears, for longer than the caller waits", "what the machine hears stood still for 3.6 s",
-      heard=deaf(STOP, STOP + 146))
-wrong("what the machine hears, later", "what the machine hears stood still for 2.0 s", heard=deaf(300, 381))
 wrong("the console", "the console says nothing", shown=lambda said, number: said if number <= STOP + 10 else None)
 wrong("the connection", "connection says nothing", heard=lambda said, number: said if number <= STOP + 1 else None)
 wrong("a line that is missing", "not one after the other", heard=lambda said, number: said if number != 300 else None)
@@ -145,7 +132,7 @@ wrong("a register", "registers: 1 wrong", heard=put("bad_registers", 1))
 wrong("a block", "blocks: 2 wrong", heard=put("bad_blocks", 2))
 wrong("an alarm that rang twice", "alarms: 1 wrong", heard=put("bad_alarms", 1))
 wrong("an alarm that rang late", "rang 900.0 ms after", heard=put("rang", (25 * (STOP + 2) + PAUSE + 900) * 1_000_000))
-wrong("an alarm that the machine had lost before", "for 2.5 s before the crash", heard=put("due", 5_000_000))
+wrong("an alarm that never was due", "not the one that rang latest", heard=put("due", 5_000_000))
 wrong("alarms that stopped", "no alarm of the machine rang", heard=frozen("alarms"))
 wrong("a time that stood still", "date is -2000.0 ms off", heard=shifted(["date", "up", "own"], -PAUSE))
 wrong("a date alone", "date is 40.0 ms off", heard=shifted(["date"], 40))
@@ -184,42 +171,6 @@ def _(this):
     this.about["kept"] = "0x1 1"
 
 
-@case("an alarm whose program had to wait for a processor when the server crashed", 0, "RIGHT")
-def _(this):
-    this.heard = put("due", (25 * STOP - 70) * 1_000_000)
-
-
-@case("a crash while no alarm was set, and a later one that rang late", 2, "no alarm was waiting")
-def _(this):
-    due = (25 * 200 + PAUSE) * 1_000_000
-    this.heard = lambda said, number: said | ({"due": due, "rang": due + 100_000_000} if number > 210 else {})
-
-
-@case("a crash while no alarm was set, and an earlier one that rang late", 2, "no alarm was waiting")
-def _(this):
-    this.heard = lambda said, number: said | {"due": 1_000_000_000, "rang": 1_100_000_000}
-
-
-@case("the same with a wrong register", 1, "registers: 1 wrong")
-def _(this):
-    this.heard = lambda said, number: said | {"due": 1_000_000_000, "rang": 1_100_000_000, "bad_registers": 1}
-
-
-@case("a caller that sends again late", 0, "")
-def _(this):
-    this.heard = deaf(STOP, STOP + 120)
-
-
-@case("one that may get more processors than it has", 0, "", 2)
-def _(this):
-    this.about["most"], this.about["kept"] = 4, "0x1 4"
-
-
-@case("one of which only the processors that are on are listed", 2, "listed '0x1 2'", 2)
-def _(this):
-    this.about["most"] = 4
-
-
 @case("a panic with notifiers", 2, "notifiers was Y")
 def _(this):
     this.about["notifiers"] = "Y"
@@ -250,28 +201,6 @@ def _(this):
 @case("the same with two processors", 0, "RIGHT", 2)
 def _(this):
     pass
-
-
-PLANTED = "round: planted by this test: Registers"
-
-
-@case("a control that shows its fault", 0, "REGISTERS of processor 1", 2)
-def _(this):
-    this.about["kind"] = "CONTROL-registers"
-    this.second.append(PLANTED)
-    this.after = "guest: REGISTERS of processor 1 turn 9: 4 wrong\n"
-    this.heard = put("bad_registers", 4)
-
-
-@case("a control that does not", 1, "RIGHT", 2)
-def _(this):
-    this.about["kind"] = "CONTROL-registers"
-    this.second.append(PLANTED)
-
-
-@case("a control in which nothing was planted", 2, "nothing was planted", 2)
-def _(this):
-    this.about["kind"] = "CONTROL-registers"
 
 
 def main():

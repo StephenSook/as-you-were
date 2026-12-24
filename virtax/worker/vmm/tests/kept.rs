@@ -33,11 +33,8 @@ const NO_BLOCKS: &str = "/nowhere/blocks.sock";
 const MEMORY: u64 = 64 << 20;
 const PATIENCE: Duration = Duration::from_secs(20);
 
-/// How many rounds are asked for: none would show nothing.
 fn number(name: &str, otherwise: u64) -> u64 {
-    let asked = std::env::var(name).map_or(otherwise, |value| value.parse().expect("a number"));
-    assert!(asked > 0, "{name} is 0");
-    asked
+    std::env::var(name).map_or(otherwise, |value| value.parse().expect("a number"))
 }
 
 /// One machine through as many vmms as end under it.
@@ -46,12 +43,8 @@ struct Little {
     kept: PathBuf,
     said: Said,
     vmm: Option<Vmm>,
-    /// How its first vmm took it.
-    taken: TakeRequest,
     msrs: Vec<u32>,
     environment: Vec<(&'static str, String)>,
-    /// From the order to take the machine to the answer that it runs.
-    started_in: Duration,
     /// How often each kind of access was cut, and what was done about it.
     seen: BTreeMap<String, u32>,
 }
@@ -94,14 +87,9 @@ struct Start {
     keeps: Keeps,
     /// Its processors, of which the program uses the first.
     cpus: u32,
-    /// How much memory it may grow to.
-    most: u64,
     directory: tempfile::TempDir,
     /// Where its kernel and its assets lie, for a machine that has some.
     files: Option<PathBuf>,
-    id: String,
-    /// The directory of all machines, when it is not one of its own.
-    each: Option<PathBuf>,
 }
 
 impl Start {
@@ -112,11 +100,8 @@ impl Start {
             environment: Vec::new(),
             keeps: Keeps::Told,
             cpus: 1,
-            most: MEMORY,
             directory: tempfile::tempdir().unwrap(),
             files: None,
-            id: "little".into(),
-            each: None,
         }
     }
 
@@ -127,14 +112,11 @@ impl Start {
             mut environment,
             keeps,
             cpus,
-            most,
             directory,
             files,
-            id,
-            each,
         } = self;
-        let each = each.unwrap_or_else(|| directory.path().join("each"));
-        let kept = each.join(&id);
+        let each = directory.path().join("each");
+        let kept = each.join("little");
         let disk = directory.path().join("disk");
         std::fs::write(&disk, vec![0; 1 << 20]).unwrap();
         let assets = files.as_ref().map(|files| {
@@ -157,46 +139,46 @@ impl Start {
             let told = vmm.keep(&kept, None).await;
             told.expect("the vmm keeps the machine");
         }
-        let began = Instant::now();
-        let taken = TakeRequest {
-            machine: Some(machine::Machine {
-                id,
-                cpus,
-                memory: MEMORY,
-                most: Some(machine::Most { cpus, memory: most }),
-                blocks: vec![machine::Block {
-                    name: "root".into(),
-                    volume: "root".into(),
-                }],
-                boot: Some(machine::Boot {
-                    by: machine::boot::By::Kernel.into(),
-                    block: "root".into(),
-                }),
-                nets: Vec::new(),
-            }),
-            fittings: Some(Fittings {
-                boot: Some(fittings::Boot::Kernel(KernelBoot {
-                    kernel: kernel.display().to_string(),
-                    command_line: String::new(),
-                    initramfs: None,
-                })),
-                files: vec![File {
-                    block: "root".into(),
-                    file: disk.display().to_string(),
-                }],
-                assets,
-                ..Default::default()
-            }),
-        };
         vmm.orders
-            .take(taken.clone())
+            .take(TakeRequest {
+                machine: Some(machine::Machine {
+                    id: "little".into(),
+                    cpus,
+                    memory: MEMORY,
+                    most: Some(machine::Most {
+                        cpus,
+                        memory: MEMORY,
+                    }),
+                    blocks: vec![machine::Block {
+                        name: "root".into(),
+                        volume: "root".into(),
+                    }],
+                    boot: Some(machine::Boot {
+                        by: machine::boot::By::Kernel.into(),
+                        block: "root".into(),
+                    }),
+                    nets: Vec::new(),
+                }),
+                fittings: Some(Fittings {
+                    boot: Some(fittings::Boot::Kernel(KernelBoot {
+                        kernel: kernel.display().to_string(),
+                        command_line: String::new(),
+                        initramfs: None,
+                    })),
+                    files: vec![File {
+                        block: "root".into(),
+                        file: disk.display().to_string(),
+                    }],
+                    assets,
+                    ..Default::default()
+                }),
+            })
             .await
             .expect("the vmm takes the machine");
         vmm.orders
             .start(StartRequest::default())
             .await
             .expect("the machine starts");
-        let started_in = began.elapsed();
         let msrs = vmm.msrs().await;
         assert!(!msrs.is_empty());
         Little {
@@ -207,10 +189,8 @@ impl Start {
             directory,
             kept,
             vmm: Some(vmm),
-            taken,
             msrs,
             environment,
-            started_in,
             seen: BTreeMap::new(),
         }
     }
@@ -263,14 +243,12 @@ impl Little {
         without: Without,
         change: impl FnOnce(&mut proto::saved::State),
     ) {
-        if without == Without::Answers {
-            access::forget(&self.kept);
-        }
         let mut read = load(&self.kept, After::Vmm).expect("the machine can go on");
         change(&mut read.state);
         let mut exits = left.exits;
         match without {
-            Without::Nothing | Without::Answers => {}
+            Without::Nothing => {}
+            Without::Answers => access::forget(&self.kept),
             Without::Exits => {
                 for exit in &mut exits {
                     *exit = kept::Exit {
@@ -291,9 +269,7 @@ impl Little {
         let words = words(&self.environment);
         let (of, at) = (vmm::program(), self.directory.path());
         let mut vmm = Vmm::of(&of, at, Path::new(NO_BLOCKS), &words).await;
-        let run = read.run;
-        let back = kept::ComeBack { exits, run };
-        let keeps = vmm.keep(&self.kept, Some(back)).await;
+        let keeps = vmm.keep(&self.kept, Some(exits)).await;
         keeps.expect("the vmm goes on with the machine");
         vmm.orders
             .prepare(read.prepare)
@@ -486,7 +462,7 @@ fn compared(given: &[u8]) -> (u64, u64) {
 /// try says anything.
 const OWED: u64 = 3;
 
-async fn serial_input(program: Program, by: u64, asked: Without) -> (u64, Little) {
+async fn serial_input(program: Program, by: u64, without: Without) -> (u64, Little) {
     let rounds = number("VIRTAX_TRY_ROUNDS", 20);
     let mut little = Little::start(program).await;
     let mut next = 0;
@@ -502,19 +478,7 @@ async fn serial_input(program: Program, by: u64, asked: Without) -> (u64, Little
         type_on(&little, &mut next, by, little.said.count() + more).await;
         type_and_look(&little, &mut next).await;
         let (left, done) = little.crash();
-        // A byte is lost alone when another one waits behind it: with none
-        // there, the port says 0 when it is asked again.
-        let waits = !serial_port(&little.kept)
-            .serial
-            .unwrap()
-            .in_buffer
-            .is_empty();
-        let recorded = matches!(done.again, virtax_vmm::keep::access::Again::Recorded(_));
-        let without = match recorded && !waits {
-            true => Without::Nothing,
-            false => asked,
-        };
-        if recorded && (waits || without == asked) {
+        if matches!(done.again, virtax_vmm::keep::access::Again::Recorded(_)) {
             owed += 1;
         }
         let given = little.said.count();
@@ -529,7 +493,7 @@ async fn serial_input(program: Program, by: u64, asked: Without) -> (u64, Little
     println!(
         "kept: {round} ends, {owed} with an answer owed: {missing} bytes missing, {twice} twice"
     );
-    if asked == Without::Answers {
+    if without == Without::Answers {
         assert_eq!((missing, twice), (owed, 0), "each loses its byte alone");
     }
     (missing + twice, little)
@@ -555,93 +519,6 @@ async fn every_machine_of_a_vmm_that_is_started_so_is_kept_by_its_id() {
     little.come_back(left, Without::Nothing).await;
     little.counted(before + 100).await;
     assert_eq!(little.said.wrong(), 0);
-}
-
-/// A machine that is over leaves no directory behind, whether it was stopped
-/// before its vmm ended or ended with it: what reads the directory of all
-/// machines after a crash looks at each that is there.
-#[tokio::test(flavor = "multi_thread")]
-#[ignore = "needs /dev/kvm"]
-async fn twenty_machines_made_and_removed_leave_no_directory() {
-    let machines = tempfile::tempdir().unwrap();
-    let left = || {
-        let entries = std::fs::read_dir(machines.path()).unwrap();
-        let names = entries.map(|entry| entry.unwrap().file_name().into_string().unwrap());
-        // What all machines share is not one of them.
-        names
-            .filter(|name| !name.starts_with('.'))
-            .collect::<Vec<_>>()
-    };
-    let mut never = 0;
-    for turn in 0..20 {
-        let id = format!("little-{turn}");
-        let start = Start {
-            keeps: Keeps::Each,
-            id: id.clone(),
-            each: Some(machines.path().to_owned()),
-            ..Start::of(Program::Writes)
-        };
-        let mut little = start.run().await;
-        little.counted(100).await;
-        assert!(load(&little.kept, After::Vmm).is_ok());
-        never += usize::from(!left().contains(&id));
-        if turn % 2 == 0 {
-            let mut orders = little.vmm().orders.clone();
-            orders.stop(StopRequest::default()).await.unwrap();
-        }
-        assert!(little.vmm.take().unwrap().running.stop().await.success());
-    }
-    assert_eq!((never, left()), (0, Vec::new()));
-}
-
-/// Wherever a crash comes while what is kept of a machine that is over is
-/// taken away, there is the whole machine or none: never a part of one. Its
-/// next vmm keeps it there again, and leaves nothing.
-#[tokio::test(flavor = "multi_thread")]
-#[ignore = "needs /dev/kvm and a C compiler"]
-async fn a_crash_while_a_machine_is_taken_away_leaves_all_of_it_or_none() {
-    let (mut whole, mut empty) = (0, 0);
-    for turn in 1.. {
-        let mut start = Start::of(Program::Writes);
-        let files = tempfile::tempdir().unwrap();
-        start.files = Some(files.path().to_owned());
-        let stand_in = StandIn::new(start.directory.path());
-        let ends = start.directory.path().join("ends");
-        start.environment.clone_from(&stand_in.environment);
-        let planted = ("VIRTAX_TRY_CRASH", ends.display().to_string());
-        start.environment.push(planted);
-        let mut little = start.run().await;
-        little.counted(100).await;
-        std::fs::write(&ends, turn.to_string()).unwrap();
-        let mut orders = little.vmm().orders.clone();
-        let stopped = orders.stop(StopRequest::default()).await;
-        std::fs::remove_file(&ends).unwrap();
-        if stopped.is_ok() {
-            assert!(!little.kept.exists());
-            break;
-        }
-        drop(little.vmm.take());
-        match load(&little.kept, After::Vmm) {
-            Ok(_) => whole += 1,
-            Err(Refused::Nothing(_)) => {
-                let mut left = std::fs::read_dir(&little.kept).unwrap();
-                empty += usize::from(left.next().is_none());
-            }
-            Err(why) => panic!("a crash before the removal {turn} left a part: {why}"),
-        }
-
-        let (of, at) = (vmm::program(), little.directory.path());
-        let words = words(&little.environment);
-        let mut next = Vmm::of(&of, at, Path::new(NO_BLOCKS), &words).await;
-        next.keep(&little.kept, None).await.unwrap();
-        next.orders.take(little.taken.clone()).await.unwrap();
-        next.orders.start(StartRequest::default()).await.unwrap();
-        assert!(load(&little.kept, After::Vmm).is_ok());
-        assert!(next.running.stop().await.success());
-        assert!(!little.kept.exists());
-    }
-    // The order went first, and the directory last.
-    assert!(whole == 1 && empty > 0, "{whole}, {empty}");
 }
 
 /// What stands in for the host module's device in the vmm of a test.
@@ -822,90 +699,10 @@ async fn a_machine_needs_none_of_the_files_it_was_started_from() {
     assert_eq!(load(&little.kept, After::Vmm).unwrap().assets, kept.assets);
     let last = little.vmm.take().unwrap();
     assert!(last.running.stop().await.success());
-    assert!(!little.kept.exists());
+    let left: Vec<_> = std::fs::read_dir(&little.kept).unwrap().collect();
+    assert!(left.is_empty(), "{left:?}");
     let shared = little.kept.with_file_name(".assets");
     assert_eq!(std::fs::read_dir(shared).unwrap().count(), 0);
-}
-
-/// A running machine sees what it gains at once. Until that is beside what is
-/// kept of it, the next vmm would have it go on with other files than it has
-/// seen, and so it does not go on.
-#[tokio::test(flavor = "multi_thread")]
-#[ignore = "needs /dev/kvm and a C compiler"]
-async fn a_machine_that_sees_a_file_that_is_not_kept_yet_is_not_protected() {
-    let files = tempfile::tempdir_in("/dev/shm").unwrap();
-    let mut start = Start::of(Program::Writes);
-    start.files = Some(files.path().to_owned());
-    let stand_in = StandIn::new(start.directory.path());
-    start.environment.clone_from(&stand_in.environment);
-    let crash = start.directory.path().join("crash");
-    let planted = ("VIRTAX_TRY_CRASH", crash.display().to_string());
-    start.environment.push(planted);
-    let mut little = start.run().await;
-    little.counted(100).await;
-    let file = files.path().join("gained");
-    std::fs::write(&file, b"gained").unwrap();
-    let gain = |at: &str| GainRequest {
-        file: file.display().to_string(),
-        at: at.into(),
-    };
-    let lacks = |kept: &Path| {
-        let mut lacks = protection(kept).unwrap().lacks;
-        lacks.retain(|why| why.contains("gained"));
-        lacks.len()
-    };
-    let mut orders = little.vmm().orders.clone();
-    orders.gain(gain("one")).await.unwrap();
-    assert_eq!(lacks(&little.kept), 0);
-    // It has that one, and has gained nothing.
-    orders.gain(gain("one")).await.unwrap_err();
-    assert_eq!(lacks(&little.kept), 0);
-
-    // What it sees now cannot be written, and then it can.
-    let seen = files.path().join("made/seen");
-    let aside = files.path().join("aside");
-    std::fs::rename(&seen, &aside).unwrap();
-    std::fs::write(&seen, "").unwrap();
-    orders.gain(gain("two")).await.unwrap_err();
-    assert_eq!(lacks(&little.kept), 1);
-    // That it does not gain another one changes nothing about it.
-    orders.gain(gain("one")).await.unwrap_err();
-    assert_eq!(lacks(&little.kept), 1);
-    std::fs::remove_file(&seen).unwrap();
-    std::fs::rename(&aside, &seen).unwrap();
-    orders.gain(gain("three")).await.unwrap();
-    assert_eq!(lacks(&little.kept), 0);
-    assert!(load(&little.kept, After::Vmm).is_ok());
-
-    // The vmm ends in between.
-    std::fs::write(&crash, "1").unwrap();
-    orders.gain(gain("four")).await.unwrap_err();
-    drop(little.vmm.take());
-    let left = load(&little.kept, After::Vmm);
-    assert!(matches!(left, Err(Refused::NotProtected(_))), "{left:?}");
-}
-
-/// A machine that was stopped and is started again by the same vmm has the
-/// files it is started from beside what is kept of it as before.
-#[tokio::test(flavor = "multi_thread")]
-#[ignore = "needs /dev/kvm"]
-async fn a_machine_that_is_stopped_and_started_has_its_files_beside_it_again() {
-    let mut little = Start::of(Program::Writes).run().await;
-    little.counted(100).await;
-    let first = load(&little.kept, After::Vmm).unwrap();
-    assert!(!first.assets.is_empty());
-    let mut orders = little.vmm().orders.clone();
-    for _ in 0..2 {
-        orders.stop(StopRequest::default()).await.unwrap();
-        orders.start(StartRequest::default()).await.unwrap();
-        little.said = Said::of(&little.kept.join("memory"));
-        little.counted(little.said.count() + 100).await;
-        let lacks = protection(&little.kept).unwrap().lacks;
-        assert!(!lacks.iter().any(|why| why.contains("asset")), "{lacks:?}");
-        let again = load(&little.kept, After::Vmm).unwrap();
-        assert_eq!(again.assets, first.assets);
-        assert_eq!(again.prepare.fittings, first.prepare.fittings);
-    }
 }
 
 /// A file system in memory with room for `bytes`, which only this thread and
@@ -1076,11 +873,7 @@ async fn a_vmm_that_only_prepares_changes_nothing_that_is_kept() {
     let words = words(&little.environment);
     let (of, at) = (vmm::program(), little.directory.path());
     let mut vmm = Vmm::of(&of, at, Path::new(NO_BLOCKS), &words).await;
-    let back = kept::ComeBack {
-        exits: left.exits.clone(),
-        run: read.run,
-    };
-    let keeps = vmm.keep(&little.kept, Some(back)).await;
+    let keeps = vmm.keep(&little.kept, Some(left.exits.clone())).await;
     keeps.expect("the vmm takes the machine up");
     let prepared = vmm.orders.prepare(read.prepare).await;
     prepared.expect("the machine is prepared");
@@ -1097,70 +890,6 @@ async fn a_vmm_that_only_prepares_changes_nothing_that_is_kept() {
     little.counted(little.said.count() + 200).await;
     assert_eq!(little.said.wrong(), 0);
     assert!(files(&little.kept) != before, "one that restores writes");
-}
-
-/// A machine that is prepared has its directory and its memory already: a
-/// start would write another one over them. It is refused, and the machine
-/// can still be restored.
-#[tokio::test]
-#[ignore = "needs /dev/kvm and a C compiler"]
-async fn a_machine_that_is_prepared_is_not_started_too() {
-    let mut little = Little::start(Program::Writes).await;
-    little.counted(500).await;
-    let (left, _) = little.crash();
-    let mut read = load(&little.kept, After::Vmm).expect("the machine can go on");
-    read.state.processors = left.processors;
-    read.state.chips = Some(left.chips);
-    let words = words(&little.environment);
-    let (of, at) = (vmm::program(), little.directory.path());
-    let mut vmm = Vmm::of(&of, at, Path::new(NO_BLOCKS), &words).await;
-    let another = little.kept.with_file_name("another");
-    let keeps = vmm.keep(&another, None).await;
-    keeps.expect("the vmm is told to keep it");
-    let prepared = vmm.orders.prepare(read.prepare).await;
-    prepared.expect("the machine is prepared");
-    let started = vmm.orders.start(StartRequest::default()).await;
-    let status = started.expect_err("it is not started");
-    let code = status.code();
-    assert_eq!(code, tonic::Code::FailedPrecondition, "{status:?}");
-    let restore = RestoreRequest {
-        state: saved::encode(&read.state),
-        paused: Some(true),
-    };
-    vmm.orders.restore(restore).await.expect("it is restored");
-}
-
-/// A machine that did not follow when it was to get more memory, and is to
-/// have what it has after all, does not get more later: not by itself, and not
-/// in the next vmm.
-#[tokio::test]
-#[ignore = "needs /dev/kvm"]
-async fn more_memory_that_is_taken_back_is_not_asked_for_after_a_comeback() {
-    use virtax_vmm::vm::virtio::mem::BLOCK;
-    let start = Start {
-        most: MEMORY + BLOCK,
-        ..Start::of(Program::Writes)
-    };
-    let mut little = start.run().await;
-    let requested = |kept: &Path| {
-        let read = load(kept, After::Vmm).expect("the machine can go on");
-        let mut devices = read.state.devices.iter();
-        let plugged = devices.find_map(|device| device.plugged.as_ref());
-        plugged.expect("it has memory to grow into").requested
-    };
-    let mut orders = little.vmm().orders.clone();
-    for (memory, asked) in [(MEMORY + BLOCK, BLOCK), (MEMORY, 0)] {
-        let resize = ResizeRequest {
-            memory: Some(memory),
-            cpus: None,
-        };
-        // Its program knows nothing of the device, so it never follows.
-        orders.resize(resize).await.expect("the machine is asked");
-        assert_eq!(requested(&little.kept), asked);
-    }
-    let (left, _) = little.crash();
-    little.come_back(left, Without::Nothing).await;
-    assert_eq!(requested(&little.kept), 0);
 }
 
 /// An access that is stopped at.
@@ -1477,91 +1206,4 @@ async fn an_access_takes_so_long() {
             );
         }
     }
-}
-
-/// How long a start takes, from the order to take the machine to the answer
-/// that it runs, with the same three builds in turn. All of them have the
-/// kernel and the assets on another file system than what is kept, as a
-/// server has.
-#[tokio::test(flavor = "multi_thread")]
-#[ignore = "needs /dev/kvm; takes times, so it wants a build with --release and an idle computer"]
-async fn a_start_takes_so_long() {
-    let before = std::env::var("VIRTAX_TRY_BEFORE").ok();
-    let mut builds = vec![("kept", vmm::program(), Keeps::Told)];
-    builds.push(("not kept", vmm::program(), Keeps::Not));
-    builds.extend(before.map(|before| ("before", before, Keeps::Not)));
-    let mut took = vec![Vec::new(); builds.len()];
-    for _ in 0..number("VIRTAX_TRY_STARTS", 100) {
-        for ((_, build, keeps), took) in builds.iter().zip(&mut took) {
-            let files = tempfile::tempdir().unwrap();
-            let start = Start {
-                of: build.clone(),
-                keeps: *keeps,
-                files: Some(files.path().to_owned()),
-                ..Start::of(Program::Writes)
-            };
-            took.push(start.run().await.started_in.as_micros());
-        }
-    }
-    for ((name, ..), mut took) in builds.iter().zip(took) {
-        took.sort_unstable();
-        let us = |part: f64| took[(part * (took.len() - 1) as f64) as usize];
-        println!(
-            "kept: {name}: a start, {} times: {} us in the middle, {} us 99 of 100, {} us at worst",
-            took.len(),
-            us(0.5),
-            us(0.99),
-            us(1.0)
-        );
-    }
-}
-
-/// A machine that goes on from a state, moved here or from a point, is kept
-/// anew, and its memory device answers from the moment the state is set. So
-/// what it answers from is written before that, and not only after it.
-#[tokio::test(flavor = "multi_thread")]
-#[ignore = "needs /dev/kvm"]
-async fn the_memory_device_of_a_machine_from_a_state_is_kept_before_it_answers() {
-    use virtax_vmm::vm::virtio::mem::BLOCK;
-    let start = Start {
-        most: MEMORY + BLOCK,
-        ..Start::of(Program::Writes)
-    };
-    let mut little = start.run().await;
-    little.counted(100).await;
-    let (left, _) = little.crash();
-    let mut read = load(&little.kept, After::Vmm).expect("the machine can go on");
-    let devices = &mut read.state.devices;
-    let memory = devices
-        .iter_mut()
-        .find_map(|device| device.plugged.as_mut())
-        .expect("the machine has memory to grow into");
-    memory.requested = BLOCK;
-    let wanted = memory.clone();
-    read.state.processors = left.processors;
-    read.state.chips = Some(left.chips);
-
-    let words = words(&little.environment);
-    let (of, at) = (vmm::program(), little.directory.path());
-    let mut vmm = Vmm::of(&of, at, Path::new(NO_BLOCKS), &words).await;
-    let here = little.directory.path().join("arrived");
-    vmm.keep(&here, None).await.expect("the vmm keeps it");
-    let prepared = vmm.orders.prepare(read.prepare).await;
-    prepared.expect("the machine is prepared");
-    let restore = RestoreRequest {
-        state: saved::encode(&read.state),
-        paused: Some(true),
-    };
-    let restored = vmm.orders.restore(restore).await;
-    restored.expect("the machine arrives");
-    let file = here.join("plugged");
-    let [writes, ..] = virtax_vmm::keep::record::counts(&file).unwrap();
-    assert_eq!(writes, 2, "without the state, and with it");
-    let kept = load(&here, After::Vmm).expect("it is kept here");
-    let mut plugged = kept
-        .state
-        .devices
-        .iter()
-        .filter_map(|it| it.plugged.as_ref());
-    assert_eq!(plugged.next(), Some(&wanted));
 }

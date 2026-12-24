@@ -7,8 +7,7 @@ import sys
 
 import pytest
 
-import cluster_judge
-from conftest import apart, change, recount
+from conftest import SEEDS, change
 from judge import VIRTAX, judge, report
 import record
 import run
@@ -61,7 +60,7 @@ def test_both_judges_for_a_stranger(played, tmp_path, checker, packed):
     ("no timer", "INCOMPLETE"), ("early", "FAIL"), ("old", "FAIL"), ("exact", "PASS")])
 def test_timer_of_one_processor(played, tmp_path, checker, fault, answer):
     """Processor 0 is well each time. Both replays have to look at the other one."""
-    raw = apart(played / "1-live", tmp_path)
+    raw = shutil.copytree(played / "1-live", tmp_path / "raw")
     lines = [json.loads(s) for s in (raw / "guest.jsonl").read_text().splitlines()]
     before, timers = lines[0]["devices"]["timers"], lines[-2]["devices"]["timers"]
     start, fired = timers["1"]
@@ -71,7 +70,6 @@ def test_timer_of_one_processor(played, tmp_path, checker, fault, answer):
         timers["1"] = {"early": [start, start + 9_999_999], "exact": [start, start + 10_000_000],
                        "old": [before["1"][1], fired]}[fault]
     (raw / "guest.jsonl").write_bytes(b"".join(map(record.line, lines)))
-    recount(raw)
     assert record.pack(raw, tmp_path / "run-timer", checker) == answer
 
 
@@ -95,9 +93,6 @@ def test_old_facts_survive_missing_input(tmp_path, checker):
     old = output.read_bytes()
     plain = json.loads(old)["control-plain"]
     assert plain["must_fail"] and plain["value"] == 0 and plain["n"] == 3
-    # Of the writes only those that were confirmed when the panic was seen.
-    kept = json.loads(old)["control-plain-confirmed-before-on-disk"]
-    assert (kept["value"], kept["n"], kept["unit"]) == (0, 68 + 18 + 31, "writes") and kept["virtax"] == plain["virtax"]
     # What the crashes met is counted apart: a request of ours, or only a line of the guest.
     assert {case: found["met_by"] for case, found in plain["cases"].items()} == {
         "live": {}, "restart": {}, "panic": {"guest_line": 1, "request": 2}}
@@ -142,7 +137,7 @@ def test_counts():
     (119_999, True, "INCOMPLETE"), (120_000, True, "FAIL"), (120_000, False, "INCOMPLETE")])
 def test_silence_after_the_comeback(tmp_path, silence, checker, waited, back, answer):
     """Both replays work the failure out from the times. The recorded verdict does not count."""
-    raw = apart(silence, tmp_path)
+    raw = shutil.copytree(silence, tmp_path / "raw")
     asked = json.loads((raw / "caller.jsonl").read_text().splitlines()[-1])["t_ms"]
     events = [json.loads(s) for s in (raw / "events.jsonl").read_text().splitlines()]
     boots = next(e["data"] for e in events if e["step"] == "kernel_changed")
@@ -159,41 +154,12 @@ def test_silence_after_the_comeback(tmp_path, silence, checker, waited, back, an
 
 def test_a_caller_that_stopped_listening(tmp_path, silence, checker):
     """Late in the record is not the same as waited for."""
-    raw = apart(silence, tmp_path)
+    raw = shutil.copytree(silence, tmp_path / "raw")
     events = [json.loads(s) for s in (raw / "events.jsonl").read_text().splitlines()]
     for e in events[[e["step"] for e in events].index("stream"):]:
         e["t_ms"] += 200_000
     (raw / "events.jsonl").write_bytes(b"".join(map(record.line, events)))
     assert record.pack(raw, tmp_path / "run-idle", checker) == "INCOMPLETE"
-
-
-def of_three_servers(folder):
-    """A run of three.sh. Its verdict is about all of its rounds together, and cluster_judge.py gives it."""
-    return (folder / "servers.jsonl").exists()
-
-
-def differs(run):
-    """Where the present judge says something else of this run than its verdict.json. More than that says nothing against
-    it: a later judge can look at more."""
-    def within(said, found, at):
-        if isinstance(said, dict) and isinstance(found, dict):
-            return [name for key in said for name in within(said[key], found.get(key, "nothing"), [*at, key])]
-        return [] if said == found else ["/".join(at)]
-    now = json.loads(json.dumps(cluster_judge.judge(run)))
-    return within(json.loads((run / "verdict.json").read_text()), now, [run.name])
-
-
-@pytest.mark.parametrize("name,at,where", [
-    ("verdict.json", b'"kept":', "1/kept"), ("verdict.json", b'"confirmed":', "1/machines/1/confirmed"),
-    ("3-panic/guest.jsonl", b'"chain":"', "1/verdict"), ("crash.jsonl", b'"asked_ns": "', "1/verdict")])
-def test_one_other_byte_in_a_run_of_three_servers_is_seen(tmp_path, name, at, where):
-    run = shutil.copytree(ROOT / "results/cluster-ours/1", tmp_path / "1")
-    assert of_three_servers(run) and not differs(run)
-    data = bytearray((run / name).read_bytes())
-    place = data.index(at) + len(at)
-    data[place] = ord("7" if data[place] != ord("7") else "6")
-    (run / name).write_bytes(data)
-    assert where in differs(run)
 
 
 def test_every_counted_verdict_is_ours(checker):
@@ -211,32 +177,16 @@ def test_every_counted_verdict_is_ours(checker):
         for row in record.rows(p / "rounds.jsonl"):
             found = report(p / f"{row['round']}-{row['case']}")
             assert row["verdict"] == found["verdict"] and record.fits(row, found) and row["hits"] == 1
-    three = [p for p in counted if of_three_servers(p)]
-    assert three and not [name for p in three for name in differs(p)]
-    wrong = [p.relative_to(results).as_posix() for p in counted if p not in three
+    wrong = [p.relative_to(results).as_posix() for p in counted
              if json.loads((p / "verdict.json").read_text())["verdict"] == "PASS" and judge(p) != "PASS"]
     assert not wrong
-
-
-def test_the_plan_is_the_one_from_before_the_run(tmp_path, played, checker):
-    """It was written before the first round. The second judge holds the round against that, and not against its own word."""
-    run = shutil.copytree(played, tmp_path / "run")
-    plan = json.loads((run / "cases.json").read_text())
-    assert len(plan) == 6 and record.pack(run / "1-live", tmp_path / "run-whole", checker) == "PASS"
-    assert json.loads((tmp_path / "run-whole/cases.json").read_text()) == plan
-    for n, other in enumerate(([dict(plan[0], seed=plan[0]["seed"] + 2), *plan[1:]], plan[1:], [plan[0], *plan])):
-        (run / "cases.json").write_text(json.dumps(other))
-        with pytest.raises(ValueError, match="disagreement .*missing_trial"):
-            record.pack(run / "1-live", tmp_path / f"run-{n}", checker)
-    (run / "cases.json").unlink()
-    with pytest.raises(ValueError, match="cases.json"):
-        record.pack(run / "1-live", tmp_path / "run-alone", checker)
 
 
 def test_two_versions_of_virtax_are_not_one_number(tmp_path, played, checker):
     """All rounds of one fact ran on the same virtax, and the fact says on which."""
     root = tmp_path / "results"
     checks = shutil.copytree(played, root / "witness-checks")
+    save(checks / "cases.json", list(record.schedule(record.catalog(), SEEDS)), "x")
     plain = record.controls(root, checker)["control-plain"]
     assert plain["virtax"] == TODAY and plain["rig"] == "qemu"
     other = next(name for name in VIRTAX if name != TODAY)
@@ -252,8 +202,7 @@ def earlier(tmp_path, played):
     repo = tmp_path / "repository"
     for name in ("rounds", "qemu"):
         shutil.copytree(ROOT / "tests" / name, repo / "tests" / name, ignore=shutil.ignore_patterns("__pycache__"))
-    for name, now, then in (("judge.py", "OLDEST, SCHEMA = 5, 6\n", "OLDEST, SCHEMA = 4, 4\n"),
-                            ("recheck.go", "const oldest, form = 5, 6\n", "const oldest, form = 4, 4\n")):
+    for name, now, then in (("judge.py", "SCHEMA = 5 ", "SCHEMA = 4 "), ("recheck.go", "const form = 5", "const form = 4")):
         file = repo / "tests/rounds" / name
         text = file.read_text()
         assert text.count(now) == 1
@@ -286,7 +235,7 @@ def test_the_judges_of_its_time(earlier, tmp_path, checker):
 def test_judges_that_were_changed_since(earlier):
     """The round names the hash of each program that ran. Another one is not the judge of its time."""
     repo, raw, _ = earlier
-    assert {"judge.py", "recheck.go", "bars.json", "cases.json", "plan.sha256", "guest.sh"} <= run.sources().keys()
+    assert {"judge.py", "recheck.go", "cases.json", "plan.sha256", "guest.sh"} <= run.sources().keys()
     change(raw, "meta.json", lambda rows: rows[0]["provenance"]["source_sha256"].update({"recheck.go": "0" * 64}))
     with pytest.raises(ValueError, match="recheck.go"):
         record.then(raw, repo)
@@ -315,7 +264,7 @@ def test_no_program_of_a_stranger_runs(earlier, tmp_path):
     assert len(record.then(raw, repo)[1]) == 2 and ran.exists()
 
 
-@pytest.mark.parametrize("named", [{}, None, "judge.py", "recheck.go", "witness.py", "cases.json", "bars.json"])
+@pytest.mark.parametrize("named", [{}, None, "judge.py", "recheck.go", "witness.py", "cases.json"])
 def test_every_program_has_to_be_named(earlier, named):
     """The hashes say which programs the round used. One that is not among them is not asked."""
     repo, raw, _ = earlier

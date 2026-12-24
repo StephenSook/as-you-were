@@ -24,8 +24,6 @@ use super::store::{LayerStore, Opening, StoreError, escaped, unescaped};
 use super::{EngineConfig, EngineError};
 use crate::keep::By;
 
-#[path = "elsewhere.rs"]
-mod elsewhere;
 #[path = "follow.rs"]
 mod follow;
 #[path = "let_go.rs"]
@@ -36,9 +34,6 @@ pub use follow::{Followed, Released, Tail};
 
 type Slot = Arc<Mutex<Option<Arc<Disk>>>>;
 
-/// How long a drop waits for the writes on their way of a disk that is
-/// another worker's.
-const ELSEWHERE: Duration = Duration::from_secs(60);
 const CHUNKS_EVERY: Duration = Duration::from_secs(10);
 /// What a warm read of a frozen layer from the pool before opening it, with
 /// the engine's leave to hold it until the layer is opened.
@@ -1751,7 +1746,7 @@ impl Engine {
             return Ok(layer);
         }
         found.refuse_overwritten(&any)?;
-        let answered = self.answered(name, false)?;
+        let answered = self.answered(name)?;
         if answered.is_some_and(|batches| batches > 0)
             && LayerStore::exists(&self.shared.layers_root, name.as_str())
         {
@@ -2192,7 +2187,6 @@ impl Engine {
                 return Ok(None);
             }
         };
-        refuse_short(name, header.next_seq, self.answered(name, true)?)?;
         let readable = match map.body {
             Some(read) => read,
             None => {
@@ -2296,7 +2290,7 @@ impl Engine {
             layer_tag,
         );
         let replayed = replay(&store, layer_tag, newest.as_ref())?;
-        if self.kept().is_some() && self.answered(name, false)?.is_none() {
+        if self.kept().is_some() && self.answered(name)?.is_none() {
             self.refuse_two_ends(name, &store, found, &replayed)?;
         }
         // What the log goes on behind must be on the drive before it: a server
@@ -2543,7 +2537,7 @@ impl Engine {
                 layer: name.clone(),
             });
         }
-        let answered = self.answered(name, false)?;
+        let answered = self.answered(name)?;
         let fits = match recorded {
             true => self.local_store_fits(name, &found, true),
             false => Err("it has no record".to_owned()),
@@ -2624,9 +2618,8 @@ impl Engine {
     }
 
     /// See [`crate::keep::Keep::answered`].
-    fn answered(&self, layer: &LayerName, whole: bool) -> Result<Option<u64>, EngineError> {
-        self.kept()
-            .map_or(Ok(None), |keep| keep.answered(layer, whole))
+    fn answered(&self, layer: &LayerName) -> Result<Option<u64>, EngineError> {
+        self.kept().map_or(Ok(None), |keep| keep.answered(layer))
     }
 
     pub(super) fn fresh_layer(&self, name: &LayerName) -> Result<Arc<Layer>, EngineError> {
@@ -2810,10 +2803,6 @@ impl Engine {
         // open goes with the drop (a warm below makes its own again).
         if self.disk(volume).is_none() {
             self.forget_empty_slot(volume);
-        }
-        if self.is_anothers(volume)? {
-            tracing::warn!(%volume, "a volume to be dropped is another worker's, or was since: nothing of its live layer is frozen or pushed here");
-            return self.give_up_elsewhere(volume, ELSEWHERE);
         }
         if self.disk(volume).is_none() && self.is_followed(volume) {
             tracing::info!(%volume, "a volume this worker only follows is let go as it is: it is not opened here and nothing of it is frozen here; its follow is left to the worker");
@@ -3076,41 +3065,10 @@ impl Engine {
             };
             let opening = self.forgetting.read().map_err(|_| EngineError::Stopped)?;
             if self.forgot.load(std::sync::atomic::Ordering::SeqCst) == seen {
-                if by == By::Worker {
-                    self.refuse_outdated(&answer.0)?;
-                }
                 return Ok((answer, by, opening));
             }
             drop(opening);
             tracing::info!(%volume, "layers were forgotten here while the volume was asked for: it is asked for again");
-        }
-    }
-
-    /// Refuses a disk with a layer that is open here with what was kept of its
-    /// places, and that the worker never agreed to: it would be served, and
-    /// pushed, with those.
-    fn refuse_outdated(&self, volume: &super::cluster::Volume) -> Result<(), EngineError> {
-        // Only an order opens it again, once what is here of it is forgotten:
-        // a machine from before the crash that comes for it finds it refused.
-        if self.kept().is_some_and(|keep| keep.is_old(&volume.name)) {
-            return Err(EngineError::Refused {
-                volume: volume.name.clone(),
-                why: crate::keep::Refusal::Old,
-            });
-        }
-        let chain = &volume.chain;
-        let outdated = |name: &&LayerName| {
-            self.shared.waits_for_word(name)
-                && self
-                    .known(name)
-                    .is_some_and(|layer| layer.phase() != Phase::Whole)
-        };
-        match chain.frozen.iter().chain(&chain.live).find(outdated) {
-            Some(layer) => Err(EngineError::Refused {
-                volume: volume.name.clone(),
-                why: crate::keep::Refusal::Outdated(layer.to_string()),
-            }),
-            None => Ok(()),
         }
     }
 
@@ -3171,20 +3129,9 @@ impl Engine {
         Ok(())
     }
 
-    /// Whether `layer` never gets into the pool from here: the worker said
-    /// that its disk, served here since a crash, is another server's.
-    fn never_settles(&self, layer: &Layer) -> bool {
-        layer.is_removed()
-            || self.shared.waits_for_word(&layer.name)
-                && self
-                    .kept()
-                    .is_some_and(|keep| keep.has_no_disk(&layer.name))
-    }
-
     fn settle_to_give_up(&self, layer: &Arc<Layer>) -> Result<(), EngineError> {
         let started = Instant::now();
-        while !self.never_settles(layer) && !layer.settled(Instant::now() + Duration::from_secs(1))
-        {
+        while !layer.settled(Instant::now() + Duration::from_secs(1)) {
             if self.shared.is_stopped() {
                 return Err(EngineError::Stopped);
             }
@@ -3207,10 +3154,6 @@ impl Engine {
         }
         if let Ok(mut pushing) = self.pushing.lock() {
             pushing.retain(|held| !Arc::ptr_eq(held, layer));
-        }
-        if self.never_settles(layer) {
-            tracing::warn!(layer = %layer.name, "a layer of a disk that is another server's is let go here as it is: what the pool lacks of it stays on this server's drive");
-            return Ok(());
         }
         remove_layer_dir(layer)?;
         tracing::info!(layer = %layer.name, took = ?started.elapsed(), "a layer is in the pool and given up here");

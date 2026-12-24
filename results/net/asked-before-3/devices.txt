@@ -1,8 +1,0 @@
-enp0s1 addr_assign_type=0 USEC_INITIALIZED=3651641 ID_NET_LINK_FILE=/usr/lib/systemd/network/99-default.link
-enp0s2 addr_assign_type=0 USEC_INITIALIZED=3651667 ID_NET_LINK_FILE=/usr/lib/systemd/network/99-default.link
-lo addr_assign_type=0 USEC_INITIALIZED=3651672
-virtax-net-tun addr_assign_type=3 USEC_INITIALIZED=3651677 ID_NET_LINK_FILE=/usr/lib/systemd/network/99-default.link
-virtax-net0 addr_assign_type=3 USEC_INITIALIZED=3651683 ID_NET_LINK_FILE=/usr/lib/systemd/network/99-default.link
-virtax-x085929f addr_assign_type=3 USEC_INITIALIZED=3651687 ID_NET_LINK_FILE=/usr/lib/systemd/network/99-default.link
-virtax-x8ec2f14 addr_assign_type=3 USEC_INITIALIZED=3651692 ID_NET_LINK_FILE=/usr/lib/systemd/network/99-default.link
-vx-ing addr_assign_type=3 USEC_INITIALIZED=3651697 ID_NET_LINK_FILE=/usr/lib/systemd/network/99-default.link

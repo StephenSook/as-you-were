@@ -2,7 +2,6 @@
 real one has no computer under it: there another server has to hear its last words."""
 import json
 import shutil
-from types import SimpleNamespace
 
 import pytest
 
@@ -11,9 +10,7 @@ import faults
 import judge
 import record
 import run
-import stand as stand_in
 from test_accept import console, meta, step
-import virtax
 
 
 @pytest.fixture
@@ -115,7 +112,7 @@ def test_no_address_and_no_key_in_any_file(metal, stand):
     assert len(secret) == 4
     for p in metal.rglob("*"):
         if p.is_file():
-            assert not any(s.encode() in p.read_bytes() for s in secret), p
+            assert not any(s in p.read_text() for s in secret), p
 
 
 @pytest.mark.parametrize("line", ["listener_address=server.example", "listener_key=ssh-ed25519 AAAAserver",
@@ -128,57 +125,6 @@ def test_a_driver_that_names_no_other_server(stand, line):
         run.target(rig)
 
 
-class Asked(virtax.Rig):
-    """A server on which a machine is made. `stands` is what virtax says of the port, if not the truth."""
-
-    def __init__(self, kind, address=None, stands=None):
-        super().__init__(7, kind=kind)
-        self.address, self.stands, self.made = address, stands, []
-        self.build = None
-
-    def call(self, action, *args, timeout=120):
-        assert action == "ssh" or self.kind == "metal"
-        return f"listener_address={self.address}\n" if action == "show" else stand_in.VERSION + "\n"
-
-    def disk(self, owner):
-        return "dsk_1"
-
-    def inspection(self, timeout=2):
-        return None
-
-    def make(self, owner, kind, *args, command=()):
-        self.made.append((kind, *args))
-        let = [args[i + 1] for i, word in enumerate(args) if word == "--from"]
-        port = {"address": "server.example", "port": 1, "from": let if self.stands is None else self.stands}
-        return dict(id=kind + "_1", **port if kind == "port" else {})
-
-
-@pytest.mark.parametrize("kind,address,block", [
-    ("metal", "192.0.2.7", ["192.0.2.7/32"]), ("metal", "2001:db8::7", ["2001:db8::7/128"]), ("qemu", None, [])])
-def test_only_the_caller_reaches_a_real_server(kind, address, block):
-    """virtax takes a public port off the network card before the server's own filter sees a packet."""
-    rig = Asked(kind, address)
-    rig.create(SimpleNamespace(run="r"))
-    port, = [args for name, *args in rig.made if name == "port"]
-    assert port[port.index("--to") + 2:] == [word for b in block for word in ("--from", b)]
-
-
-@pytest.mark.parametrize("address", ["", "listener.example", "0.0.0.0", "::", "192.0.2.0/24"])
-def test_no_machine_without_the_callers_address(address):
-    rig = Asked("metal", address)
-    with pytest.raises(ValueError):
-        rig.create(SimpleNamespace(run="r"))
-    assert not rig.made
-
-
-def test_a_port_that_is_open_to_all():
-    """virtax says itself who is let in. Without that nothing is asked of the machine."""
-    rig = Asked("metal", "192.0.2.7", stands=[])
-    with pytest.raises(ValueError, match="port"):
-        rig.create(SimpleNamespace(run="r"))
-    assert not hasattr(rig, "target")
-
-
 def test_a_console_that_is_not_that_of_the_server(stand, tmp_path, monkeypatch):
     """Nothing is crashed before the server's own words were heard."""
     rig = stand(takeover=True)
@@ -186,7 +132,7 @@ def test_a_console_that_is_not_that_of_the_server(stand, tmp_path, monkeypatch):
     monkeypatch.setattr(faults, "HEARD", 0.5)
     w = rig.witness(tmp_path / "raw", "caller")
     with pytest.raises(RuntimeError, match="console"):
-        faults.random_panic(rig, w, faults.boot(rig), "0" * 32, {})
+        faults.random_panic(rig, w, faults.boot(rig), "0" * 32)
     w.close()
     assert rig.call("console", "--size") == str(len(rig.text)) and "panic" not in rig.text
     assert not [e for e in w.steps if e["step"] == "dispatch"]
@@ -201,8 +147,11 @@ def test_the_packed_round_says_which_kind(metal, played, tmp_path, checker):
 
 
 def test_two_kinds_are_not_one_number(played, tmp_path, checker):
+    from conftest import SEEDS
+    from witness import save
     root = tmp_path / "results"
     checks = shutil.copytree(played, root / "witness-checks")
+    save(checks / "cases.json", list(record.schedule(record.catalog(), SEEDS)), "x")
     assert record.controls(root, checker)["control-plain"]["rig"] == "qemu"
     ids = dict(server_id_before="1" * 64, server_id_after="1" * 64, listener_id_before="2" * 64,
                listener_id_after="2" * 64, listener_boot_before=OTHER, listener_boot_after=OTHER)
@@ -232,7 +181,7 @@ def test_a_round_that_holds_a_key(stand, tmp_path, monkeypatch, leak, kind):
     rig = stand(takeover=True, away=1, boots=1, kind=kind)
     bound = run.target(rig) if kind == "metal" else (rig.folder, dict(qemu_pid=1, start_ticks=1))
     monkeypatch.setattr(run, "target", lambda rig: bound)
-    monkeypatch.setattr(run, "origin", lambda: ("0" * 40, True))
+    monkeypatch.setenv("AYW_COMMIT", "0" * 40)
     if leak:
         rig.extra = f"[    9.000000] Linux version {rig.played[leak]}\n"
     else:
@@ -243,26 +192,6 @@ def test_a_round_that_holds_a_key(stand, tmp_path, monkeypatch, leak, kind):
     row, = record.rows(tmp_path / "rounds/rounds.jsonl")
     assert (row["key_scan"], row["hits"]) == ("FOUND" if leak else "unchecked", 0)
     assert not [p for p in rig.folder.iterdir() if p.name.startswith("tmp")]
-
-
-@pytest.mark.parametrize("ends", [OSError("no space left"), KeyboardInterrupt()], ids=["a full disk", "Ctrl+C"])
-@pytest.mark.parametrize("at", ["scan", "report"])
-def test_a_round_is_searched_whatever_ends_it(stand, tmp_path, monkeypatch, at, ends):
-    """What came after a round could end the run before its files were searched, and it had no line then."""
-    rig = stand(takeover=True, away=1, boots=1)
-    monkeypatch.setattr(run, "target", lambda rig: (rig.folder, dict(qemu_pid=1, start_ticks=1)))
-    monkeypatch.setattr(run, "origin", lambda: ("0" * 40, True))
-    rig.extra = f"[    9.000000] Linux version {rig.played['login']}\n"
-    trials = [t for t in run.schedule(run.catalog(), [5, 6], True) if t["case"] == "panic"]
-
-    def stop(*_):
-        raise ends
-    monkeypatch.setattr(*((rig, "scan") if at == "scan" else (run, "report")), stop)
-    (tmp_path / "rounds").mkdir()
-    with pytest.raises(type(ends)):
-        run.rounds(rig, run.target(rig), trials, tmp_path / "rounds")
-    row, = record.rows(tmp_path / "rounds/rounds.jsonl")
-    assert (row["key_scan"], row["hits"], row["verdict"], row["observed"]) == ("FOUND", 0, "INCOMPLETE", type(ends).__name__)
 
 
 def test_kinds():

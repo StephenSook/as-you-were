@@ -6,13 +6,13 @@ set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 root=$(cd "$here/../.." && pwd -P)
 # git refuses a folder that belongs to somebody else, for example one that a container was given, because the settings in it can
-# name programs. Whoever starts this runs our scripts out of that very folder already, so git is let into this one alone.
-ask() { GIT_CEILING_DIRECTORIES=$(dirname "$root") git -c safe.directory="$root" -c core.fsmonitor=false --no-optional-locks -C "$root" "$@"; }
+# name programs. Whoever starts this runs our scripts out of that very folder already.
+export GIT_CONFIG_SYSTEM=$here/any-owner.gitconfig
 code=0
-said=$(ask rev-parse --show-toplevel HEAD 'HEAD^{tree}' 2>&1) || code=$?
+said=$(git -C "$root" rev-parse --show-toplevel HEAD 'HEAD^{tree}' 2>&1) || code=$?
 if [ "$code" = 0 ] && [ "$(sed -n 1p <<< "$said")" = "$root" ]; then
   if [ "${1:-}" = --commit ]; then sed -n 2p <<< "$said"; exit; fi
-  changes=$(ask status --porcelain 2>&1) || changes=unknown
+  changes=$(git -C "$root" status --porcelain 2>&1) || changes=unknown
   printf '%s%s\n' "$(sed -n 3p <<< "$said")" "${changes:+ with changes}"
 elif [ "${1:-}" = --commit ]; then
   exit
