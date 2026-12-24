@@ -67,7 +67,7 @@ fn instant(
     memory: &GuestMemoryMmap,
     lane: &Lane,
 ) -> u64 {
-    let number = gate.begin_instant();
+    let number = gate.begin_instant().expect("an instant");
     stopping(queue, memory, lane, &Seen::default(), true);
     assert!(gate.end_instant(number), "an instant ends by its number");
     begin(queue, memory, lane, None);
@@ -85,7 +85,7 @@ fn a_closed_gate_sends_nothing_and_takes_what_the_machine_hands_over_into_its_bu
     let frames: Vec<RawDescriptor> = (0..5).map(|n| frame(&memory, n, &[n as u8; 60])).collect();
     mock.add_desc_chains(&frames, 0).expect("the frames");
     let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
-    let gate = Gate::closed(3);
+    let gate = Gate::alive(3);
     let lane = gate.lane("eth0", 0).expect("a lane");
     let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
 
@@ -114,7 +114,7 @@ fn an_opening_sends_the_copies_of_its_instant_in_order_and_none_of_a_later_one()
     let frames: Vec<RawDescriptor> = (0..5).map(|n| frame(&memory, n, &[n as u8; 60])).collect();
     mock.add_desc_chains(&frames, 0).expect("the frames");
     let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
-    let gate = Gate::closed(3);
+    let gate = Gate::alive(3);
     let lane = gate.lane("eth0", 0).expect("a lane");
     let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
     pass(&mut queue, &memory, &stop, &lane, &way, None);
@@ -178,7 +178,7 @@ fn a_frame_of_several_parts_leaves_as_one() {
     mock.add_desc_chains(&parts, 0)
         .expect("a frame of three parts");
     let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
-    let gate = Gate::closed(1);
+    let gate = Gate::alive(1);
     let lane = gate.lane("eth0", 0).expect("a lane");
     let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
     pass(&mut queue, &memory, &stop, &lane, &way, None);
@@ -200,7 +200,7 @@ fn ends_the_queue(parts: &[RawDescriptor]) {
     mock.add_desc_chains(parts, 0)
         .expect("a frame written wrong");
     let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
-    let gate = Gate::closed(1);
+    let gate = Gate::alive(1);
     let lane = gate.lane("eth0", 0).expect("a lane");
     let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
 
@@ -265,7 +265,7 @@ fn a_frame_whose_parts_link_in_a_circle_is_cut_at_as_many_parts_as_the_queue_has
     mock.avail().ring().ref_at(0).expect("the ring").store(0);
     mock.avail().idx().store(1);
     let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
-    let gate = Gate::closed(1);
+    let gate = Gate::alive(1);
     let lane = gate.lane("eth0", 0).expect("a lane");
     let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
     pass(&mut queue, &memory, &stop, &lane, &way, None);
@@ -289,7 +289,7 @@ fn a_ring_that_says_more_frames_wait_than_it_holds_ends_the_queue() {
         .expect("a frame");
     let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
     mock.avail().idx().store(SIZE + 9);
-    let gate = Gate::closed(1);
+    let gate = Gate::alive(1);
     let lane = gate.lane("eth0", 0).expect("a lane");
     let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
 
@@ -316,7 +316,7 @@ fn a_frame_the_way_does_not_take_is_counted_lost_and_the_next_one_follows() {
     let frames: Vec<RawDescriptor> = (0..2).map(|n| frame(&memory, n, b"x")).collect();
     mock.add_desc_chains(&frames, 0).expect("the frames");
     let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
-    let gate = Gate::closed(1);
+    let gate = Gate::alive(1);
     let lane = gate.lane("eth0", 0).expect("a lane");
     let stop = Stop::new().expect("a stop");
     pass(&mut queue, &memory, &stop, &lane, &Refusing, None);
@@ -344,7 +344,7 @@ fn after_two_take_overs_in_a_row_a_frame_of_the_first_owner_is_not_sent_a_third_
 
     // Owner 1's machine made the frame. It still waits in the ring when the state is taken: the queue had not
     // come to it.
-    let first = Gate::closed(1);
+    let first = Gate::alive(1);
     let lane = first.lane("eth0", 0).expect("a lane");
     let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
     stopping(&mut queue, &memory, &lane, &Seen::default(), true);
@@ -352,7 +352,7 @@ fn after_two_take_overs_in_a_row_a_frame_of_the_first_owner_is_not_sent_a_third_
     assert_eq!((state.queues[0].next, state.queues[0].end), (0, 1));
 
     // Owner 2 takes the machine from that state and may send the frame: perhaps a second time.
-    let second = Gate::closed(2);
+    let second = Gate::alive(2);
     second.go_on_from("eth0", 1, state.clone()).expect("taken");
     let lane = second.lane("eth0", 0).expect("a lane");
     let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
@@ -380,7 +380,7 @@ fn after_two_take_overs_in_a_row_a_frame_of_the_first_owner_is_not_sent_a_third_
     // Owner 2 ends before any state says that the frame was taken. Owner 3 takes the machine from what owner 2
     // went on from: the frame still waits there, and it is taken from the ring without being sent.
     let accepted = state.taken_by(2).expect("what owner 2 went on from");
-    let third = Gate::closed(3);
+    let third = Gate::alive(3);
     third.go_on_from("eth0", 1, accepted).expect("taken");
     let lane = third.lane("eth0", 0).expect("a lane");
     memory
@@ -414,7 +414,7 @@ fn what_leaves_is_what_the_machine_held_when_it_handed_the_frame_over() {
     let frames: Vec<RawDescriptor> = (0..2).map(|n| frame(&memory, n, &[0xAA; 60])).collect();
     mock.add_desc_chains(&frames, 0).expect("the frames");
     let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
-    let gate = Gate::closed(1);
+    let gate = Gate::alive(1);
     let lane = gate.lane("eth0", 0).expect("a lane");
     let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
     pass(&mut queue, &memory, &stop, &lane, &way, None);
@@ -453,7 +453,7 @@ fn a_monitor_that_ends_with_copies_has_sent_none_of_them_and_the_next_one_goes_o
         // The machine lives in kept memory. Its first monitor sends two frames whose instant is agreed, takes
         // three more, tells the machine "sent" for each, and ends: a crash between "sent" and the leaving.
         let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
-        let gate = Gate::closed(1);
+        let gate = Gate::alive(1);
         let lane = gate.lane("eth0", 0).expect("a lane");
         begin(&mut queue, &memory, &lane, Some(&sent));
         pass(&mut queue, &memory, &stop, &lane, &way, Some(&sent));
@@ -468,7 +468,7 @@ fn a_monitor_that_ends_with_copies_has_sent_none_of_them_and_the_next_one_goes_o
 
     // The monitor after it: the ring says that nothing waits, the word says how many were taken.
     let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
-    let gate = Gate::closed(1);
+    let gate = Gate::alive(1);
     let lane = gate.lane("eth0", 0).expect("a lane");
     begin(&mut queue, &memory, &lane, Some(&sent));
     assert_eq!(
@@ -503,7 +503,7 @@ fn the_word_of_a_queue_says_how_many_frames_were_taken_and_where_the_ring_stood(
     let frames: Vec<RawDescriptor> = (0..3).map(|n| frame(&memory, n, &[n as u8; 60])).collect();
     mock.add_desc_chains(&frames, 0).expect("the frames");
     let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
-    let gate = Gate::closed(1);
+    let gate = Gate::alive(1);
     let lane = gate.lane("eth0", 0).expect("a lane");
     let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
     let (_directory, sent) = words();
@@ -538,7 +538,7 @@ fn a_frame_whose_word_is_written_and_that_is_not_marked_used_is_taken_again_unde
         // The monitor before took the first frame. Of the second it wrote the word and ended before it marked
         // the frame used: its copy was never where an opening could find it.
         let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
-        let gate = Gate::closed(1);
+        let gate = Gate::alive(1);
         let lane = gate.lane("eth0", 0).expect("a lane");
         begin(&mut queue, &memory, &lane, Some(&sent));
         pass(
@@ -556,7 +556,7 @@ fn a_frame_whose_word_is_written_and_that_is_not_marked_used_is_taken_again_unde
     assert_eq!(used(&mock), 1, "the second frame is not marked used");
 
     let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
-    let gate = Gate::closed(1);
+    let gate = Gate::alive(1);
     let lane = gate.lane("eth0", 0).expect("a lane");
     let way = Seen::default();
     begin(&mut queue, &memory, &lane, Some(&sent));
@@ -584,7 +584,7 @@ fn a_ring_that_the_machine_set_up_again_goes_on_counting_where_the_old_one_stood
     let (_directory, sent) = words();
     // The ring before stood at 77 when its last frame was taken; the new ring starts at 0.
     sent.set(0, 5, 77);
-    let gate = Gate::closed(1);
+    let gate = Gate::alive(1);
     let lane = gate.lane("eth0", 0).expect("a lane");
     let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
 
@@ -612,7 +612,7 @@ fn a_queue_without_words_starts_as_before() {
     let frames: Vec<RawDescriptor> = (0..2).map(|n| frame(&memory, n, &[n as u8; 60])).collect();
     mock.add_desc_chains(&frames, 0).expect("the frames");
     let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
-    let gate = Gate::closed(1);
+    let gate = Gate::alive(1);
     let lane = gate.lane("eth0", 0).expect("a lane");
 
     begin(&mut queue, &memory, &lane, None);
@@ -627,13 +627,16 @@ fn a_full_buffer_leaves_frames_in_the_ring_until_copies_have_left() {
     let frames: Vec<RawDescriptor> = (0..2).map(|n| frame(&memory, n, &[n as u8; 60])).collect();
     mock.add_desc_chains(&frames, 0).expect("the frames");
     let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
-    let gate = Gate::closed(1);
+    let gate = Gate::alive(1);
     let lane = gate.lane("eth0", 0).expect("a lane");
     let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
     // The buffer is full of large frames that the machine handed over before.
     let mut full = 0u64;
     while lane.has_room() {
-        lane.take(lane.number(), vec![0; LARGEST_FRAME as usize]);
+        lane.take(
+            lane.number().expect("a number"),
+            vec![0; LARGEST_FRAME as usize],
+        );
         full += 1;
     }
     assert!(lane.buffered_bytes() <= BUFFER_BYTES);
@@ -672,7 +675,7 @@ fn a_thread_stopped_for_good_sends_what_an_opening_reaches_and_one_stopped_for_a
     let frames: Vec<RawDescriptor> = (0..3).map(|n| frame(&memory, n, &[n as u8; 60])).collect();
     mock.add_desc_chains(&frames[..2], 0).expect("two frames");
     let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
-    let gate = Gate::closed(1);
+    let gate = Gate::alive(1);
     let lane = gate.lane("eth0", 0).expect("a lane");
     let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
     pass(&mut queue, &memory, &stop, &lane, &way, None);
@@ -701,7 +704,7 @@ fn a_ring_that_goes_keeps_the_copies_that_were_handed_over_before() {
     let frames: Vec<RawDescriptor> = (0..3).map(|n| frame(&memory, n, &[n as u8; 60])).collect();
     mock.add_desc_chains(&frames[..2], 0).expect("two frames");
     let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
-    let gate = Gate::closed(1);
+    let gate = Gate::alive(1);
     let lane = gate.lane("eth0", 0).expect("a lane");
     let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
     pass(&mut queue, &memory, &stop, &lane, &way, None);
@@ -744,7 +747,7 @@ fn the_taking_of_a_full_ring_of_large_frames_is_timed() {
         .collect();
     mock.add_desc_chains(&frames, 0).expect("the frames");
     let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
-    let gate = Gate::closed(1);
+    let gate = Gate::alive(1);
     let lane = gate.lane("eth0", 0).expect("a lane");
     let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
 
@@ -802,7 +805,7 @@ fn a_queue_that_has_counted_all_its_places_ends_and_the_monitor_goes_on() {
     mock.add_desc_chains(&[frame(&memory, 0, &[1; 60])], 0)
         .expect("a frame");
     let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
-    let gate = Gate::closed(1);
+    let gate = Gate::alive(1);
     let lane = gate.lane("eth0", 0).expect("a lane");
     let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
     let (_directory, sent) = words();
@@ -822,7 +825,7 @@ fn a_machine_that_sets_its_used_index_back_sends_its_own_frames_again_under_new_
     let frames: Vec<RawDescriptor> = (0..2).map(|n| frame(&memory, n, &[n as u8; 60])).collect();
     mock.add_desc_chains(&frames, 0).expect("the frames");
     let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
-    let gate = Gate::closed(1);
+    let gate = Gate::alive(1);
     let lane = gate.lane("eth0", 0).expect("a lane");
     let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
     let (_directory, sent) = words();
@@ -872,7 +875,7 @@ fn every_byte_of_a_copy_is_one_that_the_machine_held_before_the_instant() {
     mock.add_desc_chains(&parts, 0)
         .expect("a frame of three parts");
     let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
-    let gate = Gate::closed(1);
+    let gate = Gate::alive(1);
     let lane = gate.lane("eth0", 0).expect("a lane");
     let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
     pass(&mut queue, &memory, &stop, &lane, &way, None);
@@ -918,7 +921,7 @@ fn a_ring_whose_index_goes_round_is_followed_by_the_monitor_after_as_by_the_one_
     let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
     {
         let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
-        let gate = Gate::closed(1);
+        let gate = Gate::alive(1);
         let lane = gate.lane("eth0", 0).expect("a lane");
         begin(&mut queue, &memory, &lane, Some(&sent));
         assert!(pass(&mut queue, &memory, &stop, &lane, &way, Some(&sent)));
@@ -930,7 +933,7 @@ fn a_ring_whose_index_goes_round_is_followed_by_the_monitor_after_as_by_the_one_
     // The monitor after it. One more frame is handed over.
     hands_over(3);
     let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
-    let gate = Gate::closed(1);
+    let gate = Gate::alive(1);
     let lane = gate.lane("eth0", 0).expect("a lane");
     begin(&mut queue, &memory, &lane, Some(&sent));
     assert!(pass(&mut queue, &memory, &stop, &lane, &way, Some(&sent)));
@@ -977,7 +980,7 @@ fn an_instant_waits_for_a_thread_that_is_in_the_middle_of_a_frame() {
     mock.add_desc_chains(&parts, 0)
         .expect("a frame of three parts");
     let queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
-    let gate = Gate::closed(1);
+    let gate = Gate::alive(1);
     let lane = gate.lane("eth0", 0).expect("a lane");
     let way = std::sync::Arc::new(Seen::default());
     // The thread stands after the second part that it read, until it is let go.
@@ -1015,7 +1018,7 @@ fn an_instant_waits_for_a_thread_that_is_in_the_middle_of_a_frame() {
     );
 
     // The instant begins as `Still` begins it: the number rises, then the queue is stopped and waited for.
-    let instant = gate.begin_instant();
+    let instant = gate.begin_instant().expect("an instant");
     let (done, ended) = channel();
     let ending = std::thread::spawn(move || {
         let _ = done.send(held.end());
@@ -1062,7 +1065,7 @@ fn an_instant_waits_for_a_thread_that_is_in_the_middle_of_a_frame() {
 fn a_queue_is_served_from_before_its_thread_is_made_until_the_thread_has_ended() {
     let memory = std::sync::Arc::new(memory());
     let mock = MockSplitQueue::create(&*memory, GuestAddress(0), SIZE);
-    let gate = Gate::closed(1);
+    let gate = Gate::alive(1);
     let lane = gate.lane("eth0", 0).expect("a lane");
     assert!(gate.served().is_empty());
     let start = || {
@@ -1084,4 +1087,38 @@ fn a_queue_is_served_from_before_its_thread_is_made_until_the_thread_has_ended()
     // Only let go of.
     drop(start());
     assert!(gate.served().is_empty());
+}
+
+#[test]
+fn a_queue_of_a_gate_without_a_life_takes_no_frame_until_the_life_begins() {
+    let memory = memory();
+    let mock = MockSplitQueue::create(&memory, GuestAddress(0), SIZE);
+    mock.add_desc_chains(&[frame(&memory, 0, &[7; 60])], 0)
+        .expect("a frame");
+    let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+    let gate = Gate::closed(1);
+    let lane = gate.lane("eth0", 0).expect("a lane");
+    let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
+
+    assert!(!pass(&mut queue, &memory, &stop, &lane, &way, None));
+    assert!(queue.ready(), "the queue is as it was");
+    assert_eq!(
+        (used(&mock), lane.taken_to(), lane.waiting_to()),
+        (0, 0, 1),
+        "the frame waits in the machine's ring, and the gate says so"
+    );
+
+    // Its machine's kept memory is known, and its life begins: written first, then frames are taken.
+    let written = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+    let word = written.clone();
+    gate.before_a_machine(Some(crate::hold::Written {
+        life: 41,
+        write: Box::new(move |life| word.store(life, std::sync::atomic::Ordering::Release)),
+    }));
+    let lane = gate.lane("eth0", 0).expect("a lane");
+    assert!(!pass(&mut queue, &memory, &stop, &lane, &way, None));
+    gate.begin_life().expect("a life");
+    assert_eq!(written.load(std::sync::atomic::Ordering::Acquire), 42);
+    assert!(pass(&mut queue, &memory, &stop, &lane, &way, None));
+    assert_eq!((used(&mock), lane.taken_to()), (1, 1));
 }

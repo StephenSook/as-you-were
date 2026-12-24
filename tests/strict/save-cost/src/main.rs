@@ -588,6 +588,10 @@ async fn main() -> anyhow::Result<()> {
         ["look", socket] => {
             let mut gate = GateClient::new(virtax_program::unix_channel(*socket));
             let standing = gate.look(LookRequest {}).await?.into_inner();
+            if !standing.no_life.is_empty() {
+                // Said beside the queues, on the other output: who reads the lines of JSON reads only those.
+                eprintln!("the gate has no life: {}", standing.no_life);
+            }
             for lane in standing.lanes {
                 println!(
                     "{{\"owner\":{},\"instant\":{},\"net\":\"{}\",\"queue\":{},\"next\":{},\"open_to\":{},\"taken_to\":{},\"waiting_to\":{},\"buffered_bytes\":{},\"thrown_away\":{},\"lost\":{}}}",

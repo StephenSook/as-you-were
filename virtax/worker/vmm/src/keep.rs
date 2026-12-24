@@ -783,22 +783,6 @@ impl Keep {
         KeptWord(self.numbers.clone(), word)
     }
 
-    /// The gate of the strict machine that is kept here begins a life above
-    /// the one that is written down, and writes its own down. So no word for
-    /// an instant of the vmm before names an instant of this one, whatever
-    /// the server's clock says. To be called before the machine is built.
-    pub fn gate_lives(&self, gate: &crate::hold::Gate) -> anyhow::Result<()> {
-        let written = self.word(Word::GateLife);
-        anyhow::ensure!(
-            gate.live_after(written.get()),
-            "the gate's instants cannot be set above those of the vmm before: its life is {}, and {} is written down",
-            gate.life(),
-            written.get()
-        );
-        written.set(gate.life());
-        Ok(())
-    }
-
     /// The record of `part` and the accesses that stand in it, for the
     /// devices whose state it is.
     pub fn answers(&self, part: Part) -> anyhow::Result<Answers> {

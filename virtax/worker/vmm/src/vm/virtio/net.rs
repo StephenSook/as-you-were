@@ -433,6 +433,11 @@ impl Backend for Net {
 impl Drop for Net {
     fn drop(&mut self) {
         self.reset().end();
+        // The net is gone, unplugged or with its machine: so are its queues at the gate, and the copies
+        // that they held. A net of the same name that comes later is another one.
+        if let Some((name, gate)) = &self.gate {
+            gate.retire(name);
+        }
         let unread = self.taps.unread();
         let dropped =
             std::fs::read_to_string(format!("/sys/class/net/{}/statistics/tx_dropped", self.tap))
@@ -575,7 +580,7 @@ mod tests {
                 })
                 .collect(),
         };
-        let gate = Gate::closed(1);
+        let gate = Gate::alive(1);
         let mut net = Net::new([2, 0, 0, 0, 0, 1], 1500, tap, 1)
             .expect("the tap")
             .held("eth0", gate.clone(), None)
@@ -613,7 +618,12 @@ mod tests {
         assert_eq!((used(), lane.taken_to()), (1, 1));
         net.reset().end();
         assert!(gate.served().is_empty());
+        assert_eq!(gate.lanes().len(), 1, "a net that is reset keeps its queue");
         drop(net);
+        assert!(
+            gate.lanes().is_empty(),
+            "and a net that is gone takes it along"
+        );
     }
 
     #[test]

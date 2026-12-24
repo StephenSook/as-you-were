@@ -592,13 +592,21 @@ fn cannot_start(why: String) -> Status {
     )
 }
 
-/// Before a strict machine that is kept is built: its gate begins a life above
-/// the one that is written down in the machine's kept memory.
-fn life_of_the_gate(gate: Option<&crate::hold::Gate>, keep: Option<&Keep>) -> anyhow::Result<()> {
-    match (gate, keep) {
-        (Some(gate), Some(keep)) => keep.gate_lives(gate),
-        _ => Ok(()),
-    }
+/// Before a strict machine is built: its gate has no life until the machine
+/// is there and its state is restored ([`crate::hold::Gate::begin_life`]),
+/// and is told what the machine's kept memory says of its life, if the
+/// machine is kept.
+fn before_a_machine(gate: Option<&crate::hold::Gate>, keep: Option<&Keep>) {
+    let Some(gate) = gate else {
+        return;
+    };
+    gate.before_a_machine(keep.map(|keep| {
+        let word = keep.word(crate::keep::access::Word::GateLife);
+        crate::hold::Written {
+            life: word.get(),
+            write: Box::new(move |life| word.set(life)),
+        }
+    }));
 }
 
 /// Refuses every order that would set a machine going whose gate is refused:
@@ -1070,7 +1078,7 @@ impl Shared {
             endings,
         };
         let gate = lock(&self.gate).clone();
-        life_of_the_gate(gate.as_deref(), keep.as_deref())?;
+        before_a_machine(gate.as_deref(), keep.as_deref());
         let vm = match state {
             None => Vm::start_gated(setup, Beginning::Boot, paused, keep, gate)?,
             Some(saved) => {
@@ -1131,7 +1139,7 @@ impl Shared {
             endings,
         };
         let gate = lock(&self.gate).clone();
-        life_of_the_gate(gate.as_deref(), keep.as_deref())?;
+        before_a_machine(gate.as_deref(), keep.as_deref());
         let prepared = Vm::prepare_gated(setup, shape, keep, gate)?;
         held.prepared = Some((prepared, ended));
         Ok(())
@@ -1195,6 +1203,12 @@ impl Shared {
         self.still.store(0, std::sync::atomic::Ordering::Release);
         if let Some(gate) = lock(&self.gate).as_ref() {
             gate.end_any_instant();
+            // Both are known now, what kept memory says of the gate's life and what the state says: the
+            // life begins above both, and is written down before a frame is taken. A gate that gets none
+            // takes no frame and opens for no word, and says why to whoever looks.
+            if let Err(why) = gate.begin_life() {
+                tracing::error!(%why, owner = gate.owner(), "the machine's gate has no life: nothing that the machine sends leaves");
+            }
         }
         let mut told = vm.told();
         let reach = vm.reach();

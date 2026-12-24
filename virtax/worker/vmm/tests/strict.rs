@@ -387,6 +387,17 @@ async fn a_closed_gate_is_not_given_to_a_lower_owner_and_every_order_asks_whose_
         .expect("a look")
         .into_inner();
     assert_eq!(standing.owner, 5);
+    // No machine was given yet, so nothing is written down from which the gate's instants could begin:
+    // it has no life, says so, and opens for no word of its own owner either.
+    assert_eq!(standing.instant, 0, "0 is no instant");
+    assert!(
+        standing.no_life.contains("nothing is written down"),
+        "{standing:?}"
+    );
+    for instant in [0, 1, u64::MAX] {
+        let lifeless = refusal(gate.open(OpenRequest { owner: 5, instant }).await);
+        assert!(lifeless.message().contains("has no life"), "{lifeless:?}");
+    }
 
     // An opening is somebody's word whatever it reaches: an old owner's changes nothing,
     let old = refusal(

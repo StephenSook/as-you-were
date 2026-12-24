@@ -1118,7 +1118,14 @@ fn a_machine_without_a_file_it_needs_is_not_protected_and_not_taken_up() {
 #[test]
 fn the_life_of_a_gate_is_kept_with_the_machine_and_the_gate_after_begins_above_it() {
     use super::access::Word;
-    use crate::hold::Gate;
+    use crate::hold::{Gate, Written};
+    let written = |keep: &Keep| {
+        let word = keep.word(Word::GateLife);
+        Written {
+            life: word.get(),
+            write: Box::new(move |life| word.set(life)),
+        }
+    };
     let directory = tempfile::tempdir().unwrap();
     let keep = running(directory.path());
     assert_eq!(
@@ -1127,26 +1134,25 @@ fn the_life_of_a_gate_is_kept_with_the_machine_and_the_gate_after_begins_above_i
         "a machine without a gate"
     );
     let first = Gate::closed(1);
-    keep.gate_lives(&first).unwrap();
-    let by_the_clock = first.life();
-    assert_eq!(keep.word(Word::GateLife).get(), by_the_clock);
-    let last = (0..3).map(|_| first.begin_instant()).next_back().unwrap();
-    // The clock of that vmm was far ahead of the one that comes after it.
-    keep.word(Word::GateLife).set(by_the_clock + 1000);
-    let last = last + (1000 << 40);
+    first.before_a_machine(Some(written(&keep)));
+    assert_eq!(first.begin_life(), Ok(1));
+    assert_eq!(keep.word(Word::GateLife).get(), 1);
+    let last = (0..3)
+        .map(|_| first.begin_instant().unwrap())
+        .next_back()
+        .unwrap();
     drop(keep);
 
+    // The vmm after it reads what stands there, and writes its own before it takes a frame.
     let after = taken_up(directory.path()).unwrap();
     let gate = Gate::closed(1);
-    after.gate_lives(&gate).unwrap();
-    assert_eq!(gate.life(), by_the_clock + 1001);
-    assert_eq!(after.word(Word::GateLife).get(), by_the_clock + 1001);
+    gate.before_a_machine(Some(written(&after)));
+    assert_eq!(
+        after.word(Word::GateLife).get(),
+        1,
+        "nothing is written yet"
+    );
+    assert_eq!(gate.begin_life(), Ok(2));
+    assert_eq!(after.word(Word::GateLife).get(), 2);
     assert!(gate.instant() > last, "{} and {last}", gate.instant());
-
-    // A gate that has taken an instant in a life that is not above the written one is refused.
-    after.word(Word::GateLife).set(by_the_clock + 5000);
-    gate.begin_instant();
-    let why = format!("{:#}", after.gate_lives(&gate).unwrap_err());
-    assert!(why.contains("cannot be set above"), "{why}");
-    assert_eq!(after.word(Word::GateLife).get(), by_the_clock + 5000);
 }
