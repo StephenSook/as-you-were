@@ -167,7 +167,7 @@ Nothing that a machine confirmed in that time was on its disk afterwards, in all
 On Ubuntu with KVM that allows virtual servers inside virtual servers, as root, in a `git clone` of this repository. An unpacked archive is refused, because the judges want to know which commit a round is from. The four servers take 14 GiB of memory, 24 with our release, and 8 processors. <!-- not a result: what tests/rounds/three.sh gives them -->
 
 ```bash
-apt-get install qemu-system-x86 qemu-utils jq curl xz-utils
+apt-get update && apt-get install qemu-system-x86 qemu-utils jq curl xz-utils
 ```
 
 ```bash
@@ -193,5 +193,11 @@ tests/rounds/three.sh plain /tmp/written-1 --create-at 130 --wait 0 --crash-at 1
 ```
 
 It ends with 0 when the run is as planned. For plain virtax that is a run in which every machine is lost, every round is whole and nothing else went wrong. With our build every machine has to go on. What each file in the folder means is in [tests/rounds/README.md](../tests/rounds/README.md). <!-- not a result: what the exit code means -->
+
+The call asks `judge.py` alone. The second judge is written in Go. With Go on the computer, both of them read the same folder, and it ends with 0 only when they agree on every round and the run is as planned: <!-- not a result: what the script does -->
+
+```bash
+python3 tests/rounds/cluster_judge.py /tmp/three-1
+```
 
 `tests/qemu/clustertest.sh` tests the four servers alone, without machines: a second installation changes nothing, and a service that was stopped is seen. <!-- not a result: what that script tests -->
