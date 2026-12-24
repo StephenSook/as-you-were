@@ -1867,6 +1867,17 @@ impl vmm_server::Vmm for Orders {
         _request: Request<proto::SaveRequest>,
     ) -> Result<Response<proto::Saved>, Status> {
         self.blocking(|shared| {
+            // Asked before anything else, so that the answer is the same whatever the machine does. The
+            // state that this order answers is for whoever takes the machine elsewhere: a move that is
+            // planned. A strict machine's monitor holds frames of which the machine was told that they are
+            // sent, and nothing here lets them leave before the machine is given away: they would be lost
+            // where virtax's own move loses none. Until that last sending is built, the order is refused
+            // for such a machine. Its saver takes its states with `Gate.Still`.
+            if lock(&shared.gate).is_some() {
+                return Err(Status::failed_precondition(
+                    crate::hold::PLANNED_MOVE_OF_A_STRICT_MACHINE,
+                ));
+            }
             let mut holding = lock(&shared.holding);
             let Holding::Busy(held) = &mut *holding else {
                 return Err(unoccupied());
@@ -1878,14 +1889,6 @@ impl vmm_server::Vmm for Orders {
                 return Err(wrong_phase(held.phase));
             };
             let started = std::time::Instant::now();
-            // A strict machine that an order paused stands for an instant of its own while its state is
-            // taken, so that what waits is copied under a number. This order does not tell the number: no
-            // opening can name it, and the frames stay until a `Gate.Still` holds them.
-            if let Some(gate) = lock(&shared.gate).as_ref()
-                && gate.stands().is_none()
-            {
-                gate.begin_instant();
-            }
             let (mut state, mut steps) = vm
                 .save_timed()
                 .map_err(|error| cannot_save(format!("{error:#}")))?;

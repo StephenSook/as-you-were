@@ -505,6 +505,28 @@ async fn a_console_opened_before_the_gate_is_closed_ends_when_it_is() {
     assert!(matches!(ended, Ok(None)), "{ended:?}");
 }
 
+/// `Vmm.Save` answers a state for a move that is planned. A strict machine's
+/// monitor holds frames that the machine was told are sent, and they would
+/// not leave before the machine is given away: the order is refused by name.
+/// For a machine that is not strict the same order gets as far as it always
+/// did, which here is that the machine does not run.
+#[tokio::test]
+async fn a_strict_machine_s_state_is_not_given_out_for_a_move() {
+    let (_directory, _running, mut vmm, _gate) = with_a_machine(Some("1")).await;
+    let strict = refusal(vmm.save(SaveRequest {}).await);
+    assert_eq!(strict.code(), Code::FailedPrecondition);
+    assert!(
+        strict
+            .message()
+            .contains("a move that is planned would lose them"),
+        "{strict:?}"
+    );
+
+    let (_directory, _running, mut vmm, _gate) = with_a_machine(None).await;
+    let plain = refusal(vmm.save(SaveRequest {}).await);
+    assert!(!plain.message().contains("strict"), "{plain:?}");
+}
+
 #[tokio::test]
 async fn a_machine_that_is_not_strict_stands_still_for_no_save() {
     let (_directory, _running, _vmm, mut gate) = with_a_machine(None).await;
