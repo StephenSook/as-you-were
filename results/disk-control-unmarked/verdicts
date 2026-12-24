@@ -1,3 +1,0 @@
-1 short-log: blocks=2000 lost=8 unanswered=0 twice=0: SERVED, and must not be
-2 no-log: blocks=2000 lost=2000 unanswered=0 twice=0: SERVED, and must not be
-a control, broken by unmarked: something went wrong in 2 of 2 rounds

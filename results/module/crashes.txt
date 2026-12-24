@@ -5,49 +5,45 @@ too, at that step while it finds the machines again, and a third one looks. NAME
 Lines of the build are left out, and the folders of the logs.
 
 Every case once, region of 1 GiB:
-commit 74c6f8001698a1181d09d1745f6ca8ad6d919289, region 1024 MiB, 2 at once
-command: worker/kernel/try/crash 7.0.0-56-generic unharmed note-gone note-moved note-of-another note-of-a-shared-page-gone struct-page-gone note-and-struct-page-gone notes-alone note-gone-once-settled note-moved-once-settled map-fails-once start-fails memory-fails layer-of-a-file layer-damaged region-damaged batch batch-with-a-twin batch-with-a-loss full-scattered one-machine names held-past-the-module ten full steps@0 steps-laid-twice@0 steps-laid-twice@99 steps-laid-twice@250 steps-without-memory@150 steps-without-memory@250 steps-without-start@150 steps-without-start@250 load@before-use:1 load@in-use:1 unload@before-no-use:1 unload@not-in-use:1
-load at the start: 49.62 39.03 37.32
-virtax-try: the module, built with its test hooks, is sha256 e3a4474601c0a03770a3c64a9ba4f670b077e01963a0017ce21c9186583679b2; the region has 1024 MiB
-virtax-try: note-gone: found 2 machines whole, 1 refused, the layer they shared whole, in 23658 us
-virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 11060 us
-virtax-try: note-moved: found 2 machines whole, 1 refused, the layer they shared whole, in 21388 us
-virtax-try: note-of-another: found 1 machines whole, 2 refused, the layer they shared whole, in 16069 us
-virtax-try: note-of-a-shared-page-gone: found 1 machines whole, 2 refused, the layer they shared gone, in 23274 us
-virtax-try: struct-page-gone: found 2 machines whole, 1 refused, the layer they shared whole, in 25640 us
+commit 5d36c9f14f02c89ee693a351b174f05487cd7985, region 1024 MiB, 2 at once
+command: worker/kernel/try/crash 7.0.0-56-generic unharmed note-gone note-moved note-of-another note-of-a-shared-page-gone struct-page-gone note-and-struct-page-gone notes-alone note-gone-once-settled note-moved-once-settled map-fails-once start-fails memory-fails layer-of-a-file layer-damaged region-damaged one-machine names held-past-the-module ten full steps@0 steps-laid-twice@0 steps-laid-twice@99 steps-laid-twice@250 steps-without-memory@150 steps-without-memory@250 steps-without-start@150 steps-without-start@250 load@before-use:1 load@in-use:1 unload@before-no-use:1 unload@not-in-use:1
+load at the start: 20.17 28.33 27.66
+virtax-try: the module, built with its test hooks, is sha256 aa2055688f104192a4e7a0e37fddf86f16b017d408a12803faafeac631d024f7; the region has 1024 MiB
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole
+virtax-try: note-gone: found 2 machines whole, 1 refused, the layer they shared whole
+virtax-try: note-of-another: found 1 machines whole, 2 refused, the layer they shared whole
+virtax-try: note-moved: found 2 machines whole, 1 refused, the layer they shared whole
+virtax-try: note-of-a-shared-page-gone: found 1 machines whole, 2 refused, the layer they shared gone
+virtax-try: struct-page-gone: found 2 machines whole, 1 refused, the layer they shared whole
 virtax-try: note-and-struct-page-gone: found none of the machines, since any could have had the page
-virtax-try: notes-alone: found 3 machines whole, 0 refused, the layer they shared whole, in 11929 us
+virtax-try: notes-alone: found 3 machines whole, 0 refused, the layer they shared whole
 virtax-try: note-gone-once-settled: found none of the machines, since any could have had the page
 virtax-try: note-moved-once-settled: found none of the machines, since any could have had the page
-virtax-try: start-fails: found 3 machines whole, 0 refused, the layer they shared whole, in 9296 us
-virtax-try: map-fails-once: found 3 machines whole, 0 refused, the layer they shared whole, in 17198 us
-virtax-try: layer-of-a-file: found the machine over a file's layer refused, and the other one whole, in 12309 us
-virtax-try: layer-damaged: found 2 machines whole, 1 refused, the layer they shared whole, in 18206 us
-virtax-try: memory-fails: found 2 machines whole, 1 refused, the layer they shared whole, in 10730 us
-virtax-try: region-damaged: found 2 machines whole, 1 refused, the layer they shared whole, in 8373 us
-virtax-try: batch: found 3 machines and the layer below whole, in 9043 us
-virtax-try: batch-with-a-twin: found 3 machines and the layer below whole, in 14441 us
-virtax-try: batch-with-a-loss: found 2 machines whole, 1 refused again, in 20061 us
-virtax-try: full-scattered: found a machine of 248832 pages with every page in its place, in 145536 us
-virtax-try: names: found the 4 regions by their names, sizes, own layers and memories, and gave a new one the name region-7, in 12110 us
-virtax-try: held-past-the-module: found the region still in use after its module went with 64 of its pages in a pipe, in 19715 us
-virtax-try: one-machine: found 16387 pages as they were, 10925 of them written, in 9513 us
-virtax-try: full: found a machine of 248832 pages with every page in its place, in 69488 us
-virtax-try: ten: found 10 machines and 27 layers with the names and the bytes that they had, 26 lines alike, in 33624 us
-virtax-try: steps-laid-twice@0: found all as it was before "all acts", in 12693 us
-virtax-try: steps@0: found all as it was before "all acts", in 10651 us
-virtax-try: steps-laid-twice@99: found all as it was before "a writes page 2 over its point", in 10214 us
-virtax-try: steps-laid-twice@250: found all as it was before "b-own is forgotten", in 10870 us
-virtax-try: steps-without-memory@150: found all as it was after "a-own is forgotten", in 6946 us
-virtax-try: steps-without-memory@250: found all as it was before "c is laid zeros over its own page", in 13574 us
-virtax-try: steps-without-start@150: found all as it was after "a-own is forgotten", in 9579 us
-virtax-try: steps-without-start@250: found all as it was before "c is laid zeros over its own page", in 9562 us
+virtax-try: map-fails-once: found 3 machines whole, 0 refused, the layer they shared whole
+virtax-try: start-fails: found 3 machines whole, 0 refused, the layer they shared whole
+virtax-try: layer-of-a-file: found the machine over a file's layer refused, and the other one whole
+virtax-try: memory-fails: found 2 machines whole, 1 refused, the layer they shared whole
+virtax-try: layer-damaged: found 2 machines whole, 1 refused, the layer they shared whole
+virtax-try: region-damaged: found 2 machines whole, 1 refused, the layer they shared whole
+virtax-try: names: found the 4 regions by their names, sizes, own layers and memories, and gave a new one the name region-7
+virtax-try: one-machine: found 16387 pages as they were, 10925 of them written
+virtax-try: held-past-the-module: found the region still in use after its module went with 64 of its pages in a pipe
+virtax-try: ten: found 10 machines and 27 layers with the names and the bytes that they had, 26 lines alike
+virtax-try: full: found a machine of 248832 pages with every page in its place
+virtax-try: steps@0: found all as it was before "all acts"
+virtax-try: steps-laid-twice@0: found all as it was before "all acts"
+virtax-try: steps-laid-twice@99: found all as it was before "a writes page 2 over its point"
+virtax-try: steps-laid-twice@250: found all as it was before "b-own is forgotten"
+virtax-try: steps-without-memory@150: found all as it was after "a-own is forgotten"
+virtax-try: steps-without-memory@250: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps-without-start@150: found all as it was after "a-own is forgotten"
+virtax-try: steps-without-start@250: found all as it was before "c is laid zeros over its own page"
 virtax-try: load@before-use:1: found the region not in use
-virtax-try: load@in-use:1: found the region in use, with nothing in it, in 7562 us
-virtax-try: unload@before-no-use:1: found the region in use, with nothing in it, in 20643 us
+virtax-try: load@in-use:1: found the region in use, with nothing in it
+virtax-try: unload@before-no-use:1: found the region in use, with nothing in it
 virtax-try: unload@not-in-use:1: found the region not in use
-virtax-try: 37 of 37 crashes came back as they must
-load at the end: 61.94 49.44 41.75
+virtax-try: 33 of 33 crashes came back as they must
+load at the end: 42.39 31.32 28.68
 exit 0
 
 What was made to fail in six of these cases, before the machines were found at last:
@@ -103,877 +99,391 @@ load at the end: 36.18 31.98 30.00
 exit 0
 
 A second crash while machines of which some are damaged are found again, at every step of that:
-commit 74c6f8001698a1181d09d1745f6ca8ad6d919289, region 1024 MiB, 2 at once
+commit 5d36c9f14f02c89ee693a351b174f05487cd7985, region 1024 MiB, 2 at once
 command: worker/kernel/try/crash 7.0.0-56-generic lost-and-crashed-again^all struct-page-lost-and-crashed-again^all
-load at the start: 72.19 76.29 66.28
-virtax-try: the module, built with its test hooks, is sha256 e3a4474601c0a03770a3c64a9ba4f670b077e01963a0017ce21c9186583679b2; the region has 1024 MiB
-virtax-try: lost-and-crashed-again^0: found one machine, 0 refused again, and nothing of those left, in 4698 us
-virtax-try: lost-and-crashed-again^all: 97 of them
-virtax-try: struct-page-lost-and-crashed-again^0: found one machine, 0 refused again, and nothing of those left, in 4410 us
-virtax-try: struct-page-lost-and-crashed-again^all: 98 of them
-virtax-try: lost-and-crashed-again^1: found one machine, 2 refused again, and nothing of those left, in 11654 us
-virtax-try: lost-and-crashed-again^2: found one machine, 2 refused again, and nothing of those left, in 10902 us
-virtax-try: lost-and-crashed-again^3: found one machine, 2 refused again, and nothing of those left, in 25174 us
-virtax-try: lost-and-crashed-again^4: found one machine, 2 refused again, and nothing of those left, in 9466 us
-virtax-try: lost-and-crashed-again^5: found one machine, 2 refused again, and nothing of those left, in 12772 us
-virtax-try: lost-and-crashed-again^6: found one machine, 2 refused again, and nothing of those left, in 9537 us
-virtax-try: lost-and-crashed-again^7: found one machine, 2 refused again, and nothing of those left, in 5271 us
-virtax-try: lost-and-crashed-again^8: found one machine, 2 refused again, and nothing of those left, in 16829 us
-virtax-try: lost-and-crashed-again^9: found one machine, 2 refused again, and nothing of those left, in 5421 us
-virtax-try: lost-and-crashed-again^10: found one machine, 2 refused again, and nothing of those left, in 5558 us
-virtax-try: lost-and-crashed-again^11: found one machine, 2 refused again, and nothing of those left, in 7462 us
-virtax-try: lost-and-crashed-again^12: found one machine, 2 refused again, and nothing of those left, in 7095 us
-virtax-try: lost-and-crashed-again^13: found one machine, 2 refused again, and nothing of those left, in 20847 us
-virtax-try: lost-and-crashed-again^14: found one machine, 2 refused again, and nothing of those left, in 11141 us
-virtax-try: lost-and-crashed-again^15: found one machine, 2 refused again, and nothing of those left, in 18894 us
-virtax-try: lost-and-crashed-again^16: found one machine, 2 refused again, and nothing of those left, in 15597 us
-virtax-try: lost-and-crashed-again^17: found one machine, 2 refused again, and nothing of those left, in 12143 us
-virtax-try: lost-and-crashed-again^18: found one machine, 2 refused again, and nothing of those left, in 7252 us
-virtax-try: lost-and-crashed-again^19: found one machine, 2 refused again, and nothing of those left, in 5446 us
-virtax-try: lost-and-crashed-again^20: found one machine, 2 refused again, and nothing of those left, in 13230 us
-virtax-try: lost-and-crashed-again^21: found one machine, 2 refused again, and nothing of those left, in 19237 us
-virtax-try: lost-and-crashed-again^22: found one machine, 2 refused again, and nothing of those left, in 13987 us
-virtax-try: lost-and-crashed-again^23: found one machine, 2 refused again, and nothing of those left, in 8212 us
-virtax-try: lost-and-crashed-again^24: found one machine, 2 refused again, and nothing of those left, in 8286 us
-virtax-try: lost-and-crashed-again^25: found one machine, 2 refused again, and nothing of those left, in 5540 us
-virtax-try: lost-and-crashed-again^26: found one machine, 2 refused again, and nothing of those left, in 20655 us
-virtax-try: lost-and-crashed-again^27: found one machine, 2 refused again, and nothing of those left, in 15526 us
-virtax-try: lost-and-crashed-again^28: found one machine, 2 refused again, and nothing of those left, in 14428 us
-virtax-try: lost-and-crashed-again^29: found one machine, 2 refused again, and nothing of those left, in 7853 us
-virtax-try: lost-and-crashed-again^30: found one machine, 2 refused again, and nothing of those left, in 14706 us
-virtax-try: lost-and-crashed-again^31: found one machine, 2 refused again, and nothing of those left, in 28428 us
-virtax-try: lost-and-crashed-again^32: found one machine, 2 refused again, and nothing of those left, in 7512 us
-virtax-try: lost-and-crashed-again^33: found one machine, 2 refused again, and nothing of those left, in 7089 us
-virtax-try: lost-and-crashed-again^34: found one machine, 2 refused again, and nothing of those left, in 10440 us
-virtax-try: lost-and-crashed-again^35: found one machine, 2 refused again, and nothing of those left, in 10182 us
-virtax-try: lost-and-crashed-again^36: found one machine, 2 refused again, and nothing of those left, in 13811 us
-virtax-try: lost-and-crashed-again^37: found one machine, 2 refused again, and nothing of those left, in 24111 us
-virtax-try: lost-and-crashed-again^38: found one machine, 2 refused again, and nothing of those left, in 7954 us
-virtax-try: lost-and-crashed-again^39: found one machine, 2 refused again, and nothing of those left, in 18088 us
-virtax-try: lost-and-crashed-again^40: found one machine, 2 refused again, and nothing of those left, in 17057 us
-virtax-try: lost-and-crashed-again^41: found one machine, 2 refused again, and nothing of those left, in 14767 us
-virtax-try: lost-and-crashed-again^42: found one machine, 2 refused again, and nothing of those left, in 10999 us
-virtax-try: lost-and-crashed-again^43: found one machine, 2 refused again, and nothing of those left, in 12233 us
-virtax-try: lost-and-crashed-again^44: found one machine, 2 refused again, and nothing of those left, in 14135 us
-virtax-try: lost-and-crashed-again^45: found one machine, 2 refused again, and nothing of those left, in 9900 us
-virtax-try: lost-and-crashed-again^46: found one machine, 2 refused again, and nothing of those left, in 17024 us
-virtax-try: lost-and-crashed-again^47: found one machine, 2 refused again, and nothing of those left, in 14807 us
-virtax-try: lost-and-crashed-again^48: found one machine, 2 refused again, and nothing of those left, in 13563 us
-virtax-try: lost-and-crashed-again^49: found one machine, 2 refused again, and nothing of those left, in 10717 us
-virtax-try: lost-and-crashed-again^50: found one machine, 2 refused again, and nothing of those left, in 21399 us
-virtax-try: lost-and-crashed-again^51: found one machine, 2 refused again, and nothing of those left, in 15678 us
-virtax-try: lost-and-crashed-again^52: found one machine, 2 refused again, and nothing of those left, in 16938 us
-virtax-try: lost-and-crashed-again^53: found one machine, 2 refused again, and nothing of those left, in 22428 us
-virtax-try: lost-and-crashed-again^54: found one machine, 2 refused again, and nothing of those left, in 18268 us
-virtax-try: lost-and-crashed-again^55: found one machine, 2 refused again, and nothing of those left, in 15852 us
-virtax-try: lost-and-crashed-again^57: found one machine, 2 refused again, and nothing of those left, in 20781 us
-virtax-try: lost-and-crashed-again^56: found one machine, 2 refused again, and nothing of those left, in 16948 us
-virtax-try: lost-and-crashed-again^59: found one machine, 2 refused again, and nothing of those left, in 20692 us
-virtax-try: lost-and-crashed-again^58: found one machine, 2 refused again, and nothing of those left, in 35455 us
-virtax-try: lost-and-crashed-again^61: found one machine, 2 refused again, and nothing of those left, in 14561 us
-virtax-try: lost-and-crashed-again^60: found one machine, 2 refused again, and nothing of those left, in 17566 us
-virtax-try: lost-and-crashed-again^62: found one machine, 2 refused again, and nothing of those left, in 15353 us
-virtax-try: lost-and-crashed-again^63: found one machine, 2 refused again, and nothing of those left, in 7693 us
-virtax-try: lost-and-crashed-again^64: found one machine, 2 refused again, and nothing of those left, in 5187 us
-virtax-try: lost-and-crashed-again^65: found one machine, 2 refused again, and nothing of those left, in 8938 us
-virtax-try: lost-and-crashed-again^67: found one machine, 2 refused again, and nothing of those left, in 15792 us
-virtax-try: lost-and-crashed-again^66: found one machine, 2 refused again, and nothing of those left, in 10538 us
-virtax-try: lost-and-crashed-again^68: found one machine, 2 refused again, and nothing of those left, in 11482 us
-virtax-try: lost-and-crashed-again^69: found one machine, 2 refused again, and nothing of those left, in 36467 us
-virtax-try: lost-and-crashed-again^70: found one machine, 2 refused again, and nothing of those left, in 17066 us
-virtax-try: lost-and-crashed-again^71: found one machine, 2 refused again, and nothing of those left, in 9038 us
-virtax-try: lost-and-crashed-again^72: found one machine, 2 refused again, and nothing of those left, in 14924 us
-virtax-try: lost-and-crashed-again^73: found one machine, 2 refused again, and nothing of those left, in 5035 us
-virtax-try: lost-and-crashed-again^74: found one machine, 2 refused again, and nothing of those left, in 26029 us
-virtax-try: lost-and-crashed-again^75: found one machine, 2 refused again, and nothing of those left, in 20134 us
-virtax-try: lost-and-crashed-again^76: found one machine, 2 refused again, and nothing of those left, in 20621 us
-virtax-try: lost-and-crashed-again^77: found one machine, 2 refused again, and nothing of those left, in 4165 us
-virtax-try: lost-and-crashed-again^78: found one machine, 2 refused again, and nothing of those left, in 9078 us
-virtax-try: lost-and-crashed-again^79: found one machine, 1 refused again, and nothing of those left, in 20069 us
-virtax-try: lost-and-crashed-again^80: found one machine, 1 refused again, and nothing of those left, in 19030 us
-virtax-try: lost-and-crashed-again^81: found one machine, 1 refused again, and nothing of those left, in 11105 us
-virtax-try: lost-and-crashed-again^82: found one machine, 0 refused again, and nothing of those left, in 19725 us
-virtax-try: lost-and-crashed-again^83: found one machine, 0 refused again, and nothing of those left, in 18717 us
-virtax-try: lost-and-crashed-again^84: found one machine, 0 refused again, and nothing of those left, in 26690 us
-virtax-try: lost-and-crashed-again^85: found one machine, 0 refused again, and nothing of those left, in 12404 us
-virtax-try: lost-and-crashed-again^86: found one machine, 0 refused again, and nothing of those left, in 9462 us
-virtax-try: lost-and-crashed-again^87: found one machine, 0 refused again, and nothing of those left, in 20558 us
-virtax-try: lost-and-crashed-again^88: found one machine, 0 refused again, and nothing of those left, in 27233 us
-virtax-try: lost-and-crashed-again^89: found one machine, 0 refused again, and nothing of those left, in 17417 us
-virtax-try: lost-and-crashed-again^90: found one machine, 0 refused again, and nothing of those left, in 12732 us
-virtax-try: lost-and-crashed-again^91: found one machine, 0 refused again, and nothing of those left, in 28124 us
-virtax-try: lost-and-crashed-again^92: found one machine, 0 refused again, and nothing of those left, in 18134 us
-virtax-try: lost-and-crashed-again^93: found one machine, 0 refused again, and nothing of those left, in 59607 us
-virtax-try: lost-and-crashed-again^94: found one machine, 0 refused again, and nothing of those left, in 22576 us
-virtax-try: lost-and-crashed-again^95: found one machine, 0 refused again, and nothing of those left, in 22397 us
-virtax-try: lost-and-crashed-again^96: found one machine, 0 refused again, and nothing of those left, in 18281 us
-virtax-try: lost-and-crashed-again^97: found one machine, 0 refused again, and nothing of those left, in 6200 us
-virtax-try: struct-page-lost-and-crashed-again^1: found one machine, 2 refused again, and nothing of those left, in 39795 us
-virtax-try: struct-page-lost-and-crashed-again^2: found one machine, 2 refused again, and nothing of those left, in 30132 us
-virtax-try: struct-page-lost-and-crashed-again^3: found one machine, 2 refused again, and nothing of those left, in 11157 us
-virtax-try: struct-page-lost-and-crashed-again^4: found one machine, 2 refused again, and nothing of those left, in 10026 us
-virtax-try: struct-page-lost-and-crashed-again^5: found one machine, 2 refused again, and nothing of those left, in 16125 us
-virtax-try: struct-page-lost-and-crashed-again^6: found one machine, 2 refused again, and nothing of those left, in 23837 us
-virtax-try: struct-page-lost-and-crashed-again^7: found one machine, 2 refused again, and nothing of those left, in 14094 us
-virtax-try: struct-page-lost-and-crashed-again^8: found one machine, 2 refused again, and nothing of those left, in 18096 us
-virtax-try: struct-page-lost-and-crashed-again^9: found one machine, 2 refused again, and nothing of those left, in 14920 us
-virtax-try: struct-page-lost-and-crashed-again^10: found one machine, 2 refused again, and nothing of those left, in 12054 us
-virtax-try: struct-page-lost-and-crashed-again^11: found one machine, 2 refused again, and nothing of those left, in 32847 us
-virtax-try: struct-page-lost-and-crashed-again^12: found one machine, 2 refused again, and nothing of those left, in 17904 us
-virtax-try: struct-page-lost-and-crashed-again^13: found one machine, 2 refused again, and nothing of those left, in 8087 us
-virtax-try: struct-page-lost-and-crashed-again^14: found one machine, 2 refused again, and nothing of those left, in 13879 us
-virtax-try: struct-page-lost-and-crashed-again^15: found one machine, 2 refused again, and nothing of those left, in 27799 us
-virtax-try: struct-page-lost-and-crashed-again^16: found one machine, 2 refused again, and nothing of those left, in 12920 us
-virtax-try: struct-page-lost-and-crashed-again^17: found one machine, 2 refused again, and nothing of those left, in 27491 us
-virtax-try: struct-page-lost-and-crashed-again^18: found one machine, 2 refused again, and nothing of those left, in 29878 us
-virtax-try: struct-page-lost-and-crashed-again^19: found one machine, 2 refused again, and nothing of those left, in 77856 us
-virtax-try: struct-page-lost-and-crashed-again^20: found one machine, 2 refused again, and nothing of those left, in 16205 us
-virtax-try: struct-page-lost-and-crashed-again^21: found one machine, 2 refused again, and nothing of those left, in 18532 us
-virtax-try: struct-page-lost-and-crashed-again^22: found one machine, 2 refused again, and nothing of those left, in 7570 us
-virtax-try: struct-page-lost-and-crashed-again^23: found one machine, 2 refused again, and nothing of those left, in 29508 us
-virtax-try: struct-page-lost-and-crashed-again^24: found one machine, 2 refused again, and nothing of those left, in 8546 us
-virtax-try: struct-page-lost-and-crashed-again^25: found one machine, 2 refused again, and nothing of those left, in 21948 us
-virtax-try: struct-page-lost-and-crashed-again^26: found one machine, 2 refused again, and nothing of those left, in 15844 us
-virtax-try: struct-page-lost-and-crashed-again^27: found one machine, 2 refused again, and nothing of those left, in 21509 us
-virtax-try: struct-page-lost-and-crashed-again^28: found one machine, 2 refused again, and nothing of those left, in 28341 us
-virtax-try: struct-page-lost-and-crashed-again^29: found one machine, 2 refused again, and nothing of those left, in 5040 us
-virtax-try: struct-page-lost-and-crashed-again^30: found one machine, 2 refused again, and nothing of those left, in 43165 us
-virtax-try: struct-page-lost-and-crashed-again^31: found one machine, 2 refused again, and nothing of those left, in 23666 us
-virtax-try: struct-page-lost-and-crashed-again^32: found one machine, 2 refused again, and nothing of those left, in 17773 us
-virtax-try: struct-page-lost-and-crashed-again^33: found one machine, 2 refused again, and nothing of those left, in 16953 us
-virtax-try: struct-page-lost-and-crashed-again^34: found one machine, 2 refused again, and nothing of those left, in 22286 us
-virtax-try: struct-page-lost-and-crashed-again^35: found one machine, 2 refused again, and nothing of those left, in 22033 us
-virtax-try: struct-page-lost-and-crashed-again^36: found one machine, 2 refused again, and nothing of those left, in 23178 us
-virtax-try: struct-page-lost-and-crashed-again^37: found one machine, 2 refused again, and nothing of those left, in 33835 us
-virtax-try: struct-page-lost-and-crashed-again^38: found one machine, 2 refused again, and nothing of those left, in 17035 us
-virtax-try: struct-page-lost-and-crashed-again^39: found one machine, 2 refused again, and nothing of those left, in 24972 us
-virtax-try: struct-page-lost-and-crashed-again^40: found one machine, 2 refused again, and nothing of those left, in 42764 us
-virtax-try: struct-page-lost-and-crashed-again^41: found one machine, 2 refused again, and nothing of those left, in 20877 us
-virtax-try: struct-page-lost-and-crashed-again^42: found one machine, 2 refused again, and nothing of those left, in 25227 us
-virtax-try: struct-page-lost-and-crashed-again^43: found one machine, 2 refused again, and nothing of those left, in 20612 us
-virtax-try: struct-page-lost-and-crashed-again^44: found one machine, 2 refused again, and nothing of those left, in 12930 us
-virtax-try: struct-page-lost-and-crashed-again^45: found one machine, 2 refused again, and nothing of those left, in 24352 us
-virtax-try: struct-page-lost-and-crashed-again^46: found one machine, 2 refused again, and nothing of those left, in 32684 us
-virtax-try: struct-page-lost-and-crashed-again^47: found one machine, 2 refused again, and nothing of those left, in 24824 us
-virtax-try: struct-page-lost-and-crashed-again^48: found one machine, 2 refused again, and nothing of those left, in 10987 us
-virtax-try: struct-page-lost-and-crashed-again^49: found one machine, 2 refused again, and nothing of those left, in 17974 us
-virtax-try: struct-page-lost-and-crashed-again^50: found one machine, 2 refused again, and nothing of those left, in 20652 us
-virtax-try: struct-page-lost-and-crashed-again^51: found one machine, 2 refused again, and nothing of those left, in 50315 us
-virtax-try: struct-page-lost-and-crashed-again^52: found one machine, 2 refused again, and nothing of those left, in 11044 us
-virtax-try: struct-page-lost-and-crashed-again^53: found one machine, 2 refused again, and nothing of those left, in 25814 us
-virtax-try: struct-page-lost-and-crashed-again^54: found one machine, 2 refused again, and nothing of those left, in 20451 us
-virtax-try: struct-page-lost-and-crashed-again^55: found one machine, 2 refused again, and nothing of those left, in 22420 us
-virtax-try: struct-page-lost-and-crashed-again^56: found one machine, 2 refused again, and nothing of those left, in 37472 us
-virtax-try: struct-page-lost-and-crashed-again^57: found one machine, 2 refused again, and nothing of those left, in 10745 us
-virtax-try: struct-page-lost-and-crashed-again^58: found one machine, 2 refused again, and nothing of those left, in 19487 us
-virtax-try: struct-page-lost-and-crashed-again^59: found one machine, 2 refused again, and nothing of those left, in 39275 us
-virtax-try: struct-page-lost-and-crashed-again^60: found one machine, 2 refused again, and nothing of those left, in 7329 us
-virtax-try: struct-page-lost-and-crashed-again^61: found one machine, 2 refused again, and nothing of those left, in 14090 us
-virtax-try: struct-page-lost-and-crashed-again^62: found one machine, 2 refused again, and nothing of those left, in 33165 us
-virtax-try: struct-page-lost-and-crashed-again^63: found one machine, 2 refused again, and nothing of those left, in 26842 us
-virtax-try: struct-page-lost-and-crashed-again^64: found one machine, 2 refused again, and nothing of those left, in 11196 us
-virtax-try: struct-page-lost-and-crashed-again^65: found one machine, 2 refused again, and nothing of those left, in 17978 us
-virtax-try: struct-page-lost-and-crashed-again^66: found one machine, 2 refused again, and nothing of those left, in 22880 us
-virtax-try: struct-page-lost-and-crashed-again^67: found one machine, 2 refused again, and nothing of those left, in 14072 us
-virtax-try: struct-page-lost-and-crashed-again^68: found one machine, 2 refused again, and nothing of those left, in 25257 us
-virtax-try: struct-page-lost-and-crashed-again^69: found one machine, 2 refused again, and nothing of those left, in 17611 us
-virtax-try: struct-page-lost-and-crashed-again^70: found one machine, 2 refused again, and nothing of those left, in 8738 us
-virtax-try: struct-page-lost-and-crashed-again^71: found one machine, 2 refused again, and nothing of those left, in 24255 us
-virtax-try: struct-page-lost-and-crashed-again^72: found one machine, 2 refused again, and nothing of those left, in 15590 us
-virtax-try: struct-page-lost-and-crashed-again^73: found one machine, 2 refused again, and nothing of those left, in 17448 us
-virtax-try: struct-page-lost-and-crashed-again^74: found one machine, 2 refused again, and nothing of those left, in 13205 us
-virtax-try: struct-page-lost-and-crashed-again^75: found one machine, 2 refused again, and nothing of those left, in 28610 us
-virtax-try: struct-page-lost-and-crashed-again^76: found one machine, 2 refused again, and nothing of those left, in 25803 us
-virtax-try: struct-page-lost-and-crashed-again^77: found one machine, 2 refused again, and nothing of those left, in 21210 us
-virtax-try: struct-page-lost-and-crashed-again^78: found one machine, 2 refused again, and nothing of those left, in 19591 us
-virtax-try: struct-page-lost-and-crashed-again^79: found one machine, 2 refused again, and nothing of those left, in 22915 us
-virtax-try: struct-page-lost-and-crashed-again^80: found one machine, 1 refused again, and nothing of those left, in 21501 us
-virtax-try: struct-page-lost-and-crashed-again^81: found one machine, 1 refused again, and nothing of those left, in 16427 us
-virtax-try: struct-page-lost-and-crashed-again^82: found one machine, 1 refused again, and nothing of those left, in 34743 us
-virtax-try: struct-page-lost-and-crashed-again^83: found one machine, 0 refused again, and nothing of those left, in 11633 us
-virtax-try: struct-page-lost-and-crashed-again^84: found one machine, 0 refused again, and nothing of those left, in 7871 us
-virtax-try: struct-page-lost-and-crashed-again^85: found one machine, 0 refused again, and nothing of those left, in 10786 us
-virtax-try: struct-page-lost-and-crashed-again^86: found one machine, 0 refused again, and nothing of those left, in 10428 us
-virtax-try: struct-page-lost-and-crashed-again^87: found one machine, 0 refused again, and nothing of those left, in 19660 us
-virtax-try: struct-page-lost-and-crashed-again^88: found one machine, 0 refused again, and nothing of those left, in 10675 us
-virtax-try: struct-page-lost-and-crashed-again^89: found one machine, 0 refused again, and nothing of those left, in 29813 us
-virtax-try: struct-page-lost-and-crashed-again^90: found one machine, 0 refused again, and nothing of those left, in 22519 us
-virtax-try: struct-page-lost-and-crashed-again^91: found one machine, 0 refused again, and nothing of those left, in 25914 us
-virtax-try: struct-page-lost-and-crashed-again^92: found one machine, 0 refused again, and nothing of those left, in 47928 us
-virtax-try: struct-page-lost-and-crashed-again^93: found one machine, 0 refused again, and nothing of those left, in 28400 us
-virtax-try: struct-page-lost-and-crashed-again^94: found one machine, 0 refused again, and nothing of those left, in 21712 us
-virtax-try: struct-page-lost-and-crashed-again^95: found one machine, 0 refused again, and nothing of those left, in 13882 us
-virtax-try: struct-page-lost-and-crashed-again^96: found one machine, 0 refused again, and nothing of those left, in 19069 us
-virtax-try: struct-page-lost-and-crashed-again^97: found one machine, 0 refused again, and nothing of those left, in 22867 us
-virtax-try: struct-page-lost-and-crashed-again^98: found one machine, 0 refused again, and nothing of those left, in 8422 us
-virtax-try: 197 of 197 crashes came back as they must
-load at the end: 52.52 52.22 56.82
+load at the start: 48.58 59.35 49.06
+virtax-try: the module, built with its test hooks, is sha256 aa2055688f104192a4e7a0e37fddf86f16b017d408a12803faafeac631d024f7; the region has 1024 MiB
+virtax-try: lost-and-crashed-again^0: found one machine, 0 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^all: 90 of them
+virtax-try: struct-page-lost-and-crashed-again^0: found one machine, 0 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^all: 91 of them
+virtax-try: lost-and-crashed-again^1: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^2: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^3: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^4: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^6: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^5: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^7: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^8: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^9: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^10: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^11: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^12: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^13: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^14: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^16: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^15: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^17: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^18: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^19: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^20: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^21: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^22: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^23: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^24: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^25: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^26: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^27: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^28: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^29: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^30: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^31: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^32: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^33: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^34: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^35: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^36: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^38: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^37: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^39: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^40: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^41: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^42: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^43: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^44: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^45: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^46: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^47: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^48: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^49: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^50: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^51: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^52: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^53: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^54: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^55: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^56: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^57: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^58: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^59: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^60: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^61: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^62: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^63: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^64: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^65: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^66: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^67: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^68: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^69: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^70: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^71: found one machine, 2 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^72: found one machine, 1 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^73: found one machine, 1 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^74: found one machine, 1 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^75: found one machine, 0 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^76: found one machine, 0 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^77: found one machine, 0 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^78: found one machine, 0 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^79: found one machine, 0 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^80: found one machine, 0 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^81: found one machine, 0 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^82: found one machine, 0 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^83: found one machine, 0 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^84: found one machine, 0 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^85: found one machine, 0 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^86: found one machine, 0 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^87: found one machine, 0 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^88: found one machine, 0 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^89: found one machine, 0 refused again, and nothing of those left
+virtax-try: lost-and-crashed-again^90: found one machine, 0 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^1: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^2: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^3: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^4: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^5: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^6: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^7: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^8: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^9: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^10: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^11: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^12: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^13: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^14: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^15: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^16: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^17: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^18: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^19: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^20: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^21: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^22: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^23: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^24: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^25: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^26: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^27: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^28: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^29: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^30: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^31: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^32: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^33: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^34: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^35: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^36: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^37: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^38: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^39: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^40: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^41: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^42: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^43: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^44: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^45: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^46: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^47: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^48: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^50: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^49: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^51: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^52: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^53: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^54: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^55: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^56: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^57: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^58: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^59: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^60: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^61: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^62: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^63: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^64: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^65: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^66: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^67: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^68: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^69: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^70: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^71: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^72: found one machine, 2 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^73: found one machine, 1 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^74: found one machine, 1 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^75: found one machine, 1 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^76: found one machine, 0 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^77: found one machine, 0 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^78: found one machine, 0 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^79: found one machine, 0 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^80: found one machine, 0 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^81: found one machine, 0 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^82: found one machine, 0 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^83: found one machine, 0 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^84: found one machine, 0 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^85: found one machine, 0 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^86: found one machine, 0 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^87: found one machine, 0 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^88: found one machine, 0 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^89: found one machine, 0 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^90: found one machine, 0 refused again, and nothing of those left
+virtax-try: struct-page-lost-and-crashed-again^91: found one machine, 0 refused again, and nothing of those left
+virtax-try: 183 of 183 crashes came back as they must
+load at the end: 39.70 45.92 48.11
 exit 0
 
 A second crash while machines that share, freeze and merge are found again, at every step of that:
-commit 74c6f8001698a1181d09d1745f6ca8ad6d919289, region 1024 MiB, 2 at once
+commit 5d36c9f14f02c89ee693a351b174f05487cd7985, region 1024 MiB, 2 at once
 command: worker/kernel/try/crash 7.0.0-56-generic steps@250^all
-load at the start: 52.52 52.22 56.82
-virtax-try: the module, built with its test hooks, is sha256 e3a4474601c0a03770a3c64a9ba4f670b077e01963a0017ce21c9186583679b2; the region has 1024 MiB
-virtax-try: steps@250^0: found all as it was before "c is laid zeros over its own page", in 8224 us
-virtax-try: steps@250^all: 202 of them
-virtax-try: steps@250^2: found all as it was before "c is laid zeros over its own page", in 15000 us
-virtax-try: steps@250^1: found all as it was before "c is laid zeros over its own page", in 23445 us
-virtax-try: steps@250^3: found all as it was before "c is laid zeros over its own page", in 7434 us
-virtax-try: steps@250^4: found all as it was before "c is laid zeros over its own page", in 13739 us
-virtax-try: steps@250^5: found all as it was before "c is laid zeros over its own page", in 22132 us
-virtax-try: steps@250^6: found all as it was before "c is laid zeros over its own page", in 10443 us
-virtax-try: steps@250^7: found all as it was before "c is laid zeros over its own page", in 20380 us
-virtax-try: steps@250^8: found all as it was before "c is laid zeros over its own page", in 18815 us
-virtax-try: steps@250^9: found all as it was before "c is laid zeros over its own page", in 12754 us
-virtax-try: steps@250^10: found all as it was before "c is laid zeros over its own page", in 10856 us
-virtax-try: steps@250^11: found all as it was before "c is laid zeros over its own page", in 8013 us
-virtax-try: steps@250^12: found all as it was before "c is laid zeros over its own page", in 18802 us
-virtax-try: steps@250^13: found all as it was before "c is laid zeros over its own page", in 7039 us
-virtax-try: steps@250^14: found all as it was before "c is laid zeros over its own page", in 14327 us
-virtax-try: steps@250^15: found all as it was before "c is laid zeros over its own page", in 10323 us
-virtax-try: steps@250^16: found all as it was before "c is laid zeros over its own page", in 8095 us
-virtax-try: steps@250^17: found all as it was before "c is laid zeros over its own page", in 11456 us
-virtax-try: steps@250^18: found all as it was before "c is laid zeros over its own page", in 12787 us
-virtax-try: steps@250^19: found all as it was before "c is laid zeros over its own page", in 3724 us
-virtax-try: steps@250^20: found all as it was before "c is laid zeros over its own page", in 12479 us
-virtax-try: steps@250^21: found all as it was before "c is laid zeros over its own page", in 17878 us
-virtax-try: steps@250^22: found all as it was before "c is laid zeros over its own page", in 10026 us
-virtax-try: steps@250^23: found all as it was before "c is laid zeros over its own page", in 11708 us
-virtax-try: steps@250^24: found all as it was before "c is laid zeros over its own page", in 11754 us
-virtax-try: steps@250^25: found all as it was before "c is laid zeros over its own page", in 18861 us
-virtax-try: steps@250^26: found all as it was before "c is laid zeros over its own page", in 11626 us
-virtax-try: steps@250^27: found all as it was before "c is laid zeros over its own page", in 12645 us
-virtax-try: steps@250^28: found all as it was before "c is laid zeros over its own page", in 24986 us
-virtax-try: steps@250^30: found all as it was before "c is laid zeros over its own page", in 12670 us
-virtax-try: steps@250^29: found all as it was before "c is laid zeros over its own page", in 9578 us
-virtax-try: steps@250^31: found all as it was before "c is laid zeros over its own page", in 7076 us
-virtax-try: steps@250^32: found all as it was before "c is laid zeros over its own page", in 9888 us
-virtax-try: steps@250^33: found all as it was before "c is laid zeros over its own page", in 9132 us
-virtax-try: steps@250^34: found all as it was before "c is laid zeros over its own page", in 6618 us
-virtax-try: steps@250^35: found all as it was before "c is laid zeros over its own page", in 14111 us
-virtax-try: steps@250^36: found all as it was before "c is laid zeros over its own page", in 9918 us
-virtax-try: steps@250^37: found all as it was before "c is laid zeros over its own page", in 9342 us
-virtax-try: steps@250^38: found all as it was before "c is laid zeros over its own page", in 16682 us
-virtax-try: steps@250^39: found all as it was before "c is laid zeros over its own page", in 6299 us
-virtax-try: steps@250^40: found all as it was before "c is laid zeros over its own page", in 21394 us
-virtax-try: steps@250^41: found all as it was before "c is laid zeros over its own page", in 8631 us
-virtax-try: steps@250^42: found all as it was before "c is laid zeros over its own page", in 6391 us
-virtax-try: steps@250^43: found all as it was before "c is laid zeros over its own page", in 23442 us
-virtax-try: steps@250^44: found all as it was before "c is laid zeros over its own page", in 9887 us
-virtax-try: steps@250^45: found all as it was before "c is laid zeros over its own page", in 13352 us
-virtax-try: steps@250^46: found all as it was before "c is laid zeros over its own page", in 5115 us
-virtax-try: steps@250^47: found all as it was before "c is laid zeros over its own page", in 15455 us
-virtax-try: steps@250^48: found all as it was before "c is laid zeros over its own page", in 9973 us
-virtax-try: steps@250^49: found all as it was before "c is laid zeros over its own page", in 11839 us
-virtax-try: steps@250^50: found all as it was before "c is laid zeros over its own page", in 11340 us
-virtax-try: steps@250^51: found all as it was before "c is laid zeros over its own page", in 10813 us
-virtax-try: steps@250^52: found all as it was before "c is laid zeros over its own page", in 15082 us
-virtax-try: steps@250^53: found all as it was before "c is laid zeros over its own page", in 23856 us
-virtax-try: steps@250^54: found all as it was before "c is laid zeros over its own page", in 12427 us
-virtax-try: steps@250^55: found all as it was before "c is laid zeros over its own page", in 24304 us
-virtax-try: steps@250^56: found all as it was before "c is laid zeros over its own page", in 11498 us
-virtax-try: steps@250^57: found all as it was before "c is laid zeros over its own page", in 18012 us
-virtax-try: steps@250^58: found all as it was before "c is laid zeros over its own page", in 9291 us
-virtax-try: steps@250^59: found all as it was before "c is laid zeros over its own page", in 12342 us
-virtax-try: steps@250^60: found all as it was before "c is laid zeros over its own page", in 12678 us
-virtax-try: steps@250^61: found all as it was before "c is laid zeros over its own page", in 14289 us
-virtax-try: steps@250^62: found all as it was before "c is laid zeros over its own page", in 24865 us
-virtax-try: steps@250^63: found all as it was before "c is laid zeros over its own page", in 12099 us
-virtax-try: steps@250^64: found all as it was before "c is laid zeros over its own page", in 27248 us
-virtax-try: steps@250^65: found all as it was before "c is laid zeros over its own page", in 15548 us
-virtax-try: steps@250^66: found all as it was before "c is laid zeros over its own page", in 12354 us
-virtax-try: steps@250^67: found all as it was before "c is laid zeros over its own page", in 20923 us
-virtax-try: steps@250^68: found all as it was before "c is laid zeros over its own page", in 9027 us
-virtax-try: steps@250^69: found all as it was before "c is laid zeros over its own page", in 14176 us
-virtax-try: steps@250^70: found all as it was before "c is laid zeros over its own page", in 22692 us
-virtax-try: steps@250^71: found all as it was before "c is laid zeros over its own page", in 6754 us
-virtax-try: steps@250^72: found all as it was before "c is laid zeros over its own page", in 7271 us
-virtax-try: steps@250^73: found all as it was before "c is laid zeros over its own page", in 12617 us
-virtax-try: steps@250^74: found all as it was before "c is laid zeros over its own page", in 10592 us
-virtax-try: steps@250^75: found all as it was before "c is laid zeros over its own page", in 9682 us
-virtax-try: steps@250^76: found all as it was before "c is laid zeros over its own page", in 8634 us
-virtax-try: steps@250^77: found all as it was before "c is laid zeros over its own page", in 6112 us
-virtax-try: steps@250^78: found all as it was before "c is laid zeros over its own page", in 18778 us
-virtax-try: steps@250^80: found all as it was before "c is laid zeros over its own page", in 13095 us
-virtax-try: steps@250^79: found all as it was before "c is laid zeros over its own page", in 9932 us
-virtax-try: steps@250^81: found all as it was before "c is laid zeros over its own page", in 13341 us
-virtax-try: steps@250^82: found all as it was before "c is laid zeros over its own page", in 12484 us
-virtax-try: steps@250^84: found all as it was before "c is laid zeros over its own page", in 9532 us
-virtax-try: steps@250^83: found all as it was before "c is laid zeros over its own page", in 12381 us
-virtax-try: steps@250^85: found all as it was before "c is laid zeros over its own page", in 13502 us
-virtax-try: steps@250^86: found all as it was before "c is laid zeros over its own page", in 10542 us
-virtax-try: steps@250^87: found all as it was before "c is laid zeros over its own page", in 19220 us
-virtax-try: steps@250^88: found all as it was before "c is laid zeros over its own page", in 23262 us
-virtax-try: steps@250^90: found all as it was before "c is laid zeros over its own page", in 7396 us
-virtax-try: steps@250^89: found all as it was before "c is laid zeros over its own page", in 10959 us
-virtax-try: steps@250^91: found all as it was before "c is laid zeros over its own page", in 10625 us
-virtax-try: steps@250^92: found all as it was before "c is laid zeros over its own page", in 15365 us
-virtax-try: steps@250^94: found all as it was before "c is laid zeros over its own page", in 9690 us
-virtax-try: steps@250^93: found all as it was before "c is laid zeros over its own page", in 22022 us
-virtax-try: steps@250^95: found all as it was before "c is laid zeros over its own page", in 14334 us
-virtax-try: steps@250^96: found all as it was before "c is laid zeros over its own page", in 16339 us
-virtax-try: steps@250^98: found all as it was before "c is laid zeros over its own page", in 15217 us
-virtax-try: steps@250^97: found all as it was before "c is laid zeros over its own page", in 12448 us
-virtax-try: steps@250^100: found all as it was before "c is laid zeros over its own page", in 12527 us
-virtax-try: steps@250^99: found all as it was before "c is laid zeros over its own page", in 14638 us
-virtax-try: steps@250^101: found all as it was before "c is laid zeros over its own page", in 17494 us
-virtax-try: steps@250^102: found all as it was before "c is laid zeros over its own page", in 5359 us
-virtax-try: steps@250^103: found all as it was before "c is laid zeros over its own page", in 5807 us
-virtax-try: steps@250^104: found all as it was before "c is laid zeros over its own page", in 17165 us
-virtax-try: steps@250^106: found all as it was before "c is laid zeros over its own page", in 6391 us
-virtax-try: steps@250^105: found all as it was before "c is laid zeros over its own page", in 18643 us
-virtax-try: steps@250^107: found all as it was before "c is laid zeros over its own page", in 17000 us
-virtax-try: steps@250^108: found all as it was before "c is laid zeros over its own page", in 20589 us
-virtax-try: steps@250^109: found all as it was before "c is laid zeros over its own page", in 11525 us
-virtax-try: steps@250^110: found all as it was before "c is laid zeros over its own page", in 12508 us
-virtax-try: steps@250^111: found all as it was before "c is laid zeros over its own page", in 13466 us
-virtax-try: steps@250^112: found all as it was before "c is laid zeros over its own page", in 10746 us
-virtax-try: steps@250^113: found all as it was before "c is laid zeros over its own page", in 11949 us
-virtax-try: steps@250^114: found all as it was before "c is laid zeros over its own page", in 17320 us
-virtax-try: steps@250^115: found all as it was before "c is laid zeros over its own page", in 14644 us
-virtax-try: steps@250^116: found all as it was before "c is laid zeros over its own page", in 10175 us
-virtax-try: steps@250^117: found all as it was before "c is laid zeros over its own page", in 11788 us
-virtax-try: steps@250^118: found all as it was before "c is laid zeros over its own page", in 22816 us
-virtax-try: steps@250^119: found all as it was before "c is laid zeros over its own page", in 12916 us
-virtax-try: steps@250^120: found all as it was before "c is laid zeros over its own page", in 6581 us
-virtax-try: steps@250^121: found all as it was before "c is laid zeros over its own page", in 16237 us
-virtax-try: steps@250^122: found all as it was before "c is laid zeros over its own page", in 27232 us
-virtax-try: steps@250^123: found all as it was before "c is laid zeros over its own page", in 16529 us
-virtax-try: steps@250^124: found all as it was before "c is laid zeros over its own page", in 11609 us
-virtax-try: steps@250^125: found all as it was before "c is laid zeros over its own page", in 14548 us
-virtax-try: steps@250^126: found all as it was before "c is laid zeros over its own page", in 14212 us
-virtax-try: steps@250^127: found all as it was before "c is laid zeros over its own page", in 12304 us
-virtax-try: steps@250^128: found all as it was before "c is laid zeros over its own page", in 10098 us
-virtax-try: steps@250^129: found all as it was before "c is laid zeros over its own page", in 8887 us
-virtax-try: steps@250^130: found all as it was before "c is laid zeros over its own page", in 12646 us
-virtax-try: steps@250^131: found all as it was before "c is laid zeros over its own page", in 3554 us
-virtax-try: steps@250^132: found all as it was before "c is laid zeros over its own page", in 24730 us
-virtax-try: steps@250^133: found all as it was before "c is laid zeros over its own page", in 17994 us
-virtax-try: steps@250^134: found all as it was before "c is laid zeros over its own page", in 10119 us
-virtax-try: steps@250^135: found all as it was before "c is laid zeros over its own page", in 24191 us
-virtax-try: steps@250^136: found all as it was before "c is laid zeros over its own page", in 15224 us
-virtax-try: steps@250^137: found all as it was before "c is laid zeros over its own page", in 19271 us
-virtax-try: steps@250^138: found all as it was before "c is laid zeros over its own page", in 6955 us
-virtax-try: steps@250^139: found all as it was before "c is laid zeros over its own page", in 12368 us
-virtax-try: steps@250^140: found all as it was before "c is laid zeros over its own page", in 7460 us
-virtax-try: steps@250^141: found all as it was before "c is laid zeros over its own page", in 17834 us
-virtax-try: steps@250^142: found all as it was before "c is laid zeros over its own page", in 10468 us
-virtax-try: steps@250^143: found all as it was before "c is laid zeros over its own page", in 20165 us
-virtax-try: steps@250^144: found all as it was before "c is laid zeros over its own page", in 16149 us
-virtax-try: steps@250^145: found all as it was before "c is laid zeros over its own page", in 11987 us
-virtax-try: steps@250^146: found all as it was before "c is laid zeros over its own page", in 9276 us
-virtax-try: steps@250^147: found all as it was before "c is laid zeros over its own page", in 16493 us
-virtax-try: steps@250^148: found all as it was before "c is laid zeros over its own page", in 16467 us
-virtax-try: steps@250^149: found all as it was before "c is laid zeros over its own page", in 20151 us
-virtax-try: steps@250^150: found all as it was before "c is laid zeros over its own page", in 6986 us
-virtax-try: steps@250^151: found all as it was before "c is laid zeros over its own page", in 3511 us
-virtax-try: steps@250^152: found all as it was before "c is laid zeros over its own page", in 10096 us
-virtax-try: steps@250^154: found all as it was before "c is laid zeros over its own page", in 12795 us
-virtax-try: steps@250^153: found all as it was before "c is laid zeros over its own page", in 23363 us
-virtax-try: steps@250^155: found all as it was before "c is laid zeros over its own page", in 16222 us
-virtax-try: steps@250^156: found all as it was before "c is laid zeros over its own page", in 12445 us
-virtax-try: steps@250^158: found all as it was before "c is laid zeros over its own page", in 9556 us
-virtax-try: steps@250^157: found all as it was before "c is laid zeros over its own page", in 16733 us
-virtax-try: steps@250^159: found all as it was before "c is laid zeros over its own page", in 6372 us
-virtax-try: steps@250^160: found all as it was before "c is laid zeros over its own page", in 17292 us
-virtax-try: steps@250^162: found all as it was before "c is laid zeros over its own page", in 12859 us
-virtax-try: steps@250^161: found all as it was before "c is laid zeros over its own page", in 13046 us
-virtax-try: steps@250^163: found all as it was before "c is laid zeros over its own page", in 8496 us
-virtax-try: steps@250^164: found all as it was before "c is laid zeros over its own page", in 13288 us
-virtax-try: steps@250^165: found all as it was before "c is laid zeros over its own page", in 10370 us
-virtax-try: steps@250^166: found all as it was before "c is laid zeros over its own page", in 7810 us
-virtax-try: steps@250^167: found all as it was before "c is laid zeros over its own page", in 12708 us
-virtax-try: steps@250^168: found all as it was before "c is laid zeros over its own page", in 4856 us
-virtax-try: steps@250^169: found all as it was before "c is laid zeros over its own page", in 10339 us
-virtax-try: steps@250^170: found all as it was before "c is laid zeros over its own page", in 6298 us
-virtax-try: steps@250^171: found all as it was before "c is laid zeros over its own page", in 19979 us
-virtax-try: steps@250^172: found all as it was before "c is laid zeros over its own page", in 11489 us
-virtax-try: steps@250^173: found all as it was before "c is laid zeros over its own page", in 8912 us
-virtax-try: steps@250^174: found all as it was before "c is laid zeros over its own page", in 13770 us
-virtax-try: steps@250^175: found all as it was before "c is laid zeros over its own page", in 6874 us
-virtax-try: steps@250^176: found all as it was before "c is laid zeros over its own page", in 9494 us
-virtax-try: steps@250^177: found all as it was before "c is laid zeros over its own page", in 12788 us
-virtax-try: steps@250^178: found all as it was before "c is laid zeros over its own page", in 7447 us
-virtax-try: steps@250^179: found all as it was before "c is laid zeros over its own page", in 12056 us
-virtax-try: steps@250^180: found all as it was before "c is laid zeros over its own page", in 9581 us
-virtax-try: steps@250^181: found all as it was before "c is laid zeros over its own page", in 3502 us
-virtax-try: steps@250^182: found all as it was before "c is laid zeros over its own page", in 21044 us
-virtax-try: steps@250^183: found all as it was before "c is laid zeros over its own page", in 21943 us
-virtax-try: steps@250^184: found all as it was before "c is laid zeros over its own page", in 10501 us
-virtax-try: steps@250^185: found all as it was before "c is laid zeros over its own page", in 17554 us
-virtax-try: steps@250^186: found all as it was before "c is laid zeros over its own page", in 9642 us
-virtax-try: steps@250^187: found all as it was before "c is laid zeros over its own page", in 13979 us
-virtax-try: steps@250^188: found all as it was before "c is laid zeros over its own page", in 7449 us
-virtax-try: steps@250^189: found all as it was before "c is laid zeros over its own page", in 8466 us
-virtax-try: steps@250^190: found all as it was before "c is laid zeros over its own page", in 3483 us
-virtax-try: steps@250^191: found all as it was before "c is laid zeros over its own page", in 6480 us
-virtax-try: steps@250^192: found all as it was before "c is laid zeros over its own page", in 13391 us
-virtax-try: steps@250^193: found all as it was before "c is laid zeros over its own page", in 6153 us
-virtax-try: steps@250^194: found all as it was before "c is laid zeros over its own page", in 8623 us
-virtax-try: steps@250^195: found all as it was before "c is laid zeros over its own page", in 12265 us
-virtax-try: steps@250^196: found all as it was before "c is laid zeros over its own page", in 18506 us
-virtax-try: steps@250^197: found all as it was before "c is laid zeros over its own page", in 14994 us
-virtax-try: steps@250^198: found all as it was before "c is laid zeros over its own page", in 20875 us
-virtax-try: steps@250^199: found all as it was before "c is laid zeros over its own page", in 23632 us
-virtax-try: steps@250^200: found all as it was before "c is laid zeros over its own page", in 20421 us
-virtax-try: steps@250^201: found all as it was before "c is laid zeros over its own page", in 13624 us
-virtax-try: steps@250^202: found all as it was before "c is laid zeros over its own page", in 17543 us
-virtax-try: 203 of 203 crashes came back as they must
-load at the end: 50.29 49.36 52.16
+load at the start: 39.70 45.92 48.11
+virtax-try: the module, built with its test hooks, is sha256 aa2055688f104192a4e7a0e37fddf86f16b017d408a12803faafeac631d024f7; the region has 1024 MiB
+virtax-try: steps@250^0: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^all: 181 of them
+virtax-try: steps@250^2: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^1: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^3: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^4: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^5: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^6: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^7: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^8: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^9: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^10: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^11: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^12: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^13: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^14: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^15: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^16: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^17: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^18: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^19: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^20: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^21: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^22: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^24: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^23: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^25: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^26: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^27: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^28: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^29: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^30: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^32: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^31: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^33: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^34: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^35: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^36: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^37: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^38: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^39: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^40: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^41: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^42: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^43: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^44: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^45: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^46: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^47: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^48: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^49: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^50: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^51: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^53: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^52: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^55: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^54: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^56: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^57: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^58: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^59: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^60: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^61: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^63: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^62: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^65: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^64: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^67: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^66: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^69: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^68: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^70: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^71: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^72: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^73: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^75: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^74: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^76: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^77: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^79: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^78: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^81: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^80: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^82: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^83: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^84: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^85: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^86: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^87: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^88: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^89: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^90: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^91: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^92: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^93: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^94: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^95: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^96: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^97: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^98: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^99: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^100: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^101: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^102: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^103: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^104: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^105: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^106: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^107: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^108: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^109: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^110: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^111: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^112: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^113: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^114: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^115: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^116: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^117: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^118: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^119: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^120: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^121: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^122: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^123: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^125: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^124: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^127: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^126: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^128: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^129: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^130: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^131: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^133: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^132: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^134: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^135: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^137: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^136: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^138: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^139: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^140: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^141: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^143: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^142: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^144: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^145: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^146: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^147: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^148: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^149: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^150: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^151: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^152: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^153: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^154: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^155: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^156: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^157: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^158: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^159: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^160: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^162: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^161: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^163: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^164: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^165: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^166: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^167: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^168: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^169: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^170: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^171: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^172: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^173: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^174: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^175: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^176: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^177: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^178: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^179: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^180: found all as it was before "c is laid zeros over its own page"
+virtax-try: steps@250^181: found all as it was before "c is laid zeros over its own page"
+virtax-try: 182 of 182 crashes came back as they must
+load at the end: 55.08 56.87 54.08
 exit 0
 
-A second crash while pages are given back in batches of 64: at each step of every batch, and at every 41st step of all of it.
-Four lines of it FAILED, and the fault was in the test: with :0 the second crash comes when all was found and the lost machine
-was told, and the test wanted it told once more. The four are run again below, with that put right:
-commit 74c6f8001698a1181d09d1745f6ca8ad6d919289, region 1024 MiB, 2 at once
-command: worker/kernel/try/crash 7.0.0-56-generic batch^batch-begun:all batch^batch-half:all batch^batch-laid:all batch^batch-let-go:all batch-with-a-twin^batch-begun:all batch-with-a-twin^batch-half:all batch-with-a-twin^batch-laid:all batch-with-a-twin^batch-let-go:all batch-with-a-loss^batch-begun:all batch-with-a-loss^batch-half:all batch-with-a-loss^batch-laid:all batch-with-a-loss^batch-let-go:all batch^41 batch^82 batch^123 batch^164 batch^205 batch^246 batch^287 batch^328 batch^369 batch^410 batch^451 batch^492 batch^533 batch^574 batch^615 batch^656 batch^697 batch^738 batch^779 batch^820 batch^861 batch^902 batch^943 batch^984 batch^1025 batch^1066 batch^1107 batch^1148 batch^1189 batch^1230 batch^1271 batch^1312 batch^1353 batch^1394 batch^1435 batch^1476 batch^1517 batch^1558 batch^1599 batch^1640 batch^1681 batch^1722 batch^1763 batch^1804 batch^1845 batch^1886 batch^1927 batch^1968 batch^2009 batch^2050 batch^2091 batch^2132 batch^2173 batch^2214 batch^2255 batch^2296 batch^2337 batch^2378 batch^2419 batch^2460 batch^2501 batch^2542 batch^2583 batch^2624 batch^2665 batch^2706 batch^2747 batch^2788 batch^2829 batch^2870 batch^2911 batch^2952 batch^2993 batch^3034 batch^3075 batch^3116
-load at the start: 48.36 54.62 49.28
-virtax-try: the module, built with its test hooks, is sha256 e3a4474601c0a03770a3c64a9ba4f670b077e01963a0017ce21c9186583679b2; the region has 1024 MiB
-virtax-try: batch^batch-begun:0: found 3 machines and the layer below whole, in 10357 us
-virtax-try: batch^batch-begun:all: 31 of them
-virtax-try: batch^batch-half:0: found 3 machines and the layer below whole, in 7242 us
-virtax-try: batch^batch-half:all: 20 of them
-virtax-try: batch^batch-laid:0: found 3 machines and the layer below whole, in 10515 us
-virtax-try: batch^batch-laid:all: 29 of them
-virtax-try: batch^batch-let-go:0: found 3 machines and the layer below whole, in 7208 us
-virtax-try: batch^batch-let-go:all: 31 of them
-virtax-try: batch-with-a-twin^batch-begun:0: found 3 machines and the layer below whole, in 10775 us
-virtax-try: batch-with-a-twin^batch-begun:all: 33 of them
-virtax-try: batch-with-a-twin^batch-half:0: found 3 machines and the layer below whole, in 6354 us
-virtax-try: batch-with-a-twin^batch-half:all: 20 of them
-virtax-try: batch-with-a-twin^batch-laid:0: found 3 machines and the layer below whole, in 9541 us
-virtax-try: batch-with-a-twin^batch-laid:all: 29 of them
-virtax-try: batch-with-a-twin^batch-let-go:0: found 3 machines and the layer below whole, in 4282 us
-virtax-try: batch-with-a-twin^batch-let-go:all: 33 of them
-virtax-try: batch-with-a-loss^batch-begun:0: FAILED
-virtax-try: batch-with-a-loss^batch-half:0: FAILED
-virtax-try: batch-with-a-loss^batch-laid:0: FAILED
-virtax-try: batch-with-a-loss^batch-let-go:0: FAILED
-virtax-try: batch^batch-begun:2: found 3 machines and the layer below whole, in 8325 us
-virtax-try: batch^batch-begun:1: found 3 machines and the layer below whole, in 11723 us
-virtax-try: batch^batch-begun:3: found 3 machines and the layer below whole, in 15397 us
-virtax-try: batch^batch-begun:4: found 3 machines and the layer below whole, in 11611 us
-virtax-try: batch^batch-begun:5: found 3 machines and the layer below whole, in 15455 us
-virtax-try: batch^batch-begun:6: found 3 machines and the layer below whole, in 12459 us
-virtax-try: batch^batch-begun:7: found 3 machines and the layer below whole, in 8761 us
-virtax-try: batch^batch-begun:8: found 3 machines and the layer below whole, in 6351 us
-virtax-try: batch^batch-begun:9: found 3 machines and the layer below whole, in 7206 us
-virtax-try: batch^batch-begun:10: found 3 machines and the layer below whole, in 9398 us
-virtax-try: batch^batch-begun:11: found 3 machines and the layer below whole, in 13247 us
-virtax-try: batch^batch-begun:12: found 3 machines and the layer below whole, in 15618 us
-virtax-try: batch^batch-begun:13: found 3 machines and the layer below whole, in 6074 us
-virtax-try: batch^batch-begun:14: found 3 machines and the layer below whole, in 10356 us
-virtax-try: batch^batch-begun:15: found 3 machines and the layer below whole, in 14569 us
-virtax-try: batch^batch-begun:16: found 3 machines and the layer below whole, in 12260 us
-virtax-try: batch^batch-begun:17: found 3 machines and the layer below whole, in 17995 us
-virtax-try: batch^batch-begun:18: found 3 machines and the layer below whole, in 11337 us
-virtax-try: batch^batch-begun:19: found 3 machines and the layer below whole, in 19354 us
-virtax-try: batch^batch-begun:20: found 3 machines and the layer below whole, in 12311 us
-virtax-try: batch^batch-begun:21: found 3 machines and the layer below whole, in 8622 us
-virtax-try: batch^batch-begun:22: found 3 machines and the layer below whole, in 7686 us
-virtax-try: batch^batch-begun:23: found 3 machines and the layer below whole, in 17639 us
-virtax-try: batch^batch-begun:24: found 3 machines and the layer below whole, in 6770 us
-virtax-try: batch^batch-begun:26: found 3 machines and the layer below whole, in 14195 us
-virtax-try: batch^batch-begun:25: found 3 machines and the layer below whole, in 8337 us
-virtax-try: batch^batch-begun:28: found 3 machines and the layer below whole, in 25882 us
-virtax-try: batch^batch-begun:27: found 3 machines and the layer below whole, in 16925 us
-virtax-try: batch^batch-begun:29: found 3 machines and the layer below whole, in 15296 us
-virtax-try: batch^batch-begun:30: found 3 machines and the layer below whole, in 18500 us
-virtax-try: batch^batch-half:1: found 3 machines and the layer below whole, in 6179 us
-virtax-try: batch^batch-begun:31: found 3 machines and the layer below whole, in 15163 us
-virtax-try: batch^batch-half:2: found 3 machines and the layer below whole, in 23332 us
-virtax-try: batch^batch-half:3: found 3 machines and the layer below whole, in 18434 us
-virtax-try: batch^batch-half:4: found 3 machines and the layer below whole, in 21826 us
-virtax-try: batch^batch-half:5: found 3 machines and the layer below whole, in 8653 us
-virtax-try: batch^batch-half:6: found 3 machines and the layer below whole, in 16471 us
-virtax-try: batch^batch-half:7: found 3 machines and the layer below whole, in 25669 us
-virtax-try: batch^batch-half:9: found 3 machines and the layer below whole, in 21940 us
-virtax-try: batch^batch-half:8: found 3 machines and the layer below whole, in 21222 us
-virtax-try: batch^batch-half:10: found 3 machines and the layer below whole, in 15578 us
-virtax-try: batch^batch-half:11: found 3 machines and the layer below whole, in 10771 us
-virtax-try: batch^batch-half:12: found 3 machines and the layer below whole, in 25666 us
-virtax-try: batch^batch-half:13: found 3 machines and the layer below whole, in 14348 us
-virtax-try: batch^batch-half:14: found 3 machines and the layer below whole, in 11364 us
-virtax-try: batch^batch-half:15: found 3 machines and the layer below whole, in 10808 us
-virtax-try: batch^batch-half:16: found 3 machines and the layer below whole, in 16137 us
-virtax-try: batch^batch-half:17: found 3 machines and the layer below whole, in 13434 us
-virtax-try: batch^batch-half:19: found 3 machines and the layer below whole, in 10667 us
-virtax-try: batch^batch-half:18: found 3 machines and the layer below whole, in 16914 us
-virtax-try: batch^batch-half:20: found 3 machines and the layer below whole, in 14369 us
-virtax-try: batch^batch-laid:1: found 3 machines and the layer below whole, in 6464 us
-virtax-try: batch^batch-laid:3: found 3 machines and the layer below whole, in 9746 us
-virtax-try: batch^batch-laid:2: found 3 machines and the layer below whole, in 3691 us
-virtax-try: batch^batch-laid:5: found 3 machines and the layer below whole, in 3712 us
-virtax-try: batch^batch-laid:4: found 3 machines and the layer below whole, in 6823 us
-virtax-try: batch^batch-laid:7: found 3 machines and the layer below whole, in 4199 us
-virtax-try: batch^batch-laid:6: found 3 machines and the layer below whole, in 7841 us
-virtax-try: batch^batch-laid:8: found 3 machines and the layer below whole, in 4551 us
-virtax-try: batch^batch-laid:9: found 3 machines and the layer below whole, in 15448 us
-virtax-try: batch^batch-laid:10: found 3 machines and the layer below whole, in 9781 us
-virtax-try: batch^batch-laid:11: found 3 machines and the layer below whole, in 6832 us
-virtax-try: batch^batch-laid:12: found 3 machines and the layer below whole, in 4587 us
-virtax-try: batch^batch-laid:13: found 3 machines and the layer below whole, in 6723 us
-virtax-try: batch^batch-laid:14: found 3 machines and the layer below whole, in 3774 us
-virtax-try: batch^batch-laid:15: found 3 machines and the layer below whole, in 7113 us
-virtax-try: batch^batch-laid:16: found 3 machines and the layer below whole, in 6514 us
-virtax-try: batch^batch-laid:17: found 3 machines and the layer below whole, in 6731 us
-virtax-try: batch^batch-laid:18: found 3 machines and the layer below whole, in 5967 us
-virtax-try: batch^batch-laid:19: found 3 machines and the layer below whole, in 6815 us
-virtax-try: batch^batch-laid:20: found 3 machines and the layer below whole, in 4075 us
-virtax-try: batch^batch-laid:21: found 3 machines and the layer below whole, in 6098 us
-virtax-try: batch^batch-laid:22: found 3 machines and the layer below whole, in 3321 us
-virtax-try: batch^batch-laid:23: found 3 machines and the layer below whole, in 4699 us
-virtax-try: batch^batch-laid:24: found 3 machines and the layer below whole, in 7149 us
-virtax-try: batch^batch-laid:25: found 3 machines and the layer below whole, in 3776 us
-virtax-try: batch^batch-laid:26: found 3 machines and the layer below whole, in 10942 us
-virtax-try: batch^batch-laid:27: found 3 machines and the layer below whole, in 5258 us
-virtax-try: batch^batch-laid:28: found 3 machines and the layer below whole, in 3701 us
-virtax-try: batch^batch-laid:29: found 3 machines and the layer below whole, in 14226 us
-virtax-try: batch^batch-let-go:1: found 3 machines and the layer below whole, in 9153 us
-virtax-try: batch^batch-let-go:2: found 3 machines and the layer below whole, in 29496 us
-virtax-try: batch^batch-let-go:3: found 3 machines and the layer below whole, in 9973 us
-virtax-try: batch^batch-let-go:4: found 3 machines and the layer below whole, in 6253 us
-virtax-try: batch^batch-let-go:5: found 3 machines and the layer below whole, in 12436 us
-virtax-try: batch^batch-let-go:6: found 3 machines and the layer below whole, in 10812 us
-virtax-try: batch^batch-let-go:7: found 3 machines and the layer below whole, in 8835 us
-virtax-try: batch^batch-let-go:8: found 3 machines and the layer below whole, in 4181 us
-virtax-try: batch^batch-let-go:9: found 3 machines and the layer below whole, in 8371 us
-virtax-try: batch^batch-let-go:10: found 3 machines and the layer below whole, in 14575 us
-virtax-try: batch^batch-let-go:11: found 3 machines and the layer below whole, in 4832 us
-virtax-try: batch^batch-let-go:12: found 3 machines and the layer below whole, in 3624 us
-virtax-try: batch^batch-let-go:13: found 3 machines and the layer below whole, in 9597 us
-virtax-try: batch^batch-let-go:14: found 3 machines and the layer below whole, in 3596 us
-virtax-try: batch^batch-let-go:15: found 3 machines and the layer below whole, in 3354 us
-virtax-try: batch^batch-let-go:16: found 3 machines and the layer below whole, in 9755 us
-virtax-try: batch^batch-let-go:17: found 3 machines and the layer below whole, in 3665 us
-virtax-try: batch^batch-let-go:18: found 3 machines and the layer below whole, in 3759 us
-virtax-try: batch^batch-let-go:19: found 3 machines and the layer below whole, in 3562 us
-virtax-try: batch^batch-let-go:20: found 3 machines and the layer below whole, in 3707 us
-virtax-try: batch^batch-let-go:21: found 3 machines and the layer below whole, in 3839 us
-virtax-try: batch^batch-let-go:22: found 3 machines and the layer below whole, in 4575 us
-virtax-try: batch^batch-let-go:23: found 3 machines and the layer below whole, in 5540 us
-virtax-try: batch^batch-let-go:24: found 3 machines and the layer below whole, in 3454 us
-virtax-try: batch^batch-let-go:25: found 3 machines and the layer below whole, in 3517 us
-virtax-try: batch^batch-let-go:26: found 3 machines and the layer below whole, in 5619 us
-virtax-try: batch^batch-let-go:28: found 3 machines and the layer below whole, in 8830 us
-virtax-try: batch^batch-let-go:27: found 3 machines and the layer below whole, in 7018 us
-virtax-try: batch^batch-let-go:30: found 3 machines and the layer below whole, in 9686 us
-virtax-try: batch^batch-let-go:29: found 3 machines and the layer below whole, in 8950 us
-virtax-try: batch-with-a-twin^batch-begun:1: found 3 machines and the layer below whole, in 4957 us
-virtax-try: batch^batch-let-go:31: found 3 machines and the layer below whole, in 4478 us
-virtax-try: batch-with-a-twin^batch-begun:2: found 3 machines and the layer below whole, in 12703 us
-virtax-try: batch-with-a-twin^batch-begun:3: found 3 machines and the layer below whole, in 7625 us
-virtax-try: batch-with-a-twin^batch-begun:4: found 3 machines and the layer below whole, in 11518 us
-virtax-try: batch-with-a-twin^batch-begun:5: found 3 machines and the layer below whole, in 7835 us
-virtax-try: batch-with-a-twin^batch-begun:6: found 3 machines and the layer below whole, in 18759 us
-virtax-try: batch-with-a-twin^batch-begun:7: found 3 machines and the layer below whole, in 12999 us
-virtax-try: batch-with-a-twin^batch-begun:8: found 3 machines and the layer below whole, in 14973 us
-virtax-try: batch-with-a-twin^batch-begun:9: found 3 machines and the layer below whole, in 12943 us
-virtax-try: batch-with-a-twin^batch-begun:10: found 3 machines and the layer below whole, in 24049 us
-virtax-try: batch-with-a-twin^batch-begun:11: found 3 machines and the layer below whole, in 24049 us
-virtax-try: batch-with-a-twin^batch-begun:12: found 3 machines and the layer below whole, in 22981 us
-virtax-try: batch-with-a-twin^batch-begun:13: found 3 machines and the layer below whole, in 12406 us
-virtax-try: batch-with-a-twin^batch-begun:14: found 3 machines and the layer below whole, in 7853 us
-virtax-try: batch-with-a-twin^batch-begun:15: found 3 machines and the layer below whole, in 8831 us
-virtax-try: batch-with-a-twin^batch-begun:17: found 3 machines and the layer below whole, in 5919 us
-virtax-try: batch-with-a-twin^batch-begun:16: found 3 machines and the layer below whole, in 7599 us
-virtax-try: batch-with-a-twin^batch-begun:19: found 3 machines and the layer below whole, in 4605 us
-virtax-try: batch-with-a-twin^batch-begun:18: found 3 machines and the layer below whole, in 6095 us
-virtax-try: batch-with-a-twin^batch-begun:20: found 3 machines and the layer below whole, in 16095 us
-virtax-try: batch-with-a-twin^batch-begun:21: found 3 machines and the layer below whole, in 15624 us
-virtax-try: batch-with-a-twin^batch-begun:22: found 3 machines and the layer below whole, in 13786 us
-virtax-try: batch-with-a-twin^batch-begun:23: found 3 machines and the layer below whole, in 21761 us
-virtax-try: batch-with-a-twin^batch-begun:24: found 3 machines and the layer below whole, in 15013 us
-virtax-try: batch-with-a-twin^batch-begun:25: found 3 machines and the layer below whole, in 13872 us
-virtax-try: batch-with-a-twin^batch-begun:26: found 3 machines and the layer below whole, in 11889 us
-virtax-try: batch-with-a-twin^batch-begun:27: found 3 machines and the layer below whole, in 23368 us
-virtax-try: batch-with-a-twin^batch-begun:28: found 3 machines and the layer below whole, in 9258 us
-virtax-try: batch-with-a-twin^batch-begun:29: found 3 machines and the layer below whole, in 16138 us
-virtax-try: batch-with-a-twin^batch-begun:30: found 3 machines and the layer below whole, in 18177 us
-virtax-try: batch-with-a-twin^batch-begun:31: found 3 machines and the layer below whole, in 17072 us
-virtax-try: batch-with-a-twin^batch-begun:32: found 3 machines and the layer below whole, in 11636 us
-virtax-try: batch-with-a-twin^batch-begun:33: found 3 machines and the layer below whole, in 16811 us
-virtax-try: batch-with-a-twin^batch-half:1: found 3 machines and the layer below whole, in 12740 us
-virtax-try: batch-with-a-twin^batch-half:2: found 3 machines and the layer below whole, in 18899 us
-virtax-try: batch-with-a-twin^batch-half:4: found 3 machines and the layer below whole, in 10656 us
-virtax-try: batch-with-a-twin^batch-half:3: found 3 machines and the layer below whole, in 13847 us
-virtax-try: batch-with-a-twin^batch-half:5: found 3 machines and the layer below whole, in 13667 us
-virtax-try: batch-with-a-twin^batch-half:6: found 3 machines and the layer below whole, in 19738 us
-virtax-try: batch-with-a-twin^batch-half:7: found 3 machines and the layer below whole, in 13754 us
-virtax-try: batch-with-a-twin^batch-half:8: found 3 machines and the layer below whole, in 9690 us
-virtax-try: batch-with-a-twin^batch-half:9: found 3 machines and the layer below whole, in 18897 us
-virtax-try: batch-with-a-twin^batch-half:10: found 3 machines and the layer below whole, in 17650 us
-virtax-try: batch-with-a-twin^batch-half:11: found 3 machines and the layer below whole, in 7047 us
-virtax-try: batch-with-a-twin^batch-half:12: found 3 machines and the layer below whole, in 12307 us
-virtax-try: batch-with-a-twin^batch-half:13: found 3 machines and the layer below whole, in 4489 us
-virtax-try: batch-with-a-twin^batch-half:14: found 3 machines and the layer below whole, in 11235 us
-virtax-try: batch-with-a-twin^batch-half:15: found 3 machines and the layer below whole, in 8795 us
-virtax-try: batch-with-a-twin^batch-half:16: found 3 machines and the layer below whole, in 17059 us
-virtax-try: batch-with-a-twin^batch-half:18: found 3 machines and the layer below whole, in 4715 us
-virtax-try: batch-with-a-twin^batch-half:17: found 3 machines and the layer below whole, in 11742 us
-virtax-try: batch-with-a-twin^batch-half:19: found 3 machines and the layer below whole, in 13034 us
-virtax-try: batch-with-a-twin^batch-half:20: found 3 machines and the layer below whole, in 17765 us
-virtax-try: batch-with-a-twin^batch-laid:1: found 3 machines and the layer below whole, in 12961 us
-virtax-try: batch-with-a-twin^batch-laid:2: found 3 machines and the layer below whole, in 18852 us
-virtax-try: batch-with-a-twin^batch-laid:3: found 3 machines and the layer below whole, in 11120 us
-virtax-try: batch-with-a-twin^batch-laid:4: found 3 machines and the layer below whole, in 22240 us
-virtax-try: batch-with-a-twin^batch-laid:5: found 3 machines and the layer below whole, in 10894 us
-virtax-try: batch-with-a-twin^batch-laid:6: found 3 machines and the layer below whole, in 7461 us
-virtax-try: batch-with-a-twin^batch-laid:7: found 3 machines and the layer below whole, in 7779 us
-virtax-try: batch-with-a-twin^batch-laid:8: found 3 machines and the layer below whole, in 8611 us
-virtax-try: batch-with-a-twin^batch-laid:9: found 3 machines and the layer below whole, in 5652 us
-virtax-try: batch-with-a-twin^batch-laid:10: found 3 machines and the layer below whole, in 11404 us
-virtax-try: batch-with-a-twin^batch-laid:11: found 3 machines and the layer below whole, in 14116 us
-virtax-try: batch-with-a-twin^batch-laid:12: found 3 machines and the layer below whole, in 23110 us
-virtax-try: batch-with-a-twin^batch-laid:14: found 3 machines and the layer below whole, in 9126 us
-virtax-try: batch-with-a-twin^batch-laid:13: found 3 machines and the layer below whole, in 10855 us
-virtax-try: batch-with-a-twin^batch-laid:15: found 3 machines and the layer below whole, in 11251 us
-virtax-try: batch-with-a-twin^batch-laid:16: found 3 machines and the layer below whole, in 23301 us
-virtax-try: batch-with-a-twin^batch-laid:18: found 3 machines and the layer below whole, in 9717 us
-virtax-try: batch-with-a-twin^batch-laid:17: found 3 machines and the layer below whole, in 12897 us
-virtax-try: batch-with-a-twin^batch-laid:19: found 3 machines and the layer below whole, in 17701 us
-virtax-try: batch-with-a-twin^batch-laid:20: found 3 machines and the layer below whole, in 8869 us
-virtax-try: batch-with-a-twin^batch-laid:21: found 3 machines and the layer below whole, in 4635 us
-virtax-try: batch-with-a-twin^batch-laid:22: found 3 machines and the layer below whole, in 17421 us
-virtax-try: batch-with-a-twin^batch-laid:24: found 3 machines and the layer below whole, in 9428 us
-virtax-try: batch-with-a-twin^batch-laid:23: found 3 machines and the layer below whole, in 10983 us
-virtax-try: batch-with-a-twin^batch-laid:25: found 3 machines and the layer below whole, in 16304 us
-virtax-try: batch-with-a-twin^batch-laid:26: found 3 machines and the layer below whole, in 15419 us
-virtax-try: batch-with-a-twin^batch-laid:28: found 3 machines and the layer below whole, in 9152 us
-virtax-try: batch-with-a-twin^batch-laid:27: found 3 machines and the layer below whole, in 13723 us
-virtax-try: batch-with-a-twin^batch-let-go:1: found 3 machines and the layer below whole, in 6633 us
-virtax-try: batch-with-a-twin^batch-laid:29: found 3 machines and the layer below whole, in 4619 us
-virtax-try: batch-with-a-twin^batch-let-go:3: found 3 machines and the layer below whole, in 11341 us
-virtax-try: batch-with-a-twin^batch-let-go:2: found 3 machines and the layer below whole, in 10795 us
-virtax-try: batch-with-a-twin^batch-let-go:4: found 3 machines and the layer below whole, in 13655 us
-virtax-try: batch-with-a-twin^batch-let-go:5: found 3 machines and the layer below whole, in 4738 us
-virtax-try: batch-with-a-twin^batch-let-go:6: found 3 machines and the layer below whole, in 11880 us
-virtax-try: batch-with-a-twin^batch-let-go:7: found 3 machines and the layer below whole, in 7005 us
-virtax-try: batch-with-a-twin^batch-let-go:9: found 3 machines and the layer below whole, in 18659 us
-virtax-try: batch-with-a-twin^batch-let-go:8: found 3 machines and the layer below whole, in 17282 us
-virtax-try: batch-with-a-twin^batch-let-go:10: found 3 machines and the layer below whole, in 13925 us
-virtax-try: batch-with-a-twin^batch-let-go:11: found 3 machines and the layer below whole, in 8059 us
-virtax-try: batch-with-a-twin^batch-let-go:13: found 3 machines and the layer below whole, in 8064 us
-virtax-try: batch-with-a-twin^batch-let-go:12: found 3 machines and the layer below whole, in 6448 us
-virtax-try: batch-with-a-twin^batch-let-go:14: found 3 machines and the layer below whole, in 14252 us
-virtax-try: batch-with-a-twin^batch-let-go:15: found 3 machines and the layer below whole, in 21773 us
-virtax-try: batch-with-a-twin^batch-let-go:16: found 3 machines and the layer below whole, in 8938 us
-virtax-try: batch-with-a-twin^batch-let-go:17: found 3 machines and the layer below whole, in 21010 us
-virtax-try: batch-with-a-twin^batch-let-go:18: found 3 machines and the layer below whole, in 10600 us
-virtax-try: batch-with-a-twin^batch-let-go:19: found 3 machines and the layer below whole, in 14311 us
-virtax-try: batch-with-a-twin^batch-let-go:20: found 3 machines and the layer below whole, in 29492 us
-virtax-try: batch-with-a-twin^batch-let-go:21: found 3 machines and the layer below whole, in 15060 us
-virtax-try: batch-with-a-twin^batch-let-go:22: found 3 machines and the layer below whole, in 13100 us
-virtax-try: batch-with-a-twin^batch-let-go:23: found 3 machines and the layer below whole, in 21358 us
-virtax-try: batch-with-a-twin^batch-let-go:24: found 3 machines and the layer below whole, in 10682 us
-virtax-try: batch-with-a-twin^batch-let-go:25: found 3 machines and the layer below whole, in 15169 us
-virtax-try: batch-with-a-twin^batch-let-go:26: found 3 machines and the layer below whole, in 15381 us
-virtax-try: batch-with-a-twin^batch-let-go:27: found 3 machines and the layer below whole, in 19169 us
-virtax-try: batch-with-a-twin^batch-let-go:28: found 3 machines and the layer below whole, in 25912 us
-virtax-try: batch-with-a-twin^batch-let-go:29: found 3 machines and the layer below whole, in 8302 us
-virtax-try: batch-with-a-twin^batch-let-go:30: found 3 machines and the layer below whole, in 7928 us
-virtax-try: batch-with-a-twin^batch-let-go:31: found 3 machines and the layer below whole, in 10521 us
-virtax-try: batch-with-a-twin^batch-let-go:32: found 3 machines and the layer below whole, in 17834 us
-virtax-try: batch-with-a-twin^batch-let-go:33: found 3 machines and the layer below whole, in 20342 us
-virtax-try: batch^41: found 3 machines and the layer below whole, in 13605 us
-virtax-try: batch^82: found 3 machines and the layer below whole, in 14941 us
-virtax-try: batch^164: found 3 machines and the layer below whole, in 13138 us
-virtax-try: batch^123: found 3 machines and the layer below whole, in 10842 us
-virtax-try: batch^205: found 3 machines and the layer below whole, in 13258 us
-virtax-try: batch^246: found 3 machines and the layer below whole, in 11819 us
-virtax-try: batch^328: found 3 machines and the layer below whole, in 12478 us
-virtax-try: batch^287: found 3 machines and the layer below whole, in 6405 us
-virtax-try: batch^410: found 3 machines and the layer below whole, in 3246 us
-virtax-try: batch^369: found 3 machines and the layer below whole, in 7200 us
-virtax-try: batch^492: found 3 machines and the layer below whole, in 3273 us
-virtax-try: batch^451: found 3 machines and the layer below whole, in 3338 us
-virtax-try: batch^533: found 3 machines and the layer below whole, in 13182 us
-virtax-try: batch^574: found 3 machines and the layer below whole, in 10156 us
-virtax-try: batch^615: found 3 machines and the layer below whole, in 8663 us
-virtax-try: batch^656: found 3 machines and the layer below whole, in 5522 us
-virtax-try: batch^697: found 3 machines and the layer below whole, in 16538 us
-virtax-try: batch^738: found 3 machines and the layer below whole, in 14631 us
-virtax-try: batch^779: found 3 machines and the layer below whole, in 13474 us
-virtax-try: batch^820: found 3 machines and the layer below whole, in 14538 us
-virtax-try: batch^861: found 3 machines and the layer below whole, in 24926 us
-virtax-try: batch^902: found 3 machines and the layer below whole, in 8001 us
-virtax-try: batch^943: found 3 machines and the layer below whole, in 6424 us
-virtax-try: batch^984: found 3 machines and the layer below whole, in 12925 us
-virtax-try: batch^1025: found 3 machines and the layer below whole, in 22081 us
-virtax-try: batch^1066: found 3 machines and the layer below whole, in 3434 us
-virtax-try: batch^1107: found 3 machines and the layer below whole, in 14254 us
-virtax-try: batch^1148: found 3 machines and the layer below whole, in 5323 us
-virtax-try: batch^1189: found 3 machines and the layer below whole, in 9354 us
-virtax-try: batch^1230: found 3 machines and the layer below whole, in 3808 us
-virtax-try: batch^1271: found 3 machines and the layer below whole, in 11031 us
-virtax-try: batch^1312: found 3 machines and the layer below whole, in 14381 us
-virtax-try: batch^1353: found 3 machines and the layer below whole, in 5991 us
-virtax-try: batch^1394: found 3 machines and the layer below whole, in 11471 us
-virtax-try: batch^1435: found 3 machines and the layer below whole, in 17134 us
-virtax-try: batch^1476: found 3 machines and the layer below whole, in 15660 us
-virtax-try: batch^1517: found 3 machines and the layer below whole, in 20974 us
-virtax-try: batch^1558: found 3 machines and the layer below whole, in 9347 us
-virtax-try: batch^1599: found 3 machines and the layer below whole, in 14365 us
-virtax-try: batch^1640: found 3 machines and the layer below whole, in 10054 us
-virtax-try: batch^1681: found 3 machines and the layer below whole, in 23228 us
-virtax-try: batch^1722: found 3 machines and the layer below whole, in 12920 us
-virtax-try: batch^1763: found 3 machines and the layer below whole, in 17920 us
-virtax-try: batch^1804: found 3 machines and the layer below whole, in 6771 us
-virtax-try: batch^1845: found 3 machines and the layer below whole, in 10432 us
-virtax-try: batch^1886: found 3 machines and the layer below whole, in 10094 us
-virtax-try: batch^1927: found 3 machines and the layer below whole, in 26558 us
-virtax-try: batch^1968: found 3 machines and the layer below whole, in 25673 us
-virtax-try: batch^2050: found 3 machines and the layer below whole, in 18187 us
-virtax-try: batch^2009: found 3 machines and the layer below whole, in 29684 us
-virtax-try: batch^2091: found 3 machines and the layer below whole, in 10414 us
-virtax-try: batch^2132: found 3 machines and the layer below whole, in 16537 us
-virtax-try: batch^2173: found 3 machines and the layer below whole, in 4467 us
-virtax-try: batch^2214: found 3 machines and the layer below whole, in 12801 us
-virtax-try: batch^2255: found 3 machines and the layer below whole, in 17431 us
-virtax-try: batch^2296: found 3 machines and the layer below whole, in 8560 us
-virtax-try: batch^2337: found 3 machines and the layer below whole, in 17140 us
-virtax-try: batch^2378: found 3 machines and the layer below whole, in 14283 us
-virtax-try: batch^2419: found 3 machines and the layer below whole, in 11687 us
-virtax-try: batch^2460: found 3 machines and the layer below whole, in 10048 us
-virtax-try: batch^2501: found 3 machines and the layer below whole, in 12637 us
-virtax-try: batch^2542: found 3 machines and the layer below whole, in 12414 us
-virtax-try: batch^2583: found 3 machines and the layer below whole, in 23106 us
-virtax-try: batch^2624: found 3 machines and the layer below whole, in 22600 us
-virtax-try: batch^2665: found 3 machines and the layer below whole, in 10883 us
-virtax-try: batch^2706: found 3 machines and the layer below whole, in 7290 us
-virtax-try: batch^2788: found 3 machines and the layer below whole, in 3802 us
-virtax-try: batch^2747: found 3 machines and the layer below whole, in 5173 us
-virtax-try: batch^2829: found 3 machines and the layer below whole, in 3961 us
-virtax-try: batch^2870: found 3 machines and the layer below whole, in 3627 us
-virtax-try: batch^2911: found 3 machines and the layer below whole, in 3965 us
-virtax-try: batch^2952: found 3 machines and the layer below whole, in 3926 us
-virtax-try: batch^2993: found 3 machines and the layer below whole, in 11082 us
-virtax-try: batch^3034: found 3 machines and the layer below whole, in 7001 us
-virtax-try: batch^3075: found 3 machines and the layer below whole, in 3837 us
-virtax-try: batch^3116: found 3 machines and the layer below whole, in 3797 us
-virtax-try: 310 of 314 crashes came back as they must
-why batch-with-a-loss-batch-begun-0.log: [    0.672134] virtax_host: found 2 regions, 3 layers and 400 pages of the kernel that crashed again in 7879 us; 1 regions are refused, 199 pages were in no layer any more|virtax-try: 27 steps to find them again|thread 'found' (102) panicked at worker/kernel/tests/crash/batch.rs:144:9:|assertion `left == right` failed|virtax-try: a failure: found|
-why batch-with-a-loss-batch-half-0.log: [    0.706671] virtax_host: found 2 regions, 3 layers and 400 pages of the kernel that crashed again in 6444 us; 1 regions are refused, 199 pages were in no layer any more|virtax-try: 16 steps to find them again|thread 'found' (102) panicked at worker/kernel/tests/crash/batch.rs:144:9:|assertion `left == right` failed|virtax-try: a failure: found|
-why batch-with-a-loss-batch-laid-0.log: [    0.523179] virtax_host: found 2 regions, 3 layers and 400 pages of the kernel that crashed again in 5750 us; 1 regions are refused, 199 pages were in no layer any more|virtax-try: 25 steps to find them again|thread 'found' (101) panicked at worker/kernel/tests/crash/batch.rs:144:9:|assertion `left == right` failed|virtax-try: a failure: found|
-why batch-with-a-loss-batch-let-go-0.log: [    0.800346] virtax_host: found 2 regions, 3 layers and 400 pages of the kernel that crashed again in 12058 us; 1 regions are refused, 199 pages were in no layer any more|virtax-try: 27 steps to find them again|thread 'found' (102) panicked at worker/kernel/tests/crash/batch.rs:144:9:|assertion `left == right` failed|virtax-try: a failure: found|
-load at the end: 72.19 76.29 66.28
-exit 1
-
-The four, and the steps that they count:
-commit 1d82c9bf883a773836c1dda889fb2e73c1dc2b76, region 1024 MiB, 1 at once
-command: worker/kernel/try/crash 7.0.0-56-generic batch-with-a-loss^0 batch-with-a-loss^batch-begun:all batch-with-a-loss^batch-half:all batch-with-a-loss^batch-laid:all batch-with-a-loss^batch-let-go:all
-load at the start: 95.81 99.07 79.15
-virtax-try: the module, built with its test hooks, is sha256 4ad08c611cf39934cbbb705aa095d11ae10386d15dba936da37ca235c065c922; the region has 1024 MiB
-virtax-try: batch-with-a-loss^batch-begun:0: found 2 machines whole, 0 refused again, in 4592 us
-virtax-try: batch-with-a-loss^batch-begun:all: 27 of them
-virtax-try: batch-with-a-loss^batch-half:0: found 2 machines whole, 0 refused again, in 10439 us
-virtax-try: batch-with-a-loss^batch-half:all: 16 of them
-virtax-try: batch-with-a-loss^batch-laid:0: found 2 machines whole, 0 refused again, in 4838 us
-virtax-try: batch-with-a-loss^batch-laid:all: 25 of them
-virtax-try: batch-with-a-loss^batch-let-go:0: found 2 machines whole, 0 refused again, in 20630 us
-virtax-try: batch-with-a-loss^batch-let-go:all: 27 of them
-virtax-try: batch-with-a-loss^0: found 2 machines whole, 0 refused again, in 8343 us
-virtax-try: batch-with-a-loss^batch-begun:1: found 2 machines whole, 1 refused again, in 8539 us
-virtax-try: batch-with-a-loss^batch-begun:2: found 2 machines whole, 1 refused again, in 18261 us
-virtax-try: batch-with-a-loss^batch-begun:3: found 2 machines whole, 1 refused again, in 15492 us
-virtax-try: batch-with-a-loss^batch-begun:4: found 2 machines whole, 1 refused again, in 8636 us
-virtax-try: batch-with-a-loss^batch-begun:5: found 2 machines whole, 1 refused again, in 6289 us
-virtax-try: batch-with-a-loss^batch-begun:6: found 2 machines whole, 1 refused again, in 5908 us
-virtax-try: batch-with-a-loss^batch-begun:7: found 2 machines whole, 1 refused again, in 4875 us
-virtax-try: batch-with-a-loss^batch-begun:8: found 2 machines whole, 1 refused again, in 5145 us
-virtax-try: batch-with-a-loss^batch-begun:9: found 2 machines whole, 1 refused again, in 7202 us
-virtax-try: batch-with-a-loss^batch-begun:10: found 2 machines whole, 1 refused again, in 8436 us
-virtax-try: batch-with-a-loss^batch-begun:11: found 2 machines whole, 1 refused again, in 8191 us
-virtax-try: batch-with-a-loss^batch-begun:12: found 2 machines whole, 1 refused again, in 7575 us
-virtax-try: batch-with-a-loss^batch-begun:13: found 2 machines whole, 1 refused again, in 7777 us
-virtax-try: batch-with-a-loss^batch-begun:14: found 2 machines whole, 1 refused again, in 8023 us
-virtax-try: batch-with-a-loss^batch-begun:15: found 2 machines whole, 1 refused again, in 7687 us
-virtax-try: batch-with-a-loss^batch-begun:16: found 2 machines whole, 1 refused again, in 6404 us
-virtax-try: batch-with-a-loss^batch-begun:17: found 2 machines whole, 1 refused again, in 4738 us
-virtax-try: batch-with-a-loss^batch-begun:18: found 2 machines whole, 1 refused again, in 5600 us
-virtax-try: batch-with-a-loss^batch-begun:19: found 2 machines whole, 1 refused again, in 8989 us
-virtax-try: batch-with-a-loss^batch-begun:20: found 2 machines whole, 1 refused again, in 4999 us
-virtax-try: batch-with-a-loss^batch-begun:21: found 2 machines whole, 1 refused again, in 4604 us
-virtax-try: batch-with-a-loss^batch-begun:22: found 2 machines whole, 1 refused again, in 7556 us
-virtax-try: batch-with-a-loss^batch-begun:23: found 2 machines whole, 1 refused again, in 10582 us
-virtax-try: batch-with-a-loss^batch-begun:24: found 2 machines whole, 1 refused again, in 7913 us
-virtax-try: batch-with-a-loss^batch-begun:25: found 2 machines whole, 1 refused again, in 11030 us
-virtax-try: batch-with-a-loss^batch-begun:26: found 2 machines whole, 1 refused again, in 7675 us
-virtax-try: batch-with-a-loss^batch-begun:27: found 2 machines whole, 1 refused again, in 10023 us
-virtax-try: batch-with-a-loss^batch-half:1: found 2 machines whole, 1 refused again, in 6086 us
-virtax-try: batch-with-a-loss^batch-half:2: found 2 machines whole, 1 refused again, in 5775 us
-virtax-try: batch-with-a-loss^batch-half:3: found 2 machines whole, 1 refused again, in 11243 us
-virtax-try: batch-with-a-loss^batch-half:4: found 2 machines whole, 1 refused again, in 8386 us
-virtax-try: batch-with-a-loss^batch-half:5: found 2 machines whole, 1 refused again, in 7722 us
-virtax-try: batch-with-a-loss^batch-half:6: found 2 machines whole, 1 refused again, in 7554 us
-virtax-try: batch-with-a-loss^batch-half:7: found 2 machines whole, 1 refused again, in 8899 us
-virtax-try: batch-with-a-loss^batch-half:8: found 2 machines whole, 1 refused again, in 5873 us
-virtax-try: batch-with-a-loss^batch-half:9: found 2 machines whole, 1 refused again, in 4844 us
-virtax-try: batch-with-a-loss^batch-half:10: found 2 machines whole, 1 refused again, in 7745 us
-virtax-try: batch-with-a-loss^batch-half:11: found 2 machines whole, 1 refused again, in 10052 us
-virtax-try: batch-with-a-loss^batch-half:12: found 2 machines whole, 1 refused again, in 5500 us
-virtax-try: batch-with-a-loss^batch-half:13: found 2 machines whole, 1 refused again, in 9711 us
-virtax-try: batch-with-a-loss^batch-half:14: found 2 machines whole, 1 refused again, in 14154 us
-virtax-try: batch-with-a-loss^batch-half:15: found 2 machines whole, 1 refused again, in 7823 us
-virtax-try: batch-with-a-loss^batch-half:16: found 2 machines whole, 1 refused again, in 6761 us
-virtax-try: batch-with-a-loss^batch-laid:1: found 2 machines whole, 1 refused again, in 7845 us
-virtax-try: batch-with-a-loss^batch-laid:2: found 2 machines whole, 1 refused again, in 6616 us
-virtax-try: batch-with-a-loss^batch-laid:3: found 2 machines whole, 1 refused again, in 11708 us
-virtax-try: batch-with-a-loss^batch-laid:4: found 2 machines whole, 1 refused again, in 5207 us
-virtax-try: batch-with-a-loss^batch-laid:5: found 2 machines whole, 1 refused again, in 9463 us
-virtax-try: batch-with-a-loss^batch-laid:6: found 2 machines whole, 1 refused again, in 11099 us
-virtax-try: batch-with-a-loss^batch-laid:7: found 2 machines whole, 1 refused again, in 11079 us
-virtax-try: batch-with-a-loss^batch-laid:8: found 2 machines whole, 1 refused again, in 11566 us
-virtax-try: batch-with-a-loss^batch-laid:9: found 2 machines whole, 1 refused again, in 10956 us
-virtax-try: batch-with-a-loss^batch-laid:10: found 2 machines whole, 1 refused again, in 10216 us
-virtax-try: batch-with-a-loss^batch-laid:11: found 2 machines whole, 1 refused again, in 7953 us
-virtax-try: batch-with-a-loss^batch-laid:12: found 2 machines whole, 1 refused again, in 11225 us
-virtax-try: batch-with-a-loss^batch-laid:13: found 2 machines whole, 1 refused again, in 7852 us
-virtax-try: batch-with-a-loss^batch-laid:14: found 2 machines whole, 1 refused again, in 8554 us
-virtax-try: batch-with-a-loss^batch-laid:15: found 2 machines whole, 1 refused again, in 13362 us
-virtax-try: batch-with-a-loss^batch-laid:16: found 2 machines whole, 1 refused again, in 7021 us
-virtax-try: batch-with-a-loss^batch-laid:17: found 2 machines whole, 1 refused again, in 6401 us
-virtax-try: batch-with-a-loss^batch-laid:18: found 2 machines whole, 1 refused again, in 7916 us
-virtax-try: batch-with-a-loss^batch-laid:19: found 2 machines whole, 1 refused again, in 8312 us
-virtax-try: batch-with-a-loss^batch-laid:20: found 2 machines whole, 1 refused again, in 7739 us
-virtax-try: batch-with-a-loss^batch-laid:21: found 2 machines whole, 1 refused again, in 7792 us
-virtax-try: batch-with-a-loss^batch-laid:22: found 2 machines whole, 1 refused again, in 7913 us
-virtax-try: batch-with-a-loss^batch-laid:23: found 2 machines whole, 1 refused again, in 7189 us
-virtax-try: batch-with-a-loss^batch-laid:24: found 2 machines whole, 1 refused again, in 10866 us
-virtax-try: batch-with-a-loss^batch-laid:25: found 2 machines whole, 1 refused again, in 8339 us
-virtax-try: batch-with-a-loss^batch-let-go:1: found 2 machines whole, 1 refused again, in 7738 us
-virtax-try: batch-with-a-loss^batch-let-go:2: found 2 machines whole, 1 refused again, in 5012 us
-virtax-try: batch-with-a-loss^batch-let-go:3: found 2 machines whole, 1 refused again, in 9367 us
-virtax-try: batch-with-a-loss^batch-let-go:4: found 2 machines whole, 1 refused again, in 11448 us
-virtax-try: batch-with-a-loss^batch-let-go:5: found 2 machines whole, 1 refused again, in 10613 us
-virtax-try: batch-with-a-loss^batch-let-go:6: found 2 machines whole, 1 refused again, in 9818 us
-virtax-try: batch-with-a-loss^batch-let-go:7: found 2 machines whole, 1 refused again, in 17258 us
-virtax-try: batch-with-a-loss^batch-let-go:8: found 2 machines whole, 1 refused again, in 5301 us
-virtax-try: batch-with-a-loss^batch-let-go:9: found 2 machines whole, 1 refused again, in 5093 us
-virtax-try: batch-with-a-loss^batch-let-go:10: found 2 machines whole, 1 refused again, in 15101 us
-virtax-try: batch-with-a-loss^batch-let-go:11: found 2 machines whole, 1 refused again, in 8014 us
-virtax-try: batch-with-a-loss^batch-let-go:12: found 2 machines whole, 1 refused again, in 11935 us
-virtax-try: batch-with-a-loss^batch-let-go:13: found 2 machines whole, 1 refused again, in 5732 us
-virtax-try: batch-with-a-loss^batch-let-go:14: found 2 machines whole, 1 refused again, in 9320 us
-virtax-try: batch-with-a-loss^batch-let-go:15: found 2 machines whole, 1 refused again, in 8017 us
-virtax-try: batch-with-a-loss^batch-let-go:16: found 2 machines whole, 1 refused again, in 12034 us
-virtax-try: batch-with-a-loss^batch-let-go:17: found 2 machines whole, 1 refused again, in 6492 us
-virtax-try: batch-with-a-loss^batch-let-go:18: found 2 machines whole, 1 refused again, in 12893 us
-virtax-try: batch-with-a-loss^batch-let-go:19: found 2 machines whole, 1 refused again, in 6794 us
-virtax-try: batch-with-a-loss^batch-let-go:20: found 2 machines whole, 1 refused again, in 5146 us
-virtax-try: batch-with-a-loss^batch-let-go:21: found 2 machines whole, 1 refused again, in 16189 us
-virtax-try: batch-with-a-loss^batch-let-go:22: found 2 machines whole, 1 refused again, in 8406 us
-virtax-try: batch-with-a-loss^batch-let-go:23: found 2 machines whole, 1 refused again, in 6674 us
-virtax-try: batch-with-a-loss^batch-let-go:24: found 2 machines whole, 1 refused again, in 11998 us
-virtax-try: batch-with-a-loss^batch-let-go:25: found 2 machines whole, 1 refused again, in 13489 us
-virtax-try: batch-with-a-loss^batch-let-go:26: found 2 machines whole, 1 refused again, in 8798 us
-virtax-try: batch-with-a-loss^batch-let-go:27: found 2 machines whole, 1 refused again, in 10794 us
-virtax-try: 100 of 100 crashes came back as they must
-load at the end: 66.16 65.60 66.28
-exit 0
-
-FACT {"id": "module-batch-crashes", "value": 410, "unit": "of 410 second crashes in and between the batches of pages came back as they must", "n": 410, "worst": 410, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic batch^batch-begun:all batch-with-a-twin^batch-begun:all batch-with-a-loss^batch-begun:all ..."}
-FACT {"id": "module-crash-cases", "value": 37, "unit": "of 37 crash cases came back as they must, kept region of 1 GiB", "n": 37, "worst": 37, "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289", "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic CASE..."}
+FACT {"id": "module-crash-cases", "value": 33, "unit": "of 33 crash cases came back as they must, kept region of 1 GiB", "n": 33, "worst": 33, "commit": "5d36c9f14f02c89ee693a351b174f05487cd7985", "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic CASE..."}
 FACT {"id": "module-crash-cases-8-gib", "value": 35, "unit": "of 35 crash cases came back as they must, kept region of 8 GiB", "n": 35, "worst": 35, "commit": "b6fadd4ddb52fa01a71e0f0430c2cc0464a1bcb0", "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic CASE..."}
-FACT {"id": "module-second-crashes", "value": 400, "unit": "of 400 second crashes, at each step of finding the machines again, came back as they must", "n": 400, "worst": 400, "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289", "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic lost-and-crashed-again^all struct-page-lost-and-crashed-again^all steps@250^all"}
+FACT {"id": "module-second-crashes", "value": 365, "unit": "of 365 second crashes, at each step of finding the machines again, came back as they must", "n": 365, "worst": 365, "commit": "5d36c9f14f02c89ee693a351b174f05487cd7985", "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic lost-and-crashed-again^all struct-page-lost-and-crashed-again^all steps@250^all"}

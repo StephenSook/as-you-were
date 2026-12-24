@@ -9,13 +9,11 @@ from typing import Literal
 
 if __package__:
     from . import witness as w
-    from .bars import BARS
     from .faults import SUITES, catalog, lives, planted_line, schedule
     from .witness import BOOT, DIGEST, IDENTITY, Missing, Violation, fresh_pulse, meeting, unique_fields, waiting
     from .work import BLOCK, advance, record, sha
 else:
     import witness as w
-    from bars import BARS
     from faults import SUITES, catalog, lives, planted_line, schedule
     from witness import BOOT, DIGEST, IDENTITY, Missing, Violation, fresh_pulse, meeting, unique_fields, waiting
     from work import BLOCK, advance, record, sha
@@ -27,16 +25,17 @@ SAID = ("reasons", "confirmed", "on_disk", "waited_ms", "silence_ms", "met_by", 
         "next_wait_by", "resent", "rig")
 RECOVERY = w.RECOVERY
 # The test server died of the computer under it, not of a planted crash.
-FAULT = re.compile(BARS["server_fault"])
+FAULT = re.compile(r"segfault at .*? error [4-7c-f][0-9a-f]\b|control protection|exitcode=0x0000008b\b")
 SCHEMA = 5  # of a round's files. A round in an older form counts for nothing.
 # The releases of virtax that count, each with the commit that its `vx` names.
-VIRTAX = BARS["releases"]
+VIRTAX = {"0.1.18": "0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d",
+          "0.1.19": "bf8e61e60e770c839b10fc7e5bd153cf838e2e04"}
 # What shows that it is one and the same server all the time. A virtual one is a process of the computer
 # under it. A real one has an address and a host key, and another server that hears its console.
 RIGS = {"qemu": ("qemu_pid", "start_ticks", "end_ticks"),
         "metal": ("server_id_before", "server_id_after", "listener_id_before", "listener_id_after",
                   "listener_boot_before", "listener_boot_after")}
-KERNEL = re.compile(BARS["guest_kernel"])
+KERNEL = re.compile(r"6\.18\.66[\w.+-]*")
 FILES = ("events.jsonl", "caller.jsonl", "guest.jsonl", "tcp.jsonl", "meta.json", "verdict.json")
 TCP = ("from_caller", "from_guest")  # The two connections, by who opened them.
 
@@ -545,7 +544,7 @@ def server(r):
     ran = r.meta.get("provenance")
     if not release(r.meta["virtax"], trial["takeover"], ran.get("build") if isinstance(ran, dict) else None):
         raise Missing("other_virtax")
-    if r.open["streams"] != w.CONNECTIONS:
+    if r.open["streams"] != 2:
         raise Missing("missing_stream")
 
 

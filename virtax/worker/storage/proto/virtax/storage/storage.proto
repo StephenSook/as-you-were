@@ -640,9 +640,6 @@ message OrderResume {
 // TellDropped.
 message OrderGiveUp {
   string volume = 1;
-  // By the cluster's record the volume is not at this worker any more, though
-  // its live layer takes writes here still: it is given up all the same.
-  bool elsewhere = 2;
 }
 
 // Let go of a volume served here whose record is gone: its blocks end, and

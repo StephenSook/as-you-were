@@ -248,30 +248,9 @@ impl Record {
     }
 }
 
-/// Whether the file `path` was made whole: its first bytes are written last.
-pub fn begun(path: &Path) -> std::io::Result<bool> {
-    let bytes = std::fs::read(path)?;
-    Ok(bytes.iter().take(MAGIC.len()).any(|byte| *byte != 0))
-}
-
-/// The newest whole record of `path` and its number, if there is one. A vmm
-/// that lives can write to both slots while they are read here: they are read
-/// again then.
+/// The newest whole record of `path` and its number, if there is one.
 pub fn newest(path: &Path) -> Result<Option<(u64, Vec<u8>)>, Unreadable> {
-    let mut bytes = std::fs::read(path)?;
-    loop {
-        if let Some(newest) = newest_in(&bytes)? {
-            return Ok(Some(newest));
-        }
-        let again = std::fs::read(path)?;
-        if again == bytes {
-            return Ok(None);
-        }
-        bytes = again;
-    }
-}
-
-fn newest_in(bytes: &[u8]) -> Result<Option<(u64, Vec<u8>)>, Unreadable> {
+    let bytes = std::fs::read(path)?;
     let number = |at: usize| -> Option<u64> {
         Some(u64::from_le_bytes(*bytes.get(at..)?.first_chunk::<8>()?))
     };
@@ -375,31 +354,6 @@ mod tests {
         torn[at..at + 8].copy_from_slice(&after[at..at + 8]);
         std::fs::write(&path, &torn).expect("written");
         assert_eq!(newest(&path).expect("read"), Some((3, vec![3; 150])));
-    }
-
-    /// The vmm that writes it lives, and is not asked to wait.
-    #[test]
-    fn a_record_is_read_while_the_next_ones_are_written() {
-        let (_directory, path) = place();
-        let long = 60_000;
-        let mut record = Record::create(&path, long + BODY).expect("made");
-        assert!(record.put(&vec![0; long]));
-        let ends = std::sync::atomic::AtomicBool::new(false);
-        let read: Vec<_> = std::thread::scope(|scope| {
-            scope.spawn(|| {
-                let mut turn = 0u8;
-                while !ends.load(Ordering::Relaxed) {
-                    turn = turn.wrapping_add(1);
-                    record.put(&vec![turn; long]);
-                }
-            });
-            let read = (0..2000).map(|_| newest(&path).is_ok_and(|it| it.is_some()));
-            let read = read.collect();
-            ends.store(true, Ordering::Relaxed);
-            read
-        });
-        let not = read.iter().filter(|it| !**it).count();
-        assert_eq!(not, 0, "of {}", read.len());
     }
 
     /// A number that is there before its body is not enough.

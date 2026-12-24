@@ -207,7 +207,6 @@ impl Job {
                 }),
                 Self::GiveUp(volume) => crate::ordered::Order::GiveUp(crate::OrderGiveUp {
                     volume: volume.as_str().to_owned(),
-                    elsewhere: false,
                 }),
                 Self::Follow {
                     volume,

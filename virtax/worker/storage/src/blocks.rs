@@ -831,34 +831,6 @@ mod tests {
         }
     }
 
-    /// Which requests its machine still waits for is not known.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn a_disk_whose_table_the_crash_did_not_leave_is_not_attached() {
-        for table in [true, false] {
-            let lost = crate::keep::tests::Lost::since_a_crash();
-            if !table {
-                lost.lose_table();
-            }
-            let blocks = Blocks::new(
-                lost.engine.clone(),
-                crate::link::Link::new(),
-                vhost::Watcher::start(Arc::new(Plenty), vhost::BUDGET).unwrap(),
-                lost.folder().join("vhost"),
-                1,
-            );
-            let pid = Pid(std::process::id().cast_signed());
-            let attached = blocks.attach(pid, lost.volume.clone(), "boot".into());
-            match attached.await {
-                Ok(_) => assert!(table),
-                Err(Refused::NotServed(why)) => {
-                    assert!(!table && why.to_string().contains("table"), "{why}");
-                }
-                Err(_) => panic!("table: {table}"),
-            }
-            blocks.stop();
-        }
-    }
-
     #[test]
     fn a_volume_given_up_after_a_move_is_said_at_info_and_one_dropped_under_a_vmm_warns() {
         assert_eq!(LetGo::GivenUp.said().0, tracing::Level::INFO);

@@ -488,14 +488,7 @@ pub struct Local {
     /// The machines with the label `recovery=strict`.
     #[cfg(test)]
     strict: Arc<Mutex<std::collections::BTreeSet<MachineId>>>,
-    /// What this worker said and the cluster has not taken yet, as its view
-    /// shows it.
-    #[cfg(test)]
-    own_word: Mutex<Option<OwnWord>>,
 }
-
-#[cfg(test)]
-type OwnWord = Box<dyn Fn(&mut State) + Send>;
 
 impl Local {
     pub fn open(
@@ -531,8 +524,6 @@ impl Local {
             as_asked: Mutex::default(),
             #[cfg(test)]
             strict: Arc::default(),
-            #[cfg(test)]
-            own_word: Mutex::default(),
         })
     }
 
@@ -576,20 +567,6 @@ impl Local {
             *local.state.lock().expect("the state is not poisoned") = agreed;
             local.behind(false);
         });
-    }
-
-    /// Has this worker's view show what it `said` over what is agreed, until
-    /// the cluster has refused it.
-    #[cfg(test)]
-    pub fn says_itself(&self, said: impl Fn(&mut State) + Send + 'static) {
-        *self.own_word.lock().expect("the view is not poisoned") = Some(Box::new(said));
-        self.changed.send_modify(|generation| *generation += 1);
-    }
-
-    #[cfg(test)]
-    pub fn refuses_what_it_said(&self) {
-        *self.own_word.lock().expect("the view is not poisoned") = None;
-        self.changed.send_modify(|generation| *generation += 1);
     }
 
     /// Has the cluster drop every machine's transition registered from now
@@ -657,7 +634,6 @@ impl Local {
             #[cfg(test)]
             as_asked: Mutex::default(),
             strict: self.strict.clone(),
-            own_word: Mutex::default(),
         }
     }
 
@@ -829,16 +805,6 @@ impl Cluster for Local {
     }
 
     fn state(&self) -> Arc<State> {
-        #[cfg(test)]
-        if let Some(own) = &*self.own_word.lock().expect("the view is not poisoned") {
-            let mut state = (*self.agreed()).clone();
-            own(&mut state);
-            return Arc::new(state);
-        }
-        self.agreed()
-    }
-
-    fn agreed(&self) -> Arc<State> {
         Arc::new(
             self.state
                 .lock()

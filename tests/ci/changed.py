@@ -2,8 +2,6 @@
 # Says what of the repository has to be checked, one line each, tab separated:
 #   ours    <workspace>  -          <has tests>  -
 #   virtax  <workspace>  <package>  <has tests>  <crate folder>
-#   every   -            <a path>   -            -    a changed file that no crate holds may be read by
-#                                                     any test, so suite.sh then runs every crate
 # Run at the root of the repository.
 import json, re, subprocess, sys, tomllib
 from pathlib import Path
@@ -49,20 +47,16 @@ for p in known:
 changed = git('diff', '--name-only', '--no-renames', start, '--', 'virtax')
 changed += git('ls-files', '--others', '--exclude-standard', '--', 'virtax')
 crates = {}
-unowned = []
 for p in changed:
     for folder in Path(p).parents:
         manifest = folder / 'Cargo.toml'
         if folder == Path('.'):
-            continue
+            break
         if manifest.is_file() and re.search(r'^\[package\]', manifest.read_text(), re.M):
             crates[manifest.as_posix()] = None
             break
     else:
-        # The settings below are followed to the crates that they reach.
-        if not (p in ('virtax/Cargo.toml', 'virtax/Cargo.lock') or Path(p).parent.name == '.cargo'
-                or Path(p).name in ('rust-toolchain', 'rust-toolchain.toml')):
-            unowned.append(p)
+        continue
 
 def at_import(path):
     out = subprocess.run(['git', 'show', f'{start}:{path}'], capture_output=True)
@@ -129,8 +123,6 @@ for p in changed:
                and re.search(r'^\[workspace\]', read(m), re.M) and re.search(r'^\[package\]', read(m), re.M)]
         crates.update(dict.fromkeys(m for m in [*all_members().values(), *own] if under_it in Path(m).parents))
 
-for p in unowned[:1]:
-    print(f'every\t-\t{p}\t-\t-')
 for manifest in sorted(crates):
     data = metadata(manifest)
     package = next(p for p in data['packages'] if Path(p['manifest_path']).resolve() == Path(manifest).resolve())

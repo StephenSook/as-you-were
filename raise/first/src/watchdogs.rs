@@ -1,9 +1,7 @@
 //! A watchdog is a clock in the hardware that restarts the server when nobody winds it for a while. The dead Linux
-//! winds it no more, so the second one has to take it over at once, or the server restarts with the machines on it. And
-//! when the second Linux restarts the server itself, one that runs ends a driver that hangs in it.
+//! winds it no more, so the second one has to take it over at once, or the server restarts with the machines on it.
 
-use std::fs::{self, OpenOptions};
-use std::os::fd::AsRawFd;
+use std::fs;
 use std::path::Path;
 
 pub const SYS: &str = "/sys";
@@ -16,11 +14,6 @@ const KNOWN: [(&str, &str); 4] = [
     ("i6300ESB timer", "i6300esb"),
     ("iTCO_wdt", "iTCO_wdt"),
 ];
-/// The first one that Linux has found, and how long it waits when the server restarts: as in `raise/install/watchdog.conf`.
-const DEVICE: &str = "/dev/watchdog0";
-const WAITS: libc::c_int = 120;
-/// `WDIOC_SETTIMEOUT` of `linux/watchdog.h`.
-const SET_TIMEOUT: libc::Ioctl = libc::_IOWR::<libc::c_int>(b'W' as u32, 6);
 /// Linux' own, which is no hardware and ends with it.
 const SOFTWARE: &str = "Software Watchdog";
 
@@ -46,33 +39,6 @@ pub fn drivers(sys: &Path) -> (Vec<&'static str>, Vec<String>) {
     drivers.dedup();
     reasons.sort();
     (drivers, reasons)
-}
-
-/// Has a watchdog of the hardware restart the server in two minutes, if nothing else has done so until then. Says which
-/// one it is, or that there is none. `load` loads a driver.
-pub fn strike(load: impl Fn(&str) -> Result<(), String>) -> Result<String, String> {
-    let device = Path::new(DEVICE);
-    let mut why = Vec::new();
-    for (_, driver) in KNOWN {
-        if device.exists() {
-            break;
-        }
-        // Some of them do not load without their hardware.
-        why.extend(load(driver).err());
-    }
-    if !device.exists() {
-        return Err(why.join("; "));
-    }
-    // To open it starts it. It would stop only after a V, and `watchdog.stop_on_reboot=0` keeps Linux from stopping it.
-    let watchdog = OpenOptions::new().write(true).open(device).map_err(|error| format!("{DEVICE}: {error}"))?;
-    let mut waits = WAITS;
-    // SAFETY: an open device, and a number that the kernel reads and writes during the call. One that does not take the
-    // number runs with its own.
-    unsafe { libc::ioctl(watchdog.as_raw_fd(), SET_TIMEOUT, &raw mut waits) };
-    // Left open: the kernel complains about one that is closed and runs on.
-    std::mem::forget(watchdog);
-    let name = fs::read_to_string(Path::new(SYS).join("class/watchdog/watchdog0/identity"));
-    Ok(name.map_or_else(|_| DEVICE.into(), |name| name.trim().to_owned()))
 }
 
 #[cfg(test)]
