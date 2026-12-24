@@ -32,7 +32,8 @@ def ways():
     for way in ask("route", "show", "table", "all"):
         if way["dst"] != "default":
             network = ipaddress.ip_network(way["dst"], strict=False)
-            # Such a wide one is the way to the whole internet, cut into halves or less. It says nothing about these addresses.
+            # A wider one is taken for the way to the internet: a VPN likes to cut it into pieces, two halves or many. What is
+            # behind such a piece is not seen here.
             if network.prefixlen >= 8:
                 found.append((network, way.get("dev", ""), way.get("dev") in bridges, f"{way['dst']} is reached through {way.get('dev', 'several ways')}"))
     return found

@@ -1,0 +1,9 @@
+[    0.000000] Command line: BOOT_IMAGE=/vmlinuz-7.0.0-56-generic root=UUID=49f4dbbd-3903-43fd-a853-f3182dc12f52 ro console=tty1 console=ttyS0
+Ubuntu 24.04.5 LTS ayw89-3 ttyS0
+
+ayw89-3 login:                                                    [ 3312.258287] systemd[1]: segfault at 755bda5fffb8 ip 000075cc92129edf sp 00007fff1ad7c3c8 error 44 in libc.so.6[129edf,75cc92028000+188000] likely on CPU 0 (core 0, socket 0)
+[ 3312.258755] Code: ff ff ff ff eb be 0f 1f 44 00 00 f3 0f 1e fa 80 3d 75 11 0e 00 00 41 89 ca 74 10 b8 e8 00 00 00 0f 05 48 3d 00 f0 ff ff 77 51 <c3> 55 48 89 e5 48 83 ec 20 89 55 f8 48 89 75 f0 89 7d fc 89 4d ec
+[ 3312.258890] systemd[1]: segfault at 755bda5fffb0 ip 000058e0d95d7fdf sp 00007fff1ad7b640 error 46 in systemd[ffdf,58e0d95ce000+b000] likely on CPU 0 (core 0, socket 0)
+[ 3312.259020] Code: f5 41 54 41 89 fc 53 48 8d 9d 30 ff ff ff 48 89 df 48 81 ec 48 01 00 00 64 48 8b 04 25 28 00 00 00 48 89 45 c8 31 c0 f3 48 ab <e8> 8c 7b ff ff 83 f8 01 0f 85 5a 02 00 00 80 3d 7c 92 00 00 00 0f
+[ 3312.259149] systemd[1]: segfault at 755bda5fffb0 ip 000058e0d95d7fdf sp 00007fff1ad7a8c0 error 46 in systemd[ffdf,58e0d95ce000+b000] likely on CPU 0 (core 0, socket 0)
+[ 3312.270268] Code: f5 41 54 41 89 fc 53 48 8d 9d 30 ff ff ff 48 89 df 48 81 ec 48 01 00 00 64 48 8b 04 25 28 00 00 00 48 89 45 c8 31 c0 f3 48 ab <e8> 8c 7b ff ff 83 f8 01 0f 85 5a 02 00 00 80 3d 7c 92 00 00 00 0f

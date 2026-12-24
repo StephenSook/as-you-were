@@ -96,6 +96,75 @@ fn a_new_table_is_made_each_time_one_is_asked_for_but_not_over_a_crash_s() {
     assert!(ring(&again).recover(0).heads.is_empty());
 }
 
+/// The vmm of a machine that started anew before its storage server was there
+/// says so with the table it gives back: nothing is marked in it any more.
+#[test]
+fn a_table_given_back_with_nothing_open_makes_way_for_a_new_one_at_once() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path().join("round");
+    for owed in [Owed::Open, Owed::Unsaid] {
+        let (given, emptied) = crate::vhost::inflight::create(&dir, 1, 16, 3).unwrap();
+        let mut device = kept_device(&crate::vhost::Table {
+            dir: dir.clone(),
+            owed: Arc::new(Mutex::new(owed)),
+        });
+        device.set_inflight_fd(&given, emptied).unwrap();
+        let (given, new) = device.get_inflight_fd(&given).unwrap();
+        device.set_inflight_fd(&given, new).unwrap();
+        device.set_vring_num(0, 16).unwrap();
+        device.set_vring_enable(0, true).unwrap();
+    }
+}
+
+/// The protocol has no answer that refuses a table: a vmm that gets none waits
+/// for it, and its machine with it. The end of the session is one.
+#[test]
+fn a_vmm_that_is_refused_a_table_is_not_left_to_wait() {
+    use vhost::vhost_user::message::{VhostUserInflight, VhostUserProtocolFeatures};
+    let root = tempfile::tempdir().unwrap();
+    let table = crate::vhost::Table {
+        dir: root.path().join("round"),
+        owed: Arc::new(Mutex::new(Owed::Open)),
+    };
+    let (ours, theirs) = UnixStream::pair().unwrap();
+    let serving = std::thread::spawn(move || {
+        crate::vhost::serve_kept(
+            theirs,
+            Arc::new(Recorded::default()),
+            id("round"),
+            1,
+            crate::vhost::Around {
+                channel: &crate::vhost::Channel::default(),
+                watcher: &watcher(),
+                volume: "round",
+                mapped: &Arc::default(),
+            },
+            Some(table),
+        )
+    });
+    let (say, said) = channel();
+    std::thread::spawn(move || {
+        let mut frontend = Frontend::from_stream(ours, 1);
+        frontend.set_owner().unwrap();
+        frontend.get_features().unwrap();
+        let protocol = vhost::vhost_user::VhostUserVirtioFeatures::PROTOCOL_FEATURES.bits();
+        frontend.set_features(VERSION_1 | protocol).unwrap();
+        frontend.get_protocol_features().unwrap();
+        frontend
+            .set_protocol_features(
+                VhostUserProtocolFeatures::INFLIGHT_SHMFD | VhostUserProtocolFeatures::REPLY_ACK,
+            )
+            .unwrap();
+        let asked = VhostUserInflight::new(0, 0, 1, 16);
+        say.send(frontend.get_inflight_fd(&asked).is_err()).unwrap();
+        // The link stays open until the test has seen the answer.
+        std::thread::sleep(Duration::from_secs(4));
+    });
+    let limit = Duration::from_secs(3);
+    assert_eq!(said.recv_timeout(limit), Ok(true), "the vmm waits");
+    assert!(serving.join().unwrap().is_err());
+}
+
 /// Once a worker is back the vmm that takes the disk can be of either: of the
 /// machine that went on, or of one started anew in place of one that did not.
 #[test]

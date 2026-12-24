@@ -20,6 +20,23 @@ pub fn mount(from: &str, to: &str, kind: &str, flags: libc::c_ulong, options: &s
     if failed { Err(format!("{from} cannot be mounted on {to}: {}", io::Error::last_os_error())) } else { Ok(()) }
 }
 
+const ROOT_ALONE: libc::mode_t = 0o077;
+
+/// What this program makes from now on is for root alone: it names addresses in memory, and it is kept.
+pub fn close() {
+    // SAFETY: no pointer, and it cannot fail.
+    unsafe { libc::umask(ROOT_ALONE) };
+}
+
+/// For what others use as well: folders that virtax's services share, and every program that is started.
+pub fn usual<T>(work: impl FnOnce() -> T) -> T {
+    // SAFETY: as above.
+    unsafe { libc::umask(0o022) };
+    let done = work();
+    close();
+    done
+}
+
 /// Puts the image's files, as a mount of their own, over the root that the kernel gave this program. That first root
 /// can never be exchanged, and `switch` has to do so under the feet of programs that run.
 pub fn own_root() -> Result<(), String> {
@@ -107,6 +124,20 @@ pub fn memory(at: u64, size: usize) -> Result<Vec<u8>, String> {
     // SAFETY: the mapping made above, of which nothing is used any more.
     unsafe { libc::munmap(map, size) };
     Ok(copy)
+}
+
+/// The kernel's log so far.
+pub fn log() -> Result<String, String> {
+    const READ_ALL: libc::c_int = 3;
+    const SIZE_BUFFER: libc::c_int = 10;
+    let failed = || format!("the kernel's log: {}", io::Error::last_os_error());
+    // SAFETY: this request takes no buffer.
+    let size = unsafe { libc::klogctl(SIZE_BUFFER, std::ptr::null_mut(), 0) };
+    let mut bytes = vec![0u8; usize::try_from(size).map_err(|_| failed())?];
+    // SAFETY: the buffer has the length that the kernel is told.
+    let read = unsafe { libc::klogctl(READ_ALL, bytes.as_mut_ptr().cast(), size) };
+    bytes.truncate(usize::try_from(read).map_err(|_| failed())?);
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 /// The processor's time counter, which runs on from one Linux into the next.

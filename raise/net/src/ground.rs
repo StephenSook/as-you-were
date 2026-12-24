@@ -15,8 +15,10 @@ use std::{io, thread};
 const MODULES: &str = "/modules/raise-net";
 const STANDARD_INPUT: &str = "/dev/stdin";
 const SETTINGS: &str = "/proc/sys/net";
-/// `single-node up` turns forwarding on, and room for connections is made in the order that the kernel wants.
-const ELSEWHERE: [&str; 3] = ["forwarding", "nf_conntrack_max", "nf_conntrack_buckets"];
+/// Whether packets are led on at all. A change of it changes some settings of every device.
+const FORWARDING: &str = "ipv4/ip_forward";
+/// Room for connections is made in the order that the kernel wants.
+const ELSEWHERE: [&str; 2] = ["nf_conntrack_max", "nf_conntrack_buckets"];
 const PINS: &CStr = c"/sys/fs/bpf";
 /// A driver finds its card in a thread of its own, some of them only after they have waited for it.
 const CARD_COMES: Duration = Duration::from_secs(10);
@@ -90,6 +92,7 @@ pub fn settings<'a>(cards: impl Iterator<Item = &'a str>) -> Result<Vec<(String,
         }
     };
     keep("core/default_qdisc".to_owned());
+    keep(FORWARDING.to_owned());
     // The kernel copies what is written to "default" to each device that was not told otherwise, so that one goes first.
     let devices = ["all", "default", "lo"].into_iter().chain(cards).map(|name| format!("ipv4/conf/{name}"));
     for folder in devices.chain(["netfilter".to_owned()]) {

@@ -1,4 +1,3 @@
-# Made by tests/ci/ignored.py, which also checks it. package, file, test, where it runs, virtax's reason.
 virtax-cluster	virtax/cluster/src/apply/measure_tests.rs	measure_apply_against_the_state_s_size	not run	a measurement: run it in release with --ignored --nocapture
 virtax-cluster	virtax/cluster/src/raft/log.rs	child_whose_files_cannot_grow_for_a_while	not run	run by a_write_that_fails_waits_for_room_and_then_goes_on, in a process of its own
 virtax-cluster	virtax/cluster/src/raft/log/journal_tests.rs	commit_latency_with_the_bound_and_without	not run	a measurement, run in release
@@ -23,6 +22,7 @@ virtax-host-module	virtax/worker/kernel/tests/costs/main.rs	a_machines_pages_fro
 virtax-host-module	virtax/worker/kernel/tests/crash/main.rs	before	not run	needs the kernel that starts after `made` (try/crash)
 virtax-host-module	virtax/worker/kernel/tests/crash/main.rs	found	not run	needs the kernel that starts after `made` (try/crash)
 virtax-host-module	virtax/worker/kernel/tests/crash/main.rs	made	not run	crashes the kernel it runs on: only in a VM (try/crash)
+virtax-host-module	virtax/worker/kernel/tests/crash/main.rs	sums	not run	needs the host module loaded, and that nothing writes what it has
 virtax-host-module	virtax/worker/kernel/tests/memory/away.rs	a_batch_whose_write_back_fails_loses_nothing_and_its_pages_go_back_into_memory	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/away.rs	a_fault_that_puts_pages_away_inside_a_system_call_leaves_a_quarter_of_the_stack	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/away.rs	a_layer_removed_frozen_or_forgotten_while_its_pages_are_written_back_gives_every_slot_back	not run	needs root and the host module loaded
@@ -90,6 +90,7 @@ virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	a_module_that_keeps
 virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	a_page_given_out_while_a_pipe_holds_it_changes_in_the_pipe	not run	needs root and the host module loaded with a kept region, built with the test hooks
 virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	a_page_that_a_pipe_still_holds_is_given_out_only_once_the_pipe_lets_go	not run	needs root and the host module loaded with a kept region
 virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	every_struct_page_of_the_region_is_as_the_kernel_made_it	not run	needs root and the host module loaded with a kept region, built with the test hooks
+virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	points_are_merged_without_end	not run	needs root, the host module loaded and a kept region
 virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	putting_pages_away_is_refused_while_they_are_kept	not run	needs root and the host module loaded with a kept region
 virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	what_a_pipe_still_holds_does_not_count_as_free	not run	needs root and the host module loaded with a kept region
 virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	what_is_held_is_told_in_the_same_five_numbers	not run	needs root and the host module loaded
@@ -602,9 +603,11 @@ virtax-vmm	virtax/worker/vmm/tests/kept.rs	an_access_takes_so_long	not run	needs
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	bytes_read_by_one_instruction_are_read_once_wherever_the_vmm_ends	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	every_machine_of_a_vmm_that_is_started_so_is_kept_by_its_id	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	nothing_written_to_the_serial_port_is_handed_on_twice	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_disk_that_its_driver_let_go_is_taken_again	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_machine_does_not_wait_for_its_storage_server	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_machine_goes_on_wherever_its_vmm_and_its_storage_server_end	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_machine_whose_disk_is_another_server_s_ends_at_once	not run	needs what tests/rounds/monitor.sh gives it
+virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	each_queue_is_called_when_its_machine_comes_back	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	the_checks_find_a_machine_that_goes_on_from_less	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	what_is_kept_is_what_a_save_gives	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/plugged_inside.rs	a_disk_is_plugged_into_a_running_machine_and_taken_away	not run	boots a machine with init and the guest module from its assets: needs KVM, VIRTAX_TRY_KERNEL, VIRTAX_TRY_ROOT, VIRTAX_TRY_ASSETS and VIRTAX_TRY_LIBRARY

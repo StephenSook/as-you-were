@@ -10,4 +10,5 @@ RequiresMountsFor=/usr /var
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+UMask=0077
 ExecStart=/usr/lib/raise/keep.sh

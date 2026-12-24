@@ -71,6 +71,11 @@ pub trait Function: Send {
     fn before_start(&mut self) -> bool {
         false
     }
+    /// The same for what the driver started while nothing served it, before
+    /// it is repaired or thawed.
+    fn before_repair(&mut self) -> bool {
+        false
+    }
     /// Starts what the driver started since; whether there was something.
     fn start_due(&mut self) -> bool {
         false
@@ -629,10 +634,25 @@ impl Root {
 
     /// Tries again each function whose backend was lost.
     pub fn repair_lost(&mut self) {
+        self.before_repairs();
         for function in self.functions().filter(|function| function.lost()) {
             function.repair();
         }
         self.mirror_all();
+    }
+
+    fn before_repairs(&mut self) {
+        for slot in 1..SLOTS {
+            self.before_repair(slot);
+        }
+    }
+
+    fn before_repair(&mut self, slot: usize) {
+        if let Some(Some(function)) = self.functions.get_mut(slot)
+            && function.before_repair()
+        {
+            self.mirror(slot);
+        }
     }
 
     /// Writes every function down that changed.
@@ -658,6 +678,7 @@ impl Root {
     /// Sets the function in `slot` going again after its link broke, and
     /// answers whether it is lost still.
     pub fn repair(&mut self, slot: usize) -> bool {
+        self.before_repair(slot);
         let lost = match self.functions.get_mut(slot) {
             Some(Some(function)) => {
                 function.repair();
@@ -687,6 +708,7 @@ impl Root {
     }
 
     pub fn thaw(&mut self) {
+        self.before_repairs();
         self.functions().for_each(|function| function.thaw());
         self.mirror_all();
     }

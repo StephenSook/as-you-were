@@ -132,8 +132,10 @@ impl<B: Block> Shared<B> {
             }
             if let Err(error) = queue.add_used(memory, head, written) {
                 tracing::warn!(queue = self.index, %error, "cannot answer a request");
-                self.serving.gate.abandon();
-                return;
+                if self.serving.gate.keeps_order() {
+                    self.serving.gate.abandon();
+                    return;
+                }
             }
             #[cfg(feature = "testing")]
             super::ending::reached(super::ending::Point::Answered);
@@ -189,7 +191,16 @@ impl<B: Block> Shared<B> {
         });
     }
 
+    /// Takes what waits in the ring, while its memory is the machine's: in
+    /// what the storage server puts there once the vmm is gone, a ring that
+    /// went on to the end of its indexes has a request that nobody made, and
+    /// the region would keep it as one to do again.
     fn take(self: &Arc<Self>) -> Result<bool, Broken> {
+        let taken = self.serving.mapped.while_mapped(|| self.take_mapped());
+        taken.unwrap_or(Ok(false))
+    }
+
+    fn take_mapped(self: &Arc<Self>) -> Result<bool, Broken> {
         let memory = self.serving.memory.as_ref();
         let mut taken: Vec<(u16, Vec<Descriptor>)> = Vec::new();
         let more = {
@@ -201,22 +212,21 @@ impl<B: Block> Shared<B> {
             }
             queue.enable_notification(memory)?
         };
-        if let Some(tracked) = &self.tracked {
+        if let Some(tracked) = &self.tracked
+            && !self.serving.gate.keeps_order()
+        {
             for (head, _) in &taken {
                 tracked.taken(*head, self.counter.fetch_add(1, Ordering::Relaxed));
             }
         }
-        self.dispatch(taken);
+        self.dispatch(taken, false);
         Ok(more)
     }
 
     /// Takes again what the vmm's region marks in flight, in the order it was
     /// first taken, before anything new: marked still, it is carried out as
-    /// when it was taken. Between two rings there is no such order, and none
-    /// is owed: requests marked in both were open at the same time and neither
-    /// was answered, so either may come last. No read saw one of them and is
-    /// then contradicted, as the gate holds a read of a place until the change
-    /// before it is answered (see [`super::room::Gate`]).
+    /// when it was taken. Where the disk keeps the order of its requests, the
+    /// gate has those of all its rings in one order.
     fn take_again(self: &Arc<Self>, heads: &[u16]) {
         let memory = self.serving.memory.as_ref();
         let (table, size) = {
@@ -236,22 +246,36 @@ impl<B: Block> Shared<B> {
                 }
             }
         }
-        self.dispatch(again);
+        self.dispatch(again, true);
     }
 
-    fn dispatch(self: &Arc<Self>, taken: Vec<(u16, Vec<Descriptor>)>) {
+    fn dispatch(self: &Arc<Self>, taken: Vec<(u16, Vec<Descriptor>)>, again: bool) {
         let memory = self.serving.memory.as_ref();
         *locked(&self.in_flight) += taken.len();
         for (head, descriptors) in taken {
             let asked = request::asked(memory, &descriptors);
+            if asked.order() == Order::Goes && !self.serving.gate.keeps_order() {
+                self.carry_out(head, descriptors, asked, None);
+                continue;
+            }
             let span = asked.span(&descriptors);
-            self.serving.gate.admit(Box::new(Held {
+            let waiting = Box::new(Held {
                 shared: self.clone(),
                 head,
                 descriptors,
                 asked,
                 span,
-            }));
+            });
+            if let Some(tracked) = &self.tracked
+                && again
+                && self.serving.gate.keeps_order()
+            {
+                self.serving.gate.admit_again(waiting, tracked.when(head));
+                continue;
+            }
+            if let Some(now) = self.serving.gate.admit(waiting) {
+                now.go(Box::new(|| {}));
+            }
         }
     }
 
@@ -285,6 +309,12 @@ impl<B: Block> Waiting for Held<B> {
 
     fn changes(&self) -> bool {
         self.asked.order() != Order::Goes
+    }
+
+    fn taken(&self, turn: u64) {
+        if let Some(tracked) = &self.shared.tracked {
+            tracked.taken(self.head, turn);
+        }
     }
 
     fn go(self: Box<Self>, done: Box<dyn FnOnce() + Send>) {

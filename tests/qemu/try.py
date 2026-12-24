@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""./try [--yes] [--mem <MiB>]   a server with virtax as its makers publish it panics for real; an outside caller watches a
+"""./try [<how>]               a server with virtax as its makers publish it panics for real; an outside caller watches a
                              machine on it. This is the control: with plain virtax the machine starts from zero
 ./try doctor                 only says what this computer lacks, all at once, with one line that repairs it
-./try check <folder>...      counts again what the raw files of a round show
+./try check [<folder>...]    counts again what the raw files of a round show; without a folder, all rounds with plain virtax
+                             that are recorded in results/. It needs only Python, also on a Mac or on Windows
 ./try forget                 takes the server and its disk away
 
+How:
 --yes   runs the line that repairs this computer without asking first
+--step  waits for Enter before each part and says what comes, for whoever shows it to others
 --mem   memory of the server in MiB (4096)
 
-It needs an x86-64 Linux computer with KVM. Exit code: 0 as it has to be, 1 not, 2 it could not be tried, 3 the round is
-invalid. The scripts under it take more options: tests/qemu/server.sh, tests/rounds/plain.sh.
+It needs an x86-64 Linux computer with KVM. Exit code: 0 as it has to be, 1 not, 2 it could not be tried, or something of the
+server is still there, 3 the round is invalid. The scripts under it take more options: tests/qemu/server.sh, tests/rounds/plain.sh.
 """
 import datetime
 import errno
@@ -20,6 +23,7 @@ import os
 import pathlib
 import queue
 import re
+import select
 import shlex
 import shutil
 import signal
@@ -27,6 +31,7 @@ import socket
 import stat
 import subprocess
 import sys
+import termios
 import threading
 import time
 
@@ -37,6 +42,7 @@ import doctor  # noqa: E402
 import free  # noqa: E402
 
 ROUND = HERE.parent / "rounds" / "plain.sh"
+ARMS = HERE.parent / "rounds" / "arms.py"
 SERVER = HERE / "server.sh"
 MEMORY = 4096
 
@@ -47,7 +53,8 @@ def place(name, standard, below):
 
 STATE = place("AYW_STATE", "XDG_STATE_HOME", ".local/state")
 CACHE = place("AYW_CACHE", "XDG_CACHE_HOME", ".cache")
-# Addresses for tests of networks (RFC 2544): no home has them. 192.168.88.0/24, the scripts' own, is that of some routers.
+# The default is a range for tests of networks (RFC 2544), which a home is less likely to have: 192.168.88.0/24, the scripts'
+# own, is that of some routers. Somebody may use it all the same, so pick() looks.
 RANGE = os.environ.get("AYW_RANGE", "198.18")
 BRIDGE = "aywt" if RANGE == "198.18" else "ayw"
 MARK = "as-you-were"
@@ -150,18 +157,17 @@ class Server:
 
     @staticmethod
     def made():
-        """Those that are here already."""
-        if "AYW_NET" in os.environ:
-            return [Server(os.environ["AYW_NET"])]
+        """Those that ./try has made and that are here still."""
         found = STATE.glob(f"{BRIDGE}[0-9]*-1.try") if STATE.is_dir() else []
-        return [Server(x.name[len(BRIDGE):-len("-1.try")]) for x in sorted(found)]
+        made = [Server(x.name[len(BRIDGE):-len("-1.try")]) for x in sorted(found)]
+        return [x for x in made if x.network == os.environ.get("AYW_NET", x.network)]
 
     @staticmethod
     def pick():
         """The one of last time, or the next whose addresses are free."""
         made = Server.made()
         if "AYW_NET" in os.environ or not shutil.which("ip"):
-            return made[0] if made else Server(88)
+            return made[0] if made else Server(os.environ.get("AYW_NET", 88))
         other = "Start it with others: AYW_RANGE=192.168 ./try" if RANGE == "198.18" else "Name a free number: AYW_NET=<n> ./try"
         if RANGE == "198.18" and made_up():
             stop(f"a VPN or proxy on this computer answers names with addresses in {free.FOR_TESTS}, where ./try wants to have its server. {other}")
@@ -178,7 +184,7 @@ class Server:
         stop(f"no addresses in {RANGE}.0.0/16 are free on this computer ({who}). {other}")
 
     def take(self):
-        """Nobody else can use it until this program ends, see session in server.sh."""
+        """Nobody else can use it until this program and all that it has started for it end, see session in server.sh."""
         if self.lock:
             return
         path = STATE / f"{self.name}.session"
@@ -186,31 +192,47 @@ class Server:
         try:
             fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            stop(f"{self.name} is in use ({path.read_text().strip() or 'a command of server.sh'}): wait until that ends, or stop it. Nothing was changed")
+            who = path.read_text().strip() or "a command of server.sh"
+            by = re.search(r"process (\d+)", who)
+            gone = " That process is gone, what it started is not." if by and not os.path.exists(f"/proc/{by[1]}") else ""
+            stop(f"{self.name} is in use ({who}): wait until that ends, or stop it.{gone} Nothing was changed")
+        if self.folder.exists() and not self.sign.exists():
+            stop(f"{self.folder} was made with server.sh and not by ./try, so ./try leaves it alone: take another number")
         self.lock.truncate(0)
         self.lock.write(f"./try, process {os.getpid()}, since {datetime.datetime.now(datetime.timezone.utc):%H:%M:%S} UTC")
         self.lock.flush()
         self.sign.touch()
         self.environment["AYW_SESSION"] = str(self.folder)
 
+    def held(self, *command):
+        """The command as one that has the lock too, as number 6, where server.sh looks for it. So the lock is held as long as
+        anything of it still runs, also when this program here is killed."""
+        lock = self.lock.fileno()
+        return {"args": ["bash", "-c", f'exec 6<&{lock} {lock}<&-; exec "$@"', "held", *map(str, command)] if lock != 6 else [*map(str, command)],
+                "env": self.environment, "pass_fds": [lock]}
+
     def run(self, *words):
-        return subprocess.run(["bash", str(SERVER), *words], env=self.environment, stdin=subprocess.DEVNULL)
+        return subprocess.run(**self.held("bash", SERVER, *words), stdin=subprocess.DEVNULL)
 
     def there(self):
-        """Which parts of it are made already: base, virtax, installed."""
+        """Which parts of it are made already: base, virtax, installed. And why that could not be seen, if so."""
         said = subprocess.run(["bash", str(SERVER), "there", "1"], env=self.environment, stdin=subprocess.DEVNULL, capture_output=True, text=True)
-        return {line.split()[0] for line in said.stdout.splitlines() if line}
+        return {line.split()[0] for line in said.stdout.splitlines() if line}, said.stderr.strip()[-300:] if said.returncode else ""
 
     def left(self):
         """What of it is on this computer now, for a person."""
-        found = [f"its cable {self.name}"] if alias(self.name) is not None else []
+        bridge, ours = f"{BRIDGE}{self.network}", str(self.folder / "qemu.pid").encode()
+        found = [f"its cable {self.name}"] if alias(self.name) == f"{MARK} {self.folder}" else []
+        # With the cable of another server on it, the bridge is that one's too.
+        if alias(bridge) == MARK and set(os.listdir(f"/sys/class/net/{bridge}/brif")) <= {self.name}:
+            found.append(f"its bridge {bridge}")
         for process in pathlib.Path("/proc").glob("[0-9]*/cmdline"):
             try:
-                words = process.read_bytes().split(b"\0")
-            except OSError:
+                # Only our server was told to write this file, whatever another one is called.
+                if ours in process.read_bytes().split(b"\0"):
+                    found.append(f"its process {process.parent.name}")
+            except (FileNotFoundError, ProcessLookupError):
                 continue  # it has just ended
-            if b"-name" in words and words[words.index(b"-name") + 1] == self.name.encode():
-                found.append(f"its process {process.parent.name}")
         return found
 
     def say_where_it_is(self):
@@ -296,16 +318,24 @@ def caller(folder):
     return f"the machine counts {last['answer']['count']}" + (f", no answer for {silent:.0f} s" if silent > 1 else "")
 
 
+def written():
+    """How large the disk is that is being made: that takes minutes, and longer when Ubuntu's server is slow."""
+    try:
+        return f"{max(x.stat().st_blocks for x in CACHE.glob('making.*/disk.qcow2')) * 512 / 1e9:.2f} GB written so far"
+    except (OSError, ValueError):
+        return ""  # it has not begun, or has just ended
+
+
 CLEANING = 90  # seconds: longer than server.sh waits for a server that does not want to go down
 
 
-def follow(command, log, screen, react, detail, environment=None):
+def follow(command, log, screen, react, detail, **more):
     """Runs it, keeps all it says in the log, hands each line to react. Ctrl+C reaches all of it, and it may clean up.
     Gives back its exit code and why it was stopped, if it was: "Ctrl+C", or what is wrong with the log."""
-    said, keep, stopped, until = queue.Queue(), open(log, "x", buffering=1), None, None
+    said, keep, stopped, until, silent = queue.Queue(), open(log, "x", buffering=1), None, None, None
     # A group of its own in the same terminal session: there sudo still knows that the password was given.
     run = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                           errors="replace", process_group=0, env=environment)
+                           errors="replace", process_group=0, **more)
 
     def read():
         broken = False
@@ -339,18 +369,26 @@ def follow(command, log, screen, react, detail, environment=None):
     try:
         while True:
             try:
-                line = said.get(timeout=0.12)
-                if line is None:
-                    return run.wait(), stopped
-                if isinstance(line, OSError):
-                    halt(f"The disk is full: {log} could not be written" if line.errno == errno.ENOSPC else f"{log} could not be written: {line.strerror}")
-                elif not stopped:
-                    react(line)
-            except queue.Empty:
                 if until and time.monotonic() > until:
                     send(signal.SIGKILL)
                     until = None
-                screen.move(detail())
+                # It has ended when its process has, and all that it said was read. Something that it left behind may keep the
+                # pipe open for ever, and it may close the pipe and run on: neither is waited for without an end.
+                if run.poll() is not None and silent and time.monotonic() > silent:
+                    return run.returncode, stopped
+                try:
+                    line = said.get(timeout=0.12)
+                except queue.Empty:
+                    if run.poll() is not None and not silent:
+                        silent = time.monotonic() + 2
+                    screen.move(detail())
+                    continue
+                if line is None:
+                    silent = 1
+                elif isinstance(line, OSError):
+                    halt(f"The disk is full: {log} could not be written" if line.errno == errno.ENOSPC else f"{log} could not be written: {line.strerror}")
+                elif not stopped:
+                    react(line)
             except KeyboardInterrupt:
                 halt("Ctrl+C")
     finally:
@@ -362,11 +400,67 @@ def follow(command, log, screen, react, detail, environment=None):
             pass  # the disk is full, and that was said
 
 
+class Steps:
+    """The round waits at each "round: next: ..." until Enter is pressed here. Without --step it never does."""
+
+    def __init__(self, wanted, screen):
+        self.wanted, self.screen, self.waits, self.pipe = wanted, screen, False, os.pipe() if wanted else ()
+
+    def give(self, held):
+        """Lets a command have the end that it reads from."""
+        if self.wanted:
+            held["env"] = {**held["env"], "AYW_STEP": str(self.pipe[0])}
+            held["pass_fds"] = [*held["pass_fds"], self.pipe[0]]
+        return held
+
+    def says(self, line):
+        """Whether this line of the round is one that waits."""
+        found = re.match("round: next: (.*)", line)
+        if found:
+            termios.tcflush(sys.stdin, termios.TCIFLUSH)  # a key that was pressed before does not count
+            self.screen.say(f"\n  next         {found[1]}.\n               Press Enter")
+            self.waits = True
+        return bool(found)
+
+    def go_on(self):
+        if self.waits and select.select([sys.stdin], [], [], 0)[0]:
+            if not sys.stdin.readline():
+                raise KeyboardInterrupt  # the terminal is gone
+            self.waits = False
+            os.write(self.pipe[1], b"\n")
+
+
+def report(folder, said, disk):
+    """One file that says what ran, what came out, and how somebody else counts it again."""
+    def lines(path):
+        return path.read_text(encoding="utf-8").splitlines() if path.exists() else ["(not here)"]
+
+    meta, theirs = json.loads((folder / "meta.json").read_text()), CACHE / "virtax-0.1.18/releases/0.1.18"
+    commit = subprocess.run(["git", "-C", str(HERE), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    chain = subprocess.run(["qemu-img", "info", "--backing-chain", "--output=json", str(disk)],
+                           capture_output=True, text=True).stdout
+    base = next((pathlib.Path(x["filename"]) for x in json.loads(chain or "[]") if "/base-" in x["filename"]), CACHE / "base-unknown")
+    disks = [f"{lines(base.with_name(base.name + '.sha256'))[0]}  {base.name}: Ubuntu 24.04 with Linux 7.0"]
+    parts = [
+        ("What ran", [f"at             {meta['utc']}", f"as-you-were    commit {commit or 'unknown'}, tree {meta['tree']}",
+                      f"virtax         {meta['virtax']}", f"server         Linux {meta['kernel']}, processor {meta['processor']}"]),
+        ("What it was made from (SHA-256)", [*disks, *(x for x in lines(theirs / "SHA256SUMS") if (theirs / x.split()[-1]).exists())]),
+        ("What came out", said),
+        ("What was counted (SHA-256)", lines(folder / "SHA256SUMS")),
+        ("How to count it again, on any computer with Python", [f"./try check {folder}"]),
+    ]
+    text = "\n\n".join("\n".join([title, *(f"  {line}" for line in body)]) for title, body in parts)
+    (folder / "report.txt").write_text(f"One round of ./try\n\n{text}\n", encoding="utf-8")
+
+
 def look(memory, server):
-    # Measured on a new boxd machine and rounded up: 3.5 GB of files in the cache, 0.6 GB of the server's own.
-    there = server.there()
-    disk = [0 if "base" in there else 5e9, 1e9 if "installed" in there else 2e9]
-    return doctor.look([CACHE, STATE], disk, (memory + 512) * 2**20)
+    # Measured on a new boxd machine and rounded up: 3.5 GB of files in the cache, 0.1 GB of that virtax, 0.6 GB of the server's own.
+    there, broken = server.there()
+    disk = [(0 if "base" in there else 5e9) + (0 if "virtax" in there else 1e9), 1e9 if "installed" in there else 2e9]
+    report = doctor.look([CACHE, STATE], disk, (memory + 512) * 2**20)
+    if broken and not report.missing:  # else it may be for want of what is named already
+        report.lacks(f"what is here from the last time could not be looked at: {broken}", by_hand=True)
+    return report
 
 
 def prepare(yes, memory):
@@ -429,11 +523,12 @@ def awake():
         time.sleep(60)
 
 
-def control(memory, server):
+def control(memory, server, step=False):
     times, screen = Times(STATE / "times.json"), Screen()
+    steps = Steps(step, screen)
     out = STATE / f"try-{datetime.datetime.now(datetime.timezone.utc):%Y%m%dT%H%M%SZ}"
     log = out.with_suffix(".log")
-    there = server.there()
+    there, _ = server.there()
     here = {"ubuntu": "base" in there, "disk": "base" in there, "virtax": "virtax" in there, "install": "installed" in there}
     about = max(1, round(sum(times.of(step[0]) for step in STEPS if not here.get(step[0])) / 60))
     print(f"\nA server with virtax v0.1.18 as its makers publish it is going to crash. This takes about {about} min."
@@ -443,11 +538,17 @@ def control(memory, server):
     def begin():
         screen.begin(STEPS[at][1], times.said(STEPS[at][0]), STEPS[at][3], times.of(STEPS[at][0]))
 
+    def keep(seconds):
+        if not step:  # how long somebody talked meanwhile says nothing about the next time
+            times.keep(STEPS[at][0], seconds)
+
     def react(line):
         nonlocal at
+        if steps.says(line):
+            return
         for i in range(at + 1, len(STEPS)):
             if re.match(STEPS[i][2], line):
-                times.keep(STEPS[at][0], screen.end())
+                keep(screen.end())
                 if STEPS[i][0] == "crash":
                     screen.say(f"               {line.removeprefix('round: ')}")
                 at = i
@@ -457,11 +558,15 @@ def control(memory, server):
             result.append(line)
 
     def detail():
+        steps.go_on()
+        if STEPS[at][0] == "disk":
+            return written()
         return caller(out) if STEPS[at][0] in ("talk", "crash", "old") else ""
 
     begin()
-    code, stopped = follow(["bash", str(ROUND), "run", "1", str(out)], log, screen, react, detail,
-                           {**server.environment, "AYW_MEM": str(memory)})
+    server.environment["AYW_MEM"] = str(memory)
+    held = steps.give(server.held("bash", ROUND, "run", "1", out))
+    code, stopped = follow(held.pop("args"), log, screen, react, detail, **held)
     if stopped:
         screen.end("off")
         if stopped != "Ctrl+C":
@@ -476,63 +581,72 @@ def control(memory, server):
         server.say_where_it_is()
         print()
         return code or 2
-    times.keep(STEPS[at][0], screen.end())
+    keep(screen.end())
+    if code in (0, 1):
+        both = subprocess.run([sys.executable, "-I", str(ARMS), "show", str(out)], capture_output=True, text=True)
+        result += ["", *(both.stdout or both.stderr).splitlines()]
     print("\n" + "\n".join(result))
-    if code == 0:
-        print("\nThis is what a crash does to a machine on virtax today: its connection is gone, and so is all it had in memory."
-              "\nThat it goes on instead is what this repository is about. That part is not in this command yet.")
-    print(f"\nThe raw files of this round:  {out}\nCount them again:             ./try check {out}")
-    if server.say_where_it_is():
-        print(f"Its disk is in {STATE}, what it was made from in {CACHE}.\n./try forget takes the server and its disk away.")
+    report(out, result, server.folder / "disk.qcow2")
+    print(f"\nWhat ran, and what came out:  {out}/report.txt\nCount it again:               ./try check {out}")
+    if not server.say_where_it_is():
+        return code or 2
+    print(f"Its disk is in {STATE}, what it was made from in {CACHE}.\n./try forget takes the server and its disk away.")
     return code
 
 
 def forget():
     if STATE.exists():
         own_folder(STATE)
-    if not STATE.is_dir() or not Server.made():
+    servers = Server.made()
+    if not servers:
         print(f"There is no server of ./try in {STATE}.")
         return 0
-    worst = 0
-    for server in Server.made():
+    # All of them first: or the first is gone when it turns out that the second is in use.
+    for server in servers:
         server.take()
+    worst = 0
+    for server in servers:
         code = server.run("forget", "1").returncode
-        if server.left():
-            print(f"Still there: {', '.join(server.left())}")
-            code = code or 1
-        worst = max(worst, code)
-        if not code:
+        left = server.left() + ([f"its folder {server.folder}"] if server.folder.exists() else [])
+        if code or left:
+            worst = 2
+            print(f"{server.name}: taking it away ended with {code}. Still there: {', '.join(left) or 'nothing'}")
+        if not left:
             server.sign.unlink(missing_ok=True)
             print(f"{server.name} and its disk are gone. What it was made from is still in {CACHE}.")
     return worst
 
 
 def main(words):
-    yes, memory = False, MEMORY
+    yes, step, memory = False, False, MEMORY
     if words == ["doctor"]:
         report = look(memory, Server.pick())
         doctor.show(report)
         return 2 if report.missing else 0
-    if words[:1] == ["check"] and len(words) > 1:
-        return subprocess.run(["bash", str(ROUND), *words]).returncode
     if words == ["forget"]:
         return forget()
     while words:
         if words[0] == "--yes":
             yes, words = True, words[1:]
+        elif words[0] == "--step":
+            step, words = True, words[1:]
         elif words[0] == "--mem" and len(words) > 1 and words[1].isdigit():
             memory, words = int(words[1]), words[2:]
         else:
             print(__doc__, file=sys.stderr)
-            return 0 if words[0] in ("help", "--help", "-h") else 2
+            return 2
+    if step and not (sys.stdin.isatty() and sys.stdout.isatty()):
+        stop("--step waits for Enter: start it in a terminal")
     server = prepare(yes, memory)
     if os.getuid():
         threading.Thread(target=awake, daemon=True).start()
-    return control(memory, server)
+    return control(memory, server, step)
 
 
 if __name__ == "__main__":
-    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    for end in (signal.SIGTERM, signal.SIGHUP):  # a terminal that is closed says SIGHUP
+        if signal.getsignal(end) != signal.SIG_IGN:
+            signal.signal(end, signal.default_int_handler)
     try:
         sys.exit(main(sys.argv[1:]))
     except KeyboardInterrupt:

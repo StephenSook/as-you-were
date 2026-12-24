@@ -69,6 +69,11 @@ impl Shape {
         self.modules.iter().all(|(module, loading)| loading_of(module).is_ok_and(|now| now == *loading))
     }
 
+    /// Whether this module was there to be asked for.
+    pub fn has(&self, module: &str) -> bool {
+        self.modules.contains_key(module)
+    }
+
     pub fn address(&self, name: &str) -> Result<u64, String> {
         self.addresses.get(name).copied().ok_or(format!("the address of {name} was not kept"))
     }

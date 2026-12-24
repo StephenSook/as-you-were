@@ -1,0 +1,13 @@
+{
+  "kernel": "7.0.0-56-generic",
+  "virtax": "vx 0.1.18, built from 0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d.",
+  "processor": "AMD EPYC",
+  "phase_after": "running",
+  "utc": "2026-12-23T22:30:42Z",
+  "tree": "942d5108d1ef00f4815bf3906db7e9559dd09de8",
+  "planted": 1,
+  "crash_ns": 34626160953284,
+  "value": "32c284de46e1628ef63aeb86479f8049",
+  "server_boot_before": "64fc29d6-8029-441e-b168-430cbc85c350",
+  "server_boot_after": "75e37786-6d2d-4ea3-a465-4327e0b2b80a"
+}

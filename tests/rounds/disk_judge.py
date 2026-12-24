@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Judges the rounds of disk.sh by what each life said, line for line.
+
+  disk_judge.py ROUND      one round: its name, what was counted, and what that means
+  disk_judge.py FOLDER     every round in a folder, and whether the whole run shows what it has to
+
+A round is a folder with "lives", the steps of each life, and what the lives said in 1, 2 and so on.
+"""
+from collections import Counter, deque
+from pathlib import Path
+import re
+import sys
+
+COUNTS = ('blocks', 'lost', 'unanswered', 'twice')
+HEADS = ('DID ', 'FLUSHED ', 'CHECK ', 'SETTLE ', 'FORGOTTEN ', 'PACED', 'CONFIRMED ', 'CUT ', 'NOT STARTED ',
+         'NOT SERVED ', 'REFUSED ', 'planting a panic of this Linux ', 'LIFE ')
+# A virtual server that died by itself, seen on this kind of host, says nothing about the disk.
+DIED = re.compile(r'segfault at .* error (44|46)|exitcode=0x0000008b')
+CHANGED = r"NOT STARTED .* is not what it was before this server's Linux crashed: .*"
+SHORT = r'REFUSED .*: its log ends after (\d+) batches, and (\d+) were answered'
+# The server's own drive does not have what the disk's log says that it has.
+UNREAD = re.compile(r'^WARNED .* cause=reading layer \S+ locally: ', re.M)
+# The words of the refusal that such a round has to end in.
+REFUSALS = {
+    'elsewhere': r'REFUSED .*: server w2 has it open',
+    'short-log': SHORT,
+    'no-log': SHORT,
+    'no-pool': CHANGED + r' is not there\..*',
+    'short-pool': CHANGED + r' has \d+ bytes of \d+\..*',
+    'other-pool': CHANGED + r' is another file\..*',
+}
+GOOD = ('nothing lost', 'refused, as it must be')
+WRONG = ('LOST', 'SERVED')
+
+
+class Stuck(Exception):
+    """A life said something else than was due, or nothing."""
+
+
+class Life:
+    def __init__(self, text):
+        self.text = text
+        said = (line.rstrip('\r') for line in text.split('\n'))
+        self.lines = deque(line for line in said if line.startswith(HEADS))
+
+    def says(self, due):
+        line = self.lines.popleft() if self.lines else ''
+        found = re.fullmatch(due, line)
+        if not found:
+            raise Stuck(line)
+        return [int(number) for number in found.groups()]
+
+    def does(self, step, counts):
+        """Takes what a step says, and adds what it counted."""
+        name, *numbers = step.split(':')
+        if name == 'plain':
+            return
+        if name in ('panic', 'storm'):
+            when = 'now' if name == 'panic' else f'after {numbers[0]} confirmed writes'
+            self.says('planting a panic of this Linux ' + when)
+            if not re.search('Kernel panic.*sysrq', self.text):
+                raise Stuck('no panic')
+            return
+        if name == 'pace':
+            self.says('PACED')
+            while self.lines and self.lines[0].startswith('CONFIRMED '):
+                self.lines.popleft()
+            self.says(r'CUT after \d+ s')
+            return
+        if name == 'write':
+            self.says(f'FLUSHED blocks={int(numbers[1]) - int(numbers[0])}')
+        elif name == 'check':
+            blocks = int(numbers[1]) - int(numbers[0])
+            lost, = self.says(rf'CHECK blocks={blocks} lost=(\d+)')
+            counts.update(blocks=blocks, lost=lost)
+        elif name == 'settle':
+            unanswered, twice = self.says(r'SETTLE open=\d+ unanswered=(\d+) twice=(-?\d+)')
+            counts.update(unanswered=unanswered, twice=abs(twice))
+            # What it holds is not asked of a disk that still owes an answer.
+            if not unanswered and not twice:
+                blocks, lost = self.says(r'CHECK blocks=([1-9]\d*) lost=(\d+)')
+                counts.update(blocks=blocks, lost=lost)
+        elif name == 'forget-open':
+            self.says(r'FORGOTTEN open=\d+')
+        elif name == 'short-log':
+            self.says(r'CUT \S+ at \d+')
+        elif name == 'cut-off':
+            self.says('CUT OFF .+')
+        self.says('DID ' + re.escape(step))
+
+
+def confirmed(text):
+    """How many blocks were said to be written before the power was cut. The last line can be torn."""
+    return max((int(found) for found in re.findall(r'^CONFIRMED (\d+)\.\r?$', text, re.M)), default=0)
+
+
+def judge(scenario, plan, texts):
+    """What a round counted, and what that means."""
+    counts, wanted, blocks = Counter(), REFUSALS.get(scenario), 0
+    if any(DIED.search(text) for text in texts):
+        return counts, 'INVALID'
+    for number, steps in enumerate(plan, 1):
+        if number > len(texts):
+            return counts, f'NOT SHOWN: life {number} did not run'
+        life, last = Life(texts[number - 1]), number == len(plan)
+        served = False
+        for step in steps.replace('CONFIRMED', str(blocks)).split(',') + ['the end'] * last:
+            try:
+                if step == 'the end':
+                    life.says('LIFE ended')
+                else:
+                    life.does(step, counts)
+            except Stuck as stuck:
+                said = str(stuck)
+                if last and wanted and not served and re.fullmatch(wanted, said):
+                    return counts, 'refused, as it must be'
+                short = re.fullmatch(SHORT, said)
+                if short and int(short[1]) < int(short[2]):
+                    return counts, f'LOST, {int(short[2]) - int(short[1])} batches of its log'
+                if counts['lost'] or counts['unanswered'] or counts['twice']:
+                    return counts, 'LOST'
+                if said.startswith('NOT SERVED ') and UNREAD.search(life.text):
+                    return counts, 'LOST, the whole disk'
+                if served and last and wanted:
+                    return counts, 'SERVED, and must not be'
+                return counts, f'NOT SHOWN: life {number}, {step}: {said or "nothing more was said"}'
+            served |= step.startswith('attach')
+        if 'pace:' in steps:
+            blocks = confirmed(life.text)
+            if not blocks:
+                return counts, f'NOT SHOWN: life {number} confirmed nothing'
+        if last and wanted:
+            return counts, 'SERVED, and must not be'
+    if counts['lost'] or counts['unanswered'] or counts['twice']:
+        return counts, 'LOST'
+    if not counts['blocks']:
+        return counts, 'NOT SHOWN: no block was read'
+    return counts, 'nothing lost'
+
+
+def is_control(scenario):
+    """In these the list of open requests is thrown away, or the storage server keeps nothing."""
+    return scenario == 'storm-used-index' or scenario.endswith('-plain')
+
+
+def read(folder):
+    """A round's scenario, and what is said of it."""
+    scenario = folder.name.split('-', 1)[1]
+    plan = (folder / 'lives').read_text().splitlines()
+    files = [folder / str(number) for number in range(1, len(plan) + 1)]
+    texts = [file.read_text(errors='replace') for file in files if file.exists()]
+    counts, verdict = judge(scenario, plan, texts)
+    said = ' '.join(f'{name}={counts[name]}' for name in COUNTS)
+    return scenario, verdict, f'{folder.name.replace("-", " ", 1)}: {said}: {verdict}'
+
+
+def run(folder):
+    """The lines of a run, and whether it shows what it has to."""
+    broken = re.search('^broken by (.*)$', (folder / 'meta').read_text(), re.M)[1]
+    rounds = sorted((path for path in folder.iterdir() if re.match(r'\d+-', path.name)),
+                    key=lambda path: int(path.name.split('-')[0]))
+    said = [read(path) for path in rounds]
+    lines = [line for _, _, line in said]
+    valid = [(scenario, verdict) for scenario, verdict, _ in said if verdict != 'INVALID']
+    if len(valid) < len(said):
+        lines.append(f'{len(said) - len(valid)} of {len(said)} rounds are INVALID: the virtual server died by itself')
+    # Each scenario has to be seen once at least.
+    holds = bool(said) and {scenario for scenario, _ in valid} == {scenario for scenario, _, _ in said}
+    controls = [each for each in valid if broken != 'nothing' or is_control(each[0])]
+    others = [each for each in valid if broken == 'nothing' and not is_control(each[0])]
+    if controls:
+        # Not in each crash, as chance has a say, but in one of each kind.
+        wrong = [scenario for scenario, verdict in controls if verdict.startswith(WRONG)]
+        lines.append(f'a control{"" if broken == "nothing" else ", broken by " + broken}: '
+                     f'something went wrong in {len(wrong)} of {len(controls)} rounds')
+        holds &= {scenario for scenario, _ in controls} == set(wrong)
+        holds &= not any(verdict.startswith('NOT SHOWN') for _, verdict in controls)
+    if others:
+        good = sum(verdict in GOOD for _, verdict in others)
+        lines.append(f'nothing went wrong in {good} of {len(others)} rounds')
+        holds &= good == len(others)
+    return lines, holds
+
+
+def main(folder):
+    if (folder / 'lives').exists():
+        print(read(folder)[2])
+        return 0
+    lines, holds = run(folder)
+    print('\n'.join(lines))
+    return 0 if holds else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main(Path(sys.argv[1])))

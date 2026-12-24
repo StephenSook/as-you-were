@@ -93,30 +93,74 @@ pub fn make(name: abi.Name, is: abi.Is, origin: Origin, pages: u64, number: u32)
     return layer;
 }
 
+/// More parts than these, and the layers that are merged take first what is
+/// theirs alone: a number that notes have is no other layer's meanwhile.
+const few_parts = 32;
+
 /// Makes the layer one that `inputs`, the lowest first, are merged into: what
 /// their pages have in their notes, its own will have.
 pub fn takeParts(layer: *Layer, inputs: []const *Layer) error{ OutOfMemory, TooMany }!void {
     if (layer.number == 0) return;
     layer.noted = false;
     layer.parts = kernel.heap.many(u32, tables.most_parts) orelse return error.OutOfMemory;
+    layer.addParts(inputs, few_parts) catch {
+        layer.dropParts(0);
+        for (inputs) |input| try input.own();
+        try layer.addParts(inputs, tables.most_parts);
+    };
+}
+
+fn addParts(layer: *Layer, inputs: []const *Layer, most: u32) error{TooMany}!void {
     var at = inputs.len;
     while (at > 0) {
         at -= 1;
         const input = inputs[at];
-        if (input.noted) try layer.addPart(input.number);
+        if (input.noted) try layer.addPart(input.number, most);
         if (input.parts) |parts| {
-            for (parts[0..input.parts_count]) |part| try layer.addPart(part);
+            for (parts[0..input.parts_count]) |part| try layer.addPart(part, most);
         }
     }
 }
 
-/// Adds the number below those the layer has, unless it has it, and holds it.
-pub fn addPart(layer: *Layer, part: u32) error{TooMany}!void {
+/// Lets go of the parts from the one at `from` on.
+fn dropParts(layer: *Layer, from: u32) void {
+    const parts = layer.parts orelse return;
+    for (parts[from..layer.parts_count]) |part| table.put(table.layers, part);
+    layer.parts_count = from;
+}
+
+/// The pages that only this merged layer has any more get its own number, and
+/// it lets go of every part that no page of it names then.
+fn own(layer: *Layer) error{OutOfMemory}!void {
+    const parts = layer.parts orelse return;
+    const named = kernel.heap.many(u64, tables.most_layers / 64) orelse return error.OutOfMemory;
+    defer kernel.heap.free(@ptrCast(named));
+    kernel.store.own(layer.store, named);
+    const count = layer.parts_count;
+    var needed: u32 = 0;
+    for (0..count) |at| {
+        const part = parts[at];
+        if (named[part / 64] & @as(u64, 1) << @intCast(part % 64) == 0) continue;
+        parts[at] = parts[needed];
+        parts[needed] = part;
+        needed += 1;
+    }
+    layer.noted = true;
+    // The entry first: until it says so, a second kernel looks for pages of
+    // every part.
+    layer.parts_count = needed;
+    tables.writeLayerAgain(layer);
+    layer.parts_count = count;
+    layer.dropParts(needed);
+}
+
+/// Adds the number below those the layer has, unless it has it or has `most`, and holds it.
+pub fn addPart(layer: *Layer, part: u32, most: u32) error{TooMany}!void {
     const parts = layer.parts.?;
     for (parts[0..layer.parts_count]) |has| {
         if (has == part) return;
     }
-    if (layer.parts_count == tables.most_parts) return error.TooMany;
+    if (layer.parts_count == most) return error.TooMany;
     table.hold(table.layers, part);
     parts[layer.parts_count] = part;
     layer.parts_count += 1;
@@ -136,7 +180,7 @@ fn free(layer: *Layer) void {
     // No page has its number in a note now but those that merged layers have.
     table.put(table.layers, layer.number);
     if (layer.parts) |parts| {
-        for (parts[0..layer.parts_count]) |part| table.put(table.layers, part);
+        layer.dropParts(0);
         kernel.heap.free(parts);
     }
     if (layer.file) |file| kernel.file.close(file);

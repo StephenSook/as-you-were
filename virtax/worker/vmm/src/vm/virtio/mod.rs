@@ -201,6 +201,12 @@ pub trait Backend: Send {
     /// activated, on queues of up to `largest` places, [`Backend::disk`] is
     /// to say what it will go on from.
     fn before_start(&mut self, _largest: u16) {}
+    /// The same for a device that its driver started while nothing served it,
+    /// before [`Transport::repair`] or a thaw starts it. Whether
+    /// [`Backend::disk`] may say something new.
+    fn before_repair(&mut self) -> bool {
+        false
+    }
     /// The device comes back as `was`, with what was kept beside it. What
     /// serves it is not asked for yet: until it is there the backend answers
     /// as it did, and is [`Backend::away`].
@@ -1245,6 +1251,10 @@ impl Function for Transport {
             self.backend.before_start(largest);
         }
         self.due
+    }
+
+    fn before_repair(&mut self) -> bool {
+        self.running() && self.backend.before_repair()
     }
 
     fn start_due(&mut self) -> bool {
