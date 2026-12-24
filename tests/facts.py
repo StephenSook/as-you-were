@@ -132,6 +132,40 @@ def counted(found):
     add('counted-plain-0.1.19', good, n, 'of the rounds: unchanged virtax v0.1.19 lost the machine',
         tree(folders[0] / 'meta.json'), 'bash tests/rounds/plain.sh check results/plain-0.1.19-1', folders)
 
+    folders = [*sorted(ROOT.glob('crash-busy-1/2-busy-*')), *sorted(ROOT.glob('crash-controls-1/2-busy-*'))]
+    said = subprocess.run([sys.executable, '-I', ROUNDS / 'cpu/count.py', *folders],
+                          capture_output=True, text=True, timeout=180).stdout
+    # A round in which the machine went on has lines of its program from after the crash.
+    good = sum(int(x) > 0 for x in re.findall(r'"lines_after": (\d+)', said))
+    add('counted-busy-went-on', good, len(folders), 'of the rounds: a machine with two busy processors went on',
+        tree(ROOT / 'crash-busy-1/where.txt'), 'bash tests/rounds/cpu.sh check results/crash-busy-1', folders)
+
+    def same_boot(folder):
+        at = float((folder / 'crash.txt').read_text().split()[1])
+        rows = [line.split() for line in (folder / 'heard.txt').read_text().splitlines()]
+        before = {r[3] for r in rows if float(r[1]) < at and r[3] != 'silence'}
+        after = {r[3] for r in rows if float(r[1]) > at and r[3] != 'silence'}
+        return len(before) == 1 and after == before
+
+    folders = [ROOT / f'net/late-wait-{i}' for i in (1, 2, 3)]
+    add('counted-late-wait-boot', sum(map(same_boot, folders)), len(folders),
+        'of the rounds: new callers got the boot ID from before', 'not recorded', 'bash tests/rounds/late.sh', folders)
+
+    # The sizes of virtax' packet tables, each table by its name, out of what the server said.
+    tables = ROOT / 'net/tables/tables.txt'
+    sizes = {name: int(bytes_) for bytes_, name in
+             re.findall(r'^(\d+) bytes for \d+ entries: (\w+)$', tables.read_text(encoding='utf-8'), re.M)}
+    source = {k: found['network-tables'][k] for k in ('commit', 'run', 'source_line', 'source_sha256')}
+    for name, what, among in (('nodes', 'the connections of nodes', ['VIRTAX_BY_NODES']),
+                              ('nets', 'the nets', ['VIRTAX_NETS']),
+                              ('connections', 'each of the kinds of connections',
+                               ['VIRTAX_ANSWERS', 'VIRTAX_ENTERED', 'VIRTAX_FLOWS', 'VIRTAX_OPENED']),
+                              ('seen', 'when a machine was last heard', ['VIRTAX_SEEN'])):
+        made = {round(sizes[table] / 1e6) for table in among}
+        if len(made) != 1:
+            sys.exit(f'facts.py: {tables.as_posix()}: the tables of {what} are not of one size')
+        found[f'network-table-{name}'] = dict(source, value=made.pop(), n=len(among), worst=None, unit=f'MB for {what}')
+
 
 MARKS = '<!-- made by tests/facts.py table -->', '<!-- end of what facts.py made -->'
 

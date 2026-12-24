@@ -1027,6 +1027,26 @@
     "value": 1887.4,
     "worst": 1953.5
   },
+  "counted-busy-went-on": {
+    "commit": "tree 6a68cc43e2064300c9b30ba10aba499b6d1798f0",
+    "n": 6,
+    "run": "bash tests/rounds/cpu.sh check results/crash-busy-1",
+    "source_line": "results/crash-busy-1/2-busy-1/arm.txt:1",
+    "source_sha256": "cbc91976e479b76f89b0b08b3441219b72aa56e578f509ca8a0fdaa143fd5a52",
+    "unit": "of the rounds: a machine with two busy processors went on",
+    "value": 6,
+    "worst": 6
+  },
+  "counted-busy-went-on-bound": {
+    "commit": "tree 6a68cc43e2064300c9b30ba10aba499b6d1798f0",
+    "n": 6,
+    "run": "bash tests/rounds/cpu.sh check results/crash-busy-1",
+    "source_line": "results/crash-busy-1/2-busy-1/arm.txt:1",
+    "source_sha256": "cbc91976e479b76f89b0b08b3441219b72aa56e578f509ca8a0fdaa143fd5a52",
+    "unit": "%",
+    "value": 39,
+    "worst": 39
+  },
   "counted-callers": {
     "commit": "not recorded",
     "n": 3,
@@ -1043,6 +1063,26 @@
     "run": "results/net/README.md, Connections of callers from outside",
     "source_line": "results/net/callers-1/ends.txt:1",
     "source_sha256": "54b87dadfb0809b8a089b2107d0c0a2a6427fa1fd1c4deb8ff6679533741ff6e",
+    "unit": "%",
+    "value": 63,
+    "worst": 63
+  },
+  "counted-late-wait-boot": {
+    "commit": "not recorded",
+    "n": 3,
+    "run": "bash tests/rounds/late.sh",
+    "source_line": "results/net/late-wait-1/crash.txt:1",
+    "source_sha256": "b83e09d846a55bc7ed23584e785c31f34300fd86806c5d9f8517ef6fae1a2da1",
+    "unit": "of the rounds: new callers got the boot ID from before",
+    "value": 3,
+    "worst": 3
+  },
+  "counted-late-wait-boot-bound": {
+    "commit": "not recorded",
+    "n": 3,
+    "run": "bash tests/rounds/late.sh",
+    "source_line": "results/net/late-wait-1/crash.txt:1",
+    "source_sha256": "b83e09d846a55bc7ed23584e785c31f34300fd86806c5d9f8517ef6fae1a2da1",
     "unit": "%",
     "value": 63,
     "worst": 63
@@ -2216,6 +2256,46 @@
     "unit": "ms until a new port or net is in the list",
     "value": 203,
     "worst": 220
+  },
+  "network-table-connections": {
+    "commit": "c3b993bbf4544b3867390c6294fa2e28fd5cf866",
+    "n": 4,
+    "run": "tests/rounds/objects.py maps",
+    "source_line": "results/net/tables/tables.txt:69",
+    "source_sha256": "eeb2c04d8c8f8f29f870c6b48173fb58c02263c7376691bd0067daf03e141a87",
+    "unit": "MB for each of the kinds of connections",
+    "value": 23,
+    "worst": null
+  },
+  "network-table-nets": {
+    "commit": "c3b993bbf4544b3867390c6294fa2e28fd5cf866",
+    "n": 1,
+    "run": "tests/rounds/objects.py maps",
+    "source_line": "results/net/tables/tables.txt:69",
+    "source_sha256": "eeb2c04d8c8f8f29f870c6b48173fb58c02263c7376691bd0067daf03e141a87",
+    "unit": "MB for the nets",
+    "value": 25,
+    "worst": null
+  },
+  "network-table-nodes": {
+    "commit": "c3b993bbf4544b3867390c6294fa2e28fd5cf866",
+    "n": 1,
+    "run": "tests/rounds/objects.py maps",
+    "source_line": "results/net/tables/tables.txt:69",
+    "source_sha256": "eeb2c04d8c8f8f29f870c6b48173fb58c02263c7376691bd0067daf03e141a87",
+    "unit": "MB for the connections of nodes",
+    "value": 92,
+    "worst": null
+  },
+  "network-table-seen": {
+    "commit": "c3b993bbf4544b3867390c6294fa2e28fd5cf866",
+    "n": 1,
+    "run": "tests/rounds/objects.py maps",
+    "source_line": "results/net/tables/tables.txt:69",
+    "source_sha256": "eeb2c04d8c8f8f29f870c6b48173fb58c02263c7376691bd0067daf03e141a87",
+    "unit": "MB for when a machine was last heard",
+    "value": 21,
+    "worst": null
   },
   "network-tables": {
     "commit": "c3b993bbf4544b3867390c6294fa2e28fd5cf866",

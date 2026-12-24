@@ -276,6 +276,7 @@ def times(root, crash):
         unit = "virtax-ingress" if row["server"] == 1 else "virtax-worker"
         login, _ = wait_for(lambda: boot(rig) != row["boot_before"], end)
         active, _ = wait_for(
+            # ignored: the word is read, not the exit code, and the wait asks again
             lambda: rig.call("ssh", f"systemctl is-active {unit} || true", timeout=6).strip() == "active", end)
         return dict(server=row["server"], login_ns=login, unit_ns=active)
 
