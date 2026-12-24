@@ -21,16 +21,17 @@ else:
 Verdict = Literal["PASS", "FAIL", "INCOMPLETE", "INVALID"]
 OUTCOMES = ("PASS", "FAIL", "INCOMPLETE", "INVALID")
 # What a judge says besides the verdict. It goes into the line of the round.
-SAID = ("reasons", "confirmed", "on_disk", "waited_ms", "silence_ms", "met_by")
+SAID = ("reasons", "confirmed", "on_disk", "waited_ms", "silence_ms", "met_by", "resent")
 RECOVERY = w.RECOVERY
 # The test server died of the computer under it, not of a planted crash.
 FAULT = re.compile(r"segfault at .*? error [4-7c-f][0-9a-f]\b|control protection|exitcode=0x0000008b\b")
-SCHEMA = 4  # of a round's files. A round in an older form counts for nothing.
+SCHEMA = 5  # of a round's files. A round in an older form counts for nothing.
 # The releases of virtax that count, each with the commit that its `vx` names.
 VIRTAX = {"0.1.18": "0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d",
           "0.1.19": "bf8e61e60e770c839b10fc7e5bd153cf838e2e04"}
 KERNEL = re.compile(r"6\.18\.66[\w.+-]*")
-FILES = ("events.jsonl", "caller.jsonl", "guest.jsonl", "meta.json", "verdict.json")
+FILES = ("events.jsonl", "caller.jsonl", "guest.jsonl", "tcp.jsonl", "meta.json", "verdict.json")
+TCP = ("from_caller", "from_guest")  # The two connections, by who opened them.
 
 
 def totals(verdicts):
@@ -91,7 +92,7 @@ class Round:
         self.path = path
         read_all = [read(path / name) for name in FILES]
         self.lost = [name for name, (_, ok) in zip(FILES, read_all) if not ok]
-        self.events, self.asked, self.answers, metas, results = [rows for rows, _ in read_all]
+        self.events, self.asked, self.answers, self.tcp, metas, results = [rows for rows, _ in read_all]
         self.meta = metas[0] if len(metas) == 1 else {}
         self.result = results[0] if len(results) == 1 else {}
         self.steps, self.stamps = {}, {}
@@ -121,6 +122,11 @@ class Round:
                     self.stamps.get("kernel_changed"), self.stamps.get("traffic_stopped", self.stamps.get("stream")))
         except (KeyError, TypeError, IndexError):
             pass  # Nothing shows that a request met the crash.
+        self.resent = None
+        try:
+            self.resent = sum(self.tcp[-1][name]["resent"] for name in TCP)
+        except (KeyError, TypeError, IndexError):
+            pass
         self.looked = [self.steps["inspection"]] if "inspection" in self.steps else []
         self.probes = [(n, a["devices"]) for n, a in enumerate(self.answers, 1)
                        if (n == 1 or a.get("op") == "challenge") and isinstance(a.get("devices"), dict)]
@@ -295,6 +301,55 @@ def stream(r):
             and min(end["waited_ms"], r.stamps["stream"] - r.asked[-1]["t_ms"]) >= RECOVERY * 1000):
         raise Violation("connection_silent" if "inspection" in r.steps else "guest_silent")
     raise Missing(result)
+
+
+def one_connection(r):
+    """The caller's own Linux saw the same two connections from the first number to the last: open all
+    the time, between the same two ends, and with the bytes that were said on them, none twice."""
+    counted = ("sent", "read", "acked", "received", "resent", "segs_out", "segs_in")
+    # The guest closes its side after the last number, so nothing is counted there.
+    answered = len(r.answers) - (r.answers[-1:] != [] and r.answers[-1].get("op") == "finish")
+    first, before = {}, {}
+
+    def seen(row):
+        for name in TCP:
+            now, start = row[name], first.setdefault(name, row[name])
+            if type(now["state"]) is not int:
+                raise Missing("")
+            if now["state"] != w.OPEN:
+                raise Violation("connection_reset" if now["state"] == w.CLOSED else "connection_closed")
+            if type(now["socket"]) is not int or not DIGEST.fullmatch(now["ends"]) or any(
+                    type(now[k]) is not int for k in counted):
+                raise Missing("")
+            if (now["socket"], now["ends"]) != (start["socket"], start["ends"]):
+                raise Violation("other_connection")
+            if any(now[k] < before.get(name, now)[k] for k in counted):
+                raise Violation("counters_went_back")
+            before[name] = now
+
+    def said(item):
+        """Row n was written after answer n and before the next question."""
+        n, row = item
+        if row["count"] != n:
+            raise Missing("")
+        m = r.asked[n-1]
+        if row["t_ms"] < r.answers[n-1]["t_ms"] or n < len(r.asked) and row["t_ms"] > r.asked[n]["t_ms"]:
+            raise Violation("times_disagree")
+        question = {k: m[k] for k in ("op", "count", "nonce", "wait_ms") if k in m}
+        asked = m["op"] != "pulse"
+        sent = dict(from_caller=asked * (len(json.dumps(question)) + 1), from_guest=asked * 32)
+        for name in TCP:
+            now, last, start = row[name], r.tcp[n-1][name], r.tcp[0][name]
+            if (now["sent"] - last["sent"] != sent[name] or now["acked"] - now["sent"] != start["acked"] - start["sent"]
+                    or now["received"] - now["read"] < start["received"] - start["read"]
+                    or name == "from_guest" and now["read"] - last["read"]
+                    != len(json.dumps(dict(count=n, chain=r.chains[n-1]))) + 1):
+                raise Violation("bytes_unaccounted")
+
+    def whole():
+        if len(r.tcp) <= answered or r.tcp[0]["count"] != 0:
+            raise Missing("")
+    each(lambda: every(r.tcp, seen), lambda: every(list(enumerate(r.tcp))[1:answered+1], said), whole)
 
 
 def kernel(devices):
@@ -540,8 +595,9 @@ def closing(r):
         raise Missing("event_not_observed")
 
 
-CHECKS = (files, events, same_guest, new_connection, numbers, replies, proofs, word, stream, processors,
-          starts, disk, console, carried, spoke, server, crash, taken_over, requests, questions, order, closing)
+CHECKS = (files, events, same_guest, new_connection, numbers, replies, proofs, word, stream, one_connection,
+          processors, starts, disk, console, carried, spoke, server, crash, taken_over, requests, questions,
+          order, closing)
 
 
 def report(path, checks=None):
@@ -551,7 +607,7 @@ def report(path, checks=None):
     path = Path(path)
     r = Round(path)
     found = dict(confirmed=len(r.answers), on_disk=on_disk(r), waited_ms=r.waited, silence_ms=r.silence,
-                 met_by=r.met_by)
+                 met_by=r.met_by, resent=r.resent)
     try:
         for log in path.glob("*.log"):
             if platform_faults(text(log)):
@@ -560,7 +616,9 @@ def report(path, checks=None):
             return dict(found, verdict="INCOMPLETE", reasons=["unchecked_server"])
     except (Missing, OSError):
         return dict(found, verdict="INCOMPLETE", reasons=["unchecked_server"])
-    wrong, gap = [], None
+    form = r.meta.get("schema")
+    older = type(form) is int and 0 < form < SCHEMA
+    wrong, gap = [], f"recorded_before_form_{SCHEMA}" if older else None
     for check in checks or CHECKS:
         try:
             check(r)

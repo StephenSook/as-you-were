@@ -200,8 +200,10 @@ def started_anew(r, case, reasons):
     if (not kept and (case == "restart" or "disk_lost_writes" not in reasons)
             or case == "restart" and new["starts"] != first["starts"] + 1):
         return False
-    # A quiet socket gives no reset evidence. Only count the independent console and boot
-    # observations in that case, never infer a reset.
+    # The new guest knows nothing of the old connections and has to say so to the caller's Linux. What
+    # the caller itself noticed is one of two: the end of a connection, or only its silence.
+    if not {"connection_reset", "connection_closed"} & set(reasons):
+        return False
     stream, stopped = r.steps["stream"]["result"], r.steps.get("traffic_stopped", {})
     waited = (stopped.get("reason") == "new_start" or stopped.get("reason") == "TimeoutError"
               and (r.silence or 0) >= RECOVERY * 1000)

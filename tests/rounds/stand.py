@@ -127,6 +127,9 @@ class Stand(Rig):
         if action == "wait":
             time.sleep(self.boots)
             self.text += self.after_crash + self.extra
+            if self.new:
+                # Nobody knows the old connections any more, and the caller hears that a moment later.
+                self.later(1.5, self.children[-2].kill)
             return ""
         assert action == "crash"
         before, start = self.boot, len(self.text)

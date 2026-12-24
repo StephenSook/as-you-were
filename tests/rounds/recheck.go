@@ -196,6 +196,12 @@ func read(path string) (out []row, whole bool) {
 	return out, whole
 }
 
+// The form of a round's files that counts today.
+const form = 5
+
+// The two connections, by who opened them.
+var connections = []string{"from_caller", "from_guest"}
+
 type probe struct {
 	n       int
 	devices row
@@ -205,6 +211,7 @@ type round struct {
 	dir                    string
 	lost                   string
 	events, asked, answers []row
+	tcp                    []row
 	meta, result           row
 	steps                  map[string]row
 	stamps                 map[string]any
@@ -220,19 +227,19 @@ func newRound(dir string) *round {
 	r := &round{dir: dir, meta: row{}, result: row{}, steps: map[string]row{}, stamps: map[string]any{}, open: row{}}
 	files := [][]row{}
 	for _, f := range [][2]string{{"witness.jsonl", "events"}, {"caller.jsonl", "caller"}, {"guest.jsonl", "guest"},
-		{"server.json", "meta"}, {"close.json", "verdict"}} {
+		{"tcp.jsonl", "tcp"}, {"server.json", "meta"}, {"close.json", "verdict"}} {
 		rows, whole := read(filepath.Join(dir, f[0]))
 		if !whole && r.lost == "" {
 			r.lost = "missing_" + f[1]
 		}
 		files = append(files, rows)
 	}
-	r.events, r.asked, r.answers = files[0], files[1], files[2]
-	if len(files[3]) == 1 {
-		r.meta = files[3][0]
-	}
+	r.events, r.asked, r.answers, r.tcp = files[0], files[1], files[2], files[3]
 	if len(files[4]) == 1 {
-		r.result = files[4][0]
+		r.meta = files[4][0]
+	}
+	if len(files[5]) == 1 {
+		r.result = files[5][0]
 	}
 	for _, e := range r.events {
 		step, named := e["step"].(string)
@@ -742,7 +749,7 @@ func server(r *round) {
 		need(positive(m[k]), "missing_server")
 	}
 	schema, ok := m["schema"].(json.Number)
-	need(ok && schema == "4" && number(m["server"]) <= 99, "missing_server")
+	need(ok && schema.String() == strconv.Itoa(form) && number(m["server"]) <= 99, "missing_server")
 	violate(m["start_ticks"] != m["end_ticks"], "server_replaced")
 	violate(!r.crash && m["server_boot_before"] != m["server_boot_after"], "server_restarted")
 	trial, mark := r.trial(), r.step("boundary", "missing_boundary")
@@ -908,6 +915,71 @@ func closing(r *round) {
 	need(r.kind == "live" || r.kind == "panic", "event_not_observed")
 }
 
+// What the caller's own Linux counted on the two connections: open all the time, with the same two ends,
+// and every byte that was said on them once.
+func oneConnection(r *round) {
+	answered := len(r.answers)
+	if answered > 0 && r.answers[answered-1]["op"] == "finish" {
+		answered-- // The guest closes its side then, and nothing is counted any more.
+	}
+	first, before := map[string]row{}, map[string]row{}
+	each(func() {
+		every(len(r.tcp), func(i int) {
+			for _, name := range connections {
+				now := r.tcp[i][name].(row)
+				if first[name] == nil {
+					first[name] = now
+				}
+				state := number(now["state"])
+				violate(state == 7, "connection_reset")
+				violate(state != 1, "connection_closed")
+				digest(now["ends"])
+				number(now["socket"])
+				counted := []string{"sent", "read", "acked", "received", "resent", "segs_out", "segs_in"}
+				for _, k := range counted {
+					number(now[k])
+				}
+				violate(now["socket"] != first[name]["socket"] || now["ends"] != first[name]["ends"], "other_connection")
+				for _, k := range counted {
+					violate(before[name] != nil && number(now[k]) < number(before[name][k]), "counters_went_back")
+				}
+				before[name] = now
+			}
+		})
+	}, func() {
+		every(min(answered, len(r.tcp)-1), func(i int) {
+			n := i + 1
+			at, m := r.tcp[n], r.asked[i]
+			need(number(at["count"]) == int64(n), "")
+			t := number(at["t_ms"])
+			violate(t < number(r.answers[i]["t_ms"]) || n < len(r.asked) && t > number(r.asked[n]["t_ms"]), "times_disagree")
+			// The bytes of the question as the caller sends it: one line of JSON, and 32 more on the other one.
+			sent := map[string]int64{}
+			if m["op"] != "pulse" {
+				line := fmt.Sprintf(`{"op": "%s", "count": %d, "nonce": "%s"`, m["op"].(string), number(m["count"]), m["nonce"].(string))
+				if wait, has := m["wait_ms"]; has {
+					line += fmt.Sprintf(`, "wait_ms": %d`, number(wait))
+				}
+				sent["from_caller"], sent["from_guest"] = int64(len(line)+len("}\n")), 32
+			}
+			for _, name := range connections {
+				of := func(n int) func(string) int64 {
+					c := r.tcp[n][name].(row)
+					return func(k string) int64 { return number(c[k]) }
+				}
+				now, last, start := of(n), of(i), of(0)
+				violate(now("sent")-last("sent") != sent[name], "bytes_unaccounted")
+				violate(now("acked")-now("sent") != start("acked")-start("sent"), "bytes_unaccounted")
+				violate(now("received")-now("read") < start("received")-start("read"), "bytes_unaccounted")
+				if name == "from_guest" {
+					heard := len(fmt.Sprintf(`{"count": %d, "chain": "%s"}`, n, r.chains[i])) + 1
+					violate(now("read")-last("read") != int64(heard), "bytes_unaccounted")
+				}
+			}
+		})
+	}, func() { need(len(r.tcp) > answered && number(r.tcp[0]["count"]) == 0, "") })
+}
+
 var checks = []struct {
 	name  string
 	check func(*round)
@@ -921,6 +993,7 @@ var checks = []struct {
 	{"proofs", proofs},
 	{"word", word},
 	{"stream", stream},
+	{"one_connection", oneConnection},
 	{"processors", processors},
 	{"starts", starts},
 	{"disk", disk},
@@ -949,6 +1022,7 @@ type answer struct {
 	Waited    *int64   `json:"waited_ms"`
 	Silence   *int64   `json:"silence_ms"`
 	MetBy     *string  `json:"met_by"`
+	Resent    *int64   `json:"resent"`
 }
 
 func judge(dir string) (a answer) {
@@ -964,6 +1038,13 @@ func judge(dir string) (a answer) {
 	if waited, silence, by, met := r.meeting(); met {
 		a.Waited, a.Silence, a.MetBy = &waited, &silence, &by
 	}
+	attempt(func() {
+		var sum int64
+		for _, name := range connections {
+			sum += number(r.tcp[len(r.tcp)-1][name].(row)["resent"])
+		}
+		a.Resent = &sum
+	})
 	if _, err := os.Lstat(filepath.Join(dir, "SHA256SUMS")); os.IsNotExist(err) {
 		return say("INCOMPLETE", "not_packed")
 	}
@@ -980,6 +1061,11 @@ func judge(dir string) (a answer) {
 		return say("INCOMPLETE", "unchecked_server")
 	}
 	wrong, missing := []string{}, ""
+	attempt(func() {
+		if n := number(r.meta["schema"]); 0 < n && n < form {
+			missing = fmt.Sprintf("recorded_before_form_%d", form)
+		}
+	})
 	for _, c := range checks {
 		switch found := attempt(func() { c.check(r) }).(type) {
 		case violation:

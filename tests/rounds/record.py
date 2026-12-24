@@ -22,9 +22,13 @@ else:
     from witness import SILENT
 
 HERE = Path(__file__).resolve().parent
-NEWER = {"waited_ms", "met_by"}  # The lines of the first recorded rounds do not have these.
+NEWER = {"waited_ms", "met_by", "resent"}  # The lines of older recorded rounds do not have these.
 RAW = {"events.jsonl": "witness.jsonl", "meta.json": "server.json",
-       "verdict.json": "close.json", "guest.jsonl": "guest.jsonl", "caller.jsonl": "caller.jsonl"}
+       "verdict.json": "close.json", "guest.jsonl": "guest.jsonl", "caller.jsonl": "caller.jsonl",
+       "tcp.jsonl": "tcp.jsonl"}
+
+
+NEEDED = RAW.keys() - {"tcp.jsonl"}  # A round of an older form can be packed too, and the judges say so.
 
 
 def rows(path):
@@ -136,7 +140,8 @@ def replays(path, checker):
     with tempfile.TemporaryDirectory() as d:
         raw = Path(d)
         for name, source in RAW.items():
-            put(raw / name, (path / source).read_bytes())
+            if name in NEEDED or (path / source).exists():
+                put(raw / name, (path / source).read_bytes())
         for p in path.glob("*.log"):
             put(raw / p.name, p.read_bytes())
         python = report(raw)
@@ -156,6 +161,8 @@ def pack(source, path, checker):
     path.mkdir(mode=0o700, parents=True)
     for name, dest in RAW.items():
         p = source / name
+        if name not in NEEDED and not p.exists():
+            continue
         if p.is_symlink() or not p.is_file():
             raise ValueError("raw input")
         put(path / dest, p.read_bytes())
