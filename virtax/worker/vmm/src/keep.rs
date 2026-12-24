@@ -131,6 +131,10 @@ pub enum Refused {
     Unreadable { file: &'static str, why: String },
     #[error("{0} cannot be held: {1}")]
     Held(PathBuf, String),
+    #[error("the machine ran on after its processors were in what is said of them")]
+    RanOn,
+    #[error("what is said of its processors cannot be so: {0}")]
+    NotItsExits(String),
 }
 
 /// What ended the vmm before.
@@ -158,6 +162,8 @@ pub struct Kept {
     /// What the host module's record of a crash calls it; 0 when nothing of
     /// it is in there.
     pub crash: u64,
+    /// The run it was in, for who says how its processors left that run.
+    pub run: u64,
     /// The read-only files it was shown or started from, with their hashes.
     pub assets: Vec<kept::Asset>,
 }
@@ -211,22 +217,25 @@ pub fn since(is: bool, when: &mut u64) {
     };
 }
 
-/// Why the machine could not go on in a new vmm.
+/// Why the machine could not go on in a new vmm, by what is written of it.
 fn lacks(order: &kept::Order, devices: &kept::Devices, after: After) -> Vec<String> {
-    let assets = order
-        .assets
-        .iter()
-        .filter_map(|asset| assets::check(asset).err());
     let known = order
         .unprotected
         .iter()
         .filter(|unprotected| after == After::Panic || !unprotected.by_panic)
         .map(|unprotected| &unprotected.why);
     let disks = devices.disks.iter().map(|disk| &disk.lack);
+    let tables = devices.disks.iter().filter_map(|disk| {
+        let (table, slot) = (disk.table.as_ref()?, disk.slot);
+        let device = devices.devices.iter().find(|device| device.slot == slot);
+        let name = device.map_or("", |device| &device.name);
+        let why = table_is_there(table).err().filter(|_| !disk.spent)?;
+        Some(format!("block {name}: {why}"))
+    });
     let mut why: Vec<String> = known
         .chain(disks.filter(|lack| !lack.is_empty()))
         .cloned()
-        .chain(assets)
+        .chain(tables)
         .collect();
     // Nothing was asked yet, or it was a vmm that does not ask.
     let said = why.iter().any(|why| why.starts_with(NOT_WRITTEN));
@@ -234,6 +243,89 @@ fn lacks(order: &kept::Order, devices: &kept::Devices, after: After) -> Vec<Stri
         why.push(NOT_WRITTEN.to_owned());
     }
     why
+}
+
+/// Whether the storage server's table of a disk's requests is the one that
+/// was written down.
+fn table_is_there(table: &kept::Table) -> Result<(), String> {
+    use std::os::unix::fs::MetadataExt;
+    let is = std::fs::metadata(&table.file)
+        .map_err(|error| format!("its table of requests {}: {error}", table.file))?;
+    match (is.ino(), is.len()) == (table.inode, table.bytes) {
+        true => Ok(()),
+        false => Err(format!(
+            "{} is not its table of requests any more",
+            table.file
+        )),
+    }
+}
+
+/// What is kept of a machine that may go on.
+struct Standing {
+    order: kept::Order,
+    numbers: Numbers,
+    devices: kept::Devices,
+    serial: kept::SerialPort,
+    processors: kept::Processors,
+    plugged: Option<kept::PluggedMemory>,
+}
+
+/// Reads what is kept in `directory`, and refuses a machine that may not go
+/// on, or not as it was: it is asked by who reads the machine and, once no
+/// other vmm can change the answer, by the vmm that takes it up. All that a
+/// comeback opens is opened here, by what the machine has. Its assets are
+/// read only `with_assets`: that takes longest, and a vmm checks the one it
+/// opens.
+fn standing(directory: &Path, after: After, with_assets: bool) -> Result<Standing, Refused> {
+    let order = order(directory)?;
+    match order.phase() {
+        kept::Phase::Starting => return Err(Refused::Starting),
+        kept::Phase::HandedOut => return Err(Refused::HandedOut),
+        kept::Phase::Running | kept::Phase::Paused => {}
+    }
+    let numbers = numbers(directory)?;
+    if let Some(ending) = ended(numbers.word(Word::Ended).load(Ordering::Acquire)) {
+        return Err(Refused::Ended(ending));
+    }
+    let devices: kept::Devices = read(directory, Part::Devices.file())?;
+    let _: kept::Hotplug = read(directory, Part::Hotplug.file())?;
+    let grows = |device: &saved::Device| device.kind() == saved::Kind::Memory;
+    let plugged = match devices.devices.iter().any(grows) {
+        true => Some(read(directory, PLUGGED)?),
+        false => None,
+    };
+    let refused = |file, why: String| Refused::Unreadable { file, why };
+    if order.sent {
+        sent::All::open(&directory.join(SENT)).map_err(|why| refused(SENT, why.to_string()))?;
+    }
+    if order.backing() == kept::Backing::File {
+        let built = order.prepare.as_ref().and_then(|it| it.built.as_ref());
+        let bytes = built.map_or(0, |built| built.memory + built.room_memory);
+        let is = std::fs::metadata(directory.join(MEMORY))
+            .map_err(|error| refused(MEMORY, error.to_string()))?;
+        if is.len() != bytes {
+            let why = format!("it has {} bytes, and the machine {bytes}", is.len());
+            return Err(refused(MEMORY, why));
+        }
+    }
+    let (serial, processors) = (
+        read(directory, Part::Serial.file())?,
+        read(directory, Part::Processors.file())?,
+    );
+    let assets = order.assets.iter().filter(|_| with_assets);
+    let mut why = lacks(&order, &devices, after);
+    why.extend(assets.filter_map(|asset| assets::check(asset).err()));
+    if !why.is_empty() {
+        return Err(Refused::NotProtected(why));
+    }
+    Ok(Standing {
+        order,
+        numbers,
+        devices,
+        serial,
+        processors,
+        plugged,
+    })
 }
 
 /// Whether the machine kept in `directory` could go on in a new vmm, should
@@ -284,33 +376,20 @@ pub fn protection(directory: &Path) -> Result<kept::Protection, Refused> {
 
 /// Reads the machine kept in `directory`, which must not run in any vmm.
 pub fn load(directory: &Path, after: After) -> Result<Kept, Refused> {
-    let order = order(directory)?;
-    match order.phase() {
-        kept::Phase::Starting => return Err(Refused::Starting),
-        kept::Phase::HandedOut => return Err(Refused::HandedOut),
-        kept::Phase::Running | kept::Phase::Paused => {}
-    }
-    let numbers = numbers(directory)?;
+    let Standing {
+        order,
+        numbers,
+        devices,
+        serial,
+        processors,
+        plugged,
+    } = standing(directory, after, true)?;
     let word = |word| numbers.word(word).load(Ordering::Acquire);
-    if let Some(ending) = ended(word(Word::Ended)) {
-        return Err(Refused::Ended(ending));
-    }
-    let devices: kept::Devices = read(directory, Part::Devices.file())?;
-    let why = lacks(&order, &devices, after);
-    if !why.is_empty() {
-        return Err(Refused::NotProtected(why));
-    }
     let (paused, backing) = (order.phase() == kept::Phase::Paused, order.backing());
-    let crash = order.crash;
+    let (crash, run) = (order.crash, order.started);
     let mut prepare = order.prepare.unwrap_or_default();
     let mut built = prepare.built.take().unwrap_or_default();
 
-    let serial: kept::SerialPort = read(directory, Part::Serial.file())?;
-    let processors: kept::Processors = read(directory, Part::Processors.file())?;
-    let plugged: Option<kept::PluggedMemory> = match directory.join(PLUGGED).exists() {
-        true => Some(read(directory, PLUGGED)?),
-        false => None,
-    };
     let mut devices = kept::Devices {
         answered: Vec::new(),
         ..devices
@@ -402,6 +481,7 @@ pub fn load(directory: &Path, after: After) -> Result<Kept, Refused> {
         paused,
         backing,
         crash,
+        run,
         assets: order.assets,
     })
 }
@@ -438,8 +518,8 @@ pub struct Keep {
     numbers: Arc<Numbers>,
     order: Mutex<Ordered>,
     memory: Option<Arc<File>>,
-    /// How each processor left KVM last, for a machine that comes back.
-    back: Option<Vec<Exit>>,
+    /// How its processors left KVM last, for a machine that comes back.
+    back: Option<kept::ComeBack>,
     /// Open while the host module writes the processors down in a crash.
     crash: Mutex<Option<File>>,
     sent: Mutex<Option<sent::All>>,
@@ -528,6 +608,7 @@ impl Keep {
             written: 0,
             started: 0,
             since: 0,
+            sent: false,
         };
         let mut ordered = Ordered {
             record: Record::create(&directory.join(ORDER), LARGE)?,
@@ -569,16 +650,23 @@ impl Keep {
     }
 
     /// Takes up what the vmm before kept in `directory`, for the machine to
-    /// come back on it; `exits` is how its processors left KVM last.
-    pub fn take_up(directory: &Path, exits: Vec<Exit>) -> Result<Self, Refused> {
+    /// come back on it as `back` says its processors were.
+    pub fn take_up(directory: &Path, back: kept::ComeBack) -> Result<Self, Refused> {
         order(directory)?;
         let owned = held::hold(directory)
             .map_err(|error| Refused::Held(directory.to_owned(), error.to_string()))?;
-        // Read again, now that nobody else writes it.
-        let mut order = order(directory)?;
-        // It is another run, though until its processors are handed over the
-        // name is still the one the crash before wrote them down by.
-        (order.started, order.since) = (0, 0);
+        // It may have gone on, and ended, after it was read last. From here
+        // on nobody else writes it.
+        let Standing {
+            order,
+            numbers,
+            processors,
+            ..
+        } = standing(directory, After::Vmm, false)?;
+        if order.started != back.run {
+            return Err(Refused::RanOn);
+        }
+        are_its(&back.exits, processors.flags.len()).map_err(Refused::NotItsExits)?;
         let refused = |file, why: String| Refused::Unreadable { file, why };
         let (record, _) = Record::open(&directory.join(ORDER))
             .map_err(|error: Unreadable| refused(ORDER, error.to_string()))?;
@@ -594,10 +682,10 @@ impl Keep {
         };
         Ok(Self {
             directory: directory.to_owned(),
-            numbers: Arc::new(numbers(directory)?),
+            numbers: Arc::new(numbers),
             order: Mutex::new(Ordered { record, order }),
             memory,
-            back: Some(exits),
+            back: Some(back),
             crash: Mutex::new(None),
             sent: Mutex::new(None),
             had: OnceLock::new(),
@@ -696,7 +784,7 @@ impl Keep {
 
     pub fn plugged(&self) -> anyhow::Result<plugged::Kept> {
         let path = self.directory.join(PLUGGED);
-        let (record, before) = match path.exists() {
+        let (record, before) = match self.comes_back() || path.exists() {
             true => Record::open(&path)?,
             false => (Record::create(&path, SMALL)?, None),
         };
@@ -710,8 +798,9 @@ impl Keep {
     /// has sent, for a net whose frames this vmm sends itself. None when that
     /// cannot be kept: the machine is not protected then, and runs on.
     pub fn sent(&self, net: &str, queues: u16) -> Option<sent::Sent> {
-        let mut has = Vec::new();
+        let (mut has, mut there) = (Vec::new(), false);
         self.order(|order| {
+            there = order.sent;
             let machine = order.prepare.as_ref().and_then(|it| it.machine.as_ref());
             let nets = machine.map_or(&[][..], |machine| &machine.nets);
             has.extend(nets.iter().map(|net| net.name.clone()));
@@ -720,10 +809,14 @@ impl Keep {
             let mut all = lock(&self.sent);
             if all.is_none() {
                 let path = self.directory.join(SENT);
-                *all = Some(match path.exists() {
+                *all = Some(match there {
                     true => sent::All::open(&path)?,
-                    false => sent::All::create(&path)
-                        .and_then(|all| File::open(&self.directory)?.sync_all().map(|()| all))?,
+                    false => {
+                        let new = sent::All::create(&path)?;
+                        File::open(&self.directory)?.sync_all()?;
+                        self.order(|order| order.sent = true);
+                        new
+                    }
                 });
             }
             let all = all.as_mut().context("no words")?;
@@ -821,7 +914,8 @@ impl Keep {
     /// crash: `one` gives it one of them. Whether it takes them all, and why
     /// not, is written down; only a machine with all of them has a name in
     /// the order. Until then the order is as it was: a machine that comes
-    /// back goes on from what was written down before.
+    /// back goes on from what was written down before, and is in the run it
+    /// was in.
     pub fn write_down(
         &self,
         at: &Path,
@@ -846,7 +940,11 @@ impl Keep {
             Err(why) => (0, 0, Some(why)),
         };
         let taken = why.is_none();
+        let before = self.back.as_ref().map(|back| back.run);
         self.order_because(NOT_WRITTEN, why, |order| {
+            if before == Some(order.started) {
+                order.started = 0;
+            }
             order.processors = all;
             (order.crash, order.written) = (crash, written);
         });
@@ -903,9 +1001,8 @@ impl Keep {
                 }
             }
         }
-        self.back
-            .iter()
-            .flatten()
+        let exits = self.back.iter().flat_map(|back| &back.exits);
+        exits
             .map(|exit| {
                 let numbers = self
                     .numbers
@@ -915,6 +1012,26 @@ impl Keep {
                 Ok((exit.clone(), again))
             })
             .collect()
+    }
+}
+
+/// Whether a machine of `processors` processors can have left `exits`: each
+/// of them once, and each access whole. What is missing or twice would be an
+/// access that is lost or made twice.
+fn are_its(exits: &[Exit], processors: usize) -> Result<(), String> {
+    let mut said = vec![false; processors];
+    for exit in exits {
+        let id = exit.processor;
+        let said = said.get_mut(id as usize);
+        let said = said.ok_or_else(|| format!("the machine has no processor {id}"))?;
+        if std::mem::replace(said, true) {
+            return Err(format!("processor {id} is said twice"));
+        }
+        access::whole(exit).map_err(|why| format!("processor {id} was in {why}"))?;
+    }
+    match said.iter().position(|said| !said) {
+        Some(id) => Err(format!("nothing is said of processor {id}")),
+        None => Ok(()),
     }
 }
 

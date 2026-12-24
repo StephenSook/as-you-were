@@ -18,7 +18,7 @@ use virtax_program::failure;
 use crate::assets::{SeenName, Shown, Ungained, Unmade, Unseen, Within};
 use crate::fitting::{Fittings, Largest, Mismatch, Saved, Tap, TapName};
 use crate::keep::{Had, Keep, NotHeld};
-use crate::proto::kept::{self, Exit, keeping_server};
+use crate::proto::kept::{self, keeping_server};
 use crate::proto::{self, vmm_server};
 use crate::storage::{Refused, Storage};
 use crate::vm::bus::lock;
@@ -59,7 +59,7 @@ struct Keeping {
     /// Why it is not kept in the run it is in.
     lack: Option<String>,
     /// How its processors left KVM last, until it has come back.
-    back: Option<Vec<Exit>>,
+    back: Option<kept::ComeBack>,
     /// The fittings as they were asked for.
     fittings: proto::Fittings,
     /// The file of the assets it sees.
@@ -81,7 +81,7 @@ impl Keeping {
             owned: None,
             or_unprotected: asked.or_unprotected,
             lack: None,
-            back: asked.back.map(|back| back.exits),
+            back: asked.back,
             fittings,
             seen: None,
             handed_out: false,
@@ -232,11 +232,11 @@ impl Held {
     }
 
     /// Takes up what the vmm before kept, for the machine to come back on it.
-    fn take_up(&mut self, exits: Vec<Exit>) -> anyhow::Result<Option<Arc<Keep>>> {
+    fn take_up(&mut self, back: kept::ComeBack) -> anyhow::Result<Option<Arc<Keep>>> {
         let Some(kept) = &mut self.kept else {
             return Ok(None);
         };
-        let keep = Arc::new(Keep::take_up(&kept.directory, exits)?);
+        let keep = Arc::new(Keep::take_up(&kept.directory, back)?);
         kept.owned = Some(keep.owned());
         kept.seen.clone_from(&kept.fittings.seen);
         kept.came_back = true;
@@ -1054,7 +1054,7 @@ impl Shared {
         let keep = match held.kept.as_ref().map(|kept| kept.back.clone()) {
             None => None,
             Some(None) => held.begin_keeping(&self.assets)?,
-            Some(Some(exits)) => held.take_up(exits)?,
+            Some(Some(back)) => held.take_up(back)?,
         };
         let memory = memory(held, keep.as_deref());
         let setup = Setup {

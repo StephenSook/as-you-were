@@ -657,7 +657,11 @@ impl Round {
             tap::open(vmm.gate.clone(), OWNER);
         }
         self.console.push(vmm.written.clone());
-        vmm.keep(&self.keep, Some(left.exits)).await?;
+        let back = kept::ComeBack {
+            exits: left.exits,
+            run: read.run,
+        };
+        vmm.keep(&self.keep, Some(back)).await?;
         let refused = |status: tonic::Status| format!("refused: {}", status.message());
         vmm.orders.prepare(read.prepare).await.map_err(refused)?;
         let restore = RestoreRequest {

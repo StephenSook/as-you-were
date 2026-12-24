@@ -290,6 +290,36 @@ const KVM_EXIT_UNKNOWN: u32 = 0;
 const KVM_EXIT_IO: u32 = 2;
 const KVM_EXIT_MMIO: u32 = 6;
 
+/// Whether KVM can have left the access `exit` names so: its direction, its
+/// lengths and its parts belong together. An exit that names none is whole.
+pub fn whole(exit: &Exit) -> Result<(), &'static str> {
+    let port = match exit.reason & !BEGUN {
+        KVM_EXIT_IO => true,
+        KVM_EXIT_MMIO => false,
+        _ => return Ok(()),
+    };
+    if exit.port != port {
+        return Err("an access that its reason does not name");
+    }
+    let bytes = u64::from(exit.size) * u64::from(exit.count);
+    let fits = match port {
+        true => matches!(exit.size, 1 | 2 | 4) && (1..=4096).contains(&bytes),
+        false => (1..=8).contains(&exit.size) && exit.count == 1,
+    };
+    if !fits || port && exit.place > 0xffff {
+        return Err("an access of a size or at a place that there is not");
+    }
+    let given = if exit.write { bytes } else { 0 };
+    if exit.data.len() as u64 != given {
+        return Err("an access without all of its bytes, or with too many");
+    }
+    // Once all parts are done KVM counts one more than the last.
+    if exit.part > exit.parts || port && exit.parts != 0 {
+        return Err("a part of an access that has no such part");
+    }
+    Ok(())
+}
+
 /// What is to be done about how a processor left KVM last. `numbers` are its
 /// numbers in the file `access`, `recorded` the last of its accesses that
 /// stands in a device's record.
@@ -305,6 +335,16 @@ pub fn answer_again(
     exit: &Exit,
 ) -> Again {
     let recorded = recorded.filter(|access| access.number == begun);
+    let reason = exit.reason & !BEGUN;
+    let names = matches!(reason, KVM_EXIT_IO | KVM_EXIT_MMIO);
+    let same = |access: &kept::Access| {
+        access.port == exit.port
+            && access.write == exit.write
+            && access.place == exit.place
+            && access.size == exit.size
+            && access.count == exit.count
+            && (!exit.write || exit.data.starts_with(&access.value))
+    };
     if again != 0 {
         // The vmm that ended was itself carrying the access out again, with
         // no other instruction run since.
@@ -319,14 +359,18 @@ pub fn answer_again(
                 }
             }
             Some(access) if access.instruction == exit.instruction => {
-                Again::Recorded(access.value.clone())
+                match names && !same(access) {
+                    true => Again::Refuse(
+                        "the access that was carried out again is not the one KVM holds",
+                    ),
+                    false => Again::Recorded(access.value.clone()),
+                }
             }
             Some(_) => Again::Done,
             None => Again::Refuse("the access that was carried out again has no record"),
         };
     }
-    let reason = exit.reason & !BEGUN;
-    if !matches!(reason, KVM_EXIT_IO | KVM_EXIT_MMIO) {
+    if !names {
         return match (exit.open, exit.inside && reason == KVM_EXIT_UNKNOWN) {
             (false, _) => Again::Done,
             // KVM had not named the access yet: the processor is still on it.
@@ -358,13 +402,7 @@ pub fn answer_again(
             false => Again::Make(0),
         };
     };
-    let same = access.port == exit.port
-        && access.write == exit.write
-        && access.place == exit.place
-        && access.size == exit.size
-        && access.count == exit.count
-        && (!exit.write || exit.data.starts_with(&access.value));
-    if !same {
+    if !same(access) {
         return Again::Refuse("the recorded access is not the one KVM holds");
     }
     let still = access.instruction == exit.instruction;
@@ -718,6 +756,11 @@ mod tests {
                 answer_again([5, 5, 5], Some(&a), &exit),
                 Again::Recorded(b"A".to_vec())
             );
+            let other = Exit { place: 7, ..exit };
+            assert!(matches!(
+                answer_again([5, 5, 5], Some(&a), &other),
+                Again::Refuse(_)
+            ));
         }
         let gone = Exit {
             instruction: 0x1001,

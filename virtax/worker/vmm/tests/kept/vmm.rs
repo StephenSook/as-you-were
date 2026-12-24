@@ -10,7 +10,7 @@ use virtax_program::testing::{Running, unix};
 use virtax_vmm::hold::STRICT_OWNER;
 use virtax_vmm::proto::gate::gate_client::GateClient;
 use virtax_vmm::proto::kept::keeping_client::KeepingClient;
-use virtax_vmm::proto::kept::{ComeBack, Exit, KeepRequest};
+use virtax_vmm::proto::kept::{ComeBack, KeepRequest};
 use virtax_vmm::vmm_client::VmmClient;
 use virtax_vmm::*;
 
@@ -87,10 +87,10 @@ impl Vmm {
 
     /// Tells the vmm to keep its next machine in `directory`: a new one, or
     /// one that comes back with its processors as they left KVM.
-    pub async fn keep(&mut self, directory: &Path, back: Option<Vec<Exit>>) -> Result<(), String> {
+    pub async fn keep(&mut self, directory: &Path, back: Option<ComeBack>) -> Result<(), String> {
         let request = KeepRequest {
             directory: directory.display().to_string(),
-            back: back.map(|exits| ComeBack { exits }),
+            back,
             or_unprotected: false,
         };
         let kept = self.keeping.keep(request).await;

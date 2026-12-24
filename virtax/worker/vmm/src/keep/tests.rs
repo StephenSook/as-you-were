@@ -58,14 +58,13 @@ pub fn running(directory: &Path) -> Keep {
 
 /// The same on the memory `memory`, where the host module says `region`.
 fn running_on(directory: &Path, memory: Option<u64>, region: std::io::Result<String>) -> Keep {
-    let keep = Keep::begin_told(
-        directory,
-        own(directory).unwrap(),
-        prepare(),
-        memory,
-        region,
-    )
-    .unwrap();
+    let mut prepare = prepare();
+    let built = prepare.built.as_mut().unwrap();
+    if let Some(bytes) = memory {
+        (built.memory, built.room_memory) = (bytes / 2, bytes / 2);
+    }
+    let owned = own(directory).unwrap();
+    let keep = Keep::begin_told(directory, owned, prepare, memory, region).unwrap();
     let mut devices = keep.answers(Part::Devices).unwrap();
     devices.changed(
         &kept::Devices {
@@ -100,6 +99,9 @@ fn running_on(directory: &Path, memory: Option<u64>, region: std::io::Result<Str
         },
         None,
     );
+    keep.answers(Part::Hotplug)
+        .unwrap()
+        .changed(&kept::Hotplug::default(), None);
     keep.plugged().unwrap().changed(saved::Plugged {
         requested: 3 * crate::vm::virtio::mem::BLOCK,
         blocks: vec![0b11],
@@ -109,6 +111,23 @@ fn running_on(directory: &Path, memory: Option<u64>, region: std::io::Result<Str
     keep.word(Word::PciAddress).set(0x8000_0800);
     keep.order(|order| order.set_phase(kept::Phase::Running));
     keep
+}
+
+/// How the processors of the machine in `directory` left the run it is in:
+/// none in an access.
+fn left(directory: &Path) -> kept::ComeBack {
+    let exit = |processor| Exit {
+        processor,
+        ..Default::default()
+    };
+    kept::ComeBack {
+        exits: (0..4).map(exit).collect(),
+        run: order(directory).unwrap().started,
+    }
+}
+
+fn taken_up(directory: &Path) -> Result<Keep, Refused> {
+    Keep::take_up(directory, left(directory))
 }
 
 #[test]
@@ -255,7 +274,7 @@ fn what_a_net_sent_is_kept_or_the_machine_is_not_protected() {
     }
     drop(keep);
     load(directory.path(), After::Vmm).unwrap();
-    let keep = Keep::take_up(directory.path(), Vec::new()).unwrap();
+    let keep = taken_up(directory.path()).unwrap();
     for at in 0..sent::NETS {
         let words = keep.sent(&format!("eth{at}"), sent::QUEUES).unwrap();
         let stood = words.stood(sent::QUEUES - 1).unwrap();
@@ -472,14 +491,19 @@ fn a_running_machine_says_since_when_it_is_protected() {
     assert_eq!(times(), (started, 0));
     devices.changed(&kept::Devices::default(), None);
 
-    // The one that comes back is another run, and its processors are too.
+    // The one that comes back is in the same run until its processors are
+    // handed over, and then in another one.
     drop(keep);
-    let keep = Keep::take_up(directory.path(), Vec::new()).unwrap();
+    let keep = taken_up(directory.path()).unwrap();
     keep.order(|order| order.set_phase(kept::Phase::Running));
-    let (again, since) = times();
-    assert!(again > second && since == 0);
-    assert!(keep.write_down(null, 2, |_, _, _| Ok(())));
-    assert!(times().1 > second);
+    assert_eq!(times(), (started, 0));
+    for _ in 0..2 {
+        assert!(keep.write_down(null, 2, |_, _, _| Ok(())));
+        let (again, since) = times();
+        assert!(again > second && since >= again);
+        std::thread::sleep(std::time::Duration::from_millis(3));
+        assert_eq!(times(), (again, since));
+    }
 }
 
 /// The call to the host module, made on a file that does not know it.
@@ -574,8 +598,10 @@ fn a_processors_last_access_is_found_in_any_devices_record() {
         ..Default::default()
     };
     let again = |exit: Exit| {
-        let keep = Keep::take_up(directory.path(), vec![exit]).unwrap();
-        keep.again().unwrap().remove(0).1
+        let mut back = left(directory.path());
+        back.exits[2] = exit;
+        let keep = Keep::take_up(directory.path(), back).unwrap();
+        keep.again().unwrap().remove(2).1
     };
     assert_eq!(again(exit(0x500)), Again::Recorded(b"B".to_vec()));
     // An older one that stands in another record is not taken for it.
@@ -688,13 +714,190 @@ fn a_directory_whose_vmm_lives_is_refused_to_another() {
     held::forget(directory.path());
     let owned = own(directory.path());
     assert!(matches!(owned, Err(NotHeld::ByAnother)), "{owned:?}");
-    let taken = Keep::take_up(directory.path(), Vec::new());
+    let taken = taken_up(directory.path());
     assert!(matches!(taken, Err(Refused::Held(..))), "{taken:?}");
     assert_eq!(read(), before);
     drop(keep);
     // Its own next start is not another vmm's.
-    let first = Keep::take_up(directory.path(), Vec::new()).unwrap();
+    let first = taken_up(directory.path()).unwrap();
     let owned = own(directory.path()).unwrap();
     let second = Keep::begin(directory.path(), owned, prepare(), None).unwrap();
     drop((first, second));
+}
+
+/// Who reads a machine and starts a vmm for it does so before that vmm holds
+/// the directory: another vmm may have gone on with the machine by then.
+#[test]
+fn a_machine_that_went_on_meanwhile_is_not_taken_up() {
+    let then = |change: &dyn Fn(&Keep)| {
+        let directory = tempfile::tempdir().unwrap();
+        let keep = running(directory.path());
+        let said = left(directory.path());
+        load(directory.path(), After::Vmm).unwrap();
+        change(&keep);
+        drop(keep);
+        Keep::take_up(directory.path(), said).map(|_| ())
+    };
+    then(&|_| {}).unwrap();
+    let phase = |phase| move |keep: &Keep| keep.order(|order| order.set_phase(phase));
+    assert!(matches!(
+        then(&phase(kept::Phase::HandedOut)),
+        Err(Refused::HandedOut)
+    ));
+    assert!(matches!(
+        then(&|keep| keep.ending(&Ending::PowerOff)),
+        Err(Refused::Ended(Ending::PowerOff))
+    ));
+    assert!(matches!(
+        then(&|keep| keep.unprotected("a new device", false)),
+        Err(Refused::NotProtected(_))
+    ));
+    assert!(matches!(then(&Keep::end), Err(Refused::Nothing(_))));
+    let ran = |keep: &Keep| keep.order(|order| order.started += 1);
+    assert!(matches!(then(&ran), Err(Refused::RanOn)));
+}
+
+/// A processor that is said twice would make its access twice, and one that
+/// is missing not at all.
+#[test]
+fn exits_that_a_machine_cannot_have_left_are_refused() {
+    let directory = tempfile::tempdir().unwrap();
+    drop(running(directory.path()));
+    let write = Exit {
+        processor: 1,
+        reason: 2,
+        port: true,
+        write: true,
+        place: 0x3f8,
+        size: 1,
+        count: 3,
+        data: b"abc".to_vec(),
+        ..Default::default()
+    };
+    let taken = |change: &dyn Fn(&mut Vec<Exit>)| {
+        let mut back = left(directory.path());
+        back.exits[1] = write.clone();
+        change(&mut back.exits);
+        match Keep::take_up(directory.path(), back) {
+            Ok(_) => String::new(),
+            Err(Refused::NotItsExits(why)) => why,
+            Err(other) => panic!("{other}"),
+        }
+    };
+    assert_eq!(taken(&|_| {}), "");
+    assert_eq!(taken(&|exits| exits.reverse()), "");
+    let of = |change: fn(&mut Exit)| taken(&move |exits| change(&mut exits[1]));
+    for (why, said) in [
+        (
+            "nothing is said of processor 3",
+            taken(&|exits| drop(exits.pop())),
+        ),
+        (
+            "processor 1 is said twice",
+            taken(&|exits| exits.push(exits[1].clone())),
+        ),
+        (
+            "the machine has no processor 4",
+            of(|exit| exit.processor = 4),
+        ),
+        ("a size", of(|exit| exit.size = 3)),
+        ("a size", of(|exit| exit.count = 0)),
+        ("a size", of(|exit| exit.place = 0x1_0000)),
+        ("without all", of(|exit| exit.data.truncate(2))),
+        ("without all", of(|exit| exit.write = false)),
+        ("does not name", of(|exit| exit.port = false)),
+        ("does not name", of(|exit| exit.reason = 6)),
+        ("no such part", of(|exit| exit.parts = 2)),
+    ] {
+        assert!(said.contains(why), "{why}: {said}");
+    }
+}
+
+/// What a comeback opens is what protects the machine: without any of it the
+/// machine is not protected and is not taken up, and nothing is made anew in
+/// its place.
+#[test]
+fn a_machine_without_a_file_it_needs_is_not_protected_and_not_taken_up() {
+    use std::os::unix::fs::MetadataExt;
+
+    let machine = || {
+        let directory = tempfile::tempdir().unwrap();
+        let keep = running_on(directory.path(), Some(8192), Ok("armed".into()));
+        let table = directory.path().join("table");
+        std::fs::write(&table, [0; 64]).unwrap();
+        keep.answers(Part::Devices).unwrap().changed(
+            &kept::Devices {
+                devices: vec![
+                    device(saved::Kind::Block, 1, "boot"),
+                    device(saved::Kind::Memory, 3, "memory"),
+                ],
+                disks: vec![kept::Disk {
+                    slot: 1,
+                    table: Some(kept::Table {
+                        file: table.display().to_string(),
+                        inode: std::fs::metadata(&table).unwrap().ino(),
+                        bytes: 64,
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            },
+            None,
+        );
+        keep.sent("eth0", 1).unwrap();
+        directory
+    };
+    let refused = |directory: &Path| {
+        let lacks = protection(directory).unwrap().lacks.join("; ");
+        let taken = taken_up(directory).err().map(|why| why.to_string());
+        let known = |lack: &&str| !lack.contains(NOT_KEPT) && !lack.contains(NOT_WRITTEN);
+        let lacks: Vec<&str> = lacks.split("; ").filter(known).collect();
+        (lacks.join("; "), taken.unwrap_or_default())
+    };
+    let whole = machine();
+    assert_eq!(refused(whole.path()), (String::new(), String::new()));
+    let files = [
+        ACCESS,
+        "devices",
+        "serial",
+        "hotplug",
+        "processors",
+        PLUGGED,
+        SENT,
+        MEMORY,
+        "table",
+    ];
+    for file in files {
+        let directory = machine();
+        let path = directory.path().join(file);
+        std::fs::remove_file(&path).unwrap();
+        let (lacks, taken) = refused(directory.path());
+        assert!(lacks.contains(file), "{file}: {lacks}");
+        assert!(taken.contains(file), "{file}: {taken}");
+        assert!(!path.exists(), "{file} is made anew");
+    }
+    // Another one in its place, or not all of it.
+    let directory = machine();
+    let other = directory.path().join("other");
+    std::fs::write(&other, [0; 64]).unwrap();
+    std::fs::rename(other, directory.path().join("table")).unwrap();
+    let (lacks, taken) = refused(directory.path());
+    let why = "block boot: ";
+    assert!(
+        lacks.contains(why) && taken.contains(why),
+        "{lacks} {taken}"
+    );
+    let directory = machine();
+    let memory = File::options()
+        .write(true)
+        .open(directory.path().join(MEMORY))
+        .unwrap();
+    memory.set_len(4096).unwrap();
+    let (lacks, taken) = refused(directory.path());
+    let why = "it has 4096 bytes, and the machine 8192";
+    assert!(
+        lacks.contains(why) && taken.contains(why),
+        "{lacks} {taken}"
+    );
 }

@@ -10,17 +10,19 @@ The monitor serves one more service on its socket, `virtax.vmm.kept.Keeping`, wi
 |---|---|
 | a machine that starts | `Keeping.Keep{directory}`, `Vmm.Take`, `Vmm.Start` |
 | a machine that arrives in a move | `Keeping.Keep{directory}`, `Vmm.Prepare`, `Vmm.Restore` |
-| a machine that goes on after its monitor or its server's Linux ended | `Keeping.Keep{directory, back{exits}}`, `Vmm.Prepare`, `Vmm.Restore` |
+| a machine that goes on after its monitor or its server's Linux ended | `Keeping.Keep{directory, back{exits, run}}`, `Vmm.Prepare`, `Vmm.Restore` |
 
 `directory` is one machine's own, by its whole path, and is made if it is missing. For the last row, everything comes from it, through `virtax_vmm::keep`:
 
 ```
 pub fn load(directory: &Path, after: After) -> Result<Kept, Refused>;
 pub enum After { Vmm, Panic }
-pub struct Kept { pub prepare: PrepareRequest, pub state: saved::State, pub paused: bool, pub backing: kept::Backing, pub crash: u64, pub assets: Vec<kept::Asset> }
+pub struct Kept { pub prepare: PrepareRequest, pub state: saved::State, pub paused: bool, pub backing: kept::Backing, pub crash: u64, pub run: u64, pub assets: Vec<kept::Asset> }
 ```
 
 `Kept::prepare` goes into `Vmm.Prepare` as it is. In `Kept::state` two things are missing, because no monitor can write them: `processors` and `chips`. The caller fills them in. `processors[i]` is the processor with the number `present[i]`. Then `Vmm.Restore{state: virtax_vmm::saved::encode(&state), paused: Some(kept.paused)}`.
+
+`Kept::run` names the run of the machine that `exits` belongs to, and goes with them into `ComeBack`. It is `started` of `order`, which a machine gets each time its processors were handed over. Between `load` and the lock on the directory another monitor may have gone on with the same machine. So the monitor that takes it up asks everything again that `load` asked, now that no other one can change it, and refuses exits of a run that is over (`RanOn`).
 
 After a crash of the server's Linux both come from the host module's record (`virtax/worker/kernel/c/crash.h`), under the name `Kept::crash`. The monitor opens `/dev/virtax-crash` and hands over every processor of the machine, also those that are not switched on, before the machine runs or runs again. Then it writes the name into `order`. Until that is written, `order` has the name from before: a machine that has not run since the last crash goes on from that crash's record. Without the device, or when the module refuses one processor, the machine runs all the same, `load` with `After::Panic` answers `NotProtected` with the reason, and `After::Vmm` still works.
 
@@ -51,7 +53,7 @@ The calls, in this order, over gRPC on the socket:
 1. `keep::load(directory, After::Panic)` in the starter, before it starts a monitor at all. `Err(Refused)` is the answer for this machine: it does not go on, and the text says why.
 2. The starter fills `state.processors` and `state.chips` in, and makes one `Exit` for every processor (below).
 3. Start the program and wait until the socket is there: it listens from the moment it is.
-4. `Keeping.Keep{directory, back: ComeBack{exits}, or_unprotected: false}`.
+4. `Keeping.Keep{directory, back: ComeBack{exits, run: kept.run}, or_unprotected: false}`.
 5. `Vmm.Prepare(kept.prepare)`. It opens and maps everything, and nothing of the machine runs.
 6. `Vmm.Restore{state, paused: Some(kept.paused)}`. Its answer is the word that the machine runs: `Busy{phase: RUNNING}` comes after every processor was let go, and `PAUSED` for a machine that was held. Nothing has to be called after it.
 7. If somebody wants to know: `Keeping.Protection{}` says since when a next crash is survived, and `Vmm.Changes{}` is a stream of `Busy`, one now and one for each change.
@@ -61,7 +63,7 @@ What can go wrong is always the status of one of these calls, never an exit code
 | call | status | what it is |
 |---|---|---|
 | `Keep` | `INVALID_ARGUMENT`, `FAILED_PRECONDITION` with `virtax.vmm.Occupied` | a path that is not whole, a monitor that has a machine already: a fault of the starter |
-| `Prepare` | `UNAVAILABLE` with `virtax.machine.CannotStart` | the text says what is missing: a tap, the memory, a file, or that another monitor lives in the directory (`Held`) |
+| `Prepare` | `UNAVAILABLE` with `virtax.machine.CannotStart` | the text says what is missing: a tap, the memory, a file, that another monitor lives in the directory (`Held`), that the machine ran on after the exits were taken (`RanOn`), or that the exits cannot be this machine's (`NotItsExits`) |
 | `Prepare` | `UNAVAILABLE` with `virtax.vmm.CannotShow` | this Linux gives machines less of the processor than the last one did; `lacks` names it |
 | `Restore` | `UNAVAILABLE` with `virtax.machine.CannotStart` | the machine cannot go on from this: an access that does not fit its record, a clock rate this processor cannot give, a state KVM refuses |
 | `Restore` | `FAILED_PRECONDITION` or `INVALID_ARGUMENT` | a call out of its order, or a state of another machine |
@@ -91,11 +93,13 @@ A caller of `Keep` decides that by `or_unprotected`. With it, the machine is one
 
 A machine comes back once from what is kept: the new monitor writes on in the same files. If its server crashes again before the machine ran, the processors' notes are the ones of that second end, and the same calls are made again.
 
-`Refused` says why a machine cannot go on: `Nothing`, `Starting`, `HandedOut` (it may run somewhere else), `Ended` (it had switched itself off or asked for a restart), `NotProtected` with every reason, `Unreadable`, `Held` (another monitor that lives keeps its machine there).
+`Refused` says why a machine cannot go on: `Nothing`, `Starting`, `HandedOut` (it may run somewhere else), `Ended` (it had switched itself off or asked for a restart), `NotProtected` with every reason, `Unreadable`, `Held` (another monitor that lives keeps its machine there), `RanOn` (the exits are of a run that is over), `NotItsExits` (a processor is missing or there twice, or an access has not the bytes or the size it says). The last two come only when a monitor takes the machine up.
 
 A monitor holds its machine's directory with a lock (`flock` on the directory itself) for as long as it lives. The kernel takes the lock back when the monitor ends, in any way. A second monitor that is told to keep a machine there, or to go on with it, waits two seconds for that and then refuses, and changes nothing.
 
-The files, in this order when the machine starts: `access`, `devices`, `serial`, `hotplug`, `processors`, `plugged`, `memory`, and `order` with the phase `STARTING`. A machine with a net whose frames the monitor sends itself has `sent` too. The phase becomes `RUNNING` or `PAUSED` when the machine is whole.
+The files, in this order when the machine starts: `access`, `devices`, `serial`, `hotplug`, `processors`, `plugged`, `memory`, and `order` with the phase `STARTING`. A machine with a net whose frames the monitor sends itself has `sent` too, and `Order.sent` says so. The phase becomes `RUNNING` or `PAUSED` when the machine is whole.
+
+What a comeback opens depends on what the machine has: always `order`, `access`, `devices`, `serial`, `hotplug` and `processors`, `plugged` when it has the memory device, `sent` when `Order.sent` is set, `memory` in its full length when its memory is that file, the table of each disk, and the assets. One function looks at all of them (`standing` in `keep.rs`), for `protection`, for `load` and for the monitor that takes the machine up. So a machine without one of them is not protected and says which. While a machine is taken up nothing that is missing is made anew.
 
 ## What has to lie on the same file system
 

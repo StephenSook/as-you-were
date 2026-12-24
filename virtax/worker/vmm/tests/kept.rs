@@ -269,7 +269,9 @@ impl Little {
         let words = words(&self.environment);
         let (of, at) = (vmm::program(), self.directory.path());
         let mut vmm = Vmm::of(&of, at, Path::new(NO_BLOCKS), &words).await;
-        let keeps = vmm.keep(&self.kept, Some(exits)).await;
+        let run = read.run;
+        let back = kept::ComeBack { exits, run };
+        let keeps = vmm.keep(&self.kept, Some(back)).await;
         keeps.expect("the vmm goes on with the machine");
         vmm.orders
             .prepare(read.prepare)
@@ -873,7 +875,11 @@ async fn a_vmm_that_only_prepares_changes_nothing_that_is_kept() {
     let words = words(&little.environment);
     let (of, at) = (vmm::program(), little.directory.path());
     let mut vmm = Vmm::of(&of, at, Path::new(NO_BLOCKS), &words).await;
-    let keeps = vmm.keep(&little.kept, Some(left.exits.clone())).await;
+    let back = kept::ComeBack {
+        exits: left.exits.clone(),
+        run: read.run,
+    };
+    let keeps = vmm.keep(&little.kept, Some(back)).await;
     keeps.expect("the vmm takes the machine up");
     let prepared = vmm.orders.prepare(read.prepare).await;
     prepared.expect("the machine is prepared");
