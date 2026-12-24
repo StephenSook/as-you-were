@@ -8,6 +8,8 @@
 
 mod archive;
 mod gap;
+// It writes with `say`: ended by a reader who has gone it would leave a part of the memory to nobody.
+#[deny(clippy::print_stdout)]
 mod grow;
 mod kernel;
 mod line;
@@ -49,8 +51,8 @@ const STOP_WATCHDOG: bool = cfg!(feature = "control-stop-watchdog");
 fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
-    // These two change what is loaded, and come to their end also when nobody reads what they say.
-    let changes = matches!(words.first(), Some(&"arm" | &"disarm"));
+    // These change what is loaded, and come to their end also when nobody reads what they say.
+    let changes = matches!(words.first(), Some(&"arm" | &"disarm" | &"grow"));
     if !changes {
         // As every program that a person puts before `head`: Rust would call a reader who has gone a defect.
         // SAFETY: nothing else runs in this program yet, and it sets no handler.
@@ -91,7 +93,7 @@ fn main() -> ExitCode {
         }
     };
     // Before the server's own system starts most of this cannot be asked.
-    if matches!(words[..], ["arm" | "disarm", ..] | ["grow", ..]) && words.get(1) != Some(&"--early") {
+    if changes && words.get(1) != Some(&"--early") {
         // The file is about the load from before.
         judge();
     }

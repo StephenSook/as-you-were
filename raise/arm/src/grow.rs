@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::kernel::{Memory, Types, address, build};
 use crate::line::Areas;
-use crate::{AREAS, load};
+use crate::{AREAS, load, say};
 
 /// What became of it, for whoever asks later.
 const RECORD: &str = "/run/raise/grow.json";
@@ -106,7 +106,7 @@ impl Way {
 /// Only in a control: this Linux dies here.
 fn crash(at: &str) {
     if CRASH_AT.and_then(std::env::var_os).is_some_and(|step| step == at) {
-        println!("CONTROL BUILD: a crash is planted after the step \"{at}\"");
+        say(&format!("CONTROL BUILD: a crash is planted after the step \"{at}\""));
         // ignored: when it fails nothing says that this crash was planted, and the test sees that
         let _ = fs::write("/dev/kmsg", format!("planted by a test: after the step {at}\n"));
         // ignored: when it fails this Linux lives, and the test sees that
@@ -126,7 +126,7 @@ fn look(spare: &[Span]) -> Result<(Plan, u64), Vec<String>> {
     let list = fs::read_to_string(devices::CARDS).map_err(|error| vec![format!("{}: {error}", devices::CARDS)])?;
     let cards = devices::forget(Path::new(devices::PCI), &list, driver);
     for card in &cards.said {
-        println!("{card}");
+        say(card);
     }
     let mut reasons = cards.reasons;
     match processors() {
@@ -339,7 +339,7 @@ pub fn run(kernel: &Path, image: &Path, load: impl FnOnce() -> Result<(), Vec<St
     // A second call at the same time waits here, and finds then what the first one did.
     let _alone = alone(Path::new(LOCK)).map_err(|reason| vec![reason])?;
     let grown = if let Some(grown) = recorded() {
-        println!("it was done already since this Linux started:");
+        say("it was done already since this Linux started:");
         grown
     } else {
         // Each of the two lies there as a file, as its copy, as the kernel's copy of that and once more to be compared.
@@ -349,19 +349,19 @@ pub fn run(kernel: &Path, image: &Path, load: impl FnOnce() -> Result<(), Vec<St
         done.map_err(|reasons| broke_off(Path::new(WRONG), Path::new(BUSY), reasons))?
     };
     let [from, to, dead] = [grown.from_kb, grown.memory_kb, grown.dead_kb].map(|kb| kb >> 10);
-    println!(
+    say(&format!(
         "this Linux has {to} MiB and {} processors, before it had {from} MiB; the dead one had {dead} more",
         grown.cpus
-    );
+    ));
     let (bytes, pieces) = grown.holes;
-    println!("{pieces} pieces with {bytes} bytes stay away because they are in use");
+    say(&format!("{pieces} pieces with {bytes} bytes stay away because they are in use"));
     let boot = load::boot().map_err(|reason| vec![reason])?;
     for left in &grown.left {
         let since = if left.by == boot { "" } else { " since an earlier crash" };
-        println!("{} MiB at {:#x} stay away{since}: {}", left.bytes >> 20, left.at, left.why);
+        say(&format!("{} MiB at {:#x} stay away{since}: {}", left.bytes >> 20, left.at, left.why));
     }
     for step in &grown.steps {
-        println!("{} ms: {}", step.micros / 1000, step.what);
+        say(&format!("{} ms: {}", step.micros / 1000, step.what));
     }
     if grown.reasons.is_empty() { Ok(()) } else { Err(grown.reasons) }
 }
@@ -376,7 +376,7 @@ fn grow(
     let one = |reason: String| vec![reason];
     let mut way = Way { begun: Instant::now(), steps: Vec::new() };
     if TAKE_USED {
-        println!("CONTROL BUILD: what devices still use is taken as well");
+        say("CONTROL BUILD: what devices still use is taken as well");
     }
     let from_kb = kilobytes("MemTotal").map_err(one)?;
     let door = Door::open(Path::new(grow::DOOR)).map_err(one)?;
