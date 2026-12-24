@@ -58,8 +58,10 @@ run() {
     wait "$watcher" 2> /dev/null || true
     # tcpdump leaves one empty line when it is ended: only lines that hold a packet count.
     echo "$case: $(grep -c . "$out/resets-$case.txt" || true) resets came from the public port" | tee -a "$out/rounds.txt"
+    # With the case "removed" the machine is gone by now, and its disk is all that is left.
+    [ "$case" != removed ] || server ssh 63 "vx disk remove $own > /dev/null 2>&1" || true
     server ssh 63 "vx machine stop $machine --force > /dev/null 2>&1
-      for i in \$(seq 1 30); do vx machine remove $machine ${own:+--disks all} > /dev/null 2>&1 && break; sleep 3; done
+      for i in \$(seq 1 $([ "$case" = removed ] || echo 30)); do vx machine remove $machine ${own:+--disks all} > /dev/null 2>&1 && break; sleep 3; done
       vx machine list 2>&1 | tail -4" > "$out/machines-after-$case.txt" || true
     [ "$case" = off ] || server ssh "$n" 'rm -f /root/save-cost' || true
   done
