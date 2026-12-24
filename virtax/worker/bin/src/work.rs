@@ -6228,6 +6228,7 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         known: &Known,
     ) -> anyhow::Result<Vec<VolumeName>> {
         debug_assert!(known.is_of(id), "it is known of {id}");
+        self.may_let_go(id, known)?;
         let mut awaiting = Vec::new();
         let mut kept = Vec::new();
         let mut stays = Vec::new();
@@ -11680,6 +11681,10 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         // What init refused while it ran is no longer why it waits: its
         // telling went with it, and it is told again when it next runs.
         waiting::over(id, waiting::Source::Begin);
+        // Its vmm is ended in any case: it may run elsewhere by now.
+        if matches!(leaving, Leaving::Leaves) {
+            self.may_let_go(id, &known)?;
+        }
         let Some(held) = self.its_own(id).await? else {
             return Ok(());
         };

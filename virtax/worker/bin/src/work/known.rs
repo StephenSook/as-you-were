@@ -118,8 +118,9 @@ pub(super) struct Known {
     vmm: Option<MayEnd>,
 }
 
-/// That no vmm here has a machine it did not say, in a view that follows: what
-/// no machine known here uses is not used.
+/// That no vmm here has a machine it did not say and no file one that this
+/// worker does not know, in a view that follows: what no machine known here
+/// uses is not used.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct AllKnown(());
 
@@ -540,9 +541,14 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         })
     }
 
-    /// That every vmm here has said what it holds, in `view`.
+    /// That every vmm here has said what it holds, in `view`, and that the folder
+    /// of the files reads: one that does not may name a machine whose disks a
+    /// processor of the Linux that ended still writes to.
     pub(super) fn all_known(&self, view: &View) -> Option<AllKnown> {
         view.followed?;
+        if self.raised.unread {
+            return None;
+        }
         let silent = self.shared.raised.is_some() && !lock(&self.shared.vmms).silent.is_empty();
         (!silent).then_some(AllKnown(()))
     }

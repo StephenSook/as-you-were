@@ -999,6 +999,174 @@ async fn while_the_folder_does_not_read_no_machine_is_started() {
     host.end();
 }
 
+/// Nor is anything of a machine let go meanwhile, wherever the cluster has it
+/// now, and also when this worker's record of it is lost: a file in the folder
+/// may say that a processor of the Linux that ended still runs it.
+#[tokio::test]
+async fn while_the_folder_does_not_read_no_disk_is_let_go() {
+    for (now, record) in [("elsewhere", true), ("removed", true), ("elsewhere", false)] {
+        for anew in [false, true] {
+            let what = format!("{now}, on record {record}, started anew {anew}");
+            let host = Host::new(&format!("no-files-{now}-{record}-{anew}")).await;
+            host.write(&Record {
+                until: Until::Reset,
+                ..host.refused("processor 3 did not stop")
+            });
+            host.lose_the_vmms();
+            let mut working = host.work(NOW);
+            host.is_told(&["processor 3 did not stop"]).await;
+            host.now(now);
+            if !record {
+                lock(&working.shared.held).0.remove(&host.machine);
+                working.shared.keep_held(durable::Keeping::Synced);
+            }
+            working.passes(10, &host).await;
+            let stays = |working: &Working, when: &str| {
+                assert_eq!(host.let_go(), Vec::<String>::new(), "{what}: {when}");
+                assert_eq!(host.has(working), record, "{what}: {when}");
+            };
+            stays(&working, "the folder reads");
+            let aside = host.folder().with_extension("aside");
+            std::fs::rename(host.folder(), &aside).unwrap();
+            if anew {
+                working.end().await;
+                working = host.work(NOW);
+            }
+            working.passes(20, &host).await;
+            stays(&working, "it does not read");
+            std::fs::rename(&aside, host.folder()).unwrap();
+            working.passes(10, &host).await;
+            stays(&working, "it reads again");
+            working.end().await;
+            host.end();
+        }
+    }
+}
+
+/// A machine that runs here in a vmm this worker knows is served as ever
+/// meanwhile, its end too.
+#[tokio::test]
+async fn while_the_folder_does_not_read_a_machine_that_runs_here_can_go() {
+    for over in ["stopped", "removed"] {
+        let host = Host::new(&format!("no-files-runs-{over}")).await;
+        let working = host.work(BEFORE);
+        working.passes(3, &host).await;
+        std::fs::remove_dir(host.folder()).unwrap();
+        working.passes(3, &host).await;
+        match over {
+            "stopped" => host.stop().await,
+            _ => host.now(over),
+        }
+        soon("its vmm is ended", || host.processes.count() == 0).await;
+        soon("its disks are let go", || !host.let_go().is_empty()).await;
+        working.end().await;
+        host.end();
+    }
+}
+
+/// One that a vmm here has and that waits for a reset by its file is left as it
+/// is meanwhile too.
+#[tokio::test]
+async fn what_waited_for_a_reset_waits_on_while_the_folder_does_not_read() {
+    let host = Host::new("no-files-deaf").await;
+    host.write(&Record {
+        until: Until::Reset,
+        ..host.refused("processor 3 did not stop")
+    });
+    let working = host.work(NOW);
+    host.is_told(&["no stop either, until this server"]).await;
+    std::fs::rename(host.folder(), host.folder().with_extension("aside")).unwrap();
+    working.passes(5, &host).await;
+    host.wants(Phase::Stopped).await;
+    working.passes(20, &host).await;
+    assert_eq!((host.phase(), host.processes.count()), (Phase::Running, 1));
+    assert_eq!(host.let_go(), Vec::<String>::new());
+    working.end().await;
+    host.end();
+}
+
+/// A file that is written after the worker looked at the folder and before it
+/// gives a machine up holds what the machine had, its memory too. Its vmm is
+/// ended all the same, for the machine may run elsewhere.
+#[tokio::test]
+async fn a_file_that_is_written_meanwhile_keeps_what_the_machine_had() {
+    let host = Host::new("written-since").await;
+    let file = serde_json::to_vec(&Record {
+        until: Until::Reset,
+        ..host.refused("processor 3 did not stop")
+    });
+    let (file, bytes, machine) = (host.file(), file.unwrap(), host.machine.clone());
+    host.local.when_asked(move |local| {
+        std::fs::write(file, bytes).unwrap();
+        let gone = local.change(|state| drop(state.machines.remove(&machine)));
+        gone.unwrap();
+    });
+    let working = host.work(BEFORE);
+    soon("its vmm is ended", || host.processes.count() == 0).await;
+    working.passes(20, &host).await;
+    assert_eq!(host.let_go(), Vec::<String>::new());
+    assert!(host.has(&working) && !host.memory.0.lock().unwrap().regions.is_empty());
+    working.end().await;
+    host.end();
+}
+
+/// Whether a disk may go is asked once more as it is ordered: a file may have
+/// been written since the worker last looked.
+#[tokio::test]
+async fn a_disk_goes_only_if_no_file_forbids_it_as_it_is_ordered() {
+    let reset = |host: &Host| Record {
+        until: Until::Reset,
+        ..host.refused("processor 3 did not stop")
+    };
+    for (what, records, goes) in [
+        ("no file", (NOW, false), true),
+        ("until a stop", (NOW, false), true),
+        ("until a reset", (NOW, false), false),
+        ("being taken away", (NOW, false), false),
+        ("after no reset", (LATER, false), false),
+        ("after a reset", (LATER, true), true),
+        ("damaged", (NOW, false), false),
+        ("damaged, after a reset", (LATER, true), true),
+        ("no folder", (NOW, false), false),
+        ("no folder, after a reset", (LATER, true), false),
+    ] {
+        let host = Host::new(&format!("as-ordered-{}", what.replace([' ', ','], "-"))).await;
+        let shared = {
+            let working = host.work_with(Some(host.records(records.0, records.1)), &host.local);
+            working.passes(3, &host).await;
+            let shared = Arc::clone(&working.shared);
+            working.end().await;
+            shared
+        };
+        match what {
+            "no file" => {}
+            "until a stop" => host.write(&host.refused("a page is missing")),
+            "being taken away" => {
+                host.write(&reset(&host));
+                std::fs::rename(host.file(), host.file().with_extension("taking")).unwrap();
+            }
+            "damaged" | "damaged, after a reset" => std::fs::write(host.file(), "{").unwrap(),
+            "no folder" | "no folder, after a reset" => {
+                std::fs::remove_dir_all(host.folder()).unwrap();
+            }
+            _ => host.write(&reset(&host)),
+        }
+        let records = shared.raised.as_ref().unwrap();
+        let may = records.lets_go(&host.machine, false);
+        assert_eq!(may.is_ok(), goes, "{what}: {may:?}");
+        let ran = records.lets_go(&host.machine, true);
+        let unread = what.starts_with("no folder");
+        assert_eq!(ran.is_ok(), goes || unread, "{what}, and it ran here: {ran:?}");
+        if !goes {
+            let volume = VolumeName(host.volume());
+            let let_go = shared.drop_volumes(&host.machine, &[volume], false).await;
+            assert!(let_go.is_err(), "{what}");
+            assert_eq!(host.let_go(), Vec::<String>::new(), "{what}");
+        }
+        host.end();
+    }
+}
+
 /// A person who stops the machine gives up what it had in its memory: the
 /// file goes once the cluster has the machine stopped, and a later start is
 /// one from its disks.
@@ -2191,7 +2359,8 @@ async fn an_older_view_does_not_take_the_file_of_a_machine_away() {
 /// That an older view has a machine on another server, or not at all, is no
 /// reason to give up anything of one that this worker's record has: neither
 /// while the files do not read, nor where a strict one that ended has none.
-/// Once the view follows, one that is out of the cluster is let go.
+/// Once the view follows and the files read, one that is out of the cluster is
+/// let go.
 #[tokio::test]
 async fn an_older_view_gives_up_nothing_that_this_worker_has() {
     for what in ["elsewhere", "unknown"] {
@@ -2218,6 +2387,12 @@ async fn an_older_view_gives_up_nothing_that_this_worker_has() {
             host.local
                 .change(|state| drop(state.machines.remove(&host.machine)))
                 .unwrap();
+            if !reads {
+                working.passes(10, &host).await;
+                assert_eq!(host.let_go(), [""; 0], "{what}: a file may forbid it");
+                assert!(has(), "{what}: a file may forbid it");
+                std::fs::create_dir(host.folder()).unwrap();
+            }
             soon("it goes with the machine", || !has()).await;
             // It is told as the machine leaves, and in the same look as a disk
             // that no machine here uses.
