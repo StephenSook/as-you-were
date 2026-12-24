@@ -170,6 +170,27 @@ fn a_frame_leaves_at_most_once_wherever_its_vmm_ends() {
     }
 }
 
+/// The words of a vmm that sent a frame before it marked the frame used are
+/// not taken up: this vmm follows the ring's own index, and would take the
+/// frame that had left from the ring and send it again.
+#[test]
+fn the_words_of_the_form_before_are_refused_by_name() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("sent");
+    drop(All::create(&path).unwrap());
+    assert!(All::open(&path).is_ok(), "its own form is taken up");
+    let file = std::fs::File::options().write(true).open(&path).unwrap();
+    std::os::unix::fs::FileExt::write_all_at(&file, &1u32.to_le_bytes(), 8).unwrap();
+    let Err(why) = All::open(&path) else {
+        panic!("the form before is taken up");
+    };
+    assert!(matches!(why, Unreadable::WordsBeforeUsed(1)), "{why:?}");
+    assert!(why.to_string().contains("before it marked the frame used"));
+    // Any other number is a form that this vmm does not know.
+    std::os::unix::fs::FileExt::write_all_at(&file, &9u32.to_le_bytes(), 8).unwrap();
+    assert!(matches!(All::open(&path), Err(Unreadable::Version(9))));
+}
+
 #[test]
 fn each_net_has_words_of_its_own() {
     let directory = tempfile::tempdir().unwrap();

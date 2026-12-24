@@ -6,7 +6,7 @@
 //! marked used there, and one that is marked used is taken by no later vmm.
 //!
 //! The file `sent`, little-endian: a page of 4096 bytes (`virtax-s`, u32
-//! version; at 64 for each of 8 nets the first 8 bytes of its name's SHA-256,
+//! version, 2; at 64 for each of 8 nets the first 8 bytes of its name's SHA-256,
 //! 0 for none), then for each of these nets 64 words of 8 bytes, one for each
 //! queue. A word: the frames taken so far in the upper 48 bits, the ring's
 //! used index after the last of them in the lower 16; 0 before the first.
@@ -28,7 +28,13 @@ pub const QUEUES: u16 = 64;
 pub const PLACES: u64 = 1 << 48;
 
 const MAGIC: u64 = u64::from_le_bytes(*b"virtax-s");
-const VERSION: u32 = 1;
+/// 2 since a frame is marked used before it leaves. The words of version 1
+/// were written by a vmm that sent a frame first and marked it used after:
+/// taken up by this vmm, the frame that had left and was not yet marked
+/// would be taken from the ring and sent again. No vmm of that form is in
+/// use, so its words are refused and not converted.
+const VERSION: u32 = 2;
+const SENT_BEFORE_USED: u32 = 1;
 const NAMES: usize = 64;
 const EACH: usize = QUEUES as usize * 8;
 
@@ -83,6 +89,7 @@ impl All {
         }
         match map.word(8).load(Ordering::Relaxed) {
             VERSION => {}
+            SENT_BEFORE_USED => return Err(Unreadable::WordsBeforeUsed(SENT_BEFORE_USED)),
             other => return Err(Unreadable::Version(other)),
         }
         let names = (0..NETS).map(|net| map.long(NAMES + net * 8).load(Ordering::Acquire));

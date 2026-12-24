@@ -168,7 +168,7 @@ Only for a net whose frames the monitor sends itself, one at a time, instead of 
 | at | bytes | what |
 |---|---|---|
 | 0 | 8 | `virtax-s` |
-| 8 | 4 | version, 1 |
+| 8 | 4 | version, 2. A file of version 1 is refused by name: its words were written by a monitor that sent a frame before it marked the frame used |
 | 64 | 8 each | the names of 8 nets: the first 8 bytes of the SHA-256 of each, 0 for none <!-- not a result: the size of a field --> |
 | 4096 + 512 n | 512 | net n: 64 words of 8 bytes, one for each transmit queue <!-- not a result: the size of a field --> |
 
