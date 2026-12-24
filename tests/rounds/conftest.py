@@ -307,11 +307,11 @@ def seen(tmp_path_factory):
 
 
 def damage(capture, path, start, address, ports):
-    """Packets for a port of ours that are none: a head of IP that is too short, no head of TCP behind it, and a
-    head of TCP that says that it is shorter or longer than it is."""
+    """Packets for a port of ours that are none: a head of IP that is too short with a good one of TCP behind it, no
+    head of TCP at all, and a head of TCP that says that it is shorter or longer than it is."""
     port = struct.pack(">H", ports[0])
     ip = b"\x45\0\0\x28\0\0\0\0\x40\6\0\0\x7f\0\0\1\x7f\0\0\1"
-    short, cut = b"\x42" + ip[1:10] + port + ip[12:] + bytes(20), ip[:3] + b"\x18" + ip[4:] + port * 2
+    short, cut = b"\x42" + ip[1:10] + port + ip[12:] + b"\x50" + bytes(19), ip[:3] + b"\x18" + ip[4:] + port * 2
     with socket.socket(socket.AF_PACKET, socket.SOCK_DGRAM, 0) as wire:
         for packet in (short, cut, *(ip + port * 2 + bytes(8) + words + bytes(7) for words in (b"\x10", b"\xf0"))):
             wire.sendto(packet, ("lo", 0x0800))
