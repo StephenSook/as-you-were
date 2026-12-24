@@ -95,6 +95,25 @@ def over(texts):
     return sum(turn < 0 for turn in lost), round(min(after)) if after else None
 
 
+def at_once(file):
+    """Of a round of traps-crash.sh with more machines than one: how many turns missed something before the crash, of how many,
+    and the same from the turn of the crash on. What was left out on purpose is not counted."""
+    before, after = [0, 0], [0, 0]
+    for texts in packed(file):
+        if "traps.txt" not in texts:
+            continue
+        traps.read(texts["traps.txt"])
+        said = [(what, json.loads(rest)) for what, rest in (line.split(" ", 1) for line in texts["traps.txt"].splitlines())]
+        begin, stood = said[0][1], {one["processor"]: one["turn"] for what, one in said if what == "stood"}
+        for turn in stood.values():
+            before[1] += len(traps.KINDS) * (turn - 1)
+            after[1] += len(traps.KINDS) * (begin["turns"] - turn + 1)
+        for what, one in said:
+            if what == "lost" and one["lost"] > (one["turn"] == begin.get("planted")):
+                (after if one["turn"] >= stood[one["processor"]] else before)[0] += 1
+    return before, after
+
+
 def loose(results):
     """What `crashed` says of each round with two processors, and how many more of them did not go on."""
     said, silent = [], 0
@@ -145,6 +164,13 @@ def count(folder):
         if how == "apart":
             fact("apart-after-a-crash", rounds.count((0, None)), len(rounds),
                  "of the rounds: no trap missed, the server's processors held apart", trees(folder.glob("after-a-crash/apart*.txt")))
+    # Another kind of round, so it stands by itself.
+    file, = folder.glob("at-once/*.tar.xz")
+    (lost, turns), (lost_after, turns_after) = at_once(file)
+    print(f"machines at once, {file.name.split('.')[0]}: missed in {lost} of {turns} turns before the crash, in {lost_after} of {turns_after} after it")
+    for when, value, n in (("before", lost, turns), ("after", lost_after, turns_after)):
+        fact(f"at-once-{when}", value, n, f"of the turns {when} the crash: some missed that was not left out on purpose, in one round",
+             re.search(r"^build (\w+)", file.with_name(file.name.replace(".tar.xz", ".txt")).read_text(), re.M)[1])
     every, silent = loose(folder.parent)
     before = sum(one[0] > 0 for one in every)
     late = sorted(one[1] for one in every if one[1] is not None)
