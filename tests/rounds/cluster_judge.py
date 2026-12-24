@@ -52,9 +52,11 @@ class Run:
         # The last look at each machine, as `vx machine get` showed it to a user.
         self.looked_up = {row["id"]: row for row in read(root / "looked-up.jsonl")[0]}
         self.dying = [s["server"] for s in self.servers if s.get("crash", True)]
-        self.live = [Round(root / f"{t['round']}-{t['case']}") for t in self.plan[:8]]
-        # The first eight rounds are the ones before the crash. Then each machine has one through it.
-        self.machines = {str(trial["round"]): self.machine(trial) for trial in self.plan[8:]}
+        # Each machine has a round before the crash. The one through it is another case, or for a machine beside the crash
+        # a live one with a number above eight.
+        before = [t for t in self.plan if t["case"] == "live" and t["round"] <= 8]
+        self.live = [Round(root / f"{t['round']}-live") for t in before]
+        self.machines = {str(t["round"]): self.machine(t) for t in self.plan if t not in before}
 
     def vx_says(self, ident):
         row = self.looked_up.get(ident)
@@ -89,9 +91,8 @@ class Run:
 
 def rounds(c):
     """Eight machines, four on each worker. All of them were well just before, and each round tells of this one crash."""
-    for trial in c.plan[:8]:
-        if trial["case"] != "live" or report(c.root / f"{trial['round']}-live")["verdict"] != "PASS":
-            raise Missing("not_well_before")
+    if any(report(r.path)["verdict"] != "PASS" for r in c.live):
+        raise Missing("not_well_before")
     ids = {m["id"] for m in c.machines.values()}
     if Counter(m["on"] for m in c.machines.values()) != dict.fromkeys(WORKERS, 4) or len(ids) != 8:
         raise Missing("other_machines")

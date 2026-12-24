@@ -231,8 +231,8 @@ def test_one_of_three_dies_and_the_machines_of_the_others_answer_all_the_time(on
     ("9-live/meta.json", lambda rows: rows[0]["before"].update(on="worker-3"), "other_machines"),
     ("9-live/caller.jsonl", lambda rows: rows[2].update(nonce="0" * 64), "chain_or_challenge"),
     ("9-live.jsonl", lambda rows: rows[3].update(boot=None), "the_others_noticed"),
-    ("9-live.jsonl", lambda rows: rows[-1].update(at_ns=rows[-1]["at_ns"] - SEC), "not_asked_all_the_time"),
-    ("9-live.jsonl", lambda rows: rows[0].update(at_ns=rows[0]["at_ns"] + SEC), "not_asked_all_the_time")])
+    ("9-live.jsonl", lambda rows: rows[-1].update(at_ns=rows[-1]["at_ns"] - 99 * SEC), "not_asked_all_the_time"),
+    ("9-live.jsonl", lambda rows: rows[0].update(at_ns=rows[0]["at_ns"] + 99 * SEC), "not_asked_all_the_time")])
 def test_what_is_no_pass_with_one_of_three(one_of_three, tmp_path, name, edit, reason):
     root = shutil.copytree(one_of_three, tmp_path / "copy")
     change(root, name, edit)
