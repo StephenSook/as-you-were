@@ -1,4 +1,4 @@
-# Started by its timer. It fails as long as this server is not protected, and says why.
+# Started by its timer. It fails as long as this server is not protected, and says why. After a crash it only says so.
 [Unit]
 Description=Whether a second Linux waits for a crash of this one
 After=raise-arm.service

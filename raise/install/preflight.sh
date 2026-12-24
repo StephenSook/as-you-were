@@ -78,11 +78,25 @@ done
 for module in nd_pmem nd_btt; do modinfo -k "$release" "$module" > /dev/null 2>&1 || missing+=" $module"; done
 need options "missing:${missing:- none}" test -z "$missing"
 
-lock=$(grep -o '\[.*\]' /sys/kernel/security/lockdown 2> /dev/null || echo '[none]')
+# What is there and cannot be read is no good answer. SEEN is the root of another server's files, for the test.
+lockdown() {
+  local file=${SEEN:-}/sys/kernel/security/lockdown
+  if [ -z "$(ls -A "${file%/*}" 2> /dev/null)" ]; then echo "unknown, ${file%/*} is empty"
+  elif [ ! -e "$file" ]; then echo '[none]'
+  else grep -so '\[.*\]' "$file" || echo "unknown, $file does not read"; fi
+}
+secure_boot() {
+  local file=${SEEN:-}/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c said
+  [ -e "$file" ] || { echo 'not there'; return; }
+  said=$(od -An -tu1 -j4 -N1 "$file" 2> /dev/null | tr -d ' ')
+  echo "${said:-unknown, $file does not read}"
+}
+lock=$(lockdown)
 need lockdown "$lock (wanted: none, kept memory is read by its address)" test "$lock" = '[none]'
 
-boot=$(od -An -tu1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2> /dev/null | tr -d ' ')
-need 'secure boot' "${boot:-not there} (wanted: 0 or not there, it locks kept memory)" test "${boot:-0}" = 0
+boot=$(secure_boot)
+right_boot() { [ "$boot" = 0 ] || [ "$boot" = 'not there' ]; }
+need 'secure boot' "$boot (wanted: 0 or not there, it locks kept memory)" right_boot
 
 late=$(cat /sys/module/kernel/parameters/crash_kexec_post_notifiers 2> /dev/null)
 need 'crash path' "crash_kexec_post_notifiers is ${late:-unknown} (wanted: N, nothing may run before the second Linux)" test "$late" = N
@@ -135,9 +149,11 @@ if [ -f /var/lib/raise/areas ]; then
   need memory 'set aside by an earlier install' true
   # shellcheck source=/dev/null
   asked=$(. /var/lib/raise/areas && echo "$SECOND_MIB")
+  # shellcheck source=/dev/null
+  wanted=$(. /var/lib/raise/areas && echo "${SECOND_WORDS:-crashkernel=${SECOND_MIB}M}")
   has=$(($(cat /sys/kernel/kexec_crash_size) >> 20))
   # Before the restart that puts it in force, there is nothing to compare.
-  if grep -qF "crashkernel=${asked}M" /proc/cmdline; then
+  if grep -qF -- "$wanted" /proc/cmdline; then
     # Another crashkernel= may count instead of ours, or there was no piece of memory of that size.
     words=$(grep -o 'crashkernel=[^ ]*' /proc/cmdline | xargs)
     need 'its place' "$asked MiB were asked for the second Linux, the kernel has set aside $has MiB ($words)" test "$has" -ge "$asked"
@@ -151,13 +167,15 @@ else
   want=$(((region + keep) * 1024 + second + 2048 - 512))
   need memory "wants $((region + keep)) GiB for the kept areas, $second MiB for the second Linux and 2 GiB for this one; has $((total / 1024)) GiB" test "$total" -ge "$want"
   # At each start Linux puts itself somewhere else, also into the middle of what the kept areas leave free.
-  piece=0
-  while IFS=- read -r first last; do
-    [ $((0x$first)) -lt $((1 << 32)) ] || [ $((0x$last - 0x$first)) -le "$piece" ] || piece=$((0x$last - 0x$first))
-  done < <(sed -n 's/^\([0-9a-f]*-[0-9a-f]*\) : System RAM$/\1/p' /proc/iomem)
-  piece=$(((piece >> 20) - (region + keep) * 1024))
-  [ "$piece" -ge $((2 * second + 256)) ] || printf 'note  %-13s %s\n' 'its place' \
-    "above 4 GiB $piece MiB are free beside the kept areas. With less than $((2 * second + 256)) there may be no room for the second Linux after some starts. raise says so then, and one more start is the way out"
+  if at=$(bash "$here/place.sh" areas $((region + keep))) &&
+    said=$(bash "$here/place.sh" second "$second" "$at" $(((region + keep) << 30))); then
+    read -r one best <<< "${said#*$'\n'}"
+    if [ "$best" != 0 ]; then
+      printf 'note  %-13s %s\n' 'its place' "about $best of 100 starts will have no room for the second Linux beside this one. raise status says so then, and one more start is the way out"
+    elif [ "$one" != 0 ]; then
+      printf 'note  %-13s %s\n' 'its place' "in one piece the second Linux would have no room in about $one of 100 starts, so it gets two"
+    fi
+  else need 'its place' "no single piece of memory above 4 GiB has $((region + keep)) GiB for the kept areas" false; fi
 fi
 need 'second Linux' "$second MiB (at least $least)" test "$second" -ge "${least%% *}"
 

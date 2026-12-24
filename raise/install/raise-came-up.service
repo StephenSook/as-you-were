@@ -9,4 +9,4 @@ After=keep.mount network-online.target ssh.socket ssh.service
 [Service]
 Type=oneshot
 UMask=0077
-ExecStart=/usr/lib/raise/came-up.sh done
+ExecStart=/usr/lib/raise/came-up.sh look

@@ -16,8 +16,9 @@ use raise_dead::Vmcore;
 use raise_first::keeps::{self, Keeps};
 use raise_first::last::{LAST, Last};
 use raise_first::order::Order;
+use raise_first::went::Went;
 use raise_first::{
-    consoles, counted, devices, disks, host, last, limits, named, needed, order, processor, still, watchdogs,
+    consoles, counted, devices, disks, host, last, limits, named, needed, order, processor, still, watchdogs, went,
 };
 use serde::Serialize;
 
@@ -48,8 +49,9 @@ const PATIENCE: Duration = Duration::from_secs(10);
 const LIMIT: Duration = Duration::from_secs(180);
 const EACH: Duration = Duration::from_millis(200);
 const KEPT: &str = "/keep/machines";
-/// What `NEXT` has done so far, a line for each step.
+/// What `NEXT` has done so far, a line for each step, and why it ended when it did not end well.
 const STEPS: &str = "/run/raise/steps.txt";
+const WHY: &str = "/run/raise/why";
 /// One line for each time a second Linux woke up.
 const WAKES: &str = "/keep/raise/wakes.jsonl";
 
@@ -133,6 +135,7 @@ fn main() {
         }
         let why = sys::usual(|| go_on(&wake));
         say(&format!("{why}; the server starts again"));
+        note(&wake, Some(&why));
         why
     } else {
         say("nothing goes on; the server starts again in the old way");
@@ -149,6 +152,12 @@ fn main() {
     // What is in /keep is there already. A drive that does not answer must not keep the server from starting again.
     if limits::within(PATIENCE, sys::sync).is_none() {
         say("some drive does not take what is still to be written");
+    }
+    // From here on a driver can hang. Its own load may do so as well.
+    match limits::within(PATIENCE, || watchdogs::strike(|driver| load(driver, ""))) {
+        Some(Ok(name)) => say(&format!("{name} ends this restart if it hangs")),
+        Some(Err(error)) => say(&format!("no watchdog ends this restart if it hangs: {error}")),
+        None => say("no watchdog ends this restart if it hangs: its driver does not answer"),
     }
     consoles::finish();
     sys::restart()
@@ -371,21 +380,56 @@ fn go_on(wake: &Wake) -> String {
     let mut next = Command::new(NEXT);
     let next = next.env("RAISE_BOOT", &wake.boot).env(keeps::VARIABLE, wake.keeps).spawn();
     let ended = next.and_then(|mut child| limits::ended(&mut child, limit));
-    let late = format!("{NEXT} did not end in {} s", limit.as_secs());
-    match ended {
-        Ok(Some(status)) if !status.success() => return format!("{NEXT} ended: {status}"),
-        Ok(Some(_)) if !is_mounted() => return format!("{NEXT} did not mount the server's own system on {REAL}"),
-        Ok(Some(_)) => {}
-        // A machine that runs again must not end because something else does not answer.
-        Ok(None) if fs::read_to_string(STEPS).is_ok_and(|steps| limits::one_goes_on(&steps)) && is_mounted() => {
-            say(&format!("{late}, but there are machines that run again"));
+    let steps = fs::read_to_string(STEPS).unwrap_or_default();
+    let wrong = match ended {
+        Ok(Some(status)) if status.success() => None,
+        // Its own words say more than how it ended. When it was killed there are none, and what it did last is the best.
+        Ok(Some(status)) => Some(match read(WHY).map(|why| why.trim().replace('\n', "; ")) {
+            Ok(why) if !why.is_empty() => why,
+            _ => format!("{NEXT} ended: {status}, after: {}", went::last(&steps).unwrap_or("nothing that it did")),
+        }),
+        Ok(None) => Some(format!("{NEXT} did not end in {} s", limit.as_secs())),
+        Err(error) => Some(format!("{NEXT}: {error}")),
+    };
+    let mounted = is_mounted();
+    match wrong {
+        // A machine that runs again must not end because of something else.
+        Some(why) if mounted && !Went::read(&steps).machines.is_empty() => {
+            say(&format!("{why}, but there are machines that run again"));
         }
-        Ok(None) => return late,
-        Err(error) => return format!("{NEXT}: {error}"),
+        Some(why) => return why,
+        None if !mounted => return format!("{NEXT} did not mount the server's own system on {REAL}"),
+        None => {}
     }
+    note(wake, None);
     say(&format!("the server's own system starts beside the {}", wake.keeps));
     consoles::finish();
     sys::switch(REAL, &["/dev", "/proc", "/sys", "/run", "/keep"], "/sbin/init")
+}
+
+/// Writes down how it went on after the checks, or why it did not, and gives the steps to the kernel's log, from where
+/// the server's own system takes them into its journal.
+fn note(wake: &Wake, ended: Option<&str>) {
+    let steps = fs::read_to_string(STEPS).unwrap_or_default();
+    let went = Went { boot: wake.boot.clone(), ended: ended.map(str::to_owned), ..Went::read(&steps) };
+    say(&went.text());
+    for line in steps.lines().map(str::trim_start).chain([&*went.text()]) {
+        // Opened for each line: the kernel takes ten at once from an open file, and throws the next ones away.
+        if let Err(error) = fs::write("/dev/kmsg", format!("<6>raise-first: {line}")) {
+            say(&format!("/dev/kmsg: {error}"));
+            break;
+        }
+    }
+    let write = || -> std::io::Result<()> {
+        let new = format!("{}.new", went::FILE);
+        let mut file = fs::File::create(&new)?;
+        writeln!(file, "{}", serde_json::to_string(&went)?)?;
+        file.sync_all()?;
+        fs::rename(new, went::FILE)
+    };
+    if let Err(error) = write() {
+        say(&format!("{}: {error}", went::FILE));
+    }
 }
 
 fn is_mounted() -> bool {
