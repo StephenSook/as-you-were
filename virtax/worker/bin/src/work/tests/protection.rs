@@ -408,28 +408,34 @@ async fn a_worker_without_the_folders_asks_and_shows_nothing() {
 }
 
 /// A worker told where refused machines are and not where machines are kept
-/// starts no strict machine.
+/// starts no strict machine, nor does one told only the other of the two: it
+/// would not know after a crash that such a machine is not to be started.
 #[tokio::test]
 async fn a_host_that_keeps_no_machine_starts_no_strict_one() {
-    let host = stopped("keeps-none", true).await;
-    let worker = host.worker(
-        &host.local,
-        &Sockets::default(),
-        Some(host.records(BEFORE, false)),
-    );
-    let mut hand = super::giving_up::hand(&worker.shared);
-    let wanted = host.local.state().machines[&host.machine].clone();
-    let socket = Path::new("/nothing-listens-here");
-    let why = hand
-        .keep_strictly(&host.machine, &wanted, socket)
-        .await
-        .unwrap_err();
-    assert!(why.to_string().contains("this server keeps no machine"));
-    host.local.label_strict(&host.machine, false);
-    let kept = hand.keep_strictly(&host.machine, &wanted, socket).await;
-    assert!(kept.unwrap().is_none());
-    hand.running = None;
-    host.end();
+    for (records, word) in [
+        (true, "this server keeps no machine"),
+        (false, "VIRTAX_RAISED_MACHINES"),
+    ] {
+        let host = stopped(&format!("keeps-none-{records}"), true).await;
+        let worker = host
+            .worker(
+                &host.local,
+                &Sockets::default(),
+                records.then(|| host.records(BEFORE, false)),
+            )
+            .with_keeps((!records).then(|| host.keeps()));
+        let mut hand = super::giving_up::hand(&worker.shared);
+        let wanted = host.local.state().machines[&host.machine].clone();
+        let socket = Path::new("/nothing-listens-here");
+        let kept = hand.keep_strictly(&host.machine, &wanted, socket).await;
+        let why = kept.err().map(|why| why.to_string()).unwrap_or_default();
+        assert!(why.contains(word), "{word}: {why}");
+        host.local.label_strict(&host.machine, false);
+        let kept = hand.keep_strictly(&host.machine, &wanted, socket).await;
+        assert!(kept.unwrap().is_none());
+        hand.running = None;
+        host.end();
+    }
 }
 
 /// Another vmm lives and keeps the machine: whatever its label, the machine is
