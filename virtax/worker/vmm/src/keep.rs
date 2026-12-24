@@ -540,8 +540,30 @@ pub struct Keep {
     crash: Mutex<Option<File>>,
     sent: Mutex<Option<sent::All>>,
     had: OnceLock<Had>,
+    /// The files this vmm writes the machine in.
+    files: Mutex<BTreeMap<&'static str, Id>>,
     /// No other vmm keeps a machine in the directory meanwhile.
     owned: Arc<File>,
+}
+
+/// A file, whatever its name is: its file system and its inode.
+type Id = (u64, u64);
+
+/// Which file has the name `file` in `directory`.
+fn id(directory: &Path, file: &str) -> std::io::Result<Id> {
+    use std::os::unix::fs::MetadataExt;
+    let is = std::fs::metadata(directory.join(file))?;
+    Ok((is.dev(), is.ino()))
+}
+
+/// The files every kept machine has in `directory`, and its `memory`.
+fn files(directory: &Path, memory: bool) -> std::io::Result<Mutex<BTreeMap<&'static str, Id>>> {
+    let parts = Part::ALL.into_iter().map(Part::file);
+    let all = parts.chain([ORDER, ACCESS]);
+    let ids = all
+        .chain(memory.then_some(MEMORY))
+        .map(|file| Ok((file, id(directory, file)?)));
+    ids.collect::<std::io::Result<_>>().map(Mutex::new)
 }
 
 impl std::fmt::Debug for Keep {
@@ -653,6 +675,7 @@ impl Keep {
             .transpose()?;
         File::open(directory)?.sync_all()?;
         Ok(Self {
+            files: files(directory, memory.is_some())?,
             directory: directory.to_owned(),
             numbers: Arc::new(numbers),
             order: Mutex::new(ordered),
@@ -696,7 +719,10 @@ impl Keep {
             )),
             kept::Backing::Module => None,
         };
+        let files = files(directory, memory.is_some())
+            .map_err(|error| refused(ORDER, error.to_string()))?;
         Ok(Self {
+            files,
             directory: directory.to_owned(),
             numbers: Arc::new(numbers),
             order: Mutex::new(Ordered { record, order }),
@@ -804,6 +830,7 @@ impl Keep {
             true => Record::open(&path)?,
             false => (Record::create(&path, SMALL)?, None),
         };
+        lock(&self.files).insert(PLUGGED, id(&self.directory, PLUGGED)?);
         let before = before
             .map(|body| kept::PluggedMemory::decode(&body[..]))
             .transpose()?;
@@ -834,6 +861,7 @@ impl Keep {
                         new
                     }
                 });
+                lock(&self.files).insert(SENT, id(&self.directory, SENT)?);
             }
             let all = all.as_mut().context("no words")?;
             Ok(all.of(net, queues, has.iter().map(String::as_str))?)
@@ -843,6 +871,28 @@ impl Keep {
                 self.unprotected(&format!("what its nets send is not kept: {error:#}"), false);
             })
             .ok()
+    }
+
+    /// [`protection`] of the machine this vmm runs: nor could it go on when
+    /// another file has the name of one that is written here.
+    pub fn protection(&self) -> kept::Protection {
+        let mut now = match protection(&self.directory) {
+            Ok(now) => now,
+            Err(why) => {
+                return kept::Protection {
+                    lacks: vec![format!("{ORDER} is gone: {why}")],
+                    ..Default::default()
+                };
+            }
+        };
+        for (file, open) in &*lock(&self.files) {
+            if id(&self.directory, file).is_ok_and(|named| named != *open) {
+                now.lacks
+                    .push(format!("{file} is not the file its vmm writes any more"));
+                now.since = 0;
+            }
+        }
+        now
     }
 
     /// Changes the machine's order as `change` says, and writes it when that

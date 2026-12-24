@@ -430,6 +430,35 @@ fn what_was_carried_out_again_is_known_until_the_processors_are_handed_over() {
     assert!(matches!(late, Err(Refused::RanOn)));
 }
 
+/// A vmm writes on in the files it opened, whatever has their names since:
+/// a machine whose files are gone, or others, could not come back.
+#[test]
+fn a_running_machine_whose_files_are_gone_or_others_is_not_protected() {
+    let directory = tempfile::tempdir().unwrap();
+    let keep = running_on(directory.path(), Some(8192), Ok(String::new()));
+    keep.order(|order| order.unprotected.clear());
+    assert!(keep.write_down(Path::new("/dev/null"), 2, |_, _, _| Ok(())));
+    let lacks = || keep.protection().lacks;
+    assert_eq!(lacks(), [""; 0]);
+    let parts = Part::ALL.map(Part::file);
+    for file in parts.into_iter().chain([ORDER, ACCESS, PLUGGED, MEMORY]) {
+        let (at, aside) = (directory.path().join(file), directory.path().join("aside"));
+        std::fs::rename(&at, &aside).unwrap();
+        assert!(
+            lacks().iter().any(|why| why.contains(file)),
+            "{:?}",
+            lacks()
+        );
+        std::fs::copy(&aside, &at).unwrap();
+        assert_eq!(
+            lacks(),
+            [format!("{file} is not the file its vmm writes any more")]
+        );
+        std::fs::rename(&aside, &at).unwrap();
+        assert_eq!(lacks(), [""; 0]);
+    }
+}
+
 /// Whether a crash would find the machine's processors is asked of what is
 /// written while it runs, and follows each time the host module is asked.
 #[test]

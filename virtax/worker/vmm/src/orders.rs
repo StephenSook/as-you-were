@@ -2355,9 +2355,8 @@ impl keeping_server::Keeping for Orders {
                 return Err(unoccupied());
             };
             let keep = held.kept.as_ref().and_then(|kept| kept.keep.as_ref());
-            let mut protection = match keep.map(|keep| crate::keep::protection(keep.directory())) {
-                Some(Ok(protection)) => protection,
-                Some(Err(error)) => return Err(Status::internal(error.to_string())),
+            let mut protection = match keep.map(|keep| keep.protection()) {
+                Some(protection) => protection,
                 None => {
                     let lack = held.kept.as_ref().and_then(|kept| kept.lack.clone());
                     let why = lack
