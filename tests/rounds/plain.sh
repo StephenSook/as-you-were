@@ -65,7 +65,7 @@ early() { # early <n> <folder> <from byte>: a round that broke off is kept and c
 
 run() {
   [ -n "${AYW_SESSION:-}" ] || exec bash "$here/../qemu/server.sh" session "$1" bash "$here/plain.sh" run "$@"
-  local n=$1 out=$2 calm='' build='' address machine at port value before after asked from start planted said made caller seconds=$((3 * up + 200)) tree
+  local n=$1 out=$2 calm='' build='' address machine at port value before after asked from start planted said made seconds=$((3 * up + 200)) tree
   local limit=$((2 * up)) seen=0 second=''
   # So long it asks at most: it is told to stop below. Who explains something meanwhile has an hour for it.
   [ -z "${AYW_STEP:-}" ] || seconds=$((seconds + 3600))
@@ -130,7 +130,7 @@ run() {
   next 'A caller outside opens one connection to the machine, and gives it a value that is kept in memory only'
   why='the machine did not go on answering before the crash'
   python3 -I "$here/plain.py" ask "$address" "$port" "$seconds" "$out/caller.jsonl" "$value" &
-  caller=$!
+  caller=$! # not a local one: early() has to know it, and what is local is gone when a command that failed ends the round
   python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" "$up"
   say 'the caller is connected, and hands over a value that the machine keeps in memory only'
   sleep 4

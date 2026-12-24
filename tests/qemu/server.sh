@@ -650,7 +650,8 @@ crash() {
   esac
   case $by in sysrq) planted='sysrq triggered crash' ;; nmi) planted=NMI ;; esac
   end=$((SECONDS + 20))
-  until line=$(grep -am1 'Kernel panic' <(tail -c "+$((from + 1))" "$dir/console.txt" | tr -d '\r')); do
+  # The line is looked for while the server writes it. Half of it would read like another panic than the planted one.
+  until line=$(whole_line 'Kernel panic' < <(tail -c "+$((from + 1))" "$dir/console.txt" | tr -d '\r\0')); do
     [ "$SECONDS" -lt "$end" ] || die "no panic on its console after 20 s"
     sleep 0.05
   done
