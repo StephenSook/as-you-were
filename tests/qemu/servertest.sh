@@ -122,7 +122,7 @@ says 'the added package' 'install ok installed' server ssh "$n" "dpkg-query -W -
 says 'the added argument counts, not the one of that package' $((640 << 20)) server ssh "$n" cat /sys/kernel/kexec_crash_size
 # It would load a second Linux of its own.
 server ssh "$n" 'systemctl -q disable --now kdump-tools; kexec -p -u'
-says 'the exit code of a command in it goes through' 7 bash -c "bash '$here/server.sh' ssh $n 'exit 7'; echo \$?"
+says 'the exit code of a command in it goes through, at once and without a word' 7 bash -c "timeout 15 bash '$here/server.sh' ssh $n 'exit 7'; echo \$?"
 
 # One that runs is never changed in silence.
 pid=$(field pid)
@@ -221,8 +221,13 @@ says 'it is still there' "$pid" field pid
 wait $!
 server down "$n" --hard
 put $((byte ^ 1))
+so_far=$missed
 takes 'one byte changed in the installed disk, with --fresh: it is made again' server up "$n" "${with[@]}" --fresh
-takes 'and is whole' bash -c "sha256sum --check --quiet '$laid.sha256' < '$laid'"
+if [ "$missed" = "$so_far" ]; then
+  takes 'and is whole' bash -c "sha256sum --check --quiet '$laid.sha256' < '$laid'"
+else
+  unreached 'and is whole: it was not made'
+fi
 takes 'forget' server forget "$n"
 if [ ! -e "$name" ] && ! ip link show "${name##*/}" > /dev/null 2>&1; then ok 'nothing of it is left'; else no "something of $name or $bridge is left"; fi
 

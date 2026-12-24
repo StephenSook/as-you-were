@@ -685,6 +685,7 @@ show() {
 }
 
 case $what in virtax | crash | down | forget) alone ;; esac
+# The codes of faults and ssh are what came out, and no failure of this script.
 case $what in
   up) up "$@" ;;
   session) session "$@" ;;
@@ -693,8 +694,8 @@ case $what in
   crash) crash "$@" ;;
   wait) ready ;;
   console) console "$@" ;;
-  faults) faults "$@" ;;
-  ssh) login 5 "$@" ;;
+  faults) faults "$@" || exit ;;
+  ssh) login 5 "$@" || exit ;;
   show) show ;;
   down)
     [ ! -d "$dir" ] || hold 5

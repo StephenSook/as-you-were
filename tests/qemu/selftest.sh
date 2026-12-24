@@ -368,9 +368,47 @@ for script in qemu/image qemu/server qemu/release qemu/servertest rounds/plain; 
   line=$(grep -n '^planted()' "$file" | cut -d: -f1)
   stops "$script.sh breaks off" "^STOPPED at ${file##*/}:$line: ls -d /not/there (ended with 2)" bash "$file" show 1
 done
+# And the same behind all that the script defines itself, right before it looks at its words: by then a function of its own
+# could have taken the place of one of the common ones. It has to say so at once.
+cp -R "$here/.." "$dir/late"
+for script in image server; do
+  file=$dir/late/qemu/$script.sh
+  line=$(grep -nE '^case ("\$\{1:-\}:\$#"|\$what) in' "$file" | tail -1 | cut -d: -f1)
+  sed -i "${line}i ls -d /not/there" "$file"
+  AYW_CACHE=$dir/late/cache AYW_STATE=$dir/late/state stops "$script.sh breaks off behind its own functions" \
+    "^STOPPED at $script.sh:$line: ls -d /not/there (ended with 2)" timeout 10 bash "$file" show 1
+done
+# So no script gives a second meaning to a common name.
+defines() { sed -nE 's/^ *([a-z_]+)\(\).*/\1/p' "$@" | sort -u; }
+twice() { # twice <folder>: which script defines a common name again, and which one
+  local file common looked=0
+  for file in "$1"/qemu/*.sh "$1"/rounds/*.sh; do
+    case $(grep -oE '^\. ".*/(common|checks)\.sh"$' "$file") in
+      *common.sh\") common=("$1/qemu/common.sh") ;;
+      *checks.sh\") common=("$1/qemu/common.sh" "$1/qemu/checks.sh") ;;
+      *) continue ;;
+    esac
+    looked=$((looked + 1))
+    comm -12 <(defines "${common[@]}") <(defines "$file") | sed "s,^,${file##*/}: ,"
+  done
+  [ "$looked" -ge 7 ] || echo "only $looked scripts were looked at"
+}
+says 'no script defines a common name again' '' twice "$here/.."
+echo 'need() { :; }' >> "$dir/late/qemu/image.sh"
+says 'and one that does is found' 'image.sh: need' twice "$dir/late"
 # What is looked at by the script itself is no such end.
 # shellcheck disable=SC2016 # the script puts these in
 printf '. "%s"\nplanted() { ls -d /not/there; }\nif planted; then exit 3; fi\n[ -z "$(planted || true)" ]\necho through\n' "$here/common.sh" > "$dir/calm.sh"
 says 'a failure that a script looks at itself does not count as one' 'through' bash -c "bash -euo pipefail '$dir/calm.sh' 2> '$dir/calm.txt'; grep STOPPED '$dir/calm.txt' || [ \$? = 1 ]"
 
-finish selftest 110
+
+# A place on the internet that does not answer, and one that does not have what we ask for.
+fetches() { # fetches <what apt says>: the last line and the code of a test script in which this is all that happens
+  # shellcheck disable=SC2016 # the shell in there puts these in
+  bash -c '. "$0"; takes planted bash -c "echo \"E: Failed to fetch https://archive/package  $1\"; exit 100"; finish planted 1' "$here/checks.sh" "$1" | tail -1
+  echo "ended with ${PIPESTATUS[0]}"
+}
+says 'a place that does not answer is no failure, and no success' $'planted: 0 of 1, 1 not reached\nended with 2' fetches '503  Service Unavailable'
+says 'one that does not have it is a failure' $'planted: 0 of 1\nended with 1' fetches '404  Not Found'
+
+finish selftest 116
