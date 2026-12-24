@@ -434,6 +434,7 @@ mod last;
 mod layers;
 mod let_go;
 mod machines;
+mod older;
 mod overtaken;
 mod pages;
 mod pool;
@@ -457,6 +458,7 @@ mod stopping;
 mod straight;
 mod switch;
 mod taken_up;
+mod taps;
 mod two_workers;
 mod waits;
 mod way;
@@ -2295,7 +2297,7 @@ impl FakeStorage {
                 .take_over_late
                 .as_ref()
                 .is_some_and(|(late, from)| late == volume && Instant::now() < *from),
-            O::GiveUp(wire::OrderGiveUp { volume }) => {
+            O::GiveUp(wire::OrderGiveUp { volume, .. }) => {
                 here.take_over_late
                     .as_ref()
                     .is_some_and(|(late, _)| late == volume)

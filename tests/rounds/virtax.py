@@ -25,7 +25,7 @@ if __package__:
     from .witness import BOOT, Witness, inspect, save, tell
     from ..qemu.session import ROUND as VIRTUAL, recovery, session, startup
 else:
-    sys.path.insert(0, str(SERVER.parent))
+    sys.path.append(str(SERVER.parent))  # Last: both folders have a record.py, and here the one beside this file is meant.
     from session import ROUND as VIRTUAL, recovery, session, startup
     from judge import KERNEL, SCHEMA, platform_faults, release, totals
     from witness import BOOT, Witness, inspect, save, tell
@@ -164,6 +164,7 @@ class Rig:
         self.build = our_build()
         self.cpus = 2
         self.takeover = False  # Does this server hold a second Linux of ours?
+        self.new_worker = False  # Is virtax's worker started again before each crash?
         self.orders = Path(os.getenv("AYW_ORDERS", "results/orders.jsonl"))  # Each order to crash that it was given.
         self.word = secrets.token_hex(16)
         self.session = None  # The newest one: a later look asks for its numbers.
@@ -388,6 +389,21 @@ class Rig:
 
     def go_on(self, process):
         self.call("ssh", f"kill -CONT {process}", timeout=10)
+
+    def restart_worker(self):
+        """virtax's worker is started again, as an update of virtax does it, and the machine runs on. Before the crash the
+        new worker has to have found the machine: it says so, with the machine's name, in its own part of the journal."""
+        which = "systemctl show -P InvocationID virtax-worker"
+        before, after = self.call("ssh", f"set -e; {which}; systemctl restart virtax-worker; {which}", timeout=60).split()
+        end = time.monotonic() + self.patience
+        look = (f"journalctl --no-pager -o cat _SYSTEMD_INVOCATION_ID={after}"
+                # ignored: grep ends with 1 as long as the line is not there, and the loop looks for the line itself
+                " | grep -a 'found a machine running' || true")
+        while self.machine not in self.again(self.call, "ssh", look, timeout=30):
+            if self.deadline or time.monotonic() >= end:
+                raise RuntimeError("the new worker did not find the machine")
+            time.sleep(0.5)
+        return dict(before=before, after=after)
 
     def second(self):
         """Which Linux runs there, if a crash started it: only such a one has the crash's memory."""

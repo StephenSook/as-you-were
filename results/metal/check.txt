@@ -385,6 +385,32 @@ the longest wait of each connection: 3.29 to 3.35 s, by whole seconds {3: 30}
 the second address: 1.694 s after this Linux began
 packets of callers that Linux dropped because they were for the first address: 0
 the longest wait of each connection: 3.29 to 3.35 s, by whole seconds {3: 30}
+=== q1: 30 connections, 0 answers wrong or missing
+the second address: 1.684 s after this Linux began
+packets of callers that Linux dropped because they were for the first address: 96, from 1.700 to 9.521 s
+the server asked for the ingress node, and so told it the second address: 11.030 s
+the next packet of a caller that got through: 12.355 s
+after that answer nothing was said for 5.0 s, and then the answer took 0.034 to 16.589 s, more than 0.5 s for 29 of 30 connections
+the longest wait of each connection: 8.71 to 16.59 s, by whole seconds {8: 2, 15: 16, 16: 12}
+=== q2: 1 connections, 0 answers wrong or missing
+the second address: 1.679 s after this Linux began
+packets of callers that Linux dropped because they were for the first address: 0
+after that answer nothing was said for 5.0 s, and then the answer took 0.290 to 0.290 s, more than 0.5 s for 0 of 1 connections
+the longest wait of each connection: 3.87 to 3.87 s, by whole seconds {3: 1}
+=== r1: 30 connections, 0 answers wrong or missing
+the second address: never, the first one stayed
+packets of callers that Linux dropped because they were for the first address: 0
+after that answer nothing was said for 5.0 s, and then the answer took 0.025 to 0.037 s, more than 0.5 s for 0 of 30 connections
+the longest wait of each connection: 2.08 to 2.21 s, by whole seconds {2: 30}
+=== r2: 1 connections, 0 answers wrong or missing
+the second address: never, the first one stayed
+packets of callers that Linux dropped because they were for the first address: 0
+after that answer nothing was said for 5.0 s, and then the answer took 0.031 to 0.031 s, more than 0.5 s for 0 of 1 connections
+the longest wait of each connection: 3.61 to 3.61 s, by whole seconds {3: 1}
+=== r3: 30 connections, 0 answers wrong or missing
+the second address: never, the first one stayed
+packets of callers that Linux dropped because they were for the first address: 0
+the longest wait of each connection: 3.75 to 3.81 s, by whole seconds {3: 30}
 === u1: 30 connections, 0 answers wrong or missing
 the second address: 1.673 s after this Linux began
 packets of callers that Linux dropped because they were for the first address: 65, from 1.678 to 1.757 s
@@ -395,3 +421,70 @@ the longest wait of each connection: 4.20 to 6.04 s, by whole seconds {4: 12, 5:
 the second address: never, the first one stayed
 packets of callers that Linux dropped because they were for the first address: 0
 the longest wait of each connection: 4.13 to 4.35 s, by whole seconds {4: 20}
+== long-stay: what the server is after a comeback
+FACT {"id": "stay-memory-first", "value": 17959, "unit": "MiB", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-processors-first", "value": 12, "unit": "processors", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-requests-first", "value": 1023, "unit": "requests for each queue of a drive", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-card-queues-first", "value": 3, "unit": "queues of the card", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-small-reads-first", "value": 917289, "unit": "a second", "n": 3, "worst": 909215, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-one-at-a-time-first", "value": 13685, "unit": "a second", "n": 3, "worst": 13418, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-small-writes-first", "value": 368207, "unit": "a second", "n": 3, "worst": 367687, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-large-reads-first", "value": 3881, "unit": "MB/s", "n": 2, "worst": 3881, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-answers-1-first", "value": 14366, "unit": "answers a second", "n": 3, "worst": 14228, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-answers-8-first", "value": 45219, "unit": "answers a second", "n": 3, "worst": 43018, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-longest-answer-first", "value": 2.92, "unit": "ms", "n": 6, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-memory-second", "value": 2958, "unit": "MiB", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-processors-second", "value": 11, "unit": "processors", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-requests-second", "value": 64, "unit": "requests for each queue of a drive", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-card-queues-second", "value": 1, "unit": "queues of the card", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-small-reads-second", "value": 918131, "unit": "a second", "n": 3, "worst": 916845, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-one-at-a-time-second", "value": 13687, "unit": "a second", "n": 3, "worst": 13682, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-small-writes-second", "value": 368450, "unit": "a second", "n": 3, "worst": 368345, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-large-reads-second", "value": 3935, "unit": "MB/s", "n": 3, "worst": 3920, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-answers-1-second", "value": 14757, "unit": "answers a second", "n": 3, "worst": 14752, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-answers-8-second", "value": 49180, "unit": "answers a second", "n": 3, "worst": 49120, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-longest-answer-second", "value": 3.14, "unit": "ms", "n": 6, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-large-reads-new-file", "value": 6701, "unit": "MB/s", "n": 3, "worst": 6701, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-large-reads-after-writes", "value": 3924, "unit": "MB/s", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+36 looks in the second Linux with one machine; middle value of the first five and of the last five:
+  memory that is free for programs: 1666348 KiB, then 1644616 KiB (36 looks)
+  memory of the kernel itself that it cannot give up: 126864 KiB, then 130312 KiB (36 looks)
+  /keep: 32428 KiB, then 32428 KiB (36 looks)
+  journal: 714336 KiB, then 722532 KiB (36 looks)
+  /var/lib/virtax: 721068 KiB, then 721148 KiB (36 looks)
+  memory of raise-net.1328: 4012 KiB, then 4012 KiB (36 looks)
+  memory of virtax-console.1185: 12646 KiB, then 12645 KiB (36 looks)
+  memory of virtax-control.1136: 57253 KiB, then 58075 KiB (36 looks)
+  memory of virtax-ingress.1138: 57350 KiB, then 57946 KiB (36 looks)
+  memory of virtax-vmm.1421: 2204 KiB, then 2205 KiB (36 looks)
+  memory of virtax-vmm.1434: 2193 KiB, then 2195 KiB (36 looks)
+  memory of virtax-vmm.220: 21639 KiB, then 25834 KiB (36 looks)
+  memory of virtax-worker.1098: 18448 KiB, then 18491 KiB (36 looks)
+  memory of virtax-worker.1327: 66616 KiB, then 67437 KiB (34 looks)
+FACT {"id": "stay-looks", "value": 36, "unit": "looks, one each minute", "n": 36, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-keep-grew", "value": 0, "unit": "KiB between the smallest and the largest /keep", "n": 36, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-goes-on", "value": 1909, "unit": "ms after the processors stopped", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-waits-for-the-card", "value": 578, "unit": "ms in which all but the network was ready", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+the ping every 5 ms: 7993 answers of 7997
+the card was given 1 queues in 7.7 ms; the longest hole of the ping beside it was 15.1 ms, 1 lost
+the card was given 3 queues in 7.5 ms; the longest hole of the ping beside it was 15.2 ms, 1 lost
+the card was given 1 queues in 7.8 ms; the longest hole of the ping beside it was 15.2 ms, 1 lost
+the card was given 3 queues in 7.4 ms; the longest hole of the ping beside it was 15.2 ms, 1 lost
+FACT {"id": "stay-queues-took", "value": 7.7, "unit": "ms", "n": 4, "worst": 7.8, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-queues-hole", "value": 15.2, "unit": "ms", "n": 4, "worst": 15.2, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-queues-lost", "value": 1, "unit": "pings of 5 ms lost at one setting", "n": 4, "worst": 1, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+== cloud-init: who took the route away
+without the word, cloud-init's own log:
+  ephemeral.py[DEBUG]: Skip adding ip address: enp1s0f0np0 already has address (address)
+  ephemeral.py[DEBUG]: Skip bringing up network link: interface enp1s0f0np0 is already up
+  ephemeral.py[DEBUG]: Not queueing link down: link [enp1s0f0np0] was up prior before receiving a dhcp lease
+  subp.py[DEBUG]: Running command ['ip', '-4', 'route', 'append', '0.0.0.0/0', 'via', '(address)', 'dev', 'enp1s0f0np0']
+  subp.py[DEBUG]: Running command ['ip', '-4', 'route', 'append', '169.254.169.254/32', 'via', '(address)', 'dev', 'enp1s0f0np0']
+  subp.py[DEBUG]: Running command ['ip', '-4', 'route', 'del', '169.254.169.254/32', 'via', '(address)', 'dev', 'enp1s0f0np0']
+  subp.py[DEBUG]: Running command ['ip', '-4', 'route', 'del', '0.0.0.0/0', 'via', '(address)', 'dev', 'enp1s0f0np0']
+  its last act on the routes: del 0.0.0.0/0
+  Linux' table of routes two minutes later, as cloud-init printed it: 3 routes, of them for everywhere (0.0.0.0): 0
+  the server answered by ssh again after 667 s; the watchdog had been set to 600 s
+with the word: ping silent for 2.25 s, ssh for 11.42 s; cloud-init's own units in the journal: 0
+FACT {"id": "cloud-init-off-ping-silent", "value": 2.25, "unit": "s", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "cloud-init-off-ssh-silent", "value": 11.42, "unit": "s", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
