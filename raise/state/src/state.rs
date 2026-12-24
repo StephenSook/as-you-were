@@ -63,13 +63,19 @@ pub struct Machine {
     pub notes: Vec<String>,
 }
 
+/// The one machine in the record that the monitor called by this number, with its place there.
+pub fn only(record: &Record<'_>, number: u64) -> Result<(u32, record::Machine), String> {
+    let mut found = record.machines().filter(|(_, machine)| machine.machine == number);
+    let one = found.next().ok_or_else(|| format!("the crash wrote nothing down about machine {number:#x}"))?;
+    match found.next() {
+        Some(_) => Err(format!("two machines are written down as {number:#x}")),
+        None => Ok(one),
+    }
+}
+
 /// Works out the machine that the monitor called by this number.
 pub fn machine(record: &Record<'_>, number: u64) -> Result<Machine, NotWhole> {
-    let mut found = record.machines().filter(|(_, machine)| machine.machine == number);
-    let (at, entry) = found.next().ok_or_else(|| format!("the crash wrote nothing down about machine {number:#x}"))?;
-    if found.next().is_some() {
-        return Err(format!("two machines are written down as {number:#x}").into());
-    }
+    let (at, entry) = only(record, number)?;
     if record.head.khz == 0 {
         return Err(String::from("the record does not say how fast the server's time counter runs").into());
     }
@@ -614,7 +620,8 @@ impl<'a> Processor<'a> {
         let left_over = self.vmcb.get(VMCB_LEFT_OVER) as u32;
         let left_over_error = self.vmcb.get(VMCB_LEFT_OVER_ERROR) as u32;
         let handed = self.vmcb.get(VMCB_HANDED) as u32 & EVENT_IS != 0;
-        let mut trap = self.vmcb.get(VMCB_EXIT) as u32 == EXIT_DEBUG && self.entry.stepping == 0;
+        let trap = self.vmcb.get(VMCB_EXIT) as u32 == EXIT_DEBUG && self.entry.stepping == 0;
+        let mut trap = self.at_work() && trap;
         let mut exception = None;
         if matches!(self.phase, Phase::Inside | Phase::Leaving) {
             // KVM's fields still say what was on its way before the guest ran.
@@ -639,7 +646,8 @@ impl<'a> Processor<'a> {
                 });
             }
             // KVM was taking back what it had handed over: from there it goes to its fields, which are empty meanwhile.
-            if self.entry.back_in == self.entry.entries && !handed && left_over & EVENT_IS != 0 {
+            let back = self.at_work() && self.entry.back_in == self.entry.entries;
+            if back && !handed && left_over & EVENT_IS != 0 {
                 let before = (out.interrupt.injected, out.nmi.injected, exception.is_some());
                 let mut back = kvm::kvm_vcpu_events::default();
                 self.event(&mut back, left_over, left_over_error);
@@ -1155,6 +1163,32 @@ mod tests {
         made.entry(offset_of!(record::Processor, taken), 51);
         assert_eq!(made.service(), [51]);
     }
+
+    #[test]
+    fn what_the_last_exit_left_counts_only_while_the_thread_is_at_work() {
+        let events = |made: &Made| made.whole().expect("a whole machine").state.processors[0].events.clone();
+        let interrupt = offset_of!(kvm::kvm_vcpu_events, interrupt.injected);
+        let exception = offset_of!(kvm::kvm_vcpu_events, exception.injected);
+        let mut made = Made::new();
+        // KVM is on its way from the control block, where it had handed the timer over, to its own fields.
+        made.set(record::VMCB, VMCB_LEFT_OVER, EVENT_IS | TIMER);
+        made.entry(offset_of!(record::Processor, back_in), 5);
+        assert_eq!((events(&made)[interrupt], events(&made)[interrupt + 1]), (1, TIMER as u8));
+        // The thread has left KVM_RUN, and an order may have taken the interrupt away.
+        made.set(record::FPSTATE, FPSTATE_IN_USE, 0);
+        assert_eq!(events(&made)[interrupt], 0);
+        // The same for a trap of which KVM has not written anything down.
+        let mut made = Made::new();
+        made.set(record::VMCB, VMCB_EXIT, EXIT_DEBUG);
+        let trapped = |made: &Made| {
+            let events = events(made);
+            events[exception] | events[offset_of!(kvm::kvm_vcpu_events, exception.pending)]
+        };
+        assert_eq!(trapped(&made), 1);
+        made.set(record::FPSTATE, FPSTATE_IN_USE, 0);
+        assert_eq!(trapped(&made), 0);
+    }
+
     #[test]
     fn how_far_it_had_come_is_told_by_its_notes() {
         const KICKED: u32 = 2;
@@ -1180,6 +1214,24 @@ mod tests {
         assert_eq!(made.phase(), Phase::Entering);
         made.set(record::VMCB, VMCB_EXIT, 0x61);
         assert_eq!(made.phase(), Phase::Inside);
+    }
+
+    #[test]
+    fn a_number_that_two_machines_have_is_the_one_of_none() {
+        let mut raw = record::tests::empty();
+        let first = raw.len();
+        raw.resize(first + 3 * 4096, 0);
+        raw[offset_of!(Head, machines_count)..][..4].copy_from_slice(&3u32.to_le_bytes());
+        for (at, number) in [7u64, 8, 8].into_iter().enumerate() {
+            let entry = &mut raw[first + at * 4096..];
+            entry[offset_of!(record::Machine, machine)..][..8].copy_from_slice(&number.to_le_bytes());
+            entry[offset_of!(record::Machine, used)..][..4].copy_from_slice(&1u32.to_le_bytes());
+        }
+        let record = Record::any(&raw).expect("a whole one");
+        let place = |number| only(&record, number).map(|(at, _)| at);
+        assert_eq!(place(7), Ok(0));
+        assert!(place(8).is_err_and(|why| why.contains("two machines")));
+        assert!(place(9).is_err_and(|why| why.contains("nothing down")));
     }
 
     #[test]

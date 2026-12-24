@@ -20,7 +20,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 rounds=${1:-10} ends=${2:-3} controls=${3:-5}
-[[ "$rounds $ends $controls" =~ ^[0-9]+\ [1-9][0-9]*\ [0-9]+$ ]] || { sed -n '3,/^set -/s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+[[ "$rounds $ends $controls" =~ ^[1-9][0-9]*\ [1-9][0-9]*\ [1-9][0-9]*$ ]] || { sed -n '3,/^set -/s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 [ "$(id -u)" = 0 ] || { echo 'monitor.sh: it needs root, for KVM and a network of its own' >&2; exit 2; }
 kernel=${KERNEL:-/usr/share/virtax/guest/bzImage}
 [ -r "$kernel" ] || { echo "monitor.sh: there is no kernel for the machine at $kernel" >&2; exit 2; }
@@ -69,13 +69,23 @@ env TMPDIR="$out/tmp" VIRTAX_LOG="${VIRTAX_LOG:-warn}" VIRTAX_TRY_RESULTS="$out/
   VIRTAX_TRY_CONTROLS="$controls" \
   ip netns exec "$net" "$tests" --ignored --nocapture --test-threads=1 ${ONLY:+"$ONLY"} > "$out/rounds.log" 2>&1 || code=$?
 
-count() { grep -cE "$1" "$out/results.txt" || true; }
-echo "rounds right:      $(count '^round [0-9]+ right')"
-echo "rounds wrong:      $(count '^round [0-9]+ WRONG')"
-echo "ends gone on from: $(count '^went on after')"
+count() { grep -cE "$1" "$out/results.txt" || [ $? = 1 ]; }
+# What is said, the lines it is counted from, and how many there have to be when all tests ran.
+counted() {
+  local found
+  found=$(count "$2")
+  echo "$1 $found"
+  [ -n "${ONLY:-}" ] || [ "$found" = "$3" ] || { echo "monitor.sh: that has to be $3" >&2; code=1; }
+}
+counted 'rounds right:     ' '^round [0-9]+ right' "$rounds"
+counted 'rounds wrong:     ' '^round [0-9]+ WRONG' 0
+counted 'ends gone on from:' '^went on after' "$((rounds * ends))"
 for control in BeforeFeatures BeforeStart IndexAlone; do
-  echo "control $control: $(count "^control $control [0-9]+ wrong") of $(count "^control $control ") found"
+  counted "control $control, its own failure:" "^control $control [0-9]+ wrong: " "$controls"
+  counted "control $control, all:" "^control $control " "$controls"
 done
-grep -E '^(held back|kept is|elsewhere|reset|restart|called|cost)' "$out/results.txt" || true
-grep -E '^test result|panicked' "$out/rounds.log" || true
+grep -E '^(held back|kept is|elsewhere|reset|restart|size|called|cost|sent)' "$out/results.txt" || [ $? = 1 ]
+grep -E '^test result|panicked' "$out/rounds.log" || [ $? = 1 ]
+grep -qE '^test result: ok\. [1-9][0-9]* passed; 0 failed; 0 ignored' "$out/rounds.log" ||
+  { echo "monitor.sh: no test ran to its end${ONLY:+ that has $ONLY in its name}" >&2; code=1; }
 exit "$code"
