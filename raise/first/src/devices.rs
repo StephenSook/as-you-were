@@ -204,13 +204,16 @@ pub fn quiet(pci: &Path, list: &str) -> Quiet {
             _ => done.reasons.push(format!("the list of cards has a line that is none: {line}")),
         }
     }
-    let cards = match writers(pci) {
-        Ok(cards) => cards,
-        Err(error) => {
+    let (cards, mut never) = match (writers(pci), all(pci)) {
+        (Ok(cards), Ok(all)) => (cards, all),
+        (Err(error), _) | (_, Err(error)) => {
             done.reasons.push(format!("the cards cannot be listed: {error}"));
             return done;
         }
     };
+    // As the crash left them, before the first one is stopped. Such a card was asked for nothing, so nothing has to be
+    // done about it later.
+    never.retain(|card| !expected.contains_key(card.at.as_str()) && !cards.iter().any(|other| other.at == card.at));
     for card in &cards {
         let Card { at, id, .. } = card;
         let was = expected.remove(at.as_str());
@@ -240,6 +243,11 @@ pub fn quiet(pci: &Path, list: &str) -> Quiet {
             done.reasons.push(format!("card {at} ({id}, {driver}) does not answer any more, so nobody can stop it"));
         }
     }
+    done.said.extend(
+        never
+            .iter()
+            .map(|card| format!("{} never had the bus: not when this was loaded, and not after the crash", card.at)),
+    );
     done
 }
 
@@ -283,8 +291,13 @@ pub fn forget(pci: &Path, list: &str, load: impl Fn(&str) -> Result<(), String>)
         list.lines().any(|line| line.starts_with(&format!("{} {} ", card.at, card.id)))
             || on_bus.iter().any(|one| one.at == card.at)
     };
-    for card in cards.iter().filter(|card| card.driver.is_none() && had_orders(card)) {
+    for card in cards.iter().filter(|card| card.driver.is_none()) {
         let name = format!("card {} ({})", card.at, card.id);
+        if !had_orders(card) {
+            done.said
+                .push(format!("{name} has no driver here and never had the bus in the dead Linux: nothing to forget"));
+            continue;
+        }
         if card.folder.join("reset").exists() {
             match card.reset() {
                 Ok(true) => done.said.push(format!("{name} has no driver here: off the bus, reset, still off")),
@@ -592,7 +605,11 @@ mod tests {
         cards.iter().for_each(|card| fs::write(card.join("reset"), "").expect("reset"));
         let list =
             "0000:01:00.0 8086:159b ice held\n0000:02:00.0 8086:1111 ice held\n0000:03:00.0 8086:159b nvme held\n";
-        assert_eq!(forget(&bus.0, list, NONE).reasons, [""; 0]);
+        let never = "0000:00:1f.3 never had the bus: not when this was loaded, and not after the crash";
+        assert_eq!(quiet(&bus.0, list).said.last().map(String::as_str), Some(never));
+        let done = forget(&bus.0, list, NONE);
+        assert_eq!(done.reasons, [""; 0]);
+        assert!(done.said[0].starts_with("card 0000:00:1f.3 (8086:159b) has no driver here and never had the bus"));
         let asked = cards.map(|card| fs::read_to_string(card.join("reset")).expect("reset"));
         assert_eq!(asked, ["1", "", "", ""]);
     }
