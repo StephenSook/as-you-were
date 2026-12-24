@@ -33,8 +33,13 @@ def gathered(lines):
     return figures
 
 
+def plain(number):
+    """87 and not 87.0: a text that names the number is held against it as it is written here."""
+    return int(number) if float(number).is_integer() else number
+
+
 def fact(commit, name, value, unit, turns, worst):
-    said = {"id": name, "value": value, "unit": unit, "n": turns, "worst": worst, "commit": commit}
+    said = {"id": name, "value": plain(value), "unit": unit, "n": turns, "worst": plain(worst), "commit": commit}
     print("FACT " + json.dumps(said | {"run": "bash virtax/worker/kernel/try/costs"}))
 
 
