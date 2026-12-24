@@ -52,6 +52,8 @@ struct Pool {
     floor: u64,
     hush: u64,
     disk: Option<Head>,
+    /// How many of its two batches the disk has of that state.
+    batches: u8,
     active: Option<Owner>,
     starts: Vec<Owner>,
     previous: Option<Head>,
@@ -76,12 +78,22 @@ impl Receiver for Pool {
         assert!(self.floor >= g.owner().epoch, "read before fence");
         Ok(())
     }
-    fn put_disk(&mut self, g: &Grant, h: Head) -> Result<(), Refused> {
+    fn put_disk(&mut self, g: &Grant, h: Head) -> Result<bool, Refused> {
         if self.floor != g.owner().epoch {
             return Err(Refused::Lost(self.floor));
         }
+        assert_eq!(g.votes().1.count_ones(), 2, "put before the vote");
+        if self.batches > 0
+            && let Some(there) = self.disk
+        {
+            assert!(follows(there, h), "the disk has {there:?}, not {h:?}");
+        }
+        if self.disk.is_none_or(|d| d.digest != h.digest) {
+            self.batches = 0;
+        }
         self.disk = Some(h);
-        Ok(())
+        self.batches += u8::from(self.batches < 2);
+        Ok(self.batches == 2)
     }
     fn start(&mut self, g: &Grant, h: Head) -> Result<(), Refused> {
         let o = g.owner();
@@ -89,7 +101,7 @@ impl Receiver for Pool {
             return Err(Refused::Lost(self.floor));
         }
         assert_eq!(g.votes().1.count_ones(), 2, "accept quorum");
-        assert_eq!(self.disk, Some(h), "disk not restored");
+        assert_eq!((self.disk, self.batches), (Some(h), 2), "disk not put");
         assert!(
             self.active.is_none() && self.starts.iter().all(|p| p.epoch < o.epoch),
             "two owners"
@@ -97,8 +109,7 @@ impl Receiver for Pool {
         self.active = Some(o);
         if let Some(last) = self.previous {
             assert!(
-                h.save > last.save
-                    || (h.save == last.save && h.sent >= last.sent && h.digest == last.digest),
+                follows(last, h),
                 "started behind the previous agreed state: {last:?} then {h:?}"
             );
         }
@@ -109,6 +120,11 @@ impl Receiver for Pool {
         }
         Ok(())
     }
+}
+/// Whether `next` is `last`, or a later state of the same machine.
+fn follows(last: Head, next: Head) -> bool {
+    let same = next.save == last.save && next.sent >= last.sent && next.digest == last.digest;
+    next.save > last.save || same
 }
 fn cards(book: &Book) -> [Played; 3] {
     array::from_fn(|i| {
@@ -142,18 +158,10 @@ fn control(case: u64, book: &Book, c: &mut [Played; 3], p: &mut Pool) {
             assert_eq!(result, Some(Err(Refused::Lost(3))), "late Start");
             assert!(p.active.is_none());
         }
-        1 | 2 => {
+        1..=3 => {
             let mut nb = Attempt::new(book, request(1, 1), [0, 1, 2]).unwrap();
-            advance_to(
-                &mut nb,
-                c,
-                p,
-                if case == 1 {
-                    Action::Restore
-                } else {
-                    Action::Start
-                },
-            );
+            let until = [Action::Restore, Action::PutDisk, Action::Start];
+            advance_to(&mut nb, c, p, until[case as usize - 1]);
             let mut back = request(2, 2);
             back.copy = Source::Own(STOP);
             let w = claim(book, back, &mut refs(c), p).unwrap();
@@ -163,7 +171,7 @@ fn control(case: u64, book: &Book, c: &mut [Played; 3], p: &mut Pool) {
                 assert_eq!(w.from, Head { owner: 2, ..ROOT }, "reused old copy")
             }
         }
-        3 => {
+        4 => {
             let mut req = request(2, 2);
             req.empty = Some(2);
             let mut a = Attempt::new(book, req, [0, 1, 2]).unwrap();
@@ -174,7 +182,7 @@ fn control(case: u64, book: &Book, c: &mut [Played; 3], p: &mut Pool) {
             assert_eq!(a.step(&mut m, p), Some(Err(Refused::CannotSay)));
             assert!(p.starts.is_empty());
         }
-        4 => {
+        5 => {
             let w = claim(book, request(0, 1), &mut refs(c), p).unwrap();
             let w2 = claim(book, request(1, 2), &mut refs(c), p).unwrap();
             let raw = Held {
@@ -184,7 +192,7 @@ fn control(case: u64, book: &Book, c: &mut [Played; 3], p: &mut Pool) {
             assert!(raw.may_release(2, w.from.owner));
             assert!(!raw.may_release(3, w2.from.owner), "third raw send");
         }
-        5 => {
+        6 => {
             let mut m = refs(c);
             m[1] = None;
             m[2] = None;
@@ -233,7 +241,7 @@ fn run(seed: u64, count: &mut Counts) {
     let mut c = cards(&book);
     let mut pool = Pool::default();
     let case = seed % 32;
-    if case < 6 {
+    if case < 7 {
         control(case, &book, &mut c, &mut pool);
         c = cards(&book);
         pool = Pool::default();
@@ -252,10 +260,10 @@ fn run(seed: u64, count: &mut Counts) {
     let mut pending: Option<usize> = None;
     let mut step = [0, 0];
     let mut won = [false, false];
-    let cut = rng.pick(14);
+    let cut = rng.pick(17);
     let doomed = rng.pick(2);
     let mut lost = None;
-    for _ in 0..160 {
+    for _ in 0..200 {
         // A claim that failed, or whose program ended, is made again under a later number by the same Linux.
         for i in 0..2 {
             if !alive[i] && again[i] && !won[i] && rng.pick(2) == 1 {
@@ -394,7 +402,7 @@ fn races() {
                 && count.delayed > 0
                 && count.again > 0
         );
-        assert_eq!(count.cuts & 0x1fff, 0x1fff);
+        assert_eq!(count.cuts & 0xffff, 0xffff);
     }
 }
 
@@ -409,7 +417,7 @@ fn a_bad_read_is_no_vote() {
         c[0].inject(fault);
         let mut m = refs(&mut c);
         m[2] = None;
-        let result = (0..18).find_map(|_| a.step(&mut m, &mut p));
+        let result = (0..24).find_map(|_| a.step(&mut m, &mut p));
         assert_eq!(result, Some(Err(Refused::CannotSay)));
         assert_eq!(p.floor, 0);
     }

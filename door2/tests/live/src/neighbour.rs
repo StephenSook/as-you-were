@@ -5,9 +5,9 @@
 use crate::machine::{Cutter, Failed, Image, Machine};
 use door2::{
     card::{Card, Gone, Lane, Local, Region, Slot},
-    receiver::{Door, Host, Image as Agreed, Pool},
+    receiver::{Door, Host, Image as Agreed, Pool, Tail},
     recover::Checked,
-    save::{Saver, Written, space},
+    save::{PAGE, Saver, Written, space},
     vote::*,
 };
 use std::io::{self, Read, Write};
@@ -92,9 +92,19 @@ impl Host for Rig {
     fn read(&mut self, _: Source, _: Head) -> Result<Agreed, Refused> {
         self.initial.take().ok_or(Refused::CannotSay)
     }
+    // No cluster runs in this trial, and the machine's disk is not in the pool.
+    fn named(&mut self, _: Owner) -> Result<(), Refused> {
+        Ok(())
+    }
     fn attach(&mut self, _: Owner) -> Result<(), Refused> {
         Ok(())
     }
+}
+
+/// The machine's bytes as the saves hold them. It has no batches, and what waits to leave is in its bytes.
+fn sealed(bytes: Vec<u8>) -> Agreed {
+    let len = bytes.len().next_multiple_of(PAGE) + PAGE;
+    Agreed::new(bytes, &Tail::default(), &[], len).unwrap()
 }
 
 /// Says whether the save holds what the rig heard.
@@ -135,11 +145,7 @@ pub async fn run(programs: &Path, kind: Kind) -> Result<(), Failed> {
     assert!((1..=1 << 30).contains(&len));
     let mut bytes = vec![0; len];
     io::stdin().read_exact(&mut bytes)?;
-    let initial = Agreed {
-        state: bytes.clone(),
-        disk: vec![],
-        held: vec![],
-    };
+    let initial = sealed(bytes.clone());
     let book = Book::new(
         id,
         1,
@@ -148,7 +154,7 @@ pub async fn run(programs: &Path, kind: Kind) -> Result<(), Failed> {
         initial.head(id, 1, 0, 0),
     )
     .unwrap();
-    let size = space(len).unwrap();
+    let size = space(initial.bytes().len()).unwrap();
     send(b'N', &[book.bytes() as u64, size as u64], &[]);
     let peer = |size| Peer {
         size,
@@ -168,19 +174,22 @@ pub async fn run(programs: &Path, kind: Kind) -> Result<(), Failed> {
         &book,
         request(0),
         &mut [None, Some(&mut votes), Some(&mut other)],
-        &mut Door::new(&pool, &mut rig),
+        &mut Door::new(&pool, &mut rig, [&mut local, &mut remote], 1),
     )
     .unwrap();
-    let mut saver = Saver::new(&pool, &old.grant, 1, len).unwrap();
+    let mut saver = Saver::new(&pool, &old.grant).unwrap();
     let word = |b: &[u8]| u64::from_le_bytes(b[..8].try_into().unwrap());
     let last = loop {
         let (owner, instant) = (word(&bytes), word(&bytes[8..]));
         assert_eq!(old.grant.owner().epoch, owner);
         let mem: [&mut dyn Card; 2] = [&mut local, &mut remote];
+        let image = sealed(bytes);
         let a = saver
-            .publish(&pool, mem, instant, &bytes, Written::All)
+            .publish(&pool, mem, instant, &image, Written::All)
             .unwrap();
         assert_eq!(pool.agreed(id).unwrap(), Some(a));
+        bytes = image.into_bytes();
+        bytes.truncate(len);
         send(b'O', &[owner, a.number()], &a.digest());
         match read::<1>() {
             [b'T'] => break a,
@@ -195,18 +204,19 @@ pub async fn run(programs: &Path, kind: Kind) -> Result<(), Failed> {
     let refused = |why: String| send(b'X', &[why.len() as u64], why.as_bytes());
     if kind == Kind::Alone {
         // The image is whole, and the vote is all that is missing.
-        assert!(last.check(&mut local, 0, lanes[1], &bytes).is_ok());
+        let image = sealed(bytes);
+        assert!(last.check(&mut local, 0, lanes[1], image.bytes()).is_ok());
         let lost = claim(
             &book,
             request(1),
             &mut [None, Some(&mut votes), None],
-            &mut Door::new(&pool, &mut rig).with_saves([&mut local, &mut remote]),
+            &mut Door::new(&pool, &mut rig, [&mut local, &mut remote], 1),
         );
         let why = lost.expect_err("one voice of three won the vote");
         // The source still holds its vote, and this server has only the image.
         let mut sources = old;
         sources.from.digest = last.digest();
-        let start = Checked::new(&pool, &sources, &bytes)
+        let start = Checked::new(&pool, &sources, &image)
             .and_then(|image| image.start(&pool, &sources, lanes[1], |_| ()));
         refused(match start {
             Ok(()) => return Err("a start without this server's vote was let through".into()),
@@ -216,10 +226,10 @@ pub async fn run(programs: &Path, kind: Kind) -> Result<(), Failed> {
     }
     drop(bytes);
     let (won, mut recovered) = {
-        let mut door = Door::new(&pool, &mut rig).with_saves([&mut local, &mut remote]);
+        let mut door = Door::new(&pool, &mut rig, [&mut local, &mut remote], 1);
         let mem: &mut [Option<&mut dyn Card>; 3] = &mut [None, Some(&mut votes), Some(&mut other)];
         let won = claim(&book, request(1), mem, &mut door).unwrap();
-        (won, door.image().unwrap().state.clone())
+        (won, door.image().unwrap().bytes().to_vec())
     };
     assert_eq!(
         (won.from.digest, won.from.save),
@@ -230,15 +240,16 @@ pub async fn run(programs: &Path, kind: Kind) -> Result<(), Failed> {
         let middle = recovered.len() / 2;
         recovered[middle] ^= 1;
     }
+    let recovered = Agreed::from_bytes(recovered).unwrap();
     let owner = won.grant.owner().epoch;
     let began = std::time::Instant::now();
     // The pool stays locked until the machine runs and the network knows where.
     let started = Checked::new(&pool, &won, &recovered).and_then(|image| {
-        image.start(&pool, &won, lanes[1], |bytes| {
+        image.start(&pool, &won, lanes[1], |saved| {
             if kind != Kind::TakeOver {
                 return Err("a changed image was let through".into());
             }
-            let image = Image::from_bytes(bytes)?;
+            let image = Image::from_bytes(saved.state())?;
             assert_eq!(
                 (image.owner, image.instant),
                 (won.from.owner, won.from.save)
@@ -265,7 +276,7 @@ pub async fn run(programs: &Path, kind: Kind) -> Result<(), Failed> {
 
     // From here on this server is the source, with one neighbour left.
     let mut cutter = Cutter::new(owner, take)?;
-    let mut saver = Saver::new(&pool, &won.grant, 1, len).unwrap();
+    let mut saver = Saver::new(&pool, &won.grant).unwrap();
     // The last save whose gate was opened. Nothing has left this server before the first.
     let mut opened = Vec::new();
     loop {
@@ -274,10 +285,11 @@ pub async fn run(programs: &Path, kind: Kind) -> Result<(), Failed> {
             [b'L'] => send(b'L', &[cutter.look().await?.waiting()], &[]),
             [b'S'] => {
                 let image = cutter.cut().await?;
-                let bytes = image.to_bytes()?;
+                let instant = image.instant;
+                let image = sealed(image.to_bytes()?);
                 let mem: [&mut dyn Card; 2] = [&mut local, &mut remote];
                 let a = saver
-                    .publish(&pool, mem, image.instant, &bytes, Written::All)
+                    .publish(&pool, mem, instant, &image, Written::All)
                     .map_err(|why| format!("the save was not agreed: {why:?}"))?;
                 send(b'O', &[owner, a.number()], &a.digest());
                 // The rig looks first whether something of the machine came out too early.
@@ -289,7 +301,7 @@ pub async fn run(programs: &Path, kind: Kind) -> Result<(), Failed> {
                     }
                 }
                 cutter.leave(a.number()).await?;
-                opened = bytes;
+                opened = image.into_bytes();
                 send(b'o', &[], &[]);
             }
             [b'H'] => is_in(&opened)?,

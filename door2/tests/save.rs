@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 use door2::{
     card::{Card, Gone, Lane, Local, Region, Slot},
-    receiver::{Door, Host, Image, Name, Pool},
+    receiver::{Door, Host, Image, Name, Pool, Tail},
     recover::{Checked, NotStarted},
     save::{Agreed, Failure, PAGE, Saver, Written, space},
     vote::*,
@@ -10,9 +10,13 @@ use door2::{
 use std::{
     fs,
     path::PathBuf,
+    sync::atomic::{AtomicU64, Ordering},
     sync::mpsc::{RecvTimeoutError, Sender, channel},
     time::Duration,
 };
+
+/// One number per directory this test process makes, so two threads never pick the same name.
+static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
 
 const LANES: [Lane; 3] = [
     Lane {
@@ -28,14 +32,17 @@ const LANES: [Lane; 3] = [
         boot: 12,
     },
 ];
-const SIZE: usize = 3 * PAGE + 5;
+/// The state of a machine without a disk, and the image that holds it.
+const STATE: usize = 3 * PAGE + 5;
+const SIZE: usize = STATE + REST;
+const REST: usize = 72;
 const SAVES: Region = Region {
     machine: 1,
     generation: 9,
     slot: Slot::Saves,
 };
 
-struct Start;
+struct Start(usize);
 impl Host for Start {
     fn hush(&mut self, _: Owner) -> Result<(), Refused> {
         Ok(())
@@ -44,18 +51,20 @@ impl Host for Start {
         Ok(())
     }
     fn read(&mut self, _: Source, _: Head) -> Result<Image, Refused> {
-        Ok(initial())
+        Ok(initial(self.0))
+    }
+    fn named(&mut self, _: Owner) -> Result<(), Refused> {
+        Ok(())
     }
     fn attach(&mut self, _: Owner) -> Result<(), Refused> {
         Ok(())
     }
 }
-fn initial() -> Image {
-    Image {
-        state: vec![1],
-        disk: vec![],
-        held: vec![],
-    }
+fn initial(len: usize) -> Image {
+    Image::new(vec![1], &Tail::default(), &[], len).unwrap()
+}
+fn image(state: &[u8]) -> Image {
+    Image::new(state.to_vec(), &Tail::default(), &[], state.len() + REST).unwrap()
 }
 fn request(slot: usize) -> Request {
     Request {
@@ -115,7 +124,10 @@ impl Card for Memory {
 struct Dir(PathBuf);
 impl Drop for Dir {
     fn drop(&mut self) {
-        fs::remove_dir_all(&self.0).unwrap()
+        // A directory that is already gone is no reason to abort the test process in a destructor.
+        if let Err(error) = fs::remove_dir_all(&self.0) {
+            assert_eq!(error.kind(), std::io::ErrorKind::NotFound, "{error}");
+        }
     }
 }
 struct Rig {
@@ -135,56 +147,49 @@ impl Rig {
         let dir = Dir(std::env::temp_dir().join(format!(
             "door-save-{}-{}",
             std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
+            NEXT_DIR.fetch_add(1, Ordering::Relaxed)
         )));
         let pool = Pool::create(&dir.0, 4096, 1).unwrap();
-        let book = Book::new(
-            1,
-            9,
-            LANES.to_vec(),
-            LANES.len(),
-            initial().head(1, 1, 0, 0),
-        )
-        .unwrap();
+        let start = initial(len).head(1, 1, 0, 0);
+        let book = Book::new(1, 9, LANES.to_vec(), LANES.len(), start).unwrap();
         let mut votes = std::array::from_fn(|i| {
             let mut v = Local::new(1, 9, LANES, &[], &[], book.bytes()).unwrap();
             book.initialize(i, &mut v, LANES[0]).unwrap();
             v
         });
+        let mut mem = std::array::from_fn(|_| Memory::new(len));
         let won = claim(
             &book,
             request(0),
             &mut votes.each_mut().map(|m| Some(m as &mut dyn Card)),
-            &mut Door::new(&pool, &mut Start),
+            &mut Door::new(&pool, &mut Start(len), pair(&mut mem), 9),
         )
         .unwrap();
-        let saver = Saver::new(&pool, &won.grant, 9, len).unwrap();
+        let saver = Saver::new(&pool, &won.grant).unwrap();
         Self {
             pool,
             dir,
             book,
             votes,
-            mem: std::array::from_fn(|_| Memory::new(len)),
+            mem,
             won,
             saver,
         }
     }
-    fn publish(&mut self, save: u64, bytes: &[u8], pages: &[usize]) -> Result<Agreed, Failure> {
+    fn publish(&mut self, save: u64, state: &[u8], pages: &[usize]) -> Result<Agreed, Failure> {
         self.saver.publish(
             &self.pool,
             pair(&mut self.mem),
             save,
-            bytes,
+            &image(state),
             Written::Pages(pages),
         )
     }
-    fn check(&mut self, a: Agreed, bytes: &[u8]) {
+    fn check(&mut self, a: Agreed, state: &[u8]) {
+        let bytes = image(state).into_bytes();
         assert_eq!(self.pool.agreed(1).unwrap(), Some(a));
         for (n, m) in self.mem.iter_mut().enumerate() {
-            a.check(m, n, LANES[0], bytes).unwrap();
+            a.check(m, n, LANES[0], &bytes).unwrap();
             let start = a.offset() + 8;
             for (i, page) in bytes.chunks(PAGE).enumerate() {
                 assert_eq!(
@@ -203,7 +208,7 @@ impl Rig {
 fn alternating_slots_preserve_all_bytes_after_failure_and_abandonment() {
     for mode in 0..3 {
         let mut r = Rig::new(SIZE);
-        let mut b = vec![1; SIZE];
+        let mut b = vec![1; STATE];
         let first = r.publish(1, &b, &[]).unwrap();
         r.check(first, &b);
         let old = b.clone();
@@ -220,12 +225,18 @@ fn alternating_slots_preserve_all_bytes_after_failure_and_abandonment() {
             }
             _ => {
                 r.saver
-                    .stage(&r.pool, pair(&mut r.mem), 2, &b, Written::Pages(&[1]))
+                    .stage(
+                        &r.pool,
+                        pair(&mut r.mem),
+                        2,
+                        &image(&b),
+                        Written::Pages(&[1]),
+                    )
                     .unwrap();
             }
         }
         for (n, m) in r.mem.iter_mut().enumerate() {
-            first.check(m, n, LANES[0], &old).unwrap();
+            first.check(m, n, LANES[0], image(&old).bytes()).unwrap();
         }
         if mode != 0 {
             assert_eq!(r.pool.agreed(1).unwrap(), Some(first));
@@ -247,7 +258,7 @@ fn alternating_slots_preserve_all_bytes_after_failure_and_abandonment() {
                 2
             );
         }
-        b[SIZE - 1] = 4;
+        b[STATE - 1] = 4;
         let fourth = r.publish(4, &b, &[3]).unwrap();
         r.check(fourth, &b);
     }
@@ -256,7 +267,7 @@ fn alternating_slots_preserve_all_bytes_after_failure_and_abandonment() {
 #[test]
 fn no_output_on_partial_mirror_and_no_stale_agreement() {
     let mut r = Rig::new(SIZE);
-    let b = vec![9; SIZE];
+    let b = vec![9; STATE];
     let a = r.publish(1, &b, &[]).unwrap();
     {
         let session = r.pool.session(&r.won.grant).unwrap();
@@ -264,11 +275,14 @@ fn no_output_on_partial_mirror_and_no_stale_agreement() {
         let mut sender = Client::new(session.owner(), 1, session.channel(&mut sink));
         sender.send(2, 0, 1, b"one").unwrap();
         r.mem[1].die = Some(r.mem[1].writes.len() + 3);
-        assert_eq!(
-            r.saver
-                .publish(&r.pool, pair(&mut r.mem), 2, &b, Written::Pages(&[])),
-            Err(Failure::Mirror(1, Gone::Reset))
+        let half = r.saver.publish(
+            &r.pool,
+            pair(&mut r.mem),
+            2,
+            &image(&b),
+            Written::Pages(&[]),
         );
+        assert_eq!(half, Err(Failure::Mirror(1, Gone::Reset)));
         assert!(
             sender.send(2, 0, 2, b"blocked").is_err(),
             "partial mirror left output open"
@@ -278,7 +292,13 @@ fn no_output_on_partial_mirror_and_no_stale_agreement() {
     r.mem[1].die = None;
     let pending = r
         .saver
-        .stage(&r.pool, pair(&mut r.mem), 3, &b, Written::Pages(&[]))
+        .stage(
+            &r.pool,
+            pair(&mut r.mem),
+            3,
+            &image(&b),
+            Written::Pages(&[]),
+        )
         .unwrap();
     let new = r.publish(4, &b, &[]).unwrap();
     assert_eq!(
@@ -295,9 +315,9 @@ fn no_output_on_partial_mirror_and_no_stale_agreement() {
 #[test]
 fn torn_word_bit_flip_and_foreign_manifest_never_vote() {
     let mut r = Rig::new(SIZE);
-    let b = vec![9; SIZE];
+    let b = vec![9; STATE];
     let a = r.publish(1, &b, &[]).unwrap();
-    let base = space(SIZE).unwrap() / 2;
+    let base = space(SIZE).unwrap() / 2 - a.offset();
     for (i, at) in [
         0,
         8 + PAGE,
@@ -307,6 +327,8 @@ fn torn_word_bit_flip_and_foreign_manifest_never_vote() {
         8 + SIZE + 24,
         8 + SIZE + 32,
         8 + SIZE + 40,
+        8 + SIZE + 48,
+        8 + SIZE + 56,
     ]
     .into_iter()
     .enumerate()
@@ -321,7 +343,7 @@ fn torn_word_bit_flip_and_foreign_manifest_never_vote() {
     }
     let staged = r
         .saver
-        .stage(&r.pool, pair(&mut r.mem), 10, &b, Written::All)
+        .stage(&r.pool, pair(&mut r.mem), 20, &image(&b), Written::All)
         .unwrap();
     r.mem[0].damage(base + 8);
     assert_eq!(
@@ -335,21 +357,22 @@ fn lost_marks_and_layout_edges() {
     assert!(space(0).is_err());
     assert!(space(usize::MAX).is_err());
     for len in [1usize << 32, 1usize << 33] {
-        assert_eq!(space(len).unwrap(), 2 * (len + 80 + 32 * (len / PAGE)));
+        assert_eq!(space(len).unwrap(), 2 * (len + 64 + 32 * (len / PAGE)));
     }
     for len in [PAGE - 1, PAGE, PAGE + 1, 2048 * PAGE, 2048 * PAGE + 1] {
         let mut r = Rig::new(len);
-        let mut b = vec![4; len];
+        let mut b = vec![4; len - REST];
         r.publish(1, &b, &[]).unwrap();
         r.publish(2, &b, &[]).unwrap();
-        b[len - 1] = 5;
+        *b.last_mut().unwrap() = 5;
         let v = r
             .saver
-            .publish(&r.pool, pair(&mut r.mem), 3, &b, Written::All)
+            .publish(&r.pool, pair(&mut r.mem), 3, &image(&b), Written::All)
             .unwrap();
         r.check(v, &b);
-        let mut host = Start;
-        let mut door = Door::new(&r.pool, &mut host);
+        let mut empty = std::array::from_fn(|_| Memory::new(len));
+        let mut host = Start(len);
+        let mut door = Door::new(&r.pool, &mut host, pair(&mut empty), 9);
         let new = claim(
             &r.book,
             request(1),
@@ -366,14 +389,20 @@ fn lost_marks_and_layout_edges() {
 fn warm_slot_retry_keeps_pages_on_both_lists() {
     for abandon in [false, true] {
         let mut r = Rig::new(SIZE);
-        let mut b = vec![3; SIZE];
+        let mut b = vec![3; STATE];
         r.publish(1, &b, &[]).unwrap();
         let good = r.publish(2, &b, &[]).unwrap();
         b[0] = 4;
         b[PAGE] = 5;
         if abandon {
             r.saver
-                .stage(&r.pool, pair(&mut r.mem), 3, &b, Written::Pages(&[0, 1]))
+                .stage(
+                    &r.pool,
+                    pair(&mut r.mem),
+                    3,
+                    &image(&b),
+                    Written::Pages(&[0, 1]),
+                )
                 .unwrap();
         } else {
             r.mem[1].die = Some(r.mem[1].writes.len() + 2);
@@ -396,43 +425,44 @@ fn warm_slot_retry_keeps_pages_on_both_lists() {
 #[test]
 fn never_reopen_an_older_image_when_the_agreed_save_is_unavailable() {
     let mut r = Rig::new(SIZE);
-    r.publish(1, &vec![2; SIZE], &[]).unwrap();
-    let mut host = Start;
-    let mut door = Door::new(&r.pool, &mut host);
+    r.publish(1, &[2; STATE], &[]).unwrap();
+    r.mem = std::array::from_fn(|_| Memory::new(SIZE));
+    let mut host = Start(SIZE);
+    let mut door = Door::new(&r.pool, &mut host, pair(&mut r.mem), 9);
     let result = claim(
         &r.book,
         request(1),
         &mut r.votes.each_mut().map(|m| Some(m as &mut dyn Card)),
         &mut door,
     );
-    assert!(result.is_err(), "opened stale host image: {result:?}");
+    assert_eq!(result, Err(Refused::NoManifest));
     assert!(door.image().is_none());
     assert!(r.pool.session(&r.won.grant).is_err());
 }
 
 fn take(r: &mut Rig, slot: usize) -> Result<(Won, Vec<u8>), Refused> {
-    let mut host = Start;
-    let mut door = Door::new(&r.pool, &mut host).with_saves(pair(&mut r.mem));
+    let mut host = Start(SIZE);
+    let mut door = Door::new(&r.pool, &mut host, pair(&mut r.mem), 9);
     let won = claim(
         &r.book,
         request(slot),
         &mut r.votes.each_mut().map(|m| Some(m as &mut dyn Card)),
         &mut door,
     )?;
-    Ok((won, door.image().unwrap().state.clone()))
+    Ok((won, door.image().unwrap().state().to_vec()))
 }
 
 #[test]
 fn recover_one_missing_memory_or_different_bad_pages_and_repair_both() {
     for mode in 0..6 {
         let mut r = Rig::new(SIZE);
-        let old = vec![23; SIZE];
+        let old = vec![23; STATE];
         let mut b = old.clone();
         r.publish(1, &b, &[]).unwrap();
         b[PAGE] = 99;
         let a = r.publish(2, &b, &[1]).unwrap();
         r.saver
-            .stage(&r.pool, pair(&mut r.mem), 3, &old, Written::All)
+            .stage(&r.pool, pair(&mut r.mem), 3, &image(&old), Written::All)
             .unwrap();
         let off = a.offset();
         match mode {
@@ -443,13 +473,13 @@ fn recover_one_missing_memory_or_different_bad_pages_and_repair_both() {
             }
             3 => r.mem[0].damage(off),
             4 => r.mem[1].damage(off + 8 + SIZE + 24),
-            _ => r.mem[0].damage(off + 8 + SIZE + 72),
+            _ => r.mem[0].damage(off + 8 + SIZE + 56),
         }
         let (won, bytes) = take(&mut r, 1).unwrap();
         assert_eq!(bytes, b);
         assert_eq!((won.from.save, won.from.digest), (2, a.digest()));
         for (n, m) in r.mem.iter_mut().enumerate() {
-            a.check(m, n, LANES[1], &b).unwrap();
+            a.check(m, n, LANES[1], image(&b).bytes()).unwrap();
         }
         assert!(r.pool.session(&r.won.grant).is_err());
         let (again, bytes) = take(&mut r, 2).unwrap();
@@ -468,7 +498,7 @@ fn recover_names_shared_damage_and_preserves_unique_good_pages() {
         (8 + PAGE, Refused::MissingPage(1)),
     ] {
         let mut r = Rig::new(SIZE);
-        let b = vec![2; SIZE];
+        let b = vec![2; STATE];
         let a = r.publish(1, &b, &[]).unwrap();
         for m in &mut r.mem {
             m.damage(a.offset() + at);
@@ -479,7 +509,7 @@ fn recover_names_shared_damage_and_preserves_unique_good_pages() {
         assert!(r.pool.session(&r.won.grant).is_err());
     }
     let mut r = Rig::new(SIZE);
-    let b = vec![7; SIZE];
+    let b = vec![7; STATE];
     let a = r.publish(1, &b, &[]).unwrap();
     r.mem[0].damage(a.offset() + 8);
     r.mem[1].damage(a.offset() + 8 + PAGE);
@@ -489,14 +519,15 @@ fn recover_names_shared_damage_and_preserves_unique_good_pages() {
     assert_eq!(take(&mut r, 2).unwrap().1, b);
 }
 
-fn start(r: &Rig, won: &Won, slot: usize, bytes: &[u8]) -> Result<Vec<u8>, NotStarted> {
-    Checked::new(&r.pool, won, bytes)?.start(&r.pool, won, LANES[slot], <[u8]>::to_vec)
+fn start(r: &Rig, won: &Won, slot: usize, state: &[u8]) -> Result<Vec<u8>, NotStarted> {
+    let started = |i: &Image| i.state().to_vec();
+    Checked::new(&r.pool, won, &image(state))?.start(&r.pool, won, LANES[slot], started)
 }
 
 #[test]
 fn a_start_needs_this_servers_current_vote_and_the_agreed_image() {
     let mut r = Rig::new(SIZE);
-    let original = vec![23; SIZE];
+    let original = vec![23; STATE];
     let saved = r.publish(1, &original, &[]).unwrap();
     // The source runs, and its vote is current. It is no vote for the neighbour that has its image.
     let mut sources = r.won;
@@ -506,9 +537,9 @@ fn a_start_needs_this_servers_current_vote_and_the_agreed_image() {
     let (won, mut recovered) = take(&mut r, 1).unwrap();
     assert_eq!(not(&r, &sources, 0, &recovered), Some(NotStarted::NoVote));
     assert_eq!(start(&r, &won, 1, &recovered), Ok(original));
-    recovered[SIZE / 2] ^= 1;
+    recovered[STATE / 2] ^= 1;
     assert_eq!(not(&r, &won, 1, &recovered), Some(NotStarted::ChangedImage));
-    recovered[SIZE / 2] ^= 1;
+    recovered[STATE / 2] ^= 1;
     assert_eq!(
         not(&r, &won, 1, &recovered[1..]),
         Some(NotStarted::ChangedImage)
@@ -521,14 +552,16 @@ fn a_start_needs_this_servers_current_vote_and_the_agreed_image() {
 #[test]
 fn what_changed_after_the_check_of_the_image_is_not_started() {
     let mut r = Rig::new(SIZE);
-    r.publish(1, &[23; SIZE], &[]).unwrap();
+    r.publish(1, &[23; STATE], &[]).unwrap();
     let (won, recovered) = take(&mut r, 1).unwrap();
-    let never = |_: &[u8]| panic!("the machine was started");
+    let recovered = image(&recovered);
+    let never = |_: &Image| panic!("the machine was started");
     // The new owner has saved the machine again, so this image is behind what is agreed.
     let checked = Checked::new(&r.pool, &won, &recovered).unwrap();
-    let mut saver = Saver::new(&r.pool, &won.grant, 9, SIZE).unwrap();
+    let mut saver = Saver::new(&r.pool, &won.grant).unwrap();
+    let next = image(&[24; STATE]);
     saver
-        .publish(&r.pool, pair(&mut r.mem), 2, &[24; SIZE], Written::All)
+        .publish(&r.pool, pair(&mut r.mem), 2, &next, Written::All)
         .unwrap();
     assert_eq!(
         checked.start(&r.pool, &won, LANES[1], never),
@@ -536,8 +569,9 @@ fn what_changed_after_the_check_of_the_image_is_not_started() {
     );
     // Another server has won.
     let mut r = Rig::new(SIZE);
-    r.publish(1, &[23; SIZE], &[]).unwrap();
+    r.publish(1, &[23; STATE], &[]).unwrap();
     let (won, recovered) = take(&mut r, 1).unwrap();
+    let recovered = image(&recovered);
     let checked = Checked::new(&r.pool, &won, &recovered).unwrap();
     take(&mut r, 2).unwrap();
     assert_eq!(
@@ -561,6 +595,9 @@ impl Host for Other {
     fn read(&mut self, _: Source, _: Head) -> Result<Image, Refused> {
         Err(Refused::CannotSay)
     }
+    fn named(&mut self, _: Owner) -> Result<(), Refused> {
+        Ok(())
+    }
     fn attach(&mut self, _: Owner) -> Result<(), Refused> {
         Ok(())
     }
@@ -569,8 +606,9 @@ impl Host for Other {
 #[test]
 fn another_claimant_passes_its_fence_only_after_a_start_that_has_begun() {
     let mut r = Rig::new(SIZE);
-    r.publish(1, &[23; SIZE], &[]).unwrap();
+    r.publish(1, &[23; STATE], &[]).unwrap();
     let (won, recovered) = take(&mut r, 1).unwrap();
+    let recovered = image(&recovered);
     let (before, stands) = channel();
     let (drains, drained) = channel();
     let checked = Checked::new(&r.pool, &won, &recovered).unwrap();
@@ -586,7 +624,7 @@ fn another_claimant_passes_its_fence_only_after_a_start_that_has_begun() {
                         book,
                         request(2),
                         &mut votes.each_mut().map(|m| Some(m as &mut dyn Card)),
-                        &mut Door::new(pool, &mut host).with_saves(pair(mem)),
+                        &mut Door::new(pool, &mut host, pair(mem), 9),
                     )
                 }));
                 stands.recv().unwrap();

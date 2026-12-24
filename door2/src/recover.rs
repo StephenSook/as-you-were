@@ -1,104 +1,76 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Recovery of an agreed byte image. A lost region takes a fresh replacement.
+//! The chosen state, out of two memories and whole in both again. A lost region takes a fresh replacement.
 use crate::{
     card::{Card, Lane},
-    fence::Receipt,
-    receiver::Pool,
-    save::{Agreed, PAGE},
-    vote::{Grant, Head, Refused, Won},
+    image::Image,
+    receiver::{Inner, Pool},
+    save::{Agreed, PAGE, hashes},
+    vote::{Head, Owner, Refused, Won},
 };
 use Refused::{CannotSay, MissingPage, NoManifest, Repair};
 
-impl Agreed {
-    pub(crate) fn head(self) -> Head {
-        Head {
-            owner: self.owner.epoch,
-            save: self.number,
-            sent: 0,
-            digest: self.digest,
+/// Finds the state that the vote chose. It is the newest agreed save, or what a writer before this one put beside it
+/// and did not come to open.
+pub(crate) fn recover(
+    inner: &Inner,
+    o: Owner,
+    h: Head,
+    mem: &mut [&mut dyn Card; 2],
+) -> Result<(Agreed, Image), Refused> {
+    let last = *inner.agreed.get(&o.machine).ok_or(NoManifest)?;
+    for place in last.places(h) {
+        let mut table = None;
+        let whole = [0, 1].map(|n| {
+            let found = place.table(mem[n], n, o.lane).ok();
+            let has = found.is_some();
+            table = table.take().or(found);
+            has
+        });
+        let Some(table) = table else { continue };
+        let mut bytes = Vec::with_capacity(place.pages() * PAGE);
+        for (i, hash) in table.as_chunks::<32>().0.iter().enumerate() {
+            let page = (0..2)
+                .filter(|&n| whole[n])
+                .find_map(|n| place.page(mem[n], o.lane, i, hash).ok());
+            bytes.extend(page.ok_or(MissingPage(i))?);
         }
+        let image = Image::from_bytes(bytes).map_err(|_| CannotSay)?;
+        return Ok((place.ends(&image), image));
     }
+    Err(NoManifest)
 }
 
-/// The preparation quorum chose this claimant. No acceptance or open
-/// until both copies have been checked under its drained floor.
-pub fn recover(
-    pool: &Pool,
-    g: &Grant,
-    receipt: Receipt,
-    h: Head,
-    mut mem: [&mut dyn Card; 2],
-) -> Result<Vec<u8>, Refused> {
-    let o = g.owner();
-    let inner = pool.lock().map_err(|_| CannotSay)?;
-    let f = inner.floors.get(&o.machine).ok_or(CannotSay)?;
-    if g.votes().0.count_ones() != 2 || receipt.owner() != o || f.owner != o || f.open.is_some() {
-        return Err(CannotSay);
-    }
-    let a = *inner.agreed.get(&o.machine).ok_or(NoManifest)?;
-    // An intervening takeover can have carried the same image forward.
-    if h.owner < a.owner.epoch
-        || h.owner >= o.epoch
-        || (Head {
-            owner: h.owner,
-            ..a.head()
-        }) != h
-    {
-        return Err(NoManifest);
-    }
-    let lane = o.lane;
-    let tables = mem
-        .each_mut()
-        .into_iter()
-        .enumerate()
-        .map(|(n, c)| a.table(*c, n, lane).ok())
-        .collect::<Vec<_>>();
-    let table = tables.iter().flatten().next().ok_or(NoManifest)?;
-    let mut bytes = Vec::with_capacity(a.len);
-    let mut missing = [Vec::new(), Vec::new()];
-    for (i, hash) in table.as_chunks::<32>().0.iter().enumerate() {
-        let mut page = None;
-        for (n, c) in mem.iter_mut().enumerate() {
-            if tables[n].is_some()
-                && let Ok(b) = a.page(*c, lane, i, hash)
-            {
-                page = Some(b);
-            } else {
-                missing[n].push(i);
-            }
-        }
-        bytes.extend_from_slice(&page.ok_or(MissingPage(i))?);
-    }
-    // Never withdraw a valid manifest while it may describe the only
-    // good instance of another page. Repair damaged pages in place.
+/// Makes both copies whole. What is there already is used, so a writer that repeats this loses nothing.
+pub(crate) fn keep(
+    a: Agreed,
+    lane: Lane,
+    image: &Image,
+    mem: &mut [&mut dyn Card; 2],
+) -> Result<(), Refused> {
+    let bytes = image.bytes();
+    let table = hashes(bytes);
     for (n, c) in mem.iter_mut().enumerate() {
-        if tables[n].is_none() {
-            a.write(
-                *c,
-                n,
-                lane,
-                &bytes,
-                table,
-                &vec![true; a.len.div_ceil(PAGE)],
-            )
-            .map_err(|_| Repair(n))?;
+        // Never withdraw a valid manifest while it may describe the only good instance of another page.
+        let written = if a.table(*c, n, lane).is_ok() {
+            let mut pages = table.as_chunks::<32>().0.iter().zip(bytes.chunks(PAGE));
+            pages
+                .by_ref()
+                .enumerate()
+                .try_for_each(|(i, (hash, page))| {
+                    if a.page(*c, lane, i, hash).is_ok() {
+                        return Ok(());
+                    }
+                    c.write(a.region(), lane, a.offset() + 8 + i * PAGE, page)
+                })
         } else {
-            for &i in &missing[n] {
-                let at = i * PAGE;
-                c.write(
-                    a.region(),
-                    lane,
-                    a.offset() + 8 + at,
-                    &bytes[at..(at + PAGE).min(a.len)],
-                )
-                .map_err(|_| Repair(n))?;
-            }
-        }
+            a.write(*c, n, lane, bytes, &table, &vec![true; a.pages()])
+        };
+        written.map_err(|_| Repair(n))?;
     }
-    for (n, c) in mem.into_iter().enumerate() {
-        a.check(c, n, lane, &bytes).map_err(|_| Repair(n))?;
+    for (n, c) in mem.iter_mut().enumerate() {
+        a.check(*c, n, lane, bytes).map_err(|_| Repair(n))?;
     }
-    Ok(bytes)
+    Ok(())
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -119,15 +91,15 @@ impl std::fmt::Display for NotStarted {
 /// machine only through `start`, which decides on the owner.
 pub struct Checked<'a> {
     agreed: Agreed,
-    bytes: &'a [u8],
+    image: &'a Image,
 }
 impl<'a> Checked<'a> {
     // Hashing the memory of a machine takes long, so the pool is not locked.
-    pub fn new(pool: &Pool, won: &Won, bytes: &'a [u8]) -> Result<Self, NotStarted> {
+    pub fn new(pool: &Pool, won: &Won, image: &'a Image) -> Result<Self, NotStarted> {
         let agreed = pool.agreed(won.grant.owner().machine).ok().flatten();
         agreed
-            .filter(|a| a.digest() == won.from.digest && a.holds(bytes))
-            .map(|agreed| Self { agreed, bytes })
+            .filter(|a| a.digest() == won.from.digest && a.holds(image.bytes()))
+            .map(|agreed| Self { agreed, image })
             .ok_or(NotStarted::ChangedImage)
     }
 
@@ -143,7 +115,7 @@ impl<'a> Checked<'a> {
         pool: &Pool,
         won: &Won,
         here: Lane,
-        start: impl FnOnce(&[u8]) -> T,
+        start: impl FnOnce(&Image) -> T,
     ) -> Result<T, NotStarted> {
         let owner = won.grant.owner();
         let inner = pool.lock().map_err(|_| NotStarted::NoVote)?;
@@ -153,6 +125,6 @@ impl<'a> Checked<'a> {
         if inner.agreed.get(&owner.machine) != Some(&self.agreed) {
             return Err(NotStarted::ChangedImage);
         }
-        Ok(start(self.bytes))
+        Ok(start(self.image))
     }
 }

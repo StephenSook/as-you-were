@@ -1,92 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 use crate::{
-    receiver::{Inner, Pool, Row},
-    vote::{Grant, Head, Held, Owner, Receiver, Refused, Source, Won},
-    wire::{Error, SendFrame},
+    card::Card,
+    image::Image,
+    receiver::{Inner, Pool},
+    recover::{keep, recover},
+    save::Agreed,
+    vote::{Grant, Head, Owner, Receiver, Refused, Source},
 };
 use Refused::CannotSay;
-use sha2::{Digest, Sha256};
-
-pub struct Frame {
-    pub held: Held,
-    pub queue: u16,
-    pub place: u64,
-    pub bytes: Vec<u8>,
-}
-
-/// A machine image and the rows needed to put its disk back.
-pub struct Image {
-    pub state: Vec<u8>,
-    pub disk: Vec<Row>,
-    pub held: Vec<Frame>,
-}
-impl Image {
-    // Release. Only answers in this exact agreed copy may leave.
-    pub fn release(&self, won: Won, sender: &mut impl SendFrame) -> Result<usize, Error> {
-        let o = won.grant.owner();
-        let h = won.from;
-        if self.head(o.machine, h.owner, h.save, h.sent) != h {
-            return Err(Error::Invalid);
-        }
-        let mut offered = 0;
-        for f in &self.held {
-            if f.held.may_release(o.epoch, h.owner) {
-                sender.send(o.epoch, f.queue, f.place, &f.bytes)?;
-                offered += 1;
-            }
-        }
-        Ok(offered)
-    }
-    // The same immutable bytes can be carried under a newer owner number.
-    pub fn head(&self, machine: u64, owner: u64, save: u64, sent: u64) -> Head {
-        let mut h = Sha256::new();
-        for n in [machine, save, sent, self.state.len() as u64] {
-            h.update(n.to_le_bytes())
-        }
-        h.update(&self.state);
-        h.update((self.held.len() as u64).to_le_bytes());
-        for f in &self.held {
-            for n in [
-                f.held.made,
-                u64::from(f.held.identifiable),
-                u64::from(f.queue),
-                f.place,
-                f.bytes.len() as u64,
-            ] {
-                h.update(n.to_le_bytes());
-            }
-            h.update(&f.bytes);
-        }
-        h.update((self.disk.len() as u64).to_le_bytes());
-        for r in &self.disk {
-            let s = r.segment;
-            for n in [
-                s.machine,
-                s.volume,
-                s.index,
-                s.generation,
-                r.offset,
-                r.bytes.len() as u64,
-            ] {
-                h.update(n.to_le_bytes())
-            }
-            h.update(&r.bytes);
-        }
-        Head {
-            owner,
-            save,
-            sent,
-            digest: h.finalize().into(),
-        }
-    }
-}
 
 /// The caller controls ingress and card grants. Fail closed on a missing reply.
 /// Attach removes only reset rules through this owner's number.
 pub trait Host {
     fn hush(&mut self, owner: Owner) -> Result<(), Refused>;
     fn drain(&mut self, owner: Owner) -> Result<(), Refused>;
+    /// The state from which a machine starts the first time, or a stopped copy that this server has.
     fn read(&mut self, source: Source, head: Head) -> Result<Image, Refused>;
+    /// Asks the cluster's record whether it names the owner's server as the one that has the machine's disks open.
+    /// A storage server puts a disk to a save for no other server.
+    fn named(&mut self, owner: Owner) -> Result<(), Refused>;
     fn attach(&mut self, owner: Owner) -> Result<(), Refused>;
 }
 #[derive(Clone, Copy, Debug)]
@@ -99,36 +31,42 @@ impl Receipt {
 
 pub struct Door<'a> {
     pool: &'a Pool,
-    saves: Option<[&'a mut dyn crate::card::Card; 2]>,
     host: &'a mut dyn Host,
+    saves: [&'a mut dyn Card; 2],
+    generation: u64,
     hush: Option<Owner>,
     receipt: Option<Receipt>,
-    chosen: Option<(Head, Image)>,
-    put: bool,
+    chosen: Option<(Agreed, Image)>,
     opened: bool,
 }
 impl<'a> Door<'a> {
-    pub fn new(pool: &'a Pool, host: &'a mut dyn Host) -> Self {
+    /// `saves` are the two memories that hold the saves of the machine's group `generation`.
+    pub fn new(
+        pool: &'a Pool,
+        host: &'a mut dyn Host,
+        saves: [&'a mut dyn Card; 2],
+        generation: u64,
+    ) -> Self {
         Self {
             pool,
-            saves: None,
             host,
+            saves,
+            generation,
             hush: None,
             receipt: None,
             chosen: None,
-            put: false,
             opened: false,
         }
-    }
-    pub fn with_saves(mut self, mem: [&'a mut dyn crate::card::Card; 2]) -> Self {
-        self.saves = Some(mem);
-        self
     }
     pub fn receipt(&self) -> Option<Receipt> {
         self.receipt
     }
     pub fn image(&self) -> Option<&Image> {
         self.chosen.as_ref().filter(|_| self.opened).map(|(_, i)| i)
+    }
+    fn chosen(&self, h: Head) -> Result<&(Agreed, Image), Refused> {
+        let chosen = self.chosen.as_ref();
+        chosen.filter(|(a, _)| a.head() == h).ok_or(CannotSay)
     }
     fn check(&self, inner: &Inner, o: Owner) -> Result<(), Refused> {
         let current = inner.floors.get(&o.machine).ok_or(CannotSay)?;
@@ -168,7 +106,6 @@ impl Receiver for Door<'_> {
                     return Err(CannotSay);
                 }
             }
-            inner.disk.sync_all().map_err(|_| CannotSay)?;
             inner.record(o, None).map_err(|_| CannotSay)?;
         }
         self.host.drain(o)?;
@@ -182,76 +119,80 @@ impl Receiver for Door<'_> {
     }
     // Restore
     fn restore(&mut self, g: &Grant, source: Source, h: Head) -> Result<(), Refused> {
-        if self.receipt.map(Receipt::owner) != Some(g.owner()) || self.chosen.is_some() {
+        let o = g.owner();
+        if self.receipt.map(Receipt::owner) != Some(o) || self.chosen.is_some() {
             return Err(CannotSay);
         }
-        if let Some(saved) = self.saved(g)? {
-            if h.save < saved.save {
-                return Err(Refused::NoManifest);
-            }
-            if source == Source::Save {
-                let mem = self.saves.take().ok_or(Refused::NoManifest)?;
-                let state =
-                    crate::recover::recover(self.pool, g, self.receipt.ok_or(CannotSay)?, h, mem)?;
-                self.chosen = Some((
-                    h,
-                    Image {
-                        state,
-                        disk: vec![],
-                        held: vec![],
-                    },
-                ));
-                return Ok(());
-            }
+        let saved = self.saved(g)?;
+        if saved.is_some_and(|s| (h.save, h.sent) < (s.save, s.sent)) {
+            return Err(Refused::NoManifest);
         }
-        let image = self.host.read(source, h)?;
-        if image.state.is_empty()
-            || image
-                .held
-                .iter()
-                .any(|f| f.held.made == 0 || f.held.made > h.owner || f.bytes.is_empty())
-            || image.head(g.owner().machine, h.owner, h.save, h.sent) != h
-        {
-            return Err(CannotSay);
+        let read = if saved.is_none() || source != Source::Save {
+            Some(self.host.read(source, h)?)
+        } else {
+            None
+        };
+        // The lock keeps a later owner's fence outside until nothing of this writer is under way to the memories.
+        let inner = self.pool.lock().map_err(|_| CannotSay)?;
+        self.check(&inner, o)?;
+        let (place, image) = match read {
+            None => recover(&inner, o, h, &mut self.saves)?,
+            Some(image) => {
+                let last = inner.agreed.get(&o.machine).copied();
+                let place = Agreed::beside(last, o.machine, h, self.generation, &image);
+                if image.held().iter().any(|f| f.held.made > h.owner)
+                    || image.head(o.machine, h.owner, h.save, h.sent) != h
+                {
+                    return Err(CannotSay);
+                }
+                (place.ok_or(CannotSay)?, image)
+            }
+        };
+        // Once two memories have accepted a state no other one can take its place, so this comes before the vote.
+        let goes_on = image.lacks(inner.end(o.machine)).is_some();
+        if !goes_on || inner.validate(o.machine, image.rows()).is_err() {
+            return Err(Refused::OtherDisk);
         }
-        self.chosen = Some((h, image));
+        keep(place, o.lane, &image, &mut self.saves)?;
+        self.chosen = Some((place, image));
         Ok(())
     }
-    // PutDisk, including refused rows from the stopped copy.
-    fn put_disk(&mut self, g: &Grant, h: Head) -> Result<(), Refused> {
-        let inner = self.pool.lock().map_err(|_| CannotSay)?;
-        self.check(&inner, g.owner())?;
-        let (_, img) = self
-            .chosen
-            .as_ref()
-            .filter(|(head, _)| *head == h)
-            .ok_or(CannotSay)?;
-        inner
-            .rows(g.owner().machine, &img.disk)
-            .map_err(|_| CannotSay)?;
-        inner.disk.sync_all().map_err(|_| CannotSay)?;
-        self.put = true;
-        Ok(())
+    // PutDisk, one batch in a step
+    fn put_disk(&mut self, g: &Grant, h: Head) -> Result<bool, Refused> {
+        let o = g.owner();
+        if g.accepted.count_ones() != 2 {
+            return Err(CannotSay);
+        }
+        self.host.named(o)?;
+        let mut inner = self.pool.lock().map_err(|_| CannotSay)?;
+        self.check(&inner, o)?;
+        let (_, image) = self.chosen(h)?;
+        let end = inner.end(o.machine);
+        let Some(rows) = image.lacks(end).ok_or(Refused::OtherDisk)?.first() else {
+            return Ok(true);
+        };
+        inner.add(o.machine, end, rows).map_err(|_| CannotSay)?;
+        Ok(false)
     }
     // Start, Open. No floor or segment can change before attachment finishes.
     fn start(&mut self, g: &Grant, h: Head) -> Result<(), Refused> {
         let o = g.owner();
-        if g.accepted.count_ones() != 2 || !self.put {
+        if g.accepted.count_ones() != 2 {
             return Err(CannotSay);
         }
-        let (_, img) = self
-            .chosen
-            .as_ref()
-            .filter(|(head, _)| *head == h)
-            .ok_or(CannotSay)?;
         let mut inner = self.pool.lock().map_err(|_| CannotSay)?;
         self.check(&inner, o)?;
+        let (place, image) = self.chosen(h)?;
+        let place = *place;
+        if inner.end(o.machine) != image.end() {
+            return Err(CannotSay);
+        }
         inner
-            .validate(o.machine, &img.disk)
+            .validate(o.machine, image.rows())
             .map_err(|_| CannotSay)?;
         // Keep the durable fence closed until the host confirms attachment.
         self.host.attach(o)?;
-        inner.record(o, Some(h.save)).map_err(|_| CannotSay)?;
+        inner.open(o, place).map_err(|_| CannotSay)?;
         self.opened = true;
         Ok(())
     }
@@ -260,7 +201,12 @@ impl Receiver for Door<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::card::Lane;
+    use crate::{
+        card::{Lane, Local, Region, Slot},
+        image::{End, Tail},
+        receiver::{Row, Segment},
+        save::space,
+    };
 
     struct FailingOnce(bool);
     impl Host for FailingOnce {
@@ -271,11 +217,10 @@ mod tests {
             Ok(())
         }
         fn read(&mut self, _: Source, _: Head) -> Result<Image, Refused> {
-            Ok(Image {
-                state: vec![1],
-                disk: vec![],
-                held: vec![],
-            })
+            Ok(image())
+        }
+        fn named(&mut self, _: Owner) -> Result<(), Refused> {
+            Ok(())
         }
         fn attach(&mut self, _: Owner) -> Result<(), Refused> {
             if std::mem::take(&mut self.0) {
@@ -290,7 +235,7 @@ mod tests {
         d.hush(g).unwrap();
         d.fence(g).unwrap();
         d.restore(g, Source::Save, h).unwrap();
-        d.put_disk(g, h).unwrap();
+        while !d.put_disk(g, h).unwrap() {}
     }
 
     const GRANT: Grant = Grant {
@@ -302,29 +247,48 @@ mod tests {
         prepared: 3,
         accepted: 3,
     };
+    const DISK: Segment = Segment {
+        machine: 1,
+        volume: 1,
+        index: 0,
+        generation: 1,
+    };
 
     fn pool(test: &str) -> (std::path::PathBuf, Pool) {
         let dir = std::env::temp_dir().join(format!("fence-{test}-{}", std::process::id()));
         let pool = Pool::create(&dir, 4096, 1).unwrap();
+        pool.assign(DISK).unwrap();
         (dir, pool)
     }
-    fn image() -> Head {
-        let any = Head {
-            owner: 1,
-            save: 4,
-            sent: 0,
-            digest: [0; 32],
+    fn image() -> Image {
+        let row = Row {
+            segment: DISK,
+            offset: 0,
+            bytes: vec![5],
         };
-        let read = FailingOnce(false).read(Source::Save, any).unwrap();
-        read.head(1, 1, 4, 0)
+        let disk = Tail {
+            after: End::default(),
+            batches: vec![vec![row]],
+        };
+        Image::new(vec![1], &disk, &[], 4096).unwrap()
+    }
+    fn head() -> Head {
+        image().head(1, 1, 4, 0)
+    }
+    fn memories() -> [Local; 2] {
+        let lanes = [(1, 7), (2, 8)].map(|(writer, boot)| Lane { writer, boot });
+        [0, 1].map(|_| Local::new(1, 1, lanes, &[], &[], space(4096).unwrap()).unwrap())
+    }
+    fn cards(m: &mut [Local; 2]) -> [&mut dyn Card; 2] {
+        m.each_mut().map(|m| m as &mut dyn Card)
     }
 
     #[test]
     fn no_step_comes_before_the_one_that_it_needs() {
         let (dir, pool) = pool("order");
-        let mut host = FailingOnce(false);
-        let mut d = Door::new(&pool, &mut host);
-        let h = image();
+        let (mut host, mut saves) = (FailingOnce(false), memories());
+        let mut d = Door::new(&pool, &mut host, cards(&mut saves), 1);
+        let h = head();
         let one = Grant {
             prepared: 1,
             accepted: 1,
@@ -335,9 +299,12 @@ mod tests {
         assert!(pool.floor(1).is_err());
         d.hush(&GRANT).unwrap();
         d.fence(&GRANT).unwrap();
+        assert_eq!(d.put_disk(&GRANT, h), Err(CannotSay), "no state yet");
         d.restore(&GRANT, Source::Save, h).unwrap();
         assert_eq!(d.start(&GRANT, h), Err(CannotSay), "disk not put back");
-        d.put_disk(&GRANT, h).unwrap();
+        assert_eq!(d.put_disk(&one, h), Err(CannotSay), "put on one acceptance");
+        assert_eq!(pool.read(DISK, 0, 1).unwrap(), [0]);
+        while !d.put_disk(&GRANT, h).unwrap() {}
         assert_eq!(d.start(&one, h), Err(CannotSay), "one acceptance");
         assert!(pool.session(&GRANT).is_err());
         d.start(&GRANT, h).unwrap();
@@ -349,9 +316,9 @@ mod tests {
     #[test]
     fn one_number_never_has_two_owners() {
         let (dir, pool) = pool("twice");
-        let mut host = FailingOnce(false);
-        let mut d = Door::new(&pool, &mut host);
-        let h = image();
+        let (mut host, mut saves) = (FailingOnce(false), memories());
+        let mut d = Door::new(&pool, &mut host, cards(&mut saves), 1);
+        let h = head();
         prepare(&mut d, &GRANT, h);
         d.start(&GRANT, h).unwrap();
         let twin = Grant {
@@ -363,8 +330,8 @@ mod tests {
         };
         // The owner's own program can start again, and does not know that it has opened.
         for (g, why) in [(&twin, Refused::Lost(2)), (&GRANT, CannotSay)] {
-            let mut host = FailingOnce(false);
-            let mut again = Door::new(&pool, &mut host);
+            let (mut host, mut saves) = (FailingOnce(false), memories());
+            let mut again = Door::new(&pool, &mut host, cards(&mut saves), 1);
             again.hush(g).unwrap();
             assert_eq!(again.fence(g), Err(why));
         }
@@ -388,14 +355,13 @@ mod tests {
             },
             ..current
         };
-        let h = image();
+        let h = head();
         for retry_first in [true, false] {
-            let dir =
-                std::env::temp_dir().join(format!("attach-{}-{retry_first}", std::process::id()));
+            let (dir, pool) = pool(&format!("attach-{retry_first}"));
             {
-                let pool = Pool::create(&dir, 4096, 1).unwrap();
-                let mut fail = FailingOnce(true);
-                let mut d = Door::new(&pool, &mut fail);
+                let pool = pool;
+                let (mut fail, mut saves) = (FailingOnce(true), memories());
+                let mut d = Door::new(&pool, &mut fail, cards(&mut saves), 1);
                 prepare(&mut d, &current, h);
                 assert_eq!(d.start(&current, h), Err(CannotSay));
                 assert!(d.image().is_none());
@@ -406,14 +372,27 @@ mod tests {
                 pool.session(&current).is_err(),
                 "failed attach reopened the pool"
             );
-            let mut retry = Door::new(&pool, &mut host);
+            // Both servers reach the same two memories. Both doors are open at once here, so each has a copy.
+            let (mut ours, mut theirs) = (memories(), memories());
+            let mut retry = Door::new(&pool, &mut host, cards(&mut ours), 1);
             prepare(&mut retry, &current, h);
             if retry_first {
                 retry.start(&current, h).unwrap();
                 pool.session(&current).unwrap();
+                let r = Region {
+                    machine: 1,
+                    generation: 1,
+                    slot: Slot::Saves,
+                };
+                let all = space(4096).unwrap();
+                for (n, m) in theirs.iter_mut().enumerate() {
+                    let lane = current.owner.lane;
+                    let there = retry.saves[n].read(r, lane, 0, all).unwrap();
+                    m.write(r, lane, 0, &there).unwrap();
+                }
             }
             let mut other = FailingOnce(false);
-            let mut higher = Door::new(&pool, &mut other);
+            let mut higher = Door::new(&pool, &mut other, cards(&mut theirs), 1);
             prepare(&mut higher, &next, h);
             higher.start(&next, h).unwrap();
             assert_eq!(retry.start(&current, h), Err(Refused::Lost(3)));

@@ -2,6 +2,7 @@
 //! One request at a time on an already authenticated, grant-bound stream.
 //! Integers are little endian. The length excludes its own four bytes.
 use crate::card::Lane;
+use crate::image::End;
 use crate::receiver::{Name, Row, Segment, Session, Sink};
 use crate::vote::Owner;
 use std::{
@@ -10,10 +11,8 @@ use std::{
 };
 
 const MAX: usize = 16 * 1024 * 1024;
-const ROWS: u64 = 1;
-const ZERO: u64 = 2;
-const FLUSH: u64 = 3;
-const SEND: u64 = 4;
+const BATCH: u64 = 1;
+const SEND: u64 = 2;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Error {
@@ -32,19 +31,24 @@ pub trait SendFrame {
     fn send(&mut self, owner: u64, queue: u16, place: u64, frame: &[u8]) -> Reply;
 }
 pub(crate) enum Operation {
-    Rows(Vec<Row>),
-    Zero(Segment, u64, u64),
-    Flush(Segment),
+    /// From which save, the batch before it, and its rows.
+    Batch(u64, End, Vec<Row>),
     /// From which save, and what.
     Frame(u64, Name, Vec<u8>),
 }
-fn put(b: &mut Vec<u8>, numbers: &[u64]) {
+pub(crate) fn put(b: &mut Vec<u8>, numbers: &[u64]) {
     for n in numbers {
         b.extend(n.to_le_bytes());
     }
 }
-fn segment(b: &mut Vec<u8>, s: Segment) {
-    put(b, &[s.machine, s.volume, s.index, s.generation])
+pub(crate) fn put_rows(b: &mut Vec<u8>, rows: &[Row]) {
+    put(b, &[rows.len() as u64]);
+    for row in rows {
+        let s = row.segment;
+        put(b, &[s.machine, s.volume, s.index, s.generation]);
+        put(b, &[row.offset, row.bytes.len() as u64]);
+        b.extend_from_slice(&row.bytes);
+    }
 }
 fn check(n: usize) -> Reply {
     if n > MAX || n == 0 {
@@ -54,12 +58,17 @@ fn check(n: usize) -> Reply {
     }
 }
 
-struct Input<'a>(&'a [u8]);
+pub(crate) struct Input<'a>(pub &'a [u8]);
 impl Input<'_> {
-    fn number(&mut self) -> Result<u64, Error> {
+    pub fn number(&mut self) -> Result<u64, Error> {
         let (v, r) = self.0.split_first_chunk::<8>().ok_or(Error::Invalid)?;
         self.0 = r;
         Ok(u64::from_le_bytes(*v))
+    }
+    pub fn chain(&mut self) -> Result<[u8; 32], Error> {
+        let (v, r) = self.0.split_first_chunk::<32>().ok_or(Error::Invalid)?;
+        self.0 = r;
+        Ok(*v)
     }
     fn segment(&mut self) -> Result<Segment, Error> {
         Ok(Segment {
@@ -69,7 +78,23 @@ impl Input<'_> {
             generation: self.number()?,
         })
     }
-    fn bytes(&mut self) -> Result<Vec<u8>, Error> {
+    /// One batch. It has a row, and a row has a byte.
+    pub fn rows(&mut self) -> Result<Vec<Row>, Error> {
+        let n = self.number()?;
+        if n == 0 || n > self.0.len() as u64 / 49 {
+            return Err(Error::Invalid);
+        }
+        (0..n)
+            .map(|_| {
+                Ok(Row {
+                    segment: self.segment()?,
+                    offset: self.number()?,
+                    bytes: self.bytes()?,
+                })
+            })
+            .collect()
+    }
+    pub fn bytes(&mut self) -> Result<Vec<u8>, Error> {
         let n = usize::try_from(self.number()?).map_err(|_| Error::Invalid)?;
         check(n)?;
         let (v, r) = self.0.split_at_checked(n).ok_or(Error::Invalid)?;
@@ -80,7 +105,7 @@ impl Input<'_> {
 
 pub struct Client<F> {
     owner: Owner,
-    save: u64,
+    pub(crate) save: u64,
     exchange: F,
 }
 impl Client<()> {
@@ -133,46 +158,24 @@ impl<F: FnMut(&[u8]) -> Reply> Client<F> {
         );
         b
     }
-    fn rows(&self, rows: &[Row]) -> Result<Vec<u8>, Error> {
-        if rows.is_empty() {
-            return Err(Error::Invalid);
-        }
-        let mut b = self.prefix(ROWS);
-        put(&mut b, &[rows.len() as u64]);
-        for row in rows {
-            segment(&mut b, row.segment);
-            put(&mut b, &[row.offset, row.bytes.len() as u64]);
-            check(b.len().saturating_add(row.bytes.len()))?;
-            b.extend_from_slice(&row.bytes);
-        }
+    pub fn encode_batch(&self, after: End, rows: &[Row]) -> Result<Vec<u8>, Error> {
+        let mut b = self.prefix(BATCH);
+        put(&mut b, &[self.save, after.number]);
+        b.extend(after.chain);
+        put_rows(&mut b, rows);
+        check(b.len())?;
         Ok(b)
     }
-    pub fn encode_write(&self, row: Row) -> Result<Vec<u8>, Error> {
-        self.rows(&[row])
-    }
-    pub fn write(&mut self, row: Row) -> Reply {
-        self.batch(&[row])
-    }
-    pub fn batch(&mut self, rows: &[Row]) -> Reply {
-        let b = self.rows(rows)?;
+    /// Offers the pool the batch that follows on `after`. It answers once the batch is on its drive.
+    pub fn batch(&mut self, after: End, rows: &[Row]) -> Reply {
+        let b = self.encode_batch(after, rows)?;
         (self.exchange)(&b)
     }
-    pub fn write_then(mut self, row: Row) -> thread::JoinHandle<Reply>
+    pub fn batch_then(mut self, after: End, rows: Vec<Row>) -> thread::JoinHandle<Reply>
     where
         F: Send + 'static,
     {
-        thread::spawn(move || self.write(row))
-    }
-    pub fn zero(&mut self, s: Segment, offset: u64, len: u64) -> Reply {
-        let mut b = self.prefix(ZERO);
-        segment(&mut b, s);
-        put(&mut b, &[offset, len]);
-        (self.exchange)(&b)
-    }
-    pub fn flush(&mut self, s: Segment) -> Reply {
-        let mut b = self.prefix(FLUSH);
-        segment(&mut b, s);
-        (self.exchange)(&b)
+        thread::spawn(move || self.batch(after, &rows))
     }
 }
 impl<F: FnMut(&[u8]) -> Reply> SendFrame for Client<F> {
@@ -210,23 +213,14 @@ impl Session<'_> {
             return Err(Error::Stale);
         }
         let op = match input.number()? {
-            ROWS => {
-                let n = input.number()?;
-                if n == 0 || n > input.0.len() as u64 / 49 {
-                    return Err(Error::Invalid);
-                }
-                let mut rows = Vec::new();
-                for _ in 0..n {
-                    rows.push(Row {
-                        segment: input.segment()?,
-                        offset: input.number()?,
-                        bytes: input.bytes()?,
-                    })
-                }
-                Operation::Rows(rows)
+            BATCH => {
+                let from = input.number()?;
+                let after = End {
+                    number: input.number()?,
+                    chain: input.chain()?,
+                };
+                Operation::Batch(from, after, input.rows()?)
             }
-            ZERO => Operation::Zero(input.segment()?, input.number()?, input.number()?),
-            FLUSH => Operation::Flush(input.segment()?),
             SEND => Operation::Frame(
                 input.number()?,
                 Name {

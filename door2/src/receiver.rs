@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 //! One independent pool. The lock spans the last check and the actual effect.
-pub use crate::fence::{Door, Frame, Host, Image, Receipt};
 use crate::{
     card::Lane,
+    save::Agreed,
     vote::{Grant, Owner},
     wire::{Error, Operation, Reply},
+};
+pub use crate::{
+    fence::{Door, Host, Receipt},
+    image::{End, Frame, Image, Tail},
 };
 use sha2::{Digest, Sha256};
 use std::{
@@ -58,9 +62,11 @@ pub(crate) struct Inner {
     position: u64,
     pub floors: BTreeMap<u64, Floor>,
     segments: BTreeMap<u64, Segment>,
+    // The chain of each machine's disk, one check value for each batch.
+    disks: BTreeMap<u64, Vec<[u8; 32]>>,
     seen: BTreeSet<Name>,
-    pub(crate) pending: BTreeMap<u64, crate::save::Agreed>,
-    pub(crate) agreed: BTreeMap<u64, crate::save::Agreed>,
+    pub(crate) pending: BTreeMap<u64, Agreed>,
+    pub(crate) agreed: BTreeMap<u64, Agreed>,
 }
 
 // One checksummed record per decision. A missing or torn log refuses open.
@@ -70,7 +76,9 @@ const ASSIGN: u64 = 2;
 const FENCE: u64 = 3;
 const OPEN: u64 = 4;
 const PASS: u64 = 5;
-type Record = [u64; 6];
+const BATCH: u64 = 8;
+pub(crate) type Record = [u64; 9];
+const ENTRY: usize = 9 * 8 + 32;
 
 impl Pool {
     pub fn create(dir: &Path, size: u64, count: u64) -> Result<Self, Error> {
@@ -82,7 +90,7 @@ impl Pool {
         let mut inner = Inner::files(dir, true)?;
         inner.disk.set_len(len)?;
         inner.disk.sync_all()?;
-        inner.append([INIT, size, count, 0, 0, 0])?;
+        inner.append([INIT, size, count, 0, 0, 0, 0, 0, 0])?;
         File::open(dir)?.sync_all()?;
         File::open(
             dir.parent()
@@ -95,11 +103,11 @@ impl Pool {
     pub fn open(dir: &Path) -> Result<Self, Error> {
         let mut inner = Inner::files(dir, false)?;
         let bytes = inner.log.metadata()?.len();
-        if bytes == 0 || bytes % 80 != 0 {
+        if bytes == 0 || bytes % ENTRY as u64 != 0 {
             return Err(Error::Storage);
         }
-        for _ in 0..bytes / 80 {
-            let mut b = [0u8; 80];
+        for _ in 0..bytes / ENTRY as u64 {
+            let mut b = [0u8; ENTRY];
             inner.log.read_exact(&mut b)?;
             let row = std::array::from_fn(|n| {
                 u64::from_le_bytes(b[n * 8..n * 8 + 8].try_into().unwrap())
@@ -143,7 +151,17 @@ impl Pool {
             return Err(Error::Stale);
         }
         inner.disk.sync_all()?;
-        inner.append([ASSIGN, s.machine, s.volume, s.index, s.generation, 0])
+        inner.append([
+            ASSIGN,
+            s.machine,
+            s.volume,
+            s.index,
+            s.generation,
+            0,
+            0,
+            0,
+            0,
+        ])
     }
     pub fn read(&self, s: Segment, offset: u64, len: usize) -> Result<Vec<u8>, Error> {
         let inner = self.lock()?;
@@ -191,21 +209,22 @@ impl Inner {
             position: 0,
             floors: BTreeMap::new(),
             segments: BTreeMap::new(),
+            disks: BTreeMap::new(),
             seen: BTreeSet::new(),
             pending: BTreeMap::new(),
             agreed: BTreeMap::new(),
         })
     }
-    fn encode(&self, row: Record) -> [u8; 80] {
-        let mut b = [0; 80];
+    fn encode(&self, row: Record) -> [u8; ENTRY] {
+        let mut b = [0; ENTRY];
         for (i, v) in row.iter().enumerate() {
             b[i * 8..i * 8 + 8].copy_from_slice(&v.to_le_bytes());
         }
         let hash = Sha256::new()
             .chain_update(self.position.to_le_bytes())
-            .chain_update(&b[..48])
+            .chain_update(&b[..ENTRY - 32])
             .finalize();
-        b[48..].copy_from_slice(&hash);
+        b[ENTRY - 32..].copy_from_slice(&hash);
         b
     }
     pub(crate) fn append(&mut self, row: Record) -> Reply {
@@ -216,7 +235,8 @@ impl Inner {
         self.healthy = true;
         Ok(())
     }
-    fn apply(&mut self, [kind, a, b, c, d, e]: Record) -> Reply {
+    fn apply(&mut self, row: Record) -> Reply {
+        let [kind, a, b, c, d, e, ..] = row;
         if (self.position == 0) != (kind == INIT) {
             return Err(Error::Storage);
         }
@@ -258,7 +278,14 @@ impl Inner {
                     place: c,
                 });
             }
-            _ => self.save_record([kind, a, b, c, d, e])?,
+            BATCH => {
+                let there = self.disks.entry(a).or_default();
+                if b != there.len() as u64 + 1 {
+                    return Err(Error::Storage);
+                }
+                there.push(from_words([c, d, e, row[6]]));
+            }
+            _ => self.save_record(row)?,
         }
         self.position += 1;
         Ok(())
@@ -271,7 +298,37 @@ impl Inner {
             o.lane.writer,
             o.lane.boot,
             save.unwrap_or(0),
+            0,
+            0,
+            0,
         ])
+    }
+    /// The last batch that the pool has of this machine's disk.
+    pub(crate) fn end(&self, machine: u64) -> End {
+        let there = self.disks.get(&machine).map_or(&[][..], Vec::as_slice);
+        End {
+            number: there.len() as u64,
+            chain: there.last().copied().unwrap_or_default(),
+        }
+    }
+    /// Adds one batch, on the drive before it counts. A batch that is there already is there once.
+    pub(crate) fn add(&mut self, machine: u64, after: End, rows: &[Row]) -> Reply {
+        let new = after.then(rows);
+        if after != self.end(machine) {
+            let there = self.disks.get(&machine).and_then(|d| {
+                let place = usize::try_from(after.number).ok()?;
+                d.get(place)
+            });
+            return if there == Some(&new.chain) {
+                Ok(())
+            } else {
+                Err(Error::Invalid)
+            };
+        }
+        self.rows(machine, rows)?;
+        self.disk.sync_all()?;
+        let [a, b, c, d] = words(new.chain);
+        self.append([BATCH, machine, new.number, a, b, c, d, 0, 0])
     }
     /// The machine is open for this very grant, and two servers accepted it.
     pub(crate) fn holds(&self, g: &Grant) -> Reply {
@@ -296,13 +353,17 @@ impl Inner {
         }
         Ok(s.index * self.size + offset)
     }
-    pub(crate) fn validate(&self, machine: u64, rows: &[Row]) -> Reply {
+    pub(crate) fn validate<'a>(
+        &self,
+        machine: u64,
+        rows: impl IntoIterator<Item = &'a Row>,
+    ) -> Reply {
         for r in rows {
             self.check(machine, r.segment, r.offset, r.bytes.len() as u64)?;
         }
         Ok(())
     }
-    pub(crate) fn rows(&self, machine: u64, rows: &[Row]) -> Reply {
+    fn rows(&self, machine: u64, rows: &[Row]) -> Reply {
         self.validate(machine, rows)?;
         for r in rows {
             let at = self.check(machine, r.segment, r.offset, r.bytes.len() as u64)?;
@@ -310,6 +371,12 @@ impl Inner {
         }
         Ok(())
     }
+}
+pub(crate) fn words(hash: [u8; 32]) -> [u64; 4] {
+    std::array::from_fn(|i| u64::from_le_bytes(std::array::from_fn(|n| hash[8 * i + n])))
+}
+pub(crate) fn from_words(words: [u64; 4]) -> [u8; 32] {
+    std::array::from_fn(|i| words[i / 8].to_le_bytes()[i % 8])
 }
 impl Session<'_> {
     pub fn owner(&self) -> Owner {
@@ -321,23 +388,13 @@ impl Session<'_> {
         let save = inner.active(self.owner)?;
         let m = self.owner.machine;
         match op {
-            Operation::Rows(rows) => inner.rows(m, &rows),
-            Operation::Zero(s, off, len) => {
-                let mut at = inner.check(m, s, off, len)?;
-                let mut left = len;
-                let block = [0; 4096];
-                while left > 0 {
-                    let n = left.min(block.len() as u64);
-                    inner.disk.write_all_at(&block[..n as usize], at)?;
-                    at += n;
-                    left -= n;
+            Operation::Batch(from, after, rows) => {
+                // A batch that no agreed save holds would be more than a rescue finds.
+                let agreed = inner.agreed.get(&m).map_or(0, |a| a.end());
+                if from != save || after.number >= agreed {
+                    return Err(Error::Stale);
                 }
-                Ok(())
-            }
-            Operation::Flush(s) => {
-                inner.check(m, s, 0, 1)?;
-                inner.disk.sync_all()?;
-                Ok(())
+                inner.add(m, after, &rows)
             }
             Operation::Frame(from, name, b) => {
                 if from != save || inner.pending.contains_key(&m) {
@@ -347,7 +404,8 @@ impl Session<'_> {
                     return Ok(());
                 }
                 // Reserve before passing. Death between these lines can lose a packet.
-                inner.append([PASS, m, u64::from(name.queue), name.place, 0, 0])?;
+                let queue = u64::from(name.queue);
+                inner.append([PASS, m, queue, name.place, 0, 0, 0, 0, 0])?;
                 sink(name, &b)
             }
         }

@@ -89,6 +89,8 @@ pub enum Refused {
     NoManifest,
     MissingPage(usize),
     Repair(usize),
+    OtherDisk,
+    NotNamed,
 }
 impl std::fmt::Display for Refused {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -98,6 +100,10 @@ impl std::fmt::Display for Refused {
             Self::NoManifest => f.write_str("no matching agreed save manifest"),
             Self::MissingPage(i) => write!(f, "no matching copy of page {i}"),
             Self::Repair(n) => write!(f, "cannot rebuild memory {n}"),
+            Self::OtherDisk => f.write_str("the state does not go on from the disk in the pool"),
+            Self::NotNamed => f.write_str(
+                "the cluster's record does not name this server as the one that has the disk open",
+            ),
             Self::SlotsExhausted(n) => write!(
                 f,
                 "none of the {n} places of this group is for this start of Linux and this owner number. Stop and agree a new generation before retrying"
@@ -115,8 +121,11 @@ pub trait Receiver {
     fn saved(&self, _grant: &Grant) -> Result<Option<Head>, Refused> {
         Ok(None)
     }
+    /// The state is whole in two memories when this returns, with the disk's batches that the pool lacks. So who
+    /// comes after this writer finds what the acceptance names.
     fn restore(&mut self, grant: &Grant, source: Source, head: Head) -> Result<(), Refused>;
-    fn put_disk(&mut self, grant: &Grant, head: Head) -> Result<(), Refused>;
+    /// Adds one batch to the pool. Says whether the disk is the chosen one now.
+    fn put_disk(&mut self, grant: &Grant, head: Head) -> Result<bool, Refused>;
     fn start(&mut self, grant: &Grant, head: Head) -> Result<(), Refused>;
 }
 
@@ -334,9 +343,9 @@ pub enum Action {
     Hush,
     Fence,
     Restore,
-    PutDisk,
     WriteAcc,
     LookAcc,
+    PutDisk,
     Start,
     Done,
 }
@@ -510,7 +519,8 @@ impl<'a> Attempt<'a> {
                 if votes.count_ones() < 2 {
                     retry
                 } else if acc {
-                    Start
+                    // Before two memories have the state, what goes to the pool could belong to no chosen one.
+                    PutDisk
                 } else {
                     Hush
                 }
@@ -551,12 +561,15 @@ impl<'a> Attempt<'a> {
                     }
                 }
                 gate.restore(&self.grant, self.source, self.high)?;
-                PutDisk
-            }
-            PutDisk => {
-                gate.put_disk(&self.grant, self.high)?;
                 self.next = 0;
                 WriteAcc
+            }
+            PutDisk => {
+                if gate.put_disk(&self.grant, self.high)? {
+                    Start
+                } else {
+                    PutDisk
+                }
             }
             Start => {
                 gate.start(&self.grant, self.high)?;

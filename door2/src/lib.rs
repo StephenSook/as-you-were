@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 pub mod card;
 pub mod fence;
+pub mod image;
 #[cfg(feature = "verbs")]
 pub mod keeper;
 pub mod note;

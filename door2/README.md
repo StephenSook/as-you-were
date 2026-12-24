@@ -17,25 +17,39 @@ leaves the machine stopped. A loser keeps serving memory.
    closes the old owner. If the writer stops here the rule stays.
 4. After fencing, read the highest accepted copy seen in preparation.
    A complete crash copy or the refused owner's stopped copy can replace
-   it only if at least as current. Restore its disk under the new number.
+   it only if at least as current. Refuse a copy that does not go on from
+   the disk in the pool. Then put the copy whole into two memories,
+   together with the batches of its disk that the pool can lack.
 5. Write the chosen head and read it back with every promise in two
    memories. Even a single surviving head can be carried forward. Before
-   both reads the writer has no permission to open. After both, the
-   receiver still has to compare the number at disk open.
-6. Attach the new owner and remove reset rules through its number only.
+   both reads the writer has no permission to change the disk or to open.
+   After both, the receiver still has to compare the number at each step.
+6. Give the pool the batches of the chosen copy that it lacks, one after
+   the other. The cluster's record must name this server as the one that
+   has the disk open. A writer that stops here leaves a beginning of the
+   chosen disk. The next one takes the same copy from the memories, never
+   its own, and goes on with the rest.
+7. Attach the new owner and remove reset rules through its number only.
    Keep each held answer's original owner. A raw answer can follow its
    maker through one takeover. A later owner can drop it.
 
 The pool serializes disk writes, segment changes and frame handoff.
-It syncs prior writes and the higher floor, then waits for the host to
-drain old connections before returning a receipt. Death before the sync
-gives no receipt. Death after it keeps the floor even if the caller missed
-the answer. The next owner restores the disk before seeking acceptance.
-A torn decision log stops the pool. Keep it with its data file.
+It syncs the higher floor, then waits for the host to drain old
+connections before returning a receipt. Death before the sync gives no
+receipt. Death after it keeps the floor even if the caller missed the
+answer. A torn decision log stops the pool. Keep it with its data file.
+
+A machine's disk reaches the pool in batches, and the pool only adds them.
+Each batch has a number and a check value over all batches up to it. One
+that is there already is there once. One that does not go on from the last
+one is refused. A batch is on the drive before the pool records it. The
+running owner can hand over only batches that its agreed save holds, so
+the pool never has what a rescue would not find.
 
 Bind `Pool::session` to the grant on an authenticated connection. Each
 request repeats machine, writer, boot and owner. Disk rows also name
-volume, segment and generation. Only a flush confirms stable disk bytes.
+volume, segment and generation. The answer to a batch says that it is on
+the drive.
 `SendFrame::send(owner, queue, place, frame)` uses the client's agreed
 save. The pool syncs each machine, queue and place before sending. Death
 in that gap can drop the frame. Neither a retry nor a later owner that
