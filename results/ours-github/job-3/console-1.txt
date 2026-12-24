@@ -1,0 +1,223 @@
+** replaying previous printk message **
+[  177.056279] sysrq: Trigger a crash
+[  177.056849] Kernel panic - not syncing: sysrq triggered crash
+[  177.060392] CPU: 0 UID: 0 PID: 3086 Comm: bash Kdump: loaded Tainted: G           OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[  177.063648] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[  177.065107] Hardware name: QEMU Standard PC (Q35 + ICH9, 2009), BIOS 1.16.3-debian-1.16.3-2 04/01/2014
+[  177.067729] Call Trace:
+[  177.068517]  <TASK>
+[  177.069200]  dump_stack_lvl+0x27/0xa0
+[  177.070194]  dump_stack+0x10/0x20
+[  177.071099]  vpanic+0x38c/0x450
+[  177.072097]  panic+0x5f/0x60
+[  177.072916]  sysrq_handle_crash+0x1a/0x20
+[  177.074010]  __handle_sysrq+0xe5/0x260
+[  177.074818]  write_sysrq_trigger+0x62/0x90
+[  177.075784]  proc_reg_write+0x69/0xa0
+[  177.076667]  vfs_write+0x10d/0x480
+[  177.077418]  ksys_write+0x71/0xf0
+[  177.078215]  __x64_sys_write+0x19/0x30
+[  177.079152]  x64_sys_call+0x259/0x26e0
+[  177.080053]  do_syscall_64+0xd9/0x5a0
+[  177.080886]  ? srso_alias_return_thunk+0x5/0xfbef5
+[  177.081905]  ? filp_flush+0x8f/0xb0
+[  177.082720]  ? srso_alias_return_thunk+0x5/0xfbef5
+[  177.083744]  ? filp_close+0x1f/0x30
+[  177.084621]  ? srso_alias_return_thunk+0x5/0xfbef5
+[  177.085658]  ? do_dup2+0xbd/0x140
+[  177.086431]  ? srso_alias_return_thunk+0x5/0xfbef5
+[  177.087619]  ? ksys_dup3+0x9d/0x120
+[  177.088678]  ? srso_alias_return_thunk+0x5/0xfbef5
+[  177.089725]  ? filp_flush+0x8f/0xb0
+[  177.090505]  ? srso_alias_return_thunk+0x5/0xfbef5
+[  177.091646]  ? __x64_sys_close+0x3e/0x90
+[  177.092635]  ? srso_alias_return_thunk+0x5/0xfbef5
+[  177.093647]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  177.094892]  ? srso_alias_return_thunk+0x5/0xfbef5
+[  177.095855]  ? do_syscall_64+0x116/0x5a0
+[  177.096659]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  177.097841]  ? srso_alias_return_thunk+0x5/0xfbef5
+[  177.098820]  ? do_syscall_64+0x116/0x5a0
+[  177.099710]  ? srso_alias_return_thunk+0x5/0xfbef5
+[  177.100682]  ? exc_page_fault+0x92/0x1c0
+[  177.101513]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  177.102620] RIP: 0033:0x77ea4951c484
+[  177.103467] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d c5 eb 0e 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[  177.108022] RSP: 002b:00007ffd43363308 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[  177.110879] RAX: ffffffffffffffda RBX: 0000000000000002 RCX: 000077ea4951c484
+[  177.112523] RDX: 0000000000000002 RSI: 00005cc1d3c88550 RDI: 0000000000000001
+[  177.114104] RBP: 00007ffd43363330 R08: 000077ea49603b20 R09: 0000000000000410
+[  177.115583] R10: 0000000000000001 R11: 0000000000000202 R12: 0000000000000002
+[  177.117161] R13: 00005cc1d3c88550 R14: 000077ea496045c0 R15: 000077ea49601ee0
+[  177.119163]  </TASK>
+[    0.000000] Linux version 7.0.0-56-generic (buildd@lcy02-amd64-058) (x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #56~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Dec 10 13:49:54 UTC 2 (Ubuntu 7.0.0-56.56~24.04.1-generic 7.0.14)
+[    0.006133] Kernel command line: elfcorehdr=0x21d000000 memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 tsc_early_khz=2596152 setcpuid=tsc_known_freq raise.still=a395ec7e9e1a4a0d@0x101000000 raise.boot=e6cd5b5b-df8f-4f3f-95a4-0cf7ccefebf2
+raise-first: all 4 processors of the dead Linux stopped, 979 ms ago; processor 0 had crashed
+raise-first: 32 MiB of the kept disk are free for what is written now
+raise-first: virtax's module found 1 regions and 1 layers of the dead Linux again, with 117030912 bytes
+raise-next:   1131 ms the worker is told of 1 machines
+raise-next:   1132 ms this program's place among those that are ended when memory runs out: -999
+raise-next:   1279 ms the server's own drives are there
+raise-next:   1297 ms the storage server is started
+raise-next:   2428 ms the network is there
+raise-next:   2439 ms machine mch_cfd108bff79088026185 goes on
+raise-next:   2444 ms 4 processors run
+raise-first: it went on in a second Linux with 1 of 1 machines
+raise-first: the server's own system starts beside the machines
+[    3.200690] systemd-journald[290]: Received client request to flush runtime journal.
+[    3.205248] systemd-journald[290]: File /var/log/journal/0626814923674b72b97ae51db6d513f8/system.journal corrupted or uncleanly shut down, renaming and replacing.
+[    3.558309] EXT4-fs (vda16): mounted filesystem 57ca1e72-7b1f-4185-ac6f-14411cb96695 r/w with ordered data mode. Quota mode: none.
+[    3.607080] lpc_ich 0000:00:1f.0: I/O space for GPIO uninitialized
+[    3.622069] ACPI: \_SB_.GSIA: Enabled at IRQ 16
+[    3.622794] i801_smbus 0000:00:1f.3: SMBus using PCI interrupt
+[    3.626055] i2c i2c-0: Memory type 0x07 not supported yet, not instantiating SPD
+[    3.634015] input: VirtualPS/2 VMware VMMouse as /devices/platform/i8042/serio1/input/input4
+[    3.668841] input: VirtualPS/2 VMware VMMouse as /devices/platform/i8042/serio1/input/input3
+[    3.679218] ahci 0000:00:1f.2: AHCI vers 0001.0000, 32 command slots, 1.5 Gbps, SATA mode
+[    3.679619] ahci 0000:00:1f.2: 6/6 ports implemented (port mask 0x3f)
+[    3.679940] ahci 0000:00:1f.2: flags: 64bit ncq only 
+[    3.719687] audit: type=1400 audit(1798145253.856:2): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=456 comm="apparmor_parser"
+[    3.720052] audit: type=1400 audit(1798145253.856:3): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=458 comm="apparmor_parser"
+[    3.723203] audit: type=1400 audit(1798145253.857:4): apparmor="STATUS" operation="profile_load" profile="unconfined" name=4D6F6E676F444220436F6D70617373 pid=457 comm="apparmor_parser"
+[    3.723556] audit: type=1400 audit(1798145253.858:5): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=459 comm="apparmor_parser"
+[    3.723922] audit: type=1400 audit(1798145253.859:6): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=460 comm="apparmor_parser"
+[    3.724292] audit: type=1400 audit(1798145253.859:7): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=455 comm="apparmor_parser"
+[    3.726322] audit: type=1400 audit(1798145253.863:8): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=462 comm="apparmor_parser"
+[    3.728133] audit: type=1400 audit(1798145253.864:9): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=461 comm="apparmor_parser"
+[    3.732398] audit: type=1400 audit(1798145253.868:10): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=463 comm="apparmor_parser"
+[    3.732899] audit: type=1400 audit(1798145253.869:11): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=466 comm="apparmor_parser"
+[    3.736162] audit: type=1400 audit(1798145253.872:12): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=465 comm="apparmor_parser"
+[    3.737839] audit: type=1400 audit(1798145253.874:13): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=467 comm="apparmor_parser"
+[    3.739222] audit: type=1400 audit(1798145253.875:14): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=474 comm="apparmor_parser"
+[    3.739682] audit: type=1400 audit(1798145253.876:15): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=470 comm="apparmor_parser"
+[    3.741346] audit: type=1400 audit(1798145253.877:16): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=469 comm="apparmor_parser"
+[    3.741886] audit: type=1400 audit(1798145253.878:17): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=471 comm="apparmor_parser"
+[    3.743123] audit: type=1400 audit(1798145253.878:18): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=468 comm="apparmor_parser"
+[    3.743720] audit: type=1400 audit(1798145253.878:19): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=473 comm="apparmor_parser"
+[    3.744998] audit: type=1400 audit(1798145253.881:20): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=472 comm="apparmor_parser"
+[    3.747220] audit: type=1400 audit(1798145253.882:21): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=481 comm="apparmor_parser"
+[    3.749332] audit: type=1400 audit(1798145253.885:22): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=478 comm="apparmor_parser"
+[    3.749878] audit: type=1400 audit(1798145253.885:23): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=480 comm="apparmor_parser"
+[    3.751020] audit: type=1400 audit(1798145253.887:24): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=476 comm="apparmor_parser"
+[    3.752238] audit: type=1400 audit(1798145253.888:25): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=477 comm="apparmor_parser"
+[    3.753122] audit: type=1400 audit(1798145253.889:26): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=479 comm="apparmor_parser"
+[    3.753864] audit: type=1400 audit(1798145253.890:27): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=482 comm="apparmor_parser"
+[    3.759547] audit: type=1400 audit(1798145253.895:28): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=486 comm="apparmor_parser"
+[    3.760313] audit: type=1400 audit(1798145253.896:29): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=485 comm="apparmor_parser"
+[    3.762804] audit: type=1400 audit(1798145253.898:30): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=490 comm="apparmor_parser"
+[    3.764590] audit: type=1400 audit(1798145253.899:31): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=492 comm="apparmor_parser"
+[    3.765115] audit: type=1400 audit(1798145253.900:32): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=498 comm="apparmor_parser"
+[    3.766539] audit: type=1400 audit(1798145253.901:33): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=491 comm="apparmor_parser"
+[    3.766993] audit: type=1400 audit(1798145253.902:34): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=500 comm="apparmor_parser"
+[    3.768892] audit: type=1400 audit(1798145253.903:35): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=489 comm="apparmor_parser"
+[    3.769397] audit: type=1400 audit(1798145253.903:36): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=496 comm="apparmor_parser"
+[    3.769893] audit: type=1400 audit(1798145253.905:37): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=493 comm="apparmor_parser"
+[    3.770319] audit: type=1400 audit(1798145253.905:38): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=484 comm="apparmor_parser"
+[    3.770757] audit: type=1400 audit(1798145253.906:39): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=497 comm="apparmor_parser"
+[    3.772314] audit: type=1400 audit(1798145253.908:40): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=509 comm="apparmor_parser"
+[    3.772815] audit: type=1400 audit(1798145253.908:41): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=483 comm="apparmor_parser"
+[    3.774128] audit: type=1400 audit(1798145253.910:42): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=495 comm="apparmor_parser"
+[    3.776239] audit: type=1400 audit(1798145253.910:43): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=494 comm="apparmor_parser"
+[    3.776732] audit: type=1400 audit(1798145253.912:44): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=501 comm="apparmor_parser"
+[    3.777134] audit: type=1400 audit(1798145253.912:45): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=501 comm="apparmor_parser"
+[    3.778752] audit: type=1400 audit(1798145253.912:46): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=505 comm="apparmor_parser"
+[    3.779009] audit: type=1400 audit(1798145253.912:47): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=508 comm="apparmor_parser"
+[    3.779459] audit: type=1400 audit(1798145253.913:48): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=510 comm="apparmor_parser"
+[    3.780022] audit: type=1400 audit(1798145253.914:49): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=512 comm="apparmor_parser"
+[    3.780433] audit: type=1400 audit(1798145253.915:50): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=507 comm="apparmor_parser"
+[    3.780824] audit: type=1400 audit(1798145253.917:51): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=502 comm="apparmor_parser"
+[    3.784377] audit: type=1400 audit(1798145253.919:52): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=511 comm="apparmor_parser"
+[    3.793726] audit: type=1400 audit(1798145253.927:53): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=504 comm="apparmor_parser"
+[    3.794160] audit: type=1400 audit(1798145253.929:54): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=487 comm="apparmor_parser"
+[    3.795016] audit: type=1400 audit(1798145253.931:55): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=513 comm="apparmor_parser"
+[    3.798319] audit: type=1400 audit(1798145253.932:56): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=503 comm="apparmor_parser"
+[    3.800055] audit: type=1400 audit(1798145253.936:57): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=527 comm="apparmor_parser"
+[    3.831000] audit: type=1400 audit(1798145253.967:58): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=523 comm="apparmor_parser"
+[    3.833470] audit: type=1400 audit(1798145253.969:59): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=532 comm="apparmor_parser"
+[    3.833879] audit: type=1400 audit(1798145253.969:60): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=547 comm="apparmor_parser"
+[    3.835943] audit: type=1400 audit(1798145253.971:61): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=533 comm="apparmor_parser"
+[    3.836588] audit: type=1400 audit(1798145253.971:62): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=521 comm="apparmor_parser"
+[    3.836973] audit: type=1400 audit(1798145253.971:63): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=519 comm="apparmor_parser"
+[    3.838102] audit: type=1400 audit(1798145253.971:64): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=531 comm="apparmor_parser"
+[    3.840904] audit: type=1400 audit(1798145253.975:65): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=528 comm="apparmor_parser"
+[    3.842209] audit: type=1400 audit(1798145253.975:66): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=517 comm="apparmor_parser"
+[    3.842870] audit: type=1400 audit(1798145253.979:67): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=529 comm="apparmor_parser"
+[    3.844234] audit: type=1400 audit(1798145253.980:68): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=548 comm="apparmor_parser"
+[    3.845095] audit: type=1400 audit(1798145253.981:69): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=549 comm="apparmor_parser"
+[    3.851677] audit: type=1400 audit(1798145253.984:70): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=530 comm="apparmor_parser"
+[    3.854383] audit: type=1400 audit(1798145253.984:71): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=506 comm="apparmor_parser"
+[    3.854850] audit: type=1400 audit(1798145253.984:72): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=506 comm="apparmor_parser"
+[    3.857295] audit: type=1400 audit(1798145253.989:73): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=553 comm="apparmor_parser"
+[    3.857498] scsi host0: ahci
+[    3.858039] audit: type=1400 audit(1798145253.992:74): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=557 comm="apparmor_parser"
+[    3.860911] audit: type=1400 audit(1798145253.995:75): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=558 comm="apparmor_parser"
+[    3.862423] audit: type=1400 audit(1798145253.997:76): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=564 comm="apparmor_parser"
+[    3.865294] audit: type=1400 audit(1798145254.000:77): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=565 comm="apparmor_parser"
+[    3.865810] audit: type=1400 audit(1798145254.002:78): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=566 comm="apparmor_parser"
+[    3.868327] audit: type=1400 audit(1798145254.002:79): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=540 comm="apparmor_parser"
+[    3.868847] audit: type=1400 audit(1798145254.005:80): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=567 comm="apparmor_parser"
+[    3.869997] audit: type=1400 audit(1798145254.005:81): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=563 comm="apparmor_parser"
+[    3.873212] audit: type=1400 audit(1798145254.006:82): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=559 comm="apparmor_parser"
+[    3.873655] audit: type=1400 audit(1798145254.006:83): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=559 comm="apparmor_parser"
+[    3.876542] audit: type=1400 audit(1798145254.006:84): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=559 comm="apparmor_parser"
+[    3.885215] audit: type=1400 audit(1798145254.021:85): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=518 comm="apparmor_parser"
+[    3.885732] audit: type=1400 audit(1798145254.022:86): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=552 comm="apparmor_parser"
+[    3.885765] scsi host1: ahci
+[    3.889199] audit: type=1400 audit(1798145254.023:87): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=556 comm="apparmor_parser"
+[    3.889720] audit: type=1400 audit(1798145254.024:88): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=561 comm="apparmor_parser"
+[    3.890228] audit: type=1400 audit(1798145254.026:89): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=551 comm="apparmor_parser"
+[    3.894303] audit: type=1400 audit(1798145254.030:90): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=538 comm="apparmor_parser"
+[    3.897281] audit: type=1400 audit(1798145254.033:91): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=569 comm="apparmor_parser"
+[    3.898168] audit: type=1400 audit(1798145254.034:92): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=570 comm="apparmor_parser"
+[    3.904164] audit: type=1400 audit(1798145254.040:93): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=539 comm="apparmor_parser"
+[    3.904653] audit: type=1400 audit(1798145254.040:94): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=554 comm="apparmor_parser"
+[    3.919618] audit: type=1400 audit(1798145254.052:95): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=560 comm="apparmor_parser"
+[    3.920218] audit: type=1400 audit(1798145254.052:96): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=542 comm="apparmor_parser"
+[    3.920755] audit: type=1400 audit(1798145254.052:97): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=543 comm="apparmor_parser"
+[    3.921264] audit: type=1400 audit(1798145254.052:98): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=541 comm="apparmor_parser"
+[    3.921695] audit: type=1400 audit(1798145254.052:99): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=516 comm="apparmor_parser"
+[    3.922141] audit: type=1400 audit(1798145254.057:100): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=526 comm="apparmor_parser"
+[    3.922628] audit: type=1400 audit(1798145254.057:101): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=525 comm="apparmor_parser"
+[    3.923083] audit: type=1400 audit(1798145254.058:102): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=524 comm="apparmor_parser"
+[    3.923287] scsi host2: ahci
+[    3.926366] scsi host3: ahci
+[    3.926845] audit: type=1400 audit(1798145254.060:103): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=522 comm="apparmor_parser"
+[    3.927245] audit: type=1400 audit(1798145254.060:104): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=520 comm="apparmor_parser"
+[    3.927643] audit: type=1400 audit(1798145254.060:105): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=555 comm="apparmor_parser"
+[    3.928103] audit: type=1400 audit(1798145254.060:106): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=555 comm="apparmor_parser"
+[    3.928515] audit: type=1400 audit(1798145254.060:107): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=555 comm="apparmor_parser"
+[    3.928926] audit: type=1400 audit(1798145254.060:108): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=555 comm="apparmor_parser"
+[    3.929424] audit: type=1400 audit(1798145254.060:109): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=555 comm="apparmor_parser"
+[    3.929875] audit: type=1400 audit(1798145254.060:110): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=555 comm="apparmor_parser"
+[    3.930392] audit: type=1400 audit(1798145254.060:111): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=555 comm="apparmor_parser"
+[    3.930873] audit: type=1400 audit(1798145254.060:112): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=555 comm="apparmor_parser"
+[    3.931329] scsi host4: ahci
+[    3.931562] audit: type=1400 audit(1798145254.060:113): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=555 comm="apparmor_parser"
+[    3.938267] scsi host5: ahci
+[    3.938780] ata1: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84100 irq 40 lpm-pol 1
+[    3.939160] ata2: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84180 irq 40 lpm-pol 1
+[    3.939637] ata3: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84200 irq 40 lpm-pol 1
+[    3.940070] ata4: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84280 irq 40 lpm-pol 1
+[    3.940546] ata5: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84300 irq 40 lpm-pol 1
+[    3.940966] ata6: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84380 irq 40 lpm-pol 1
+[    3.941031] audit: type=1400 audit(1798145254.077:114): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=550 comm="apparmor_parser"
+[    3.941950] audit: type=1400 audit(1798145254.077:115): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=550 comm="apparmor_parser"
+[    3.942581] audit: type=1400 audit(1798145254.077:116): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=550 comm="apparmor_parser"
+[    3.942996] audit: type=1400 audit(1798145254.077:117): apparmor="STATUS" operation="profile_load" profile="unconfined" name="(name)" pid=550 comm="apparmor_parser"
+[    4.284486] ata2: SATA link down (SStatus 0 SControl 300)
+[    4.286560] ata6: SATA link down (SStatus 0 SControl 300)
+[    4.287953] ata3: SATA link down (SStatus 0 SControl 300)
+[    4.290963] ata1: SATA link down (SStatus 0 SControl 300)
+[    4.294360] ata4: SATA link down (SStatus 0 SControl 300)
+[    4.295164] ata5: SATA link down (SStatus 0 SControl 300)
+[    4.361324] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+[    4.362065] Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+[    4.362577] Loaded X.509 cert 'wens: (hash)'
+[    4.446999] iTCO_wdt iTCO_wdt.1.auto: Found a ICH9 TCO device (Version=2, TCOBASE=0x0660)
+[    4.448281] iTCO_wdt iTCO_wdt.1.auto: initialized. heartbeat=30 sec (nowayout=0)
+[    4.547820] audit: type=1400 audit(1798145254.684:118): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="rsyslogd" pid=654 comm="apparmor_parser"
+[    4.801335] NET: Registered PF_QIPCRTR protocol family
+
+Ubuntu 24.04.5 LTS aywt88-2 ttyS0
+
+aywt88-2 login: 

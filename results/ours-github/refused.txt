@@ -1,0 +1,7 @@
+# The control of the judge in each job: `./try check` on a copy of the round with one of the caller's answers taken out and new
+# check sums over it. The step went well only when ./try ended with 2 and said this.
+job 1: INCOMPLETE damaged: caller.jsonl: line 158 of 318 is not what has to come there: {"ns": 416061632082, "asked": {"q": 80}}
+job 2: INCOMPLETE damaged: caller.jsonl: line 188 of 378 is not what has to come there: {"ns": 303488924949, "asked": {"q": 95}}
+job 3: INCOMPLETE damaged: caller.jsonl: line 158 of 316 is not what has to come there: {"ns": 458534896536, "asked": {"q": 80}}
+job 4: INCOMPLETE damaged: caller.jsonl: line 140 of 282 is not what has to come there: {"ns": 626742508662, "asked": {"q": 71}}
+job 6: INCOMPLETE damaged: caller.jsonl: line 164 of 328 is not what has to come there: {"ns": 415538086916, "asked": {"q": 83}}

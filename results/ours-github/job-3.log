@@ -1,0 +1,59 @@
+20:40:59 a new server
+image: downloading ubuntu-24.04-server-cloudimg-amd64.img, 608 MB
+image: downloading 47 packages of Ubuntu, 259 MB
+image: making the disk, a minute or two (log: /home/runner/.cache/as-you-were/making.fQC1AY/console.txt)
+image: downloading virtax 0.1.19, 93 MB
+image: putting virtax-control virtax-worker virtax-vmm virtax-ingress virtax-install vx virtax-host-dkms_0.1.19+ayw.3658ac0a0e87_all.deb into virtax 0.1.19
+server 2: installing, a minute or two
+│ Waiting for the disk dsk_f67fa860445545bd39d7…
+server 2: installed, after 57 s
+server 2: starting
+server 2: it is up at 198.18.88.12, virtax: virtax-ours-376122429e35
+ok    keeps         machines
+ok    kernel        7.0.0-56-generic (wanted: 7.0.0-*-generic of Ubuntu)
+ok    options       missing: none
+ok    lockdown      [none] (wanted: none, kept memory is read by its address)
+ok    secure boot   not there (wanted: 0 or not there, it locks kept memory)
+ok    crash path    crash_kexec_post_notifiers is N (wanted: N, nothing may run before the second Linux)
+ok    /dev/kvm      there
+ok    processor     AMD EPYC 9V74 80-Core Processor
+ok    encryption    not switched on (wanted: off, the second Linux has another key)
+ok    virtax        0.1.19+ayw.376122429e35 (wanted: 0.1.19, or our build of it)
+ok    one build     virtax and these programs were made together
+ok    crash dumps   as it has to be
+ok    interrupts    as it has to be
+ok    own system    its drive can be brought back after a crash
+ok    boot menu     GRUB with /etc/default/grub.d, and python3
+ok    way back      GRUB notes on ext2 that a start failed
+ok    memory        wants 2 GiB for the kept areas, 1824 MiB for the second Linux and 2 GiB for this one; has 7 GiB
+ok    kernel line   areas of others on it: none
+ok    second Linux  1824 MiB (at least 1824 MiB: 576 for the tables of virtax's network + 768 for Linux, its own programs and virtax's + 64 for 4 processors + 16 for a kept disk of 1 GiB + 4 for a region of 1 GiB + 128 for 4 machines + 256 to spare)
+failures: 0
+/etc/modprobe.d/zz-raise-kvm.conf switches it off. It counts from the next load of KVM on, at the latest after a restart.
+At the next start 1 GiB at 0x100000000 and 1 GiB at 0x140000000 are kept, and 1824 MiB are set aside for the second Linux.
+Restart this server now. The kept disk is made then.
+If that start does not come up, press reset once: the start after it is as before the installation.
+Connection to 198.18.88.12 closed by remote host.
+starts without room for the second Linux: 0
+20:44:42 the server gets its second Linux ready by itself
+loaded: /boot/vmlinuz-7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, as written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 0 now
+Linux 7.0.0-56-generic started 2026-12-24T20:44:33Z, in the usual way
+since then it was 12.9 s without a second Linux
+no crash is written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+20:44:48 server 2 is ready and keeps machines
+│ Creating machine mch_cfd108bff79088026185
+round: the caller is connected, and hands over a value that the machine keeps in memory only
+round: planted crash: Kernel panic - not syncing: sysrq triggered crash
+round: a new connection is answered
+round: the old connection has ended
+CARRIED ON As You Were on virtax v0.1.19: connection kept, boot id same, value kept
+  ours-20261224T204058Z: 50 answers before and 108 after the crash was asked for, 4 of these before the longest wait, so from the dying Linux; that wait was 3.4 s; the machine counted each question once; server's boot id different; a new connection answered 4.0 s after it; our build of commit 9f075e0ac7ff, armed by what its installer put there
+1 rounds with our build of commit 9f075e0ac7ff, armed by what its installer put there: 1 carried on, 0 did not carry on
+0 rounds show nothing: 0 incomplete, 0 invalid
