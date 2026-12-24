@@ -123,7 +123,7 @@ held: table of devices: pages 512, changed 3, written over 0, given 0
 held: page tables: pages 9, changed 0, written over 0, given 0
 held: kept region: pages 262144, changed 0, written over 0, given 0
 held: kept keep: pages 262144, changed 40, written over 0, given 0
-held: no memory of the dead Linux: pages 1, changed 0, written over 0, given 0
+held: no memory of this server: pages 1, changed 0, written over 0, given 0
 came: 30 blocks of 128 MiB, pages 1250000, written over 1200000
 memory: before 900000 kB, after 5900000 kB
 lists: memory 7070000 kB, place 1048576 kB
@@ -149,7 +149,7 @@ def reason(wake, boot="b1"):
     return json.dumps({"boot": boot, "utc": wake["utc"], "why": why}) + "\n"
 
 
-def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n", clock=(KHZ, ""), keeps="machines", further=FURTHER, first=FIRST, load=OWN_LOAD, processors=(1, 1)):
+def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n", clock=(KHZ, ""), keeps="machines", further=FURTHER, first=FIRST, load=OWN_LOAD, processors=(1, 1), third=None):
     """The word that count.py has for this round."""
     if last is None:
         last = "" if OWN in console or kind in ("stranger", "stuck") or not wake["processors"] else reason(wake)
@@ -161,6 +161,7 @@ def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="
         for name in "twice-1", f"{kind}-1":
             (Path(folder) / name / "first.txt").write_text(first)
         (to / "further.txt").write_text(further)
+        (to / "third.txt").write_text(further if third is None else third)
         loaded_by, at_load, at_crash, held = load
         for name, text in ("load.json", at_load), ("crash.load.json", at_crash), ("held.txt", held):
             (to / name).write_text(text)
@@ -208,6 +209,11 @@ def grown(further=FURTHER, first=FIRST, kind="again"):
     """A round in which only what `raise grow` did is of interest."""
     look, wake = (LOOK2, BOTH) if kind == "again" else (LOOK + OWN, WAKE)
     return kind, PANIC + look, wake, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "machines", further, first
+
+
+def third(text):
+    """The second of two crashes, and this is what the third Linux did then."""
+    return "again", PANIC + LOOK2, BOTH, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "machines", FURTHER, FIRST, OWN_LOAD, (1, 1), text
 
 
 def callers(kind, console, wake=CALLERS):
@@ -302,6 +308,11 @@ CASES = [
     # Its processor 0 is the one that had the crash before.
     ("the second on processor 0, and the first not", "as it has to be", crashed(1, 0, 0)),
     ("the same, and none sleeps", "WRONG", crashed(1, 0, None)),
+    # What the second Linux left out has no name in the third one any more.
+    ("the third Linux takes what was never memory", "WRONG", third(FURTHER.replace("server: pages 1, changed 0, written over 0, given 0", "server: pages 256, changed 0, written over 256, given 256"))),
+    ("it takes nothing", "WRONG", third(NOTHING)),
+    ("it takes what devices use", "WRONG", third(TAKEN_TOO)),
+    ("nobody looked at what it did", "WRONG", third("")),
     ("a line with a place of the start before", "WRONG", ("again", PANIC + LOOK2.replace("is elf", "is elfcorehdr=0x5 elf"), BOTH)),
     ("others can read what is kept", "WRONG", ("whole", PANIC + LOOK, WAKE, "", "", "", "", None, "755 755 644\n")),
     ("another rate of the time counter", "WRONG", ("whole", PANIC + LOOK, {**WAKE, "counter_khz": KHZ + 1})),

@@ -42,6 +42,9 @@ case $1 in
   module) # our kernel module in the place of virtax's own, with the words that the installer wrote for it
     echo "memory: $(sed -n 's/^MemTotal: *//p' /proc/meminfo), processors $(nproc)"
     python3 -I plant/grown.py lists
+    # The Linux after the next one reads it too, and a crash loses what is not on the drive yet.
+    python3 -I plant/grown.py ram ram.json
+    sync ram.json
     [ ! -d /sys/module/virtax_host ] || rmmod virtax_host
     # shellcheck disable=SC2046 # the line is a list of words
     insmod virtax_host.ko $(sed -n 's/^options virtax_host //p' /etc/modprobe.d/raise.conf)
@@ -190,7 +193,7 @@ PY
     echo "once more: $(head -n 1 once-more.txt)"
     # Over everything that this Linux has got. The rest stays for the programs that run.
     echo 64 > /sys/module/memory/parameters/fill
-    python3 -I plant/grown.py after grown.json
+    python3 -I plant/grown.py after grown.json ram.json
     echo "processors $(nproc), the next place:$(grep 'Crash kernel' /proc/iomem | xargs echo)"
     ;;
   broken) # broken program <step> | broken kernel <function>:<which call of it> | broken skipped <the same> | broken after -

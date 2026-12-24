@@ -285,6 +285,9 @@ def judge(folder):
         if kind == "again":
             missing += load_wrong(folder, meta["loaded_by"], console)
             seen += f", into the image of raise {meta['loaded_by']}"
+            third, then = grown_wrong((folder / "third.txt").read_text(), (before / "first.txt").read_text())
+            missing += [f"in the third Linux {what}" for what in third]
+            more += then.replace(", memory", ", in the third Linux memory")
         seen += more + "".join(f", {what}" for what in missing)
 
     if kind.endswith("monitors"):

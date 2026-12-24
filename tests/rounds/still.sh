@@ -43,7 +43,7 @@
 #                   it can be written over without a change in kept memory or in what devices still use (still/grown.py).
 #                   Then it crashes in turn, in rounds with an odd number into the very image that `raise grow` loaded, and
 #                   in the others into one that `raise arm` put there after it. This crash is counted on its own, as
-#                   `again`: as whole, and the line that the third Linux got has each word once
+#                   `again`: as whole, and the line that the third Linux got has each word once. That one grows too
 #   monitors        two programs that were started before the server's own system go on beside it: all the time they
 #                   open by name a file and a socket of their own, /dev/kvm, /dev/net/tun and a file in /keep, get no
 #                   signal and stay in the control group that they were put into
@@ -76,7 +76,8 @@
 # on the PATH. Which kernel the computer outside has does not matter: what is made for a kernel is made in the server.
 # REGION is the size of the kept region in GiB (1). IOMMU=amd-iommu or IOMMU=intel-iommu gives the server one, which
 # then stands between the memory and the second network card and the drive. SECOND is what the second Linux gets, in MiB
-# (as much as raise/install/size.sh asks for), and MEM the server's memory without the region (7168).
+# (as much as raise/install/size.sh asks for), and MEM the server's memory without the region (7168). With HOLE=1 one MiB in
+# the middle of the server's memory is broken, as the firmware says it of some, and nobody may ever get that.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -187,7 +188,10 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
   else
     on 'bash /root/still/server.sh network'
   fi
+  [ -z "${HOLE:-}" ] || on "echo 'GRUB_CMDLINE_LINUX=\"\$GRUB_CMDLINE_LINUX memmap=1M%0x30500000-1+5\"' \
+    > /etc/default/grub.d/zzy-hole.cfg; update-grub" > /dev/null 2>&1
   restart
+  [ -z "${HOLE:-}" ] || on 'grep "^30500000-305fffff : Unusable memory" /proc/iomem'
   on 'findmnt -n /keep' > /dev/null || { echo '/keep is not mounted after the installation' >&2; exit 2; }
 }
 
@@ -243,11 +247,11 @@ round() { # round <kind> <number>
       # It crashes into what `raise grow` loads. Where the dead Linux' memory is cannot be said before that, so of that one
       # only the marked pages are looked at. In the other rounds the image is made after it, and all of that memory is.
       loaded_by=grow
-      on "/root/still/image/next region; LOOK=kept bash /root/still/server.sh image $first look.mark grow-$number"
+      on "/root/still/image/next region; LOOK=kept bash /root/still/server.sh image $first look.mark grow-$number look.how 'real /dev/vda1'"
     fi
     on 'bash /root/still/server.sh further' > "$to/further.txt"
     on 'cat /run/raise/load.json' > "$to/load.json"
-    over="look.mark arm-$number"
+    over="look.mark arm-$number look.how 'real /dev/vda1'"
   elif [ "$keeps" = machines ]; then
     on 'bash /root/still/server.sh module' > "$to/first.txt"
   fi
@@ -316,6 +320,9 @@ round() { # round <kind> <number>
     "$kind" "$keeps" "$running" "$crash" "$deaf" "$boot" "${khz:-null}" "$loaded_by" "$(date -u +%FT%TZ)" > "$to/round.json"
   # ignored: whatever becomes of this Linux then, it is given what is not its own.
   [ "$kind" != CONTROL-grow ] || on 'bash /root/still/server.sh further raise-take-used' > "$to/further.txt" 2>&1 || true
+  # What the second Linux left out has no name in this one.
+  # ignored: count.py reads how far it came.
+  [ "$kind" != again ] || on 'bash /root/still/server.sh further' > "$to/third.txt" 2>&1 || true
   # ignored: the round says here how it went, and at the end all are counted.
   python3 -I "$here/still/count.py" "$to" || true
   case $kind in
@@ -323,7 +330,7 @@ round() { # round <kind> <number>
     switches | CONTROL-clock) again '' ;;
     CONTROL-system) on 'systemctl disable --quiet kdump-tools.service; bash /usr/lib/raise/dumps.sh off' ;;
     twice) round again "$number" ;;
-    CONTROL-grow) restart --force ;;
+    CONTROL-grow | again) restart --force ;;
   esac
 }
 

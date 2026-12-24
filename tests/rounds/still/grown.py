@@ -2,8 +2,9 @@
 """Looks from outside at what `raise grow` did with the dead Linux' memory. It knows only the kernel's own lists and what
 `raise old` said before. Runs in the test server; memory.ko has to be there.
 
+  grown.py ram <file>      in the server's first Linux: what is memory there. No later one gets anything else
   grown.py before <file>   what nobody may get, with a hash of each page; standard input is what `raise old` says
-  grown.py after <file>    the same pages again, once all free memory was written over
+  grown.py after <file> <file of ram>   the same pages again, once all free memory was written over
   grown.py lists           how much memory the server has, and how much of it the next second Linux
 """
 
@@ -52,13 +53,9 @@ def blocks():
     return size, {int(path.name[6:]) for path in BLOCKS.glob("memory[0-9]*")}
 
 
-def dead():
-    """What was memory for the Linux that died, from the list that it left."""
-    with open("/proc/vmcore", "rb") as core:
-        for _ in range(struct.unpack_from("<H", core.read(64), 56)[0]):
-            kind, _, _, _, at, _, there, _ = struct.unpack("<IIQQQQQQ", core.read(56))
-            if kind == 1:
-                yield at, there
+def ram(file):
+    """The list from which `raise grow` chooses is made anew by each Linux, so what it gives away is held against this one."""
+    Path(file).write_text(json.dumps([(first, last + 1 - first) for first, last in named("System RAM")]))
 
 
 def before(file):
@@ -78,7 +75,7 @@ def before(file):
         piece["bytes"] = end - piece["at"]
         piece["hashes"] = [short(page) for page in pages(piece["at"], piece["bytes"])]
     size, own = blocks()
-    Path(file).write_text(json.dumps({"held": held, "own": sorted(own), "dead": list(dead()), "memory": memory()}))
+    Path(file).write_text(json.dumps({"held": held, "own": sorted(own), "memory": memory()}))
     print(f"before: {len(held)} pieces that nobody may get, {memory()} kB")
 
 
@@ -100,8 +97,9 @@ def lists():
     print(f"lists: memory {whole} kB, place {place} kB")
 
 
-def after(file):
+def after(file, ram):
     known = json.loads(Path(file).read_text())
+    server = json.loads(Path(ram).read_text())
     size, now = blocks()
     new = sorted(now - set(known["own"]))
     kinds = defaultdict(Counter)
@@ -121,12 +119,12 @@ def after(file):
             kind["changed"] += was != short(page)
             kind["written over"] += page == FILLED
             kind["given"] += given(at, mark)
-    # A page that the dead Linux did not have as memory belongs to somebody else.
-    others = kinds["no memory of the dead Linux"]
+    # A page that was never memory of this server belongs to somebody else.
+    others = kinds["no memory of this server"]
     came = Counter()
     for at in (number * size for number in new):
         was = bytearray(size // PAGE)
-        for start, length in known["dead"]:
+        for start, length in server:
             first, last = max(start + PAGE - 1, at) // PAGE, min(start + length, at + size) // PAGE
             if last > first:
                 was[first - at // PAGE : last - at // PAGE] = b"\1" * (last - first)
@@ -145,4 +143,4 @@ def after(file):
     lists()
 
 
-{"before": before, "after": after, "lists": lists}[sys.argv[1]](*sys.argv[2:])
+{"ram": ram, "before": before, "after": after, "lists": lists}[sys.argv[1]](*sys.argv[2:])
