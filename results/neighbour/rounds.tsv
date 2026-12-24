@@ -1,0 +1,113 @@
+round	kind	started	result	different in this round	the error in its log
+r5-live-1	take-over	2026-12-24T10:40:09Z	failed		subprocess.CalledProcessError
+r5-live-2	take-over	2026-12-24T10:42:04Z	failed		EOFError: short read 0 of 16
+r5-live-3	take-over	2026-12-24T10:42:46Z	failed		ConnectionRefusedError: [Errno 111] Connection refused
+r5-live-4	take-over	2026-12-24T10:44:19Z	passed
+r5-live-5	alone	2026-12-24T10:45:44Z	passed
+r5-live-5	changed	2026-12-24T10:46:13Z	passed
+r5-live-5	take-over	2026-12-24T10:46:41Z	passed
+r5-live-5	off	2026-12-24T10:48:01Z	passed
+r5-live-6	alone	2026-12-24T11:08:11Z	passed
+r5-live-6	changed	2026-12-24T11:09:03Z	passed
+r5-live-6	take-over	2026-12-24T11:09:38Z	passed
+r5-live-6	off	2026-12-24T11:10:57Z	passed
+r5-live-7	alone	2026-12-24T11:22:50Z	failed		ValueError: no answer
+r5-live-7	changed	2026-12-24T11:23:39Z	passed
+r5-live-7	take-over	2026-12-24T11:24:36Z	passed
+r5-live-7	off	2026-12-24T11:25:26Z	passed
+r5-live-8	alone	2026-12-24T11:28:33Z	failed		ValueError: no answer after 25 s, heard since the last save: []
+r5-live-8	alone	2026-12-24T11:29:04Z	passed
+r5-live-8	alone	2026-12-24T11:30:03Z	passed
+r5-live-9	alone	2026-12-24T11:32:21Z	passed
+r5-live-9	changed	2026-12-24T11:33:24Z	passed
+r5-live-9	take-over	2026-12-24T11:35:07Z	failed		ValueError: an answer before its save was agreed: '1 start=43364b0534be57ce count=1 up=29.346\n'
+r5-live-9	off	2026-12-24T11:36:08Z	failed		ValueError: no answer after 60 s, heard since the last save: [('52:54:00:ac:00:43', '1 start=a0dc0f4f1d0b9031 count=1 up=52.852\n')]
+r5-live-10	alone	2026-12-24T11:45:21Z	passed
+r5-live-10	changed	2026-12-24T11:47:28Z	passed
+r5-live-10	take-over	2026-12-24T11:48:52Z	failed		TypeError: 'NoneType' object is not subscriptable
+r5-live-10	off	2026-12-24T11:49:50Z	passed
+r5-live-11	early	2026-12-24T11:53:16Z	failed		BrokenPipeError: [Errno 32] Broken pipe
+r5-live-11	take-over	2026-12-24T11:53:20Z	passed
+r5-live-11	early	2026-12-24T11:56:01Z	failed		BrokenPipeError: [Errno 32] Broken pipe
+r5-live-11	take-over	2026-12-24T11:56:06Z	passed
+r5-live-11	alone	2026-12-24T11:59:03Z	passed
+r5-live-11	changed	2026-12-24T12:00:08Z	passed
+r5-live-11	off	2026-12-24T12:01:58Z	failed		ValueError: no answer after 60 s, heard since the last save: []
+r5-live-12	early	2026-12-24T12:07:10Z	failed		ValueError: an answer left without an agreed save, and it was not found
+r5-live-12	early	2026-12-24T12:07:56Z	failed		ValueError: an answer left without an agreed save, and it was not found
+r5-live-13	early	2026-12-24T12:09:14Z	failed		ValueError: an answer left without an agreed save, and it was not found
+r5-live-13	off	2026-12-24T12:10:28Z	passed
+r5-live-14	early	2026-12-24T12:13:31Z	failed		ValueError: no answer left without an agreed save, or it was not found: 3 openings, the caller has [b'beside start=58343e27dc70ecc3 count=1 up=14.958\
+r5-live-15	early	2026-12-24T12:17:18Z	failed		ValueError: no answer left without an agreed save, or it was not found: 4 openings, the caller has [b'beside start=91ba5404f55b92ea count=1 up=67.330\
+r5-live-15	early	2026-12-24T12:19:27Z	failed		ValueError: no answer left without an agreed save, or it was not found: 2 openings, the caller has [b'beside start=e17ff813e921b675 count=1 up=51.781\
+r5-live-15	take-over	2026-12-24T12:21:25Z	passed
+r5-live-15	off	2026-12-24T12:22:58Z	failed		ValueError: no answer after 60 s, heard since the last save: []
+r5-live-16	early	2026-12-24T12:30:39Z	passed
+r5-live-16	early	2026-12-24T12:32:15Z	passed
+r5-live-16	alone	2026-12-24T12:34:03Z	passed
+r5-live-16	changed	2026-12-24T12:34:51Z	passed
+r5-live-16	take-over	2026-12-24T12:36:05Z	passed
+r5-live-16	off	2026-12-24T12:37:15Z	passed
+r5-live-17	off	2026-12-24T12:40:43Z	passed
+r5-live-18	off	2026-12-24T12:42:23Z	passed
+r5-slow-1	alone	2026-12-24T12:46:17Z	passed	saves held back on purpose	OSError: [Errno 100] Network is down
+r5-slow-1	off	2026-12-24T12:48:58Z	passed	saves held back on purpose
+r5-slow-2	alone	2026-12-24T12:53:38Z	passed	saves held back on purpose	OSError: [Errno 100] Network is down
+r5-slow-2	off	2026-12-24T12:56:26Z	passed	saves held back on purpose
+r5-rec-1	off	2026-12-24T13:00:35Z	passed
+r5-rec-2	off	2026-12-24T13:01:51Z	passed
+r5-rec-3	off	2026-12-24T13:04:29Z	passed
+r5-rec-4	off	2026-12-24T13:07:18Z	passed
+r5-rec-5	off	2026-12-24T13:09:24Z	passed
+r5-rec-6	off	2026-12-24T13:10:19Z	passed
+r5-rec-7	off	2026-12-24T13:11:16Z	passed
+r5-rec-8	off	2026-12-24T13:12:14Z	passed
+r5-rec-9	off	2026-12-24T13:13:20Z	passed
+r5-rec-10	off	2026-12-24T13:14:24Z	passed
+r5-rec-11	off	2026-12-24T13:15:32Z	passed
+r5-rec-12	off	2026-12-24T13:16:55Z	passed
+r5-rec2-1	off	2026-12-24T13:19:03Z	failed		ValueError: no answer after 60 s, heard since the last save: []
+r5-rec3-1	off	2026-12-24T13:26:18Z	passed
+r5-rec3-2	off	2026-12-24T13:27:19Z	passed
+r5-rec3-3	off	2026-12-24T13:28:23Z	passed
+r5-rec3-4	off	2026-12-24T13:29:26Z	passed
+r5-rec3-5	off	2026-12-24T13:30:28Z	passed
+r5-rec3-6	off	2026-12-24T13:31:39Z	passed
+r5-rec3-7	off	2026-12-24T13:32:43Z	passed
+r5-rec3-8	off	2026-12-24T13:33:45Z	passed
+r5-rec3-9	off	2026-12-24T13:34:45Z	passed
+r5-rec3-10	off	2026-12-24T13:35:45Z	passed
+r5-rec3-11	off	2026-12-24T13:36:49Z	passed
+r5-rec3-12	off	2026-12-24T13:37:50Z	passed
+r5-rec3-13	off	2026-12-24T13:38:49Z	passed
+r5-rec3-14	off	2026-12-24T13:39:46Z	passed
+r5-rec3-15	off	2026-12-24T13:40:45Z	passed
+r5-rec3-16	off	2026-12-24T13:41:42Z	passed
+r5-rec3-17	off	2026-12-24T13:42:36Z	passed
+r5-rec3-18	off	2026-12-24T13:43:31Z	failed		ValueError: no answer after 60 s, heard since the last save: []
+r5-tapother-2	off	2026-12-24T13:51:00Z	failed	a wrong address on the old server on purpose	ValueError: no answer after 60 s, heard since the last save: []
+r5-tapother-3	off	2026-12-24T13:52:49Z	failed	a wrong address on the old server on purpose	ValueError: no answer after 60 s, heard since the last save: []
+r5-tapother-4	off	2026-12-24T13:54:38Z	failed	a wrong address on the old server on purpose	ValueError: no answer after 60 s, heard since the last save: []
+r5-tapother-5	off	2026-12-24T13:56:30Z	failed	a wrong address on the old server on purpose	ValueError: no answer after 60 s, heard since the last save: []
+r5-tapplain-1	off	2026-12-24T13:58:20Z	passed
+r5-tapplain-2	off	2026-12-24T13:59:16Z	passed
+r5-tapplain-3	off	2026-12-24T14:00:10Z	passed
+r5-who-1	off	2026-12-24T14:01:06Z	passed
+r5-who-2	off	2026-12-24T14:01:59Z	passed
+r5-who-3	off	2026-12-24T14:02:52Z	passed
+r5-who-4	off	2026-12-24T14:03:47Z	passed
+r5-who-5	off	2026-12-24T14:04:44Z	passed
+r5-who-6	off	2026-12-24T14:05:37Z	passed
+r5-who-7	off	2026-12-24T14:06:33Z	passed
+r5-who-8	off	2026-12-24T14:07:30Z	passed
+r5-who-9	off	2026-12-24T14:08:25Z	passed
+r5-who-10	off	2026-12-24T14:09:26Z	passed
+r5-who-11	off	2026-12-24T14:10:25Z	passed
+r5-who-12	off	2026-12-24T14:11:31Z	passed
+r5-who-13	off	2026-12-24T14:12:37Z	passed
+r5-live6-2	early	2026-12-24T16:11:58Z	passed	the repaired trial
+r5-live6-2	early	2026-12-24T16:12:35Z	passed	the repaired trial
+r5-live6-2	alone	2026-12-24T16:12:58Z	passed	the repaired trial
+r5-live6-2	changed	2026-12-24T16:13:32Z	passed	the repaired trial
+r5-live6-2	take-over	2026-12-24T16:14:07Z	passed	the repaired trial
+r5-live6-2	off	2026-12-24T16:15:06Z	passed	the repaired trial

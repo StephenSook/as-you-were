@@ -1,0 +1,312 @@
+run https://github.com/StephenSook/as-you-were/actions/runs/51662273172
+code 0105d04dd
+read from the logs of its jobs with the GitHub API, 2026-12-24 20:45 UTC
+
+== faults of the vote, part 1 of 6: success
+caught resend all: races: third raw send run=6 seed=71732101
+caught equal number: races: two owners|same number won twice|disk not put|the disk has run=87 seed=71732182
+caught header: a_bad_read_is_no_vote: right: Err(CannotSay) 
+caught own write not seen: an_acceptance_that_did_not_land_is_no_vote: right: Some(Err(CannotSay)) 
+caught disk not put back: fence::tests::no_step_comes_before_the_one_that_it_needs: disk not put back 
+caught rule of a loser: fence::tests::a_loser_leaves_no_reset_rule_beside_the_running_owner: right: Err(Lost(3)) 
+caught opened twice: fence::tests::one_number_never_has_two_owners: right: Err(CannotSay) 
+caught rows not written: frozen_owner_and_reused_segment: right: [7, 7, 7 
+caught other machine: frozen_owner_and_reused_segment: a row of another machine 
+caught another branch: the_pool_gets_only_batches_of_an_agreed_save: a batch of another branch 
+caught other server's vote: a_start_needs_this_servers_current_vote_and_the_agreed_image: right: Some(NoVote) 
+caught two states of one rank in one memory: two_states_of_one_owner_number_give_no_vote: in one 
+12 faults given, 12 run, 12 red, 0 explained, 0 not as said
+
+== faults of the vote, part 2 of 6: success
+caught start not checked: races: late Start|start bypassed run=1 seed=71732096
+caught accepted state ignored: races: started behind the previous agreed state|reused old copy|lost accepted state|the disk has run=1 seed=71732096
+caught field hash: a_half_written_field_is_no_vote: right: Err(CannotSay)|the disk has 
+caught promise forgotten: a_memory_that_forgot_what_it_was_told_gives_no_vote: after WriteAcc 
+caught disk put on one acceptance: fence::tests::no_step_comes_before_the_one_that_it_needs: put on one acceptance 
+caught lost after its rule: fence::tests::a_loser_leaves_no_reset_rule_beside_the_running_owner: right: Err(Lost(3)) 
+caught session by number: fence::tests::one_number_never_has_two_owners: a session for the wrong server 
+caught disk given away: a_disk_given_away_before_the_start_stops_the_start: right: Some(Err(CannotSay)) 
+caught reused segment: frozen_owner_and_reused_segment: a row of another generation 
+caught image of no agreed save: the_pool_gets_only_batches_of_an_agreed_save: right: Err(Invalid) 
+caught other bytes: a_start_needs_this_servers_current_vote_and_the_agreed_image: right: Some(ChangedImage) 
+caught two states of one rank in two memories: two_states_of_one_owner_number_give_no_vote: in two 
+12 faults given, 12 run, 12 red, 0 explained, 0 not as said
+
+== faults of the vote, part 3 of 6: success
+caught own copy always: races: reused old copy run=3 seed=71732098
+caught disk before the vote: races: put before the vote run=1 seed=71732096
+caught one place for a start of Linux: a_failed_claim_does_not_spend_the_start_of_a_server: the next number 
+caught copy from the future: own_and_crash_copies_must_fit_the_agreed_history: right: Err(CannotSay) 
+caught record not asked: the_disk_goes_to_the_state_only_where_the_clusters_record_names_the_server: right: Err(NotNamed) 
+caught one acceptance: fence::tests::no_step_comes_before_the_one_that_it_needs: one acceptance 
+caught no drain: floor_survives_death_before_answer: drain did not run 
+caught late open: a_late_open_cannot_lower_the_floor: late disk open 
+caught half a batch: frozen_owner_and_reused_segment: half a batch 
+caught frame of another save: receipt_and_frame_survive_reopen: .is_err() 
+caught new owner since: what_changed_after_the_check_of_the_image_is_not_started: right: Err(NoVote) 
+caught own acceptance compared: an_acceptance_of_another_state_in_its_own_place_is_no_vote: counted as its own 
+12 faults given, 12 run, 12 red, 0 explained, 0 not as said
+
+== faults of the vote, part 4 of 6: success
+caught hears one: races: heard only one run=5 seed=71732100
+caught start after one batch: races: disk not put run=1 seed=71732096
+caught own later number not seen: a_later_preparation_prevents_a_late_accept: right: Err(Lost(3))|started behind the previous agreed state|the disk has 
+caught older copy of one owner: own_and_crash_copies_must_fit_the_agreed_history: right: Err(CannotSay) 
+caught state not kept in the memories: the_disk_goes_to_the_state_only_where_the_clusters_record_names_the_server: NoManifest 
+caught session on one acceptance: fence::tests::no_step_comes_before_the_one_that_it_needs: one acceptance 
+caught image not compared: another_image_than_the_chosen_one_is_neither_started_nor_let_out: right: Err(CannotSay) 
+caught late put: a_late_put_cannot_change_the_running_disk: right: Some(Err(Lost(3))) 
+caught batch of no agreed save: the_pool_gets_only_batches_of_an_agreed_save: a batch before its save 
+caught frame named by its save: save_six_does_not_repeat_a_place_from_save_five: left: [(0, 9), (0, 9), (1, 9)] 
+caught new save since: what_changed_after_the_check_of_the_image_is_not_started: the machine was started 
+caught state behind the agreed save: fence::tests::a_state_older_than_the_agreed_save_is_not_put_into_the_memories: save 4 
+12 faults given, 12 run, 12 red, 0 explained, 0 not as said
+
+== faults of the vote, part 5 of 6: success
+caught one vote: races: prepare quorum run=1 seed=71732096
+caught late accept: a_later_preparation_prevents_a_late_accept: started behind the previous agreed state|the disk has 
+caught disturbed reading not repeated: a_reading_that_another_claimant_disturbed_is_done_again_and_not_for_ever: unexpected end|one memory lost 
+caught one promise: fence::tests::no_step_comes_before_the_one_that_it_needs: one promise 
+caught disk of another state: a_state_that_the_disk_is_no_beginning_of_is_refused_before_it_is_chosen: value: OtherDisk 
+caught lower number: floor_survives_death_before_answer: right: Err(Lost(3)) 
+caught wrong frames let out: another_image_than_the_chosen_one_is_neither_started_nor_let_out: a frame of a wrong image left|right: Err(Invalid) 
+caught open before it is attached: fence::tests::failed_attach_stays_closed_across_restart_and_either_retry_order: failed attach reopened the pool 
+caught batch as of an older save: the_pool_gets_only_batches_of_an_agreed_save: a batch as of an older save 
+caught frame repeated: receipt_and_frame_survive_reopen: left: 3 
+caught start after the lock: another_claimant_passes_its_fence_only_after_a_start_that_has_begun: the other claimant passed its fence while the machine started 
+11 faults given, 11 run, 11 red, 0 explained, 0 not as said
+
+== faults of the vote, part 6 of 6: success
+caught no hush: races: reset window run=1 seed=71732096
+caught used slot: one_claim_made_twice_starts_one_machine: two owners 
+caught reading repeated for ever: a_reading_that_another_claimant_disturbed_is_done_again_and_not_for_ever:  times 
+caught resets first: fence::tests::no_step_comes_before_the_one_that_it_needs: resets not dropped yet 
+caught rows of another machine chosen: a_state_that_the_disk_is_no_beginning_of_is_refused_before_it_is_chosen: right: Err(OtherDisk) 
+caught same number, other server: fence::tests::one_number_never_has_two_owners: right: Err(Lost(2)) 
+caught no sync before a batch is recorded: a_batch_is_on_the_drive_before_the_pool_says_that_it_has_it: pages that a power cut would lose 
+caught old session: frozen_sender_wakes_on_an_old_stream: old session wrote 
+caught another batch in its place: the_pool_gets_only_batches_of_an_agreed_save: another batch in the place of one that is there 
+caught frame not recorded: receipt_and_frame_survive_reopen: left: 3 
+caught read again: a_memory_that_does_not_say_the_same_twice_gives_no_vote: one look was enough 
+11 faults given, 11 run, 11 red, 0 explained, 0 not as said
+
+== faults, part 1 of 9: success
+caught claim of another place: a_claim_names_the_place_of_the_machine_and_a_server_that_can_take_it: accepted, and not refused for|instead of 
+caught changed since the claim: what_changed_after_the_claim_stops_the_take_over: accepted, and not refused for|instead of 
+caught disk frozen: only_the_owner_speaks_for_the_disks: accepted, and not refused for|instead of 
+caught claim from a living server: a_machine_is_not_claimed_from_a_server_that_runs_it: accepted, and not refused for|instead of 
+caught late stop of the Linux before: a_late_stop_of_the_linux_before_does_not_end_the_run_of_a_silent_one: accepted, and not refused for|instead of 
+caught the point of a run that ended: a_hibernation_point_is_that_of_the_owner_and_of_no_other: accepted, and not refused for|instead of 
+caught report of another server: a_report_of_a_strict_machine_names_its_server_and_no_other: accepted, and not refused for|instead of 
+caught a copy of a number moved past: a_copy_of_an_owner_number_a_rescue_moved_past_is_not_told_ours: right: Over 
+caught the Linux before, next Linux: the_linux_after_one_that_said_nothing_may_claim: another Linux since the claim 
+caught won and not opened yet: a_strict_machine_belongs_to_the_linux_that_the_record_names_and_to_no_other: home: [ 
+10 faults given, 10 run, 10 red, 0 explained, 0 not as said
+
+== faults, part 2 of 9: success
+caught claim of one that does not run: a_claim_names_the_place_of_the_machine_and_a_server_that_can_take_it: accepted, and not refused for|instead of 
+caught other holder: what_changed_after_the_claim_stops_the_take_over: accepted, and not refused for|instead of 
+caught disk waits: only_the_owner_speaks_for_the_disks: accepted, and not refused for|instead of 
+caught the server lives with another Linux: a_machine_is_not_claimed_from_a_server_that_runs_it: the server that has the machine is alive 
+caught the next Linux says that it runs: a_machine_whose_linux_ended_can_be_stopped_and_only_then_by_the_next_linux: accepted, and not refused for|instead of 
+caught a machine that only its point names: a_hibernation_point_is_that_of_the_owner_and_of_no_other: accepted, and not refused for|instead of 
+caught another server in the report: a_report_of_a_strict_machine_names_its_server_and_no_other: accepted, and not refused for|instead of 
+caught a label value is not escaped: the_help_to_adopt_a_running_machine_quotes_its_labels: not escaped 
+caught a late word of the Linux before: a_late_word_of_the_linux_before_does_not_end_the_silent_one: another Linux since the claim 
+caught another Linux of this server: a_strict_machine_belongs_to_the_linux_that_the_record_names_and_to_no_other: Ours 
+10 faults given, 10 run, 10 red, 0 explained, 0 not as said
+
+== faults, part 3 of 9: success
+caught claim with a wish left: a_wish_that_was_not_carried_out_goes_along_with_a_rescue: phase or move changed 
+caught second take-over: what_changed_after_the_claim_stops_the_take_over: accepted, and not refused for|instead of 
+caught places granted: only_the_owner_speaks_for_the_disks: accepted, and not refused for|instead of 
+caught given up while it runs: a_stop_ends_a_rescue_that_cannot_end_and_only_while_the_machine_runs_nowhere: accepted, and not refused for|instead of 
+caught the next Linux lets go: a_machine_whose_linux_ended_can_be_stopped_and_only_then_by_the_next_linux: not from the active owner 
+caught a point without the wish: a_hibernation_point_is_that_of_the_owner_and_of_no_other: not from the active owner 
+caught another sender of the disk: a_report_of_a_strict_machine_names_its_server_and_no_other: accepted, and not refused for|instead of 
+caught a control label is not left out: the_help_to_adopt_a_running_machine_quotes_its_labels: control character 
+caught a late stop of the Linux before: a_late_stop_does_not_end_the_run_of_the_linux_two_after: accepted, and not refused for|instead of 
+caught asked without a number: a_strict_machine_belongs_to_the_linux_that_the_record_names_and_to_no_other: asked as 0: Ours 
+10 faults given, 10 run, 10 red, 0 explained, 0 not as said
+
+== faults, part 4 of 9: success
+caught claim while it leaves: a_machine_in_a_move_is_not_claimed: accepted, and not refused for|instead of 
+caught older save: a_rescue_ends_only_after_a_take_over_and_never_goes_to_an_older_save: accepted, and not refused for|instead of 
+caught places given back: only_the_owner_speaks_for_the_disks: accepted, and not refused for|instead of 
+caught given up while it may start: a_stop_ends_a_rescue_that_cannot_end_and_only_while_the_machine_runs_nowhere: accepted, and not refused for|instead of 
+caught any word of the next Linux: a_machine_whose_linux_ended_can_be_stopped_and_only_then_by_the_next_linux: accepted, and not refused for|instead of 
+caught a point beside the one there: a_hibernation_point_is_that_of_the_owner_and_of_no_other: not from the active owner 
+caught the Linux that claimed speaks: the_linux_that_claimed_may_speak_before_its_rescue_ends: another Linux since the claim 
+caught another Linux at the take-over: a_claim_of_a_server_ends_when_the_server_starts_another_linux: accepted, and not refused for|instead of 
+caught a late word after a newer one: a_late_word_of_the_linux_before_does_not_take_back_the_word_of_the_next: the server that had the machine is alive 
+caught run that is over: a_machine_that_was_stopped_given_up_or_removed_runs_on_no_server: right: [Over, Over, Over] 
+10 faults given, 10 run, 10 red, 0 explained, 0 not as said
+
+== faults, part 5 of 9: success
+caught claim while it arrives: a_machine_in_a_move_is_not_claimed: accepted, and not refused for|instead of 
+caught end without a take-over: a_rescue_ends_only_after_a_take_over_and_never_goes_to_an_older_save: accepted, and not refused for|instead of 
+caught layer whole: only_the_owner_speaks_for_the_disks: accepted, and not refused for|instead of 
+caught silent, so it does not run: a_silent_linux_runs_its_machine_as_long_as_its_server_lives: accepted, and not refused for|instead of 
+caught the ask of a worker: a_disk_gets_places_from_the_ask_that_a_worker_makes: not from the active owner 
+caught the point that is there, said again: a_hibernation_point_is_that_of_the_owner_and_of_no_other: accepted, and not refused for|instead of 
+caught word of a run that was given up: a_stop_ends_a_rescue_that_cannot_end_and_only_while_the_machine_runs_nowhere: Done( 
+caught another Linux of the same server: a_claim_of_a_server_ends_when_the_server_starts_another_linux: accepted, and not refused for|instead of 
+caught a late word, with one strict machine: a_late_word_of_the_linux_before_does_not_end_the_silent_one: another Linux since the claim 
+caught word of an older program: a_program_that_ended_does_not_speak_for_the_linux_after_it: assertion failed: matches!(apply(state, change), Outcome::Refused(_)) 
+10 faults given, 10 run, 10 red, 0 explained, 0 not as said
+
+== faults, part 6 of 9: success
+caught claim before it is let go: a_machine_in_a_move_is_not_claimed: accepted, and not refused for|instead of 
+caught fence of another number: wrong_disk: assertion failed: matches!(apply(state, change), Outcome::Refused(_)) 
+caught disk let go: only_the_owner_speaks_for_the_disks: accepted, and not refused for|instead of 
+caught silent for the Linux before: a_silent_linux_runs_its_machine_as_long_as_its_server_lives: instead of 
+caught the ask for another server: a_disk_gets_places_from_the_ask_that_a_worker_makes: accepted, and not refused for|instead of 
+caught a point with a name: a_hibernation_point_is_that_of_the_owner_and_of_no_other: not from the active owner 
+caught given up under the old number: a_stop_ends_a_rescue_that_cannot_end_and_only_while_the_machine_runs_nowhere: left: (2, 0) 
+caught another server is not asked: restarted_destination_can_be_replaced_at_either_boundary: assertion failed: matches!(apply(state, change), Outcome::Refused(_)) 
+caught a server that another one followed is not heard: a_linux_that_another_server_or_its_own_claim_followed_is_still_heard: not from the active owner 
+caught program that did not say its Linux: a_worker_restart_keeps_the_linux_owners_grant_stop_and_start: assertion failed: matches!(apply(state, change), Outcome::Refused(_)) 
+10 faults given, 10 run, 10 red, 0 explained, 0 not as said
+
+== faults, part 7 of 9: success
+caught server that takes no machine: a_claim_names_the_place_of_the_machine_and_a_server_that_can_take_it: accepted, and not refused for|instead of 
+caught disk opened under another number: local_and_old_boot: assertion failed: matches!(apply(state, change), Outcome::Refused(_)) 
+caught moved like any other: a_strict_machine_is_not_moved_and_its_disk_stays_as_it_is_during_a_rescue: accepted, and not refused for|instead of 
+caught silent although another one spoke: a_stop_ends_a_rescue_that_cannot_end_and_only_while_the_machine_runs_nowhere: the server that takes the machine over is alive 
+caught the ask after the disk was let go: a_disk_gets_places_from_the_ask_that_a_worker_makes: accepted, and not refused for|instead of 
+caught hibernation called off: a_hibernation_is_called_off_by_the_owner_and_by_no_other: not from the active owner 
+caught made strict while it runs: a_label_from_before_the_raise_makes_a_machine_strict_once_it_is_stopped: accepted, and not refused for|instead of 
+caught another server at the take-over: restarted_destination_can_be_replaced_at_either_boundary: assertion failed: matches!(apply(state, change), Outcome::Refused(_)) 
+caught a Linux that claims once more is not heard: a_linux_that_another_server_or_its_own_claim_followed_is_still_heard: not from the active owner 
+caught report of another Linux: a_worker_restart_keeps_the_linux_owners_grant_stop_and_start: assertion failed: matches!(apply(state, change), Outcome::Refused(_)) 
+10 faults given, 10 run, 10 red, 0 explained, 0 not as said
+
+== faults, part 8 of 9: success
+caught full server: a_claim_names_the_place_of_the_machine_and_a_server_that_can_take_it: assertion failed: matches!(apply(state, change), Outcome::Refused(_)) 
+caught new Linux at the end: restarted_destination_can_be_replaced_at_either_boundary: assertion failed: matches!(apply(state, change), Outcome::Refused(_)) 
+caught grown during a rescue: a_strict_machine_is_not_moved_and_its_disk_stays_as_it_is_during_a_rescue: accepted, and not refused for|instead of 
+caught the next Linux says stopped: a_machine_whose_linux_ended_can_be_stopped_and_only_then_by_the_next_linux: not from the active owner 
+caught the ask before the machine runs: a_disk_gets_places_from_the_ask_that_a_worker_makes: does not have the disk 
+caught move called off: a_hibernation_is_called_off_by_the_owner_and_by_no_other: accepted, and not refused for|instead of 
+caught any machine made strict: a_label_from_before_the_raise_makes_a_machine_strict_once_it_is_stopped: accepted, and not refused for|instead of 
+caught another server at the end: restarted_destination_can_be_replaced_at_either_boundary: assertion failed: matches!(apply(state, change), Outcome::Refused(_)) 
+caught what was said at the claim: the_linux_after_one_that_said_nothing_may_claim: another Linux since the claim 
+caught stopped under the old number: a_stopped_machine_lets_its_disks_go_and_starts_anywhere_under_a_new_number: left: (1, 22) 
+10 faults given, 10 run, 10 red, 0 explained, 0 not as said
+
+== faults, part 9 of 9: success
+caught name used twice: a_claim_names_the_place_of_the_machine_and_a_server_that_can_take_it: accepted, and not refused for|instead of 
+caught new Linux at the claim: stale_destination_boot: assertion failed: matches!(apply(state, change), Outcome::Refused(_)) 
+caught program for its Linux: a_worker_restart_keeps_the_linux_owners_grant_stop_and_start: not from the active owner 
+caught stopped without a wish: a_machine_whose_linux_ended_can_be_stopped_and_only_then_by_the_next_linux: accepted, and not refused for|instead of 
+caught the ask for an ordinary machine: a_disk_gets_places_from_the_ask_that_a_worker_makes: does not have the disk 
+caught moved by a report: a_report_of_a_strict_machine_names_its_server_and_no_other: accepted, and not refused for|instead of 
+caught answered during a rescue: a_strict_machine_belongs_to_the_linux_that_the_record_names_and_to_no_other: opened its disks 
+caught the Linux before, same Linux: a_linux_that_has_said_nothing_may_claim_again: another Linux since the claim 
+caught a strict label is replaced: a_strict_machine_does_not_lose_its_recovery_label_even_stopped: accepted, and not refused for|instead of 
+9 faults given, 9 run, 9 red, 0 explained, 0 not as said
+
+== look: success
+
+== sum: success
+10 faults given, 10 run, 10 red, 0 explained, 0 not as said
+10 faults given, 10 run, 10 red, 0 explained, 0 not as said
+10 faults given, 10 run, 10 red, 0 explained, 0 not as said
+10 faults given, 10 run, 10 red, 0 explained, 0 not as said
+10 faults given, 10 run, 10 red, 0 explained, 0 not as said
+10 faults given, 10 run, 10 red, 0 explained, 0 not as said
+10 faults given, 10 run, 10 red, 0 explained, 0 not as said
+10 faults given, 10 run, 10 red, 0 explained, 0 not as said
+9 faults given, 9 run, 9 red, 0 explained, 0 not as said
+the cluster's record: 89 faults given, 89 run, 89 red, 0 explained
+12 faults given, 12 run, 12 red, 0 explained, 0 not as said
+12 faults given, 12 run, 12 red, 0 explained, 0 not as said
+12 faults given, 12 run, 12 red, 0 explained, 0 not as said
+12 faults given, 12 run, 12 red, 0 explained, 0 not as said
+11 faults given, 11 run, 11 red, 0 explained, 0 not as said
+11 faults given, 11 run, 11 red, 0 explained, 0 not as said
+the vote and the pool: 70 faults given, 70 run, 70 red, 0 explained
+
+== tests, raft: success
+Running unittests src/lib.rs
+test result: ok. 90 passed; 0 failed; 4 ignored; 0 measured; 954 filtered out; finished in 596.82s
+
+== tests, rules seven: success
+Running tests/agreeing.rs
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.22s
+Running tests/seventh_rules.rs
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 221.89s
+
+== tests, rules six and nine: success
+Running tests/ninth_replay.rs
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 47.02s
+Running tests/proposing.rs
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.67s
+Running tests/sixth_rules.rs
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 119.78s
+
+== tests, the examples in the text: success
+test result: ok. 0 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+== tests, the other parts of the library: success
+Running unittests src/lib.rs
+test result: ok. 947 passed; 0 failed; 7 ignored; 0 measured; 94 filtered out; finished in 630.39s
+
+== tests, the other programs: success
+Running tests/base_bytes.rs
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+Running tests/quiet_hint.rs
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running tests/quiet_trap.rs
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running tests/rescue.rs
+test result: ok. 52 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+Running tests/rules_four.rs
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+Running tests/scaling.rs
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running tests/segments_same.rs
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 51.75s
+Running tests/shapes.rs
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.07s
+Running tests/telemetry.rs
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running tests/two_architectures.rs
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 39.53s
+Running tests/written.rs
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 43.55s
+
+== tests, the same state: success
+Running tests/same_state.rs
+test result: ok. 8 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 202.78s
+
+== tests, virtax's timing: success
+Running tests/answering.rs
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 33.23s
+
+== tests, volumes: success
+Running tests/large.rs
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.71s
+Running tests/quiet_copies.rs
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s
+Running tests/traced.rs
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.14s
+Running tests/volumes_looked.rs
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 287.68s
+
+== the vote and the pool: success
+Running unittests src/lib.rs
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+Running tests/card.rs
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running tests/note.rs
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.00s
+Running tests/races.rs
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 55.69s
+Running tests/receiver.rs
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.53s
+Running tests/save.rs
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.84s
+Running tests/vote.rs
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

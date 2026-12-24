@@ -1,0 +1,306 @@
+2e7bf7be55f96b6806be69c728c9820cdebbab1b2119cf66ebea1860b1794542  virtax-vmm
+9c13e66d560c5b950797a644649c1781c21cafa09a3b9e7654b5e919f621a8fa  virtax-worker
+191e23108339b83c6ba1e491fd4abe125581e2ec4923fc738863116000f02ea1  virtax_host.ko
+8265e95158612322be47305effc7ffa81c4b660ee92a71eadda81e08bee4f3c9  door-live
+272533abfd9e03c438644331abd9390ddfda771116cf53d9ecd40c7c2d48ce50  bzImage
+3a34d85442786e8d9f23c7e89f51c7a67a97ef2395b19a384b6e40394842ad09  root/init/root
+server 67: starting
+server 67: it is up, virtax: none
+7.0.0-56-generic
+server 68: starting
+server 68: it is up, virtax: none
+7.0.0-56-generic
+server 69: starting
+server 69: it is up, virtax: none
+7.0.0-56-generic
+== early, 2026-12-24T16:11:58Z, load 3.38 4.61 7.91
+fence 2 True
+save 2 1099511627777 c9121be3dab163308b7b6b5eddf5ff65e20a47d49eab98e2dc9f97af04e703c4
+open 2 1099511627777
+save 2 1099511627778 516dffb0689e1bc43b3ab801fc19aa514e205b971c693028e9899f06f1bc55cf
+open 2 1099511627778
+save 2 1099511627779 c16d73a4c949d4cbaaa780c68a8e51e17672295ea33d8a29a0b23fa098bda183
+open 2 1099511627779
+save 2 1099511627780 e6ee892df4c13aceac82e0b0477387f58521802cd8b7d4bda264c50736b9dfa4
+open 2 1099511627780
+save 2 1099511627781 236e6ea870a5890069a0a0ceeca1b3ce150294181f7de08898bb97339becb7bf
+open 2 1099511627781
+save 2 1099511627782 32b8e4335a9011e3ceb1c6791376f0f5568220111e18cea5a7128cd291dc4ed5
+open 2 1099511627782
+save 2 1099511627783 3163a0f6b5c3c20d40dbdb147b2624498696cf33885483f4750bd7268498e9b6
+open 2 1099511627783
+save 2 1099511627784 eae02161dbe739a9fc5d3d958f0220fe0a31372e5a352eb831f750b95d4b90a8
+open 2 1099511627784
+save 2 1099511627785 54e37a53c0edd18887b2d5a50f498852480262b6861c9429a0899a03ed5fab93
+open 2 1099511627785
+save 2 1099511627786 27b28e6529946b8b8de8999243ba1c8414263b08b16666755cfaf70bd2cbe80a
+open 2 1099511627786
+the machine listens after 23 s
+save 2 1099511627787 6e6c3f7da4c3f9888e89ffae205587103579861c15add8bcb66ec9cfa8425fd6
+open 2 1099511627787
+left beside a refusal, unread until now, and in the opened save: ['beside start=00ec39609b1e20d8 count=1 up=21.656\n']
+PASSED early: found an answer before its save was agreed: 'early start=00ec39609b1e20d8 count=2 up=23.546\n'
+
+thread 'main' (1122) panicked at src/neighbour.rs:30:36:
+called `Result::unwrap()` on an `Err` value: Error { kind: UnexpectedEof, message: "failed to fill whole buffer" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+== early, 2026-12-24T16:12:35Z, load 6.23 5.17 7.98
+fence 2 True
+save 2 1099511627777 2ea726d785e8628f0aa6a0c6f76a8e8e52a789bfd2d3b1198d875a00fb3fe416
+open 2 1099511627777
+save 2 1099511627778 22ea41375b1e48ff6c314b880c43d7ade44e1efb25d7b3a5630d558d6a751a52
+open 2 1099511627778
+save 2 1099511627779 87862e8e91d378fabc08352ecae55909276852c8f351622a51e6276a71fcd750
+open 2 1099511627779
+save 2 1099511627780 a28edc92ec3216dfc48b0386bdf36a45eecc3aafceb35741a64bd9e4834722b7
+open 2 1099511627780
+save 2 1099511627781 8c567df5ab6e3bb43f7872217c6fc30ac7f9e8877d45ddb39dfa4b1687d41782
+open 2 1099511627781
+save 2 1099511627782 246c841b32719cb72b393bbc37d637e51e8e19796c9daeac26e5b2672934732a
+open 2 1099511627782
+save 2 1099511627783 1f68b0ff6f2b392ab72fffcfbe96c655cf1e45afebbbf2ad98a437e8fe6c60b7
+open 2 1099511627783
+the machine listens after 13 s
+save 2 1099511627784 e5f4fb2042a9cc5ec0a5c5fa56c004b098e8a9a5d41a86436c0f725242eee394
+open 2 1099511627784
+left beside a refusal, unread until now, and in the opened save: ['beside start=7e81385d204ccff8 count=1 up=12.620\n']
+PASSED early: found an answer before its save was agreed: 'early start=7e81385d204ccff8 count=2 up=14.636\n'
+
+thread 'main' (1332) panicked at src/neighbour.rs:30:36:
+called `Result::unwrap()` on an `Err` value: Error { kind: UnexpectedEof, message: "failed to fill whole buffer" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+== alone, 2026-12-24T16:12:58Z, load 7.47 5.56 8.04
+fence 2 True
+save 2 1099511627777 d01ccb9d743a254afc2b780f21239f29de7e0eca4053334fe38bb10b691886c7
+open 2 1099511627777
+save 2 1099511627778 76e04de1b86a4c2efc359d94bad09bba7cf87fcbd60b6af9d12661ea7bdcba8f
+open 2 1099511627778
+save 2 1099511627779 3117020bdcd876882224122f0e087511de754ca1b94a8c99837525b1db14be9f
+open 2 1099511627779
+save 2 1099511627780 436ff0144653894458f24a819751e3928f2e0862d3cdce49d82f4440f1d474fa
+open 2 1099511627780
+save 2 1099511627781 23d5efd7e696026dbee01ce54d8c8bed6c60e8367b6db0535e409a83c957d94d
+open 2 1099511627781
+save 2 1099511627782 d78dbe23acac5de2d3bcedc971c59712bfd9170779f6fb12f5a56a5d67972604
+open 2 1099511627782
+save 2 1099511627783 c230adeecfae47dbbd1bc52fc6fd38824daac45e3a26f8bf99898c9a0727a497
+open 2 1099511627783
+save 2 1099511627784 12c39c5d0cfc3e0f51f3edf3d9c9c0e2e1dee3f288027d2e1bc020cf40ae5c70
+open 2 1099511627784
+the machine listens after 14 s
+save 2 1099511627785 d3423c85a26269c4e51ee970015ff106fd2c6d1821c19a25064f73cfa0caf5a4
+open 2 1099511627785
+answer 67 3e86006f4348b1f3 1 13178
+answer from server 67: 1 start=3e86006f4348b1f3 count=1 up=13.178
+save 2 1099511627786 777220d27971fa2fa66249f0ac3e9d6ca0dc949a5c94f513e5b9b1aa3e52d656
+open 2 1099511627786
+save 2 1099511627787 80aff41dbf1028a3ddbcb1e4de5bfb4e8827c8b66e4cfd6d244f04408b5bbaa4
+open 2 1099511627787
+answer 67 3e86006f4348b1f3 2 16522
+answer from server 67: 2 start=3e86006f4348b1f3 count=2 up=16.522
+save 2 1099511627788 304e6c5ad233048d2044b6b1bffc5c8a6bf2c67e51873cf9aa7fac629b79a69a
+open 2 1099511627788
+answer 67 3e86006f4348b1f3 3 18405
+answer from server 67: 3 start=3e86006f4348b1f3 count=3 up=18.405
+X after 0.2 s
+refused: the vote: cannot determine the owner, the start: not started: this server does not hold the vote for the machine
+request 4: no answer (timed out), monitors on server 68: 0
+PASSED alone: refused by name, and nothing was started
+== changed, 2026-12-24T16:13:32Z, load 7.32 5.75 8.02
+fence 2 True
+save 2 1099511627777 36176dc8fa87d764e79ff4461786d3e8abea2791ff15a4a70aa5dddb1a544e19
+open 2 1099511627777
+save 2 1099511627778 4e55aa69f89d31e181e42efecb35af300a4aed86a0e2bb07d5a24ef1ec42ab5d
+open 2 1099511627778
+save 2 1099511627779 e4c51b0855fe760682c990b649170a7536a4cf66029a563c7db0d83c0c21bf48
+open 2 1099511627779
+save 2 1099511627780 8e32a6b156f9e374ea4cfd3c65f0a763adfa28069435e3199e71e96e1f750c13
+open 2 1099511627780
+save 2 1099511627781 da25f9eda1d20519be45002057c80ced8e047ae1c0fb7dbc7b63870356315d5c
+open 2 1099511627781
+save 2 1099511627782 7c72c0ce0e7b545f2162ef576660a7d26aafd1f5eea2759fe6b1b3726a2bfc26
+open 2 1099511627782
+save 2 1099511627783 8e0de8b3248045646b1c4702e43284e17b368d0029e4cd9e584bab293770b3cc
+open 2 1099511627783
+save 2 1099511627784 bdf3acc50255edd071704aeea6178721703575fcb8538eb5e5387d70a0e2e77d
+open 2 1099511627784
+the machine listens after 14 s
+save 2 1099511627785 551375f36c66dd47f446f9964dbf565f734d9f7957753b991dd611ee876b42ea
+open 2 1099511627785
+answer 67 7b08637585e8ea7f 1 12733
+answer from server 67: 1 start=7b08637585e8ea7f count=1 up=12.733
+save 2 1099511627786 59e44bfb100979ec8d12490dd3851b4468070782d553c77463707bf8b7b00599
+open 2 1099511627786
+save 2 1099511627787 7a2629f7604926e7a5e2d3fb716806a6cc460140a23ea5ed2c271fa99d378173
+open 2 1099511627787
+answer 67 7b08637585e8ea7f 2 16255
+answer from server 67: 2 start=7b08637585e8ea7f count=2 up=16.255
+save 2 1099511627788 d85355ff7d11ea1d6b240cb19551fd66547d614a80bc17dfb2b3857e482bd17b
+open 2 1099511627788
+answer 67 7b08637585e8ea7f 3 17856
+answer from server 67: 3 start=7b08637585e8ea7f count=3 up=17.856
+fence 3 the source is gone
+X after 1.1 s
+refused: not started: the image is not the one that the vote chose
+request 4: no answer (timed out), monitors on server 68: 0
+PASSED changed: refused by name, and nothing was started
+== take-over, 2026-12-24T16:14:07Z, load 7.32 5.91 7.99
+fence 2 True
+save 2 1099511627777 26f6dbb4da738887d1fca2b5d23aaa5456b2f0d0912459964e0237e7bd35adbf
+open 2 1099511627777
+save 2 1099511627778 539a9f87404ed124f42bc10c884302ca8d763582f5e27b1b996c9c9ceb184c3f
+open 2 1099511627778
+save 2 1099511627779 ed2f10bdcaeda9e41746a5522e74ccfce45349482f9643a9269550ec74bb5d16
+open 2 1099511627779
+save 2 1099511627780 795d053c296f352bf7a38499131794d4597ee946bcbf131d62375c7497f5e40c
+open 2 1099511627780
+save 2 1099511627781 9d38fba3acf93ea50ca6866bd99ca85cbddf055e486209671507be580901564f
+open 2 1099511627781
+save 2 1099511627782 4e1db06637c76b6410ee76bccea6800f23f28b9c1ea23309f639bc823c4503cd
+open 2 1099511627782
+the machine listens after 10 s
+save 2 1099511627783 724e4b5c5b15028942df7b6892572637dc27bc840849984fce0714dbe1a99577
+open 2 1099511627783
+answer 67 cddfba8380fdd1f1 1 9069
+answer from server 67: 1 start=cddfba8380fdd1f1 count=1 up=9.069
+save 2 1099511627784 383712a6b4625ea73944271ced0e8eb39d5fe427720ce29a819ab557ac82570c
+open 2 1099511627784
+save 2 1099511627785 8caeebc3e282dacb267d89160b02a10ed52446db9f3a5a94b937cb97868c4191
+open 2 1099511627785
+answer 67 cddfba8380fdd1f1 2 12432
+answer from server 67: 2 start=cddfba8380fdd1f1 count=2 up=12.432
+save 2 1099511627786 f9bd12d50d6e9335e333a530376472800976e16c8bda453f367f79d57a58818a
+open 2 1099511627786
+answer 67 cddfba8380fdd1f1 3 14422
+save 2 1099511627787 ee87c59cb467c4efd56f84039a48889128b6a7666349fa56c6428b765e5ebbd7
+open 2 1099511627787
+answer 67 cddfba8380fdd1f1 4 16160
+answer from server 67: 3 start=cddfba8380fdd1f1 count=4 up=16.160
+fence 3 the source is gone
+2026-12-24T16:14:32.604692Z  INFO virtax_storage: the local store is the one this server had store="known" fresh=false
+2026-12-24T16:14:32.607049Z  INFO virtax_storage::pools: pool volume pool=pool size=1073741824 took_ms=2
+2026-12-24T16:14:32.610432Z  INFO virtax_guest_program: listening at=/run/door-live/blocks.sock
+2026-12-24T16:14:32.610465Z  INFO virtax_guest_program: listening at=/run/door-live/link.sock
+2026-12-24T16:14:32.611525Z  INFO virtax_storage::link: the worker opened the link
+2026-12-24T16:14:32.611538Z  INFO virtax_storage::orders: ordered order=Local
+2026-12-24T16:14:32.612780Z  INFO virtax_guest_program: listening at=/run/door-live/vmm.sock
+2026-12-24T16:14:32.707525Z  INFO virtax_vmm::assets: the assets are made assets=1108d00974ad21e24a77422f36b915073d1bfa0cb9365b97880fbed68c1906e5 bytes=69206016
+2026-12-24T16:14:32.707646Z  INFO virtax_vmm::orders: the machine is carried on over the very assets its state was taken on assets=1108d00974ad21e24a77422f36b915073d1bfa0cb9365b97880fbed68c1906e5 from=its own directories, which make the very same
+2026-12-24T16:14:32.707747Z  INFO virtax_vmm::orders: the machine is taken took_us=44080
+2026-12-24T16:14:32.708299Z  INFO virtax_vmm::orders: the machine's state is read assets_us=1 decoded_us=34 bytes=32973
+2026-12-24T16:14:32.711682Z  WARN virtax_storage::engine::engine: a live layer the volume's record has open on this worker is opened with nothing in it: this worker holds no record of it and the cluster names no place of it; if it held anything, that is lost volume=data layer=data-live
+2026-12-24T16:14:32.715781Z  INFO virtax_storage::engine::engine: a volume is warm volume=data layers=1 extents=0 took=4.275444ms
+2026-12-24T16:14:32.715952Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::blocks: attached volume=data pid=2165 attachment=1798128872610326790
+2026-12-24T16:14:32.715967Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::link: a vmm attached a volume nothing was told of since this storage server started: it is told warm volume=data live=Some(LayerName("data-live"))
+2026-12-24T16:14:32.716226Z  INFO virtax_storage::blocks: the vmm connected volume=data pid=2165
+2026-12-24T16:14:32.717645Z  INFO virtax_storage::vhost: the vmm's region of what is in flight is taken queues=1 size=256
+2026-12-24T16:14:32.724274Z  INFO virtax_vmm::vm: the machine is made how="carried on" total_us=15951 steps_us="vm=521 memory=2051 disks=5997 nets=389 devices=34 processors=97 set=6820 started=33 told=3"
+2026-12-24T16:14:32.724318Z  INFO virtax_vmm::orders: the machine is started took_us=16074 paused=false
+the machine runs here 251 ms after the vote
+T after 1.9 s
+recovered 3 1099511627787 ee87c59cb467c4efd56f84039a48889128b6a7666349fa56c6428b765e5ebbd7
+save 3 2199023255553 8b777f967e808eab66e15faa67c48b95a62d65ce909df58849c8c45844f0ac76
+open 3 2199023255553
+save 3 2199023255554 2d1e06bdb79fd794a9b6c1f46655cc99be9b83613ed4bc35c2d24e9964cc959b
+open 3 2199023255554
+save 3 2199023255555 6bbccc97ae03c769382f61547082775a03843c80398ca8972d76f1eb22df0f1e
+open 3 2199023255555
+answer 68 cddfba8380fdd1f1 5 18975
+answer from server 68: 4 start=cddfba8380fdd1f1 count=5 up=18.975
+save 3 2199023255556 b5a8374fd8200379bac5af7a88ae0f11858552b3fc779aed728c33e2d2a5f554
+open 3 2199023255556
+save 3 2199023255557 6ad87e8b55db18da5a20a00b360bdc73a3bb1bbc990ce65817169b31c0e38af0
+open 3 2199023255557
+answer 68 cddfba8380fdd1f1 6 21956
+answer from server 68: 5 start=cddfba8380fdd1f1 count=6 up=21.956
+old server, asked at home: TimeoutError: timed out. Its gate: owner=2 waiting=8 refused=false
+old server, told of owner 3: refused: the gate is refused and stays so: another owner won
+old server, asked again: TimeoutError: timed out. Its gate: owner=2 waiting=0 refused=true
+refused
+save 3 2199023255558 dc116601d9828b56a4c748a36eb584f46c85f1d16a113dbe0724ae0b3874e41c
+open 3 2199023255558
+answer 68 cddfba8380fdd1f1 7 46665
+answer from server 68: 6 start=cddfba8380fdd1f1 count=7 up=46.665
+save 3 2199023255559 a1c83e7999aca9c9a18e7b1fcadbb48253777037fc67cac0e26fb927950c6325
+open 3 2199023255559
+answer 68 cddfba8380fdd1f1 8 48102
+answer from server 68: 7 start=cddfba8380fdd1f1 count=8 up=48.102
+PASSED take-over
+2026-12-24T16:15:06.134995Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T16:15:06.135612Z  INFO virtax_storage::blocks: the vmm disconnected volume=data
+== off, 2026-12-24T16:15:06Z, load 6.36 5.97 7.88
+fence 2 True
+save 2 1099511627777 253b9197845c5f4ae6f26619051a0186b022b9096c3ace0abf17dcc3f4fb2c4c
+open 2 1099511627777
+save 2 1099511627778 b1435fc36087ecf4545a5840cad0235f50122404e453b6fc24176d6481ba6b74
+open 2 1099511627778
+save 2 1099511627779 e794465bb7089369f2267bd10dc5a1623c5a40a275ba5bb5a658fd62afdcc4f0
+open 2 1099511627779
+save 2 1099511627780 bea834934c94e9370652031e3fa50915e259af299cfa26ccc4862f7f9955c5e7
+open 2 1099511627780
+save 2 1099511627781 3dc4af09258787fe897f3c9b85458ab8664bf42acd9e8993ca865624df418a06
+open 2 1099511627781
+save 2 1099511627782 e50f6c6862fcb3584adcd80edf80f71e58f5bb1953245320637328b645f2c44c
+open 2 1099511627782
+the machine listens after 10 s
+save 2 1099511627783 df917b6b8d51b9012c2b7833e9441a2111a8064e7ff0dd3fc07a57a8a069f316
+open 2 1099511627783
+answer 67 223c6c43eeceae8d 1 9125
+answer from server 67: 1 start=223c6c43eeceae8d count=1 up=9.125
+save 2 1099511627784 815e79fa2b479ecbe2d1a078bdd04ff74055cde5939b1aca038bb802d694fe9b
+open 2 1099511627784
+save 2 1099511627785 5f066c4f1ec696d7b25281dcd7418d0705b69cd6d12940a5fac78eda623763f9
+open 2 1099511627785
+answer 67 223c6c43eeceae8d 2 12407
+answer from server 67: 2 start=223c6c43eeceae8d count=2 up=12.407
+save 2 1099511627786 e7b99c45328b35f894ff89f84b01a2cfce48d191cda4306f49cef04ab7e4b8f2
+open 2 1099511627786
+answer 67 223c6c43eeceae8d 3 14005
+answer from server 67: 3 start=223c6c43eeceae8d count=3 up=14.005
+fence 3 the source is gone
+2026-12-24T16:15:30.192382Z  INFO virtax_storage: the local store is the one this server had store="known" fresh=false
+2026-12-24T16:15:30.194675Z  INFO virtax_storage::pools: pool volume pool=pool size=1073741824 took_ms=2
+2026-12-24T16:15:30.197926Z  INFO virtax_guest_program: listening at=/run/door-live/blocks.sock
+2026-12-24T16:15:30.197957Z  INFO virtax_guest_program: listening at=/run/door-live/link.sock
+2026-12-24T16:15:30.200168Z  INFO virtax_storage::link: the worker opened the link
+2026-12-24T16:15:30.200178Z  INFO virtax_storage::orders: ordered order=Local
+2026-12-24T16:15:30.201588Z  INFO virtax_guest_program: listening at=/run/door-live/vmm.sock
+2026-12-24T16:15:30.295811Z  INFO virtax_vmm::assets: the assets are made assets=1108d00974ad21e24a77422f36b915073d1bfa0cb9365b97880fbed68c1906e5 bytes=69206016
+2026-12-24T16:15:30.295942Z  INFO virtax_vmm::orders: the machine is carried on over the very assets its state was taken on assets=1108d00974ad21e24a77422f36b915073d1bfa0cb9365b97880fbed68c1906e5 from=its own directories, which make the very same
+2026-12-24T16:15:30.296054Z  INFO virtax_vmm::orders: the machine is taken took_us=43807
+2026-12-24T16:15:30.296595Z  INFO virtax_vmm::orders: the machine's state is read assets_us=1 decoded_us=32 bytes=32973
+2026-12-24T16:15:30.299691Z  WARN virtax_storage::engine::engine: a live layer the volume's record has open on this worker is opened with nothing in it: this worker holds no record of it and the cluster names no place of it; if it held anything, that is lost volume=data layer=data-live
+2026-12-24T16:15:30.303679Z  INFO virtax_storage::engine::engine: a volume is warm volume=data layers=1 extents=0 took=4.19229ms
+2026-12-24T16:15:30.303884Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::blocks: attached volume=data pid=2557 attachment=1798128930197808866
+2026-12-24T16:15:30.303896Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::link: a vmm attached a volume nothing was told of since this storage server started: it is told warm volume=data live=Some(LayerName("data-live"))
+2026-12-24T16:15:30.304242Z  INFO virtax_storage::blocks: the vmm connected volume=data pid=2557
+2026-12-24T16:15:30.305781Z  INFO virtax_storage::vhost: the vmm's region of what is in flight is taken queues=1 size=256
+2026-12-24T16:15:30.310295Z  INFO virtax_vmm::vm: the machine is made how="carried on" total_us=13677 steps_us="vm=551 memory=1732 disks=6073 nets=406 devices=30 processors=102 set=4741 started=30 told=4"
+2026-12-24T16:15:30.310380Z  INFO virtax_vmm::orders: the machine is started took_us=13844 paused=false
+the machine runs here 246 ms after the vote
+T after 1.3 s
+recovered 3 1099511627786 e7b99c45328b35f894ff89f84b01a2cfce48d191cda4306f49cef04ab7e4b8f2
+save 3 2199023255553 8ae259d2195480904f4c86118bf60c0656e96971ab91ca8bbe3a1d54c6dce866
+open 3 2199023255553
+save 3 2199023255554 3f1d7a109c6f354d5ec186f71705a3c0065903cb15ddb2d4732fa74665082c4d
+open 3 2199023255554
+save 3 2199023255555 71e24bb1c5da8c4fe924634ee18714cb46178b790b9f933bc58970fe3c099240
+open 3 2199023255555
+answer 68 223c6c43eeceae8d 4 16851
+answer from server 68: 4 start=223c6c43eeceae8d count=4 up=16.851
+save 3 2199023255556 c6a88e267ce67a7bd3f2784dc54664ce59128c252222d0f934a6cd4e4c6476fd
+open 3 2199023255556
+answer 68 223c6c43eeceae8d 5 18266
+answer from server 68: 5 start=223c6c43eeceae8d count=5 up=18.266
+refused
+save 3 2199023255557 ff8b58103688a1d53d7c70ab50871945002510338b26237b1a676a989881cb75
+open 3 2199023255557
+answer 68 223c6c43eeceae8d 6 19736
+answer from server 68: 6 start=223c6c43eeceae8d count=6 up=19.736
+save 3 2199023255558 2f302360181c010cdb101b18edd7952103b57aea0e853edaff047a58682a91df
+open 3 2199023255558
+answer 68 223c6c43eeceae8d 7 21142
+answer from server 68: 7 start=223c6c43eeceae8d count=7 up=21.142
+PASSED off
+2026-12-24T16:15:38.953994Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T16:15:38.955477Z  INFO virtax_storage::blocks: the vmm disconnected volume=data
