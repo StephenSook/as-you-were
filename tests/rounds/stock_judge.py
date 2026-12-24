@@ -5,8 +5,10 @@ stock_judge.py results/stock --check    fails when that file differs from what t
 
 The folder holds the runs of stock.py, named <n>-ours and <n>-plain, each as a folder or as <name>.tar.xz, and orders.jsonl,
 in which each order to crash was written down before it was given. An order without its round counts as one that did not go
-on. A round counts neither for nor against only when that list says, with the words of the kernel, that the computer under
-the server had no memory left (next.sh play). The runs can be somebody else's: no name out of them becomes a path or a line of again.txt."""
+on. A round counts neither for nor against in two cases only. That list says, with the words of the kernel, that the computer
+under the server had no memory left (next.sh play). Or the round is of virtax alone, and ours of the same pair got no order,
+because its machines did not fit the kept region. The runs can be somebody else's: no name out of them becomes a path or a
+line of again.txt."""
 import json
 from pathlib import Path
 import re
@@ -28,7 +30,8 @@ else:
     from witness import OPEN
 
 BARS = json.loads(Path(__file__).with_name("stock.json").read_text())
-N, MET = BARS["writes"]["value"], BARS["met_ms"]["value"]
+N, MET, TIMES = (BARS[bar]["value"] for bar in ("writes", "met_ms", "region"))
+TOO_SMALL, UNREAD = "region_too_small", "region_unread"
 SESSIONS = "psql", "redis-cli", "curl"
 CASES = "live", "panic"
 # What Postgres writes when it finds a database that was not shut down, or a page or a file that is not whole.
@@ -213,26 +216,29 @@ def met(t):
 CHECKS = witness, sessions, connections, transaction, commit, writes, curl, started_again, met
 
 
-def over_committed(run, case):
-    """Whether the machines promised the kept region more than it had right before the crash. Then the round is no clean
-    number: it is neither a pass nor a fail. A region that keeps nothing, and an older round without the reading, say no."""
-    if case != "panic":
-        return False
-    path = places(run, case)[0] / "region.json"
-    if not path.exists():
-        return False
-    r = record.rows(path)[0]
-    return bool(r.get("keeps")) and sum(r.get("promise", {}).values()) > r.get("size", 0)
+def region(run, trial):
+    """TOO_SMALL when the machines could ask the kept region for more than it has. UNREAD when our second Linux was there
+    and nothing says how much the region has. Else None: virtax alone keeps nothing, and its machines need no room there."""
+    if trial["case"] != "panic":
+        return None
+    try:
+        said, = record.rows(places(run, "panic")[0] / "region.json")
+        if said["keeps"] and said["machines"]:
+            return TOO_SMALL if TIMES * sum(said["machines"]) > said["pages"] else None
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return UNREAD if trial["takeover"] else None
 
 
 def report(run, case):
     """All that is wrong, side by side. With nothing wrong, the first thing that is missing."""
     waited = None
     try:
-        if record.rows(places(run, case)[0] / "trial.json")[0]["key_scan"] == "FOUND":  # Also when nothing else is there.
+        trial, = record.rows(places(run, case)[0] / "trial.json")
+        if trial["key_scan"] == "FOUND":  # Also when nothing else is there.
             return dict(verdict="INCOMPLETE", reasons=["holds_a_key"], waited_ms=None)
-        if over_committed(run, case):
-            return dict(verdict="INCOMPLETE", reasons=["region_overcommit"], waited_ms=None)
+        if region(run, trial) == TOO_SMALL:
+            return dict(verdict="INCOMPLETE", reasons=[TOO_SMALL], waited_ms=None)
         t = Talk(run, case)
         if judge.report(t.witness)["verdict"] == "INVALID":
             return dict(verdict="INVALID", reasons=["server_fault"], waited_ms=None)
@@ -348,6 +354,11 @@ def again(root, checker, into):
             steps = {e["step"]: e["data"] for e in judge.read(events)[0]}  # As far as it goes, if the round was killed.
             rounds.append((name, run, trial, steps.get("dispatch", {}).get("event_id")))
     once(root, [(name, event) for name, _, _, event in rounds if event])
+    # Only a round of ours without an order takes its pair along. So no crash that ours had can leave the number this way.
+    ordered = {order["run"] for order in orders.values()}
+    refused = {name.split("-")[0] for name, run, trial, _ in rounds
+               if name.endswith("-ours") and name not in ordered and region(run, trial) == TOO_SMALL}
+    left = "pair_left_out:" + TOO_SMALL
     for name, run, trial, event in rounds:
         folder, seen = places(run, trial["case"])
         said = report(run, trial["case"]) if folder.exists() else dict(verdict=None, reasons=["not_begun"], waited_ms=None)
@@ -362,6 +373,7 @@ def again(root, checker, into):
             if python != other:
                 raise ValueError(f"the two judges of the witness do not agree about {name}")
         good, took = None, said["waited_ms"] or dict.fromkeys(SESSIONS)
+        why = said["reasons"] + [UNREAD] * (folder.exists() and region(run, trial) == UNREAD)
         if event:
             if event not in orders:
                 raise ValueError(f"{root}/orders.jsonl does not have the order to crash of {name}")
@@ -370,19 +382,26 @@ def again(root, checker, into):
                 raise ValueError(f"{root}/orders.jsonl has the crash of {name} as one of another run or another trial")
             if (kind_of(order) == "ours") != trial["takeover"]:
                 raise ValueError(f"{name} is not of the kind that its name says")
-            if without_result(SimpleNamespace(folder=seen), order, lost):
+            no_result = without_result(SimpleNamespace(folder=seen), order, lost)
+            if no_result or name.split("-")[0] in refused:
                 neither.append(event)
-                tell(f"{name} {trial['case']}", said["verdict"], None, *took.values(), " ".join([*said["reasons"], "no_result:lack_of_memory"]))
+                tell(f"{name} {trial['case']}", said["verdict"], None, *took.values(),
+                     " ".join([*why, "no_result:lack_of_memory" if no_result else left]))
                 continue
             count(order, good)
             if good:
                 for client in SESSIONS:
                     waited[client].append(took[client])
         tell(f"{name} {trial['case']}", said["verdict"], None if good is None else "yes" if good else "no",
-             *took.values(), " ".join(said["reasons"]))
+             *took.values(), " ".join(why))
     for event in orders.keys() - {event for *_, event in rounds}:
+        name = orders[event]["run"]
+        if name.split("-")[0] in refused:
+            neither.append(event)
+            tell(name, None, None, None, None, None, "its_files_are_not_here " + left)
+            continue
         count(orders[event], False)
-        tell(orders[event]["run"], None, "no", None, None, None, "its_files_are_not_here")
+        tell(name, None, "no", None, None, None, "its_files_are_not_here")
     for name, line in lost.items():
         if line["no_result"] == "NOT STARTED":
             tell(name, None, None, None, None, None, "not_started:lack_of_memory")

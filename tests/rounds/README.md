@@ -579,6 +579,8 @@ transaction. After a comeback virtax then stops the machine of Postgres in the u
   about a recovery.
 - `psql.txt`: the session of psql as text, from BEGIN to COMMIT, made from `clients.jsonl`.
 - `trial.json`: the case, its seed and the search for keys. `verdict.json`: what the judge said.
+- `region.json`: read on the server before the order to crash: how much the kept region has for pages (`pages`), how much
+  of it was free, and the memory of each machine there, in bytes. On virtax alone nothing is kept (`keeps`).
 
     python3 tests/rounds/stock_judge.py results/stock
 
@@ -587,6 +589,12 @@ turns, each on a server made anew, and what stands under "Before a series" holds
 
     tests/rounds/next.sh play 1-ours -- python3 tests/rounds/stock.py --server 6 --run 1-ours --takeover
     tests/rounds/next.sh play 1-plain -- python3 tests/rounds/stock.py --server 5 --run 1-plain
+
+The server of our round is made with `REGION=4`. Three machines of 512 MiB run on it, and the region has to have twice as
+much as they have together, because a point of a machine can hold a page twice. That is a limit of this test, and the product
+asks for less. If the region is smaller, `stock.py` orders no crash and ends with 5. Then the other round of this pair does not
+count either, also when it had its crash already: both stay in `again.txt` with the reason, and a new pair with another number is
+played. An order to crash that was given all the same counts as one after which the sessions did not go on.
 
 ## The network alone
 
