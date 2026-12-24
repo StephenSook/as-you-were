@@ -4994,6 +4994,12 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         let Some(network) = self.shared.parts.network.clone() else {
             return;
         };
+        // The ways outlive the worker, and after a crash the network came back
+        // with them. An older view can lack a machine that came here since, or
+        // have it where it was before.
+        if !followed {
+            return;
+        }
         // The look's full apply never runs while a move holds a machine to or
         // from this worker: an arriving machine is never kept waiting on the
         // network's lock for it. It is taken by the first pass after.
@@ -5009,13 +5015,6 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 .as_ref()
                 .is_some_and(|again| again.load(Ordering::SeqCst)),
         ) {
-            // These routes are in, and until the next look at the host none
-            // are put in again. No tap may go by them yet when the view caught
-            // up in the middle of the pass that put them in.
-            let mut routes_in = lock(&self.shared.routes_in);
-            if routes_in.is_none() {
-                *routes_in = found::routed(&Ok(()), &routes, followed);
-            }
             return;
         }
         let applied = {
@@ -5025,7 +5024,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             }
             network.apply(&routes)
         };
-        *lock(&self.shared.routes_in) = found::routed(&applied, &routes, followed);
+        *lock(&self.shared.routes_in) = found::routed(&applied, &routes);
         // A failed apply is tried again at the next pass, though its routes
         // are the same: what was last applied is not these.
         if applied.is_err() {

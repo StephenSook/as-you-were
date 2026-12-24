@@ -79,6 +79,16 @@ impl Tap {
     }
 }
 
+/// Whether this server's Linux knows where a machine's address is.
+fn has_a_way(address: &str) -> bool {
+    let ways = std::process::Command::new("ip")
+        .args(["route", "show", "table", "all", address])
+        .output()
+        .expect("ip runs");
+    assert!(ways.status.success(), "{ways:?}");
+    !ways.stdout.is_empty()
+}
+
 /// The view follows, and is `agreed`, as it is asked for the `nth` time. `early`
 /// is told whether the tap is taken as it is asked the next time: no pass has
 /// put the routes of the view that follows in before that.
@@ -350,6 +360,51 @@ fn as_root_a_net_that_an_older_view_lacks_is_not_given_up() {
         host.end();
     });
     assert!(!logged.contains("the net leaves the machine"), "{logged}");
+}
+
+/// The machine came to this server shortly before the crash, and the network
+/// was brought back with the way to it. The worker's view is from before that:
+/// it lacks the machine, or has it where it was.
+#[test]
+#[ignore = "needs root: ./check runs it with sudo"]
+fn as_root_a_way_that_an_older_view_lacks_stays() {
+    for lacks in [true, false] {
+        let _ = on_a_real_network(async |network, pins| {
+            run("ip", &["address", "add", "10.50.0.1/32", "dev", "lo"]);
+            let mut host = Host::new("m").await;
+            let tap = came_back(&mut host, network, pins);
+            tap.made();
+            let working = host.work(NOW);
+            soon("the tap is taken", || tap.is_taken()).await;
+            assert!(has_a_way("10.64.0.3") && !has_a_way("10.64.0.4"));
+            working.end().await;
+            // Its pins are held for as long as it is open.
+            drop(host.network.take());
+            host.network = Some(opened(pins));
+            let agreed = (*host.local.state()).clone();
+            host.local.behind(true);
+            host.local
+                .change(|state| match lacks {
+                    true => drop(state.machines.remove(&host.machine)),
+                    false => {
+                        let machine = state.machines.get_mut(&host.machine).unwrap();
+                        machine.on = Some("worker-1".into());
+                    }
+                })
+                .unwrap();
+            let working = host.work(NOW);
+            working.passes(LOOKS, &host).await;
+            let put_in = || crate::work::lock(&working.shared.routed).is_some();
+            assert!(has_a_way("10.64.0.3"), "it stands as it was ({lacks})");
+            assert!(tap.is_taken(), "it has its program still");
+            assert!(!put_in(), "the ways of the older view ({lacks})");
+            host.follows(agreed);
+            soon("the ways are put in", put_in).await;
+            assert!(has_a_way("10.64.0.3") && tap.is_taken());
+            working.end().await;
+            host.end();
+        });
+    }
 }
 
 /// The worker alone was started again, so nothing was brought back. The state
