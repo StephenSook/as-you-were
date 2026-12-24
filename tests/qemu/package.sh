@@ -29,6 +29,7 @@ again() ( # the list of the programs, made once more from what came out of the p
   cd "$dir/package" && cp raise/bin/release "$dir/list" && bash raise/install/list.sh raise/bin . > /dev/null && cmp "$dir/list" raise/bin/release
 )
 takes 'its list of programs is right' again
+takes 'it names all software of others that a program says is linked in' python3 -I "$here/notices.py" check "$dir/package" "$dir/package/THIRD-PARTY.txt"
 
 # As much memory as in tests/rounds/next.sh, where it says why.
 server up "$n" --fresh --virtax "$dir/package" --mem 8448
@@ -50,8 +51,17 @@ for _ in $(seq 180); do
   sleep 1
 done
 takes 'virtax runs again after the restart' server wait "$n"
+# Nothing else is called for it. It takes about half a minute after a start, and until then a second call would say so and end
+# with 1.
+for _ in $(seq 180); do
+  server ssh "$n" '/usr/lib/raise/raise loaded' > /dev/null && break
+  sleep 1
+done
+out=$(server ssh "$n" '/usr/lib/raise/raise status 2>&1; echo "code $?"')
+echo "$out"
+says 'the restart alone protects this server: a second Linux is ready' 'code 0' tail -1 <<< "$out"
 out=$(install)
 echo "$out"
 says 'the memory is kept and /keep is there' 1 grep -c '^The kept areas are in force and /keep is mounted\.$' <<< "$out"
 says 'and a second call ends well too' 'code 0' tail -1 <<< "$out"
-finish package 7
+finish package 9
