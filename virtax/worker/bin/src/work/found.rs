@@ -70,9 +70,10 @@ pub(super) fn says(
             false => Says::NotNow("the state does not say its net yet"),
         };
     }
-    match machine.on.as_ref() == Some(node) {
-        true => Says::Here,
-        false => Says::NotNow("the state has its machine on another worker"),
+    match &machine.on {
+        Some(on) if on == node => Says::Here,
+        Some(_) => Says::NotNow("the state has its machine on another worker"),
+        None => Says::NotNow("the state has its machine on no worker"),
     }
 }
 
@@ -289,6 +290,12 @@ mod tests {
         let (asked, left, why) = pass(its(), &now, &["a"], (&elsewhere, true), &[]);
         assert_eq!((asked, left), (vec![], its()));
         assert_eq!(why["a-x"], "the state has its machine on another worker");
+        // It is over, and its monitor here still ends.
+        let mut over = now.clone();
+        over.machines.get_mut(&MachineId::from("a")).unwrap().on = None;
+        let (asked, left, why) = pass(its(), &now, &["a"], (&over, true), &[]);
+        assert_eq!((asked, left), (vec![], its()));
+        assert_eq!(why["a-x"], "the state has its machine on no worker");
         let (asked, left, _) = pass(its(), &now, &["a"], (&now, true), &[]);
         assert_eq!((asked, left), (vec!["a-x".into()], vec![]));
     }

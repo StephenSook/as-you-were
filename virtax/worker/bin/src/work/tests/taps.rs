@@ -197,25 +197,6 @@ fn as_root_a_machine_that_was_moved_away_gets_no_tap_before_it_is_ended() {
     assert!(logged.contains("it is ended here"), "{logged}");
 }
 
-/// A machine that is over has no tap to ask for, also when it never got one.
-#[test]
-#[ignore = "needs root: ./check runs it with sudo"]
-fn as_root_a_machine_that_ended_without_its_tap_is_spoken_of_no_more() {
-    let logged = on_a_real_network(async |network, pins| {
-        let (host, tap) = host(network, pins).await;
-        let working = host.work(NOW);
-        tap.is_left(&working, &host, "it is not there").await;
-        host.wants(Phase::Stopped).await;
-        soon("it is stopped", || host.processes.count() == 0).await;
-        tap.made();
-        tap.is_left(&working, &host, "its machine is over").await;
-        working.end().await;
-        host.end();
-    });
-    assert!(logged.contains("does not have this worker's program: "));
-    assert!(!logged.contains("on another worker"), "{logged}");
-}
-
 /// The view catches up as the worker asks whether it follows. What the maps
 /// keep of connections is swept once, of every machine that the routes do not
 /// name, so they have to be made of a view that followed before.
