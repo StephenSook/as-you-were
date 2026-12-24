@@ -146,6 +146,11 @@ Network after a crash:
 - A worker of a cluster has no list of the public ports. When it comes back, a caller's connection is taken for right if its
   machine is on this server and it came in by an ingress node of the cluster. On the other two kinds it also has to have
   come in by a public port that leads to that machine and port.
+- The eBPF programs of the network are checked by the kernel one after another when `raise-net put` loads them, on the one
+  processor the second Linux starts with (`maxcpus=1`); the others are woken meanwhile and no check waits for them. The
+  heaviest to check is `at_the_machine`: a fixed cost from its route and connection path, plus the walk over a DHCP
+  question's options, a loop of up to `MOST_OPTIONS` (64) steps in `virtax/worker/ebpf/src/dhcp.rs`. This is virtax's own
+  code; the opening seconds of a comeback are mostly this check, and our build does not make it faster.
 - A machine that moved to another worker still sends the connections it opened before over the card of the first one. When
   the first one crashes and the machine has been taken away since, those connections are lost.
 - A server on which no machine was kept, such as an ingress node or a worker without one, does not restart: it puts its
