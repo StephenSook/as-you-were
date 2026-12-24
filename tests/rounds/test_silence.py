@@ -5,27 +5,42 @@ import shutil
 
 import pytest
 
-from conftest import change, play
+from conftest import change, play, recount, renew
 import judge
 from record import rows
 
 RECORDED = Path(__file__).with_name("recorded")
 
 
-def test_a_real_crash_that_met_no_request(replay):
+@pytest.fixture
+def recorded(tmp_path, replay):
+    """A real round of form 4. Today's judges name its form. With what form 5 wants added, they say what
+    they say about the crash."""
+    def ask(name):
+        raw = shutil.copytree(RECORDED / name, tmp_path / name)
+        before = replay(raw, all=True)
+        assert (before["verdict"], before["reasons"]) == ("INCOMPLETE", ["recorded_before_form_5"])
+        renew(raw)
+        said = replay(raw, all=True)
+        assert all(before[k] == said[k] for k in ("waited_ms", "silence_ms", "met_by", "confirmed", "on_disk"))
+        return said
+    return ask
+
+
+def test_a_real_crash_that_met_no_request(recorded):
     """Recorded on a test server. It still answered for 0.1 s after the line of its panic, the caller
     took that for the last answer, and for 13 s no request was on its way. All was well afterwards."""
-    said = replay(RECORDED / "crash-met-nothing", all=True)
+    said = recorded("crash-met-nothing")
     assert (said["verdict"], said["reasons"]) == ("INCOMPLETE", ["no_request_met_the_crash"])
     assert said["waited_ms"] is said["silence_ms"] is said["met_by"] is None
 
 
 @pytest.mark.parametrize("name,sent,answered,silence", [
     ("crash-met-request-1", 3910, 8567, 4680), ("crash-met-request-2", 3336, 7838, 4502)])
-def test_a_real_crash_that_met_a_request(replay, name, sent, answered, silence):
+def test_a_real_crash_that_met_a_request(recorded, name, sent, answered, silence):
     """The same caller with more luck: the last request before the stop was answered after it. That it
     paused later, before the next Linux was seen, takes nothing from that."""
-    said = replay(RECORDED / name, all=True)
+    said = recorded(name)
     assert (said["verdict"], said["reasons"]) == ("PASS", ["crash_survived"])
     assert (said["waited_ms"], said["silence_ms"]) == (answered - sent, silence)
     assert said["met_by"] == "request"
@@ -80,9 +95,41 @@ def test_what_the_crash_met(lingering, tmp_path, replay):
     wait = answers[n]["t_ms"] - asked[n]["t_ms"]
     change(raw, "guest.jsonl", lambda lines: lines[n-1].update(t_ms=lines[n-1]["t_ms"] + wait - 30))
     change(raw, "caller.jsonl", lambda lines: lines[n].update(t_ms=lines[n]["t_ms"] + wait - 30))
+    recount(raw)
     said = replay(raw, all=True)
     assert said["verdict"] == "PASS"
     assert said["met_by"] == ("guest_line" if asked[n-1]["op"] == "pulse" else "request")
+
+
+def test_the_second_longest_wait(lingering, tmp_path, replay):
+    """Did the machine run on at once, or did it stop once more? That is told beside the wait that met the
+    crash, with its time, and changes no verdict."""
+    raw = shutil.copytree(lingering, tmp_path / "raw")
+    asked, answers, steps = times(raw)
+    ordered, met = steps["panic"]["data"]["asked_ms"], longest(asked, answers)
+    waits = {n: a["t_ms"] - m["t_ms"] for n, (m, a) in enumerate(zip(asked, answers))
+             if n != met and a["t_ms"] > ordered}
+    said = replay(raw, all=True)
+    assert said["next_wait_ms"] == max(waits.values()) < said["waited_ms"]
+    for n in (met + 1, met + 2):  # One is a request, the other a line of the guest.
+        again, begin = shutil.copytree(lingering, tmp_path / str(n)), answers[n]["t_ms"]
+
+        def later(lines):
+            for row in lines:
+                after = row["t_ms"] > begin if "step" in row else row["count"] > n + ("expected_proof" in row)
+                row["t_ms"] += 900 * after
+        for name in ("caller.jsonl", "guest.jsonl", "events.jsonl"):
+            change(again, name, later)
+        recount(again)
+        said = replay(again, all=True)
+        assert (said["verdict"], said["next_wait_ms"]) == ("PASS", waits[n] + 900)
+        assert said["next_wait_at_ms"] == asked[n]["t_ms"] - ordered
+        assert said["next_wait_by"] == ("guest_line" if asked[n]["op"] == "pulse" else "request")
+
+
+def test_no_wait_without_a_crash(played, replay):
+    said = replay(played / "1-live", all=True)
+    assert said["next_wait_ms"] is said["next_wait_at_ms"] is said["next_wait_by"] is None
 
 
 @pytest.mark.parametrize("rest,answer", [(400, "PASS"), (600, "INCOMPLETE")])
@@ -99,6 +146,7 @@ def test_a_pause_of_the_caller(lingering, tmp_path, replay, rest, answer):
                 row["t_ms"] += move
     for name in ("caller.jsonl", "guest.jsonl", "events.jsonl"):
         change(raw, name, later)
+    recount(raw)
     change(raw, "events.jsonl", lambda lines: [
         e["data"].update(seen_ms=e["data"]["seen_ms"] + move) for e in lines if e["step"] == "panic"])
     assert replay(raw)[0] == answer
@@ -122,6 +170,7 @@ def test_a_long_wait_before_the_last_line(lingering, tmp_path, replay):
                 row["t_ms"] += 700
     for name in ("caller.jsonl", "guest.jsonl", "events.jsonl"):
         change(raw, name, later)
+    recount(raw)
     line(answers[n]["t_ms"] - 1)
     assert replay(raw) == ("PASS", "crash_survived")
     line(answers[n]["t_ms"] + 1)
@@ -129,7 +178,7 @@ def test_a_long_wait_before_the_last_line(lingering, tmp_path, replay):
 
 
 def test_a_request_that_did_not_wait(lingering, tmp_path, replay):
-    """It was sent when the machine was back. Whether the silence before it held a crash, nobody knows."""
+    """It was sent when the machine was back. Whether the silence before it held a crash cannot be told."""
     raw = shutil.copytree(lingering, tmp_path / "raw")
     asked, answers, _ = times(raw)
     n = longest(asked, answers)

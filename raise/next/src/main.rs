@@ -8,6 +8,7 @@ mod files;
 mod machines;
 mod processors;
 mod programs;
+mod raid;
 mod steps;
 
 use drive::{REAL, SETTING, Setting};
@@ -28,7 +29,10 @@ use std::time::Duration;
 use steps::Steps;
 use tokio::sync::watch;
 
-const USAGE: &str = "usage: raise-next image <folder>\n\
+const USAGE: &str = "usage: raise-next check\n\
+                     Whether this server's own system could be brought back in the second Linux: nothing, or one line that \
+                     says why not.\n\
+                     usage: raise-next image <folder>\n\
                      It puts this program and what it has to know of this server into a folder for the image of the \
                      second Linux\n(raise/image/build.sh --add <folder>), and prints the drivers that the image needs \
                      for it.";
@@ -51,7 +55,8 @@ fn main() -> ExitCode {
     let name = Path::new(words.first().unwrap_or(&"")).file_name().unwrap_or_default();
     let done = match (name.to_str(), &words[1..]) {
         (Some("next"), []) => next(),
-        (Some("mount"), []) => Setting::read(Path::new(SETTING)).and_then(|setting| setting.mount()),
+        (Some("mount"), []) => mount(),
+        (_, ["check"]) => describe().map(|_| ()),
         (_, ["image", folder]) => image(Path::new(folder)),
         _ => {
             eprintln!("{USAGE}");
@@ -71,10 +76,21 @@ fn read(path: &str) -> Result<String, String> {
     fs::read_to_string(path).map(|text| text.trim().to_owned()).map_err(|error| format!("{path}: {error}"))
 }
 
+/// Without machines. The server is restarted soon after it, so what it needs for long is left to its next start.
+fn mount() -> Result<(), String> {
+    Setting::read(Path::new(SETTING))?.mount()?.iter().for_each(|wrong| println!("raise-next: {wrong}"));
+    Ok(())
+}
+
+/// On the running server.
+fn describe() -> Result<Setting, String> {
+    let mounts = read("/proc/self/mountinfo")?;
+    drive::describe(&mounts, &drive::NEEDED, Path::new("/sys"), Path::new("/dev"))
+}
+
 /// On the running server.
 fn image(folder: &Path) -> Result<(), String> {
-    let mounts = read("/proc/self/mountinfo")?;
-    let setting = drive::describe(&mounts, &drive::NEEDED, Path::new("/sys"), Path::new("/dev"))?;
+    let setting = describe()?;
     let write = || -> std::io::Result<()> {
         fs::create_dir_all(folder.join("raise"))?;
         fs::write(drive::under(folder, Path::new(SETTING)), serde_json::to_vec_pretty(&setting)?)?;
@@ -125,13 +141,14 @@ fn next() -> Result<(), String> {
 fn without_machines(steps: &Steps) -> Result<(), String> {
     let list = Path::new(NET_FILE).exists();
     steps.done(nothing_kept(list));
+    // Its own machines' connections stay away. Those that go through to machines of other servers come back.
     let network = list.then(|| network(&[]));
-    let waking = go_over(steps)?;
+    let rest = go_over(steps)?;
     if let Some(network) = network {
         // Without its network the server's own system makes a new one, as after any start.
         steps.done(network.and_then(wait).as_ref().map_or_else(|why| &**why, |()| NETWORK));
     }
-    awake(waking, steps);
+    later(rest, steps);
     Ok(())
 }
 
@@ -143,12 +160,18 @@ fn nothing_kept(list: bool) -> &'static str {
     }
 }
 
-/// From here on everything has the name that it had in the dead Linux, for this program and for what it starts. The
-/// answer is what wakes the processors meanwhile: a big server has many, and nothing waits for the last one.
-fn go_over(steps: &Steps) -> Result<Waking, String> {
+/// What is still to be done when the server's own system is there, and what no machine waits for.
+struct Rest {
+    /// Wakes the processors meanwhile: a big server has many, and nothing waits for the last one.
+    waking: std::thread::JoinHandle<(usize, Vec<String>)>,
+    setting: Setting,
+}
+
+/// From here on everything has the name that it had in the dead Linux, for this program and for what it starts.
+fn go_over(steps: &Steps) -> Result<Rest, String> {
     let waking = std::thread::spawn(|| processors::wake(Path::new(processors::FOLDER)));
     let setting = Setting::read(Path::new(SETTING))?;
-    setting.mount()?;
+    setting.mount()?.iter().for_each(|wrong| steps.done(wrong));
     for from in ALONG {
         // What the network's program mounts there from now on is at both places.
         drive::attach(Path::new("none"), Path::new(from), "", libc::MS_SHARED | libc::MS_REC)?;
@@ -158,13 +181,15 @@ fn go_over(steps: &Steps) -> Result<Waking, String> {
     let over = std::os::unix::fs::chroot(REAL).and_then(|()| std::env::set_current_dir("/"));
     over.map_err(|error| format!("{REAL}: {error}"))?;
     steps.done("the server's own drives are there");
-    Ok(waking)
+    Ok(Rest { waking, setting })
 }
 
-type Waking = std::thread::JoinHandle<(usize, Vec<String>)>;
-
-fn awake(waking: Waking, steps: &Steps) {
-    let (run, asleep) = waking.join().unwrap_or_else(|_| (1, vec!["waking the processors broke off".into()]));
+fn later(rest: Rest, steps: &Steps) {
+    // It takes much of what the drives can do.
+    if let Err(why) = rest.setting.release() {
+        steps.done(&format!("the server's drives are NOT made equal again: {why}"));
+    }
+    let (run, asleep) = rest.waking.join().unwrap_or_else(|_| (1, vec!["waking the processors broke off".into()]));
     asleep.iter().for_each(|why| steps.done(why));
     steps.done(&format!("{run} processors run"));
 }
@@ -196,7 +221,7 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
     // Its name leads to nothing any more once this program has gone over to the server's own drive.
     let program = File::open(NET).map_err(|error| format!("{NET}: {error}"));
     let network = network(&taps.values().flatten().cloned().collect::<Vec<_>>());
-    let waking = go_over(steps)?;
+    let rest = go_over(steps)?;
     let far = programs::pool_is_far(fs::read_to_string(programs::CONFIG).as_deref().unwrap_or_default());
     // No machine waits for the reading of another one.
     let mut runtime = tokio::runtime::Builder::new_multi_thread();
@@ -244,17 +269,15 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
         }
         Ok::<_, String>((back, refused))
     })?;
-    awake(waking, steps);
-    if refused.len() == kept.len() {
-        return Err(none(&refused));
-    }
+    let all_refused = refused.len() == kept.len();
     // Their connections came back with the network, and nobody would answer in them.
     let left: Vec<_> = refused.keys().filter_map(|machine| taps.get(machine)).flatten().cloned().collect();
-    if back && !left.is_empty() {
+    if back && !left.is_empty() && !all_refused {
         let done = program.and_then(|program| end(&program, &left));
         steps.done(&done.map_or_else(|why| why, |()| format!("the connections over {} are ended", left.join(", "))));
     }
-    Ok(())
+    later(rest, steps);
+    if all_refused { Err(none(&refused)) } else { Ok(()) }
 }
 
 /// Why the server starts again although machines were kept.

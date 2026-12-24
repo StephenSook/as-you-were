@@ -792,7 +792,13 @@ impl Engine {
         if warmed.is_err() {
             self.forget_empty_slot(volume);
         }
-        warmed
+        warmed.map_err(|error| match error {
+            EngineError::TwoEnds(why) => EngineError::Refused {
+                volume: volume.clone(),
+                why,
+            },
+            other => other,
+        })
     }
 
     /// Opens with `open`, tried again, the volume asked again each time, while
@@ -2285,7 +2291,7 @@ impl Engine {
         );
         let replayed = replay(&store, layer_tag, newest.as_ref())?;
         if self.kept().is_some() && self.answered(name)?.is_none() {
-            self.refuse_behind_the_pool(name, found, &replayed)?;
+            self.refuse_two_ends(name, &store, found, &replayed)?;
         }
         // What the log goes on behind must be on the drive before it: a server
         // that did not write through can have left it in the page cache alone.
@@ -2338,13 +2344,14 @@ impl Engine {
     }
 
     /// Refuses layer `name` when the pool has its log on from where this
-    /// worker's own copy of it ends. A server that keeps disks has written
+    /// worker's own copy, `store`, ends. A server that keeps disks has written
     /// through what it pushes, so lost power has taken that from the drive of
     /// one that kept none, or an end that was lost before is still in the
-    /// pool: which of the two cannot be told.
-    fn refuse_behind_the_pool(
+    /// pool: which of the two cannot be told, and only a person can say it.
+    fn refuse_two_ends(
         &self,
         name: &LayerName,
+        store: &LayerStore,
         found: &Found,
         own: &Replayed,
     ) -> Result<(), EngineError> {
@@ -2352,15 +2359,21 @@ impl Engine {
         let mut pooled = Replay::starting(tag(name.as_str()), segment, None);
         (pooled.at, pooled.seq) = (own.end, own.seq);
         pooled.through_end(&Pooled::new(&found.log, segment, None))?;
-        match pooled.seq - own.seq {
-            0 => Ok(()),
-            more => Err(EngineError::NotAsAnswered {
-                layer: name.clone(),
-                why: format!(
-                    "its log ends after {} batches on this server's drive, and the pool has more of it: {more} batches. A storage server that keeps no disks opens it as the drive has it",
-                    own.seq
-                ),
-            }),
+        if pooled.seq == own.seq {
+            return Ok(());
+        }
+        let ends = crate::keep::Refusal::TwoEnds {
+            layer: name.to_string(),
+            drive: own.seq,
+            pool: pooled.seq,
+            word: store.dir().join("own-end"),
+        };
+        match &ends {
+            crate::keep::Refusal::TwoEnds { word, .. } if word.exists() => {
+                tracing::warn!(why = %ends, "the drive's end is taken, as that file says");
+                Ok(())
+            }
+            _ => Err(EngineError::TwoEnds(ends)),
         }
     }
 

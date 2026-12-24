@@ -88,12 +88,14 @@ impl Release {
         let mut reasons = Vec::new();
         for (file, content) in &files {
             let name = match *file {
+                // Lists of kernel modules, each with the name of what needs them. Virtax's own module comes below.
+                list if list.starts_with("modules/") => continue,
                 "init" => "raise-first",
                 "next" => "raise-next",
                 other => other.rsplit('/').next().unwrap_or_default(),
             };
-            // A folder has no content, and a file with the module's name says in which order it is loaded.
-            if self.0.contains_key(name) && name != host::NAME && !content.is_empty() {
+            // A folder has no content.
+            if self.0.contains_key(name) && !content.is_empty() {
                 reasons.extend(self.other(name, &format!("{name} in the image"), &crate::load::sha256(content)));
             }
         }
@@ -237,18 +239,28 @@ mod tests {
         let first = b"the first program";
         let sum = crate::load::sha256(first);
         let source = "ab".repeat(32);
-        let text = list("").replace(&format!("{:064x}  raise-first", 2), &format!("{sum}  raise-first"));
+        let text = list("raise-net").replace(&format!("{:064x}  raise-first", 2), &format!("{sum}  raise-first"));
         let text = text.replace(&format!("{:064x}  {}", 5, host::NAME), &format!("{source}  {}", host::NAME));
-        let release = Release::read(&text).expect("a list");
         let module = format!("license=GPL\0virtax_source={source}\0");
         let name = format!("modules/{}.ko", host::NAME);
         let order = format!("modules/{}", host::NAME);
-        let image = |first: &[u8], module: &str| {
-            archive::pack(&[("init", first), (&order, b"virtax_host.ko\n"), (&name, module.as_bytes())])
+        let network = b"the network's program";
+        let text = format!("{}  raise-net\n{text}", crate::load::sha256(network));
+        let release = Release::read(&text).expect("a list");
+        let with = |first: &[u8], module: &str, network: &[u8]| {
+            archive::pack(&[
+                ("init", first),
+                (&order, b"virtax_host.ko\n"),
+                (&name, module.as_bytes()),
+                ("bin/raise-net", network),
+                ("modules/raise-net", b"dummy.ko\n"),
+            ])
         };
+        let image = |first: &[u8], module: &str| with(first, module, network);
         let judged = |image: Vec<u8>| release.image(&image, Keeps::Machines);
         assert_eq!(judged(image(first, &module)), [""; 0]);
         assert_eq!(judged(image(b"older", &module)), ["raise-first in the image is of another build"]);
+        assert_eq!(judged(with(first, &module, b"older")), ["raise-net in the image is of another build"]);
         let other = module.replace("ab", "ac");
         assert_eq!(judged(image(first, &other)), ["the kernel module is of another build"]);
         assert!(judged(image(first, "license=GPL\0"))[0].contains("does not say"));

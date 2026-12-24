@@ -89,8 +89,9 @@ encryption=$(grep -ow 'mem_encrypt=[a-z]*' /proc/cmdline)
 need encryption "${encryption:-not switched on} (wanted: off, the second Linux has another key)" test "$encryption" != mem_encrypt=on
 
 version=$(head -n 1 "/var/lib/virtax/installed-server-version-$role" 2> /dev/null)
-need virtax "${version:-not installed} (wanted: 0.1.18, or our build of it)" \
-  grep -qxE '0\.1\.18(\+ayw\.[0-9a-f]{12})?' <<< "$version"
+wanted=0.1.19 # as in tests/qemu/virtax.txt: tests/qemu/test_preflight.py compares them
+fits() { [[ $version =~ ^"$wanted"(\+ayw\.[0-9a-f]{12})?$ ]]; }
+need virtax "${version:-not installed} (wanted: $wanted, or our build of it)" fits
 
 later 'crash dumps' bash "$here/dumps.sh" check
 [ "$keeps" != machines ] || later 'interrupts' bash "$here/apic.sh" check
