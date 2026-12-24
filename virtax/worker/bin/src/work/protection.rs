@@ -26,6 +26,11 @@ use crate::waiting;
 /// The environment variable that names the folder a vmm keeps its machine
 /// in, below the machine's id.
 pub const FOLDER: &str = "VIRTAX_KEEP_MACHINES";
+/// The memory of a Linux that crashed: only the Linux that the crash started
+/// has it.
+const DEAD: &str = "/proc/vmcore";
+/// What stands before the reasons for which a machine is not protected.
+pub(super) const UNPROTECTED: &str = "not protected: ";
 /// The detail of a start refused because the machine cannot be kept.
 const NOT_KEPT: &str = "virtax.vmm.kept.NotKept";
 
@@ -41,6 +46,8 @@ pub struct Keeps {
     steady: Duration,
     /// How often every vmm is asked while nothing else asks for it.
     every: Duration,
+    /// Whether this host's Linux is the one that a crash started.
+    after_a_crash: bool,
 }
 
 impl Keeps {
@@ -50,7 +57,15 @@ impl Keeps {
             within,
             steady,
             every,
+            after_a_crash: false,
         }
+    }
+
+    /// The same on a host whose Linux is, or is not, the one that a crash
+    /// started.
+    pub fn after_a_crash(mut self, after: bool) -> Self {
+        self.after_a_crash = after;
+        self
     }
 
     pub fn from_environment() -> anyhow::Result<Option<Self>> {
@@ -58,12 +73,31 @@ impl Keeps {
             return Ok(None);
         };
         anyhow::ensure!(!folder.is_empty(), "{FOLDER} is set and names no folder");
-        Ok(Some(Self::new(
+        let keeps = Self::new(
             folder.into(),
             Duration::from_secs(10),
             Duration::from_secs(2),
             super::TICK,
-        )))
+        );
+        Ok(Some(keeps.after_a_crash(Path::new(DEAD).exists())))
+    }
+
+    /// What is told of a machine here that lacks `lacks`. That a host whose
+    /// Linux crashed writes no processors down until it is restarted is no
+    /// fault of the machine, and a person has to know what each way costs.
+    fn unprotected(&self, lacks: &[String]) -> String {
+        let why = lacks.join("; ");
+        let until_restarted = self.after_a_crash
+            && lacks
+                .iter()
+                .any(|lack| lack.starts_with(virtax_vmm::keep::NOT_WRITTEN));
+        let costs = match until_restarted {
+            false => "",
+            true => {
+                "a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is "
+            }
+        };
+        format!("{costs}{UNPROTECTED}{why}")
     }
 }
 
@@ -373,10 +407,16 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
                 let shared = Arc::clone(&self);
                 asked.spawn(async move { shared.show_protection_of(&id, &socket).await });
             }
-            while asked.join_next().await.is_some() {}
+            let round = async {
+                while asked.join_next().await.is_some() {}
+                tokio::select! {
+                    () = self.passed.notified() => {}
+                    () = tokio::time::sleep(every) => {}
+                }
+            };
+            // An answer still to come is not shown: the next worker asks anew.
             tokio::select! {
-                () = self.passed.notified() => {}
-                () = tokio::time::sleep(every) => {}
+                () = round => {}
                 () = stop.cancelled() => return,
             }
         }
@@ -393,12 +433,12 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
     /// Asks the vmm at `socket` how it keeps `id`, and shows its answer unless
     /// the machine is no longer there.
     pub(super) async fn show_protection_of(&self, id: &MachineId, socket: &Path) {
-        if self.keeps.is_none() {
+        let Some(keeps) = &self.keeps else {
             return;
-        }
+        };
         let why = match lacks(socket).await {
             Ok(lacks) if lacks.is_empty() => None,
-            Ok(lacks) => Some(format!("not protected: {}", lacks.join("; "))),
+            Ok(lacks) => Some(keeps.unprotected(&lacks)),
             Err(why) => Some(format!("not protected as far as is known: {why}")),
         };
         let known = self.parts.sockets.read();

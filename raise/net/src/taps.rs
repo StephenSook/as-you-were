@@ -258,6 +258,9 @@ fn missing(opened: &Result<nat::Counted, String>, led: &Result<Vec<flows::Counte
 ///
 /// Only for the time before virtax runs here: it gives addresses to other machines, and a name in the list says nothing
 /// about those.
+///
+/// The address stays among those whose packets to the outside are translated. That set leads nothing to anybody, and virtax
+/// writes it anew.
 pub fn end(known: &Known, taps: &[&str]) -> Result<Vec<Result<usize, String>>, String> {
     let ingress = if known.alone.is_some() { INGRESS_PINS } else { PIN_DIRECTORY };
     let nodes = [

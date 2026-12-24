@@ -424,6 +424,12 @@ pub fn now() -> Result<Vec<Tap>, String> {
     names_of(&Table::read(Path::new(PIN_DIRECTORY), names::TAPS)?)
 }
 
+/// The names to be read behind a machine's address. A machine that gets the address of one that just ended can have the
+/// tap of that one beside its own, and nobody here knows which is whose.
+pub fn taps_of(taps: &[Tap], address: Ipv4Addr) -> String {
+    taps.iter().filter(|tap| tap.address == address).map(|tap| format!(" ({})", tap.name)).collect()
+}
+
 /// The machines here, each by its tap.
 fn names_of(tapped: &Table) -> Result<Vec<Tap>, String> {
     let devices = devices()?;

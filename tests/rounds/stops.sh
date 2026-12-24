@@ -70,8 +70,8 @@ cd "$here/../../virtax"
 code=0
 VIRTAX_TRY_ROUNDS=$stops cargo test --locked -p virtax-vmm --test kept -- --ignored --nocapture --test-threads=1 _once_where_kvm_would_ \
   > "$out/stops.log" 2>&1 || code=$?
-grep -aoE 'stopped [A-Za-z]+ [A-Za-z]+ [A-Za-z]+ [0-9]+ made [0-9]+$' "$out/stops.log" > "$out/stops.txt" || true
-grep -aE '^test result|panicked' "$out/stops.log" || true
+grep -aoE 'stopped [A-Za-z]+ [A-Za-z]+ [A-Za-z]+ [0-9]+ made [0-9]+$' "$out/stops.log" > "$out/stops.txt" || [ $? = 1 ]
+grep -aE '^test result|panicked' "$out/stops.log" || [ $? = 1 ]
 echo "$(wc -l < "$out/stops.txt") stops"
 table "$out" "$stops" || code=1
 exit "$code"

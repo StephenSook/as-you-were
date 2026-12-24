@@ -3,7 +3,7 @@
 Two small models stand before the code of the second door. A model is a list of steps that programs can take. A model checker (TLC) tries every order of these steps inside fixed bounds and stops at the first order that breaks a rule.
 
 - `models/Doors.tla`: one machine, its owner, and the two ways to take it over.
-- `models/OneWay2.tla`: the control log of three servers, carried through memories of crashed servers.
+- `models/OneWay2.tla`: the control log of three servers, carried through memories of crashed servers. <!-- not a result: how large the model is -->
 
 **Read this first.** A search is complete only inside its bounds. The bounds are small. Nothing here says that the code is right: the code has tests of its own. The models say which rules the design needs, and they show a short story for each rule that is left out.
 
@@ -159,7 +159,7 @@ This model came from the tests before the build. Three control servers keep one 
 
 They stay in the design as the stricter choice.
 
-**The rule of a cut is searched only without a failure.** In the three stories with failures no lane ever needs a cut (`loose.sh` shows it). A cut happens only in the search where two servers lead in turn through three terms, and that search has no crash in it.
+**The rule of a cut is searched only without a failure.** In the three stories with failures no lane ever needs a cut (`loose.sh` shows it). A cut happens only in the search where two servers lead in turn through three terms, and that search has no crash in it. <!-- not a result: how large the model is -->
 
 ### What the searches cover
 
@@ -167,10 +167,10 @@ They stay in the design as the stricter choice.
 |---|---|---|
 | `log-turns` | 3 terms, proposals up to 2 entries, NO failure; servers a and c lead in turn, b only lends its memory. A lane must be cut here. | 15,012,221 |
 | `log-story` | 3 terms, proposals up to 3 entries, 2 failures, ONE story: a leads, crashes with a write on its way, comes back, leads again, loses power, then c leads | 1,327,368 |
-| `log-allback` | 2 terms, proposals up to 2 entries, 4 failures, ONE story: a leads, all three crash, only b comes back with an empty memory, c may lose its power | 602,211 |
+| `log-allback` | 2 terms, proposals up to 2 entries, 4 failures, ONE story: a leads, all three crash, only b comes back with an empty memory, c may lose its power <!-- not a result: how large the model is --> | 602,211 |
 | `log-alone` | 2 terms, proposals up to 2 entries, 2 failures, ONE story: a leads, a and b crash, c goes on alone | 28,697 |
 
-**The number of entries is no hard limit.** A leader proposes only while its log holds fewer entries than the number in the table. But every server that wins a term adds one entry of its own, whatever the length. So with 3 terms and proposals up to 2 entries a log can hold 4.
+**The number of entries is no hard limit.** A leader proposes only while its log holds fewer entries than the number in the table. But every server that wins a term adds one entry of its own, whatever the length. So with 3 terms and proposals up to 2 entries a log can hold 4. <!-- not a result: how large the model is -->
 
 A story is a narrow search: it allows one course of failures and every order of steps inside it. The full search with three terms has no failure in it. With failures only these narrow stories are complete.
 
@@ -181,8 +181,8 @@ The same search of the earlier model, before the rule of a cut was made exact, h
 ### What they do not cover
 
 - A writer that reads its own lane back. In this model a writer reads the lanes of the others after it wrote, in `Doors.tla` it reads its own too.
-- All three servers leading with failures at any time. That search has never ended. Do not write "three terms with crashes, full search".
-- Snapshots and a log that is shortened. Members that change. More than three servers.
+- All three servers leading with failures at any time. That search has never ended. Do not write "three terms with crashes, full search". <!-- not a result: how large the model is -->
+- Snapshots and a log that is shortened. Members that change. More than three servers. <!-- not a result: how large the model is -->
 - A disk that holds less than the server's own lane. The model keeps a server's own log over lost power.
 - A head and a body that are written in two steps. In the model a lane changes in one step.
 

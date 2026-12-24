@@ -102,6 +102,7 @@ def through(rig, w, crash, asked):
         while not crash.past():
             look()
             time.sleep(.2)
+        look()  # One that surely began after that time, however long the last one took.
         return check(**kind)
 
     w.check = later
@@ -288,7 +289,7 @@ def times(root, crash):
         unit = "virtax-ingress" if row["server"] == 1 else "virtax-worker"
         login, _ = wait_for(lambda: boot(rig) != row["boot_before"], end)
         active, _ = wait_for(
-            # ignored: the word it says is looked at, whatever the exit code
+            # ignored: the word is read, not the exit code, and the wait asks again
             lambda: rig.call("ssh", f"systemctl is-active {unit} || true", timeout=6).strip() == "active", end)
         return dict(server=row["server"], login_ns=login, unit_ns=active)
 

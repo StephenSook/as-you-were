@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use super::protection::UNPROTECTED;
 use super::raised::{Entry, Records, WAITS_FOR_VIEW};
 use super::{Cluster, Held, Processes, Shared, WARMING, Worker, durable, lock};
 use crate::names::{MachineId, NodeName};
@@ -243,7 +244,10 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 for id in self.raised.had_memory() {
                     if !self.runs_still(&id) {
                         let why = match past.unprotected.get(&id) {
-                            Some(unprotected) => format!("{why}; it was {unprotected}"),
+                            Some(says) => {
+                                let at = says.find(UNPROTECTED).unwrap_or(0);
+                                format!("{why}; it was {}", &says[at..])
+                            }
                             None => why.clone(),
                         };
                         past.ended.entry(id).or_insert_with(|| Ended {

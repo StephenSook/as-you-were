@@ -435,7 +435,7 @@ for turn in "60 $guest" "240 $guest"; do
     disk=$(vx disk from-image "$place" --name python --json | jq -r .id)
     if timeout "$seconds" vx disk wait "$disk" > /dev/null; then break 2; fi
     echo "the image for the machine did not come from ${place%%/*} in $((SECONDS - began)) s" >&2
-    vx disk remove "$disk" > /dev/null || true # ignored: the next place is tried all the same
+    vx disk remove "$disk" > /dev/null || echo "the disk $disk could not be removed" >&2
     disk=''
   done
 done

@@ -1,14 +1,14 @@
 cluster-ours-22907e04d: 1 run, vx 0.1.19+ayw.22907e04d5c9, built from 22907e04d5c9fe39f7082257bf5e700293def357. Tests at 05465cd70208115a67c8a3059038e973f9a82c1e: 1 PASS
 
 run 1, as planned
-machine 1 on worker-2, moved there from worker-3, 66.3 s old: PASS crash_survived; confirmed 111, on its disk 111; marker True; silent for 1.6 s
-machine 2 on worker-2, 69.0 s old: PASS crash_survived; confirmed 101, on its disk 101; marker True; silent for 1.7 s
-machine 3 on worker-3, 67.4 s old: PASS crash_survived; confirmed 124, on its disk 124; marker True; silent for 1.4 s
-machine 4 on worker-3, 67.3 s old: PASS crash_survived; confirmed 103, on its disk 103; marker True; silent for 1.4 s
-machine 5 on worker-2, 63.7 s old: PASS crash_survived; confirmed 116, on its disk 116; marker True; silent for 1.6 s
-machine 6 on worker-2, made from a point, 55.2 s old: PASS crash_survived; confirmed 97, on its disk 97; marker True; silent for 1.7 s
-machine 7 on worker-3, 62.5 s old: PASS crash_survived; confirmed 141, on its disk 141; marker True; silent for 1.4 s
-machine 8 on worker-3, 61.5 s old: PASS crash_survived; confirmed 101, on its disk 101; marker True; silent for 1.4 s
+machine 1 on worker-2, moved there from worker-3, 66.3 s old: PASS crash_survived; confirmed 111 (64 before the crash), on its disk 111; marker True; silent for 1.6 s
+machine 2 on worker-2, 69.0 s old: PASS crash_survived; confirmed 101 (53 before the crash), on its disk 101; marker True; silent for 1.7 s
+machine 3 on worker-3, 67.4 s old: PASS crash_survived; confirmed 124 (64 before the crash), on its disk 124; marker True; silent for 1.4 s
+machine 4 on worker-3, 67.3 s old: PASS crash_survived; confirmed 103 (50 before the crash), on its disk 103; marker True; silent for 1.4 s
+machine 5 on worker-2, 63.7 s old: PASS crash_survived; confirmed 116 (70 before the crash), on its disk 116; marker True; silent for 1.6 s
+machine 6 on worker-2, made from a point, 55.2 s old: PASS crash_survived; confirmed 97 (47 before the crash), on its disk 97; marker True; silent for 1.7 s
+machine 7 on worker-3, 62.5 s old: PASS crash_survived; confirmed 141 (79 before the crash), on its disk 141; marker True; silent for 1.4 s
+machine 8 on worker-3, 61.5 s old: PASS crash_survived; confirmed 101 (55 before the crash), on its disk 101; marker True; silent for 1.4 s
 server 1: crashed after 88.2 s, came back by second_linux
 server 2: crashed after 89.3 s, came back by second_linux
 server 3: crashed after 87.2 s, came back by second_linux
@@ -22,9 +22,11 @@ FACT {"id": "cluster-ours-22907e04d-runs", "value": 1, "unit": "runs", "n": 1, "
 FACT {"id": "cluster-ours-22907e04d-went-on", "value": 8, "unit": "machines", "n": 8, "worst": 8, "commit": "05465cd70208115a67c8a3059038e973f9a82c1e", "run": "cluster-ours-22907e04d"}
 FACT {"id": "cluster-ours-22907e04d-marker-kept", "value": 8, "unit": "machines", "n": 8, "worst": null, "commit": "05465cd70208115a67c8a3059038e973f9a82c1e", "run": "cluster-ours-22907e04d"}
 FACT {"id": "cluster-ours-22907e04d-confirmed-on-disk", "value": 894, "unit": "writes", "n": 894, "worst": null, "commit": "05465cd70208115a67c8a3059038e973f9a82c1e", "run": "cluster-ours-22907e04d"}
+FACT {"id": "cluster-ours-22907e04d-confirmed-before-on-disk", "value": 482, "unit": "writes", "n": 482, "worst": null, "commit": "05465cd70208115a67c8a3059038e973f9a82c1e", "run": "cluster-ours-22907e04d"}
 FACT {"id": "cluster-ours-22907e04d-met-request", "value": 7, "unit": "machines", "n": 8, "worst": null, "commit": "05465cd70208115a67c8a3059038e973f9a82c1e", "run": "cluster-ours-22907e04d"}
 FACT {"id": "cluster-ours-22907e04d-met-guest-line", "value": 1, "unit": "machines", "n": 8, "worst": null, "commit": "05465cd70208115a67c8a3059038e973f9a82c1e", "run": "cluster-ours-22907e04d"}
 FACT {"id": "cluster-ours-22907e04d-silent-s", "value": 1.5, "unit": "seconds", "n": 8, "worst": 1.7, "commit": "05465cd70208115a67c8a3059038e973f9a82c1e", "run": "cluster-ours-22907e04d"}
+FACT {"id": "cluster-ours-22907e04d-wrote-s", "value": 2.6, "unit": "seconds", "n": 8, "worst": 2.7, "commit": "05465cd70208115a67c8a3059038e973f9a82c1e", "run": "cluster-ours-22907e04d"}
 FACT {"id": "cluster-ours-22907e04d-last-panic-s", "value": 0.3, "unit": "seconds", "n": 1, "worst": 0.3, "commit": "05465cd70208115a67c8a3059038e973f9a82c1e", "run": "cluster-ours-22907e04d"}
 FACT {"id": "cluster-ours-22907e04d-leader-s", "value": 5.6, "unit": "seconds", "n": 1, "worst": 5.6, "commit": "05465cd70208115a67c8a3059038e973f9a82c1e", "run": "cluster-ours-22907e04d"}
 FACT {"id": "cluster-ours-22907e04d-machine-age-s", "value": 65.0, "unit": "seconds", "n": 8, "worst": 69.0, "commit": "05465cd70208115a67c8a3059038e973f9a82c1e", "run": "cluster-ours-22907e04d"}

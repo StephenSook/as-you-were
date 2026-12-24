@@ -96,6 +96,21 @@ def same_linux(meta, old, new):
     meta["second_boot"] = meta["server_boot_after"] = meta["server_boot_before"]
 
 
+def by_whom(unit):
+    def how(meta, old, new):
+        meta["ours"]["armed_by"] = unit
+    return how
+
+
+def test_who_made_the_second_linux_ready_is_said_and_two_ways_are_two_counts(tmp_path, capsys):
+    """The round here is from before this was written down, and then it was always a unit of the test."""
+    itself = changed(tmp_path, by_whom("/run/systemd/generator/raise-arm.service"))
+    for folder, way in ((OURS, "a unit of the test"), (itself, "what its installer put there")):
+        assert plain.judge(folder, {})[2].endswith(f"our build of commit 365fe78ab60e, armed by {way}")
+        assert plain.check([folder]) == 0
+        assert f"\n1 rounds with our build of commit 365fe78ab60e, armed by {way}: 1 carried on" in capsys.readouterr().out
+
+
 def too_few(meta, old, new):
     meta["second_boot_seen_ns"] = old[-20]["ns"]
 
@@ -110,7 +125,8 @@ def makers_build(meta, old, new):
 
 @pytest.mark.parametrize("how,why", [
     (same_linux, "after another Linux was seen"), (too_few, "answers on the old connection after another Linux"),
-    (before_the_crash, "did not count each question once"), (makers_build, "it was not our build")])
+    (before_the_crash, "did not count each question once"), (makers_build, "it was not our build"),
+    (by_whom("/run/systemd/system/raise-arm.service"), "a unit that is not known here: /run/systemd/system/raise-arm.service")])
 def test_a_record_that_does_not_show_it_counts_for_nothing(tmp_path, how, why):
     code, word, said, _ = plain.judge(changed(tmp_path, how), {})
     assert (code, word) == (2, "incomplete") and why in said, said

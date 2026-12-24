@@ -1,0 +1,8 @@
+  1780 ms the worker is told of 2 machines
+  1975 ms the server's own drives are there
+  2065 ms the storage server is started
+  4187 ms the network is there
+  4188 ms tap virtax-x118bdd5 leads nowhere yet: machine 10.64.0.3 (virtax-x118bdd5) has no network until virtax gives it one: the list and the crashed Linux do not say the same
+  4228 ms machine mch_b9a9b58742c6faadf613 goes on
+  4268 ms machine mch_874f6a3daca7f619b136 goes on
+  4271 ms 3 processors run

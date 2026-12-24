@@ -61,7 +61,7 @@ image() {
   bash "$here/tree/raise/image/build.sh" --first "$programs/raise-first" --out "$here/second.img" "${drivers[@]}" \
     --add "$work/net" --add "$work/next"
   rm -r -- "$work"
-  systemctl restart raise-arm.service || true
+  systemctl restart raise-arm.service || true # ignored: whether it loaded is asked below
   for _ in $(seq 60); do
     ! "$programs/raise" loaded > /dev/null || return 0
     sleep 1

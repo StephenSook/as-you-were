@@ -448,6 +448,67 @@ fn an_engine_told_to_stop_has_no_thread_that_sleeps_on() {
     assert!(engine.stop_within(within), "one is still there");
 }
 
+/// The rest of a chunk comes from the pool after a machine's read of it is
+/// answered, and is kept on the drive by threads of their own. The sleep of
+/// the thread above used to give them the time for it.
+#[test]
+fn nothing_is_written_to_the_local_store_once_the_engine_has_stopped() {
+    fn everything(at: &Path) -> Vec<String> {
+        use std::os::unix::fs::MetadataExt as _;
+        let mut found = Vec::new();
+        for entry in std::fs::read_dir(at).expect("a folder").flatten() {
+            let (path, is) = (entry.path(), entry.metadata().expect("a file"));
+            let changed = (is.mtime(), is.mtime_nsec());
+            found.push(format!("{} {} {changed:?}", path.display(), is.blocks()));
+            if is.is_dir() {
+                found.extend(everything(&path));
+            }
+        }
+        found
+    }
+    // A chunk is long enough here that one is still being written at the stop.
+    let place = Place::new(512 * MIB, SIZE, SIZE);
+    let volume = VolumeName::from("v");
+    opened_by(&place, Some(HERE));
+    let local = place.dir.path().join(HERE);
+    let written = pattern(3, SIZE as usize);
+    {
+        let engine = place.worker(HERE);
+        let disk = engine.warm(&volume).expect("a new disk");
+        disk.write(0, &written).expect("a write");
+        disk.flush().expect("a flush");
+        settle(&engine);
+        drop(disk);
+        assert!(engine.stop());
+    }
+    for after in [true, false] {
+        std::fs::remove_dir_all(&local).expect("the store is emptied");
+        let gate = Arc::new(Gated::new(place.base()));
+        let engine = place.worker_on(HERE, Arc::clone(&gate) as Arc<dyn PoolIo>);
+        let disk = engine.warm(&volume).expect("the disk from the pool");
+        gate.hold_all_but_the_next();
+        let mut read = vec![0; 4096];
+        disk.read(MIB, &mut read).expect("a read");
+        assert!(read == written[MIB as usize..][..4096]);
+        assert!(gate.held() > 0, "the chunk came whole");
+        if !after {
+            gate.release();
+            let mut rest = vec![0; written.len()];
+            disk.read(0, &mut rest).expect("a read");
+        }
+        drop(disk);
+        assert!(engine.stop(), "it waits for the pool");
+        let before = everything(&local);
+        gate.release();
+        thread::sleep(Duration::from_millis(300));
+        assert_eq!(
+            before,
+            everything(&local),
+            "it came after the stop: {after}"
+        );
+    }
+}
+
 /// Zeroes the last `blocks` written of the log in `layer`.
 fn cut_log(layer: &Path, blocks: usize) {
     let path = layer.join("0");

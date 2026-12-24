@@ -48,8 +48,7 @@ parallel() {
 # have taken the number.
 bridge=ayw$AYW_NET
 nets=/sys/class/net
-# ignored: a card without a name is not ours, and nothing is what this says then
-made_for() { cat "$nets/$1/ifalias" 2> /dev/null || true; }
+made_for() { cat "$nets/$1/ifalias" 2> /dev/null || true; } # ignored: a card that is not there has no name
 only_ours() { # stops at anything on this number that is not from this folder
   local path name cables=0
   for name in "$bridge"-6{0,1,2,3}; do
@@ -80,8 +79,7 @@ down() {
 }
 web='' starting='' port=''
 tidy() {
-  # ignored: it may have ended already
-  if [ -n "$web" ]; then kill "$web" 2>/dev/null || true; wait "$web" || true; fi
+  if [ -n "$web" ]; then kill "$web" 2>/dev/null || true; wait "$web" || true; fi # ignored: the web server may have ended by itself
   if [ -n "$starting" ]; then down; fi
 }
 trap tidy EXIT

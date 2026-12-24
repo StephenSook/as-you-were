@@ -4457,6 +4457,14 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     .filter_map(|id| state.machines.get(id))
                     .flat_map(|machine| machine.disks.iter().map(|disk| disk.volume.clone())),
             )
+            // An older view may lack the machine: the disks stay here as well.
+            .chain(
+                lock(&self.shared.held)
+                    .0
+                    .iter()
+                    .filter(|(id, _)| self.raised.alone.contains_key(*id))
+                    .flat_map(|(_, held)| held.volumes.iter().cloned()),
+            )
             .collect()
     }
 
