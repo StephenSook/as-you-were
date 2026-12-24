@@ -231,6 +231,7 @@ virtax-network	virtax/worker/network/src/tests.rs	a_reopened_network_puts_its_ow
 virtax-network	virtax/worker/network/src/tests.rs	a_restart_never_lets_go_of_the_hosts_addresses_while_the_old_programs_run	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests.rs	a_restarted_worker_keeps_its_tunnel_to_the_fabric_and_gives_it_the_program_anew	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests.rs	a_restarted_worker_sweeps_as_its_view_follows_though_no_route_changes	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
+virtax-network	virtax/worker/network/src/tests.rs	a_running_machines_tap_that_was_never_set_up_is_set_up_and_answers	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests.rs	a_single_nodes_masquerade_keeps_its_source_ports_off_the_range	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests.rs	a_tap_carries_its_net_and_untap_takes_it_all_away	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests.rs	a_tap_set_up_as_asked_is_left_as_it_is_and_anything_else_is_set_up_again	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
