@@ -546,6 +546,11 @@ pub const GATE_REFUSED: &str = "the machine's gate is refused: the machine stays
 /// moment the machine writes it.
 pub const FILE_BLOCK: &str = "a block that is a file of the server";
 
+/// What `Vmm.Save` is told for a strict machine: the state it answers is for
+/// a move that is planned, and the frames that the monitor holds would not
+/// leave before the machine is given away.
+pub const PLANNED_MOVE_OF_A_STRICT_MACHINE: &str = "the machine is strict, and its monitor holds frames of which the machine was told that they are sent: a move that is planned would lose them, and is refused until they can be sent first. Its saver takes its states with Gate.Still";
+
 /// Why a strict machine does not take a call, a console or a file.
 pub fn not_for_a_strict_machine(what: &str) -> String {
     format!(
