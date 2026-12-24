@@ -171,7 +171,7 @@ Until our build is published, a fork runs the half with virtax alone. The workfl
 
 ## What is new
 
-virtax is its makers' work. New here since 23 December 2026 is everything outside `virtax/`, and every change to `virtax/` after the import commit named in `docs/VIRTAX-IMPORT.md`. How it works is in `docs/DESIGN.md`, and who can read and change what in `docs/SECURITY.md`.
+virtax is its makers' work. New here since 23 December 2026 is everything outside `virtax/`, and every change to `virtax/` after the import commit named in `docs/VIRTAX-IMPORT.md`. How it works is in `docs/DESIGN.md`, and who can read and change what in `docs/SECURITY.md`. What virtax would need so that more of this could live beside it is in [`docs/HOOKS.md`](docs/HOOKS.md).
 
 ## Limits
 
