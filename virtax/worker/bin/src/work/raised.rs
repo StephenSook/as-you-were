@@ -228,6 +228,9 @@ pub(super) struct Raised {
     /// cluster yet, each with the file and the vmm it was judged by: their
     /// files stay until it does.
     taken_back: BTreeMap<MachineId, (Entry, PathBuf)>,
+    /// Those found running that are not known to be this worker's, each with
+    /// its vmm: they are not reached here, and nothing is told of them.
+    pub(super) unreached: BTreeMap<MachineId, PathBuf>,
     /// Those that came back here and that the cluster has on another worker
     /// since: they are ended.
     pub(super) elsewhere: BTreeMap<MachineId, NodeName>,
@@ -530,6 +533,19 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         self.raised.alone = alone;
         self.raised.untold = untold;
         self.raised.elsewhere = elsewhere;
+        for (id, socket) in std::mem::take(&mut self.raised.unreached) {
+            if self.socket_of(&id).as_ref() != Some(&socket) {
+                continue;
+            }
+            let busy = self.slots.get(&id).is_some_and(|slot| slot.busy.is_some());
+            match busy
+                || self.raised.alone.contains_key(&id)
+                || self.raised.elsewhere.contains_key(&id)
+            {
+                true => drop(self.raised.unreached.insert(id, socket)),
+                false => self.shared.sockets_insert(&id, &socket),
+            }
+        }
         back
     }
 

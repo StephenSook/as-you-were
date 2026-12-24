@@ -1031,6 +1031,10 @@ async fn a_machine_that_is_not_the_one_of_its_file_is_left_alone() {
         let working = host.work(NOW);
         host.is_told(&["does not take it back", word]).await;
         working.passes(5, &host).await;
+        assert!(
+            working.sockets.read().unwrap().is_empty(),
+            "{word}: it is not reached through this worker"
+        );
         assert!(host.file().exists());
         assert_eq!((host.starts(), host.processes.count()), (1, 1), "{word}");
         working.end().await;

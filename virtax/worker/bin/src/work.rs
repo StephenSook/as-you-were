@@ -3803,7 +3803,11 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 run_freely(&mut orders, &id, &self.shared.maybe_slowed).await;
                 crate::waiting::found(&id);
                 self.shared.attach_vmm_telemetry(&socket, orders.clone());
-                self.shared.sockets_insert(&id, &socket);
+                match self.shared.not_started(&id) {
+                    // Reached here only once it is known to be this worker's.
+                    Some(_) => drop(self.raised.unreached.insert(id.clone(), socket.clone())),
+                    None => self.shared.sockets_insert(&id, &socket),
+                }
                 let slot = self.slots.entry(id).or_default();
                 slot.seen = Some(Seen {
                     phase,
@@ -4055,6 +4059,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     slot.busy.is_none()
                         && matches!(phase, Phase::Running | Phase::Paused)
                         && !kept_arriving.contains(id)
+                        && !self.raised.unreached.contains_key(id)
                         && machine.on.as_ref() == Some(node)
                         && machine.moving.is_none()
                         && machine.phase == phase
