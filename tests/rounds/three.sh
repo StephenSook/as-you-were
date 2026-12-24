@@ -111,7 +111,13 @@ case ${1:-} in
         up
         python3 -I "$here/cluster.py" prepare
         if [ -n "${OURS:-}" ]; then
-          for n in 60 61 62; do SERVER=$server TOOLS=$OURS/raise/bin REGION=3 bash "$here/next.sh" more "$n"; done
+          for n in 60 61 62; do
+            # Linux puts itself at a random address at each start. On servers this small it can lie in the middle of the
+            # only stretch that is long enough for the second one, and then there is no place for that.
+            # shellcheck disable=SC2016 # read by the server
+            "$server" ssh "$n" "echo 'GRUB_CMDLINE_LINUX=\"\$GRUB_CMDLINE_LINUX nokaslr\"' > /etc/default/grub.d/90-one-address.cfg"
+            SERVER=$server TOOLS=$OURS/raise/bin REGION=3 bash "$here/next.sh" more "$n"
+          done
         fi
       )
       echo "$release" > "$made"
