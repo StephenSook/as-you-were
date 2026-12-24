@@ -756,15 +756,31 @@ pub const IN_FLIGHT: Duration = if cfg!(test) {
 /// [`IN_FLIGHT`], the requests it had taken: the link to it is dropped, and
 /// no state of the machine is taken until the block is joined again on a
 /// new session (a state taken so would lose those writes, or have the old
-/// session answer them late after the disk passed on).
+/// session answer them late after the disk passed on). One that did not even
+/// answer the stop of a kept machine's block is the same, but for the count.
 #[derive(Debug, Clone, thiserror::Error)]
 #[error(
-    "the storage server answered the stop of ring {ring} of {volume} with {count} requests still in flight, and did not answer them in {IN_FLIGHT:?}: the block is joined again before the machine's state can be taken"
+    "the storage server {}: the block is joined again before the machine's state can be taken",
+    self.done()
 )]
 pub struct InFlight {
     ring: usize,
     volume: VolumeName,
     count: u16,
+    /// Whether the stop was answered: nothing says the count otherwise.
+    answered: bool,
+}
+
+impl InFlight {
+    fn done(&self) -> String {
+        let (ring, volume, count) = (self.ring, &self.volume, self.count);
+        match self.answered {
+            true => format!(
+                "answered the stop of ring {ring} of {volume} with {count} requests still in flight, and did not answer them in {IN_FLIGHT:?}"
+            ),
+            false => format!("did not answer the stop of ring {ring} of {volume} in {IN_FLIGHT:?}"),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -774,6 +790,7 @@ impl InFlight {
             ring: 0,
             volume: VolumeName::from("root"),
             count: 1,
+            answered: true,
         }
     }
 }
@@ -1202,12 +1219,13 @@ impl VhostUserBlock {
     /// the block goes on from the used index as after any broken link. One
     /// that does not finish in [`IN_FLIGHT`] has its link dropped, so that
     /// nothing it took can be answered into the machine, and the stop fails
-    /// with [`InFlight`].
+    /// with [`InFlight`]. The block of a kept machine waits no longer than
+    /// that for the answer to the stop either.
     fn stop(&mut self) -> anyhow::Result<Positions> {
-        let Some(stopping) = self.stop_rings()? else {
+        let Some(stopping) = self.asking()?.map(Asking::ask) else {
             return Ok(Vec::new());
         };
-        match stopping.wait() {
+        match stopping.and_then(Stopping::wait) {
             Ok(positions) => Ok(positions),
             Err(Waited::InFlight(in_flight)) => {
                 self.give_up(in_flight.clone());
@@ -1215,13 +1233,6 @@ impl VhostUserBlock {
             }
             Err(Waited::Failed(error)) => Err(error),
         }
-    }
-
-    /// Asks the storage server to stop every started ring: what is left is
-    /// to wait for the requests it still had ([`Stopping::wait`]), which
-    /// needs nothing of the block.
-    fn stop_rings(&mut self) -> anyhow::Result<Option<Stopping>> {
-        self.asking()?.map(Asking::ask).transpose()
     }
 
     /// What asking the storage server to stop every started ring needs,
@@ -1237,6 +1248,7 @@ impl VhostUserBlock {
             queues: link.queues,
             watched: link.watched.try_clone()?,
             started: std::mem::take(&mut self.started),
+            until: self.join.limit(Instant::now() + IN_FLIGHT),
         }))
     }
 
@@ -1279,32 +1291,49 @@ fn go_on_behind_answers(activation: &mut Activation, ran: &[usize]) -> anyhow::R
     Ok(())
 }
 
-/// A block's started rings, to be asked to stop.
+/// A block's started rings, to be asked to stop, and the time by which a kept
+/// machine's have to be.
 struct Asking {
     frontend: Frontend,
     volume: VolumeName,
     queues: u16,
     watched: UnixStream,
     started: Vec<Started>,
+    until: Option<Instant>,
 }
 
 impl Asking {
     /// Asks the storage server to stop each ring (vhost-user's
     /// GET_VRING_BASE), which ours answers once every request it took is
-    /// answered: what is left is to wait for those a server answered after.
-    fn ask(self) -> anyhow::Result<Stopping> {
-        let mut stopped = Vec::new();
-        for started in self.started {
-            let next = u16::try_from(self.frontend.get_vring_base(started.index)?)?;
-            stopped.push((started, next));
+    /// answered: what is left is to wait for those a server answered after
+    /// ([`Stopping::wait`]), which needs nothing of the block.
+    fn ask(self) -> Result<Stopping, Waited> {
+        let asked = std::cell::Cell::new(0);
+        let stopped = within(&self.watched, self.until, || {
+            let each = self.started.into_iter().map(|started| {
+                asked.set(started.index);
+                let next = self.frontend.get_vring_base(started.index)?;
+                Ok((started, u16::try_from(next)?))
+            });
+            each.collect()
+        });
+        match (stopped, self.until) {
+            (Ok(stopped), until) => Ok(Stopping {
+                volume: self.volume,
+                queues: self.queues,
+                watched: self.watched,
+                stopped,
+                asked: Instant::now(),
+                until: until.unwrap_or_else(|| Instant::now() + IN_FLIGHT),
+            }),
+            (Err(_), Some(until)) if left(until).is_zero() => Err(Waited::InFlight(InFlight {
+                ring: asked.get(),
+                volume: self.volume,
+                count: 0,
+                answered: false,
+            })),
+            (Err(error), _) => Err(Waited::Failed(error)),
         }
-        Ok(Stopping {
-            volume: self.volume,
-            queues: self.queues,
-            watched: self.watched,
-            stopped,
-            asked: Instant::now(),
-        })
     }
 }
 
@@ -1322,6 +1351,7 @@ struct Stopping {
     watched: UnixStream,
     stopped: Vec<(Started, u16)>,
     asked: Instant,
+    until: Instant,
 }
 
 impl Stopping {
@@ -1332,6 +1362,7 @@ impl Stopping {
             watched,
             stopped,
             asked,
+            until,
         } = self;
         let mut positions = vec![None; usize::from(queues)];
         let mut behind = 0_u16;
@@ -1357,11 +1388,12 @@ impl Stopping {
                         started.index
                     )));
                 }
-                if asked.elapsed() >= IN_FLIGHT {
+                if left(until).is_zero() {
                     return Err(Waited::InFlight(InFlight {
                         ring: started.index,
                         volume: volume.clone(),
                         count: next.wrapping_sub(used),
+                        answered: true,
                     }));
                 }
                 std::thread::sleep(Duration::from_millis(1));
@@ -1603,23 +1635,16 @@ impl Backend for VhostUserBlock {
         match self.asking() {
             Ok(Some(asking)) => {
                 let given_up = self.given_up.clone();
-                ending.then(move || {
-                    match asking
-                        .ask()
-                        .map_err(Waited::Failed)
-                        .and_then(Stopping::wait)
-                    {
-                        Ok(_) => {}
-                        Err(Waited::InFlight(in_flight)) => {
-                            *given_up.lock().unwrap_or_else(PoisonError::into_inner) =
-                                Some(in_flight);
-                        }
-                        Err(Waited::Failed(error)) => {
-                            tracing::warn!(
-                                error = format!("{error:#}"),
-                                "cannot stop a block's queues"
-                            );
-                        }
+                ending.then(move || match asking.ask().and_then(Stopping::wait) {
+                    Ok(_) => {}
+                    Err(Waited::InFlight(in_flight)) => {
+                        *given_up.lock().unwrap_or_else(PoisonError::into_inner) = Some(in_flight);
+                    }
+                    Err(Waited::Failed(error)) => {
+                        tracing::warn!(
+                            error = format!("{error:#}"),
+                            "cannot stop a block's queues"
+                        );
                     }
                 });
             }
@@ -1954,6 +1979,56 @@ mod tests {
                 .is_some(),
             "and again, until a new session"
         );
+    }
+
+    /// One that says nothing at all to the stop holds a kept machine up no
+    /// longer than one that keeps its requests, also where the machine resets
+    /// the block.
+    #[test]
+    fn a_stop_that_is_not_answered_is_given_up_for_a_kept_machine() {
+        for reset in [false, true] {
+            let (mut block, ended) = stopping(&memory_answered(3), 5, || {});
+            let (ours, theirs) = UnixStream::pair().unwrap();
+            let (done, waits) = mpsc::channel::<()>();
+            let serving = std::thread::spawn(move || {
+                let watch = |request| request != GET_VRING_BASE || waits.recv().is_ok();
+                let gives = (|| None, watch);
+                let asked = Asked::default();
+                serve_offering(offered(), theirs, asked, false, Duration::ZERO, gives);
+            });
+            block = block.of_kept(true);
+            block.link = Some(Link::open(ours, VolumeName::from("stopped"), 1).unwrap());
+            ended.join().unwrap();
+            let (given, stopped) = mpsc::channel();
+            std::thread::scope(|scope| {
+                scope.spawn(move || {
+                    if reset {
+                        drop(block.reset());
+                    }
+                    let refused = block.quiesce().expect_err("it did not stop");
+                    let _ = given.send((refused, block.link.is_none()));
+                });
+                let stopped = stopped.recv_timeout(2 * IN_FLIGHT);
+                drop(done);
+                let (refused, let_go) = stopped.expect("it waits for ever");
+                assert!(refused.downcast_ref::<InFlight>().is_some(), "{refused:#}");
+                let why = "did not answer the stop of ring 0 of stopped";
+                assert!(refused.to_string().contains(why), "{refused}");
+                assert!(let_go, "the link is dropped");
+            });
+            serving.join().unwrap();
+        }
+    }
+
+    /// A machine that is not kept waits for the answer, as long as it takes.
+    #[test]
+    fn a_stop_that_is_answered_late_is_waited_for_where_a_machine_is_not_kept() {
+        let late = || std::thread::sleep(IN_FLIGHT * 3 / 2);
+        let (mut block, serving) = stopping(&memory_answered(5), 5, late);
+        let positions = block.stop().expect("the ring stops");
+        assert_eq!(positions, vec![Some(Position::settled(5))]);
+        drop(block);
+        serving.join().unwrap();
     }
 
     /// A block the machine resets while the storage server still has a
