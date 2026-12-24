@@ -907,6 +907,47 @@ async fn where_the_old_copy_may_run_a_stop_frees_the_machine_only_after_a_reset(
     host.end();
 }
 
+/// So it is when a vmm here has the machine as well: a stop does not end it,
+/// for its disks would be let go with it. A file that does not read counts as
+/// one that asks for a reset.
+#[tokio::test]
+async fn a_vmm_here_does_not_let_a_stop_free_what_waits_for_a_reset() {
+    for reads in [true, false] {
+        let host = Host::new(&format!("deaf-and-here-{reads}")).await;
+        host.write(&Record {
+            until: Until::Reset,
+            ..host.refused("processor 3 did not stop")
+        });
+        if !reads {
+            std::fs::write(host.file(), "{").unwrap();
+        }
+        let working = host.work(NOW);
+        host.is_told(&["no stop either, until this server"]).await;
+        host.wants(Phase::Stopped).await;
+        host.is_told(&["through its firmware", "A vmm here has it too"])
+            .await;
+        working.passes(10, &host).await;
+        assert_eq!((host.phase(), host.processes.count()), (Phase::Running, 1));
+        assert!(
+            host.here.lock().unwrap().dropped.is_empty(),
+            "its disks stay"
+        );
+        assert_eq!(
+            crate::work::runs::answer(&working.runs, &host.machine, None, true),
+            crate::work::runs::Answer::CannotTell,
+        );
+        working.end().await;
+
+        host.lose_the_vmms();
+        let working = host.work_with(Some(host.records(LATER, true)), &host.local);
+        want(&host.local, phase_of(&host.machine.0, Phase::Stopped)).await;
+        soon("the file is gone", || !host.file().exists()).await;
+        assert_eq!(host.starts(), 1);
+        working.end().await;
+        host.end();
+    }
+}
+
 /// A reset by itself frees nothing: it takes a person's stop.
 #[tokio::test]
 async fn a_reset_alone_starts_nothing() {
