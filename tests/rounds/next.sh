@@ -54,7 +54,8 @@ for said in map(json.loads, sys.stdin):
 
 restarted() { # restarted <boot id>: wait until another Linux than this one can be logged in to
   local id
-  for _ in $(seq 240); do
+  local end=$((SECONDS + 1200))
+  while [ "$SECONDS" -lt "$end" ]; do
     id=$(on cat /proc/sys/kernel/random/boot_id 2> /dev/null || true) # ignored: no answer is asked again, up to the end of the loop
     [ -z "$id" ] || [ "$id" = "$1" ] || return 0
     sleep 0.5
@@ -117,6 +118,8 @@ prepare() { # prepare <build>
   on "bash /root/raise/tree/raise/install/install.sh $sizes ${SECOND:+--second $SECOND} --programs /root/raise/programs" >&2
   [ -n "$itself" ] || on 'bash /root/raise/server.sh settings'
   boot=$(on cat /proc/sys/kernel/random/boot_id)
+  # A rented one that hangs as it goes down starts by itself. The watchdog runs until the wait below stops it.
+  [ "${AYW_RIG:-qemu}" = qemu ] || on 'python3 -I - restart 900' < "$here/../metal/watchdog.py" >&2
   on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
   restarted "$boot"
   server wait "$n"

@@ -66,8 +66,11 @@ Network after a crash (`raise/net`), changed:
   checked that this server attaches nowhere. `Network::open` and all that virtax' own services do stays as it was.
 - `Network::take_the_taps`, `worker/network/src/network.rs:498`: virtax's worker calls it once after its start, for all taps
   at once. Ours calls it at each pass with the taps that it does not have yet, and only with those that the routes that
-  were put in last lead to (`worker/bin/src/work/found.rs`). A running machine's tap that has no program yet is set up by
-  `Network::tap` now. Before, it was passed over without a word, and a machine that came back without its network stayed so.
+  were put in last lead to (`worker/bin/src/work/found.rs`). Where machines are brought back, it asks only once its view
+  follows the cluster, not while the worker is held up, and only by routes of such a view. Until then a tap keeps what
+  `raise-net` or `raise-next` put at it. An older view can have a machine here that another server has by now, and then two would have one address. A
+  running machine's tap that has no program yet is set up by `Network::tap` now. Before, it was passed over without a
+  word, and a machine that came back without its network stayed so.
 - `Network::tap`, `worker/network/src/network.rs:938`: puts the entry and the program at a tap before it changes anything else
   there, and takes away the door that `raise-next` put at it (`DOORS` in `worker/network/maps/src/lib.rs`) as its last step.
   Before, the server's own Linux heard a machine that already ran on the tap until the program was there, and for good when
@@ -98,7 +101,7 @@ The crash and the kept memory:
 
 - `storage/src/engine/layer.rs` marks in the kept folder (`mark.rs`) how many batches of a log are written, before the last one is answered. `frozen_layer_once` and `live_layer_once` in `engine.rs` hold the log against it when a layer is opened. Without it a disk whose log lost its end is served as it was some writes earlier, and nothing says so.
 
-- `storage/src/engine/elsewhere.rs` lets go of a disk that takes writes here and that another worker has by now: `OrderGiveUp.elsewhere` (new) asks for it, and `drop_volume_for` and `refuse_outdated` in `engine.rs` (changed) look at the cluster's record before they go on. Nothing of its live layer is written to the pool after that. virtax gives up only a disk that was released for a move, and a drop freezes the live layer and brings the rest of it to the pool. After a comeback that would be a second writer in the same layer: the pool then has two segments with one number, and the layer cannot be read again. A storage server of a build before does not know the word and refuses the order.
+- `storage/src/engine/elsewhere.rs` lets go of a disk that takes writes here and that another worker has by now: `OrderGiveUp.elsewhere` (new) asks for it, and `drop_volume_for` and `refuse_outdated` in `engine.rs` (changed) look at the cluster's record before they go on. After that nothing of its live layer is begun in the pool, and what is on its way there lands: every write of a disk's layer to the pool, each piece of it and each try again is asked for right before it (`May` in `place.rs`, new), and `finish` in `layer.rs` (changed) asks before it gives places of a frozen layer back or says that it is whole. virtax gives up only a disk that was released for a move, and a drop freezes the live layer and brings the rest of it to the pool. After a comeback that would be a second writer in the same layer: the pool then has two segments with one number, and the layer cannot be read again. A storage server of a build before does not know the word and refuses the order.
 
 - `storage/src/engine/layer.rs`, `append_leading` (changed): a write that another thread has taken into its batch is written by that thread alone. In v0.1.19 its own thread writes it too while the other one waits for room in the pool, and the other one writes it again later, over what the guest wrote there meanwhile. The test `writes_that_wait_for_room_together_never_come_back_over_newer_ones` is red on the unchanged source.
 
