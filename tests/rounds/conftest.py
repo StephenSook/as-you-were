@@ -6,6 +6,7 @@ import selectors
 import shutil
 import subprocess
 import sys
+import tempfile
 
 import pytest
 
@@ -14,6 +15,17 @@ import record
 import run
 from stand import PROCESSORS, Stand
 import witness
+
+MEMORY = Path("/dev/shm")
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_configure(config):
+    """The files of a played round lie in memory. A witness has each line on the disk before it asks for the next one.
+    Where the disk is slow it pauses for that, and a crash that falls into the pause meets no request."""
+    if config.option.basetemp is None and os.access(MEMORY, os.W_OK):
+        config.option.basetemp = tempfile.mkdtemp(prefix="ayw-rounds-", dir=MEMORY)
+        config.add_cleanup(lambda: shutil.rmtree(config.option.basetemp, ignore_errors=True))
 
 
 @pytest.fixture
