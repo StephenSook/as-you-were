@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import select
 import socket
 import threading
 import time
@@ -16,6 +17,9 @@ else:
 
 # What a request gets that is on its way when the server dies: the whole time for a comeback.
 RECOVERY = 120  # seconds
+# The caller sends its next number within some ms. A server that crashes and is replaced by another
+# Linux needs far more than this, so a crash does not fit between an answer and the next request.
+REST = 500  # ms
 IDENTITY = {"boot", "pid", "start_ticks", "build", "disk", "shell_hash", "ram_hash"}
 DIGEST = re.compile("[0-9a-f]{64}")
 BOOT = re.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
@@ -59,9 +63,10 @@ def unique_fields(items):
     return result
 
 
-def packet(sock, deadline, over=None):
+def packet(sock, deadline, over=None, buf=None):
+    """One line. What was heard of it stays in `buf`, also when the rest does not come."""
     # A drip feed must not renew the timeout.
-    buf = bytearray()
+    buf = bytearray() if buf is None else buf
     while len(buf) < REPLY:
         remaining = deadline - time.monotonic()
         if remaining <= 0 or over and over.is_set():
@@ -80,6 +85,19 @@ def packet(sock, deadline, over=None):
             return row
         buf.extend(b)
     raise Violation("oversized_reply")
+
+
+def heard(line):
+    """For the files. The guest's answer about the word is left out: with it a short word could be
+    guessed."""
+    if not line:
+        return None
+    try:
+        row = json.loads(line)
+        row.pop("word", None)
+        return json.dumps(row)
+    except (ValueError, TypeError, AttributeError):
+        return f"{len(line)} bytes that are no whole line"
 
 
 class Missing(Exception):
@@ -208,16 +226,38 @@ def fresh_pulse(arm_sent_ms, listened_ms, arm, pulse):
 
 
 def guest_spoke(records, over_ms):
-    """Did the guest speak on its own after the event was over? A crash is over when it was seen.
-    Any other event of the caller is over when it turns to the guest again."""
+    """Did the guest speak on its own after the event was over? A crash is over when another Linux
+    was there: the old one can still answer after its last line. Any other event of the caller is
+    over when it turns to the guest again."""
     return any(fresh_pulse(records[i-1][0]["t_ms"], over_ms, records[i-1][1], records[i][1])
                for i in range(1, len(records)) if records[i][1]["op"] == "pulse")
 
 
-def struck(messages, asked_ms, seen_ms):
-    """Was a request of ours sent between the order to crash and the sight of it? If not, the
-    crash met a silent connection and the round says nothing about running ones."""
-    return any(m["sender"] == "caller" and asked_ms < m["t_ms"] < seen_ms for m in messages)
+def meeting(asked, answered, ordered, seen, back, ended):
+    """How long the request waited that met the crash, the whole silence around it, and what it was: a
+    `request` of ours, or a `guest_line` that the guest had been asked for before, with nothing of ours
+    under way. None: nothing shows that one met it.
+
+    From the order to crash the caller has to ask at once each time, or the stop of the machine can lie
+    between two requests. It may pause again after a long wait that lasted past the old Linux' last
+    line, `seen`: that Linux ends within a moment of it. Else it has to ask on until the next Linux is
+    there, `back`. What it asks after that goes to the next Linux and met nothing. `answered` are the times
+    of the answers. A request without one waited until the connections were given up, `ended`."""
+    longest, met = (0, 0, None), False
+    for n, m in enumerate(asked[1:], 1):
+        before, sent, after = answered[n-1], m["t_ms"], answered[n] if n < len(answered) else ended
+        if after <= ordered:
+            continue
+        paused = sent - before > REST
+        if paused and not met:
+            return None
+        if back is not None and sent >= back:
+            break
+        if not paused:
+            kind = "guest_line" if m["op"] == "pulse" else "request"
+            longest = max(longest, (after - sent, after - before, kind), key=lambda wait: wait[:2])
+        met |= after > seen and after - sent > REST
+    return longest if longest[0] > REST else None
 
 
 class Witness:
@@ -236,6 +276,7 @@ class Witness:
         self.boundary = False
         self.broken = None
         self.sent = self.waited = 0
+        self.halves = {}
         self.wait = 200
         self.lock = threading.Lock()
         self.enough, self.over = threading.Event(), threading.Event()
@@ -291,7 +332,7 @@ class Witness:
     @contextmanager
     def traffic(self):
         """Numbered requests in a thread of their own while the caller ends the server.
-        It lives for as long as a request is on its way. `enough` says that the crash was seen:
+        It lives for as long as a request is on its way. `enough` says that the next Linux was there:
         one more turn has to go through after it. `over` gives up on the one that is on its way:
         only for a second look that showed a new start."""
         talk = threading.Thread(target=self.talk, daemon=True)
@@ -306,7 +347,6 @@ class Witness:
             talk.join()
 
     def talk(self):
-        begun = len(self.records)
         reason = "answered"
         self.wait = 20  # A guest that speaks seldom leaves gaps in which a crash meets silence.
         try:
@@ -320,12 +360,7 @@ class Witness:
             reason = "new_start" if self.over.is_set() else type(exc).__name__
         except (OSError, ValueError, Missing) as exc:
             reason = type(exc).__name__
-        # The longest time in which the caller heard nothing, and it may last until now.
-        heard = [answer["t_ms"] for _, answer in self.records[begun - 1:]]
-        if reason != "answered":
-            heard.append(self.elapsed())
-        silence = max((b - a for a, b in zip(heard, heard[1:])), default=0)
-        self.mark("traffic_stopped", dict(reason=reason, silence_ms=silence))
+        self.mark("traffic_stopped", dict(reason=reason))
 
     def exchange(self, op, timeout=None):
         """A request that got no right answer ends the witness: nothing is asked again."""
@@ -336,7 +371,20 @@ class Witness:
         except (OSError, ValueError, Missing) as exc:
             self.broken = exc
             self.waited = self.elapsed() - self.sent
+            self.keep_halves()
             raise
+
+    def keep_halves(self):
+        """An answer that came through on one connection only, or that is wrong in its form."""
+        try:
+            # On the second connection it can lie there unread.
+            if self.halves and not self.halves["from_guest"] and select.select([self.reverse], [], [], 0)[0]:
+                self.halves["from_guest"] += self.reverse.recv(REPLY).split(b"\n")[0]
+        except OSError:
+            pass
+        if any(self.halves.values()):
+            self.mark("unfinished", dict(count=self.count + 1, **{
+                name: heard(line) for name, line in self.halves.items()}))
 
     def patience(self):
         silenced = any(e["step"] == "silenced" for e in self.steps)
@@ -362,8 +410,9 @@ class Witness:
             self.sock.sendall(json.dumps(msg).encode() + b"\n")
             self.reverse.settimeout(timeout)
             self.reverse.sendall(bytes.fromhex(nonce))
-        answer = packet(self.sock, end, self.over)
-        reverse = packet(self.reverse, end, self.over)
+        self.halves = dict(from_caller=bytearray(), from_guest=bytearray())
+        answer = packet(self.sock, end, self.over, self.halves["from_caller"])
+        reverse = packet(self.reverse, end, self.over, self.halves["from_guest"])
         if reverse != {"chain": chain, "count": count} or type(reverse["count"]) is not int:
             raise Violation("reverse_sequence")
         probe = count == 1 or op == "challenge"
@@ -376,6 +425,7 @@ class Witness:
         if probe:
             observed["devices"] = devices
         save(self.path / "guest.jsonl", observed)
+        self.halves = {}  # From here on the whole answer is in the files.
         self.records.append((caller, observed))
         for key in sorted(IDENTITY):
             if answer[key] != self.identity[key]:
@@ -412,11 +462,12 @@ class Witness:
             os.fsync(f.fileno())
 
     def crash(self):
-        """When it was asked for and when it was seen, on the caller's clock."""
+        """When it was asked for, when it was seen, and when another Linux was there, on the caller's
+        clock."""
         steps = {e["step"]: e for e in self.steps}
-        panic = steps.get("panic")
-        asked = panic and panic["data"].get("asked_ms") or steps.get("dispatch", {}).get("t_ms")
-        return asked, panic and panic["data"].get("seen_ms", panic["t_ms"])
+        panic = steps.get("panic", {"data": {}})
+        return (panic["data"].get("asked_ms") or steps.get("dispatch", {}).get("t_ms"),
+                panic["data"].get("seen_ms", panic.get("t_ms")), steps.get("kernel_changed", {}).get("t_ms"))
 
     def cut(self):
         """From now on both connections are silent for the caller: its own Linux keeps back what comes
@@ -456,19 +507,18 @@ class Witness:
                 raise self.broken
             if self.boundary:
                 turn = len(self.records)
-                # Whoever speaks first after the event: a word of the guest's own has to come.
-                for op in ([] if self.first == "guest" else ["arm"]) + ["pulse", "challenge", "finish"]:
+                # Whoever speaks first after the event: a word of the guest's own has to come. The one that
+                # it was asked for before can be older than our listening, so one is always asked for here.
+                for op in (["pulse"] if self.first == "guest" else []) + ["arm", "pulse", "challenge", "finish"]:
                     self.exchange(op)
                 for stream in (self.sock, self.reverse):
                     stream.shutdown(socket.SHUT_WR)
                     stream.settimeout(self.patience())
                     if stream.recv(1):
                         raise Violation("extra_reply")
-                seen = self.crash()[1]
-                if not guest_spoke(self.records, self.records[turn][0]["t_ms"] if seen is None else seen):
+                back = self.crash()[2]
+                if not guest_spoke(self.records, self.records[turn][0]["t_ms"] if back is None else back):
                     raise Missing("unproven_pulse")
-                if len(self.probes) != 2:
-                    raise Missing("missing_devices")
                 result = dict(**self.identity, first_count=self.before["last_count"] + 1,
                               last_count=self.count, chain=self.chain,
                               console=[d["console"] for d in self.probes] if self.console else [],
@@ -521,10 +571,11 @@ class Witness:
         recovery |= any(e["step"] in ("dispatch", "panic", "kernel_changed")
                         or e["data"].get("case") == "panic" for e in self.steps)
         if recovery and result["verdict"] == "PASS":
-            asked, seen = self.crash()
-            running = None not in (asked, seen) and struck([m for m, _ in self.records], asked, seen)
-            result.update(verdict="INCOMPLETE", reason="recovery_checks_pending" if running
-                          else "no_request_in_crash")
+            asked, seen, back = self.crash()
+            met = None not in (asked, seen) and meeting(
+                [m for m, _ in self.records], [a["t_ms"] for _, a in self.records], asked, seen, back, None)
+            result.update(verdict="INCOMPLETE", reason="recovery_checks_pending" if met
+                          else "no_request_met_the_crash")
         self.mark("close", result)
         save(self.path / "verdict.json", result, "x")
         return result

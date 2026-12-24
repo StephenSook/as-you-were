@@ -60,30 +60,29 @@ def console(edit):
     return alter
 
 
-def silent_crash(path):
-    """The connection was quiet from the order to crash until the sight of it."""
-    start = record.rows(path / "meta.json")[0]["start_ns"]
-    step("panic", lambda d: d.update(asked_ms=d["seen_ms"], asked_ns=start + d["seen_ms"] * 1_000_000))(path)
+def quiet_crash(path):
+    """The request that waited longest was sent only when the machine was back."""
+    asked, answers = ([row["t_ms"] for row in record.rows(path / name)] for name in ("caller.jsonl", "guest.jsonl"))
+    n = max(range(3, len(answers)), key=lambda n: answers[n] - asked[n])
+    change(path, "caller.jsonl", lambda rows: rows[n].update(t_ms=answers[n] - 1))
 
 
-def seen(path, t_ms):
+def back(path, t_ms):
     def later(rows):
         for row in rows:
-            if row["step"] == "panic":
-                row["data"]["seen_ms"] = t_ms
-            if row["step"] in ("panic", "second_linux", "kernel_changed", "traffic_stopped"):
+            if row["step"] in ("second_linux", "kernel_changed", "traffic_stopped"):
                 row["t_ms"] = t_ms
     change(path, "events.jsonl", later)
 
 
-def seen_late(path):
-    """All answers on the old connection were there before anybody saw the crash."""
-    seen(path, record.rows(path / "guest.jsonl")[-1]["t_ms"])
+def back_late(path):
+    """All answers on the old connection were there before the next Linux was."""
+    back(path, record.rows(path / "guest.jsonl")[-1]["t_ms"])
 
 
 def buffered(path):
-    """What the guest said by itself was made before anybody saw the crash."""
-    seen(path, [m for m in record.rows(path / "caller.jsonl") if m["op"] == "pulse"][-1]["t_ms"])
+    """What the guest said by itself was made before the next Linux was there."""
+    back(path, [m for m in record.rows(path / "caller.jsonl") if m["op"] == "pulse"][-1]["t_ms"])
     def early(rows):
         arm, pulse = [(a, b) for a, b in zip(rows, rows[1:]) if b["op"] == "pulse"][-1]
         arm["clock"] = pulse["clock"] - 1
@@ -152,14 +151,14 @@ CASES = {
                                         "INCOMPLETE", "missing_second_linux"),
     "another second Linux": (1, "taken_over", step("second_linux", lambda d: d.update(release="7.1")),
                              "INCOMPLETE", "missing_second_linux"),
-    "no request in the crash": (2, "requests", silent_crash, "INCOMPLETE", "no_request_in_crash"),
+    "no request in the crash": (2, "requests", quiet_crash, "INCOMPLETE", "no_request_met_the_crash"),
     "times that do not fit": (2, "requests", step("panic", lambda d: d.update(asked_ms=d["asked_ms"] - 1)),
                               "INCOMPLETE", "missing_crash_times"),
     "a number twice": (3, "numbers", answer(lambda r: r.update(count=r["count"] - 1), "finish"),
                        "FAIL", "out_of_order"),
     "a wrong signature": (3, "proofs", answer(lambda r: r.update(proof=one_more(r["proof"])), "finish"),
                           "FAIL", "chain_or_challenge"),
-    "no answer after the crash": (3, "carried", seen_late, "INCOMPLETE", "no_reply_after_crash"),
+    "no answer after the crash": (3, "carried", back_late, "INCOMPLETE", "no_reply_after_crash"),
     "a line that is not the guest's": (4, "spoke", other_pulse, "FAIL", "wrong_pulse"),
     "a line from before the crash": (4, "spoke", buffered, "INCOMPLETE", "unproven_pulse"),
     "one start more on the disk": (5, "starts", devices(lambda d: d.update(starts=d["starts"] + 1)),
@@ -379,19 +378,29 @@ def test_what_helped_by_hand_does_not_count(survived, replay):
     assert not observed(survived, trial)
 
 
-COMMIT = "0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d"
+# virtax' own releases, each with the commit that its `vx` names.
+OLD, NEW = "0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d", "bf8e61e60e770c839b10fc7e5bd153cf838e2e04"
 
 
-@pytest.mark.parametrize("version,answer", [
-    (f"vx 0.1.18, built from {COMMIT}.", "PASS"),
+@pytest.mark.parametrize("version,plain,ours", [
+    (f"vx 0.1.18, built from {OLD}.", True, True),
+    (f"vx 0.1.19, built from {NEW}.", True, True),
     # The test servers give each build of ours a version of its own, made from its bytes.
-    (f"vx 0.1.18+ayw.0123456789ab, built from {COMMIT}.", "PASS"),
-    (f"vx 0.1.19, built from {COMMIT}.", "INCOMPLETE"),
-    (f"vx 0.1.18+other.0123456789ab, built from {COMMIT}.", "INCOMPLETE"),
-    ("vx 0.0.0, built from unknown.", "INCOMPLETE")])
-def test_which_build_may_take_over(survived, replay, version, answer):
-    meta(lambda m: m.update(virtax=version))(survived)
-    assert replay(survived)[0] == answer
+    (f"vx 0.1.18+ayw.0123456789ab, built from {OLD}.", False, True),
+    (f"vx 0.1.19+ayw.0123456789ab, built from {NEW}.", False, True),
+    (f"vx 0.1.19, built from {OLD}.", False, False),
+    (f"vx 0.1.18, built from {NEW}.", False, False),
+    (f"vx 0.1.19+ayw.0123456789ab, built from {OLD}.", False, False),
+    (f"vx 0.1.18+ayw.0123456789ab, built from {'0' * 40}.", False, False),
+    (f"vx 0.1.18+other.0123456789ab, built from {OLD}.", False, False),
+    (f"vx 0x1.18, built from {OLD}.", False, False),
+    ("vx 0.0.0, built from unknown.", False, False)])
+def test_which_virtax_counts(survived, played, tmp_path, replay, version, plain, ours):
+    """Ours may take over. The control is a virtax as its makers publish it."""
+    control = shutil.copytree(played / "1-live", tmp_path / "control")
+    for path, right, name in ((survived, ours, "crash_survived"), (control, plain, "no_crash_continuous")):
+        meta(lambda m: m.update(virtax=version))(path)
+        assert replay(path) == (("PASS", name) if right else ("INCOMPLETE", "other_virtax"))
 
 
 def test_a_plain_restart_is_no_takeover(survived, replay):

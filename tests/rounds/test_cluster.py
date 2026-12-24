@@ -1,0 +1,258 @@
+"""The parts of the three-server test that need no server: whose network it is, and when three crashes count as one."""
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import sys
+import time
+
+import pytest
+
+QEMU = Path(__file__).resolve().parents[1] / "qemu"
+sys.path.insert(0, str(QEMU))
+import cluster
+from cluster_crash import SEC, bound, comeback
+
+NET = "199"
+# It notes what it is asked for. A server that was told to start is a server on somebody's bridge.
+SERVER = """#!/usr/bin/env bash
+echo "$1 $2" >> "$AYW_STATE/asked"
+case $1 in show) echo pid= ;; up) exit 9 ;; esac
+"""
+IMAGE = """#!/usr/bin/env bash
+echo "$AYW_CACHE/virtax-0.1.18"
+"""
+
+
+class Lane:
+    """cluster.sh in a network of its own, with a server.sh that only takes notes."""
+
+    def __init__(self, folder):
+        self.tools, self.state, self.cache = (folder / n for n in ("tools", "state", "cache"))
+        for path in (self.state, self.cache, self.cache / "virtax-0.1.18/releases/0.1.18"):
+            path.mkdir(mode=0o700, parents=True)
+        for path in self.cache.rglob("*"):
+            path.chmod(0o700)
+        self.tools.mkdir()
+        for name in ("cluster.sh", "common.sh"):
+            shutil.copy(QEMU / name, self.tools)
+        for name, text in (("server.sh", SERVER), ("image.sh", IMAGE)):
+            (self.tools / name).write_text(text)
+            (self.tools / name).chmod(0o755)
+
+    def run(self, before, *asked):
+        """`before` is what somebody else does to the network. What is there afterwards comes back too."""
+        sudo = ["sudo", "-n", "--preserve-env=AYW_NET,AYW_STATE,AYW_CACHE"] * bool(os.geteuid())
+        # The script takes only folders of the user who runs it, and the network needs root.
+        ours = f"-R {{}} '{self.state}' '{self.cache}'"
+        script = ("mount -t sysfs sysfs /sys\n" + before + f"\nchown {ours.format(0)}\n"
+                  f"code=0; bash '{self.tools}/cluster.sh' {' '.join(asked)} || code=$?\n"
+                  f"chown {ours.format(os.geteuid())}; ip -br link show; exit $code")
+        done = subprocess.run(
+            [*sudo, "unshare", "--net", "--mount", "--propagation", "private", "bash", "-c", script],
+            capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL,
+            env=dict(os.environ, AYW_NET=NET, AYW_STATE=str(self.state), AYW_CACHE=str(self.cache)))
+        notes = self.state / "asked"
+        self.asked = notes.read_text() if notes.exists() else ""
+        notes.unlink(missing_ok=True)
+        return done, [s for s in self.asked.splitlines() if s.startswith("up")]
+
+    def owned(self):
+        """As an earlier `up` and `down` of this same folder leave it."""
+        work = self.state / f"cluster-{NET}"
+        work.mkdir(mode=0o700)
+        (work / "owner").touch()
+        with (work / "pool.img").open("wb") as f:
+            f.truncate(192 << 30)
+        return self
+
+
+@pytest.fixture
+def lane(tmp_path):
+    return Lane(tmp_path)
+
+
+BRIDGE = f"ip link add ayw{NET} type bridge && ip link set ayw{NET} alias "
+CABLE = f"ip tuntap add dev ayw{NET}-61 mode tap && ip link set ayw{NET}-61 alias "
+
+
+@pytest.mark.parametrize("before", [
+    BRIDGE + "as-you-were", BRIDGE + "'as-you-were /somebody/else'", BRIDGE + "''",
+    CABLE + "'as-you-were /somebody/else/ayw199-61'", CABLE + "''"],
+    ids=["our word alone", "another folder", "no name", "another folder's cable", "a cable without a name"])
+@pytest.mark.parametrize("again", [False, True], ids=["new", "again"])
+def test_a_network_of_somebody_else(lane, before, again):
+    """Also at a second `up` of the same folder: in between somebody else can have taken the number."""
+    if again:
+        lane.owned()
+    done, ups = lane.run(before, "up", "3")
+    assert ups == [] and done.returncode == 1
+    assert "somebody else" in done.stderr
+    assert f"ayw{NET}" in done.stdout
+
+
+def test_a_cable_of_somebody_else_on_our_bridge(lane):
+    ours = f"'as-you-were {lane.owned().state}/ayw{NET}-61' && ip link set ayw{NET}-61 master ayw{NET}"
+    done, ups = lane.run(f"{BRIDGE}as-you-were && {CABLE}{ours} && ip link add other type dummy "
+                         f"&& ip link set other master ayw{NET}", "up", "3")
+    assert ups == [] and done.returncode == 1
+    assert "the cable other of somebody else" in done.stderr
+
+
+@pytest.mark.parametrize("before", ["true", "ours"])
+def test_a_network_that_is_free_or_ours(lane, before):
+    """server.sh makes the bridge and the cables, so it is asked for the first server. That one does not come up here."""
+    if before == "ours":
+        before = (f"{BRIDGE}as-you-were && {CABLE}'as-you-were {lane.owned().state}/ayw{NET}-61' "
+                  f"&& ip link set ayw{NET}-61 master ayw{NET}")
+    done, ups = lane.run(before, "up", "3")
+    assert ups == ["up 63"] and done.returncode == 9
+
+
+def test_down_leaves_what_is_not_ours(lane):
+    lane.owned()
+    done, _ = lane.run(BRIDGE + "as-you-were", "down")
+    assert done.returncode == 0 and "down" not in lane.asked
+    assert f"ayw{NET}" in done.stdout
+
+
+def three(**last):
+    """Three servers that crashed in the same moment, the last one with other times."""
+    rows = [dict(server=i, asked_ns=str(i), panic_seen_ns=i+1, back="reset", back_ns=2 * SEC + i) for i in (1, 2, 3)]
+    rows[-1].update(last)
+    return rows
+
+
+def test_panic_window():
+    assert bound(three(panic_seen_ns=SEC)) == SEC - 1
+    assert bound(three(panic_seen_ns=SEC + 1)) == SEC
+    with pytest.raises(ValueError, match="panic"):
+        bound(three(panic_seen_ns=SEC + 2))
+    with pytest.raises(ValueError, match="missing server"):
+        bound(three()[:-1])
+
+
+@pytest.mark.parametrize("back", ["reset", "second_linux"])
+def test_a_comeback_long_after_the_others(back):
+    """All three panicked together, and one of them went on standing there before it started again."""
+    rows = three(back_ns=3 * SEC + 1)
+    assert bound([dict(r, back=back) for r in rows]) == 3
+    rows[-1]["back_ns"] += 1
+    with pytest.raises(ValueError, match=back):
+        bound([dict(r, back=back) for r in rows])
+
+
+def test_two_ways_to_come_back():
+    """A start of the whole computer takes longer than one of a second Linux. All three were away together all the same."""
+    assert bound(three(back="second_linux", back_ns=5)) == 3
+    with pytest.raises(ValueError, match="one was back before"):
+        bound(three(back="second_linux", back_ns=4))
+
+
+class Dying:
+    """The console of a server that just crashed, and the line on which its own computer tells of a reset."""
+
+    def __init__(self, folder):
+        self.console = folder / "console.txt"
+        self.console.write_text("[    0.000000] Kernel command line: of an earlier crash elfcorehdr=0x1000\n")
+        self.start = self.console.stat().st_size
+        self.near, self.far = socket.socketpair()
+        self.near.settimeout(30)  # as it is after the greeting
+
+    def prints(self, line):
+        with self.console.open("a") as f:
+            f.write("[    0.000000] " + line + "\n")
+
+    def event(self, name, guest=True):
+        self.far.sendall(json.dumps(dict(event=name, data=dict(guest=guest, reason="guest-reset"))).encode() + b"\n")
+
+    def comes(self):
+        return comeback(self.near, bytearray(), self.console, self.start, seconds=.2)["back"]
+
+
+@pytest.fixture
+def dying(tmp_path):
+    server = Dying(tmp_path)
+    with server.near, server.far:
+        yield server
+
+
+def test_how_a_server_came_back(dying):
+    dying.event("RTC_CHANGE")
+    dying.prints("Kernel command line: root=/dev/vda1 elf")
+    with pytest.raises(ValueError, match="did not come back"):
+        dying.comes()
+    dying.event("RESET")
+    assert dying.comes() == "reset"
+    dying.prints("Kernel command line: root=/dev/vda1 elfcorehdr=0x34000000")
+    assert dying.comes() == "second_linux"
+
+
+def test_a_reset_from_outside_is_no_crash(dying):
+    dying.event("RESET", guest=False)
+    with pytest.raises(ValueError, match="from outside"):
+        dying.comes()
+
+
+def test_a_server_that_ended_did_not_come_back(dying):
+    dying.far.close()
+    with pytest.raises(ValueError, match="ended"):
+        dying.comes()
+
+
+class Told:
+    """Eight machines, of which one was never made and one does not hear us."""
+
+    def __init__(self, i, said):
+        self.i, self.said, self.machine = i, said, None if i == 2 else f"m-{i}"
+
+    def stop(self):
+        if self.i == 5:
+            raise RuntimeError("vx machine stop")
+        self.said.append(self.i)
+
+    def remove(self):
+        self.said.append("removed")
+
+
+def test_all_are_told_to_stop_before_one_is_waited_for():
+    """Also when the round broke off in the middle of it."""
+    said = []
+    rigs = [Told(i, said) for i in range(8)]
+    with pytest.raises(TimeoutError), ExitStack() as stack:
+        for rig in rigs:
+            stack.callback(rig.remove)
+        pool = stack.enter_context(ThreadPoolExecutor(8))
+        stack.callback(cluster.stop_all, rigs, pool)
+        raise TimeoutError("a machine that never answered")
+    assert sorted(said[:6]) == [0, 1, 3, 4, 6, 7] and said[6:] == ["removed"] * 8
+
+
+@pytest.mark.parametrize("words", [["--wait"], []])
+def test_a_machine_is_waited_for_only_when_asked(monkeypatch, words):
+    """A worker that does not follow the cluster never runs the machine that it is given: that is what behind.py measures."""
+    asked, phases = [], iter(["starting", "running"])
+    monkeypatch.setattr(cluster.Rig, "make", lambda self, owner, kind, *args, command=(): asked.append(args) or {"id": "m-1"})
+    monkeypatch.setattr(cluster.Rig, "vx", lambda self, *args, timeout=60: json.dumps(dict(phase=next(phases))))
+    assert cluster.Machine(2).make(None, "machine", "create", "d-1", *words) == {"id": "m-1"}
+    assert asked == [("create", "d-1", "--on", "worker-3")] and list(phases) == ([] if words else ["starting", "running"])
+
+
+def test_a_machine_whose_making_broke_off_is_stopped_too(monkeypatch):
+    """It runs, but it never got a port, so the round has no name for it. The journal has."""
+    said, phases = [], iter(["stopping", "stopped"])
+
+    def vx(self, *args, timeout=60):
+        said.append(args)
+        return json.dumps(dict(id="m-1", phase=next(phases))) if args[1] == "get" else ""
+
+    monkeypatch.setattr(cluster.Rig, "vx", vx)
+    monkeypatch.setattr(cluster.Rig, "remove", lambda self, kind, row, end: said.append(("removed", row["phase"])))
+    rig = cluster.Machine(0)
+    assert rig.machine is None
+    rig.remove("machine", dict(id="m-1", phase="running"), time.monotonic() + 9)
+    assert said[0] == ("machine", "stop", "m-1", "--force") and said[-1] == ("removed", "stopped")
