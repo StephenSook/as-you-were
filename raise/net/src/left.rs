@@ -65,9 +65,8 @@ impl LeftOut {
     /// One line for each machine that has lost something. `whole` are reasons for which nobody knows what is missing.
     pub fn lines(&self, taps: &[Tap], whole: impl IntoIterator<Item = String>) -> Vec<String> {
         let of = self.of.iter().map(|(machine, (entries, why))| {
-            let tap = taps.iter().find(|tap| tap.address == *machine);
-            let tap = tap.map_or_else(String::new, |tap| format!(" ({})", tap.name));
-            format!("machine {machine}{tap}: {entries} entries of its connections did not come back: {why}")
+            let taps = known::taps_of(taps, *machine);
+            format!("machine {machine}{taps}: {entries} entries of its connections did not come back: {why}")
         });
         of.chain(whole.into_iter().map(|why| format!("connections of any machine can be missing: {why}"))).collect()
     }
