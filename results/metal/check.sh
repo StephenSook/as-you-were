@@ -47,3 +47,5 @@ echo '== cloud-init: who took the route away'
 "$python" "$room/cloudinit.py" cloud-init
 echo '== storage-memory: what the storage server keeps, and who asks for it'
 "$python" "$room/storagememory.py" storage-memory
+echo '== age: machines that had worked for hours when their server crashed'
+"$python" "$room/age.py" age
