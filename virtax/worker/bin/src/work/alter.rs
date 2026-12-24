@@ -7,6 +7,7 @@ use virtax_init_proto::init;
 use virtax_machine::proto as machine;
 use virtax_vmm as vmm;
 
+use super::known::Known;
 use super::{Hand, STILL_AFTER, durable, lock, phase, refused};
 use crate::cluster::Cluster;
 use crate::link::Order;

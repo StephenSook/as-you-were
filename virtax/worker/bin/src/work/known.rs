@@ -90,6 +90,14 @@ impl MayEnd {
         self.process.as_ref()
     }
 
+    #[cfg(test)]
+    pub fn of_a_test(socket: &Path, process: Option<Process>) -> Self {
+        Self {
+            socket: socket.to_owned(),
+            process: process.map(Arc::new),
+        }
+    }
+
     fn at(socket: &Path) -> Self {
         Self {
             socket: socket.to_owned(),
@@ -175,7 +183,7 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         View {
             seen,
             position,
-            state: Arc::new(cluster.state()),
+            state: cluster.state(),
             followed: self.followed(position),
         }
     }

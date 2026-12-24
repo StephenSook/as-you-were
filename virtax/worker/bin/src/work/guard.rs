@@ -66,8 +66,8 @@ fn left<P: Processes>(vmm: Vmm<P>) {
     };
     runtime.spawn(async move {
         tracing::info!(socket = %socket.display(), "a vmm taken for a start that did not finish is ended");
-        let ended = vmm.processes.end(&MayEnd::taken(&vmm), crate::vmm::ENDING);
-        if let Err(error) = ended.await {
+        let may_end = MayEnd::taken(&vmm);
+        if let Err(error) = vmm.processes.end(&may_end, crate::vmm::ENDING).await {
             tracing::error!(socket = %socket.display(), "a vmm taken for a start that did not finish is not ended: {error:#}");
         }
     });

@@ -368,7 +368,129 @@ fn remove_tap(name: &str) {
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::net::{UnixDatagram, UnixListener};
+
     use super::*;
+
+    /// The socket this program listens on when a test starts it as a vmm.
+    const LISTENS: &str = "VIRTAX_TEST_VMM_LISTENS";
+    /// Set when that vmm does not end when it is asked to.
+    const STUBBORN: &str = "VIRTAX_TEST_VMM_STUBBORN";
+
+    /// What such a vmm runs. Nothing without [`LISTENS`].
+    #[test]
+    fn as_a_vmm() {
+        let Some(socket) = std::env::var_os(LISTENS).map(PathBuf::from) else {
+            return;
+        };
+        if std::env::var_os(STUBBORN).is_some() {
+            // SAFETY: the signal is ignored, so no handler runs.
+            unsafe {
+                nix::sys::signal::signal(Signal::SIGTERM, nix::sys::signal::SigHandler::SigIgn)
+            }
+            .unwrap();
+        }
+        let _listener = UnixListener::bind(socket).unwrap();
+        std::thread::sleep(Duration::from_secs(60));
+    }
+
+    struct Vmm(std::process::Child);
+
+    impl Vmm {
+        fn on(socket: &Path, stubborn: bool) -> Self {
+            let mut program = std::process::Command::new(std::env::current_exe().unwrap());
+            program
+                .args(["--exact", "vmm::tests::as_a_vmm"])
+                .env(LISTENS, socket)
+                .stdout(Stdio::null());
+            if stubborn {
+                program.env(STUBBORN, "1");
+            }
+            let vmm = Self(program.spawn().unwrap());
+            let started = Instant::now();
+            while !listened(socket) {
+                assert!(started.elapsed() < Duration::from_secs(20), "it listens");
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            vmm
+        }
+
+        fn runs(&mut self) -> bool {
+            self.0.try_wait().unwrap().is_none()
+        }
+    }
+
+    impl Drop for Vmm {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
+    fn by_its_socket(socket: &Path) -> MayEnd {
+        MayEnd::of_a_test(socket, None)
+    }
+
+    #[tokio::test]
+    async fn a_vmm_is_gone_and_its_socket_with_it_once_it_is_ended() {
+        let directory = tempfile::tempdir().unwrap();
+        let socket = directory.path().join("a.sock");
+        for stubborn in [false, true] {
+            let mut vmm = Vmm::on(&socket, stubborn);
+            let within = Duration::from_millis(300);
+            end(&by_its_socket(&socket), within).await.unwrap();
+            assert!(!vmm.runs(), "stubborn: {stubborn}");
+            assert!(!socket.exists());
+        }
+    }
+
+    /// Which process listens cannot always be told. Then none is ended, and
+    /// the socket stays for the next look.
+    #[tokio::test]
+    async fn a_vmm_whose_process_is_not_known_is_not_said_to_be_ended() {
+        let directory = tempfile::tempdir().unwrap();
+        let socket = directory.path().join("a.sock");
+        let _other_kind = UnixDatagram::bind(&socket).unwrap();
+        let ended = end(&by_its_socket(&socket), Duration::ZERO).await;
+        assert!(ended.is_err(), "nothing was seen to end");
+        assert!(socket.exists(), "the socket is there to be looked at again");
+    }
+
+    /// A vmm is ended as the process it was known by, and what listens on the
+    /// same socket after it is not.
+    #[tokio::test]
+    async fn what_took_a_vmms_place_is_not_ended_for_it() {
+        let directory = tempfile::tempdir().unwrap();
+        let socket = directory.path().join("a.sock");
+        let first = Vmm::on(&socket, false);
+        let process = Process::on(&socket).unwrap().unwrap();
+        assert!(!process.is_gone());
+        drop(first);
+        assert!(process.is_gone());
+        std::fs::remove_file(&socket).unwrap();
+        let mut second = Vmm::on(&socket, false);
+        let known = MayEnd::of_a_test(&socket, Some(process));
+        end(&known, Duration::from_secs(5)).await.unwrap();
+        assert!(second.runs(), "the other one runs on");
+        assert!(listened(&socket), "and is reached");
+    }
+
+    /// A vmm that takes no connection for now has a queue of them, which may be
+    /// full: whether it listens is told at once all the same.
+    #[test]
+    fn a_vmm_whose_queue_is_full_listens() {
+        let directory = tempfile::tempdir().unwrap();
+        let socket = directory.path().join("a.sock");
+        let _listener = UnixListener::bind(&socket).unwrap();
+        let mut queued = Vec::new();
+        while let Ok(stream) = reach(&socket) {
+            queued.push(stream);
+        }
+        let (said, says) = std::sync::mpsc::channel();
+        std::thread::spawn(move || said.send(listened(&socket)));
+        assert_eq!(says.recv_timeout(Duration::from_secs(5)), Ok(true));
+        assert!(!queued.is_empty());
+    }
 
     #[test]
     fn a_tap_is_named_the_same_for_the_same_net_of_the_same_machine() {
