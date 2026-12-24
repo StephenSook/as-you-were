@@ -72,12 +72,23 @@ impl Way for ToTap {
 /// (`crate::keep::sent`).
 pub const PLACES: u64 = 1 << 48;
 
-/// The first number of a gate's instants is the time at which it was made,
-/// in milliseconds, with room for 65,536 instants in each: a gate made later
-/// on the same server begins above every number that one before it gave.
-fn first_instant() -> u64 {
+/// An instant's number is the life of its gate in the upper 24 bits and a
+/// count in the lower 40. A gate's life is one above the life that is
+/// written down for its machine: in kept memory, or in the state that the
+/// machine goes on from. So the numbers of a monitor that takes a machine up
+/// lie above every number of the monitor before it, whatever the server's
+/// clock says, and a word that names an instant of the monitor before names
+/// none of this one's. Only a machine of which nothing is written down takes
+/// its life from the clock, in minutes.
+const COUNT_BITS: u32 = 40;
+const LIVES: u32 = 1 << 24;
+
+fn life_by_the_clock() -> u32 {
+    // 1 January 2026, in seconds since 1970.
+    const BEGAN: u64 = 1_767_225_600;
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
-    now.map_or(1, |now| u64::try_from(now.as_millis()).unwrap_or(1) << 16)
+    let minutes = now.map_or(0, |now| now.as_secs().saturating_sub(BEGAN) / 60);
+    u32::try_from(minutes).unwrap_or(LIVES).clamp(1, LIVES - 2)
 }
 
 /// How many bytes of frames one queue's buffer holds at most. A limit that
@@ -159,6 +170,9 @@ pub struct Stood {
 pub struct Kept {
     pub owner: u64,
     pub before: u64,
+    /// The number of the gate's last instant when the state was taken: the
+    /// gate that goes on from the state begins a life above it.
+    pub instant: u64,
     pub queues: Vec<Stood>,
 }
 
@@ -196,6 +210,7 @@ impl Kept {
             std::cmp::Ordering::Less => Ok(Self {
                 owner,
                 before: self.owner,
+                instant: self.instant,
                 queues: self
                     .queues
                     .into_iter()
@@ -506,6 +521,10 @@ pub enum GoOn {
     TooFar { queue: u16, place: u64 },
     #[error("a transmit queue cannot be watched: {0}")]
     NoLane(std::io::Error),
+    #[error(
+        "the state was taken at the instant {saved}, and the numbers of this gate, now {gate}, cannot be set above it"
+    )]
+    NotAbove { saved: u64, gate: u64 },
 }
 
 /// The gate of one machine. Closed when it is made.
@@ -542,17 +561,45 @@ pub struct Why {
 
 impl Gate {
     pub fn closed(owner: u64) -> Arc<Self> {
+        Self::closed_in_life(owner, life_by_the_clock())
+    }
+
+    fn closed_in_life(owner: u64, life: u32) -> Arc<Self> {
         Arc::new(Self {
             owner,
             before: AtomicU64::new(0),
             lanes: Mutex::default(),
-            instants: Arc::new(AtomicU64::new(first_instant())),
+            instants: Arc::new(AtomicU64::new(u64::from(life) << COUNT_BITS)),
             opened: Arc::default(),
             stands: AtomicU64::new(0),
             seen: AtomicU64::new(owner),
             refused: Arc::default(),
             why: Mutex::default(),
         })
+    }
+
+    /// The life of this gate: the upper bits of each of its instants.
+    pub fn life(&self) -> u32 {
+        u32::try_from(self.instant() >> COUNT_BITS).unwrap_or(u32::MAX)
+    }
+
+    /// The machine had a gate of the life `before`, as kept memory or a state
+    /// says: this gate's life is above it afterwards, and so is each of its
+    /// numbers above each of that one's. Whether it is: a gate that has taken
+    /// an instant keeps the life it has, and so does one at the last life.
+    pub fn live_after(&self, before: u32) -> bool {
+        let own = self.life();
+        if own > before {
+            return true;
+        }
+        let Some(life) = before.checked_add(1).filter(|life| *life < LIVES) else {
+            return false;
+        };
+        let from = u64::from(own) << COUNT_BITS;
+        let to = u64::from(life) << COUNT_BITS;
+        self.instants
+            .compare_exchange(from, to, Ordering::AcqRel, Ordering::Acquire)
+            .is_ok()
     }
 
     /// The machine stands from now on for a new instant: its number. The
@@ -699,6 +746,7 @@ impl Gate {
         Kept {
             owner: self.owner,
             before: self.before(),
+            instant: self.instant(),
             queues: lanes.iter().map(|lane| lane.stood()).collect(),
         }
     }
@@ -737,6 +785,14 @@ impl Gate {
             }
         }
         self.before.store(kept.before, Ordering::Release);
+        // The numbers of this gate lie above those of the gate that the state came from: no word for an
+        // instant of that gate names one of this gate's.
+        if !self.live_after(u32::try_from(kept.instant >> COUNT_BITS).unwrap_or(LIVES)) {
+            return Err(GoOn::NotAbove {
+                saved: kept.instant,
+                gate: self.instant(),
+            });
+        }
         for stood in kept.queues {
             self.lane(net, stood.queue)
                 .map_err(GoOn::NoLane)?
@@ -929,6 +985,7 @@ mod tests {
         let first = Kept {
             owner: 1,
             before: 0,
+            instant: 0,
             queues: vec![Stood {
                 queue: 0,
                 next: 5,
@@ -948,6 +1005,7 @@ mod tests {
             Kept {
                 owner: 2,
                 before: 1,
+                instant: 0,
                 queues: vec![Stood {
                     queue: 0,
                     next: 5,
@@ -984,6 +1042,7 @@ mod tests {
         let first = Kept {
             owner: 1,
             before: 0,
+            instant: 0,
             queues: vec![Stood {
                 queue: 0,
                 next: 5,
@@ -1019,6 +1078,7 @@ mod tests {
         let state = |queues: Vec<Stood>| Kept {
             owner: 1,
             before: 0,
+            instant: 0,
             queues,
         };
         let gate = Gate::closed(1);
@@ -1065,6 +1125,7 @@ mod tests {
         let saved = Kept {
             owner: 4,
             before: 2,
+            instant: 0,
             queues: vec![Stood {
                 queue: 0,
                 next: 9,
@@ -1086,8 +1147,11 @@ mod tests {
         );
         assert_eq!(
             own.kept("eth0"),
-            saved,
-            "what it keeps is what it went on from"
+            Kept {
+                instant: own.instant(),
+                ..saved.clone()
+            },
+            "what it keeps is what it went on from, with its own instants"
         );
         assert_eq!(own.before(), 2);
 
@@ -1104,6 +1168,7 @@ mod tests {
         let saved = Kept {
             owner: 1,
             before: 0,
+            instant: 0,
             queues: vec![Stood {
                 queue: 0,
                 next: 0,
@@ -1332,6 +1397,7 @@ mod tests {
         let saved = Kept {
             owner: 3,
             before: 2,
+            instant: 0,
             queues: vec![Stood {
                 queue: 0,
                 next: 5,
@@ -1377,15 +1443,66 @@ mod tests {
     }
 
     #[test]
-    fn a_gate_s_instants_lie_above_those_of_a_gate_made_before_it() {
-        let before = Gate::closed(1);
+    fn a_gate_s_instants_lie_above_those_of_the_gate_before_it_whatever_the_clock_says() {
+        // The gate before, with many instants. Its last number is written down with its machine.
+        let before = Gate::closed_in_life(1, 500);
         let mut last = 0;
         for _ in 0..1000 {
             last = before.begin_instant();
         }
-        std::thread::sleep(std::time::Duration::from_millis(2));
-        let after = Gate::closed(1);
+        let written_down = before.life();
+        // The clock of the server went back before the next monitor started; or it stands in the same minute.
+        for clock in [3, 500] {
+            let after = Gate::closed_in_life(1, clock);
+            assert!(after.live_after(written_down), "before it takes anything");
+            assert!(
+                after.instant() > last,
+                "clock {clock}: {} > {last}",
+                after.instant()
+            );
+            // A word for the last instant of the gate before reaches nothing here, also after an instant.
+            let lane = after.lane("eth0", 0).expect("a lane");
+            let own = hands(&after, &lane, 1);
+            after.open(1, last).expect("the order is taken");
+            assert_eq!(leaves(&lane), [0u64; 0], "clock {clock}");
+            after.open(1, own).expect("opened");
+            assert_eq!(leaves(&lane), [0]);
+        }
+        // A clock that is ahead of what is written down counts: the life never goes back.
+        let ahead = Gate::closed_in_life(1, 900);
+        assert!(ahead.live_after(written_down));
+        assert_eq!(ahead.life(), 900);
+        // A gate that has taken an instant keeps its life: it is above a lower one, and not above a higher.
+        ahead.begin_instant();
+        assert!(ahead.live_after(written_down));
+        assert!(!ahead.live_after(2000));
+        assert_eq!(ahead.life(), 900);
+        // And there is no life above the last one.
+        assert!(!Gate::closed_in_life(1, 5).live_after(LIVES - 1));
+    }
+
+    #[test]
+    fn a_gate_that_goes_on_from_a_state_begins_a_life_above_the_state_s() {
+        let first = Gate::closed_in_life(1, 500);
+        let lane = first.lane("eth0", 0).expect("a lane");
+        let last = hands(&first, &lane, 1);
+        let state = first.kept("eth0");
+        assert_eq!(state.instant, last);
+
+        let after = Gate::closed_in_life(1, 7);
+        after
+            .go_on_from("eth0", 1, state.clone())
+            .expect("its own state");
+        assert_eq!(after.life(), 501);
         assert!(after.instant() > last);
+
+        // A gate that has taken an instant in a life that is not above the state's cannot go on from it.
+        let late = Gate::closed_in_life(1, 7);
+        late.begin_instant();
+        assert!(matches!(
+            late.go_on_from("eth0", 1, state),
+            Err(GoOn::NotAbove { saved, .. }) if saved == last
+        ));
     }
 
     #[test]

@@ -555,6 +555,15 @@ fn cannot_start(why: String) -> Status {
     )
 }
 
+/// Before a strict machine that is kept is built: its gate begins a life above
+/// the one that is written down in the machine's kept memory.
+fn life_of_the_gate(gate: Option<&crate::hold::Gate>, keep: Option<&Keep>) -> anyhow::Result<()> {
+    match (gate, keep) {
+        (Some(gate), Some(keep)) => keep.gate_lives(gate),
+        _ => Ok(()),
+    }
+}
+
 /// Refuses every order that would set a machine going whose gate is refused:
 /// its start, its restore, its resume and the end of an instant. A newer
 /// owner has the machine, or somebody saw that this one must not run; the
@@ -1024,6 +1033,7 @@ impl Shared {
             endings,
         };
         let gate = lock(&self.gate).clone();
+        life_of_the_gate(gate.as_deref(), keep.as_deref())?;
         let vm = match state {
             None => Vm::start_gated(setup, Beginning::Boot, paused, keep, gate)?,
             Some(saved) => {
@@ -1083,7 +1093,9 @@ impl Shared {
             out: self.out.clone(),
             endings,
         };
-        let prepared = Vm::prepare_gated(setup, shape, keep, lock(&self.gate).clone())?;
+        let gate = lock(&self.gate).clone();
+        life_of_the_gate(gate.as_deref(), keep.as_deref())?;
+        let prepared = Vm::prepare_gated(setup, shape, keep, gate)?;
         held.prepared = Some((prepared, ended));
         Ok(())
     }
