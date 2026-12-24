@@ -49,6 +49,9 @@ const MEASURE_AGAIN: bool = cfg!(feature = "control-measure-again");
 const STOP_WATCHDOG: bool = cfg!(feature = "control-stop-watchdog");
 
 fn main() -> ExitCode {
+    // As every program that a person puts before `head`: Rust would call a reader who has gone a defect.
+    // SAFETY: nothing else runs in this program yet, and it sets no handler.
+    unsafe { libc::signal(libc::SIGPIPE, libc::SIG_DFL) };
     let words: Vec<String> = std::env::args().skip(1).collect();
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     if words[..] == ["old"] {
