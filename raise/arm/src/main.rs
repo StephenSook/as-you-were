@@ -40,9 +40,9 @@ const COPY: &str = "vmlinuz-";
 /// Written by the installer.
 const AREAS: &str = "/var/lib/raise/areas";
 
-/// What raise/install/arm.sh could not do, a file for each part with a line for each reason. It takes a file away as soon
-/// as that part is right.
-const UNREADY: [&str; 2] = ["/run/raise/unready/state", "/run/raise/unready/image"];
+/// What raise/install/arm.sh and `raise grow` could not do, a file for each part with a line for each reason. The file goes
+/// away as soon as that part is right.
+const UNREADY: [&str; 3] = ["/run/raise/unready/state", "/run/raise/unready/image", grow::WRONG];
 /// The list of cards that this Linux itself woke with, where the first program still sees it.
 const CARDS: &str = "/proc/1/root/raise/cards";
 /// What `judge` found last, for whoever asks more often than that takes. A worker with VIRTAX_PROTECTED reads it.
@@ -75,7 +75,9 @@ fn main() -> ExitCode {
         };
     }
     let done = match words[..] {
-        ["arm", ref options @ ..] => files(options).and_then(|(kernel, image)| arm(&kernel, &image, System::Runs)),
+        ["arm", ref options @ ..] => files(options)
+            .and_then(|(kernel, image)| arm(&kernel, &image, System::Runs))
+            .and_then(|()| grow::replaced(Path::new(grow::WRONG)).map_err(|reason| vec![reason])),
         ["grow", "--early", ref options @ ..] => files(options)
             .and_then(|(kernel, image)| grow::run(&kernel, &image, || arm(&kernel, &image, System::Comes))),
         ["grow", ref options @ ..] => {
@@ -381,7 +383,9 @@ fn reasons() -> (Vec<String>, Option<load::Record>) {
     let making = server::making();
     let mut reasons = match (&record, &making) {
         // What else is missing does not count while there is no place for one.
-        (Err(_), _) if comeback() && server::has_no_place() => return (grow::missing(), None),
+        (Err(_), _) if comeback() && server::has_no_place() => {
+            return (grow::missing(Path::new(grow::WRONG), grow::busy()), None);
+        }
         // To load one is no way out then, and the reason that is one comes from the server.
         (Err(_), _) if server::has_no_place() => Vec::new(),
         (Err(reason), Some(how)) if reason == load::NONE => {
@@ -419,16 +423,19 @@ fn reasons() -> (Vec<String>, Option<load::Record>) {
         }
         Err(reason) => reasons.push(reason),
     }
-    for file in UNREADY {
-        match fs::read_to_string(file) {
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => reasons.push(format!("{file}: {error}")),
-            Ok(text) => reasons.extend(text.lines().map(str::to_owned)),
-        }
-    }
+    reasons.extend(UNREADY.iter().flat_map(|file| unready(Path::new(file))));
     let mut said = HashSet::new();
     reasons.retain(|reason| said.insert(reason.clone()));
     (reasons, record)
+}
+
+/// What is written down there, a line for each reason.
+fn unready(file: &Path) -> Vec<String> {
+    match fs::read_to_string(file) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(error) => vec![format!("{}: {error}", file.display())],
+        Ok(text) => text.lines().map(str::to_owned).collect(),
+    }
 }
 
 fn loaded() -> Result<(), Vec<String>> {

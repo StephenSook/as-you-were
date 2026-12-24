@@ -6,6 +6,7 @@
 //! writes its list for the next second Linux anew, and in that moment nothing would start it.
 
 use std::fs::{self, DirBuilder};
+use std::io;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::Path;
 use std::time::Instant;
@@ -24,6 +25,8 @@ const RECORD: &str = "/run/raise/grow.json";
 const MEMORY: &str = "/proc/meminfo";
 const CPUINFO: &str = "/proc/cpuinfo";
 const PROCESSORS: &str = "/sys/devices/system/cpu";
+/// Why it did not end well, for `raise loaded`. It stays until something else is loaded.
+pub const WRONG: &str = "/run/raise/unready/grow";
 /// There from the first byte on until all is done. Each block is a moment in which nothing would start the second
 /// Linux, so the server does not call itself protected before that, although most crashes would end well.
 const BUSY: &str = "/run/raise/growing";
@@ -180,22 +183,31 @@ fn copies() -> Result<bool, String> {
     Ok(Memory::open()?.long(address("io_tlb_default_mem")? + slabs)? != 0)
 }
 
-/// Why nothing is loaded in a Linux that woke up after a crash.
-pub fn missing() -> Vec<String> {
-    match (recorded(), busy()) {
-        (Some(grown), _) if !grown.reasons.is_empty() => grown.reasons,
-        (None, Some(busy)) => vec![busy],
-        _ => vec![
-            "this Linux is the second one, awake since a crash, and none waits behind it: raise grow makes a place \
-             for one, or says why not"
-                .into(),
-        ],
+/// Why nothing is loaded in a Linux that woke up after a crash. `file` is `WRONG`.
+pub fn missing(file: &Path, busy: Option<String>) -> Vec<String> {
+    let reasons = busy.map_or_else(|| crate::unready(file), |busy| vec![busy]);
+    if !reasons.is_empty() {
+        return reasons;
     }
+    vec![
+        "this Linux is the second one, awake since a crash, and none waits behind it: raise grow makes a place for \
+         one, or says why not"
+            .into(),
+    ]
 }
 
-/// Why it did not end well in this Linux.
-pub fn failed() -> Vec<String> {
-    recorded().map(|grown| grown.reasons).unwrap_or_default()
+/// Writes down why it did not end well, a line for each reason.
+fn write_down(file: &Path, reasons: &[String]) -> Result<(), String> {
+    let lines: String = reasons.iter().map(|reason| reason.replace('\n', " ") + "\n").collect();
+    load::write(file, lines.as_bytes()).map_err(|error| format!("{}: {error}", file.display()))
+}
+
+/// What was wrong with the place, the memory or the list of it does not count for what `raise arm` loaded after that.
+pub fn replaced(file: &Path) -> Result<(), String> {
+    match fs::remove_file(file) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(format!("{}: {error}", file.display())),
+        _ => Ok(()),
+    }
 }
 
 /// What became of it in this Linux, when it was done.
@@ -220,8 +232,12 @@ pub fn run(kernel: &Path, image: &Path, load: impl FnOnce() -> Result<(), Vec<St
         grown
     } else {
         // Each of the two lies there as a file, as its copy, as the kernel's copy of that and once more to be compared.
-        grow(5 * (size(kernel)? + size(image)?), load, || {
+        let done = grow(5 * (size(kernel)? + size(image)?), load, || {
             load::record().map_or_else(|reason| vec![reason], |record| load::check(&record))
+        });
+        done.map_err(|mut reasons| {
+            reasons.extend(write_down(Path::new(WRONG), &reasons).err());
+            reasons
         })?
     };
     let [from, to, dead] = [grown.from_kb, grown.memory_kb, grown.dead_kb].map(|kb| kb >> 10);
@@ -313,6 +329,9 @@ fn grow(
         steps: way.steps,
         reasons,
     };
+    // Before it is not busy any more, or it would call itself protected in between.
+    let wrong = Path::new(WRONG);
+    if grown.reasons.is_empty() { replaced(wrong) } else { write_down(wrong, &grown.reasons) }.map_err(one)?;
     let text = serde_json::to_vec_pretty(&grown).map_err(|error| one(error.to_string()))?;
     put(RECORD, &text).map_err(one)?;
     fs::remove_file(BUSY).map_err(|error| one(format!("{BUSY}: {error}")))?;
@@ -349,4 +368,29 @@ fn put(path: &str, bytes: &[u8]) -> Result<(), String> {
         fs::rename(new, path)
     };
     write().map_err(|error| format!("{path}: {error}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn why_it_did_not_end_well_is_said_until_something_else_is_loaded() {
+        let folder = std::env::temp_dir().join(format!("raise-grow-{}", std::process::id()));
+        let file = folder.join("unready/grow");
+        assert!(missing(&file, None)[0].starts_with("this Linux is the second one"));
+        write_down(&file, &["a card without a driver".into(), "no room\nat all".into()]).expect("written");
+        assert_eq!(missing(&file, None), ["a card without a driver", "no room at all"]);
+        assert_eq!(missing(&file, Some("busy".into())), ["busy"]);
+        for _ in 0..2 {
+            assert_eq!(replaced(&file), Ok(()));
+            assert!(missing(&file, None)[0].starts_with("this Linux is the second one"));
+        }
+        // One that cannot be read is no silence.
+        fs::create_dir(&file).expect("a folder there");
+        assert!(missing(&file, None)[0].contains("unready/grow: "));
+        assert!(write_down(&file, &[]).is_err());
+        assert!(replaced(&file).is_err());
+        fs::remove_dir_all(folder).expect("removed");
+    }
 }
