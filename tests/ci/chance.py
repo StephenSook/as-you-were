@@ -44,7 +44,9 @@ def run(row, ours, unchanged, results):
     with open(results, 'w', encoding='utf-8', newline='\n') as out:
         for number in range(1, TIMES + 1):
             for side in ('ours', 'unchanged') if number % 2 else ('unchanged', 'ours'):
-                done = subprocess.run([*command, '--', '--exact', test], cwd=trees[side], env=env,
+                # virtax marks its tests that need root as ignored.
+                ignored = ['--include-ignored'] if who == 'root' else []
+                done = subprocess.run([*command, '--', *ignored, '--exact', test], cwd=trees[side], env=env,
                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
                 said = done.stdout.decode('utf-8', 'replace')
                 if done.returncode == 0 and re.search(rf'^test {re.escape(test)} \.\.\. ok', said, re.M):

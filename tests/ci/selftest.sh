@@ -906,6 +906,16 @@ CARGO
   chmod +x "$work/bin/cargo"
   want 0 'ours run 10: failed' 'chance: both trees run in turns' \
     env "PATH=$work/bin:$PATH" "$python" "$repo/tests/ci/chance.py" run 0 "$work/bad-tree" "$work/good-tree" "$work/run.tsv"
+  # A test that needs root is one that virtax leaves out of a plain run ("ignored").
+  cat > "$work/bin/cargo" <<'CARGO'
+#!/bin/sh
+asked=no
+for a; do [ "$a" != --no-run ] || exit 0; [ "$a" != --include-ignored ] || asked=yes; t=$a; done
+if [ $asked = yes ]; then echo "test $t ... ok"; else echo "test $t ... ignored, needs root"; fi
+CARGO
+  printf 'p\t-\tm::root\troot\n' > "$repo/tests/ci/chance.txt"
+  want 0 'ours run 10: passed' 'chance: a test that needs root is run although it is marked as ignored' \
+    env "PATH=$work/bin:$PATH" AYW_TIMES=10 "$python" "$repo/tests/ci/chance.py" run 0 "$work/bad-tree" "$work/good-tree" "$work/root.tsv"
   want 0 - 'chance: ten lines for each tree' bash -c \
     '[ "$(grep -c "ours	failed" "$1")" = 10 ] && [ "$(grep -c "unchanged	passed" "$1")" = 10 ]' - "$work/run.tsv"
 }
@@ -1399,7 +1409,7 @@ case $group in
     workflow_group
     ;;
   chance)
-    planned=8
+    planned=9
     chance_group
     ;;
   trees)
