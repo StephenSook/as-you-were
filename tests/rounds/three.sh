@@ -13,7 +13,7 @@
 # <our release> is the unpacked archive with the programs that tests/qemu/release.sh made. The release.txt that it wrote
 # lies beside this folder, or AYW_BUILD names it: a round counts only with a build of the commit in that list.
 #
-# It takes 14 GiB of memory, 23 with our release, and 8 processors. The servers and the caller have a network of their
+# It takes 14 GiB of memory, 24 with our release, and 8 processors. The servers and the caller have a network of their
 # own, without a way to this computer's network. Only when they are made, which happens once, they load packages and the
 # machines' image.
 # AYW_STATE and AYW_CACHE   as for tests/qemu/server.sh, for these servers alone. They stay, so that the next run is short
@@ -30,7 +30,7 @@ usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/three.sh" >&2; exit 2; }
 # Linux, and server 1, which has no machines, the last two. What is left is for the Linux that runs.
 up() {
   if [ -n "${OURS:-}" ]; then
-    "$cluster" up 3 --virtax "$OURS" --worker-mem 8704 --control-mem 4608
+    "$cluster" up 3 --virtax "$OURS" --worker-mem 8704 --control-mem 5632
   else
     "$cluster" up 3
   fi
