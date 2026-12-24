@@ -27,7 +27,7 @@ run() {
         -- python -I -c "$program" | jq -r .id)
       echo "$machine $(vx port allocate ports tcp --to "$machine:eth0:8080" --json | jq -r .port)"' < "$here/hold_guest.py")"
     python3 -I "$here/silence.py" "$address" "$port" "$machine" "$out/seen.jsonl" "$case" -- bash "$here/../qemu/server.sh" ssh "$n" | tee -a "$out/steps.txt" || code=3
-    server ssh "$n" 'vx machine list 2>&1 | tail -3' > "$out/machines-after-$case.txt" || true
+    server ssh "$n" 'vx machine list 2>&1 | tail -3' > "$out/machines-after-$case.txt" || true # ignored: a look for the record, not a step
   done
   { date -u +%FT%TZ; echo "load of the computer under the server: $(cut -d' ' -f1-3 /proc/loadavg)"; } > "$out/server.txt"
   server down "$n"

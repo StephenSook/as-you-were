@@ -86,6 +86,7 @@ def main(address, port, machine, out, case, remote, control):
     elif case == "killed":
         on_server(f"kill -KILL {pid}")
     elif case == "ended":
+        # ignored: virtax may say that the machine is stopped already; what the caller then sees is the result
         with_vx(f"vx machine stop {machine} --force > /dev/null 2>&1 || true")
     elif case == "off":
         subprocess.run(os.environ["SILENCE_OFF"], shell=True, check=False, timeout=120)

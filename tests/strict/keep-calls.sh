@@ -44,6 +44,7 @@ for _ in range(300):
         break
     except OSError:
         time.sleep(0.2)' "$at" "$port")
+  # ignored: strace and the asker may have ended by themselves; an empty trace is caught below as INCOMPLETE
   server ssh "$n" 'sleep 1; pkill -x strace || true; pkill -x save-cost || true; sleep 0.5; cat /root/calls.* | grep -o "VHOST_[A-Z_]*"' > "$out/$name.txt" || true
   echo "$name: the machine answered '$answer', $(wc -l < "$out/$name.txt") calls to vhost" | tee -a "$out/rounds.txt"
   server down "$n"

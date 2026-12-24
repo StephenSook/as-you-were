@@ -36,7 +36,7 @@ run() {
   done > "$out/servers.txt"
   for case in stopped killed ended off; do
     # Each machine has a copy of the disk for itself: the machine before can still be on its way out.
-    own=$(server ssh 63 "vx disk copy $disk --name silence-$case --json 2> /dev/null | jq -r '.id // empty'" || true)
+    own=$(server ssh 63 "vx disk copy $disk --name silence-$case --json 2> /dev/null | jq -r '.id // empty'" || true) # ignored: without a copy the round goes on with the disk itself, and says so in rounds.txt
     if [ -n "$own" ]; then echo "$case: its own copy of the disk"; else echo "$case: the disk itself, no copy could be made"; fi >> "$out/rounds.txt"
     read -r machine address port worker <<< "$(server ssh 63 "set -e
       program=\$(cat)
@@ -53,8 +53,8 @@ run() {
     SILENCE_OFF="bash '$server_sh' down $n --hard" python3 -I "$here/silence.py" "$address" "$port" "$machine" "$out/seen.jsonl" "$case" \
       -- bash "$server_sh" ssh "$n" -- bash "$server_sh" ssh 63 | tee -a "$out/steps.txt" || code=3
     sleep 1
-    kill "$watcher" 2> /dev/null || true
-    wait "$watcher" 2> /dev/null || true
+    kill "$watcher" 2> /dev/null || true # ignored: the capture may have ended by itself
+    wait "$watcher" 2> /dev/null || true # ignored: its end is not a result; what it wrote is counted below
     # Resets that come FROM the public port: those the caller's own computer sends when it gives up are left out.
     grep "\.$port > [0-9.]*: Flags \[R" "$out/wire-$case.txt" > "$out/resets-$case.txt" || true # ignored: grep ends with 1 when it finds none
     seen=$(grep -c "> [0-9.]*\.$port: " "$out/wire-$case.txt" || true) # ignored: as the line before
@@ -65,10 +65,11 @@ run() {
     fi
     server ssh 63 "vx machine stop $machine --force > /dev/null 2>&1
       for i in \$(seq 1 30); do vx machine remove $machine ${own:+--disks all} > /dev/null 2>&1 && break; sleep 3; done
+      # ignored: taking the machine away is tried 30 times; what is left is written into this file
       vx machine list 2>&1 | tail -4" > "$out/machines-after-$case.txt" || true
-    [ "$case" = off ] || server ssh "$n" 'rm -f /root/save-cost' || true
+    [ "$case" = off ] || server ssh "$n" 'rm -f /root/save-cost' || true # ignored: the server that was switched off cannot be reached
   done
-  server ssh 63 "vx network remove $net > /dev/null 2>&1" || true
+  server ssh 63 "vx network remove $net > /dev/null 2>&1" || true # ignored: a network that a machine still holds stays, and the machines' file says which
   { date -u +%FT%TZ; echo "load of the computer under the servers: $(cut -d' ' -f1-3 /proc/loadavg)"; } > "$out/server.txt"
   python3 -I "$here/silence.py" facts "$out" "${COMMIT:-$(git -C "$here" rev-parse HEAD)}" "bash tests/strict/silence-cluster.sh run <out>"
   sums=$(cd "$out" && find . -type f -print0 | sort -z | xargs -0 sha256sum)
