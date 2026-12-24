@@ -852,6 +852,8 @@ static bool virtax_crash_parts(struct virtax_crash_head *into)
 	/* AMX's are larger than all others together. A guest has them only if its monitor asks for them. */
 	into->parts = (xgetbv(XCR_XFEATURE_ENABLED_MASK) & ~(u64)XFEATURE_MASK_XTILE) | into->supervisor_parts;
 	for (part = 2; part < ARRAY_SIZE(into->part_size); part++) {
+		if (xgetbv(XCR_XFEATURE_ENABLED_MASK) & ~into->parts & BIT_ULL(part))
+			into->part_flags[part] = VIRTAX_CRASH_LEFT_OUT;
 		if (!(into->parts & BIT_ULL(part)))
 			continue;
 		cpuid_count(VIRTAX_CRASH_STATE_LEAF, part, &into->part_size[part], &into->part_at[part], &into->part_flags[part],
