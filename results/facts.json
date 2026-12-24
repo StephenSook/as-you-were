@@ -2307,6 +2307,66 @@
     "value": 537,
     "worst": 537
   },
+  "place-one-less": {
+    "commit": "75e1748a992fca7186878dba65ad3740014041e6",
+    "n": 120,
+    "run": "bash tests/qemu/place/starts.sh 20 <folder>",
+    "source_line": "results/place/facts.txt:2",
+    "source_sha256": "dcd3ee72f100b026663c37d6f597498bda13bfc817bbd1360a9b6f58efa07579",
+    "unit": "starts with a smaller place than asked for, with one piece",
+    "value": 0,
+    "worst": 0
+  },
+  "place-one-none": {
+    "commit": "75e1748a992fca7186878dba65ad3740014041e6",
+    "n": 120,
+    "run": "bash tests/qemu/place/starts.sh 20 <folder>",
+    "source_line": "results/place/facts.txt:1",
+    "source_sha256": "dcd3ee72f100b026663c37d6f597498bda13bfc817bbd1360a9b6f58efa07579",
+    "unit": "starts without a place for the second Linux, with one piece",
+    "value": 34,
+    "worst": 34
+  },
+  "place-placed-less": {
+    "commit": "75e1748a992fca7186878dba65ad3740014041e6",
+    "n": 120,
+    "run": "bash tests/qemu/place/starts.sh 20 <folder>",
+    "source_line": "results/place/facts.txt:4",
+    "source_sha256": "dcd3ee72f100b026663c37d6f597498bda13bfc817bbd1360a9b6f58efa07579",
+    "unit": "starts with a smaller place than asked for, with the words of place.sh",
+    "value": 0,
+    "worst": 0
+  },
+  "place-placed-none": {
+    "commit": "75e1748a992fca7186878dba65ad3740014041e6",
+    "n": 120,
+    "run": "bash tests/qemu/place/starts.sh 20 <folder>",
+    "source_line": "results/place/facts.txt:3",
+    "source_sha256": "dcd3ee72f100b026663c37d6f597498bda13bfc817bbd1360a9b6f58efa07579",
+    "unit": "starts without a place for the second Linux, with the words of place.sh",
+    "value": 0,
+    "worst": 0
+  },
+  "restarts-alone": {
+    "commit": "75e1748a992fca7186878dba65ad3740014041e6",
+    "n": 20,
+    "run": "bash tests/qemu/place/restarts.sh <server> 20",
+    "source_line": "results/place/restarts.txt:49",
+    "source_sha256": "668c46d81369d29e5ca2d636c8e7116a90861e955c4654ebd64a8f850313945c",
+    "unit": "ms from the start of virtax's worker until a second Linux waited, middle",
+    "value": 5544,
+    "worst": 8118
+  },
+  "restarts-unprotected": {
+    "commit": "75e1748a992fca7186878dba65ad3740014041e6",
+    "n": 20,
+    "run": "bash tests/qemu/place/restarts.sh <server> 20",
+    "source_line": "results/place/restarts.txt:48",
+    "source_sha256": "668c46d81369d29e5ca2d636c8e7116a90861e955c4654ebd64a8f850313945c",
+    "unit": "starts of an installed server of 7 GiB after which no second Linux waited",
+    "value": 0,
+    "worst": 0
+  },
   "silence-1-resets": {
     "commit": "867e7b2e2006d673c055b358be13839fec52d261",
     "n": 13,

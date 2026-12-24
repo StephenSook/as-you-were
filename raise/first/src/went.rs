@@ -2,11 +2,18 @@
 //! the checks found stands in another file, and is written before anything goes on.
 
 use std::collections::BTreeMap;
+use std::io::{self, Read};
 
 use serde::{Deserialize, Serialize};
 
 /// About the newest crash alone.
 pub const FILE: &str = "/keep/raise/went.json";
+/// Where the program that goes on with the machines writes why it ended, when it did not end well.
+pub const WHY: &str = "/run/raise/why";
+/// So much of it is read, and so much of that is handed on, in bytes: that program ends its reason there too. It goes to
+/// the console and to two small files, and may not grow because something went wrong in what wrote it.
+const READ: u64 = 4096;
+const MOST: usize = 4000;
 /// What the steps say when the network is back, and when there was none to bring back.
 pub const NETWORK: &str = "the network is there";
 pub const NO_NETWORK: &str = "there is no list of the network";
@@ -76,6 +83,24 @@ impl Went {
     }
 }
 
+/// Why it ended. Its own words come before how it ended, because they say more. When it was killed there are none, and
+/// what it did last is the best that there is.
+pub fn why(own: Option<&str>, ended: &str, steps: &str) -> String {
+    match own {
+        Some(own) => format!("{own} ({ended})"),
+        None => format!("{ended}, after: {}", last(steps).unwrap_or("nothing that it did")),
+    }
+}
+
+/// The program's own words about its end, as one line that is not too long. None when it left none.
+pub fn own_words(from: impl Read) -> io::Result<Option<String>> {
+    let mut raw = Vec::new();
+    from.take(READ).read_to_end(&mut raw)?;
+    let mut words = String::from_utf8_lossy(&raw).trim().replace('\n', "; ").replace(char::is_control, " ");
+    words.truncate(words.floor_char_boundary(MOST));
+    Ok(Some(words).filter(|words| !words.is_empty()))
+}
+
 /// The last thing that was done, for when nothing else says why it ended.
 pub fn last(steps: &str) -> Option<&str> {
     steps.lines().filter_map(step).next_back()
@@ -111,6 +136,30 @@ mod tests {
             "it went on in a second Linux with 2 of 3 machines; web-2 did not go on: its monitor ended: exit status: 1"
         );
         assert_eq!(last(STEPS), Some("12 processors run"));
+    }
+
+    #[test]
+    fn its_own_words_become_one_short_line() {
+        let words = |text: &[u8]| own_words(text).expect("read");
+        assert_eq!(
+            words(b"no machine goes on:\tweb-1\nis \x1b[31mtorn\n"),
+            Some("no machine goes on: web-1; is  [31mtorn".into())
+        );
+        for none in ["", " \n\n"] {
+            assert_eq!(words(none.as_bytes()), None);
+        }
+        // A letter of two bytes lies across the end.
+        let long = format!("a{}", "\u{e9}".repeat(9000));
+        assert_eq!(words(long.as_bytes()), Some(format!("a{}", "\u{e9}".repeat(1999))));
+        assert!(words(&[0xff; 9000]).is_some_and(|words| words.len() <= MOST));
+    }
+
+    #[test]
+    fn its_own_words_come_before_how_it_ended() {
+        let ended = "/next ended: exit status: 1";
+        assert_eq!(why(Some("no storage server"), ended, STEPS), "no storage server (/next ended: exit status: 1)");
+        assert_eq!(why(None, ended, STEPS), "/next ended: exit status: 1, after: 12 processors run");
+        assert_eq!(why(None, ended, ""), "/next ended: exit status: 1, after: nothing that it did");
     }
 
     #[test]
