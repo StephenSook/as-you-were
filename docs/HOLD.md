@@ -4,6 +4,33 @@ In work. This page says what is built, and what is only planned is marked so.
 
 A strict machine sends nothing before the save that holds the sending is agreed. The part that keeps this is the gate in its monitor (`virtax/worker/vmm/src/hold.rs`).
 
+## Decided and not built: frames wait in the monitor, not in the machine's ring
+
+This section says what changes. The sections below it still describe what is built today.
+
+**What is so today.** A frame stays a waiting entry of the machine's own ring until the gate lets it leave. The machine is told "sent" only then. A Linux guest keeps only about two packets of one TCP connection in the card until the card says they are sent, and it makes them small when the way has been slow. So each such pair needs an instant of its own, and one connection that sends many bytes is slower than on a machine that is not strict by a factor of about a thousand on the test servers. That is the reason for the change. <!-- not a result: from trial rounds that are not kept -->
+
+**What will be so.** The way of each frame:
+
+1. The machine hands a frame to the card. The monitor takes it off the ring at once: it copies it into a buffer of its own, checks it there, and marks it used. The machine is told "sent" and goes on.
+2. The copy carries a number: that of the NEXT instant to be taken. The state of that instant is the earliest one that holds "this frame was sent".
+3. When the save of an instant is agreed, the saver says `Open{owner, instant}`. All copies with that number or an older one leave, in the order of the ring. An opening names an instant and no longer a place in the ring.
+4. A copy is never part of a state. A monitor that ends takes its copies with it.
+
+**Why nothing leaves that an unsaved state has sent.** A copy with the number N was handed over before the instant N. It leaves only when the state of N, or of a later instant, is agreed, and each of those states holds the frame as sent. If the machine is taken over from an older state, the frame was never made there, and it never left. The bytes of a copy are those the machine held when it handed the frame over, which is a moment of the same run that led to the state: so they are bytes that the state "has sent". (Bytes read after the instant would not be: that was finding 1 of the outside review, and this order has no such read.)
+
+**What is given up, said plainly.**
+
+- A frame that was copied and had not left is gone when its monitor ends or its machine is taken over. For the world it is a packet lost on the way: TCP sends it again by its own timer, and a program that uses UDP has to live with a lost packet on any network. Today such a frame waits in the ring, is part of every state, and is sent by the next owner by itself. After the change a take-over costs the connections that were sending the wait for the sender's timer. **To be measured.**
+- The same holds when only the monitor ends and the machine lives on in kept memory (`docs/KEPT.md`): what the buffer held is lost, where today at most one frame of each queue can be missing. No frame leaves twice in either order: a frame leaves only after it is marked used, and a monitor that comes later sends only frames that are not marked used. The words of "What a net has sent" are then needed only to go on counting places.
+- The buffer has a limit in bytes and in frames. When it is full, frames stay in the ring as today: the machine is slowed, and nothing grows without end. <!-- not a result: a limit, not measured -->
+
+**What stays.** Owner numbers and their rule. `Still` and `GoOn` with the number of the instant. A refused gate: it throws the buffer away, and no order opens it. Frames that are still in the ring at an instant, because the buffer was full or the queue had not come to them: the state holds them as waiting, a new owner finds them there, and the rules of "Owner numbers, and what a new owner sends again" apply to them as before. The receive ring is the kernel's vhost as before; the transmit ring of a strict machine is never given to vhost, today and after the change.
+
+**The order that makes it right, for whoever reads the code.** The queue's thread reads the number of the next instant, then takes the frame, copies it, marks it used, and only then puts the copy where an opening can find it. `Still` pauses the processors, begins the instant (the number rises), and stops the thread and waits for its end before the state is read. So a frame that is marked used in the state of N carries N or, if the thread read the number late, N + 1: never a number below the state that holds it as sent. A frame with a number that is too high only leaves one instant later.
+
+**Tests that come before the code.** On a ring in memory: a copy does not leave before an opening for its instant; an opening for an older instant does not reach it; a monitor that ends with copies has sent none of them, and the one after it sends none of them and goes on counting. On a server: one connection that sends many bytes, in turns the old way and the new one. A crash planted between "sent" and the leaving, with a connection that must go on without a wrong byte: for a machine in kept memory with the harness of the lane that owns it; for a take-over from a state not before something restores a state on another monitor, which nothing in this tree does yet.
+
 ## Where a frame waits
 
 The network card of a virtax machine is the kernel's vhost-net on a tap. For a strict machine the transmit ring of the card is never given to vhost. The monitor serves it itself (`virtax/worker/vmm/src/vm/virtio/held.rs`); the receive ring stays with vhost as before.
