@@ -34,8 +34,12 @@ The control in the last column is the kind "Old" of the next section. It is the 
 | What was looked at after the crash | Three runs with our build | Three runs of plain virtax |
 | --- | ---: | ---: |
 | Machines that went on | 24 of 24 | 0 of 24 <!-- fact: cluster-ours-went-on, cluster-plain-old-went-on --> |
-| Confirmed writes that were on the machines' disks | 2,897 of 2,897 | 0 of 1,487 <!-- fact: cluster-ours-confirmed-on-disk, cluster-plain-old-confirmed-on-disk --> |
+| Writes confirmed in the last seconds before the crash that were on the disk afterwards | 1,431 of 1,431 | 0 of 1,487 <!-- fact: cluster-ours-confirmed-before-on-disk, cluster-plain-old-confirmed-before-on-disk --> |
 | Machines with the old marker on their disk | 24 of 24 | 24 of 24 <!-- fact: cluster-ours-marker-kept, cluster-plain-old-marker-kept --> |
+
+The writes in the table were all confirmed in the last 2.7 s before the crash (rounded). <!-- fact: cluster-ours-wrote-s, cluster-plain-old-wrote-s -->
+That plain virtax does not have them afterwards is its documented design and no fault. Its page on [disks](https://docs.virtax.dev/concepts/disks) says: "A worker that fails without warning loses what it hadn't pushed, at most 2 GiB per disk." <!-- not a result: a quote from virtax's page -->
+What it had written about two minutes earlier, the marker, was on every disk. With our build the callers wrote on after the crash. With those writes it is 2,897 of 2,897. <!-- fact: cluster-ours-confirmed-on-disk -->
 
 "Went on" means: the same start of the machine, with the two secrets that were only in its memory, and an answer on both old connections. A request of the caller was on its way to 18 of 24 machines when their server died, and to the other 6 of 24 a line that the machine itself had to send. <!-- fact: cluster-ours-met-request, cluster-ours-met-guest-line -->
 
@@ -83,7 +87,8 @@ The table shows the cause of it. The servers were equally old in all three kinds
 
 This is what virtax says of itself. On its page about [writes and flushes](https://docs.virtax.dev/internals/storage#writes-and-flushes) a flush waits for the storage server and not for the server's drive.
 
-Each caller's last session began about two seconds before the crash. <!-- not a result: "open" and "panic" in events.jsonl of each round --> Nothing that a machine confirmed in that time was on its disk afterwards, in all three kinds. The third kind shows no more than this: a marker of about 20 seconds is on the drive when Linux writes early. <!-- not a result: the third row of the table --> It does not make a confirmed write safe.
+Each caller's last session began at most 2.7 s before the crash (rounded). <!-- fact: cluster-plain-old-wrote-s, cluster-plain-young-wrote-s, cluster-plain-young-written-wrote-s -->
+Nothing that a machine confirmed in that time was on its disk afterwards, in all three kinds. The third kind shows no more than this: a marker of about 20 seconds is on the drive when Linux writes early. <!-- not a result: the third row of the table --> It does not make a confirmed write safe.
 
 ## What this does not show
 

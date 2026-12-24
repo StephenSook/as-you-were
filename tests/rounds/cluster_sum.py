@@ -95,10 +95,13 @@ def numbers(name, found, commit):
              "marker-kept": (sum(m["disk_survived"] is True for m in machines), "machines", len(machines), None),
              "confirmed-on-disk": (sum(min(m["on_disk"], m["confirmed"]) for m in looked), "writes",
                                    sum(m["confirmed"] for m in looked), None),
+             "confirmed-before-on-disk": (sum(min(m["on_disk"], m["confirmed_before"] or 0) for m in looked), "writes",
+                                          sum(m["confirmed_before"] or 0 for m in looked), None),
              "met-request": (sum(f["met"].get("request", 0) for f in found), "machines", len(machines), None),
              "met-guest-line": (sum(f["met"].get("guest_line", 0) for f in found), "machines", len(machines), None)}
     for key, values in (("silent-s", [m["silence_ms"] / 1000 for m in machines if m["verdict"] == "PASS"]),
                         ("started-again-s", [m["again_ms"] / 1000 for m in machines if m["again_ms"] is not None]),
+                        ("wrote-s", [m["wrote_ms"] / 1000 for m in machines if m["wrote_ms"] is not None]),
                         ("last-panic-s", [f["times"].get("last panic") for f in found]),
                         ("leader-s", [f["times"].get("leader") for f in found]),
                         ("machine-age-s", [m["age_s"] for m in machines]),

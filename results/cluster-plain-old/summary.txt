@@ -1,21 +1,21 @@
 cluster-plain-old: 3 runs, vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04. Tests at 0c54e1720db3695e8a1c3288b2b248a54c2cf43b: 3 FAIL
 
 run 1, as planned
-machine 1 on worker-2, 144.3 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 69, on its disk 0; marker True; started again after 14.1 s
+machine 1 on worker-2, 144.3 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 69 (69 before the crash), on its disk 0; marker True; started again after 14.1 s
   after 60 s `vx machine get` says: running, waiting for: nothing
-machine 2 on worker-2, 143.8 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 56, on its disk 0; marker True; started again after 14.2 s
+machine 2 on worker-2, 143.8 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 56 (56 before the crash), on its disk 0; marker True; started again after 14.2 s
   after 60 s `vx machine get` says: running, waiting for: nothing
-machine 3 on worker-3, 144.2 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 65, on its disk 0; marker True; started again after 13.4 s
+machine 3 on worker-3, 144.2 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 65 (65 before the crash), on its disk 0; marker True; started again after 13.4 s
   after 60 s `vx machine get` says: running, waiting for: nothing
-machine 4 on worker-3, 143.8 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 50, on its disk 0; marker True; started again after 13.7 s
+machine 4 on worker-3, 143.8 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 50 (50 before the crash), on its disk 0; marker True; started again after 13.7 s
   after 60 s `vx machine get` says: running, waiting for: nothing
-machine 5 on worker-2, 139.6 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 79, on its disk 0; marker True; started again after 14.1 s
+machine 5 on worker-2, 139.6 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 79 (79 before the crash), on its disk 0; marker True; started again after 14.1 s
   after 60 s `vx machine get` says: running, waiting for: nothing
-machine 6 on worker-2, 139.5 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 56, on its disk 0; marker True; started again after 14.4 s
+machine 6 on worker-2, 139.5 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 56 (56 before the crash), on its disk 0; marker True; started again after 14.4 s
   after 60 s `vx machine get` says: running, waiting for: nothing
-machine 7 on worker-3, 139.1 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 75, on its disk 0; marker True; started again after 13.2 s
+machine 7 on worker-3, 139.1 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 75 (75 before the crash), on its disk 0; marker True; started again after 13.2 s
   after 60 s `vx machine get` says: running, waiting for: nothing
-machine 8 on worker-3, 139.1 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 52, on its disk 0; marker True; started again after 13.5 s
+machine 8 on worker-3, 139.1 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 52 (52 before the crash), on its disk 0; marker True; started again after 13.5 s
   after 60 s `vx machine get` says: running, waiting for: nothing
 server 1: crashed after 160.8 s, came back by reset
 server 2: crashed after 161.8 s, came back by reset
@@ -27,21 +27,21 @@ leader: ctl-2 before, ctl-2 after
 FAIL: 0 of 8 machines went on; guest_restarted; wrong_word; connection_reset; machine_started_again; disk_lost_writes; original_connection_lost
 
 run 2, as planned
-machine 1 on worker-2, 144.0 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 71, on its disk 0; marker True; started again after 14.4 s
+machine 1 on worker-2, 144.0 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 71 (71 before the crash), on its disk 0; marker True; started again after 14.4 s
   after 60 s `vx machine get` says: running, waiting for: nothing
-machine 2 on worker-2, 144.3 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 49, on its disk 0; marker True; started again after 14.3 s
+machine 2 on worker-2, 144.3 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 49 (49 before the crash), on its disk 0; marker True; started again after 14.3 s
   after 60 s `vx machine get` says: running, waiting for: nothing
-machine 3 on worker-3, 144.0 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 63, on its disk 0; marker True; started again after 14.5 s
+machine 3 on worker-3, 144.0 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 63 (63 before the crash), on its disk 0; marker True; started again after 14.5 s
   after 60 s `vx machine get` says: running, waiting for: nothing
-machine 4 on worker-3, 144.3 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 55, on its disk 0; marker True; started again after 14.2 s
+machine 4 on worker-3, 144.3 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 55 (55 before the crash), on its disk 0; marker True; started again after 14.2 s
   after 60 s `vx machine get` says: running, waiting for: nothing
-machine 5 on worker-2, 139.3 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 72, on its disk 0; marker True; started again after 14.3 s
+machine 5 on worker-2, 139.3 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 72 (72 before the crash), on its disk 0; marker True; started again after 14.3 s
   after 60 s `vx machine get` says: running, waiting for: nothing
-machine 6 on worker-2, 139.8 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 49, on its disk 0; marker True; started again after 14.3 s
+machine 6 on worker-2, 139.8 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 49 (49 before the crash), on its disk 0; marker True; started again after 14.3 s
   after 60 s `vx machine get` says: running, waiting for: nothing
-machine 7 on worker-3, 139.4 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 77, on its disk 0; marker True; started again after 14.2 s
+machine 7 on worker-3, 139.4 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 77 (77 before the crash), on its disk 0; marker True; started again after 14.2 s
   after 60 s `vx machine get` says: running, waiting for: nothing
-machine 8 on worker-3, 139.3 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 54, on its disk 0; marker True; started again after 14.2 s
+machine 8 on worker-3, 139.3 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 54 (54 before the crash), on its disk 0; marker True; started again after 14.2 s
   after 60 s `vx machine get` says: running, waiting for: nothing
 server 1: crashed after 162.1 s, came back by reset
 server 2: crashed after 159.9 s, came back by reset
@@ -53,21 +53,21 @@ leader: ctl-2 before, ctl-2 after
 FAIL: 0 of 8 machines went on; guest_restarted; wrong_word; connection_reset; machine_started_again; disk_lost_writes; original_connection_lost
 
 run 3, as planned
-machine 1 on worker-2, 143.8 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 68, on its disk 0; marker True; started again after 14.7 s
+machine 1 on worker-2, 143.8 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 68 (68 before the crash), on its disk 0; marker True; started again after 14.7 s
   after 60 s `vx machine get` says: running, waiting for: nothing
-machine 2 on worker-2, 143.9 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 54, on its disk 0; marker True; started again after 14.8 s
+machine 2 on worker-2, 143.9 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 54 (54 before the crash), on its disk 0; marker True; started again after 14.8 s
   after 60 s `vx machine get` says: running, waiting for: nothing
-machine 3 on worker-3, 144.3 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 66, on its disk 0; marker True; started again after 14.7 s
+machine 3 on worker-3, 144.3 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 66 (66 before the crash), on its disk 0; marker True; started again after 14.7 s
   after 60 s `vx machine get` says: running, waiting for: nothing
-machine 4 on worker-3, 143.9 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 59, on its disk 0; marker True; started again after 14.6 s
+machine 4 on worker-3, 143.9 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 59 (59 before the crash), on its disk 0; marker True; started again after 14.6 s
   after 60 s `vx machine get` says: running, waiting for: nothing
-machine 5 on worker-2, 140.0 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 71, on its disk 0; marker True; started again after 14.7 s
+machine 5 on worker-2, 140.0 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 71 (71 before the crash), on its disk 0; marker True; started again after 14.7 s
   after 60 s `vx machine get` says: running, waiting for: nothing
-machine 6 on worker-2, 139.1 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 56, on its disk 0; marker True; started again after 14.8 s
+machine 6 on worker-2, 139.1 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 56 (56 before the crash), on its disk 0; marker True; started again after 14.8 s
   after 60 s `vx machine get` says: running, waiting for: nothing
-machine 7 on worker-3, 139.1 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 70, on its disk 0; marker True; started again after 14.7 s
+machine 7 on worker-3, 139.1 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 70 (70 before the crash), on its disk 0; marker True; started again after 14.7 s
   after 60 s `vx machine get` says: running, waiting for: nothing
-machine 8 on worker-3, 139.2 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 51, on its disk 0; marker True; started again after 14.4 s
+machine 8 on worker-3, 139.2 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 51 (51 before the crash), on its disk 0; marker True; started again after 14.4 s
   after 60 s `vx machine get` says: running, waiting for: nothing
 server 1: crashed after 159.9 s, came back by reset
 server 2: crashed after 160.9 s, came back by reset
@@ -82,9 +82,11 @@ FACT {"id": "cluster-plain-old-runs", "value": 3, "unit": "runs", "n": 3, "worst
 FACT {"id": "cluster-plain-old-went-on", "value": 0, "unit": "machines", "n": 24, "worst": 0, "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b", "run": "cluster-plain-old"}
 FACT {"id": "cluster-plain-old-marker-kept", "value": 24, "unit": "machines", "n": 24, "worst": null, "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b", "run": "cluster-plain-old"}
 FACT {"id": "cluster-plain-old-confirmed-on-disk", "value": 0, "unit": "writes", "n": 1487, "worst": null, "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b", "run": "cluster-plain-old"}
+FACT {"id": "cluster-plain-old-confirmed-before-on-disk", "value": 0, "unit": "writes", "n": 1487, "worst": null, "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b", "run": "cluster-plain-old"}
 FACT {"id": "cluster-plain-old-met-request", "value": 17, "unit": "machines", "n": 24, "worst": null, "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b", "run": "cluster-plain-old"}
 FACT {"id": "cluster-plain-old-met-guest-line", "value": 7, "unit": "machines", "n": 24, "worst": null, "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b", "run": "cluster-plain-old"}
 FACT {"id": "cluster-plain-old-started-again-s", "value": 14.3, "unit": "seconds", "n": 24, "worst": 14.8, "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b", "run": "cluster-plain-old"}
+FACT {"id": "cluster-plain-old-wrote-s", "value": 2.6, "unit": "seconds", "n": 24, "worst": 2.7, "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b", "run": "cluster-plain-old"}
 FACT {"id": "cluster-plain-old-last-panic-s", "value": 0.3, "unit": "seconds", "n": 3, "worst": 0.3, "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b", "run": "cluster-plain-old"}
 FACT {"id": "cluster-plain-old-leader-s", "value": 8.2, "unit": "seconds", "n": 3, "worst": 9.3, "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b", "run": "cluster-plain-old"}
 FACT {"id": "cluster-plain-old-machine-age-s", "value": 141.9, "unit": "seconds", "n": 24, "worst": 144.3, "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b", "run": "cluster-plain-old"}
