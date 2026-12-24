@@ -68,8 +68,9 @@ crash() {
   boot=$(on "sysctl -qw kernel.panic=$2; cat /proc/sys/kernel/random/boot_id") || die 'no login'
   start=$(size)
   at=$(now)
-  # The login never ends in order: its server is gone. So it is cut after two seconds.
-  timeout 2 ssh "${login[@]}" -o LogLevel=QUIET server 'echo c > /proc/sysrq-trigger' > /dev/null 2>&1 < /dev/null &
+  # The login never ends in order: its server is gone. A slow line needs seconds until the order is there, so it is cut
+  # when nobody waits for the panic any more.
+  timeout 20 ssh "${login[@]}" -o LogLevel=QUIET server 'echo c > /proc/sysrq-trigger' > /dev/null 2>&1 < /dev/null &
   end=$((SECONDS + 20))
   until line=$(grep -am1 'Kernel panic' <(from "$start")); do
     [ "$SECONDS" -lt "$end" ] || die 'no panic on its console after 20 s'
