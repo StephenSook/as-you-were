@@ -1,8 +1,9 @@
 """Which runs were ordered before they began, and which of them a folder shows. Both ways: a run that nobody ordered is
 refused, and so is a list of which one is not there without a word on why.
 
-A series has a file orders.txt beside its runs, or one folder above them when two series share one. People can read it, and
-these lines of it are read here:
+A series has a file orders.txt beside its runs, or one folder above them when two series share one. One that has its own is
+held against that one alone. A series that neither list knows is refused. People can read the list, and these lines of it are
+read here:
 
   written at 04:58:36.518, or a line in which such a time stands: when the list below it was written
   tests of commit 0123abc           in that line or below it: with which tests the list was played
@@ -85,8 +86,9 @@ def of_the_list(folder):
     if place is None:
         return None
     runs, whose = read(place / "orders.txt"), {}
-    for series in {folder, *(p.parent.parent for p in place.glob("*/*/control.jsonl")),
-                   *(p.parent for p in place.glob("*/*.tar.xz"))} if place != folder else {folder}:
+    beside = {p.parent.parent for p in place.glob("*/*/control.jsonl")} | {p.parent for p in place.glob("*/*.tar.xz")}
+    shares = {series for series in beside if not (series / "orders.txt").is_file()} if place != folder else set()
+    for series in {folder} | shares:
         for name, (called, at) in shown(series).items():
             mine = [n for n, run in runs.items() if Path(n).name == called and "ended" in run
                     and run["written"][:19] <= run["began"] <= at[:19] <= run["ended"]]
