@@ -1,0 +1,2 @@
+ok   the machine answers over TCP and UDP while the gate is opened again and again  {"tcp": "1", "udp": ["warm"], "monitor_found": true}
+NOT  with the gate closed no echo leaves, and the gate says that frames wait  {"askers_left": "0", "echoes_before_any_opening": 20, "frames_waiting_in_the_ring": 0, "lanes": []}
