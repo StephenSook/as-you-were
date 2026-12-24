@@ -41,7 +41,9 @@ class Run:
         self.servers, _ = read(root / "servers.jsonl")
         self.control = {row["when"]: row for row in read(root / "control.jsonl")[0]}
         self.crashes = [row for row in read(root / "crash.jsonl")[0] if "server" in row]
-        self.ready = {row["id"]: row["ready_ns"] for row in read(root / "machines.jsonl")[0]}
+        rows = read(root / "machines.jsonl")[0]
+        self.ready = {row["id"]: row["ready_ns"] for row in rows}
+        self.made_on = {row["id"]: row.get("made_on", row["on"]) for row in rows}
         self.dying = [s["server"] for s in self.servers if s.get("crash", True)]
         # The first eight rounds are the ones before the crash. Then each machine has one through it.
         self.machines = {str(trial["round"]): self.machine(trial) for trial in self.plan[8:]}
@@ -55,7 +57,8 @@ class Run:
         ready, asked = self.ready.get(before.get("id")), panic.get("asked_ns")
         # What a machine beside the crash was asked on new connections meanwhile.
         beside, _ = read(path.with_suffix(".jsonl")) if trial["case"] == "live" else ([], None)
-        return dict(id=before.get("id"), on=before.get("on"), case=trial["case"], asked_ns=asked,
+        return dict(id=before.get("id"), on=before.get("on"), made_on=self.made_on.get(before.get("id")),
+                    case=trial["case"], asked_ns=asked,
                     beside=beside, longest_wait_ms=max((row["took_ms"] for row in beside), default=None),
                     boot=r.open.get("boot"),
                     age_s=round((asked - ready) / 1e9, 1) if ready and asked else None,
@@ -240,7 +243,8 @@ def words(found):
             continue
         # A comeback is over when the caller hears something again, and a new start when it finds the new one.
         time = m["silence_ms"] if m["verdict"] == "PASS" else m["again_ms"]
-        lines.append(f"machine {i} on {m['on']}, {m['age_s']} s old: {m['verdict']} {', '.join(m['reasons'])}; confirmed "
+        moved = f", moved there from {m['made_on']}" if m["made_on"] not in (None, m["on"]) else ""
+        lines.append(f"machine {i} on {m['on']}{moved}, {m['age_s']} s old: {m['verdict']} {', '.join(m['reasons'])}; confirmed "
                      f"{m['confirmed']}, on its disk {m['on_disk']}; marker {m['disk_survived']}; {'silent for' if m['verdict'] == 'PASS' else 'started again after'} "
                      f"{'?' if time is None else round(time / 1000, 1)} s")
     lines += [f"server {n}: crashed after {found['up_s'][n]} s, came back by {how}" for n, how in found["back"].items()]

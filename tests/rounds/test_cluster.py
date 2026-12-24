@@ -241,3 +241,23 @@ def test_a_machine_is_waited_for_only_when_asked(monkeypatch, words):
     monkeypatch.setattr(cluster.Rig, "vx", lambda self, *args, timeout=60: json.dumps(dict(phase=next(phases))))
     assert cluster.Machine(2).make(None, "machine", "create", "d-1", *words) == {"id": "m-1"}
     assert asked == [("create", "d-1", "--on", "worker-3")] and list(phases) == ([] if words else ["starting", "running"])
+
+
+def test_a_machine_that_is_moved_before_the_crash(monkeypatch):
+    said, places = [], iter(["worker-3", "worker-3", "worker-2"])
+
+    def vx(self, *args, timeout=60):
+        said.append(args[:2])
+        return json.dumps(dict(on=next(places), phase="running")) if args[1] == "get" else ""
+
+    monkeypatch.setattr(cluster.Rig, "vx", vx)
+    monkeypatch.setattr(cluster.Rig, "inspection", lambda self: said.append("it answers"))
+    monkeypatch.setattr(cluster.time, "sleep", lambda seconds: None)
+    at_home, moved = cluster.Machine(0), cluster.Machine(0, moved=True)
+    assert (at_home.worker, at_home.made_on) == ("worker-2",) * 2
+    assert (moved.worker, moved.made_on) == ("worker-2", "worker-3")
+    at_home.arrive()
+    assert not said
+    moved.machine = "m-1"
+    moved.arrive()
+    assert said == [("machine", "move"), *[("machine", "get")] * 3, "it answers"]

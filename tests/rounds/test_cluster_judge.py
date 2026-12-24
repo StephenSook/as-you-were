@@ -139,6 +139,14 @@ def test_all_eight_went_on(kept):
     assert all(55 < m["age_s"] <= 60 for m in found["machines"].values()) and set(found["up_s"].values()) == {12.0}
 
 
+def test_a_moved_machine_is_named(copy):
+    rows = [json.loads(line) for line in (copy / "machines.jsonl").read_text().splitlines()]
+    rows[0]["made_on"] = "worker-3"
+    (copy / "machines.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+    said = [line for line in words(judge(copy)).splitlines() if "moved there" in line]
+    assert len(said) == 1 and "on worker-2, moved there from worker-3," in said[0]
+
+
 def test_a_request_and_a_line_of_the_guest_are_counted_apart(kept, monkeypatch):
     """Which of the two the crash met is for judge.py to say. Here nothing may be added up or left out."""
     met = iter(["request"] * 5 + ["guest_line"] * 2 + [None])

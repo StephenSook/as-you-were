@@ -32,6 +32,7 @@ DESK = 63  # vx and the shared pool. It stays up.
 SERVERS = (60, 61, 62)
 WORKERS = {"worker-2": 61, "worker-3": 62}
 MACHINES = 8
+MOVED = (0, 2)  # With --moved: one machine on each worker, which was made on the other one.
 FIELDS = {"node": ("name", "kind", "health", "membership", "placement"),
           "machine": ("id", "made", "name", "on", "phase", "wanted", "shape"),
           "disk": ("id", "made", "ready", "size", "frozen"), "network": ("id", "made", "name"),
@@ -106,8 +107,9 @@ def through(rig, w, crash, asked):
 class Machine(Rig):
     """A machine on one of the workers. Its server is that worker's, and vx is on the desk."""
 
-    def __init__(self, i):
+    def __init__(self, i, moved=False):
         self.worker = ("worker-2", "worker-3")[i // 2 % 2]  # Who speaks first changes with every single one.
+        self.made_on = next(name for name in WORKERS if name != self.worker) if moved else self.worker
         super().__init__(WORKERS[self.worker])
         self.helper, self.crash, self.stopping, self.beside = Rig(DESK), None, False, False
 
@@ -133,11 +135,18 @@ class Machine(Rig):
     def make(self, owner, kind, *args, command=()):
         if kind != "machine":
             return super().make(owner, kind, *args, command=command)
-        words = [*(a for a in args if a != "--wait"), "--on", self.worker]
+        words = [*(a for a in args if a != "--wait"), "--on", self.made_on]
         row = super().make(owner, kind, *words, command=command)
         if "--wait" in args:
             self.until(kind, row["id"], lambda now: now["phase"] == "running")
         return row
+
+    def arrive(self):
+        """virtax moves the machine to the worker that it is tested on, while it runs."""
+        if self.made_on != self.worker:
+            self.vx("machine", "move", self.machine, "--to", self.worker)
+            self.until("machine", self.machine, lambda now: (now["on"], now["phase"]) == (self.worker, "running"))
+            self.inspection()
 
     def vx(self, *args, timeout=60):
         if args[:2] == ("disk", "wait"):
@@ -323,7 +332,7 @@ def plan(rigs, takeover):
 
 
 def crash_all(root, args, stack):
-    rigs = [Machine(i) for i in range(MACHINES)]
+    rigs = [Machine(i, args.moved and i in MOVED) for i in range(MACHINES)]
     for rig in rigs:
         rig.beside = args.only not in (None, int(rig.number) - 59)
     live, then = plan(rigs, args.takeover)
@@ -343,7 +352,8 @@ def crash_all(root, args, stack):
     def create(rig, owner):
         rig.takeover = args.takeover
         rig.create(owner)
-        return dict(id=rig.machine, on=rig.worker, ready_ns=clock())
+        rig.arrive()
+        return dict(id=rig.machine, on=rig.worker, made_on=rig.made_on, ready_ns=clock())
 
     with startup(), ThreadPoolExecutor(4) as some:
         for row in list(some.map(create, rigs, owners)):
@@ -398,6 +408,8 @@ def main():
     p.add_argument("folder", type=Path, nargs="?")
     p.add_argument("--takeover", action="store_true")
     p.add_argument("--normal", type=int, choices=[1, 2, 3], help="this server starts again in the normal way")
+    p.add_argument("--moved", action="store_true",
+                   help="two of the machines were made on the other worker, and virtax moved them before the crash")
     p.add_argument("--only", type=int, choices=[1, 2, 3], help="this server crashes, and the other two do not")
     p.add_argument("--wait", type=float, default=45, help="seconds in which the machines only run, before their rounds")
     p.add_argument("--create-at", type=float, default=0, help="no machine before the servers are up for so many seconds")
