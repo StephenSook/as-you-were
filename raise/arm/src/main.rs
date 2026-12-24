@@ -168,13 +168,11 @@ fn arm(kernel: &Path, image: &Path, system: System) -> Result<(), Vec<String>> {
     let told = told.map_err(one)?;
     let running = read("/proc/cmdline").map_err(one)?;
     same_build(kernel, &read("/proc/sys/kernel/version").map_err(one)?, &release).map_err(one)?;
+    let mut reasons = if system == System::Comes { server::switch_on() } else { Vec::new() };
     let cards = devices::writers(Path::new(devices::PCI)).map_err(one)?;
     let (dogs, strikes) = watchdogs::drivers(Path::new(watchdogs::SYS));
-    let mut reasons: Vec<String> = cards.iter().filter_map(Card::unknown).collect();
+    reasons.extend(cards.iter().filter_map(Card::unknown));
     reasons.extend(strikes);
-    if system == System::Comes {
-        reasons.extend(server::switch_on());
-    }
     reasons.extend(server::reasons(keeps, false, system));
     let own = if machines { for_machines() } else { for_connections() };
     let own = own.map_err(|reason| reasons.push(reason));

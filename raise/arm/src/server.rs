@@ -32,6 +32,8 @@ const ENCRYPTED: &str = "/sys/module/kvm_amd/parameters/sev";
 const CHANNELS: &str = "/proc/dma";
 const JOINS: &str = "4: cascade";
 
+/// Makes a watchdog's driver ready for a restart that hangs, in a Linux that woke after a crash.
+const WATCHDOG: &str = "/usr/lib/raise/watchdog.sh";
 /// The machines whose processors a crash would write down, a line each.
 const WRITTEN: &str = "/sys/module/virtax_host/parameters/crash_kept";
 /// All that are kept, a folder with an order for each, and the files of those that stay down after a crash with the reason.
@@ -195,6 +197,9 @@ fn up(machines: &Path, down: &Path) -> io::Result<usize> {
 
 /// Before the server's own system starts nobody has set these yet. It sets them again, from the installer's file.
 pub fn switch_on() -> Vec<String> {
+    // ignored: a server without a watchdog says so later. One that came only after the next second Linux is loaded would
+    // be unknown to that.
+    let _ = Command::new("bash").arg(WATCHDOG).output();
     let set = |name: &&str| {
         let path = format!("{SWITCHES}/{name}");
         match fs::write(&path, "1") {
