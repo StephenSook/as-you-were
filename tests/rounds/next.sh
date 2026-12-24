@@ -95,8 +95,39 @@ loaded() {
   on 'for _ in $(seq 180); do /root/raise/programs/raise loaded > /dev/null && break; sleep 1; done; /root/raise/programs/raise loaded' >&2
 }
 
+# The restart after the installer. Where GRUB cannot write, as on a RAID, it cannot note that it tries a start, and a usual
+# restart is with the words from before, without kept memory. There the installer asks for start.sh, which starts the next
+# Linux without GRUB. GRUB gets our words when that start is a good one, so no other restart may come before.
+first_start() {
+  local boot state code=0
+  state=$(on 'grub-editenv - list' | sed -n 's/^raise_state=//p')
+  boot=$(on cat /proc/sys/kernel/random/boot_id)
+  # A rented one that hangs as it goes down starts by itself. The watchdog runs until the wait below stops it.
+  [ "${AYW_RIG:-qemu}" = qemu ] || on 'python3 -I - restart 900' < "$here/../metal/watchdog.py" >&2
+  if [ "$state" != start ]; then
+    on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
+    restarted "$boot"
+    server wait "$n"
+    return
+  fi
+  say "GRUB cannot write on server $n, so the first start is made by start.sh"
+  on /usr/lib/raise/start.sh >&2 || code=$?
+  # 255 is a connection that ended with the Linux at its other end. Any other one is the word of start.sh.
+  if [ "$code" != 0 ] && [ "$code" != 255 ]; then
+    server wait "$n"
+    echo "start.sh ended with $code, and server $n was not started again" >&2
+    exit 2
+  fi
+  restarted "$boot"
+  server wait "$n"
+  # shellcheck disable=SC2016 # the server puts these in
+  on 'for _ in $(seq 180); do [ "$(grub-editenv - list | sed -n "s/^raise_state=//p")" != ok ] || exit 0; sleep 1; done
+    journalctl -b -u raise-came-up.service --no-pager -o cat; /usr/lib/raise/came-up.sh check; exit 1' >&2 ||
+    { echo "the first start of server $n with kept memory is not a good one" >&2; exit 2; }
+}
+
 prepare() { # prepare <build>
-  local boot keeps sizes region=${REGION:-1} itself=''
+  local keeps sizes region=${REGION:-1} itself=''
   work=$(mktemp -d)
   # shellcheck disable=SC2064 # this very folder
   trap "rm -r -- '$work'" EXIT
@@ -124,12 +155,7 @@ prepare() { # prepare <build>
   [ "$keeps" = connections ] || sizes+=" --region $region ${MACHINES:+--machines $MACHINES}"
   on "bash /root/raise/tree/raise/install/install.sh $sizes ${SECOND:+--second $SECOND} --programs /root/raise/programs" >&2
   [ -n "$itself" ] || on 'bash /root/raise/server.sh settings'
-  boot=$(on cat /proc/sys/kernel/random/boot_id)
-  # A rented one that hangs as it goes down starts by itself. The watchdog runs until the wait below stops it.
-  [ "${AYW_RIG:-qemu}" = qemu ] || on 'python3 -I - restart 900' < "$here/../metal/watchdog.py" >&2
-  on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
-  restarted "$boot"
-  server wait "$n"
+  first_start
   placed
   if [ -n "$itself" ]; then
     say 'the server gets its second Linux ready by itself'
