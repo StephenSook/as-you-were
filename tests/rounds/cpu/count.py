@@ -123,6 +123,9 @@ class Round:
             self.wrong.append("the connection's numbers are not one after the other")
         if {line["me"] for line in lines} != {stop["me"]}:
             self.wrong.append("another machine answers")
+        again = self.started_again(console)
+        if again is not None:
+            self.wrong.append(f"the machine started again after the comeback: {again or 'and does not say why'}")
         # The line that was being made at the stop has the next number; it may have been made before.
         before = [line for line in lines if line["n"] <= stop["sent"]]
         after = [line for line in lines if line["n"] > stop["sent"] + 1]
@@ -135,12 +138,15 @@ class Round:
         seconds = (last["came"] - first["came"]) / 1e9
         self.facts |= {"held_registers": stop["holds"], "after_s": round(seconds, 1), "lines_after": len(after),
                        "pause_ms": round((first["came"] - before[-1]["came"]) / 1e6) if before else None}
-        if seconds < 5:
+        if seconds < 5 and again is None:
             self.missing.append(f"only {seconds:.1f} s were seen after the crash")
 
         def goes_on(what, at_stop, values, first=0):
             """It must be past where it stood, and never stand still again for as long as it is watched. `first` is how
-            much longer a standstill may take that began with the comeback."""
+            much longer a standstill may take that began with the comeback. A machine that started again has another
+            fault, and its old numbers say nothing."""
+            if again is not None:
+                return
             if values[-1][1] <= at_stop + 1:
                 self.wrong.append(f"{what} stands still: {at_stop} at the stop, {values[-1][1]} at the end")
                 return
@@ -187,6 +193,16 @@ class Round:
             if TROUBLE.search(line):
                 self.wrong.append(line.strip()[:200])
         self.clocks(before, after)
+
+    def started_again(self, console):
+        """Why the machine that had come back ended and started anew, "" where it does not say so, or None when it did
+        not: that looks like a machine that stands still, since its old numbers never change again."""
+        back = re.split(r"^round: +\d+ ms went on$", console, maxsplit=1, flags=re.M)[-1]
+        said, restart, _ = back.partition("the machine restarts itself")
+        if not restart:
+            return None
+        why = re.findall(r"Kernel panic - .*", said)
+        return why[-1].strip()[:200] if why else ""
 
     def alarm(self, before, after):
         """An alarm is always due within 40 ms. The one that was due while the machine stood rings as soon as it goes
