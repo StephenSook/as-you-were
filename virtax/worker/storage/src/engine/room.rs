@@ -313,13 +313,16 @@ impl Engine {
                 {
                     let (asked, asking) = &*wanted;
                     let mut asked = asked.lock().unwrap_or_else(PoisonError::into_inner);
-                    if *asked == 0 {
+                    if *asked == 0 && !shared.is_stopped() {
                         asked = asking
                             .wait_timeout(asked, LOOK_AGAIN)
                             .unwrap_or_else(PoisonError::into_inner)
                             .0;
                     }
                     *asked = 0;
+                }
+                if shared.is_stopped() {
+                    return;
                 }
                 let Some(disk) = *kept.seen.lock().unwrap_or_else(PoisonError::into_inner)
                 else {
@@ -440,6 +443,13 @@ impl Engine {
                 });
             }
         });
+    }
+
+    /// Wakes the room keeper for a stop: under the lock it waits on, so that
+    /// it never misses it.
+    pub(super) fn wake_room(&self) {
+        let _asked = self.wanted.0.lock().unwrap_or_else(PoisonError::into_inner);
+        self.wanted.1.notify_all();
     }
 
     /// Whether a pin's fetch may take a step of `bytes`: the disk, as the

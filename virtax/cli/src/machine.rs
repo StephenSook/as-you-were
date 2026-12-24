@@ -1343,7 +1343,7 @@ async fn console(id: Id, cx: &mut Cx) -> Ran {
                 }
                 Err(status) => {
                     drop(raw);
-                    return Err(status.into());
+                    return Err(inside::broken(status));
                 }
             },
             _ = interrupt.recv() => {

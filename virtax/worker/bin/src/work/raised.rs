@@ -1,0 +1,783 @@
+//! Machines that ran here when this host's Linux ended, and that go on in
+//! the Linux after it without a start. Whoever brings them back writes one
+//! file per machine before it tries the first: `<machine>.json` in the
+//! folder [`FOLDER`] names. The file says that the machine is not to be
+//! started from its disks, whatever becomes of its vmm, of this worker or of
+//! its socket. This worker takes the file away in two cases only: it finds
+//! the machine running and it is the one the file means, or a person gave up
+//! what the machine had in its memory by stopping it. Without [`FOLDER`] in
+//! its environment a worker does none of this.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+use anyhow::Context;
+use serde::{Deserialize, Serialize};
+
+use super::{Cluster, Held, Processes, Shared, Worker, durable, lock, runs};
+use crate::memory::Memory;
+use crate::names::{MachineId, MemoryLayerName, NodeName, RegionName};
+use crate::state::Phase;
+use crate::waiting;
+
+/// The environment variable that names the folder of the files.
+pub const FOLDER: &str = "VIRTAX_RAISED_MACHINES";
+/// The environment variable that names the file in which whoever could not go
+/// on with the machines of a Linux says why. It outlives a reset, unlike
+/// [`FOLDER`].
+pub const ENDED: &str = "VIRTAX_RAISED_ENDED";
+const BOOT: &str = "/proc/sys/kernel/random/boot_id";
+/// Which loader started this Linux; only x86 tells.
+const LOADER: &str = "/proc/sys/kernel/bootloader_type";
+/// What `LOADER` says, shifted, of a Linux that another Linux started.
+const BY_KEXEC: u32 = 0xd;
+/// The ways of keeping a machine this worker knows.
+const MODES: [&str; 2] = ["keep", "strict"];
+
+/// What gives a machine that did not come back free for a start again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Until {
+    /// A person stops it.
+    Stop,
+    /// A person stops it, and the host has gone through a reset: a processor
+    /// of the Linux that ended did not stop and may still run the machine.
+    Reset,
+}
+
+/// A machine's file. One with a field this worker does not know is not read:
+/// the field may be a condition.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Record {
+    pub machine: String,
+    pub mode: String,
+    /// The boot id of the Linux that ended, and of the one that brings the
+    /// machine back.
+    pub from: String,
+    pub boot: String,
+    /// Which owner of the machine this host was, where owners are counted.
+    pub owner: Option<u64>,
+    pub until: Until,
+    /// Why it was not brought back; none while that is not known to have
+    /// failed.
+    pub why: Option<String>,
+    /// The socket of the vmm it is brought back in.
+    pub socket: Option<PathBuf>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Entry {
+    Read(Record),
+    Unreadable(String),
+}
+
+impl Entry {
+    fn until(&self) -> Until {
+        match self {
+            Self::Read(record) => record.until,
+            Self::Unreadable(_) => Until::Reset,
+        }
+    }
+
+    pub(super) fn why(&self) -> String {
+        match self {
+            Self::Read(record) => record
+                .why
+                .clone()
+                .unwrap_or_else(|| String::from("no reason was written down")),
+            Self::Unreadable(why) => why.clone(),
+        }
+    }
+}
+
+/// The folder of the files, and what this Linux is.
+#[derive(Debug, Clone)]
+pub struct Records {
+    folder: PathBuf,
+    boot: String,
+    /// Whether this Linux was started by the host's firmware, so that no
+    /// processor runs anything from before.
+    reset: bool,
+    pub(super) ended: Option<PathBuf>,
+}
+
+impl Records {
+    pub fn new(folder: PathBuf, boot: String, reset: bool) -> Self {
+        Self {
+            folder,
+            boot,
+            reset,
+            ended: None,
+        }
+    }
+
+    /// Has why the machines of a Linux are gone read in this file.
+    #[must_use]
+    pub fn with_ended(mut self, file: Option<PathBuf>) -> Self {
+        self.ended = file;
+        self
+    }
+
+    pub(super) fn boot(&self) -> &str {
+        &self.boot
+    }
+
+    pub fn from_environment() -> anyhow::Result<Option<Self>> {
+        let Some(folder) = std::env::var_os(FOLDER) else {
+            return Ok(None);
+        };
+        anyhow::ensure!(!folder.is_empty(), "{FOLDER} is set and names no folder");
+        let boot =
+            std::fs::read_to_string(BOOT).with_context(|| format!("{BOOT} does not read"))?;
+        let loader = std::fs::read_to_string(LOADER).ok();
+        let records = Self::new(
+            folder.into(),
+            boot.trim().to_owned(),
+            loader.is_some_and(|loader| by_firmware(&loader)),
+        );
+        Ok(Some(
+            records.with_ended(std::env::var_os(ENDED).map(PathBuf::from)),
+        ))
+    }
+
+    fn file(&self, id: &MachineId) -> PathBuf {
+        self.folder.join(format!("{id}.json"))
+    }
+
+    fn entry(&self, id: &MachineId, file: &Path) -> std::io::Result<Entry> {
+        let bytes = std::fs::read(file)?;
+        let unreadable =
+            |why: String| Entry::Unreadable(format!("{} does not read: {why}", file.display()));
+        Ok(match serde_json::from_slice::<Record>(&bytes) {
+            Ok(record) if record.machine == id.0 => Entry::Read(record),
+            Ok(record) => unreadable(format!("it is of machine {}", record.machine)),
+            Err(error) => unreadable(error.to_string()),
+        })
+    }
+
+    /// Every machine that has a file, or why the folder does not say.
+    fn all(&self) -> Result<BTreeMap<MachineId, Entry>, String> {
+        let failed = |error: std::io::Error| {
+            format!(
+                "{}, which names the machines that did not come back, does not read: {error}",
+                self.folder.display()
+            )
+        };
+        let mut all = BTreeMap::new();
+        for file in std::fs::read_dir(&self.folder).map_err(failed)? {
+            let file = file.map_err(failed)?.path();
+            if file.extension().is_none_or(|extension| extension != "json") {
+                continue;
+            }
+            let Some(id) = file.file_stem().and_then(|stem| stem.to_str()) else {
+                continue;
+            };
+            let id = MachineId::from(id);
+            match self.entry(&id, &file) {
+                Ok(entry) => {
+                    all.insert(id, entry);
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => {
+                    all.insert(
+                        id,
+                        Entry::Unreadable(format!("{} does not read: {error}", file.display())),
+                    );
+                }
+            }
+        }
+        Ok(all)
+    }
+}
+
+/// Whether what `LOADER` says is a loader of the firmware's.
+fn by_firmware(loader: &str) -> bool {
+    loader
+        .trim()
+        .parse::<u32>()
+        .is_ok_and(|loader| loader != 0 && loader >> 4 != BY_KEXEC)
+}
+
+/// What a worker knows of the machines that have a file.
+#[derive(Default)]
+pub(super) struct Raised {
+    /// The memory regions each machine had as this worker's record named them
+    /// before the host module was asked, each with its own layer.
+    had: BTreeMap<MachineId, Vec<(RegionName, MemoryLayerName)>>,
+    /// The vmms a machine is being brought back in: they have none yet, or
+    /// one that waits for its state.
+    pub(super) awaited: BTreeMap<PathBuf, Option<MachineId>>,
+    /// The machines nothing is done for, each with the reason it is told.
+    pub(super) alone: BTreeMap<MachineId, String>,
+    /// Those of them that may run here all the same: whoever asks this worker
+    /// whether they do is told that it cannot tell.
+    untold: BTreeSet<MachineId>,
+    /// Those a person stopped: a start asked for before the stop was seen to
+    /// be over does not take that back.
+    given_up: BTreeSet<MachineId>,
+    /// Those that are this worker's again while its view does not follow the
+    /// cluster yet: their files stay until it does.
+    taken_back: BTreeSet<MachineId>,
+    /// Those that came back here and that the cluster has on another worker
+    /// since: they are ended.
+    pub(super) elsewhere: BTreeMap<MachineId, NodeName>,
+}
+
+impl Raised {
+    /// The machines that had memory here when this worker started.
+    pub(super) fn had_memory(&self) -> Vec<MachineId> {
+        let had = self.had.iter().filter(|(_, regions)| !regions.is_empty());
+        had.map(|(id, _)| id.clone()).collect()
+    }
+
+    pub(super) fn of(held: &Held) -> Self {
+        Self {
+            had: held
+                .0
+                .iter()
+                .map(|(id, machine)| {
+                    let regions = &machine.regions;
+                    (
+                        id.clone(),
+                        regions
+                            .iter()
+                            .map(|region| (region.name.clone(), region.own.clone()))
+                            .collect(),
+                    )
+                })
+                .collect(),
+            ..Self::default()
+        }
+    }
+}
+
+/// What a machine waits for while this worker's view may be older than what
+/// the cluster agreed.
+pub(super) const WAITS_FOR_VIEW: &str =
+    "it waits for this server's view of the cluster to catch up";
+
+/// Why a machine with this file does not run, and what a person can do;
+/// `free` when a stop is enough.
+fn refusal(entry: &Entry, free: bool) -> String {
+    let out = match free {
+        true => {
+            "to give up what it had in its memory, stop it: after that it can be started from its disks"
+        }
+        false => {
+            "a processor of the system that ended may still run it, so to give up what it had in its memory, stop it and restart this server through its firmware, not from Linux into Linux: after that it can be started from its disks"
+        }
+    };
+    format!(
+        "it ran when this server's Linux ended and did not come back: {}. It is not started from its disks by itself; {out}",
+        entry.why()
+    )
+}
+
+impl<C: Cluster, P: Processes> Shared<C, P> {
+    /// Why `id` is not to be started here from its disks, as its file and its
+    /// label say now.
+    pub(super) fn not_from_disks(&self, id: &MachineId) -> Option<String> {
+        self.not_started(id).or_else(|| self.stands_still(id))
+    }
+
+    /// Why `id` is not to be started here, as its file says now.
+    pub(super) fn not_started(&self, id: &MachineId) -> Option<String> {
+        let records = self.raised.as_ref()?;
+        let file = records.file(id);
+        match records.entry(id, &file) {
+            Ok(entry) => Some(refusal(&entry, entry.until() == Until::Stop)),
+            Err(error)
+                if error.kind() == std::io::ErrorKind::NotFound && records.folder.is_dir() =>
+            {
+                None
+            }
+            Err(error) => Some(format!(
+                "whether it is to be started from its disks is not known: {} does not read: {error}",
+                file.display()
+            )),
+        }
+    }
+
+    /// Whether a vmm at `socket` that has no machine yet is one a machine is
+    /// being brought back in. While the files do not read, any may be.
+    pub(super) fn brings_back_at(&self, socket: &Path) -> bool {
+        self.raised
+            .as_ref()
+            .is_some_and(|records| match records.all() {
+                Ok(all) => all.values().any(|entry| match entry {
+                    Entry::Read(record) => record.socket.as_deref() == Some(socket),
+                    Entry::Unreadable(_) => false,
+                }),
+                Err(_) => true,
+            })
+    }
+}
+
+impl<C: Cluster, P: Processes> Worker<C, P> {
+    /// Looks at every machine that has a file. The ones found running that
+    /// are the ones their files mean are this worker's from now on, as after
+    /// its own restart, and are answered; for the others nothing is done but
+    /// a stop, and they are told why. No file is taken away and no stop is a
+    /// person's while this worker's view does not follow the cluster: the view
+    /// may be from before the machine came here or was started.
+    pub(super) async fn take_back(&mut self) -> Vec<MachineId> {
+        let Some(records) = self.shared.raised.clone() else {
+            return Vec::new();
+        };
+        self.look_back(&records);
+        let all = records.all();
+        let awaited = std::mem::take(&mut self.raised.awaited);
+        let mut look_at: BTreeSet<PathBuf> = awaited.into_keys().collect();
+        look_at.extend(self.brought_back_since(all.as_ref()));
+        if !look_at.is_empty() {
+            self.found_running.get_or_insert_with(Vec::new);
+            for socket in look_at {
+                self.take_in(socket).await;
+            }
+        }
+        let state = self.shared.parts.cluster.state();
+        let node = self.shared.node();
+        let follows = self.shared.parts.cluster.follows_now();
+        let mut back = Vec::new();
+        let (mut alone, mut untold) = (BTreeMap::new(), BTreeSet::new());
+        let mut elsewhere = BTreeMap::new();
+        let here = |id: &MachineId| {
+            let machine = state.machines.get(id);
+            machine.filter(|machine| machine.on.as_ref() == Some(&node))
+        };
+        let stopping =
+            |id: &MachineId| here(id).is_none_or(|machine| machine.wanted == Phase::Stopped);
+        let all = all.unwrap_or_else(|why| {
+            for (id, machine) in state.here(&node) {
+                let slot = self.slots.get(id);
+                if (machine.wanted, machine.phase) != (Phase::Stopped, Phase::Stopped)
+                    && slot.is_none_or(|slot| slot.busy.is_none() && slot.running.is_none())
+                {
+                    alone.insert(
+                        id.clone(),
+                        format!("{why}. No machine is started here until it does"),
+                    );
+                    untold.insert(id.clone());
+                }
+            }
+            if !follows {
+                let runs = |slot: &super::Slot| slot.busy.is_none() && slot.running.is_some();
+                for (id, _) in self.slots.iter().filter(|(_, slot)| runs(slot)) {
+                    if stopping(id) {
+                        alone.insert(id.clone(), format!("{why}. It runs, and {WAITS_FOR_VIEW}"));
+                    }
+                }
+            }
+            BTreeMap::new()
+        });
+        for (id, entry) in &all {
+            if self.slots.get(id).is_some_and(|slot| slot.busy.is_some()) {
+                continue;
+            }
+            let stopping = stopping(id);
+            if self.runs_still(id) {
+                if stopping {
+                    if !follows {
+                        alone.insert(id.clone(), format!("it runs, and {WAITS_FOR_VIEW}"));
+                    } else if let Some(on) = state.machines.get(id).and_then(|it| it.on.clone()) {
+                        if self.raised.elsewhere.get(id) != Some(&on) {
+                            tracing::error!(%id, %on, "a machine that came back here is another worker's since: it is ended here. What it answered in between cannot be called back");
+                        }
+                        elsewhere.insert(id.clone(), on);
+                    }
+                    continue;
+                }
+                let known = self.raised.taken_back.contains(id);
+                let one = match known {
+                    true => Ok(()),
+                    false => self.is_the_one(&records, entry, id),
+                };
+                match one {
+                    // Where it belongs shows only in a view that follows.
+                    Ok(()) if !follows => {
+                        if self.raised.taken_back.insert(id.clone()) {
+                            back.push(id.clone());
+                        }
+                    }
+                    Ok(()) => match self
+                        .not_ended(id)
+                        .and_then(|()| self.take_away(&records, id))
+                    {
+                        Ok(()) => {
+                            tracing::info!(%id, "a machine that ran when this host's Linux ended runs here: it is this worker's again, and was not started");
+                            self.raised.taken_back.remove(id);
+                            if !known {
+                                back.push(id.clone());
+                            }
+                        }
+                        Err(why) => {
+                            alone.insert(id.clone(), why);
+                        }
+                    },
+                    Err(why) => {
+                        alone.insert(
+                            id.clone(),
+                            format!(
+                                "a vmm here has it, and this worker does not take it back: {why}. It is left as it is, and nothing is done for it but a stop"
+                            ),
+                        );
+                    }
+                }
+                continue;
+            }
+            if let Some(why) = self.may_live(entry, id) {
+                alone.insert(id.clone(), why);
+                untold.insert(id.clone());
+                continue;
+            }
+            let was_reset = records.reset
+                && match entry {
+                    Entry::Read(record) => record.boot != records.boot,
+                    Entry::Unreadable(_) => true,
+                };
+            let free = entry.until() == Until::Stop || was_reset;
+            if !follows {
+                let why = match stopping {
+                    true => format!(
+                        "it did not come back: {}, and {WAITS_FOR_VIEW}",
+                        entry.why()
+                    ),
+                    false => refusal(entry, free),
+                };
+                alone.insert(id.clone(), why);
+                if !free {
+                    untold.insert(id.clone());
+                }
+                continue;
+            }
+            if free && stopping {
+                self.raised.given_up.insert(id.clone());
+            }
+            let over = here(id).is_none_or(|machine| machine.phase == Phase::Stopped);
+            if !free || !(stopping || (over && self.raised.given_up.contains(id))) {
+                alone.insert(id.clone(), refusal(entry, free));
+                if !free {
+                    untold.insert(id.clone());
+                }
+                continue;
+            }
+            if over {
+                tracing::warn!(%id, why = entry.why(), "a machine that did not come back was stopped: what it had in its memory is given up, and it may be started from its disks");
+                match self
+                    .not_ended(id)
+                    .and_then(|()| self.take_away(&records, id))
+                {
+                    Ok(()) => {
+                        self.raised.given_up.remove(id);
+                    }
+                    Err(why) => {
+                        alone.insert(id.clone(), why);
+                    }
+                }
+            }
+        }
+        let standing = self.ended_before(&state, &all, &alone);
+        alone.extend(standing);
+        for id in self.raised.alone.keys() {
+            if !alone.contains_key(id) {
+                waiting::over(id, waiting::Source::Raised);
+            }
+        }
+        for (id, why) in &alone {
+            if self.raised.alone.get(id) != Some(why) {
+                tracing::error!(%id, "{why}");
+            }
+            // Of one that is on another worker, that one speaks.
+            let runs = |slot: &super::Slot| slot.running.is_some();
+            if here(id).is_some() || self.slots.get(id).is_some_and(runs) {
+                waiting::says(id, waiting::Source::Raised, why.clone());
+            }
+        }
+        for id in self.raised.untold.symmetric_difference(&untold) {
+            let unsettled = lock(&self.shared.unsettled).contains(id);
+            runs::opening(&self.shared.runs, id, unsettled || untold.contains(id));
+        }
+        self.raised.alone = alone;
+        self.raised.untold = untold;
+        self.raised.elsewhere = elsewhere;
+        back
+    }
+
+    /// The vmms the files name that listen by now and that this worker does not
+    /// know: they were started after it looked for the ones there are.
+    fn brought_back_since(
+        &self,
+        all: Result<&BTreeMap<MachineId, Entry>, &String>,
+    ) -> BTreeSet<PathBuf> {
+        let known = self.shared.parts.sockets.read();
+        let known = known.expect("the sockets are not poisoned");
+        let spares = lock(&self.shared.spares);
+        all.into_iter()
+            .flatten()
+            .filter(|(id, _)| {
+                let slot = self.slots.get(id);
+                slot.is_none_or(|slot| slot.busy.is_none() && slot.running.is_none())
+            })
+            .filter_map(|(_, entry)| match entry {
+                Entry::Read(record) => record.socket.as_ref(),
+                Entry::Unreadable(_) => None,
+            })
+            .filter(|socket| {
+                socket.parent() == Some(&self.shared.parts.paths.vmms)
+                    && !known.values().any(|known| known == *socket)
+                    && !self.unanswered.contains(*socket)
+                    && !spares.contains(socket)
+                    && crate::vmm::listened(socket)
+            })
+            .cloned()
+            .collect()
+    }
+
+    fn take_away(&self, records: &Records, id: &MachineId) -> Result<(), String> {
+        let file = records.file(id);
+        durable::remove(&*self.shared.steps, &file, durable::Keeping::Synced).map_err(|error| {
+            format!(
+                "{}, which keeps it from being started from its disks, cannot be taken away: {error}",
+                file.display()
+            )
+        })
+    }
+
+    /// Whether the vmm known here for `id` is still there; one that ended is
+    /// forgotten.
+    pub(super) fn runs_still(&mut self, id: &MachineId) -> bool {
+        let Some(slot) = self.slots.get_mut(id) else {
+            return false;
+        };
+        let Some(running) = &slot.running else {
+            return false;
+        };
+        if crate::vmm::listened(&running.socket) {
+            return true;
+        }
+        slot.running = None;
+        slot.seen = None;
+        false
+    }
+
+    /// Whether the machine found running as `id` is the one `entry` means,
+    /// with the memory this worker's own record has for it.
+    fn is_the_one(&self, records: &Records, entry: &Entry, id: &MachineId) -> Result<(), String> {
+        let record = match entry {
+            Entry::Read(record) => record,
+            Entry::Unreadable(why) => return Err(why.clone()),
+        };
+        if !MODES.contains(&record.mode.as_str()) {
+            return Err(format!(
+                "it was kept in the mode {}, which this worker does not know",
+                record.mode
+            ));
+        }
+        if record.boot != records.boot || record.from == record.boot || record.from.is_empty() {
+            return Err(format!(
+                "its file says that boot {} brought it back from boot {}, and this is boot {}",
+                record.boot, record.from, records.boot
+            ));
+        }
+        if let Some(owner) = record.owner {
+            return Err(format!(
+                "its file has the owner number {owner}, and this worker knows of none"
+            ));
+        }
+        let phase = self
+            .slots
+            .get(id)
+            .and_then(|slot| slot.running.as_ref())
+            .map(|running| running.phase);
+        if !matches!(phase, Some(Phase::Running | Phase::Paused)) {
+            return Err(String::from("its vmm says that it does not run any more"));
+        }
+        same_memory(
+            &self.raised.had,
+            self.shared.parts.memory.as_ref(),
+            &lock(&self.shared.held),
+            id,
+        )
+    }
+
+    /// Why `id`, which no vmm known here has, may run all the same.
+    fn may_live(&self, entry: &Entry, id: &MachineId) -> Option<String> {
+        let socket = match entry {
+            Entry::Read(record) => record.socket.as_deref(),
+            Entry::Unreadable(_) => None,
+        };
+        if self
+            .raised
+            .awaited
+            .iter()
+            .any(|(at, of)| match (of, socket) {
+                (Some(of), _) => of == id,
+                (None, Some(socket)) => at == socket,
+                (None, None) => matches!(entry, Entry::Unreadable(_)),
+            })
+        {
+            return Some(String::from(
+                "it is being brought back: its vmm waits for what the machine was",
+            ));
+        }
+        let known: BTreeSet<&Path> = self
+            .slots
+            .values()
+            .filter_map(|slot| Some(slot.running.as_ref()?.socket.as_path()))
+            .collect();
+        match without_socket(&self.shared.parts.paths.vmms) {
+            Ok(living) => living
+                .into_iter()
+                .find(|(at, _)| {
+                    socket.map_or_else(|| !known.contains(at.as_path()), |socket| socket == at)
+                })
+                .map(|(at, process)| {
+                    let process = process.map_or_else(
+                        || String::from("a process that is not known"),
+                        |process| format!("process {process}"),
+                    );
+                    format!(
+                        "it may run in a vmm this worker cannot reach: {process} listens on {}, whose file is gone. It is neither ended nor started a second time; once that process has ended it can be stopped",
+                        at.display()
+                    )
+                }),
+            Err(why) => Some(format!(
+                "whether a vmm still runs it is not known: {why}"
+            )),
+        }
+    }
+}
+
+/// Whether the memory regions this worker's record had for `id` are the
+/// machine's still: the host module has each under its name with the own
+/// layer it had, and no other machine here has one of that name.
+fn same_memory(
+    had: &BTreeMap<MachineId, Vec<(RegionName, MemoryLayerName)>>,
+    memory: &dyn Memory,
+    held: &Held,
+    id: &MachineId,
+) -> Result<(), String> {
+    let regions = had
+        .get(id)
+        .filter(|regions| !regions.is_empty())
+        .ok_or("this worker's own record has no memory of it")?;
+    let listed: BTreeMap<RegionName, MemoryLayerName> = memory
+        .regions()
+        .map_err(|error| format!("the host module does not list its memory regions: {error:#}"))?
+        .ok_or("the host module cannot list its memory regions")?
+        .into_iter()
+        .collect();
+    for (name, own) in regions {
+        if let Some((other, _)) = held.0.iter().find(|(other, machine)| {
+            *other != id && machine.regions.iter().any(|region| region.name == *name)
+        }) {
+            return Err(format!(
+                "its memory region {name} is machine {other}'s in this worker's record"
+            ));
+        }
+        match listed.get(name) {
+            // A freeze cut off by the end of the Linux before leaves the own
+            // layer it froze right under a new one: that layer is there still.
+            Some(now) if now == own || memory.held(own).is_ok() => {}
+            Some(now) => {
+                return Err(format!(
+                    "the memory region {name} is not the one it had: its own layer is {now}, and was {own}"
+                ));
+            }
+            None => {
+                let refused = memory
+                    .refused()
+                    .map_err(|error| {
+                        format!(
+                            "the host module does not say what became of region {name}: {error:#}"
+                        )
+                    })?
+                    .into_iter()
+                    .find(|(refused, _)| refused == name)
+                    .map_or_else(
+                        || String::from("the host module does not have it"),
+                        |(_, why)| why,
+                    );
+                return Err(format!(
+                    "its memory region {name} did not come back: {refused}"
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The sockets in `folder` that a program listens on though their files are
+/// gone, each with the program's process when it can be told.
+fn without_socket(folder: &Path) -> Result<Vec<(PathBuf, Option<u32>)>, String> {
+    const SOCKETS: &str = "/proc/net/unix";
+    const LISTENS: u32 = 1 << 16;
+    let listed = std::fs::read_to_string(SOCKETS).map_err(|error| format!("{SOCKETS}: {error}"))?;
+    Ok(listed
+        .lines()
+        .skip(1)
+        .filter_map(|line| {
+            let mut words = line.split_whitespace();
+            let flags = u32::from_str_radix(words.nth(3)?, 16).ok()?;
+            let inode = words.nth(2)?;
+            let at = Path::new(words.next()?);
+            (flags & LISTENS != 0 && at.starts_with(folder) && !at.exists())
+                .then(|| (at.to_owned(), process_of(inode)))
+        })
+        .collect())
+}
+
+/// The process that has the socket `inode`.
+fn process_of(inode: &str) -> Option<u32> {
+    let socket = format!("socket:[{inode}]");
+    std::fs::read_dir("/proc")
+        .ok()?
+        .filter_map(|entry| entry.ok()?.file_name().to_str()?.parse::<u32>().ok())
+        .find(|process| {
+            std::fs::read_dir(format!("/proc/{process}/fd")).is_ok_and(|files| {
+                files
+                    .filter_map(Result::ok)
+                    .filter_map(|file| std::fs::read_link(file.path()).ok())
+                    .any(|to| to.as_os_str() == socket.as_str())
+            })
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 33 is GRUB of version 2 on a server with firmware, 208 what kexec
+    /// puts there.
+    #[test]
+    fn only_a_loader_of_the_firmware_shows_that_no_processor_runs_on() {
+        assert!(by_firmware("33\n"));
+        assert!(by_firmware("114\n"));
+        for other in ["208\n", "209", "0", "", "x"] {
+            assert!(!by_firmware(other), "{other:?}");
+        }
+    }
+
+    /// A socket that a program listens on is found when its file is gone,
+    /// with its process, and only then.
+    #[test]
+    fn a_socket_is_found_that_lost_its_file() {
+        let folder = tempfile::tempdir().unwrap();
+        let (kept, lost) = (
+            folder.path().join("kept.sock"),
+            folder.path().join("lost.sock"),
+        );
+        let listening =
+            [&kept, &lost].map(|at| std::os::unix::net::UnixListener::bind(at).unwrap());
+        let _called = std::os::unix::net::UnixStream::connect(&lost).unwrap();
+        assert_eq!(without_socket(folder.path()).unwrap(), []);
+        std::fs::remove_file(&lost).unwrap();
+        assert_eq!(
+            without_socket(folder.path()).unwrap(),
+            [(lost, Some(std::process::id()))]
+        );
+        drop(listening);
+        assert_eq!(without_socket(folder.path()).unwrap(), []);
+    }
+}

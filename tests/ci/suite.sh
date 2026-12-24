@@ -153,7 +153,8 @@ printf 'suite %s: %s\n' "$part" "${selected[*]}"
 if [ "${AYW_PREPARE:-}" = 1 ]; then
   bash "$lib/tools.sh" zig bpf-linker pebble
   sudo apt-get update -qq
-  sudo apt-get install -y -qq --no-install-recommends erofs-utils > /dev/null
+  # The monitor's tests of an end at any moment read with bpftrace what KVM holds of a processor.
+  sudo apt-get install -y -qq --no-install-recommends erofs-utils bpftrace > /dev/null
   if [[ " ${selected[*]} " == *" virtax-guest-module "* ]]; then bash "$lib/tools.sh" llvm; fi
   # virtax's own check needs this for its DNS test, and /dev/kvm for the tests that boot a machine.
   sudo sysctl -qw net.ipv4.ip_unprivileged_port_start=0
@@ -292,15 +293,23 @@ as_root() { # as_root <programs, one a line> [filter] [NAME=value...]
 }
 
 kvm_rows() { # kvm_rows <package>
-  local package=$1 wanted names
+  local package=$1 wanted names targets target found=0
   [ -r /dev/kvm ] && [ -w /dev/kvm ] || stop "suite $part: /dev/kvm cannot be used here"
   wanted=$(awk -F '\t' -v p="$package" '$1 == p && $4 == "kvm" { print $3 }' "$list")
-  names=$(cargo test --locked --package "$package" --lib -- --list --ignored 2> /dev/null |
-    sed -n 's/: test$//p' | awk -v wanted="$wanted" 'BEGIN { split(wanted, w, "\n"); for (i in w) is[w[i]] = 1 }
-      { n = split($0, parts, "::"); if (parts[n] in is) print }')
-  [ -n "$names" ] || stop "suite $part: no test of $package for /dev/kvm was found"
-  # shellcheck disable=SC2086 # one word a test
-  ran cargo test --locked --no-fail-fast --package "$package" --lib -- --ignored --exact $names
+  # A test in the crate's folder tests is in a program of that file's name, any other in the library.
+  targets=$(awk -F '\t' -v p="$package" '$1 == p && $4 == "kvm" { print $2 }' "$list" |
+    sed -E -e '/\/src\//s/.*/--lib/' -e 's|.*/tests/([^/]+)\.rs$|--test \1|' | LC_ALL=C sort -u)
+  while IFS= read -r target; do
+    # shellcheck disable=SC2086 # two words name a program
+    names=$(cargo test --locked --package "$package" $target -- --list --ignored 2> /dev/null |
+      sed -n 's/: test$//p' | awk -v wanted="$wanted" 'BEGIN { split(wanted, w, "\n"); for (i in w) is[w[i]] = 1 }
+        { n = split($0, parts, "::"); if (parts[n] in is) print }')
+    [ -n "$names" ] || continue
+    found=1
+    # shellcheck disable=SC2086 # two words name a program, and one word a test
+    ran cargo test --locked --no-fail-fast --package "$package" $target -- --ignored --exact $names
+  done <<< "$targets"
+  [ "$found" = 1 ] || stop "suite $part: no test of $package for /dev/kvm was found"
 }
 
 # Each listed test that this run was to run with root or /dev/kvm says ok.

@@ -243,7 +243,7 @@ papers_group() {
   git -C "$repo" commit -qm 'Planted change'
   # shellcheck disable=SC2016 # the backticks are part of the page
   printf 'Import commit: `%s`\n' "$(git -C "$repo" rev-parse HEAD)" > "$repo/docs/VIRTAX-IMPORT.md"
-  want 1 '2395 files, 2 different' 'import: one changed file of virtax' bash "$repo/tests/import.sh"
+  want 1 '2478 files, 2 different' 'import: one changed file of virtax' bash "$repo/tests/import.sh"
 }
 
 plant_ebpf() { # an eBPF program as virtax has them: a workspace of its own whose program has no tests
@@ -349,6 +349,7 @@ rust_group() {
 claims_base() { # a repository with one proven claim, its code, its test, its result and its number
   fresh "$1"
   mkdir -p "$repo/results" "$repo/raise"
+  echo 'Its own text: the numbers in the real one have their results elsewhere.' > "$repo/README.md"
   cp "$here/../claims.py" "$here/../facts.py" "$repo/tests/"
   printf 'fn keeps_the_count() {}\n' > "$repo/raise/count.rs"
   printf 'check the count\n' > "$repo/tests/count.sh"

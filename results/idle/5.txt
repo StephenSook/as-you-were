@@ -1,0 +1,4 @@
+[    0.000000] Command line: BOOT_IMAGE=/vmlinuz-7.0.0-56-generic root=UUID=49f4dbbd-3903-43fd-a853-f3182dc12f52 ro console=tty1 console=ttyS0 nousershstk
+Ubuntu 24.04.5 LTS ayw89-5 ttyS0
+
+ayw89-5 login: 

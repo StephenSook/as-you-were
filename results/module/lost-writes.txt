@@ -1,0 +1,131 @@
+Writes that a freeze lost: threads that write the same pages, each its own word, while the region is frozen 300 times.
+Test: freeze::a_write_beside_a_freeze_is_not_lost_where_threads_write_the_same_pages, on Ubuntu's kernel 7.0.0-56-generic in a virtual server, without a kept region.
+Command: VIRTAX_TRY_FILTER=a_write_beside VIRTAX_TRY_ROUNDS=N virtax/worker/kernel/try/stock 7.0.0-56-generic
+
+virtax's module as it was imported (commit 3974462), with this test added to its own, 20 rounds:
+virtax-try: the module, built with its test hooks, is sha256 be9c63038433740e0f4aa4d234d061baa7230476f44d6aa047f6187f463e4303; every test runs
+virtax-try: the module's source is sha256 5b7bd35a4814320595fe3b185d9e370b0499db61b681d5a56c6b6036241926d8
+2 writes were lost, such as ["page 178: 63 in round 65", "page 139: 56 in round 58"]
+virtax-try: round 1 of 20 failed after 1 s
+2 writes were lost, such as ["page 146: 76 in round 78", "page 86: 49 in round 51"]
+virtax-try: round 2 of 20 failed after 1 s
+3 writes were lost, such as ["page 3: 527 in round 529", "page 92: 37 in round 39", "page 24: 738 in round 740"]
+virtax-try: round 3 of 20 failed after 1 s
+4 writes were lost, such as ["page 31: 223 in round 225", "page 22: 1328 in round 1330", "page 242: 975 in round 977", "page 83: 976 in round 978"]
+virtax-try: round 4 of 20 failed after 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 5 of 20 passed in 1 s
+1 writes were lost, such as ["page 187: 72 in round 74"]
+virtax-try: round 6 of 20 failed after 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 7 of 20 passed in 1 s
+2 writes were lost, such as ["page 45: 53 in round 55", "page 45: 52 in round 54"]
+virtax-try: round 8 of 20 failed after 1 s
+2 writes were lost, such as ["page 95: 471 in round 473", "page 183: 602 in round 604"]
+virtax-try: round 9 of 20 failed after 1 s
+4 writes were lost, such as ["page 48: 4341 in round 4343", "page 54: 8839 in round 8841", "page 47: 11157 in round 11159", "page 206: 12089 in round 12091"]
+virtax-try: round 10 of 20 failed after 6 s
+3 writes were lost, such as ["page 129: 7612 in round 7614", "page 193: 4448 in round 4450", "page 152: 10316 in round 10319"]
+virtax-try: round 11 of 20 failed after 5 s
+1 writes were lost, such as ["page 106: 8497 in round 8499"]
+virtax-try: round 12 of 20 failed after 5 s
+6 writes were lost, such as ["page 174: 9721 in round 9723", "page 119: 11936 in round 11938", "page 34: 4650 in round 4652", "page 207: 16311 in round 16313"]
+virtax-try: round 13 of 20 failed after 5 s
+2 writes were lost, such as ["page 233: 22593 in round 22595", "page 194: 4246 in round 4248"]
+virtax-try: round 14 of 20 failed after 4 s
+11 writes were lost, such as ["page 89: 8945 in round 8947", "page 82: 10977 in round 10979", "page 77: 224 in round 226", "page 8: 3684 in round 3686"]
+virtax-try: round 15 of 20 failed after 4 s
+4 writes were lost, such as ["page 105: 3361 in round 3364", "page 83: 3968 in round 3970", "page 140: 1609 in round 1611", "page 78: 4467 in round 4469"]
+virtax-try: round 16 of 20 failed after 2 s
+14 writes were lost, such as ["page 117: 3 in round 5", "page 16: 859 in round 861", "page 117: 9453 in round 9455", "page 139: 9566 in round 9568"]
+virtax-try: round 17 of 20 failed after 4 s
+5 writes were lost, such as ["page 201: 3695 in round 3697", "page 208: 3972 in round 3975", "page 35: 13562 in round 13564", "page 73: 1636 in round 1638"]
+virtax-try: round 18 of 20 failed after 4 s
+13 writes were lost, such as ["page 192: 5014 in round 5017", "page 205: 7454 in round 7456", "page 200: 8828 in round 8830", "page 31: 750 in round 753"]
+virtax-try: round 19 of 20 failed after 2 s
+3 writes were lost, such as ["page 241: 9989 in round 9991", "page 3: 9936 in round 9938", "page 241: 12566 in round 12568"]
+virtax-try: round 20 of 20 failed after 2 s
+
+With the page unmapped before it is copied up, 40 rounds:
+virtax-try: the module, built with its test hooks, is sha256 90ae63fb04aaacbf284204e55df3917d9236b80919838863fc47999704c654f9
+virtax-try: the module's source is sha256 065a16e60e9a5816da974e637b0c0eafbc6180f82c00a8a9913c1f41853c73b9
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 1 of 40 passed in 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 2 of 40 passed in 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 3 of 40 passed in 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 4 of 40 passed in 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 5 of 40 passed in 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 6 of 40 passed in 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 7 of 40 passed in 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 8 of 40 passed in 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 9 of 40 passed in 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 10 of 40 passed in 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 11 of 40 passed in 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 12 of 40 passed in 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 13 of 40 passed in 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 14 of 40 passed in 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 15 of 40 passed in 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 16 of 40 passed in 5 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 17 of 40 passed in 5 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 18 of 40 passed in 4 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 19 of 40 passed in 5 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 20 of 40 passed in 4 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 21 of 40 passed in 5 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 22 of 40 passed in 4 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 23 of 40 passed in 4 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 24 of 40 passed in 4 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 25 of 40 passed in 2 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 26 of 40 passed in 2 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 27 of 40 passed in 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 28 of 40 passed in 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 29 of 40 passed in 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 30 of 40 passed in 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 31 of 40 passed in 2 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 32 of 40 passed in 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 33 of 40 passed in 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 34 of 40 passed in 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 35 of 40 passed in 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 36 of 40 passed in 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 37 of 40 passed in 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 38 of 40 passed in 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 39 of 40 passed in 1 s
+virtax-try: 300 freezes while 4 threads wrote the same 256 pages: no write was lost
+virtax-try: round 40 of 40 passed in 1 s
