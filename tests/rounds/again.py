@@ -2,6 +2,9 @@
 
 again.py results/vx            writes results/vx/again.txt, with a FACT line for each number that a text may name
 again.py results/vx --check    fails when that file differs from what the raw files say
+
+A crash that was set aside as results/superseded/vx-... is asked about too. Without those the count would only have what
+went well.
 """
 import json
 from pathlib import Path
@@ -30,8 +33,17 @@ def waits(folder, silence):
     return [(sent - crash, t - sent) for sent, t in asked if sent >= back]
 
 
+def crashes(root):
+    """The name of each round, with a star when it was set aside, and the folder of its crash."""
+    here = {folder.relative_to(root).parts[0]: folder for folder in root.glob("*/judged/*-panic")}
+    aside, before = root.parent / "superseded", f"{root.name}-"
+    there = {folder.relative_to(aside).parts[0].removeprefix(before) + "*": folder
+             for folder in aside.glob(f"{before}*/judged/*-panic")}
+    return sorted((here | there).items())
+
+
 def again(root, checker):
-    folders = sorted(root.glob("*/judged/*-panic"))
+    folders = crashes(root)
     if not folders:
         raise ValueError(f"no crash is kept in {root}")
     run = f"python3 tests/rounds/again.py {root.as_posix()}"
@@ -43,11 +55,10 @@ def again(root, checker):
         facts.append("FACT " + json.dumps(dict(id=f"{root.name}-{name}", value=value, unit=unit, n=n, worst=None,
                                                commit=commit, run=run)))
 
-    for folder in folders:
+    for name, folder in folders:
         python, other = record.ask(folder, checker)
         if python != other:
             raise ValueError(f"the judges do not agree about {folder}")
-        name = folder.relative_to(root).parts[0]
         meta, = record.rows(folder / "meta.json")
         commit = meta["provenance"]["commit"]
         commits.add(commit)
@@ -63,6 +74,8 @@ def again(root, checker):
             fact(f"silence-{name}", silence, "ms without an answer", 1, commit)
             if longest is not None:
                 fact(f"later-{name}", longest, "ms, the longest wait for work after the comeback", 1, commit)
+    if any(name.endswith("*") for name, _ in folders):
+        lines.append("* was set aside: results/superseded/README.md")
     fact("went-on", went_on, "crashes after which the machine went on, as both judges say", len(folders),
          " ".join(sorted(commits)))
     return "\n".join([*lines, "", *facts]) + "\n"

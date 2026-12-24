@@ -7,14 +7,14 @@ import pytest
 
 import again
 
-KEPT = Path(__file__).resolve().parents[2] / "results/vx"
+RESULTS = Path(__file__).resolve().parents[2] / "results"
 
 
 @pytest.fixture
 def two(tmp_path):
-    """One crash that a judge cannot decide, and one after which the machine went on."""
-    for name in ("a-2", "e-2"):
-        shutil.copytree(KEPT / name / "judged", tmp_path / "vx" / name / "judged")
+    """One crash that the judges cannot decide and that was set aside, and one after which the machine went on."""
+    for name in ("superseded/vx-a-2", "vx/e-2"):
+        shutil.copytree(RESULTS / name / "judged", tmp_path / name / "judged")
     return tmp_path / "vx"
 
 
@@ -26,8 +26,13 @@ def test_the_silence_and_the_wait_after_it_are_two_numbers(two, checker):
     """A request that was on its way in the crash waits for the whole silence. It says nothing of what came later."""
     text = again.again(two, checker)
     assert facts(text) == {"vx-silence-e-2": 2486, "vx-later-e-2": 951, "vx-went-on": 1}
-    assert [line.split()[1:3] for line in text.splitlines() if line.startswith(("a-2", "e-2"))] == [
-        ["INCOMPLETE"] * 2, ["PASS"] * 2]
+
+
+def test_a_crash_that_was_set_aside_still_counts(two, checker):
+    text = again.again(two, checker)
+    assert [line.split()[:3] for line in text.splitlines() if line.startswith(("a-2", "e-2"))] == [
+        ["a-2*", "INCOMPLETE", "INCOMPLETE"], ["e-2", "PASS", "PASS"]]
+    assert '"value": 1, "unit": "crashes after which the machine went on, as both judges say", "n": 2' in text
 
 
 def test_a_caller_that_stopped_asking_says_nothing_of_later(two, checker, monkeypatch):

@@ -1,8 +1,8 @@
 What both judges say of these crashes today: python3 tests/rounds/again.py results/vx
 
 round  judge.py    recheck.go  confirmed  on the disk  silence_ms  longest wait after it_ms  reasons
-a-2    INCOMPLETE  INCOMPLETE  23         23           -           -                         missing_crash_record
-b-1    INCOMPLETE  INCOMPLETE  20         20           -           -                         no_request_met_the_crash
+a-2*   INCOMPLETE  INCOMPLETE  23         23           -           -                         missing_crash_record
+b-1*   INCOMPLETE  INCOMPLETE  20         20           -           -                         no_request_met_the_crash
 b-2    PASS        PASS        36         36           4680        -                         crash_survived
 b-3    PASS        PASS        20         20           4502        -                         crash_survived
 c-1    PASS        PASS        22         22           3847        -                         crash_survived
@@ -14,6 +14,7 @@ f-1    PASS        PASS        71         71           2490        -            
 f-2    PASS        PASS        261        261          2347        -                         crash_survived
 g-1    PASS        PASS        119        119          1362        -                         crash_survived
 g-2    PASS        PASS        1710       1710         1811        857                       crash_survived
+* was set aside: results/superseded/README.md
 
 FACT {"id": "vx-silence-b-2", "value": 4680, "unit": "ms without an answer", "n": 1, "worst": null, "commit": "dfa2341d02f26083c16e6d1beb9d6a9bb735cd0f", "run": "python3 tests/rounds/again.py results/vx"}
 FACT {"id": "vx-silence-b-3", "value": 4502, "unit": "ms without an answer", "n": 1, "worst": null, "commit": "dfa2341d02f26083c16e6d1beb9d6a9bb735cd0f", "run": "python3 tests/rounds/again.py results/vx"}
