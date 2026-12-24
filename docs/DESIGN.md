@@ -4,10 +4,10 @@ When the Linux of a server crashes, its memory stays as it is, and the machines 
 
 What has been seen so far:
 
-- **The whole product, on one kind of server.** We crashed a virtual server with virtax, our parts and machines made by `vx` 13 times, and asked two programs about each crash. Eleven are PASS: the machine went on with its connections, its processors, its console and every confirmed write. Two are INCOMPLETE: the measurement had a gap. `results/vx`
+- **The whole product, on one kind of server.** We crashed a virtual server with virtax, our parts and machines made by `vx` 13 times, and asked two programs about each crash. Eleven are PASS: the machine went on with its connections, its processors, its console and every confirmed write. Two are INCOMPLETE and set aside: the measurement had a gap. `results/vx`
 - In these eleven the caller heard nothing for 1,362 to 4,680 ms; in the last seven for 2,006, 2,486, 1,928, 2,490, 2,347, 1,362 and 1,811 ms. A second pause comes seconds later, when the server's own system starts the storage server anew: 493 to 1,803 ms in the five rounds that show it. `results/vx/again.txt`
 - Before them one machine went on without its disk (`results/vx/first`), and after two crashes, without kept files, none could be reached.
-- In our own rig a machine with two busy processors went on, but its test program missed 48 traps of a hardware breakpoint. Another one missed one before the crash. We do not know the cause. `results/crash-controls-1` <!-- not a result: counted from the rounds -->
+- In our own rig a machine with two busy processors went on after each of six crashes. After one its test program missed 48 traps of a hardware breakpoint; in three other rounds some were missed before the crash. We do not know the cause. `results/crash-controls-1`, `results/crash-busy-1`
 
 All thirteen crashes are of one kind: a QEMU server with 4 processors on an AMD EPYC 4345P, Linux 7.0.0-56-generic, ended by `echo c > /proc/sysrq-trigger`, with at most two machines of 2 processors and 512 MiB, and with the pool in a file on the same server. <!-- not a result: the setting --> Our parts were on virtax v0.1.18 then. This tree is on v0.1.19, and no crash with that is recorded. Nor is one of a real server, with a pool on other servers, or with a machine that sleeps.
 
@@ -44,7 +44,7 @@ Machine, monitor (`virtax-vmm`), worker, storage server and layer are virtax's w
 **2. A request of the caller was under way.** This is about the measurement, not the product.
 - Code: `tests/rounds/judge.py::requests`
 - Red without it: `tests/rounds/test_rounds.py::test_crash_on_a_silent_connection`
-- Also: `results/vx/b-1`, where it was not so: INCOMPLETE
+- Also: `results/superseded/vx-b-1`, where it was not so: INCOMPLETE
 
 **3. The old connections go on, with no number missing, doubled or wrong.**
 - Code: `raise/net/src/taps.rs::put`, `raise/net/src/nat.rs::carry`, `raise/net/src/flows.rs::find`
@@ -69,7 +69,7 @@ Machine, monitor (`virtax-vmm`), worker, storage server and layer are virtax's w
 **7. Every processor and its timer go on.**
 - Code: `raise/state/src/state.rs::state`, `raise/state/src/state.rs::taken`, `virtax/worker/vmm/src/vm/arch/x86_64/crashed.rs::count_on`
 - Red without it: `raise/state/src/state.rs::an_interrupt_that_the_guest_ended_is_not_in_service`, `virtax/worker/vmm/src/vm/arch/x86_64/crashed.rs::on_kvm_a_machine_s_counter_goes_on_over_the_pause_only_after_a_crash`
-- Also: `results/state-1`, `results/state-2`: our reading against virtax's own save
+- Also: `results/state-4`: our reading against virtax's own save
 
 **8. Every confirmed write is on the disk.**
 - Code: `virtax/worker/storage/src/keep.rs::saved`, `virtax/worker/storage/src/vhost/inflight.rs::recover`, `virtax/worker/storage/src/engine/engine.rs::refuse_short`
@@ -166,7 +166,7 @@ If N rounds in a row go well, the true failure rate can still be as high as `1 -
 | every network object is there again | `results/net/network-1` and two more | 3 of 3 | 63% <!-- not a result: counted --> |
 | callers' connections go on, without a machine | `results/net/callers-1` and two more | 3 of 3 | 63% <!-- not a result: counted --> |
 | an access is made once although its monitor was stopped | `results/stops` | 200 of 200, in ten cells of 20 | 1.5%, for one cell 14% <!-- not a result: counted --> |
-| our reading of a machine is virtax's own save, but for timers that fired in between | `results/state-1`, `results/state-2` | 90 of 90 | 3.3% <!-- not a result: counted --> |
+| our reading of a machine is virtax's own save, but for timers that fired in between | `results/state-4`, `results/state-1`, `results/state-2` | 330 of 330 | 0.9% <!-- not a result: counted --> |
 | virtax v0.1.18 without our parts loses the machine (control) | `results/plain-1` and two more | 3 of 3 | 63% <!-- not a result: counted --> |
 
 The eleven crashes in `results/vx` are no row of eleven: our programs changed between them. And `e-1` to `e-3`, which had the same programs, are not independent: they have one seed, so all three crashed at the same planned moment of the work.
