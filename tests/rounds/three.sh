@@ -43,6 +43,15 @@ our_release() { # our_release <"release", or a folder>
   fi
 }
 
+# Each round writes down of which commit its programs are, and is worth nothing without. An unpacked archive has no git, but git
+# wrote the commit into it.
+of_a_commit() {
+  [ -z "$(bash "$here/which-tree.sh" --commit)" ] || return 0
+  AYW_COMMIT=${AYW_COMMIT:-$(sed -n '/^[0-9a-f]\{40\}$/p' "$here/packed-commit.txt")}
+  [ -n "$AYW_COMMIT" ] || { echo 'these files do not say which commit they are: take them with git clone, or name it in AYW_COMMIT' >&2; exit 2; }
+  export AYW_COMMIT
+}
+
 # With our release each worker has 3 GiB for the memory of its machines, 1 GiB for the kept disk and 2 GiB for the second
 # Linux, and server 1, which has no machines, the last two. What is left is for the Linux that runs.
 up() {
@@ -113,6 +122,7 @@ case ${1:-} in
     kind=$1 folder=${2:-}
     [ -n "$folder" ] && [ ! -e "$folder" ] || usage
     shift 2
+    of_a_commit
     OURS=''
     case $kind in
       plain) program=(cluster.py run) ;;

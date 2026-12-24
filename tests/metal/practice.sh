@@ -26,7 +26,9 @@ tidy() {
 }
 trap tidy EXIT
 
-# A copy of these programs, with the one stand-in.
+# A copy of these programs, with the one stand-in. Without git it cannot say which commit it is.
+AYW_COMMIT=${AYW_COMMIT:-$(bash "$here/../rounds/which-tree.sh" --commit)}
+[ -z "$AYW_COMMIT" ] || export AYW_COMMIT
 mkdir "$work/tree"
 tar -C "$here/../.." --exclude=./.git --exclude=./target -c . | tar -C "$work/tree" -x
 cat > "$work/tree/tests/metal/watchdog.py" <<'PY'
