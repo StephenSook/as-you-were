@@ -153,10 +153,10 @@ async fn goes_on_beside_a_late_vmm(place: u8, back: bool) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn no_disk_is_let_go_while_a_vmm_does_not_say_which_machine_it_has() {
-    goes_on_beside_a_late_vmm(15, false).await;
+    goes_on_beside_a_late_vmm(1, false).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_machine_that_just_came_back_keeps_its_disk_while_its_vmm_is_late() {
-    goes_on_beside_a_late_vmm(16, true).await;
+    goes_on_beside_a_late_vmm(3, true).await;
 }

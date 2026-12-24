@@ -240,12 +240,19 @@ const LONGEST: usize = 8;
 const MERGE_AGAIN: Duration = Duration::from_secs(60);
 
 /// The layers under a region of `id` that a merge takes: from the lowest
-/// that only this machine has and that is whole in the pool, up while the
-/// next one is so too; nothing when no two such lie one on the other.
+/// that is whole in the pool and that no other machine, nor a point of
+/// another machine, has, up while the next one is so too; nothing when no
+/// two such lie one on the other. A point of the machine's own holds its
+/// layers back only while the region, its own layer counted, has at most
+/// half of [`MOST_LAYERS`], that is while `under` has fewer: past that they
+/// are merged too, and the point goes on naming the layers it had, which
+/// stay in the pool while it names them.
 fn mergeable(state: &State, id: &MachineId, under: &[MemoryLayerName]) -> Vec<MemoryLayerName> {
+    let own_points_hold = under.len() < MOST_LAYERS / 2;
     let elsewhere: BTreeSet<&MemoryLayerName> = state
         .points
         .values()
+        .filter(|point| own_points_hold || point.of != *id)
         .filter_map(|point| point.taken.as_ref())
         .flat_map(|taken| taken.memory.iter().flat_map(|region| &region.layers))
         .chain(
@@ -1234,6 +1241,15 @@ struct Shared<C, P> {
     /// switch is agreed is never started from its disks for want of what was
     /// sent, which a restart loses.
     arriving: Mutex<BTreeSet<MachineId>>,
+    /// The machines the cluster brought back here from a worker that did not
+    /// run them, whose disks and packets are still to be taken back: their
+    /// switch is settled already, by the bringing back, so nothing of the
+    /// move before is called off any more, whatever move is asked since.
+    brought_back: Mutex<BTreeSet<MachineId>>,
+    /// The machines still arriving here whose last this run of the program
+    /// took to start them: one that then does not run had what came of it
+    /// given up here after its start failed, not lost to a restart.
+    taken_here: Mutex<BTreeSet<MachineId>>,
     /// The machines moved here whose disks this worker could not open, while
     /// the cluster still has them on their way here.
     unopened: Mutex<BTreeMap<MachineId, Unopened>>,
@@ -1368,6 +1384,64 @@ struct Shared<C, P> {
     gate: Arc<stopping::Gate>,
 }
 
+/// The first pause before a registry that answered what may change (too many
+/// requests, an error of its own, a timeout, a cut connection) is asked
+/// again for a disk's image, and the longest it grows to.
+#[cfg(not(test))]
+const RESOLVE_FIRST_PAUSE: Duration = Duration::from_secs(1);
+#[cfg(test)]
+const RESOLVE_FIRST_PAUSE: Duration = Duration::from_millis(50);
+const RESOLVE_LONGEST_PAUSE: Duration = Duration::from_secs(60);
+
+/// Whether a resolve failed with what may go another way when asked again.
+fn registry_busy(error: &anyhow::Error) -> bool {
+    matches!(
+        error.downcast_ref::<virtax_images::ImageError>(),
+        Some(virtax_images::ImageError::Busy { .. })
+    )
+}
+
+/// How long a disk's image's layer may wait for the agreed record to give
+/// what this worker's view gives before the disk's waiting reason says so.
+const AGREEING_SAID: Duration = Duration::from_secs(5);
+
+/// The waiting reason of a disk whose image's layer waits so.
+const AGREEING_WHY: &str = "the cluster has not agreed yet on the name of its image's layer";
+
+/// Why a disk from an image fails whose image's layer the cluster named
+/// anew while it was made: what was made is under a name the cluster no
+/// longer has.
+const RENAMED_WHY: &str =
+    "the cluster named its image's layer anew while it was made; remove the disk and make it again";
+
+/// Whether what the agreed record says of a disk's image still lets its
+/// layer be made, or said ready, under `layer`: the same name, with the disk
+/// as its maker; or there is no agreed record apart from the view.
+fn still_agreed(agreed: &crate::cluster::ImageAgreed, layer: &LayerName) -> bool {
+    match agreed {
+        crate::cluster::ImageAgreed::AsViewed => true,
+        crate::cluster::ImageAgreed::Named {
+            layer: named,
+            maker,
+        } => *maker && named == layer,
+        crate::cluster::ImageAgreed::Unresolved => false,
+    }
+}
+
+/// A disk whose image's layer waits for the agreed record: whether it still
+/// waits, and whether its waiting reason says so.
+#[derive(Default)]
+struct Agreeing(Mutex<(bool, bool)>);
+
+impl Agreeing {
+    /// It no longer waits: whether its waiting reason said it did.
+    fn ends(&self) -> bool {
+        let mut waits = lock(&self.0);
+        waits.0 = false;
+        waits.1
+    }
+}
+
 pub struct Worker<C, P> {
     shared: Arc<Shared<C, P>>,
     slots: BTreeMap<MachineId, Slot>,
@@ -1376,6 +1450,10 @@ pub struct Worker<C, P> {
     /// pass clears it once the disk is gone, and its make then ends.
     making: Arc<Mutex<BTreeMap<VolumeName, Arc<AtomicBool>>>>,
     unmade: Started,
+    /// The disks from an image whose layer waits for the agreed record to
+    /// give what this worker's view gives, each with whether it still waits
+    /// and whether its waiting reason says so.
+    agreeing: BTreeMap<VolumeName, Arc<Agreeing>>,
     captured: BTreeSet<PointId>,
     asked: Option<tokio::sync::mpsc::Receiver<crate::peers::Asking>>,
     asked_local: Instant,
@@ -2437,7 +2515,10 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
     /// other is dropped, and so is every volume beside a storage server of a
     /// build before, which holds nothing until resumed and lets a volume go
     /// by a Drop as before. None for one given up so already and not warm here
-    /// since: ordering it let go again could open it here and freeze it.
+    /// since. Ordering such a volume let go again does not open it here and
+    /// freeze it: the storage server lets go without opening a volume the
+    /// record does not have open here, or none of whose layers it has
+    /// (engine.rs, `drop_volume_for`); this answer only spares the order.
     /// Nothing is let go on a new link before the storage server has said,
     /// on it, what it holds and what it does not serve (it tells the volumes
     /// it does not serve before Local, which says what it holds): a worker
@@ -2607,7 +2688,10 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         let mut kept = lock(&self.arriving);
         let changed = match arriving {
             true => kept.insert(id.clone()),
-            false => kept.remove(id),
+            false => {
+                lock(&self.taken_here).remove(id);
+                kept.remove(id)
+            }
         };
         if !changed {
             return Ok(());
@@ -3087,6 +3171,8 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 arrivals: Mutex::default(),
                 unsettled: Mutex::new(arriving.clone()),
                 arriving: Mutex::new(arriving),
+                brought_back: Mutex::default(),
+                taken_here: Mutex::default(),
                 unopened: Mutex::default(),
                 unsettled_said: Mutex::default(),
                 landing: Arc::default(),
@@ -3146,6 +3232,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             asks: BTreeMap::new(),
             making: Arc::default(),
             unmade: Started::default(),
+            agreeing: BTreeMap::new(),
             captured: BTreeSet::new(),
             asked: None,
             asked_local: Instant::now(),
@@ -4846,7 +4933,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     /// a freeze to the layer the storage server already writes makes none.
     /// Nothing is ordered for the disks of a machine whose work is under way
     /// here: a capture or a hibernation orders the freezes it needs itself,
-    /// stepping through the same layers first.
+    /// stepping through the same layers first. Nor for those of a machine
+    /// with a point neither taken nor failed: a point's disks are frozen
+    /// only while its machine is held still for it.
     fn freeze_what_the_state_froze(&self, state: &State) {
         let node = self.shared.node();
         let ours: BTreeSet<VolumeName> = self
@@ -4912,6 +5001,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             .flat_map(|machine| machine.disks.iter().map(|disk| disk.volume.clone()))
             .collect();
         let now = self.shared.parts.cluster.state();
+        let waiting = waiting_tops(&now);
         let behind: Vec<(VolumeName, LayerName, bool)> = open
             .iter()
             .filter(|volume| warm.contains(*volume) && !working.contains(*volume))
@@ -4919,6 +5009,17 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 let found = now.volumes.get(volume)?;
                 let named = found.live.clone()?;
                 let here = lives.get(volume);
+                // A point's disks are frozen only while its machine is held
+                // still for it: the layer a point neither taken nor failed
+                // names as its disk's top is never frozen here on its own,
+                // nor anything of a disk whose point's top is not known here.
+                // Layers under it are stepped through as before.
+                if let Some(tops) = waiting.get(volume) {
+                    match (tops, here) {
+                        (Some(tops), Some(here)) if !tops.contains(here) => {}
+                        _ => return None,
+                    }
+                }
                 let next = steps(&found.frozen, here, &named).into_iter().next()?;
                 Some((volume.clone(), next, here.is_some()))
             })
@@ -5070,6 +5171,18 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
 
     fn make_disks(&mut self, state: &State) {
         self.unmade.keep_only(state.making.keys());
+        let cluster = &self.shared.parts.cluster;
+        self.agreeing.retain(|disk, agreeing| {
+            let making = state.making.get(disk);
+            let kept = making.is_some_and(|making| matches!(making.step, Step::Make { .. }));
+            if !kept && agreeing.ends() && making.is_some() {
+                cluster.register(Change::DiskWaiting {
+                    disk: disk.clone(),
+                    why: None,
+                });
+            }
+            kept
+        });
         let ninth = self.shared.parts.cluster.rules() >= 9;
         for (disk, wanted) in lock(&self.making).iter().filter(|_| ninth) {
             if !state.making.contains_key(disk)
@@ -5116,27 +5229,76 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         let Some(maker) = self.maker(disk, Stage::Resolve) else {
             return;
         };
-        let (cluster, disk, image) = (
+        let (cluster, disk, image, node) = (
             self.shared.parts.cluster.clone(),
             disk.clone(),
             image.clone(),
+            self.shared.node(),
         );
         tokio::spawn(async move {
             tracing::info!(%disk, image = image.image, "resolving the disk's image");
-            let resolved = tokio::task::spawn_blocking(move || maker.resolve(&image))
-                .await
-                .map_err(anyhow::Error::from)
-                .and_then(|resolved| resolved);
-            cluster.register(match resolved {
-                Ok(digest) => {
-                    tracing::info!(%disk, %digest, "the disk's image is resolved");
-                    Change::Resolved { disk, digest }
+            // Still this worker's to resolve: the maker is the first worker
+            // by name, so a making moves when another comes before this one.
+            let resolving = || {
+                cluster.state().making.get(&disk).is_some_and(|making| {
+                    making.on == node && matches!(making.step, Step::Resolve(_))
+                })
+            };
+            let mut pause = RESOLVE_FIRST_PAUSE;
+            let mut waited = false;
+            let (mut times, mut since) = (0, None);
+            let ended = |waited: bool| {
+                if waited {
+                    cluster.register(Change::DiskWaiting {
+                        disk: disk.clone(),
+                        why: None,
+                    });
                 }
-                Err(error) => Change::DiskFailed {
-                    disk,
-                    why: format!("{error:#}"),
-                },
-            });
+            };
+            loop {
+                let (asking, asked) = (Arc::clone(&maker), image.clone());
+                let resolved = tokio::task::spawn_blocking(move || asking.resolve(&asked))
+                    .await
+                    .map_err(anyhow::Error::from)
+                    .and_then(|resolved| resolved);
+                match resolved {
+                    Err(error) if registry_busy(&error) => {
+                        if !resolving() {
+                            return ended(waited);
+                        }
+                        times += 1;
+                        let since = *since.get_or_insert_with(std::time::SystemTime::now);
+                        tracing::warn!(%disk, pause = ?pause, "the disk's image's registry answered what may change: it is asked again: {error:#}");
+                        waited = true;
+                        cluster.register(Change::DiskWaiting {
+                            disk: disk.clone(),
+                            why: Some(format!(
+                                "{error:#}; {}",
+                                virtax_images::asked_again(times, since, pause)
+                            )),
+                        });
+                        tokio::time::sleep(pause).await;
+                        if !resolving() {
+                            return ended(true);
+                        }
+                        pause = (pause * 2).min(RESOLVE_LONGEST_PAUSE);
+                    }
+                    resolved => {
+                        ended(waited);
+                        cluster.register(match resolved {
+                            Ok(digest) => {
+                                tracing::info!(%disk, %digest, "the disk's image is resolved");
+                                Change::Resolved { disk, digest }
+                            }
+                            Err(error) => Change::DiskFailed {
+                                disk,
+                                why: format!("{error:#}"),
+                            },
+                        });
+                        return;
+                    }
+                }
+            }
         });
     }
 
@@ -5148,6 +5310,44 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         layer: &LayerName,
         before: &Before,
     ) {
+        if let Source::Image { digest, .. } = source {
+            match self.shared.parts.cluster.image_as_agreed(disk, digest) {
+                agreed if still_agreed(&agreed, layer) => {}
+                agreed => {
+                    tracing::debug!(%disk, %layer, ?agreed, "the disk's image's layer waits for the cluster to agree on it before it is made");
+                    self.agreeing.entry(disk.clone()).or_insert_with(|| {
+                        let agreeing = Arc::new(Agreeing(Mutex::new((true, false))));
+                        let (cluster, disk, waiting) = (
+                            self.shared.parts.cluster.clone(),
+                            disk.clone(),
+                            Arc::clone(&agreeing),
+                        );
+                        tokio::spawn(async move {
+                            tokio::time::sleep(AGREEING_SAID).await;
+                            let mut waits = lock(&waiting.0);
+                            if waits.0 {
+                                tracing::info!(%disk, "the disk's image's layer still waits for the cluster to agree on its name");
+                                waits.1 = true;
+                                cluster.register(Change::DiskWaiting {
+                                    disk,
+                                    why: Some(String::from(AGREEING_WHY)),
+                                });
+                            }
+                        });
+                        agreeing
+                    });
+                    return;
+                }
+            }
+            if let Some(agreeing) = self.agreeing.remove(disk)
+                && agreeing.ends()
+            {
+                self.shared.parts.cluster.register(Change::DiskWaiting {
+                    disk: disk.clone(),
+                    why: None,
+                });
+            }
+        }
         let unfrozen = state
             .volumes
             .get(disk)
@@ -5209,6 +5409,10 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             Source::Url { .. } => "url",
         };
         let is_image = matches!(source, Source::Image { .. });
+        let digest = match &source {
+            Source::Image { digest, .. } => Some(digest.clone()),
+            Source::Empty { .. } | Source::Url { .. } => None,
+        };
         tokio::spawn(async move {
             use tracing::Instrument;
             let triggered = cluster
@@ -5235,6 +5439,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     disk: disk.clone(),
                     meanwhile: crate::maker::meanwhile(&source),
                     short: std::sync::atomic::AtomicBool::new(false),
+                    asked_again: std::sync::atomic::AtomicBool::new(false),
                     granted: std::sync::Mutex::default(),
                 });
                 if hooks.meanwhile.is_some() {
@@ -5272,7 +5477,13 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 if settled {
                     heard.wrote(&any);
                 }
-                if cluster.rules() >= 9 && (gone || !wanted.load(Ordering::Acquire)) {
+                let removed = gone || !wanted.load(Ordering::Acquire);
+                let renamed = !removed
+                    && made.is_ok()
+                    && digest.as_ref().is_some_and(|digest| {
+                        !still_agreed(&cluster.image_as_agreed(&disk, digest), &layer)
+                    });
+                if cluster.rules() >= 9 && removed {
                     let own = std::mem::take(
                         &mut *hooks
                             .granted
@@ -5281,6 +5492,22 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     );
                     let another = settled && heard.written_here().contains(&any);
                     give_back_unmade(cluster.as_ref(), &disk, &layer, settled, &own, another).await;
+                } else if renamed {
+                    tracing::warn!(%disk, %layer, "the cluster renamed the disk's image's layer while it was made: it is not said ready under the old name");
+                    if cluster.rules() >= 9 {
+                        let own = std::mem::take(
+                            &mut *hooks
+                                .granted
+                                .lock()
+                                .unwrap_or_else(std::sync::PoisonError::into_inner),
+                        );
+                        give_back_unmade(cluster.as_ref(), &disk, &layer, settled, &own, false)
+                            .await;
+                    }
+                    cluster.register(Change::DiskFailed {
+                        disk: disk.clone(),
+                        why: String::from(RENAMED_WHY),
+                    });
                 } else {
                     cluster.register(match made {
                         Ok(made) => Change::DiskReady {
@@ -6230,6 +6457,14 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         known: &Known,
     ) -> anyhow::Result<Vec<VolumeName>> {
         debug_assert!(known.is_of(id), "it is known of {id}");
+        let never_ran_here = !volumes.is_empty()
+            && self.parts.link.heard.read(|heard| {
+                volumes.iter().all(|volume| {
+                    heard.held.contains(volume)
+                        || heard.given_up.contains(volume)
+                        || heard.giving_up.contains(volume)
+                })
+            });
         let mut awaiting = Vec::new();
         let mut kept = Vec::new();
         let mut stays = Vec::new();
@@ -6290,20 +6525,47 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
             tracing::error!(%id, %volume, "a disk is kept here, and nothing of it is written to the pool: {why}");
             kept.push(volume);
         }
-        self.until_heard(
+        // A machine that never ran here, a move to which was undone, is no
+        // longer this worker's to let go of once the cluster has it on
+        // another worker: its disks are that worker's, and are not waited for
+        // here. Never ran here: still kept arriving here, or every disk
+        // waited for heard held since its takeover or given up, before this
+        // drop's own orders. A machine that ran here, and may have written its
+        // disks here, waits for each to be let go whatever the view says, and
+        // so does a removal.
+        let never_ran = lock(&self.arriving).contains(id) || never_ran_here;
+        let node = self.node();
+        let elsewhere = || {
+            !removed
+                && never_ran
+                && self
+                    .parts
+                    .cluster
+                    .placed_where(id)
+                    .is_some_and(|(on, _)| on.is_some_and(|on| on != node))
+        };
+        let heard = &self.parts.link.heard;
+        self.waiting(
             DROPPING,
             "its disks to be let go",
             |order| {
                 matches!(order, Order::Drop { volume, .. } | Order::GiveUp { volume, .. } | Order::LetGo { volume, .. } if volumes.contains(volume))
             },
-            |heard| {
-                volumes
-                    .iter()
-                    .filter(|volume| !kept.contains(*volume))
-                    .all(|volume| heard.dropped.contains(volume))
+            Wakes::AlsoOnTheCluster,
+            || {
+                elsewhere()
+                    || heard.read(|heard| {
+                        volumes
+                            .iter()
+                            .filter(|volume| !kept.contains(*volume))
+                            .all(|volume| heard.dropped.contains(volume))
+                    })
             },
         )
         .await?;
+        if elsewhere() {
+            tracing::info!(%id, disks = ?volumes, "the machine is on another worker now, which has its disks: they are not waited for here");
+        }
         for layer in let_go {
             give_back_held(
                 self.parts.cluster.as_ref(),
@@ -6323,6 +6585,8 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         wanted: &Machine,
         known: &Known,
     ) -> anyhow::Result<()> {
+        // Stopped, it is no longer a copy paused here to be taken back.
+        lock(&self.brought_back).remove(id);
         let volumes: Vec<VolumeName> = wanted
             .disks
             .iter()
@@ -7618,6 +7882,16 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                     }
                 }
                 let mut failures: Vec<(PointId, Unthrough)> = Vec::new();
+                // In the order they were asked, the lowest top first: a later
+                // point's hold would otherwise have to freeze an earlier one's
+                // top, which only that point's own hold freezes.
+                let mut captures = captures;
+                let view = self.parts.cluster.state();
+                captures.sort_by_key(|(point, found)| (asked_at(&view, found), point.clone()));
+                #[cfg(test)]
+                if lock(&MISORDERED).contains(id) {
+                    captures.reverse();
+                }
                 let mut captures = captures.into_iter();
                 while let Some((point, found)) = captures.next() {
                     use tracing::Instrument;
@@ -7658,9 +7932,30 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                             tracing::info!(%point, machine = %found.of, "captured");
                             captured.push(point);
                         }
+                        Err(error) if error.is::<HeldFirst>() => {
+                            // Not tried: a point asked before it is held
+                            // still for first, in this pass if it comes later
+                            // in it, and this one in the next.
+                            tracing::info!(%point, "{error:#}");
+                            failures.push((point, Unthrough::Failed(format!("{error:#}"))));
+                        }
                         Err(error) => {
                             tracing::error!(%point, "{error:#}");
-                            failures.push((point, Unthrough::Failed(format!("{error:#}"))));
+                            // The points asked after it are not held still
+                            // before it: nothing but a point's own hold
+                            // freezes the layer it names as a disk's top.
+                            failures.extend(
+                                std::iter::once((
+                                    point.clone(),
+                                    Unthrough::Failed(format!("{error:#}")),
+                                ))
+                                .chain(
+                                    captures.by_ref().map(|(later, _)| {
+                                        (later, Unthrough::Behind(point.clone()))
+                                    }),
+                                ),
+                            );
+                            break;
                         }
                     }
                 }
@@ -8120,6 +8415,11 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         id: &MachineId,
         wanted: &Machine,
     ) -> anyhow::Result<()> {
+        // A move waiting for a point says so only while one waits and the
+        // move is still wanted.
+        if wanted.moving.is_none() || waiting_point(&self.parts.cluster.state(), id).is_none() {
+            waiting::over(id, waiting::Source::PointFirst);
+        }
         if wanted.wanted == Phase::Stopped && !self.holds_volumes_for(id) {
             self.arriving(id, false);
         }
@@ -8164,6 +8464,18 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         }
         if wanted.wanted != Phase::Hibernated || !self.called_off(state, id) {
             lock(&self.called_off).remove(id);
+        }
+        // A machine wanted hibernated is made shorter first: a region with
+        // as many layers as a region may have cannot be frozen once more, and
+        // nothing else shortens it while the machine is wanted otherwise than
+        // it is.
+        if wanted.wanted == Phase::Hibernated
+            && self
+                .running
+                .as_ref()
+                .is_some_and(|running| matches!(running.phase, Phase::Running | Phase::Paused))
+        {
+            self.keep_short(state, id).await;
         }
         use tracing::Instrument;
         let machine_span =
@@ -8385,6 +8697,20 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                         .is_some_and(|to| *to != self.shared.node()) =>
             {
                 let to = wanted.moving.clone().expect("the machine is moving");
+                // A point asked before the move is taken first, here, while
+                // the machine is held still for it: its disks are frozen only
+                // then, never by the move's freeze.
+                if let Some(point) = waiting_point(&self.parts.cluster.state(), id) {
+                    tracing::info!(%id, %to, %point, "the machine's move waits until its capture is taken here: a point's disks are frozen only while its machine is held still for it");
+                    waiting::says(
+                        id,
+                        waiting::Source::PointFirst,
+                        format!(
+                            "its move to {to} waits until its capture as point {point} is taken here"
+                        ),
+                    );
+                    return Ok(());
+                }
                 let span = machine_span(
                     virtax_program::telemetry::metrics::spans::MACHINE_MOVE,
                     None,
@@ -9342,6 +9668,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             waits = waited;
             mapped = Some(mapping);
             tracing::info!(%id, "the machine was switched here with no point: it is carried on from what came straight");
+            lock(&self.shared.taken_here).insert(id.clone());
             adopted = Some(self.adopt(id, wanted, regions, keeping, &mut waits)?);
             prepared = Some(ready);
             switched = Some(last);
@@ -9351,6 +9678,11 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             self.settle(id, wanted).await?;
         }
         if wanted.from.is_none() && switched.is_none() && lock(&self.arriving).contains(id) {
+            if lock(&self.taken_here).contains(id) {
+                bail!(
+                    "it moved here, and what came of it was given up after its start here failed: it is not started from its disks; the worker it moved from keeps it held still"
+                );
+            }
             bail!(
                 "it moved here and its memory did not come with it (this worker started again after its last came): it is not started from its disks; the worker it moved from keeps it held still"
             );
@@ -10016,6 +10348,26 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                 TOLD_WARM.as_secs()
             );
         }
+        // Nothing but a point's own hold freezes the layer it names as a
+        // disk's top: a capture whose disk is written to another waiting
+        // point's top is not held still now, as that point, asked before it,
+        // is held still for first.
+        if held_for == HeldFor::Point && *kept == Kept::ForCallers {
+            let others = waiting_tops_but(&self.parts.cluster.state(), Some(point));
+            let behind = lives.iter().any(|(volume, _)| {
+                let here = self.parts.link.heard.read(|heard| {
+                    heard
+                        .frozen
+                        .get(volume)
+                        .or_else(|| heard.lives.get(volume))
+                        .cloned()
+                });
+                matches!((others.get(volume), here), (Some(Some(tops)), Some(here)) if tops.contains(&here))
+            });
+            if behind {
+                return Err(anyhow::Error::new(HeldFirst));
+            }
+        }
         if self.still.is_none() {
             self.still = Some(self.shared.gate.hold(id)?);
         }
@@ -10108,7 +10460,16 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             }
         };
         let now = self.parts.cluster.state();
+        // Nothing but a point's own hold freezes the layer it names as a
+        // disk's top: a capture's hold stops its steps before the top of
+        // another point that waits, which goes on taking the disk's writes
+        // until that point's own hold, and waits for its last step only.
+        let others = match (&held_for, kept) {
+            (HeldFor::Point, Kept::ForCallers) => waiting_tops_but(&now, Some(point)),
+            _ => BTreeMap::new(),
+        };
         let mut ordered: Vec<LayerName> = Vec::new();
+        let mut targets: Vec<(VolumeName, LayerName)> = Vec::new();
         for (volume, live) in &lives {
             let here = self.parts.link.heard.read(|heard| {
                 heard
@@ -10117,10 +10478,26 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                     .or_else(|| heard.lives.get(volume))
                     .cloned()
             });
-            let through = match now.volumes.get(volume) {
+            let mut through = match now.volumes.get(volume) {
                 Some(found) => held_steps(&found.frozen, found.live.as_ref(), here.as_ref(), live),
                 None => vec![live.clone()],
             };
+            if let Some(Some(tops)) = others.get(volume) {
+                let mut froze = here.clone();
+                let stop = through.iter().position(|step| {
+                    let stops = froze.as_ref().is_some_and(|froze| tops.contains(froze));
+                    froze = Some(step.clone());
+                    stops
+                });
+                if let Some(stop) = stop.filter(|stop| *stop > 0) {
+                    tracing::info!(%id, %point, %volume, steps = ?through, stop, "a hold for a point stops its steps at another waiting point's top, which only that point's own hold freezes");
+                    through.truncate(stop);
+                }
+            }
+            targets.push((
+                volume.clone(),
+                through.last().cloned().unwrap_or_else(|| live.clone()),
+            ));
             for step in through {
                 while self
                     .parts
@@ -10142,7 +10519,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                 "its disks to be frozen",
                 |order| matches!(order, Order::Freeze { live, .. } if ordered.contains(live)),
                 |heard| {
-                    lives
+                    targets
                         .iter()
                         .all(|(volume, live)| heard.frozen.get(volume) == Some(live))
                 },
@@ -10600,6 +10977,9 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         wanted: &Machine,
         to: &NodeName,
     ) -> anyhow::Result<()> {
+        // A new move of it: whatever it was brought back from is over, and
+        // nothing of this move's switch is taken back as that one was.
+        lock(&self.shared.brought_back).remove(id);
         let point = PointId::from(fresh(&id.0));
         self.attempt = fresh(&id.0);
         self.again = 0;
@@ -10804,6 +11184,14 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         built: &Option<vmm::AsBuilt>,
         window: &mut Option<durable::Window>,
     ) -> anyhow::Result<Handed> {
+        // Nothing but a point's own hold freezes the layer it names as a
+        // disk's top: a capture waiting since the move began is taken first,
+        // here, and the move is called off for this round. A belt: the
+        // record refuses a capture while its machine moves (`settled`), and
+        // this worker's view is a prefix of the record.
+        if let Some(waiting) = waiting_point(&self.parts.cluster.state(), id) {
+            bail!("its capture as point {waiting} waits to be taken here, before it moves to {to}");
+        }
         let at_most = wanted.held_still_at_most.unwrap_or(self.still_at_most);
         let taken = self
             .held_still(
@@ -11111,6 +11499,8 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         // the other worker or the disks: the rounds sent meanwhile are not the
         // rule's to slow the machine or call the move off by.
         let mut switching: Option<&'static str> = None;
+        // What the switch last waited for, while the rounds went on for it.
+        let mut waited_for: Option<String> = None;
         let mut carrying: Option<redirect::Carrying> = None;
         let rounds_ended: Instant;
         let still = straight::aim(self.shared.still, wanted.held_still_at_most);
@@ -11121,6 +11511,17 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             let units = straight::units(&runs);
             let bytes: u64 = units.iter().map(|unit| unit.len).sum();
             let bound = straight::round_bound(bytes, rounds_began.elapsed());
+            // The round has less than its own bound: what is left of the
+            // rounds' is all it may take.
+            let budget_cut = bound < straight::round_bound(bytes, Duration::ZERO);
+            if bound.is_zero()
+                && let Some(waits) = &waited_for
+            {
+                bail!(
+                    "the switch waited {:.0} s, as long as a move's rounds may take, and was still not ready: {waits}",
+                    rounds_began.elapsed().as_secs_f64()
+                );
+            }
             tracing::info!(%id, %to, round, units = units.len(), bytes, bound_s = bound.as_secs(), again = self.again, "a round of the move begins");
             let round_began = Instant::now();
             // When the round's last attempt began: a stall excuses only the time
@@ -11142,11 +11543,15 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                     ),
                 )
                 .await
-                .map_err(|_| {
-                    anyhow!(
+                .map_err(|_| match waited_for.as_ref().filter(|_| budget_cut) {
+                    Some(waits) => anyhow!(
+                        "the switch waited {:.0} s, as long as a move's rounds may take, and was still not ready: {waits}",
+                        rounds_began.elapsed().as_secs_f64()
+                    ),
+                    None => anyhow!(
                         "round {round} of the machine's memory did not reach {to} within {:.0} s",
                         bound.as_secs_f64()
-                    )
+                    ),
                 })?;
                 match sending {
                     Ok(sent) => break sent,
@@ -11249,6 +11654,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                     remaining: left,
                 },
             );
+            waited_for = None;
             match next {
                 straight::Next::Round => {
                     before = Some(left);
@@ -11322,6 +11728,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                     };
                     if let Some(waits) = waits {
                         tracing::info!(%id, %to, round, waits, "the rounds would end, and go on while the switch is not ready");
+                        waited_for = Some(waits.clone());
                         switching = Some(why);
                         before = Some(left);
                         round += 1;
@@ -11644,6 +12051,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
     }
 
     async fn give_up_machine(&mut self, id: &MachineId, leaving: Leaving) -> anyhow::Result<()> {
+        lock(&self.shared.brought_back).remove(id);
         match &self.still {
             Some(still) => still.may_end()?,
             None => self.shared.gate.may_end()?,
@@ -12099,6 +12507,104 @@ fn runs_elsewhere_by_mistake(state: &State, id: &MachineId, phase: Phase) -> boo
         })
 }
 
+/// Of each disk of a machine that has a point neither taken, failed nor
+/// ready, as `state` has them: the frozen layer each such point names as its
+/// disk's top, which is frozen only while the machine is held still for the
+/// point; None where a point's disk, or its top, is not known. A point that
+/// names no disks names no top, and a ready point has nothing left to freeze.
+fn waiting_tops(state: &State) -> BTreeMap<VolumeName, Option<BTreeSet<LayerName>>> {
+    waiting_tops_but(state, None)
+}
+
+/// [`waiting_tops`] of every waiting point but `but`, the point a hold is
+/// for.
+fn waiting_tops_but(
+    state: &State,
+    but: Option<&PointId>,
+) -> BTreeMap<VolumeName, Option<BTreeSet<LayerName>>> {
+    let mut waiting: BTreeMap<VolumeName, Option<BTreeSet<LayerName>>> = BTreeMap::new();
+    for (_, point) in state.points.iter().filter(|(id, point)| {
+        Some(*id) != but
+            && point.kept == Kept::ForCallers
+            && point.taken.is_none()
+            && !point.failed
+            && !point.ready
+            && !point.disks.is_empty()
+    }) {
+        let Some(machine) = state.machines.get(&point.of) else {
+            continue;
+        };
+        for disk in &machine.disks {
+            let top = point
+                .disks
+                .iter()
+                .find(|taken| taken.name == disk.name)
+                .and_then(|taken| state.volumes.get(&taken.volume))
+                .and_then(|volume| volume.frozen.last().cloned());
+            let tops = waiting
+                .entry(disk.volume.clone())
+                .or_insert_with(|| Some(BTreeSet::new()));
+            match (tops.as_mut(), top) {
+                (Some(tops), Some(top)) => {
+                    tops.insert(top);
+                }
+                _ => *tops = None,
+            }
+        }
+    }
+    waiting
+}
+
+/// The machines whose captures a test has run in the reverse of the order
+/// they were asked, as a misordered sort would.
+#[cfg(test)]
+pub(super) static MISORDERED: std::sync::LazyLock<Mutex<BTreeSet<MachineId>>> =
+    std::sync::LazyLock::new(Mutex::default);
+
+/// Where `point`'s top sits in its machine's first disk's chain, as `state`
+/// has it: the lower, the earlier it was asked; past every chain when it is
+/// not known.
+fn asked_at(state: &State, point: &Point) -> usize {
+    let Some(machine) = state.machines.get(&point.of) else {
+        return usize::MAX;
+    };
+    machine
+        .disks
+        .iter()
+        .find_map(|disk| {
+            let top = point
+                .disks
+                .iter()
+                .find(|taken| taken.name == disk.name)
+                .and_then(|taken| state.volumes.get(&taken.volume))
+                .and_then(|volume| volume.frozen.last())?;
+            state
+                .volumes
+                .get(&disk.volume)?
+                .frozen
+                .iter()
+                .position(|layer| layer == top)
+        })
+        .unwrap_or(usize::MAX)
+}
+
+/// The first point of machine `id` neither taken, failed nor ready, as
+/// `state` has it: a move of the machine waits until it is taken, as a point's disks are
+/// frozen only while its machine is held still for it.
+fn waiting_point(state: &State, id: &MachineId) -> Option<PointId> {
+    state
+        .points
+        .iter()
+        .find(|(_, point)| {
+            point.of == *id
+                && point.kept == Kept::ForCallers
+                && point.taken.is_none()
+                && !point.failed
+                && !point.ready
+        })
+        .map(|(point, _)| point.clone())
+}
+
 /// The layers a machine held still freezes a volume to, in turn, ending
 /// with `own`: the steps from `here`, the layer its storage server last said
 /// it writes, through the state's chain, then `own`; only `own` when the
@@ -12129,7 +12635,22 @@ enum Unthrough {
     Failed(String),
     /// It was not tried: the machine's vmm left this worker before it.
     NotTried,
+    /// It was not tried: this point, asked before it, did not go through.
+    Behind(PointId),
 }
+
+/// A capture not held still now: the layer its disk is written to is
+/// another waiting point's top, which that point's own hold freezes first.
+#[derive(Debug)]
+struct HeldFirst;
+
+impl std::fmt::Display for HeldFirst {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("not tried yet: a point of it asked before it is held still for first")
+    }
+}
+
+impl std::error::Error for HeldFirst {}
 
 impl std::fmt::Display for Unthrough {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -12138,6 +12659,10 @@ impl std::fmt::Display for Unthrough {
             Self::NotTried => {
                 f.write_str("not tried, as the machine does not run on this worker any more")
             }
+            Self::Behind(point) => write!(
+                f,
+                "not tried, as point {point}, asked before it, has not gone through"
+            ),
         }
     }
 }
