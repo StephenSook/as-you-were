@@ -34,12 +34,22 @@ def test_what_is_no_pass():
     refused = late.judge(heard(p2_30="refused"), 9.5, "1", "2")[0]
     assert refused == ["late: its callers heard refused"]
     assert late.judge(heard(p2_41="1" * 36), 9.5, "1", "2")[0] == [
-        "2 starts of the machine answered, and it had to be one"
+        "2 starts of machines answered, and it had to be 1",
+        "late: 2 starts of machines answered at this port",
     ]
     assert late.judge(heard(p2_49="silence"), 9.5, "1", "2")[0], "it went away again"
     assert late.judge([line.replace("silence", BOOT) for line in heard()], 9.5, "1", "2")[0], "it never was away"
     assert late.judge([line for line in heard() if line.startswith("1")], 9.5, "1", "2")[0], "nothing of the late one"
     assert late.judge([], 9.5, "1", "2")[0]
+
+
+def test_a_port_that_leads_to_the_wrong_one_of_two_machines_is_no_pass():
+    lines = [line.replace(BOOT, "1" * 36) if line.startswith("2") else line for line in heard()]
+    assert not late.judge(lines, 9.5, "1", "2", machines=2)[0]
+    assert late.judge(lines, 9.5, "1", "2")[0], "one port of one machine led elsewhere all the time"
+    assert late.judge(heard(), 9.5, "1", "2", machines=2)[0], "both ports lead to the same machine"
+    astray = [line.replace("1" * 36, BOOT) if line.startswith("2 45") else line for line in lines]
+    assert late.judge(astray, 9.5, "1", "2", machines=2)[0] == ["late: 2 starts of machines answered at this port"]
 
 
 def test_the_number_is_of_rounds_that_passed(tmp_path):
