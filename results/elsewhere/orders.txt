@@ -1,0 +1,31 @@
+A machine is given to another server while its own server is down, and comes back there too. What was ordered, and what was
+expected of it, written down and committed before the first of these runs began.
+
+The build is ours of commit 00354d0e3 with virtax v0.1.19, on three virtual servers on one computer. The test is
+tests/rounds/three.sh elsewhere, with tests/rounds/elsewhere.py in it.
+
+  cut-1 elsewhere NEW release --cut
+  straight-1 elsewhere NEW release
+
+What happens in both: a machine runs on server A and is moved to server B. The control nodes do not hear that it arrived.
+Server B's Linux crashes. An operator takes B for lost and has virtax give the machine back to A, with `vx machine back
+--silent`. By that word the operator says that the machine does not run on B. That is wrong here: B's second Linux brings
+the machine back as well.
+
+cut-1: server B has no network from the crash until the machine has answered on A for 10 seconds.
+Expected: virtax hears nothing of B for 5 seconds and gives the machine to A. A goes on with it as it was when it moved.
+From then on there are two of it, and nothing on B can know of that: B's machine runs, and writes on B's own drive alone.
+Once B has its network again, B's storage server or B's worker hears that the machine is A's. Then B's machine has to end,
+within 30 seconds, for good, with the reason in the worker's log. That is what commits 01bc43fac (the monitor ends a machine
+that came back when its disk is refused for good) and 8bc9adde3 (the worker ends one that is another worker's since) are for.
+Nothing that it wrote may be on the machine's disk, no two may answer callers in turn, and A's machine may lose nothing that
+it confirmed.
+Lost by the operator's word, with virtax alone as well: what the machine did on B after its move.
+
+straight-1: B keeps its network.
+Expected: one of two, and this list does not say which. B's worker ran again 5 to 8 seconds after the order to crash in the runs
+of cluster-ours and one-of-three, and virtax asks it for 5 seconds before it believes the operator. If the worker answers in
+time, virtax refuses to give the machine back, and there is only one, on B. If it does not, all is as in cut-1 without the
+wait.
+
+A later build of ours changes only what becomes of a machine that did not come back. This is about one that did.

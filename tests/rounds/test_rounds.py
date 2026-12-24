@@ -8,10 +8,12 @@ import sys
 
 import pytest
 
-from conftest import change, recount
+from conftest import change, form_5, recount
+from test_accept import devices
 from test_lies import signed
 from judge import judge
-from faults import catalog, schedule, verify_barriers
+from virtax import Rig
+from faults import catalog, new_seeds, schedule, verify_barriers
 
 RESULTS = Path(__file__).resolve().parents[2] / "results"
 
@@ -84,13 +86,33 @@ def test_barriers_and_order():
     assert a[3:] == list(schedule(cases, [8], start=2))
     assert [t["round"] for t in a] == [1, 1, 1, 2, 2, 2]
     assert {r["case"] for r in a} == {"live", "restart", "panic"}
-    assert {r["first"] for r in a} == {"guest", "caller"}
     verify_barriers(cases)
     with pytest.raises(ValueError, match="planned"):
         verify_barriers(cases, {"A6"})
     cases["barriers"][0]["state"] = "built"
     with pytest.raises(ValueError, match="missing"):
         verify_barriers(cases)
+
+
+def test_who_speaks_first_does_not_depend_on_the_number():
+    """Five calls with one round each are five times round 1."""
+    first = [[t["first"] for t in schedule(catalog(), [seed], start=n)] for seed in (7, 8) for n in (1, 2)]
+    assert first == [["caller"] * 3] * 2 + [["guest"] * 3] * 2
+    alone = {new_seeds(1)[0] % 2 for _ in range(200)}
+    assert alone == {0, 1}
+    for _ in range(20):
+        seeds = new_seeds(5)
+        assert all(a % 2 != b % 2 for a, b in zip(seeds, seeds[1:])) and min(seeds) > 0
+
+
+def test_form_5_took_it_from_the_number(played, replay, tmp_path):
+    raw = shutil.copytree(played / "1-live", tmp_path / "raw")
+    change(raw, "meta.json", lambda rows: rows[0]["trial"].update(round=2))
+    assert replay(raw) == ("PASS", "no_crash_continuous")
+    form_5(raw)
+    assert replay(raw) == ("INCOMPLETE", "missing_trial")
+    change(raw, "meta.json", lambda rows: rows[0]["trial"].update(round=1))
+    assert replay(raw) == ("PASS", "no_crash_continuous")
 
 
 @pytest.fixture
@@ -192,9 +214,21 @@ def test_one_stalled_device(good, field):
     assert judge(good) == "FAIL"
 
 
+def test_the_files_of_a_failed_run_are_kept(tmp_path):
+    """They were deleted with all others, and nothing showed any more why a test had failed."""
+    from conftest import put_away
+    for failed in (False, True):
+        played = tmp_path / "played"
+        played.mkdir()
+        (played / "events.jsonl").write_text("what was seen")
+        kept = put_away(str(played), failed, kept=tmp_path)
+        assert not played.exists() and (kept is None) == (not failed)
+    assert (Path(kept) / "events.jsonl").read_text() == "what was seen"
+
+
 @pytest.mark.parametrize("field", ["cpus", "timers", "readback", "console", "kernel"])
 def test_missing_device(good, field):
-    change(good, "guest.jsonl", lambda rows: rows[-2]["devices"].pop(field))
+    devices(lambda d: d.pop(field))(good)
     assert judge(good) == "INCOMPLETE"
 
 
@@ -298,12 +332,12 @@ def test_a_lost_file_hides_no_contradiction(good, replay, lost, name, wrong, rea
 def test_missing_panic_setting():
     from faults import boot
 
-    class Unchecked:
+    class Unchecked(Rig):
         def call(self, action, command, timeout):
             return "00000001-0000-0000-0000-000000000000\n"
 
     with pytest.raises(ValueError, match="notifiers"):
-        boot(Unchecked())
+        boot(Unchecked(1))
 
 
 @pytest.mark.parametrize("field", ["qemu_pid", "virtax", "start_ns", "server", "post_notifiers"])
@@ -317,12 +351,13 @@ def test_unverified_panic(seeded, field):
     assert judge(path) == "FAIL"
 
 
-def test_replay_all_controls():
+@pytest.mark.parametrize("name", ["witness-checks", "witness-packets", "witness-packets-no-right"])
+def test_replay_all_controls(name):
     from run import observed
-    root = RESULTS / "witness-checks"
+    root = RESULTS / name
     trials = json.loads((root / "cases.json").read_text())
     reports = [json.loads(line) for line in (root / "rounds.jsonl").read_text().splitlines()]
-    assert trials == list(schedule(catalog(), [t["seed"] for t in trials[::3]]))
+    assert trials == list(schedule(catalog(), [t["seed"] for t in trials[::3]], by_seed=False))
     assert len(trials) == len(reports)
     for trial, report in zip(trials, reports):
         path = root / f"{trial['round']}-{trial['case']}"
