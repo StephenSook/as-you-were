@@ -256,7 +256,10 @@ fn loaded() -> Result<(), Vec<String>> {
     let record = load::record().map_err(|reason| vec![reason])?;
     let mut reasons = load::check(&record);
     match server::keeps() {
-        Ok(keeps) if keeps.name() == record.keeps => reasons.extend(server::reasons(keeps)),
+        Ok(keeps) if keeps.name() == record.keeps => {
+            reasons.extend(server::reasons(keeps));
+            reasons.extend(server::too_many());
+        }
         Ok(keeps) => {
             reasons.push(format!("the second Linux was loaded to keep {}, and this server keeps {keeps}", record.keeps))
         }
