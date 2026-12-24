@@ -1,0 +1,5 @@
+# Searches that were cut off. Not results. Kept so that the limit is on record.
+# long.sh and the workflow "models" run them by hand, and go on from a save.
+INCOMPLETE doors-deep | Doors as it was before the take-over was split into steps, MaxEpoch=3 MaxAns=2 Raw={2} MaxFail=0 MaxLate=0 strict | cut off after 900 s on a shared server, 6 threads | 239,676,993 states generated, 59,105,828 distinct states found, 9,662,115 states left on queue. No error up to there.
+INCOMPLETE log-turns-fail | OneWay2, bounds 3 2 1 FALSE Turns | cut off after 900 s on a shared server, 6 threads | 352,236,333 states generated, 36,015,426 distinct states found, 8,981,284 states left on queue. No error up to there.
+INCOMPLETE doors-all3 | Doors, bounds 3 1 {1} 0 0 strict {"l2","nb"} {"old"} | cut off after 1500 s on a build machine, 4 threads | the number of states was not kept. No error up to there.
