@@ -67,6 +67,10 @@ Right after a crash the worker's view of the cluster may be older than what the 
 
 `VIRTAX_RAISED_ENDED=<file>` names a file on the server's own drive, not in what a reset empties: `/var/lib/virtax/raised/last.json`. Whoever gives up on the machines of a Linux leaves the reason there before the reset, as `{"boot": "<the boot id of the Linux that ended>", "utc": <seconds>, "why": "<the reason>"}`. When `boot` is the Linux that the worker ran in last, it adds the first line of `why` to both texts. Without that, the texts say only that the server's Linux ended and the machine was not brought back.
 
+## What of the server's own system does not run in the second Linux
+
+One program: cloud-init. The first program has put the network back before the server's own system starts, and cloud-init would set it up anew by asking the provider, and take the routes away on the way. `raise arm` puts `cloud-init=disabled` on the kernel line of the second Linux, and there alone. The other programs of the server start as after a restart.
+
 ## How long the first program of the second Linux waits
 
 `raise-first` runs before and around `raise-next`. The table has each thing it waits for. It says on every console what it gave up.
