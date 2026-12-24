@@ -61,13 +61,13 @@ static const struct virtax_crash_nmi *notrace virtax_crash_nmi_now(void)
 }
 
 /*
- * Whether what was broken off had itself broken something off, on a stack of
- * the processor's own: a machine check or a debug trap. Where KVM was then,
- * these registers do not say.
+ * Whether what was broken off in the kernel had itself broken something off,
+ * on a stack of the processor's own: a machine check or a debug trap. Where
+ * KVM was then, these registers do not say.
  */
 static bool notrace virtax_crash_nmi_nested(const struct pt_regs *regs)
 {
-	return !user_mode(regs) && regs->sp - (unsigned long)task_stack_page(current) >= THREAD_SIZE;
+	return regs->sp - (unsigned long)task_stack_page(current) >= THREAD_SIZE;
 }
 
 #endif
