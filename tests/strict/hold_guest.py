@@ -3,6 +3,7 @@
 # but "clock?" is answered with the machine's two clocks in nanoseconds: the time of day and the one that only goes on,
 # and "chatter on" makes the program write lines to its output without end (they leave over vsock) until "chatter off".
 # A datagram that begins with "T" comes back with the machine's clock that only goes on, in nanoseconds, after it.
+# A TCP line "bulk N" is answered with N MiB of bytes, as fast as the connection takes them.
 import os
 import socket
 import threading
@@ -55,6 +56,12 @@ def talk(connection):
     global count
     with connection, connection.makefile("rw") as f:
         for line in f:
+            if line.startswith("bulk "):
+                f.flush()
+                piece = b"\xa5" * (1 << 16)
+                for _ in range(int(line.split()[1]) * 16):
+                    connection.sendall(piece)
+                continue
             if line.strip() == "k":
                 f.write(f"{kernel_said('timed out')}\n")
             else:

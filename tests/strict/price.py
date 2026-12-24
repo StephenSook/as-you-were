@@ -132,6 +132,30 @@ def rate(address, seconds, window):
             "answers_a_second": round(got / seconds, 1), "half_seconds_without_any": quiet}
 
 
+def bulk(address, mebibytes, at_most_s):
+    # Many bytes on one connection, out of the machine: how many a second?
+    try:
+        tcp = socket.create_connection((address, TCP), timeout=10)
+    except OSError as error:
+        return {"broken": str(error)}
+    tcp.sendall(b"bulk %d\n" % mebibytes)
+    tcp.settimeout(5)
+    wanted, got = mebibytes << 20, 0
+    started = time.monotonic()
+    try:
+        while got < wanted and time.monotonic() - started < at_most_s:
+            piece = tcp.recv(1 << 20)
+            if not piece:
+                break
+            got += len(piece)
+    except OSError:
+        pass
+    took = time.monotonic() - started
+    tcp.close()
+    return {"asked_MiB": mebibytes, "got_MiB": round(got / (1 << 20), 2), "seconds": round(took, 3),
+            "MiB_a_second": round(got / (1 << 20) / took, 2) if took > 0 else None, "whole": got == wanted}
+
+
 def one(address, number, listen_s):
     # One datagram now, and then only listening: when does its answer come?
     udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -152,6 +176,8 @@ def caller(step, words):
         print(json.dumps(measure(words[0], int(words[1]), int(words[2]), int(words[3]))))
     elif step == "rate":
         print(json.dumps(rate(words[0], float(words[1]), int(words[2]))))
+    elif step == "bulk":
+        print(json.dumps(bulk(words[0], int(words[1]), float(words[2]))))
     elif step == "one":
         print(json.dumps(one(words[0], int(words[1]), float(words[2]))))
     else:
@@ -214,11 +240,12 @@ def main(out, remote):
         row = told(f"/root/price.sh caller measure {address} 3000 300 {clocks[target]['ahead_ns']}")
         row["kvm"] = told("/root/price.sh counted end")
         row["answers"] = told(f"/root/price.sh caller rate {address} 5 16")
+        row["bulk"] = told(f"/root/price.sh caller bulk {address} 256 20")
         row.update({"machine": target, "mode": mode, "what": what})
         if target == "strict":
             row["stopping_and_starting"] = told("/root/price.sh went " + mode)
         keep("ways.jsonl", [row])
-        print(f"     {what}:\n       {row.get('back')} of {row.get('sent')} echoes back in {row.get('took_s')} s; into the machine {row.get('into_ms_middle')} ms (worst 1 in 100: {row.get('into_ms_worst_1_in_100')}), out of it {row.get('out_ms_middle')} ms ({row.get('out_ms_worst_1_in_100')}); a line and its answer {row.get('line_ms_middle')} ms ({row.get('line_ms_worst_1_in_100')}); {row['answers'].get('answers_a_second')} answers a second with 16 questions on the way; KVM fixed {row['kvm'].get('faults_fixed')} faults", flush=True)
+        print(f"     {what}:\n       {row.get('back')} of {row.get('sent')} echoes back in {row.get('took_s')} s; into the machine {row.get('into_ms_middle')} ms (worst 1 in 100: {row.get('into_ms_worst_1_in_100')}), out of it {row.get('out_ms_middle')} ms ({row.get('out_ms_worst_1_in_100')}); a line and its answer {row.get('line_ms_middle')} ms ({row.get('line_ms_worst_1_in_100')}); {row['answers'].get('answers_a_second')} answers a second with 16 questions on the way; {row['bulk'].get('MiB_a_second')} MiB a second out of it on one connection ({row['bulk'].get('got_MiB')} MiB in {row['bulk'].get('seconds')} s); KVM fixed {row['kvm'].get('faults_fixed')} faults", flush=True)
         return row
 
     # PRICE_MODES names the modes of the strict machine to run, with ; between them, when not all are wanted.
@@ -298,6 +325,8 @@ def facts(folder, commit, run):
             fact(f"{key}-back", row["back"], f"echoes that came back; {what}", row["sent"], row["sent"] - row["back"])
             if "answers_a_second" in row.get("answers", {}):
                 fact(f"{key}-answers", row["answers"]["answers_a_second"], f"answers a second with 16 questions on the way; {what}", int(row["answers"]["seconds"]), row["answers"]["half_seconds_without_any"])
+            if row.get("bulk", {}).get("MiB_a_second") is not None:
+                fact(f"{key}-bulk", row["bulk"]["MiB_a_second"], f"MiB a second out of the machine on one connection; {what}", row["bulk"]["got_MiB"], row["bulk"]["seconds"])
             if "faults_fixed" in row.get("kvm", {}):
                 fact(f"{key}-faults", row["kvm"]["faults_fixed"], f"faults that KVM fixed while 3,000 echoes and 200 lines ran; {what}", row["sent"], row["kvm"]["pages_in_them"])
     try:
