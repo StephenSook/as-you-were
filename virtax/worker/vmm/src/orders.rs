@@ -18,7 +18,7 @@ use virtax_program::failure;
 use crate::assets::{SeenName, Shown, Ungained, Unmade, Unseen, Within};
 use crate::fitting::{Fittings, Largest, Mismatch, Saved, Tap, TapName};
 use crate::keep::{Had, Keep, NotHeld};
-use crate::proto::kept::{self, Exit, keeping_server};
+use crate::proto::kept::{self, keeping_server};
 use crate::proto::{self, vmm_server};
 use crate::storage::{Refused, Storage};
 use crate::vm::bus::lock;
@@ -50,14 +50,20 @@ struct Held {
 /// Where a machine is kept while it runs.
 struct Keeping {
     directory: PathBuf,
+    /// Held while the machine runs, also when it cannot be kept, so that no
+    /// other vmm runs it too. What is in the directory is this vmm's to take
+    /// away only with it.
+    owned: Option<Arc<std::fs::File>>,
     /// The machine runs also when it cannot be kept.
     or_unprotected: bool,
     /// Why it is not kept in the run it is in.
     lack: Option<String>,
     /// How its processors left KVM last, until it has come back.
-    back: Option<Vec<Exit>>,
+    back: Option<kept::ComeBack>,
     /// The fittings as they were asked for.
     fittings: proto::Fittings,
+    /// What it is started from, in this run's files beside what is kept.
+    boot: Option<proto::fittings::Boot>,
     /// The file of the assets it sees.
     seen: Option<proto::Seen>,
     /// Its state was handed out, and it has not run since.
@@ -74,9 +80,11 @@ impl Keeping {
     fn new(asked: kept::KeepRequest, fittings: proto::Fittings) -> Self {
         Self {
             directory: asked.directory.into(),
+            owned: None,
             or_unprotected: asked.or_unprotected,
             lack: None,
-            back: asked.back.map(|back| back.exits),
+            back: asked.back,
+            boot: fittings.boot.clone(),
             fittings,
             seen: None,
             handed_out: false,
@@ -84,6 +92,17 @@ impl Keeping {
             keep: None,
             had: Had::default(),
         }
+    }
+
+    /// This vmm has nothing left to do with the directory.
+    fn let_go(&mut self) {
+        let Some(owned) = self.owned.take() else {
+            return;
+        };
+        if let Err(error) = crate::keep::clear(&self.directory) {
+            tracing::warn!(directory = %self.directory.display(), %error, "what is kept of a machine that is over cannot be taken away");
+        }
+        drop(owned);
     }
 
     /// The run it was in is over, and it had `blocks`.
@@ -114,7 +133,7 @@ impl Keeping {
                 }
                 Err(error) => lack = Some(format!("{error:#}")),
             };
-        if let Some(proto::fittings::Boot::Kernel(boot)) = &mut self.fittings.boot {
+        if let Some(proto::fittings::Boot::Kernel(boot)) = &mut self.boot {
             beside(&mut boot.kernel, None);
             if let Some(initramfs) = &mut boot.initramfs {
                 beside(initramfs, None);
@@ -155,6 +174,7 @@ impl Keeping {
                         file: file.to_string(),
                     })
                     .collect(),
+                boot: self.boot.clone(),
                 ..self.fittings.clone()
             }),
             built: None,
@@ -185,16 +205,26 @@ impl Held {
         };
         kept.remember(&self.machine.blocks);
         kept.handed_out = false;
+        // The files beside what was kept of the run before went with it.
+        kept.boot.clone_from(&kept.fittings.boot);
         kept.seen = None;
         kept.lack = None;
         let order = kept.order(&self.machine, &self.fittings);
-        let keep = match Keep::begin(&kept.directory, order, memory) {
+        let owned = crate::keep::own(&kept.directory);
+        // Where there is no directory, no other vmm keeps the machine in it.
+        // Whatever else is wrong, one may, and may run it.
+        let elsewhere = !matches!(owned, Ok(_) | Err(NotHeld::Nowhere(_)));
+        let begun = owned.map_err(anyhow::Error::new).and_then(|owned| {
+            kept.owned = Some(owned.clone());
+            Keep::begin(&kept.directory, owned, order, memory)
+        });
+        let begun = begun
+            .with_context(|| format!("cannot keep the machine in {}", kept.directory.display()));
+        let keep = match begun {
             Ok(keep) => Arc::new(keep),
             Err(error) => {
                 let why = format!("{error:#}");
-                // Where another vmm keeps the machine it may run already.
-                let twice = matches!(error.downcast_ref(), Some(NotHeld::ByAnother));
-                if twice || !kept.or_unprotected {
+                if elsewhere || !kept.or_unprotected {
                     return Err(NotKept(why).into());
                 }
                 tracing::warn!(why, "the machine is not protected");
@@ -211,11 +241,12 @@ impl Held {
     }
 
     /// Takes up what the vmm before kept, for the machine to come back on it.
-    fn take_up(&mut self, exits: Vec<Exit>) -> anyhow::Result<Option<Arc<Keep>>> {
+    fn take_up(&mut self, back: kept::ComeBack) -> anyhow::Result<Option<Arc<Keep>>> {
         let Some(kept) = &mut self.kept else {
             return Ok(None);
         };
-        let keep = Arc::new(Keep::take_up(&kept.directory, exits)?);
+        let keep = Arc::new(Keep::take_up(&kept.directory, back)?);
+        kept.owned = Some(keep.owned());
         kept.seen.clone_from(&kept.fittings.seen);
         kept.came_back = true;
         kept.keep = Some(keep.clone());
@@ -270,16 +301,17 @@ impl Held {
 
     /// The machine ended: nothing of it is kept any more, but the files one
     /// that came back has nowhere else, which this vmm starts it again from.
+    /// One that is still to come back stays as the vmm before left it.
     fn forget_kept(&mut self) {
-        let Some(kept) = &mut self.kept else {
+        let Some(kept) = self.kept.as_mut().filter(|kept| kept.back.is_none()) else {
             return;
         };
         kept.remember(&self.machine.blocks);
         if let Some(keep) = kept.keep.take() {
             keep.end();
-            if !kept.came_back {
-                crate::keep::assets::let_go(&kept.directory, &[]);
-            }
+        }
+        if !kept.came_back {
+            kept.let_go();
         }
     }
 }
@@ -320,6 +352,11 @@ struct Shared {
 }
 
 impl Shared {
+    /// Whether the machine taken next is kept.
+    fn keeps(&self) -> bool {
+        self.keep_each.get().is_some() || lock(&self.keeping).is_some()
+    }
+
     fn keeping(&self, machine: &Machine, fittings: proto::Fittings) -> Option<Keeping> {
         let asked = lock(&self.keeping).take();
         if let Some(asked) = asked {
@@ -960,11 +997,11 @@ impl Orders {
             .blocking(|shared| {
                 if let Holding::Busy(held) = &mut *lock(&shared.holding) {
                     if held.vm.take().is_some() {
-                        held.forget_kept();
                         tracing::info!(machine = %held.machine.id, "the vmm ends, and its machine with it");
                     }
-                    if let Some(kept) = held.kept.as_ref().filter(|kept| kept.keep.is_none()) {
-                        crate::keep::assets::let_go(&kept.directory, &[]);
+                    held.forget_kept();
+                    if let Some(kept) = held.kept.as_mut().filter(|kept| kept.back.is_none()) {
+                        kept.let_go();
                     }
                 }
                 Ok(())
@@ -1071,7 +1108,7 @@ impl Shared {
         let keep = match held.kept.as_ref().map(|kept| kept.back.clone()) {
             None => None,
             Some(None) => held.begin_keeping(&self.assets)?,
-            Some(Some(exits)) => held.take_up(exits)?,
+            Some(Some(back)) => held.take_up(back)?,
         };
         // A machine whose gate was refused under the vmm before stays refused under this one, before
         // anything of it is built: no order sets it going. Without a gate here nothing would hold it.
@@ -1437,11 +1474,16 @@ impl vmm_server::Vmm for Orders {
         let request = request.into_inner();
         let machine = Machine::try_from(request.machine.unwrap_or_default())
             .map_err(|error| Status::invalid_argument(error.to_string()))?;
-        let asked = proto::Fittings {
-            state: None,
-            ..request.fittings.clone().unwrap_or_default()
-        };
-        let fittings = Fittings::try_from(request.fittings.unwrap_or_default())
+        let mut fittings = request.fittings.unwrap_or_default();
+        let with_files = !fittings.files.is_empty();
+        // As they were asked for, without the state, which may be large.
+        let asked = self.shared.keeps().then(|| {
+            let state = fittings.state.take();
+            let asked = fittings.clone();
+            fittings.state = state;
+            asked
+        });
+        let fittings = Fittings::try_from(fittings)
             .map_err(|error| Status::invalid_argument(error.to_string()))?;
         let assets = match taken_on(&fittings)? {
             Some(taken) => {
@@ -1465,7 +1507,7 @@ impl vmm_server::Vmm for Orders {
             }
             // A block that is a file of the server is written by this vmm the moment the machine writes
             // it: no gate holds that, and no save's marks know of it.
-            if !asked.files.is_empty() && lock(&shared.gate).is_some() {
+            if with_files && lock(&shared.gate).is_some() {
                 return Err(Status::failed_precondition(
                     crate::hold::not_for_a_strict_machine(crate::hold::FILE_BLOCK),
                 ));
@@ -1507,7 +1549,7 @@ impl vmm_server::Vmm for Orders {
                     ));
                 }
             }
-            let kept = shared.keeping(&machine, asked);
+            let kept = asked.and_then(|asked| shared.keeping(&machine, asked));
             let held = Held {
                 machine,
                 fittings,
@@ -1630,6 +1672,7 @@ impl vmm_server::Vmm for Orders {
                 held.assets = assets;
             }
             if let Err(error) = shared.prepare(held, shape) {
+                held.forget_kept();
                 *holding = Holding::Spare;
                 shared.publish(&holding);
                 return Err(not_started(&error));
@@ -1734,6 +1777,7 @@ impl vmm_server::Vmm for Orders {
             };
             if held.prepared.take().is_some() {
                 held.phase = Phase::Stopped;
+                held.forget_kept();
                 let reply = busy(held);
                 shared.publish(&holding);
                 return Ok(Response::new(reply));
@@ -2230,13 +2274,13 @@ impl vmm_server::Vmm for Orders {
                                 .extend(file.clone().map(|file| (block.name.clone(), file)));
                             held.write_order_with(&machine, &fittings);
                         }
-                        vm.plug_block(&block, file.as_ref(), &shared.storage)
-                            .map_err(|error| {
-                                Status::unavailable(format!(
-                                    "cannot plug the block {}: {error:#}",
-                                    block.name
-                                ))
-                            })?;
+                        if let Err(error) = vm.plug_block(&block, file.as_ref(), &shared.storage) {
+                            held.write_order();
+                            return Err(Status::unavailable(format!(
+                                "cannot plug the block {}: {error:#}",
+                                block.name
+                            )));
+                        }
                     }
                     if let Some(file) = file {
                         held.fittings.files.insert(block.name.clone(), file);
@@ -2265,12 +2309,13 @@ impl vmm_server::Vmm for Orders {
                             fittings.taps.insert(net.name.clone(), tap.clone());
                             held.write_order_with(&machine, &fittings);
                         }
-                        vm.plug_net(&net, &tap).map_err(|error| {
-                            Status::unavailable(format!(
+                        if let Err(error) = vm.plug_net(&net, &tap) {
+                            held.write_order();
+                            return Err(Status::unavailable(format!(
                                 "cannot plug the net {}: {error:#}",
                                 net.name
-                            ))
-                        })?;
+                            )));
+                        }
                     }
                     held.fittings.taps.insert(net.name.clone(), tap);
                     held.machine.nets.push(net);
@@ -2418,9 +2463,8 @@ impl keeping_server::Keeping for Orders {
                 return Err(unoccupied());
             };
             let keep = held.kept.as_ref().and_then(|kept| kept.keep.as_ref());
-            let mut protection = match keep.map(|keep| crate::keep::protection(keep.directory())) {
-                Some(Ok(protection)) => protection,
-                Some(Err(error)) => return Err(Status::internal(error.to_string())),
+            let mut protection = match keep.map(|keep| keep.protection()) {
+                Some(protection) => protection,
                 None => {
                     let lack = held.kept.as_ref().and_then(|kept| kept.lack.clone());
                     let why = lack

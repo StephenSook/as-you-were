@@ -2,6 +2,7 @@
 
 use crate::BLOCKS;
 use prost::Message;
+use raise_first::disks;
 use std::ffi::CString;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
@@ -94,9 +95,15 @@ fn mount(disk: &Path, folder: &Path) -> Result<(), String> {
     if done == 0 { Ok(()) } else { Err(failed(std::io::Error::last_os_error())) }
 }
 
-/// Starts it, or starts it again after a crash. What it shares with the machine lies in `kept`; all else is on the
-/// `disk` of the server, which has an empty file system at first.
-pub async fn start(programs: &Path, kept: &Path, sockets: &Path, disk: &Path, again: bool) -> Result<Running, String> {
+/// Starts it, or starts it again after the crash of the boot `after`. What it shares with the machine lies in `kept`;
+/// all else is on the `disk` of the server, which has an empty file system at first.
+pub async fn start(
+    programs: &Path,
+    kept: &Path,
+    sockets: &Path,
+    disk: &Path,
+    after: Option<&str>,
+) -> Result<Running, String> {
     let failed = |what: &Path, error: std::io::Error| format!("{}: {error}", what.display());
     let own = sockets.join("disk");
     mount(disk, &own)?;
@@ -104,7 +111,9 @@ pub async fn start(programs: &Path, kept: &Path, sockets: &Path, disk: &Path, ag
     for folder in [&local, &tables, &sockets.to_owned()] {
         std::fs::create_dir_all(folder).map_err(|error| failed(folder, error))?;
     }
-    if !again {
+    if let Some(crashed) = after {
+        disks::give_leave(&tables, &sockets.join("raised"), crashed)?;
+    } else {
         let known = "id = \"known\"\nfresh = false\n\n[behind]\n";
         std::fs::write(local.join("store"), known).map_err(|error| failed(&local, error))?;
     }
@@ -117,11 +126,10 @@ pub async fn start(programs: &Path, kept: &Path, sockets: &Path, disk: &Path, ag
     std::fs::write(&config, says).map_err(|error| failed(&config, error))?;
     let (blocks, link) = (sockets.join(BLOCKS), sockets.join("link.sock"));
     let mut cluster = Cluster::open(kept.join("cluster"), POOL)?;
-    let environment = [("VIRTAX_KEEP_STORAGE", text(&tables)?), ("VIRTAX_RAISED", "1")];
     let mut running = Running::start_with(
         text(&programs.join("virtax-worker"))?,
         &["storage", "--config", text(&config)?, "--blocks", text(&blocks)?, "--link", text(&link)?],
-        &environment[..if again { 2 } else { 1 }],
+        &[("VIRTAX_KEEP_STORAGE", text(&tables)?)],
     );
     let since = Instant::now();
     while !(blocks.exists() && link.exists()) {
@@ -142,6 +150,7 @@ pub async fn start(programs: &Path, kept: &Path, sockets: &Path, disk: &Path, ag
             let Some(talk_answer::Said::Asked(asked)) = message.said else { continue };
             let to = asked.ask.map(|ask| cluster.answer(ask));
             let answered = Answered { question: asked.question, to };
+            // ignored: the storage server has gone then, and the round sees that
             let _ = says.send(TalkRequest { from_worker: Some(talk_request::FromWorker::Answered(answered)) });
         }
     });

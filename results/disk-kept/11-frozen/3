@@ -1,0 +1,24 @@
+
+running 1 test
+WARNED message=this Linux was started by a crash: disks are served from what was kept, until a worker opens the link crashed=6e755823-14a2-4732-b90e-783be0c97e1c now="2d6e731c-7286-40e6-8956-e782c09a8163" ours=true
+DID server
+WARNED message=a layer whole in the pool still has places held for it: it is told whole again layer=round-live held=[(PoolName("scratch"), 0), (PoolName("scratch"), 67108864)]
+WARNED message=a layer whole in the pool still has places held for it: it is told whole again layer=round-1 held=[(PoolName("scratch"), 134217728), (PoolName("scratch"), 201326592)]
+DID attach
+CHECK blocks=500 lost=0
+DID check:0:500:4
+CHECK blocks=1500 lost=0
+DID check:500:2000:1
+CHECK blocks=1500 lost=0
+DID check:2000:3500:2
+CHECK blocks=1000 lost=0
+DID check:3500:4500:3
+CHECK blocks=20000 lost=0
+DID check:5000:25000:4
+LIFE ended
+WARNED message=cannot remove a volume's socket path=/tmp/.tmpB6q3U9/vhost/a97b0931730e83fbf9284ff00a4c5f7a.sock error=No such file or directory (os error 2)
+test durability::disk_round ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 60 filtered out; finished in 2.06s
+
+[    2.530241] reboot: Power down

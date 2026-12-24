@@ -60,8 +60,12 @@ message NotKept {
 }
 
 message ComeBack {
-  // How each of the machine's processors left KVM last.
+  // How each of the machine's processors left KVM last, those that are off
+  // among them: each once.
   repeated Exit exits = 1;
+  // The run they left it in: when the machine was ready to run, as its order
+  // says (`started`). What a machine that ran on since then left is not this.
+  uint64 run = 2;
 }
 
 // How a processor left KVM last, as it is found after its vmm ended: from its
@@ -113,12 +117,15 @@ message Order {
   // it is not protected, in milliseconds since 1970; 0 while it is not so.
   uint64 started = 9;
   uint64 since = 10;
+  // Whether its vmm sends the frames of its nets itself: how far each has
+  // sent is in the file `sent` then.
+  bool sent = 11;
   // Why the gate of a strict machine was refused (src/hold.rs); empty while
   // it was not. A refused gate never opens again and its machine is not set
   // going by any order: a vmm that takes the machine up has to know that
   // before it lets anything run, so it is written here before the refusal is
   // answered.
-  string gate_refused = 11;
+  string gate_refused = 12;
 }
 
 enum Phase {

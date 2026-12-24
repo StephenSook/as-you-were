@@ -1,0 +1,3 @@
+server,worker,attach,write:0:2000:1,panic
+server,attach,check:0:2000:1,worker,write:2000:22000:1,panic
+server,attach,check:0:22000:1

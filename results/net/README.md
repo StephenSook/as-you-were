@@ -157,6 +157,23 @@ The same with raise's own small image, in which `raise-net put` runs before anyt
 - Reading took 27 to 128 ms and putting back up to 117 ms with up to 8,596 connections; with the full maps 738 ms, and then
   262 ms (worker) and 173 ms (ingress) at the same time. The computer had much other work.
 
+## A public port that the list does not have yet
+
+Made with `tests/rounds/late.sh`: virtax v0.1.19, installed as its makers do it from the release of commit 365fe78ab, with
+the `raise-net` of commit ddc08bb70 in it, and a machine that goes on after the crash. A public port that only the dead
+Linux' memory has is not put back, because one witness is not enough to lead callers to a machine. So its callers wait
+until virtax itself writes it. What is planted is that nothing keeps the list any more when the second port is given. The
+caller opens a new connection to each port every 50 ms. `heard.txt` has when, how long it took and what came: the machine's
+boot id, or silence. The other answers that are possible, a refusal among them, did not come once.
+
+| Folder | First answer after the crash, port in the list | Port not in the list | Longer | Verdict |
+|---|---|---|---|---|
+| `late-wait-1` | 10.80 s | 34.04 s | 23.24 s | PASS |
+| `late-wait-2` | 8.56 s | 21.64 s | 13.08 s | PASS |
+| `late-wait-3` | 6.33 s | 21.16 s | 14.83 s | PASS |
+
+The computer had much other work (`load.txt`). On a server by itself the times were not measured. `late-wait-3/fact.txt` is made from all three rounds.
+
 ## Servers of a cluster
 
 Three virtual servers with virtax v0.1.18 as a cluster, as its makers install it: server 60 is the ingress node, 61 and 62

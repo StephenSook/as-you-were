@@ -1,50 +1,49 @@
 
 running 1 test
-planting a panic of this Linux after 2036 confirmed writes
-[    1.872182] sysrq: Trigger a crash
-[    1.872189] Kernel panic - not syncing: sysrq triggered crash
-[    1.875116] CPU: 0 UID: 0 PID: 147 Comm: durability::dis Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
-[    1.876543] Hardware name: QEMU Ubuntu 24.04 PC v2 (i440FX + PIIX, arch_caps fix, 1996), BIOS 1.16.3-debian-1.16.3-2 04/01/2014
-[    1.881310] Call Trace:
-[    1.881781]  <TASK>
-[    1.882188]  dump_stack_lvl+0x27/0xa0
-[    1.882822]  dump_stack+0x10/0x20
-[    1.885419]  vpanic+0x38c/0x450
-[    1.886059]  panic+0x5f/0x60
-[    1.886559]  sysrq_handle_crash+0x1a/0x20
-[    1.887232]  __handle_sysrq+0xe5/0x260
-[    1.887862]  write_sysrq_trigger+0x62/0x90
-[    1.891585]  proc_reg_write+0x69/0xa0
-[    1.892846]  vfs_write+0x10d/0x480
-[    1.893397]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
-[    1.894282]  ? do_syscall_64+0x116/0x5a0
-[    1.894912]  ? proc_reg_read_iter+0x2f/0x90
-[    1.898536]  ksys_write+0x71/0xf0
-[    1.898975]  __x64_sys_write+0x19/0x30
-[    1.899474]  x64_sys_call+0x259/0x26e0
-[    1.899967]  do_syscall_64+0xd9/0x5a0
-[    1.900464]  ? ksys_read+0xdb/0xf0
-[    1.900935]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
-[    1.905750]  ? do_syscall_64+0x116/0x5a0
-[    1.906400]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
-[    1.907245]  ? do_syscall_64+0x116/0x5a0
-[    1.908854]  ? _raw_spin_unlock_irq+0xe/0x50
-[    1.911481]  ? do_sigaltstack.constprop.0+0x146/0x1d0
-[    1.912175]  ? __x64_sys_sigaltstack+0xf7/0x110
-[    1.912920]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
-[    1.913693]  ? do_syscall_64+0x116/0x5a0
-[    1.915252]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0x100
-[    1.916045]  ? irqentry_exit+0x9d/0x640
-[    1.916587]  ? exc_page_fault+0x92/0x1c0
-[    1.917134]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
-[    1.917838] RIP: 0033:0x71be992b94bd
-[    1.918350] Code: e5 48 83 ec 20 48 89 55 e8 48 89 75 f0 89 7d f8 e8 78 be f7 ff 48 8b 55 e8 48 8b 75 f0 41 89 c0 8b 7d f8 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 33 44 89 c7 48 89 45 f8 e8 cf be f7 ff 48 8b
-[    1.920988] RSP: 002b:000071be577fa5c0 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
-[    1.922001] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 000071be992b94bd
-[    1.922956] RDX: 0000000000000001 RSI: 0000558b383c5f07 RDI: 0000000000000027
-[    1.923906] RBP: 000071be577fa5e0 R08: 0000000000000000 R09: 0101010101010100
-[    1.924861] R10: 00000000000001b6 R11: 0000000000000293 R12: 000071be577fa5f8
-[    1.925815] R13: fffffffffffffd00 R14: 0000000000000027 R15: 0000558b383c5f07
-[    1.926796]  </TASK>
-[    1.927263] Kernel Offset: 0x2da00000 from 0xffffffff81000000 (relocation range: 0xffffffff80000000-0xffffffffbfffffff)
-[    1.928665] Rebooting in 1 seconds..
+DID server
+DID worker
+WARNED message=a live layer the volume's record has open on this worker is opened with nothing in it: this worker holds no record of it and the cluster names no place of it; if it held anything, that is lost volume=round layer=round-live
+DID attach
+planting a panic of this Linux after 3849 confirmed writes
+[    2.083980] sysrq: Trigger a crash
+[    2.084043] Kernel panic - not syncing: sysrq triggered crash
+[    2.085305] CPU: 1 UID: 0 PID: 147 Comm: durability::dis Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[    2.086576] Hardware name: QEMU Ubuntu 24.04 PC v2 (i440FX + PIIX, arch_caps fix, 1996), BIOS 1.16.3-debian-1.16.3-2 04/01/2014
+[    2.087933] Call Trace:
+[    2.088245]  <TASK>
+[    2.088557]  dump_stack_lvl+0x27/0xa0
+[    2.089093]  dump_stack+0x10/0x20
+[    2.089506]  vpanic+0x38c/0x450
+[    2.089941]  panic+0x5f/0x60
+[    2.090349]  sysrq_handle_crash+0x1a/0x20
+[    2.090844]  __handle_sysrq+0xe5/0x260
+[    2.091297]  write_sysrq_trigger+0x62/0x90
+[    2.091795]  proc_reg_write+0x69/0xa0
+[    2.092248]  vfs_write+0x10d/0x480
+[    2.092698]  ? putname+0x41/0x90
+[    2.093119]  ? do_sys_openat2+0x9c/0xf0
+[    2.093597]  ksys_write+0x71/0xf0
+[    2.094020]  __x64_sys_write+0x19/0x30
+[    2.094491]  x64_sys_call+0x259/0x26e0
+[    2.094955]  do_syscall_64+0xd9/0x5a0
+[    2.095414]  ? fput_close_sync+0x3d/0xa0
+[    2.095960]  ? __x64_sys_close+0x3e/0x90
+[    2.096457]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[    2.097161]  ? do_syscall_64+0x116/0x5a0
+[    2.097668]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0x100
+[    2.098365]  ? irqentry_exit+0x9d/0x640
+[    2.098848]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[    2.099548]  ? do_syscall_64+0x116/0x5a0
+[    2.100053]  ? exc_page_fault+0x92/0x1c0
+[    2.100540]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[    2.101164] RIP: 0033:0x7d687fc1a4bd
+[    2.101641] Code: e5 48 83 ec 20 48 89 55 e8 48 89 75 f0 89 7d f8 e8 78 be f7 ff 48 8b 55 e8 48 8b 75 f0 41 89 c0 8b 7d f8 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 33 44 89 c7 48 89 45 f8 e8 cf be f7 ff 48 8b
+[    2.103892] RSP: 002b:00007d683e1ec5c0 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[    2.104792] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 00007d687fc1a4bd
+[    2.105646] RDX: 0000000000000001 RSI: 00005c930f19cafb RDI: 0000000000000027
+[    2.106554] RBP: 00007d683e1ec5e0 R08: 0000000000000000 R09: 0101010101010100
+[    2.107398] R10: 00000000000001b6 R11: 0000000000000293 R12: 00007d683e1ec5f8
+[    2.108244] R13: fffffffffffffd00 R14: 0000000000000027 R15: 00005c930f19cafb
+[    2.109111]  </TASK>
+[    2.109587] Kernel Offset: 0x39200000 from 0xffffffff81000000 (relocation range: 0xffffffff80000000-0xffffffffbfffffff)
+[    2.110934] Rebooting in 1 seconds..

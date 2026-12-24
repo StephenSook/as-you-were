@@ -208,6 +208,13 @@ pub trait Backend: Send {
     fn before_repair(&mut self) -> bool {
         false
     }
+    /// What [`Backend::disk`] says is written down.
+    fn written(&mut self) {}
+    /// Whether the backend was not started because it would go on from
+    /// something that is not written down yet.
+    fn unwritten(&self) -> bool {
+        false
+    }
     /// The device comes back as `was`, with what was kept beside it. What
     /// serves it is not asked for yet: until it is there the backend answers
     /// as it did, and is [`Backend::away`].
@@ -344,10 +351,14 @@ pub struct Transport {
     /// Whether the device needs a reset because its driver set DRIVER_OK
     /// again without one: its status is restored as it is.
     started_again: bool,
-    /// Whether a start by the driver waits for [`Function::start_due`], and
-    /// one that does.
-    holds_starts: bool,
+    /// Whether the machine is kept: a start by the driver waits for
+    /// [`Function::start_due`] then, and word of a new configuration for
+    /// [`Function::written`].
+    kept: bool,
+    /// A start that waits.
     due: bool,
+    /// A new configuration of which the driver has no word yet.
+    untold: bool,
 }
 
 /// Whether a driver's `queue` can be handed to its device: inside the
@@ -485,7 +496,8 @@ impl Transport {
             ending: Ending::default(),
             begun: false,
             started_again: false,
-            holds_starts: false,
+            kept: false,
+            untold: false,
             due: false,
         })
     }
@@ -654,7 +666,7 @@ impl Transport {
             self.config_changed();
             return;
         }
-        if self.holds_starts {
+        if self.kept {
             self.due = true;
             return;
         }
@@ -673,6 +685,7 @@ impl Transport {
                 self.unusable = true;
                 self.status |= NEEDS_RESET;
             }
+            Err(Unstarted::Backend(_)) if self.backend.unwritten() => self.due = true,
             Err(Unstarted::Backend(error)) => {
                 tracing::error!(error = format!("{error:#}"), device = %self.label.name, "the host cannot start a device");
                 self.status |= NEEDS_RESET;
@@ -687,7 +700,7 @@ impl Transport {
         activated: Activated,
         positions: &[Option<Position>],
     ) -> Result<(), Unstarted> {
-        self.begun = true;
+        (self.begun, self.due) = (true, false);
         let queues = self
             .queues_from(activated, positions)
             .map_err(Unstarted::Queues)?;
@@ -981,7 +994,15 @@ impl Transport {
 
     pub fn config_changed(&mut self) {
         self.generation = self.generation.wrapping_add(1);
-        if self.config_vector != NO_VECTOR {
+        self.untold = true;
+        if !self.kept {
+            self.tell();
+        }
+    }
+
+    /// Tells the driver of a new configuration, once.
+    fn tell(&mut self) {
+        if std::mem::take(&mut self.untold) && self.config_vector != NO_VECTOR {
             self.msix.trigger(self.config_vector);
         }
     }
@@ -1243,9 +1264,14 @@ impl Function for Transport {
         self.backend.rejoiner()
     }
 
+    fn will_keep(&mut self, beside: u64) {
+        self.backend.keep(beside);
+        self.backend.written();
+    }
+
     fn keep(&mut self, beside: u64) {
         self.backend.keep(beside);
-        self.holds_starts = true;
+        self.kept = true;
     }
 
     fn before_start(&mut self) -> bool {
@@ -1261,12 +1287,19 @@ impl Function for Transport {
         self.running() && self.backend.before_repair()
     }
 
-    fn start_due(&mut self) -> bool {
-        let due = std::mem::take(&mut self.due);
-        if due {
+    fn written(&mut self) {
+        self.backend.written();
+        self.tell();
+    }
+
+    fn unwritten(&self) -> bool {
+        self.backend.unwritten()
+    }
+
+    fn start_due(&mut self) {
+        if std::mem::take(&mut self.due) {
             self.start_by_driver();
         }
-        due
     }
 
     fn restore(&mut self, device: &saved::Device) -> anyhow::Result<()> {

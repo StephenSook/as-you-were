@@ -123,7 +123,8 @@ pub fn let_go(directory: &Path, but: &[Asset]) {
     }
 }
 
-fn take_away(directory: &Path, but: &[Asset]) -> io::Result<()> {
+/// As [`let_go`], and says what cannot be taken away.
+pub fn take_away(directory: &Path, but: &[Asset]) -> io::Result<()> {
     let mut gone = Vec::new();
     for entry in std::fs::read_dir(directory)? {
         let entry = entry?;

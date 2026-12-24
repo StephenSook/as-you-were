@@ -1,0 +1,98 @@
+  fine     a virtual computer can run virtual ones itself
+  fine     4.8 GB of memory are needed, 33.1 GB are free
+  fine     8.0 GB of disk are needed, 91.4 GB are free at ~/.cache
+  missing  qemu-system-x86_64 is not installed
+  missing  qemu-img is not installed
+  missing  boxd may not open /dev/kvm
+  not yet  whether KVM runs a virtual processor: only a member of the group kvm can see that
+
+This one line repairs all of it:
+
+  sudo apt-get update -q && sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils && sudo usermod -aG kvm -- boxd
+
+  now          running that line (0:09 on a boxd machine)
+        0:20   Get:7 http://archive.ubuntu.com/ubuntu noble/main amd64 libn
+        0:40   Get:14 http://archive.ubuntu.com/ubuntu noble-updates/main a
+        1:00   Get:17 http://archive.ubuntu.com/ubuntu noble-updates/main a
+        1:20   Get:17 http://archive.ubuntu.com/ubuntu noble-updates/main a
+        1:40   Get:17 http://archive.ubuntu.com/ubuntu noble-updates/main a
+        2:00   Get:18 http://archive.ubuntu.com/ubuntu noble-updates/main a
+  done  2:13   running that line
+  fine     all programs that it calls are installed
+  fine     KVM runs a virtual processor
+  fine     a virtual computer can run virtual ones itself
+  fine     4.8 GB of memory are needed, 32.7 GB are free
+  fine     8.0 GB of disk are needed, 91.2 GB are free at ~/.cache
+
+A server with virtax v0.1.18 as its makers publish it is going to crash. This takes about 5 min. Most of that, and 1 GB to load, is to make the server: the next time it is there already.
+
+  now          looking over what is here already (0:00 on a boxd machine)
+               what was loaded before is checked against its hash again
+  done  0:00   looking over what is here already
+  now          loading Ubuntu 24.04 from its makers (0:03 on a boxd machine)
+               the server is a virtual computer, so that its Linux can really crash while yours stays up
+  done  0:04   loading Ubuntu 24.04 from its makers
+  now          loading Linux 7.0 and what goes with it, from Ubuntu (not timed yet)
+               virtax wants Linux 7.0, and Ubuntu's disk comes with an older one
+               each package is checked against the hash that we wrote down: you get the disk that we tested
+               cpp-13-x86-64-linux-gnu_13.3.0-6ubuntu2~24.04.2_amd64.deb did not come from http://archive.ubuntu.com: (28) Operation too slow. Less than 200000 bytes/sec transferred the last 10 seconds
+        0:20   38 MB of 259 MB are here
+        0:40   50 MB of 259 MB are here
+        1:00   259 MB of 259 MB are here
+  done  1:02   loading Linux 7.0 and what goes with it, from Ubuntu
+  now          making the server's disk, with Linux 7.0 (2:15 on a boxd machine)
+               Ubuntu's own tools put it onto the disk now, and nothing is loaded for it any more
+               this is done once
+        0:20   0.03 GB written so far
+        0:40   0.44 GB written so far
+        1:00   0.70 GB written so far
+        1:20   0.81 GB written so far
+  done  1:25   making the server's disk, with Linux 7.0
+  now          loading virtax v0.1.18 from its makers (0:03 on a boxd machine)
+               unchanged, and each file is checked against the hash that we wrote down
+  done  0:04   loading virtax v0.1.18 from its makers
+  now          installing virtax on the server (1:11 on a boxd machine)
+               virtax's own installer does it, as on any real server
+               it builds virtax's memory module for this Linux, then starts the control part and the worker
+               a small Python image is fetched for the machine, so that the round needs no internet
+        0:20   still at it
+        0:40   still at it
+  done  0:56   installing virtax on the server
+  now          starting the server and waiting for virtax (0:14 on a boxd machine)
+               both of its nodes have to say that they are alive, and KVM has to run a processor in it
+  done  0:12   starting the server and waiting for virtax
+  now          starting a virtax machine on it (0:08 on a boxd machine)
+               a small program that counts, and answers whoever asks over TCP
+  done  0:08   starting a virtax machine on it
+  now          a caller outside talks to the machine (0:04 on a boxd machine)
+               one connection, a question every 50 ms, and a value that is only in the machine's memory
+  done  0:04   a caller outside talks to the machine
+               planted crash: Kernel panic - not syncing: sysrq triggered crash
+  now          the server's Linux has crashed, the caller waits (0:24 on a boxd machine)
+               we asked its kernel to panic, and nothing helps it up but its own restart
+        0:20   ConnectionResetError: Connection reset by peer
+  done  0:22   the server's Linux has crashed, the caller waits
+  now          waiting for word on the old connection (0:00 on a boxd machine)
+               a new caller got an answer. What does the first one hear? If it is nothing, this takes two minutes
+  done  0:00   waiting for word on the old connection
+  now          reading the server's side of it (0:04 on a boxd machine)
+               its console, its boot id, and whether anything else went wrong
+  done  0:03   reading the server's side of it
+
+CONTROL plain virtax: connection reset, boot id different, value gone
+  try-20261224T020334Z: 87 answers before and 6 after the crash was asked for; server's boot id different; a new connection answered 22.5 s after it; the machine counts from 1 (it was at 94)
+1 rounds: 1 lost everything, 0 did not, 0 incomplete, 0 invalid
+
+| When the server's Linux crashes           | with virtax alone | with As You Were        |
+|-------------------------------------------|-------------------|-------------------------|
+| The open connection is                    | reset             | not in this release yet |
+| The machine                               | starts anew       | not in this release yet |
+| A value that was only in its memory is    | gone              | not in this release yet |
+| Seconds until it answers a new connection | 22.5              | not in this release yet |
+| Rounds counted                            | 1                 | not in this release yet |
+
+What ran, and what came out:  ~/.local/state/as-you-were/try-20261224T020334Z/report.txt
+Count it again:               ./try check ~/.local/state/as-you-were/try-20261224T020334Z
+
+The server is down. Its disk is in ~/.local/state/as-you-were, what it was made from in ~/.cache/as-you-were.
+./try forget takes the server and its disk away.
