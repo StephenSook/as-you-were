@@ -195,7 +195,8 @@ check 'and the server is as it was' 'none 1' \
 out=$(install "$sizes --programs tree/programs"); rc=$?
 check 'a call with the programs' '0 0' "$rc $(grep -c 'are not here' <<< "$out")"
 check 'brings the list of what was made together' 1 "$(on 'cmp tree/programs/release /usr/lib/raise/release && grep -c "  raise-net$" /usr/lib/raise/release')"
-check 'and raise is found by its name' 1 "$(on 'raise status | grep -c "^NOT PROTECTED: no second Linux is loaded: raise arm$"')"
+check 'and raise is found by its name, and names the one of the dump tool' 1 \
+  "$(on 'raise status | grep -c "^NOT PROTECTED: the kernel holds a second Linux that raise has not loaded"')"
 check 'nothing of it runs before there is a place for its list' 'inactive inactive' "$(on 'systemctl is-active raise-net raise-arm' | xargs)"
 check 'it asks for a restart' 1 "$(grep -c 'Restart this server' <<< "$out")"
 check 'the old boot menu is saved' "$grub" "$(on 'sudo cat /var/lib/raise/before/grub.cfg' | sha256sum)"
@@ -470,9 +471,27 @@ check 'KVM that is loaded anew has forgotten what the module was told' '1 1' \
 check 'it is told again, and the file for the worker says so' '0 0 0 0' "$(watched) $(lacks)"
 # shellcheck disable=SC2016 # it runs over there
 on 'systemctl stop raise-watch.timer; kexec -p -s --reuse-cmdline "--initrd=/boot/initrd.img-$(uname -r)" "/boot/vmlinuz-$(uname -r)"'
-check 'one that somebody else has loaded over ours is not taken out as ours' '1 1 1' \
-  "$(on 'raise disarm > said; echo $?; grep -c "^NOT PROTECTED: what is loaded is not what raise arm has loaded, so it stays: " said; cat /sys/kernel/kexec_crash_loaded' | xargs)"
-on 'raise arm > /dev/null; systemctl start raise-watch.timer; raise disarm > said'
+strange='the kernel holds a second Linux that raise has not loaded, and it stays until a person says: kexec -p -u'
+stays() { # stays <command>: how it ends, whether it says that, and whether the kernel holds one after it
+  on "$1 > said; echo \$?; grep -cxF 'NOT PROTECTED: $strange' said; cat /sys/kernel/kexec_crash_loaded" | xargs
+}
+check 'one that somebody else has loaded over ours is not taken out as ours' '1 1 1' "$(stays 'raise disarm')"
+check 'and not to load ours' '1 1 1' "$(stays 'raise arm')"
+check 'by the service of the timer neither' '1 1 1' "$(stays 'systemctl start raise-watch.service; raise loaded')"
+units() { on 'systemctl show --property Id,ActiveState,InvocationID raise-watch.timer raise-arm.service raise-net.service' | xargs; }
+for timer in stop start; do
+  on "systemctl $timer raise-watch.timer"
+  before=$(units) files=$(state)
+  out=$(remove); rc=$?
+  check "the removal refuses then, with the timer after systemctl $timer" "1 The second Linux that is loaded stays loaded: $strange. Nothing was changed." "$rc $(tail -n 1 <<< "$out")"
+  check '  and all is as before' "$before $files" "$(units) $(state)"
+done
+on 'python3 -I -c "import fcntl, time; lock = open(\"/var/lib/dpkg/lock-frontend\", \"w\"); fcntl.lockf(lock, fcntl.LOCK_EX); time.sleep(130)" > /dev/null 2>&1 &'
+out=$(remove); rc=$?
+check 'and so it is while packages are changed' "1 1 $before $files" "$rc $(grep -c 'changes this server.s packages' <<< "$out") $(units) $(state)"
+on 'kexec -p -u'
+check 'what the reason names takes it out, and then one of ours is loaded' '0 0 0' "$(watched)"
+on 'raise disarm > said'
 check 'one that a person takes out is back, and the person is told so' '1 0 0 0' "$(on 'grep -c "systemctl stop raise-watch.timer" said') $(watched)"
 making() { # making <first command>: one is made while the list of the network is not there. What raise says, and its end
   # shellcheck disable=SC2016 # it runs over there

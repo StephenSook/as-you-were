@@ -283,7 +283,7 @@ fn same_build(kernel: &Path, bytes: &[u8], version: &str, release: &str) -> Resu
 }
 
 fn disarm() -> Result<(), String> {
-    load::unload_ours()?;
+    load::unload()?;
     if Path::new(server::WATCH).exists() {
         println!("this server loads it again in some minutes, unless you say: systemctl stop raise-watch.timer");
     }

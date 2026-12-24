@@ -63,4 +63,4 @@ After each start it takes some seconds until the second Linux waits. On that ser
 
 ## How to take it back
 
-`bash raise/install/remove.sh` puts the boot menu, the settings and the services back as they were. The memory comes back with the next restart. A second Linux that something else has loaded stays loaded.
+`bash raise/install/remove.sh` puts the boot menu, the settings and the services back as they were. The memory comes back with the next restart. A second Linux that something else has loaded stays loaded. When that was done over ours, the removal changes nothing and says so: `kexec -p -u` takes the other one out if nobody needs it.
