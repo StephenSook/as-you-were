@@ -4,7 +4,7 @@ When a virtax server crashes, the machines on it should carry on where they were
 
 **State: in work since 23 December 2026.** On one kind of virtual server it works: after 11 of 13 crashes a machine with two processors went on, with its memory, its open connections and every confirmed write, and two judges written in two languages say so. The other two crashes count for nothing, because the measurement had a gap. Three crashes before these, with earlier builds, did not bring the whole machine back (`results/vx/README.txt`). The caller waited 1,362 to 4,680 ms. The raw files are in `results/vx`, and `python3 tests/rounds/again.py results/vx` asks both judges again.
 
-Not shown yet: a real server, and a crash with virtax v0.1.19, because in these rounds our changes were on v0.1.18. `./try` shows only what is lost today. Results appear on this page only when a file in `results/` shows them.
+Not shown yet: a comeback on a real server, and one with virtax v0.1.19, because in these rounds our changes were on v0.1.18. `./try` shows only what is lost today, so the right column below is still empty. Results appear on this page only when a file in `results/` shows them.
 
 ## What a crash does
 
