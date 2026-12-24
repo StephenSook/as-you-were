@@ -23,6 +23,7 @@
 #include <asm/tsc.h>
 
 #include "crash.h"
+#include "crash_vmx.h"
 #include "keep.h"
 #include "still.h"
 
@@ -36,9 +37,10 @@
 /*
  * Every place in a struct of KVM or of the kernel that is used here. What is
  * needed to understand the copies is not among them: only what it takes to
- * find and make them, and to keep the notes.
+ * find and make them, and to keep the notes. KVM's part for each maker of
+ * processors has names of its own, first AMD's and then Intel's.
  */
-#define VIRTAX_CRASH_PLACES(place) \
+#define VIRTAX_CRASH_PLACES(place, each, amd) \
 	place(VCPU_KVM, "kvm_vcpu.kvm") \
 	place(VCPU_ID, "kvm_vcpu.vcpu_id") \
 	place(VCPU_MUTEX, "kvm_vcpu.mutex") \
@@ -59,12 +61,12 @@
 	place(VCPU_OFFER, "kvm_vcpu.arch.pv_eoi.msr_val") \
 	place(VCPU_OFFER_AT, "kvm_vcpu.arch.pv_eoi.data.hva") \
 	place(VCPU_OFFER_MAP, "kvm_vcpu.arch.pv_eoi.data.generation") \
-	place(SVM, "vcpu_svm") \
-	place(SVM_VCPU, "vcpu_svm.vcpu") \
-	place(SVM_VMCB, "vcpu_svm.vmcb") \
-	place(SVM_STEPPING, "vcpu_svm.nmi_singlestep") \
-	place(VMCB, "vmcb") \
-	place(VMCB_EXIT, "vmcb.control.exit_code") \
+	each(OWN, "vcpu_svm", "vcpu_vmx") \
+	each(OWN_VCPU, "vcpu_svm.vcpu", "vcpu_vmx.vcpu") \
+	amd(SVM_VMCB, "vcpu_svm.vmcb") \
+	amd(SVM_STEPPING, "vcpu_svm.nmi_singlestep") \
+	amd(VMCB, "vmcb") \
+	amd(VMCB_EXIT, "vmcb.control.exit_code") \
 	place(LAPIC, "kvm_lapic") \
 	place(LAPIC_REGS, "kvm_lapic.regs") \
 	place(FPSTATE_SIZE, "fpstate.size") \
@@ -78,7 +80,7 @@
 	place(MAPS_GENERATION, "kvm_memslots.generation") \
 	place(KVM_IOAPIC, "kvm.arch.vioapic") \
 	place(KVM_PIC, "kvm.arch.vpic") \
-	place(KVM_ENCRYPTED, "kvm_svm.sev_info.active") \
+	amd(KVM_ENCRYPTED, "kvm_svm.sev_info.active") \
 	place(KVM_INHIBITED, "kvm.arch.apicv_inhibit_reasons") \
 	place(APICV_DISABLED, "APICV_INHIBIT_REASON_DISABLED") \
 	place(DEBUG_WONT_EXIT, "KVM_DEBUGREG_WONT_EXIT") \
@@ -87,14 +89,20 @@
 	place(PIC, "kvm_pic")
 
 enum virtax_crash_place {
-#define VIRTAX_CRASH_ID(id, name) AT_##id,
-	VIRTAX_CRASH_PLACES(VIRTAX_CRASH_ID)
+#define VIRTAX_CRASH_ID(id, ...) AT_##id,
+	VIRTAX_CRASH_PLACES(VIRTAX_CRASH_ID, VIRTAX_CRASH_ID, VIRTAX_CRASH_ID)
 	VIRTAX_CRASH_PLACE_COUNT,
 };
 
-static const char *const virtax_crash_names[] = {
-#define VIRTAX_CRASH_NAME(id, name) name,
-	VIRTAX_CRASH_PLACES(VIRTAX_CRASH_NAME)
+/* NULL where Intel's part has nothing like it. */
+static const struct {
+	const char *amd;
+	const char *intel;
+} virtax_crash_names[] = {
+#define VIRTAX_CRASH_NAME(id, name) { name, name },
+#define VIRTAX_CRASH_EACH(id, ...) { __VA_ARGS__ },
+#define VIRTAX_CRASH_AMD(id, name) { name, NULL },
+	VIRTAX_CRASH_PLACES(VIRTAX_CRASH_NAME, VIRTAX_CRASH_EACH, VIRTAX_CRASH_AMD)
 };
 
 static struct {
@@ -114,7 +122,8 @@ struct virtax_crash_kept {
 	struct hlist_node node;
 	struct list_head beside;
 	void *vcpu;
-	void *svm;
+	/* The struct around it, of KVM's part for the maker of the server's processors. */
+	void *own;
 	struct file *file;
 	/* The thread that entered the guest last. */
 	struct task_struct *thread;
@@ -134,7 +143,9 @@ static DEFINE_MUTEX(virtax_crash_lock);
 static DEFINE_HASHTABLE(virtax_crash_processors, 9);
 static struct virtax_crash_head *head;
 static bool armed;
-static char kvm_amd_built[40];
+/* Whose processors the places are for, and which build of KVM's part for them. */
+static bool intel;
+static char makers_built[40];
 static struct module *kvm;
 
 static u64 virtax_crash_get(const void *object, enum virtax_crash_place place)
@@ -148,6 +159,13 @@ static u64 virtax_crash_get(const void *object, enum virtax_crash_place place)
 static void *virtax_crash_pointer(const void *object, enum virtax_crash_place place)
 {
 	return (void *)(unsigned long)virtax_crash_get(object, place);
+}
+
+/* Where the record has what crash_vmx.c writes down. */
+static struct virtax_crash_vmx *virtax_crash_vmx_of(const struct virtax_crash_head *into,
+						    struct virtax_crash_processor *entry)
+{
+	return (void *)entry + into->processor_at[VIRTAX_CRASH_VMCB];
 }
 
 /* KVM holds this for as long as a thread is in one of the processor's calls. */
@@ -197,7 +215,11 @@ static void virtax_crash_enters(void *data, void *vcpu)
 	entry = kept->entry;
 	WRITE_ONCE(kept->thread, current);
 	/* KVM reads neither before the processor has written it: the exit code on its way out, the other as it saves. */
-	memcpy(virtax_crash_pointer(kept->svm, AT_SVM_VMCB) + places[AT_VMCB_EXIT].at, &not_run, sizeof(not_run));
+	if (intel)
+		virtax_crash_vmx_enters(kept->own);
+	else
+		memcpy(virtax_crash_pointer(kept->own, AT_SVM_VMCB) + places[AT_VMCB_EXIT].at, &not_run,
+		       sizeof(not_run));
 	*(u64 *)(virtax_crash_pointer(vcpu, AT_VCPU_FPSTATE) + places[AT_FPSTATE_LOADED].at) |= VIRTAX_CRASH_LOADED;
 	barrier();
 	WRITE_ONCE(entry->entries, entry->entries + 1);
@@ -224,10 +246,12 @@ static void virtax_crash_leaves(void *data, void *vcpu)
 		get_debugreg(entry->debug[1], 1);
 		get_debugreg(entry->debug[2], 2);
 		get_debugreg(entry->debug[3], 3);
+		if (intel)
+			virtax_crash_vmx_leaves(virtax_crash_vmx_of(head, entry), entry->entries);
 		barrier();
 		WRITE_ONCE(entry->debug_in, entry->entries);
 	}
-	entry->stepping = virtax_crash_get(kept->svm, AT_SVM_STEPPING);
+	entry->stepping = virtax_crash_get(kept->own, AT_SVM_STEPPING);
 	entry->left = virtax_crash_get(vcpu, AT_VCPU_LEFT);
 	barrier();
 	WRITE_ONCE(entry->inside, 0);
@@ -255,8 +279,9 @@ static void notrace virtax_crash_hands(unsigned long ip, unsigned long parent, s
 }
 
 /*
- * svm_cancel_injection(vcpu): what was handed to the control block goes back
- * to KVM's own fields, which are emptied for it first.
+ * svm_cancel_injection(vcpu), or vmx_cancel_injection(vcpu): what was handed
+ * to the processor goes back to KVM's own fields, which are emptied for it
+ * first.
  */
 static void notrace virtax_crash_takes_back(unsigned long ip, unsigned long parent, struct ftrace_ops *ops,
 					    struct ftrace_regs *regs)
@@ -456,9 +481,13 @@ void notrace virtax_crash_save(unsigned int cpu, struct pt_regs *regs)
 	get_debugreg(host->debug[1], 1);
 	get_debugreg(host->debug[2], 2);
 	get_debugreg(host->debug[3], 3);
-	hash_for_each_rcu(virtax_crash_processors, bucket, kept, node)
-		if (READ_ONCE(kept->thread) == current)
-			host->processor = kept->at;
+	hash_for_each_rcu(virtax_crash_processors, bucket, kept, node) {
+		if (READ_ONCE(kept->thread) != current)
+			continue;
+		host->processor = kept->at;
+		if (intel)
+			virtax_crash_vmx_stops(virtax_crash_vmx_of(head, kept->entry), kept->own, regs);
+	}
 	if (host->processor != VIRTAX_CRASH_NOBODY)
 		virtax_crash_registers(host);
 	if (regs)
@@ -552,8 +581,8 @@ static void virtax_crash_copy_processor(const struct virtax_crash_head *into, st
 		const void *from;
 		u64 bytes;
 	} pieces[VIRTAX_CRASH_PROCESSOR_PIECES] = {
-		[VIRTAX_CRASH_SVM] = { kept->svm, places[AT_SVM].size },
-		[VIRTAX_CRASH_VMCB] = { (void *)(unsigned long)virtax_crash_try(kept->svm, AT_SVM_VMCB),
+		[VIRTAX_CRASH_SVM] = { kept->own, places[AT_OWN].size },
+		[VIRTAX_CRASH_VMCB] = { intel ? NULL : (void *)(unsigned long)virtax_crash_try(kept->own, AT_SVM_VMCB),
 					places[AT_VMCB].size },
 		[VIRTAX_CRASH_LAPIC] = { lapic, places[AT_LAPIC].size },
 		[VIRTAX_CRASH_APIC] = { (void *)(unsigned long)virtax_crash_try(lapic, AT_LAPIC_REGS),
@@ -575,6 +604,8 @@ static void virtax_crash_copy_processor(const struct virtax_crash_head *into, st
 
 		if (piece == VIRTAX_CRASH_HYPERV && !hyperv)
 			entry->size[piece] = 0;
+		else if (piece == VIRTAX_CRASH_VMCB && intel)
+			entry->size[piece] = sizeof(struct virtax_crash_vmx);
 		else
 			whole &= virtax_crash_copy(entry, at, into->processor_at[piece + 1] - at, &entry->size[piece],
 						   pieces[piece].from, pieces[piece].bytes);
@@ -618,9 +649,10 @@ static void virtax_crash_times(struct virtax_crash_head *into)
 }
 
 /*
- * cpu_emergency_disable_virtualization(), which the processor that crashed
- * calls once all others have stopped, or have not answered for a second. The
- * memory stands still now, so one processor copies everything.
+ * cpu_emergency_disable_virtualization(), which each processor calls as it
+ * stops, and the one that crashed once all others have, or have not answered
+ * for a second. The memory stands still then, so one processor copies
+ * everything.
  */
 static void notrace virtax_crash_all(unsigned long ip, unsigned long parent, struct ftrace_ops *ops,
 				     struct ftrace_regs *regs)
@@ -629,11 +661,21 @@ static void notrace virtax_crash_all(unsigned long ip, unsigned long parent, str
 	unsigned int cpu = raw_smp_processor_id();
 	int bucket;
 
-	if (READ_ONCE(head->state) != VIRTAX_CRASH_BEGUN || head->crashed != cpu)
+	if (READ_ONCE(head->state) != VIRTAX_CRASH_BEGUN)
 		return;
+	if (head->crashed != cpu) {
+		if (!intel)
+			return;
+		hash_for_each_rcu(virtax_crash_processors, bucket, kept, node)
+			virtax_crash_vmx_gives(kept->own, cpu);
+		virtax_crash_vmx_has_given(cpu);
+		return;
+	}
 	virtax_crash_times(head);
 	hash_for_each_rcu(virtax_crash_processors, bucket, kept, node) {
 		kept->entry->host = VIRTAX_CRASH_NOBODY;
+		if (intel)
+			virtax_crash_vmx_reads(virtax_crash_vmx_of(head, kept->entry), kept->own, cpu);
 		virtax_crash_copy_processor(head, kept->entry, kept, true);
 		if (!kept->machine->entry->whole)
 			virtax_crash_copy_machine(head, kept->machine->entry, kept->machine->kvm);
@@ -674,13 +716,15 @@ static struct ftrace_ops taking_old = { .func = virtax_crash_takes_old, .flags =
 static struct {
 	struct ftrace_ops *ops;
 	char function[40];
+	/* What Intel's part of KVM has instead. */
+	char intel[40];
 } hooks[] = {
 	{ &copying, "cpu_emergency_disable_virtualization" },
 	{ &taking, "kvm_apic_ack_interrupt" },
 	{ &ending, "kvm_lapic_sync_from_vapic" },
 	{ &resetting, "kvm_vcpu_reset" },
 	{ &handing, "kvm_check_and_inject_events" },
-	{ &taking_back, "svm_cancel_injection" },
+	{ &taking_back, "svm_cancel_injection", "vmx_cancel_injection" },
 	{ &running, "kvm_arch_vcpu_ioctl_run" },
 	{ &taking_old, "kvm_pic_read_irq" },
 };
@@ -710,12 +754,15 @@ static const char *virtax_crash_hook(void)
 {
 	unsigned int hooked, pointed;
 
-	for (hooked = 0; hooked < ARRAY_SIZE(hooks); hooked++)
-		if (ftrace_set_filter(hooks[hooked].ops, hooks[hooked].function, strlen(hooks[hooked].function), 1) ||
+	for (hooked = 0; hooked < ARRAY_SIZE(hooks); hooked++) {
+		char *function = intel && hooks[hooked].intel[0] ? hooks[hooked].intel : hooks[hooked].function;
+
+		if (ftrace_set_filter(hooks[hooked].ops, function, strlen(function), 1) ||
 		    register_ftrace_function(hooks[hooked].ops)) {
 			virtax_crash_unhook(hooked, 0);
-			return hooks[hooked].function;
+			return function;
 		}
+	}
 	for (pointed = 0; pointed < ARRAY_SIZE(points); pointed++)
 		if (!points[pointed].point ||
 		    tracepoint_probe_register(points[pointed].point, points[pointed].probe, NULL)) {
@@ -735,8 +782,8 @@ static u64 virtax_crash_lay_out(struct virtax_crash_head *into, u32 names_size, 
 		[VIRTAX_CRASH_PIC] = places[AT_PIC].size,
 	};
 	const u32 processor_pieces[] = {
-		[VIRTAX_CRASH_SVM] = places[AT_SVM].size,
-		[VIRTAX_CRASH_VMCB] = places[AT_VMCB].size,
+		[VIRTAX_CRASH_SVM] = places[AT_OWN].size,
+		[VIRTAX_CRASH_VMCB] = intel ? sizeof(struct virtax_crash_vmx) : places[AT_VMCB].size,
 		[VIRTAX_CRASH_LAPIC] = places[AT_LAPIC].size,
 		[VIRTAX_CRASH_APIC] = sizeof(struct kvm_lapic_state),
 		[VIRTAX_CRASH_FPSTATE] = places[AT_FPSTATE_REGS].at + VIRTAX_CRASH_XSAVE,
@@ -802,7 +849,8 @@ static bool virtax_crash_parts(struct virtax_crash_head *into)
 		/* The supervisor's parts that KVM gives to guests. */
 		into->supervisor_parts = low & (XFEATURE_MASK_CET_USER | XFEATURE_MASK_CET_KERNEL);
 	}
-	into->parts = xgetbv(XCR_XFEATURE_ENABLED_MASK) | into->supervisor_parts;
+	/* AMX's are larger than all others together. A guest has them only if its monitor asks for them. */
+	into->parts = (xgetbv(XCR_XFEATURE_ENABLED_MASK) & ~(u64)XFEATURE_MASK_XTILE) | into->supervisor_parts;
 	for (part = 2; part < ARRAY_SIZE(into->part_size); part++) {
 		if (!(into->parts & BIT_ULL(part)))
 			continue;
@@ -825,7 +873,7 @@ static void virtax_crash_describe(struct virtax_crash_head *into)
 }
 
 /* The value of the text's line that starts with `name` and a space, up to the line's end, or NULL. */
-static const char *virtax_crash_line(const char *text, const char *name, size_t *length)
+const char *virtax_crash_line(const char *text, const char *name, size_t *length)
 {
 	size_t size = strlen(name);
 
@@ -855,16 +903,22 @@ static const char *virtax_crash_learn(const char *text)
 	u32 place;
 
 	for (place = 0; place < VIRTAX_CRASH_PLACE_COUNT; place++) {
+		const char *name = intel ? virtax_crash_names[place].intel : virtax_crash_names[place].amd;
+		const char *line;
 		size_t length;
-		const char *line = virtax_crash_line(text, virtax_crash_names[place], &length);
 		u32 at, size;
 
+		places[place].at = 0;
+		places[place].size = 0;
+		if (!name)
+			continue;
+		line = virtax_crash_line(text, name, &length);
 		if (!line || sscanf(line, "%u %u", &at, &size) != 2 || at > SZ_64K || size > SZ_64K)
-			return virtax_crash_names[place];
+			return name;
 		places[place].at = at;
 		places[place].size = size;
 	}
-	return NULL;
+	return intel ? virtax_crash_vmx_learn(text) : NULL;
 }
 
 /* Why the text is not taken, or NULL and `head` stands. */
@@ -942,13 +996,16 @@ static long virtax_crash_arm(struct virtax_crash_arm __user *user)
 		if (head)
 			head->magic = 0;
 		head = NULL;
+		line = virtax_crash_line(text, "source.kvm_intel", &length);
+		intel = line;
+		if (!intel)
+			line = virtax_crash_line(text, "source.kvm_amd", &length);
 		refused = virtax_crash_take_text(text, arm.size, arm.refused, sizeof(arm.refused));
-		line = virtax_crash_line(text, "source.kvm_amd", &length);
-		if (!refused && (!line || length >= sizeof(kvm_amd_built)))
-			refused = "it does not say which build of kvm_amd the places are of";
+		if (!refused && (!line || length >= sizeof(makers_built)))
+			refused = "it does not say which build of kvm_amd or kvm_intel the places are of";
 		if (!refused) {
-			memcpy(kvm_amd_built, line, length);
-			kvm_amd_built[length] = '\0';
+			memcpy(makers_built, line, length);
+			makers_built[length] = '\0';
 			smp_store_release(&armed, true);
 		}
 	}
@@ -973,9 +1030,9 @@ static u32 virtax_crash_refuses(const struct virtax_crash_file *own, struct file
 
 	if (strncmp(file->f_path.dentry->d_name.name, "kvm-vcpu:", 9) || !owner)
 		return VIRTAX_CRASH_NOT_A_PROCESSOR;
-	if (strcmp(owner->name, "kvm_amd"))
+	if (strcmp(owner->name, intel ? "kvm_intel" : "kvm_amd"))
 		return VIRTAX_CRASH_OTHER_KIND;
-	if (!owner->srcversion || strcmp(owner->srcversion, kvm_amd_built))
+	if (!owner->srcversion || strcmp(owner->srcversion, makers_built))
 		return VIRTAX_CRASH_OTHER_KVM;
 	vcpu = file->private_data;
 	machine = virtax_crash_pointer(vcpu, AT_VCPU_KVM);
@@ -1002,6 +1059,8 @@ static u32 virtax_crash_refuses(const struct virtax_crash_file *own, struct file
 static u32 virtax_crash_keep_idle(struct virtax_crash_file *own, u64 machine, struct file *file)
 {
 	struct virtax_crash_kept *kept;
+	void *vcpu = file->private_data;
+	void *around = vcpu - places[AT_OWN_VCPU].at;
 	u32 at;
 
 	if (!own->machine.kvm) {
@@ -1017,6 +1076,10 @@ static u32 virtax_crash_keep_idle(struct virtax_crash_file *own, u64 machine, st
 	kept = at < head->processors_count ? kzalloc(sizeof(*kept), GFP_KERNEL) : NULL;
 	if (!kept)
 		return VIRTAX_CRASH_NO_ROOM;
+	if (intel && !virtax_crash_vmx_keeps(virtax_crash_vmx_of(head, virtax_crash_processor_of(at)), around)) {
+		kfree(kept);
+		return VIRTAX_CRASH_OTHER_KIND;
+	}
 	if (hash_empty(virtax_crash_processors) && virtax_crash_hook()) {
 		kfree(kept);
 		return VIRTAX_CRASH_NOT_WATCHED;
@@ -1024,11 +1087,11 @@ static u32 virtax_crash_keep_idle(struct virtax_crash_file *own, u64 machine, st
 	if (!own->machine.kvm) {
 		memset(own->machine.entry, 0, sizeof(*own->machine.entry));
 		own->machine.entry->machine = machine;
-		own->machine.kvm = virtax_crash_pointer(file->private_data, AT_VCPU_KVM);
+		own->machine.kvm = virtax_crash_pointer(vcpu, AT_VCPU_KVM);
 		WRITE_ONCE(own->machine.entry->used, 1);
 	}
-	kept->vcpu = file->private_data;
-	kept->svm = kept->vcpu - places[AT_SVM_VCPU].at;
+	kept->vcpu = vcpu;
+	kept->own = around;
 	kept->file = get_file(file);
 	kept->machine = &own->machine;
 	kept->at = at;
@@ -1128,6 +1191,12 @@ static long virtax_crash_look(struct virtax_crash_file *own, struct virtax_crash
 		}
 		*processor = *kept->entry;
 		processor->machine = 0;
+		if (intel) {
+			struct virtax_crash_vmx *note = virtax_crash_vmx_of(into, processor);
+
+			*note = *virtax_crash_vmx_of(head, kept->entry);
+			virtax_crash_vmx_look(note, kept->own);
+		}
 		virtax_crash_copy_processor(into, processor, kept, false);
 		mutex_unlock(virtax_crash_busy(kept->vcpu));
 		entry += into->processor_size;

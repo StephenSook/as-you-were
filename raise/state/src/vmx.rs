@@ -247,6 +247,7 @@ impl<'a> Vmx<'a> {
         }
         if noted.read == 0 {
             return Err(match noted.loaded_on {
+                _ if noted.silent == 0 => "its control structure could not be read".into(),
                 NOWHERE => {
                     format!("{} of the server's processors did not stop, and one may hold its state", noted.silent)
                 }
@@ -594,6 +595,20 @@ pub(crate) mod tests {
         }
     }
 
+    #[test]
+    fn the_module_reads_each_field_that_is_used_here_and_no_other() {
+        let source = include_str!("../../../virtax/worker/kernel/c/crash_vmx.c");
+        let mut read: Vec<u32> = source
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix("field(")?.split_once("0x")?.1.get(..4))
+            .map(|number| u32::from_str_radix(number, 16).expect("four digits"))
+            .collect();
+        let mut used = ALL_FIELDS;
+        read.sort_unstable();
+        used.sort_unstable();
+        assert_eq!(read, used);
+    }
+
     /// Notes in which every register holds its own number, and what was read of the control structure.
     fn noted(ip: u64, fields: &[(u32, u64)]) -> Noted {
         let mut fields = fields.iter().map(|(field, value)| Value { field: *field, wrong: 0, value: *value });
@@ -779,7 +794,8 @@ pub(crate) mod tests {
             found(&names, own, noted, "x").and_then(|vmx| vmx.refuse().and_then(|()| vmx.all_read())).expect_err("no")
         };
         let read = |own: &[u8]| refused(own, |_| {});
-        assert!(refused(&marked, |noted| noted.read = 0).contains("processor 0 holds a part"));
+        assert!(refused(&marked, |noted| (noted.read, noted.silent) = (0, 1)).contains("processor 0 holds a part"));
+        assert!(refused(&marked, |noted| noted.read = 0).contains("could not be read"));
         assert!(
             refused(&marked, |noted| (noted.read, noted.loaded_on, noted.silent) = (0, NOWHERE, 2)).contains("2 of")
         );

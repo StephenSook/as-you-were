@@ -739,18 +739,35 @@ pub mod tests {
         assert_eq!(Places::read(&places.text()), Err("kvm_vcpu.arch.cr0 has 4 bytes, and not 8".into()));
     }
 
-    /// What the module asks for by name is among what is looked up.
+    /// What the module asks for by name is among what is looked up for each maker of processors that it asks it of.
     #[test]
     fn the_modules_names_are_known() {
         let source = include_str!("../../../virtax/worker/kernel/c/crash.c");
+        let of_intel = include_str!("../../../virtax/worker/kernel/c/crash_vmx.c");
         let mut count = 0;
-        for line in source.lines().filter_map(|line| line.trim().strip_prefix("place(")) {
-            let Some(name) = line.split('"').nth(1) else { continue };
-            assert!(ALL.iter().any(|(known, _)| *known == name), "{name}");
-            count += 1;
+        let lines = source.lines().map(|line| (line, false)).chain(of_intel.lines().map(|line| (line, true)));
+        for (line, of_intel) in lines {
+            let Some((list, rest)) = line.trim().split_once('(') else { continue };
+            let mut names = rest.split('"').skip(1).step_by(2);
+            let asked: &[_] = match (list, of_intel) {
+                ("place", true) => &[(Maker::Intel, names.next())],
+                ("place", false) => {
+                    let name = names.next();
+                    &[(Maker::Amd, name), (Maker::Intel, name)]
+                }
+                ("each", false) => &[(Maker::Amd, names.next()), (Maker::Intel, names.next())],
+                ("amd", false) => &[(Maker::Amd, names.next())],
+                _ => continue,
+            };
+            for (maker, name) in asked {
+                let Some(name) = name else { panic!("{line}") };
+                let at = ALL.iter().position(|(known, _)| known == name);
+                assert!(at.is_some_and(|at| maker.has(at)), "{name} of {maker:?}");
+                count += 1;
+            }
         }
-        assert!(count > 40, "only {count} names");
-        let taken_back = [Maker::Amd].map(Maker::takes_back);
+        assert!(count > 80, "only {count} names");
+        let taken_back = [Maker::Amd, Maker::Intel].map(Maker::takes_back);
         for function in TRACED.iter().chain(HANDED).map(|(function, _)| *function).chain(taken_back) {
             assert!(source.contains(&format!("\"{function}\"")), "{function}");
         }

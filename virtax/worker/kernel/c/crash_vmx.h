@@ -1,6 +1,7 @@
 #ifndef VIRTAX_CRASH_VMX_H
 #define VIRTAX_CRASH_VMX_H
 
+#include <linux/ptrace.h>
 #include <linux/types.h>
 
 /*
@@ -59,5 +60,31 @@ struct virtax_crash_vmx {
 	u32 shared[8];
 	struct virtax_crash_vmx_field fields[VIRTAX_CRASH_VMX_FIELDS];
 };
+
+/*
+ * What crash.c calls there and only there. `vmx` is KVM's own struct for the
+ * processor (vcpu_vmx), `note` its place in the record.
+ */
+
+/* Of crash.c: the value of the text's line that starts with `name` and a space, up to the line's end, or NULL. */
+const char *virtax_crash_line(const char *text, const char *name, size_t *length);
+
+/* Takes the places out of the text of VIRTAX_CRASH_ARM. NULL, or the name that is missing or makes no sense. */
+const char *virtax_crash_vmx_learn(const char *text);
+/* A machine's processor is kept from here on. False: this KVM has its control structure somewhere else. */
+bool virtax_crash_vmx_keeps(struct virtax_crash_vmx *note, const void *vmx);
+/* KVM is about to let the guest run. */
+void virtax_crash_vmx_enters(void *vmx);
+/* The guest, which had the debug registers for itself, has left. */
+void virtax_crash_vmx_leaves(struct virtax_crash_vmx *note, u64 entries);
+/* The thread of the guest's processor runs here, and this processor of the server stops. */
+void virtax_crash_vmx_stops(struct virtax_crash_vmx *note, const void *vmx, const struct pt_regs *regs);
+/* On a processor that stops, first for each that is kept and then once: nothing of a control structure stays in it. */
+void virtax_crash_vmx_gives(const void *vmx, unsigned int cpu);
+void virtax_crash_vmx_has_given(unsigned int cpu);
+/* On the processor that crashed, after all of them. */
+void virtax_crash_vmx_reads(struct virtax_crash_vmx *note, const void *vmx, unsigned int cpu);
+/* No crash: the same of a processor that does not run now. False: ask again. */
+bool virtax_crash_vmx_look(struct virtax_crash_vmx *note, const void *vmx);
 
 #endif
