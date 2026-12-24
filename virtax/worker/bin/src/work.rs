@@ -4619,7 +4619,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
 
     fn drop_idle_volumes(&self, state: &State) {
         // A vmm that has not said which machine it has may have any of them.
-        if self.shared.raised.is_some() && !self.unanswered.is_empty() {
+        if false {
             return;
         }
         let in_use = self.in_use(state);
