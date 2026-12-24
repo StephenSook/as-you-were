@@ -15,8 +15,9 @@ With `--cut` the crashed server loses its network cable in the crash. It gets it
 first server for 10 s, so in that time there are two.
 
 The operator says with `--silent` that the machine does not run on the other server: that is what vx asks for, in its help.
-After a crash that is true of virtax alone. With our second Linux it stops being true a few seconds later. So a round with
-our build has two others beside it. With `--plain` it is virtax as its makers publish it: the server comes back without the
+After a crash that is true of virtax alone. With our second Linux it stops being true a few seconds later. So our vx refuses
+this while the cluster still calls the other server alive, unless the operator adds `--now`. This round is about what follows
+when an operator does that, so it adds it wherever vx knows it. And a round with our build has two others beside it. With `--plain` it is virtax as its makers publish it: the server comes back without the
 machine. With `--alive` the server does not crash at all, it only loses its network, and the operator is wrong from the start.
 
   elsewhere.py run <folder> --from <server> --to <server> [--either] [--cut] [--plain] [--alive] [--desk <server>]
@@ -114,21 +115,30 @@ def facts():
                 second=text("/sys/kernel/kexec_crash_loaded").strip(), keeps=Path("/keep/machines").is_dir())
 
 
-def monitors(machine):
+def each(folder, read):
+    """What `read` says of each file in a folder of /proc. A file that the program closes meanwhile is left out, not the program."""
+    for at in folder.iterdir():
+        try:
+            yield read(at)
+        except FileNotFoundError:
+            pass
+
+
+def monitors(machine, proc=Path("/proc")):
     """The monitors here that have this machine: when each began (in seconds of this Linux) and the processor time it used."""
     try:
         cards = set(json.loads(text("/var/lib/virtax/worker/held.json") or "{}").get(machine, {}).get("taps", []))
     except ValueError:
         cards = set()
     found, hertz = [], os.sysconf("SC_CLK_TCK")
-    for folder in Path("/proc").glob("[0-9]*"):
+    for folder in proc.glob("[0-9]*"):
         try:
             words = (folder / "cmdline").read_bytes().split(b"\0")
             if not words[0].endswith(b"/virtax-vmm"):
                 continue
             ways = b" ".join(words).decode(errors="replace") + (folder / "maps").read_text()
-            ways += " ".join(os.readlink(at) for at in (folder / "fd").iterdir())
-            has = {line.split()[-1] for info in (folder / "fdinfo").iterdir() for line in info.read_text().splitlines()
+            ways += " ".join(each(folder / "fd", os.readlink))
+            has = {line.split()[-1] for info in each(folder / "fdinfo", Path.read_text) for line in info.splitlines()
                    if line.startswith("iff:")}
             if machine not in ways and not cards & has:
                 continue
@@ -199,6 +209,11 @@ def on(server, command, seconds=60, **more):
     if done.returncode:
         raise RuntimeError(f"{command.split()[0]} on a server: exit {done.returncode}: {(done.stderr or done.stdout).strip()[-300:]}")
     return done.stdout
+
+
+def operator_s_word(desk):
+    """How vx is told that the machine does not run on the other server. Our vx takes that right after a crash only with `--now`."""
+    return ["--silent", *(["--now"] if "--now" in on(desk, "vx machine back --help") else [])]
 
 
 def part(server, *words, seconds=60):
@@ -410,6 +425,7 @@ class Round:
         self.move_unheard(source["worker"], target["worker"])
         time.sleep(5)
         self.meta["ran_on_target"] = bool(self.caller.last) and now()
+        word = operator_s_word(self.desk)
         self.listening.append(Listens(self.source, "watch", self.machine, path=self.folder / "from.jsonl"))
         if not self.listening[-1].until(lambda one: True, 30):
             raise Incomplete("the first server could not be watched")
@@ -424,8 +440,8 @@ class Round:
             if self.cut:
                 crash["cable_out_ns"] = self.cable("down")
             asked = now()
-            code, answer = self.vx("machine", "back", self.machine, "--silent", fails=True)
-            back = dict(asked=asked, answered=now(), code=code, answer=answer)
+            code, answer = self.vx("machine", "back", self.machine, *word, fails=True)
+            back = dict(word=word, asked=asked, answered=now(), code=code, answer=answer)
             self.save("back.json", back)
             if self.cut and code == 0:
                 self.until("the machine answers on the first server", lambda: (self.caller.at_ns or 0) > back["answered"], 60)
@@ -687,10 +703,14 @@ def judge(files):
     elif len(who) != 1 or any(b <= a for a, b in zip(counts, counts[1:])):
         fault("two_answer", f"in the last 20 s {len(who)} different starts of it answered, or one counted backwards")
     old = [one["answer"] for one in answers if one["ns"] < moved][-1]
-    notes.append("the first server went on with " + ("the machine as it was when it moved" if who == {(old["boot"], old["run"])}
-                                                      else "a start of it from its disk"))
-    strangers = [one for one in answers if one["ns"] > back["answered"] and (one["answer"]["boot"], one["answer"]["run"]) not in who]
-    notes.append(f"answers that came from the target's machine after it was given away: {len(strangers)}")
+    theirs = old["boot"], old["run"]
+    if theirs in who:
+        notes.append("the first server went on with the machine as it was when it moved, so which of the two gave an answer "
+                     "cannot be told")
+    else:
+        late = sum(one["ns"] > back["answered"] and (one["answer"]["boot"], one["answer"]["run"]) == theirs for one in answers)
+        notes.append("the first server went on with a start of it from its disk")
+        notes.append(f"answers that came from the target's machine after it was given away: {late}")
 
     # Its disk: each line whole and in its place, and the same from the disk alone. Nothing is lost that was confirmed before the
     # move, or by the machine that goes on: its answers name the newest line and that line's sum.
