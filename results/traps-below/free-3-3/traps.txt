@@ -1,0 +1,15 @@
+begin {"processors": 2, "turns": 650, "planted": 0, "kernel": "6.18.66"}
+lost {"processor": 1, "kind": "busy", "turn": 108, "lost": 3, "of": 91}
+lost {"processor": 0, "kind": "busy", "turn": 327, "lost": 2, "of": 91}
+lost {"processor": 1, "kind": "busy", "turn": 401, "lost": 8, "of": 91}
+lost {"processor": 0, "kind": "busy", "turn": 421, "lost": 8, "of": 91}
+lost {"processor": 0, "kind": "busy", "turn": 441, "lost": 4, "of": 91}
+lost {"processor": 1, "kind": "busy", "turn": 478, "lost": 3, "of": 91}
+lost {"processor": 1, "kind": "busy", "turn": 500, "lost": 21, "of": 91}
+lost {"processor": 0, "kind": "busy", "turn": 501, "lost": 9, "of": 91}
+lost {"processor": 1, "kind": "busy", "turn": 513, "lost": 3, "of": 91}
+lost {"processor": 0, "kind": "busy", "turn": 516, "lost": 14, "of": 91}
+end {"processor": 1, "kind": "busy", "turns": 650, "with_loss": 5, "lost": 38, "odd": 0}
+end {"processor": 1, "kind": "quiet", "turns": 650, "with_loss": 0, "lost": 0, "odd": 0}
+end {"processor": 0, "kind": "busy", "turns": 650, "with_loss": 5, "lost": 37, "odd": 0}
+end {"processor": 0, "kind": "quiet", "turns": 650, "with_loss": 0, "lost": 0, "odd": 0}
