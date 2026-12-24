@@ -5,6 +5,7 @@
 //! the worker; one that did not come back has no vmm.
 
 use super::*;
+use crate::second_linux::SecondLinux;
 use crate::waiting::Source;
 use crate::work::raised::{Record, Records, Until};
 
@@ -28,6 +29,8 @@ pub(super) struct Host {
     pub(super) within: Duration,
     /// Whether the host's Linux is the one that a crash started.
     pub(super) after_a_crash: bool,
+    /// Its workers ask the host what it lacks itself.
+    pub(super) host_says: bool,
 }
 
 pub(super) struct Working {
@@ -112,6 +115,7 @@ impl Host {
             steps: None,
             within: Duration::from_millis(600),
             after_a_crash: false,
+            host_says: false,
         };
         let working = host.work(BEFORE);
         host.create(machine, "10.64.0.3").await;
@@ -231,6 +235,7 @@ impl Host {
             every,
         )
         .after_a_crash(self.after_a_crash)
+        .with_second_linux(self.host_says.then(|| self.second_linux()))
     }
 
     /// What a worker wrote down before it ended: the machine is over for good.
@@ -299,6 +304,29 @@ impl Host {
             stop.cancel();
             let _ = std::fs::remove_file(socket);
         }
+    }
+
+    fn second_linux(&self) -> SecondLinux {
+        let at = |name: &str| self.directory.path().join(name);
+        SecondLinux {
+            says: at("second.json"),
+            loaded: at("loaded"),
+            up: at("up"),
+            boot: BEFORE.into(),
+        }
+    }
+
+    /// Has the host say that its second Linux lacks `lacks`, and its kernel
+    /// whether any is loaded.
+    pub(super) fn is_ready(&self, lacks: &[&str], loaded: bool) {
+        let second = self.second_linux();
+        let says = serde_json::json!({"boot": second.boot, "at_ms": 1000, "lacks": lacks});
+        std::fs::write(second.up, "1.00 1.00\n").unwrap();
+        std::fs::write(second.loaded, if loaded { "1\n" } else { "0\n" }).unwrap();
+        // Whole, in place of the one before.
+        let aside = second.says.with_extension("new");
+        std::fs::write(&aside, says.to_string()).unwrap();
+        std::fs::rename(aside, second.says).unwrap();
     }
 
     /// How many starts of a machine from its disks any vmm was asked for.
