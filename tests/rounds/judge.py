@@ -280,6 +280,8 @@ def replies(r):
         if not before["t_ms"] <= m["t_ms"] <= a["t_ms"]:
             raise Violation("times_disagree")
         before["t_ms"] = a["t_ms"]
+        if a["t_ms"] - m["t_ms"] > RECOVERY * 1000:
+            raise Violation("guest_silent")  # As if it had never come, though this caller had the patience.
         if (a["chain"] != r.chains[n] or m["op"] != a["op"] or m["session"] != r.open["session"]
                 or m["sender"] != ("guest" if m["op"] == "pulse" else "caller") or m["nonce"] in nonces):
             raise Violation("chain_or_challenge")

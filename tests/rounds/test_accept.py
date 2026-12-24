@@ -128,6 +128,21 @@ def no_one_to_ask(path):
     meta(lambda m: m.update(after=dict(phase="unknown")))(path)
 
 
+def later(path, longest=120_001):
+    """The last answer but one came after the longest wait that counts, and all that happened after it is later too."""
+    rows = record.rows(path / "caller.jsonl")
+    n = max(n for n, m in enumerate(rows) if m["op"] == "challenge")
+
+    def moved(rows, first):
+        for i, row in enumerate(rows):
+            if row["t_ms"] > asked or i >= first:
+                row["t_ms"] += longest
+    asked = rows[n]["t_ms"]
+    # The times of tcp.jsonl begin with a line from before the first question.
+    for file, first in (("events.jsonl", 10**6), ("caller.jsonl", n + 1), ("guest.jsonl", n), ("tcp.jsonl", n + 1)):
+        change(path, file, lambda rows, first=first: moved(rows, first))
+
+
 def before_it_was_asked(path):
     asked = record.rows(path / "caller.jsonl")
     n = max(n for n, m in enumerate(asked) if m["op"] == "challenge")
@@ -162,6 +177,7 @@ CASES = {
     "a last line from before the order": (2, "requests", step("panic", lambda d: d.update(seen_ms=d["asked_ms"] - 1)),
                                           "INCOMPLETE", "missing_crash_times"),
     "an answer from before its question": (3, "replies", before_it_was_asked, "FAIL", "times_disagree"),
+    "an answer after the longest wait": (3, "replies", later, "FAIL", "guest_silent"),
     "more crashes than planted": (1, "crash", console(lambda s: s + ["[    9.0] Kernel panic - not syncing: hung"]),
                                   "FAIL", "server_crashed_again"),
     "a lockup of the second Linux": (1, "crash", console(lambda s: s + [

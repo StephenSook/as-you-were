@@ -507,6 +507,7 @@ func (r *round) reply(i int, heard *int64, nonces map[any]bool) {
 	sent, got := number(m["t_ms"]), number(a["t_ms"])
 	violate(sent < *heard || got < sent, "times_disagree")
 	*heard = got
+	violate(got-sent > recovery, "guest_silent") // As if it had never come, though this caller had the patience.
 	sender := "caller"
 	if m["op"] == "pulse" {
 		sender = "guest"
