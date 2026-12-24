@@ -607,6 +607,8 @@ pub struct Hearing {
     /// The segments the storage server told it is still deleting, for this
     /// worker's deletes to hold until each is told deleted.
     deleting: Mutex<Vec<(PoolVolumeName, u64)>>,
+    /// Whether only what the cluster agreed says whose a volume is.
+    as_agreed: std::sync::atomic::AtomicBool,
 }
 
 /// The worker's own disk for local data, as the storage server last told it.
@@ -637,6 +639,7 @@ impl Default for Hearing {
             deleting: Mutex::default(),
             written_here: Mutex::default(),
             last_local: Mutex::default(),
+            as_agreed: std::sync::atomic::AtomicBool::new(false),
         }
     }
 }
@@ -886,6 +889,42 @@ impl Hearing {
             .left
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = left;
+    }
+
+    /// Has the storage server be told from now on that a volume is this
+    /// worker's only when the cluster agreed that, and not when only a report
+    /// of this worker's on its way says so. A storage server that kept a disk
+    /// through a crash writes it to the pool on that word, over what another
+    /// worker may have written since.
+    pub fn answers_as_agreed(&self) {
+        let as_agreed = &self.as_agreed;
+        as_agreed.store(true, std::sync::atomic::Ordering::Release);
+    }
+
+    /// `answered` with the worker that has the volume by what the cluster
+    /// agreed, where that is another one than this.
+    fn as_agreed<C: Cluster>(&self, cluster: &C, mut answered: wire::Answered) -> wire::Answered {
+        let Some(wire::answered::To::Volume(wire::VolumeAnswer {
+            volume: Some(volume),
+            ..
+        })) = &mut answered.to
+        else {
+            return answered;
+        };
+        let node = &cluster.node().0;
+        if !self.as_agreed.load(std::sync::atomic::Ordering::Acquire)
+            || volume.open.as_ref() != Some(node)
+        {
+            return answered;
+        }
+        let agreed = cluster.agreed();
+        let found = agreed.volumes.get(&VolumeName::from(volume.name.as_str()));
+        let holder = found.and_then(|found| found.held.as_ref().or(found.open.as_ref()));
+        if let Some(holder) = holder.filter(|holder| holder.0 != *node) {
+            tracing::warn!(volume = volume.name, %holder, "a volume that is this worker's only by what it said itself is answered as the cluster has it");
+            volume.open = Some(holder.0.clone());
+        }
+        answered
     }
 
     /// `answered` with this worker's own release point for a volume whose
@@ -1405,6 +1444,21 @@ pub async fn heard_for_test<C: Cluster>(cluster: &C, heard: &Hearing, told: wire
     let _ = hear(cluster, heard, said).await;
 }
 
+/// What the storage server is answered to `ask`.
+#[cfg(test)]
+pub async fn answered_for_test<C: Cluster>(
+    cluster: &C,
+    heard: &Hearing,
+    ask: wire::asked::Ask,
+) -> Option<wire::answered::To> {
+    let asked = wire::Asked {
+        question: 1,
+        ask: Some(ask),
+    };
+    let said = wire::talk_answer::Said::Asked(asked);
+    hear(cluster, heard, said).await?.to
+}
+
 async fn hear<C: Cluster>(
     cluster: &C,
     heard: &Hearing,
@@ -1412,7 +1466,8 @@ async fn hear<C: Cluster>(
 ) -> Option<wire::Answered> {
     match said {
         wire::talk_answer::Said::Asked(asked) => {
-            Some(heard.with_own_left(answer(cluster, asked).await))
+            let answered = heard.as_agreed(cluster, answer(cluster, asked).await);
+            Some(heard.with_own_left(answered))
         }
         wire::talk_answer::Said::Told(wire::Told {
             told: Some(wire::told::Told::Failed(failed)),
@@ -2166,7 +2221,8 @@ async fn answer_once_known<C: Cluster>(
     if volume {
         heard.volume_question(question, true);
     }
-    let answered = heard.with_own_left(answer_when_known(cluster.as_ref(), asked).await);
+    let answered = answer_when_known(cluster.as_ref(), asked).await;
+    let answered = heard.with_own_left(heard.as_agreed(cluster.as_ref(), answered));
     if volume {
         heard.volume_question(question, false);
     }
