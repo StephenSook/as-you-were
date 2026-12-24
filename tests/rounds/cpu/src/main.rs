@@ -76,6 +76,46 @@ enum Plant {
 /// Where the selector of the code segment stands in what KVM says of a processor (kvm_sregs).
 const CS: usize = 12;
 
+/// The time at which a processor's own timer rings next, and nothing when it is 0 (IA32_TSC_DEADLINE).
+const DEADLINE: u32 = 0x6e0;
+
+/// Where a processor's interrupt controller has the interrupts in service, those that wait, and its timer's own.
+const IN_SERVICE: usize = 0x100;
+const WAITING: usize = 0x200;
+const TIMER: usize = 0x320;
+
+/// The place in its registers of the time that a processor's timer is set to.
+fn timer(processor: &saved::Processor) -> Option<usize> {
+    processor.msrs.iter().position(|msr| msr.index == DEADLINE && msr.data != 0)
+}
+
+/// Whether this row of the interrupt controller has the interrupt.
+fn has(processor: &saved::Processor, row: usize, interrupt: u8) -> bool {
+    let (at, bit) = (usize::from(interrupt / 32) * 16 + usize::from(interrupt % 32 / 8), interrupt % 8);
+    processor.lapic.get(row + at).is_some_and(|byte| byte >> bit & 1 == 1)
+}
+
+/// The interrupt of a processor's timer.
+fn own(processor: &saved::Processor) -> Option<u8> {
+    processor.lapic.get(TIMER).copied()
+}
+
+/// Whether the guest gets its timer's interrupt whatever the timer is set to. It sets the timer again then.
+fn rings(processor: &saved::Processor) -> bool {
+    // kvm_vcpu_events: the interrupt that is handed over begins at its 9th byte with whether there is one, and its number.
+    let handed = processor.events.get(8..10).filter(|handed| handed[0] != 0).map(|handed| handed[1]);
+    own(processor).is_some_and(|own| {
+        has(processor, WAITING, own) || has(processor, IN_SERVICE, own) || handed == Some(own)
+    })
+}
+
+/// Whether the guest misses an interrupt whose note is gone. One of its timer comes again by itself when the timer is
+/// set already to its next time, unless the lost one stays in service for ever.
+fn misses(processor: &saved::Processor, interrupt: u32) -> bool {
+    let own = own(processor).filter(|own| u32::from(*own) == interrupt);
+    own.is_none_or(|own| timer(processor).is_none() || has(processor, IN_SERVICE, own))
+}
+
 impl Plant {
     fn named(name: &str) -> Option<Self> {
         Some(match name {
@@ -88,41 +128,50 @@ impl Plant {
         })
     }
 
-    /// The record, before it is read.
-    fn forget(self, room: &[u8]) -> Result<Vec<u8>, String> {
+    /// The record, before it is read, and each processor and interrupt whose note is not in it any more.
+    fn forget(self, room: &[u8]) -> Result<(Vec<u8>, Vec<(usize, u32)>), String> {
         let mut record = room.get(..record::size(room)?).ok_or("the record is larger than its room")?.to_vec();
+        let mut dropped = Vec::new();
         if self == Self::Notes {
             let head = Record::any(&record)?.head;
-            let mut dropped = Vec::new();
             for number in 0..head.processors_count as usize {
                 let at = head.processors as usize + number * head.processor_size as usize;
                 let long = |field: usize| u64::from_le_bytes(record[at + field..][..8].try_into().expect("8 bytes"));
                 let taken_in = long(offset_of!(record::Processor, taken_in));
                 // A note of an entry before the last one is not read, and a place of no processor has none.
                 if taken_in != 0 && taken_in == long(offset_of!(record::Processor, entries)) {
-                    let interrupt = long(offset_of!(record::Processor, taken)) as u32;
-                    dropped.push(format!("interrupt {interrupt} of processor {number}"));
+                    dropped.push((number, long(offset_of!(record::Processor, taken)) as u32));
                 }
                 record[at + offset_of!(record::Processor, taken_in)..][..8].fill(0);
             }
-            if dropped.is_empty() {
-                println!("round: KVM was taking no interrupt, so nothing is planted");
-            } else {
-                println!("round: planted by this test: {self:?}, without the note of {}", dropped.join(" and "));
-            }
         }
-        Ok(record)
+        Ok((record, dropped))
     }
 
-    fn change(self, state: &mut saved::State) {
+    fn change(self, state: &mut saved::State, dropped: &[(usize, u32)]) {
         let (Some(last), Some(chips)) = (state.processors.last_mut(), state.chips.as_mut()) else { return };
         match self {
-            Self::Nothing | Self::Notes => return,
+            Self::Nothing => return,
+            Self::Notes => {
+                let missed = |&&(number, interrupt): &&(usize, u32)| {
+                    state.processors.get(number).is_some_and(|processor| misses(processor, interrupt))
+                };
+                let name = |&(number, interrupt): &(usize, u32)| format!("interrupt {interrupt} of processor {number}");
+                let missed: Vec<_> = dropped.iter().filter(missed).map(name).collect();
+                let all: Vec<_> = dropped.iter().map(name).collect();
+                if missed.is_empty() {
+                    return println!("round: no note is gone that the machine misses {all:?}, so nothing is planted");
+                }
+                return println!("round: planted by this test: {self:?}, without the note of {}", missed.join(" and "));
+            }
             // One that has just rung has nothing that could be left out: its interrupt waits already.
             Self::Timer => {
-                let Some(set) = last.msrs.iter().position(|msr| msr.index == 0x6e0 && msr.data != 0) else {
+                let Some(set) = timer(last) else {
                     return println!("round: the last processor's timer was not set, so nothing is planted");
                 };
+                if rings(last) {
+                    return println!("round: the last processor's timer had rung as well, so nothing is planted");
+                }
                 last.msrs.remove(set);
             }
             // The old registers from their 160th byte on, and what the header says of the others. In the machine's kernel
@@ -334,7 +383,7 @@ async fn second() -> Result<(), String> {
     let order = Order::read(&line)?;
     // raise-first has loaded virtax's module, which writes over the crash path's room, and has copied that before.
     let room = Room::open(Path::new(host::ROOM))?;
-    let room = setting.plant.forget(&room)?;
+    let (room, dropped) = setting.plant.forget(&room)?;
     let record = Record::read(&room, order.number)?;
     let directory = Path::new(MACHINE);
     let kept = load(directory, After::Panic).map_err(|why| format!("refused: {why}"))?;
@@ -351,7 +400,7 @@ async fn second() -> Result<(), String> {
     let mut state = kept.state;
     let read = saved::State::decode(&left.state.encode_to_vec()[..]).map_err(|error| error.to_string())?;
     whole::complete(&mut state, read)?;
-    setting.plant.change(&mut state);
+    setting.plant.change(&mut state, &dropped);
     let exits: Vec<_> = left.exits.into_iter().map(exit).collect();
     let short = exits.iter().map(|exit| [exit.reason, exit.open.into(), exit.inside.into()]).collect::<Vec<_>>();
     println!("round: exits {short:?}");
@@ -410,5 +459,43 @@ fn trouble() {
             let text = text.split_once(';').map_or(&*text, |(_, text)| text);
             println!("round: kernel <{level}> {}", text.lines().next().unwrap_or_default());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A processor whose timer has interrupt 236 and is set to this time, with these bits of its interrupt controller.
+    fn processor(set: u64, rows: &[(usize, u8)]) -> saved::Processor {
+        let mut lapic = vec![0; 1024];
+        lapic[TIMER] = 236;
+        for (row, interrupt) in rows {
+            // As KVM_LAPIC_REG_SIZE and VEC_POS of the kernel: 32 interrupts in each row of 16 bytes.
+            lapic[row + usize::from(interrupt >> 5) * 16 + usize::from(interrupt & 31) / 8] |= 1 << (interrupt & 7);
+        }
+        let msrs = vec![saved::Msr { index: DEADLINE, data: set }];
+        saved::Processor { lapic, msrs, events: vec![0; 64], ..Default::default() }
+    }
+
+    #[test]
+    fn a_lost_interrupt_of_the_timer_is_missed_unless_the_timer_is_set_again() {
+        assert!(misses(&processor(0, &[]), 236));
+        assert!(!misses(&processor(7, &[]), 236));
+        // What stays in service for ever lets no other one of its kind through.
+        assert!(misses(&processor(7, &[(IN_SERVICE, 236)]), 236));
+        assert!(misses(&processor(7, &[(IN_SERVICE, 235)]), 35));
+    }
+
+    #[test]
+    fn a_timer_rings_when_its_interrupt_waits_or_is_in_service_or_handed_over() {
+        assert!(!rings(&processor(7, &[(WAITING, 235), (IN_SERVICE, 237)])));
+        assert!(rings(&processor(7, &[(WAITING, 236)])));
+        assert!(rings(&processor(7, &[(IN_SERVICE, 236)])));
+        let mut handed = processor(7, &[]);
+        handed.events[9] = 236;
+        assert!(!rings(&handed));
+        handed.events[8] = 1;
+        assert!(rings(&handed));
     }
 }

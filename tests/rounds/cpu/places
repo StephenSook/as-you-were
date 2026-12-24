@@ -3,7 +3,7 @@
 # The offsets belong to one build of KVM, which cpu.sh compares before the first round.
 #
 # Where a number stands behind the offset, KVM is at work with that interrupt of the machine: 236 is its own timer's. One of
-# a disk or a network card that is lost can be made good by the next, a timer's never.
+# a disk or a network card that is lost can be made good by the next, a timer's only when it is set already to ring again.
 #
 # <name> <function> <offset of the instruction that comes next>[/<interrupt>]  what KVM has done before it
 module    kvm                          178853d4bfdd7bd20119da7ecdfc31fc6afa3806
