@@ -7,7 +7,9 @@
   cluster_sum.py --pack <from> <to>     packs each run into the new folder <to>, after judge.py and recheck.go read every
                                         round of it and agreed, and writes summary.txt there
 
-Runs with different programs are never counted into one number: a folder has the runs of one commit and one virtax."""
+Runs with different programs are never counted into one number: a folder has the runs of one commit and one virtax.
+Every run that was started is in its folder. One that broke off, so that nothing is known of any machine after a crash, is
+shown with what it broke off at. It counts as started and is in no other number."""
 from collections import Counter
 from contextlib import contextmanager
 import json
@@ -42,8 +44,11 @@ def pack(source, target):
     with runs(source) as found, tempfile.TemporaryDirectory() as d:
         checker = record.build(Path(d) / "recheck")
         for run in found:
+            whole = not broke_off(judge(run))
             for i, trial in enumerate(json.loads((run / "cases.json").read_text())):
-                record.pack(run / f"{trial['round']}-{trial['case']}", Path(d) / f"run-{run.name}-{i}", checker)
+                path = run / f"{trial['round']}-{trial['case']}"
+                if whole or all((path / name).is_file() for name in record.RAW):
+                    record.pack(path, Path(d) / f"run-{run.name}-{i}", checker)
             with tarfile.open(target / (run.name + ".tar.xz"), "x:xz") as tar:
                 tar.add(run, run.name, filter=plain)
 
@@ -61,6 +66,18 @@ def made_by(root):
     return {(row["provenance"]["commit"], row["virtax"]) for row in rows}
 
 
+def broke_off(found):
+    return {m["verdict"] for m in found["machines"].values()} <= {"INCOMPLETE"}
+
+
+def broken(root, found):
+    """Which rounds had no end, and by which error. What was not begun has no line."""
+    at = [f"{row['round']}-{row['case']} {row['observed']}" for row in read(root / "rounds.jsonl")[0]
+          if row["verdict"] != "PASS"]
+    return (f"It broke off at {', '.join(at) or 'nothing that a round tells'}. It is in no number below.\n"
+            f"{found['verdict']}: not shown: {', '.join(found['gaps'])}")
+
+
 def spread(values):
     """The middle one and the largest one."""
     values = [v for v in values if v is not None]
@@ -68,10 +85,11 @@ def spread(values):
 
 
 def numbers(name, found, commit):
+    started, found = len(found), [f for f in found if not broke_off(f)]
     machines = [m for f in found for m in f["machines"].values()]
     kept = [f["kept"] for f in found]
-    lines = {"runs": (len(found), "runs", len(found), None),
-             "went-on": (sum(kept), "machines", len(machines), min(kept)),
+    lines = {"runs": (len(found), "runs", started, None),
+             "went-on": (sum(kept), "machines", len(machines), min(kept, default=None)),
              "marker-kept": (sum(m["disk_survived"] is True for m in machines), "machines", len(machines), None),
              "met-request": (sum(f["met"].get("request", 0) for f in found), "machines", len(machines), None),
              "met-guest-line": (sum(f["met"].get("guest_line", 0) for f in found), "machines", len(machines), None)}
@@ -92,14 +110,15 @@ def summary(folder):
     with runs(folder) as roots:
         found = {root: judge(root) for root in roots}
         makers = set().union(*map(made_by, found))
+        said = {root: broken(root, one) if broke_off(one) else words(one) for root, one in found.items()}
     if len(makers) != 1:
         raise ValueError(f"{folder}: {len(makers)} different programs made these runs")
     (commit, virtax), = makers
     ends = Counter(f["verdict"] for f in found.values())
-    lines = [f"{folder.name}: {len(found)} {"crash" if len(found) == 1 else "crashes"}, {virtax} Tests at {commit}: "
+    lines = [f"{folder.name}: {len(found)} {"run" if len(found) == 1 else "runs"}, {virtax} Tests at {commit}: "
              + ", ".join(f"{n} {end}" for end, n in sorted(ends.items())), ""]
     for root, one in found.items():
-        lines += [f"run {root.name}, " + ("as planned" if expected(one) else "NOT as planned"), words(one), ""]
+        lines += [f"run {root.name}, " + ("as planned" if expected(one) else "NOT as planned"), said[root], ""]
     return "\n".join(lines + numbers(folder.name, list(found.values()), commit)) + "\n"
 
 

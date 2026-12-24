@@ -40,6 +40,25 @@ def test_two_plain_crashes_are_counted(series):
     assert found["server-up-s"] == (12.0, 6, 12.0)
 
 
+def test_a_run_that_broke_off_is_shown_and_not_counted(series, tmp_path):
+    cluster_sum.main([str(series)])
+    before = facts(series)
+    shutil.copytree(series / "2", series / "3")
+    for path in [*(series / "3").glob("*-panic"), series / "3/2-live"]:
+        shutil.rmtree(path)
+    for name in ("crash.jsonl", "times.json"):
+        (series / "3" / name).unlink(missing_ok=True)
+    (series / "3/rounds.jsonl").write_text(json.dumps(
+        dict(round=2, case="live", verdict="INCOMPLETE", observed="TimeoutError")) + "\n")
+    packed = tmp_path / "packed/cluster-played"
+    assert cluster_sum.main(["--pack", str(series), str(packed)]) == 0 and (packed / "3.tar.xz").is_file()
+    text = (packed / "summary.txt").read_text()
+    assert "3 runs" in text and "2 FAIL, 1 INCOMPLETE" in text
+    assert "run 3, NOT as planned\nIt broke off at 2-live TimeoutError. It is in no number below." in text
+    after = facts(packed)
+    assert (before.pop("runs"), after.pop("runs")) == ((2, 2, None), (2, 3, None)) and after == before
+
+
 def test_a_summary_that_was_typed_is_found(series):
     cluster_sum.main([str(series)])
     text = (series / "summary.txt").read_text()
