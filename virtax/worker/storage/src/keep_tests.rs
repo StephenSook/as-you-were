@@ -220,6 +220,37 @@ fn a_whole_layer_keeps_the_places_it_is_made_of_alone() {
     );
 }
 
+/// The answer is one file, written again with each place that is granted: less
+/// than a page for a new disk, and hundreds of them for one with 1 TiB in the
+/// pool.
+#[test]
+fn an_answer_of_any_size_is_kept_whole() {
+    for (count, bytes) in [
+        (1, 0..4096),
+        (16 << 10, 200 * 4096..crate::keep::RESERVE / 2),
+    ] {
+        let server = Server::new();
+        let first = server.boots("a", None);
+        let live = "3f1c9a52-7d0e-4c1b-9a53-0a6f2f6f7a11";
+        let places = (1000..1000 + count)
+            .map(|at| held(at, live))
+            .collect::<Vec<_>>();
+        let kept = opens(&first, Worker::with(volume(&[], live), places.clone()));
+        let before = std::time::Instant::now();
+        let granted = kept.segment(disk(live)).unwrap();
+        println!(
+            "{count} places: one more was kept in {:?}",
+            before.elapsed()
+        );
+        drop(first);
+        let size = fs::metadata(server.answer()).unwrap().len();
+        assert!(bytes.contains(&size), "{count} places are {size} bytes");
+        let after = server.boots("b", Some("a"));
+        let (_, found) = after.saved(&name()).expect("raised").unwrap();
+        assert_eq!(found, [vec![granted], places].concat());
+    }
+}
+
 /// The answer was written down before the grant, and comes after it.
 #[test]
 fn a_place_granted_while_the_answer_is_on_its_way_is_kept() {
