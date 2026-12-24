@@ -73,7 +73,7 @@ def test_the_numbers_go_on_until_the_machine_is_back(lingering, replay):
     asked, answers, steps = times(lingering)
     panic, back = steps["panic"]["data"], steps["kernel_changed"]["t_ms"]
     # When the server let the machine go on, by the clock of the round.
-    on = int((lingering.parents[1] / "went-on").read_text().split()[int(lingering.name[0]) - 1])
+    on, = map(int, (lingering.parents[1] / f"server-{lingering.name}" / "went-on").read_text().split())
     on = panic["asked_ms"] + (on - panic["asked_ns"]) // 10**6
     assert any(panic["seen_ms"] < a["t_ms"] < on for a in answers)  # The old Linux still ran after its last line.
     n = longest(asked, answers)
