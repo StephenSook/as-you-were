@@ -3,12 +3,15 @@
 
 usage: clean.py take <folder of raw files> <folder here>   copies its texts, with a word in the place of each address,
                                                            hardware address, id of a disk and name of the provider
-       clean.py check <folder>...                          ends with 1 and names each place that still has one
+       clean.py check [--private] <folder>...              ends with 1 and names each place that still has one.
+                                                           With --private it refuses to run without $PRIVATE
        clean.py selftest                                   plants one of each and has to find it
 
 $PRIVATE names a file with more words that may stand nowhere, one on each line, as <word> or <word><tab><what to write>.
 It stays out of this repository.
 """
+import contextlib
+import io
 import ipaddress
 import os
 import re
@@ -18,7 +21,8 @@ from pathlib import Path
 
 LARGEST = 300_000  # bytes. A larger text is a table of the memory; the README of the round says what is left out.
 SKIP = {".bin", ".tables", ".iomem", ".console"}
-V4 = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.]*\d)")
+# With the port as tcpdump writes it: a.b.c.d.port. A version with four numbers is taken for an address too: the better mistake.
+V4 = re.compile(r"(?<![\d.])((?:\d{1,3}\.){3}\d{1,3})(?:\.\d{1,5})?(?!\d)")
 V6 = re.compile(r"(?<![\w:.])(?=[0-9a-fA-F:]*::|(?:[0-9a-fA-F]{1,4}:){7})[0-9a-fA-F]{1,4}(?::{1,2}[0-9a-fA-F]{1,4})+(?::{2})?(?![\w:])")
 MAC = re.compile(r"(?<![\w:])(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}(?![\w:])")
 LONG = re.compile(r"(?<![\w:])(?:[0-9a-fA-F]{2}:){7,}[0-9a-fA-F]{2}(?![\w:])")
@@ -30,11 +34,14 @@ HOME = re.compile(r"(?i)(?:[A-Z]:)?[/\\](?:Users|home)[/\\](?!runner\b)[\w.-]+")
 
 
 def outside(text):
-    """Is this an address that somebody could reach? Those for texts and those of an inner network are none."""
+    """Is this an address that somebody could reach, or one that holds a card's hardware address? Those for texts and
+    those of an inner network are none."""
     try:
         at = ipaddress.ip_address(text)
     except ValueError:
         return False
+    if at.version == 6 and at.packed[11:13] == b"\xff\xfe" and at.packed[8] & 2:  # Made from a hardware address, which has the bit the other way round.
+        return True
     return at.is_global and (at.version == 4 or text[0] in "23")
 
 
@@ -52,7 +59,7 @@ def places(text, more):
     """Each place with something in it that has to go: from, to, what to write."""
     for kind, what in ((V4, "(address)"), (V6, "(address)")):
         for m in kind.finditer(text):
-            if outside(m[0]):
+            if outside(m[1] if kind is V4 else m[0]):
                 yield m.start(), m.end(), what
     for m in MAC.finditer(text):
         if int(m[0][:2], 16) & 2 == 0 and set(m[0]) != set("0:"):  # One that a program made up has this bit.
@@ -93,28 +100,47 @@ def take(source, target):
     (target / "left-out.txt").write_text("".join(row + "\n" for row in left) or "nothing\n", encoding="utf-8", newline="\n")
 
 
-def check(folders):
+def check(folders, strict=False):
     more, bad, seen = words(), 0, 0
-    for path in sorted(p for folder in folders for p in ([folder] if folder.is_file() else folder.rglob("*")) if p.is_file()):
-        seen += 1
-        text = path.read_text(encoding="utf-8", errors="replace")
-        named = [(0, 0, "its name")] if any(kind.search(path.as_posix()) for kind, _ in more) else []
-        for start, _, what in named + sorted(places(text, more)):
-            bad += 1
-            # The place, never the word itself: this goes into public logs.
-            print(f"{path.as_posix()}:{text.count(chr(10), 0, start) + 1}: {what}")
+    if strict and not more:
+        sys.exit("private words cannot be checked: PRIVATE is not set")
+    for folder in folders:
+        if not folder.exists():
+            sys.exit(f"{cleaned(folder.as_posix(), more)} is not there")
+        for path in sorted(p for p in ([folder] if folder.is_file() else folder.rglob("*")) if p.is_file()):
+            seen += 1
+            text, name = path.read_text(encoding="utf-8", errors="replace"), path.as_posix()
+            in_name = list(places(path.relative_to(folder.parent).as_posix(), more)) or any(kind.search(name) for kind, _ in more)
+            for start, _, what in [(0, 0, "its name")] * bool(in_name) + sorted(places(text, more)):
+                bad += 1
+                # The place, never the word itself, not even as a part of the name: this goes into public logs.
+                print(f"{cleaned(name, more)}:{text.count(chr(10), 0, start) + 1}: {what}")
     if not seen:
         sys.exit("no file there")
     print(f"{seen} files read, {bad} places")
+    if not more:
+        print("private words were not checked: PRIVATE is not set")
     return 1 if bad else 0
+
+
+def said(folder, strict=False):
+    """What check gives back for this folder, and what it prints."""
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        try:
+            code = check([folder], strict)
+        except SystemExit as e:
+            return "refused", str(e)
+    return code, out.getvalue()
 
 
 def selftest():
     # Put together here, so that this file itself holds none.
-    planted = {"an address": "8.8." + "8.8", "a long address": "2606:4700" + "::1111", "a hardware address": "90:5a:08:" + "01:02:03",
+    planted = {"an address": "8.8." + "8.8", "an address with its port": "IP 8.8." + "8.8.443 >", "an address behind a letter": "v8.8." + "8.8",
+               "a long address": "2606:4700" + "::1111", "an inner address made from a hardware address": "fe80::925a:8ff:" + "fe01:203", "a hardware address": "90:5a:08:" + "01:02:03",
                "what a firewall writes": ":".join(["00"] * 14), "a disk": "root=UUID=" + "0123abcd-" + "0000-1111-2222-333344445555",
                "a home": "/home/" + "somebody/x", "a serial number": "Serial Number: " + "S64ABC0123", "a word": "secret-host"}
-    fine = "10.64.0.1 192.0.2.7 127.0.0.1 7.0.0-56 0000:01:00.0 02:ff:00:00:01:02 fe80::1 a::b 12:34:56 1.2.3"
+    fine = "10.64.0.1 192.0.2.7 127.0.0.1 7.0.0-56 0000:01:00.0 02:ff:00:00:01:02 fe80::1 fe80::ff:fe00:102 a::b 12:34:56 1.2.3 10.64.0.1.443"
     with tempfile.TemporaryDirectory() as d:
         room = Path(d)
         (room / "words").write_text("secret-host\tserver-a\n", encoding="utf-8")
@@ -126,11 +152,21 @@ def selftest():
         source, target = room / "from", room / "to"
         (source / "secret-host").mkdir(parents=True)
         (source / "secret-host/round").write_text("\n".join(planted.values()), encoding="utf-8")
-        if check([source]) != 1:
+        code, text = said(source)
+        if code != 1 or "its name" not in text:
             failed.append("check let the planted ones pass")
+        if "server-a/round" not in text or [what for what, word in planted.items() if word in text]:
+            failed.append("check prints a private word")
         take(source, target)
-        if check([target]) != 0 or not (target / "server-a/round").is_file():
+        code, text = said(target, strict=True)
+        if code != 0 or "were not checked" in text or not (target / "server-a/round").is_file():
             failed.append("take left something")
+        del os.environ["PRIVATE"]
+        code, text = said(target)
+        if code != 0 or not text.splitlines()[-1].startswith("private words were not checked"):
+            failed.append("without PRIVATE check does not say what it did not look for")
+        if said(target, strict=True)[0] != "refused":
+            failed.append("check --private runs without PRIVATE")
     print("\n".join(failed) or f"all {len(planted)} planted ones were found and taken out")
     return 1 if failed else 0
 
@@ -139,6 +175,8 @@ if __name__ == "__main__":
     match sys.argv[1:]:
         case ["take", source, target]:
             take(Path(source), Path(target))
+        case ["check", "--private", *folders] if folders:
+            sys.exit(check([Path(f) for f in folders], strict=True))
         case ["check", *folders] if folders:
             sys.exit(check([Path(f) for f in folders]))
         case ["selftest"]:
