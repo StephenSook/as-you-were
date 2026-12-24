@@ -182,6 +182,9 @@ check 'root alone reads what is loaded' '700 600' "$(stat -c %a /run/raise "$rec
 mv /usr/lib/raise/apic.sh /root/apic.sh
 refused 'a check of the installer is gone' 1 'apic.sh check failed' ./raise loaded
 mv /root/apic.sh /usr/lib/raise/apic.sh
+sed 's/\bsvm\b/vmx/' /proc/cpuinfo > intel
+refused 'a processor whose machines cannot be kept' 1 'only machines on AMD processors are kept' \
+  unshare -m sh -c 'mount --bind intel /proc/cpuinfo && exec ./raise loaded'
 umount /keep
 refused 'the kept disk is not mounted' 1 'no kept disk is mounted' ./raise loaded
 systemctl start keep.mount

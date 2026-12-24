@@ -22,6 +22,8 @@ network=$here/../net/raise-net.service
 menu=/etc/default/grub.d/zz-raise.cfg grub=/boot/grub/grub.cfg
 # Before the 99 that a person's own file has: raise names a word that somebody has switched off again.
 panics=/etc/sysctl.d/90-raise.conf
+hangs=/etc/systemd/system.conf.d/90-raise.conf
+last=/usr/lib/systemd/system-shutdown/raise.shutdown
 border=$((128 << 20))
 
 region=0 keep=0 machines='' second=least programs='' console=''
@@ -127,13 +129,19 @@ KEEP_SIZE=$KEEP_SIZE
 KEEP_ID=$KEEP_ID
 SECOND_MIB=$SECOND_MIB"
 write "$lib/line" 644 <<< "$line"
-for script in apic came-up dumps keep kept role size start; do write "$lib/$script.sh" 755 < "$here/$script.sh"; done
+for script in apic came-up dumps keep kept processor restart role size start watchdog; do write "$lib/$script.sh" 755 < "$here/$script.sh"; done
 [ "$keeps" != machines ] ||
   write /etc/modprobe.d/raise.conf 644 <<< "options virtax_host keep_at=$REGION_AT keep_size=$REGION_SIZE"
+# What the running kernel does without us, for remove.sh. A server may have no counter for hangs, hence -e.
+[ -e "$panics" ] || sysctl -e kernel.panic_on_oops kernel.hardlockup_panic kernel.panic > "$state/panics"
 write "$panics" 644 < "$here/panic.conf"
 # At every start systemd does this.
 sysctl -q -p "$panics"
-for unit in keep.mount raise-keep.service raise-came-up.service; do
+mkdir -p "${hangs%/*}"
+write "$hangs" 644 < "$here/watchdog.conf"
+mkdir -p "${last%/*}"
+[ -L "$last" ] || ln -s "$lib/restart.sh" "$last"
+for unit in keep.mount raise-{keep,came-up,watchdog}.service; do
   write "$lib/units/$unit" 644 < <(sed "s/@KEEP_ID@/$KEEP_ID/" "$here/$unit")
 done
 write "$lib/units/virtax-storage.conf" 644 < "$storage"
