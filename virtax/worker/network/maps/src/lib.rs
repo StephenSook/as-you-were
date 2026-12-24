@@ -19,11 +19,6 @@ pub const LARGEST_SEGMENT: u16 = MTU - 40;
 
 pub const PIN_DIRECTORY: &str = "/sys/fs/bpf/virtax-net";
 
-/// Under it, by the tap's name: what whoever makes a tap before the worker is
-/// there pins to drop all that a machine sends, until the worker has given the
-/// tap its program.
-pub const DOORS: &str = "doors";
-
 /// Where a single node's host pins its two programs and their maps: the
 /// card's, which hands the ports the ingress node has across into its
 /// namespace, and the veth's, which sends what it answers out of the card.

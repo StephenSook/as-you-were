@@ -1,6 +1,0 @@
-out, the machine speaks first: 25 of 25 went on, of these held from the start 1 of 1, opened in the last 5 ms 2 of 2; opened after it 8 of 8
-out, the caller speaks first: 25 of 25 went on, of these held from the start 1 of 1, opened in the last 5 ms 1 of 1; opened after it 8 of 8
-out, UDP: 0 of 0 questions of before were answered after the crash, 0 of them had their first answer under way when the server died, 24 more never arrived
-the caller heard nothing for 2.209 s
-  out, UDP: no answer was under way
-INCOMPLETE (0 wrong, 1 not measured)

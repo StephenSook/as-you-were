@@ -3,14 +3,13 @@ a case here or in test_accept.py that goes red without it."""
 import json
 import os
 import shutil
-import signal
 import socket
 import threading
 import time
 
 import pytest
 
-from conftest import change, play
+from conftest import change
 import record
 import run
 from witness import Witness
@@ -176,7 +175,7 @@ def test_an_event_that_did_not_happen(service, tmp_path, case):
     w = Witness.open(service(), tmp_path / "round")
     w.mark("boundary", {"case": case})
     assert w.check() == {"verdict": "INCOMPLETE", "reason": "event_not_observed"} | {
-        k: v for k, v in w.steps[-1]["data"].items() if k not in ("verdict", "reason", "about")}
+        k: v for k, v in w.steps[-1]["data"].items() if k not in ("verdict", "reason")}
 
 
 @pytest.mark.parametrize("found,verdict,reason", [
@@ -210,8 +209,7 @@ def signed(path):
     answers = record.rows(path / "guest.jsonl")
     lines = []
     for n, (m, a) in enumerate(zip(asked, answers), 1):
-        had = b"".join(map(work.record, chains[:n-1]))
-        a.update(found=[len(had), work.sha(had)], chain=chains[n-1], reverse=chains[n-1], proof=m["expected_proof"])
+        a.update(chain=chains[n-1], reverse=chains[n-1], proof=m["expected_proof"])
         if "devices" in a:
             wrote = b"".join(map(work.record, chains[:n]))
             a["devices"].update(readback=work.sha(work.record(chains[n-1])),
@@ -294,29 +292,6 @@ def test_a_restart_that_left_something_as_it_was(played, tmp_path, field):
     assert not run.observed(path, trial)
 
 
-def test_a_guest_that_was_gone_before_its_line(tmp_path):
-    """The caller waits for a line of the guest and has nothing on its way, and an end of the machine tells
-    the old connections nothing. So the caller hears of it only when it looks at them itself."""
-    def silent(rig):
-        vx, stops = rig.vx, []
-
-        def quiet(*args, timeout=60):
-            if args[:2] == ("machine", "stop"):
-                stops.append(1)
-                if len(stops) == 2:  # The guest speaks first in the second round.
-                    rig.children[-1].send_signal(signal.SIGSTOP)
-                    rig.later(7, rig.children[-1].kill)
-                    return ""
-            return vx(*args, timeout=timeout)
-        rig.vx = quiet
-    root = play(tmp_path, 2, "restart", prepare=silent)
-    lost, silence = record.rows(root / "rounds.jsonl")
-    assert (lost["stream"], silence["stream"]) == ("original_connection_lost", "missing_reply")
-    assert record.rows(root / "2-restart/caller.jsonl")[-1]["op"] == "pulse"
-    assert silence["reasons"][0] == "guest_restarted" and {"connection_reset", "connection_closed"} & set(silence["reasons"])
-    assert (lost["hits"], silence["hits"]) == (1, 1)
-
-
 # The guest's own program.
 
 def test_each_processor_is_asked_on_itself(tmp_path, monkeypatch):
@@ -353,26 +328,16 @@ def test_what_is_read_comes_from_the_disk(tmp_path, monkeypatch):
     assert flags and all(f & os.O_DIRECT for f in flags)
 
 
-def test_the_marker_is_read_from_the_disk_each_time(stand):
-    """It was read once at the start and told from memory, on a new connection too."""
-    rig = stand()
-    before = rig.inspection()
-    (rig.folder / "witness.disk").write_bytes(bytes(32))
-    after = rig.inspection()
-    assert after["boot"] == before["boot"] and after["disk"] == work.sha(bytes(32)) != before["disk"]
-    (rig.folder / "witness.disk").unlink()
-    with pytest.raises((OSError, ValueError)):
-        rig.inspection()
-    assert not (rig.folder / "witness.disk").exists()
-
-
 # Two broken guests on loopback, as a test that the caller sees more than an answer.
 
 def test_a_processor_that_was_taken_away(stand, tmp_path):
     rig = stand()
     w = rig.witness(tmp_path / "round", "caller")
     w.mark("boundary", {"case": "live"})
-    (rig.folder / "processor-1-gone").touch()
+    guest = rig.children[0].pid
+    left = sorted(os.sched_getaffinity(guest))[0]
+    for thread in os.listdir(f"/proc/{guest}/task"):
+        os.sched_setaffinity(int(thread), {left})
     result = w.check()
     assert (result["verdict"], result["reason"]) == ("FAIL", "processor_stalled")
 

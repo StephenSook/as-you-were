@@ -19,8 +19,6 @@ use crate::assets::seen::{SeenName, name_of};
 use crate::proto::kept::Asset;
 use crate::vm::bus::lock;
 
-use super::room;
-
 /// Beside the machines' directories. No machine's id begins with a dot.
 const SHARED: &str = ".assets";
 const NEW: &str = ".new";
@@ -33,19 +31,15 @@ fn sync(directory: &Path) -> io::Result<()> {
     File::open(directory)?.sync_all()
 }
 
-/// The directory all machines share.
-fn beside(directory: &Path) -> io::Result<PathBuf> {
-    let beside = directory.parent();
-    let none = || io::Error::other("it has no directory beside it");
-    Ok(beside.ok_or_else(none)?.join(SHARED))
-}
-
-/// The same, for one vmm at a time.
-fn shared(directory: &Path) -> io::Result<(PathBuf, File)> {
-    let shared = beside(directory)?;
+/// The directory all machines share, for one vmm at a time.
+fn shared(directory: &Path) -> anyhow::Result<(PathBuf, File)> {
+    let beside = directory
+        .parent()
+        .context("it has no directory beside it")?;
+    let shared = beside.join(SHARED);
     if !shared.is_dir() {
         std::fs::create_dir_all(&shared)?;
-        shared.parent().map_or(Ok(()), sync)?;
+        sync(beside)?;
     }
     let locked = File::open(&shared)?;
     locked.lock()?;
@@ -76,26 +70,9 @@ fn copy(from: &File, to: &Path) -> io::Result<String> {
     Ok(crate::assets::hex(&hash.finalize()))
 }
 
-/// Makes `all` of what `from` holds, by way of `new`, and leaves the room that
-/// has to stay free there. `what` it is, is said when it does not.
-fn make(from: &File, sha256: &str, new: &Path, all: &Path, what: &str) -> anyhow::Result<()> {
-    room(new, from.metadata()?.len(), what)?;
-    let holds = copy(from, new)?;
-    anyhow::ensure!(holds == sha256, "it holds {holds} and not {sha256}");
-    // Other machines may have begun meanwhile.
-    room(new, 0, what)?;
-    Ok(std::fs::rename(new, all)?)
-}
-
 /// Has the file `from` in the machine's `directory` too. `name` is what it
-/// holds, of a file that is never changed; any other is read for it. `what`
-/// is what the machine has it for.
-pub fn keep(
-    directory: &Path,
-    from: &Path,
-    name: Option<&SeenName>,
-    what: &str,
-) -> anyhow::Result<Asset> {
+/// holds, of a file that is never changed; any other is read for it.
+pub fn keep(directory: &Path, from: &Path, name: Option<&SeenName>) -> anyhow::Result<Asset> {
     let said = || {
         let directory = directory.display();
         format!("{} cannot be kept in {directory}", from.display())
@@ -121,10 +98,14 @@ pub fn keep(
     let all = shared.join(&sha256);
     if !all.exists() {
         let new = shared.join(NEW);
-        // What is half written would take the room there is, also what a vmm
-        // that was killed left.
-        drop(std::fs::remove_file(&new));
-        make(&file, &sha256, &new, &all, what)
+        let copied = copy(&file, &new).and_then(|holds| match holds == sha256 {
+            true => std::fs::rename(&new, &all),
+            false => Err(io::Error::other(format!(
+                "it holds {holds} and not {sha256}"
+            ))),
+        });
+        // What is half written would take the room there is.
+        copied
             .inspect_err(|_| drop(std::fs::remove_file(&new)))
             .with_context(said)?;
         sync(&shared).with_context(said)?;
@@ -142,9 +123,8 @@ pub fn let_go(directory: &Path, but: &[Asset]) {
     }
 }
 
-/// As [`let_go`], and says what cannot be taken away. What a vmm that was
-/// killed as it did this left in the shared directory goes too.
-pub fn take_away(directory: &Path, but: &[Asset]) -> io::Result<()> {
+fn take_away(directory: &Path, but: &[Asset]) -> io::Result<()> {
+    let mut gone = Vec::new();
     for entry in std::fs::read_dir(directory)? {
         let entry = entry?;
         let name = entry.file_name();
@@ -152,18 +132,17 @@ pub fn take_away(directory: &Path, but: &[Asset]) -> io::Result<()> {
             && but.iter().all(|asset| asset.sha256 != sha256)
         {
             std::fs::remove_file(entry.path())?;
+            gone.push(sha256.to_owned());
         }
     }
-    if !beside(directory)?.is_dir() {
+    if gone.is_empty() {
         return Ok(());
     }
-    // Who holds it links what it has made there before it lets go: what has
-    // one name now is no machine's.
-    let (shared, _locked) = shared(directory)?;
-    for entry in std::fs::read_dir(shared)? {
-        let entry = entry?;
-        if entry.metadata()?.nlink() == 1 {
-            std::fs::remove_file(entry.path())?;
+    let (shared, _locked) = shared(directory).map_err(io::Error::other)?;
+    for sha256 in gone {
+        let all = shared.join(sha256);
+        if std::fs::metadata(&all).is_ok_and(|all| all.nlink() == 1) {
+            std::fs::remove_file(all)?;
         }
     }
     Ok(())
@@ -208,8 +187,6 @@ pub fn check(asset: &Asset) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    const KERNEL: &str = "its kernel";
-
     struct Machines {
         kept: tempfile::TempDir,
         from: tempfile::TempDir,
@@ -253,8 +230,8 @@ mod tests {
         holds[2 * PAGE] = 1;
         holds[3 * CHUNK + 4] = 2;
         let kernel = machines.file("kernel", &holds);
-        let of_one = keep(&one, &kernel, None, KERNEL).unwrap();
-        let of_other = keep(&other, &kernel, None, KERNEL).unwrap();
+        let of_one = keep(&one, &kernel, None).unwrap();
+        let of_other = keep(&other, &kernel, None).unwrap();
         assert_eq!(std::fs::read(&of_one.file).unwrap(), holds);
         assert_eq!(of_one.size, holds.len() as u64);
         assert_eq!(of_one.sha256, crate::assets::hex(&Sha256::digest(&holds)));
@@ -263,7 +240,7 @@ mod tests {
 
         // What the first began again has stays, and what it had goes.
         let newer = machines.file("newer", b"newer");
-        let next = keep(&one, &newer, None, KERNEL).unwrap();
+        let next = keep(&one, &newer, None).unwrap();
         let_go(&one, std::slice::from_ref(&next));
         assert!(!Path::new(&of_one.file).exists());
         assert_eq!((check(&next), check(&of_other)), (Ok(()), Ok(())));
@@ -275,30 +252,13 @@ mod tests {
         assert!(kernel.exists() && newer.exists());
     }
 
-    /// A vmm can be killed after a machine's name of a file went and before the
-    /// shared one, or in the middle of a copy: the next one to let anything go
-    /// takes that along, whatever machine it has.
-    #[test]
-    fn what_a_killed_vmm_left_goes_with_the_next_that_lets_go() {
-        let machines = Machines::new();
-        let (one, other) = (machines.directory("one"), machines.directory("other"));
-        let of_one = keep(&one, &machines.file("kernel", b"kernel"), None, KERNEL).unwrap();
-        let of_other = keep(&other, &machines.file("image", b"image"), None, KERNEL).unwrap();
-        std::fs::remove_file(&of_one.file).unwrap();
-        std::fs::write(machines.kept.path().join(SHARED).join(NEW), b"half").unwrap();
-        assert_eq!(machines.shared(), 3);
-        take_away(&other, std::slice::from_ref(&of_other)).unwrap();
-        assert_eq!(machines.shared(), 1);
-        assert_eq!(check(&of_other), Ok(()));
-    }
-
     #[test]
     fn a_file_that_never_changes_is_not_written_again_on_its_file_system() {
         let machines = Machines::new();
         let one = machines.directory("one");
         let seen = machines.file("seen", b"seen");
         let name = name_of(&File::open(&seen).unwrap(), &seen).unwrap();
-        let asset = keep(&one, &seen, Some(&name), "what it is shown").unwrap();
+        let asset = keep(&one, &seen, Some(&name)).unwrap();
         assert_eq!(inode(&asset.file), inode(&seen));
         assert!(!machines.kept.path().join(SHARED).exists());
     }
@@ -315,7 +275,7 @@ mod tests {
         let elsewhere = tempfile::tempdir_in(other.expect("two file systems")).unwrap();
         let far = elsewhere.path().join("seen");
         std::fs::copy(&seen, &far).unwrap();
-        let error = keep(&one, &far, Some(&name), "what it is shown").unwrap_err();
+        let error = keep(&one, &far, Some(&name)).unwrap_err();
         assert!(format!("{error:#}").contains("and not 0000"), "{error:#}");
         assert_eq!(std::fs::read_dir(&one).unwrap().count(), 0);
     }
@@ -324,7 +284,7 @@ mod tests {
     fn a_file_that_changed_or_is_gone_is_said_by_name() {
         let machines = Machines::new();
         let one = machines.directory("one");
-        let asset = keep(&one, &machines.file("kernel", b"kernel"), None, KERNEL).unwrap();
+        let asset = keep(&one, &machines.file("kernel", b"kernel"), None).unwrap();
         assert_eq!(check(&asset), Ok(()));
         std::fs::write(&asset.file, b"kernex").unwrap();
         let later = std::time::SystemTime::now() + std::time::Duration::from_secs(1);
@@ -357,7 +317,7 @@ mod tests {
                 .map(|directory| {
                     threads.spawn(|| {
                         together.wait();
-                        let asset = keep(directory, &kernel, None, KERNEL).unwrap();
+                        let asset = keep(directory, &kernel, None).unwrap();
                         assert_eq!(std::fs::read(&asset.file).unwrap(), holds);
                         asset
                     })
@@ -391,7 +351,7 @@ mod tests {
                 let directory = kept.path().join(machine);
                 std::fs::create_dir_all(&directory).unwrap();
                 let since = Instant::now();
-                assets.push(keep(&directory, file, name.as_ref(), KERNEL).unwrap());
+                assets.push(keep(&directory, file, name.as_ref()).unwrap());
                 println!("{what} machine: {} us", since.elapsed().as_micros());
             }
             let is = std::fs::metadata(&assets[0].file).unwrap();

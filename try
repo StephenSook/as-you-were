@@ -9,9 +9,10 @@ case ${1:-} in
     exit ;;
   check)
     shift
+    [ $# -gt 0 ] || set -- "$here"/results/plain-* "$here"/results/try-*
     for python in python3 python py; do # on Windows the first one can be a door to a shop
       if "$python" -I -c 'import sys; sys.exit(sys.version_info < (3, 8))' > /dev/null 2>&1; then
-        exec "$python" -I "$here/tests/rounds/arms.py" check "$@"
+        exec "$python" -I "$here/tests/rounds/plain.py" check "$@"
       fi
     done
     echo 'This needs Python 3.8 or newer, which is not here' >&2
