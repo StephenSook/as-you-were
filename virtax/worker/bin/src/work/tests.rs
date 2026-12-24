@@ -450,6 +450,7 @@ mod services;
 mod shown;
 mod signed;
 mod slowed;
+mod standing;
 mod stocking;
 mod stood_in;
 mod stopping;
@@ -459,6 +460,7 @@ mod taken_up;
 mod two_workers;
 mod waits;
 mod way;
+mod written;
 
 const MIB: u64 = 1 << 20;
 
@@ -1182,6 +1184,9 @@ struct StartsOf {
 struct FakeKeeping {
     /// Why no machine can be kept that starts now.
     full: Option<String>,
+    /// Another vmm lives and keeps the machine that is to start: then a vmm
+    /// starts it in no way.
+    lives: Option<String>,
     /// What each machine lacks, and what it lacks only once it ran.
     lacks: Vec<String>,
     lacks_once_it_ran: Vec<String>,
@@ -1189,6 +1194,8 @@ struct FakeKeeping {
     old: bool,
     /// Why every vmm ends a machine that runs in it.
     ended: Option<String>,
+    /// No vmm answers that it let its machine run.
+    silent_resume: bool,
     /// What the worker asked for, in order.
     asked: Vec<kept::KeepRequest>,
     /// How many times a vmm was asked whether its machine is protected.
@@ -1244,14 +1251,16 @@ impl FakeVmm {
         held.not_kept
             .clone_from(&self.6.keeping.lock().unwrap().full);
         let strictly = held.keep.take().is_some_and(|keep| !keep.or_unprotected);
-        match held.not_kept.clone() {
-            Some(why) if strictly => Err(virtax_program::failure(
+        let lives = self.6.keeping.lock().unwrap().lives.clone();
+        let refused = lives.or_else(|| held.not_kept.clone().filter(|_| strictly));
+        match refused {
+            Some(why) => Err(virtax_program::failure(
                 tonic::Code::FailedPrecondition,
                 "the machine cannot be kept",
                 "virtax.vmm.kept.NotKept",
                 &kept::NotKept { why },
             )),
-            _ => Ok(()),
+            None => Ok(()),
         }
     }
 
@@ -1622,6 +1631,9 @@ impl Vmm for FakeVmm {
         }
         self.it_runs();
         let resumed = self.to(machine::Phase::Running);
+        if self.6.keeping.lock().unwrap().silent_resume {
+            std::future::pending::<()>().await;
+        }
         let lost = self
             .0
             .lock()
@@ -1709,7 +1721,13 @@ impl Vmm for FakeVmm {
                     .as_ref()
                     .map(|(machine, _)| machine.id.clone())
                     .ok_or_else(|| Status::failed_precondition("this vmm has no machine"))?;
+                let began = Instant::now();
                 while self.6.disks_open.lock().unwrap().contains(&machine) {
+                    if began.elapsed() > Duration::from_secs(30) {
+                        return Err(Status::internal(format!(
+                            "the stand-in for the guest of {machine} did not let go of its disk in 30 s"
+                        )));
+                    }
                     tokio::time::sleep(Duration::from_millis(1)).await;
                 }
                 states.save(&machine)?

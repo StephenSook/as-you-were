@@ -3,10 +3,12 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import shutil
+import subprocess
+import sys
 
 import pytest
 
-from conftest import change
+from conftest import change, recount
 from test_lies import signed
 from judge import judge
 from faults import catalog, schedule, verify_barriers
@@ -48,7 +50,7 @@ def test_changed_reply(good, fault):
     assert judge(good) == "FAIL"
 
 
-@pytest.mark.parametrize("file", ["events.jsonl", "guest.jsonl", "caller.jsonl",
+@pytest.mark.parametrize("file", ["events.jsonl", "guest.jsonl", "caller.jsonl", "tcp.jsonl",
                                   "meta.json", "verdict.json"])
 def test_truncated(good, file):
     change(good, file, lambda rows: rows.pop())
@@ -350,6 +352,7 @@ def one_word(good):
         change(good, name, drop)
     change(good, "verdict.json", lambda rows: rows[0].update(last_count=5))
     signed(good)
+    recount(good)
     return good
 
 
@@ -373,6 +376,7 @@ def test_pulse_waited_in_the_buffer(request, replay, words):
     change(good, "caller.jsonl", late)
     change(good, "guest.jsonl", late)
     change(good, "events.jsonl", late)
+    recount(good)
     assert replay(good) == (("PASS", "no_crash_continuous") if words == 2 else ("INCOMPLETE", "unproven_pulse"))
 
 
@@ -436,3 +440,16 @@ def test_crash_on_a_silent_connection(seeded):
                if e["step"] == "traffic_stopped")["t_ms"]
     change(path, "caller.jsonl", lambda rows: rows[-1].update(t_ms=end - 10))
     assert not observed(path, trial)
+
+
+def test_programs_are_no_tests():
+    """still/count_test.py and cpu/cpu_count_test.py are programs that their scripts run. pytest would import
+    them, whoever names their folder too."""
+    here = Path(__file__).parent
+    assert len(list(here.glob("*/*_test.py"))) > 1
+    for folders in ([here], [p for p in here.iterdir() if p.is_dir()]):
+        said = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider",
+                               *folders], capture_output=True, text=True, timeout=60)
+        found = {line.split("::")[0] for line in said.stdout.splitlines() if "::" in line}
+        assert all(Path(name).name.startswith("test_") for name in found)
+        assert (said.returncode, bool(found)) == ((0, True) if folders == [here] else (5, False))

@@ -13,6 +13,7 @@ import pytest
 from conftest import change, play
 import judge
 import record
+import virtax
 from witness import Witness
 from work import BLOCK, advance, ledger, record as block, sha
 
@@ -378,29 +379,79 @@ def test_what_helped_by_hand_does_not_count(survived, replay):
     assert not observed(survived, trial)
 
 
-# virtax' own releases, each with the commit that its `vx` names.
+# virtax' own releases, each with the commit that its `vx` names, and a commit of ours.
 OLD, NEW = "0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d", "bf8e61e60e770c839b10fc7e5bd153cf838e2e04"
+OURS = "0123456789abcdef0123456789abcdef01234567"
 
 
 @pytest.mark.parametrize("version,plain,ours", [
     (f"vx 0.1.18, built from {OLD}.", True, True),
     (f"vx 0.1.19, built from {NEW}.", True, True),
-    # The test servers give each build of ours a version of its own, made from its bytes.
-    (f"vx 0.1.18+ayw.0123456789ab, built from {OLD}.", False, True),
-    (f"vx 0.1.19+ayw.0123456789ab, built from {NEW}.", False, True),
+    # A build of ours says the release that it was made from, and our commit twice: in short and whole.
+    (f"vx 0.1.18+ayw.0123456789ab, built from {OURS}.", False, True),
+    (f"vx 0.1.19+ayw.0123456789ab, built from {OURS}.", False, True),
+    # Another commit than the one in the list of our builds, or not the same one twice.
+    (f"vx 0.1.19+ayw.1123456789ab, built from 1{OURS[1:]}.", False, False),
+    (f"vx 0.1.19+ayw.1123456789ab, built from {OURS}.", False, False),
+    (f"vx 0.1.19+ayw.0123456789ab, built from {NEW}.", False, False),
+    (f"vx 0.1.19+ayw.{NEW[:12]}, built from {NEW}.", False, False),
+    (f"vx 0.1.17+ayw.0123456789ab, built from {OURS}.", False, False),
+    (f"vx 0.1.19, built from {OURS}.", False, False),
     (f"vx 0.1.19, built from {OLD}.", False, False),
     (f"vx 0.1.18, built from {NEW}.", False, False),
-    (f"vx 0.1.19+ayw.0123456789ab, built from {OLD}.", False, False),
-    (f"vx 0.1.18+ayw.0123456789ab, built from {'0' * 40}.", False, False),
-    (f"vx 0.1.18+other.0123456789ab, built from {OLD}.", False, False),
+    (f"vx 0.1.18+other.0123456789ab, built from {OURS}.", False, False),
     (f"vx 0x1.18, built from {OLD}.", False, False),
     ("vx 0.0.0, built from unknown.", False, False)])
 def test_which_virtax_counts(survived, played, tmp_path, replay, version, plain, ours):
     """Ours may take over. The control is a virtax as its makers publish it."""
     control = shutil.copytree(played / "1-live", tmp_path / "control")
     for path, right, name in ((survived, ours, "crash_survived"), (control, plain, "no_crash_continuous")):
-        meta(lambda m: m.update(virtax=version))(path)
+        meta(lambda m: (m.update(virtax=version), m["provenance"].update(build=OURS)))(path)
         assert replay(path) == (("PASS", name) if right else ("INCOMPLETE", "other_virtax"))
+
+
+@pytest.mark.parametrize("build", [None, "0123456789ab", 7, ["0123456789ab"]])
+def test_a_build_of_ours_that_is_in_no_list(survived, replay, build):
+    meta(lambda m: (m.update(virtax=f"vx 0.1.19+ayw.0123456789ab, built from {OURS}."),
+                    m["provenance"].update(build=build)))(survived)
+    assert replay(survived) == ("INCOMPLETE", "other_virtax")
+    meta(lambda m: m.pop("provenance"))(survived)
+    assert replay(survived) == ("INCOMPLETE", "other_virtax")
+
+
+def test_the_list_of_our_build(tmp_path, monkeypatch):
+    """release.sh writes it. What the server says of itself is compared with that."""
+    made = tmp_path / "release.txt"
+    made.write_text(f"# Made by a script.\ncommit {OURS}\nvirtax {NEW}\nfrom https://server.example\n")
+    monkeypatch.setenv("AYW_BUILD", str(made))
+    assert virtax.Rig(7).build == OURS
+    made.write_text(f"commit {OURS[:12]}\n")
+    with pytest.raises(ValueError, match="commit"):
+        virtax.Rig(7)
+    monkeypatch.setenv("AYW_BUILD", str(tmp_path / "none"))
+    with pytest.raises(OSError):
+        virtax.Rig(7)
+
+
+def test_both_judges_know_the_release_of_today():
+    """tests/qemu/virtax.txt names the release that is loaded for new rounds, docs/VIRTAX-IMPORT.md its commit."""
+    root = Path(__file__).resolve().parents[2]
+    commit = judge.VIRTAX[virtax.TODAY]
+    assert f"version v{virtax.TODAY}, commit `{commit}`" in (root / "docs/VIRTAX-IMPORT.md").read_text()
+    other = (root / "tests/rounds/recheck.go").read_text()
+    assert all(f'"{name}": "{made}",' in other for name, made in judge.VIRTAX.items())
+
+
+@pytest.mark.parametrize("line,right", [
+    (f"vx {virtax.TODAY}, built from {judge.VIRTAX[virtax.TODAY]}.", True),
+    (f"vx 0.1.18, built from {OLD}.", False), (f"vx 0.1.19+ayw.0123456789ab, built from {OURS}.", False)])
+def test_new_rounds_are_made_with_the_release_of_today(line, right):
+    rig = virtax.Rig(7)
+    rig.version = line
+    if right:
+        return rig.right_release()
+    with pytest.raises(ValueError, match="unexpected virtax build"):
+        rig.right_release()
 
 
 def test_a_plain_restart_is_no_takeover(survived, replay):
