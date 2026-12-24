@@ -8,6 +8,8 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+LIST = (HERE.parents[2] / "raise/image/devices").read_text().splitlines()
+DEVICES = len([name for name in LIST if not name.startswith("#")])
 PANIC = "[   14.9] Kernel panic - not syncing: planted by a test, on processor 1\n"
 OOPS = (
     "[   14.9] planted by a test: a wrong write in an interrupt, on processor 1\n"
@@ -19,7 +21,7 @@ LOOK = (
     "look: the machines would go on now\n"
     + LINE
     + "look: the copy of the crash path's room has 16777216 bytes, mode 600, and the number of this crash: 1, the room itself: 0\n"
-    "look: 6 devices of machines work\n"
+    f"look: {DEVICES} devices of machines work\n"
     "look: the region of kept memory is there again, with 64 of 64 pages as they were, and 0 of 0 older ones\n"
     "look: marked pages whole: kept 1000, of the dead Linux 1000\n"
     "look: 0 of 917210 pages changed, first 0; own marked pages whole 1000; a deaf processor counted 0\n"
@@ -260,7 +262,7 @@ CASES = [
     ("another card is named", "WRONG", ("stuck", PANIC + STUCK.replace("05.0", "04.0"), no(STAYS))),
     ("no card stays there", "WRONG", ("stuck", PANIC, no(STAYS))),
     ("a card stays there and it goes on", "WRONG", ("stuck", PANIC + STUCK + LOOK)),
-    ("one device that does not work", "WRONG", ("whole", PANIC + LOOK.replace("6 devices", "5 devices"))),
+    ("one device that does not work", "WRONG", ("whole", PANIC + LOOK.replace(f"{DEVICES} devices", f"{DEVICES - 1} devices"))),
     ("disks of another boot, and it goes on", "WRONG", ("disks", PANIC + LOOK)),
     ("a deaf processor", "as it has to be", ("deaf", PANIC, alive(WAKE, ALIVE))),
     ("another one is named as deaf", "WRONG", ("deaf", PANIC, alive(WAKE, ALIVE.replace("2", "1")))),

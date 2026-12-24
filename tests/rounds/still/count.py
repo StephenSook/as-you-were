@@ -13,6 +13,12 @@ LOOK = re.compile(
 FOREIGN = re.compile(r"segfault at .* error 4[46]\b|exitcode=0x0000008b")
 FAULT = re.compile(r"Oops: .*\[#\d+\]")
 STAYED = re.compile(r"look: still here after (\d+) s")
+# The list that the image and look.c go by too.
+DEVICES = sum(
+    1
+    for line in (Path(__file__).resolve().parents[3] / "raise/image/devices").read_text().splitlines()
+    if line and not line.startswith("#")
+)
 OWN = "raise-first: the server's own system starts beside the machines"
 # The dump tool of the server's own system, in the second Linux.
 DUMPED = re.compile(r"kdump-tools\[\d+\]: .*saved vmcore in ")
@@ -261,7 +267,7 @@ def judge(folder):
         if has_machines:
             whole = whole and found["regions"] == found["layers"] == older + 1 and found["bytes"] >= 64 * 4096 * (older + 1)
             whole = whole and REGION.format(older) in console and console.count(COPY) == 1
-            whole = whole and "look: 6 devices of machines work\n" in console
+            whole = whole and f"look: {DEVICES} devices of machines work\n" in console
         else:
             whole = whole and wake["found"] is None
         # Processor 0 is the one that the server started with. A second Linux never has it, unless it runs on it.
