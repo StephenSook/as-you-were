@@ -169,6 +169,21 @@ def test_without_the_right_there_is_no_file(seen, replay):
     assert said["verdict"] == "PASS" and "packets" not in said
 
 
+@pytest.mark.parametrize("lost", ["packets", "linux"])
+def test_a_round_from_before_the_packets_were_kept(seen, tmp_path, replay, lost):
+    """Such rounds of form 5 name no program for it. One that does name it has to say what became of it."""
+    raw = shutil.copytree(seen["blind"], tmp_path / "raw")
+
+    def drop(rows):
+        for row in rows:
+            if row["step"] == "stream":
+                del row["data"][lost]
+    change(raw, "events.jsonl", drop)
+    assert replay(raw) == GAP
+    change(raw, "meta.json", lambda rows: rows[0]["provenance"]["source_sha256"].pop("packets.py"))
+    assert replay(raw) == ("PASS", "crash_survived")
+
+
 def test_damaged_packets_are_counted_and_left_out(seen, replay):
     raw = seen["damaged"]
     assert stream(raw)["packets"] == dict(kept=len(records(raw)), lost=0, skipped=4)

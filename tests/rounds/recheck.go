@@ -1250,6 +1250,10 @@ func (r *round) tell(wire map[string][]packet) *told {
 func everyPacket(r *round) {
 	first, last := r.tcp[0], r.tcp[len(r.tcp)-1]
 	end := number(last["t_ms"])*1e6 - 5e6 // The times in the file are nearer than that to the caller's.
+	_, kept := r.meta["provenance"].(row)["source_sha256"].(row)["packets.py"]
+	_, said := r.steps["stream"]["packets"]
+	_, counted := r.steps["stream"]["linux"]
+	need(!kept || said && counted, "") // Only the first rounds of form 5 say nothing of it: they had no such program.
 	wire := r.onTheWire()
 	each(func() {
 		linux, _ := r.steps["stream"]["linux"].(row)

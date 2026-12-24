@@ -301,6 +301,11 @@ sum in the head of TCP covers the real addresses too and could give them away, s
 and a viewer that checks it calls it wrong. The times are those of the other files: 0 is the beginning of
 the round.
 
+The rounds of 24 December 2026 are of form 5 too and have neither this file nor `stream.packets` and
+`stream.linux`. That their two connections were never closed and never reset, and that no byte is missing, is
+shown there only by what the caller's Linux counted on each of them. A reader cannot look it up in the packets.
+A round that names `packets.py` among its programs has to have the fields.
+
 If the caller had the right, both judges read the file (`every_packet`), up to the last question of the
 caller, after which the guest closes. Each connection has one opening and no later one, no reset and no
 closing. The bytes of both sides are there without a hole, as many as TCP counted. The caller's Linux sent
