@@ -2247,24 +2247,83 @@ mod tests {
         serving.join().unwrap();
     }
 
-    /// Before the storage server is given a queue of a kept disk, it is
-    /// written down where the disk's requests in flight stand, or that the
-    /// server gives no place for them and the machine is not protected.
-    #[test]
-    #[ignore = "needs /dev/kvm"]
-    fn a_kept_disk_s_table_is_written_down_before_a_queue_starts() {
-        use crate::keep::{Keep, Part, access::Word};
-        use crate::vm::bus::Device as _;
-        use crate::vm::pci::Function as _;
-        let runtime = tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(1)
-            .enable_all()
-            .build()
-            .unwrap();
-        // In the last ones the storage server ends as it is asked for the
-        // second table, and so does the one after it, up to one that gives it.
-        for (gives, ends) in [(true, 0), (false, 0), (true, 1), (true, 2)] {
+    /// Storage servers one after another for one kept disk, each asked in a
+    /// session of its own.
+    struct Sessions {
+        directory: tempfile::TempDir,
+        keep: Arc<crate::keep::Keep>,
+        /// Whether they give tables.
+        gives: bool,
+        runtime: tokio::runtime::Runtime,
+        /// What was written down as a queue was set up.
+        said: mpsc::Receiver<kept::Devices>,
+        saying: mpsc::Sender<kept::Devices>,
+        serving: Vec<std::thread::JoinHandle<()>>,
+    }
+
+    /// Where the disk's registers are.
+    const BASE: u64 = 0xe000_0000;
+
+    impl Sessions {
+        fn of(gives: bool) -> Self {
             let directory = tempfile::tempdir().unwrap();
+            let kept = directory.path().join("kept");
+            let owned = crate::keep::own(&kept).unwrap();
+            let keep = crate::keep::Keep::begin(&kept, owned, Default::default(), None);
+            let (saying, said) = mpsc::channel();
+            Self {
+                directory,
+                keep: Arc::new(keep.unwrap()),
+                gives,
+                runtime: tokio::runtime::Builder::new_multi_thread()
+                    .worker_threads(1)
+                    .enable_all()
+                    .build()
+                    .unwrap(),
+                said,
+                saying,
+                serving: Vec::new(),
+            }
+        }
+
+        fn storage(&self) -> crate::storage::Storage {
+            let nowhere = Path::new("/nowhere/blocks.sock");
+            crate::storage::Storage::new(nowhere, self.runtime.handle().clone())
+        }
+
+        /// The link of a new one. One that is to end as it is asked for its
+        /// table `ends` has `next` ready for `block` then.
+        fn link(&mut self, block: &VhostUserBlock, ends: Option<u32>, next: Option<Link>) -> Link {
+            let (ours, theirs) = UnixStream::pair().unwrap();
+            let (keep, saying) = (self.keep.clone(), self.saying.clone());
+            let (ready, next) = (block.ready.clone(), std::cell::Cell::new(next));
+            let (storage, gives) = (self.storage(), self.gives);
+            let table = self.directory.path().join("table");
+            self.serving.push(std::thread::spawn(move || {
+                let tables = std::cell::Cell::new(0);
+                let watch = |request| {
+                    if request == SET_VRING_NUM {
+                        saying.send(keep.devices().unwrap()).unwrap();
+                    }
+                    tables.set(tables.get() + u32::from(request == GET_INFLIGHT_FD));
+                    let goes_on = request != GET_INFLIGHT_FD || ends != Some(tables.get());
+                    if !goes_on && let Some(next) = next.take() {
+                        let lease = Lease::for_tests(storage.clone(), "kept".into());
+                        *ready.lock().unwrap() = Some((next, lease));
+                    }
+                    goes_on
+                };
+                let gives = (|| gives.then(|| anew(&table)), watch);
+                let asked = Asked::default();
+                serve_offering(offered(), theirs, asked, false, Duration::ZERO, gives);
+            }));
+            Link::open(ours, VolumeName::from("kept"), 1).unwrap()
+        }
+
+        /// The bus of a kept machine with `block` alone on it.
+        fn root(&self, block: VhostUserBlock) -> Arc<Mutex<crate::vm::pci::Root>> {
+            use crate::keep::{Part, access::Word};
+            use crate::vm::pci::Function as _;
             let vm = crate::vm::arch::machine_for_tests();
             let routes = Arc::new(
                 crate::vm::interrupts::Routes::new(Arc::new(vm), Default::default())
@@ -2278,48 +2337,6 @@ mod tests {
                 Some(vm_memory::FileOffset::new(backing, 0)),
             )])
             .unwrap();
-            let kept = directory.path().join("kept");
-            let owned = crate::keep::own(&kept).unwrap();
-            let keep = Arc::new(Keep::begin(&kept, owned, Default::default(), None).unwrap());
-            let mut block = disk();
-            let (saying, said) = mpsc::channel();
-            let mut serving = Vec::new();
-            // One that ends as it is asked for the table `at` has the next
-            // one ready then.
-            let mut session = |at: Option<u32>, next: Option<Link>| {
-                let (ours, theirs) = UnixStream::pair().unwrap();
-                let (keep, saying) = (keep.clone(), saying.clone());
-                let (ready, next) = (block.ready.clone(), std::cell::Cell::new(next));
-                let nowhere = Path::new("/nowhere/blocks.sock");
-                let storage = crate::storage::Storage::new(nowhere, runtime.handle().clone());
-                let table = directory.path().join("table");
-                serving.push(std::thread::spawn(move || {
-                    let tables = std::cell::Cell::new(0);
-                    let watch = |request| {
-                        if request == SET_VRING_NUM {
-                            saying.send(keep.devices().unwrap()).unwrap();
-                        }
-                        tables.set(tables.get() + u32::from(request == GET_INFLIGHT_FD));
-                        let goes_on = request != GET_INFLIGHT_FD || at != Some(tables.get());
-                        if !goes_on && let Some(next) = next.take() {
-                            let lease = Lease::for_tests(storage.clone(), "kept".into());
-                            *ready.lock().unwrap() = Some((next, lease));
-                        }
-                        goes_on
-                    };
-                    let gives = (|| gives.then(|| anew(&table)), watch);
-                    let asked = Asked::default();
-                    serve_offering(offered(), theirs, asked, false, Duration::ZERO, gives);
-                }));
-                Link::open(ours, VolumeName::from("kept"), 1).unwrap()
-            };
-            let mut link = session(None, None);
-            for left in 1..=ends {
-                // The first one has given a table before.
-                link = session(Some(1 + u32::from(left == ends)), Some(link));
-            }
-            block.link = Some(link);
-            let base = 0xe000_0000;
             let mut device = super::super::Transport::new(
                 super::super::Label {
                     kind: crate::proto::saved::Kind::Block,
@@ -2327,9 +2344,9 @@ mod tests {
                 },
                 Box::new(block),
                 routes,
-                Arc::new(super::super::Windows(vec![(base, 0x1000_0000)])),
+                Arc::new(super::super::Windows(vec![(BASE, 0x1000_0000)])),
                 memory,
-                base,
+                BASE,
                 0,
             )
             .expect("a transport");
@@ -2337,40 +2354,79 @@ mod tests {
                 crate::vm::pci::COMMAND,
                 &crate::vm::pci::COMMAND_MEMORY.to_le_bytes(),
             );
-            let root = Arc::new(Mutex::new(crate::vm::pci::Root::new()));
-            let untold = {
-                let mut root = crate::vm::bus::lock(&root);
-                assert!(root.place(1, Box::new(device)));
-                let answers = keep.answers(Part::Devices).unwrap();
-                let beside = keep.file_system().unwrap();
-                root.keep(answers, keep.word(Word::PciAddress), beside)
-            };
+            let mut root = crate::vm::pci::Root::new();
+            assert!(root.place(1, Box::new(device)));
+            let untold = root.keep(
+                self.keep.answers(Part::Devices).unwrap(),
+                self.keep.word(Word::PciAddress),
+                self.keep.file_system().unwrap(),
+            );
             assert_eq!(untold, [""; 0]);
-            let kept = || keep.devices().unwrap();
-            let first = kept().disks[0].clone();
+            Arc::new(Mutex::new(root))
+        }
+
+        /// What was written down as the disk's queue was set up: that was all
+        /// there is to write.
+        fn started(&self) -> kept::Disk {
+            let before = self.said.recv_timeout(PATIENT).expect("the disk starts");
+            let transport = before.devices[0].transport.as_ref().unwrap();
+            assert_eq!(transport.status, 1 | 2 | 8 | 4);
+            let after = self.keep.devices().unwrap();
+            assert_eq!(after, before, "nothing is new after it");
+            before.disks[0].clone()
+        }
+
+        fn end(self) {
+            for serving in self.serving {
+                serving.join().unwrap();
+            }
+        }
+    }
+
+    /// The driver sets the disk's one queue up and starts it.
+    fn driver_starts(window: &mut crate::vm::pci::Window) {
+        use crate::vm::bus::Device as _;
+        window.write(BASE + 0x14, &[1 | 2]);
+        window.write(BASE + 0x14, &[1 | 2 | 8]);
+        window.write(BASE + 0x16, &0u16.to_le_bytes());
+        window.write(BASE + 0x18, &16u16.to_le_bytes());
+        for (register, address) in [(0x20, 0x1000), (0x28, 0x2000), (0x30, 0x3000)] {
+            window.write(BASE + register, &u32::to_le_bytes(address));
+        }
+        window.write(BASE + 0x1c, &1u16.to_le_bytes());
+        window.write(BASE + 0x14, &[1 | 2 | 8 | 4]);
+    }
+
+    /// Before the storage server is given a queue of a kept disk, it is
+    /// written down where the disk's requests in flight stand, or that the
+    /// server gives no place for them and the machine is not protected.
+    #[test]
+    #[ignore = "needs /dev/kvm"]
+    fn a_kept_disk_s_table_is_written_down_before_a_queue_starts() {
+        use crate::vm::bus::Device as _;
+        // In the last ones the storage server ends as it is asked for the
+        // second table, and so does the one after it, up to one that gives it.
+        for (gives, ends) in [(true, 0), (false, 0), (true, 1), (true, 2)] {
+            let mut sessions = Sessions::of(gives);
+            let mut block = disk();
+            let mut link = sessions.link(&block, None, None);
+            for left in 1..=ends {
+                // The first one has given a table before.
+                let at = 1 + u32::from(left == ends);
+                link = sessions.link(&block, Some(at), Some(link));
+            }
+            block.link = Some(link);
+            let root = sessions.root(block);
+            let kept = || sessions.keep.devices().unwrap().disks[0].clone();
+            let first = kept();
             assert_eq!(first.table.is_some(), gives, "before the machine runs");
             assert_eq!(first.lack.is_empty(), gives, "{first:?}");
-            let mut window = crate::vm::pci::Window {
-                root: root.clone(),
-                base: 0,
-            };
+            let mut window = crate::vm::pci::Window { root, base: 0 };
             let mut start = || {
-                window.write(base + 0x14, &[1 | 2]);
-                window.write(base + 0x14, &[1 | 2 | 8]);
-                window.write(base + 0x16, &0u16.to_le_bytes());
-                window.write(base + 0x18, &16u16.to_le_bytes());
-                for (register, address) in [(0x20, 0x1000), (0x28, 0x2000), (0x30, 0x3000)] {
-                    window.write(base + register, &u32::to_le_bytes(address));
-                }
-                window.write(base + 0x1c, &1u16.to_le_bytes());
-                window.write(base + 0x14, &[1 | 2 | 8 | 4]);
-                let before = said.recv_timeout(PATIENT).expect("the disk starts");
-                let transport = before.devices[0].transport.as_ref().unwrap();
-                assert_eq!(transport.status, 1 | 2 | 8 | 4);
-                assert_eq!(kept(), before, "nothing is new after it");
-                let disk = before.disks[0].clone();
-                window.write(base + 0x14, &[0]);
-                let reset = kept().disks[0].clone();
+                driver_starts(&mut window);
+                let disk = sessions.started();
+                window.write(BASE + 0x14, &[0]);
+                let reset = kept();
                 assert!(reset.spent && !disk.spent);
                 assert_eq!((&reset.table, &reset.lack), (&disk.table, &disk.lack));
                 disk
@@ -2380,10 +2436,39 @@ mod tests {
             assert_eq!(second.table != first.table, gives, "a new one: {second:?}");
             assert_eq!(second.lack, first.lack);
             drop(window);
-            drop(root);
-            for serving in serving {
-                serving.join().unwrap();
+            sessions.end();
+        }
+    }
+
+    /// The same for a disk that its driver reset and started again while its
+    /// storage server was not there: the new table comes with the repair.
+    #[test]
+    #[ignore = "needs /dev/kvm"]
+    fn a_repaired_disk_s_new_table_is_written_down_before_a_queue_starts() {
+        for ends in [0, 1, 2] {
+            let mut sessions = Sessions::of(true);
+            let (written, ..) = let_go(sessions.directory.path());
+            let mut block = disk();
+            block.recall(&known(), &written).unwrap();
+            let mut link = sessions.link(&block, None, None);
+            for _ in 0..ends {
+                link = sessions.link(&block, Some(1), Some(link));
             }
+            let ready = block.ready.clone();
+            let lease = Lease::for_tests(sessions.storage(), "kept".into());
+            let root = sessions.root(block);
+            let mut window = crate::vm::pci::Window {
+                root: root.clone(),
+                base: 0,
+            };
+            driver_starts(&mut window);
+            assert!(sessions.said.try_recv().is_err(), "nothing serves it yet");
+            *ready.lock().unwrap() = Some((link, lease));
+            assert!(!crate::vm::bus::lock(&root).repair(1), "it is had back");
+            let disk = sessions.started();
+            assert!(!disk.spent && disk.table != written.table, "{disk:?}");
+            drop((window, root));
+            sessions.end();
         }
     }
 
