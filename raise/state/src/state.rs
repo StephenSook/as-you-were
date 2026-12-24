@@ -1445,11 +1445,37 @@ mod tests {
     }
 
     #[test]
-    fn one_that_can_run_machines_of_its_own_is_refused() {
-        let mut made = Made::new();
-        assert_eq!(made.whole().map(|machine| machine.state.cpus), Ok(1));
-        made.set(record::SVM, VCPU_EFER, 1 << 12);
-        assert!(made.whole().is_err_and(|why| why.contains("machines of its own")));
+    fn what_cannot_be_carried_over_is_refused_by_name() {
+        const CR4_SHADOW_STACKS: u32 = 1 << 23;
+        const CR4_SMAP: u32 = 1 << 21;
+        let old_in = offset_of!(record::Processor, old_in);
+        type Set<'a> = &'a dyn Fn(&mut Made);
+        let cases: [(Set, Option<&str>); 14] = [
+            (&|_| {}, None),
+            (&|made| made.set(record::SVM, VCPU_EFER, 1 << 12), Some("it can run machines of its own")),
+            (&|made| made.set(record::SVM, VCPU_EFER, 1 << 11), None),
+            (&|made| made.set(record::SVM, SVM_VMCB, 1), Some("it was running a machine of its own")),
+            (&|made| made.set(record::SVM, VCPU_ENCRYPTED, 1), Some("its state is encrypted")),
+            (&|made| made.set(record::VMCB, VMCB_EXIT, EXIT_SHUTDOWN), Some("it was shutting down")),
+            (&|made| made.set(record::VMCB, VMCB_EXIT, 0x78), None),
+            // Its last entry is the fifth one.
+            (&|made| made.entry(old_in, 5), Some("an interrupt of the old controller")),
+            (&|made| made.entry(old_in, 4), None),
+            (&|made| made.set(record::SVM, VCPU_CR4, CR4_SHADOW_STACKS), Some("it uses shadow stacks")),
+            (&|made| made.set(record::SVM, VCPU_CR4, CR4_SMAP), None),
+            (&|made| made.set(record::LAPIC, LAPIC_EVENTS, 3), Some("another processor was starting it")),
+            (&|made| made.set(record::LAPIC, LAPIC_EVENTS, 1), None),
+            (&|made| made.set(record::LAPIC, LAPIC_EVENTS, 2), None),
+        ];
+        for (at, (set, why)) in cases.into_iter().enumerate() {
+            let mut made = Made::new();
+            set(&mut made);
+            let said = made.whole().map(drop).err();
+            match why {
+                Some(why) => assert!(said.as_ref().is_some_and(|said| said.contains(why)), "case {at}: {said:?}"),
+                None => assert_eq!(said, None, "case {at}"),
+            }
+        }
     }
 
     #[test]
