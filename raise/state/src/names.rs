@@ -301,7 +301,102 @@ names! {
     INTERCEPT_CR0_WRITE "INTERCEPT_CR0_WRITE" 0
     INTERCEPT_CR8_WRITE "INTERCEPT_CR8_WRITE" 0
     APICV_DISABLED "APICV_INHIBIT_REASON_DISABLED" 0
+
+    // From here on only where the processors are Intel's.
+    VMX "vcpu_vmx" 0
+    VMX_VCPU "vcpu_vmx.vcpu" 0
+    VMX_EXIT "vcpu_vmx.vt.exit_reason.full" 4
+    VMX_GUEST_LOADED "vcpu_vmx.vt.guest_state_loaded" 1
+    VMX_EMULATES "vcpu_vmx.vt.emulation_required" 1
+    VMX_HOST_KERNEL_GS "vcpu_vmx.vt.msr_host_kernel_gs_base" 8
+    VMX_FAIL "vcpu_vmx.fail" 1
+    VMX_SHARED "vcpu_vmx.guest_uret_msrs" 0
+    VMX_KERNEL_GS "vcpu_vmx.msr_guest_kernel_gs_base" 8
+    VMX_SPEC_CTRL "vcpu_vmx.spec_ctrl" 8
+    VMX_UMWAIT "vcpu_vmx.msr_ia32_umwait_control" 4
+    VMX_FEATURES "vcpu_vmx.msr_ia32_feature_control" 8
+    VMX_REAL_MODE "vcpu_vmx.rmode.vm86_active" 4
+    VMX_NESTED "vcpu_vmx.nested.vmxon" 1
+    VMX_ABILITIES "vcpu_vmx.nested.msrs" 0
+    VMX_LOADED "vcpu_vmx.loaded_vmcs" 8
+    VMX_OWN "vcpu_vmx.vmcs01" 0
+    LOADED "loaded_vmcs" 0
+    LOADED_VMCS "loaded_vmcs.vmcs" 8
+    LOADED_ON "loaded_vmcs.cpu" 4
+    LOADED_MSRS "loaded_vmcs.msr_bitmap" 8
+    LOADED_NMI_MASKED "loaded_vmcs.soft_vnmi_blocked" 4
+    SHARED "vmx_uret_msr" 0
+    SHARED_VALUE "vmx_uret_msr.data" 8
+    ABILITIES "nested_vmx_msrs" 0
+    ABILITIES_BASIC "nested_vmx_msrs.basic" 8
+    ABILITIES_PIN_LOW "nested_vmx_msrs.pinbased_ctls_low" 4
+    ABILITIES_PIN_HIGH "nested_vmx_msrs.pinbased_ctls_high" 4
+    ABILITIES_FIRST_LOW "nested_vmx_msrs.procbased_ctls_low" 4
+    ABILITIES_FIRST_HIGH "nested_vmx_msrs.procbased_ctls_high" 4
+    ABILITIES_SECOND_LOW "nested_vmx_msrs.secondary_ctls_low" 4
+    ABILITIES_SECOND_HIGH "nested_vmx_msrs.secondary_ctls_high" 4
+    ABILITIES_EXIT_LOW "nested_vmx_msrs.exit_ctls_low" 4
+    ABILITIES_EXIT_HIGH "nested_vmx_msrs.exit_ctls_high" 4
+    ABILITIES_ENTRY_LOW "nested_vmx_msrs.entry_ctls_low" 4
+    ABILITIES_ENTRY_HIGH "nested_vmx_msrs.entry_ctls_high" 4
+    ABILITIES_MISC_LOW "nested_vmx_msrs.misc_low" 4
+    ABILITIES_MISC_HIGH "nested_vmx_msrs.misc_high" 4
+    ABILITIES_EPT "nested_vmx_msrs.ept_caps" 4
+    ABILITIES_VPID "nested_vmx_msrs.vpid_caps" 4
+    ABILITIES_CR0 "nested_vmx_msrs.cr0_fixed0" 8
+    ABILITIES_CR4 "nested_vmx_msrs.cr4_fixed0" 8
+    ABILITIES_ENUM "nested_vmx_msrs.vmcs_enum" 8
+    ABILITIES_FUNCTIONS "nested_vmx_msrs.vmfunc_controls" 8
+    VCPU_SCHEDULED_OUT "kvm_vcpu.scheduled_out" 1
+    VCPU_CR0_OWNED "kvm_vcpu.arch.cr0_guest_owned_bits" 8
+    VCPU_CR4_OWNED "kvm_vcpu.arch.cr4_guest_owned_bits" 8
+    VCPU_MCG_EXT_CTL "kvm_vcpu.arch.mcg_ext_ctl" 8
+    VCPU_COUNTERS_WIDTH "kvm_vcpu.arch.pmu.counter_bitmask" 16
+    VCPU_FIXED_COUNTERS "kvm_vcpu.arch.pmu.fixed_counters" 0
+    VCPU_FIXED_CONTROL "kvm_vcpu.arch.pmu.fixed_ctr_ctrl" 8
+    VCPU_SAMPLES "kvm_vcpu.arch.pmu.pebs_enable" 8
+    VCPU_SAMPLES_AREA "kvm_vcpu.arch.pmu.ds_area" 8
+    VCPU_SAMPLES_DATA "kvm_vcpu.arch.pmu.pebs_data_cfg" 8
 }
+
+/// Whose processors a server has. KVM has a module of its own for each maker.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Maker {
+    #[default]
+    Amd,
+    Intel,
+}
+
+impl Maker {
+    pub fn module(self) -> &'static str {
+        match self {
+            Self::Amd => "kvm_amd",
+            Self::Intel => "kvm_intel",
+        }
+    }
+
+    /// Where its module takes an event back that it had handed over.
+    fn takes_back(self) -> &'static str {
+        match self {
+            Self::Amd => "svm_cancel_injection",
+            Self::Intel => "vmx_cancel_injection",
+        }
+    }
+
+    /// Whether there is such a name with its processors. The others have no place.
+    fn has(self, at: usize) -> bool {
+        const AMD: [&str; 4] = ["vcpu_svm", "vmcb", "vmcb_seg", "kvm_svm"];
+        let name = ALL[at].0;
+        let root = name.split('.').next().unwrap_or(name);
+        match self {
+            Self::Amd => at < VMX.0,
+            Self::Intel => !AMD.contains(&root) && !root.starts_with("INTERCEPT_"),
+        }
+    }
+}
+
+/// Of a name of the other maker. Whoever reads there reads nothing, and that is remembered.
+const NOWHERE: Place = Place { at: u32::MAX, size: 0, bit: 0, bits: 0 };
 
 /// The tracepoints and the functions that the crash path's notes hang on, with what it takes each of them to be handed.
 /// What follows after that may be anything.
@@ -312,20 +407,22 @@ const HANDED: &[(&str, &[&str])] = &[
     ("kvm_vcpu_reset", &["kvm_vcpu *"]),
     ("kvm_arch_vcpu_ioctl_run", &["kvm_vcpu *"]),
     ("kvm_check_and_inject_events", &["kvm_vcpu *"]),
-    ("svm_cancel_injection", &["kvm_vcpu *"]),
     ("kvm_pic_read_irq", &["kvm *"]),
 ];
+const TAKES_BACK: &[&str] = &["kvm_vcpu *"];
 
 /// The kernel and its two modules, and what tells one build of them from another.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Build {
     pub release: String,
-    /// Each by the hash its linker gave it, and the modules also by that of their sources, which the kernel knows.
+    pub maker: Maker,
+    /// Each by the hash its linker gave it, and the modules also by that of their sources, which the kernel knows. The
+    /// second module is the maker's.
     pub vmlinux: String,
     pub kvm: String,
-    pub kvm_amd: String,
+    pub makers: String,
     pub kvm_source: String,
-    pub kvm_amd_source: String,
+    pub makers_source: String,
 }
 
 /// Where everything is in one build, and which registers its KVM lists as those that make up a machine's state.
@@ -342,13 +439,16 @@ impl Places {
     /// Looks every name up in the type information of the kernel and of its two modules.
     pub fn find(build: Build, msrs: Vec<u32>, files: [&Btf<'_>; 3]) -> Result<Self, String> {
         let mut places = Vec::with_capacity(ALL.len());
-        for (name, size) in ALL {
-            places.push(look(name, *size, files)?);
+        for (at, (name, size)) in ALL.iter().enumerate() {
+            places.push(if build.maker.has(at) { look(name, *size, files)? } else { NOWHERE });
         }
         let traced =
             TRACED.iter().map(|(event, wanted)| (event, wanted, files.iter().find_map(|file| file.traced(event))));
-        let handed =
-            HANDED.iter().map(|(name, wanted)| (name, wanted, files.iter().find_map(|file| file.arguments(name))));
+        let takes_back = (build.maker.takes_back(), TAKES_BACK);
+        let handed = HANDED
+            .iter()
+            .chain([&takes_back])
+            .map(|(name, wanted)| (name, wanted, files.iter().find_map(|file| file.arguments(name))));
         for (function, wanted, handed) in traced.chain(handed) {
             let handed = handed.ok_or_else(|| format!("this kernel does not say what {function} is handed"))?;
             if handed.len() < wanted.len() || handed.iter().zip(*wanted).any(|(has, wants)| has != wants) {
@@ -381,7 +481,10 @@ impl Places {
 
     /// Every member lies inside its struct, so that whoever has a whole struct can read each of them.
     fn check(&self) -> Result<(), String> {
-        for ((name, wanted), place) in ALL.iter().zip(&self.places) {
+        for (at, ((name, wanted), place)) in ALL.iter().zip(&self.places).enumerate() {
+            if !self.build.maker.has(at) {
+                continue;
+            }
             let Some((root, _)) = name.split_once('.') else { continue };
             let around = ALL.iter().position(|(other, _)| *other == root).map(|at| self.places[at].size);
             if around.is_some_and(|size| u64::from(place.at) + u64::from(place.size) > size.into()) {
@@ -396,16 +499,20 @@ impl Places {
 
     /// As the module takes it, and as it lies in the record of a crash.
     pub fn text(&self) -> String {
-        let build = &self.build;
+        let Build { release, maker, vmlinux, kvm, makers, kvm_source, makers_source } = &self.build;
+        let own = maker.module();
         let mut text = format!(
-            "release {}\nbuild.vmlinux {}\nbuild.kvm {}\nbuild.kvm_amd {}\nsource.kvm {}\nsource.kvm_amd {}\nmsrs",
-            build.release, build.vmlinux, build.kvm, build.kvm_amd, build.kvm_source, build.kvm_amd_source
+            "release {release}\nbuild.vmlinux {vmlinux}\nbuild.kvm {kvm}\nbuild.{own} {makers}\n\
+             source.kvm {kvm_source}\nsource.{own} {makers_source}\nmsrs"
         );
         for msr in &self.msrs {
             text.push_str(&format!(" {msr:x}"));
         }
         text.push('\n');
-        for ((name, _), place) in ALL.iter().zip(&self.places) {
+        for (at, ((name, _), place)) in ALL.iter().zip(&self.places).enumerate() {
+            if !maker.has(at) {
+                continue;
+            }
             text.push_str(&format!("{name} {} {}", place.at, place.size));
             if place.bits != 0 {
                 text.push_str(&format!(" {} {}", place.bit, place.bits));
@@ -421,20 +528,27 @@ impl Places {
                 .find_map(|line| line.strip_prefix(name)?.strip_prefix(' '))
                 .ok_or_else(|| format!("the places say nothing about {name}"))
         };
+        // An error speaks of the maker that this was first made for.
+        let maker = if line("build.kvm_intel").is_ok() { Maker::Intel } else { Maker::Amd };
         let build = Build {
             release: line("release")?.into(),
+            maker,
             vmlinux: line("build.vmlinux")?.into(),
             kvm: line("build.kvm")?.into(),
-            kvm_amd: line("build.kvm_amd")?.into(),
+            makers: line(&format!("build.{}", maker.module()))?.into(),
             kvm_source: line("source.kvm")?.into(),
-            kvm_amd_source: line("source.kvm_amd")?.into(),
+            makers_source: line(&format!("source.{}", maker.module()))?.into(),
         };
         let msrs = line("msrs")?
             .split_whitespace()
             .map(|msr| u32::from_str_radix(msr, 16).map_err(|error| format!("the register {msr}: {error}")))
             .collect::<Result<_, _>>()?;
         let mut places = Vec::with_capacity(ALL.len());
-        for (name, _) in ALL {
+        for (at, (name, _)) in ALL.iter().enumerate() {
+            if !maker.has(at) {
+                places.push(NOWHERE);
+                continue;
+            }
             let numbers = line(name)?.split(' ').map(str::parse).collect::<Result<Vec<u32>, _>>();
             places.push(match numbers.as_deref() {
                 Ok([at, size]) => Place { at: *at, size: *size, bit: 0, bits: 0 },
@@ -497,16 +611,24 @@ pub mod tests {
 
     /// Places that lie one after the other, for tests that need no real kernel.
     pub fn made_up() -> Places {
+        made_up_for(Maker::Amd)
+    }
+
+    pub fn made_up_for(maker: Maker) -> Places {
         let mut places = Vec::new();
         let sizes = |root: &str| -> u32 {
             ALL.iter()
-                .filter(|(name, _)| name.split_once('.').is_some_and(|(first, _)| first == root))
-                .map(|(_, size)| if *size == 0 { 256 } else { size.next_multiple_of(8) })
+                .enumerate()
+                .filter(|(at, (name, _))| {
+                    maker.has(*at) && name.split_once('.').is_some_and(|(first, _)| first == root)
+                })
+                .map(|(_, (_, size))| if *size == 0 { 256 } else { size.next_multiple_of(8) })
                 .sum()
         };
         let mut next = std::collections::HashMap::<&str, u32>::new();
         for (count, (name, size)) in ALL.iter().enumerate() {
             places.push(match name.split_once('.') {
+                _ if !maker.has(count) => NOWHERE,
                 Some((root, _)) => {
                     let at = next.entry(root).or_default();
                     let size = if *size == 0 { 256 } else { *size };
@@ -524,9 +646,10 @@ pub mod tests {
             release: "7.0.0-1-test".into(),
             vmlinux: "aa".into(),
             kvm: "bb".into(),
-            kvm_amd: "cc".into(),
+            makers: "cc".into(),
             kvm_source: "DD".into(),
-            kvm_amd_source: "EE".into(),
+            makers_source: "EE".into(),
+            maker,
         };
         Places { build, msrs: vec![0x10, 0xc000_0081], places, missed: Cell::new(None) }
     }
@@ -545,15 +668,59 @@ pub mod tests {
 
     #[test]
     fn what_is_written_is_read_again() {
-        let mut places = made_up();
-        places.places[VCPU_MMIO_NEEDED.0] = Place { at: 8, size: 4, bit: 3, bits: 1 };
-        assert_eq!(Places::read(&places.text()), Ok(places));
+        for maker in [Maker::Amd, Maker::Intel] {
+            let mut places = made_up_for(maker);
+            places.places[VCPU_MMIO_NEEDED.0] = Place { at: 8, size: 4, bit: 3, bits: 1 };
+            assert_eq!(Places::read(&places.text()), Ok(places));
+        }
+    }
+
+    /// What the module and an older reader take for AMD's processors stays as it was: the same lines in the same order.
+    #[test]
+    fn each_maker_has_its_own_names_and_none_of_the_others() {
+        let names = |maker| -> Vec<String> {
+            let text = made_up_for(maker).text();
+            text.lines().map(|line| line.split(' ').next().unwrap_or_default().to_owned()).collect()
+        };
+        let head = |own: &str| {
+            let [build, source] = ["build", "source"].map(|word| format!("{word}.{own}"));
+            ["release", "build.vmlinux", "build.kvm", &build, "source.kvm", &source, "msrs"].map(String::from)
+        };
+        let amd = names(Maker::Amd);
+        assert_eq!(amd[..7], head("kvm_amd"));
+        assert_eq!(amd[7..], *ALL[..VMX.0].iter().map(|(name, _)| (*name).to_owned()).collect::<Vec<_>>());
+        assert_eq!((amd.last().map(String::as_str), amd.len()), (Some("APICV_INHIBIT_REASON_DISABLED"), 7 + 266));
+        let intel = names(Maker::Intel);
+        assert_eq!(intel[..7], head("kvm_intel"));
+        for name in &intel {
+            assert!(!["svm", "vmcb", "INTERCEPT"].iter().any(|word| name.contains(word)), "{name}");
+        }
+        let common = intel.iter().filter(|name| amd.contains(name)).count();
+        assert_eq!(intel.len() - common, 2 + ALL.len() - VMX.0);
+        assert!(common > 150, "only {common} names of both");
+    }
+
+    /// Nothing is read at the place of a name that the maker does not have, and that is not forgotten.
+    #[test]
+    fn a_name_of_the_other_maker_is_missed() {
+        for (maker, name) in [(Maker::Amd, VMX_SPEC_CTRL), (Maker::Intel, SVM_SPEC_CTRL)] {
+            let names = made_up_for(maker);
+            let bytes = vec![0xff; 8192];
+            assert_eq!(crate::record::Object { names: &names, bytes: &bytes }.get(name), 0);
+            assert!(names.all_found().is_err_and(|why| why.contains("spec_ctrl")));
+        }
     }
 
     #[test]
     fn a_name_that_is_missing_is_named() {
-        let text = made_up().text();
-        for (name, _) in ALL {
+        for maker in [Maker::Amd, Maker::Intel] {
+            of_one(maker);
+        }
+    }
+
+    fn of_one(maker: Maker) {
+        let text = made_up_for(maker).text();
+        for (_, (name, _)) in ALL.iter().enumerate().filter(|(at, _)| maker.has(*at)) {
             let without: String = text
                 .lines()
                 .filter(|line| line.split(' ').next() != Some(name))
@@ -585,7 +752,8 @@ pub mod tests {
             count += 1;
         }
         assert!(count > 40, "only {count} names");
-        for (function, _) in TRACED.iter().chain(HANDED) {
+        let taken_back = [Maker::Amd].map(Maker::takes_back);
+        for function in TRACED.iter().chain(HANDED).map(|(function, _)| *function).chain(taken_back) {
             assert!(source.contains(&format!("\"{function}\"")), "{function}");
         }
     }
@@ -604,19 +772,28 @@ pub mod tests {
     /// then it has to be refused for each name in turn, renamed in the information itself.
     #[test]
     fn a_real_kernel_is_read_and_a_changed_one_refused() {
+        a_real_one(Maker::Amd, &["event_inj", "svm_cancel_injection"]);
+    }
+
+    #[test]
+    fn a_real_kernel_is_read_for_intel_and_a_changed_one_refused() {
+        a_real_one(Maker::Intel, &["msr_ia32_feature_control", "cr4_guest_owned_bits", "vmx_cancel_injection"]);
+    }
+
+    fn a_real_one(maker: Maker, own: &[&str]) {
         let folder = std::env::var("RAISE_BTF").unwrap_or_else(|_| "/sys/kernel/btf".into());
         let file = |name: &str| fs::read(format!("{folder}/{name}"));
-        let (Ok(vmlinux), Ok(kvm), Ok(kvm_amd)) = (file("vmlinux"), file("kvm"), file("kvm_amd")) else {
-            println!("NOT RUN: {folder} has no type information of a kernel with kvm and kvm_amd");
+        let (Ok(vmlinux), Ok(kvm), Ok(module)) = (file("vmlinux"), file("kvm"), file(maker.module())) else {
+            println!("NOT RUN: {folder} has no type information of a kernel with kvm and {}", maker.module());
             return;
         };
-        let find = |vmlinux: &[u8], kvm: &[u8], kvm_amd: &[u8]| {
+        let find = |vmlinux: &[u8], kvm: &[u8], module: &[u8]| {
             let vmlinux = Btf::read(vmlinux.to_vec(), None)?;
             let kvm = Btf::read(kvm.to_vec(), Some(&vmlinux))?;
-            let kvm_amd = Btf::read(kvm_amd.to_vec(), Some(&vmlinux))?;
-            Places::find(Build::default(), Vec::new(), [&vmlinux, &kvm, &kvm_amd])
+            let module = Btf::read(module.to_vec(), Some(&vmlinux))?;
+            Places::find(Build { maker, ..Default::default() }, Vec::new(), [&vmlinux, &kvm, &module])
         };
-        let places = find(&vmlinux, &kvm, &kvm_amd).expect("this kernel");
+        let places = find(&vmlinux, &kvm, &module).expect("this kernel");
         assert!(places.at(VCPU).size > 4096);
         // The last word of each name, as the information has it: a string between two zeros.
         let renamed = |data: &[u8], word: &str| {
@@ -629,15 +806,9 @@ pub mod tests {
             }
             data
         };
-        for word in [
-            "dr6",
-            "event_inj",
-            "apicv_inhibit_reasons",
-            "VCPU_REGS_R15",
-            "kvm_apic_ack_interrupt",
-            "btf_trace_kvm_exit",
-        ] {
-            let error = find(&renamed(&vmlinux, word), &renamed(&kvm, word), &renamed(&kvm_amd, word)).expect_err(word);
+        let common = ["dr6", "apicv_inhibit_reasons", "VCPU_REGS_R15", "kvm_apic_ack_interrupt", "btf_trace_kvm_exit"];
+        for word in common.iter().chain(own) {
+            let error = find(&renamed(&vmlinux, word), &renamed(&kvm, word), &renamed(&module, word)).expect_err(word);
             assert!(error.contains(word.trim_start_matches("btf_trace_")), "{word}: {error}");
         }
     }

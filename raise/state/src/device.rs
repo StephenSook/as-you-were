@@ -1,7 +1,7 @@
 //! The module's device for the crash path (virtax/worker/kernel/c/crash.h), and what KVM says of itself.
 
 use crate::btf::Btf;
-use crate::names::{Build, Places, build_id};
+use crate::names::{Build, Maker, Places, build_id};
 use crate::{kernels, msrs};
 use std::fs::{self, File};
 use std::io;
@@ -53,12 +53,12 @@ const WHY: [&str; 15] = [
     "the crash path is not ready",
     "the crash path has no room for another one",
     "it is no processor of a machine",
-    "only machines on AMD processors are kept",
+    "its processor is of another maker than the crash path is ready for",
     "KVM is not the build that the crash path is ready for",
     "it is of another machine",
     "its state is encrypted",
     "KVM does not hold all of its interrupt controllers",
-    "the server's processors deliver interrupts themselves (AVIC)",
+    "the server's processors deliver interrupts themselves (AVIC, APICv)",
     "it has more registers than there is room for",
     "it is shown more features than there is room for",
     "it is kept already",
@@ -133,35 +133,50 @@ fn file(path: &Path) -> Result<Vec<u8>, String> {
 }
 
 /// The kernel that runs, as it describes itself.
-pub fn build() -> Result<Build, String> {
-    let id = |path: &str| {
-        let notes = file(Path::new(path))?;
-        build_id(&notes).ok_or_else(|| format!("{path} does not say which build this is"))
+pub fn build(maker: Maker) -> Result<Build, String> {
+    let own = Path::new("/sys/module").join(maker.module());
+    let id = |path: &Path| {
+        let notes = file(path)?;
+        build_id(&notes).ok_or_else(|| format!("{} does not say which build this is", path.display()))
     };
     Ok(Build {
         release: text(Path::new("/proc/sys/kernel/osrelease"))?,
-        vmlinux: id("/sys/kernel/notes")?,
-        kvm: id("/sys/module/kvm/notes/.note.gnu.build-id")?,
-        kvm_amd: id("/sys/module/kvm_amd/notes/.note.gnu.build-id")?,
+        maker,
+        vmlinux: id(Path::new("/sys/kernel/notes"))?,
+        kvm: id(Path::new("/sys/module/kvm/notes/.note.gnu.build-id"))?,
+        makers: id(&own.join("notes/.note.gnu.build-id"))?,
         kvm_source: text(Path::new("/sys/module/kvm/srcversion"))?,
-        kvm_amd_source: text(Path::new("/sys/module/kvm_amd/srcversion"))?,
+        makers_source: text(&own.join("srcversion"))?,
     })
 }
 
-/// KVM's switches that change where it keeps a processor's state, with what they have to be.
-const SWITCHES: [(&str, &str); 2] = [("npt", "Y"), ("enable_mediated_pmu", "N")];
+/// KVM's switches that change where it keeps a processor's state, with what they have to be. Whether the processors
+/// deliver interrupts themselves is not among them: the module looks at that with each machine.
+fn switches(maker: Maker) -> &'static [(&'static str, &'static str)] {
+    match maker {
+        Maker::Amd => &[("npt", "Y"), ("enable_mediated_pmu", "N")],
+        // The last one: under a hypervisor of its maker KVM may use a page of memory in place of what a processor keeps.
+        Maker::Intel => {
+            &[("ept", "Y"), ("unrestricted_guest", "Y"), ("enable_mediated_pmu", "N"), ("enlightened_vmcs", "N")]
+        }
+    }
+}
+
+/// Whose processors KVM runs machines on here.
+fn maker() -> Option<Maker> {
+    [Maker::Amd, Maker::Intel].into_iter().find(|maker| Path::new("/sys/module").join(maker.module()).exists())
+}
 
 /// Where everything is in the kernel that runs, or why no machine can be kept on it.
 pub fn places() -> Result<Places, String> {
-    if !Path::new("/sys/module/kvm_amd").exists() {
-        return Err("only machines on AMD processors are kept, and kvm_amd is not loaded".into());
-    }
-    let build = build()?;
+    let maker = maker().ok_or("neither kvm_amd nor kvm_intel is loaded")?;
+    let build = build(maker)?;
     kernels::check(&build)?;
-    for (switch, right) in SWITCHES {
-        let is = text(&Path::new("/sys/module/kvm_amd/parameters").join(switch))?;
-        if is != right {
-            return Err(format!("kvm_amd runs with {switch}={is}, and only {switch}={right} was tried"));
+    let own = maker.module();
+    for (switch, right) in switches(maker) {
+        let is = text(&Path::new("/sys/module").join(own).join("parameters").join(switch))?;
+        if is != *right {
+            return Err(format!("{own} runs with {switch}={is}, and only {switch}={right} was tried"));
         }
     }
     let kvm = File::open("/dev/kvm").map_err(|error| format!("/dev/kvm: {error}"))?;
@@ -170,8 +185,8 @@ pub fn places() -> Result<Places, String> {
     let folder = Path::new("/sys/kernel/btf");
     let vmlinux = Btf::read(file(&folder.join("vmlinux"))?, None)?;
     let of_kvm = Btf::read(file(&folder.join("kvm"))?, Some(&vmlinux))?;
-    let of_kvm_amd = Btf::read(file(&folder.join("kvm_amd"))?, Some(&vmlinux))?;
-    Places::find(build, list, [&vmlinux, &of_kvm, &of_kvm_amd])
+    let of_maker = Btf::read(file(&folder.join(own))?, Some(&vmlinux))?;
+    Places::find(build, list, [&vmlinux, &of_kvm, &of_maker])
 }
 
 #[cfg(test)]
