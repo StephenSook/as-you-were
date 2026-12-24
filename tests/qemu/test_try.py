@@ -753,12 +753,12 @@ print("ended with", code, stopped)
 
     def test_a_recording_has_all_that_was_said(self):
         cast = self.folder / "try.cast"
-        run = subprocess.run(["bash", "-c", "set -o pipefail; (echo one; sleep 0.3; echo two; exit 3) | python3 \"$0\" \"$1\"", str(HERE / "record.py"), str(cast)],
+        run = subprocess.run(["bash", "-c", "set -o pipefail; (echo one; sleep 1; echo two; exit 3) | python3 \"$0\" \"$1\"", str(HERE / "record.py"), str(cast)],
                              capture_output=True, text=True)
         self.assertEqual((run.returncode, run.stdout), (3, "one\ntwo\n"), run.stderr)
         head, first, second = map(json.loads, cast.read_text().splitlines())
         self.assertEqual((head["version"], first[1:], second[1:]), (2, ["o", "one\r\n"], ["o", "two\r\n"]))
-        self.assertGreater(second[0] - first[0], 0.2)
+        self.assertGreater(second[0] - first[0], 0.5)
 
 
 class Cards(unittest.TestCase):

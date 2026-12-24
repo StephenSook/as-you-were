@@ -247,7 +247,9 @@ class Server:
     def there(self):
         """Which parts of it are made already: base, virtax, installed. And why that could not be seen, if so."""
         said = subprocess.run(["bash", str(SERVER), "there", "1"], env=self.environment, stdin=subprocess.DEVNULL, capture_output=True, text=True)
-        why = said.stderr.strip()[-300:] or f"the look ended with {said.returncode} and without a word"
+        # Each script on the way says that it stopped. The reason is what the first program said, or else the first of these.
+        words = said.stderr.split("\n") if said.stderr.strip() else [f"the look ended with {said.returncode} and without a word"]
+        why = " ".join([x for x in words if x and not x.startswith("STOPPED at ")] or words[:1])[-300:]
         return {line.split()[0] for line in said.stdout.splitlines() if line}, why if said.returncode else ""
 
     def left(self):
