@@ -14,8 +14,8 @@ use serde::{Deserialize, Serialize};
 
 use super::raised::{Entry, Records, WAITS_FOR_VIEW};
 use super::{Cluster, Held, Processes, Shared, WARMING, Worker, durable, lock};
-use crate::names::{MachineId, NodeName};
-use crate::state::{Machine, Phase, State};
+use crate::names::MachineId;
+use crate::state::{Phase, State};
 use crate::waiting;
 
 /// What is told of every machine that ended with its host's Linux.
@@ -54,10 +54,6 @@ pub(super) struct Ended {
     /// to run: whatever its label, it stands still until a person stops it.
     #[serde(default)]
     for_good: bool,
-    /// The cluster had it arriving here when that was found, and has since: it
-    /// is not one that went elsewhere and comes here again.
-    #[serde(default)]
-    arriving: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -322,31 +318,24 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     /// worker knows by itself; where it is, how it is labelled and whether a
     /// person stopped it are judged only when `state` is from a view that
     /// `follows` the cluster.
-    ///
-    /// One that is over for good and runs all the same is one that the worker
-    /// before did not come to end: it is not forgotten for that, and is ended
-    /// by its next work here, or as one of `elsewhere`.
     pub(super) fn ended_before(
         &mut self,
         state: &State,
         follows: bool,
         files: &BTreeMap<MachineId, Entry>,
         alone: &BTreeMap<MachineId, String>,
-        elsewhere: &mut BTreeMap<MachineId, NodeName>,
     ) -> BTreeMap<MachineId, String> {
         let node = self.shared.node();
         let Some(mut past) = self.before.past.take() else {
             return BTreeMap::new();
         };
         let (mut stand, mut standing, mut changed) = (BTreeMap::new(), Vec::new(), false);
-        let arrives = |machine: &Machine| machine.arriving.is_some();
         {
             let mut over = lock(&self.shared.over);
             let mut shared = lock(&self.shared.ended);
             for (id, why) in std::mem::take(&mut *over) {
                 let ended = past.ended.entry(id.clone()).or_default();
                 (ended.why, ended.for_good, ended.stopped) = (why, true, false);
-                ended.arriving = state.machines.get(&id).is_some_and(arrives);
                 shared.insert(id, ended.clone());
                 changed = true;
             }
@@ -366,12 +355,11 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 past.ended.insert(id, ended);
                 continue;
             }
-            let there = self.runs_still(&id);
-            let runs = there && self.phase_of(&id) != Some(Phase::Stopped);
-            if there && !ended.for_good {
+            let over = ended.for_good && self.phase_of(&id) == Some(Phase::Stopped);
+            if self.runs_still(&id) && !over {
                 // A strict one is never started from its disks: it came here
                 // with its memory.
-                if !ended.strict
+                if !(ended.strict || ended.for_good)
                     && let Some(socket) = self.socket_of(&id)
                 {
                     let says = format!("started again from its disks: {}, {}", ended.why, now());
@@ -387,15 +375,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 // for the storage server to open its disks.
                 let strict = ended.strict || self.shared.parts.cluster.kept_strictly(&id);
                 if here.is_some() && (strict || ended.for_good) {
-                    let why = match (ended.for_good, runs) {
-                        (true, true) => format!(
-                            "{}. It is still there and is to be ended: {WAITS_FOR_VIEW}",
-                            ended.why
-                        ),
-                        (true, false) => {
-                            format!("{}. It stands still, and {WAITS_FOR_VIEW}", ended.why)
-                        }
-                        (false, _) => format!(
+                    let why = match ended.for_good {
+                        true => format!("{}. It stands still, and {WAITS_FOR_VIEW}", ended.why),
+                        false => format!(
                             "{}. It has the label recovery=strict, and {WAITS_FOR_VIEW}",
                             ended.why
                         ),
@@ -406,20 +388,11 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 continue;
             }
             let Some(here) = here else {
-                match machine.and_then(|machine| machine.on.clone()) {
-                    Some(on) if runs => {
-                        elsewhere.insert(id.clone(), on);
-                        past.ended.insert(id, ended);
-                    }
-                    _ => changed = true,
-                }
+                changed = true;
                 continue;
             };
             let strict = ended.strict || self.shared.parts.cluster.kept_strictly(&id);
-            let arriving = ended.arriving && arrives(here);
-            changed |= arriving != ended.arriving;
-            ended.arriving = arriving;
-            if arrives(here) && !arriving {
+            if here.arriving.is_some() {
                 // It comes here with its memory. The last step of its start
                 // refuses a strict one that comes without.
                 changed |= !strict || !ended.strict || ended.for_good;
@@ -436,7 +409,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 changed = true;
                 continue;
             }
-            let stands = (strict || ended.for_good) && here.wanted != Phase::Stopped && !runs;
+            let stands = (strict || ended.for_good) && here.wanted != Phase::Stopped;
             past.ended.insert(id.clone(), ended);
             if stands {
                 standing.push(id);
@@ -472,7 +445,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         stand
     }
 
-    pub(super) fn phase_of(&self, id: &MachineId) -> Option<Phase> {
+    fn phase_of(&self, id: &MachineId) -> Option<Phase> {
         Some(self.slots.get(id)?.running.as_ref()?.phase)
     }
 
