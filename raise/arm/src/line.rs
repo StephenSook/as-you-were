@@ -65,8 +65,14 @@ const PROCESSOR: [&str; 47] = [
 
 /// maxcpus=1: with nr_cpus=1 the other processors could never be brought back later. kho=off: it would look for memory
 /// that an orderly change of kernels hands over. irdma: Ubuntu loads it by itself for a card that has it, and it takes
-/// 2.7 GiB for each port. The last two: a second Linux that fails starts the server again.
-const OWN: &str = "maxcpus=1 kho=off module_blacklist=irdma reset_devices quiet oops=panic panic=-1";
+/// 2.7 GiB for each port. cloud-init: at each start it can ask the provider for the network by a DHCP client of its own,
+/// and then it takes away the routes that were put back. What it wrote for netplan stays in force. The last two: a second
+/// Linux that fails starts the server again.
+const OWN: &str =
+    "maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled reset_devices quiet oops=panic panic=-1";
+
+/// A driver can hang while the server restarts. Without this word the kernel stops most watchdogs before the drivers.
+pub const STRIKES: &str = "watchdog.stop_on_reboot=0";
 
 /// How fast the time counter runs, and that nobody has to measure it. The kernel has no other word for the second.
 pub const RATE: &str = "tsc_early_khz=";
@@ -189,7 +195,7 @@ pub fn line(running: &str, areas: &Areas, told: &Told, rate: Option<u32>) -> Res
         .map(str::to_owned);
     let rate = rate.and_then(|rate| rate_words(running, rate));
     let switches = switches(running).into_iter().filter(|word| rate.is_none() || !word.starts_with("setcpuid="));
-    let own = [Some(OWN.into()), rate.clone(), Some(told)];
+    let own = [Some(OWN.into()), Some(STRIKES.into()), rate.clone(), Some(told)];
     let line = same.chain(switches).chain(own.into_iter().flatten()).collect::<Vec<_>>().join(" ");
     if line.len() > LONGEST {
         return Err(format!("the command line of the second Linux has {} letters, more than {LONGEST}", line.len()));
@@ -224,9 +230,9 @@ mod tests {
         assert_eq!(
             line(RUNNING, &areas(), &order(), KHZ).as_deref(),
             Ok("memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0,115200 amd_iommu=on \
-                kvm_amd.avic=0 mitigations=off nosmt maxcpus=1 kho=off module_blacklist=irdma reset_devices quiet \
-                oops=panic panic=-1 \
-                tsc_early_khz=2994374 setcpuid=tsc_known_freq raise.still=0000000000000001@0x100000000 raise.boot=b")
+                kvm_amd.avic=0 mitigations=off nosmt maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled \
+                reset_devices quiet oops=panic panic=-1 \
+                watchdog.stop_on_reboot=0 tsc_early_khz=2994374 setcpuid=tsc_known_freq raise.still=0000000000000001@0x100000000 raise.boot=b")
         );
     }
 
@@ -238,6 +244,15 @@ mod tests {
         let next = answers(2, 0x1_0000_0000, "c");
         let third = line(&running, &areas(), &next, KHZ).expect("a line");
         assert_eq!(third, second.replace("=0000000000000001@", "=0000000000000002@").replace("boot=b", "boot=c"));
+    }
+
+    #[test]
+    fn cloud_init_stays_out_of_every_second_linux() {
+        for word in ["", " cloud-init=enabled", " cloud-init=disabled"] {
+            let made = line(&format!("{RUNNING}{word}"), &areas(), &order(), KHZ).expect("a line");
+            let words: Vec<&str> = made.split(' ').filter(|word| word.starts_with("cloud-init")).collect();
+            assert_eq!(words, ["cloud-init=disabled"], "beside{word}");
+        }
     }
 
     #[test]
@@ -271,7 +286,10 @@ mod tests {
         let running = RUNNING.replace("memmap=1024M$0x100000000 ", "");
         let made = line(&running, &areas, &Told::Boot("b".into()), None).expect("a line");
         assert!(made.starts_with("memmap=1024M!0x140000000 console=tty1 "), "{made}");
-        assert!(made.ends_with(" panic=-1 raise.boot=b") && !made.contains("raise.still="), "{made}");
+        assert!(
+            made.ends_with(" panic=-1 watchdog.stop_on_reboot=0 raise.boot=b") && !made.contains("raise.still="),
+            "{made}"
+        );
         assert!(line(&running, &areas, &order(), None).expect_err("machines").contains("no kept region"));
         let without = running.replace("memmap=1024M!0x140000000", "");
         assert!(line(&without, &areas, &Told::Boot("b".into()), None).expect_err("no disk").contains("kept disk"));

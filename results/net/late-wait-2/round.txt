@@ -1,0 +1,1 @@
+server 192.168.93.12, machine mch_7f7bcd0e8384f645025b, port 30365 is in the list, and PLANTED: port 31032 is not

@@ -2849,6 +2849,18 @@ mod tests {
                 let disk = sessions.keep.devices().unwrap().disks[0].clone();
                 assert_eq!(disk.table.is_some(), gives, "{disk:?}");
                 assert_eq!(disk.lack.is_empty(), gives, "{disk:?}");
+                // What the storage server marks in its table from now on is
+                // what a vmm after this one finds by that note.
+                if let Some(table) = &disk.table {
+                    let at = sessions.directory.path().join("table");
+                    let theirs = std::fs::File::options().write(true).open(at).unwrap();
+                    theirs.write_all_at(&[1], REGION_HEAD as u64).unwrap();
+                    let found = Region::found(table, false).expect("the table");
+                    let mut marked = [0];
+                    let file = &found.file;
+                    file.read_exact_at(&mut marked, REGION_HEAD as u64).unwrap();
+                    assert_eq!(marked, [1]);
+                }
             }
             drop((root, ready.lock().unwrap().take()));
             sessions.end();

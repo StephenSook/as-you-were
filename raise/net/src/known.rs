@@ -16,7 +16,7 @@ use virtax_network_maps::{Config, PIN_DIRECTORY, SINGLE_NODE_PIN_DIRECTORY, name
 
 use crate::flows;
 use crate::ground;
-use crate::hash::{self, Map};
+use crate::hash::{self, Entry, Map};
 use crate::nat;
 use crate::shape::{Shape, Wanted};
 use crate::tables::{self, Pinned, Table};
@@ -33,7 +33,8 @@ const WANTED: Wanted = Wanted { module: None, variables: &[BOOT_ID], members: &[
 pub(crate) const CARDS: &str = "/sys/class/net";
 pub(crate) const MOST_CONNECTIONS: &str = "/proc/sys/net/netfilter/nf_conntrack_max";
 pub(crate) const CONNECTION_ROWS: &str = "/proc/sys/net/netfilter/nf_conntrack_buckets";
-/// Where the place and the kind of a net are in its entry.
+/// Where the position, the place and the kind of a net are in its entry.
+pub(crate) const POSITION: RangeInclusive<usize> = 8..=15;
 pub(crate) const PLACE: RangeInclusive<usize> = 16..=19;
 const KIND: usize = 20;
 
@@ -118,6 +119,8 @@ pub struct Node {
 pub struct Tap {
     pub name: String,
     pub address: Ipv4Addr,
+    /// The number of its device, which the kernel gives to no other one.
+    pub device: u32,
 }
 
 impl Known {
@@ -219,26 +222,28 @@ impl Known {
         }
     }
 
-    /// The addresses of this server's cards. A machine is seen outside by one of them.
-    pub(crate) fn own_addresses(&self) -> Vec<Ipv4Addr> {
-        let all = self.cards.iter().flat_map(|card| &card.addresses);
-        all.filter_map(|address| address.split('/').next()?.parse().ok()).collect()
+    /// Where the connections of machines leave this server.
+    pub(crate) fn way_out(&self) -> nat::Way {
+        let Some(out) = self.worker.as_ref().and_then(|worker| worker.outside.as_ref()) else {
+            return nat::Way::default();
+        };
+        let all = self.cards.iter().filter(|card| card.name == out.card).flat_map(|card| &card.addresses);
+        let addresses = all.filter_map(|address| address.split('/').next()?.parse().ok()).collect();
+        nat::Way { addresses, ports: out.ports.clone() }
     }
 
     /// Where callers from outside are led to.
-    fn public(&self) -> &[(Vec<u8>, Vec<u8>)] {
+    fn public(&self) -> &[Entry] {
         self.ingress.as_ref().map_or(&[], |node| node.entries_in(names::PUBLIC))
     }
 
     /// The ports that callers from outside can have been given: a server by itself knows all of them, an ingress node of a
-    /// cluster those that are in use.
-    pub(crate) fn public_ports(&self) -> Result<Vec<RangeInclusive<u16>>, String> {
+    /// cluster those that are in use, here and in `more`.
+    pub(crate) fn public_ports(&self, more: &[Entry]) -> Result<Vec<RangeInclusive<u16>>, String> {
         match &self.alone {
             Some(alone) => spans(&alone.up),
-            None => Ok(joined(self.public().iter().filter_map(|(key, _)| match key[..] {
-                [_, _, _, _, high, low, of, _] if i32::from(of) == libc::IPPROTO_TCP => {
-                    Some(u16::from_be_bytes([high, low]))
-                }
+            None => Ok(joined(self.public().iter().chain(more).filter_map(|(key, _)| match parts(key) {
+                Some((_, port, of)) if i32::from(of) == libc::IPPROTO_TCP => Some(port),
                 _ => None,
             }))),
         }
@@ -332,16 +337,21 @@ impl Node {
         })
     }
 
-    /// Leaves out a net that is on this server and has no tap: its number is that of no device or of another one.
-    pub(crate) fn keep_only(&mut self, taps: &[Tap]) {
+    /// Leaves out a net that is on this server and has no tap: its number is that of no device or of another one. Says how
+    /// many there were.
+    pub(crate) fn keep_only(&mut self, taps: &[Tap]) -> usize {
+        let mut without = 0;
         for table in self.tables.iter_mut().filter(|table| table.map.name == names::NETS) {
+            let before = table.entries.len();
             table.entries.retain(|(key, value)| {
                 !is_here(value) || address(key).is_ok_and(|at| taps.iter().any(|tap| tap.address == at))
             });
+            without += before - table.entries.len();
         }
+        without
     }
 
-    fn entries_in(&self, name: &str) -> &[(Vec<u8>, Vec<u8>)] {
+    pub(crate) fn entries_in(&self, name: &str) -> &[Entry] {
         self.tables.iter().find(|table| table.map.name == name).map_or(&[], |table| &table.entries)
     }
 
@@ -409,6 +419,11 @@ pub fn look() -> Vec<Result<Table, String>> {
     found
 }
 
+/// The machines that have a net in the Linux that runs now, each by its tap.
+pub fn now() -> Result<Vec<Tap>, String> {
+    names_of(&Table::read(Path::new(PIN_DIRECTORY), names::TAPS)?)
+}
+
 /// The machines here, each by its tap.
 fn names_of(tapped: &Table) -> Result<Vec<Tap>, String> {
     let devices = devices()?;
@@ -417,7 +432,7 @@ fn names_of(tapped: &Table) -> Result<Vec<Tap>, String> {
         let index = number(key)?;
         // A tap that is taken away right now has lost its device before its entry.
         if let Some((_, name)) = devices.iter().find(|(number, _)| *number == index) {
-            taps.push(Tap { name: name.clone(), address: address(value)? });
+            taps.push(Tap { name: name.clone(), address: address(value)?, device: index });
         }
     }
     taps.sort_by(|one, two| one.name.cmp(&two.name));
@@ -449,7 +464,7 @@ pub(crate) fn address(bytes: &[u8]) -> Result<Ipv4Addr, String> {
     <[u8; 4]>::try_from(bytes).map(Ipv4Addr::from).map_err(|_| format!("{bytes:?} is no address"))
 }
 
-fn number(bytes: &[u8]) -> Result<u32, String> {
+pub(crate) fn number(bytes: &[u8]) -> Result<u32, String> {
     <[u8; 4]>::try_from(bytes).map(u32::from_ne_bytes).map_err(|_| format!("{bytes:?} is no number of a device"))
 }
 
@@ -484,18 +499,20 @@ fn written(id: [u8; 16]) -> String {
 }
 
 /// The address, the port and the protocol that are the key of a public port.
-fn port(key: &[u8]) -> String {
-    match *key {
-        [a, b, c, d, high, low, protocol, _] => {
-            let protocol = match i32::from(protocol) {
-                libc::IPPROTO_TCP => "tcp".to_owned(),
-                libc::IPPROTO_UDP => "udp".to_owned(),
-                other => other.to_string(),
-            };
-            format!("{}:{}/{protocol}", Ipv4Addr::new(a, b, c, d), u16::from_be_bytes([high, low]))
-        }
-        _ => format!("{key:?}"),
-    }
+pub(crate) fn parts(key: &[u8]) -> Option<(Ipv4Addr, u16, u8)> {
+    let [a, b, c, d, high, low, protocol, _] = *key else { return None };
+    Some((Ipv4Addr::new(a, b, c, d), u16::from_be_bytes([high, low]), protocol))
+}
+
+/// The same for a person to read.
+pub(crate) fn port(key: &[u8]) -> String {
+    let Some((address, port, protocol)) = parts(key) else { return format!("{key:?}") };
+    let protocol = match i32::from(protocol) {
+        libc::IPPROTO_TCP => "tcp".to_owned(),
+        libc::IPPROTO_UDP => "udp".to_owned(),
+        other => other.to_string(),
+    };
+    format!("{address}:{port}/{protocol}")
 }
 
 fn read(path: &str) -> Result<String, String> {
@@ -678,7 +695,7 @@ pub(crate) mod made_up {
             alone: None,
             worker: Some(node(Vec::new())),
             ingress: Some(node(vec![table(names::PUBLIC, &[(&[192, 0, 2, 7, 0x78, 0xa8, 6, 0], &[1])])])),
-            taps: vec![Tap { name: "virtax-x1".to_owned(), address: Ipv4Addr::new(10, 64, 0, 2) }],
+            taps: vec![Tap { name: "virtax-x1".to_owned(), address: Ipv4Addr::new(10, 64, 0, 2), device: 7 }],
             tapped: None,
             settings: Vec::new(),
             connections: None,
@@ -714,7 +731,7 @@ mod tests {
         let list = a_list(Shape::of(&[], &[]));
         assert_eq!(list.lacks(&Known { number: 0, ..list.clone() }), [""; 0]);
         let mut now = list.clone();
-        now.taps.push(Tap { name: "virtax-x2".to_owned(), address: Ipv4Addr::new(10, 64, 0, 3) });
+        now.taps.push(Tap { name: "virtax-x2".to_owned(), address: Ipv4Addr::new(10, 64, 0, 3), device: 8 });
         now.ingress.as_mut().expect("it has one").tables[0].entries =
             vec![(vec![192, 0, 2, 7, 0x78, 0xa8, 6, 0], vec![2]), (vec![192, 0, 2, 7, 0x78, 0xa8, 17, 0], vec![1])];
         let found = list.lacks(&now);
@@ -783,9 +800,10 @@ mod tests {
         };
         list.ingress.as_mut().expect("it has one").tables[0].entries =
             vec![port(30002, 6), port(30000, 6), port(30001, 6), port(65535, 6), port(30003, 17)];
-        assert_eq!(list.public_ports(), Ok(vec![30000..=30002, 65535..=65535]));
+        assert_eq!(list.public_ports(&[port(30001, 6)]), Ok(vec![30000..=30002, 65535..=65535]));
+        assert_eq!(list.public_ports(&[port(65534, 6)]), Ok(vec![30000..=30002, 65534..=65535]));
         list.ingress = None;
-        assert_eq!(list.public_ports(), Ok(Vec::new()));
+        assert_eq!(list.public_ports(&[]), Ok(Vec::new()));
     }
 
     #[test]
@@ -849,6 +867,8 @@ mod tests {
     fn the_place_and_the_kind_are_where_virtax_writes_them() {
         use std::mem::offset_of;
         use virtax_network_maps::Net;
-        assert_eq!((*PLACE.start(), KIND), (offset_of!(Net, place), offset_of!(Net, kind)));
+        let places = [*POSITION.start(), *POSITION.end() + 1, KIND];
+        assert_eq!(places, [offset_of!(Net, at), offset_of!(Net, place), offset_of!(Net, kind)]);
+        assert_eq!((*PLACE.start(), *PLACE.end() + 1), (offset_of!(Net, place), offset_of!(Net, kind)));
     }
 }

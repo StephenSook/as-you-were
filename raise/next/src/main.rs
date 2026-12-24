@@ -17,8 +17,8 @@ use drive::{REAL, SETTING, Setting};
 use files::Files;
 use machines::Way;
 use programs::MACHINES;
-use raise_first::host;
 use raise_first::order::Order;
+use raise_first::{consoles, host};
 use raise_state::room::Room;
 use std::collections::BTreeMap;
 use std::fs::{self, File};
@@ -52,8 +52,9 @@ const CONNECTIONS: &str = "connections";
 /// How long one step of a machine may take.
 const PATIENCE: Duration = Duration::from_secs(30);
 /// How long the network's program may take, and how much longer for each tap. It took 0.6 s for two taps, and 2.5 s for
-/// eleven on a server that did much else.
-const NETWORK_PATIENCE: Duration = Duration::from_secs(5);
+/// eleven on a server that did much else. But it waits up to 10 s itself for a card that its driver finds late, and has
+/// all its other work beside that. A network that comes late still has its connections, while one that was ended has none.
+const NETWORK_PATIENCE: Duration = Duration::from_secs(20);
 const TAP_PATIENCE: Duration = Duration::from_millis(200);
 /// How long this program waits for what only a kernel that is stuck does not do at once.
 const AT_ONCE: Duration = Duration::from_secs(1);
@@ -62,6 +63,10 @@ fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().collect();
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let name = Path::new(words.first().unwrap_or(&"")).file_name().unwrap_or_default();
+    if matches!((name.to_str(), &words[1..]), (Some("next" | "mount"), [])) {
+        // In the second Linux. Whoever started this program still has them open, and sees to it that all is sent.
+        consoles::open();
+    }
     let done = match (name.to_str(), &words[1..]) {
         (Some("next"), []) => next(),
         (Some("mount"), []) => mount(),
@@ -75,7 +80,7 @@ fn main() -> ExitCode {
     match done {
         Ok(()) => ExitCode::SUCCESS,
         Err(why) => {
-            println!("raise-next: {why}");
+            consoles::say(&format!("raise-next: {why}"));
             ExitCode::FAILURE
         }
     }
@@ -87,7 +92,7 @@ fn read(path: &str) -> Result<String, String> {
 
 /// Without machines. The server is restarted soon after it, so what it needs for long is left to its next start.
 fn mount() -> Result<(), String> {
-    Setting::read(Path::new(SETTING))?.mount()?.iter().for_each(|wrong| println!("raise-next: {wrong}"));
+    Setting::read(Path::new(SETTING))?.mount()?.iter().for_each(|wrong| consoles::say(&format!("raise-next: {wrong}")));
     Ok(())
 }
 
@@ -242,10 +247,11 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
             let most = patience(all.len());
             let network = tokio::task::spawn_blocking(move || or_bare(network, most, &all, bare::taps)).await;
             let network = network.unwrap_or_else(|error| Err(vec![error.to_string()]));
-            match &network {
-                Ok(()) => steps.done(NETWORK),
-                Err(why) => why.iter().for_each(|why| steps.done(why)),
+            if network.is_ok() {
+                steps.done(NETWORK);
             }
+            let (Ok(said) | Err(said)) = &network;
+            said.iter().for_each(|said| steps.done(said));
             network.is_ok()
         };
         let storage = || {
@@ -332,23 +338,47 @@ fn patience(taps: usize) -> Duration {
     NETWORK_PATIENCE + TAP_PATIENCE * u32::try_from(taps).unwrap_or(u32::MAX)
 }
 
+type Said = Vec<String>;
+
 /// Waits for the network. Without it the machines go on all the same, each with taps that lead nowhere: what they have
-/// in their memory and on their disks lives, and what they send is lost until virtax has made its network anew. The
-/// answer is what to write down.
-fn or_bare<B>(network: Result<Child, String>, most: Duration, taps: &[String], bare: B) -> Result<(), Vec<String>>
+/// in their memory and on their disks lives, and what they send is lost until virtax has made its network anew. So does
+/// a machine that a network that is back leaves out, as that makes no tap for one that it is not sure of. The answer is
+/// what to write down.
+fn or_bare<B>(network: Result<Child, String>, most: Duration, taps: &[String], bare: B) -> Result<Said, Said>
 where
-    B: FnOnce(&[String]) -> Vec<String> + Send + 'static,
+    B: FnOnce(&[String]) -> Vec<bare::Made> + Send + 'static,
 {
-    let Err(why) = network.and_then(|network| wait(network, most)) else { return Ok(()) };
-    let mut said = vec![why, "the machines go on without their network until virtax makes it anew".to_owned()];
+    let network = network.and_then(|network| wait(network, most));
     // The kernel may still be stuck where it was for the network's program.
     let (done, heard) = std::sync::mpsc::channel();
     let names = taps.to_vec();
     // ignored: nobody hears an answer that came too late
     std::thread::spawn(move || done.send(bare(&names)));
-    let late = |_| vec![format!("their taps were not there after {} ms", AT_ONCE.as_millis())];
-    said.extend(heard.recv_timeout(AT_ONCE).unwrap_or_else(late));
-    Err(said)
+    let (mut made, mut failed) = (Vec::new(), Vec::new());
+    match heard.recv_timeout(AT_ONCE) {
+        Ok(taps) => taps.into_iter().for_each(|(tap, done)| match done {
+            Ok(()) => made.push(tap),
+            Err(why) => failed.push(why),
+        }),
+        Err(_) => failed.push(format!("their taps were not there after {} ms", AT_ONCE.as_millis())),
+    }
+    match network {
+        Ok(()) => {
+            let log = fs::read_to_string(NET_LOG).unwrap_or_default();
+            let left = made.iter().map(|tap| format!("tap {tap} leads nowhere yet: {}", left_out(&log, tap)));
+            Ok(left.chain(failed).collect())
+        }
+        Err(why) => {
+            let without = "the machines go on without their network until virtax makes it anew";
+            Err([vec![why, without.to_owned()], failed].concat())
+        }
+    }
+}
+
+/// Why the network's program made no tap of this name, in its own words.
+fn left_out<'log>(log: &'log str, tap: &str) -> &'log str {
+    let line = log.lines().rfind(|line| line.split([' ', '(', ')']).any(|word| word == tap));
+    line.map_or("raise-net did not say why", |line| line.trim_start_matches("LEFT OUT: "))
 }
 
 /// Where an opened program can be started, whatever became of its name.
@@ -435,7 +465,7 @@ mod tests {
         fs::remove_file(&file).expect("removed");
         let (over, heard) = watch::channel(false);
         let taps = ["tap7".to_owned()];
-        let bare = |names: &[String]| vec![format!("asked for {}", names.join(" "))];
+        let bare = |names: &[String]| vec![(names.join(" "), Err(format!("asked for {}", names.join(" "))))];
         let network = tokio::task::spawn_blocking(move || or_bare(Ok(network), AT_ONCE / 20, &taps, bare));
         let before = async {
             let (network, ()) = before_machines(true, network, || ()).await;
@@ -472,10 +502,17 @@ mod tests {
     }
 
     #[test]
-    fn taps_are_made_only_when_the_network_failed() {
+    fn the_taps_are_asked_for_however_the_network_ended() {
         let run = |words: &str| Command::new("sh").args(["-c", words]).process_group(0).spawn().map_err(|_| "".into());
         let taps = ["tap7".to_owned()];
-        assert_eq!(or_bare(run("exit 0"), AT_ONCE * 5, &taps, |_| panic!("the taps are there")), Ok(()));
+        // One that is back can have left a machine out.
+        let made = or_bare(run("exit 0"), AT_ONCE * 5, &taps, |names| vec![(names.join(" "), Ok(()))]);
+        assert_eq!(made, Ok(vec!["tap tap7 leads nowhere yet: raise-net did not say why".to_owned()]));
+        assert_eq!(or_bare(run("exit 0"), AT_ONCE * 5, &taps, |_| vec![]), Ok(vec![]));
+        let log = "LEFT OUT: machine 10.64.0.3 (tap7) has no network: why\nLEFT OUT: machine 10.64.0.2 (tap70)\n{}\n";
+        assert_eq!(left_out(log, "tap7"), "machine 10.64.0.3 (tap7) has no network: why");
+        let log = "LEFT OUT: tap7 is not in the list, so its machine has no network\n";
+        assert_eq!(left_out(log, "tap7"), "tap7 is not in the list, so its machine has no network");
         let said = or_bare(run("exit 3"), AT_ONCE * 5, &taps, |_| vec![]).expect_err("it failed");
         assert!(said.len() == 2 && said[0].starts_with("/bin/raise-net failed, exit status: 3"), "{said:?}");
         let said = or_bare(Err("not started".into()), AT_ONCE, &taps, |_| {

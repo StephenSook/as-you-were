@@ -29,7 +29,7 @@ This is `docs/raised/mch_comes_back.json`, and `docs/raised/mch_refused.json` is
 
 1. For every machine that was kept, before the first one is restored and before anything can refuse: the file with `why` empty. Written beside its place under another ending than `.json`, synced, renamed, and the folder synced.
 2. A machine that is refused: the same file with `why`, and with `until` set to `reset` when a processor of the Linux that ended did not stop.
-3. Only the worker takes a file away.
+3. Only the worker takes a file away. It gives the file the ending `.taking` first, reads it once more and then removes it, so a refusal that is written at that moment stays. A `.taking` file that a worker left behind counts as the machine's file again, unless there is a newer one.
 
 ## What the worker does with it
 
@@ -38,7 +38,8 @@ This is `docs/raised/mch_comes_back.json`, and `docs/raised/mch_refused.json` is
 | the machine runs, and it is the one of the file | takes it back: no start, no question to the machine, the monitor counts its starts on. The file goes |
 | the machine runs, and the cluster has it on another server by now | ends it, writes that into its log, and takes the file away. The other server speaks for the machine, so nothing is told to the cluster |
 | the monitor ended the machine because its storage server refused one of its disks, and the cluster still has it here | does not start it from its disks, also not after a restart of the worker. Its `waiting` text says why, until a person stops it. This is so with and without a file |
-| the machine runs, and something does not fit | leaves it running and does nothing for it but a stop |
+| the machine runs, and something does not fit | leaves it running and does nothing for it but a stop. To whoever asks whether the machine runs here it says that it cannot tell |
+| the machine runs, and the worker before had written down that it is over for good and had not ended it yet | ends it. It stands still until a person stops it. This is so with and without a file |
 | a monitor that waits for the machine's state, or the one at `socket` that has no machine yet | leaves it alone and looks again |
 | a monitor that runs on and whose socket's file is gone | names its process; neither ends it nor starts a second one |
 | a monitor that listens at `socket` only after the worker started | finds it at its next look, 5 seconds later at most <!-- not a result: how often the worker looks --> |
@@ -74,9 +75,9 @@ Right after a crash the worker's view of the cluster may be older than what the 
 | it waits for | at most | what happens then |
 |---|---|---|
 | each of the server's own drives, by its file system's id | 8 s; 3 s for the second drive of a RAID1 once one is there | no machine goes on, the server starts again and says which drive: virtax's programs are on it. With one drive of a RAID1 it goes on <!-- not a result: a limit in the program --> |
-| `raise-net put`, the server's network | 5 s, and 0.2 s more for each tap | it is ended with all that it started. The machines go on without a network: `raise-next` makes their taps, with nothing behind them. Their connections are lost, and new ones work once virtax's worker has made its network anew. The same when it fails or refuses <!-- not a result: a limit in the program --> |
+| `raise-net put`, the server's network. It waits up to 10 s for a card that its driver finds late | 20 s, and 0.2 s more for each tap | it is ended with all that it started. The machines go on without a network: `raise-next` makes their taps, with nothing behind them. Their connections are lost, and new ones work once virtax's worker has made its network anew and set up those taps. The same when it fails or refuses <!-- not a result: a limit in the program --> |
 | the end of `raise-net put` after that | 1 s | it is left alone: the kernel is stuck in what it asked for <!-- not a result: a limit in the program --> |
-| these taps | 1 s | the monitor of a machine whose tap is not there refuses it, with that reason <!-- not a result: a limit in the program --> |
+| these taps, and after a network that came back those of a machine that it left out: `raise-net put` makes no tap for one that it is not sure of | 1 s | the monitor of a machine whose tap is not there refuses it, with that reason <!-- not a result: a limit in the program --> |
 | the storage server | not at all: it is started, and nothing waits for its answer. When its pool is behind the network it starts after that | a machine goes on without it, and its requests to a disk wait |
 | a monitor, from its start until it has taken a machine back | 30 s for each machine | this machine does not go on, its monitor is ended, the others go on <!-- not a result: a limit in the program --> |
 | a machine's taps, and the word that it is over with the network | 30 s longer than `raise-net put` may take | the machine goes on as it is <!-- not a result: a limit in the program --> |
@@ -86,6 +87,10 @@ Right after a crash the worker's view of the cluster may be older than what the 
 After the last machine it still waits for `raise-net end` (as long as for `put`, and then says so) and for the server's other processors, where the kernel itself gives each one up. The server's own system starts after both.
 
 One thing has no limit here: a call into the kernel that does not come back, such as a read from a drive that is there and does not answer. `raise-first` waits for this program, and that has one.
+
+## What of the server's own system does not run in the second Linux
+
+One program: cloud-init. The first program has put the network back before the server's own system starts, and cloud-init would set it up anew by asking the provider, and take the routes away on the way. `raise arm` puts `cloud-init=disabled` on the kernel line of the second Linux, and there alone. The other programs of the server start as after a restart.
 
 ## How long the first program of the second Linux waits
 

@@ -310,7 +310,6 @@ ayw93-1 login:                                                    [    0.00000
 [    0.507574] usbcore: registered new interface driver hub
 [    0.507804] usbcore: registered new device driver usb
 [    0.508059] pps_core: LinuxPPS API ver. 1 registered
-[    0.508265] pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
 [    0.508302] PTP clock support registered
 [    0.508541] EDAC MC: Ver: 3.0.0
 [    0.512354] NetLabel: Initializing
@@ -1161,7 +1160,6 @@ ayw93-1 login: [   13.530831] sysrq: Trigger a crash
 [    0.553812] usbcore: registered new interface driver hub
 [    0.553962] usbcore: registered new device driver usb
 [    0.554130] pps_core: LinuxPPS API ver. 1 registered
-[    0.554263] pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
 [    0.554414] PTP clock support registered
 [    0.554702] EDAC MC: Ver: 3.0.0
 [    0.559397] NetLabel: Initializing

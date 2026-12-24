@@ -62,7 +62,9 @@ crash() {
     [ "$SECONDS" -lt "$end" ] || die 'its console is not heard here. NOTHING WAS CRASHED'
     sleep 0.1
   done
-  on "python3 -I - crash ${WATCHDOG:-600}" < "$here/watchdog.py" >&2 || die 'no watchdog runs there. NOTHING WAS CRASHED'
+  # Without its driver. With it the loader hands the driver on to the second Linux, which stops the watchdog when it loads
+  # that, and a comeback that hangs would stand there for good.
+  on "python3 -I - restart ${WATCHDOG:-600}" < "$here/watchdog.py" >&2 || die 'no watchdog runs there. NOTHING WAS CRASHED'
   boot=$(on "sysctl -qw kernel.panic=$2; cat /proc/sys/kernel/random/boot_id") || die 'no login'
   start=$(size)
   at=$(now)
