@@ -43,8 +43,8 @@ export type Evidence = {
   tryCommand: string | null
 }
 
-// Its own words, so that nobody takes the lost writes for a fault: https://docs.virtax.dev/internals/storage#writes-and-flushes
-const design = '"<a href="https://docs.virtax.dev/internals/storage#writes-and-flushes">A flush returns as soon as the storage server has the write.</a>"'
+// Its own words, so that nobody takes the lost writes for a fault. The README has the same sentence.
+const design = '"<a href="https://docs.virtax.dev/concepts/disks">A worker that fails without warning loses what it hadn\'t pushed, at most 2 GiB per disk.</a>"'
 
 // The judges look at one machine. With several on the server, the page may not leave the others out.
 function beside(run: Run, repo: string): string {

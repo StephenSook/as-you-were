@@ -57,8 +57,11 @@ test('the table of all rounds has one row for my change and one for virtax alone
   expect(await page.content()).not.toContain('verdict.json')
   // Virtax is built so that such a write can be lost, and its makers say it. The page lets them.
   const said = page.locator('p', { hasText: 'no fault of virtax' })
-  await expect(said).toContainText('"A flush returns as soon as the storage server has the write."')
-  await expect(said.locator('a')).toHaveAttribute('href', 'https://docs.virtax.dev/internals/storage#writes-and-flushes')
+  const [theirs, where] = [said.locator('a'), 'https://docs.virtax.dev/concepts/disks']
+  await expect(theirs).toHaveText("A worker that fails without warning loses what it hadn't pushed, at most 2 GiB per disk.")
+  await expect(theirs).toHaveAttribute('href', where)
+  // The README says the same with the same sentence.
+  expect(readFileSync(join(repo, 'README.md'), 'utf8')).toContain(`(${where}) says: "${await theirs.textContent()}"`)
 })
 
 for (const id of ids)
