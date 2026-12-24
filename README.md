@@ -41,6 +41,15 @@ Most of that is making the server, which is done once; after that a round takes 
 
 `./try forget` takes the server away again. It leaves the packages that it installed, your membership in the group `kvm` and the files that it loaded: it says where those are, and which two commands take the others back. On a computer that cannot do it, `./try` prints how to rent one that can.
 
+### Without a computer of your own
+
+1. Fork this repository on GitHub, and allow its workflows under **Actions**.
+2. Choose **try** on the left, then **Run workflow**.
+3. The page of the run ends with one line that says what came out: "./try ended with 0, the control ran", or why there is no result.
+
+Ten such jobs took between 4.2 and 13.3 minutes. <!-- fact: try-public-shortest, try-public-longest -->
+All ten ended with a round that counts: `results/ten-github-2.txt`. They ran in this repository. The workflow needs no secret and no right but to read, so it should run in a fork as well, which was not tried.
+
 ## What is new
 
 virtax is its makers' work. New here since 23 December 2026 is everything outside `virtax/`, and every change to `virtax/` after the import commit named in `docs/VIRTAX-IMPORT.md`.
