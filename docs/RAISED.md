@@ -98,10 +98,13 @@ One program: cloud-init. The first program has put the network back before the s
 |---|---|---|
 | `/keep/raise/wakes.jsonl` | the first program of the second Linux, when its checks are done and before anything goes on. A line for each crash | what it found, `went_on` for whether every check passed, and `reasons` when not |
 | `/keep/raise/went.json` | the same program, when `raise-next` has ended or was given up. The newest crash alone | `boot`, the Linux that ended; `machines`, those that go on; `refused`, the others with why; `network`, whether it came back, `null` when there was none to bring back; `ended`, why the server starts again after all, `null` when it does not |
+| `/keep/raise/crashes.jsonl` | `raise-next`, before a machine goes on. A line for each crash, the last 100 | `utc` and `boot` of the Linux that ended; `machine`, the one that its crashed processor was at work for, `null` when none is known |
+| `/keep/raise/words.json` | the same program, before the dead Linux' memory is given away. The newest crash alone, for root only | `boot`; `reason`, the line that says what it died of, `null` when there is none; `lines`, the end of its log |
+| `/run/raise/grow.json` | `raise grow`, when it is done | what this Linux has now, what stayed away and why, and the time of each step; `reasons` why no second Linux waits, empty when one does |
 | `/var/lib/virtax/raised/last.json` | the same program, before the server starts again | see above |
-| `/run/raise/server.json` | `raise` at each `loaded`, `status`, `arm` and `disarm`, and so once a minute | `boot`, the Linux of now; `at_ms`, when that was, in milliseconds since its start; `lacks`, a line for each reason why a crash now would end what the server keeps. Empty means that none is known |
+| `/run/raise/server.json` | `raise` at each `loaded`, `status`, `arm`, `disarm` and `grow` (not with `--early`), and so once a minute | `boot`, the Linux of now; `at_ms`, when that was, in milliseconds since its start; `lacks`, a line for each reason why a crash now would end what the server keeps. Empty means that none is known |
 
-`raise status` puts the first three together for the newest crash. Passed checks without the second file are no comeback, and it says that nothing is written down of how it went on. A file that does not read is named.
+`raise status` puts those in `/keep` and `last.json` together for the newest crash. Passed checks without the second file are no comeback, and it says that nothing is written down of how it went on. A file that does not read is named.
 
 Whoever reads `server.json` must take each of these for a reason too: the file is missing or does not read, `boot` is another Linux, `at_ms` is more than five minutes ago or still to come, or `/sys/kernel/kexec_crash_loaded` is not 1. <!-- not a result: a limit for who reads it --> The steps of `raise-next` with their times are in `/run/raise/steps.txt` and in the journal of the second Linux.
 
