@@ -40,6 +40,7 @@ In the storage server all of it is on only where `VIRTAX_KEEP_STORAGE` names a f
 - `worker/vmm/src/storage.rs`, `Storage::attach`: the refusal `virtax.storage.NotServed` is told apart from the ones that are tried again. `Joins::ends` in `worker/vmm/src/vm/mod.rs` ends a machine that came back on that word. virtax lets a machine run on without a disk that another server has (`worker/bin/src/work.rs`, `runs_elsewhere_by_mistake`), and any machine that did not come back still does. Without it a machine could run on two servers.
 - `worker/vmm/src/orders.rs`: the machine's order is written at its start and at each disk, card and size that is added or taken away.
 - `worker/vmm/src/vm/mod.rs`, `Built::finish`: the machine's processors are given to the host module's `/dev/virtax-crash` before the first of them runs. Without it nothing of them is left after a crash of the server's Linux.
+- `/dev/virtax-crash`, request 64 (`virtax/worker/kernel/c/crash.h`), from `raise/next/src/ready.rs`: a module that is loaded again has forgotten where KVM keeps a processor's state, and is told once more before the first machine goes on. Without it a second crash ends every machine.
 
 
 - `worker/vmm/src/vm/vcpu.rs`, `Processors::ask_to_write_down`: they are offered again while the machine runs, and `Gate` holds one processor back for each call. Without it a module that comes after the machine would never have it.

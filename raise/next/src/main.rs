@@ -12,6 +12,7 @@ mod machines;
 mod processors;
 mod programs;
 mod raid;
+mod ready;
 mod steps;
 mod words;
 
@@ -178,8 +179,16 @@ fn without_machines(steps: &Steps) -> Result<(), String> {
         let network = network.and_then(|network| wait(network, patience(0)));
         steps.done(network.as_ref().map_or_else(|why| &**why, |()| NETWORK));
     }
+    after_one_more(ready::anew(), steps);
     later(rest, steps);
     Ok(())
+}
+
+/// This crash is over. `raise loaded` says too when nothing would write the machines down in the next one.
+fn after_one_more(ready: Result<(), String>, steps: &Steps) {
+    if let Err(why) = ready {
+        steps.done(&format!("after one more crash no machine would go on: {why}"));
+    }
 }
 
 fn nothing_kept(list: bool) -> &'static str {
@@ -262,6 +271,7 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
     let far = programs::pool_is_far(fs::read_to_string(programs::CONFIG).as_deref().unwrap_or_default());
     let copy = Arc::new(Room::open(room)?.to_vec());
     let cause = Arc::new(Cause::read(&copy, order.number, &order.boot)?);
+    after_one_more(ready::again(&copy), steps);
     // No machine waits for the reading of another one.
     let mut runtime = tokio::runtime::Builder::new_multi_thread();
     let runtime = runtime.worker_threads(4).enable_all().build().map_err(|error| format!("no runtime: {error}"))?;
