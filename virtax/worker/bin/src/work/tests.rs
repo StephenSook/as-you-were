@@ -420,6 +420,7 @@ mod carried {
 mod bounded;
 mod brought;
 mod calledoff;
+mod cleared;
 mod coming;
 mod disks;
 mod elsewhere;
@@ -1986,6 +1987,8 @@ enum Ends {
     Outlived,
     /// The task that does it panics.
     Panics,
+    /// Not before a test says otherwise.
+    Waits,
 }
 
 #[derive(Clone, Default)]
@@ -2178,6 +2181,9 @@ impl Processes for FakeProcesses {
         if let Some(file) = self.starts.looked_at.lock().unwrap().as_ref() {
             let stands = std::fs::read_to_string(file).unwrap_or_default();
             self.starts.stood_in_it.lock().unwrap().push(stands);
+        }
+        while *self.ends.lock().unwrap() == Ends::Waits {
+            tokio::time::sleep(Duration::from_millis(5)).await;
         }
         let ends = *self.ends.lock().unwrap();
         assert!(ends != Ends::Panics, "ending a vmm panics");

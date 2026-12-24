@@ -65,6 +65,20 @@ impl View {
                     && matches!(machine.phase, Phase::Running | Phase::Paused)
             })
     }
+
+    /// Whether the cluster agreed that `id` is over on `node`: there is no such
+    /// machine, or it is not on that worker and not on its way there, or it
+    /// rests there and is to. While that is not known it is not.
+    pub(super) fn is_over(&self, node: &NodeName, id: &MachineId) -> bool {
+        let agreed = self.agreed.machines.get(id);
+        self.followed.is_some()
+            && agreed.is_none_or(|machine| {
+                let rests = matches!(machine.phase, Phase::Stopped | Phase::Hibernated)
+                    && machine.phase == machine.wanted;
+                machine.moving.as_ref() != Some(node)
+                    && (machine.on.as_ref() != Some(node) || rests)
+            })
+    }
 }
 
 /// `state`, but each machine that is on `node` by what this worker said itself

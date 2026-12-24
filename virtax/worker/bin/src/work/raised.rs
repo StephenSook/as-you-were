@@ -178,6 +178,13 @@ impl Records {
             && !std::fs::read_to_string(self.came(id)).is_ok_and(|boot| boot == self.boot)
     }
 
+    /// Whether there is a file of `id`, one that is being taken away too. Where
+    /// that cannot be told there may be one.
+    pub(super) fn speak_of(&self, id: &MachineId) -> bool {
+        let files = [self.file(id), self.aside(id)];
+        files.iter().any(|file| file.try_exists().unwrap_or(true))
+    }
+
     fn came(&self, id: &MachineId) -> PathBuf {
         self.folder.join(format!("{id}.{CAME}"))
     }
@@ -501,6 +508,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         };
         let stopping =
             |id: &MachineId| here(id).is_none_or(|machine| machine.wanted == Phase::Stopped);
+        let reads = all.is_ok();
         let all = all.unwrap_or_else(|why| {
             for (id, machine) in state.here(&node) {
                 let slot = self.slots.get(id);
@@ -738,6 +746,11 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         self.raised.alone = alone;
         self.raised.untold = untold;
         self.raised.elsewhere = elsewhere;
+        let comes =
+            |(id, entry)| !self.raised.came.contains(id) && records.may_come(id, entry);
+        if reads && !all.iter().any(comes) {
+            self.clear_kept();
+        }
         for (id, socket) in std::mem::take(&mut self.raised.unreached) {
             if self.socket_of(&id).as_ref() != Some(&socket) {
                 continue;
