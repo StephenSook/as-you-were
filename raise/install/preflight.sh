@@ -117,7 +117,9 @@ wanted=0.1.19 # as in tests/qemu/virtax.txt: tests/qemu/test_preflight.py compar
 fits() { [[ $version =~ ^"$wanted"(\+ayw\.[0-9a-f]{12})?$ ]]; }
 need virtax "${version:-not installed} (wanted: $wanted, or our build of it)" fits
 
-later 'crash dumps' bash "$here/dumps.sh" check
+# One that we do not know the installer leaves alone.
+if unknown=$(bash "$here/dumps.sh" others); then later 'crash dumps' bash "$here/dumps.sh" check
+else need 'crash dumps' "${unknown//NOT PROTECTED: /}" false; fi
 [ "$keeps" != machines ] || later 'interrupts' bash "$here/apic.sh" check
 
 # With such a driver a card writes where another computer says, and raise arm loads nothing. Ubuntu loads it by itself.
