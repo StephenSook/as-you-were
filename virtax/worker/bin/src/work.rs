@@ -1259,6 +1259,9 @@ pub struct Worker<C, P> {
     /// at every pass, and until then no machine without a vmm known here is
     /// started.
     unanswered: BTreeSet<PathBuf>,
+    /// The machines found just now whose vmms were not asked yet whether they
+    /// are protected.
+    unasked: Vec<(MachineId, PathBuf)>,
     raised: raised::Raised,
     before: again::Before,
     /// The phase in which each machine that shows a text for as long as it
@@ -2938,6 +2941,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             absent: None,
             woken,
             unanswered: BTreeSet::new(),
+            unasked: Vec::new(),
             raised,
             before: again::Before::default(),
             told: BTreeMap::new(),
@@ -3727,9 +3731,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             })
             .collect();
         sockets.sort();
-        for socket in sockets {
-            self.take_in(socket).await;
-        }
+        self.take_all_in(sockets).await;
         Ok(())
     }
 
@@ -3776,6 +3778,25 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             .lock()
             .expect("the network is not poisoned")
             .take_the_taps(&taps);
+    }
+
+    /// Looks at the vmms found on this worker, and asks those that have a
+    /// machine whether it is protected: all at once, so that no number of them
+    /// that do not answer holds up the others. The cluster is told nothing of
+    /// a machine before.
+    async fn take_all_in(&mut self, sockets: impl IntoIterator<Item = PathBuf>) {
+        for socket in sockets {
+            self.take_in(socket).await;
+        }
+        let mut asked = tokio::task::JoinSet::new();
+        for (id, socket) in std::mem::take(&mut self.unasked) {
+            let shared = Arc::clone(&self.shared);
+            asked.spawn(async move {
+                shared.show_protection_of(&id, &socket).await;
+                crate::waiting::found(&id);
+            });
+        }
+        while asked.join_next().await.is_some() {}
     }
 
     /// Looks at one vmm found on this worker: a spare one is kept spare, one
@@ -3862,9 +3883,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     true => drop(self.raised.unreached.insert(id.clone(), socket.clone())),
                     false => self.shared.sockets_insert(&id, &socket),
                 }
-                // The cluster is told nothing of it before its vmm was asked.
-                self.shared.show_protection_of(&id, &socket).await;
-                crate::waiting::found(&id);
+                self.unasked.push((id.clone(), socket.clone()));
                 let slot = self.slots.entry(id).or_default();
                 slot.seen = Some(Seen {
                     phase,
@@ -4253,9 +4272,8 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         self.shared.forget_attempts();
         self.shared.forget_receive_locks();
         self.shared.delete_given_back();
-        for socket in std::mem::take(&mut self.unanswered) {
-            self.take_in(socket).await;
-        }
+        let unanswered = std::mem::take(&mut self.unanswered);
+        self.take_all_in(unanswered).await;
         self.take_back().await;
         if self.unanswered.is_empty() {
             runs::ready(&self.shared.runs);

@@ -398,9 +398,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         look_at.extend(self.brought_back_since(all.as_ref()));
         if !look_at.is_empty() {
             self.found_running.get_or_insert_with(Vec::new);
-            for socket in look_at {
-                self.take_in(socket).await;
-            }
+            self.take_all_in(look_at).await;
         }
         // Asked before the state is read: that is then no older than this says.
         let follows = self.shared.parts.cluster.follows_now();
