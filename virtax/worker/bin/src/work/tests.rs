@@ -458,6 +458,7 @@ mod stopping;
 mod straight;
 mod switch;
 mod taken_up;
+mod taps;
 mod two_workers;
 mod waits;
 mod way;

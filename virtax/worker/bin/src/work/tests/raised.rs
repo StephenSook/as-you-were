@@ -28,6 +28,8 @@ pub(super) struct Host {
     pub(super) within: Duration,
     /// Whether the host's Linux is the one that a crash started.
     pub(super) after_a_crash: bool,
+    /// The network of its workers from now on, where a test has a real one.
+    pub(super) network: Option<Arc<Mutex<virtax_network::Network>>>,
 }
 
 pub(super) struct Working {
@@ -112,6 +114,7 @@ impl Host {
             steps: None,
             within: Duration::from_millis(600),
             after_a_crash: false,
+            network: None,
         };
         let working = host.work(BEFORE);
         host.create(machine, "10.64.0.3").await;
@@ -211,7 +214,7 @@ impl Host {
                 spare: 0,
                 sockets: sockets.clone(),
                 maker: None,
-                network: None,
+                network: self.network.clone(),
                 nets: nets(),
             },
         )
@@ -299,6 +302,23 @@ impl Host {
             stop.cancel();
             let _ = std::fs::remove_file(socket);
         }
+    }
+
+    /// The end of the vmm of `machine` alone.
+    pub(super) fn lose_the_vmm_of(&self, machine: &str) {
+        let mut running = self.processes.running.lock().unwrap();
+        let its = |vmm: &FakeVmm| {
+            let held = vmm.0.lock().unwrap();
+            let holding = held.holding.as_ref();
+            holding.is_some_and(|(held, _)| held.id == machine)
+        };
+        let socket = running
+            .iter()
+            .find_map(|(socket, (_, vmm))| its(vmm).then(|| socket.clone()))
+            .expect("it has a vmm");
+        let (stop, _) = running.remove(&socket).expect("it has a vmm");
+        stop.cancel();
+        let _ = std::fs::remove_file(socket);
     }
 
     /// How many starts of a machine from its disks any vmm was asked for.

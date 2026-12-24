@@ -60,9 +60,10 @@ Network after a crash (`raise/net`), changed:
   loads the maps and the packet programs and pins them, once for the worker and once for the ingress node. Only the kernel's
   check of each program waits until something attaches that program. Without it the machines stand still while programs are
   checked that this server attaches nowhere. `Network::open` and all that virtax' own services do stays as it was.
-- `Network::take_the_taps`, `worker/network/src/network.rs:492`: virtax's worker calls it once after its start. A running
-  machine's tap that has no program yet is set up by `Network::tap` now. Before, it was passed over without a word, and a
-  machine that came back without its network stayed so.
+- `Network::take_the_taps`, `worker/network/src/network.rs:498`: virtax's worker calls it once after its start, for all taps
+  at once. Ours calls it at each pass with the taps that it does not have yet, and only with those that the routes that
+  were put in last lead to (`worker/bin/src/work/found.rs`). A running machine's tap that has no program yet is set up by
+  `Network::tap` now. Before, it was passed over without a word, and a machine that came back without its network stayed so.
 - `Network::tap`, `worker/network/src/network.rs:938`: puts the entry and the program at a tap before it changes anything else
   there, and takes away the door that `raise-next` put at it (`DOORS` in `worker/network/maps/src/lib.rs`) as its last step.
   Before, the server's own Linux heard a machine that already ran on the tap until the program was there, and for good when
