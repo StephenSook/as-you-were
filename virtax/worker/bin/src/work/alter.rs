@@ -96,6 +96,21 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         if running.phase != Phase::Running {
             return false;
         }
+        self.differs(wanted)
+            || running.has.blocks.iter().any(|disk| {
+                state
+                    .volumes
+                    .get(&disk.volume)
+                    .is_some_and(|v| running.altered.sizes.get(&disk.volume) != Some(&v.size))
+            })
+    }
+
+    /// Whether the machine has other nets, disks, processors or memory than
+    /// `wanted` gives it.
+    fn differs(&self, wanted: &Machine) -> bool {
+        let Some(running) = self.running.as_ref() else {
+            return false;
+        };
         let had = &running.has;
         if had
             .nets
@@ -124,21 +139,39 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         }) {
             return true;
         }
-        if had.blocks.iter().any(|disk| {
-            state
-                .volumes
-                .get(&disk.volume)
-                .is_some_and(|v| running.altered.sizes.get(&disk.volume) != Some(&v.size))
-        }) {
-            return true;
-        }
         let size = (wanted.shape.cpus, wanted.shape.memory);
         running.altered.asked != Some(size)
             && !(running.altered.asked.is_none() && (had.cpus, had.memory) == size)
     }
 
+    /// Whether the cluster gives the machine now what `wanted` does. The view
+    /// of a worker that was just started can be from before the machine got a
+    /// net or a disk, and to take that away would harm a guest that runs. The
+    /// state is read again after the view was asked whether it follows, since
+    /// `wanted` can be from before it did.
+    ///
+    /// Asked only on a server on which a machine can outlive its Linux.
+    fn still_wants(&self, id: &MachineId, wanted: &Machine) -> bool {
+        if self.raised.is_none() {
+            return true;
+        }
+        let view = self.view();
+        let now = view.state.machines.get(id);
+        view.followed.is_some()
+            && now.is_some_and(|now| now.shape == wanted.shape && now.disks == wanted.disks)
+    }
+
     pub(super) async fn alter(&mut self, state: &State, id: &MachineId, wanted: &Machine) {
         use tracing::Instrument;
+        let runs = self
+            .running
+            .as_ref()
+            .is_some_and(|running| running.phase == Phase::Running);
+        // An older size of a disk does no harm: no disk is made smaller.
+        if runs && self.differs(wanted) && !self.still_wants(id, wanted) {
+            tracing::debug!(%id, "the machine is changed once this worker's view follows the cluster");
+            return;
+        }
         let result = if self.needs_alter(state, wanted) {
             let span = super::raft_linked(
                 tracing::info_span!(

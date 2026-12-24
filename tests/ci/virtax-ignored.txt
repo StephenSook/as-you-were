@@ -688,9 +688,17 @@ virtax-worker	virtax/worker/bin/src/real.rs	what_a_worker_s_view_of_a_busy_clust
 virtax-worker	virtax/worker/bin/src/real_unnamed_tests.rs	unnamed_cost	not run	a measurement, in a release build
 virtax-worker	virtax/worker/bin/src/services/host/tests.rs	as_root_a_host_service_runs_as_its_own_user_and_in_no_other_group	root	needs root: ./check runs it with sudo
 virtax-worker	virtax/worker/bin/src/work/tests/hibernation.rs	how_soon_a_started_worker_is_caught_up	not run	a measurement
+virtax-worker	virtax/worker/bin/src/work/tests/last/prepared.rs	as_root_a_line_that_a_thread_without_a_log_came_to_first_is_kept	root	needs root: ./check runs it with sudo
 virtax-worker	virtax/worker/bin/src/work/tests/last/prepared.rs	as_root_a_machine_switched_here_asks_the_network_for_no_tap_in_the_switch	root	needs root: ./check runs it with sudo
 virtax-worker	virtax/worker/bin/src/work/tests/last/prepared.rs	as_root_a_tap_removed_from_outside_after_the_expect_is_set_up_again_in_the_switch	root	needs root: ./check runs it with sudo
 virtax-worker	virtax/worker/bin/src/work/tests/last/transport.rs	how_fast_a_moves_last_and_rounds_travel_scattered_against_in_one_piece	not run	a measurement: prints how fast a move's memory travels
 virtax-worker	virtax/worker/bin/src/work/tests/rebooted.rs	as_root_a_machine_started_again_after_its_host_restarted_has_its_tap_up_on_a_real_network	root	needs root: ./check runs it with sudo
 virtax-worker	virtax/worker/bin/src/work/tests/rebooted.rs	as_root_a_route_deleted_behind_the_worker_is_back_within_a_look	root	needs root: ./check runs it with sudo
 virtax-worker	virtax/worker/bin/src/work/tests/straight.rs	scanning_speed	not run	a measurement, run by hand in release
+virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_machine_that_is_stopped_leaves_nothing_of_its_tap	root	needs root: ./check runs it with sudo
+virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_machine_that_was_moved_away_gets_no_tap_before_it_is_ended	root	needs root: ./check runs it with sudo
+virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_net_that_an_older_view_lacks_is_not_given_up	root	needs root: ./check runs it with sudo
+virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_tap_is_taken_while_another_machine_has_none	root	needs root: ./check runs it with sudo
+virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_tap_that_could_not_be_taken_is_asked_for_again	root	needs root: ./check runs it with sudo
+virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_no_tap_is_taken_before_its_own_route_is_in	root	needs root: ./check runs it with sudo
+virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_the_tap_of_a_machine_that_belongs_elsewhere_is_left	root	needs root: ./check runs it with sudo

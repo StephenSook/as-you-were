@@ -1,0 +1,190 @@
+2026-12-24T08:41:11Z
+Linux server-a 7.0.0-56-generic #56~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Dec 10 13:49:54 UTC 2 x86_64 x86_64 x86_64 GNU/Linux
+BOOT_IMAGE=/boot/vmlinuz-7.0.0-56-generic root=UUID=(id) ro memmap=8192M$0x100000000 memmap=2048M!0x300000000 crashkernel=2880M panic=10 kho=off provider consoleblank=0 mpt3sas.max_queue_depth=1000 ds=provider console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0
+boot a9f9dcf6-6c97-4306-9f5e-9c98abf1a373
+ 08:41:11 up 8 min,  1 user,  load average: 0.02, 0.12, 0.09
+console ttyS1 tty0
+vx 0.1.19+ayw.00354d0e3820, built from 00354d0e382012ab06546da6e6a9bf002b944e12.
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.255.255.251                                 f4b34be023851dd2  5-9
+ingress-0  ingress  x86-64        10.255.255.250  serving                alive   f4b34be023851dd2  5-9
+worker-0   worker   x86-64        10.255.255.249  serving     included   alive   f4b34be023851dd2  5-9
+No machines.
+Personalities : [raid0] [raid1] [raid4] [raid5] [raid6] [raid10] [linear] 
+md0 : active raid1 nvme0n1p2[0] nvme1n1p2[2]
+      937162055 blocks super 1.2 [2/2] [UU]
+      bitmap: 3/7 pages [12KB], 65536KB chunk
+
+unused devices: <none>
+limit 200000 (system) action idle state clean mismatches 0
+same virtax-control
+same virtax-worker
+same virtax-vmm
+same virtax-ingress
+same raise
+same raise-first
+same raise-net
+same raise-next
+same raise-state
+same release
+the makers own virtax-console
+73e10f82602bb426956e37f2e7cf6c76e5e0e664850edb5204c8612f13686c38  /usr/lib/raise/raise
+940fb2c653402260cb87d38948afd93db262953cd6cffabb2af21dfd91cd517d  /usr/lib/raise/raise-first
+0c6808981ad72755d9495ab91083ab4c1cb8857240b81ae7d3ceba2bc614a700  /usr/lib/raise/raise-net
+31370626a047eeddaaf7d0cabece1862bc229fca92f002e2a92eedc67001d9e8  /usr/lib/raise/raise-next
+3bf70a0df10ca6e4d3bf1a82517513defef43e69abe71841321d525c6e700873  /usr/lib/raise/raise-state
+2d037095622335ebd174c57c966943552d9f17ec18188f2aa959fc92f3324df6  /usr/lib/raise/second-7.0.0-56-generic.img
+836b10f7b2c201f034a55184abcfec02a4871fa3143dd83cc2eba8e0c59c2a59  /usr/local/bin/virtax-console
+9d4a78c56ee16985c2114fd28998c0abf0ec8458feb4eb789fca7eb0a150a945  /usr/local/bin/virtax-control
+4621c98e47ff4c8b25a6eb883fd54baf96844f6a31e9d7c8844910efd4b6aea3  /usr/local/bin/virtax-ingress
+168baa61a6070dfc0ab15d637c60d28552d60baa879008ecf71beb548d110238  /usr/local/bin/virtax-vmm
+dfaa3c332db8a8e68a7a576718d1e85b40635881db5802ea2076cb37abc5cad1  /usr/local/bin/virtax-worker
+228f0ab6d6952b1c4dce643c0fff25ece2258028ad66f92d59d98148aacd0a80  /root/ayw/release-00354d0e3/release.txt
+running control 9d4a78c56ee16985c2114fd28998c0abf0ec8458feb4eb789fca7eb0a150a945  -
+running worker dfaa3c332db8a8e68a7a576718d1e85b40635881db5802ea2076cb37abc5cad1  -
+running ingress 4621c98e47ff4c8b25a6eb883fd54baf96844f6a31e9d7c8844910efd4b6aea3  -
+running storage dfaa3c332db8a8e68a7a576718d1e85b40635881db5802ea2076cb37abc5cad1  -
+module 37AFE92A571AB94A1266F5F 37AFE92A571AB94A1266F5F 0.1.19+ayw.e0b8af46bca0
+second Linux loaded 1
+73e10f82602bb426956e37f2e7cf6c76e5e0e664850edb5204c8612f13686c38  raise
+940fb2c653402260cb87d38948afd93db262953cd6cffabb2af21dfd91cd517d  raise-first
+0c6808981ad72755d9495ab91083ab4c1cb8857240b81ae7d3ceba2bc614a700  raise-net
+31370626a047eeddaaf7d0cabece1862bc229fca92f002e2a92eedc67001d9e8  raise-next
+3bf70a0df10ca6e4d3bf1a82517513defef43e69abe71841321d525c6e700873  raise-state
+9d4a78c56ee16985c2114fd28998c0abf0ec8458feb4eb789fca7eb0a150a945  virtax-control
+4621c98e47ff4c8b25a6eb883fd54baf96844f6a31e9d7c8844910efd4b6aea3  virtax-ingress
+67d6095943d127f0ddacff27954cb451e0b4d787c518302dc7bae3339fcfe4ec  virtax-install
+168baa61a6070dfc0ab15d637c60d28552d60baa879008ecf71beb548d110238  virtax-vmm
+dfaa3c332db8a8e68a7a576718d1e85b40635881db5802ea2076cb37abc5cad1  virtax-worker
+e0b8af46bca0dbcb8a82aa7206c64a7b14519406fd116a9205f9bd07088326c1  virtax_host
+{
+  "keeps": "machines",
+  "kernel": {
+    "path": "/boot/vmlinuz-7.0.0-56-generic",
+    "sha256": "6519d9d01a2995ae4ebd99cd553ae567d9e1eda9ed7a41869d6bca32cd4389ca",
+    "bytes": 17095048
+  },
+  "initramfs": {
+    "path": "/usr/lib/raise/second-7.0.0-56-generic.img",
+    "sha256": "930105feb20ad63b07ccca66720f5d3d6722c0140f8ba3afdfefdea5ecc93971",
+    "bytes": 68030476
+  },
+  "line": "memmap=8192M$0x100000000 memmap=2048M!0x300000000 console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0 maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 tsc_early_khz=3892684 setcpuid=tsc_known_freq raise.still=b0c31f39b32f76c2@0x101e00000 raise.boot=a9f9dcf6-6c97-4306-9f5e-9c98abf1a373",
+  "ranges": [
+    {
+      "at": 32363249664,
+      "bytes": 4096,
+      "sha256": null
+    },
+    {
+      "at": 35383128064,
+      "bytes": 16384,
+      "sha256": "5846355056ffab175648a875a92439623421ed5616da9c053afe6877d331afbd"
+    },
+    {
+      "at": 35383119872,
+      "bytes": 5328,
+      "sha256": "46f71626beb276b8983ce454770de7b2856669859787fe7a0187990d4838f248"
+    },
+    {
+      "at": 35309748224,
+      "bytes": 17074568,
+      "sha256": "84a79100fe03fb13d01acb3e200c49ade36a0b0068abf5c30f0fc6f926c85ee1"
+    },
+    {
+      "at": 35241713664,
+      "bytes": 68030476,
+      "sha256": "930105feb20ad63b07ccca66720f5d3d6722c0140f8ba3afdfefdea5ecc93971"
+    }
+  ],
+  "kvm": [
+    "kvm.allow_unsafe_mappings=N",
+    "kvm.eager_page_split=Y",
+    "kvm.enable_pmu=Y",
+    "kvm.enable_virt_at_load=Y",
+    "kvm.enable_vmware_backdoor=N",
+    "kvm.flush_on_reuse=N",
+    "kvm.force_emulation_prefix=0",
+    "kvm.halt_poll_ns=200000",
+    "kvm.halt_poll_ns_grow=2",
+    "kvm.halt_poll_ns_grow_start=10000",
+    "kvm.halt_poll_ns_shrink=2",
+    "kvm.ignore_msrs=N",
+    "kvm.lapic_timer_advance=Y",
+    "kvm.min_timer_period_us=200",
+    "kvm.mitigate_smt_rsb=N",
+    "kvm.mmio_caching=Y",
+    "kvm.nx_huge_pages=N",
+    "kvm.nx_huge_pages_recovery_period_ms=0",
+    "kvm.nx_huge_pages_recovery_ratio=60",
+    "kvm.pi_inject_timer=0",
+    "kvm.report_ignored_msrs=Y",
+    "kvm.tdp_mmu=Y",
+    "kvm.tsc_tolerance_ppm=250",
+    "kvm.vector_hashing=Y",
+    "kvm_amd.avic=N",
+    "kvm_amd.ciphertext_hiding_asids=0",
+    "kvm_amd.dump_invalid_vmcb=N",
+    "kvm_amd.enable_device_posted_irqs=N",
+    "kvm_amd.enable_ipiv=N",
+    "kvm_amd.enable_mediated_pmu=N",
+    "kvm_amd.force_avic=N",
+    "kvm_amd.intercept_smi=Y",
+    "kvm_amd.lbrv=1",
+    "kvm_amd.nested=1",
+    "kvm_amd.npt=Y",
+    "kvm_amd.nrips=1",
+    "kvm_amd.pause_filter_count=3000",
+    "kvm_amd.pause_filter_count_grow=2",
+    "kvm_amd.pause_filter_count_max=65535",
+    "kvm_amd.pause_filter_count_shrink=0",
+    "kvm_amd.pause_filter_thresh=128",
+    "kvm_amd.sev=N",
+    "kvm_amd.sev_es=N",
+    "kvm_amd.sev_snp=N",
+    "kvm_amd.tsc_scaling=1",
+    "kvm_amd.vgif=1",
+    "kvm_amd.vls=1",
+    "kvm_amd.vnmi=Y"
+  ],
+  "module": [
+    "virtax_host.keep_at=4294967296",
+    "virtax_host.keep_size=8589934592",
+    "virtax_host.keep_room=16777216"
+  ],
+  "switches": [],
+  "cards": [
+    "0000:01:00.0 8086:159b ice held",
+    "0000:01:00.1 8086:159b ice held",
+    "0000:02:00.0 144d:a80a nvme held",
+    "0000:03:00.0 144d:a80a nvme held",
+    "0000:06:00.0 1b21:0622 ahci held",
+    "0000:07:00.0 1002:13c0 amdgpu free",
+    "0000:07:00.2 1022:1649 ccp held",
+    "0000:07:00.3 1022:15b6 xhci_hcd held",
+    "0000:07:00.4 1022:15b7 xhci_hcd held"
+  ],
+  "reach": [
+    "card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it"
+  ],
+  "watchdogs": [],
+  "network": true,
+  "boot": "a9f9dcf6-6c97-4306-9f5e-9c98abf1a373"
+}
+/usr/lib/raise/raise-state
+
+/etc/systemd/system/virtax-storage.service.d/:
+50-virtax-single-node.conf
+of the rig here: 1 files, on: ; gateway given: no; trial link: 0
+2026-12-24T08:32:32+00:00 server-a systemd[1]: raise-came-up.service - The first start with kept memory came up was skipped because of an unmet condition check (ConditionPathExists=!/usr/lib/raise/came-up).
+2026-12-24T08:32:33+00:00 server-a systemd[1]: Starting raise-arm.service - A second Linux waits for a crash of this one...
+2026-12-24T08:32:33+00:00 server-a arm.sh[1598]: after a crash no machine could go on: /usr/lib/raise/arm.sh: line 31: /usr/lib/raise/raise-state: Permission denied
+2026-12-24T08:32:36+00:00 server-a arm.sh[1580]: loaded: Linux 7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, 9 cards that can write
+2026-12-24T08:32:36+00:00 server-a arm.sh[1580]: line: memmap=8192M$0x100000000 memmap=2048M!0x300000000 console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0 maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 tsc_early_khz=3892684 setcpuid=tsc_known_freq raise.still=b0c31f39b32f76c2@0x101e00000 raise.boot=a9f9dcf6-6c97-4306-9f5e-9c98abf1a373
+2026-12-24T08:32:36+00:00 server-a arm.sh[1580]: note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+2026-12-24T08:32:37+00:00 server-a systemd[1]: Finished raise-arm.service - A second Linux waits for a crash of this one.
+[    2.867512] x86/amd: Previous system reset reason [0x00080800]: software wrote 0x6 to reset control register 0xCF9
+card in 45941709 out 1826220
+cat: /sys/class/watchdog/watchdog0/state: No such file or directory
+cat: /sys/class/watchdog/watchdog0/identity: No such file or directory
+firewall: Status: active, 10 lines, 7 of run A; watchdog  
