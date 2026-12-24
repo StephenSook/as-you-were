@@ -42,7 +42,7 @@ Our installer put it on that server and its own service loaded the second Linux.
 
 One server, one kind of processor (AMD EPYC 4245P), one small machine, a server that had just been started, and a panic that was ordered: no hang, no loss of power, no broken drive.
 
-The three rounds asked the open connection for another 8.0 to 9.2 s after the machine was back, and then they ended. They do not show what comes later. <!-- fact: watched-rented-1-s -->
+The open connection was asked for another 8.0 to 9.2 s after the machine was back, and then the test ended. That does not show what comes later. <!-- fact: watched-rented-1-s -->
 
 ## How it works
 
