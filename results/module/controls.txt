@@ -248,3 +248,93 @@ test result: FAILED. 5 passed; 1 failed; 0 ignored; 0 measured; 103 filtered out
 virtax-try: round 1 of 1 failed after 4 s
 virtax-try: unloaded
 exit 1
+
+Three tests wait until a put-away file is full. Until 7485ed8 they took a writer that stands still for 500 ms as the sign for that.
+Here the writer sleeps 700 ms with room left, as it can on a busy server. As the tests were, one of them passed although nothing
+waited for room (4 MiB room), and one failed for a reason that is none of the module's:
+tree fdd5fc0721d70d7c9617657012e465feaebab04b
+command: VIRTAX_MODULE_TEST_HOOKS=1 VIRTAX_TRY_FILTER=fault_lock:: worker/kernel/try/stock 7.0.0-56-generic
+virtax-try: the module's memory suite on stock 7.0.0-56-generic
+virtax-try: with no kept region, 0 tests are skipped (keeps)
+virtax-try: the module, built with its test hooks, is sha256 ac72860a4eef2f0f19b176735dab5e538e3d42eb554ebe054993fad8afe004d8
+virtax-try: the module's source is sha256 18292644fbb44a6888de40415d0a72879f51680a6ac863d80ed761cb47b20680
+virtax-try: a disk for put-away files at /disk
+virtax-try: running 7.0.0-56-generic
+virtax-try: loaded: virtax_host 344064 0 - Live 0xffffffffc0600000 (OE)
+virtax-try: the kept region: off
+test fault_lock::a_first_touch_waits_little_while_a_fault_of_the_same_process_waits_for_room_beside_an_mmap_writer ... virtax-try: a fault waited for room (64 MiB in memory, 0 MiB put away, 4 MiB room) for 3 s while another thread mprotected: first touches of a second 64 MiB region: 16384 faults in  ...
+ok
+test fault_lock::a_first_touch_waits_little_while_the_same_process_unmaps_another_region_in_pieces ... virtax-try: first touches of a 256 MiB region while another populated 256 MiB region of the process is unmapped 1 MiB at a time, 4 rounds: 262144 faults in 460.9 ms, worst 6.255 ms, 0 over 10 ms; t ...
+ok
+test fault_lock::a_read_through_get_user_pages_that_waits_for_room_holds_up_no_mmap_writer_of_its_process ... virtax-try: a process_vm_readv of 1 MiB put away waited 0 ms for room (0 MiB in memory, 0 MiB put away, 4 MiB room) while another thread mprotected: 2312 faults in 19.3 ms, worst 0.076 ms, 0 ...
+thread 'fault_lock::a_read_through_get_user_pages_that_waits_for_room_holds_up_no_mmap_writer_of_its_process' (143) panicked at worker/kernel/tests/memory/fault_lock.rs:532:5:
+the read gives the pages as written
+virtax-try: the test failed: of what it made, 1 of 1 regions removed and 0 layers forgotten, the put-away off
+FAILED
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 106 filtered out; finished in 20.18s
+virtax-try: round 1 of 1 failed after 21 s
+virtax-try: unloaded
+exit 1
+
+The third of them, as it was:
+tree c5a14fd3edae6d1a9b69d60e1a8faa35bc361f46
+command: VIRTAX_MODULE_TEST_HOOKS=1 VIRTAX_TRY_FILTER=away::with_the_file_full_the_module_answers_held_at_once_while_a_fault_waits_for_room worker/kernel/try/stock 7.0.0-56-generic
+virtax-try: the module's memory suite on stock 7.0.0-56-generic
+virtax-try: with no kept region, 0 tests are skipped (keeps)
+virtax-try: the module, built with its test hooks, is sha256 ac72860a4eef2f0f19b176735dab5e538e3d42eb554ebe054993fad8afe004d8
+virtax-try: the module's source is sha256 18292644fbb44a6888de40415d0a72879f51680a6ac863d80ed761cb47b20680
+virtax-try: a disk for put-away files at /disk
+virtax-try: running 7.0.0-56-generic
+virtax-try: loaded: virtax_host 344064 0 - Live 0xffffffffc0400000 (OE)
+virtax-try: the kept region: off
+test away::with_the_file_full_the_module_answers_held_at_once_while_a_fault_waits_for_room ... virtax-try: with the file full (146 MiB put away, 365 MiB room) and a fault waiting for room, held() answered 1200746 times in 2 s, the slowest in 108.504 ms
+thread 'away::with_the_file_full_the_module_answers_held_at_once_while_a_fault_waits_for_room' (124) panicked at worker/kernel/tests/memory/away.rs:1768:5:
+assertion `left == right` failed: the file was full: Held { in_memory: Bytes(51650560), put_away: Bytes(153149440), room: Bytes(383721472), layers: 1, regions: 1 }
+  left: Bytes(383721472)
+ right: Bytes(0)
+virtax-try: the test failed: of what it made, 1 of 1 regions removed and 0 layers forgotten, the put-away off
+FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 108 filtered out; finished in 13.90s
+virtax-try: round 1 of 1 failed after 14 s
+virtax-try: unloaded
+exit 1
+
+As they are now, with the same sleeping writer:
+tree d8d53e8eb1104cd58c1d4ff91908648f61991b8b
+command: VIRTAX_MODULE_TEST_HOOKS=1 VIRTAX_TRY_FILTER=fault_lock:: worker/kernel/try/stock 7.0.0-56-generic
+virtax-try: the module's memory suite on stock 7.0.0-56-generic
+virtax-try: with no kept region, 0 tests are skipped (keeps)
+virtax-try: the module, built with its test hooks, is sha256 ac72860a4eef2f0f19b176735dab5e538e3d42eb554ebe054993fad8afe004d8
+virtax-try: the module's source is sha256 18292644fbb44a6888de40415d0a72879f51680a6ac863d80ed761cb47b20680
+virtax-try: a disk for put-away files at /disk
+virtax-try: running 7.0.0-56-generic
+virtax-try: loaded: virtax_host 344064 0 - Live 0xffffffffc0600000 (OE)
+virtax-try: the kept region: off
+test fault_lock::a_first_touch_waits_little_while_a_fault_of_the_same_process_waits_for_room_beside_an_mmap_writer ... virtax-try: a fault waited for room (80 MiB in memory, 4 MiB put away, 0 MiB room) for 3 s while another thread mprotected: first touches of a second 64 MiB region: 16384 faults in  ...
+ok
+test fault_lock::a_first_touch_waits_little_while_the_same_process_unmaps_another_region_in_pieces ... virtax-try: first touches of a 256 MiB region while another populated 256 MiB region of the process is unmapped 1 MiB at a time, 4 rounds: 262144 faults in 1140.2 ms, worst 17.204 ms, 16 over 10 ms ...
+ok
+test fault_lock::a_read_through_get_user_pages_that_waits_for_room_holds_up_no_mmap_writer_of_its_process ... virtax-try: a process_vm_readv of 1 MiB put away waited 3086 ms for room (16 MiB in memory, 4 MiB put away, 0 MiB room) while another thread mprotected: 2230 faults in 16.0 ms, worst 0.152 m ...
+ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 106 filtered out; finished in 11.08s
+virtax-try: round 1 of 1 passed in 12 s
+virtax-try: the test passed
+virtax-try: unloaded
+exit 0
+tree fed4afb8c5fc0c028cc59a816b3d5db4fef7be0a
+command: VIRTAX_MODULE_TEST_HOOKS=1 VIRTAX_TRY_FILTER=away::with_the_file_full_the_module_answers_held_at_once_while_a_fault_waits_for_room worker/kernel/try/stock 7.0.0-56-generic
+virtax-try: the module's memory suite on stock 7.0.0-56-generic
+virtax-try: with no kept region, 0 tests are skipped (keeps)
+virtax-try: the module, built with its test hooks, is sha256 ac72860a4eef2f0f19b176735dab5e538e3d42eb554ebe054993fad8afe004d8
+virtax-try: the module's source is sha256 18292644fbb44a6888de40415d0a72879f51680a6ac863d80ed761cb47b20680
+virtax-try: a disk for put-away files at /disk
+virtax-try: running 7.0.0-56-generic
+virtax-try: loaded: virtax_host 344064 0 - Live 0xffffffffc0600000 (OE)
+virtax-try: the kept region: off
+test away::with_the_file_full_the_module_answers_held_at_once_while_a_fault_waits_for_room ... virtax-try: with the file full (512 MiB put away, 0 MiB room) and a fault waiting for room, held() answered 3609609 times in 2 s, the slowest in 9.088 ms
+ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 108 filtered out; finished in 7.89s
+virtax-try: round 1 of 1 passed in 8 s
+virtax-try: the test passed
+virtax-try: unloaded
+exit 0
