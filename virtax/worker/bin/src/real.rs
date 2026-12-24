@@ -358,20 +358,6 @@ fn pinned_layer(key: virtax_cluster::state::places::LayerKey) -> Option<AnyLayer
     }
 }
 
-/// Whether a second Linux takes over when this host's own one crashes, looked
-/// up at each report; nothing on a host where nobody looks after one.
-fn protection() -> Option<cluster::Protection> {
-    let why = match crate::second_linux::SecondLinux::from_environment() {
-        Ok(None) => return None,
-        Ok(Some(second)) => second.lacks(),
-        Err(error) => vec![format!("{error:#}")],
-    };
-    Some(cluster::Protection {
-        protected: why.is_empty(),
-        why,
-    })
-}
-
 /// What a worker tells the control nodes of itself: its usage, its size, how
 /// far its memory may be promised, and its build.
 fn usage_request(
@@ -388,7 +374,6 @@ fn usage_request(
             pinned: usage.pinned.clone(),
             endpoint: None,
             networks: Vec::new(),
-            protection: protection(),
             load: usage.load,
             cpu: usage.cpu,
             memory: usage.memory,

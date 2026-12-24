@@ -88,7 +88,6 @@ struct Row {
     put_away_room: Option<u64>,
     overcommit: Option<String>,
     endpoint: Option<model::EndpointSeen>,
-    protection: Option<String>,
 }
 
 /// The architecture of a node's host, as it last said: a worker's from what it
@@ -161,7 +160,6 @@ fn control_row(control: &model::Control) -> Row {
         put_away_room: None,
         overcommit: None,
         endpoint: None,
-        protection: None,
     }
 }
 
@@ -202,16 +200,6 @@ fn member_row(member: &model::Member) -> Row {
         put_away_room: member.put_away_room.filter(|_| kind == Kind::Worker),
         overcommit: overcommit(member).filter(|_| kind == Kind::Worker),
         endpoint: member.endpoint.clone().filter(|_| kind == Kind::Worker),
-        protection: member.protection.as_ref().map(protection),
-    }
-}
-
-/// Whether a second Linux takes over when the worker's host crashes, with
-/// every reason when none does.
-fn protection(said: &model::Protection) -> String {
-    match said.protected {
-        true => String::from("yes"),
-        false => format!("no, because {}", said.why.join("; ")),
     }
 }
 
@@ -318,7 +306,6 @@ fn node_item(node: &Row) -> View {
             ("Placement", shown(node.placement)),
             ("Health", shown(node.health)),
             ("Held up by", node.held.clone().into()),
-            ("Protected", node.protection.clone().into()),
             ("Processors", node.cpus.map(|cpus| cpus.to_string()).into()),
             ("Memory", node.memory.map(shown::bytes).into()),
             ("Memory in use", node.memory_in_use.map(shown::bytes).into()),

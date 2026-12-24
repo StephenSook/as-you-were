@@ -94,16 +94,6 @@ message Member {
   // From rules 8: what the member's host has, as it last said; a worker
   // that has not said is x86-64.
   optional virtax.machine.Has has = 23;
-  // Only in answers, as `held`: the cluster does not keep it. Whether a
-  // second Linux takes over when the worker's host crashes, as the worker
-  // last said; not there when it has not said.
-  optional Protection protection = 100;
-}
-
-message Protection {
-  bool protected = 1;
-  // Every reason against it, in words for a person.
-  repeated string why = 2;
 }
 
 message WorkerPool {

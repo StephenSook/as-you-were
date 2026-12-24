@@ -315,32 +315,14 @@ async fn endpoint_reaches_the_member(
     proof: &Proof,
     said: Option<virtax_cluster::proto::EndpointSeen>,
 ) {
-    let report = Usage {
-        endpoint: said.clone(),
-        ..usage(0, "net_none").usage.unwrap_or_default()
-    };
-    reaches_the_member(nodes, led, asked, proof, report, |member| {
-        member.endpoint == said
-    })
-    .await
-    .unwrap_or_else(|_| panic!("the member's endpoint becomes {said:?}"));
-}
-
-/// Reports `report` of worker-0 to the leader at `led` until `wanted` holds
-/// for the member that the control node at `asked` answers.
-async fn reaches_the_member(
-    nodes: &mut [Node],
-    led: usize,
-    asked: usize,
-    proof: &Proof,
-    report: Usage,
-    wanted: impl Fn(&virtax_cluster::proto::Member) -> bool,
-) -> Result<(), tokio::time::error::Elapsed> {
     let mut cluster = ClusterClient::with_interceptor(nodes[asked].api.clone(), proof.clone());
     tokio::time::timeout(PATIENCE, async {
         loop {
             let report = UsageRequest {
-                usage: Some(report.clone()),
+                usage: Some(Usage {
+                    endpoint: said.clone(),
+                    ..usage(0, "net_none").usage.unwrap_or_default()
+                }),
                 ..usage(0, "net_none")
             };
             let _ = nodes[led].up.usage(report).await;
@@ -350,7 +332,7 @@ async fn reaches_the_member(
                 })
                 .await
                 && let Some(cluster::node_answer::Node::Member(member)) = answer.into_inner().node
-                && wanted(&member)
+                && member.endpoint == said
             {
                 return;
             }
@@ -358,6 +340,7 @@ async fn reaches_the_member(
         }
     })
     .await
+    .unwrap_or_else(|_| panic!("the member's endpoint becomes {said:?}"));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -371,58 +354,6 @@ async fn a_worker_s_reported_endpoint_becomes_its_member_s_endpoint_on_every_con
         endpoint_reaches_the_member(&mut nodes, led, other, &proof, Some(endpoint(true))).await;
         endpoint_reaches_the_member(&mut nodes, led, other, &proof, Some(endpoint(false))).await;
         endpoint_reaches_the_member(&mut nodes, led, led, &proof, None).await;
-    })
-    .await
-    .expect("the test ends in time");
-}
-
-/// Every control node says of a worker whether a second Linux takes over
-/// there, as it said last; nothing once it says nothing, nor when the leader
-/// that heard it is gone.
-#[tokio::test(flavor = "multi_thread")]
-async fn whether_a_worker_is_protected_is_its_own_last_word_on_every_control_node() {
-    tokio::time::timeout(Duration::from_secs(150), async {
-        let directory = tempfile::tempdir().expect("a directory");
-        let (mut nodes, proof) = controls(directory.path(), 2).await;
-        let led = leader(&nodes, 0, &proof).await;
-        let other = 1 - led;
-        connected(&nodes, led, &proof).await;
-        let word = |protected, why: &[&str]| {
-            Some(virtax_cluster::proto::Protection {
-                protected,
-                why: why.iter().map(|one| String::from(*one)).collect(),
-            })
-        };
-        let yes = word(true, &[]);
-        for (asked, said) in [
-            (other, yes.clone()),
-            (led, word(false, &["/keep is damaged", "another reason"])),
-            (other, None),
-            (other, yes.clone()),
-        ] {
-            let report = Usage {
-                protection: said.clone(),
-                ..usage(0, "net_none").usage.unwrap_or_default()
-            };
-            reaches_the_member(&mut nodes, led, asked, &proof, report, |member| {
-                member.protection == said
-            })
-            .await
-            .unwrap_or_else(|_| panic!("the node is answered with {said:?}"));
-        }
-
-        drop(nodes[led].running.take());
-        let answer = ClusterClient::with_interceptor(nodes[other].api.clone(), proof.clone())
-            .node(cluster::NodeRequest {
-                node: String::from("worker-0"),
-            })
-            .await
-            .expect("it is still a node")
-            .into_inner();
-        let Some(cluster::node_answer::Node::Member(member)) = answer.node else {
-            panic!("a worker is a member: {answer:?}");
-        };
-        assert_eq!(member.protection, None, "an old yes is not repeated");
     })
     .await
     .expect("the test ends in time");

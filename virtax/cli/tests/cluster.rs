@@ -222,7 +222,7 @@ async fn a_worker_shows_its_processors_and_memory_once_it_has_said_them() {
     assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
     assert_eq!(
         text(&output.stdout),
-        "                Name: w-1\n                Kind: worker\n             Address: w-1.example\n          Membership: serving\n           Placement: included\n              Health: alive\n          Held up by: its own disk has no room for the cluster's changes\n           Protected: no, because /keep is damaged; no second Linux is loaded\n          Processors: 8\n              Memory: 32 GiB\n       Memory in use: 10 GiB\n  Memory reclaimable: 3 GiB\n        Memory given: 40 GiB\n                Pool: 64 GiB\n           Pool free: 48 GiB\n                Disk: 1 TiB\n           Disk used: 200 GiB\n Not in the pool yet: 12 GiB\nCached from the pool: 150 GiB\n     Memory put away: 2 GiB\n    Room to put away: 30 GiB\n          Overcommit: 1.5\n\n"
+        "                Name: w-1\n                Kind: worker\n             Address: w-1.example\n          Membership: serving\n           Placement: included\n              Health: alive\n          Held up by: its own disk has no room for the cluster's changes\n          Processors: 8\n              Memory: 32 GiB\n       Memory in use: 10 GiB\n  Memory reclaimable: 3 GiB\n        Memory given: 40 GiB\n                Pool: 64 GiB\n           Pool free: 48 GiB\n                Disk: 1 TiB\n           Disk used: 200 GiB\n Not in the pool yet: 12 GiB\nCached from the pool: 150 GiB\n     Memory put away: 2 GiB\n    Room to put away: 30 GiB\n          Overcommit: 1.5\n\n"
     );
     let output = fake.vx(&["node", "get", "w-2"]).await;
     assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
@@ -240,24 +240,6 @@ async fn a_worker_without_a_limit_says_its_overcommit_is_disabled() {
     assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
     assert!(
         text(&output.stdout).contains("Overcommit: disabled\n"),
-        "{}",
-        text(&output.stdout)
-    );
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_worker_whose_second_linux_waits_is_protected_and_one_that_says_nothing_shows_nothing() {
-    let fake = serve("127.42.0.38").await;
-    let output = fake.vx(&["node", "get", "w-3"]).await;
-    assert!(
-        text(&output.stdout).contains(" Protected: yes\n"),
-        "{}",
-        text(&output.stdout)
-    );
-    let output = fake.vx(&["node", "get", "w-2"]).await;
-    assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
-    assert!(
-        !text(&output.stdout).contains("Protected"),
         "{}",
         text(&output.stdout)
     );

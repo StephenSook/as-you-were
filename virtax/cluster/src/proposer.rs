@@ -515,7 +515,6 @@ pub struct Nodes {
     raise_answer: crate::RaiseAnswer,
     reports_answer: crate::ReportsAnswer,
     fabric: Arc<crate::fabric::Fabric>,
-    second_linuxes: Arc<crate::second_linux::SecondLinuxes>,
 }
 
 fn parse_v4(text: &str) -> Option<(u32, u32)> {
@@ -1291,12 +1290,6 @@ impl nodes_server::Nodes for Nodes {
             let term = raft.metrics().borrow_watched().current_term;
             self.fabric
                 .heard(&request.from, term, usage.networks.clone());
-            self.second_linuxes.heard(
-                &request.from,
-                term,
-                std::time::SystemTime::now(),
-                usage.protection.clone(),
-            );
         }
         let agreed = self.repository.agreed().1;
         let endpoint = endpoint_told(&agreed, &request.from, &usage).filter(|_| leading);
@@ -1383,12 +1376,11 @@ impl nodes_server::Nodes for Nodes {
         };
         let term = raft.metrics().borrow_watched().current_term;
         let agreed = self.repository.agreed().1;
-        let now = std::time::SystemTime::now();
-        let alive = |worker: &str| crate::fabric::alive_worker(&agreed, worker);
-        Ok(Response::new(crate::proto::SeenAnswer {
-            protections: self.second_linuxes.seen(term, now, alive),
-            ..crate::fabric::answer(&self.fabric.figures(term, now, alive))
-        }))
+        Ok(Response::new(crate::fabric::answer(&self.fabric.figures(
+            term,
+            std::time::SystemTime::now(),
+            |worker| crate::fabric::alive_worker(&agreed, worker),
+        ))))
     }
 
     async fn usage_reports(
@@ -1534,7 +1526,6 @@ pub(crate) fn nodes(cluster: &crate::Cluster) -> Nodes {
         raise_answer: Arc::clone(&cluster.raise_answer),
         reports_answer: Arc::clone(&cluster.reports_answer),
         fabric: Arc::clone(&cluster.fabric),
-        second_linuxes: Arc::clone(&cluster.second_linuxes),
     }
 }
 

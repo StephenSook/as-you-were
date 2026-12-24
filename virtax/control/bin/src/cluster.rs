@@ -127,19 +127,11 @@ impl Api {
     /// The members, each with what holds it up as it last said, and an
     /// arm64 worker with every interrupt controller it gives said, a GICv3
     /// for one that says none.
-    async fn with_held(&self, members: Vec<Member>) -> Vec<Member> {
-        let mut protections: std::collections::BTreeMap<_, _> = self
-            .cluster
-            .protections_seen()
-            .await
-            .into_iter()
-            .map(|one| (one.node, one.protection))
-            .collect();
+    fn with_held(&self, members: Vec<Member>) -> Vec<Member> {
         members
             .into_iter()
             .map(|mut member| {
                 member.held = self.cluster.held_by(member_name(&member));
-                member.protection = protections.remove(member_name(&member)).flatten();
                 gives_said(&mut member);
                 member
             })
@@ -339,7 +331,7 @@ impl Service for Api {
     ) -> Result<Response<NodesAnswer>, Status> {
         Ok(Response::new(NodesAnswer {
             controls: controls(self),
-            members: self.with_held(given(&self.state())).await,
+            members: self.with_held(given(&self.state())),
             leader: self.cluster.leader().map(|leader| leader.name.to_string()),
         }))
     }
@@ -356,7 +348,6 @@ impl Service for Api {
             }));
         }
         self.with_held(given(&self.state()))
-            .await
             .into_iter()
             .find(|member| member_name(member) == name)
             .map(|member| {
