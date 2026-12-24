@@ -91,7 +91,7 @@ fn main() -> ExitCode {
             return if reasons.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE };
         }
         ["put", file, ref back @ ..] => Known::read(Path::new(file)).and_then(|known| {
-            let done = taps::put(&known, back)?;
+            let done = taps::put(&known, left::back(back))?;
             say(&done.left_out);
             eprintln!("raise-net: {}", done.keys);
             let or_lost =
@@ -111,7 +111,7 @@ fn main() -> ExitCode {
         ["end", file, _, ..] => end(file, &words[2..].iter().map(String::as_str).collect::<Vec<_>>()),
         ["nat", file, block] => nat(file, block)
             .map(|counted| serde_json::json!({ "nat": file, "counted": counted, "us": started.elapsed().as_micros() })),
-        _ => Err("use: raise-net take|follow|status <file> | raise-net put <file> [<tap>...] | raise-net end <file> <tap>... | \
+        _ => Err("use: raise-net take|follow|status <file> | raise-net put <file> [--none|<tap>...] | raise-net end <file> <tap>... | \
                   raise-net nat <file> <block>".to_owned()),
     };
     match done {

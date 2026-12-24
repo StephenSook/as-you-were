@@ -544,7 +544,7 @@ mod tests {
         ];
         let sorted = |back: &[&str]| {
             let (mut flows, mut count, mut left_out) =
-                (Flows::default(), Counted::default(), LeftOut::new(&taps, back));
+                (Flows::default(), Counted::default(), LeftOut::new(&taps, crate::left::back(back)));
             fits.sort(&node(), names::FLOWS, entries.to_vec(), &mut flows, &mut count, &mut left_out);
             (flows.connections.public.len(), [count.kept, count.away, count.unfit], left_out.lines(&taps, []))
         };

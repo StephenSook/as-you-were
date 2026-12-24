@@ -19,7 +19,7 @@ use crate::flows::{self, Flows, NoRoom, OF_INGRESS, OF_WORKER, REMEMBERED};
 use crate::ground;
 use crate::known::{CARDS, Card, INGRESS_PINS, Known, Node, PLACE, Tap, address, is_here, run};
 use crate::last::{self, Keys};
-use crate::left::LeftOut;
+use crate::left::{Back, LeftOut};
 use crate::nat;
 use crate::tables::{Pinned, Table, write};
 
@@ -80,8 +80,8 @@ fn not_yet(pins: &[&str]) -> Result<(), String> {
 
 /// Has to come before this Linux takes any of the dead one's memory for itself: the connections are read out of it. What
 /// was given away already is refused, and then the machines come back without those connections. `back` are the taps of
-/// the machines that go on, or nothing if all of them do.
-pub fn put(list: &Known, back: &[&str]) -> Result<Done, String> {
+/// the machines that go on.
+pub fn put(list: &Known, back: Back) -> Result<Done, String> {
     let mut watch = Watch::new("");
     watch.step("a Linux without a network of virtax", || {
         not_yet(&[PIN_DIRECTORY, INGRESS_PINS, SINGLE_NODE_PIN_DIRECTORY])
@@ -164,7 +164,7 @@ pub fn put(list: &Known, back: &[&str]) -> Result<Done, String> {
     watch.step("silence ended", || run("nft", &["delete", "table", "ip", SILENCE], ""))?;
     watch.steps.extend(parts);
     let named = |known: &Known, name: &str| known.taps.iter().any(|tap| tap.name == name);
-    let not_there = back.iter().filter(|name| !named(known, name)).map(|name| {
+    let not_there = back.unwrap_or_default().iter().filter(|name| !named(known, name)).map(|name| {
         let why = if named(list, name) { "was gone before the crash" } else { "is not in the list" };
         format!("{name} {why}, so its machine has no network")
     });

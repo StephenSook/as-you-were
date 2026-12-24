@@ -30,10 +30,12 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
   lock for writing on the file beside the list, and no other lock counts. `raise-net take <file>` writes the list once, for
   a server where the unit does not run.
 - `raise-net put <file> <tap>...` puts connections back only for the machines with these taps: those that were kept and are
-  about to go on. All machines keep their nets and public ports. Without a tap everyone's connections come back.
+  about to go on. All machines keep their nets and public ports. Without a tap everyone's connections come
+  back, and with `--none` in place of the taps nobody's.
 - `raise-net end <file> <tap>...` is for a machine that was to go on and then did not. It takes its connections away again,
-  out of the tables of the Linux that runs now. The dead Linux' memory may have been given to machines by then. Whoever the machine had connected to outside gets a reset for the next
-  packet and does not wait. A caller of a public port still waits, because the port leads to the machine as before.
+  out of the tables of the Linux that runs now: the dead Linux' memory may be other machines' by then. Whoever the machine
+  had connected to outside gets a reset for the next packet and does not wait. A caller of a public port still waits,
+  because the port leads to the machine as before.
 - What did not come back is said in one line for each machine: `LEFT OUT: machine <address> (<tap>): <n> entries of its
   connections did not come back: <reason>`. `put` and `end` print it, the unit writes it into the server's log when it
   starts, and `raise-net status` prints it until the server starts anew. It does not make `status` end with 1: it is about
