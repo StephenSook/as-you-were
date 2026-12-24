@@ -95,7 +95,7 @@ def test_a_slow_answer_of_the_next_linux_is_not_the_crash(lingering, tmp_path, r
         for row in lines:
             if row["t_ms"] > sent or row is not lines[0] and row.get("count") == n + 1 and "clock" in row:
                 row["t_ms"] += 15_000
-    for name in ("caller.jsonl", "guest.jsonl", "events.jsonl"):
+    for name in ("caller.jsonl", "guest.jsonl", "tcp.jsonl", "events.jsonl"):
         change(raw, name, later)
     found, before = replay(raw, all=True), replay(lingering, all=True)
     assert found["verdict"] == "PASS"
