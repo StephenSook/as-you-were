@@ -253,8 +253,6 @@ impl Drop for Lease {
 
 #[cfg(test)]
 mod tests {
-    use std::os::fd::AsRawFd;
-
     use super::*;
 
     /// A storage server that takes the attach and then a detach it never answers.
@@ -278,27 +276,6 @@ mod tests {
         ) -> Result<tonic::Response<virtax_storage::DetachAnswer>, tonic::Status> {
             std::future::pending().await
         }
-    }
-
-    /// A listener that takes no connection up has room for a few that wait.
-    /// The next one is told so, and does not wait for ever.
-    #[test]
-    fn a_connection_that_is_not_taken_up_is_not_waited_for() {
-        let directory = tempfile::tempdir().unwrap();
-        let socket = directory.path().join("disk");
-        let listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
-        // SAFETY: the descriptor is the listener's own; only its room changes.
-        let room = unsafe { libc::listen(listener.as_raw_fd(), 0) };
-        assert_eq!(room, 0);
-        let runtime = tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(1)
-            .enable_all()
-            .build()
-            .unwrap();
-        let storage = Storage::new(&directory.path().join("blocks"), runtime.handle().clone());
-        let _waits = storage.connect_now(&socket).unwrap();
-        let full = storage.connect_now(&socket).unwrap_err();
-        assert_eq!(full.kind(), std::io::ErrorKind::WouldBlock);
     }
 
     /// A storage server that numbers the attachment 42 and keeps what each

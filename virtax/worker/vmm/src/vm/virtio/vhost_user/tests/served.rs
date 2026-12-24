@@ -440,3 +440,34 @@ fn a_link_that_is_opened_again_and_says_nothing_is_given_up() {
         drop(vm);
     }
 }
+
+/// A listener that takes no connection up has room for a few that wait. The
+/// disk of a kept machine does not wait there for ever.
+#[test]
+#[ignore = "needs /dev/kvm"]
+fn a_connection_that_is_not_taken_up_is_not_waited_for() {
+    for carried in [true, false] {
+        let served = Served::new();
+        let state = served.state();
+        let vhost = served.directory.path().join("vhost");
+        let socket = crate::storage::socket(&vhost, &VolumeName::from(DISKS[0]));
+        std::fs::remove_file(&socket).unwrap();
+        let full = UnixListener::bind(&socket).unwrap();
+        // SAFETY: the descriptor is the listener's own; only its room changes.
+        assert_eq!(unsafe { libc::listen(full.as_raw_fd(), 0) }, 0);
+        let _waits = UnixStream::connect(&socket).unwrap();
+        let (done, refused) = mpsc::channel();
+        let refused = std::thread::scope(|scope| {
+            scope.spawn(|| {
+                let refused = served.go_on(&state, carried).err();
+                let _ = done.send(refused.map(|why| format!("{why:#}")));
+            });
+            let refused = refused.recv_timeout(3 * IN_FLIGHT);
+            // Whoever waits there all the same is told to go.
+            drop(full);
+            refused
+        });
+        let why = refused.expect("it waits for ever").expect("it is refused");
+        assert!(why.contains("cannot connect"), "{why}");
+    }
+}
