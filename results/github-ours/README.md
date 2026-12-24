@@ -17,4 +17,4 @@ Job 5 ended after it had read the name of its processor. Before the first job it
 
 These computers are virtual ones. The server is a virtual computer in one, and its machine one more inside that. So the times in `summary.txt` say only how long such a round took there, and are no measurement of our build.
 
-`job-<n>` has the files of the round, `job-<n>.log` what `./try` printed. `python3 tests/rounds/arms.py check results/ours-github/job-1` counts one of them again.
+`job-<n>` has the files of the round, `job-<n>.log` what `./try` printed. `python3 tests/rounds/arms.py check results/github-ours/job-1` counts one of them again, and `./try check` counts all of them.

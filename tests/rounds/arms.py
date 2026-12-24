@@ -215,7 +215,7 @@ def check(folders, results=ROOT / "results"):
     """Counts these rounds again. The crashes that two judges decide need more than Python alone, and where that is missing it says
     that they were not counted."""
     release = re.search(r"(?m)^version (\S+)$", (ROOT / "tests/qemu/virtax.txt").read_text())[1]
-    folders = list(map(pathlib.Path, folders)) or sorted(x for kind in ("plain-*", "try-*", "ours-*", "vx") for x in results.glob(kind))
+    folders = list(map(pathlib.Path, folders)) or sorted(x for kind in ("plain-*", "try-*", "ours-*", "github-ours/job-?", "vx") for x in results.glob(kind))
     # One round of such a folder is asked about together with the others: they are counted as one.
     kept = {(x if (x / "again.txt").exists() else x.parent).resolve() for x in folders if (x / "again.txt").exists() or (x / "judged").is_dir()}
     rest = [x for x in folders if not {x.resolve(), x.resolve().parent} & kept]

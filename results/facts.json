@@ -4014,7 +4014,7 @@
     "commit": "9f075e0ac7ffd765628d4a9860c14946d06af507",
     "n": 5,
     "run": "./try ours --yes",
-    "source_line": "results/ours-github/summary.txt:14",
+    "source_line": "results/github-ours/summary.txt:14",
     "source_sha256": "73357d2ddbcf02a83f8916818030edcfd739e758ec916bd3d8c83db71f91fdd9",
     "unit": "planted crashes on public computers of GitHub after which the machine went on and its caller's connection was kept",
     "value": 5,
