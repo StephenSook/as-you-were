@@ -116,7 +116,7 @@ Inside these bounds the search tries every order of the steps that the model has
 
 `Once` has nothing to look at where the only answer has no identity (`doors-three`, `doors-3loss`, `doors-back`), and `AtMostTwice` has nothing to look at in `doors-ident`. `doors-two` has one answer of each kind.
 
-`check.sh` also asks for states that must be reachable, so that the searches are not empty: door 1 wins; door 2 wins; each of them goes on from the crash instant; both win one after the other; the old owner is refused while the neighbour runs the machine; both doors take the same number and both are refused; two memories are lost, each door claimed and neither gets a second vote; an answer without identity does arrive twice; the two stories of points 3 and 4 above, and the way out of the first, with the second Linux absent and with both doors there.
+`check.sh` also asks for states that must be reachable, so that the searches are not empty: door 1 wins; door 2 wins; each of them goes on from the crash instant; both win one after the other; the old owner is refused while the neighbour runs the machine; both doors take the same number and both are refused; two memories are lost, each door claimed and neither gets a second vote; an answer without identity does arrive twice; the old owner is shut out and no new one runs yet, so a packet from outside meets silence and not a reset; the two stories of points 3 and 4 above, and the way out of the first, with the second Linux absent and with both doors there.
 
 **Two searches of this model did NOT end.** They are not in `check.sh` and they are not results. `long.sh` and the workflow run them by hand:
 
