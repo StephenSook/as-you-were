@@ -1,1 +1,0 @@
-3.12.3 reads 7321718 saw a 0: 549191 saw another smaller number: 0

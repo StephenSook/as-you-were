@@ -3,12 +3,10 @@
 # The server's own watchdog before each crash and each restart of a real server: a server that hangs then starts again by
 # itself. It ends with an error when it is not certain that the watchdog runs, and then nothing may be crashed.
 # usage, as root on that server:
-#   watchdog.py crash <seconds>      through the driver, as a server's own watchdog runs. After the crash the second Linux has
-#                                    this long to take it over
+#   watchdog.py crash <seconds>      through the driver. After the crash the second Linux has this long to take it over
 #   watchdog.py restart <seconds>    without the driver: Linux stops a watchdog that it knows before it stops the devices,
-#                                    and that is where a server can hang. This one runs on until the new start, and also
-#                                    over a crash until somebody stops it or loads the driver, which stops it by that alone
-#   watchdog.py off                  stops it. The driver stays where it was loaded before, and in a second Linux
+#                                    and that is where a server can hang. This one runs on until the new start
+#   watchdog.py off                  stops it
 # It knows the watchdog in AMD's chipsets (driver sp5100_tco), and refuses every other one.
 import fcntl
 import mmap
@@ -68,8 +66,6 @@ def main() -> None:
     word, seconds = sys.argv[1], int(sys.argv[2]) if len(sys.argv) == 3 else 0
     if word not in ("crash", "restart", "off") or (word != "off" and not 30 <= seconds <= 3600):
         sys.exit("usage: watchdog.py crash|restart <30 to 3600 seconds>, or watchdog.py off")
-    # A second Linux loads it for its own restart, maybe only a moment from now.
-    loaded = os.path.exists(f"/sys/module/{DRIVER}") or os.path.exists("/proc/vmcore")
     modprobe()
     registers = Registers(address())
     if word == "crash":
@@ -83,8 +79,7 @@ def main() -> None:
         # The driver stops it when it goes.
         with open("/dev/watchdog0", "wb", buffering=0) as device:
             device.write(b"V")
-        if word == "restart" or not loaded:
-            modprobe("-r")
+        modprobe("-r")
         if word == "off":
             print("off" if registers.left() < 0 else sys.exit("watchdog.py: it still runs"))
             return

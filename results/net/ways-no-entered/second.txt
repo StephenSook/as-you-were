@@ -1,5 +1,0 @@
-cat: /run/raise/net-begun: No such file or directory
-elfcorehdr=0x21d000000 memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=c04a6434333b575f@0x101000000 raise.boot=94a3e004-93cb-4637-b98e-5fd25522e76f
-               total        used        free      shared  buff/cache   available
-Mem:            1924        1177         399          77         631         747
-Swap:              0           0           0

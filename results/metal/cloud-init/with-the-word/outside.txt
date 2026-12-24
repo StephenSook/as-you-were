@@ -1,3 +1,0 @@
-WATCHING
-ping: 1426 answers, longest time without one 2.25 s, from 1798085725.973 to 1798085728.223, last answer 1798085843.181
-ssh: 1385 answers, longest time without one 11.42 s, from 1798085725.770 to 1798085737.188, last answer 1798085843.148

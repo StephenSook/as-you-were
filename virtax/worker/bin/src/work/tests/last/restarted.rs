@@ -31,29 +31,6 @@ impl Restarted {
     }
 }
 
-/// What a worker that starts after `coming`'s finds here.
-fn parts(coming: &Coming, link: std::path::PathBuf) -> Parts<Local, FakeProcesses> {
-    let directory = coming._directory.path();
-    Parts {
-        cluster: coming.local.clone(),
-        link: Link::open(link, coming.local.clone()),
-        memory: Arc::new(coming.memory.clone()),
-        processes: coming.processes.clone(),
-        paths: Paths {
-            vmm: "virtax-vmm".into(),
-            vmms: directory.join("vmm"),
-            blocks: directory.join("blocks.sock"),
-            held: directory.join("held.json"),
-            taps: "vx".into(),
-        },
-        spare: 0,
-        sockets: Sockets::default(),
-        maker: None,
-        network: None,
-        nets: nets(),
-    }
-}
-
 /// Stops `coming`'s worker and starts it again; `before_start` sees it with no
 /// worker running, so what it changes is found by the restarted worker's first
 /// pass and by no pass of the one before.
@@ -95,9 +72,26 @@ async fn restart(coming: &mut Coming, before_start: impl FnOnce(&Coming)) -> Res
             .await
         });
     }
-    let worker = Worker::taking_back(coming.raised.clone(), parts(coming, link))
-        .unwrap()
-        .answering(asked);
+    let worker = Worker::new(Parts {
+        cluster: coming.local.clone(),
+        link: Link::open(link, coming.local.clone()),
+        memory: Arc::new(coming.memory.clone()),
+        processes: coming.processes.clone(),
+        paths: Paths {
+            vmm: "virtax-vmm".into(),
+            vmms: directory.join("vmm"),
+            blocks: directory.join("blocks.sock"),
+            held: directory.join("held.json"),
+            taps: "vx".into(),
+        },
+        spare: 0,
+        sockets: Sockets::default(),
+        maker: None,
+        network: None,
+        nets: nets(),
+    })
+    .unwrap()
+    .answering(asked);
     let working = tokio::spawn(worker.work(stop.clone()));
     tokio::time::timeout(Duration::from_secs(10), async {
         while std::os::unix::net::UnixStream::connect(&at).is_err() {
@@ -382,55 +376,4 @@ async fn a_vmm_built_ahead_that_does_not_say_so_let_go_before_the_switch_never_d
         prepared_unsaid: true,
     })
     .await;
-}
-
-/// A machine was switched here with no point, and the worker ended before it
-/// ran. The list that names it does not read when the next worker starts: one
-/// that brings machines back does not start then, since the machine could be
-/// started from its disks while the worker it left has its memory. It starts
-/// once the list reads, and does not run what it lost. A worker that brings none
-/// back starts as it always did.
-#[tokio::test]
-async fn no_worker_starts_while_the_list_of_what_came_does_not_read() {
-    for raises in [true, false] {
-        for built in [None, Some(built())] {
-            let prepares = built.is_some();
-            let wanted = |state: &mut State| {
-                let its = state.machines.get_mut(&MachineId::from("m")).unwrap();
-                its.wanted = Phase::Running;
-            };
-            let mut coming = coming_to(built, wanted, None, raises).await;
-            coming.sent().await;
-            if prepares {
-                prepared(&coming.processes).await;
-            }
-            let list = coming._directory.path().join("arriving.json");
-            let mut restarted = restart(&mut coming, |stopped| {
-                switched(stopped);
-                let whole = std::fs::read(&list).unwrap();
-                assert_eq!(whole, b"[\"m\"]");
-                let starts = || {
-                    let link = stopped._directory.path().join("none.sock");
-                    Worker::taking_back(stopped.raised.clone(), parts(stopped, link)).map(drop)
-                };
-                for broken in ["", "[\"m", "{}", "[1]"] {
-                    std::fs::write(&list, broken).unwrap();
-                    let said = starts().err().map(|error| format!("{error:#}"));
-                    assert_eq!(said.is_some(), raises, "{broken:?}: {said:?}");
-                    assert!(said.is_none_or(|said| said.contains(&*list.to_string_lossy())));
-                }
-                std::fs::remove_file(&list).unwrap();
-                std::fs::create_dir(&list).unwrap();
-                assert_eq!(starts().is_err(), raises, "a folder");
-                std::fs::remove_dir(&list).unwrap();
-                starts().expect("no list is an empty one");
-                std::fs::write(&list, whole).unwrap();
-            })
-            .await;
-            let lost = said_lost(&mut restarted.client, coming.local.position()).await;
-            assert_eq!(lost.code(), tonic::Code::NotFound, "{}", lost.message());
-            assert_eq!(coming.processes.ran(), 0);
-            restarted.end().await;
-        }
-    }
 }

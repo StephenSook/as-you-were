@@ -304,9 +304,6 @@ pub(super) struct Handed {
     pub(super) let_go: Vec<usize>,
     /// The regions each reader worker-0 made region by region was made for.
     pub(super) region_lists: Vec<Vec<(RegionName, u64, u64)>>,
-    /// The regions worker-0's host module has once the move ended, each with
-    /// the layers under it and its own.
-    pub(super) left: BTreeMap<RegionName, (Vec<MemoryLayerName>, MemoryLayerName)>,
     /// Every chunk of the machine's pages worker-1 took, rounds and last.
     pub(super) chunks: Vec<crate::proto::PageChunk>,
     /// Each time worker-1 was asked to take the machine's packets: the
@@ -615,7 +612,6 @@ pub(super) async fn hand_over_shaped(
             }
         }));
     }
-    let old_name = name.contains("-old-name").then(|| worker.shared());
     let working_stop = CancellationToken::new();
     let worker = match name.starts_with("prepared-each") {
         true => worker.with_move_connections(virtax_cluster::configuration::MoveConnections::Each),
@@ -637,17 +633,6 @@ pub(super) async fn hand_over_shaped(
     }
     if let Some(shape) = shape.take() {
         shape(&mut memory.0.lock().unwrap());
-    }
-    if let Some(shared) = &old_name {
-        // The record names another machine's region as well, in the same place.
-        let its = MemoryLayerName::from("another-one.1f");
-        let mut held = lock(&shared.held);
-        let regions = &mut held.0.get_mut(&MachineId::from(name)).unwrap().regions;
-        let mut old = regions[0].clone();
-        old.name = RegionName::from("region-of-another");
-        let mut module = memory.0.lock().unwrap();
-        module.regions.insert(old.name.clone(), (Vec::new(), its));
-        regions.insert(0, old);
     }
     let module: Arc<dyn crate::memory::Memory> = Arc::new(memory.clone());
     let (id, saving) = (MachineId::from(name), crate::work::written::Target::Save);
@@ -956,28 +941,16 @@ pub(super) async fn hand_over_shaped(
         .filter(|(of, _)| *of == MachineId::from(name))
         .map(|(_, why)| why)
         .collect();
-    let (asked, readers, let_go, region_lists, left) = {
+    let (asked, readers, let_go, region_lists) = {
         let module = memory.0.lock().unwrap();
         (
             module.seen.clone(),
             module.readers,
             module.let_go.clone(),
             module.region_lists.clone(),
-            module.regions.clone(),
         )
     };
     let chunks = taken.lock().unwrap().clone();
-    if let Some(shared) = &saved {
-        let moving = crate::work::written::Target::Move;
-        super::raised::soon("the list of a move that is over goes", || {
-            !shared.written.lists(&id, moving)
-        })
-        .await;
-        let state = local.state();
-        if state.machines[&id].on == Some("worker-1".into()) {
-            assert!(!shared.written.lists(&id, saving), "it was given up here");
-        }
-    }
     let saves = saved.map(|shared| shared.written.left_for(&id, saving));
     Handed {
         saves,
@@ -992,7 +965,6 @@ pub(super) async fn hand_over_shaped(
         readers,
         let_go,
         region_lists,
-        left,
         chunks,
         redirects,
         stayed,

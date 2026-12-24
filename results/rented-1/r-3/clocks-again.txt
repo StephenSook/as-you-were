@@ -1,4 +1,0 @@
-# clocks.py of the public commit, called again on this round's own folders after the series: the first call looked for the folders 1-* in every round
-r-3 3-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
-r-3 3-panic {"clocks": "fit", "exchanges": 1403, "room_ms": 4.2, "before_hole": [6211.1, 6215.0], "after_hole": [6209.9, 6216.7], "hole_ms": 3404.4}
-r-3 3-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

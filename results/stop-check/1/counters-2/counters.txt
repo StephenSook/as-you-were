@@ -1,1 +1,0 @@
-[    7.498186] NMI watchdog: Enabled. Permanently consumes one hw-PMU counter.

@@ -1,13 +1,11 @@
-# From the logs of workflow run 51526573779 on commit f3b9e54: build machines with 4 threads each, one part per job.
-# One line says UNPINNED: that run found the number that pins.txt holds since. Its search ended with an empty queue and no error.
-# broken versions that are NOT caught (TLC jar 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88)
-UNPINNED read-first | doors-two | 11108021 states, 0 left on queue, 566s, 4 threads | the winning state is read before the receivers refuse the old owner
-NOT-CAUGHT own-memory-not-read | log-allback | 514883 states, 0 left on queue, 19s, 4 threads | the same in the story where all three crash
-NOT-CAUGHT old-step-counts | log-allback | 679767 states, 0 left on queue, 22s, 4 threads | a step from before a memory was emptied still counts
-NOT-CAUGHT anyone-cuts | log-turns | 15489091 states, 0 left on queue, 498s, 4 threads | a writer that does not lead cuts its lane too
-NOT-CAUGHT cut-keeps-old-vote | log-turns | 14997929 states, 0 left on queue, 827s, 4 threads | the head of a cut keeps the old vote
-NOT-CAUGHT own-memory-not-read | log-turns | 14984549 states, 0 left on queue, 529s, 4 threads | a server does not take a newer log out of its own memory
+# broken versions that are NOT caught (TLC jar b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7)
+NOT-CAUGHT anyone-cuts | log-turns | 15489091 states, 0 left on queue, 327s | a writer that does not lead cuts its lane too
+NOT-CAUGHT cut-keeps-old-vote | log-turns | 14997929 states, 0 left on queue, 419s | the head of a cut keeps the old vote
+NOT-CAUGHT own-memory-not-read | log-turns | 14984549 states, 0 left on queue, 274s | a server does not take a newer log out of its own memory
+NOT-CAUGHT own-memory-not-read | log-allback | 514883 states, 0 left on queue, 7s | the same in the story where all three crash
+NOT-CAUGHT old-step-counts | log-allback | 679767 states, 0 left on queue, 13s | a step from before a memory was emptied still counts
 # where the rule of a cut is never used
-NO-CUT | log-story | 1327368 states, 0 left on queue, 47s, 4 threads | no lane needs a cut in this story
-NO-CUT | log-allback | 602211 states, 0 left on queue, 21s, 4 threads | no lane needs a cut in this story
-NO-CUT | log-alone | 28697 states, 0 left on queue, 3s, 4 threads | no lane needs a cut in this story
+NO-CUT | log-story | 1327368 states, 0 left on queue, 35s | no lane needs a cut in this story
+NO-CUT | log-allback | 602211 states, 0 left on queue, 65s | no lane needs a cut in this story
+NO-CUT | log-alone | 28697 states, 0 left on queue, 6s | no lane needs a cut in this story
+# as written above

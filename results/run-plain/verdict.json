@@ -1,1 +1,1 @@
-{"confirmed":69,"go":"FAIL","met_by":"request","new_connection_ms":null,"next_wait_at_ms":203,"next_wait_by":"request","next_wait_ms":11,"on_disk":0,"python":"FAIL","reasons":["guest_restarted","wrong_word","original_connection_lost","connection_reset","disk_lost_writes"],"resent":12,"rig":"qemu","silence_ms":6667,"waited_ms":6667}
+{"confirmed":62,"go":"FAIL","met_by":"request","on_disk":0,"python":"FAIL","reasons":["guest_restarted","wrong_word","original_connection_lost","disk_lost_writes"],"silence_ms":6701,"waited_ms":6701}

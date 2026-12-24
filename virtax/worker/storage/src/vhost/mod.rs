@@ -295,8 +295,6 @@ impl<B: Block> Device<B> {
             .get(index)
             .is_some_and(|slot| slot.running.is_some())
         {
-            let runs = |ring: usize| self.slots.get(ring).is_some_and(|it| it.running.is_some());
-            self.gate.wait_taken_again(runs);
             self.gate.force();
         }
         if let Some(slot) = self.slots.get_mut(index)
@@ -304,14 +302,6 @@ impl<B: Block> Device<B> {
         {
             slot.base = running.stop();
             self.mapped.ring_stopped();
-        }
-    }
-
-    /// Has every ring leave its kick, before any is waited for: the vmm's next
-    /// session has the same counters, and a ring can wait long for the disk.
-    fn leave_all(&self) {
-        for running in self.slots.iter().filter_map(|slot| slot.running.as_ref()) {
-            running.leave();
         }
     }
 
@@ -429,9 +419,9 @@ impl<B: Block> Device<B> {
         let kick = kick.try_clone().map_err(Error::ReqHandlerError)?;
         if !self.landed {
             if !self.mapped.wait_landed(&self.volume) {
-                tracing::warn!(volume = %self.volume, "the session ended while it waited for the one before to end its writes and leave its kicks: its rings are not started");
+                tracing::warn!(volume = %self.volume, "the session ended while it waited for the writes of the one before to reach the disk: its rings are not started");
                 return Err(Error::InvalidOperation(
-                    "the session ended before the one before it was done with the volume",
+                    "the session ended before the volume's earlier writes reached its disk",
                 ));
             }
             self.landed = true;
@@ -876,7 +866,6 @@ pub fn serve_kept<B: Block>(
     mapped.let_go();
     let mut device = device.lock().unwrap_or_else(PoisonError::into_inner);
     device.gate.abandon();
-    device.leave_all();
     device.halt_all();
     drop(device);
     match quiet(&outcome) {

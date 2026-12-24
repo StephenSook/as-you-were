@@ -1502,14 +1502,8 @@ dependencies = [
  "tokio",
  "toml",
  "tonic",
- "vhost",
- "virtax-host-module",
- "virtax-machine",
- "virtax-network-maps",
  "virtax-program",
  "virtax-vmm",
- "vm-memory",
- "vmm-sys-util",
 ]
 
 [[package]]
@@ -2530,10 +2524,6 @@ dependencies = [
  "thiserror",
  "tonic-prost-build",
 ]
-
-[[package]]
-name = "virtax-network-maps"
-version = "0.0.0"
 
 [[package]]
 name = "virtax-pool"

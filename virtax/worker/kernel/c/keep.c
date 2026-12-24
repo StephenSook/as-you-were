@@ -93,7 +93,7 @@ static bool virtax_keep_has(const struct page *page)
 }
 
 /* How many layers have the page. */
-static atomic_long_t *virtax_keep_count(const struct page *page)
+static atomic_long_t *virtax_keep_count(struct page *page)
 {
 	return (atomic_long_t *)&page->zone_device_data;
 }
@@ -825,6 +825,7 @@ static const char *virtax_keep_begin(void)
 {
 	struct virtax_keep_head head;
 	const char *refused;
+	unsigned long at;
 	int cpu;
 
 	virtax_keep_lay_out(&head);

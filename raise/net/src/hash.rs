@@ -46,24 +46,8 @@ pub const WANTED: Wanted = Wanted {
     ],
 };
 
-/// What a map held at the end.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Held {
-    pub entries: Vec<Entry>,
-    pub broken: Broken,
-    rows: u32,
-    seed: u32,
-}
-
-impl Held {
-    /// Whether this key can have been in the map although it is not among the entries.
-    pub fn has_lost(&self, key: &[u8]) -> bool {
-        self.broken.rows.binary_search(&u64::from(mixed(key, self.seed) & (self.rows - 1))).is_ok()
-    }
-}
-
 /// Every entry of a map, each key once: while an entry is changed the new one stands before the old one.
-pub fn read<M: Memory>(dead: &Dead<M>, shape: &Shape, map: &Map) -> Result<Held, String> {
+pub fn read<M: Memory>(dead: &Dead<M>, shape: &Shape, map: &Map) -> Result<(Vec<Entry>, Broken), String> {
     /// BPF_MAP_TYPE_HASH and BPF_MAP_TYPE_LRU_HASH. The kinds with a value for each processor are laid out in another way.
     const KINDS: [u32; 2] = [1, 9];
     let at = find(dead, shape, map.id)?;
@@ -115,7 +99,7 @@ pub fn read<M: Memory>(dead: &Dead<M>, shape: &Shape, map: &Map) -> Result<Held,
         }
         Ok(u64::from(word(link)) | u64::from(word(link + 4)) << 32)
     });
-    Ok(Held { entries, broken, rows, seed })
+    Ok((entries, broken))
 }
 
 /// A key and its value.
@@ -190,65 +174,74 @@ fn mixed(key: &[u8], seed: u32) -> u32 {
     (c ^ b).wrapping_sub(b.rotate_left(24))
 }
 
-/// A dead kernel with maps, for tests.
 #[cfg(test)]
-pub mod made_up {
+mod tests {
     use super::*;
     use raise_dead::made_up::*;
 
-    pub const SEED: u32 = 77;
-    /// The list of maps: a node for the upper bits of the numbers, and in its place 1 one for the lower six.
+    #[test]
+    fn a_key_is_mixed_as_the_kernel_does_it() {
+        // Worked out by a program made with the kernel's own linux/jhash.h, without a seed and with 0x12345678.
+        let key: Vec<u8> = [0x0200_400a_u32, 0x0c5d_a8c0, 0x5000_901f, 6, 7, 8].map(u32::to_ne_bytes).concat();
+        for (words, plain, seeded) in [
+            (1, 0x9a8d_2d72, 0x53f5_c4a2),
+            (2, 0x42a4_47e6, 0x9b2b_02ed),
+            (3, 0x491f_9cb2, 0x9229_ab2a),
+            (4, 0x853e_69b3, 0x2b90_72a7),
+            (5, 0xfda0_8198, 0xf070_9afa),
+            (6, 0x1e25_ac83, 0x98fe_1424),
+        ] {
+            let key = &key[..words * 4];
+            assert_eq!([mixed(key, 0), mixed(key, 0x1234_5678)], [plain, seeded], "{words} words");
+        }
+    }
+
+    const SEED: u32 = 77;
+    const ROWS: u64 = 4;
+    /// Where the made-up map, its rows and its elements are.
+    const MAP: u64 = IN_LARGE + 0x1000;
+    const BUCKETS: u64 = IN_LARGE + 0x2000;
+    const fn element(number: u64) -> u64 {
+        IN_LARGE + 0x3000 + number * 0x40
+    }
     const NODE: u64 = IN_LARGE + 0x8000;
 
-    /// Where the `number`th map is, and what belongs to it.
-    pub const fn map(number: u64) -> u64 {
-        IN_LARGE + 0x1_0000 * number + 0x1000
-    }
-    const fn buckets(number: u64) -> u64 {
-        map(number) + 0x1000
-    }
-    pub const fn element(of: u64, number: u64) -> u64 {
-        map(of) + 0x2000 + number * 0x40
+    fn known() -> Map {
+        Map { name: "A_NAME_LONGER_THAN_15".into(), id: 70, key: 4, value: 3, most: 3 }
     }
 
-    /// The physical place of an address.
-    pub fn at(address: u64) -> u64 {
-        address - IN_LARGE + LARGE_AT
+    /// A key that belongs into this row, the `number`th of them.
+    fn key_in(row: u64, number: usize) -> [u8; 4] {
+        let keys = (0_u32..).map(u32::to_ne_bytes);
+        keys.filter(|key| u64::from(mixed(key, SEED)) % ROWS == row).nth(number).expect("there is always one more")
     }
 
-    pub fn row(key: &[u8], most: u32) -> u64 {
-        u64::from(mixed(key, SEED) % most.next_power_of_two())
-    }
-
-    /// The number of each map is from 64 to 127, and its entries stand in the order given.
-    pub fn kernel(maps: &[(Map, Vec<Entry>)]) -> (Pages, Shape) {
+    /// A dead kernel with one map, whose elements stand in the order given: row, key, value.
+    fn kernel(elements: &[(u64, [u8; 4], [u8; 3])]) -> (Pages, Shape) {
         let pages = pages();
+        let at = |address: u64| address - IN_LARGE + LARGE_AT;
+        // The list of maps: a node for the upper bits of the number, and in its place 1 one for the lower six.
         pages.write(SMALL_AT + 8, &(NODE + 2).to_ne_bytes());
         pages.write(at(NODE), &[6]);
         pages.write(at(NODE) + 8 + 8, &(NODE + 0x402).to_ne_bytes());
         pages.write(at(NODE) + 0x400, &[0]);
-        for (of, (known, entries)) in (0..).zip(maps) {
-            let [key, value] = [known.key, known.value].map(|size| u32::try_from(size).expect("small"));
-            let rows = known.most.next_power_of_two();
-            pages.write(at(NODE) + 0x408 + u64::from(known.id - 64) * 8, &(map(of) + 8).to_ne_bytes());
-            for (place, number) in [(0, 9), (4, key), (8, value), (12, known.most), (16, known.id)] {
-                pages.write(at(map(of)) + 8 + place, &number.to_ne_bytes());
+        pages.write(at(NODE) + 0x408 + 6 * 8, &(MAP + 8).to_ne_bytes());
+        for (place, number) in [(0, 9), (4, 4), (8, 3), (12, 3), (16, 70)] {
+            pages.write(at(MAP) + 8 + place, &u32::to_ne_bytes(number));
+        }
+        pages.write(at(MAP) + 8 + 20, b"A_NAME_LONGER_T");
+        pages.write(at(MAP) + 0x40, &BUCKETS.to_ne_bytes());
+        pages.write(at(MAP) + 0x48, &[(ROWS as u32).to_ne_bytes(), SEED.to_ne_bytes()].concat());
+        for row in 0..ROWS {
+            let mut link = at(BUCKETS) + row * 16;
+            for (number, (_, key, value)) in (0..).zip(elements).filter(|(_, (in_row, ..))| *in_row == row) {
+                pages.write(link, &element(number).to_ne_bytes());
+                link = at(element(number));
+                pages.write(link + 16, &mixed(key, SEED).to_ne_bytes());
+                pages.write(link + 24, key);
+                pages.write(link + 32, value);
             }
-            pages.write(at(map(of)) + 8 + 20, &known.name.as_bytes()[..known.name.len().min(15)]);
-            pages.write(at(map(of)) + 0x40, &buckets(of).to_ne_bytes());
-            pages.write(at(map(of)) + 0x48, &[rows.to_ne_bytes(), SEED.to_ne_bytes()].concat());
-            for in_row in 0..u64::from(rows) {
-                let mut link = at(buckets(of)) + in_row * 16;
-                for (number, (key, value)) in (0..).zip(entries).filter(|(_, (key, _))| row(key, known.most) == in_row)
-                {
-                    pages.write(link, &element(of, number).to_ne_bytes());
-                    link = at(element(of, number));
-                    pages.write(link + 16, &mixed(key, SEED).to_ne_bytes());
-                    pages.write(link + 24, key);
-                    pages.write(link + 24 + key.len().next_multiple_of(8) as u64, value);
-                }
-                pages.write(link, &(in_row << 1 | 1).to_ne_bytes());
-            }
+            pages.write(link, &(row << 1 | 1).to_ne_bytes());
         }
         let shape = Shape::of(
             &[("map_idr", SMALL)],
@@ -277,89 +270,41 @@ pub mod made_up {
         (pages, shape)
     }
 
-    /// The row of this key in the `of`th map leads to nowhere.
-    pub fn damage(pages: &Pages, of: u64, key: &[u8]) {
-        let mut most = [0; 4];
-        pages.read(at(map(of)) + 8 + 12, &mut most).expect("the map is there");
-        pages.write(at(buckets(of)) + row(key, u32::from_ne_bytes(most)) * 16, &[0x40; 8]);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::made_up::*;
-    use super::*;
-    use raise_dead::made_up::*;
-
-    #[test]
-    fn a_key_is_mixed_as_the_kernel_does_it() {
-        // Worked out by a program made with the kernel's own linux/jhash.h, without a seed and with 0x12345678.
-        let key: Vec<u8> = [0x0200_400a_u32, 0x0c5d_a8c0, 0x5000_901f, 6, 7, 8].map(u32::to_ne_bytes).concat();
-        for (words, plain, seeded) in [
-            (1, 0x9a8d_2d72, 0x53f5_c4a2),
-            (2, 0x42a4_47e6, 0x9b2b_02ed),
-            (3, 0x491f_9cb2, 0x9229_ab2a),
-            (4, 0x853e_69b3, 0x2b90_72a7),
-            (5, 0xfda0_8198, 0xf070_9afa),
-            (6, 0x1e25_ac83, 0x98fe_1424),
-        ] {
-            let key = &key[..words * 4];
-            assert_eq!([mixed(key, 0), mixed(key, 0x1234_5678)], [plain, seeded], "{words} words");
-        }
-    }
-
-    fn known() -> Map {
-        Map { name: "A_NAME_LONGER_THAN_15".into(), id: 70, key: 4, value: 3, most: 3 }
-    }
-
-    /// A key that belongs into this row, the `number`th of them.
-    fn key_in(in_row: u64, number: usize) -> [u8; 4] {
-        let keys = (0_u32..).map(u32::to_ne_bytes);
-        keys.filter(|key| row(key, 3) == in_row).nth(number).expect("there is always one more")
-    }
-
-    fn with(entries: &[([u8; 4], [u8; 3])]) -> (Pages, Shape) {
-        kernel(&[(known(), entries.iter().map(|(key, value)| (key.to_vec(), value.to_vec())).collect())])
-    }
-
-    fn read_from(pages: &Pages, shape: &Shape, map: &Map) -> Result<Held, String> {
+    fn read_from(pages: &Pages, shape: &Shape, map: &Map) -> Result<(Vec<Entry>, Broken), String> {
         read(&Dead::new(pages, TOLD, BUILD, BEGINS).expect("it is the kernel that was asked"), shape, map)
     }
 
     #[test]
     fn every_entry_is_read_and_the_new_one_of_two_with_one_key_counts() {
         let (one, two, three) = (key_in(0, 0), key_in(0, 1), key_in(3, 0));
-        let (pages, shape) = with(&[(one, [1; 3]), (two, [2; 3]), (one, [9; 3]), (three, [3; 3])]);
-        let held = read_from(&pages, &shape, &known()).expect("the map is there");
-        assert_eq!(held.broken, Broken::default());
-        assert!(!held.has_lost(&one));
-        assert_eq!(held.entries, [(one, 1), (two, 2), (three, 3)].map(|(key, value)| (key.to_vec(), vec![value; 3])));
+        let elements = [(0, one, [1; 3]), (0, two, [2; 3]), (0, one, [9; 3]), (3, three, [3; 3])];
+        let (pages, shape) = kernel(&elements);
+        let (entries, broken) = read_from(&pages, &shape, &known()).expect("the map is there");
+        assert_eq!(broken, Broken::default());
+        assert_eq!(entries, [(one, 1), (two, 2), (three, 3)].map(|(key, value)| (key.to_vec(), vec![value; 3])));
     }
 
     #[test]
     fn a_damaged_entry_ends_its_row_and_no_other() {
-        let elements = [(key_in(0, 0), [1; 3]), (key_in(0, 1), [2; 3]), (key_in(3, 0), [3; 3])];
-        let place = at(element(0, 1));
-        for (what, to, bytes) in [
+        let elements = [(0, key_in(0, 0), [1; 3]), (0, key_in(0, 1), [2; 3]), (3, key_in(3, 0), [3; 3])];
+        let place = element(1) - IN_LARGE + LARGE_AT;
+        for (what, at, bytes) in [
             ("another key", place + 24, key_in(0, 2).to_vec()),
             ("the number of another row", place + 16, vec![0xff; 4]),
-            ("a link to nowhere", at(element(0, 0)), vec![0x40; 8]),
+            ("a link to nowhere", element(0) - IN_LARGE + LARGE_AT, vec![0x40; 8]),
         ] {
-            let (pages, shape) = with(&elements);
-            pages.write(to, &bytes);
-            let held = read_from(&pages, &shape, &known()).expect("the map is there");
-            let (entries, broken) = (&held.entries, &held.broken);
-            assert_eq!((entries.len(), &broken.rows[..]), (2, &[0][..]), "{what}: {broken:?}");
-            assert_eq!([0, 1, 3].map(|row| held.has_lost(&key_in(row, 5))), [true, false, false], "{what}");
+            let (pages, shape) = kernel(&elements);
+            pages.write(at, &bytes);
+            let (entries, broken) = read_from(&pages, &shape, &known()).expect("the map is there");
+            assert_eq!((entries.len(), broken.rows), (2, 1), "{what}: {broken:?}");
             assert_eq!([entries[0].1[0], entries[1].1[0]], [1, 3], "{what}");
         }
     }
 
     #[test]
     fn a_map_that_is_not_the_one_that_was_known_is_refused() {
-        let (pages, shape) = with(&[]);
-        let empty = Held { entries: Vec::new(), broken: Broken::default(), rows: 4, seed: SEED };
-        assert_eq!(read_from(&pages, &shape, &known()), Ok(empty));
+        let (pages, shape) = kernel(&[]);
+        assert_eq!(read_from(&pages, &shape, &known()), Ok((Vec::new(), Broken::default())));
         let refused = |map: Map, why: &str| {
             let error = read_from(&pages, &shape, &map).expect_err("it is another map");
             assert!(error.contains(why), "{error}");
@@ -372,7 +317,7 @@ mod tests {
             refused(Map { id, ..known() }, "has no map");
         }
         // The place of map 70 in the list holds another map.
-        pages.write(at(map(0)) + 8 + 16, &71_u32.to_ne_bytes());
+        pages.write(MAP + 8 + 16 - IN_LARGE + LARGE_AT, &71_u32.to_ne_bytes());
         refused(known(), "as it was known");
     }
 }

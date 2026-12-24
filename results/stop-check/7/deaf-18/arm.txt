@@ -1,6 +1,0 @@
-loaded: Linux 7.0.0-56-generic and /root/still/second.img, 7 cards that can write
-line: memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=94435c01b9ca6922@0x101000000 raise.boot=97e36af9-8189-4363-a354-819c9347fe66
-note: the image has no bin/raise-net, so after a crash machines come back without their network
-note: /usr/lib/raise/release is not there, so nothing says whether these programs were made together
-note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
-note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed

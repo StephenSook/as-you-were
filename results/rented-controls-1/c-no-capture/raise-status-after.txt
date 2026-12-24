@@ -1,9 +1,0 @@
-protected against a crash of this server's Linux: no
-protected against the loss of the whole server: no
-NOT PROTECTED: after a crash no machine could go on: /usr/lib/raise/arm.sh: line 38: /usr/lib/raise/raise-state: Permission denied
-this server keeps machines: 0 now
-Linux 7.0.0-56-generic started 2026-12-24T14:32:57Z, in the usual way
-since then it was 16.8 s without a second Linux
-comebacks written down in /keep: 0; the last crash 2026-12-24T14:31:54Z: nothing went on: nothing in kept memory says what the machines' processors were doing (/next ended: exit status: 1)
-note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
-status 1

@@ -94,27 +94,6 @@ pub fn writers(pci: &Path) -> Result<Vec<Card>, String> {
     Ok(cards)
 }
 
-/// Before the crash: takes each card off the bus that no driver has. The firmware can leave some of them on it, with UEFI
-/// more often, and where such a card writes nobody can say. Nothing in this Linux needs it there, and a driver that comes
-/// later puts its card on the bus itself. Says what was done. `turn` writes into the kernel's own switch: it lets no driver
-/// begin meanwhile, and switching off takes the bus away only from a card that was switched on here.
-pub fn unused(pci: &Path, turn: impl Fn(&Path, &str) -> io::Result<()>) -> Result<Vec<String>, String> {
-    let mut said = Vec::new();
-    for card in writers(pci)?.iter().filter(|card| card.driver.is_none() && card.others.is_none()) {
-        let Card { at, id, .. } = card;
-        let switch = card.folder.join("enable");
-        let off = turn(&switch, "1").and_then(|()| turn(&switch, "0")).and_then(|()| card.command());
-        said.push(match off {
-            Ok(command) if command & MAY_WRITE == 0 => {
-                format!("card {at} ({id}) has no driver and was on the bus: off now")
-            }
-            Ok(_) => format!("card {at} ({id}) has no driver and does not leave the bus"),
-            Err(error) => format!("card {at} ({id}) has no driver and cannot be taken off the bus: {error}"),
-        });
-    }
-    Ok(said)
-}
-
 /// Which cards could write to all memory after a crash, for as long as nobody has taken the bus from them, in words for
 /// a person. The table of an IOMMU can hold a card back, pass it through, or there is no IOMMU at all.
 pub fn reach(pci: &Path) -> Result<Vec<String>, String> {
@@ -423,42 +402,6 @@ mod tests {
         );
         // It is taken off the bus all the same.
         assert_eq!(fs::read(disk.join("config")).expect("config")[4], 3);
-    }
-
-    #[test]
-    fn a_card_that_no_driver_has_is_not_left_on_the_bus() {
-        let bus = Bus::new();
-        let left = bus.card("0000:01:00.0", "0x020000", None, 7);
-        let stays = bus.card("0000:02:00.0", "0x020000", None, 7);
-        bus.card("0000:03:00.0", "0x020000", None, 7);
-        let taken = bus.card("0000:04:00.0", "0x020000", Some("ice"), 7);
-        let given = bus.card("0000:05:00.0", "0x020000", None, 7);
-        fs::create_dir(given.join("uio")).expect("uio");
-        let bridge = bus.card("0000:00:02.1", "0x060400", None, 7);
-        let command = |card: &Path| fs::read(card.join("config")).expect("config")[4];
-        // As the kernel does it (enable_store in drivers/pci/pci-sysfs.c): only what was switched on is switched off.
-        let turn = |switch: &Path, to: &str| {
-            let card = switch.parent().expect("a card");
-            if card.ends_with("0000:03:00.0") {
-                return Err(io::Error::other("a driver has begun"));
-            }
-            if to == "0" && fs::read_to_string(switch)? == "1" && card != stays {
-                let mut config = fs::read(card.join("config"))?;
-                config[4] &= 3;
-                fs::write(card.join("config"), config)?;
-            }
-            fs::write(switch, to)
-        };
-        assert_eq!(
-            unused(&bus.0, turn).expect("a list"),
-            [
-                "card 0000:01:00.0 (8086:159b) has no driver and was on the bus: off now",
-                "card 0000:02:00.0 (8086:159b) has no driver and does not leave the bus",
-                "card 0000:03:00.0 (8086:159b) has no driver and cannot be taken off the bus: a driver has begun",
-            ]
-        );
-        assert_eq!([&left, &taken, &given, &bridge].map(|card| command(card)), [3, 7, 7, 7]);
-        assert_eq!(unused(&bus.0, turn).expect("a list").len(), 2);
     }
 
     #[test]

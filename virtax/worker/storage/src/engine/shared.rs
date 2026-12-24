@@ -122,7 +122,7 @@ impl Shared {
             writer: Mutex::new(writer.chunks),
             pieces,
             stopped: AtomicBool::new(false),
-            threads: Mutex::new(writer.threads),
+            threads: Mutex::new(Vec::new()),
             whole: Mutex::new(std::collections::BTreeSet::new()),
             cleaning_held: AtomicBool::new(false),
             looks_held: AtomicBool::new(false),
@@ -185,9 +185,6 @@ impl Shared {
 
     pub fn halt(&self) {
         self.stopped.store(true, Ordering::Release);
-        if let Ok(writer) = self.writer.lock() {
-            writer.stop();
-        }
         let _held = self
             .droppable
             .0
@@ -378,15 +375,6 @@ impl Shared {
         (!told.is_empty()).then_some(told)
     }
 
-    /// Forgets the segments of `layers` that are kept to be given back: they
-    /// can be another worker's by now.
-    pub(super) fn forget_give_backs(&self, layers: &[AnyLayer]) {
-        self.given_back_later
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .retain(|kept| !layers.contains(&kept.layer));
-    }
-
     /// Gives back what was kept for a write still on its way, now let go of:
     /// whether anything was. What is kept stays in the list while it is
     /// tried, so that a wait for a layer's kept give-backs (a drop's, a
@@ -499,14 +487,13 @@ impl Shared {
         kind: SegmentKind,
         ordinal: u32,
         layer: &AnyLayer,
-        may: super::place::May<'_>,
     ) -> Result<PoolPlace, EngineError> {
         let place = (segment.on.clone(), segment.at);
         self.given_back_later
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .retain(|kept| kept.segment != place);
-        self.pools.take(segment, kind, ordinal, layer, may)
+        self.pools.take(segment, kind, ordinal, layer)
     }
 
     /// Finds `layer`'s places among `segments` (see [`Pools::find`]), as
