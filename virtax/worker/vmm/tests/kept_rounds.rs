@@ -1584,7 +1584,8 @@ async fn a_frame_of_a_strict_machine_leaves_once_wherever_its_vmm_ends() {
         let after = places(&tap::standing(gate).await);
         let left_too = if edge == Edge::After { skipped } else { 0 };
         let sent = before - skipped + left_too..=after - skipped + left_too;
-        let (twice, missed) = (tap.twice(), tap.missed());
+        let ((again_there, unnumbered), missed) = (tap.twice(), tap.missed());
+        let twice = again_there.len();
         // Without the words, what another queue sent last leaves twice too.
         let as_seen = match forgets {
             true => twice as u64 >= again,
@@ -1597,9 +1598,12 @@ async fn a_frame_of_a_strict_machine_leaves_once_wherever_its_vmm_ends() {
             false => format!(" of {sent:?} sent"),
         };
         result(&format!(
-            "sent {edge:?}, word {}: {all} frames on the tap{sent}, {twice} of them twice, {missed} not seen, {checked:?}",
+            "sent {edge:?}, word {}: {all} frames on the tap{sent}, {twice} of them twice, {unnumbered} more alike that have no number, {missed} not seen, {checked:?}",
             if forgets { "gone" } else { "there" },
         ));
+        if !as_seen {
+            println!("the frames that came more than once: {again_there:#?}");
+        }
     }
     assert_eq!(wrong, 0);
 }
