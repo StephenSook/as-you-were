@@ -213,6 +213,20 @@ def test_a_round_without_a_crash_says_so(played, replay):
     assert replay(played / "1-live") == ("PASS", "no_crash_continuous")
 
 
+def test_a_caller_that_asks_something_else(tmp_path, replay):
+    """Each answer is right. But the questions are not those of the plan, so it is not that round."""
+    with pytest.MonkeyPatch.context() as patch:
+        exchange = Witness.exchange
+
+        def one_more(self, op, timeout=None):
+            if op == "challenge":
+                exchange(self, "work", timeout)
+            return exchange(self, op, timeout)
+        patch.setattr(Witness, "exchange", one_more)
+        root = play(tmp_path, 1, "live")
+    assert replay(root / "1-live") == ("INCOMPLETE", "missing_questions")
+
+
 def test_what_is_wrong_stands_side_by_side(played, tmp_path, replay):
     """The guest is another one, and the disk has lost numbers. Both are said, in each order."""
     raw = shutil.copytree(played / "1-panic", tmp_path / "raw")
