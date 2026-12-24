@@ -148,6 +148,8 @@ print(json.dumps(dict(
 
 class Rig:
     patience = ASK
+    # Never written down: see run.target. One for all, since the rounds of a run have several of these for one server.
+    salt = secrets.token_hex(16)
     image = ("docker.io/library/python:3.12-alpine@sha256:"
              "3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc")
 
@@ -160,7 +162,6 @@ class Rig:
         self.number, self.kind, self.wait = str(number), kind, WAIT[kind]
         self.script = str(script or DRIVERS[kind])
         self.build = our_build()
-        self.salt = secrets.token_hex(16)  # Never written down: see run.target.
         self.cpus = 2
         self.takeover = False  # Does this server hold a second Linux of ours?
         self.orders = Path(os.getenv("AYW_ORDERS", "results/orders.jsonl"))  # Each order to crash that it was given.
