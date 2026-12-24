@@ -161,6 +161,32 @@ def test_a_run_that_lies_unpacked_beside_its_archive_is_the_same_run(series, tmp
             cluster_sum.main(["--check", str(packed)])
 
 
+@pytest.mark.parametrize("name,twice", [("1/crash.jsonl", 1), ("2/../1/crash.jsonl", 1), ("./2/crash.jsonl", 1),
+                                        ("more.txt", 1), ("2/crash.jsonl", 1), ("2/new.txt", 2)])
+def test_an_archive_with_a_file_of_another_run_is_refused(series, tmp_path, name, twice):
+    """One that is called 2 and held files of run 1 wrote over them, and nothing said so."""
+    packed = tmp_path / "packed/cluster-played"
+    assert cluster_sum.main(["--pack", str(series), str(packed)]) == 0
+    (packed / "2.tar.xz").rename(packed / "old")
+    with (cluster_sum.tarfile.open(packed / "old") as old,
+          cluster_sum.tarfile.open(packed / "2.tar.xz", "x:xz") as new):
+        for member in old.getmembers():
+            new.addfile(member, old.extractfile(member) if member.isfile() else None)
+        for _ in range(twice):
+            new.addfile(cluster_sum.tarfile.TarInfo(name))
+    with pytest.raises(ValueError, match="2.tar.xz (holds|has a file twice)"):
+        cluster_sum.main(["--check", str(packed)])
+
+
+def test_an_archive_that_is_no_run_is_not_left_out_in_silence(series, tmp_path):
+    packed = tmp_path / "packed/cluster-played"
+    assert cluster_sum.main(["--pack", str(series), str(packed)]) == 0
+    with cluster_sum.tarfile.open(packed / "3.tar.xz", "x:xz") as tar:
+        tar.add(series / "1/crash.jsonl", "3/crash.jsonl")
+    with pytest.raises(ValueError, match="3.tar.xz .* is no run"):
+        cluster_sum.main(["--check", str(packed)])
+
+
 def test_a_series_with_a_round_that_the_judges_do_not_agree_on_is_not_packed(series, tmp_path):
     (series / "2/1-live/guest.jsonl").unlink()
     with pytest.raises(ValueError, match="raw input"):

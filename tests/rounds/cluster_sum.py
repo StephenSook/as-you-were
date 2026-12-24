@@ -31,21 +31,36 @@ def contents(root):
     return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
 
 
+def unpack(packed, place):
+    """The run of one archive, in a new folder of its own. An archive holds the files of the run that it is named after and
+    nothing else, and each of them once: so none can write over what another one held."""
+    name = packed.name.removesuffix(".tar.xz")
+    with tarfile.open(packed) as tar:
+        members = tar.getmembers()
+        for member in members:
+            parts = member.name.split("/")
+            if parts[0] != name or {"", ".", ".."} & set(parts) or not (member.isfile() or member.isdir()):
+                raise ValueError(f"{packed} holds {member.name}, which is no file of run {name}")
+        if len({member.name for member in members}) != len(members) or f"{name}/cases.json" not in tar.getnames():
+            raise ValueError(f"{packed} has a file twice, or is no run")
+        place.mkdir()
+        tar.extractall(place, filter="data")
+    return place / name
+
+
 @contextmanager
 def runs(folder):
     """Every run in there, by its name. A packed one is unpacked for this time."""
     with tempfile.TemporaryDirectory() as d:
-        for packed in folder.glob("*.tar.xz"):
-            with tarfile.open(packed) as tar:
-                tar.extractall(d, filter="data")
-            name = packed.name.removesuffix(".tar.xz")
-            if (folder / name).is_dir() and contents(folder / name) != contents(Path(d) / name):
-                raise ValueError(f"{folder / name} is not what {packed.name} holds")
-        found = sorted((p.parent for place in (folder, Path(d)) for p in place.glob("*/cases.json")
-                        if place != folder or not (folder / f"{p.parent.name}.tar.xz").exists()), key=lambda p: p.name)
-        if not found or len({p.name for p in found}) != len(found):
-            raise ValueError(f"{folder} has no runs, or one twice")
-        yield found
+        found = {p.parent.name: p.parent for p in folder.glob("*/cases.json")}
+        for n, packed in enumerate(sorted(folder.glob("*.tar.xz"))):
+            run = unpack(packed, Path(d) / str(n))
+            if (folder / run.name).is_dir() and contents(folder / run.name) != contents(run):
+                raise ValueError(f"{folder / run.name} is not what {packed.name} holds")
+            found[run.name] = run
+        if not found:
+            raise ValueError(f"{folder} has no runs")
+        yield [run for _, run in sorted(found.items())]
 
 
 def pack(source, target):
