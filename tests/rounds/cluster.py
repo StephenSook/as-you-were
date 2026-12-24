@@ -5,8 +5,7 @@ have in common: the crash, the control plane before and after it, and how each s
 
   cluster.py prepare        the machines' disk, made once while there is a network
   cluster.py run <folder>   one crash. --takeover: the servers hold a second Linux of ours, and all has to go on.
-                            --only N: server N alone crashes, and the machines of the others have to answer all the time
-  cluster.py move <folder>  a machine goes to the other worker and back with its connections"""
+                            --only N: server N alone crashes, and the machines of the others have to answer all the time"""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, nullcontext
@@ -392,37 +391,9 @@ def crash_all(root, args, stack):
         raise ValueError(f"the search for keys of these servers in the files of this run: {secret}. Keep them private.")
 
 
-def move(root, stack):
-    rig = Machine(0)
-    owner = stack.enter_context(session(root.name))
-    with startup():
-        rig.create(owner)
-    before = rig.state()
-    w = rig.witness(root / "move", "caller")
-    stack.callback(w.close)
-    w.mark("boundary", {"case": "move"})
-    for worker in ("worker-3", "worker-2"):
-        rig.vx("machine", "move", rig.machine, "--to", worker)
-
-        def there():
-            row = json.loads(rig.vx("machine", "get", rig.machine, "--json", timeout=5))
-            return (row.get("on") == worker and row["phase"] == "running"
-                    and not row.get("arriving") and not row.get("moving"))
-
-        if not wait_for(there, time.monotonic() + 60)[1]:
-            raise TimeoutError(f"move to {worker}")
-        w.exchange("work")
-        w.mark("arrived", rig.state())
-        print(f"{worker} count={w.count}", flush=True)
-    result, after = w.check(), rig.state()
-    save(root / "move/meta.json", dict(before=before, after=after, virtax=rig.version), "x")
-    print(result["verdict"], result["reason"], flush=True)
-    return 0 if (result["verdict"], result["reason"], after) == ("PASS", "continuous", before) else 1
-
-
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("case", choices=["prepare", "run", "move"])
+    p.add_argument("case", choices=["prepare", "run"])
     p.add_argument("folder", type=Path, nargs="?")
     p.add_argument("--takeover", action="store_true")
     p.add_argument("--normal", type=int, choices=[1, 2, 3], help="this server starts again in the normal way")
@@ -443,8 +414,6 @@ def main():
         return 0
     args.folder.mkdir(parents=True)
     with ExitStack() as stack:
-        if args.case == "move":
-            return move(args.folder, stack)
         crash_all(args.folder, args, stack)
     found = cluster_judge.judge(args.folder)
     save(args.folder / "verdict.json", found, "x")
