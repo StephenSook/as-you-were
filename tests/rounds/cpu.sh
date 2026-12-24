@@ -148,6 +148,12 @@ stand() { # stand <name> <processor> <file>: this processor of the server panics
     offset=$offset after=$((1 + RANDOM % 200)) on=$2" > "$3" 2>&1 < /dev/null || true # ignored: the caller looks whether another Linux came
 }
 
+# Addresses and hashes of public certificates look like secrets to a scanner, and Ubuntu's list of programs with a profile
+# of their own says nothing here. Apart from that a kernel's lines are kept as they came.
+cleaned() {
+  sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/; /operation=.profile_load./d"
+}
+
 round() { # round <kind> <number>
   local kind=$1 to=$out/$1-$2 crash=$(($2 % 4)) processors=${1%%-*} busy=0 plant=- clock='' moved=true
   local boot from far faults=0 notifiers kept
@@ -183,6 +189,8 @@ round() { # round <kind> <number>
   notifiers=$(on cat /sys/module/kernel/parameters/crash_kexec_post_notifiers)
   on python3 -I - < "$here/cpu/vectors.py" > "$to/vectors.txt"
   on cat /sys/class/net/cpu0/address > "$to/tap.txt"
+  # What the first Linux complains about by itself, before anything has crashed.
+  on dmesg --level=emerg,alert,crit,err,warn | cleaned > "$to/first.txt"
   boot=$(on cat /proc/sys/kernel/random/boot_id)
   from=$(server console "$n" --size)
   if [ "$kind" != "${kind%-at-*}" ]; then
@@ -196,10 +204,7 @@ round() { # round <kind> <number>
   fi
   back "$boot"
   kill "$far" 2> /dev/null || true # ignored: it may have ended by itself
-  # Addresses and hashes of public certificates look like secrets to a scanner, and Ubuntu's list of programs with a
-  # profile of their own says nothing here. Apart from that it is kept as it came.
-  server console "$n" --from "$from" | tr -d '\r' |
-    sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/; /operation=.profile_load./d" > "$to/console.txt"
+  server console "$n" --from "$from" | tr -d '\r' | cleaned > "$to/console.txt"
   server faults "$n" --from "$from" > "$to/faults.txt" || faults=$?
   on "grep -F '$boot' /keep/raise/wakes.jsonl" > "$to/wake.jsonl" || true # ignored: an empty file is counted as no answer
   printf '{"kind":"%s","processors":%s,"most":%s,"crash":%s,"boot":"%s","notifiers":"%s","kept":"%s","faults":%s,"utc":"%s"}\n' \
