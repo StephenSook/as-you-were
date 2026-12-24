@@ -8,12 +8,14 @@
   elsewhere_sum.py --pack <from> <to>     packs each round into the folder <to>, and writes summary.txt there
 
 A list that was written before the rounds began has to be there, beside them or one folder above (orders.txt, see ordered.py).
+One above is for all the folders beside each other that have none of their own.
 Each round is the one of that list with its name, by the time that the round wrote down itself. A round of the list that no
 folder shows has a word there on why. The judge was changed after some of them ran, so the code that a round ended with can be
 another one than what the judge says now. Then the list says so, or this ends with an error.
 
 Rounds of one kind are counted together: `cut` lost its server's network in a crash, `alive` lost it without a crash, `crash` is
-`cut` with virtax alone, and `straight` crashed and kept its network."""
+`cut` with virtax alone, and `straight` crashed and kept its network. In `...-late` the operator waited until the cluster called
+the server dead."""
 import json
 from pathlib import Path
 import re
@@ -37,7 +39,8 @@ def played(folder):
     if place is None:
         raise ValueError(f"{folder}: there is no list that was written before the rounds")
     order, seen = ordered.read(place / "orders.txt"), {}
-    for series in {folder, *(p.parent for p in place.glob("*/*.tar.xz"))} if place != folder else {folder}:
+    others = {p.parent for p in place.glob("*/*.tar.xz") if not (p.parent / "orders.txt").is_file()} if place != folder else set()
+    for series in {folder} | others:
         with runs(series, MARK) as roots:
             for root in roots:
                 at, run = json.loads((root / MARK).read_text())["utc"], order.get(root.name, {})
@@ -50,7 +53,8 @@ def played(folder):
 
 
 def kind(meta):
-    return "alive" if meta["alive"] else ("crash" if meta["plain"] else "cut") if meta["cut"] else "straight"
+    what = "alive" if meta["alive"] else ("crash" if meta["plain"] else "cut") if meta["cut"] else "straight"
+    return what + "-late" * bool(meta.get("late"))
 
 
 def numbers(name, found, commit):
