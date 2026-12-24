@@ -2849,6 +2849,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         if records.is_some() {
             raised.keep_had(&mut held);
             over = held.over();
+            parts.link.heard.answers_as_agreed();
         }
         parts.link.heard.keep_left(held.left());
         let rests = kept_rests(&rests_path(&parts.paths.held), STILL_AT_MOST_KEPT);
@@ -4361,7 +4362,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         self.tell_again(&state);
         let node = self.shared.node();
         if view.followed.is_none() {
-            self.pass_in_an_older_view(&view);
+            self.pass_in_an_older_view(&view).await;
             if let Err(error) = self.stock() {
                 tracing::error!("{error:#}");
             }
@@ -9122,10 +9123,10 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         }
         // A file of the machine, or its label, may have come since this start
         // began.
-        if adopted.is_none() {
-            if let Some(why) = self.shared.not_from_disks(id) {
-                bail!("{why}");
-            }
+        if adopted.is_none()
+            && let Some(why) = self.shared.not_from_disks(id)
+        {
+            bail!("{why}");
         }
         for disk in &wanted.disks {
             if let Some(live) = state

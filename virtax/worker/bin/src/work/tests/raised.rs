@@ -280,6 +280,13 @@ impl Host {
         std::fs::write(file, past.to_string()).unwrap();
     }
 
+    /// Why nothing is done for the machine, or why what was done failed.
+    fn is_not_done(&self) -> String {
+        let why = [Source::Worker, Source::Unknown]
+            .map(|source| crate::waiting::reason(&self.machine, source).unwrap_or_default());
+        why.concat()
+    }
+
     /// Has every vmm say otherwise from now on how it keeps its machine.
     pub(super) fn keeping(&self, change: impl FnOnce(&mut FakeKeeping)) {
         change(&mut self.processes.starts.keeping.lock().unwrap());
@@ -840,17 +847,16 @@ async fn a_file_without_a_reason_has_the_one_that_was_left_for_all() {
     let ended = host.directory.path().join("last.json");
     host.write(&host.record());
     host.lose_the_vmms();
-    for (of, told) in [
-        (BEFORE, "the second Linux took too long"),
-        (LATER, "no reason was written down"),
-    ] {
+    let gone = ["did not come back", "the second Linux took too long"];
+    let comes = ["is being brought back", "how that ends has not been said"];
+    for (of, told) in [(BEFORE, gone), (LATER, comes)] {
         let last = serde_json::json!({
             "boot": of, "utc": 1, "why": "the second Linux took too long\nmore of it"
         });
         std::fs::write(&ended, last.to_string()).unwrap();
         let records = host.records(NOW, false).with_ended(Some(ended.clone()));
         let working = host.work_with(Some(records), &host.local);
-        host.is_told(&["did not come back", told]).await;
+        host.is_told(&told).await;
         assert!(!host.told().contains("more of it"));
         working.passes(5, &host).await;
         assert_eq!(host.starts(), 1);
@@ -1089,7 +1095,8 @@ async fn a_machine_whose_vmm_lost_its_socket_is_never_run_twice() {
         );
         working.end().await;
     }
-    // Its vmm ends: the machine is one that did not come back.
+    // Its vmm ends: the machine is one that did not come back, also for the
+    // worker after the one that saw that vmm.
     host.lose_the_vmms();
     let working = host.work(NOW);
     host.is_told(&["did not come back", "stop it"]).await;
@@ -1105,7 +1112,7 @@ async fn a_machine_whose_vmm_lost_its_socket_while_it_runs_is_not_said_to_be_sto
     let host = Host::new("lost-while-it-runs").await;
     let working = host.work(BEFORE);
     working.passes(3, &host).await;
-    let says = || crate::waiting::reason(&host.machine, Source::Worker).unwrap_or_default();
+    let says = || host.is_not_done();
     std::fs::remove_file(host.socket()).unwrap();
     let failing = &host.processes.starts.holding_fails;
     failing.store(1, std::sync::atomic::Ordering::SeqCst);
@@ -1147,7 +1154,7 @@ async fn a_vmm_that_has_another_machine_is_not_ended() {
         let mut held = running[&socket].1.0.lock().unwrap();
         machine.clone_into(&mut held.holding.as_mut().unwrap().0.id);
     };
-    let says = || crate::waiting::reason(&host.machine, Source::Worker).unwrap_or_default();
+    let says = || host.is_not_done();
     let is = || (host.phase(), host.starts(), host.processes.count());
     has("another-one");
     for wanted in [Phase::Running, Phase::Stopped] {
@@ -1985,7 +1992,7 @@ async fn an_ordinary_machine_starts_once_the_view_follows() {
         let records = knows.then(|| host.records(NOW, true));
         let working = host.work_with(records, &host.local);
         if knows {
-            let waits = || crate::waiting::reason(&host.machine, Source::View).unwrap_or_default();
+            let waits = || host.is_not_done();
             soon("it says that it waits", || {
                 waits().contains("view of the cluster to catch up")
             })
@@ -2230,11 +2237,11 @@ async fn a_vmm_that_is_lost_with_a_task_and_says_nothing_is_asked_again() {
     let working = host.work(BEFORE);
     working.passes(3, &host).await;
     let failing = &host.processes.starts.holding_fails;
-    failing.store(usize::MAX, std::sync::atomic::Ordering::SeqCst);
     *host.processes.ends.lock().unwrap() = Ends::Panics;
     host.now("removed");
     let ended = || !host.processes.ended_within.lock().unwrap().is_empty();
     soon("its vmm is to end", ended).await;
+    failing.store(usize::MAX, std::sync::atomic::Ordering::SeqCst);
     working.passes(10, &host).await;
     assert_eq!(host.processes.count(), 1, "its vmm is there still");
     assert!(host.has(&working), "its record stays");
@@ -2686,7 +2693,8 @@ async fn a_machine_brought_back_after_the_worker_started_is_taken_back() {
         ..host.record()
     });
     let working = host.work(NOW);
-    host.is_told(&["did not come back"]).await;
+    host.is_told(&["is being brought back", "how that ends has not been said"])
+        .await;
     working.passes(3, &host).await;
     assert_eq!(
         crate::work::runs::answer(&working.runs, &host.machine, None, true),
@@ -2705,7 +2713,7 @@ async fn a_machine_brought_back_after_the_worker_started_is_taken_back() {
         })
         .await
         .unwrap();
-    host.is_told(&["being brought back"]).await;
+    host.is_told(&["being brought back", "its vmm waits"]).await;
     orders
         .restore(vmm::RestoreRequest::default())
         .await
