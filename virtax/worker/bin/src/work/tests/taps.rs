@@ -221,6 +221,8 @@ fn as_root_a_worker_that_is_held_up_later_opens_no_tap() {
             let working = host.work(NOW);
             tap.is_left(&working, &host, "it is not there").await;
             host.local.hold(Some("its rules are older"));
+            // A pass that began before that may still take what comes.
+            tap.is_left(&working, &host, "it is not there").await;
             tap.made();
             tap.is_left(&working, &host, "the worker is held up").await;
             assert_eq!(host.processes.count(), 1, "it runs, without a network");
@@ -260,6 +262,8 @@ fn as_root_a_worker_that_takes_no_machine_back_takes_the_tap_also_when_held_up()
         let working = host.work_with(None, &host.local);
         tap.is_left(&working, &host, "it is not there").await;
         host.local.hold(Some("its rules are older"));
+        // Else a pass that began before that could take it.
+        tap.is_left(&working, &host, "it is not there").await;
         tap.made();
         host.wake();
         soon("the tap is taken", || tap.is_taken()).await;
