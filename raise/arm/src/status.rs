@@ -19,6 +19,8 @@ const WATCHDOG: &str = "/dev/watchdog0";
 /// Where virtax's monitors keep what a machine is made of, a folder each. That of one that ended stays, without the file.
 const MACHINES: &str = "/keep/machines";
 const ORDER: &str = "order";
+/// The processors that this Linux knows, whether they run or not.
+const PRESENT: &str = "/sys/devices/system/cpu/present";
 
 #[derive(Debug, Serialize)]
 pub struct Status {
@@ -83,9 +85,7 @@ pub fn status(why: Vec<String>, mut notes: Vec<String>, comeback: bool) -> Resul
     let (crashes, last_crash, asleep, torn) = crashes(&optional(WAKES)?, &optional(went::FILE)?, &optional(LAST)?);
     notes.extend(torn);
     if comeback && let Some(apic) = asleep {
-        notes.push(format!(
-            "the processor with APIC id {apic} sleeps since the crash: only a restart of the server brings it back"
-        ));
+        notes.push(left_out(load::running()?, load::processors(PRESENT)?, apic));
     }
     if comeback && !Path::new(WATCHDOG).exists() {
         notes
@@ -115,6 +115,14 @@ pub fn status(why: Vec<String>, mut notes: Vec<String>, comeback: bool) -> Resul
         last_crash,
         notes,
     })
+}
+
+/// Linux left the processor with this APIC id out, and does not know it (`still::asleep`).
+fn left_out(running: usize, present: usize, apic: u32) -> String {
+    format!(
+        "{running} of {} processors run: the one that this server started with (APIC id {apic}) stays out until the next start",
+        present + 1
+    )
 }
 
 fn optional(path: &str) -> Result<String, String> {
@@ -256,6 +264,15 @@ mod tests {
         assert_eq!(told(&format!("{ON}\n"), WENT, r#"{"boot":"z","utc":50,"why":"z"}"#).1, Some(on));
         // Lost power took /keep, and the drive still knows it.
         assert_eq!(told("", "", r#"{"boot":"a","utc":50,"why":"z"}"#).1.map(|crash| crash.utc), Some(50));
+    }
+
+    #[test]
+    fn a_processor_that_linux_left_out_is_counted() {
+        let said =
+            "1 of 2 processors run: the one that this server started with (APIC id 0) stays out until the next start";
+        assert_eq!(left_out(1, 1, 0), said);
+        // Another one that did not wake is known to Linux.
+        assert!(left_out(2, 3, 0).starts_with("2 of 4 processors run: "));
     }
 
     #[test]

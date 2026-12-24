@@ -112,7 +112,12 @@ pub fn order() -> Result<Order, String> {
 
 /// How many processors run.
 pub fn running() -> Result<usize, String> {
-    fs::read_to_string(ONLINE).map(|list| count(&list)).map_err(|error| format!("{ONLINE}: {error}"))
+    processors(ONLINE)
+}
+
+/// How many processors one of the kernel's lists has.
+pub fn processors(list: &str) -> Result<usize, String> {
+    fs::read_to_string(list).map(|text| count(&text)).map_err(|error| format!("{list}: {error}"))
 }
 
 /// How many processors a list as `0-3,6` has.
