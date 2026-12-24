@@ -1064,39 +1064,48 @@
     "worst": 0
   },
   "module-tests-installed-build": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 86,
-    "run": "virtax/worker/kernel/try/gate 7.0.0-56-generic",
-    "source_line": "results/module/suite.txt:237",
+    "commit": "ef7f8f0b75697d74bfc05406fcc510f56bf0384a",
+    "n": 89,
+    "run": "VIRTAX_TRY_MODULE=virtax_host.ko virtax/worker/kernel/try/stock 7.0.0-56-generic",
+    "source_line": "results/module/suite.txt:1974",
     "unit": "tests passed on the build that is installed",
-    "value": 86,
+    "value": 89,
     "worst": 0
   },
+  "module-tests-installed-build-with-region": {
+    "commit": "ef7f8f0b75697d74bfc05406fcc510f56bf0384a",
+    "n": 260,
+    "run": "VIRTAX_TRY_MODULE=virtax_host.ko VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/stock 7.0.0-56-generic",
+    "source_line": "results/module/suite.txt:1975",
+    "unit": "of 260 tests passed in 4 runs on the build that is installed, with a kept region of 8 GiB",
+    "value": 259,
+    "worst": 259
+  },
   "module-tests-with-region": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 63,
-    "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/stock 7.0.0-56-generic",
-    "source_line": "results/module/suite.txt:234",
+    "commit": "7485ed8d9e73836aa893a41de1076e5560e7e658",
+    "n": 70,
+    "run": "VIRTAX_MODULE_TEST_HOOKS=1 VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/stock 7.0.0-56-generic",
+    "source_line": "results/module/suite.txt:1971",
     "unit": "tests passed with a kept region of 8 GiB",
-    "value": 63,
+    "value": 70,
     "worst": 0
   },
   "module-tests-with-region-left-out": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "commit": "7485ed8d9e73836aa893a41de1076e5560e7e658",
     "n": 39,
-    "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/stock 7.0.0-56-generic",
-    "source_line": "results/module/suite.txt:235",
+    "run": "VIRTAX_MODULE_TEST_HOOKS=1 VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/stock 7.0.0-56-generic",
+    "source_line": "results/module/suite.txt:1972",
     "unit": "tests that need pages put away to a file, or a module that keeps nothing",
     "value": 39,
     "worst": 0
   },
   "module-tests-without-region": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 94,
-    "run": "virtax/worker/kernel/try/gate 7.0.0-56-generic",
-    "source_line": "results/module/suite.txt:236",
+    "commit": "7485ed8d9e73836aa893a41de1076e5560e7e658",
+    "n": 99,
+    "run": "VIRTAX_MODULE_TEST_HOOKS=1 virtax/worker/kernel/try/stock 7.0.0-56-generic",
+    "source_line": "results/module/suite.txt:1973",
     "unit": "tests passed without a kept region",
-    "value": 94,
+    "value": 99,
     "worst": 0
   }
 }
