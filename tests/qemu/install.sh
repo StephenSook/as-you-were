@@ -82,6 +82,9 @@ out=$(on "sudo bash tree/raise/install/preflight.sh $sizes")
 echo "$out"
 check 'the server has what is needed' 'failures: 0' "$(tail -1 <<< "$out")"
 check 'and the dump tool is named' 1 "$(grep -c '^note .*kdump-tools.service .*udev rule' <<< "$out")"
+out=$(on "sed 's/\\bsvm\\b/vmx/' /proc/cpuinfo > intel; sudo unshare -m sh -c 'mount --bind intel /proc/cpuinfo && bash tree/raise/install/preflight.sh $sizes'")
+check 'one by Intel is refused, with the reason' '1 failures: 1' \
+  "$(grep -c '^FAIL  processor .*only machines on AMD processors are kept' <<< "$out") $(tail -1 <<< "$out")"
 check 'a driver with RDMA is named, when there is one' '0 1' \
   "$(grep -c '^note  rdma' <<< "$out") $(on "sudo modprobe siw && sudo bash tree/raise/install/preflight.sh $sizes; sudo modprobe -r siw; sudo modprobe -r ib_core" | grep -c '^note  rdma  *siw lets other computers')"
 [ "$failed" = 0 ] || exit 1
@@ -118,6 +121,11 @@ out=$(install "$sizes"); rc=$?
 echo "$out"
 check 'install' 0 $rc
 check 'without the program it says that machines lose their network' 1 "$(grep -c '^There is no raise-net here' <<< "$out")"
+out=$(on 'sudo bash tree/raise/install/remove.sh 2>&1'); rc=$?
+check 'before the restart it can be taken back' 0 $rc
+# What is loaded is the dump tool's own again.
+check 'and the server is as it was' 'none 1' \
+  "$(diff <(cat <<< "$usual") <(whole) || true; echo none) $(on 'cat /sys/kernel/kexec_crash_loaded')"
 out=$(install "$sizes --programs tree/programs"); rc=$?
 check 'a further call brings the program' '0 0' "$rc $(grep -c 'raise-net' <<< "$out")"
 check 'and the list of what was made together' 1 "$(on 'cmp tree/programs/release /usr/lib/raise/release && grep -c raise-net /usr/lib/raise/release')"
