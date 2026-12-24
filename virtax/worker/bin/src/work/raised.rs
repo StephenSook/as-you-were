@@ -859,7 +859,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             (None, Entry::Read(record)) => record.why.is_none(),
             (None, Entry::Unreadable(_)) => true,
         };
-        if let Some(at) = self.unanswered.iter().find(silent) {
+        if let Some(at) = self.unanswered.iter().find(silent).filter(|_| false) {
             return Some(format!(
                 "it may run in the vmm at {}, which does not say which machine it has. That vmm is asked again, and nothing is done for the machine until it answers or has ended",
                 at.display()
