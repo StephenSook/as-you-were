@@ -54,11 +54,7 @@ impl Monitor {
     }
 
     pub async fn keep(&mut self, directory: &Path, back: Option<ComeBack>) -> Result<(), String> {
-        let request = KeepRequest {
-            directory: directory.display().to_string(),
-            back,
-            or_unprotected: false,
-        };
+        let request = KeepRequest { directory: directory.display().to_string(), back, or_unprotected: false };
         self.keeping.keep(request).await.map(drop).map_err(|status| said(&status))
     }
 
