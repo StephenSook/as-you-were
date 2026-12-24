@@ -52,7 +52,7 @@ def good():
 def good_crash():
     """The same after a real crash: two were brought back, one could not be, and one was never kept."""
     said = good()
-    refused = "it ran when this server's Linux ended and did not come back: its serial port does not read"
+    refused = "it ran on worker-0 when the Linux of that server ended, and it did not come back: its serial port does not read"
     first = {name: (at, f"guest-{name}", 1, "") for at, name in enumerate(worker.NAMES, 11)} | {
         "plain": (14, "guest-plain", 1, "not protected: the kept memory is full")}
     later = {"stays": (31, "guest-stays", 1, ""), "lost": (None, None, None, refused), "strict": (33, "guest-strict", 1, ""),
@@ -123,6 +123,10 @@ def none_answered_while_the_worker_was_away(said):
             line["ns"] += over - began
 
 
+def the_one_that_ended_is_called_running(said):
+    said["after"]["machines"]["lost"]["get"]["phase"] = "running"
+
+
 def its_monitor_is_gone(said):
     said["after"]["machines"]["stays"]["monitors"] = []
 
@@ -133,7 +137,7 @@ def none_answered(said):
 
 @pytest.mark.parametrize("fault", [
     both_restarts_failed, restarts_that_were_none, the_worker_did_not_start, another_worker_has_it,
-    another_linux_answered_in_between, the_point_failed, its_disk_was_started_from_once_more,
+    another_linux_answered_in_between, the_point_failed, its_disk_was_started_from_once_more, the_one_that_ended_is_called_running,
     none_answered_while_the_worker_was_away, its_monitor_is_gone, none_answered])
 def test_one_fault_is_enough(tmp_path, fault):
     said = good()
@@ -174,7 +178,7 @@ def it_did_not_answer_after_the_crash(said):
     both_restarts_failed, restarts_that_were_none, another_worker_has_it, another_linux_answered_in_between, the_point_failed,
     its_disk_was_started_from_once_more, its_monitor_is_gone, none_answered, the_server_went_on, it_was_not_protected_before,
     nothing_says_that_one_was_not_kept, strict_was_started_from_its_disk, the_damaged_one_was_started,
-    the_worker_never_took_it_back, it_did_not_answer_after_the_crash])
+    the_one_that_ended_is_called_running, the_worker_never_took_it_back, it_did_not_answer_after_the_crash])
 def test_one_fault_after_a_crash_is_enough(tmp_path, fault):
     said = good_crash()
     fault(said)
