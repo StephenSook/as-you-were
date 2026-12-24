@@ -590,6 +590,9 @@ turns, each on a server made anew, and what stands under "Before a series" holds
     tests/rounds/next.sh play 1-ours -- python3 tests/rounds/stock.py --server 6 --run 1-ours --takeover
     tests/rounds/next.sh play 1-plain -- python3 tests/rounds/stock.py --server 5 --run 1-plain
 
+`psql.sh` is for your own hands: a server with Postgres, an ordinary psql in your terminal, and a key that crashes the
+server's Linux while you type. Nothing of it is judged or counted.
+
 The server of our round is made with `REGION=4`. Three machines of 512 MiB run on it, and the region has to have twice as
 much as they have together, because a point of a machine can hold a page twice. That is a limit of this test, and the product
 asks for less. If the region is smaller, `stock.py` orders no crash and ends with 5. Then the other round of this pair does not
