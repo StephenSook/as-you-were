@@ -413,6 +413,21 @@ def facts(folder, commit, run):
         fact("clock-moved", round(abs(clock["after"][2] - clock["before"][2]) / 1e6, 1), "ms the machine's clock moved against the host's meanwhile, either way; worst is the way there and back", clock["instants"], round(max(clock["before"][0], clock["after"][0]) / 1e6, 1))
     except FileNotFoundError:
         pass
+    try:
+        with open(f"{folder}/refused.json", encoding="utf-8") as f:
+            refused = json.load(f)
+        fact("refused-echoes", refused["echoes_after"], "echoes that came back of 50 sent after a word under a higher owner number had refused the gate of a machine that ran", 50, refused["echoes_after"])
+        if "pages_changed" in refused.get("memory", {}):
+            fact("refused-pages", refused["memory"]["pages_changed"], "pages of the refused machine that changed while frames came in", 1, refused["memory"]["pages_changed"])
+    except FileNotFoundError:
+        pass
+    try:
+        with open(f"{folder}/saver-died.json", encoding="utf-8") as f:
+            died = json.load(f)
+        waiting = died["waiting"]
+        fact("saver-died-moved", waiting[2] - waiting[0], "frames that came to wait in a machine whose saver had ended, until after an order without an owner number", 1, waiting[2] - waiting[0])
+    except (FileNotFoundError, KeyError, IndexError):
+        pass
     with open(f"{folder}/facts.txt", "w", encoding="utf-8", newline="\n") as f:
         for one in made:
             f.write("FACT " + json.dumps(one) + "\n")

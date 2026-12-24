@@ -1,0 +1,15 @@
+Read with the raw lines of this round:
+- The monitor was built from the commit that facts.txt names (all repairs after the first outside review are in it),
+  with the makers' own memory module and other programs of virtax 0.1.19. The asker, tests/strict/still.sh and still.py
+  were those of the commit "Let the rounds ask the list as a saver does, and try a refusal on a machine that runs".
+- Its last step is new: a word under a higher owner number reaches a machine that runs. The gate is refused, the
+  machine is paused, no echo comes back, no page of it changes while frames come in, and neither virtax's resume nor
+  the owner's own word sets it going. refused.json holds what each order said.
+- "stood still" is the monitor's own measure now, from the order to pause the processors until they ran again;
+  "both orders as seen from the asker" is what the rounds before this one called by that name.
+- The look at vsock ("its program writes to its output") proves nothing by itself, as in the rounds before: its control
+  shows 0 pages too. results/slow-plain-2 has the look that proves it.
+- Lines were still slow while instants followed each other closely (lines-ms.json): the memory module of this round
+  is the makers' one, without the repair of its list of written pages.
+- The server was a virtual computer on a shared lab under a load of about 87 (server.txt): the times are for
+  comparing steps of one round with each other.
