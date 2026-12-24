@@ -47,7 +47,7 @@ new server before its storage server may open the disk.
 ## The trial
 
 `door2/tests/live/run.sh` shows this in the rig, and not through a worker, with
-three virtual servers in four kinds. The caller asks questions, and the machine
+three virtual servers in five kinds. The caller asks questions, and the machine
 answers each with its start number, which it drew at its start, and with the
 count of its answers.
 
@@ -55,6 +55,7 @@ count of its answers.
 |---|---|---|
 | take-over | stands still, goes on after the takeover | question 4 is answered by the neighbour with the same start number and the next count, over a connection from before the takeover too. The old server's machine answers no caller, not even one on that server |
 | off | its power is cut | the same, without the old server |
+| early | nothing | the control of the check on the answers. The gate is opened once without an agreed save, and the check has to find the answer that leaves |
 | alone | stands still, and the neighbour gets no second voice | refused: "this server does not hold the vote for the machine", no monitor on the neighbour, no answer |
 | changed | stands still, and one bit of the memory changes after the vote | refused: "the image is not the one that the vote chose", no monitor on the neighbour, no answer |
 
