@@ -130,3 +130,26 @@ def makers_build(meta, old, new):
 def test_a_record_that_does_not_show_it_counts_for_nothing(tmp_path, how, why):
     code, word, said, _ = plain.judge(changed(tmp_path, how), {})
     assert (code, word) == (2, "incomplete") and why in said, said
+
+
+def silent(answered_until):
+    """The last answers before the order come a second before it. The panic was on the console only after so many of the later ones."""
+    def how(meta, old, new):
+        order = meta["crash_ns"]
+        for x in old:
+            if order - 10**9 < x["ns"] < order:
+                x["ns"] = order - 10**9
+        if answered_until is not None:
+            meta["panic_after_ns"] = [order, *(x["ns"] for x in old if "answer" in x and x["ns"] > order)][answered_until] + 1
+    return how
+
+
+def test_a_slow_connection_that_answers_between_the_order_and_the_panic_was_alive(tmp_path):
+    code, word, said, _ = plain.judge(changed(tmp_path, silent(1)), {})
+    assert (code, word) == (0, "carried on"), said
+
+
+@pytest.mark.parametrize("answered_until", [0, None], ids=["only after the panic", "nobody knows when the panic was"])
+def test_a_connection_that_was_silent_before_the_order_shows_nothing(tmp_path, answered_until):
+    code, word, said, _ = plain.judge(changed(tmp_path, silent(answered_until)), {})
+    assert (code, word) == (2, "incomplete") and said.endswith(": no answer shortly before the crash"), said
