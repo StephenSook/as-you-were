@@ -381,9 +381,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         let Some(keeps) = self.strictly(id, wanted)? else {
             return Ok(None);
         };
-        let unknown = self.shared.would_not_be_known(id);
-        self.shared.start_is_unwritten(id, unknown.as_ref());
-        if let Some(why) = unknown {
+        if let Some(why) = self.shared.would_not_be_known(id) {
             return Err(not_started(&why));
         }
         let lacks = keeps.host_lacks();
@@ -460,22 +458,11 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
 
 impl<C: Cluster, P: Processes> Shared<C, P> {
     /// Whether `id` waits for its host rather than fails: a host that started
-    /// is ready for a crash only a while after its worker runs, and a disk
-    /// that is full now may have room later.
+    /// is ready for a crash only a while after its worker runs.
     pub(super) fn waits_for_its_host(&self, id: &MachineId) -> bool {
         let keeps = self.keeps.as_ref();
-        let lacks = keeps.is_some_and(|keeps| !keeps.host_lacks().is_empty());
-        (lacks || lock(&self.start_unwritten).contains(id)) && self.parts.cluster.kept_strictly(id)
-    }
-
-    /// Notes whether the strict start of `id` is refused for what was not
-    /// written, which is `why`.
-    fn start_is_unwritten(&self, id: &MachineId, why: Option<&String>) {
-        let mut unwritten = lock(&self.start_unwritten);
-        match why {
-            Some(_) => unwritten.insert(id.clone()),
-            None => unwritten.remove(id),
-        };
+        keeps.is_some_and(|keeps| !keeps.host_lacks().is_empty())
+            && self.parts.cluster.kept_strictly(id)
     }
 
     /// Writes down that `id` is at a start that ends only once it is seen
@@ -485,9 +472,7 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         self.is_at_start(id, true);
         self.keep_held(durable::Keeping::Synced);
         let begins = |bytes: &[u8]| again::held_as(bytes, id, |held| held.strict_start);
-        let unwritten = again::says(&self.parts.paths.held, begins);
-        self.start_is_unwritten(id, unwritten.as_ref());
-        match unwritten {
+        match again::says(&self.parts.paths.held, begins) {
             None => Ok(()),
             Some(why) => {
                 // It may be there all the same, and only not be known to be.
