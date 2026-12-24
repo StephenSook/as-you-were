@@ -55,9 +55,10 @@ case $1 in
     : > price.running
     for socket in /run/virtax/vmm/*.sock; do
       if ! grep -qxF "$socket" <<< "$busy"; then
-        # The number 1 is new on a server made for this round. The asker is who gives it out here: it writes
-        # the number down for this monitor before it says so.
-        ./save-cost close "$socket" 1 new /root/price.owners > /dev/null
+        # The number 1 is new for the machine that is made below: the server is made for this round, the
+        # machine is made after this word and is given to no second monitor. No record of it is kept: a
+        # record is kept under a machine's id, and this monitor has none yet.
+        ./save-cost close "$socket" 1 new > /dev/null
         closed=$((closed + 1))
         # While its machine starts, such a monitor has a stand-in that opens its gate: virtax waits for the
         # machine's first words.
@@ -187,6 +188,5 @@ case $1 in
     done
     echo "virtax-worker: started again; monitors with a gate that were ended: $ended_monitors; monitors with a gate now: $left"
     find /root -maxdepth 1 -type f \( -name 'price.*' -o -name price_caller.py -o -name price_guest.py -o -name save-cost \) -delete
-    find /root/price.owners -delete 2> /dev/null || true # ignored: a round that closed no gate made no such folder
     echo "this round's files in /root: gone" ;;
 esac

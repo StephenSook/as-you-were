@@ -770,7 +770,9 @@ async fn a_setting_that_says_new_at_every_start_is_believed_once_for_a_machine()
     assert!(lifeless.message().contains("has no life"), "{lifeless:?}");
     let written: Vec<_> = std::fs::read_dir(folder)
         .expect("the folder is made")
-        .map(|entry| std::fs::read_to_string(entry.expect("an entry").path()).expect("a number"))
+        .map(|entry| entry.expect("an entry").path())
+        .filter(|path| path.extension().is_some_and(|kind| kind == "owner"))
+        .map(|path| std::fs::read_to_string(path).expect("a number"))
         .collect();
     assert_eq!(
         written,
@@ -800,6 +802,267 @@ async fn a_setting_that_says_new_at_every_start_is_believed_once_for_a_machine()
             .into_inner(),
     );
     assert!(higher.contains("its life begins when one is"), "{higher}");
+}
+
+/// Another process has the record of a machine at the moment at which a
+/// monitor with the setting "1:new" is given that machine: it holds the lock
+/// of the machine's record, as a second monitor does that came first. The
+/// monitor waits for it and takes no number meanwhile. The other one writes
+/// 1 down and lets go; the monitor then finds 1 given out, and is told by
+/// name that its 1 is not new.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_monitor_waits_for_who_has_the_machine_s_record_and_its_number_is_not_new_after() {
+    use std::os::fd::AsRawFd;
+    let directory = tempfile::tempdir().expect("a folder");
+    let path = |name: &str| directory.path().join(name);
+    let (orders, owners) = (path("vmm.sock"), path("owners"));
+    std::fs::create_dir(&owners).expect("a folder");
+    let given = virtax_vmm::hold::given::Given::written_in(&owners);
+    let held = std::fs::File::create(given.lock_of(MACHINE)).expect("the lock's file");
+    // SAFETY: the file is open until the lock is let go of below.
+    assert_eq!(unsafe { libc::flock(held.as_raw_fd(), libc::LOCK_EX) }, 0);
+
+    let (blocks, cache) = (path("blocks.sock"), path("cache"));
+    let words = |path: &std::path::Path| path.to_str().expect("a path in words").to_owned();
+    let (at, blocks, cache, folder) = (
+        words(&orders),
+        words(&blocks),
+        words(&cache),
+        words(&owners),
+    );
+    let arguments = ["--orders", &at, "--storage", &blocks, "--assets", &cache];
+    let environment = [
+        (virtax_vmm::hold::STRICT_OWNER, "1:new"),
+        (virtax_vmm::hold::given::OWNERS, folder.as_str()),
+    ];
+    let mut running =
+        Running::start_with(env!("CARGO_BIN_EXE_virtax-vmm"), &arguments, &environment);
+    let channel = unix(&mut running, &orders).await;
+    let mut vmm = VmmClient::new(channel.clone());
+    let taking = tokio::spawn(async move {
+        vmm.take(TakeRequest {
+            machine: Some(a_machine()),
+            fittings: Some(its_fittings()),
+        })
+        .await
+    });
+    tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+    assert!(
+        !taking.is_finished(),
+        "the monitor took a number while another process had the machine's record"
+    );
+    assert!(
+        !owners.join(format!("{MACHINE}.owner")).exists(),
+        "and wrote it down"
+    );
+
+    // Who came first gives 1 out for the machine, and lets go.
+    std::fs::write(owners.join(format!("{MACHINE}.owner")), "1\n").expect("the record");
+    drop(held);
+    taking
+        .await
+        .expect("the order ends")
+        .expect("the machine is taken");
+    let standing = GateClient::new(channel)
+        .look(LookRequest {})
+        .await
+        .expect("a look");
+    let said = standing.into_inner().no_life;
+    assert!(
+        said.contains("is never new") && said.contains("1 is written down"),
+        "{said}"
+    );
+}
+
+/// Two monitors are given the same machine at the same moment, both with a
+/// setting that says that owner 1 is new. The number is new once: one of the
+/// two is told by name that it is not, whichever comes second to the
+/// machine's record.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_number_that_two_monitors_say_is_new_at_the_same_moment_is_new_for_one() {
+    for _ in 0..5 {
+        let owners = tempfile::tempdir().expect("a folder");
+        let folder = owners.path().join("owners");
+        let folder = folder.to_str().expect("a path in words");
+        let (one, other) = tokio::join!(
+            with_a_machine_in("1:new", Some(folder)),
+            with_a_machine_in("1:new", Some(folder))
+        );
+        let mut said = Vec::new();
+        for (_directory, _running, _vmm, mut gate) in [one, other] {
+            let standing = gate.look(LookRequest {}).await.expect("a look");
+            said.push(standing.into_inner().no_life);
+        }
+        let new = said
+            .iter()
+            .filter(|said| said.contains("its life begins when one is"))
+            .count();
+        let not_new = said
+            .iter()
+            .filter(|said| said.contains("is never new"))
+            .count();
+        assert_eq!((new, not_new), (1, 1), "{said:?}");
+    }
+}
+
+/// Has one call of the kernel fail with an error in the program that is
+/// started next, and in nothing else: a filter of that program's own
+/// (seccomp), set between its fork and its start.
+fn failing(call: libc::c_long) -> impl FnMut() -> std::io::Result<()> + Send + Sync + 'static {
+    let number = u32::try_from(call).expect("a call's number");
+    let error = 0x0005_0000 | u32::try_from(libc::EIO).expect("an error's number");
+    move || {
+        let step = |code: u16, jt: u8, jf: u8, k: u32| libc::sock_filter { code, jt, jf, k };
+        // The call's number is the first word of what the filter is shown. Equal: the error. Else: let it go.
+        let filter = [
+            step(0x20, 0, 0, 0),
+            step(0x15, 0, 1, number),
+            step(0x06, 0, 0, error),
+            step(0x06, 0, 0, 0x7fff_0000),
+        ];
+        let program = libc::sock_fprog {
+            len: 4,
+            filter: filter.as_ptr().cast_mut(),
+        };
+        // SAFETY: both calls change only this process, which is the child between fork and exec; the
+        // program and its filter live until the second call returns.
+        let set = unsafe {
+            libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) == 0
+                && libc::prctl(
+                    libc::PR_SET_SECCOMP,
+                    libc::SECCOMP_MODE_FILTER,
+                    std::ptr::from_ref(&program),
+                ) == 0
+        };
+        if set {
+            Ok(())
+        } else {
+            Err(std::io::Error::last_os_error())
+        }
+    }
+}
+
+/// A monitor whose setting says that owner 1 is new, started so that one
+/// call of the kernel fails in it, and given a machine. The folder for the
+/// records is there already when `made` says so. What the monitor's gate
+/// says of its life, the record of the machine if there is one, and the
+/// names of the files in the folder.
+async fn with_a_sync_that_fails(
+    call: Option<libc::c_long>,
+    made: bool,
+) -> (String, Option<String>, Vec<String>) {
+    use std::os::unix::process::CommandExt;
+    let directory = tempfile::tempdir().expect("a folder");
+    let path = |name: &str| directory.path().join(name);
+    let (orders, owners) = (path("vmm.sock"), path("owners"));
+    if made {
+        std::fs::create_dir(&owners).expect("a folder");
+    }
+    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_virtax-vmm"));
+    command
+        .arg("--orders")
+        .arg(&orders)
+        .arg("--storage")
+        .arg(path("blocks.sock"))
+        .arg("--assets")
+        .arg(path("cache"))
+        .env(virtax_vmm::hold::STRICT_OWNER, "1:new")
+        .env(virtax_vmm::hold::given::OWNERS, &owners);
+    if let Some(call) = call {
+        // SAFETY: the closure makes two calls of the kernel and touches no memory of the parent.
+        unsafe { command.pre_exec(failing(call)) };
+    }
+    let mut monitor = command.spawn().expect("the monitor starts");
+    for _ in 0..200 {
+        if orders.exists() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    let channel = virtax_program::unix_channel(orders.to_str().expect("a path in words"));
+    let taken = VmmClient::new(channel.clone())
+        .take(TakeRequest {
+            machine: Some(a_machine()),
+            fittings: Some(its_fittings()),
+        })
+        .await;
+    let standing = GateClient::new(channel).look(LookRequest {}).await;
+    monitor.kill().expect("the monitor is ended");
+    monitor.wait().expect("and waited for");
+    taken.expect("the machine is taken");
+    let record = std::fs::read_to_string(owners.join(format!("{MACHINE}.owner"))).ok();
+    let mut files: Vec<String> = std::fs::read_dir(&owners)
+        .map(|files| {
+            files
+                .map(|file| {
+                    file.expect("an entry")
+                        .file_name()
+                        .to_string_lossy()
+                        .into_owned()
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    files.sort();
+    (
+        standing.expect("a look").into_inner().no_life,
+        record,
+        files,
+    )
+}
+
+/// A number is new only when it is written down and synced: the bytes of
+/// its file, then the folder that has the file's name, and before both the
+/// folder above when the folder for the records had to be made. The monitor
+/// asks the kernel for each of the three, and when one fails, the number is
+/// not new and the gate gets no life from it. What a sync is for shows only
+/// when the power goes, which no test here cuts; what is seen here is that
+/// each sync is asked for, in the monitor as it is built, and that its
+/// failing is not passed over. Without a failing call the same monitor takes
+/// the number as new: the control.
+///
+/// The bytes are synced with one call of the kernel (`fdatasync`) and the
+/// folders with another (`fsync`); where the record stands afterwards says
+/// which of the two folder syncs it was.
+#[tokio::test]
+async fn a_number_whose_file_or_folder_cannot_be_synced_is_not_new() {
+    for made in [true, false] {
+        let (whole, record, files) = with_a_sync_that_fails(None, made).await;
+        assert!(whole.contains("its life begins when one is"), "{whole}");
+        assert_eq!(record.as_deref(), Some("1\n"));
+        assert_eq!(files, ["one.owner", "one.owner.lock"]);
+    }
+
+    // The bytes of the file: it has not taken the record's place.
+    let (no_bytes, record, files) = with_a_sync_that_fails(Some(libc::SYS_fdatasync), true).await;
+    assert!(!no_bytes.contains("its life begins"), "{no_bytes}");
+    assert!(no_bytes.contains("was not said to be new"), "{no_bytes}");
+    assert_eq!(
+        record, None,
+        "no record takes its place before its bytes are synced"
+    );
+    assert_eq!(
+        files,
+        ["one.owner.lock"],
+        "and what was begun is not left lying about"
+    );
+
+    // The folder of the records, which was there: the record has its place in it, and the number is used up
+    // without having been new.
+    let (no_name, record, _) = with_a_sync_that_fails(Some(libc::SYS_fsync), true).await;
+    assert!(!no_name.contains("its life begins"), "{no_name}");
+    assert!(no_name.contains("was not said to be new"), "{no_name}");
+    assert_eq!(record.as_deref(), Some("1\n"));
+
+    // The folder above, when the folder of the records is made: nothing is written into a folder whose own
+    // name is not synced.
+    let (no_folder, record, _) = with_a_sync_that_fails(Some(libc::SYS_fsync), false).await;
+    assert!(!no_folder.contains("its life begins"), "{no_folder}");
+    assert!(no_folder.contains("was not said to be new"), "{no_folder}");
+    assert_eq!(
+        record, None,
+        "no record in a folder whose own name is not synced"
+    );
 }
 
 #[test]

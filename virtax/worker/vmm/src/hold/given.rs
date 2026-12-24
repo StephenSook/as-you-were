@@ -46,6 +46,33 @@ pub enum NotNew {
     Unreadable(PathBuf, String),
 }
 
+/// Makes `folder` and each folder above it that is not there yet, and syncs
+/// the folder above each one that it made: a folder whose own entry is not
+/// on the drive is gone after a power cut with everything in it.
+///
+/// A folder that is there already is taken as it is. So one window stays: a
+/// monitor that ends between the making and the sync leaves a folder whose
+/// entry the kernel writes within its usual seconds, and a power cut in
+/// those seconds, after a later monitor has written a record into it, loses
+/// the folder with the record.
+fn made_and_synced(folder: &Path) -> std::io::Result<()> {
+    if folder.is_dir() {
+        return Ok(());
+    }
+    let Some(above) = folder
+        .parent()
+        .filter(|above| !above.as_os_str().is_empty())
+    else {
+        return std::fs::create_dir_all(folder);
+    };
+    made_and_synced(above)?;
+    match std::fs::create_dir(folder) {
+        Err(error) if error.kind() != std::io::ErrorKind::AlreadyExists => return Err(error),
+        _ => {}
+    }
+    std::fs::File::open(above)?.sync_all()
+}
+
 /// The folder in which the numbers given out are written down.
 #[derive(Debug, Clone)]
 pub struct Given(PathBuf);
@@ -73,31 +100,61 @@ impl Given {
     /// written down, and it is written down, the file and its folder synced,
     /// before this answers. A number that is not above the last one is
     /// refused, also the last one itself: it was given out before.
+    ///
+    /// Read and written under one lock on the machine's own lock file, so
+    /// that of two who ask at the same moment one comes after the other and
+    /// finds what the first wrote: the record only ever goes up.
     pub fn take_as_new(&self, machine: &str, owner: u64) -> Result<(), NotNew> {
+        let file = self.file(machine);
+        let unwritten = |error| NotNew::Unwritten(file.clone(), error);
+        made_and_synced(&self.0).map_err(unwritten)?;
+        let lock = std::fs::File::options()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(self.lock_of(machine))
+            .map_err(unwritten)?;
+        // SAFETY: the file is open for as long as the lock is held; the lock goes with it.
+        if unsafe { libc::flock(std::os::fd::AsRawFd::as_raw_fd(&lock), libc::LOCK_EX) } != 0 {
+            return Err(unwritten(std::io::Error::last_os_error()));
+        }
         let last = self.last(machine)?;
         if owner <= last {
             return Err(NotNew::Used { owner, last });
         }
-        let file = self.file(machine);
-        let unwritten = |error| NotNew::Unwritten(file.clone(), error);
-        std::fs::create_dir_all(&self.0).map_err(unwritten)?;
         // Written beside and renamed over: who reads the file finds the number before or the new one,
-        // never a part of one.
-        let beside = self
-            .0
-            .join(format!(".{}.{}", name(machine), std::process::id()));
-        let written = (|| {
-            let mut new = std::fs::File::create(&beside)?;
-            writeln!(new, "{owner}")?;
-            new.sync_all()?;
-            std::fs::rename(&beside, &file)?;
-            std::fs::File::open(&self.0)?.sync_all()
-        })();
+        // never a part of one. Under the lock one name beside is enough.
+        let beside = self.0.join(format!(".{}", name(machine)));
+        let written = self.durably(&beside, &file, owner);
+        if written.is_err() {
+            // What was begun is not left lying about; whether that works changes nothing of the answer.
+            drop(std::fs::remove_file(&beside));
+        }
         written.map_err(unwritten)
+    }
+
+    /// Writes `owner` beside, syncs its bytes, puts it in the record's place
+    /// and syncs the folder: each step before the next, and all before a
+    /// number is said to be new. The file's bytes are synced as data
+    /// (`fdatasync`) and the folder whole (`fsync`): two calls of the kernel
+    /// with two names, so that a test can have each one fail by itself and
+    /// see that the number is not new then (`tests/strict.rs`).
+    fn durably(&self, beside: &Path, file: &Path, owner: u64) -> std::io::Result<()> {
+        let mut new = std::fs::File::create(beside)?;
+        writeln!(new, "{owner}")?;
+        new.sync_data()?;
+        std::fs::rename(beside, file)?;
+        std::fs::File::open(&self.0)?.sync_all()
     }
 
     fn file(&self, machine: &str) -> PathBuf {
         self.0.join(name(machine))
+    }
+
+    /// The file whose lock whoever reads and writes the record of `machine`
+    /// holds meanwhile.
+    pub fn lock_of(&self, machine: &str) -> PathBuf {
+        self.0.join(format!("{}.lock", name(machine)))
     }
 }
 
@@ -203,6 +260,38 @@ mod tests {
         let higher = gate_for(&Given::written_in(&owners), "mch_1", 2);
         higher.before_a_machine(fresh());
         assert_eq!(higher.begin_life(), Ok(1));
+    }
+
+    /// Many ask at the same moment whether the same number is new for the same machine: it is for one of
+    /// them. And of many numbers asked at once the highest stays written, whichever was written last.
+    #[test]
+    fn a_number_asked_by_many_at_once_is_new_for_one_and_the_record_only_goes_up() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let owners = folder.path().join("a").join("b");
+        for round in 0..20u64 {
+            let machine = format!("mch_{round}");
+            let new = std::sync::atomic::AtomicU64::new(0);
+            std::thread::scope(|scope| {
+                for _ in 0..8 {
+                    scope.spawn(|| {
+                        let given = Given::written_in(&owners);
+                        if given.take_as_new(&machine, 7).is_ok() {
+                            new.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+                        }
+                    });
+                }
+            });
+            assert_eq!(new.into_inner(), 1, "round {round}");
+            std::thread::scope(|scope| {
+                for owner in 8..16u64 {
+                    let (owners, machine) = (&owners, &machine);
+                    scope
+                        .spawn(move || drop(Given::written_in(owners).take_as_new(machine, owner)));
+                }
+            });
+            let given = Given::written_in(&owners);
+            assert_eq!(given.last(&machine).expect("read"), 15, "round {round}");
+        }
     }
 
     #[test]
