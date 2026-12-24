@@ -4324,11 +4324,14 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             .cloned()
             .collect();
         for id in ids {
+            let ended = self.raised.ended.contains(&id);
             if let Some(why) = self.raised.alone.get(&id) {
                 for asking in self.asks.remove(&id).into_iter().flatten() {
                     let _ = asking.answer.send(Err(why.clone()));
                 }
-                continue;
+                if !ended {
+                    continue;
+                }
             }
             if let Some(slot) = self.slots.get(&id)
                 && slot.busy.is_some()
@@ -4364,6 +4367,10 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     let Some(wanted) = state.machines.get(&id) else {
                         continue;
                     };
+                    let mut wanted = wanted.clone();
+                    if ended {
+                        wanted.wanted = Phase::Stopped;
+                    }
                     if !self.unanswered.is_empty()
                         && self
                             .slots
@@ -4380,7 +4387,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     }
                     if let Some(slot) = self.slots.get(&id)
                         && slot.failing.as_ref().is_some_and(|failing| {
-                            failing.holds(wanted, Instant::now(), slot.running.is_some())
+                            failing.holds(&wanted, Instant::now(), slot.running.is_some())
                         })
                     {
                         continue;
@@ -4399,7 +4406,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                         .map(|(point, found)| (point.clone(), found.clone()))
                         .collect();
                     Job::Reconcile {
-                        wanted: Box::new(wanted.clone()),
+                        wanted: Box::new(wanted),
                         captures,
                     }
                 }

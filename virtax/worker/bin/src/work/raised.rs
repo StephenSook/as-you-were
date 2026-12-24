@@ -4,9 +4,11 @@
 //! folder [`FOLDER`] names. The file says that the machine is not to be
 //! started from its disks, whatever becomes of its vmm, of this worker or of
 //! its socket. This worker takes the file away in two cases only: it finds
-//! the machine running and it is the one the file means, or a person gave up
-//! what the machine had in its memory by stopping it. Without [`FOLDER`] in
-//! its environment a worker does none of this.
+//! the machine running and it is the one the file means, or the cluster has
+//! the machine stopped. That is so once a person stopped it, who gave up what
+//! it had in its memory, or once this worker said that it ended, which it
+//! does where the file says that nothing can run the machine any more.
+//! Without [`FOLDER`] in its environment a worker does none of this.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -17,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use super::{Cluster, Held, HeldMachine, Processes, Shared, Worker, durable, lock, runs};
 use crate::memory::Memory;
 use crate::names::{MachineId, MemoryLayerName, NodeName, RegionName};
-use crate::state::Phase;
+use crate::state::{Machine, Phase};
 use crate::waiting;
 
 /// The environment variable that names the folder of the files.
@@ -248,6 +250,10 @@ pub(super) struct Raised {
     /// not known to be this worker's: whoever asks this worker whether it runs
     /// them is told that it cannot tell.
     pub(super) untold: BTreeSet<MachineId>,
+    /// Those of which nothing can run any more, among the ones nothing is done
+    /// for: they ended with the Linux they ran in, and the cluster is told
+    /// that they are stopped, as of a machine that ends by itself.
+    pub(super) ended: BTreeSet<MachineId>,
     /// Those a person stopped: a start asked for before the stop was seen to
     /// be over does not take that back.
     given_up: BTreeSet<MachineId>,
@@ -317,6 +323,23 @@ fn refusal(why: &str, free: bool) -> String {
     format!(
         "it ran when this server's Linux ended and did not come back: {why}. It is not started from its disks by itself; {out}"
     )
+}
+
+/// What is told of a machine that did not come back once the cluster has it
+/// stopped: until it is started again, and that is the way out. It is on no
+/// worker then, so the text names the one it was on.
+fn lost(node: &NodeName, why: &str) -> String {
+    format!(
+        "it ran on {node} when the Linux of that server ended, and it did not come back: {why}. What it had in its memory is lost. It is not started by itself; a start is one from its disks"
+    )
+}
+
+/// Whether the cluster has `machine` at rest as it wants it, so that a report
+/// that it ended makes it a stopped one that nothing starts again.
+fn at_rest(machine: &Machine) -> bool {
+    machine.phase == machine.wanted
+        && matches!(machine.phase, Phase::Running | Phase::Paused)
+        && machine.arriving.is_none()
 }
 
 impl<C: Cluster, P: Processes> Shared<C, P> {
@@ -404,7 +427,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         let node = self.shared.node();
         let mut back = Vec::new();
         let (mut alone, mut untold) = (BTreeMap::new(), BTreeSet::new());
-        let mut elsewhere = BTreeMap::new();
+        let (mut elsewhere, mut ended) = (BTreeMap::new(), BTreeSet::new());
         let here = |id: &MachineId| {
             let machine = state.machines.get(id);
             machine.filter(|machine| machine.on.as_ref() == Some(&node))
@@ -436,6 +459,12 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         });
         for (id, entry) in &all {
             if self.slots.get(id).is_some_and(|slot| slot.busy.is_some()) {
+                if self.raised.ended.contains(id)
+                    && let Some(why) = self.raised.alone.get(id)
+                {
+                    alone.insert(id.clone(), why.clone());
+                    ended.insert(id.clone());
+                }
                 continue;
             }
             let stopping = stopping(id);
@@ -536,6 +565,15 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 }
                 continue;
             }
+            if free
+                && !may_come
+                && here(id).is_some_and(at_rest)
+                && shares_no_memory(&lock(&self.shared.held), id)
+            {
+                alone.insert(id.clone(), lost(&node, &not_back));
+                ended.insert(id.clone());
+                continue;
+            }
             if free && stopping {
                 self.raised.given_up.insert(id.clone());
             }
@@ -555,6 +593,19 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 {
                     Ok(()) => {
                         self.raised.given_up.remove(id);
+                        // It was not a person who stopped it. The stop took
+                        // from it what it was told, and it is on no worker that
+                        // would say it again.
+                        let stopped = |machine: &Machine| {
+                            machine.on.is_none() && machine.phase == Phase::Stopped
+                        };
+                        if self.raised.ended.contains(id)
+                            && state.machines.get(id).is_some_and(stopped)
+                        {
+                            waiting::forget(id);
+                            waiting::says(id, waiting::Source::Raised, lost(&node, &not_back));
+                            waiting::forget(id);
+                        }
                     }
                     Err(why) => {
                         alone.insert(id.clone(), why);
@@ -590,6 +641,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             runs::opening(&self.shared.runs, id, unsettled || untold.contains(id));
         }
         self.raised.alone = alone;
+        self.raised.ended = ended;
         self.raised.untold = untold;
         self.raised.elsewhere = elsewhere;
         for (id, socket) in std::mem::take(&mut self.raised.unreached) {
@@ -821,6 +873,18 @@ fn written_anew(file: &Path) -> String {
         "{} was written anew while this worker looked at the machine: it is looked at again",
         file.display()
     )
+}
+
+/// Whether no other machine of this worker's record has a memory region with
+/// a name that one of `id` has: what goes with `id` is no other machine's.
+fn shares_no_memory(held: &Held, id: &MachineId) -> bool {
+    let regions = |machine: &HeldMachine| -> BTreeSet<RegionName> {
+        let regions = machine.regions.iter();
+        regions.map(|region| region.name.clone()).collect()
+    };
+    let its = held.0.get(id).map(regions).unwrap_or_default();
+    let mut others = held.0.iter().filter(|(other, _)| *other != id);
+    others.all(|(_, machine)| regions(machine).is_disjoint(&its))
 }
 
 /// Whether the memory regions this worker's record had for `id` are the

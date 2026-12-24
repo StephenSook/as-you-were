@@ -9,10 +9,10 @@ use super::*;
 use crate::state::Change;
 use crate::work::raised::{Record, Records, Until};
 
-/// Why the program that brings machines back refused one, and what `vx machine
-/// get` then showed of it, both as servers wrote them after a real crash.
+/// Why the program that brings machines back refused one, as a server wrote it
+/// after a real crash, and what `vx machine get` is to show of it.
 const REFUSED: &str = "the machine is not protected: block boot: its storage server keeps no table of its requests in flight beside what is kept of the machine";
-const SHOWN: &str = "it ran when this server's Linux ended and did not come back: the machine is not protected: block boot: its storage server keeps no table of its requests in flight beside what is kept of the machine. It is not started from its disks by itself; to give up what it had in its memory, stop it: after that it can be started from its disks";
+const SHOWN: &str = "it ran on worker-0 when the Linux of that server ended, and it did not come back: the machine is not protected: block boot: its storage server keeps no table of its requests in flight beside what is kept of the machine. What it had in its memory is lost. It is not started by itself; a start is one from its disks";
 
 /// Hands the cluster what the worker says of `machine`, in its order, as the
 /// worker's program does (`waiting::report_with` in `main`): a process has one
@@ -92,29 +92,18 @@ async fn a_machine_that_did_not_come_back_says_so_to_whoever_asks_the_cluster() 
     staged.start_storage(false);
     staged.start_worker();
 
-    let placed = shown(&staged, machine, "it is told why", |placed| {
-        placed.waiting.is_some()
+    let starts = || staged.processes.starts.asked.load(Ordering::SeqCst);
+    let started = starts();
+    let placed = shown(&staged, machine, "it is stopped and says why", |placed| {
+        placed.phase() == model::Phase::Stopped && placed.waiting.is_some()
     })
     .await;
     assert_eq!(placed.waiting.as_deref(), Some(SHOWN));
-    assert_eq!(placed.on.as_deref(), Some("worker-0"));
-
-    // The way out that it names, taken at once: a start that is asked for
-    // right after the stop stands, whatever the worker says of the stop later.
-    let starts = || staged.processes.starts.asked.load(Ordering::SeqCst);
-    let started = starts();
-    staged
-        .propose(cluster::change::Change::StopMachine(cluster::StopMachine {
-            machine: machine.into(),
-            force: false,
-            grace: 0,
-        }))
-        .await;
-    shown(&staged, machine, "it stops and says no more", |placed| {
-        placed.phase() == model::Phase::Stopped && placed.waiting.is_none()
-    })
-    .await;
+    assert_eq!((placed.wanted(), placed.on), (model::Phase::Stopped, None));
+    tokio::time::sleep(Duration::from_secs(1)).await;
     assert_eq!(starts(), started, "no start before it is asked for");
+
+    // The way out that it names.
     staged
         .propose(cluster::change::Change::StartMachine(
             cluster::StartMachine {
