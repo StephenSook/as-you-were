@@ -26,6 +26,8 @@ pub(super) struct Host {
     steps: Option<Arc<dyn durable::Steps>>,
     /// How long a strict machine has at its start.
     pub(super) within: Duration,
+    /// Whether the host's Linux is the one that a crash started.
+    pub(super) after_a_crash: bool,
 }
 
 pub(super) struct Working {
@@ -109,6 +111,7 @@ impl Host {
             serving,
             steps: None,
             within: Duration::from_millis(600),
+            after_a_crash: false,
         };
         let working = host.work(BEFORE);
         host.create(machine, "10.64.0.3").await;
@@ -227,6 +230,7 @@ impl Host {
             steady,
             every,
         )
+        .after_a_crash(self.after_a_crash)
     }
 
     /// What a worker wrote down before it ended: the machine is over for good.
