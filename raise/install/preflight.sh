@@ -1,19 +1,21 @@
 #!/usr/bin/env bash
 # Says for each need whether this server has it, one line each, and ends with the number of failures.
-# Usage: preflight.sh [--region <GiB>] --keep <GiB> [--machines <number>] [--second <MiB>] [--strict] [--install] [--console]
+# Usage: preflight.sh [--region <GiB>] --keep <GiB> [--machines <number>] [--second <MiB>] [--programs <folder>] [--strict] [--install] [--console]
 # --region: only on a server with machines (role.sh).
 # --machines: how many it may have at most. --second: what is set aside for the second Linux. Both have a rule (size.sh).
+# --programs: where raise-next is, which knows the drives that it can bring back. On an installed server it is there.
 # --console: somebody can choose in the boot menu, so the server does not have to go back to the old line by itself.
 # --install: the installer asks, so what it changes by itself does not count as a failure.
 set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-region=0 keep=0 machines='' second=least strict=0 install=0 console=0
+region=0 keep=0 machines='' second=least programs=/usr/lib/raise strict=0 install=0 console=0
 while [ $# -gt 0 ]; do
   case $1 in
     --region) region=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
     --keep) keep=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
     --machines) machines=${2:-none}; shift $(($# > 1 ? 2 : 1)) ;;
     --second) second=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
+    --programs) programs=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
     --strict) strict=1; shift ;;
     --install) install=1; shift ;;
     --console) console=1; shift ;;
@@ -111,6 +113,12 @@ if [ -n "$rdma" ]; then
   if [ -f /var/lib/raise/areas ] && [ "$install" = 0 ]; then need rdma "$told" false; else printf 'note  %-13s %s\n' rdma "$told"; fi
 fi
 
+# The program that has to bring back this server's own system after a crash says itself whether it can.
+if [ ! -f "$programs/raise-next" ]; then
+  printf 'note  %-13s %s\n' 'own system' 'without the programs (--programs) nobody can say whether its drive comes back after a crash'
+elif why=$("$programs/raise-next" check 2>&1); then need 'own system' 'its drive can be brought back after a crash' true
+else need 'own system' "$(head -n 1 <<< "${why#raise-next: }")" false; fi
+
 grub() { command -v update-grub && [ -d /etc/default/grub.d ] && [ -f /boot/grub/grub.cfg ]; }
 need 'boot menu' 'GRUB with /etc/default/grub.d' grub
 # Where GRUB cannot write, the first start is made from the Linux that runs (start.sh).
@@ -149,7 +157,7 @@ else
   done < <(sed -n 's/^\([0-9a-f]*-[0-9a-f]*\) : System RAM$/\1/p' /proc/iomem)
   piece=$(((piece >> 20) - (region + keep) * 1024))
   [ "$piece" -ge $((2 * second + 256)) ] || printf 'note  %-13s %s\n' 'its place' \
-    "above 4 GiB $piece MiB are free beside the kept areas. With less than $((2 * second + 256)) some starts have no room for the second Linux, and raise says so then"
+    "above 4 GiB $piece MiB are free beside the kept areas. With less than $((2 * second + 256)) there may be no room for the second Linux after some starts. raise says so then, and one more start is the way out"
 fi
 need 'second Linux' "$second MiB (at least $least)" test "$second" -ge "${least%% *}"
 
