@@ -1263,14 +1263,11 @@ fn a_machine_without_a_file_it_needs_is_not_protected_and_not_taken_up() {
 #[test]
 fn the_life_of_a_gate_is_kept_with_the_machine_and_the_gate_after_begins_above_it() {
     use super::access::Word;
-    use crate::hold::{Gate, Written};
-    let written = |keep: &Keep| {
-        let word = keep.word(Word::GateLife);
-        Written {
-            life: word.get(),
-            write: Box::new(move |life| word.set(life)),
-        }
-    };
+    use crate::hold::Gate;
+    // As the orders do it before they build a machine: the gate is told what the machine's kept memory
+    // says of its life, and how to write the next one there.
+    let before_a_machine =
+        |gate: &Gate, keep: &Keep| crate::orders::before_a_machine(Some(gate), Some(keep));
     let directory = tempfile::tempdir().unwrap();
     let keep = running(directory.path());
     assert_eq!(
@@ -1281,7 +1278,7 @@ fn the_life_of_a_gate_is_kept_with_the_machine_and_the_gate_after_begins_above_i
     // Kept memory that is fresh gives a life only to a number that is said to be new.
     let first = Gate::closed(1);
     first.given_a_machine("m");
-    first.before_a_machine(Some(written(&keep)));
+    before_a_machine(&first, &keep);
     assert!(first.begin_life().is_err());
     assert_eq!(keep.word(Word::GateLife).get(), 0);
     first.owner_is_new();
@@ -1297,7 +1294,7 @@ fn the_life_of_a_gate_is_kept_with_the_machine_and_the_gate_after_begins_above_i
     let after = taken_up(directory.path()).unwrap();
     let gate = Gate::closed(1);
     gate.given_a_machine("m");
-    gate.before_a_machine(Some(written(&after)));
+    before_a_machine(&gate, &after);
     assert_eq!(
         after.word(Word::GateLife).get(),
         1,

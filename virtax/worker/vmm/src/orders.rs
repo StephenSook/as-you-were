@@ -599,7 +599,7 @@ fn cannot_start(why: String) -> Status {
 /// is there and its state is restored ([`crate::hold::Gate::begin_life`]),
 /// and is told what the machine's kept memory says of its life, if the
 /// machine is kept.
-fn before_a_machine(gate: Option<&crate::hold::Gate>, keep: Option<&Keep>) {
+pub(crate) fn before_a_machine(gate: Option<&crate::hold::Gate>, keep: Option<&Keep>) {
     let Some(gate) = gate else {
         return;
     };
