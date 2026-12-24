@@ -380,8 +380,15 @@ const COMES: &str = "it ran when this server's Linux ended, and is being brought
 const LEFT_UNTIL_THEN: &str = "A vmm here has it too, and is left as it is until then";
 
 /// Why a machine with this file does not run, and what a person can do;
-/// `free` when a stop is enough.
-fn refusal(why: &str, free: bool) -> String {
+/// `free` when a stop is enough. One that was only on its way here, `from`
+/// another server, is told apart: that one may still have its memory, and gives
+/// it up when a person stops the machine.
+fn refusal(why: &str, free: bool, from: Option<&NodeName>) -> String {
+    if let Some(from) = from {
+        return format!(
+            "it was on its way here from {from} when this server's Linux ended, and did not come back: {why}. Do not stop it: {from} may still have what it had in its memory, and a stop gives that up too. Nothing is done for it here until this server is restarted through its firmware, which ends whatever else runs here; after that {from} can send it again"
+        );
+    }
     let out = match free {
         true => {
             "to give up what it had in its memory, stop it: after that it can be started from its disks"
@@ -421,7 +428,15 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         let records = self.raised.as_ref()?;
         let file = records.file(id);
         match records.entry(id) {
-            Ok(entry) => Some(refusal(&records.why(&entry), entry.until() == Until::Stop)),
+            Ok(entry) => {
+                let state = self.parts.cluster.state();
+                let machine = state.machines.get(id);
+                Some(refusal(
+                    &records.why(&entry),
+                    entry.until() == Until::Stop,
+                    machine.and_then(|machine| machine.arriving.as_ref()),
+                ))
+            }
             Err(error)
                 if error.kind() == std::io::ErrorKind::NotFound && records.folder.is_dir() =>
             {
@@ -514,6 +529,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 continue;
             }
             let stopping = stopping(id);
+            let from = here(id).and_then(|machine| machine.arriving.as_ref());
             let was_reset = records.reset
                 && match entry {
                     Entry::Read(record) => record.boot != records.boot,
@@ -534,7 +550,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     } else if !free && here(id).is_some() {
                         // To end the vmm would let go of the disks and have
                         // the cluster start it elsewhere.
-                        let why = refusal(&self.why_not_back(&records, id, entry), free);
+                        let why = refusal(&self.why_not_back(&records, id, entry), free, from);
                         alone.insert(id.clone(), format!("{why}. {LEFT_UNTIL_THEN}"));
                         untold.insert(id.clone());
                     } else if let Some(on) = state.machines.get(id).and_then(|it| it.on.clone()) {
@@ -627,7 +643,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             if !follows {
                 let why = match stopping {
                     true => format!("it did not come back: {not_back}, and {WAITS_FOR_VIEW}"),
-                    false => refusal(&not_back, free),
+                    false => refusal(&not_back, free, from),
                 };
                 alone.insert(id.clone(), why);
                 if !free {
@@ -637,8 +653,10 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             }
             // The host's firmware started this Linux, after the one that was
             // to bring it back ended as well: nothing is left of the machine
-            // that only a person may give up.
-            if was_reset && !stopping && !self.waits_for_a_person(id, entry) {
+            // that only a person may give up, and of one that was on its way
+            // here nothing was here alone.
+            let waits = from.is_none() && self.waits_for_a_person(id, entry);
+            if was_reset && !stopping && !waits {
                 let why = records.why(entry);
                 tracing::warn!(%id, why, "a machine did not come back, and the Linux that was to bring it back is gone too: it is started from its disks");
                 if let Err(why) = self.is_lost(&records, id, entry, known) {
@@ -651,7 +669,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             }
             let over = here(id).is_none_or(|machine| machine.phase == Phase::Stopped);
             if !free || !(stopping || (over && self.raised.given_up.contains(id))) {
-                alone.insert(id.clone(), refusal(&not_back, free));
+                alone.insert(id.clone(), refusal(&not_back, free, from));
                 if !free {
                     untold.insert(id.clone());
                 }
