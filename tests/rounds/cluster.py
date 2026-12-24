@@ -86,10 +86,11 @@ def through(rig, w, crash, asked):
     def look():
         start = clock()
         try:
-            boot = inspect(rig.target, 5, rig.word, rig.session)["boot"]
+            found = inspect(rig.target, 5, rig.word, rig.session)
         except (OSError, ValueError, Missing):
-            boot = None
-        save(asked, dict(at_ns=start, took_ms=(clock() - start) // 1_000_000, boot=boot))
+            found = {}
+        save(asked, dict(at_ns=start, took_ms=(clock() - start) // 1_000_000, boot=found.get("boot"),
+                         disk=found.get("disk")))
 
     def later(**kind):
         look()

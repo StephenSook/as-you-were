@@ -4,14 +4,17 @@
 #
 #   three.sh plain <new folder> [options]    virtax as its makers publish it. Every machine is lost: the control
 #   three.sh ours <new folder> <our release> [options]   our build with a second Linux on each server. All goes on
+#   three.sh ways <new folder> <way> [our release]   server 3 dies by a reset, a hang or without power (ways.py)
 #   three.sh behind <new folder> [options]   one worker crashes again and again: when does it follow the cluster again?
 #
-# The options are those of: cluster.py run, and behind.py. What the files in the folder mean is in README.md.
+# The options are those of: cluster.py run (--only N: that server alone crashes), ways.py and behind.py. What the files in
+# the folder mean is in README.md.
 #
 # <our release> is the unpacked archive with the programs that tests/qemu/release.sh made.
 #
-# It takes 14 GiB of memory, 23 with our release, and 8 processors. The servers and the caller have a network of their own, without a way to
-# this computer's network. Only when they are made, which happens once, they load packages and the machines' image.
+# It takes 14 GiB of memory, 23 with our release, and 8 processors. The servers and the caller have a network of their
+# own, without a way to this computer's network. Only when they are made, which happens once, they load packages and the
+# machines' image.
 # AYW_STATE and AYW_CACHE   as for tests/qemu/server.sh, for these servers alone. They stay, so that the next run is short
 # AYW_NET                   the number of their network (160)
 # THEN                      a program to run at the end, while the servers are still there
@@ -70,7 +73,7 @@ round() { # round <folder> <program> <its words...>: in a network without anythi
 }
 
 case ${1:-} in
-  plain | ours | behind)
+  plain | ours | behind | ways)
     kind=$1 folder=${2:-}
     [ -n "$folder" ] && [ ! -e "$folder" ] || usage
     shift 2
@@ -83,6 +86,15 @@ case ${1:-} in
         [ -s "${1:-}/manifest.json" ] || usage
         OURS=$(cd "$1" && pwd)
         set -- --takeover "${@:2}" ;;
+      ways)
+        [ $# -ge 1 ] || usage
+        program=(ways.py "$1")
+        shift
+        if [ $# -gt 0 ]; then
+          [ -s "$1/manifest.json" ] || usage
+          OURS=$(cd "$1" && pwd)
+          set -- --takeover "${@:2}"
+        fi ;;
     esac
     [ "$(id -u)" = 0 ] || { echo 'this needs root: it makes a network of its own' >&2; exit 2; }
     export OURS
