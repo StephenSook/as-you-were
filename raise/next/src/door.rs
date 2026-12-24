@@ -1,6 +1,6 @@
 //! What stands at a tap behind which nothing of virtax is yet: a program that drops all that the machine sends. Without
 //! it this server's own Linux would hear the machine. A tap that is down is no door: the kernel then refuses only what
-//! is written to it, and what a machine sends comes from vhost-net, for which nobody asks (`tun_xdp_one` in
+//! is written to it, and what a machine sends comes from vhost-net, which does not ask (`tun_xdp_one` in
 //! drivers/net/tun.c).
 //!
 //! A door is there for as long as its pin. virtax's worker takes the pin away once its own program is at the tap.
