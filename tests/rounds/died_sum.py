@@ -113,6 +113,7 @@ def numbers(name, found, commit):
              "beside-went-on": (sum(m["went_on"] for m in beside), "machines", len(beside), None)}
     for key, values in (("silent-s", [m["silent_s"] for m in mine]), ("beside-silent-s", [m["silent_s"] for m in beside]),
                         ("login-s", [f["login_s"] for f in found]), ("worker-s", [f["worker_s"] for f in found]),
+                        ("alarm-s", [f.get("alarm_s") for f in found]),
                         ("reset-by-hand-s", [f.get("reset_by_hand_s") for f in found])):
         middle, worst, n = spread(values)
         if n:
