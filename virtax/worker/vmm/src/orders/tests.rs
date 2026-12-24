@@ -849,10 +849,10 @@ async fn a_machine_that_cannot_be_kept_is_told_from_one_that_cannot_start() {
     let cache = tempfile::tempdir().expect("a directory");
     let no_directory = cache.path().join("a-file");
     fs::write(&no_directory, "").expect("write");
-    let refused = async |directory: &Path, or_unprotected| {
+    let refused = async |or_unprotected| {
         let orders = orders_in(cache.path());
         let keep = kept::KeepRequest {
-            directory: directory.display().to_string(),
+            directory: no_directory.join("one").display().to_string(),
             back: None,
             or_unprotected,
         };
@@ -865,16 +865,12 @@ async fn a_machine_that_cannot_be_kept_is_told_from_one_that_cannot_start() {
     let detail = |status: &Status| {
         virtax_program::failure_detail::<kept::NotKept>(status, "virtax.vmm.kept.NotKept")
     };
-    let nowhere = no_directory.join("one");
-    let status = refused(&nowhere, false).await;
+    let status = refused(false).await;
     let why = detail(&status).expect("it says so").why;
     assert!(why.contains("Not a directory"), "{why}");
     assert_eq!(status.code(), Code::FailedPrecondition);
-    let status = refused(&nowhere, true).await;
+    let status = refused(true).await;
     assert_eq!(detail(&status), None, "{status:?}");
-    // Whether another vmm has the machine there cannot be told.
-    let status = refused(&no_directory, true).await;
-    detail(&status).expect("it says so");
 }
 
 /// A machine that another vmm keeps may run there, so it is not started
@@ -887,8 +883,8 @@ async fn a_machine_that_another_vmm_keeps_is_not_started_unprotected() {
     let cache = tempfile::tempdir().expect("a directory");
     let each = cache.path().join("machines");
     let directory = each.join("virtax-carried");
-    let _other = crate::keep::own(&directory).expect("it is there");
-    crate::keep::forget(&directory);
+    fs::create_dir_all(&directory).expect("a directory");
+    let _other = crate::keep::held_by_another(&directory);
     for told in [true, false] {
         let orders = orders_in(cache.path());
         match told {
@@ -912,129 +908,4 @@ async fn a_machine_that_another_vmm_keeps_is_not_started_unprotected() {
         let why = detail.expect("it says so").why;
         assert!(why.contains("another vmm that lives keeps"), "{why}");
     }
-}
-
-/// Polls an order once: what it sends to a thread that blocks is on its way
-/// then, and what comes after that is not.
-fn begun<T>(order: std::pin::Pin<&mut impl Future<Output = T>>) {
-    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-    assert!(order.poll(&mut context).is_pending());
-}
-
-/// A take that began before the vmm was told to keep its next machine has
-/// nothing to keep it by: it is refused, and the next one is kept.
-#[tokio::test]
-async fn a_machine_that_is_to_be_kept_since_it_was_on_its_way_is_not_taken_without() {
-    let two = two();
-    let cache = tempfile::tempdir().expect("a directory");
-    let orders = orders_in(cache.path());
-    let mut take = Box::pin(orders.take(Request::new(taking(&two.first, None, None))));
-    {
-        let _holding = lock(&orders.shared.holding);
-        begun(take.as_mut());
-        *lock(&orders.shared.keeping) = Some(kept::KeepRequest {
-            directory: cache.path().join("one").display().to_string(),
-            ..Default::default()
-        });
-    }
-    let status = take.await.expect_err("it is refused");
-    assert_eq!(status.code(), Code::Aborted, "{status:?}");
-    let take = orders.take(Request::new(taking(&two.first, None, None)));
-    take.await.expect("the vmm takes it");
-    let holding = lock(&orders.shared.holding);
-    let Holding::Busy(held) = &*holding else {
-        panic!("the vmm has the machine");
-    };
-    assert!(held.kept.is_some(), "it is to be kept");
-}
-
-/// A machine that was started between the two halves of a prepare runs on.
-#[tokio::test]
-async fn a_prepare_that_a_start_crossed_does_not_end_the_machine() {
-    let two = two();
-    let cache = tempfile::tempdir().expect("a directory");
-    let orders = orders_in(cache.path());
-    let request = preparing(&two.second, None);
-    let mut prepare = Box::pin(orders.prepare(Request::new(request)));
-    begun(prepare.as_mut());
-    let taken = || matches!(&*lock(&orders.shared.holding), Holding::Busy(_));
-    for _ in 0..1000 {
-        if taken() {
-            break;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
-    }
-    assert!(taken());
-    let phase = |now: Option<Phase>| {
-        let mut holding = lock(&orders.shared.holding);
-        let Holding::Busy(held) = &mut *holding else {
-            panic!("the vmm has its machine no more");
-        };
-        held.phase = now.unwrap_or(held.phase);
-        held.phase
-    };
-    phase(Some(Phase::Running));
-    let status = prepare.await.expect_err("it is refused");
-    assert_eq!(status.code(), Code::FailedPrecondition, "{status:?}");
-    assert_eq!(phase(None), Phase::Running);
-}
-
-/// A vmm that has no part in the machine another one keeps, refused or never
-/// started, ends and takes nothing of it along.
-#[tokio::test]
-async fn a_vmm_that_ends_leaves_what_another_one_keeps() {
-    use crate::keep::{After, assets, load, tests as keeping};
-
-    let two = two();
-    let cache = tempfile::tempdir().expect("a directory");
-    let each = cache.path().join("machines");
-    let directory = each.join("virtax-carried");
-    fs::create_dir_all(&directory).expect("a directory");
-    let kernel = cache.path().join("kernel");
-    fs::write(&kernel, "a kernel").expect("write");
-    let keep = keeping::running(&directory);
-    let asset = assets::keep(&directory, &kernel, None, "its kernel").expect("it is kept");
-    keep.assets(keeping::prepare(), vec![asset.clone()], None);
-    crate::keep::forget(&directory);
-    for starts in [false, true] {
-        let orders = orders_in(cache.path());
-        orders.keep_each_in(each.clone());
-        let taking = Request::new(taking(&two.first, None, None));
-        orders.take(taking).await.expect("the vmm takes it");
-        if starts {
-            let start = Request::new(proto::StartRequest::default());
-            orders.start(start).await.expect_err("it does not start");
-        }
-        orders.finish().await;
-        let left = load(&directory, After::Vmm).expect("all of it is there");
-        assert_eq!(left.assets, std::slice::from_ref(&asset));
-    }
-}
-
-/// A machine that runs although nothing can be written of it is one vmm's all
-/// the same.
-#[tokio::test]
-async fn a_machine_that_is_not_kept_runs_in_one_vmm() {
-    use crate::keep::{NotHeld, forget, own};
-
-    let two = two();
-    let cache = tempfile::tempdir().expect("a directory");
-    let directory = cache.path().join("machines/virtax-carried");
-    // It cannot be taken away as a record.
-    fs::create_dir_all(directory.join("order")).expect("a directory");
-    let orders = orders_in(cache.path());
-    orders.keep_each_in(cache.path().join("machines"));
-    let taking = Request::new(taking(&two.first, None, None));
-    orders.take(taking).await.expect("the vmm takes it");
-    let mut holding = lock(&orders.shared.holding);
-    let Holding::Busy(held) = &mut *holding else {
-        panic!("the vmm has the machine");
-    };
-    let kept = held.begin_keeping(cache.path()).expect("it may run");
-    assert!(kept.is_none(), "nothing is kept of it");
-    forget(&directory);
-    let other = own(&directory);
-    assert!(matches!(other, Err(NotHeld::ByAnother)), "{other:?}");
-    held.forget_kept();
-    own(&directory).expect("the machine ended");
 }

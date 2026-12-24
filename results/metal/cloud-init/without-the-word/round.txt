@@ -1,6 +1,0 @@
-what: one planted panic of the server, no machine on it, release 5b1dc0e8e
-planted=sysrq
-boot_before=01b60b6e-851b-4d75-b1e4-9cc38b7acc69
-panic=[ 1424.000709] Kernel panic - not syncing: sysrq triggered crash
-the server answered by ssh again, so that the script went on, after:
-real	11m7.371s

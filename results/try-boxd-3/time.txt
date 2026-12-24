@@ -1,2 +1,0 @@
-# The lines "done" of screen.txt in this folder, added up. The commit is the one whose tree meta.json names.
-FACT {"id": "try-from-nothing-3", "value": 393, "unit": "s of all steps of ./try from nothing", "n": 1, "worst": 393, "commit": "5f33a8f66f7a7c4eeca631f17d50a9ff16b761a5", "run": "./try --yes"}

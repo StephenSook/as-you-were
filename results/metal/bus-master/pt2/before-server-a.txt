@@ -1,2 +1,0 @@
-c98a6c88
-GT line=6 fires=6 late=0.0ms up=6.124 date=1798066785.140 boot=a7e2cdb9 ctr=15924548452 fp=0 ram=112/0 disk=69171/0 tcp=0/0/0 conn=0 sleeps=5557 gaps=0 cpu=5538,5668 ping=78259,78259 ask=30995

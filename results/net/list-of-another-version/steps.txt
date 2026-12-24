@@ -1,9 +1,0 @@
-  1907 ms the worker is told of 3 machines
-  2044 ms the server's own drives are there
-  2094 ms the storage server is started
-  2094 ms /bin/raise-net failed, exit status: 1: raise-net: /keep/raise/net.json: missing field `id` at line 1 column 863
-  2094 ms the machines go on without their network until virtax makes it anew
-  2338 ms machine mch_4e9b1547a4a23391f8ca does NOT go on: the crash wrote nothing down about machine 0x5671af4530271f81
-  2388 ms machine mch_e5a2045d30a58c28b619 goes on
-  2446 ms machine mch_b6c9a0920a4d19cd4767 goes on
-  2456 ms 4 processors run

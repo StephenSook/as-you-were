@@ -32,12 +32,6 @@ REFUSALS = {
 }
 GOOD = ('nothing lost', 'refused, as it must be')
 WRONG = ('LOST', 'SERVED')
-# A control whose fault another check of the server finds: it refuses the disk in these words, where
-# the disk would be served.
-FOUND = {
-    'answer-once': 'its mark is missing',
-    'unprotected-cached': 'nothing tells which end is the true one',
-}
 
 
 class Stuck(Exception):
@@ -60,7 +54,7 @@ class Life:
     def does(self, step, counts):
         """Takes what a step says, and adds what it counted."""
         name, *numbers = step.split(':')
-        if name in ('plain', 'unprotected'):
+        if name == 'plain':
             return
         if name in ('panic', 'storm'):
             when = 'now' if name == 'panic' else f'after {numbers[0]} confirmed writes'
@@ -97,9 +91,8 @@ class Life:
 
 
 def confirmed(text):
-    """How many blocks were said to be written before the power was cut. The last number can be torn: one
-    that is whole has its dot, as disk.sh reads it too."""
-    return max((int(found) for found in re.findall(r'^CONFIRMED (\d+)\.', text, re.M)), default=0)
+    """How many blocks were said to be written before the power was cut. The last line can be torn."""
+    return max((int(found) for found in re.findall(r'^CONFIRMED (\d+)\.\r?$', text, re.M)), default=0)
 
 
 def judge(scenario, plan, texts):
@@ -131,9 +124,6 @@ def judge(scenario, plan, texts):
                     return counts, 'LOST, the whole disk'
                 if served and last and wanted:
                     return counts, 'SERVED, and must not be'
-                refused = re.fullmatch(r'REFUSED \w+: (.*)', said)
-                if refused and not wanted:
-                    return counts, f'REFUSED, and must not be: {refused[1]}'
                 return counts, f'NOT SHOWN: life {number}, {step}: {said or "nothing more was said"}'
             served |= step.startswith('attach')
         if 'pace:' in steps:
@@ -181,16 +171,11 @@ def run(folder):
     others = [each for each in valid if broken == 'nothing' and not is_control(each[0])]
     if controls:
         # Not in each crash, as chance has a say, but in one of each kind.
-        def went_wrong(verdict):
-            found = verdict.startswith('REFUSED') and broken in FOUND and FOUND[broken] in verdict
-            return verdict.startswith(WRONG) or found
-
-        wrong = [scenario for scenario, verdict in controls if went_wrong(verdict)]
+        wrong = [scenario for scenario, verdict in controls if verdict.startswith(WRONG)]
         lines.append(f'a control{"" if broken == "nothing" else ", broken by " + broken}: '
                      f'something went wrong in {len(wrong)} of {len(controls)} rounds')
         holds &= {scenario for scenario, _ in controls} == set(wrong)
-        holds &= not any(verdict.startswith(('NOT SHOWN', 'REFUSED')) and not went_wrong(verdict)
-                         for _, verdict in controls)
+        holds &= not any(verdict.startswith('NOT SHOWN') for _, verdict in controls)
     if others:
         good = sum(verdict in GOOD for _, verdict in others)
         lines.append(f'nothing went wrong in {good} of {len(others)} rounds')

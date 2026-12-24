@@ -1,7 +1,0 @@
-with the kept folder: 60 cuts ordered, 60 shown, 58182 confirmed blocks, 0 lost
-without it: 12 cuts ordered, 11 shown, 11 lost confirmed blocks, 13631 of 32155
-unchanged v0.1.19: 3 cuts ordered, 2 shown, 2 lost confirmed blocks, 1181 of 3730
-FACT {"id": "power-cuts-blocks-lost", "value": 0, "unit": "confirmed blocks lost", "n": 60, "worst": 0, "commit": "9527884d4f0429f0981932650b341990cb52d675", "run": "bash tests/rounds/disk.sh with the orders of results/disk-power/orders.txt"}
-FACT {"id": "power-cuts-blocks-confirmed", "value": 58182, "unit": "confirmed blocks", "n": 60, "worst": null, "commit": "9527884d4f0429f0981932650b341990cb52d675", "run": "bash tests/rounds/disk.sh with the orders of results/disk-power/orders.txt"}
-FACT {"id": "power-cuts-not-kept-that-lost", "value": 11, "unit": "cuts that lost confirmed blocks", "n": 11, "worst": null, "commit": "9527884d4f0429f0981932650b341990cb52d675", "run": "bash tests/rounds/disk.sh with the orders of results/disk-power/orders.txt"}
-FACT {"id": "power-cuts-unchanged-that-lost", "value": 2, "unit": "cuts that lost confirmed blocks", "n": 2, "worst": null, "commit": "34a012b4f189629e1b08e8d0f232e2cc74b2e916", "run": "bash tests/rounds/disk.sh with the orders of results/disk-power/orders-unchanged.txt"}

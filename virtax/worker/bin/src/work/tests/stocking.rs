@@ -16,8 +16,8 @@ impl crate::vmm::Processes for SlowVmms {
         Ok(())
     }
 
-    async fn end(&self, vmm: &MayEnd, within: Duration) -> anyhow::Result<()> {
-        self.inner.end(vmm, within).await
+    async fn end(&self, socket: &Path, within: Duration) -> anyhow::Result<()> {
+        self.inner.end(socket, within).await
     }
 
     fn make_tap(&self, tap: &str) -> anyhow::Result<()> {

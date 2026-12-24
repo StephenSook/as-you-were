@@ -1,6 +1,0 @@
-  1005 ms the worker is told of 1 machines
-  1307 ms the server's own drives are there
-  1323 ms the storage server is started
-  1901 ms the network is there
-  1909 ms machine mch_271dd4a31b62b0644d46 goes on
-  1909 ms 11 processors run

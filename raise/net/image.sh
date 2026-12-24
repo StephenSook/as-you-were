@@ -19,14 +19,6 @@ while [ $# -gt 0 ]; do
 done
 if [ ! -f "$program" ] || [ -z "$out" ]; then usage; fi
 
-# What is needed is read off a network of virtax that is there. An image that was made without one has not all of it, and
-# after a crash the network would not come back.
-pins=(/sys/fs/bpf/virtax-net)
-[ ! -e /etc/systemd/system/virtax-single-node.service ] || pins+=(/sys/fs/bpf/virtax-single-node)
-for folder in "${pins[@]}"; do
-  [ -d "$folder" ] || { echo "virtax has no network on this server now: $folder is not there" >&2; exit 1; }
-done
-
 # What is put together here runs as root in the second Linux, so nobody else may write to it.
 umask 022
 # In the image nothing says where programs are, and then /bin is where they are looked for.

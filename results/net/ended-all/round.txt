@@ -1,1 +1,0 @@
-server 192.168.93.12, machines mch_88721c429fc983d2d8a5 mch_ca9a0554741a66be4edf, port 30109 is in the list, and PLANTED: port 30878 is too, but the network is ended when /run/raise/net-asked.json is there, and asked for once more

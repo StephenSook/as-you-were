@@ -1,1 +1,0 @@
-{"asked_ns":20926935903588,"health":[{"at_ns":20928426751933,"said":{"ingress-1":"alive","worker-2":"alive","worker-3":"alive"}}],"leader_ns":20928427006981,"load_after":[1.82861328125,1.30908203125,0.83251953125],"load_before":[1.56201171875,1.19140625,0.7744140625],"servers":[{"login_ns":20934785767499,"server":2,"unit_ns":20935068608455}]}
