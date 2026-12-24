@@ -20,8 +20,8 @@ while :; do
     for task in /proc/$pid/task/*; do echo "T $up $(cat "$task/stat")"; done
   done
   echo "L $up $(cat /proc/loadavg) $(systemctl is-active virtax-worker.service virtax-storage.service | xargs)"
-  # What came out of the machine's card and what went into it.
-  for card in $(ls /sys/class/net | grep -v "^lo$"); do echo "C $up $card $(cat /sys/class/net/$card/statistics/{rx_packets,tx_packets,rx_dropped,tx_dropped} | xargs)"; done
+  # What came out of the card of the machine and what went into it.
+  for card in /sys/class/net/*; do echo "C $up ${card##*/} $(cat "$card"/statistics/{rx_packets,tx_packets,rx_dropped,tx_dropped} | xargs)"; done
   sleep 1
 done'
 on 40 "cat > /root/watch.sh << 'EOF'
