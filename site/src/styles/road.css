@@ -77,7 +77,20 @@
   line-height: 1.05;
 }
 
-.close a {
+/* Two rows of the same marks that lie beside the road: the answers with my change, and those of virtax alone. */
+.dashes {
+  display: block;
+  width: 100%;
+  height: var(--s-24);
+  margin-block: var(--s-12) var(--s-32);
+  fill: currentColor;
+}
+
+.close .alone {
+  font-size: clamp(24px, 3.4vw, 48px);
+}
+
+.close .mark-of {
   font: var(--type-lead) var(--type-text);
 }
 
@@ -146,6 +159,13 @@
 
 .road :focus-visible {
   outline-color: currentColor;
+}
+
+/* Each server has its own lane, also when another one did not take this step. */
+@media (min-width: 761px) {
+  .events > li {
+    grid-area: 1 / var(--lane, auto);
+  }
 }
 
 @media (max-width: 760px) {

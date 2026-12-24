@@ -168,18 +168,31 @@
   transform-origin: 50% 0;
 }
 
+/* All of it is read at once, between the feet of the servers and the lower edge of the screen. */
 .space .close {
-  padding-bottom: calc(40px * var(--far));
+  padding-bottom: calc(4px * var(--far));
   text-align: center;
 }
 
 .space .close p {
-  font-size: calc(var(--road) * 0.092);
+  font-size: calc(var(--road) * 0.078);
+  font-stretch: 72%;
+  line-height: 1;
+  white-space: nowrap;
 }
 
-.space .close a {
-  margin-top: calc(6px * var(--far));
-  font-size: calc(var(--row) * 1.3 * var(--far));
+.space .close .alone {
+  font-size: calc(var(--road) * 0.046);
+}
+
+.space .dashes {
+  height: calc(9px * var(--far));
+  margin-block: calc(2px * var(--far)) calc(6px * var(--far));
+}
+
+.space .close .mark-of {
+  font: 600 calc(var(--row) * 1.05 * var(--far)) / 1.3 var(--type-text);
+  font-stretch: normal;
 }
 
 .space .step h3 {
@@ -211,13 +224,9 @@
   font-size: calc(var(--row) * 1.75 * var(--far));
 }
 
-.space .step :is(.who, .kind, .at-count, code, a) {
+.space .step :is(.who, .kind, code, a) {
   font-size: calc(var(--row) * var(--far));
   color: inherit;
-}
-
-.space .events .at-count {
-  display: block;
 }
 
 /* The steps of the run, in front of everything: where the reader is, and how to get to another step. */
@@ -281,6 +290,10 @@
     font-size: calc(var(--road) * 0.094);
   }
 
+  .space .close .mark-of {
+    font-size: calc(13px * var(--far));
+  }
+
   .space .step h3 {
     padding-inline: 0;
     font-size: calc(var(--road) * 0.094);
@@ -303,10 +316,6 @@
 
   .space .events > li::before {
     right: 0;
-  }
-
-  .space .events .at-count {
-    display: inline;
   }
 
   .space .events .t {
