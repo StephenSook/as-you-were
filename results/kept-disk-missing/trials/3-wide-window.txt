@@ -1,0 +1,9 @@
+keep.mount inactive, raise-keep active, link: 0, file system on it: 1
+[    7.846056] ayw95-1 systemd[1]: Starting raise-keep.service - The kept disk has its file system...
+[    8.268666] ayw95-1 systemd[1]: Starting systemd-udevd.service - Rule-based Manager for Device Events and Files...
+[    8.390604] ayw95-1 systemd[1]: Started systemd-udevd.service - Rule-based Manager for Device Events and Files.
+[   10.016428] ayw95-1 keep.sh[498]: the kept disk was empty: a new file system on /dev/pmem0
+[   10.055815] ayw95-1 systemd[1]: Finished raise-keep.service - The kept disk has its file system.
+[   97.037711] ayw95-1 systemd[1]: Timed out waiting for device dev-disk-by\x2duuid-c058e37e\x2d1afe\x2d4542\x2da807\x2de2dedbd063c8.device - /dev/disk/by-uuid/c058e37e-1afe-4542-a807-e2dedbd063c8.
+[   97.039631] ayw95-1 systemd[1]: Dependency failed for keep.mount - The kept disk.
+[   97.049885] ayw95-1 systemd[1]: keep.mount: Job keep.mount/start failed with result 'dependency'.

@@ -1,0 +1,108 @@
+225 starts in the file, 102 of them usual ones with kept memory
+time	before	age in 10^9 cycles	memory	kept disk
+2026-12-24T02:21:53	restart	85.3	first with kept memory	mounted
+2026-12-24T02:22:22	off	1.2	new computer	mounted
+2026-12-24T02:31:10	unclear	3.2	new computer	mounted
+2026-12-24T02:32:43	unclear	2.8	new computer	mounted
+2026-12-24T02:34:52	unclear	2.8	new computer	mounted
+2026-12-24T02:40:44	restart	353.1	kept	mounted
+2026-12-24T02:47:27	restart	760.3	kept	mounted
+2026-12-24T02:49:01	restart	854.9	kept	mounted
+2026-12-24T02:52:40	restart	1074.3	kept	mounted
+2026-12-24T02:53:53	restart	1146.7	kept	mounted
+2026-12-24T02:54:44	restart	1197.1	kept	mounted
+2026-12-24T02:56:24	restart	1298.5	kept	mounted
+2026-12-24T02:57:45	restart	1378.2	kept	mounted
+2026-12-24T02:59:20	restart	1473.2	kept	mounted
+2026-12-24T03:01:03	restart	1577.8	kept	mounted
+2026-12-24T03:02:23	restart	1656.5	kept	mounted
+2026-12-24T03:03:56	restart	1750.7	kept	mounted
+2026-12-24T03:04:34	restart	1787.6	kept	mounted
+2026-12-24T03:05:50	crash	1863.8	kept	mounted
+2026-12-24T03:08:35	crash	2027.0	kept	mounted
+2026-12-24T03:09:54	crash	2106.9	kept	mounted
+2026-12-24T03:11:08	crash	2181.3	kept	mounted
+2026-12-24T03:12:20	crash	2253.6	kept	mounted
+2026-12-24T03:13:24	crash	2316.7	kept	mounted
+2026-12-24T03:14:26	crash	2379.2	kept	mounted
+2026-12-24T03:15:33	crash	2446.7	kept	mounted
+2026-12-24T04:02:32	restart	123.5	first with kept memory	mounted
+2026-12-24T04:03:08	off	2.0	new computer	mounted
+2026-12-24T04:06:15	unclear	188.7	kept	mounted
+2026-12-24T04:09:02	crash	355.2	kept	mounted
+2026-12-24T04:13:48	restart	641.5	kept	mounted
+2026-12-24T04:18:37	restart	929.8	kept	mounted
+2026-12-24T04:23:35	restart	1229.2	kept	mounted
+2026-12-24T04:38:09	unclear	1.8	new computer	mounted
+2026-12-24T04:39:22	unclear	3.7	new computer	mounted
+2026-12-24T04:42:26	unclear	2.1	new computer	mounted
+2026-12-24T04:45:10	unclear	2.5	new computer	mounted
+2026-12-24T04:56:40	unclear	1.9	new computer	mounted
+2026-12-24T05:13:30	restart	66.5	first with kept memory	mounted
+2026-12-24T05:13:51	off	1.9	new computer	mounted
+2026-12-24T05:30:16	restart	30.0	first with kept memory	mounted
+2026-12-24T05:30:32	off	2.4	new computer	mounted
+2026-12-24T05:31:12	crash	42.2	kept	mounted
+2026-12-24T05:31:53	crash	82.0	kept	mounted
+2026-12-24T05:32:35	crash	124.4	kept	mounted
+2026-12-24T05:33:06	unclear	155.5	kept	mounted
+2026-12-24T05:33:40	crash	189.4	kept	mounted
+2026-12-24T05:34:18	crash	227.4	kept	mounted
+2026-12-24T05:35:01	crash	269.9	kept	mounted
+2026-12-24T05:35:45	restart	314.1	kept	mounted
+2026-12-24T05:36:33	unclear	361.3	kept	mounted
+2026-12-24T05:37:25	unclear	413.1	kept	mounted
+2026-12-24T05:38:21	restart	469.6	kept	mounted
+2026-12-24T05:39:16	restart	524.7	kept	mounted
+2026-12-24T05:40:10	restart	578.5	kept	mounted
+2026-12-24T05:55:07	restart	56.0	first with kept memory	mounted
+2026-12-24T05:55:25	off	1.7	new computer	mounted
+2026-12-24T05:56:32	restart	68.0	kept	mounted
+2026-12-24T05:57:48	restart	142.9	kept	mounted
+2026-12-24T05:58:11	unclear	1.9	new computer	mounted
+2026-12-24T05:59:09	restart	60.8	kept	mounted
+2026-12-24T06:11:33	restart	90.1	first with kept memory	mounted
+2026-12-24T06:12:07	off	2.9	new computer	mounted
+2026-12-24T06:13:47	restart	104.9	kept	mounted
+2026-12-24T06:15:31	restart	208.8	kept	mounted
+2026-12-24T06:15:54	unclear	2.0	new computer	mounted
+2026-12-24T06:16:56	restart	65.1	kept	mounted
+2026-12-24T06:17:50	restart	118.3	kept	mounted
+2026-12-24T06:32:04	restart	71.6	first with kept memory	mounted
+2026-12-24T06:32:31	off	2.0	new computer	mounted
+2026-12-24T06:33:31	restart	60.9	kept	mounted
+2026-12-24T06:34:21	unclear	2.5	new computer	mounted
+2026-12-24T06:35:23	crash	63.5	kept	mounted
+2026-12-24T06:36:16	crash	118.0	kept	mounted
+2026-12-24T06:36:30	unclear	2.3	new computer	mounted
+2026-12-24T06:37:03	restart	35.2	kept	mounted
+2026-12-24T06:38:13	restart	104.0	kept	mounted
+2026-12-24T06:38:26	unclear	1.9	new computer	mounted
+2026-12-24T06:53:12	restart	38.2	first with kept memory	mounted
+2026-12-24T06:53:27	off	2.1	new computer	mounted
+2026-12-24T06:54:03	restart	39.1	kept	mounted
+2026-12-24T06:54:55	restart	90.9	kept	mounted
+2026-12-24T06:55:05	unclear	1.3	new computer	mounted
+2026-12-24T06:55:45	restart	42.0	kept	mounted
+2026-12-24T06:56:44	restart	23.9	first with kept memory	mounted
+2026-12-24T06:56:56	off	1.7	new computer	mounted
+2026-12-24T06:58:18	restart	82.7	kept	mounted
+2026-12-24T06:59:26	restart	53.6	first with kept memory	mounted
+2026-12-24T06:59:45	off	1.7	new computer	mounted
+2026-12-24T07:01:48	restart	124.0	kept	mounted
+2026-12-24T07:07:33	restart	111.1	first with kept memory	mounted
+2026-12-24T07:08:30	off	3.8	new computer	mounted
+2026-12-24T07:12:05	restart	218.3	kept	mounted
+2026-12-24T07:13:30	unclear	5.1	new computer	mounted
+2026-12-24T07:15:09	restart	104.4	kept	mounted
+2026-12-24T07:25:59	restart	85.2	first with kept memory	mounted
+2026-12-24T07:26:27	off	2.9	new computer	mounted
+2026-12-24T07:28:40	restart	137.3	kept	mounted
+2026-12-24T07:39:44	restart	200.7	first with kept memory	mounted
+2026-12-24T07:40:15	off	2.8	new computer	MISSING
+2026-12-24T07:42:38	unclear	4.2	new computer	mounted
+2026-12-24T07:45:08	restart	155.3	kept	mounted
+13 starts: first with kept memory, mounted
+60 starts: kept, mounted
+1 starts: new computer, MISSING
+28 starts: new computer, mounted

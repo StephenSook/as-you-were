@@ -1,0 +1,27 @@
+[    4.930259] ayw95-1 kernel: nd_pmem namespace0.0: unable to guarantee persistence of writes
+[   10.268878] ayw95-1 systemd[1]: Expecting device dev-disk-by\x2duuid-c058e37e\x2d1afe\x2d4542\x2da807\x2de2dedbd063c8.device - /dev/disk/by-uuid/c058e37e-1afe-4542-a807-e2dedbd063c8...
+[   10.414897] ayw95-1 systemd[1]: Listening on systemd-udevd-control.socket - udev Control Socket.
+[   10.427850] ayw95-1 systemd[1]: Listening on systemd-udevd-kernel.socket - udev Kernel Socket.
+[   11.175634] ayw95-1 systemd[1]: Starting systemd-remount-fs.service - Remount Root and Kernel File Systems...
+[   11.198344] ayw95-1 systemd[1]: Starting systemd-udev-trigger.service - Coldplug All udev Devices...
+[   10.560788] ayw95-1 systemd[1]: Finished systemd-remount-fs.service - Remount Root and Kernel File Systems.
+[   10.683508] ayw95-1 systemd[1]: Starting raise-keep.service - The kept disk has its file system...
+[   11.041415] ayw95-1 systemd[1]: Finished systemd-udev-trigger.service - Coldplug All udev Devices.
+[   11.592034] ayw95-1 systemd[1]: Starting systemd-udevd.service - Rule-based Manager for Device Events and Files...
+[   11.847523] ayw95-1 keep.sh[386]: the kept disk was empty: a new file system on /dev/pmem0
+[   12.600046] ayw95-1 kernel: EXT4-fs (pmem0): mounted filesystem c058e37e-1afe-4542-a807-e2dedbd063c8 r/w with ordered data mode. Quota mode: none.
+[   11.883485] ayw95-1 systemd[1]: run-raise\x2dkeep.Xu5Fzy.mount: Deactivated successfully.
+[   12.627685] ayw95-1 kernel: EXT4-fs (pmem0): unmounting filesystem c058e37e-1afe-4542-a807-e2dedbd063c8.
+[   11.910146] ayw95-1 systemd[1]: Finished raise-keep.service - The kept disk has its file system.
+[   12.047184] ayw95-1 systemd-udevd[453]: Using default interface naming scheme 'v255'.
+[   12.834482] ayw95-1 kernel: virtax_host: unknown parameter 'keep_at' ignored
+[   12.834630] ayw95-1 kernel: virtax_host: unknown parameter 'keep_size' ignored
+[   12.173373] ayw95-1 systemd[1]: Started systemd-udevd.service - Rule-based Manager for Device Events and Files.
+[   12.922689] ayw95-1 systemd[1]: Found device dev-disk-by\x2duuid-c058e37e\x2d1afe\x2d4542\x2da807\x2de2dedbd063c8.device - /dev/disk/by-uuid/c058e37e-1afe-4542-a807-e2dedbd063c8.
+[   13.053436] ayw95-1 systemd[1]: Mounting keep.mount - The kept disk...
+[   13.900563] ayw95-1 kernel: EXT4-fs (pmem0): mounted filesystem c058e37e-1afe-4542-a807-e2dedbd063c8 r/w with ordered data mode. Quota mode: none.
+[   13.181174] ayw95-1 systemd[1]: Mounted keep.mount - The kept disk.
+[   16.915587] ayw95-1 systemd[1]: Listening on uuidd.socket - UUID daemon activation socket.
+[   21.918523] ayw95-1 systemd[1]: Starting raise-came-up.service - The start with kept memory came up...
+[   22.217584] ayw95-1 systemd[1]: raise-came-up.service: Deactivated successfully.
+[   22.217830] ayw95-1 systemd[1]: Finished raise-came-up.service - The start with kept memory came up.
