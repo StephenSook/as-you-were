@@ -1085,17 +1085,18 @@ impl Built {
     }
 
     /// Has what changes of the machine written down from now on, before its
-    /// processors run. In a machine that comes back this is asked twice: what
-    /// a device goes on from is `early`, before its queues are served.
+    /// processors run. This is asked twice: `early`, before a state is set,
+    /// for what a device goes on from in a machine that comes back, and for
+    /// the memory device, which answers from the moment its state is set.
     fn keep(&self, early: bool) -> anyhow::Result<()> {
         let Some(keep) = &self.keep else {
             return Ok(());
         };
         let back = keep.comes_back();
+        if early && let Some(plugged) = &self.memory {
+            plugged.keep(keep.plugged()?, back);
+        }
         if early == back {
-            if let Some(plugged) = &self.memory {
-                plugged.keep(keep.plugged()?, back);
-            }
             self.connector.keep(keep.word(Word::VsockPort), back);
         }
         if early {
@@ -1418,9 +1419,7 @@ impl Prepared {
             );
         }
         self.0.steps.mark("joined");
-        if how == How::Back {
-            self.0.keep(true).map_err(NotRestored::Failed)?;
-        }
+        self.0.keep(true).map_err(NotRestored::Failed)?;
         self.0.set(state, how).map_err(NotRestored::Failed)?;
         self.0.keep(false).map_err(NotRestored::Failed)?;
         if let (How::Back, Some(keep)) = (how, &self.0.keep) {
@@ -1496,6 +1495,7 @@ impl Vm {
                 for (id, vcpu) in built.vcpus.iter().enumerate() {
                     arch::processor(&built.kvm, vcpu, u8::try_from(id)?, built.room.cpus, entry)?;
                 }
+                built.keep(true)?;
                 built.keep(false)?;
                 built.steps.mark("set");
                 built.finish(wanted, How::Booted)
@@ -1505,6 +1505,7 @@ impl Vm {
                 fits(state, shape.room.cpus, setup.memory)?;
                 let mut built = Built::make(setup, shape, false, keep, gate)?;
                 comeback::carried(&built.guest)?;
+                built.keep(true)?;
                 built.set(state, How::Carried)?;
                 built.keep(false)?;
                 built.finish(wanted, How::Carried)

@@ -87,6 +87,8 @@ struct Start {
     keeps: Keeps,
     /// Its processors, of which the program uses the first.
     cpus: u32,
+    /// How much memory it may grow to.
+    most: u64,
     directory: tempfile::TempDir,
     /// Where its kernel and its assets lie, for a machine that has some.
     files: Option<PathBuf>,
@@ -100,6 +102,7 @@ impl Start {
             environment: Vec::new(),
             keeps: Keeps::Told,
             cpus: 1,
+            most: MEMORY,
             directory: tempfile::tempdir().unwrap(),
             files: None,
         }
@@ -112,6 +115,7 @@ impl Start {
             mut environment,
             keeps,
             cpus,
+            most,
             directory,
             files,
         } = self;
@@ -145,10 +149,7 @@ impl Start {
                     id: "little".into(),
                     cpus,
                     memory: MEMORY,
-                    most: Some(machine::Most {
-                        cpus,
-                        memory: MEMORY,
-                    }),
+                    most: Some(machine::Most { cpus, memory: most }),
                     blocks: vec![machine::Block {
                         name: "root".into(),
                         volume: "root".into(),
@@ -1224,4 +1225,54 @@ async fn an_access_takes_so_long() {
             );
         }
     }
+}
+
+/// A machine that goes on from a state, moved here or from a point, is kept
+/// anew, and its memory device answers from the moment the state is set. So
+/// what it answers from is written before that, and not only after it.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs /dev/kvm"]
+async fn the_memory_device_of_a_machine_from_a_state_is_kept_before_it_answers() {
+    use virtax_vmm::vm::virtio::mem::BLOCK;
+    let start = Start {
+        most: MEMORY + BLOCK,
+        ..Start::of(Program::Writes)
+    };
+    let mut little = start.run().await;
+    little.counted(100).await;
+    let (left, _) = little.crash();
+    let mut read = load(&little.kept, After::Vmm).expect("the machine can go on");
+    let devices = &mut read.state.devices;
+    let memory = devices
+        .iter_mut()
+        .find_map(|device| device.plugged.as_mut())
+        .expect("the machine has memory to grow into");
+    memory.requested = BLOCK;
+    let wanted = memory.clone();
+    read.state.processors = left.processors;
+    read.state.chips = Some(left.chips);
+
+    let words = words(&little.environment);
+    let (of, at) = (vmm::program(), little.directory.path());
+    let mut vmm = Vmm::of(&of, at, Path::new(NO_BLOCKS), &words).await;
+    let here = little.directory.path().join("arrived");
+    vmm.keep(&here, None).await.expect("the vmm keeps it");
+    let prepared = vmm.orders.prepare(read.prepare).await;
+    prepared.expect("the machine is prepared");
+    let restore = RestoreRequest {
+        state: saved::encode(&read.state),
+        paused: Some(true),
+    };
+    let restored = vmm.orders.restore(restore).await;
+    restored.expect("the machine arrives");
+    let file = here.join("plugged");
+    let [writes, ..] = virtax_vmm::keep::record::counts(&file).unwrap();
+    assert_eq!(writes, 2, "without the state, and with it");
+    let kept = load(&here, After::Vmm).expect("it is kept here");
+    let mut plugged = kept
+        .state
+        .devices
+        .iter()
+        .filter_map(|it| it.plugged.as_ref());
+    assert_eq!(plugged.next(), Some(&wanted));
 }
