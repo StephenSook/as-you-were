@@ -9,13 +9,13 @@ test.use({ built: recorded })
 test.skip(!!process.env.BASE, 'BASE names one built page, and it is the other one')
 
 const site = join(import.meta.dirname, '..')
-const ids = ['three', 'one'] as const
+const ids = ['three', 'real', 'one'] as const
 const sizes = [{ width: 1440, height: 900 }, { width: 390, height: 844 }]
 
 test('nothing in it is a sample, so it may go out', async ({ page }) => {
   const check = spawnSync(process.execPath, [join(site, 'scripts', 'publish-check.ts'), recorded], { encoding: 'utf8' })
-  expect(check).toMatchObject({ status: 0, stderr: '', stdout: expect.stringContaining('2 run file(s)') })
-  for (const path of ['/', '/?run=one', '/evidence/']) {
+  expect(check).toMatchObject({ status: 0, stderr: '', stdout: expect.stringContaining('3 run file(s)') })
+  for (const path of ['/', '/?run=real', '/?run=one', '/evidence/']) {
     await page.goto(path)
     await expect(page.locator('h1')).toBeVisible()
     await expect(page.locator('.sample-flag')).toHaveCount(0)
@@ -31,10 +31,12 @@ for (const id of ids)
       await page.goto(`/?run=${id}`)
       await expect(page.locator(`.stage[data-run="${id}"] .crash`)).toBeEnabled()
       const label = page.locator('.label')
-      await expect(label).toHaveText(new RegExp(`^Recorded run, \\d+ December 2026, ${data.servers} ${data.real ? 'real' : 'virtual'} servers? on AMD, real time\\. I crashed (it|them) on purpose\\. ${id === 'three' ? 'A fourth, with the shared storage, stays up\\. ' : ''}Shown: (first run, machine 1|the first run)\\.$`))
+      await expect(label).toHaveText(new RegExp(`^Recorded run, \\d+ December 2026, ${data.servers} ${data.real ? 'real' : 'virtual'} servers? on AMD, real time\\. I crashed (it|them) on purpose\\. ${id === 'three' ? 'A fourth, with the shared storage, stays up\\. ' : id === 'real' ? 'The caller was another server in the same data centre\\. ' : ''}Shown: (first run, machine 1|the first run)\\.$`))
       // On a phone the line has less room. What stays up is never left out, and nothing is for one server.
       const seen = await label.innerText()
       expect(seen.includes('A fourth, with the shared storage, stays up.')).toBe(id === 'three')
+      expect(seen.includes('1 real server')).toBe(id === 'real')
+      expect(seen.includes('in the same data centre')).toBe(id === 'real')
       expect(seen.includes(', real time.')).toBe(id === 'one' || size.width > 640)
       const { before, after } = aroundPause(data)
       const beam = page.locator('.count')
@@ -125,15 +127,15 @@ test('the evidence says at the head of three servers that a fourth one stays up,
 test('the table has a pair of rows for each series, and the one of three has no film', async ({ page }) => {
   await page.goto('/evidence/')
   await expect(page.locator('table.counts tbody th')).toHaveText([
-    'Three servers crash together, with my change', 'The same on plain virtax v0.1.19', 'One server crashes, with my change', 'The same on plain virtax v0.1.19',
-    'One of three servers crashes, with my change', 'The same on plain virtax v0.1.19',
+    'Three virtual servers crash together, with my change', 'The same on plain virtax v0.1.19', 'One real server crashes, with my change', 'The same on plain virtax v0.1.19',
+    'One virtual server crashes, with my change', 'The same on plain virtax v0.1.19', 'One of three virtual servers crashes, with my change', 'The same on plain virtax v0.1.19',
   ])
-  await expect(page.locator('main section[id] h2')).toHaveText(['Three servers crash together', 'One server crashes'])
+  await expect(page.locator('main section[id] h2')).toHaveText(['Three virtual servers crash together', 'One real server crashes', 'One virtual server crashes'])
 })
 
 test('every number on it comes from a file of a round', async ({ page }) => {
   let checked = 0
-  for (const path of ['/', '/?run=one', '/evidence/']) {
+  for (const path of ['/', '/?run=real', '/?run=one', '/evidence/']) {
     await page.goto(path)
     await expect(page.locator('h1')).toBeVisible()
     if (path !== '/evidence/') await expect(page.locator('.crash')).toBeEnabled()
@@ -175,7 +177,7 @@ test('every link to a file leads to lines that git holds, and they hold what the
   }
   let [checked, derived, waits] = [0, 0, 0]
   const whole: string[] = []
-  for (const path of ['/', '/?run=one', '/evidence/']) {
+  for (const path of ['/', '/?run=real', '/?run=one', '/evidence/']) {
     await page.goto(path)
     if (path !== '/evidence/') await expect(page.locator('.crash')).toBeEnabled()
     const links = await page.locator('a[href*="/blob/"]').evaluateAll((all) => all.map((a) => ({
@@ -217,7 +219,7 @@ test('every link to a file leads to lines that git holds, and they hold what the
   await expect(page.locator('figure:has([data-control="one"]) caption')).toContainText('The file has its times in ns. Here they are in ms from the first question on.')
   console.log(`links read from git: ${checked}, files: ${files.size}, times worked out from ns: ${derived}`)
   expect(whole).toEqual(['results/metal/long-stay/README.md'])
-  expect(waits).toBe(3)
+  expect(waits).toBe(4)
   expect(derived).toBeLessThan(checked / 5)
   expect(checked).toBeGreaterThan(200)
 })

@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { Control, Counted, Run, Tally } from '../src/data/run.ts'
+import type { Control, Counted, Run, Said, Tally } from '../src/data/run.ts'
 import { type Raw, Refused, readPart, readRound, SILENT_MS } from './rounds.ts'
 
 type Fact = { value: number; n: number; worst: number | null; unit: string; commit: string; source_line: string; sample?: boolean }
@@ -20,6 +20,8 @@ class Results {
   private path: string
   private sample: boolean
   private keptAt: Kept
+  // What the person at the build should know, and what does not stop it.
+  readonly notes: string[] = []
 
   constructor(root: string, docs: string, path: string, sample: boolean, keptAt: Kept) {
     this.root = root
@@ -68,15 +70,29 @@ class Results {
 
   // The files of a round do not name the server that did not crash. The description of the test does, and without it the page
   // may not say so.
-  storage(): NonNullable<Run['storage']> {
+  storage(): Said {
     const [name, words] = ['CLUSTER-TEST.md', /fourth server, with the pool, stays up/]
-    const file = join(this.docs, name)
+    const said = this.saidIn(join(this.docs, name), `docs/${name}`, words)
+    if (!said) throw new Refused(`docs/${name} does not say that a fourth server with the pool stays up`)
+    return said
+  }
+
+  // Nor do they say from where the caller asked. The description of a series on a real server does, and else the page says nothing of it.
+  caller(name: string): Said | null {
+    const file = `${name.split('/')[0]!}/README.md`
+    const own = this.lines(file).join('\n')
+    const said = /caller on another server/.test(own) ? this.saidIn(join(this.root, file), `${this.path}/${file}`, /in the same data centre/) : null
+    if (!said) this.notes.push(`${this.path}/${file} does not say where the caller was, so the page does not say it either`)
+    return said
+  }
+
+  private saidIn(file: string, path: string, words: RegExp): Said | null {
     const lines = existsSync(file) ? readFileSync(file, 'utf8').split('\n') : []
-    const i = lines.findIndex((line) => words.test(line))
-    if (i < 0) throw new Refused(`docs/${name} does not say that a fourth server with the pool stays up`)
+    const line = lines.findIndex((text) => words.test(text))
+    if (line < 0) return null
     const kept = this.keptAt(file)
-    if (!kept) throw new Refused(`git does not hold docs/${name} as it is, so no link can lead to its lines`)
-    return { text: words.exec(lines[i]!)![0], path: `docs/${name}`, line: i + 1, kept }
+    if (!kept) throw new Refused(`git does not hold ${path} as it is, so no link can lead to its lines`)
+    return { text: words.exec(lines[line]!)![0], path, line: line + 1, kept }
   }
 
   // What a row says, in its own words.
@@ -86,9 +102,10 @@ class Results {
     return { holds, file, line }
   }
 
-  // The folders of a series: they differ in the number at the end.
+  // The folders of a series: they differ in the number at the end. One without a number is a series of its own.
   series(name: string): string[] {
     const [parent, own] = [dirname(name), basename(name)]
+    if (!/\d$/.test(own)) return [name]
     const like = new RegExp(`^${own.replace(/\d+$/, '').replaceAll('.', '\\.')}\\d+$`)
     return readdirSync(join(this.root, parent)).filter((other) => like.test(other)).sort().map((other) => (parent === '.' ? other : `${parent}/${other}`))
   }
@@ -158,15 +175,16 @@ function overSingle(results: Results, name: string, raw: Raw): Overall {
   const fact = results.fact(id)
   same(id, [fact.value, fact.n], own)
   const of = results.counted(id, 'n', 'rounds')
-  const silences = judged.flatMap(({ silence_ms: ms, line }, i): Silence[] => {
-    if (ms === null) return []
+  // Where the machine did not go on, the judges measured how long the caller had waited for nothing.
+  const silences = judged.flatMap(({ verdict, silence_ms: ms, line }, i): Silence[] => {
+    if (ms === null || verdict !== 'PASS') return []
     const about = `${series}-silence-${basename(all[i]!)}`
     same(about, [results.fact(about).value], [ms])
     return [{ ms, ...results.words(`${all[i]!}/judged/rounds.jsonl`, line, /"silence_ms": ?\d+/) }]
   })
-  // Nobody has to have counted the writes. Then the page says that they are not counted.
-  const [writes, ...others] = results.ids(`${series}-confirmed-before-on-disk`).filter((one) => results.fact(one).commit === raw.commit)
-  if (others.length > 0) throw new Refused(`facts.json counts the writes at the commit ${raw.commit} more than once`)
+  // Nobody has to have counted the writes. Then the page says that they are not counted. Both counts of the same rounds have the
+  // same end of their names.
+  const writes = results.ids(id.replace('-went-on-', '-confirmed-before-on-disk-')).find((one) => one.endsWith(id.split('-went-on-')[1]!) && results.fact(one).commit === raw.commit)
   return { rounds: of, went_on: results.counted(id, 'value', 'rounds'), of, writes: writes ? writesOf(results, writes) : null, silences }
 }
 
@@ -233,7 +251,8 @@ function toRun(id: string, name: string, results: Results, sample: boolean, plai
   const { ms, longest } = longestOf(results, waits)
   // A row in seconds is rounded.
   if (pause_ms > ms + 50) throw new Refused(`the longest silence of all is ${ms} ms, and the one that is shown is ${pause_ms} ms`)
-  return { id, storage: run.servers > 1 ? results.storage() : null, ...results.at(name), ...run, pause_ms, silences, ...counts, longest, plain }
+  if (run.real !== plain.real) throw new Refused(`it is a ${run.real ? 'real' : 'virtual'} server, and the one of virtax alone a ${plain.real ? 'real' : 'virtual'} one`)
+  return { id, storage: run.servers > 1 ? results.storage() : null, caller: run.real ? results.caller(name) : null, ...results.at(name), ...run, pause_ms, silences, ...counts, longest, plain }
 }
 
 function toControl(name: string, results: Results, sample: boolean): Control {
@@ -289,7 +308,7 @@ function main(args: string[]): number {
   const out = flag('--out', join(site, 'public', 'data'))
   const docs = flag('--docs', join(repo, 'docs'))
   const root = flag('--results', sample ? join(site, 'tests', 'rounds', 'sample') : join(repo, 'results'))
-  const named = JSON.parse(readFileSync(flag('--rounds', join(site, 'rounds.json')), 'utf8')) as Record<string, Named>
+  const named = JSON.parse(readFileSync(flag('--rounds', sample ? join(site, 'tests', 'rounds', 'rounds.json') : join(site, 'rounds.json')), 'utf8')) as Record<string, Named>
 
   // Folders outside the repository are for tests of this script, and a sample is never published: there the newest commit does.
   const newest = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim()
@@ -297,9 +316,11 @@ function main(args: string[]): number {
   const keptAt = sample || !inside ? () => newest : keptIn(repo)
 
   const runs: (Run | Tally)[] = []
+  let notes: string[] = []
   let name = 'the results'
   try {
     const results = new Results(root, docs, sample ? 'site/tests/rounds/sample' : 'results', sample, keptAt)
+    notes = results.notes
     for (const [id, { ours, plain, table }] of Object.entries(named)) {
       if (table) {
         runs.push(toTally(id, toPart(name = ours, results, sample), toPart(name = plain, results, sample), results))
@@ -319,6 +340,7 @@ function main(args: string[]): number {
   for (const run of runs) writeFileSync(join(out, `${run.id}.json`), JSON.stringify(run) + '\n')
   for (const old of readdirSync(out)) if (old.endsWith('.json') && !runs.some((run) => `${run.id}.json` === old)) rmSync(join(out, old))
   console.log(`rounds read: ${Object.entries(named).map(([id, { ours, plain }]) => `${id} (${ours}, ${plain})`).join(', ')}${sample ? ', sample data' : ''}`)
+  for (const note of notes) console.log(`note: ${note}`)
   return 0
 }
 

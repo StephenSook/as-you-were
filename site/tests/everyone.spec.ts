@@ -98,7 +98,7 @@ for (const [how, options] of [
   test(`${how} no page can be pushed sideways, at any width`, async ({ browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, ...options })
     const page = await context.newPage()
-    for (const path of ['/', '/?run=one', '/evidence/']) {
+    for (const path of ['/', '/?run=one', '/?run=real', '/evidence/']) {
       await page.goto(path)
       for (const width of [1920, 1280, 768, 390, 360]) {
         await page.setViewportSize({ width, height: 800 })

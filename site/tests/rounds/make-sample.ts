@@ -44,11 +44,11 @@ const console_ = (seconds: number, second: boolean) =>
   `[   ${(seconds - 2).toFixed(6)}] as-you-were round sample\n${panicAt(seconds)}\n` +
   `[    0.000000] Linux version 7.0.0-sample\n[    0.005554] Kernel command line: ${second ? 'elfcorehdr=0x100000000' : ''}\n`
 
-const said = (round: number, rows: Asked[], ours: boolean, silence: number) => ({
+const said = (round: number, rows: Asked[], ours: boolean, silence: number, more: object = {}) => ({
   round, case: 'panic', by_hand: [], console_scan: 'checked', key_scan: 'checked', hits: 1, rig: 'qemu',
   expected: ours ? 'PASS' : 'FAIL', verdict: ours ? 'PASS' : 'FAIL', reason: ours ? 'crash_survived' : 'guest_restarted',
   reasons: ours ? ['crash_survived'] : ['guest_restarted', 'connection_reset', 'machine_started_again'],
-  confirmed: rows.findLast((row) => row.t !== undefined)!.count, on_disk: ours ? rows.at(-1)!.count : 0, silence_ms: silence,
+  confirmed: rows.findLast((row) => row.t !== undefined)!.count, on_disk: ours ? rows.at(-1)!.count : 0, silence_ms: silence, ...more,
 })
 const meta = (version: string, more: object) => json({
   case: 'panic', rig: 'qemu', by_hand: [], virtax: version, provenance: { commit, cpu: 'AMD EPYC, a sample', date_utc: '2026-12-23T00:00:00Z' }, ...more,
@@ -125,6 +125,32 @@ export function single(id: number, first = 500, back = 4100): Files {
   }
 }
 
+// One real server crashes, in the form of the rounds that were played on a rented one: it is server 2, and what it kept of its
+// comeback is in kept.txt. The second Linux is seen long after the machine runs. With virtax alone nobody answers any more on
+// the old connection, until another start of the machine answers on a new one.
+export function rented(ours: boolean, first = 900, back = 5100): Files {
+  const [panic, end, dir] = [3000, ours ? 13_000 : 72_000, 'judged/1-panic']
+  const rows = count(first, panic, ours ? back : Infinity, end)
+  const silence = ours ? back - panic : end - panic
+  return {
+    [`${dir}/caller.jsonl`]: caller(rows),
+    [`${dir}/guest.jsonl`]: guest(rows),
+    [`${dir}/console-2.log`]: console_(57, ours),
+    [`${dir}/meta.json`]: meta(ours ? build : published, { rig: 'metal', server: 2, start_ns: 9_000_000_000_000 }),
+    [`${dir}/events.jsonl`]: jsonl([
+      event('open', 0, 0),
+      event('panic', 3010, 2, { asked_ms: 2800, seen_ms: 3004, line: panicAt(57), console: 'console-2.log', planted: 'sysrq' }),
+      ...(ours ? [event('second_linux', 12_600, 2), event('kernel_changed', 12_610, 2)] : [event('kernel_changed', 70_400, 2), event('new_connection', 71_000, 0, { word_ok: false })]),
+      event('traffic_stopped', end, 0, { reason: ours ? 'answered' : 'new_start' }),
+      event('stream', end, 0, { result: ours ? 'continuous' : 'missing_reply' }),
+    ]),
+    [`${dir}/verdict.json`]: json({ verdict: 'INCOMPLETE', reason: 'recovery_checks_pending' }),
+    'kept.txt': `${note}\n${ours ? '   970 ms the worker is told of 1 machines' : 'cat: /run/raise/steps.txt: No such file or directory'}\n`,
+    'judged/rounds.jsonl': jsonl([said(1, rows, ours, silence, { rig: 'metal', ...(ours ? {} : { reasons: ['guest_restarted', 'wrong_word', 'connection_reset', 'disk_lost_writes'] }) }), { round: 1, case: 'restart', verdict: 'FAIL' }]),
+  }
+}
+const rentedReadme = `# Made-up crashes of a rented server\n\n${note}\n\nA machine counted and answered a caller on another server.\n\n**What it does not show.** One server. The caller was in the same data centre.\n`
+
 // One server with virtax as its makers publish it, in the form of tests/rounds/plain.sh.
 export function alone(): Files {
   const ns = 7_000_000_000_000
@@ -175,6 +201,21 @@ function told(): Files {
       rows: ['h-1    PASS        PASS        yes', 'h-2    PASS        PASS        yes'],
       facts: [fact('vx-silence-h-1', 1100, 1, 'ms without an answer'), fact('vx-silence-h-2', 1260, 1, 'ms without an answer'), fact('vx-went-on-qemu-sample', 2, 2, 'crashes of a virtual server after which the machine went on (vx 0.1.19+sample)')],
     },
+    'rented/again.txt': {
+      rows: ['r-1    PASS        PASS        yes', 'r-2    PASS        PASS        yes'],
+      facts: [
+        fact('rented-silence-r-1', 2100, 1, 'ms without an answer'), fact('rented-silence-r-2', 2300, 1, 'ms without an answer'),
+        fact('rented-went-on-metal-sample', 2, 2, 'crashes of a real server after which the machine went on (vx 0.1.19+sample)'), fact('rented-confirmed-before-on-disk-metal-sample', 2180, 2180, 'writes'),
+      ],
+    },
+    // Beside virtax alone two setups of ours were crashed, each with a part missing. They have their own counts, at the same commit.
+    'rented-controls/again.txt': {
+      rows: ['c-makers    FAIL        FAIL        no'],
+      facts: [
+        fact('rented-controls-went-on-metal-sample', 0, 2, 'crashes of a real server after which the machine went on (vx 0.1.19+sample)'), fact('rented-controls-confirmed-before-on-disk-metal-sample', 152, 769, 'writes'),
+        fact('rented-controls-went-on-metal-plain', 0, 1, 'crashes of a real server after which the machine went on (vx 0.1.19)'), fact('rented-controls-confirmed-before-on-disk-metal-plain', 0, 1290, 'writes'),
+      ],
+    },
   }
   const files: Files = {}
   const all: Record<string, object> = {}
@@ -207,6 +248,10 @@ export function makeSample(root: string): void {
   put(join(root, 'one-of-three', 'plain', '1'), part(false))
   put(join(root, 'vx', 'h-1'), single(1))
   put(join(root, 'vx', 'h-2'), single(2, 700, 4260))
+  put(join(root, 'rented', 'r-1'), rented(true))
+  put(join(root, 'rented', 'r-2'), rented(true, 1000, 5300))
+  put(join(root, 'rented'), { 'README.md': rentedReadme })
+  put(join(root, 'rented-controls', 'c-makers'), rented(false, 1100))
   for (const n of [1, 2]) put(join(root, `plain-0.1.19-${n}`), alone())
 }
 

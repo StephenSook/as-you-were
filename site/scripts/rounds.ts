@@ -31,7 +31,7 @@ export type Raw = {
   events: RunEvent[]
   // What both judges said of the machine that is shown.
   judged: { verdict: string; line: number; confirmed: number; on_disk: number | null; silence_ms: number | null }
-  lost: ({ t_ms: number } & Quote) | null
+  lost: ({ t_ms: number; broke: boolean } & Quote) | null
   again: Quote | null
   console: Run['console']
 }
@@ -151,11 +151,21 @@ function judgedIn(at: Folder, file: string, round?: number): Raw['judged'] {
   }
 }
 
-// How the caller's connection ended, when it did not end well.
+// How the caller's connection ended, when it did not end well: with an error, or with nobody who answers on it any more until
+// a new start of the machine answers on another one.
 function lostIn(at: Folder, dir: string): Raw['lost'] {
   const file = `${dir}/events.jsonl`
-  const stopped = at.rows(file).find(({ row }) => row.step === 'traffic_stopped' && /Error/.test(String((row.data as Row).reason)))
-  return stopped ? { t_ms: number('end', stopped.row.t_ms), ...at.quote(file, /\w+Error/, stopped.line) } : null
+  const ended = /\w+Error|new_start/
+  const stopped = at.rows(file).find(({ row }) => row.step === 'traffic_stopped' && ended.test(String((row.data as Row).reason)))
+  if (!stopped) return null
+  const quote = at.quote(file, ended, stopped.line)
+  return { t_ms: number('end', stopped.row.t_ms), broke: quote.text !== 'new_start', ...quote }
+}
+
+// What both judges say of a machine that did not go on. They have two words for it, and the first one is not in every row.
+function anewIn(at: Folder, file: string, line: number): Quote {
+  const words = /machine_started_again/
+  return at.quote(file, words.test(at.lines(file)[line - 1] ?? '') ? words : /guest_restarted/, line)
 }
 
 function madeBy(meta: Row): Pick<Raw, 'sample' | 'commit' | 'version' | 'cpu' | 'date_utc' | 'real'> {
@@ -228,14 +238,14 @@ function cluster(at: Folder): Raw {
   const own = log(first.server)!
   return {
     ...madeBy(meta), servers: crashes.length, machine: { n: first.n, of: machines.length }, on_server: null, asked, answers: `${dir(first.n)}/guest.jsonl`, times: 'ms', events, judged, lost,
-    again: lost && at.quote('rounds.jsonl', /machine_started_again/, judged.line),
+    again: lost && anewIn(at, 'rounds.jsonl', judged.line),
     console: consoleOf(at, own, events.find((e) => e.server === first.server && e.step === 'panic')!.text, first.server),
   }
 }
 
 const seen: readonly Step[] = ['second_linux', 'full_server', 'protected']
 
-// One server that crashes, as tests/rounds/run.py records it.
+// One server that crashes, as tests/rounds/run.py records it. It is the same form with my change and with virtax alone.
 function single(at: Folder): Raw {
   const dir = at.one('judged', /^\d+-panic$/)
   const meta = at.json(`${dir}/meta.json`)
@@ -254,13 +264,23 @@ function single(at: Folder): Raw {
   }
   const panic = events.find((e) => e.step === 'panic')
   if (!panic) throw new Refused('there is no panic in it')
+  const verdicts = 'judged/rounds.jsonl'
+  const judged = judgedIn(at, verdicts)
+  const all = {
+    ...madeBy(meta), servers: 1, machine: { n: 1, of: 1 }, asked, answers: `${dir}/guest.jsonl`, times: 'ms' as const, events, judged,
+    console: consoleOf(at, panic.file, panic.text),
+  }
+  if (judged.verdict !== 'PASS') {
+    const lost = lostIn(at, dir)
+    return { ...all, on_server: null, lost, again: lost && anewIn(at, verdicts, judged.line) }
+  }
   const { answer } = comebackIn(asked)
   events.push(ran(at, `${dir}/guest.jsonl`, answer, 1, { t_ms: answer.t }))
-  const told = at.quote('steps.txt', /the worker is told of \d+ machines?/)
-  return {
-    ...madeBy(meta), servers: 1, machine: { n: 1, of: 1 }, on_server: { value: Number(/\d+/.exec(told.text)![0]), ...told }, asked, answers: `${dir}/guest.jsonl`, times: 'ms', events, judged: judgedIn(at, 'judged/rounds.jsonl'),
-    lost: lostIn(at, dir), again: null, console: consoleOf(at, panic.file, panic.text),
-  }
+  // The steps of the comeback say how many machines were on the server.
+  const steps = ['steps.txt', 'kept.txt'].find(at.has)
+  if (!steps) throw new Refused('no steps.txt and no kept.txt')
+  const told = at.quote(steps, /the worker is told of \d+ machines?/)
+  return { ...all, on_server: { value: Number(/\d+/.exec(told.text)![0]), ...told }, lost: null, again: null }
 }
 
 // One server with virtax as its makers publish it, as tests/rounds/plain.sh records it: one file with questions and answers.
@@ -280,7 +300,7 @@ function alone(at: Folder): Raw {
     asked.at(-1)!.answer = { t: since(row.ns), count: number('count', answer.count), line }
   }
   const end = rows.at(-1)!
-  const lost = /Error/.test(String(end.row.end)) ? { t_ms: since(end.row.ns), ...at.quote('caller.jsonl', /\w+Error/, end.line) } : null
+  const lost = /Error/.test(String(end.row.end)) ? { t_ms: since(end.row.ns), broke: true, ...at.quote('caller.jsonl', /\w+Error/, end.line) } : null
   // Afterwards somebody answers again. It is another start of the machine, and it counts from its beginning.
   const after = at.rows('after.jsonl').find(({ row }) => row.answer)
   const anew = after && (after.row.answer as Row).boot !== boot ? at.quote('after.jsonl', /"count": ?\d+/, after.line) : null
@@ -311,7 +331,7 @@ export function readPart(dir: string): Part {
   const judged = judgedIn(at, 'rounds.jsonl', first)
   return {
     sample, commit, version, real, servers: crashed, among: servers.length,
-    again: judged.verdict === 'PASS' ? null : at.quote('rounds.jsonl', /machine_started_again/, judged.line),
+    again: judged.verdict === 'PASS' ? null : anewIn(at, 'rounds.jsonl', judged.line),
   }
 }
 

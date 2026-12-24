@@ -6,7 +6,7 @@ import { keptIn } from './scripts/build-run.ts'
 import { isRun, type Run, type Tally } from './src/data/run.ts'
 import { evidenceHtml } from './src/evidence/page.ts'
 import { roadHtml } from './src/road/road.ts'
-import { stageHtml } from './src/stage/render.ts'
+import { alsoHtml, stageHtml } from './src/stage/render.ts'
 
 const site = import.meta.dirname
 const repository = (JSON.parse(readFileSync(join(site, 'package.json'), 'utf8')) as { repository: string }).repository
@@ -58,7 +58,7 @@ function runPages(): Plugin {
       }
       const proof = existsSync(join(site, 'evidence', 'index.html'))
       return page
-        .replace('<!--stage-->', () => stageHtml(first, { proof }))
+        .replace('<!--stage-->', () => stageHtml(first, { proof, also: proof ? alsoHtml(series.filter(isRun)) : '' }))
         .replace('<!--road-->', () => roadHtml(first, repository, { proof }))
     },
   }

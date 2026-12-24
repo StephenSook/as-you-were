@@ -12,8 +12,11 @@ export function roundHtml(round: Run | Control, beside: Run, repo: string): stri
     const cell = (n: number): string => `<td class="num"><a href="${lineOf(repo, round, round.answers, line)}">${shown(n)}</a></td>`
     return `<tr>${cell(t)}${cell(count)}</tr>`
   }
+  const quote = ({ file, line, text }: { file: string; line: number; text: string }): string => at(file, line, text)
   const end = 'role' in round
-    ? `<p>The connection broke at ${shown(round.lost.t_ms)} ms: ${at(round.lost.file, round.lost.line, round.lost.text)}. The machine started again: ${at(round.again.file, round.again.line, round.again.text)}.</p>`
+    ? round.lost.broke
+      ? `<p>The connection broke at ${shown(round.lost.t_ms)} ms: ${quote(round.lost)}. The machine started again: ${quote(round.again)}.</p>`
+      : `<p>The connection stayed open, and no answer came on it any more. At ${shown(round.lost.t_ms)} ms the caller stopped waiting, because a new start of the machine had answered on another one: ${quote(round.lost)}. The judges say: ${quote(round.again)}.</p>`
     : '<p>Only a Linux that a crash started has <code>elfcorehdr</code> among its arguments.</p>'
 
   return `<figure class="round">

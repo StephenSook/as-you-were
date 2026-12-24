@@ -5,17 +5,18 @@ import type { Control, Run, RunEvent, Step } from '../data/run.ts'
 
 const words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
 
-// "One server crashes", "Three servers crash together", "One of three servers crashes".
-export function crashOf({ servers, among = servers }: { servers: number; among?: number }): string {
+// "One real server crashes", "Three virtual servers crash together", "One of three virtual servers crashes".
+export function crashOf({ servers, among = servers, real }: { servers: number; among?: number; real: boolean }): string {
   const [word, all] = [servers, among].map((n) => words[n] ?? String(n)) as [string, string]
-  const many = among > servers ? ` of ${all} servers` : servers === 1 ? ' server' : ' servers'
+  const kind = real ? 'real' : 'virtual'
+  const many = among > servers ? ` of ${all} ${kind} servers` : ` ${kind} server${servers === 1 ? '' : 's'}`
   return `${word[0]!.toUpperCase()}${word.slice(1)}${many} ${servers === 1 ? 'crashes' : 'crash together'}`
 }
 
 export const shown = (n: number): string => n.toLocaleString('en-US')
 
-export function headline({ servers, machine }: Pick<Run, 'servers' | 'machine'>): string {
-  if (servers === 1) return `A virtax server crashes, and its ${machine.of === 1 ? 'machine goes' : 'machines go'} on.`
+export function headline({ servers, machine, real }: Pick<Run, 'servers' | 'machine' | 'real'>): string {
+  if (servers === 1) return `A ${real ? 'real' : 'virtax'} server crashes, and its ${machine.of === 1 ? 'machine goes' : 'machines go'} on.`
   if (servers === 2) return 'Crash both servers. The work goes on.'
   return `Crash all ${words[servers] ?? servers} servers. The work goes on.`
 }
@@ -38,8 +39,9 @@ export function outcome({ machine, went_on, of }: Pick<Run, 'machine' | 'went_on
 export const alone = ({ version, went_on, of }: Pick<Control, 'version' | 'went_on' | 'of'>): string =>
   `Plain virtax ${version.replace('vx ', 'v')}: ${shown(went_on.value)} of ${shown(of.value)}.`
 
-// What did not crash with the three.
+// What did not crash with the three, and where the caller of the real one was.
 export const fourth = 'A fourth, with the shared storage, stays up.'
+export const near = ({ text }: NonNullable<Run['caller']>): string => `The caller was another server ${text}.`
 
 export function label(run: Run): string {
   // The band above can be cut off a picture. This line then still says what the numbers are.
@@ -52,14 +54,15 @@ export function label(run: Run): string {
     `Recorded run, ${date}, ${run.servers} ${kind} server${run.servers === 1 ? '' : 's'}${maker ? ` on ${maker}` : ''}, real time.`,
     planted ? `I crashed ${run.servers === 1 ? 'it' : 'them'} on purpose.` : '',
     run.storage ? fourth : '',
+    run.caller ? near(run.caller) : '',
     rule(run),
   ].filter(Boolean).join(' ')
 }
 
-// With the fourth server the line is too long for a phone. The style sheet leaves these words out there.
+// With one more sentence the line is too long for a phone. The style sheet leaves these words out there.
 const labelHtml = (run: Run): string => {
   const text = escape(label(run))
-  return run.storage ? text.replace(', real time', '<span class="spare">, real time</span>') : text
+  return run.storage || run.caller ? text.replace(', real time', '<span class="spare">, real time</span>') : text
 }
 
 // What a server's line says after each step of the run.
@@ -152,12 +155,25 @@ const mark = '<svg class="mark" viewBox="0 0 39 26" aria-hidden="true"><path fil
 const burst = '<svg viewBox="0 0 32 32" aria-hidden="true"><path fill="var(--coral)" d="m16 0 3 8 8-3-3 8 8 3-8 3 3 8-8-3-3 8-3-8-8 3 3-8-8-3 8-3-3-8 8 3z"/></svg>'
 const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17M4.5 12.5l7.5 7.5 7.5-7.5" stroke="currentColor" stroke-width="2.5" fill="none"/></svg>'
 
-export function stageHtml(run: Run, has: { proof: boolean }): string {
+// The way to the first crash of a real server, and from there back to the first run. Both are in the page, and the style sheet
+// shows the one that leads away from what is there. Without scripts the page has no other run to play, but the proof shows it.
+export function alsoHtml(runs: Run[]): string {
+  const [first, real] = [runs[0]!, runs.find((run) => run.real)]
+  if (!real || first.real) return ''
+  // A phone has no room for the words that are said by the rest.
+  const spare = (text: string): string => `<span class="spare"> ${text}</span>`
+  const link = (kind: string, href: string, what: string, { id, machine, went_on, of }: Run): string =>
+    `<a class="${kind}" href="${href}" data-tally="${id}"><span class="where">${what}:</span> ${shown(went_on.value)} of ${shown(of.value)}${spare(machine.of === 1 ? 'times' : 'machines')}</a>`
+  const all = first.servers === 1 ? 'One virtual server' : `${first.servers === 2 ? 'Both' : `All ${words[first.servers] ?? first.servers}`}${spare('servers')}`
+  return `<p class="also">${link('to-real', `evidence/#${real.id}`, 'On a real server', real)}${link('to-first', './', all, first)}</p>`
+}
+
+export function stageHtml(run: Run, has: { proof: boolean; also: string }): string {
   const proof = has.proof ? ' <a href="evidence/">See the proof</a>' : ''
   const { first, last, before, after } = span(run)
   // The number fills its beam at one height, whatever its length: the style sheet picks the width of the digits.
   const digits = String(last).length
-  return `<section class="stage" id="stage" data-run="${escape(run.id)}" data-servers="${run.servers}"${run.sample ? ' data-sample' : ''}>
+  return `<section class="stage" id="stage" data-run="${escape(run.id)}" data-servers="${run.servers}"${run.real ? ' data-real' : ''}${run.sample ? ' data-sample' : ''}>
 ${run.sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
 <p class="name">${mark}<span>As</span> <span>You</span> <span>Were</span></p>
 <h1>${headline(run).replace(/([.,]) /, '$1 <br>')}</h1>
@@ -179,6 +195,7 @@ ${Array.from({ length: run.servers }, (_, i) => server(i + 1, run.servers, digit
 <p class="after">${outcome(run)} <span class="alone">${alone(run.plain)}${proof}</span></p>
 </div>
 <p class="label">${labelHtml(run)}</p>
+${has.also}
 <a class="down" href="#run" aria-label="The run, event by event">${arrow}</a>
 <p class="said" role="status" aria-live="polite"></p>
 </section>`

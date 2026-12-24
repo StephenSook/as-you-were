@@ -148,6 +148,8 @@
   flex-direction: column;
   align-items: center;
   padding: var(--s-24) var(--s-24) 0;
+  /* The room under the name. */
+  --under: var(--s-4);
   background: var(--teal);
   color: var(--ink);
   text-align: center;
@@ -200,7 +202,7 @@
 
 .name {
   height: 22px;
-  margin: var(--s-12) 0 var(--s-4);
+  margin: var(--s-12) 0 var(--under);
   font-family: var(--type-display);
   font-weight: 900;
   font-stretch: 118%;
@@ -219,6 +221,28 @@
   margin-top: 0;
 }
 
+/* The way to the crash of a real server, and back from it. It stands across from the name. */
+.also {
+  position: absolute;
+  right: var(--s-24);
+  top: calc(var(--band) + var(--s-24));
+  font: var(--type-label) var(--type-text);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.also a {
+  display: block;
+  /* Room for a finger. */
+  margin: calc(-1 * var(--s-12));
+  padding: var(--s-12);
+}
+
+.stage:not([data-real]) .to-first,
+.stage[data-real] .to-real {
+  display: none;
+}
+
 /* The headline is so many times as long as its letters are high. Above the width of a phone it is one line. */
 @media (min-width: 641px) {
   .stage h1 {
@@ -233,6 +257,10 @@
 
 /* Beside the headline where both have room, over it where not. */
 @media (min-width: 1100px) {
+  .also .where {
+    display: block;
+  }
+
   .stage .name {
     font-size: 17px;
     position: absolute;
@@ -419,6 +447,30 @@ html:not(.js) .crash,
   white-space: nowrap;
 }
 
+/* Over the headline the name and the way to the real server have one row, one at each end. The keys come to the button first,
+   so the way is behind it in the page and stands here only for the eye. */
+@media (max-width: 1099px) {
+  .sample-flag,
+  .name,
+  .also {
+    order: -1;
+  }
+
+  .name {
+    align-self: flex-start;
+  }
+
+  .also {
+    position: relative;
+    right: auto;
+    top: auto;
+    align-self: flex-end;
+    height: 22px;
+    margin: calc(-22px - var(--under)) 0 var(--under);
+    line-height: 22px;
+  }
+}
+
 /* Between phone and desk the headline takes the width that it has alone. */
 @media (min-width: 641px) and (max-width: 1099px) {
   .stage h1 {
@@ -437,6 +489,7 @@ html:not(.js) .crash,
 
 @media (max-width: 640px), (max-width: 900px) and (orientation: portrait) {
   .stage {
+    --under: var(--s-8);
     padding-inline: var(--s-16);
   }
 
@@ -447,7 +500,7 @@ html:not(.js) .crash,
   }
 
   .name {
-    margin-block: var(--s-16) var(--s-8);
+    margin-top: var(--s-16);
   }
 
   .stage h1 {
@@ -512,8 +565,28 @@ html:not(.js) .crash,
   }
 }
 
-/* A narrow phone: the line takes the room beside the way down, or it is too high. */
+@media (max-width: 640px) {
+  .also {
+    font-size: 14px;
+    letter-spacing: -0.01em;
+  }
+
+  .also .spare {
+    display: none;
+  }
+}
+
+/* A narrow phone: the line takes the room beside the way down, or it is too high. The name and the way beside it get smaller. */
 @media (max-width: 380px) {
+  .name {
+    font-size: 16px;
+  }
+
+  .mark {
+    height: 14px;
+    margin-right: 7px;
+  }
+
   .label {
     inset-inline: 12px 60px;
   }
@@ -552,8 +625,12 @@ html:not(.js) .crash,
 }
 
 @media (max-width: 640px) and (max-height: 740px) {
+  .stage {
+    --under: 2px;
+  }
+
   .name {
-    margin-block: var(--s-8) 2px;
+    margin-top: var(--s-8);
   }
 
   .act {
@@ -566,6 +643,19 @@ html:not(.js) .crash,
 }
 
 @media (max-width: 340px) {
+  .name {
+    font-size: 14px;
+  }
+
+  .mark {
+    height: 12px;
+    margin-right: 6px;
+  }
+
+  .also {
+    font-size: 12px;
+  }
+
   .label {
     font-size: 12px;
     line-height: 15px;

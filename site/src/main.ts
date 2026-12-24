@@ -60,12 +60,15 @@ async function open(): Promise<void> {
   }
   if (run.id !== built) {
     const proof = stage.querySelector('.after a') !== null
-    stage.outerHTML = stageHtml(run, { proof })
+    stage.outerHTML = stageHtml(run, { proof, also: stage.querySelector('.also')?.outerHTML ?? '' })
     stage = document.querySelector<HTMLElement>('.stage')!
     const road = document.querySelector<HTMLElement>('.road')
     if (road) road.outerHTML = roadHtml(run, road.dataset.repo!, { proof })
     document.documentElement.toggleAttribute('data-sample', run.sample)
   }
+  // With scripts the real server falls here too. The link has the name of its run.
+  const real = stage.querySelector<HTMLAnchorElement>('.also .to-real')
+  if (real) real.href = `./?run=${real.dataset.tally!}`
   const scene = mount(stage, run)
   if (roomy()) space(run, scene)
   await enter(stage, scene)

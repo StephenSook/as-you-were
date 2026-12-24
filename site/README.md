@@ -23,14 +23,19 @@ Node 22.18 or newer.
 
 | Id | Address | What crashed |
 |---|---|---|
-| `three` | the first page | three servers together |
-| `one` | `?run=one` | one server |
+| `three` | the first page | three virtual servers together |
+| `real` | `?run=real` | one real server |
+| `one` | `?run=one` | one virtual server |
 | `one-of-three` | none, it is only in the table on `/evidence/` | one of three servers |
 
 Each entry has the folder of a round with my change (`ours`) and the folder of one with virtax alone (`plain`), as paths in `results/`.
 The rule is fixed: the first round of a series, and in it the first machine. The page says so.
 An entry with `"table": true` has no film.
-For another series, change the path here. Its numbers must be in `results/facts.json` first.
+For another series, change the path here and nothing else. Its numbers must be in `results/facts.json` first.
+The sample has a list of its own, `tests/rounds/rounds.json`, with the same ids. So a change here does not touch the tests on the sample.
+
+The first screen has a link to the first run of a real server, with its count, and there the same place leads back. Which run is one of a real server is in its files (`"rig": "metal"`).
+Without scripts the link leads to that run on `/evidence/`.
 
 ## What the build reads from a round
 
@@ -39,7 +44,7 @@ Only `scripts/rounds.ts` knows how the folders are laid out. For a page with a f
 | Form | Known by | What is read |
 |---|---|---|
 | Three servers | `crash.jsonl` | `verdict.json` (which machines, and on which server), `rounds.jsonl` (what the judges said), and for each machine `<n>-panic/` with `meta.json`, `caller.jsonl`, `guest.jsonl`, `events.jsonl`, `console-*.log` |
-| One server | `judged/` | `rounds.jsonl` and the one folder `<n>-panic/` in it, and `steps.txt` (how many machines were on the server) |
+| One server | `judged/` | `rounds.jsonl` and the one folder `<n>-panic/` in it. With my change also `steps.txt`, or else `kept.txt` (how many machines were on the server) |
 | One server, virtax alone | `start.jsonl` | `meta.json`, `caller.jsonl` (questions and answers), `after.jsonl`, `console-1.txt` |
 
 For a series that is only in the table, the build reads `crash.jsonl` and `servers.jsonl` (how many servers crashed, among how many), `verdict.json`, `rounds.jsonl` and one `meta.json` of its first round.
@@ -59,11 +64,17 @@ For a series that is only in the table, the build reads `crash.jsonl` and `serve
 | `<series>-went-on-*` with the version and the commit of the round, `<series>-silence-<round>`, and `<series>-confirmed-before-on-disk*` with its commit when there is one, else the page says "not counted" | one server |
 | `counted-<series>` | one server, virtax alone: how many rounds lost the machine |
 
+A round of one server belongs to the folders beside it that differ only in the number at the end. A folder without a number is a series of its own.
+Counts of the same rounds have the same end of their names, so `<series>-went-on-metal-plain-<commit>` belongs to `<series>-confirmed-before-on-disk-metal-plain-<commit>`.
+
 It counts the same once more, from the folders beside the round or from the line that `summary.txt` has for each machine, and stops when the two differ. A machine whose server did not crash is not counted.
 
 The longest wait of a caller comes from the rows of the judges themselves: `silent for ... s` in the `summary.txt` of three servers, `silence_ms` in the `rounds.jsonl` of one. The page has seconds with one decimal for both, and links to the row.
 
 No file of a round names the fourth server, which holds the shared storage and does not crash. The page takes that sentence from `docs/CLUSTER-TEST.md` and links to its line. Without the sentence there, three servers are refused.
+
+No file of a round says where the caller was. For a real server the page takes that from the `README.md` of the series: it needs the words "caller on another server" and, on one line, "in the same data centre".
+Without them the page says nothing about it, and the build prints a note.
 
 A link to a raw file leads to the commit that holds the file as it is now, not to the commit of the program that wrote it.
 

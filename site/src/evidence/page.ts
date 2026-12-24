@@ -1,7 +1,7 @@
 // The evidence page as HTML text, written by the build.
 import { escape, lineOf, linesOf } from '../data/link.ts'
 import { isRun, type Run, type Tally } from '../data/run.ts'
-import { crashOf, fourth, label } from '../stage/render.ts'
+import { crashOf, fourth, label, near } from '../stage/render.ts'
 import { roundHtml } from './round.ts'
 import { countsHtml } from './table.ts'
 
@@ -54,15 +54,25 @@ const design = '"<a href="https://docs.virtax.dev/concepts/disks">A worker that 
 // The judges look at one machine. With several on the server, the page may not leave the others out.
 function beside(run: Run, repo: string): string {
   const { on_server: all } = run
-  return !all || all.value === 1 ? '' : `<p>On this server were <a href="${lineOf(repo, run, all.file, all.line)}">${all.value} machines</a>. The judges looked at one of them, and the chart shows that one. Virtax alone had one machine, and another program measured it.</p>
+  if (!all) return ''
+  const link = `<a href="${lineOf(repo, run, all.file, all.line)}">${all.value} machine${all.value === 1 ? '' : 's'}</a>`
+  return all.value === 1 ? `<p>On this server was ${link}.</p>
+` : `<p>On this server were ${link}. The judges looked at one of them, and the chart shows that one. Virtax alone had one machine, and another program measured it.</p>
 `
 }
 
-function crash(run: Run, repo: string): string {
+// What the label says of the things around the servers is written down in the repository, and here these words lead there.
+function labelled(run: Run, repo: string): string {
   const said = escape(label(run))
+  if (run.storage) return said.replace(fourth, `<a href="${linesOf(repo, run.storage)}">${fourth}</a>`)
+  if (run.caller) return said.replace(near(run.caller), near({ ...run.caller, text: `<a href="${linesOf(repo, run.caller)}">${run.caller.text}</a>` }))
+  return said
+}
+
+function crash(run: Run, repo: string): string {
   return `<section id="${run.id}">
 <h2>${crashOf(run)}</h2>
-<p>${run.storage ? said.replace(fourth, `<a href="${linesOf(repo, run.storage)}">${fourth}</a>`) : said} <a href="../?run=${run.id}">Play it</a></p>
+<p>${labelled(run, repo)} <a href="../?run=${run.id}">Play it</a></p>
 ${beside(run, repo)}${roundHtml(run, run, repo)}
 ${roundHtml(run.plain, run, repo)}
 </section>`

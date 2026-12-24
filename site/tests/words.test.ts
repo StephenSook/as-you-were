@@ -16,6 +16,8 @@ const counted = (value: number) => ({ value }) as Counted
 test('a recorded run says when it was, on what, and that the crash was on purpose', () => {
   expect(label(run({}))).toBe('Recorded run, 20 December 2026, 3 virtual servers on AMD, real time. I crashed them on purpose. Shown: first run, machine 1.')
   expect(label(run({ servers: 1, real: true, cpu: 'Intel(R) Xeon(R)', machine: one }))).toBe('Recorded run, 20 December 2026, 1 real server on Intel, real time. I crashed it on purpose. Shown: the first run.')
+  const caller = { text: 'in the same data centre', path: 'results/x/README.md', line: 9, kept: 'c' }
+  expect(label(run({ servers: 1, real: true, machine: one, caller }))).toBe('Recorded run, 20 December 2026, 1 real server on AMD, real time. I crashed it on purpose. The caller was another server in the same data centre. Shown: the first run.')
   // A processor that does not say its maker is not given one.
   expect(label(run({ cpu: 'QEMU Virtual CPU' }))).toContain('3 virtual servers, real time.')
 })
@@ -40,12 +42,14 @@ test('the made-up sample never calls itself recorded, real or crashed', () => {
 })
 
 test('the headline speaks of machines only when there were several, and says "all" only for more than two servers', () => {
-  expect(headline({ servers: 1, machine: one })).toBe('A virtax server crashes, and its machine goes on.')
-  expect(headline({ servers: 1, machine: { n: 1, of: 2 } })).toBe('A virtax server crashes, and its machines go on.')
-  expect(headline({ servers: 2, machine: one })).toBe('Crash both servers. The work goes on.')
-  expect(headline({ servers: 3, machine: one })).toBe('Crash all three servers. The work goes on.')
-  expect([1, 3].map((servers) => crashOf({ servers }))).toEqual(['One server crashes', 'Three servers crash together'])
-  expect([1, 2].map((servers) => crashOf({ servers, among: 3 }))).toEqual(['One of three servers crashes', 'Two of three servers crash together'])
+  expect(headline({ servers: 1, machine: one, real: false })).toBe('A virtax server crashes, and its machine goes on.')
+  expect(headline({ servers: 1, machine: { n: 1, of: 2 }, real: false })).toBe('A virtax server crashes, and its machines go on.')
+  expect(headline({ servers: 1, machine: one, real: true })).toBe('A real server crashes, and its machine goes on.')
+  expect(headline({ servers: 2, machine: one, real: false })).toBe('Crash both servers. The work goes on.')
+  expect(headline({ servers: 3, machine: one, real: false })).toBe('Crash all three servers. The work goes on.')
+  expect([1, 3].map((servers) => crashOf({ servers, real: false }))).toEqual(['One virtual server crashes', 'Three virtual servers crash together'])
+  expect(crashOf({ servers: 1, real: true })).toBe('One real server crashes')
+  expect([1, 2].map((servers) => crashOf({ servers, among: 3, real: false }))).toEqual(['One of three virtual servers crashes', 'Two of three virtual servers crash together'])
 })
 
 test('the result is a count over all rounds, and never a time', () => {

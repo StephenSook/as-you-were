@@ -19,6 +19,9 @@ export type RunEvent = {
 // A number that somebody counted, and the lines in the repository that hold it, at the commit that holds the file.
 export type Counted = { value: number; unit: string; path: string; line: number; to: number; kept: string }
 
+// Words of a page of the repository, and the line that holds them.
+export type Said = { text: string; path: string; line: number; kept: string }
+
 type Round = {
   // Where the raw files lie in the repository, and the commit that holds them. Every `file` here is a path in this folder.
   folder: string
@@ -55,15 +58,18 @@ type Round = {
 // The same crash on virtax as its makers publish it. The machine must be lost there, or the run beside it proves nothing.
 export type Control = Round & {
   role: 'control'
-  // The caller's connection ended with this, and what shows that the machine began anew.
-  lost: { t_ms: number; text: string; file: string; line: number }
+  // How the caller's connection ended. Either it broke, or it stayed open and nobody answered on it any more, until another start
+  // of the machine answered on a new one. And what shows that the machine began anew.
+  lost: { t_ms: number; text: string; file: string; line: number; broke: boolean }
   again: { text: string; file: string; line: number }
 }
 
 export type Run = Round & {
   id: string
   // Three servers share a storage on a fourth one, which does not crash. This is where the repository says so. Null for one server.
-  storage: { text: string; path: string; line: number; kept: string } | null
+  storage: Said | null
+  // Where the caller was, when the description of the series says it.
+  caller: Said | null
   pause_ms: number
   // [last answer before, first answer after] for each time in which the caller asked and got no answer.
   silences: [number, number][]

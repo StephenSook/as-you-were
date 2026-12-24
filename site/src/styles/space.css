@@ -42,7 +42,7 @@
 }
 
 /* What the servers say stands beside the road now, large enough to be read. */
-.tipped :is(.stage > :is(.name, h1, .act, .label, .down), .word) {
+.tipped :is(.stage > :is(.name, .also, h1, .act, .label, .down), .word) {
   opacity: var(--flat);
 }
 
@@ -51,8 +51,8 @@
   transform: translate3d(0, calc(var(--nudge, 0) * 10px), 1px);
 }
 
-/* The button that has faded cannot be pressed by a click on the road. */
-.away :is(.act, .down) {
+/* What has faded cannot be pressed by a click on the road. */
+.away :is(.act, .also, .down) {
   pointer-events: none;
 }
 

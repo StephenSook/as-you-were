@@ -169,6 +169,86 @@
     "sample": true,
     "source_line": "site/tests/rounds/sample/vx/again.txt:9"
   },
+  "rented-silence-r-1": {
+    "value": 2100,
+    "n": 1,
+    "unit": "ms without an answer",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "rented",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/rented/again.txt:7"
+  },
+  "rented-silence-r-2": {
+    "value": 2300,
+    "n": 1,
+    "unit": "ms without an answer",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "rented",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/rented/again.txt:8"
+  },
+  "rented-went-on-metal-sample": {
+    "value": 2,
+    "n": 2,
+    "unit": "crashes of a real server after which the machine went on (vx 0.1.19+sample)",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "rented",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/rented/again.txt:9"
+  },
+  "rented-confirmed-before-on-disk-metal-sample": {
+    "value": 2180,
+    "n": 2180,
+    "unit": "writes",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "rented",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/rented/again.txt:10"
+  },
+  "rented-controls-went-on-metal-sample": {
+    "value": 0,
+    "n": 2,
+    "unit": "crashes of a real server after which the machine went on (vx 0.1.19+sample)",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "rented-controls",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/rented-controls/again.txt:6"
+  },
+  "rented-controls-confirmed-before-on-disk-metal-sample": {
+    "value": 152,
+    "n": 769,
+    "unit": "writes",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "rented-controls",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/rented-controls/again.txt:7"
+  },
+  "rented-controls-went-on-metal-plain": {
+    "value": 0,
+    "n": 1,
+    "unit": "crashes of a real server after which the machine went on (vx 0.1.19)",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "rented-controls",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/rented-controls/again.txt:8"
+  },
+  "rented-controls-confirmed-before-on-disk-metal-plain": {
+    "value": 0,
+    "n": 1290,
+    "unit": "writes",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "rented-controls",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/rented-controls/again.txt:9"
+  },
   "counted-plain-0.1.19": {
     "value": 2,
     "n": 2,

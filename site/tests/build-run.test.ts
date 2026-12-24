@@ -10,7 +10,10 @@ import { alone, type Asked, caller, cluster, count, guest, makeSample, put, sing
 
 const site = join(import.meta.dirname, '..')
 const sample = join(site, 'tests', 'rounds', 'sample')
-const rounds = JSON.parse(readFileSync(join(site, 'rounds.json'), 'utf8')) as Record<string, { ours: string; plain: string }>
+type Named = Record<string, { ours: string; plain: string }>
+const rounds = JSON.parse(readFileSync(join(site, 'rounds.json'), 'utf8')) as Named
+// The sample has folders of its own, so that a change in rounds.json does not touch it.
+const samples = join(site, 'tests', 'rounds', 'rounds.json')
 
 const temp = (name: string) => mkdtempSync(join(tmpdir(), `${name}-`))
 const build = (...args: string[]) => spawnSync(process.execPath, [join(site, 'scripts', 'build-run.ts'), ...args], { encoding: 'utf8', cwd: site })
@@ -52,7 +55,9 @@ test('the committed sample is the generated one, and every file of it says that 
 })
 
 test('the folders of the rounds are named in one place', () => {
-  expect(Object.keys(rounds).sort()).toEqual(['one', 'one-of-three', 'three'])
+  expect(Object.keys(rounds)).toEqual(['three', 'real', 'one', 'one-of-three'])
+  // What a page can show of the recorded rounds is also in the sample, on which most tests run.
+  expect(Object.keys(JSON.parse(readFileSync(samples, 'utf8')) as Named)).toEqual(Object.keys(rounds))
   const named = Object.values(rounds).flatMap(({ ours, plain }) => [ours, plain])
   for (const name of files(join(site, 'src')).map((file) => join('src', file)).concat('vite.config.ts', 'scripts/rounds.ts')) {
     for (const folder of named) expect(readFileSync(join(site, name), 'utf8'), `${name} does not name ${folder}`).not.toContain(folder)
@@ -64,7 +69,7 @@ test('three servers that crash together become one run on the clock of the machi
   const made = build('--sample', '--out', out)
   expect(made.stderr).toBe('')
   expect(made.status).toBe(0)
-  expect(readdirSync(out).sort()).toEqual(['one-of-three.json', 'one.json', 'three.json'])
+  expect(readdirSync(out).sort()).toEqual(['one-of-three.json', 'one.json', 'real.json', 'three.json'])
   const run = load(out, 'three')
   expect(run).toMatchObject({ id: 'three', servers: 3, real: false, sample: true, machine: { n: 1, of: 2 }, pause_ms: 1200, silences: [[4000, 5200]], folder: 'site/tests/rounds/sample/cluster-ours/1' })
   expect(run.events.map((e) => [e.step, e.t_ms, e.server])).toEqual([
@@ -112,6 +117,56 @@ test('one server that crashes becomes one run, with a round of another form besi
   expect(run.plain.console.lines.at(-1)!.text).toBe('[    0.000000] Command line: BOOT_IMAGE=/sample')
 })
 
+test('one real server becomes a run of its own, beside virtax alone on the same server', () => {
+  const out = temp('data')
+  expect(build('--sample', '--out', out)).toMatchObject({ status: 0, stderr: '' })
+  const run = load(out, 'real')
+  expect(run).toMatchObject({ id: 'real', servers: 1, real: true, machine: { n: 1, of: 1 }, pause_ms: 2100, storage: null, folder: 'site/tests/rounds/sample/rented/r-1' })
+  // This form of a round keeps the steps of its comeback in another file.
+  expect(run.on_server).toMatchObject({ value: 1, text: 'the worker is told of 1 machines', file: 'kept.txt', line: 2 })
+  // Where the caller was is in the description of the series, and nowhere in the files of a round.
+  expect(run.caller).toMatchObject({ text: 'in the same data centre', path: 'site/tests/rounds/sample/rented/README.md', line: 7 })
+  expect(run.events.map((e) => [e.step, e.t_ms, e.server])).toEqual([['panic', 3004, 1], ['machine_runs', 5100, 1], ['second_linux', 12_600, 1]])
+  expect([run.rounds.value, run.went_on.value, run.of.value, run.writes?.kept.value, run.writes?.of.value]).toEqual([2, 2, 2, 2180, 2180])
+  expect(run.longest).toMatchObject({ text: '2.3 s', path: 'site/tests/rounds/sample/rented/r-2/judged/rounds.jsonl' })
+
+  // Virtax alone. The connection did not break: nobody answered on it any more, until another start of the machine answered on a new one.
+  expect(run.plain).toMatchObject({
+    role: 'control', version: 'vx 0.1.19', servers: 1, real: true, folder: 'site/tests/rounds/sample/rented-controls/c-makers',
+    lost: { t_ms: 72_000, text: 'new_start', broke: false }, again: { text: 'guest_restarted', file: 'judged/rounds.jsonl', line: 1 },
+  })
+  expect(run.plain.events.map((e) => e.step)).toEqual(['panic'])
+  // Its folder has no number at the end, so it is a series of its own. The two setups of ours beside it are not counted with it.
+  expect([run.plain.rounds.value, run.plain.went_on.value, run.plain.of.value, run.plain.writes?.kept.value, run.plain.writes?.of.value]).toEqual([1, 0, 1, 0, 1290])
+  // The connections that did break say so.
+  expect(load(out, 'three').plain.lost.broke).toBe(true)
+  expect(load(out, 'one').plain.lost.broke).toBe(true)
+})
+
+test('for another series it is enough to name its folders in rounds.json', () => {
+  const [at, out, list] = [copy(), temp('data'), join(temp('rounds'), 'rounds.json')]
+  // The same rounds once more, as the next series of this server: other folders, and other names of the facts.
+  for (const name of ['rented', 'rented-controls']) cpSync(join(at, name), join(at, `${name}-7`), { recursive: true })
+  const facts = JSON.parse(readFileSync(join(at, 'facts.json'), 'utf8')) as Record<string, { source_line: string }>
+  const next = (text: string) => text.replace(/\brented(-controls)?(?=[-/])/, 'rented$1-7')
+  const more = Object.entries(facts).filter(([id]) => id.startsWith('rented')).map(([id, fact]) => [next(id), { ...fact, source_line: next(fact.source_line) }])
+  writeFileSync(join(at, 'facts.json'), JSON.stringify({ ...facts, ...Object.fromEntries(more) }, null, 2) + '\n')
+  const named = JSON.parse(readFileSync(samples, 'utf8')) as Named
+  writeFileSync(list, JSON.stringify({ ...named, real: { ours: 'rented-7/r-1', plain: 'rented-controls-7/c-makers' } }))
+  expect(build('--results', at, '--rounds', list, '--out', out)).toMatchObject({ status: 0, stderr: '' })
+  expect(load(out, 'real')).toMatchObject({ folder: 'results/rented-7/r-1', went_on: { value: 2, path: 'results/rented-7/again.txt' }, plain: { folder: 'results/rented-controls-7/c-makers' } })
+})
+
+test('a series that does not say where its caller was gets no word about it, and the build tells of that', () => {
+  const [at, out] = [copy(), temp('data')]
+  edit(at, 'rented/README.md', (text) => text.replace('The caller was in the same data centre.', ''))
+  const made = build('--results', at, '--rounds', samples, '--out', out)
+  expect(made).toMatchObject({ status: 0, stderr: '' })
+  expect(made.stdout).toContain('rented/README.md does not say where the caller was')
+  expect(load(out, 'real').caller).toBe(null)
+  expect(build('--sample', '--out', out).stdout).not.toContain('does not say where')
+})
+
 test('the writes of one server are counted as soon as the facts have them for its own rounds', () => {
   const out = temp('data')
   const about = (more: object) => (all: string) => {
@@ -122,7 +177,7 @@ test('the writes of one server are counted as soon as the facts have them for it
   const take = (more: object) => {
     const at = copy()
     edit(at, 'facts.json', about(more))
-    expect(build('--results', at, '--out', out)).toMatchObject({ status: 0, stderr: '' })
+    expect(build('--results', at, '--rounds', samples, '--out', out)).toMatchObject({ status: 0, stderr: '' })
     return load(out, 'one').writes
   }
   const writes = take({})
@@ -163,14 +218,14 @@ function places(one: Run | Tally): Place[] {
       // With one server it was counted how often virtax alone lost the machine: each time.
       .map((each) => (each.holds === '0' && each.to > each.line ? { ...each, holds: 'lost' } : each)),
     { file: path, line, to, holds }, { file: `${folder}/${again.file}`, line: again.line, to: again.line, holds: again.text },
-    ...(isRun(one) && one.storage ? [{ file: one.storage.path, line: one.storage.line, to: one.storage.line, holds: one.storage.text }] : []),
+    ...(isRun(one) ? [one.storage, one.caller] : []).flatMap((said) => (said ? [{ file: said.path, line: said.line, to: said.line, holds: said.text }] : [])),
   ]
 }
 
 test('every text and every number of a run stands on the line that it names', () => {
   const out = temp('data')
   expect(build('--sample', '--out', out).status).toBe(0)
-  for (const [id, least] of [['three', 100], ['one', 100], ['one-of-three', 11]] as const) {
+  for (const [id, least] of [['three', 100], ['real', 100], ['one', 100], ['one-of-three', 11]] as const) {
     const all = places(load(out, id))
     expect(all.length).toBeGreaterThan(least)
     for (const { file, line, to, holds } of all) {
@@ -182,14 +237,15 @@ test('every text and every number of a run stands on the line that it names', ()
 const talked = (rows: Asked[]): Record<string, string> => ({ 'caller.jsonl': caller(rows), 'guest.jsonl': guest(rows) })
 
 test('a round that cannot be trusted is refused, and nothing is written', () => {
+  test.slow()
   const out = temp('data')
-  const good = build('--results', copy(), '--out', out)
+  const good = build('--results', copy(), '--rounds', samples, '--out', out)
   expect(good.stderr).toBe('')
   expect(good.status).toBe(0)
   expect(load(out, 'three')).toMatchObject({ sample: false, folder: 'results/cluster-ours/1', plain: { sample: false } })
   const before = bytes(out)
 
-  const [three, one, plain, alone_, part_] = ['cluster-ours/1', 'vx/h-1/judged', 'cluster-plain-old/1', 'plain-0.1.19-1', 'one-of-three']
+  const [three, one, plain, alone_, part_, makers] = ['cluster-ours/1', 'vx/h-1/judged', 'cluster-plain-old/1', 'plain-0.1.19-1', 'one-of-three', 'rented-controls/c-makers/judged']
   const rows = count(1200, 4000, 5200, 10_000)
   // Another talk between the caller and the first machine.
   const talk = (change: (rows: Asked[]) => Asked[], dir = `${three}/1-panic`) => (at: string) => put(join(at, dir), talked(change(rows)))
@@ -228,6 +284,12 @@ test('a round that cannot be trusted is refused, and nothing is written', () => 
     ['virtax alone, and it is not the published one', /published/, (at) => edit(at, `${plain}/1-panic/meta.json`, (t) => t.replace('vx 0.1.19,', 'vx 0.1.19+ayw.1,'))],
     ['virtax alone, and the same machine answers again', /must be lost/, (at) => edit(at, `${alone_}/after.jsonl`, (t) => t.replace('sample-boot-2', 'sample-boot-1'))],
     ['virtax alone, and an answer to another question', /another question/, (at) => edit(at, `${alone_}/caller.jsonl`, (t) => t.replace('"answer":{"q":3', '"answer":{"q":4'))],
+    // One real server.
+    ['a real server, and no word on how many machines it had', /steps\.txt.*kept\.txt/, (at) => rmSync(join(at, 'rented/r-1/kept.txt'))],
+    ['a real server beside a virtual one', /real server.*virtual/, (at) => edit(at, `${makers}/1-panic/meta.json`, (t) => t.replace('"rig": "metal"', '"rig": "qemu"'))],
+    ['virtax alone on a real server, and the wait on the old connection ended well', /must be lost/, (at) => edit(at, `${makers}/1-panic/events.jsonl`, (t) => t.replace('new_start', 'answered'))],
+    ['virtax alone on a real server, and the judges do not say that it started anew', /guest_restarted/, (at) => edit(at, `${makers}/rounds.jsonl`, (t) => t.replaceAll('guest_restarted', 'no_answer'))],
+    ['virtax alone on a real server, and the facts count another number of crashes', /0 of 1.*0 of 2|0 of 2.*0 of 1/, (at) => edit(at, 'facts.json', (t) => t.replace(/("rented-controls-went-on-metal-plain".*?"n": ?)1/s, '$12'))],
     // One of three servers, of which there is only the count.
     ['one of three without a folder', /not there/, (at) => rmSync(join(at, part_), { recursive: true })],
     ['one of three without virtax alone', /not there/, (at) => rmSync(join(at, `${part_}/plain`), { recursive: true })],
@@ -257,7 +319,7 @@ test('a round that cannot be trusted is refused, and nothing is written', () => 
   for (const [name, reason, change] of faults) {
     const at = copy()
     change(at)
-    const bad = build('--results', at, '--out', out)
+    const bad = build('--results', at, '--rounds', samples, '--out', out)
     expect.soft(bad.stderr, name).toMatch(reason)
     expect.soft(bad.stderr, name).toMatch(/^refused /)
     expect.soft(bad.status, name).toBe(1)
@@ -271,10 +333,10 @@ test('without the sentence about the fourth server three servers are refused', (
   const [docs, out] = [temp('docs'), temp('data')]
   const text = readFileSync(join(site, '..', 'docs', 'CLUSTER-TEST.md'), 'utf8')
   writeFileSync(join(docs, 'CLUSTER-TEST.md'), text)
-  expect(build('--results', copy(), '--docs', docs, '--out', out)).toMatchObject({ status: 0, stderr: '' })
+  expect(build('--results', copy(), '--rounds', samples, '--docs', docs, '--out', out)).toMatchObject({ status: 0, stderr: '' })
   const before = bytes(out)
   edit(docs, 'CLUSTER-TEST.md', (all) => all.replace(/^.*fourth server.*stays up.*\n/m, ''))
-  expect(build('--results', copy(), '--docs', docs, '--out', out)).toMatchObject({ status: 1, stderr: expect.stringMatching(/^refused .*fourth server/) })
+  expect(build('--results', copy(), '--rounds', samples, '--docs', docs, '--out', out)).toMatchObject({ status: 1, stderr: expect.stringMatching(/^refused .*fourth server/) })
   expect(bytes(out)).toEqual(before)
 })
 
@@ -287,14 +349,14 @@ test('two answers in one millisecond, a slow caller and one that rests are taken
   for (const [name, change] of cases) {
     const [at, out] = [copy(), temp('data')]
     put(join(at, 'cluster-ours/1/1-panic'), talked(change(count(1200, 4000, 5200, 10_000))))
-    expect(build('--results', at, '--out', out).stderr, name).toBe('')
+    expect(build('--results', at, '--rounds', samples, '--out', out).stderr, name).toBe('')
     expect(load(out, 'three').silences, name).toEqual([[4000, 5200]])
   }
   // A machine that is slow once more after it came back. The judges let it pass, and the page shows it.
   const [at, out] = [copy(), temp('data')]
   put(join(at, 'cluster-ours/1/1-panic'), talked(count(1200, 4000, 5200, 10_000).filter(({ t }) => t! <= 5200 || t! >= 5900).map((row) => (row.t === 5900 ? { asked: 5202, t: 5900, count: 0 } : row))
     .map((row, i, all) => (row.count === 0 ? { ...row, count: all[i - 1]!.count + 1 } : row))))
-  expect(build('--results', at, '--out', out).stderr).toBe('')
+  expect(build('--results', at, '--rounds', samples, '--out', out).stderr).toBe('')
   expect(load(out, 'three')).toMatchObject({ silences: [[4000, 5200], [5200, 5900]], pause_ms: 1200 })
 })
 
@@ -313,7 +375,7 @@ test('the recorded rounds of this repository are taken', () => {
     expect(run.went_on.value).toBe(run.of.value)
     expect(run.plain.went_on.value).toBe(0)
     for (const { file, line, to, holds } of places(run)) {
-      const kept = [run, run.plain, run.went_on, run.of, run.plain.went_on, run.plain.of, run.writes?.kept, run.plain.writes?.kept, run.longest, ...(isRun(run) ? [run.storage] : [])]
+      const kept = [run, run.plain, run.went_on, run.of, run.plain.went_on, run.plain.of, run.writes?.kept, run.plain.writes?.kept, run.longest, ...(isRun(run) ? [run.storage, run.caller] : [])]
         .find((one) => one && ('path' in one ? one.path === file : file.startsWith(`${one.folder}/`)))!.kept
       const at = `${kept}:${file}`
       if (!held.has(at)) held.set(at, git('show', at).stdout.split('\n'))
@@ -335,7 +397,7 @@ test('the recorded rounds of this repository are taken', () => {
 test('without a round nothing is built, and a sample is never taken for a recorded one', () => {
   const out = temp('data')
   expect(build('--results', temp('results'), '--out', out)).toMatchObject({ status: 1, stderr: expect.stringMatching(/^refused .*not there/) })
-  expect(build('--results', sample, '--out', out)).toMatchObject({ status: 1, stderr: expect.stringMatching(/sample/) })
+  expect(build('--results', sample, '--rounds', samples, '--out', out)).toMatchObject({ status: 1, stderr: expect.stringMatching(/sample/) })
   expect(readdirSync(out)).toEqual([])
   // The makers of the sample are the ones that the tests above change.
   expect([cluster(true), cluster(false), single(1), alone()].every((made) => Object.keys(made).length > 3)).toBe(true)

@@ -5,7 +5,7 @@ import type { Counted, Tally } from '../src/data/run.ts'
 import { expect, shown, test } from './serve.ts'
 
 const repo = join(import.meta.dirname, '..', '..')
-const ids = ['three', 'one'] as const
+const ids = ['three', 'real', 'one'] as const
 // The table has one series more. There only one of three servers crashes, and there is no film of it.
 const counted = [...ids, 'one-of-three']
 const lines = (path: string): string[] => readFileSync(join(repo, path), 'utf8').split('\n')
@@ -50,7 +50,7 @@ test('the table of all rounds has one row for my change and one for virtax alone
         round.writes ? share(round.writes.kept, round.writes.of) : 'not counted',
       ])
       await expect(row).toHaveClass(round === mine ? '' : 'control')
-      if (id === 'one-of-three') await expect(row.locator('th')).toHaveText(round === mine ? 'One of three servers crashes, with my change' : 'The same on plain virtax v0.1.19')
+      if (id === 'one-of-three') await expect(row.locator('th')).toHaveText(round === mine ? 'One of three virtual servers crashes, with my change' : 'The same on plain virtax v0.1.19')
     }
     // What the judges said of the lost machine. The caller's own file was written before anybody judged.
     const { again } = mine.plain
@@ -61,7 +61,7 @@ test('the table of all rounds has one row for my change and one for virtax alone
   for (const id of counted) expect(run(id).longest.text).toMatch(/^\d+\.\d s$/)
   expect(await page.content()).not.toContain('verdict.json')
   // The reader has to know which machines are counted when some servers stayed up. No film and no chart is there to tell it.
-  await expect(page.locator('p', { hasText: 'only its own machines are counted' })).toHaveText('Where one of three servers crashes, only its own machines are counted.')
+  await expect(page.locator('p', { hasText: 'only its own machines are counted' })).toHaveText('Where one of three virtual servers crashes, only its own machines are counted.')
   await expect(page.locator('main section[id]')).toHaveCount(ids.length)
   // Virtax is built so that such a write can be lost, and its makers say it. The page lets them.
   const said = page.locator('p', { hasText: 'no fault of virtax' })
@@ -111,7 +111,10 @@ test('virtax alone has its own chart on the same scale, its line ends at the cra
     await expect(figure.locator('.note', { hasText: 'no answer any more' })).toHaveCount(1)
     expect(((await figure.locator('path.count').getAttribute('d')) ?? '').match(/M/g)?.length).toBe(1)
     await expect(figure.locator('.value')).toHaveText([shown(plain.samples.at(-1)![1])])
-    await expect(figure.locator('.console')).toContainText(`The connection broke at ${shown(plain.lost.t_ms)} ms: ${plain.lost.text}`)
+    const [time, { text, broke }] = [shown(plain.lost.t_ms), plain.lost]
+    await expect(figure.locator('.console')).toContainText(broke
+      ? `The connection broke at ${time} ms: ${text}. The machine started again: ${plain.again.text}.`
+      : `The connection stayed open, and no answer came on it any more. At ${time} ms the caller stopped waiting, because a new start of the machine had answered on another one: ${text}. The judges say: ${plain.again.text}.`)
 
     // Both charts have the same scale, in time and in count, so that they can be compared.
     const span = async (of: string, axis: 't' | 'y') => {
@@ -128,6 +131,11 @@ test('when the judges looked at one machine of several, the page says how many t
   const said = page.locator('#one > p', { hasText: 'judges' })
   await expect(said).toHaveText(`On this server were ${on_server!.value} machines. The judges looked at one of them, and the chart shows that one. Virtax alone had one machine, and another program measured it.`)
   await expect(said.locator('a')).toHaveAttribute('href', new RegExp(`/blob/${kept}/${folder}/${on_server!.file}#L${on_server!.line}$`))
+  // The real server had one machine, and the page says where the one was that called it.
+  const real = run('real')
+  const words = page.locator('#real > p')
+  await expect(words.nth(1)).toHaveText('On this server was 1 machine.')
+  await expect(words.nth(1).locator('a')).toHaveAttribute('href', new RegExp(`/blob/${real.kept}/${real.folder}/${real.on_server!.file}#L${real.on_server!.line}$`))
   // Of three servers that crash together every machine was judged.
   await expect(page.locator('#three > p', { hasText: 'judges' })).toHaveCount(0)
 })

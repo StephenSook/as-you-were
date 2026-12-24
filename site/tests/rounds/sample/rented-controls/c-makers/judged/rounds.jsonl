@@ -1,0 +1,2 @@
+{"sample":true,"round":1,"case":"panic","by_hand":[],"console_scan":"checked","key_scan":"checked","hits":1,"rig":"metal","expected":"FAIL","verdict":"FAIL","reason":"guest_restarted","reasons":["guest_restarted","wrong_word","connection_reset","disk_lost_writes"],"confirmed":2196,"on_disk":0,"silence_ms":69000}
+{"sample":true,"round":1,"case":"restart","verdict":"FAIL"}

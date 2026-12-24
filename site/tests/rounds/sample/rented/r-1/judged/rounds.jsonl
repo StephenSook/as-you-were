@@ -1,0 +1,2 @@
+{"sample":true,"round":1,"case":"panic","by_hand":[],"console_scan":"checked","key_scan":"checked","hits":1,"rig":"metal","expected":"PASS","verdict":"PASS","reason":"crash_survived","reasons":["crash_survived"],"confirmed":4891,"on_disk":4891,"silence_ms":2100}
+{"sample":true,"round":1,"case":"restart","verdict":"FAIL"}
