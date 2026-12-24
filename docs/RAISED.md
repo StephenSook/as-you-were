@@ -64,3 +64,18 @@ The label is read when the worker finds that the machine ended. Taking it away l
 Right after a crash the worker's view of the cluster may be older than what the cluster agreed: from before the machine came here, was started or got its label. So until the view has caught up, no file is taken away, no stop counts as a person's, no machine that runs is ended for what the view says, and a machine with a file or with the label stands still and says that it waits for this view. Of an ordinary machine the worker cannot know in an old view that it is one. virtax's storage server opens a disk only once the view has caught up; for a machine whose disks it kept open, and for one without a disk, the worker waits by itself (`view_follows`). Then it looks at the file and the label once more.
 
 `VIRTAX_RAISED_ENDED=<file>` names a file on the server's own drive, not in what a reset empties: `/var/lib/virtax/raised/last.json`. Whoever gives up on the machines of a Linux leaves the reason there before the reset, as `{"boot": "<the boot id of the Linux that ended>", "utc": <seconds>, "why": "<the reason>"}`. When `boot` is the Linux that the worker ran in last, it adds the first line of `why` to both texts. Without that, the texts say only that the server's Linux ended and the machine was not brought back.
+
+## How long the first program of the second Linux waits
+
+`raise-first` runs before and around `raise-next`. The table has each thing it waits for. It says on every console what it gave up.
+
+| it waits for | at most | what happens then |
+|---|---|---|
+| a console that takes no line | not at all; 0.5 s before the server's own system starts or the server starts again | the rest of what it had for that console is lost there <!-- not a result: a limit in the program --> |
+| the end of `raise-next`, which `raise-net put`, the drives and every machine are part of | 180 s, and 0.2 s more for each folder in `/keep/machines` | when a machine goes on already, the server's own system starts beside it and `raise-next` is left where it is. When none does, the server starts again <!-- not a result: a limit in the program --> |
+| the server's own drive, for the reason that it leaves there | 10 s until it is mounted, 10 s until the file is written | the server starts again without it, and the worker's texts say only that the server's Linux ended <!-- not a result: a limit in the program --> |
+| every drive, for what is still to be written | 10 s | the server starts again <!-- not a result: a limit in the program --> |
+| a kernel module that it loads, a card that it takes off the bus | no limit of ours: the kernel's | it runs before anything else, so no machine goes on before it is done |
+| the restart of the server | no limit of ours | a driver that hangs in it is ended by a watchdog of the hardware when one runs, else by a person who presses reset |
+
+What a machine loses when a comeback ends in a restart, for example because a drive hangs: what it had in its memory and had not flushed to its disk, and its connections. It is as after a power cut. An ordinary machine starts again from its disks, and its `waiting` text says so. One with `recovery=strict` waits for a person.

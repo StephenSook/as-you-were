@@ -2,11 +2,15 @@
 # The first program of the second Linux in a small virtual computer, with nothing of a server beside it.
 #   first.sh consoles <raise-first>   does it reach the serial port also where the screen is the last console on the kernel
 #                                     line, and does a console that takes nothing keep nobody waiting?
+#   first.sh waits <raise-first>      what becomes of the server when the program that goes on with the machines never
+#                                     ends? <raise-first> is the build that goes on whatever it found
+#                                     (--features control-go-on-anyway). This takes three minutes and a half.
 # It needs /dev/kvm, and root for the kernel's file. KERNEL names another one.
 # Exit code: 0 all as it has to be, 1 it is not.
 set -euo pipefail
 
-[ $# = 2 ] || { sed -n '3,4s/^# //p' "$0" >&2; exit 2; }
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+[ $# = 2 ] || { sed -n '3,7s/^# //p' "$0" >&2; exit 2; }
 first=$2
 kernel=${KERNEL:-/boot/vmlinuz-$(uname -r)}
 work=$(mktemp -d)
@@ -69,8 +73,34 @@ except BlockingIOError: pass'
   done
 }
 
+waits() {
+  local kind
+  for kind in none one; do
+    mkdir "$work/$kind"
+    # It stands for /next, and for the server's own system.
+    "${CC:-cc}" -O2 -Wall -Wextra -Werror -static -o "$work/$kind/next" "$here/first/next.c"
+    [ "$kind" = none ] || echo '  1034 ms machine web-1 goes on' > "$work/$kind/steps"
+    image "$work/$kind"
+    (
+      boot "$work/$kind.cpio" "file,id=port,path=$work/$kind.serial" 240 console=ttyS0
+      echo "$took" > "$work/$kind.took"
+    ) &
+  done
+  wait
+  for kind in none one; do
+    tr -d '\r' < "$work/$kind.serial" | sed "s/^/$kind: /"
+    echo "$kind: $(cat "$work/$kind.took") s"
+  done
+  said() { tr -d '\r' < "$work/$1.serial" | grep -c "$2" || [ $? = 1 ]; }
+  check 'no machine goes on: the server starts again, and says why' '1 0 yes' \
+    "$(said none '^raise-first: /next did not end in 180 s; the server starts again$') $(said none 'own system') $([ "$(cat "$work/none.took")" -lt 230 ] && echo yes)"
+  check 'one goes on: its server stays, and /next with it' '1 1 0' \
+    "$(said one '^raise-first: /next did not end in 180 s, but there are machines that run again$') $(said one '^planted: the own system runs, and /next is still there$') $(said one 'the server starts again')"
+}
+
 case $1 in
   consoles) consoles ;;
+  waits) waits ;;
   *) echo "there is no $1" >&2; exit 2 ;;
 esac
 exit "$failed"
