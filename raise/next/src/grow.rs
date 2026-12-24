@@ -9,6 +9,8 @@ use std::time::{Duration, Instant};
 
 /// raise/arm. It lies on the server's own drive.
 const PROGRAM: &str = "/usr/lib/raise/raise";
+/// How it begins each of its reasons.
+const MISSING: &str = "NOT PROTECTED: ";
 const LOG: &str = "/run/raise/grow.txt";
 /// How long the server's own system waits for it. The kernel can be stuck in it, and nobody could log in then.
 const PATIENCE: Duration = Duration::from_secs(60);
@@ -16,7 +18,7 @@ const PATIENCE: Duration = Duration::from_secs(60);
 pub fn grow(steps: &Steps) {
     match run(Command::new(PROGRAM).args(["grow", "--early"]), Path::new(LOG), PATIENCE) {
         Ok(said) => said.lines().for_each(|line| steps.done(line)),
-        Err(why) => steps.done(&format!("NOT PROTECTED: {PROGRAM}: {why}")),
+        Err(why) => steps.done(&format!("{MISSING}{PROGRAM}: {why}")),
     }
 }
 
@@ -29,14 +31,23 @@ fn run(command: &mut Command, log: &Path, most: Duration) -> Result<String, Stri
     let errors = file.try_clone().map_err(failed)?;
     let mut program = command.stdout(file).stderr(errors).spawn().map_err(|error| error.to_string())?;
     let begun = Instant::now();
-    while program.try_wait().map_err(|error| error.to_string())?.is_none() {
+    let ended = loop {
+        if let Some(ended) = program.try_wait().map_err(|error| error.to_string())? {
+            break ended;
+        }
         if begun.elapsed() > most {
             return Err(format!("not done after {} ms, it goes on beside the server's own system", most.as_millis()));
         }
         std::thread::sleep(Duration::from_millis(2));
+    };
+    let said = fs::read_to_string(log).map_err(failed)?;
+    // It ends with an error when something is missing, and each reason is a line of what it said. One that was killed, or
+    // that could not begin, has said no reason.
+    if ended.success() || said.lines().any(|line| line.starts_with(MISSING)) {
+        Ok(said)
+    } else {
+        Err([&*format!("it ended with {ended}")].into_iter().chain(said.lines()).collect::<Vec<_>>().join("; "))
     }
-    // It ends with an error when something is missing, and each reason is a line of what it said.
-    fs::read_to_string(log).map_err(failed)
 }
 
 #[cfg(test)]
@@ -55,6 +66,16 @@ mod tests {
         let said = run(&mut program, &log, Duration::from_secs(10));
         fs::remove_file(&log).expect("removed");
         assert_eq!(said.as_deref(), Ok("this Linux has more\nNOT PROTECTED: so\n"));
+        // An end without a reason is one itself, whether it said nothing or something else.
+        for (words, why) in [
+            ("exit 1", "it ended with exit status: 1"),
+            ("echo 'this Linux has more'; exit 2", "it ended with exit status: 2; this Linux has more"),
+            ("kill -9 $$", "it ended with signal: 9 (SIGKILL)"),
+        ] {
+            let said = run(Command::new("sh").args(["-c", words]), &log, Duration::from_secs(10));
+            assert_eq!(said, Err(why.into()));
+        }
+        assert_eq!(run(Command::new("sh").args(["-c", "true"]), &log, PATIENCE), Ok(String::new()));
         assert!(run(&mut Command::new("/no/such/program"), &log, PATIENCE).is_err());
         fs::remove_file(&log).expect("removed");
     }
