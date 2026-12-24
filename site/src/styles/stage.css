@@ -355,18 +355,23 @@ html:not(.js) .crash,
   font-family: var(--type-display);
   font-weight: 900;
   font-stretch: 92%;
-  font-size: clamp(32px, 3.2vw, 46px);
+  font-size: 40px;
   line-height: 1;
+}
+
+.after .alone {
+  display: block;
+  margin-top: 4px;
+  font: 600 18px/26px var(--type-text);
 }
 
 .after a {
   margin-left: var(--s-12);
-  font: var(--type-lead) var(--type-text);
 }
 
 /* The first server still lies there, with the cracks around it. The result then stands on the slab of the button. */
 .stage:has([data-hit]:not([data-full])) .after {
-  padding: 10px var(--s-24) 12px;
+  padding: 8px var(--s-24) 7px;
   border-radius: var(--shape-button);
   background: var(--ink);
   color: var(--frost);
@@ -462,9 +467,21 @@ html:not(.js) .crash,
     vertical-align: -3px;
   }
 
+  .after {
+    font-stretch: 72%;
+    font-size: min(30px, 7.4vw);
+    white-space: nowrap;
+  }
+
+  .after .alone {
+    margin-top: 0;
+    font-size: min(15px, 3.8vw);
+  }
+
+  /* Room for a finger. */
   .after a {
-    display: block;
-    margin: 6px 0 0;
+    margin-left: 6px;
+    padding-block: 9px;
   }
 
   .down {
