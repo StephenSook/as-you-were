@@ -3,6 +3,7 @@
 
 Everything that is said to be missing really is missing in them. The whole round is not in here: that is ./try itself.
 """
+import contextlib
 import fcntl
 import importlib
 import json
@@ -959,11 +960,33 @@ class Round(unittest.TestCase):
         self.assertIn(run.returncode, (0, 1), run.stderr)
         return run.stdout.split()
 
+    def nothing_runs_on(self, run):
+        """However the test ended. All that ./try started has the folder of this test in its command line."""
+        if run.poll() is None:
+            run.send_signal(signal.SIGINT)
+            try:
+                run.wait(60)
+            except subprocess.TimeoutExpired:
+                run.kill()
+                run.wait()
+        for sign in (signal.SIGTERM, signal.SIGKILL):
+            for number in range(100):
+                left = [int(x) for x in subprocess.run(["pgrep", "-f", str(self.state)], capture_output=True, text=True).stdout.split()]
+                if not left:
+                    break
+                for pid in left if number == 0 else ():
+                    with contextlib.suppress(ProcessLookupError):
+                        os.kill(pid, sign)
+                time.sleep(0.2)
+        forget = subprocess.run([TRY, "forget"], env=self.environment, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        self.assertEqual((forget.returncode, self.processes(), os.path.exists(f"/sys/class/net/{NAME}")), (0, [], False), forget.stdout + forget.stderr)
+
     def started(self):
         """./try, at the moment when it installs virtax on its server, and that server."""
         log = self.state / "said.txt"
         with open(log, "w") as out:
             run = subprocess.Popen([TRY], env=self.environment, stdin=subprocess.DEVNULL, stdout=out, stderr=out)
+        self.addCleanup(self.nothing_runs_on, run)
         for _ in range(400):
             if re.search(r"now +installing virtax", log.read_text()):
                 break
