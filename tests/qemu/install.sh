@@ -143,12 +143,12 @@ line_now() { on 'cat /proc/cmdline' | tr ' ' '\n' | grep . | sort | xargs; }
 usual_line=$(tr ' ' '\n' <<< "$cmdline" | grep . | sort | xargs)
 # How many starts of Linux since then had this on their line.
 begun() { bash "$server" console "$n" --from "$from" | grep -a 'Command line: ' | grep -cF "$1"; }
-as_before() { # as_before <what>: nothing of ours is there, and nothing misses it
+as_before() { # as_before <what> [<reason>]: nothing of ours is there, and nothing misses it
   local out rc
   check "$1" "$usual_line" "$(line_now)"
   check 'virtax runs, and no service failed' 'yes 0' "$(alive) $(on 'systemctl --failed --no-legend' | wc -l)"
   out=$(on 'bash /usr/lib/raise/came-up.sh check'); rc=$?
-  check 'the check knows why there is no kept memory' '1 1' "$rc $(grep -c '^NOT PROTECTED: .* did not come up' <<< "$out")"
+  check 'the check knows why there is no kept memory' '1 1' "$rc $(grep -c "^NOT PROTECTED: .* ${2:-did not come up}" <<< "$out")"
 }
 from=$(bash "$server" console "$n" --size)
 check 'planted: a line with which Linux ends in a panic' 1 "$(plant 'init=/bin/false panic=10')"
@@ -387,6 +387,48 @@ check 'the dump tool has its own second Linux again' '1 1' \
   "$(on 'cat /sys/kernel/kexec_crash_loaded; grep -c crashkernel= /proc/cmdline' | xargs)"
 out=$(remove); rc=$?
 check 'a further call finds nothing' '0 1' "$rc $(grep -c 'Nothing of ours is installed' <<< "$out")"
+
+echo '== a boot menu on a RAID, where GRUB cannot note that a start failed'
+bash "$server" ssh "$n" 'cat > raid.sh && sudo bash raid.sh' < tests/qemu/raid.sh > /dev/null 2>&1
+restart
+check 'GRUB starts the server from there' '/dev/md0 diskfilter mdraid1x' \
+  "$(on 'findmnt -no SOURCE /boot; sudo grub-probe --target=abstraction /boot/grub 2> /dev/null' | xargs)"
+usual_line=$(line_now)
+out=$(on "sudo bash tree/raise/install/preflight.sh $sizes")
+check 'the preflight says so and how the first start is made' '1 failures: 0' \
+  "$(grep -c '^ok    way back .*cannot write to diskfilter mdraid1x' <<< "$out") $(tail -1 <<< "$out")"
+out=$(install "$sizes --programs tree/programs"); rc=$?
+check 'install, which names the way to the first start' '0 1 start' "$rc $(grep -c 'now with /usr/lib/raise/start.sh' <<< "$out") $(tried)"
+restart
+as_before 'a usual restart is with the line from before' 'was not made: /usr/lib/raise/start.sh'
+first() { # the first start with kept memory, from the Linux that runs
+  local id
+  id=$(on 'cat /proc/sys/kernel/random/boot_id')
+  on 'sudo /usr/lib/raise/start.sh' > /dev/null 2>&1
+  reach "$id"
+}
+from=$(bash "$server" console "$n" --size)
+on "sudo sed -i 's#\$# init=/bin/false#' /usr/lib/raise/line"
+first
+check 'planted: a line with which Linux ends in a panic, and Linux has begun with it' 1 "$(begun 'panic=10 init=/bin/false')"
+as_before 'the server came back by itself, with the line from before'
+out=$(install "$sizes"); rc=$?
+check 'a further installation says so, and the next start is a try again' '0 1 start' "$rc $(grep -c 'did not come up' <<< "$out") $(tried)"
+first
+check 'a good start has the kept memory and its disk' '1 1' \
+  "$(on "grep -cF 'crashkernel=${second}M panic=10' /proc/cmdline; findmnt -n /keep | wc -l" | xargs)"
+for _ in $(seq 60); do [ "$(tried)" != ok ] || break; sleep 1; done
+check 'GRUB gets our line then' 'ok 0' "$(tried) $(on 'bash /usr/lib/raise/came-up.sh check' > /dev/null; echo $?)"
+out=$(on 'sudo /usr/lib/raise/start.sh'); rc=$?
+check 'there is no second first start' '1 1' "$rc $(grep -c 'has the kept memory already' <<< "$out")"
+restart
+check 'and every start through GRUB has it' 1 "$(on "grep -cF 'crashkernel=${second}M panic=10' /proc/cmdline")"
+check 'virtax runs' yes "$(alive)"
+out=$(remove); rc=$?
+check 'removal' 0 $rc
+restart
+check 'the line is the one from before' "$usual_line" "$(line_now)"
+check 'the server is alive, and GRUB has no note of ours' 'yes .' "$(alive) $(tried)."
 
 echo "install: $passed ok, $failed failed"
 [ "$failed" = 0 ]

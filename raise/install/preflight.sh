@@ -2,7 +2,7 @@
 # Says for each need whether this server has it, one line each, and ends with the number of failures.
 # Usage: preflight.sh [--region <GiB>] --keep <GiB> --second <MiB> [--strict] [--install] [--console]
 # --region: only on a server with machines (role.sh).
-# --console: somebody can choose in the boot menu, so GRUB does not have to go back to the old line by itself.
+# --console: somebody can choose in the boot menu, so the server does not have to go back to the old line by itself.
 # --install: the installer asks, so what it changes by itself does not count as a failure.
 set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -97,13 +97,13 @@ later 'crash dumps' bash "$here/dumps.sh" check
 
 grub() { command -v update-grub && [ -d /etc/default/grub.d ] && [ -f /boot/grub/grub.cfg ]; }
 need 'boot menu' 'GRUB with /etc/default/grub.d' grub
-# As in GRUB's own 00_header: it cannot write to these, nor through RAID or LVM.
-layer=$(grub-probe --target=abstraction /boot/grub 2> /dev/null | xargs) kind=$(grub-probe --target=fs /boot/grub 2> /dev/null)
-writes() { [ -z "$layer" ] && [[ -n $kind && ! $kind =~ ^(btrfs|cpiofs|newc|odc|romfs|squash4|tarfs|zfs)$ ]]; }
-if [ "$console" = 1 ] && ! writes; then
-  printf 'note  %-13s %s\n' 'way back' "GRUB cannot write to ${layer:-$kind}: only a person at the console can go back to the old line"
+# Where GRUB cannot write, the first start is made from the Linux that runs (start.sh).
+starts() { [ "$(cat /proc/sys/kernel/kexec_load_disabled)" = 0 ] && command -v python3 && [ -f "/boot/vmlinuz-$release" ] && [ -f "/boot/initrd.img-$release" ]; }
+if on=$(bash "$here/writes.sh"); then need 'way back' "GRUB notes on $on that a start failed" true
+elif [ "$console" = 1 ]; then
+  printf 'note  %-13s %s\n' 'way back' "GRUB cannot write to $on, and with --console the first start is no try: only a person there can go back to the old line"
 else
-  need 'way back' "GRUB notes on ${layer:+$layer }${kind:-unknown} that a start failed (if it cannot: --console, with somebody there)" writes
+  need 'way back' "GRUB cannot write to $on, so the first start is made from this Linux and GRUB gets the new line after it (wanted: kexec, python3, the kernel in /boot; without them --console, with somebody there)" starts
 fi
 
 # With our areas in force the memory is taken already, and to ask for it again would be wrong.
