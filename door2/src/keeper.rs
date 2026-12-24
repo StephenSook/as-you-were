@@ -274,10 +274,10 @@ impl Nodes for Keeper {
                 g.attached = Some(i);
             }
             Action::Close if index.is_some() && index == g.attached && q.endpoint.is_empty() => {
-                g.closed = true;
                 for s in &mut g.spares {
                     s.link.revoke().map_err(|_| refuse())?;
                 }
+                g.closed = true;
             }
             _ => return Err(refuse()),
         }

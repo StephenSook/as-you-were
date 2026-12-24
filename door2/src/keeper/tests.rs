@@ -144,3 +144,19 @@ fn old_ticket_cannot_reopen_or_cross_a_restart() {
     ask(&k, Action::Attach, &fresh.ticket, 1).unwrap();
     assert_eq!(registered, 0, "spent generation touched the card");
 }
+
+#[test]
+fn close_is_not_complete_until_revoke_succeeds() {
+    let f = Fixture::new();
+    let k = Keeper::new(&f.0).unwrap();
+    let a = ask(&k, Action::Prepare, &[], 0).unwrap();
+    ask(&k, Action::Attach, &a.ticket, 2).unwrap();
+    assert!(ask(&k, Action::Close, &a.ticket, 0).is_err());
+    assert!(
+        !k.grants.lock().unwrap()[&LANE].closed,
+        "failed revoke marked closed"
+    );
+    assert!(ask(&k, Action::Prepare, &[], 0).is_err());
+    ask(&k, Action::Close, &a.ticket, 0).unwrap();
+    assert!(k.grants.lock().unwrap()[&LANE].closed);
+}

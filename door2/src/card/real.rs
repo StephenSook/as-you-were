@@ -313,8 +313,12 @@ impl Card for Real {
         let v = self.lanes.get_mut(&l).ok_or(Gone::Closed)?;
         let mut q = request(&self.cfg, l, Action::Close);
         q.ticket = v.ticket.clone();
+        if let Err(err) = runtime()?.block_on(call(&self.cfg, self.cfg.proof(), q)) {
+            // The peer may already have revoked part of the grant. Only retry Close.
+            v.link.failed = true;
+            return Err(err);
+        }
         v.closed = true;
-        runtime()?.block_on(call(&self.cfg, self.cfg.proof(), q))?;
         Ok(())
     }
 }
