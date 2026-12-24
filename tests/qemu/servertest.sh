@@ -221,8 +221,13 @@ says 'it is still there' "$pid" field pid
 wait $!
 server down "$n" --hard
 put $((byte ^ 1))
+so_far=$missed
 takes 'one byte changed in the installed disk, with --fresh: it is made again' server up "$n" "${with[@]}" --fresh
-takes 'and is whole' bash -c "sha256sum --check --quiet '$laid.sha256' < '$laid'"
+if [ "$missed" = "$so_far" ]; then
+  takes 'and is whole' bash -c "sha256sum --check --quiet '$laid.sha256' < '$laid'"
+else
+  unreached 'and is whole: it was not made'
+fi
 takes 'forget' server forget "$n"
 if [ ! -e "$name" ] && ! ip link show "${name##*/}" > /dev/null 2>&1; then ok 'nothing of it is left'; else no "something of $name or $bridge is left"; fi
 

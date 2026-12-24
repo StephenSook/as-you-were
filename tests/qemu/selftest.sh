@@ -386,4 +386,13 @@ printf '. "%s"\nplanted() { ls -d /not/there; }\nif planted; then exit 3; fi\n[ 
 says 'a failure that a script looks at itself does not count as one' 'through' bash -c "bash -euo pipefail '$dir/calm.sh' 2> '$dir/calm.txt'; grep STOPPED '$dir/calm.txt' || [ \$? = 1 ]"
 
 
-finish selftest 110
+# A place on the internet that does not answer, and one that does not have what we ask for.
+fetches() { # fetches <what apt says>: the last line and the code of a test script in which this is all that happens
+  # shellcheck disable=SC2016 # the shell in there puts these in
+  bash -c '. "$0"; takes planted bash -c "echo \"E: Failed to fetch https://archive/package  $1\"; exit 100"; finish planted 1' "$here/checks.sh" "$1" | tail -1
+  echo "ended with ${PIPESTATUS[0]}"
+}
+says 'a place that does not answer is no failure, and no success' $'planted: 0 of 1, 1 not reached\nended with 2' fetches '503  Service Unavailable'
+says 'one that does not have it is a failure' $'planted: 0 of 1\nended with 1' fetches '404  Not Found'
+
+finish selftest 112
