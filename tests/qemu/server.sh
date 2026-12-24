@@ -424,8 +424,18 @@ VIRTAX_API=$address VIRTAX_API_KEY=\$(cat /root/cluster/.virtax-state/api-key) e
 VX
 chmod 755 /usr/local/bin/vx
 for _ in $(seq 120); do [ "$(vx node list 2> /dev/null | grep -c alive)" -lt 2 ] || break; sleep 0.5; done
-disk=$(vx disk from-image "$guest" --name python --json | jq -r .id)
-timeout 200 vx disk wait "$disk" > /dev/null
+for turn in "60 $guest" "240 $guest"; do
+  read -r seconds places <<< "$turn"
+  for place in $places; do
+    began=$SECONDS
+    disk=$(vx disk from-image "$place" --name python --json | jq -r .id)
+    if timeout "$seconds" vx disk wait "$disk" > /dev/null; then break 2; fi
+    echo "the image for the machine did not come from ${place%%/*} in $((SECONDS - began)) s" >&2
+    vx disk remove "$disk" > /dev/null || true
+    disk=''
+  done
+done
+[ -n "$disk" ] || { echo "the image for the machine came from none of these: $guest" >&2; exit 1; }
 echo "$disk" > /root/python.disk
 add
 }
@@ -434,8 +444,10 @@ add
 INSIDE
 }
 
-# The guest that the tests use. It is fetched while virtax is installed, so that a round needs no internet.
-guest=docker.io/library/python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc
+# The guest that the tests use. It is fetched while virtax is installed, so that a round needs no internet. Three places have
+# it, the same one by its hash: the first that brings it is taken.
+guest=python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc
+guest="docker.io/library/$guest public.ecr.aws/docker/library/$guest mirror.gcr.io/library/$guest"
 
 # It goes into a command line and into a file of settings.
 pool=${AYW_POOL:-8GiB}
@@ -456,7 +468,7 @@ run_inside() { # run_inside new|again <folder from image.sh, or none> [packages]
   fi
   # 10.0.2.2 is this computer's own loopback as the server sees it, so nothing is open to a network.
   script=$(sha256sum < "$here/../../virtax/release/install-vx.sh" | cut -d' ' -f1)
-  inside | limit=1200 login 5 "bash -s -- $1 $address $version http://10.0.2.2:$port $guest $script $pool '${3:-}'" ||
+  inside | limit=1200 login 5 "bash -s -- $1 $address $version http://10.0.2.2:$port '$guest' $script $pool '${3:-}'" ||
     { [ $? != 124 ] || lost 'the installation was not finished after 20 minutes'; lost 'the installation failed'; }
   if [ -n "$web" ]; then
     kill "$web"
