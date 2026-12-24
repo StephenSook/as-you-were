@@ -27,20 +27,43 @@ v7.0 was not read, and the KVM was not changed to try it. The reading fits what 
 
 ## After a crash
 
-In `after-a-crash` are ten rounds of our build `ac8be1ee6f` with two busy processors and a crash, each processor of the test
-server on a processor of its own (`apart-1` to `apart-10`; `apart.txt` inside each round has where the threads were allowed to
-run, before and after). No trap was missed in them, neither before the crash nor after it. Five more of the same rounds were
-played afterwards with loose threads (`loose` in [results/processors](../processors/README.md)). None was missed there
-either. Five are too few to say that this build misses none with loose threads.
+**With loose threads machines with two processors missed some after the crash in 5 of 88 rounds.** These are all rounds on
+record here in which such a machine went on. We do not know the cause, and it may be ours.
 
-`loose-1` to `loose-3` are three rounds of the older build `35828c8be2` with loose threads. After the comeback each missed
-some traps in one turn: 34 of 74,438 after 259 ms, 17 of 50,505 after 401 ms, 1 of 80,262 after 387 ms. In 38 rounds of that
-build a machine with two processors went on, and these are all that missed some after it. Four of the 38 missed some before
-the crash. Whether the three have the cause from above is not proven. `loose-3` was meant as a control for something else, in
-which nothing had been planted.
+| Round | Build | What was missed | After the comeback |
+|---|---|---|---|
+| `loose-1` | `35828c8be2` | 34 of the 91 of one turn | 259 ms |
+| `loose-3` | `35828c8be2` | 1 of 91 | 387 ms |
+| `loose-2` | `35828c8be2` | 17 of 91 | 401 ms |
+| `whole-1` | `cbbba1cea8` | 24 of 91 | 220 to 407 ms, see below |
+| [`2-busy-1`](../crash-controls-1/2-busy-1) | tree `d07d88864c` | 48 in three turns | from 6,077 ms on |
 
-The machine says in each of its lines how often it has missed something until then, `bad_traps` in a round's `far.txt`. From
-these lines come the last two of `count.txt`.
+**`whole-1` is the newest, and it is WRONG.** The other rounds are of our own rig, with virtax's own services switched off.
+In this one they ran, with `raise-first` and `raise-next`, and `tests/rounds/traps-crash.sh` made a machine of 10,000 turns.
+Processor 1 missed the 24 in busy turn 963, and the server had crashed in turn 940. Nothing was missed before, and nothing
+in the 9,037 turns after it. The machine tells its turns and not the time. A turn has a rest of 10 ms, and 22 of them lie
+between the two, so it was 220 ms at the least. If a turn took no longer then than on average until the server was stopped,
+it was 407 ms at the most.
 
-**What it does not say.** Holding the threads apart also changes the timing. It could hide a fault of ours that only shows with
-loose ones. On a real server, where no KVM lies below, nothing was counted yet, and nothing on Intel.
+**What speaks against chance.** Before their crash 9 of the 87 rounds of our own rig missed something, in 533 seconds, and
+after it 4 of them in 1,047 seconds. So altogether it is not more frequent after a crash. But at the pace of before, 0.6 of
+the 87 would be expected in the first 407 ms, and it was three. We chose this stretch of time after we had seen it, so that
+says less than it seems to.
+
+**What we know of that moment.** In the four rounds of our own rig virtax's worker does not start after the comeback, and no
+other processor of the server is woken. So neither can be the cause there. We found nothing of ours that touches the
+machine's breakpoints then: `virtax-vmm` sets them once, before the machine goes on. Whether the real server moves the
+threads at that moment, which loses traps without a crash as well, was not measured.
+
+**Held apart.** In `apart-1` to `apart-10` each processor of the test server had a processor of its own, before the crash
+and after it (`apart.txt` in each round). No trap was missed in them, nor in the nine rounds of `timer-control` that went
+on. That does not show that it helps after a crash: at 5 of 88, nineteen rounds would miss none in a third of all cases
+anyway. It also changes the timing, and could hide a fault of ours that only shows with loose threads.
+
+The first three are also in [results/processors](../processors/README.md), under the names that stand in them. `loose-3` was
+meant as a control for something else, in which nothing had been planted. `whole-1.txt` says what was played, and that one
+line is left out of its `console.txt`. In a round of our own rig the machine says in each line how often it has missed
+something until then, `bad_traps` in `far.txt`. From these lines, and from the turns of `whole-1`, comes the end of
+`count.txt`.
+
+**What was not counted.** A real server, where no KVM lies below, and anything on Intel.

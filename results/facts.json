@@ -1805,7 +1805,7 @@
     "n": 10,
     "run": "the commands in results/processors/README.md",
     "source_line": "results/processors/README.md:1",
-    "source_sha256": "57e7005a4c7fd88b35d36701a419046eeaccaa89720df362b49011651dd2849f",
+    "source_sha256": "833a928dee4ea4ee375a6cbb750b27960b994f952b85167d9bdf1cc7d944667f",
     "unit": "of the rounds: a machine with two processors went on, crashed while KVM took the timer's interrupt",
     "value": 10,
     "worst": 10
@@ -1815,7 +1815,7 @@
     "n": 10,
     "run": "the commands in results/processors/README.md",
     "source_line": "results/processors/README.md:1",
-    "source_sha256": "57e7005a4c7fd88b35d36701a419046eeaccaa89720df362b49011651dd2849f",
+    "source_sha256": "833a928dee4ea4ee375a6cbb750b27960b994f952b85167d9bdf1cc7d944667f",
     "unit": "%",
     "value": 26,
     "worst": 26
@@ -5405,7 +5405,7 @@
     "n": 10,
     "run": "python3 tests/rounds/below.py count results/traps-below",
     "source_line": "results/traps-below/count.txt:10",
-    "source_sha256": "5572da2d266bfca823fa3dccd14eb81ff22bdd10e5350bdc984dc3e8864badca",
+    "source_sha256": "4e6a9d52e845deed020275f6e9ab7182f5a9d05db266a427dbfa1797fd382ec4",
     "unit": "of the rounds: no trap missed, the server's processors held apart",
     "value": 10,
     "worst": null
@@ -5415,7 +5415,7 @@
     "n": 1300,
     "run": "python3 tests/rounds/below.py count results/traps-below",
     "source_line": "results/traps-below/count.txt:2",
-    "source_sha256": "5572da2d266bfca823fa3dccd14eb81ff22bdd10e5350bdc984dc3e8864badca",
+    "source_sha256": "4e6a9d52e845deed020275f6e9ab7182f5a9d05db266a427dbfa1797fd382ec4",
     "unit": "of the busy turns of a run missed something, at most",
     "value": 11,
     "worst": null
@@ -5425,29 +5425,39 @@
     "n": 1300,
     "run": "python3 tests/rounds/below.py count results/traps-below",
     "source_line": "results/traps-below/count.txt:7",
-    "source_sha256": "5572da2d266bfca823fa3dccd14eb81ff22bdd10e5350bdc984dc3e8864badca",
+    "source_sha256": "4e6a9d52e845deed020275f6e9ab7182f5a9d05db266a427dbfa1797fd382ec4",
     "unit": "of the busy turns of a run missed something, at most",
     "value": 17,
     "worst": null
   },
   "traps-loose-after-a-crash": {
-    "commit": "tree c068b8363fa8b847ab6b533a67cbc9852f116e40, tree f9b547df4adee7baae7633b2980755d01c8134b5",
-    "n": 3,
+    "commit": "the trees and builds that the where.txt of these series name",
+    "n": 88,
     "run": "python3 tests/rounds/below.py count results/traps-below",
-    "source_line": "results/traps-below/count.txt:12",
-    "source_sha256": "5572da2d266bfca823fa3dccd14eb81ff22bdd10e5350bdc984dc3e8864badca",
-    "unit": "of these rounds: some missed after the crash",
-    "value": 3,
+    "source_line": "results/traps-below/count.txt:14",
+    "source_sha256": "4e6a9d52e845deed020275f6e9ab7182f5a9d05db266a427dbfa1797fd382ec4",
+    "unit": "of the rounds: some missed after the crash, the server's processors loose",
+    "value": 5,
     "worst": null
   },
-  "traps-loose-after-a-crash-latest": {
-    "commit": "tree c068b8363fa8b847ab6b533a67cbc9852f116e40, tree f9b547df4adee7baae7633b2980755d01c8134b5",
-    "n": 3,
+  "traps-loose-latest-after-a-crash": {
+    "commit": "the trees and builds that the where.txt of these series name",
+    "n": 5,
     "run": "python3 tests/rounds/below.py count results/traps-below",
-    "source_line": "results/traps-below/count.txt:13",
-    "source_sha256": "5572da2d266bfca823fa3dccd14eb81ff22bdd10e5350bdc984dc3e8864badca",
+    "source_line": "results/traps-below/count.txt:16",
+    "source_sha256": "4e6a9d52e845deed020275f6e9ab7182f5a9d05db266a427dbfa1797fd382ec4",
     "unit": "ms after the comeback, at most",
-    "value": 401,
+    "value": 6077,
+    "worst": null
+  },
+  "traps-loose-soon-after-a-crash": {
+    "commit": "the trees and builds that the where.txt of these series name",
+    "n": 4,
+    "run": "python3 tests/rounds/below.py count results/traps-below",
+    "source_line": "results/traps-below/count.txt:15",
+    "source_sha256": "4e6a9d52e845deed020275f6e9ab7182f5a9d05db266a427dbfa1797fd382ec4",
+    "unit": "ms after the comeback, at most, in these rounds",
+    "value": 407,
     "worst": null
   },
   "try-from-nothing-1": {
