@@ -442,7 +442,7 @@ impl Round {
             directory,
         };
         assert!(up, "the machine comes up:\n{}", round.said());
-        round.call();
+        round.call().await.unwrap();
         round
     }
 
@@ -455,10 +455,14 @@ impl Round {
         String::from_utf8_lossy(&said.collect::<Vec<_>>().concat()).into_owned()
     }
 
-    /// Calls the machine through vsock, and holds on.
-    fn call(&self) {
+    /// Calls the machine through vsock, waits until that has come there, and
+    /// holds on. Without the wait one run on a busy server ended with "calls is
+    /// 12 and not 13". A caller made slow on purpose gives such words too, and
+    /// with the wait no call was missing any more. What it was in that one run
+    /// was not found: it was only made again in this way.
+    async fn call(&self) -> Result<(), String> {
         if !self.strict.is_empty() {
-            return;
+            return Ok(());
         }
         let mut orders = self.vmm().orders.clone();
         tokio::spawn(async move {
@@ -468,6 +472,11 @@ impl Round {
             };
             let _ = orders.call(tokio_stream::iter([request])).await;
         });
+        let calls = self.ends + 1;
+        match until(PATIENCE, || self.seen.says().number("calls") >= calls).await {
+            true => Ok(()),
+            false => Err(format!("call {calls} does not come to the machine")),
+        }
     }
 
     /// Lets the machine work for `time`, and types meanwhile.
@@ -614,29 +623,20 @@ impl Round {
         });
         self.go_on(left).await?;
         let seen = self.seen.clone();
-        let after = |says: Says| {
-            let (seen, at) = (seen.clone(), says.number("at_us"));
-            async move { until(PATIENCE, || seen.says().number("at_us") > at).await }
-        };
-        if !after(before).await {
+        let before = before.number("at_us");
+        if !until(PATIENCE, || seen.says().number("at_us") > before).await {
             return Err("the machine says no more".to_owned());
         }
         let word = ended.elapsed();
-        // The word may be from before the end, the next one is not. What
-        // the disk had answered until then lets each thread go on once.
-        let first = seen.says();
-        if !after(first).await {
-            return Err("the machine says one word and no more".to_owned());
+        // Words from before the end can come late, more than one of them. One
+        // that tells of a frame given now does not.
+        let given = seen.given();
+        if !until(PATIENCE, || seen.says().number("received") > given).await {
+            return Err("the machine hears no more".to_owned());
         }
+        // What the disk had answered until then lets each thread go on once.
         let done = |says: &Says| says.number("writes") + says.number("reads");
-        let enough = if held.is_zero() {
-            done(&seen.says()) + number("VIRTAX_TRY_DISK_THREADS", 24)
-        } else {
-            // Words from before the end can come late, more than one of them.
-            // Half way nothing old is left, and nobody can have answered yet.
-            tokio::time::sleep_until((ended + held / 2).into()).await;
-            done(&seen.says())
-        };
+        let enough = done(&seen.says()) + number("VIRTAX_TRY_DISK_THREADS", 24);
         if !until(held + PATIENCE, || done(&seen.says()) > enough).await {
             let (_, body) = newest(&self.keep.join("devices")).unwrap().unwrap();
             let devices = kept::Devices::decode(&body[..]).unwrap().devices;
@@ -656,8 +656,49 @@ impl Round {
             return Err(format!("the machine was given {given} of {taken} bytes"));
         }
         self.typed = given;
-        self.call();
+        self.call().await?;
         Ok(Went { word, answer })
+    }
+
+    /// Has a new vmm go on with the machine from its saved state, as after a
+    /// move, and keep it in another directory. It says what the machine lacks.
+    async fn arrive(&mut self) -> Vec<String> {
+        let read = load(&self.keep, After::Vmm).expect("the machine is kept");
+        let mut old = self.vmm.take().expect("a vmm runs");
+        old.orders.pause(PauseRequest {}).await.unwrap();
+        let saved = old.orders.save(SaveRequest {}).await.unwrap().into_inner();
+        drop(old);
+        let mut memory = std::fs::File::open(self.keep.join("memory")).unwrap();
+        self.keep = self.directory.path().join("keep/machines/arrived");
+        let at = self.directory.path().join("keep");
+        let mut vmm = Vmm::of(&vmm::program(), &at, &self.blocks(), self.strict).await;
+        vmm.keep(&self.keep, None).await.unwrap();
+        vmm.orders.prepare(read.prepare).await.unwrap();
+        let arrived = std::fs::OpenOptions::new()
+            .write(true)
+            .open(self.keep.join("memory"));
+        std::io::copy(&mut memory, &mut arrived.unwrap()).unwrap();
+        let restore = RestoreRequest {
+            state: saved.bytes,
+            paused: Some(false),
+        };
+        vmm.orders.restore(restore).await.unwrap();
+        let said = vmm.keeping.protection(kept::ProtectionRequest {}).await;
+        self.console.push(vmm.written.clone());
+        self.vmm = Some(vmm);
+        // Its caller's connection ended with the old vmm.
+        self.ends += 1;
+        self.call().await.unwrap();
+        let lacks = said.unwrap().into_inner().lacks;
+        // Its disk goes on too, and not only once the next vmm comes.
+        let done = |says: &Says| says.number("writes") + says.number("reads");
+        let enough = done(&self.seen.says()) + number("VIRTAX_TRY_DISK_THREADS", 24);
+        let on = until(PATIENCE, || done(&self.seen.says()) > enough).await;
+        assert!(
+            on,
+            "its disk stands still, and the vmm says it lacks {lacks:?}"
+        );
+        lacks
     }
 
     /// Has a new vmm go on with the machine.
@@ -854,6 +895,27 @@ async fn a_machine_goes_on_wherever_its_vmm_and_its_storage_server_end() {
     assert_eq!(wrong, 0, "of {rounds} rounds");
 }
 
+/// A machine that goes on from a saved state is kept as one that was started,
+/// also what its disk has open: the disk's queues run before the vmm keeps
+/// the first of it.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs what tests/rounds/monitor.sh gives it"]
+async fn a_machine_from_a_state_goes_on_wherever_all_ends() {
+    let ends = number("VIRTAX_TRY_ENDS", 3);
+    for at in 0..number("VIRTAX_TRY_STATES", 3) {
+        let mut round = Round::start(2).await;
+        tokio::time::sleep(Duration::from_millis(200 + random() % 500)).await;
+        let lacks = round.arrive().await;
+        assert!(
+            !lacks.iter().any(|why| why.contains("block")),
+            "its disk is not kept: {lacks:?}"
+        );
+        let went = go(&mut round, ends, Control::None, Duration::ZERO).await;
+        let went = went.unwrap_or_else(|why| panic!("{why}"));
+        result(&format!("arrived {at}: went on after {} ends", went.len()));
+    }
+}
+
 /// The same checks find each machine that goes on from less than is kept.
 /// The index alone names the right requests when they were answered in the
 /// order they came: such an end says nothing, and is made again.
@@ -876,7 +938,7 @@ async fn the_checks_find_a_machine_that_goes_on_from_less() {
             match went {
                 Ok(_) if !less => continue,
                 Ok(_) => result(&format!("control {control:?} {said} RIGHT")),
-                Err(why) if control.explains(&why) => {
+                Err(why) if less && control.explains(&why) => {
                     result(&format!("control {control:?} {said} wrong: {why}"));
                 }
                 Err(why) => result(&format!("control {control:?} {said} OTHERWISE: {why}")),
@@ -1185,7 +1247,7 @@ async fn a_machine_that_restarts_itself_before_its_disk_is_there_has_it() {
         storage.talk(&round.cluster).await;
         round.storage = Some(storage);
         (round.typed, round.ends, round.first) = (0, 0, seen.says());
-        round.call();
+        round.call().await.unwrap();
         round.work(Duration::from_millis(500)).await;
         let checked = round.check().await;
         let vmm = round.vmm.as_mut().unwrap();
@@ -1436,8 +1498,13 @@ async fn a_machine_whose_disk_is_another_server_s_ends_at_once() {
             stopped.duration_since(word).as_micros(),
         ));
         assert!(after < Duration::from_millis(250));
-        let itself = matches!(way, Heard::AtTheAttach | Heard::AtTheRestart);
-        assert_eq!(asked, usize::from(itself));
+        let right = match way {
+            Heard::AtTheAttach => asked == 1,
+            // What opens the disk's broken link asks as the restart does.
+            Heard::AtTheRestart => (1..=2).contains(&asked),
+            Heard::InTheMiddle | Heard::WhileHeld => asked == 0,
+        };
+        assert!(right, "{way:?}: asked {asked} times");
         let said = vmm.keeping.protection(kept::ProtectionRequest {}).await;
         let ended = said.unwrap().into_inner().ended;
         assert!(ended.contains(WHY), "{ended}");
@@ -1468,6 +1535,7 @@ async fn a_frame_of_a_strict_machine_leaves_once_wherever_its_vmm_ends() {
                 .work(Duration::from_millis(200 + random() % 500))
                 .await;
             let stopped = round.stop(Control::None).await;
+            tap.catch_up();
             let left = tap.took(&round.frame);
             if forgets {
                 // The words of every queue of every net.
@@ -1483,6 +1551,7 @@ async fn a_frame_of_a_strict_machine_leaves_once_wherever_its_vmm_ends() {
             round.storage = Some(storage);
             let says = round.seen.says().number("at_us");
             let on = until(PATIENCE, || round.seen.says().number("at_us") > says).await;
+            tap.catch_up();
             let took = tap.took(&round.frame);
             let standing = tap::standing(&mut round.vmm.as_mut().unwrap().gate).await;
             let lane = standing.lanes.iter().map(|lane| lane.skipped).sum::<u64>();
@@ -1510,13 +1579,18 @@ async fn a_frame_of_a_strict_machine_leaves_once_wherever_its_vmm_ends() {
         };
         let before = places(&tap::standing(gate).await);
         tokio::time::sleep(Duration::from_millis(20)).await;
+        tap.catch_up();
         let all = tap.all();
         let after = places(&tap::standing(gate).await);
         let left_too = if edge == Edge::After { skipped } else { 0 };
         let sent = before - skipped + left_too..=after - skipped + left_too;
         let (twice, missed) = (tap.twice(), tap.missed());
-        let whole = checked.is_ok() && missed == 0 && (forgets || sent.contains(&all));
-        wrong += u64::from(!whole || twice as u64 != again);
+        // Without the words, what another queue sent last leaves twice too.
+        let as_seen = match forgets {
+            true => twice as u64 >= again,
+            false => twice as u64 == again && sent.contains(&all),
+        };
+        wrong += u64::from(checked.is_err() || missed != 0 || !as_seen);
         // Without its words the vmm counts from 0 again.
         let sent = match forgets {
             true => String::new(),

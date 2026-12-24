@@ -1,0 +1,2 @@
+6 questions were lost in the first 319 ms after the card came up, and the first packet came 41 ms after that
+PASS

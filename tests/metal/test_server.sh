@@ -10,18 +10,21 @@ dir=$work/metal-1
 mkdir -m 700 "$dir" "$work/bin" "$ROOM"
 : > "$dir/console.txt"; : > "$dir/lock"; : > "$dir/ssh.conf"
 echo 'server.example ssh-ed25519 AAAAserver' > "$dir/known_hosts"
-# What the server does with each command. deaf: nothing comes to the console. dog: how the watchdog's step ends.
+# What the server does with each command. deaf: nothing comes to the console. dog: how the watchdog's step ends. slow: how
+# many seconds the login for the crash takes.
 cat > "$work/bin/ssh" <<'SSH'
 #!/usr/bin/env bash
 [ "$1" != -G ] || { echo "identityfile $AYW_STATE/key"; exit; }
 while [ "$1" != server ]; do shift; done
 shift
 echo "$*" >> "$ROOM/asked"
+# The Linux that took this login is dead.
+if [ -e "$ROOM/dies" ]; then rm "$ROOM/dies"; exec sleep 60; fi
 says() { [ -e "$ROOM/deaf" ] || printf '[   12.000000] %s\r\n' "$1" >> "$AYW_STATE/metal-1/console.txt"; }
 case $* in
   *as-you-were*) says "$(sed "s/.*<1>\(.*\)' .*/\1/" <<< "$*")" ;;
   *'- restart '* | *'- off'*) cat > /dev/null; [ ! -e "$ROOM/dog" ] ;;
-  *sysrq-trigger*) says "Kernel panic - not syncing: $(cat "$ROOM/reason" 2> /dev/null || echo 'sysrq triggered crash')" ;;
+  *sysrq-trigger*) sleep "$(cat "$ROOM/slow" 2> /dev/null || echo 0)"; says "Kernel panic - not syncing: $(cat "$ROOM/reason" 2> /dev/null || echo 'sysrq triggered crash')" ;;
   *kernel.panic*) echo 11111111-2222-3333-4444-555555555555 ;;
   *SSH_CONNECTION*) echo '192.0.2.1 5000 192.0.2.2 22' ;;
 esac
@@ -38,6 +41,10 @@ try crash 1 --restart 2
 check 'a crash' '0 planted=sysrq' "$said"
 check 'a crash has the line of the panic' 'panic=[   12.000000] Kernel panic - not syncing: sysrq triggered crash' "$said"
 check 'the watchdog comes before the crash' 'python3 -I - restart 600 sysctl' "$(grep -v 'as-you-were\|trigger' "$ROOM/asked" | cut -d' ' -f1-5 | xargs)"
+echo 4 > "$ROOM/slow"
+try crash 1 --restart 2
+check 'a login that takes 4 s still crashes it' '0 planted=sysrq' "$said"
+rm "$ROOM/slow"
 touch "$ROOM/dog"
 try crash 1 --restart 2
 check 'no crash without a watchdog' '1 no watchdog runs there. NOTHING WAS CRASHED' "$said"
@@ -59,6 +66,11 @@ echo '[   13.0] mce: [Hardware Error]: Machine check events logged' >> "$dir/con
 try faults 1
 check 'one with' '3 [   13.0] mce: [Hardware Error]' "$said"
 : > "$dir/console.txt"
+touch "$ROOM/dies"
+from=$SECONDS
+try wait 1
+check 'a login that never ends is given up' '0 ' "$said"
+check 'and soon' yes "$([ $((SECONDS - from)) -lt 20 ] && echo yes || echo "after $((SECONDS - from)) s")"
 touch "$ROOM/deaf"
 try crash 1 --restart 2
 check 'no crash when the console is not heard' '1 its console is not heard here. NOTHING WAS CRASHED' "$said"
@@ -77,5 +89,8 @@ try show 1
 check 'a folder that others can read' '1 '"$dir"' is not a folder' "$said"
 printf 'one\n[ 1.0] [UFW BLOCK] SRC=192.0.2.7\r\n[ 2.0] two\r\npart' | python3 -I "$here/hear.py" "$work/heard"
 check 'the console holds no stranger and no half of a line' '6f6e650a5b20322e305d2074776f0d0a.' "$(od -An -v -tx1 "$work/heard" | tr -d ' \n')."
+printf ' <TASK>\r\n\376[    0.000000] Linux version 7\r\nM\303\274hle\n\376[ 3.0] [UFW BLOCK] SRC=192.0.2.7\n' | python3 -I "$here/hear.py" "$work/torn"
+check 'a new Linux begins a line, also behind a torn sign' '1' "$(grep -c '^\[    0\.000000\] Linux version 7' "$work/torn")"
+check 'other letters stay, and the stranger does not' 4dc3bc686c650a "$(tail -n 1 "$work/torn" | od -An -tx1 | tr -d ' ')"
 echo "$failed failed"
 [ "$failed" = 0 ]

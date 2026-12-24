@@ -25,7 +25,7 @@ A word after the name of a script runs only the searches with that word in their
 - All three refuse a TLC jar whose SHA-256 is not the pinned one (`models/lib.sh`).
 - `models/lib.sh` holds the bounds under one name each. All scripts use the same names, so a broken version always runs inside bounds that the right version passed.
 - `long.sh` runs the two searches that do not end in a quarter of an hour. The model checker saves where it is every 15 minutes, and a later run goes on from that save. For each search it writes `COMPLETE`, `ERROR`, `INCOMPLETE` (the time was up, with the number of states so far) or `GAVE UP` (the disk was full). <!-- not a result: a setting of the script -->
-- `parts.sh` holds the parts in which a build machine runs `check.sh` and `twins.sh`, and checks that every search is in exactly one part.
+- `parts.sh` holds the parts in which a build machine runs `check.sh`, `twins.sh` and `loose.sh`, and checks that every search is in exactly one part. `parts.sh page` checks that the numbers of states on this page are those of `pins.txt`.
 - The workflow `models` runs these parts on the build machines when something under `models/` changes, and by hand. It is no required check. Started by hand with `long` set, it runs one of the two long searches for up to 5 hours 15 minutes and keeps the save; a second start with `resume` set to the number of that run goes on from there. <!-- not a result: a setting of the workflow -->
 - The last results are in `models/results/`. Each line says how long its search took and with how many threads. They were made with the jar of release 1.8.0 as it was on 23 December 2026 (its hash is in their first lines). The searches with the pinned jar must find the same numbers of states, because `pins.txt` did not change: a search with another number does not pass.
 
@@ -36,9 +36,10 @@ A word after the name of a script runs only the searches with that word in their
 - Three writers: the first Linux of the server (the owner at the start), the second Linux of the same server (door 1, it exists only after the first one panicked), and a neighbour (door 2).
 - Three memories. Each holds one lane per writer. A writer writes into its own lane and then reads every lane of that memory, also its own. Two of three memories are enough. No program answers for a memory.
 - One receiver that stands before the outside and before the disk. It holds a floor: the lowest owner number that it lets through.
+- The pool of the machine's disk: a log of numbered batches. It only gets batches added, each at its own place. Nothing is ever cut off it.
 - The node where the callers come in. While no owner is attached there, it would answer a packet with a reset. A writer can put a rule there that drops such resets (`Hush`).
-- A take-over is: `Claim` and the preparation vote (a number higher than all seen), then `Hush`, then `Fence` (the receiver raises its floor, the old owner is shut out), then reading the winning state (`Restore`), then putting the disk there through the receiver (`PutDisk`), then the acceptance vote (the state under the new number), then `Start`, which goes through the receiver once more. Each of these is a step of its own, so the search also holds a writer that stops between any two of them.
-- The owner makes answers and disk rows. `Publish` writes a save and reads the lanes. `Release` sends an answer only when its save was agreed. The receiver knows which places of the queue it passed on, across owner numbers.
+- A take-over is: `Claim` and the preparation vote (a number higher than all seen), then `Hush`, then `Fence` (the receiver raises its floor, the old owner is shut out), then reading the winning state (`Restore`), then the acceptance vote (the state under the new number), then adding to the pool what it lacks of that state (`PutDisk`, one batch in a step, through the receiver), then `Start`, which goes through the receiver once more. Each of these is a step of its own, so the search also holds a writer that stops between any two of them.
+- The owner makes answers and batches. A batch stays in the kept memory of its server, as a part of the machine's state, until a save that holds it is agreed. Only then the owner pushes it to the pool (`Push`). `Publish` writes a save and reads the lanes. `Release` sends an answer only when its save was agreed. The receiver knows which places of the queue it passed on, across owner numbers.
 - An owner that was refused keeps its stopped copy. It may claim a higher number like any other writer, and go on from that copy (`Restore(c, "own")`). Point 3 below has the rule.
 - A keep machine has none of this: its own second Linux takes it at once, and the neighbour never does.
 
@@ -47,7 +48,7 @@ A word after the name of a script runs only the searches with that word in their
 | `Claim(machine, owner, boot, epoch)` | `Claim(c, e)`, then `WritePrep` and `LookPrep`. There is one machine. Owner and boot are the writer `c`: a program that starts again is another writer. |
 | the rule that drops resets | `Hush(c)`, before the fence |
 | `Fence(epoch)` | `Fence(c)` |
-| reading the winning state | `Restore(c, "save")`, `Restore(c, "exact")` (the crash instant) or `Restore(c, "own")` (the stopped copy of a refused owner), then `PutDisk(c)`, then `WriteAcc` and `LookAcc`, then `Start(c)` |
+| reading the winning state | `Restore(c, "save")`, `Restore(c, "exact")` (the crash instant) or `Restore(c, "own")` (the stopped copy of a refused owner), then `WriteAcc` and `LookAcc`, then `PutDisk(c)`, then `Start(c)` |
 | `Publish(epoch, save, digest)` | `Publish(c)`, then `WritePub` and `LookPub`. The digest is the state itself. |
 | `Release(epoch, save)` | `Release(c)`, one answer per step, and `Note(c)` when the sender writes down that it left |
 
@@ -62,15 +63,19 @@ A crash is a program that takes no more steps. A hang that ends is a program tha
 | `Once` | An answer with an identity leaves once. | the receiver keeps its record per owner number only |
 | `AtMostTwice` | An answer without identity (UDP, ping) leaves at most twice. | every new owner sends the held ones again |
 | `NoLateEffect` | No effect of an owner number below the floor. | the receiver does not compare the number |
-| `Whole` | A copy that starts has memory, processors and disk of one instant. | winning state read before the fence; crash instant read before its record is complete; no check of the number at the start; a refused owner goes on with its disk as it is |
+| `Whole` | A copy that starts has memory, processors and disk of one instant. | crash instant read before its record is complete; no check of the number at the start; a refused owner goes on with its disk as it is; a writer that takes a state agreed before it does not go on with `PutDisk` |
 | `Kept` | A new owner goes on from the whole agreed state. | state taken from the first memory read, not the highest; owner does not read the lanes after writing its save |
+| `PoolAgreed` | The pool holds nothing that is not agreed. | the pool is put before the vote; the head of the vote ends one batch before the state that is put |
+| `NotRefused` | No writer that won its votes meets a pool that is not the start of its state. | the pool is put before the vote; a writer takes the crash instant although a newer state was agreed |
 | `NoReset` | No caller gets a reset because the machine changes its owner. | the old owner is shut out before the rule stands; an owner that starts takes away the rule of a writer with a higher number |
 
 `Once` speaks only about answers that the receiver can tell apart. For the others the rule is `AtMostTwice`.
 
+One rule of this model is not shown to be needed any more: the receivers refuse the old owner before the winning state is read. Its broken version (`read-first`) is NOT caught in a finished search (`models/loose.sh`). The reason: the pool gets only agreed batches, and the old owner can agree nothing after the preparation vote of the new writer. So nothing that the old owner still does between the reading and the fence changes what was read. The rule stays in the design as the stricter choice.
+
 ### What the model found in the design
 
-Five things. Points 1, 2, 3 and 5 are rules that the design did not have, or not in this form, and that are in the model now. Point 4 is a line that must be worded with care.
+Six things. Points 1, 2, 3, 5 and 6 are rules that the design did not have, or not in this form, and that are in the model now. Point 4 is a line that must be worded with care.
 
 **1. "At most twice" needs a rule.** The design said that an answer without identity may arrive twice. Without a rule it can arrive once per owner:
 
@@ -99,26 +104,43 @@ Three broken versions are caught: the refused owner goes on at once under the nu
 
 **5. The rule that drops resets belongs to a writer, not to the node.** Between the moment the old owner is shut out and the start of the new one, no one answers for the address of the machine. The node where the callers come in would answer a packet with a reset then, and the caller's connection would be gone for good. So a writer puts a rule on that node that drops such resets, before it shuts the old owner out, and the owner that starts takes the rule away. With one rule for all, this breaks: the second Linux puts the rule there, the neighbour (lower number, just starting) takes "the" rule away, the second Linux shuts the neighbour out, and the next packet is answered with a reset. In the model the rule carries the number of its writer, and an owner that starts takes away its own rule and those of lower numbers only. A rule of a writer that stopped stays until a higher owner starts. It only drops resets, so it does not harm an owner that is attached.
 
+**6. The vote comes before the pool, not after.** A pool only gets batches added. A writer that takes the machine may choose a state that is newer than the newest agreed save: the crash instant, or its own stopped copy. The order was: read the state, put the disk there, vote, start. With a pool that only grows this breaks. The shortest story that the search finds:
+
+1. The owner writes one batch. No save that holds it is agreed. The server panics, and the crash instant holds the batch.
+2. One writer wins a number, shuts the owner out, takes the crash instant and adds the batch to the pool. It stops before its vote.
+3. The other writer wins a higher number and takes the newest agreed save. The batch is not in it. Its `PutDisk` meets a pool that holds more than its state.
+
+It cannot cut the batch off, and it must not start a machine on a disk that its memory does not know. So it is refused, with two of three memories in good order. The order in the model now is: read the state, vote, `PutDisk`, start. Then:
+
+- The pool never holds a batch that is not agreed (`PoolAgreed`).
+- Whoever claims after a vote finds the voted state in a memory and takes it, by the rule that was there already: the crash instant or an own copy only if no state under a higher number was seen. It adds what the pool still lacks. A writer that stopped in the middle of `PutDisk` does no harm.
+- The vote of a writer that took the crash instant or its own copy is a whole save: the batches that the pool lacks lie in two memories before the pool gets the first of them. In the model the head of a vote is the whole state, so this is taken as given there. A vote that names the state without holding its batches would leave the next writer with nothing to add.
+- In no search a writer is refused at the pool (`NotRefused`). The refusal stays in the model and in the design, as the answer to a pool that is damaged or that does not belong to the save. It is an outcome of its own: this writer does not start the machine and does not take an older state in its place.
+
+Four broken versions are caught: the old order (`put-first`, by both new rules); a writer that takes the crash instant although a newer state was agreed (`image-first`); a writer that thinks the pool was put by the one before it (`put-once`); a vote whose head ends one batch before the state (`short-head`). `check.sh` shows the state where one writer stopped between its vote and the end of `PutDisk`, and a later one runs the machine from the same state.
+
+A fault of the kind "the end of the pool goes back" cannot be planted alone in the new order: no writer ever meets a pool that holds more than its state. In the old order it is step 3 above.
+
 ### What the searches cover
 
 Every line is one search that ended with an empty queue and no error. The numbers are in `models/results/check.txt` and pinned in `models/pins.txt`.
 
 | Name | Bounds | States |
 |---|---|---|
-| `doors-two` | both doors race for ONE new owner number; 2 answers, the second without identity; one memory may be lost at any time | 4,535,579 |
-| `doors-three` | TWO new owner numbers, so one door after the other, and a door that was refused tries again; 1 answer, without identity; no memory lost | 9,572,952 |
-| `doors-3loss` | the same, and one memory may be lost at any time | 17,198,469 |
-| `doors-ident` | two new owner numbers; 1 answer that has an identity; no memory lost | 9,519,455 |
-| `doors-loss` | one new owner number; 1 answer; up to TWO memories may be lost | 323,944 |
-| `doors-late` | the votes alone, with one write that lands late after its writer went on over a new connection | 47,782 |
-| `doors-back` | the refused owner may come back. Only the neighbour and that owner claim, the second Linux does not; two new owner numbers; 1 answer, without identity; no memory lost | 2,831,044 |
-| `doors-keep` | a keep machine: no vote, the neighbour never takes it; 2 answers | 181 |
+| `doors-two` | both doors race for ONE new owner number; 2 answers, the second without identity; one memory may be lost at any time | 11,008,656 |
+| `doors-three` | TWO new owner numbers, so one door after the other, and a door that was refused tries again; 1 answer, without identity; no memory lost | 17,133,651 |
+| `doors-3loss` | the same, and one memory may be lost at any time | 30,749,521 |
+| `doors-ident` | two new owner numbers; 1 answer that has an identity; no memory lost | 17,001,340 |
+| `doors-loss` | one new owner number; 1 answer; up to TWO memories may be lost | 588,389 |
+| `doors-late` | the votes alone, with one write that lands late after its writer went on over a new connection | 50,970 |
+| `doors-back` | the refused owner may come back. Only the neighbour and that owner claim, the second Linux does not; two new owner numbers; 1 answer, without identity; no memory lost | 4,594,078 |
+| `doors-keep` | a keep machine: no vote, the neighbour never takes it; 2 answers | 616 |
 
 Inside these bounds the search tries every order of the steps that the model has, for every program. A step of the model is one read or one write of the real system, or a few of them that the model takes as one: the list of steps is the list of actions in `Doors.tla`.
 
 `Once` has nothing to look at where the only answer has no identity (`doors-three`, `doors-3loss`, `doors-back`), and `AtMostTwice` has nothing to look at in `doors-ident`. `doors-two` has one answer of each kind.
 
-`check.sh` also asks for states that must be reachable, so that the searches are not empty: door 1 wins; door 2 wins; each of them goes on from the crash instant; both win one after the other; the old owner is refused while the neighbour runs the machine; both doors take the same number and both are refused; two memories are lost, each door claimed and neither gets a second vote; an answer without identity does arrive twice; the old owner is shut out and no new one runs yet, so a packet from outside meets silence and not a reset; the two stories of points 3 and 4 above, and the way out of the first, with the second Linux absent and with both doors there.
+`check.sh` also asks for states that must be reachable, so that the searches are not empty: door 1 wins; door 2 wins; each of them goes on from the crash instant; both win one after the other; the old owner is refused while the neighbour runs the machine; both doors take the same number and both are refused; two memories are lost, each door claimed and neither gets a second vote; an answer without identity does arrive twice; the old owner is shut out and no new one runs yet, so a packet from outside meets silence and not a reset; the two stories of points 3 and 4 above, and the way out of the first, with the second Linux absent and with both doors there; a writer that stopped between its vote and the end of `PutDisk`, and a later one that runs the machine.
 
 **Two searches of this model did NOT end.** They are not in `check.sh` and they are not results. `long.sh` and the workflow run them by hand:
 
@@ -132,6 +154,8 @@ Inside these bounds the search tries every order of the steps that the model has
 - A neighbour or a second Linux that was refused and comes back: inside the bounds no number is left for it. Only the owner of the start comes back.
 - A receiver that loses its floor or its record. The model has one receiver and it never forgets.
 - A save that is torn or has changed bits. In the model a save is one value.
+- A pool that is damaged, or a batch in it that no writer of the model put there. More than one disk of a machine. Segments of a pool, and a pool without a free one.
+- A writer that stops in the middle of `PutDisk` with more than one batch to add, together with a second new owner number: the searches with two new numbers have one batch.
 - A controller that starts again and keeps its owner number. In the model every program that starts is a new writer and needs a new number.
 - A memory that comes back and is taken into the group again.
 - A copy of the crash instant that is read while the second Linux already runs the machine in that memory. The model reads it in one step.

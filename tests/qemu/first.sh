@@ -99,22 +99,31 @@ with_next() { # with_next <kind>...: a start for each folder of these names, all
 }
 
 ends() {
-  mkdir "$work"/{why,none,one}
+  mkdir "$work"/{why,none,one,between,gone,unasked}
   echo 'no machine goes on: web-1: it is torn' > "$work/why/why"
-  echo '   812 ms the storage server is started' > "$work/none/steps"
-  echo "$one_goes_on" > "$work/one/steps"
-  touch "$work"/{none,one}/killed
+  echo '   812 ms the storage server is started' | tee "$work"/{none,between,unasked}/steps > /dev/null
+  echo "$one_goes_on" | tee "$work"/{one,gone}/steps > /dev/null
+  touch "$work"/{none,one,between,gone,unasked}/killed "$work"/{why,none,gone}/living
+  echo web-1 | tee "$work"/{one,between}/living > /dev/null
   with_next why none one
+  with_next between gone unasked
   check 'its own words are the reason' 1 "$(said why '^raise-first: no machine goes on: web-1: it is torn; the server starts again$')"
   check 'when it was killed, it is what it did last' 1 \
     "$(said none '^raise-first: /next ended: signal: 9 (SIGKILL), after: the storage server is started; the server starts again$')"
   check 'when one goes on, its server stays' '1 1 1 0' \
     "$(said one '^raise-first: /next ended: .*, but there are machines that run again$') $(said one '^raise-first: it went on in a second Linux with 1 of 1 machines; the network did not come back with it$') $(said one '^planted: the own system runs') $(said one 'the server starts again')"
+  check 'also when it was killed before it had written that down' '1 1 0' \
+    "$(said between '^raise-first: it went on in a second Linux with 1 of 1 machines') $(said between '^planted: the own system runs') $(said between 'the server starts again')"
+  check 'when nobody can say which machines run, one counts whose monitor listens' '1 1 1' \
+    "$(said unasked '^raise-first: the monitors could not be asked which machines run$') $(said unasked '^raise-first: it went on in a second Linux with 1 of 1 machines') $(said unasked '^planted: the own system runs')"
+  check 'a machine that has ended since its line was written keeps no server' '1 0' "$(said gone '; the server starts again$') $(said gone 'own system')"
 }
 
 waits() {
   mkdir "$work"/{none,one}
   echo "$one_goes_on" > "$work/one/steps"
+  touch "$work/none/living"
+  echo web-1 > "$work/one/living"
   with_next none one
   check 'no machine goes on: the server starts again, and says why' '1 0 yes' \
     "$(said none '^raise-first: /next did not end in 180 s; the server starts again$') $(said none 'own system') $([ "$(cat "$work/none.took")" -lt 230 ] && echo yes)"

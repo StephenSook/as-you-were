@@ -9,10 +9,11 @@ import pytest
 
 import again
 from conftest import change, renew
+import record
 
 RESULTS = Path(__file__).resolve().parents[2] / "results"
 COMMIT = "a" * 40
-WENT_ON = "vx-went-on-qemu-plain-aaaaaaaa"
+WENT_ON, ON_DISK = "vx-went-on-qemu-plain-aaaaaaaa", "vx-confirmed-before-on-disk-qemu-plain-aaaaaaaa"
 
 
 def keep(kept, run, commit=COMMIT):
@@ -62,7 +63,58 @@ def row(text, name):
 def test_the_silence_and_the_wait_after_it_are_two_numbers(two, checker):
     """A request that was on its way in the crash waits for the whole silence. It says nothing of what came later."""
     text = again.again(two, checker)
-    assert facts(text) == {"vx-silence-e-2": 2486, "vx-later-e-2": 951, WENT_ON: 1}
+    assert facts(text) == {"vx-silence-e-2": 2486, "vx-later-e-2": 951, WENT_ON: 1, ON_DISK: 67}
+
+
+def writes(text):
+    line, = [json.loads(line[5:]) for line in text.splitlines() if ON_DISK in line]
+    return line["value"], line["n"], line["unit"]
+
+
+def test_only_what_was_confirmed_before_the_crash_had_to_be_on_the_disk(two, checker):
+    """The two crashes together, although the machine did not go on after one of them."""
+    counted = []
+    for run in (two.parent / "superseded/vx-a-2/judged", two / "e-2/judged"):
+        seen, = [e["data"]["seen_ms"] for e in record.rows(crash(run) / "events.jsonl") if e["step"] == "panic"]
+        times = [a["t_ms"] for a in record.rows(crash(run) / "guest.jsonl")]
+        counted.append(sum(t <= seen for t in times))
+        assert counted[-1] < len(times)
+    text = again.again(two, checker)
+    assert writes(text) == (sum(counted), sum(counted), "writes")
+
+
+def test_a_disk_without_the_confirmed_writes_and_one_that_was_not_read(tmp_path, checker):
+    """A crash of virtax alone took all of them. After another one nothing was read, so it is in neither number."""
+    for n in (1, 2):
+        run = tmp_path / f"vx/p-{n}/judged"
+        shutil.copytree(RESULTS / "witness-checks", run, ignore=lambda folder, names: [
+            name for name in names if name.endswith(("-live", "-restart")) or name.endswith("-panic") and name != f"{n}-panic"])
+        for file in ("cases.json", "rounds.jsonl"):
+            rows = json.loads((run / file).read_text()) if file == "cases.json" else record.rows(run / file)
+            rows = [row for row in rows if (row["round"], row["case"]) == (n, "panic")]
+            (run / file).write_text(json.dumps(rows) if file == "cases.json" else json.dumps(rows[0]) + "\n")
+        made_with(run, commit=COMMIT)
+    assert writes(again.again(tmp_path / "vx", checker)) == (0, 86, "writes")
+    change(crash(tmp_path / "vx/p-2/judged"), "events.jsonl", lambda rows: [
+        row["data"].update(devices=None) for row in rows if row["step"] == "inspection"])
+    assert writes(again.again(tmp_path / "vx", checker)) == (0, 68, "writes, the disk was read after 1 of 2 crashes")
+
+
+def test_the_time_of_a_new_connection_is_a_number_of_its_own(two, checker):
+    """Only a crash after which the machine went on has one. Rounds of form 5 did not measure it."""
+    def ask(lines):
+        panic, first = [next(row for row in lines if row["step"] == step) for step in ("panic", "open")]
+        seen = panic["data"]["seen_ms"]
+        lines.insert(lines.index(panic) + 1, dict(panic, step="new_connection", text="new_connection", data=dict(
+            began_ms=seen + 2000, answered_ms=seen + 2040, tries=6, boot=first["data"]["boot"], word_ok=True)))
+        for n, row in enumerate(lines, 1):
+            row["line"] = n
+        ask.took = seen + 2040 - panic["data"]["asked_ms"]
+    before = facts(again.again(two, checker))
+    change(crash(two / "e-2/judged"), "events.jsonl", ask)
+    assert facts(again.again(two, checker)) == {**before, "vx-new-e-2": ask.took}
+    lose(crash(two / "e-2/judged") / "guest.jsonl")
+    assert "vx-new-e-2" not in facts(again.again(two, checker))
 
 
 def test_a_crash_that_was_set_aside_still_counts(two, checker):
@@ -179,7 +231,7 @@ def test_a_machine_that_was_helped_did_not_go_on_by_itself(two, checker):
     change(crash(two / "e-2/judged"), "meta.json", lambda rows: rows[0].update(by_hand=["restarted a program"]))
     text = again.again(two, checker)
     assert row(text, "e-2")[1:4] == ["PASS", "PASS", "no"] and "helped_by_hand" in text
-    assert facts(text) == {WENT_ON: 0}
+    assert facts(text) == {WENT_ON: 0, ON_DISK: 67}
 
 
 @pytest.mark.parametrize("line", [
@@ -190,7 +242,7 @@ def test_a_pass_that_run_py_did_not_count(two, checker, line):
         last.update(line) if line else rows.remove(last)
     change(two / "e-2/judged", "rounds.jsonl", edit)
     text = again.again(two, checker)
-    assert facts(text) == {WENT_ON: 0} and counts(text) == {WENT_ON: (0, 2)}
+    assert facts(text) == {WENT_ON: 0, ON_DISK: 67} and counts(text) == {WENT_ON: (0, 2)}
     assert row(text, "e-2")[-1] == "run_py_did_not_count_it"
 
 
@@ -207,7 +259,7 @@ def test_a_caller_that_stopped_asking_says_nothing_of_later(two, checker, monkey
 
 def test_a_lost_answer_is_seen(two, checker):
     lose(crash(two / "e-2/judged") / "guest.jsonl")
-    assert facts(again.again(two, checker)) == {WENT_ON: 0}
+    assert facts(again.again(two, checker)) == {WENT_ON: 0, ON_DISK: 67}
 
 
 def test_a_number_that_somebody_typed_is_seen(two):
@@ -225,6 +277,54 @@ def test_kept_crashes_that_nobody_asked_about(two):
     said = subprocess.run([sys.executable, Path(__file__).parents[1] / "facts.py", "check"], cwd=two.parent,
                           capture_output=True, text=True)
     assert said.returncode == 1 and "results/vx has crashes and no again.txt" in said.stderr
+
+
+def listed(root, judged, **other):
+    """What run.py puts into its list before it gives this order to crash."""
+    trial, = [t for t in json.loads((judged / "cases.json").read_text()) if t["case"] == "panic"]
+    steps = [json.loads(line) for line in (crash(judged) / "events.jsonl").read_text().splitlines()]
+    meta = json.loads((crash(judged) / "meta.json").read_text())
+    line = dict(run=judged.parent.name, round=trial["round"], event_id=steps[1]["data"]["event_id"], rig="qemu",
+                virtax=meta["virtax"], build=None, commit=COMMIT) | other
+    with (root / "orders.jsonl").open("a") as f:
+        f.write(json.dumps(line) + "\n")
+
+
+def test_an_order_whose_files_are_not_here_counts(two, checker):
+    """The list says it. A crash that nobody wants to show cannot fall out of the number any more."""
+    listed(two, two / "e-2/judged")
+    before = again.again(two, checker)
+    listed(two, two / "e-2/judged", run="e-7", event_id="7" * 32)
+    listed(two, two / "e-2/judged", run="e-8", event_id="8" * 32, commit="b" * 40)
+    text = again.again(two, checker)
+    assert row(text, "e-7")[1:4] == ["-", "-", "no"] and row(text, "e-7")[-1] == "its_files_are_not_here"
+    assert counts(before) == {WENT_ON: (1, 2)}
+    assert counts(text) == {WENT_ON: (1, 3), "vx-went-on-qemu-plain-bbbbbbbb": (0, 1)}
+
+
+def test_one_name_for_two_numbers(two, checker):
+    """Two versions of virtax with one commit of ours. Neither number may stand for the other."""
+    listed(two, two / "e-2/judged", run="e-7", event_id="7" * 32, virtax="vx 0.9.9, built from it.")
+    with pytest.raises(ValueError, match="two numbers"):
+        again.again(two, checker)
+
+
+def test_the_order_of_a_crash_that_was_set_aside(two, checker):
+    """It is known by the name of the round, not by that of the folder."""
+    listed(two, two.parent / "superseded/vx-a-2/judged", run="any")
+    assert counts(again.again(two, checker)) == {WENT_ON: (1, 2)}
+
+
+def test_a_crash_that_is_not_in_the_list(two, checker):
+    """run.py puts each one there, so somebody took it out, or the list of another computer is missing."""
+    change(crash(two / "e-2/judged"), "meta.json", lambda rows: rows[0].update(schema=6))
+    with pytest.raises(ValueError, match="orders.jsonl"):
+        again.again(two, checker)
+    listed(two, two / "e-2/judged")
+    again.again(two, checker)
+    listed(two, two / "e-2/judged")
+    with pytest.raises(ValueError, match="twice"):
+        again.again(two, checker)
 
 
 def test_a_folder_without_a_crash(tmp_path, checker):
