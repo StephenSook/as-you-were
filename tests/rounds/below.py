@@ -6,7 +6,8 @@ below.py <pid> <pid> <how> <seconds>
   apart   each on a processor of its own, so that no processor of the real server ever runs both
   mixed   each moves on every 20 ms, to where one of the other server has just run
 
-below.py count <folder>   the losses of each run, and of the rounds with a crash that lie in after-a-crash
+below.py count <folder>   the losses of each run, and those after a crash: of the rounds in after-a-crash, and of every round
+                          in the folders beside this one whose machine had two processors and whose server had loose threads
 """
 import json
 import os
@@ -17,6 +18,10 @@ import tarfile
 import time
 
 import traps
+
+# Beside the folder that is counted. In all other rounds with two processors the threads were held apart.
+LOOSE = ("crash-busy-1", "crash-controls-1", *(f"processors/{series}" for series in (
+    "older-1", "older-2", "older-3", "notes-control-1", "notes-control-2", "two-1", "two-2", "loose")))
 
 
 def threads(pid):
@@ -49,20 +54,62 @@ def main(one, two, how, seconds):
         print(how, thread, *sorted(os.sched_getaffinity(thread)))
 
 
-def crashed(file):
-    """How many traps a machine had missed when its server crashed, and how many ms after its first line from then on it
-    says that it missed more: None if it never did."""
+def packed(file):
+    """The files of each round in it."""
+    rounds = {}
     with tarfile.open(file) as archive:
-        texts = {pathlib.PurePath(one.name).name: archive.extractfile(one).read().decode(errors="replace")
-                 for one in archive if one.isfile() and one.name.endswith(("/far.txt", "/console.txt"))}
+        for one in archive:
+            if one.isfile():
+                path = pathlib.PurePath(one.name)
+                rounds.setdefault(path.parent, {})[path.name] = archive.extractfile(one).read().decode(errors="replace")
+    return list(rounds.values())
+
+
+def crashed(texts):
+    """How many traps a machine had missed when its server crashed, and how many ms after its first line from then on it
+    says that it missed more: None if it never did. And how many seconds its lines tell of before the crash and after it."""
     sent = json.loads(re.search(r"^round: stop (.*)$", texts["console.txt"], re.M)[1])["sent"]
     lines = [tuple(map(int, one)) for one in re.findall(r" n=(\d+) .*? bad_traps=(\d+) .*? up=(\d+)", texts["far.txt"])]
-    before = [missed for number, missed, _ in lines if number <= sent]
+    before = [(missed, up) for number, missed, up in lines if number <= sent]
     after = [(missed, up) for number, missed, up in lines if number > sent]
     if not after:
-        raise ValueError(f"{file} says nothing after its crash")
-    more = [up for missed, up in after if missed > max(before, default=0)]
-    return max(before, default=0), round((more[0] - after[0][1]) / 1e6) if more else None
+        raise ValueError("a round says nothing after its crash")
+    had = max((missed for missed, _ in before), default=0)
+    more = [up for missed, up in after if missed > had]
+    return had, round((more[0] - after[0][1]) / 1e6) if more else None, *((part[-1][1] - part[0][1]) / 1e9 if part else 0
+                                                                       for part in (before, after))
+
+
+def over(texts):
+    """The same of a round of traps-crash.sh, whose machine tells its turns and not the time. So this is the latest it can
+    have been if a turn took no longer then than on average until the server was stopped, when all of them were over."""
+    traps.read(texts["traps.txt"])
+    said = [line.split(" ", 1) for line in texts["traps.txt"].splitlines()]
+    turns = json.loads(said[0][1])["turns"]
+    stood = {one["processor"]: one["turn"] for one in (json.loads(rest) for what, rest in said if what == "stood")}
+    lost = [one["turn"] - stood[one["processor"]] for one in (json.loads(rest) for what, rest in said if what == "lost")]
+    stopped = re.findall(r"^\[ *([\d.]+)\] reboot: Restarting system", texts["console.txt"], re.M)
+    if not stopped:
+        raise ValueError("a round does not say when its server was stopped")
+    after = [(turn + 1) * 1000 * float(stopped[-1]) / (turns - max(stood.values())) for turn in lost if turn >= 0]
+    return sum(turn < 0 for turn in lost), round(min(after)) if after else None
+
+
+def loose(results):
+    """What `crashed` says of each round with two processors, and how many more of them did not go on."""
+    said, silent = [], 0
+    for series in LOOSE:
+        pack = results / f"{series}.tar.xz"
+        rounds = packed(pack) if pack.exists() else [
+            {file.name: file.read_text(encoding="utf-8", errors="replace") for file in folder.iterdir()}
+            for folder in sorted((results / series).iterdir()) if folder.is_dir()]
+        for texts in rounds:
+            if "far.txt" in texts and json.loads(texts["round.json"])["processors"] == 2:
+                try:
+                    said.append(crashed(texts))
+                except ValueError:
+                    silent += 1
+    return said, silent
 
 
 def fact(name, value, n, unit, commit):
@@ -88,18 +135,28 @@ def count(folder):
             if kind == "busy" and how != "apart":
                 fact(f"below-{'loose' if how == 'free' else how}", max(missed), runs[0][kind]["turns"],
                      "of the busy turns of a run missed something, at most", "none, virtax 0.1.19 as published")
-    for how in ("apart", "loose"):
-        rounds = [crashed(file) for file in sorted(folder.glob(f"after-a-crash/{how}-*.tar.xz"))]
+    # The ones of traps-crash.sh come last, and are added to those of cpu.sh below.
+    for how, read in (("apart", crashed), ("loose", crashed), ("whole", over)):
+        rounds = [read(*packed(file))[:2] for file in sorted(folder.glob(f"after-a-crash/{how}-*.tar.xz"))]
         after = [late for _, late in rounds if late is not None]
         print(f"after a crash, {how}: missed before it in {sum(before > 0 for before, _ in rounds)} of {len(rounds)} rounds, "
-              f"after it in {len(after)}, seen {', '.join(map(str, after)) or 'at no'} ms after the comeback")
-        tree = trees(folder.glob(f"after-a-crash/{how}*.txt"))
+              f"after it in {len(after)}, seen {', '.join(map(str, after)) or 'at no'} ms after the comeback"
+              + (" at the latest" if how == "whole" else ""))
         if how == "apart":
-            clean = sum(one == (0, None) for one in rounds)
-            fact("apart-after-a-crash", clean, len(rounds), "of the rounds: no trap missed, the server's processors held apart", tree)
-        else:
-            fact("loose-after-a-crash", len(after), len(rounds), "of these rounds: some missed after the crash", tree)
-            fact("loose-after-a-crash-latest", max(after, default=0), len(rounds), "ms after the comeback, at most", tree)
+            fact("apart-after-a-crash", rounds.count((0, None)), len(rounds),
+                 "of the rounds: no trap missed, the server's processors held apart", trees(folder.glob("after-a-crash/apart*.txt")))
+    every, silent = loose(folder.parent)
+    before = sum(one[0] > 0 for one in every)
+    late = sorted(one[1] for one in every if one[1] is not None)
+    print(f"every round with two processors and loose threads: {len(every)} went on and {silent} more did not go on. "
+          f"Missed before the crash in {before} of them, in {sum(one[2] for one in every):.0f} s, "
+          f"after it in {len(late)}, in {sum(one[3] for one in every):.0f} s, seen {', '.join(map(str, late))} ms after the comeback")
+    late, trees_of = sorted(late + after), "the trees and builds that the where.txt of these series name"
+    soon = [one for one in late if one < 1000]
+    fact("loose-after-a-crash", len(late), len(every) + len(rounds),
+         "of the rounds: some missed after the crash, the server's processors loose", trees_of)
+    fact("loose-soon-after-a-crash", max(soon), len(soon), "ms after the comeback, at most, in these rounds", trees_of)
+    fact("loose-latest-after-a-crash", max(late), len(late), "ms after the comeback, at most", trees_of)
 
 
 if __name__ == "__main__":
