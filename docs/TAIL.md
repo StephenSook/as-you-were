@@ -17,11 +17,11 @@ A write is answered to the machine at once, as before. What waits for the save i
 
 | Where | What | Who can read it after a crash |
 |---|---|---|
-| the pool | the log up to `pushed` | every server |
+| the pool | the log up to `pushed` | the other servers too |
 | kept memory of the owner's server, one file for each disk | the batches from `pushed` to now, put there before the write is answered | the second Linux. A neighbour, if its card can read that file: not tried |
 | each memory that votes | the batches from `pushed` to `end` of its save, and for each its place in the pool | the one who wins the vote |
 | the drive of the owner's server | its own log, also what is not agreed | this server alone |
-| the cluster | after a take-over: layer, end and number (`left`, which virtax has for a move) | every server |
+| the cluster | after a take-over: layer, end and number (`left`, which virtax has for a move) | the other servers too |
 
 A batch leaves these memories only when the pool has flushed it. When the file is full, no new request is taken from the machine's ring. A request that was taken always has room. Otherwise it would wait for a save, and the save would wait for it.
 
