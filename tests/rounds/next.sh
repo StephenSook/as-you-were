@@ -60,8 +60,9 @@ prepare() {
   tar -C "$work" -c . | on 'mkdir -p /root/raise && tar -x --no-same-owner -C /root/raise'
   keeps=$(on 'bash /root/raise/tree/raise/install/role.sh')
   case $keeps in
-    machines) sizes="--region $region --keep 1 --second 1536" ;;
-    connections) sizes='--keep 1 --second 976' ;;
+    # With 976 MiB, the least that the installer takes, the second Linux had no memory left after a comeback.
+    machines) sizes="--region $region --keep 1 --second 2048" ;;
+    connections) sizes='--keep 1 --second 2048' ;;
   esac
   on "bash /root/raise/tree/raise/install/install.sh $sizes" >&2
   on 'bash /root/raise/server.sh settings'

@@ -26,11 +26,11 @@ export AYW_NET=${AYW_NET:-160}
 export AYW_STATE=${AYW_STATE:-$HOME/.local/state/as-you-were-three}
 usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/three.sh" >&2; exit 2; }
 
-# With our release each worker has 3 GiB for the memory of its machines, 1 GiB for the kept disk and 1.5 GiB for the
-# second Linux more, and server 1, without a worker, 2 GiB more.
+# With our release each worker has 3 GiB for the memory of its machines, 1 GiB for the kept disk and 2 GiB for the second
+# Linux, and server 1, which has no machines, the last two. What is left is for the Linux that runs.
 up() {
   if [ -n "${OURS:-}" ]; then
-    "$cluster" up 3 --virtax "$OURS" --worker-mem 8704 --control-mem 4096
+    "$cluster" up 3 --virtax "$OURS" --worker-mem 8704 --control-mem 4608
   else
     "$cluster" up 3
   fi
