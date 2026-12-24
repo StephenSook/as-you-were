@@ -35,6 +35,8 @@ const fn rings(at: u64) -> Rings {
 struct Disk {
     asked: Asked,
     refuses: AtomicBool,
+    /// It takes a link up and says nothing.
+    silent: AtomicBool,
     /// It has no table for the one that asks next.
     withholds: AtomicBool,
     /// The sectors that it was told to write.
@@ -238,6 +240,11 @@ fn seen(memory: &std::fs::File) -> GuestMemoryMmap {
 
 impl Disk {
     fn serve(&self, session: UnixStream, memory: &GuestMemoryMmap, rings: &Rings, table: &Path) {
+        if self.silent.load(Ordering::SeqCst) {
+            // Whoever waits for it all the same is seen to, and does not hang.
+            std::thread::sleep(3 * IN_FLIGHT);
+            return;
+        }
         let watch = |request| {
             if request == SET_VRING_ENABLE {
                 let written = rings.carry_out(memory, base(&self.asked));
@@ -304,4 +311,26 @@ fn a_disk_whose_table_comes_late_goes_on_without_it() {
         assert!(disks[1].lack.contains("keeps no table"), "{disks:?}");
         drop(vm);
     }
+}
+
+/// The start of a kept machine's disk waits as long for a storage server that
+/// is stuck as it is joined again as for one that is stuck before.
+#[test]
+#[ignore = "needs /dev/kvm"]
+fn a_start_does_not_wait_for_a_storage_server_that_is_silent_as_it_is_joined_again() {
+    let (served, machine) = (Served::new(), machine());
+    let [name, _] = DISKS;
+    let mut block = VhostUserBlock::pending(served.storage.clone(), name.into(), name.into(), 1, 1);
+    let (_, serving) = joined(&mut block);
+    block.keep(0);
+    block.written();
+    served.disks[0].silent.store(true, Ordering::SeqCst);
+    let link = block.link.as_ref().unwrap();
+    link.watched.shutdown(Shutdown::Both).unwrap();
+    serving.join().unwrap();
+    let began = Instant::now();
+    let started = block.activate(activation(&machine, Activated::ByDriver, 1));
+    let why = format!("{:#}", started.unwrap_err());
+    assert!(why.contains(LATE), "{why}");
+    assert!(began.elapsed() < IN_FLIGHT * 3 / 2, "{:?}", began.elapsed());
 }

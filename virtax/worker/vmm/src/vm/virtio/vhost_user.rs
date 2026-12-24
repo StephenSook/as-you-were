@@ -53,16 +53,68 @@ const BLOCK_FEATURES: u64 = (1 << 1)
     | (1 << 13)
     | (1 << 14);
 
-fn connect(socket: &Path) -> anyhow::Result<UnixStream> {
+const LATE: &str = "the storage server did not answer in the time it has";
+
+/// What is left until `until`.
+fn left(until: Instant) -> Duration {
+    until.saturating_duration_since(Instant::now())
+}
+
+/// Has `ask` ask the storage server at the far end of `watched` and wait for
+/// its answers, until `until` if there is such a time: the socket is shut
+/// down then, as one that is stuck answers nothing. What cannot be ended so
+/// is not begun.
+fn within<T>(
+    watched: &UnixStream,
+    until: Option<Instant>,
+    ask: impl FnOnce() -> anyhow::Result<T>,
+) -> anyhow::Result<T> {
+    let Some(until) = until else {
+        return ask();
+    };
+    anyhow::ensure!(!left(until).is_zero(), LATE);
+    let watched = watched.try_clone()?;
+    let (answered, answer) = mpsc::channel::<()>();
+    std::thread::scope(|scope| {
+        let ends = std::thread::Builder::new().spawn_scoped(scope, move || {
+            let waited = answer.recv_timeout(left(until));
+            let ends = waited == Err(mpsc::RecvTimeoutError::Timeout);
+            if ends {
+                let _ = watched.shutdown(Shutdown::Both);
+            }
+            ends
+        })?;
+        let given = ask();
+        drop(answered);
+        // An answer that came as it ended is of no use on this socket.
+        match (ends.join(), given) {
+            (Ok(false), given) => given,
+            (_, Ok(_)) => Err(anyhow::anyhow!(LATE)),
+            (_, Err(error)) => Err(error.context(LATE)),
+        }
+    })
+}
+
+/// Connects to `socket`, waiting for the storage server to listen there, and
+/// at `storage` until `until` if there is such a time.
+fn connect(
+    socket: &Path,
+    until: Option<(&crate::storage::Storage, Instant)>,
+) -> anyhow::Result<UnixStream> {
+    use std::io::ErrorKind::{ConnectionRefused, NotFound, WouldBlock};
+
     let started = Instant::now();
     loop {
-        match UnixStream::connect(socket) {
+        let (connected, waits) = match until {
+            Some((storage, until)) => (storage.connect_now(socket), Instant::now() < until),
+            None => (UnixStream::connect(socket), true),
+        };
+        match connected {
             Ok(stream) => return Ok(stream),
             Err(error)
-                if matches!(
-                    error.kind(),
-                    std::io::ErrorKind::NotFound | std::io::ErrorKind::ConnectionRefused
-                ) && started.elapsed() < PATIENCE =>
+                if matches!(error.kind(), NotFound | ConnectionRefused | WouldBlock)
+                    && waits
+                    && started.elapsed() < PATIENCE =>
             {
                 std::thread::sleep(RETRY);
             }
@@ -424,25 +476,14 @@ impl Link {
         Ok(())
     }
 
-    /// Has `ask` ask the storage server and wait for its answers, for no
-    /// longer than `most`, if it says how long: the link is broken off then.
-    /// One that is stuck answers nothing, and the machine may be waiting.
-    fn within<T>(&mut self, most: Option<Duration>, ask: impl FnOnce(&mut Self) -> T) -> T {
-        let watched = most.and_then(|most| Some((most, self.watched.try_clone().ok()?)));
-        let Some((most, watched)) = watched else {
-            return ask(self);
-        };
-        let (answered, answer) = mpsc::channel::<()>();
-        std::thread::scope(|scope| {
-            scope.spawn(move || {
-                if answer.recv_timeout(most) == Err(mpsc::RecvTimeoutError::Timeout) {
-                    let _ = watched.shutdown(Shutdown::Both);
-                }
-            });
-            let given = ask(self);
-            drop(answered);
-            given
-        })
+    /// [`within`] of this link, which is broken off when the time is over.
+    fn within<T>(
+        &mut self,
+        until: Option<Instant>,
+        ask: impl FnOnce(&mut Self) -> anyhow::Result<T>,
+    ) -> anyhow::Result<T> {
+        let watched = self.watched.try_clone()?;
+        within(&watched, until, || ask(self))
     }
 
     fn open(stream: UnixStream, volume: VolumeName, cpus: u16) -> anyhow::Result<Self> {
@@ -589,6 +630,9 @@ pub struct Join {
     block: virtax_machine::BlockName,
     cpus: u16,
     queues: u16,
+    /// Whether the machine is kept: it does not wait without end for a storage
+    /// server that is stuck.
+    kept: bool,
     /// The disk of a kept machine while it has no link.
     was: Arc<Mutex<Option<Was>>>,
     /// Why the storage server, asked last, does not serve it here any more.
@@ -609,16 +653,26 @@ pub struct OtherQueues {
 
 impl Join {
     /// Asks the storage server for the volume and opens a new link to it,
-    /// served with the queues the block was made with.
-    fn open(&self) -> anyhow::Result<(Link, Lease)> {
-        let lease = self.storage.attach(&self.volume, &self.block);
+    /// served with the queues the block was made with. A kept machine's is
+    /// open by `until`, or not at all.
+    fn open(&self, until: Instant) -> anyhow::Result<(Link, Lease)> {
+        let until = self.kept.then_some(until);
+        let lease = match until {
+            Some(until) => self
+                .storage
+                .attach_within(&self.volume, &self.block, left(until)),
+            None => self.storage.attach(&self.volume, &self.block),
+        };
         *self.refused.lock().unwrap_or_else(PoisonError::into_inner) = match &lease {
             Err(refused @ Refused::NotServed { .. }) => Some(refused.to_string()),
             _ => None,
         };
         let lease = lease?;
-        let stream = connect(lease.socket())?;
-        let link = Link::open(stream, self.volume.clone(), self.cpus)?;
+        let stream = connect(lease.socket(), until.map(|until| (&self.storage, until)))?;
+        let watched = stream.try_clone()?;
+        let link = within(&watched, until, || {
+            Link::open(stream, self.volume.clone(), self.cpus)
+        })?;
         if link.queues != self.queues {
             return Err(OtherQueues {
                 volume: self.volume.clone(),
@@ -649,7 +703,8 @@ impl Join {
 /// waiting for the block to start on it.
 type Ready = Arc<Mutex<Option<(Link, Lease)>>>;
 
-/// How long a stopped ring's requests still in flight are waited for.
+/// How long a stopped ring's requests still in flight are waited for, and how
+/// long the start of a kept disk may take, with each time it is joined again.
 const IN_FLIGHT: Duration = if cfg!(test) {
     Duration::from_secs(1)
 } else {
@@ -737,11 +792,14 @@ pub struct VhostUserBlock {
     asked: bool,
     /// Whether the block came back and has had no link since.
     away: bool,
+    /// Until when the start of a kept block that is under way may take: its
+    /// machine waits for it.
+    until: Option<Instant>,
 }
 
 impl VhostUserBlock {
     pub fn new(lease: Lease, block: virtax_machine::BlockName, cpus: u16) -> anyhow::Result<Self> {
-        let stream = connect(lease.socket())?;
+        let stream = connect(lease.socket(), None)?;
         let link = Link::open(stream, lease.volume().clone(), cpus)?;
         Ok(Self {
             join: Join {
@@ -750,6 +808,7 @@ impl VhostUserBlock {
                 block,
                 cpus,
                 queues: link.queues,
+                kept: false,
                 was: Arc::default(),
                 refused: Arc::default(),
             },
@@ -768,6 +827,7 @@ impl VhostUserBlock {
             beside: None,
             asked: false,
             away: false,
+            until: None,
         })
     }
 
@@ -806,6 +866,7 @@ impl VhostUserBlock {
                 block,
                 cpus,
                 queues,
+                kept: false,
                 was: Arc::default(),
                 refused: Arc::default(),
             },
@@ -814,6 +875,7 @@ impl VhostUserBlock {
             beside: None,
             asked: false,
             away: false,
+            until: None,
         }
     }
 
@@ -824,6 +886,7 @@ impl VhostUserBlock {
     /// A lease of a storage server of the build before is numbered 0, and a
     /// detach of the earlier one would let it go: it is not taken.
     fn connect(&mut self) -> anyhow::Result<()> {
+        let until = self.by(IN_FLIGHT);
         self.started.clear();
         let ready = self
             .ready
@@ -841,7 +904,7 @@ impl VhostUserBlock {
                 }
                 ready
             }
-            None => self.join.open()?,
+            None => self.join.open(until)?,
         };
         if let Some(changes) = &self.changes
             && let Err(error) = link.watch(changes.clone())
@@ -878,7 +941,18 @@ impl VhostUserBlock {
                 shown: link.shown.clone(),
             }));
         }
-        drop(self.lease.take());
+        let until = self.by(IN_FLIGHT);
+        match self.lease.take() {
+            Some(lease) if self.join.kept => lease.let_go_within(left(until)),
+            lease => drop(lease),
+        }
+    }
+
+    /// The time by which something that may take `most` is to be done: no
+    /// later than the start that is under way.
+    fn by(&self, most: Duration) -> Instant {
+        let latest = Instant::now() + most;
+        self.until.map_or(latest, |until| until.min(latest))
     }
 
     /// Asks the storage server for the table of the block's requests in
@@ -895,6 +969,7 @@ impl VhostUserBlock {
     }
 
     fn have_table(&mut self, size: u16) -> bool {
+        let until = self.beside.map(|_| self.by(TABLE_MOST));
         let Some(link) = &mut self.link else {
             return false;
         };
@@ -907,7 +982,6 @@ impl VhostUserBlock {
             (self.region, self.spent, self.asked) = (None, false, true);
             return true;
         }
-        let most = kept.then_some(TABLE_MOST);
         if let Some(spent) = &self.region {
             if link.answers {
                 link.frontend.set_hdr_flags(VhostUserHeaderFlag::NEED_REPLY);
@@ -915,7 +989,7 @@ impl VhostUserBlock {
             let back = spent
                 .clear()
                 .map_err(anyhow::Error::from)
-                .and_then(|()| Ok(link.within(most, |link| link.give(spent))?));
+                .and_then(|()| link.within(until, |link| Ok(link.give(spent)?)));
             if let Err(error) = back {
                 tracing::warn!(volume = %self.volume, error = format!("{error:#}"), "the storage server does not take back the table of requests the block had before its reset");
             }
@@ -923,13 +997,18 @@ impl VhostUserBlock {
         // Of one shape for a kept machine, whatever its driver sets.
         let size = if kept { QUEUE_SIZE } else { size };
         let wanted = VhostUserInflight::new(0, 0, link.queues, size);
-        let region = match link.within(most, |link| link.frontend.get_inflight_fd(&wanted)) {
-            Ok((description, file)) => Some(Region::given(description, file, self.beside)),
-            Err(error) if kept && unanswered(&error) => {
+        let given = link.within(until, |link| Ok(link.frontend.get_inflight_fd(&wanted)));
+        let region = match given {
+            Ok(Ok((description, file))) => Some(Region::given(description, file, self.beside)),
+            Err(error) => {
+                tracing::error!(volume = %self.volume, error = format!("{error:#}"), "the storage server does not answer with a table for the block's requests in flight");
+                return false;
+            }
+            Ok(Err(error)) if kept && unanswered(&error) => {
                 tracing::error!(volume = %self.volume, %error, "the storage server does not answer with a table for the block's requests in flight");
                 return false;
             }
-            Err(error) => {
+            Ok(Err(error)) => {
                 tracing::error!(volume = %self.volume, %error, "the storage server gives no region for the block's requests in flight; the block goes on without one, and a session that ends without a save takes up its rings from the used index alone");
                 None
             }
@@ -940,19 +1019,26 @@ impl VhostUserBlock {
         true
     }
 
+    /// Asks for the table that the next start goes on with, on a new link when
+    /// this one gives no answer.
+    fn prepare(&mut self, largest: u16) {
+        self.taken_up();
+        if (self.in_flight.is_some() || !self.ask_for_table(largest)) && self.connect().is_ok() {
+            self.ask_for_table(largest);
+        }
+    }
+
     /// Asks for the table that the disk of a kept machine goes on with, and
     /// has the storage server take it, if that one keeps one.
     fn hand_table(&mut self) -> anyhow::Result<()> {
         let answered = self.ask_for_table(QUEUE_SIZE);
-        let volume = &self.volume;
+        let (until, volume) = (self.by(TABLE_MOST), &self.volume);
         anyhow::ensure!(
             answered,
             "the storage server gives no table for what {volume} has in flight"
         );
         match (&mut self.link, &self.region) {
-            (Some(link), Some(region)) => {
-                link.within(Some(TABLE_MOST), |link| link.hand(region))
-            }
+            (Some(link), Some(region)) => link.within(Some(until), |link| link.hand(region)),
             _ => Ok(()),
         }
     }
@@ -961,6 +1047,7 @@ impl VhostUserBlock {
     fn start(&mut self, activation: &Activation) -> anyhow::Result<()> {
         self.stop()?;
         let kept = self.beside.is_some();
+        let until = kept.then(|| self.by(IN_FLIGHT));
         let queues = activation.queues.iter().flatten();
         let largest = queues.map(|active| active.queue.size()).max();
         let answered = self.ask_for_table(largest.unwrap_or(0));
@@ -978,7 +1065,7 @@ impl VhostUserBlock {
             .as_mut()
             .with_context(|| format!("the block {volume} is not joined to the storage server"))?;
         let (region, started) = (self.region.as_ref(), &mut self.started);
-        link.within(kept.then_some(IN_FLIGHT), |link| {
+        link.within(until, |link| {
             Self::set_up(link, region, activation, kept, started)
         })
     }
@@ -1266,7 +1353,7 @@ impl Backend for VhostUserBlock {
     }
 
     fn keep(&mut self, beside: u64) {
-        self.beside = Some(beside);
+        (self.beside, self.join.kept) = (Some(beside), true);
         // Queues that run already would have nothing to do with a new one.
         if self.link.is_some() && self.started.is_empty() {
             self.ask_for_table(QUEUE_SIZE);
@@ -1314,6 +1401,7 @@ impl Backend for VhostUserBlock {
             Some(region) => region.file.metadata()?.dev(),
             None => 0,
         });
+        self.join.kept = true;
         self.join.set_was(Some(Was {
             features: disk.features,
             shown: Arc::new(Shown::new(&was.device_config, self.join.queues)),
@@ -1331,16 +1419,15 @@ impl Backend for VhostUserBlock {
         if self.away {
             return;
         }
-        self.taken_up();
-        if (self.in_flight.is_some() || !self.ask_for_table(largest)) && self.connect().is_ok() {
-            self.ask_for_table(largest);
-        }
+        self.until = Some(Instant::now() + IN_FLIGHT);
+        self.prepare(largest);
     }
 
     fn before_repair(&mut self) -> bool {
         let due = self.beside.is_some() && (self.spent || !self.asked);
+        self.until = due.then(|| Instant::now() + IN_FLIGHT);
         if due && (self.link.is_some() || self.connect().is_ok()) {
-            self.before_start(QUEUE_SIZE);
+            self.prepare(QUEUE_SIZE);
         }
         due
     }
@@ -1349,16 +1436,18 @@ impl Backend for VhostUserBlock {
         if self.beside.is_none() || self.away {
             return Ok(());
         }
-        let Err(first) = self.hand_table() else {
-            return Ok(());
-        };
-        tracing::warn!(volume = %self.volume, error = format!("{first:#}"), "the block is joined to the storage server again for its table of requests");
-        self.connect()
-            .and_then(|()| self.hand_table())
-            .with_context(|| {
+        self.until = Some(Instant::now() + IN_FLIGHT);
+        let mut handed = self.hand_table();
+        if let Err(first) = handed {
+            tracing::warn!(volume = %self.volume, error = format!("{first:#}"), "the block is joined to the storage server again for its table of requests");
+            let again = self.connect().and_then(|()| self.hand_table());
+            handed = again.with_context(|| {
                 let volume = &self.volume;
                 format!("the block of {volume} cannot go on ({first:#})")
-            })
+            });
+        }
+        self.until = None;
+        handed
     }
 
     fn written(&mut self) {
@@ -1374,8 +1463,14 @@ impl Backend for VhostUserBlock {
     }
 
     fn activate(&mut self, mut activation: Activation) -> anyhow::Result<()> {
+        let until = self.by(IN_FLIGHT);
+        // The other half is to join the block again and start it there.
+        self.until = Some(Instant::now() + left(until) / 2);
         self.taken_up();
-        let Err(first) = self.start(&activation) else {
+        let first = self.start(&activation);
+        self.until = Some(until);
+        let Err(first) = first else {
+            self.until = None;
             return Ok(());
         };
         if self.unwritten {
@@ -1383,15 +1478,19 @@ impl Backend for VhostUserBlock {
         }
         tracing::warn!(volume = %self.volume, error = format!("{first:#}"), "the block's link is down; the block is joined to the storage server again");
         let ran: Vec<_> = self.started.iter().map(|started| started.index).collect();
-        self.connect()
+        let again = self
+            .connect()
             .and_then(|()| go_on_behind_answers(&mut activation, &ran))
-            .and_then(|()| self.start(&activation))
-            .with_context(|| {
-                format!(
-                    "the block {} on {} cannot be joined again ({first:#})",
-                    self.join.block, self.volume
-                )
-            })
+            .and_then(|()| self.start(&activation));
+        if !self.unwritten {
+            self.until = None;
+        }
+        again.with_context(|| {
+            format!(
+                "the block {} on {} cannot be joined again ({first:#})",
+                self.join.block, self.volume
+            )
+        })
     }
 
     fn quiesce(&mut self) -> anyhow::Result<Positions> {
@@ -1418,6 +1517,7 @@ impl Backend for VhostUserBlock {
     /// storage server is asked to stop, and what it still
     /// had is waited for, once the PCI root's lock is let go.
     fn reset(&mut self) -> super::Ending {
+        self.until = None;
         self.taken_up();
         let mut ending = super::Ending::default();
         match self.asking() {
@@ -1475,7 +1575,8 @@ impl Backend for VhostUserBlock {
             {
                 return Ok(());
             }
-            let mut opened = Some(join.open().map_err(super::Unjoined::Failed)?);
+            let until = Instant::now() + IN_FLIGHT;
+            let mut opened = Some(join.open(until).map_err(super::Unjoined::Failed)?);
             if keep(&mut || {
                 *ready.lock().unwrap_or_else(PoisonError::into_inner) = opened.take();
             }) {
@@ -2787,6 +2888,14 @@ mod tests {
         let _ = serving.join();
     }
 
+    #[test]
+    fn nothing_is_asked_when_the_time_for_it_is_over() {
+        let (ours, _theirs) = UnixStream::pair().unwrap();
+        let over = Some(Instant::now());
+        let refused = within(&ours, over, || -> anyhow::Result<()> { panic!("asked") });
+        assert_eq!(refused.unwrap_err().to_string(), LATE);
+    }
+
     /// Nor by one that is stuck while it is given the queues.
     #[test]
     #[ignore = "needs /dev/kvm"]
@@ -2795,7 +2904,8 @@ mod tests {
         let (ours, theirs) = UnixStream::pair().unwrap();
         let (ends, stuck) = mpsc::channel::<()>();
         let serving = std::thread::spawn(move || {
-            let watch = |request| request != SET_MEM_TABLE || stuck.recv().is_ok();
+            let ends = || stuck.recv_timeout(3 * IN_FLIGHT).is_ok();
+            let watch = |request| request != SET_MEM_TABLE || ends();
             let region = || Some(vmm_sys_util::tempfile::TempFile::new().unwrap().into_file());
             let gives = (region, watch);
             serve_offering(
@@ -2813,7 +2923,8 @@ mod tests {
         block.written();
         let began = Instant::now();
         let started = block.start(&activation(&machine, Activated::ByDriver, 1));
-        assert!(started.is_err());
+        let why = format!("{:#}", started.unwrap_err());
+        assert!(why.contains(LATE), "{why}");
         assert!(began.elapsed() < IN_FLIGHT * 3 / 2);
         drop(ends);
         serving.join().unwrap();

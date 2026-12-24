@@ -1,4 +1,5 @@
 use std::future::Future;
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -80,6 +81,11 @@ impl Lease {
         &self.volume
     }
 
+    /// Lets the volume go, and waits at most `bound` for the answer.
+    pub fn let_go_within(mut self, bound: Duration) {
+        self.storage.detach_bound = bound.min(self.storage.detach_bound);
+    }
+
     /// The number the storage server answered this attachment with: 0 from
     /// one of the build before, whose detach then names no attachment.
     pub fn attachment(&self) -> u64 {
@@ -139,12 +145,22 @@ impl Storage {
     }
 
     pub fn attach(&self, volume: &VolumeName, block: &BlockName) -> Result<Lease, Refused> {
+        self.attach_within(volume, block, self.attach_bound)
+    }
+
+    /// As [`Self::attach`], and waits at most `bound`.
+    pub fn attach_within(
+        &self,
+        volume: &VolumeName,
+        block: &BlockName,
+        bound: Duration,
+    ) -> Result<Lease, Refused> {
         let mut client = self.client.clone();
         let request = AttachRequest {
             volume: volume.to_string(),
             r#as: block.to_string(),
         };
-        let bound = self.attach_bound;
+        let bound = bound.min(self.attach_bound);
         let answered = wait(&self.runtime, async move {
             tokio::time::timeout(bound, client.attach(request)).await
         })
@@ -182,6 +198,18 @@ impl Storage {
                 },
             }),
         }
+    }
+}
+
+impl Storage {
+    /// Connects to `socket` when it can be done at once: a storage server that
+    /// takes no connection up would hold who waits for it.
+    pub fn connect_now(&self, socket: &Path) -> std::io::Result<UnixStream> {
+        let stream = wait(&self.runtime, async {
+            tokio::net::UnixStream::connect(socket).await?.into_std()
+        })?;
+        stream.set_nonblocking(false)?;
+        Ok(stream)
     }
 }
 
@@ -225,6 +253,8 @@ impl Drop for Lease {
 
 #[cfg(test)]
 mod tests {
+    use std::os::fd::AsRawFd;
+
     use super::*;
 
     /// A storage server that takes the attach and then a detach it never answers.
@@ -248,6 +278,27 @@ mod tests {
         ) -> Result<tonic::Response<virtax_storage::DetachAnswer>, tonic::Status> {
             std::future::pending().await
         }
+    }
+
+    /// A listener that takes no connection up has room for a few that wait.
+    /// The next one is told so, and does not wait for ever.
+    #[test]
+    fn a_connection_that_is_not_taken_up_is_not_waited_for() {
+        let directory = tempfile::tempdir().unwrap();
+        let socket = directory.path().join("disk");
+        let listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
+        // SAFETY: the descriptor is the listener's own; only its room changes.
+        let room = unsafe { libc::listen(listener.as_raw_fd(), 0) };
+        assert_eq!(room, 0);
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+            .unwrap();
+        let storage = Storage::new(&directory.path().join("blocks"), runtime.handle().clone());
+        let _waits = storage.connect_now(&socket).unwrap();
+        let full = storage.connect_now(&socket).unwrap_err();
+        assert_eq!(full.kind(), std::io::ErrorKind::WouldBlock);
     }
 
     /// A storage server that numbers the attachment 42 and keeps what each
