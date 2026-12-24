@@ -29,9 +29,11 @@ ends() { # ends <what is written into the kernel's own trigger>: the server ends
   exit 1
 }
 # shellcheck disable=SC2016 # for the server's own shell
-make() { # make <words for vx machine create>
+make() { # make <words for vx machine create>: one with a disk of its own
   on 'set -e; [ -s net ] || vx network create --json | jq -r .id > net
-    timeout 180 vx machine create $(cat /root/python.disk) --cpus 1 --memory 256M --net eth0=$(cat net) --json '"$1"' -- sleep infinity | jq -r .id'
+    disk=$(vx disk copy $(cat /root/python.disk) --json | jq -r .id)
+    vx disk wait $disk > /dev/null 2>&1
+    timeout 180 vx machine create $disk --cpus 1 --memory 256M --net eth0=$(cat net) --json '"$1"' -- sleep infinity | jq -r .id'
 }
 inside() { on "vx machine exec $1 -- cat /proc/sys/kernel/random/boot_id" 2> /dev/null; }
 waits() { on "vx machine get $1 --json | jq -r '.waiting // empty'"; }
