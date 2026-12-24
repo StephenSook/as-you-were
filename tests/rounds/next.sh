@@ -64,7 +64,6 @@ ready() {
   cp -R "$repo/raise/install" "$repo/raise/image" "$work/tree/raise/"
   cp "$repo/virtax/worker/storage/systemd/keep.conf" "$work/tree/virtax/worker/storage/systemd/"
   cp "$repo/raise/net/image.sh" "$repo/raise/net/raise-net.service" "$work/tree/raise/net/"
-  cp "$here/next/server.sh" "$work/"
   say 'a new server'
   # Linux puts itself somewhere else at each start. The second one needs a place in one piece, so there is room for it
   # on either side of the first, above the 2 GiB below 4 GiB and beside both kept areas.
@@ -72,12 +71,12 @@ ready() {
   tar -C "$work" -c . | on 'mkdir -p /root/raise && tar -x --no-same-owner -C /root/raise'
   on "bash /root/raise/tree/raise/install/install.sh --region $region --keep 1 ${MACHINES:+--machines $MACHINES} \
     ${SECOND:+--second $SECOND} --programs /root/raise/programs" >&2
-  on 'bash /root/raise/server.sh settings'
   boot=$(on cat /proc/sys/kernel/random/boot_id)
   on 'systemctl reboot' || true
   restarted "$boot"
   server wait "$n"
-  on 'bash /root/raise/server.sh image'
+  # At its start the server loads the second Linux itself (raise/install/arm.sh). This waits for that and asks it.
+  on 'systemctl start raise-arm.service && /usr/lib/raise/raise loaded'
   say 'ready'
 }
 
