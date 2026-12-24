@@ -22,21 +22,24 @@ flock -w 60 7 || refuse 'The installer runs, or another removal.'
 # ignored: where that folder is not there, nobody waits.
 waiting=$(find /keep/worker -name '*.json' -printf '%f ' 2> /dev/null) || true
 [ -z "$waiting" ] || refuse "Machines that did not come back after a crash wait for a person: ${waiting//.json/}. Stop each of them (vx machine stop), then the worker takes its file away."
-# From here on virtax's services would know nothing of what a second Linux has kept for them. These two would load it again.
+# shellcheck source=/dev/null
+. "$here/packages.sh"
+# Only arm.sh loads a second Linux by itself, and it waits for this lock. So nothing has to be stopped before the one that
+# is loaded is out, and a refusal leaves all as it was.
+exec 9> /run/raise/arm.lock
+flock -n 9 || {
+  echo 'A second Linux is being made ready. That can take some minutes, and this waits for its end.'
+  flock -w 600 9 || refuse 'It has not ended in 10 minutes: systemctl status raise-arm raise-watch.'
+}
+# What raise did not load itself in this start is a dump tool's, and it stays. raise takes out nothing else.
+if [ -x "$lib/raise" ] && [ -e /run/raise/load.json ] && [ "$(cat /sys/kernel/kexec_crash_loaded)" != 0 ]; then
+  said=$("$lib/raise" disarm 2>&1) || refuse "The second Linux that is loaded stays loaded: ${said#NOT PROTECTED: }."
+fi
+# From here on virtax's services would know nothing of what a second Linux has kept for them.
 for unit in raise-watch.timer raise-watch.service raise-arm.service raise-net.service; do
   # Before the first restart there are none.
   if [ "$(systemctl show --property LoadState --value "$unit")" = loaded ]; then systemctl stop "$unit"; fi
 done
-# What raise did not load itself in this start is a dump tool's, and it stays. raise takes out nothing else.
-if [ -x "$lib/raise" ] && [ -e /run/raise/load.json ] && [ "$(cat /sys/kernel/kexec_crash_loaded)" != 0 ]; then
-  said=$("$lib/raise" disarm 2>&1) || {
-    # ignored: the reason to stop here is the more important one.
-    systemctl start --no-block raise-net.service raise-watch.timer || true
-    refuse "The second Linux that is loaded stays loaded: ${said#NOT PROTECTED: }."
-  }
-fi
-# shellcheck source=/dev/null
-. "$here/packages.sh"
 
 [ "$(readlink "$command")" != "$lib/raise" ] || rm "$command"
 hangs=/etc/systemd/system.conf.d/90-raise.conf
@@ -58,7 +61,13 @@ if [ -f "$state/areas" ]; then
   fi
 fi
 grub-editenv - unset raise_state raise_good
+# Why the last crash took the machines with it: a later installation would tell it as its own.
+rm -f /var/lib/virtax/raised/last.json
 rm -rf "$lib"
+made=''
+[ ! -e "$state/keep-made" ] || made=yes
 # Last, because a further call needs it.
 rm -rf "$state"
 echo 'Removed. Restart this server now: until then the memory stays taken, and services that run go on with /keep.'
+# It can go now only when nothing was mounted there yet. One that was there before the installation stays.
+[ -z "$made" ] || rmdir /keep 2> /dev/null || echo 'After it the folder /keep is empty and nobody needs it: rmdir /keep'

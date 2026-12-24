@@ -50,6 +50,7 @@ put() {
     tar c -C "$programs" . | bash "$server" ssh "$n" 'tar x -C tree/programs'
 }
 install() { on "sudo bash tree/raise/install/install.sh $1 2>&1"; }
+remove() { on 'sudo bash tree/raise/install/remove.sh 2>&1'; }
 areas() { on "sudo sed -n 's/^$1=//p' /var/lib/raise/areas"; }
 # The words with which a service of virtax runs that have to do with what is kept.
 words() { on "echo \$(tr '\\0' '\\n' < /proc/\$(systemctl show --property MainPID --value virtax-$1)/environ | grep -E '^VIRTAX_(KEEP|RAISED|STORAGE|PROTECTED)' | sort) ."; }
@@ -780,18 +781,18 @@ out=$(on 'sudo bash /usr/lib/raise/keep.sh new 2>&1'); rc=$?
 check 'but not while it is in use' '1 1' "$rc $(grep -c 'systemctl stop keep.mount first' <<< "$out")"
 
 echo '== the way back'
-remove() { on 'sudo bash tree/raise/install/remove.sh 2>&1'; }
 one=$(state)
 # A worker that runs takes the file of a machine away that the cluster does not have.
 on 'systemctl stop virtax-worker && touch /keep/worker/m-1.json'
 out=$(remove); rc=$?
 check 'not while a machine waits for a person' '1 1' "$rc $(grep -c 'wait for a person: m-1 ' <<< "$out")"
 check 'and nothing is changed' "$one" "$(state)"
-on 'rm /keep/worker/m-1.json && systemctl start virtax-worker'
+on 'rm /keep/worker/m-1.json && systemctl start virtax-worker; echo {} > /var/lib/virtax/raised/last.json'
 out=$(remove); rc=$?
 echo "$out"
-check 'removal' '0 1' "$rc $(grep -c 'Restart this server now' <<< "$out")"
+check 'removal, which names what it cannot take away yet' '0 1 1' "$rc $(grep -c 'Restart this server now' <<< "$out") $(grep -c 'rmdir /keep$' <<< "$out")"
 restart
+check 'only the empty folder is left' 'yes gone' "$(on 'rmdir /keep && echo yes; [ -e /var/lib/virtax/raised/last.json ] || echo gone' | xargs)"
 check 'the server is alive' yes "$(alive)"
 on 'timeout 120 systemctl is-system-running --wait' > /dev/null
 check 'settings, mounts, units and drivers are those from before' none "$(diff <(cat <<< "$usual") <(whole) && echo none)"

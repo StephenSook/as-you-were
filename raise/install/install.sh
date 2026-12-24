@@ -110,6 +110,8 @@ line="memmap=$((KEEP_SIZE >> 20))M!$KEEP_AT $SECOND_WORDS panic=10 kho=off"
 # shellcheck source=/dev/null
 . "$here/packages.sh"
 mkdir -p "$state" "$lib/units"
+# For remove.sh, which takes away only what was made here.
+[ -d /keep ] || : > "$state/keep-made"
 install -d -o root -m 0700 /keep
 if [ ! -d "$state/before" ]; then
   part=$(mktemp -d "$state/before.XXXXXX")
