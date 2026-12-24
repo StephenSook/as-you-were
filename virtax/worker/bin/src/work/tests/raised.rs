@@ -211,7 +211,24 @@ impl Host {
 
     pub(super) fn keeps(&self) -> crate::work::protection::Keeps {
         let (within, steady) = (Duration::from_millis(600), Duration::from_millis(200));
-        crate::work::protection::Keeps::new(self.directory.path().join("keep"), within, steady)
+        let every = Duration::from_millis(100);
+        crate::work::protection::Keeps::new(
+            self.directory.path().join("keep"),
+            within,
+            steady,
+            every,
+        )
+    }
+
+    /// What a worker wrote down before it ended: the machine is over for good.
+    pub(super) fn over_for_good(&self, why: &str) {
+        let file = self.directory.path().join("ended.json");
+        let mut past: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        past["ended"][&self.machine.0] = serde_json::json!({
+            "why": why, "strict": false, "stopped": false, "for_good": true
+        });
+        std::fs::write(file, past.to_string()).unwrap();
     }
 
     /// Has every vmm say otherwise from now on how it keeps its machine.
@@ -1166,13 +1183,26 @@ async fn a_machine_whose_memory_is_not_the_one_it_had_is_not_taken_back() {
             .insert(name.clone(), (Vec::new(), "another".into()));
     };
     type Change<'a> = (&'a dyn Fn(&mut Module), &'a str);
-    let changes: [Change<'_>; 5] = [
+    let changes: [Change<'_>; 6] = [
         (
             &|module| {
                 module.regions.clear();
-                module.refused = vec![(name.clone(), "page 7 has no note".into())];
+                module.refused = vec![
+                    (None, "its name does not read".into()),
+                    (Some(name.clone()), "page 7 has no note".into()),
+                ];
             },
-            "page 7 has no note",
+            "did not come back: page 7 has no note",
+        ),
+        (
+            &|module| {
+                module.regions.clear();
+                module.refused = vec![
+                    (Some("another".into()), "page 8 has no note".into()),
+                    (None, "all of it is damaged".into()),
+                ];
+            },
+            "does not read it says: all of it is damaged",
         ),
         (&|module| module.regions.clear(), "does not have it"),
         (&another, "its own layer is another"),
@@ -1696,6 +1726,60 @@ async fn a_machine_whose_vmm_ended_it_for_good_is_not_started_by_itself() {
     assert_eq!(host.starts(), 2);
     working.end().await;
     host.end();
+}
+
+/// A worker wrote down that the machine is over for good and ended before it
+/// had ended the vmm. The next one ends it, also when the machine came back
+/// from a crash in between, and when the cluster has it elsewhere by now. What
+/// was written down stays: the machine is started when a person stopped it
+/// and starts it.
+#[tokio::test]
+async fn a_machine_that_is_over_for_good_and_still_runs_is_ended() {
+    const WHY: &str = "it had begun to run and was ended";
+    for (how, boot) in [("runs", BEFORE), ("came-back", NOW), ("elsewhere", BEFORE)] {
+        let name = format!("over-and-runs-{how}");
+        let host = Host::new(&name).await;
+        host.over_for_good(WHY);
+        if how == "came-back" {
+            host.write(&host.record());
+        }
+        if how == "elsewhere" {
+            host.local
+                .change(|state| {
+                    let machine = state.machines.get_mut(&host.machine).unwrap();
+                    machine.on = Some("worker-1".into());
+                })
+                .unwrap();
+        }
+        let working = host.work(boot);
+        soon("its vmm is ended", || host.processes.count() == 0).await;
+        working.passes(10, &host).await;
+        assert_eq!(host.starts(), 1, "{name}");
+        if how == "elsewhere" {
+            assert_eq!(host.told(), "", "the other worker speaks");
+            working.end().await;
+            host.end();
+            continue;
+        }
+        host.is_told(&[WHY, "stop it"]).await;
+        working.end().await;
+        crate::waiting::forget(&host.machine);
+        let working = host.work(boot);
+        host.is_told(&[WHY, "stop it"]).await;
+        working.passes(10, &host).await;
+        assert_eq!((host.starts(), host.processes.count()), (1, 0), "{name}");
+        host.stop().await;
+        soon("it is told nothing more", || {
+            host.wake();
+            host.told().is_empty()
+        })
+        .await;
+        host.wants(Phase::Running).await;
+        want(&host.local, phase_of(&name, Phase::Running)).await;
+        assert_eq!(host.starts(), 2, "{name}");
+        working.end().await;
+        host.end();
+    }
 }
 
 /// The same before this worker took the machine back: its file stays, and
