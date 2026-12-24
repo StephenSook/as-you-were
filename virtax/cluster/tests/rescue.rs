@@ -1679,3 +1679,44 @@ fn a_wish_that_was_not_carried_out_goes_along_with_a_rescue() {
         }
     }
 }
+
+/// `home` takes its own machine over with Linux 22, which says nothing.
+fn taken_in_silence() -> (State, Change) {
+    let mut s = running(true);
+    done(&mut s, Change::ReserveRescue(claim("home")));
+    let [taken, ended] = end_at_home(&mut s, "home", 2, 22);
+    done(&mut s, taken);
+    (s, ended)
+}
+
+#[test]
+fn a_silent_linux_runs_its_machine_as_long_as_its_server_lives() {
+    let had = "the server that had the machine is alive";
+    let takes = "the server that takes the machine over is alive and may run it";
+    // The same Linux tries again, or the one after it does. Neither has said anything.
+    for (boot, why) in [(22, had), (33, takes)] {
+        let (mut s, _) = taken_in_silence();
+        let mut next = claim("home");
+        next.operation = "again".into();
+        (next.expected_epoch, next.previous_boot, next.boot) = (2, 22, boot);
+        done(&mut s, Change::ReserveRescue(next));
+        let [taken, _] = end_at_home(&mut s, "again", 3, boot);
+        done(&mut s, taken);
+        refused_for(&mut s, stop(), why);
+        done(&mut s, found("home", p::Found::Dead));
+        done(&mut s, stop());
+        assert_eq!(owner(&s), (4, 0));
+    }
+    let (mut s, ended) = taken_in_silence();
+    done(&mut s, ended);
+    let mut theirs = claim("peer");
+    (theirs.expected_epoch, theirs.previous_boot) = (2, 22);
+    let theirs = Change::ReserveRescue(theirs);
+    refused_for(
+        &mut s,
+        theirs.clone(),
+        "the server that has the machine is alive",
+    );
+    done(&mut s, found("home", p::Found::Dead));
+    done(&mut s, theirs);
+}

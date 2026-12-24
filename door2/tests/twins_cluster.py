@@ -22,6 +22,7 @@ NEXT = "rescue:the_linux_after_one_that_said_nothing_may_claim"
 LOCKED_OUT = "another Linux since the claim"
 IN_A_MOVE = "rescue:a_machine_in_a_move_is_not_claimed"
 WISH = "rescue:a_wish_that_was_not_carried_out_goes_along_with_a_rescue"
+SILENT = "rescue:a_silent_linux_runs_its_machine_as_long_as_its_server_lives"
 AFTER = "rescue:a_machine_whose_linux_ended_can_be_stopped_and_only_then_by_the_next_linux"
 NOT_THE_OWNER = "not from the active owner"
 WRONG = "rescue:wrong_disk"
@@ -74,13 +75,17 @@ FIRST = [
     ("grown during a rescue", "return check_disk(state, &x.disk, None),", "return Ok(()),", MOVED, ACCEPTED),
     ("program for its Linux", "let linux = state.table::<Linuxes>().under(&v.by, v.incarnation);",
      "let linux = Some(v.incarnation);", RESTART, "not from the active owner"),
-    ("claim from a living server", "if c.from != c.to && lives(state, &c.from, r.boot) {", "if false {",
+    ("claim from a living server", "if c.from != c.to && lives(state, r, &c.from, r.boot) {", "if false {",
      "rescue:a_machine_is_not_claimed_from_a_server_that_runs_it", ACCEPTED),
-    ("the server lives with another Linux", "\n        && state.table::<Linuxes>().now(node) == Some(boot)", "",
+    ("the server lives with another Linux", "\n        && (now == boot || silent)", "",
      "rescue:a_machine_is_not_claimed_from_a_server_that_runs_it", "the server that has the machine is alive"),
-    ("given up while it runs", "if lives(state, &grant.from, grant.previous_boot) {", "if false {", GIVEN_UP, ACCEPTED),
-    ("given up while it may start", "if r.takeover_digest.is_some() && lives(state, &grant.to, grant.boot) {",
+    ("given up while it runs", "if lives(state, r, &grant.from, grant.previous_boot) {", "if false {", GIVEN_UP, ACCEPTED),
+    ("given up while it may start", "if r.takeover_digest.is_some() && lives(state, r, &grant.to, grant.boot) {",
      "if false {", GIVEN_UP, ACCEPTED),
+    ("silent, so it does not run", "(now == boot || silent)", "(now == boot)", SILENT, ACCEPTED),
+    ("silent for the Linux before", "is_some_and(claims)", "is_some()", SILENT, "instead of"),
+    ("silent although another one spoke", "let silent = now == r.said && ", "let silent = ", GIVEN_UP,
+     "the server that takes the machine over is alive"),
     ("the next Linux says stopped", " && !stopped_after(m, r, linux, v)", "", AFTER, NOT_THE_OWNER),
     ("stopped without a wish", "m.wanted() == Phase::Stopped\n        && linux != r.said", "linux != r.said", AFTER,
      ACCEPTED),

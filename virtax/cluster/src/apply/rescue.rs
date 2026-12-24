@@ -142,9 +142,14 @@ fn eligible(state: &State, m: &proto::Placed, from: &str, to: &str) -> Result<()
 }
 
 /// Whether the Linux that has this number runs on, as far as the cluster knows.
-fn lives(state: &State, node: &str, boot: u64) -> bool {
+/// One that claimed the machine and has said nothing since counts too, until
+/// its server says another one.
+fn lives(state: &State, r: &proto::Recovery, node: &str, boot: u64) -> bool {
+    let now = state.table::<Linuxes>().now(node).unwrap_or(0);
+    let claims = |c: &proto::ReserveRescue| c.to == node && c.boot == boot;
+    let silent = now == r.said && r.reservation.as_ref().is_some_and(claims);
     worker_at(state, node).is_ok_and(|w| w.health() == proto::Health::Alive)
-        && state.table::<Linuxes>().now(node) == Some(boot)
+        && (now == boot || silent)
 }
 
 /// A stop ends a rescue that did not come to its end. The machine is stopped
@@ -154,10 +159,10 @@ pub(super) fn give_up(state: &mut State, id: &str) -> Option<Applied> {
     let m = machine_of(state, id)?;
     let r = m.recovery.as_ref().filter(|r| r.restore_required)?;
     let grant = r.reservation.as_ref()?;
-    if lives(state, &grant.from, grant.previous_boot) {
+    if lives(state, r, &grant.from, grant.previous_boot) {
         return Some(Err(refused(id, "the server that had the machine is alive")));
     }
-    if r.takeover_digest.is_some() && lives(state, &grant.to, grant.boot) {
+    if r.takeover_digest.is_some() && lives(state, r, &grant.to, grant.boot) {
         return Some(Err(refused(
             id,
             "the server that takes the machine over is alive and may run it",
@@ -257,7 +262,7 @@ pub(super) fn reserve(state: &mut State, c: proto::ReserveRescue) -> Applied {
     }
     eligible(state, m, &c.from, &c.to)?;
     destination_boot(state, &c)?;
-    if c.from != c.to && lives(state, &c.from, r.boot) {
+    if c.from != c.to && lives(state, r, &c.from, r.boot) {
         return Err(refused(&m.id, "the server that has the machine is alive"));
     }
     let epoch = r
