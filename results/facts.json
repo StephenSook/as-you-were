@@ -299,6 +299,106 @@
     "value": 8,
     "worst": 8
   },
+  "cluster-ours-last-panic-s": {
+    "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb",
+    "n": 3,
+    "run": "cluster-ours",
+    "source_line": "results/cluster-ours/summary.txt:63",
+    "source_sha256": "15a1e5b5ee5cdb1c455dcf73348b41a703031230ad238262b5c722dc2886b746",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
+  },
+  "cluster-ours-leader-s": {
+    "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb",
+    "n": 3,
+    "run": "cluster-ours",
+    "source_line": "results/cluster-ours/summary.txt:64",
+    "source_sha256": "15a1e5b5ee5cdb1c455dcf73348b41a703031230ad238262b5c722dc2886b746",
+    "unit": "seconds",
+    "value": 5.0,
+    "worst": 5.0
+  },
+  "cluster-ours-machine-age-s": {
+    "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb",
+    "n": 24,
+    "run": "cluster-ours",
+    "source_line": "results/cluster-ours/summary.txt:65",
+    "source_sha256": "15a1e5b5ee5cdb1c455dcf73348b41a703031230ad238262b5c722dc2886b746",
+    "unit": "seconds",
+    "value": 64.3,
+    "worst": 68.7
+  },
+  "cluster-ours-marker-kept": {
+    "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb",
+    "n": 24,
+    "run": "cluster-ours",
+    "source_line": "results/cluster-ours/summary.txt:59",
+    "source_sha256": "15a1e5b5ee5cdb1c455dcf73348b41a703031230ad238262b5c722dc2886b746",
+    "unit": "machines",
+    "value": 24,
+    "worst": null
+  },
+  "cluster-ours-met-guest-line": {
+    "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb",
+    "n": 24,
+    "run": "cluster-ours",
+    "source_line": "results/cluster-ours/summary.txt:61",
+    "source_sha256": "15a1e5b5ee5cdb1c455dcf73348b41a703031230ad238262b5c722dc2886b746",
+    "unit": "machines",
+    "value": 6,
+    "worst": null
+  },
+  "cluster-ours-met-request": {
+    "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb",
+    "n": 24,
+    "run": "cluster-ours",
+    "source_line": "results/cluster-ours/summary.txt:60",
+    "source_sha256": "15a1e5b5ee5cdb1c455dcf73348b41a703031230ad238262b5c722dc2886b746",
+    "unit": "machines",
+    "value": 18,
+    "worst": null
+  },
+  "cluster-ours-runs": {
+    "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb",
+    "n": 3,
+    "run": "cluster-ours",
+    "source_line": "results/cluster-ours/summary.txt:57",
+    "source_sha256": "15a1e5b5ee5cdb1c455dcf73348b41a703031230ad238262b5c722dc2886b746",
+    "unit": "runs",
+    "value": 3,
+    "worst": null
+  },
+  "cluster-ours-server-up-s": {
+    "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb",
+    "n": 9,
+    "run": "cluster-ours",
+    "source_line": "results/cluster-ours/summary.txt:66",
+    "source_sha256": "15a1e5b5ee5cdb1c455dcf73348b41a703031230ad238262b5c722dc2886b746",
+    "unit": "seconds",
+    "value": 87.8,
+    "worst": 89.1
+  },
+  "cluster-ours-silent-s": {
+    "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb",
+    "n": 24,
+    "run": "cluster-ours",
+    "source_line": "results/cluster-ours/summary.txt:62",
+    "source_sha256": "15a1e5b5ee5cdb1c455dcf73348b41a703031230ad238262b5c722dc2886b746",
+    "unit": "seconds",
+    "value": 1.6,
+    "worst": 2.3
+  },
+  "cluster-ours-went-on": {
+    "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb",
+    "n": 24,
+    "run": "cluster-ours",
+    "source_line": "results/cluster-ours/summary.txt:58",
+    "source_sha256": "15a1e5b5ee5cdb1c455dcf73348b41a703031230ad238262b5c722dc2886b746",
+    "unit": "machines",
+    "value": 24,
+    "worst": 8
+  },
   "cluster-plain-old-last-panic-s": {
     "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
     "n": 3,
