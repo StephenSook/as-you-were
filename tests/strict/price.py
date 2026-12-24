@@ -236,8 +236,15 @@ def main(out, remote):
         if target == "strict":
             on_server("/root/price.sh mode " + mode)
             time.sleep(1)
+        # The machine's clock is asked again before each mode: the two clocks do not go at the same pace, and
+        # some minutes apart they differ by milliseconds. In a strict machine the question itself waits at the
+        # gate, so there the split into "into" and "out of" is only as good as half its fastest answer.
+        again = told(f"/root/price.sh caller clock {address}")
+        if "ahead_ns" in again:
+            clocks[target] = again
         on_server("/root/price.sh counted begin")
         row = told(f"/root/price.sh caller measure {address} 3000 300 {clocks[target]['ahead_ns']}")
+        row["clock_known_to_ms"] = round(clocks[target]["fastest_there_and_back_ms"] / 2, 3)
         row["kvm"] = told("/root/price.sh counted end")
         row["answers"] = told(f"/root/price.sh caller rate {address} 5 16")
         row["bulk"] = told(f"/root/price.sh caller bulk {address} 256 20")
