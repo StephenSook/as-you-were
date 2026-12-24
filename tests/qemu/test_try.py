@@ -779,10 +779,10 @@ class Halves(unittest.TestCase):
 
     def start(self, *words, intel=False):
         """Its exit code, which servers it wanted, and what it said."""
-        place = self.folder / "cpuinfo"
-        place.write_text(f"processor\t: 0\nflags\t\t: fpu {'vmx' if intel else 'svm'} smx\nbugs\t\t: none\n")
-        keeps, said = doctor.keeps, io.StringIO()
-        doctor.keeps = lambda: keeps(place)
+        place, said = self.folder / "proc/cpuinfo", io.StringIO()
+        place.parent.mkdir(exist_ok=True)
+        place.write_text(f"processor\t: 0\nmodel name\t: a planted one\nflags\t\t: fpu {'vmx' if intel else 'svm'} constant_tsc nonstop_tsc xsave\n")
+        os.environ["SEEN"] = str(self.folder)  # processor.sh looks in there
         self.asked.clear()
         try:
             with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
@@ -790,7 +790,7 @@ class Halves(unittest.TestCase):
         except SystemExit as end:
             code = end.code
         finally:
-            doctor.keeps = keeps
+            del os.environ["SEEN"]
         return code, *self.asked, said.getvalue()
 
     def test_both_when_there_is_a_build(self):
@@ -810,17 +810,17 @@ class Halves(unittest.TestCase):
     def test_a_processor_on_which_our_build_keeps_no_machine(self):
         build = "--build", str(self.folder)
         code, numbers, said = self.start(*build, intel=True)
-        self.assertEqual((code, numbers, said.count("only on processors by AMD so far")), (0, (1,), 2), said)
+        self.assertEqual((code, numbers, said.count("only machines on AMD processors are kept")), (0, (1,), 2), said)
         self.assertEqual(self.start("plain", *build, intel=True), (0, (1,), ""))
         code, said = self.start("ours", *build, intel=True)
         self.assertEqual(code, 2)
-        self.assertRegex(said, r"^\./try ours does not run here: .*only on processors by AMD so far")
+        self.assertRegex(said, r"^\./try ours does not run here: only machines on AMD processors are kept.*a planted one\. \./try plain does")
 
     def test_the_processor_of_this_computer(self):
-        """As the kernel itself found it: it names the maker, and the check goes by what KVM needs."""
-        maker = re.search(r"(?m)^vendor_id\s*: (\S+)$", pathlib.Path("/proc/cpuinfo").read_text())[1]
-        self.assertIn(maker, ("AuthenticAMD", "GenuineIntel"), "this computer shows nothing about it")
-        self.assertEqual(doctor.keeps(), maker == "AuthenticAMD")
+        """./try says of it what the installer would say on a server that has it."""
+        run = subprocess.run(["bash", str(HERE.parent.parent / "raise/install/processor.sh"), "check"], capture_output=True, text=True)
+        self.assertIn(run.returncode, (0, 1), run.stderr)
+        self.assertEqual(bool(doctor.not_kept()), run.returncode == 1, run.stdout)
 
     def test_a_folder_without_a_build(self):
         self.assertEqual(self.start("--build", str(self.folder / "other"))[0], 2)

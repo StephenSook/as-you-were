@@ -15,9 +15,9 @@ How:
 --mem   memory of the server with plain virtax in MiB (4096). The one with our build takes 8448
 --build <folder>  our build from this folder, unpacked, and not the one that is published
 
-It needs an x86-64 Linux computer with KVM, and for the second half one with a processor by AMD. Exit code: 0 as it has to be,
-1 not, 2 it could not be tried, or something of the server is still there, 3 the round is invalid. The scripts under it take
-more options: tests/qemu/server.sh, tests/rounds/plain.sh.
+It needs an x86-64 Linux computer with KVM. Not every processor will do for the second half, and it says so before anything is
+loaded. Exit code: 0 as it has to be, 1 not, 2 it could not be tried, or something of the server is still there, 3 the round is
+invalid. The scripts under it take more options: tests/qemu/server.sh, tests/rounds/plain.sh.
 """
 import collections
 import contextlib
@@ -138,7 +138,6 @@ OURS = [
      ["we ask the server which Linux it runs now, and whether the old connection goes on through it"]),
     SAME["end"],
 ]
-AMD = "our build keeps machines only on processors by AMD so far, and this computer has another one"
 # How long each took on a boxd machine, written there by this program. It is what is said until this
 # computer has times of its own.
 ELSEWHERE = HERE / "times.json"
@@ -813,11 +812,11 @@ def forget():
 
 def main(words):
     yes, step, memory, build = False, False, MEMORY, "release" if BUILD.exists() else None
-    keeps = doctor.keeps()
     if words == ["doctor"]:
-        report = look(memory, [Server(Server.pick().network, number) for number in ((1, 2) if build and keeps else (1,))])
-        if build and not keeps:
-            report.later.append(f"the second half of ./try: {AMD}")
+        why = build and doctor.not_kept()
+        report = look(memory, [Server(Server.pick().network, number) for number in ((1, 2) if build and not why else (1,))])
+        if why:
+            report.later.append(f"the second half of ./try, with our build: {why}")
         doctor.show(report)
         return 2 if report.missing else 0
     if words == ["forget"]:
@@ -840,17 +839,19 @@ def main(words):
         stop("--step waits for Enter: start it in a terminal")
     if wanted == "ours" and not build:
         stop("our build is not published yet. One that you have made is taken with --build <folder>, see tests/qemu/release.sh")
-    if wanted == "ours" and not keeps:
-        stop(f"./try ours does not run here: {AMD}. ./try plain does")
-    if not wanted and build and not keeps:
-        print(f"Only the first half runs here, with virtax alone: {AMD}.\n")
-    numbers = {"plain": (1,), "ours": (2,)}.get(wanted, (1, 2) if build and keeps else (1,))
+    # The half without our build runs wherever it can.
+    why = build and wanted != "plain" and doctor.not_kept()
+    if wanted == "ours" and why:
+        stop(f"./try ours does not run here: {why}. ./try plain does")
+    if why:
+        print(f"Only the first half runs here, with virtax alone. For the one with our build: {why}.\n")
+    numbers = {"plain": (1,), "ours": (2,)}.get(wanted, (1, 2) if build and not why else (1,))
     servers = prepare(yes, memory, numbers)
     if os.getuid():
         threading.Thread(target=awake, daemon=True).start()
     code = rounds(memory, servers, step, build)
     if not wanted and len(numbers) == 1:
-        print(f"This was the control alone: {AMD if build else 'our build, on which a machine goes on, is not published yet'}.")
+        print(f"This was the control alone: {why or 'our build, on which a machine goes on, is not published yet'}.")
     return code
 
 
