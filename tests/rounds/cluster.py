@@ -90,7 +90,8 @@ class Machine(Rig):
             return super().make(owner, kind, *args, command=command)
         words = [*(a for a in args if a != "--wait"), "--on", self.worker]
         row = super().make(owner, kind, *words, command=command)
-        self.until(kind, row["id"], lambda now: now["phase"] == "running")
+        if "--wait" in args:
+            self.until(kind, row["id"], lambda now: now["phase"] == "running")
         return row
 
     def vx(self, *args, timeout=60):

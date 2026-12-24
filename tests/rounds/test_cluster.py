@@ -229,3 +229,13 @@ def test_all_are_told_to_stop_before_one_is_waited_for():
         stack.callback(cluster.stop_all, rigs, pool)
         raise TimeoutError("a machine that never answered")
     assert sorted(said[:6]) == [0, 1, 3, 4, 6, 7] and said[6:] == ["removed"] * 8
+
+
+@pytest.mark.parametrize("words", [["--wait"], []])
+def test_a_machine_is_waited_for_only_when_asked(monkeypatch, words):
+    """A worker that does not follow the cluster never runs the machine that it is given: that is what behind.py measures."""
+    asked, phases = [], iter(["starting", "running"])
+    monkeypatch.setattr(cluster.Rig, "make", lambda self, owner, kind, *args, command=(): asked.append(args) or {"id": "m-1"})
+    monkeypatch.setattr(cluster.Rig, "vx", lambda self, *args, timeout=60: json.dumps(dict(phase=next(phases))))
+    assert cluster.Machine(2).make(None, "machine", "create", "d-1", *words) == {"id": "m-1"}
+    assert asked == [("create", "d-1", "--on", "worker-3")] and list(phases) == ([] if words else ["starting", "running"])
