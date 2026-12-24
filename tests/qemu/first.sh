@@ -99,23 +99,28 @@ with_next() { # with_next <kind>...: a start for each folder of these names, all
 }
 
 ends() {
-  mkdir "$work"/{why,none,one,between,gone,unasked}
+  mkdir "$work"/{why,none,one,between,gone,unasked,blind,deaf}
   echo 'no machine goes on: web-1: it is torn' > "$work/why/why"
-  echo '   812 ms the storage server is started' | tee "$work"/{none,between,unasked}/steps > /dev/null
-  echo "$one_goes_on" | tee "$work"/{one,gone}/steps > /dev/null
-  touch "$work"/{none,one,between,gone,unasked}/killed "$work"/{why,none,gone}/living
+  echo '   812 ms the storage server is started' | tee "$work"/{none,between,unasked,deaf}/steps > /dev/null
+  echo "$one_goes_on" | tee "$work"/{one,gone,blind}/steps "$work/blind/blind" > /dev/null
+  touch "$work"/{none,one,between,gone,unasked,blind,deaf}/killed "$work"/{why,none,gone}/living "$work/deaf/deaf"
   echo web-1 | tee "$work"/{one,between}/living > /dev/null
-  with_next why none one
-  with_next between gone unasked
-  check 'its own words are the reason' 1 "$(said why '^raise-first: no machine goes on: web-1: it is torn; the server starts again$')"
+  with_next why none one deaf
+  with_next between gone unasked blind
+  check 'its own words are the reason' 1 "$(said why '^raise-first: no machine goes on: web-1: it is torn (/next ended: exit status: 1); the server starts again$')"
   check 'when it was killed, it is what it did last' 1 \
     "$(said none '^raise-first: /next ended: signal: 9 (SIGKILL), after: the storage server is started; the server starts again$')"
   check 'when one goes on, its server stays' '1 1 1 0' \
     "$(said one '^raise-first: /next ended: .*, but there are machines that run again$') $(said one '^raise-first: it went on in a second Linux with 1 of 1 machines; the network did not come back with it$') $(said one '^planted: the own system runs') $(said one 'the server starts again')"
-  check 'also when it was killed before it had written that down' '1 1 0' \
+  # Who answers here is first/next.c. What the real one hears from real monitors is another test's.
+  check 'also when it was killed before it had written that down, and a further call of it names the machine' '1 1 0' \
     "$(said between '^raise-first: it went on in a second Linux with 1 of 1 machines') $(said between '^planted: the own system runs') $(said between 'the server starts again')"
   check 'when nobody can say which machines run, one counts whose monitor listens' '1 1 1' \
     "$(said unasked '^raise-first: the monitors could not be asked which machines run$') $(said unasked '^raise-first: it went on in a second Linux with 1 of 1 machines') $(said unasked '^planted: the own system runs')"
+  check 'also one that takes no more callers, and nobody waits for it' '1 1 yes' \
+    "$(said deaf '^raise-first: it went on in a second Linux with 1 of 1 machines') $(said deaf '^planted: the own system runs') $([ "$(cat "$work/deaf.took")" -lt 60 ] && echo yes)"
+  check 'and when that cannot be seen either, the server stays, because one may run' '1 1 0' \
+    "$(said blind '^raise-first: /run/virtax/vmm: .*, so every machine that went on counts$') $(said blind '^planted: the own system runs') $(said blind 'the server starts again')"
   check 'a machine that has ended since its line was written keeps no server' '1 0' "$(said gone '; the server starts again$') $(said gone 'own system')"
 }
 

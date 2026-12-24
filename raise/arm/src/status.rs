@@ -1,6 +1,7 @@
 //! `raise status`: whether a crash of this server's Linux would end what the server keeps, and what is known about it.
 //! Everything is looked up at each call. What was right a minute ago says nothing.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -29,9 +30,10 @@ pub struct Status {
     levels: [Level; 2],
     /// "machines" or "connections"; null when nobody can tell.
     keeps: Option<&'static str>,
-    /// The machines that are kept now. Whether each one of them is protected its monitor knows, and virtax's
-    /// worker shows it (`vx machine get`).
+    /// The machines that are kept now.
     machines: Vec<String>,
+    /// The machines that run and that a crash would end all the same, each with its reason. Null when nobody can tell.
+    unprotected: Option<BTreeMap<String, String>>,
     kernel: String,
     boot: String,
     /// Seconds since 1970.
@@ -91,6 +93,14 @@ pub fn status(why: Vec<String>, mut notes: Vec<String>, comeback: bool) -> Resul
         notes
             .push("there is no watchdog here: when a restart of this server hangs, somebody has to press reset".into());
     }
+    let keeps = server::keeps().ok();
+    let unprotected = match keeps {
+        Some(Keeps::Connections) => Ok(BTreeMap::new()),
+        _ => server::unprotected(),
+    };
+    notes.extend(
+        unprotected.as_ref().err().map(|why| format!("whether each machine here is protected is not known: {why}")),
+    );
     let without = gap::whole();
     notes.extend(without.as_ref().err().cloned());
     Ok(Status {
@@ -104,8 +114,9 @@ pub fn status(why: Vec<String>, mut notes: Vec<String>, comeback: bool) -> Resul
             },
         ],
         why,
-        keeps: server::keeps().ok().map(Keeps::name),
+        keeps: keeps.map(Keeps::name),
         machines: machines(Path::new(MACHINES)).map_err(|error| format!("{MACHINES}: {error}"))?,
+        unprotected: unprotected.ok(),
         kernel: read("/proc/sys/kernel/osrelease")?.trim().to_owned(),
         boot: load::boot()?,
         server_started: since.saturating_sub(gap::now() / 1000),
@@ -200,12 +211,26 @@ fn date(utc: u64) -> String {
     format!("{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z", second / 3600, second % 3600 / 60, second % 60)
 }
 
+/// A protected server can have a machine that is not.
+fn answer(protected: bool, without: usize) -> String {
+    match (protected, without) {
+        (false, _) => "no".into(),
+        (true, 0) => "yes".into(),
+        (true, 1) => "yes, except 1 machine".into(),
+        (true, more) => format!("yes, except {more} machines"),
+    }
+}
+
 pub fn print(status: &Status) {
+    let unprotected = status.unprotected.iter().flatten();
     for Level { against, protected, .. } in &status.levels {
-        println!("protected against {against}: {}", if *protected { "yes" } else { "no" });
+        println!("protected against {against}: {}", answer(*protected, unprotected.clone().count()));
     }
     for why in &status.why {
         println!("NOT PROTECTED: {why}");
+    }
+    for (machine, why) in unprotected {
+        println!("NOT PROTECTED: the machine {machine}: {why}");
     }
     match status.keeps {
         Some("machines") => println!("this server keeps machines: {} now", status.machines.len()),
@@ -291,6 +316,12 @@ mod tests {
         assert_eq!((count, crash), (2, None));
         let named: Vec<_> = torn.iter().filter_map(|note| note.split(' ').next()).collect();
         assert_eq!(named, [WAKES, went::FILE, LAST]);
+    }
+
+    #[test]
+    fn a_machine_that_is_not_protected_shows_in_the_first_line() {
+        let said = [(true, 0), (true, 1), (true, 2), (false, 2)].map(|(server, machines)| answer(server, machines));
+        assert_eq!(said, ["yes", "yes, except 1 machine", "yes, except 2 machines", "no"]);
     }
 
     #[test]

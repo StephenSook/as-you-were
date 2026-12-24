@@ -100,9 +100,9 @@ fn main() -> ExitCode {
 fn arm(options: &[&str]) -> Result<(), Vec<String>> {
     let read = |path: &str| fs::read_to_string(path).map_err(|error| format!("{path}: {error}"));
     let one = |reason: String| vec![reason];
-    let release = read("/proc/sys/kernel/osrelease").map_err(one)?.trim().to_owned();
+    let release = load::release().map_err(one)?;
     let mut kernel = PathBuf::from(format!("/boot/vmlinuz-{release}"));
-    let mut image = PathBuf::from(format!("/usr/lib/raise/second-{release}.img"));
+    let mut image = load::image(&release);
     let mut rest = options.iter();
     while let Some(option) = rest.next() {
         let to = match *option {
@@ -283,7 +283,7 @@ fn same_build(kernel: &Path, bytes: &[u8], version: &str, release: &str) -> Resu
 }
 
 fn disarm() -> Result<(), String> {
-    load::unload_ours()?;
+    load::unload()?;
     if Path::new(server::WATCH).exists() {
         println!("this server loads it again in some minutes, unless you say: systemctl stop raise-watch.timer");
     }
