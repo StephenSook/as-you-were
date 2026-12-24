@@ -211,15 +211,32 @@ impl Tap {
         self.each.lock().unwrap().values().sum()
     }
 
-    /// The frames of the machine's connection that the tap took more than
-    /// once. Linux gives each segment that it sends an identity of its own
-    /// (IPv4), also when it sends the same bytes again.
-    pub fn twice(&self) -> usize {
+    /// The frames of the machine's connections that the tap took more than
+    /// once, each in a few words, and how many more there were that have no
+    /// number of their own. Linux numbers each segment that a connection of
+    /// its own sends (the identity of IPv4), also when it sends the same bytes
+    /// again. When it refuses one that it does not know, as each fresh machine
+    /// is asked for the connection of the one before it, that number is 0, and
+    /// two such answers can be alike. So one of these that the vmm itself sent
+    /// twice is not seen here.
+    pub fn twice(&self) -> (Vec<String>, usize) {
         let ipv4 = |frame: &[u8]| frame.get(12..14) == Some(&[8, 0]);
+        let word = |frame: &[u8], at: usize| u16::from_be_bytes([frame[at], frame[at + 1]]);
         let each = self.each.lock().unwrap();
-        each.iter()
-            .filter(|(frame, times)| ipv4(frame) && **times > 1)
-            .count()
+        let more = each
+            .iter()
+            .filter(|(frame, times)| ipv4(frame) && **times > 1);
+        let (numbered, others): (Vec<_>, Vec<_>) =
+            more.partition(|(frame, _)| word(frame, 18) != 0);
+        let said = numbered.iter().map(|(frame, times)| {
+            format!(
+                "{times} times {} bytes with the number {}: {:02x?}",
+                frame.len(),
+                word(frame, 18),
+                &frame[14..frame.len().min(74)],
+            )
+        });
+        (said.collect(), others.len())
     }
 
     /// How many frames passed that nothing here could read.
