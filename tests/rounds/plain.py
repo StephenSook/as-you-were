@@ -41,12 +41,18 @@ def ask(host, port, seconds, path, value, again):
     began, answered, waits, open_yet = now(), False, None, {}
     end = began + int(seconds * 1e9)
 
+    def silent(*_):
+        if waits:
+            raise TimeoutError(SILENT)
+
     def enough(*_):
         nonlocal end
         end = now()
-        if waits and end - waits > 1e9:
-            raise TimeoutError(SILENT)
+        # A question that was asked just now still has the rest of its second, or a whole one if it is only about to be asked.
+        # The other side may be gone by then, and without this the caller would wait as long as it was told at its start.
+        signal.setitimer(signal.ITIMER_REAL, max(0.001, 1 - (end - (waits or end)) / 1e9))
 
+    signal.signal(signal.SIGALRM, silent)
     signal.signal(signal.SIGTERM, enough)
     with open(path, "w", buffering=1) as out:
 
