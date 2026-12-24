@@ -1,10 +1,11 @@
 //! What has to be so on this server besides the load itself. The installer sets it, and anybody can change it later.
 
-use std::fs;
+use std::fs::{self, File};
 use std::io;
 use std::process::Command;
 
 use raise_first::keeps::Keeps;
+use raise_state::device;
 
 use crate::release::{self, Release};
 
@@ -51,6 +52,20 @@ pub fn keeps() -> Result<Keeps, String> {
     match String::from_utf8_lossy(&said.stderr).trim() {
         "" => Err(format!("{ROLE} failed: {}", said.status)),
         why => Err(why.to_owned()),
+    }
+}
+
+/// Why a crash would write down no processor of a machine, asked of virtax's module itself. A server where `raise-state
+/// arm` never ran has nothing else that says so.
+pub fn untold() -> Option<String> {
+    match File::options().read(true).write(true).open(device::PATH).and_then(|crash| device::ready(&crash)) {
+        Ok(true) => None,
+        Ok(false) => Some(
+            "after a crash no machine could go on: virtax's module was not told where this KVM keeps a machine's state. \
+             Say: systemctl restart raise-arm"
+                .into(),
+        ),
+        Err(error) => Some(format!("after a crash no machine could go on: {}: {error}", device::PATH)),
     }
 }
 

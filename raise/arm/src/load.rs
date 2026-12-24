@@ -7,6 +7,7 @@ use std::io::{self, Write};
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
+use std::process;
 
 use raise_first::devices::{self, Card};
 use raise_first::keeps::{self, Keeps};
@@ -317,8 +318,8 @@ pub fn write(path: &Path, text: &[u8]) -> io::Result<()> {
     if let Some(folder) = path.parent() {
         DirBuilder::new().recursive(true).mode(0o700).create(folder)?;
     }
-    let new = path.with_extension("new");
-    // A file that is there from a call that was stopped keeps its mode, and it was made here too.
+    // Not the file of another call that runs now. One from a call that was stopped keeps its mode, and was made here too.
+    let new = path.with_extension(format!("new{}", process::id()));
     let mut file = OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&new)?;
     file.write_all(text)?;
     fs::rename(&new, path)

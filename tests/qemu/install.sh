@@ -52,7 +52,7 @@ put() {
 install() { on "sudo bash tree/raise/install/install.sh $1 2>&1"; }
 areas() { on "sudo sed -n 's/^$1=//p' /var/lib/raise/areas"; }
 # The words with which a service of virtax runs that have to do with what is kept.
-words() { on "echo \$(tr '\\0' '\\n' < /proc/\$(systemctl show --property MainPID --value virtax-$1)/environ | grep -E '^VIRTAX_(KEEP|RAISED|STORAGE)_' | sort) ."; }
+words() { on "echo \$(tr '\\0' '\\n' < /proc/\$(systemctl show --property MainPID --value virtax-$1)/environ | grep -E '^VIRTAX_(KEEP|RAISED|STORAGE|PROTECTED)' | sort) ."; }
 # The cluster counts a server as alive for a while after its services have gone, so these are asked too.
 alive() {
   # shellcheck disable=SC2016 # it runs over there
@@ -240,7 +240,7 @@ check 'no unit waits for itself in a circle' '0 1' \
   "$(on 'sudo journalctl -b -o cat | grep -c "ordering cycle"; sudo journalctl -b -o cat | grep -c "Finished raise-keep"' | xargs)"
 check "virtax's storage server has its folder there" 'VIRTAX_KEEP_STORAGE=/keep/storage VIRTAX_STORAGE_TAKES_OVER=1 .' "$(words storage)"
 check 'and so has its worker, which hands them on to each monitor' \
-  'VIRTAX_KEEP_MACHINES=/keep/machines VIRTAX_RAISED_ENDED=/var/lib/virtax/raised/last.json VIRTAX_RAISED_MACHINES=/keep/worker .' "$(words worker)"
+  'VIRTAX_KEEP_MACHINES=/keep/machines VIRTAX_PROTECTED=/run/raise/server.json VIRTAX_RAISED_ENDED=/var/lib/virtax/raised/last.json VIRTAX_RAISED_MACHINES=/keep/worker .' "$(words worker)"
 check 'nobody but root gets into them' '700 700 700' "$(on 'stat -c %a /keep/storage /keep/machines /keep/worker' | xargs)"
 check 'virtax runs' yes "$(alive)"
 # The control is a copy of the same file outside.
@@ -312,6 +312,10 @@ watched() { # watched <what>: how the service of the timer ends then, and what i
     "$(journalctl -b -o cat -u raise-watch.service --since "@$from" | grep -c "^NOT PROTECTED")"'
 }
 check 'the service of the timer ends well, and says nothing' '0 0 0' "$(watched)"
+lacks() { on 'python3 -I -c "import json; print(len(json.load(open(\"/run/raise/server.json\"))[\"lacks\"]))"'; }
+check 'KVM that is loaded anew has forgotten what the module was told' '1 1' \
+  "$(on 'modprobe -r kvm_amd; modprobe kvm_amd; raise loaded | grep -c "^NOT PROTECTED: after a crash no machine could go on"') $(lacks)"
+check 'it is told again, and the file for the worker says so' '0 0 0 0' "$(watched) $(lacks)"
 on 'raise disarm > said'
 check 'one that a person takes out is back, and the person is told so' '1 0 0 0' "$(on 'grep -c "systemctl stop raise-watch.timer" said') $(watched)"
 # shellcheck disable=SC2016 # it runs over there
