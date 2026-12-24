@@ -1166,13 +1166,26 @@ async fn a_machine_whose_memory_is_not_the_one_it_had_is_not_taken_back() {
             .insert(name.clone(), (Vec::new(), "another".into()));
     };
     type Change<'a> = (&'a dyn Fn(&mut Module), &'a str);
-    let changes: [Change<'_>; 5] = [
+    let changes: [Change<'_>; 6] = [
         (
             &|module| {
                 module.regions.clear();
-                module.refused = vec![(name.clone(), "page 7 has no note".into())];
+                module.refused = vec![
+                    (None, "its name does not read".into()),
+                    (Some(name.clone()), "page 7 has no note".into()),
+                ];
             },
-            "page 7 has no note",
+            "did not come back: page 7 has no note",
+        ),
+        (
+            &|module| {
+                module.regions.clear();
+                module.refused = vec![
+                    (Some("another".into()), "page 8 has no note".into()),
+                    (None, "all of it is damaged".into()),
+                ];
+            },
+            "does not read it says: all of it is damaged",
         ),
         (&|module| module.regions.clear(), "does not have it"),
         (&another, "its own layer is another"),

@@ -798,22 +798,23 @@ fn same_memory(
                 ));
             }
             None => {
-                let refused = memory
-                    .refused()
-                    .map_err(|error| {
-                        format!(
-                            "the host module does not say what became of region {name}: {error:#}"
-                        )
-                    })?
-                    .into_iter()
-                    .find(|(refused, _)| refused == name)
-                    .map_or_else(
-                        || String::from("the host module does not have it"),
-                        |(_, why)| why,
-                    );
-                return Err(format!(
-                    "its memory region {name} did not come back: {refused}"
-                ));
+                let refused = memory.refused().map_err(|error| {
+                    format!("the host module does not say what became of region {name}: {error:#}")
+                })?;
+                let why = |of: Option<&RegionName>| {
+                    refused
+                        .iter()
+                        .find(|(region, _)| region.as_ref() == of)
+                        .map(|(_, why)| why)
+                };
+                let why = match (why(Some(name)), why(None)) {
+                    (Some(why), _) => why.clone(),
+                    (None, Some(why)) => format!(
+                        "the host module does not have it, and of a region whose name does not read it says: {why}"
+                    ),
+                    (None, None) => "the host module does not have it".to_owned(),
+                };
+                return Err(format!("its memory region {name} did not come back: {why}"));
             }
         }
     }
