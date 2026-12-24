@@ -237,6 +237,17 @@ def test_a_silence_is_waited_for_to_its_end(stand, tmp_path, monkeypatch, short)
     assert next(e["data"] for e in w.steps if e["step"] == "stream")["waited_ms"] >= 2000
 
 
+@pytest.mark.parametrize("program", ["raise SystemExit(3)", "import time; time.sleep(60)"])
+def test_a_played_guest_that_does_not_begin_is_told(stand, monkeypatch, program):
+    """One that ended is told at once, and not only when its time is over."""
+    monkeypatch.setattr("stand.GUEST", program)
+    monkeypatch.setattr("stand.BEGINS", 2 if "sleep" in program else 60)
+    begin = time.monotonic()
+    with pytest.raises(RuntimeError, match="did not begin"):
+        stand()
+    assert time.monotonic() - begin < 30
+
+
 def test_no_round_with_another_kernel_in_the_guest(stand, tmp_path, monkeypatch):
     """Both judges would say it too, but only when the crash is over."""
     monkeypatch.setattr("stand.KERNEL", "6.8.0-other")

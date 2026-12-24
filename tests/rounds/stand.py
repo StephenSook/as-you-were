@@ -20,6 +20,7 @@ LINE = "[   12.000000] Kernel panic - not syncing: sysrq triggered crash"
 KERNEL = "6.18.66-played"
 ARGUMENTS = "console=ttyS0 nousershstk"
 SECOND = "7.0.0-played-second"
+BEGINS = 60  # So many seconds a guest may take to begin. On a crowded computer 5 were too few, and no test is about this.
 # These tests may be allowed any part of a computer, and another part a moment later. A guest has all of its own,
 # counts them from 0, and does not see where the computer lets them run.
 PROCESSORS = """
@@ -159,9 +160,10 @@ class Stand(Rig):
                 [sys.executable, "-c", GUEST, str(Path(__file__).with_name("work.py")),
                  KERNEL, str(uuid4()), str(self.cpus), str(self.idle), "0"],
                 cwd=self.folder, stdout=out, env={"PATH": os.environ["PATH"]}))
-        for _ in range(500):
-            if (first := self.log.read_text()).endswith("\n"):
-                break
+        end = time.monotonic() + BEGINS
+        while not (first := self.log.read_text()).endswith("\n"):
+            if self.children[-1].poll() is not None or time.monotonic() > end:
+                raise RuntimeError("the played guest did not begin")
             time.sleep(0.01)
         self.target = f"localhost:{int(first)}"
 
