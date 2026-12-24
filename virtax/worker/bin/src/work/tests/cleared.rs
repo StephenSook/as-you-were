@@ -49,9 +49,9 @@ fn comes(host: &Host, machine: &str) -> (PathBuf, Record) {
     (file, record)
 }
 
-/// A machine that did not come back is told of, and what is kept of it stays,
-/// until a person stops it or takes it out of the cluster. What the machines
-/// share stays.
+/// What is kept of a machine that did not come back stays until the cluster has
+/// agreed that the machine is stopped, or a person takes it out of the cluster.
+/// What the machines share stays.
 #[tokio::test]
 async fn what_is_kept_of_a_machine_that_did_not_come_back_goes_with_it() {
     for removed in [false, true] {
@@ -61,17 +61,17 @@ async fn what_is_kept_of_a_machine_that_did_not_come_back_goes_with_it() {
         std::fs::create_dir(&shared).unwrap();
         host.write(&host.refused("a page is missing"));
         host.lose_the_vmms();
+        host.local.agrees_late(true);
         let working = host.work(NOW);
         host.is_told(&["a page is missing"]).await;
         working.passes(10, &host).await;
         assert!(folder.exists(), "{removed}: it is not over yet");
-        match removed {
-            true => host
-                .local
+        if removed {
+            host.local
                 .change(|state| drop(state.machines.remove(&host.machine)))
-                .unwrap(),
-            false => host.stop().await,
+                .unwrap();
         }
+        host.local.agrees_late(false);
         soon("nothing is kept of it", || !folder.exists()).await;
         assert!(shared.exists());
         working.end().await;

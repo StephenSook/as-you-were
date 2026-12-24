@@ -457,11 +457,42 @@ impl Host {
     }
 
     pub(super) async fn is_told(&self, words: &[&str]) {
-        soon(&format!("the machine is told {words:?}"), || {
+        let is_told = || {
             let told = self.told();
             words.iter().all(|word| told.contains(word))
-        })
-        .await;
+        };
+        let from = tokio::time::Instant::now();
+        while !is_told() {
+            let late = from.elapsed() >= Duration::from_secs(10);
+            assert!(!late, "it is told {words:?}, not {:?}", self.told());
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    }
+
+    /// The cluster has the machine stopped and on no worker, and what was
+    /// told last says these words and that a start is one from its disks.
+    async fn is_lost(&self, words: &[&str]) {
+        let is_so = || {
+            let state = self.local.state();
+            let machine = &state.machines[&self.machine];
+            let told = crate::waiting::told(&self.machine);
+            let told = told.last().cloned().flatten().unwrap_or_default();
+            (machine.phase, machine.wanted) == (Phase::Stopped, Phase::Stopped)
+                && machine.on.is_none()
+                && told.contains("it ran on worker-0 when")
+                && told.contains("a start is one from its disks")
+                && words.iter().all(|word| told.contains(word))
+        };
+        let from = tokio::time::Instant::now();
+        while !is_so() {
+            assert!(
+                from.elapsed() < Duration::from_secs(10),
+                "it is stopped, for {words:?}: {:?}, told {:#?}",
+                self.local.state().machines.get(&self.machine),
+                crate::waiting::told(&self.machine)
+            );
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
     }
 
     pub(super) fn end(&self) {
@@ -495,48 +526,503 @@ async fn without_a_file_a_machine_whose_vmm_is_gone_is_started_from_its_disks() 
     }
 }
 
-/// A machine that did not come back is not started from its disks: not at
-/// once, not after its worker started again, not with a cluster whose record
-/// was read again, and it is told why and what a person can do.
+/// Nothing runs a machine that did not come back, so the cluster is told that
+/// it is stopped, and its disks are let go, as of a machine that ends by
+/// itself. It is told why and what a person can do. Nothing starts it from its
+/// disks before a person does: not at once, not after its worker started
+/// again, not with a cluster whose record was read again. With the label
+/// `recovery=strict` it is the same.
 #[tokio::test]
-async fn a_machine_that_did_not_come_back_is_never_started_from_its_disks() {
-    let host = Host::new("refused").await;
-    host.write(&host.refused("processor 1 has no notes"));
-    host.lose_the_vmms();
-    for life in 0..3 {
-        let cluster = match life {
-            // The cluster's own restart: its record read again from its file.
-            2 => open(host.directory.path()),
-            _ => host.local.clone(),
+async fn a_machine_that_did_not_come_back_is_stopped_and_not_started_by_itself() {
+    for (mode, name) in [("keep", "refused"), ("strict", "refused-strict")] {
+        let host = Host::new(name).await;
+        host.local.label_strict(&host.machine, mode == "strict");
+        host.write(&Record {
+            mode: mode.into(),
+            ..host.refused("processor 1 has no notes")
+        });
+        host.lose_the_vmms();
+        for life in 0..3 {
+            let cluster = match life {
+                // The cluster's own restart: its record read again from its file.
+                2 => open(host.directory.path()),
+                _ => host.local.clone(),
+            };
+            let working = host.work_with(Some(host.records(NOW, false)), &cluster);
+            host.is_lost(&["did not come back", "processor 1 has no notes"])
+                .await;
+            soon("its file is gone", || !host.file().exists()).await;
+            let told = crate::waiting::told(&host.machine).len();
+            working.passes(if life == 2 { 1 } else { 10 }, &host).await;
+            assert_eq!(
+                crate::waiting::told(&host.machine).len(),
+                told,
+                "nothing takes that back in life {life}"
+            );
+            assert_eq!(
+                crate::work::runs::answer(&working.runs, &host.machine, None, true),
+                crate::work::runs::Answer::DoesNot,
+                "it is known not to come in life {life}"
+            );
+            assert_eq!(host.starts(), 1, "no start in life {life}");
+            assert_eq!(host.processes.count(), 0, "no vmm in life {life}");
+            let machine = cluster.state().machines[&host.machine].clone();
+            assert_eq!(
+                (machine.phase, machine.wanted, machine.on),
+                (Phase::Stopped, Phase::Stopped, None)
+            );
+            assert!(
+                !host.here.lock().unwrap().dropped.is_empty(),
+                "its disks are let go"
+            );
+            working.end().await;
+        }
+        let working = host.work(NOW);
+        host.wants(Phase::Running).await;
+        soon("a person starts it from its disks", || host.starts() == 2).await;
+        want(&host.local, phase_of(name, Phase::Running)).await;
+        working.passes(5, &host).await;
+        assert_eq!((host.starts(), host.told()), (2, String::new()));
+        working.end().await;
+        host.end();
+    }
+}
+
+/// The cluster is not told that a machine is stopped while something may run
+/// it yet, or while more is wanted of it than that it goes on: it stands still
+/// as it is, and is told what frees it.
+#[tokio::test]
+async fn a_machine_that_may_run_yet_is_not_said_to_be_stopped() {
+    for (case, words) in [
+        ("may-run", ["a page is missing", "through its firmware"]),
+        ("may-come", ["is being brought back", "no stop either"]),
+        ("on-its-way", ["a page is missing", "stop it"]),
+        ("to-sleep", ["a page is missing", "stop it"]),
+        ("paused", ["a page is missing", "stop it"]),
+    ] {
+        let host = Host::new(&format!("not-stopped-{case}")).await;
+        let refused = host.refused("a page is missing");
+        host.write(&match case {
+            "may-run" => Record {
+                until: Until::Reset,
+                ..refused
+            },
+            "may-come" => host.record(),
+            _ => refused,
+        });
+        host.lose_the_vmms();
+        match case {
+            "on-its-way" => host
+                .local
+                .change(|state| {
+                    let machine = state.machines.get_mut(&host.machine).unwrap();
+                    machine.arriving = Some("worker-1".into());
+                })
+                .unwrap(),
+            "to-sleep" => host.wants(Phase::Hibernated).await,
+            "paused" => host
+                .local
+                .change(|state| {
+                    let machine = state.machines.get_mut(&host.machine).unwrap();
+                    (machine.wanted, machine.phase) = (Phase::Paused, Phase::Paused);
+                })
+                .unwrap(),
+            _ => {}
+        }
+        let was = host.phase();
+        let working = host.work(NOW);
+        host.is_told(&words).await;
+        working.passes(10, &host).await;
+        assert_eq!((host.phase(), host.starts()), (was, 1), "{case}");
+        assert!(host.file().exists(), "{case}");
+        assert_eq!(host.let_go(), [""; 0], "{case}: its disks stay");
+        if case == "paused" {
+            // Resumed, it is one that is to run and did not come back.
+            host.wants(Phase::Running).await;
+            host.is_told(&words).await;
+            working.passes(10, &host).await;
+            assert_eq!(host.starts(), 1, "a resume is no start from its disks");
+        }
+        working.end().await;
+        host.end();
+    }
+}
+
+/// What this worker says of the machine is no more than a request until the
+/// cluster agreed to it: its file, what the record says of it, its memory and
+/// its disk stay as they are. Where the request is lost with the worker that
+/// made it, the next one makes it again.
+#[tokio::test]
+async fn nothing_is_given_up_before_the_cluster_agreed_to_the_stop() {
+    for lost in [false, true] {
+        let host = Host::new(&format!("asked-for-{lost}")).await;
+        host.write(&host.refused("a page is missing"));
+        host.lose_the_vmms();
+        host.local.agrees_late(true);
+        let stays = async |working: &Working| {
+            soon("it is said to be stopped", || {
+                host.phase() == Phase::Stopped
+            })
+            .await;
+            working.passes(10, &host).await;
+            let past = std::fs::read_to_string(host.directory.path().join("ended.json"));
+            let past: serde_json::Value = serde_json::from_str(&past.unwrap()).unwrap();
+            assert_eq!(past["ended"][&host.machine.0]["said"], true, "{lost}");
+            assert!(host.file().exists(), "{lost}");
+            let held = lock(&working.shared.held).0.get(&host.machine).cloned();
+            let held = held.expect("the record has it");
+            assert!(!held.volumes.is_empty() && !held.regions.is_empty());
+            assert_eq!(host.let_go(), [""; 0], "{lost}");
+            assert_eq!((host.starts(), host.processes.count()), (1, 0), "{lost}");
+            let told = crate::waiting::told(&host.machine);
+            let is_lost = |told: &String| told.contains("is lost");
+            assert!(!told.iter().flatten().any(is_lost), "{lost}: {told:?}");
         };
-        let working = host.work_with(Some(host.records(NOW, false)), &cluster);
-        host.is_told(&[
-            "processor 1 has no notes",
-            "not started from its disks",
-            "stop it",
-        ])
+        let mut working = host.work(NOW);
+        stays(&working).await;
+        if !lost {
+            // Longer than the worker leaves between two things it asks for.
+            tokio::time::sleep(Duration::from_secs(6)).await;
+            working.passes(3, &host).await;
+            let is_stop = |change: &Change| matches!(change, Change::Transition { machine, to: Phase::Stopped, .. } if *machine == host.machine);
+            let stops = host.local.registered().into_iter().filter(is_stop);
+            assert_eq!(stops.count(), 1, "one that is on its way is enough");
+        }
+        if lost {
+            working.end().await;
+            host.local.loses_reports();
+            assert_eq!(host.phase(), Phase::Running);
+            crate::waiting::forget(&host.machine);
+            working = host.work(NOW);
+            stays(&working).await;
+        }
+        host.local.agrees_late(false);
+        host.is_lost(&["a page is missing"]).await;
+        soon("nothing is kept of it", || {
+            !host.file().exists() && !lock(&working.shared.held).0.contains_key(&host.machine)
+        })
         .await;
-        working.passes(if life == 2 { 1 } else { 10 }, &host).await;
+        let let_go: BTreeSet<String> = host.let_go().into_iter().collect();
+        assert_eq!(let_go, [host.volume()].into(), "{lost}");
+        assert_eq!(host.starts(), 1, "{lost}");
+        working.end().await;
+        host.end();
+    }
+}
+
+/// Has the file of a machine written anew as the worker writes `what` into its
+/// record of the machines that ended.
+struct Noting {
+    file: PathBuf,
+    what: &'static str,
+    anew: Mutex<Option<Vec<u8>>>,
+}
+
+impl durable::Steps for Noting {
+    fn write(&self, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+        durable::Disk.write(path, bytes)
+    }
+
+    fn sync(&self, path: &Path) -> std::io::Result<()> {
+        durable::Disk.sync(path)
+    }
+
+    fn rename(&self, from: &Path, to: &Path) -> std::io::Result<()> {
+        let says = |text: String| text.contains(self.what);
+        if to.ends_with("ended.json")
+            && std::fs::read_to_string(from).is_ok_and(says)
+            && let Some(anew) = self.anew.lock().unwrap().take()
+        {
+            std::fs::write(&self.file, anew)?;
+        }
+        durable::Disk.rename(from, to)
+    }
+
+    fn remove(&self, path: &Path) -> std::io::Result<()> {
+        durable::Disk.remove(path)
+    }
+}
+
+/// Whoever writes the files may refuse the machine for more while this worker
+/// writes down what it is about to do: that it says the machine is stopped, or
+/// that a person stopped it. Then it does neither.
+#[tokio::test]
+async fn a_refusal_that_is_written_anew_before_a_stop_stands() {
+    for (name, what, wanted) in [
+        ("anew-before-said", "\"said\":true", Phase::Running),
+        ("anew-before-stopped", "\"stopped\":true", Phase::Stopped),
+    ] {
+        let mut host = Host::new(name).await;
+        host.write(&host.refused("a page is missing"));
+        host.lose_the_vmms();
+        host.wants(wanted).await;
+        let anew = Record {
+            until: Until::Reset,
+            ..host.refused("processor 3 did not stop")
+        };
+        host.steps = Some(Arc::new(Noting {
+            file: host.file(),
+            what,
+            anew: Mutex::new(Some(serde_json::to_vec(&anew).unwrap())),
+        }));
+        let working = host.work(NOW);
+        host.is_told(&["processor 3 did not stop", "through its firmware"])
+            .await;
+        working.passes(10, &host).await;
+        assert_eq!((host.phase(), host.starts()), (Phase::Running, 1), "{name}");
+        assert!(host.file().exists(), "{name}");
+        assert_eq!(host.let_go(), [""; 0], "{name}: its disks stay");
         assert_eq!(
             crate::work::runs::answer(&working.runs, &host.machine, None, true),
-            crate::work::runs::Answer::DoesNot,
-            "it is known not to come in life {life}"
-        );
-        assert_eq!(host.starts(), 1, "no start in life {life}");
-        assert_eq!(host.processes.count(), 0, "no vmm in life {life}");
-        let machine = cluster.state().machines[&host.machine].clone();
-        assert_eq!(
-            (machine.phase, machine.wanted),
-            (Phase::Running, Phase::Running)
-        );
-        assert_eq!(machine.on, Some("worker-0".into()));
-        assert!(
-            host.here.lock().unwrap().dropped.is_empty(),
-            "its disks stay"
+            crate::work::runs::Answer::CannotTell,
+            "{name}: whether it runs here cannot be told"
         );
         working.end().await;
+        host.end();
     }
+}
+
+impl Host {
+    /// A host whose machine is refused, and on which a vmm with the machine
+    /// `other` does not say which one it has. The record does not say in which
+    /// vmm the refused one was.
+    async fn beside_a_silent_one(name: &str, other: &str) -> Self {
+        let host = Self::new(name).await;
+        let working = host.work(BEFORE);
+        host.create(other, "10.64.0.4").await;
+        working.end().await;
+        let file = host.directory.path().join("held.json");
+        let mut held: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        let its = held[&host.machine.0].as_object_mut().unwrap();
+        its.remove("vmm").expect("the record says it");
+        std::fs::write(file, held.to_string()).unwrap();
+        let has = |vmm: &FakeVmm, id: &str| {
+            let held = vmm.0.lock().unwrap();
+            let holding = held.holding.as_ref();
+            holding.is_some_and(|(holding, _)| holding.id == id)
+        };
+        host.processes
+            .running
+            .lock()
+            .unwrap()
+            .retain(|socket, (stop, vmm)| {
+                let stays = has(vmm, other);
+                if !stays {
+                    stop.cancel();
+                    let _ = std::fs::remove_file(socket);
+                }
+                stays
+            });
+        host.write(&host.refused("a page is missing"));
+        host.says(false);
+        host
+    }
+
+    /// Has its vmms say which machine they have, or not.
+    fn says(&self, says: bool) {
+        let failing = &self.processes.starts.holding_fails;
+        let failures = if says { 0 } else { usize::MAX };
+        failing.store(failures, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// While a vmm here does not say which machine it has, it may be this one: the
+/// cluster is not told that this one is stopped, a person's stop waits as well,
+/// and both say which vmm it is that does not answer. The disk of the machine
+/// that runs in that vmm is not let go either.
+#[tokio::test]
+async fn a_vmm_that_does_not_answer_is_named_by_what_waits_for_it() {
+    for stopped in [false, true] {
+        let name = format!("behind-a-silent-one-{stopped}");
+        let host = Host::beside_a_silent_one(&name, &format!("silent-{stopped}")).await;
+        let socket = host.socket().display().to_string();
+        let before = host.starts();
+        assert_eq!(host.let_go(), [""; 0], "{stopped}: before");
+        let working = host.work(NOW);
+        let words = ["a page is missing", "does not say which machine", &socket];
+        host.is_told(&words).await;
+        if stopped {
+            host.wants(Phase::Stopped).await;
+        }
+        working.passes(10, &host).await;
+        host.is_told(&words).await;
+        assert_eq!((host.phase(), host.starts()), (Phase::Running, before));
+        assert!(host.file().exists(), "{stopped}");
+        assert_eq!(host.let_go(), [""; 0], "{stopped}: no disk is let go");
+        assert_eq!(
+            crate::work::runs::answer(&working.runs, &host.machine, None, true),
+            crate::work::runs::Answer::CannotTell,
+            "whether it runs here cannot be told"
+        );
+
+        host.says(true);
+        soon("it is given up", || {
+            host.phase() == Phase::Stopped && !host.file().exists()
+        })
+        .await;
+        assert_eq!(host.starts(), before, "{stopped}");
+        assert_eq!(host.processes.count(), 1, "{stopped}: the other one runs");
+        soon("its disk is let go", || !host.let_go().is_empty()).await;
+        working.passes(5, &host).await;
+        let let_go: BTreeSet<String> = host.let_go().into_iter().collect();
+        assert_eq!(
+            let_go,
+            [host.volume()].into(),
+            "{stopped}: the other one has its disk"
+        );
+        working.end().await;
+        host.end();
+    }
+}
+
+/// The machine is on a move that cannot happen any more, and the cluster takes
+/// its time to agree that it is called off: that is asked for once, and the
+/// machine is not said to be stopped before.
+#[tokio::test]
+async fn a_move_on_its_way_to_be_called_off_is_called_off_once() {
+    let host = Host::new("called-off-late").await;
+    host.write(&host.refused("a page is missing"));
+    host.lose_the_vmms();
+    host.local
+        .change(|state| {
+            let machine = state.machines.get_mut(&host.machine).unwrap();
+            machine.moving = Some("worker-1".into());
+        })
+        .unwrap();
+    host.local.agrees_late(true);
+    let working = host.work(NOW);
+    soon("its move is called off", || !host.local.stayed().is_empty()).await;
+    // Longer than the worker leaves between two things it asks for.
+    tokio::time::sleep(Duration::from_secs(6)).await;
+    working.passes(3, &host).await;
+    let stayed = host.local.stayed();
+    assert_eq!(stayed.len(), 1, "{stayed:?}");
+    assert_eq!(host.phase(), Phase::Running);
+    host.local.agrees_late(false);
+    host.is_lost(&["a page is missing"]).await;
+    assert_eq!((host.local.stayed().len(), host.starts()), (1, 1));
+    working.end().await;
+    host.end();
+}
+
+/// The worker's record has the memory of the machine under another one too, and
+/// a host module that cannot list its regions does not say whose it is. It may
+/// be that one's, so nothing of it is given up until a person says so.
+#[tokio::test]
+async fn a_machine_whose_memory_another_one_has_too_is_not_said_to_be_stopped() {
+    let other = "has-it-too";
+    let host = Host::beside_a_silent_one("shares-its-memory", other).await;
+    let file = host.directory.path().join("held.json");
+    let mut held: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    let its = held[&host.machine.0]["regions"].clone();
+    assert_eq!(its.as_array().map(Vec::len), Some(1), "{its}");
+    held[other]["regions"] = its;
+    std::fs::write(file, held.to_string()).unwrap();
+    host.memory.0.lock().unwrap().listing = Listing::Cannot;
+    host.says(true);
+    let before = host.starts();
+    let working = host.work(NOW);
+    host.is_told(&["a page is missing", "stop it"]).await;
+    working.passes(10, &host).await;
+    assert_eq!((host.phase(), host.starts()), (Phase::Running, before));
     assert!(host.file().exists());
+    assert_eq!(host.let_go(), [""; 0], "its disks stay");
+    working.end().await;
+    host.end();
+}
+
+/// A person stops the machine, and that cannot be carried out yet; then they
+/// start it, before the stop came to anything. The worker after the one that
+/// saw the stop knows of it: what the machine had is given up, and the start is
+/// one from its disks.
+#[tokio::test]
+async fn a_stop_that_was_seen_counts_though_a_start_came_before_it_was_done() {
+    let host = Host::beside_a_silent_one("stopped-and-wanted", "silent-meanwhile").await;
+    let before = host.starts();
+    let working = host.work(NOW);
+    host.wants(Phase::Stopped).await;
+    working.passes(5, &host).await;
+    assert!(host.file().exists() && host.phase() == Phase::Running);
+    working.end().await;
+    host.wants(Phase::Running).await;
+    host.says(true);
+    let working = host.work(NOW);
+    soon("it is started", || host.starts() == before + 1).await;
+    assert!(!host.file().exists());
+    want(&host.local, phase_of(&host.machine.0, Phase::Running)).await;
+    let told = crate::waiting::told(&host.machine);
+    let is_lost = |told: &String| told.contains("is lost");
+    assert!(!told.iter().flatten().any(is_lost), "{told:?}");
+    working.end().await;
+    host.end();
+}
+
+/// The cluster has the machine stopped as this worker said, and a person starts
+/// it before what is kept of it was given up.
+#[tokio::test]
+async fn a_start_after_the_stop_was_agreed_needs_no_second_one() {
+    let host = Host::new("started-meanwhile").await;
+    host.write(&host.refused("a page is missing"));
+    host.lose_the_vmms();
+    host.local.agrees_late(true);
+    let working = host.work(NOW);
+    soon("it is said to be stopped", || host.phase() == Phase::Stopped).await;
+    working.end().await;
+    host.local.agrees_late(false);
+    host.wants(Phase::Running).await;
+    assert!(host.file().exists());
+    let working = host.work(NOW);
+    soon("it is started from its disks", || host.starts() == 2).await;
+    assert!(!host.file().exists());
+    working.end().await;
+    host.end();
+}
+
+/// The same with a strict machine whose file is gone already: what the record
+/// says of it does not keep it from the start that a person asked for.
+#[tokio::test]
+async fn a_strict_machine_that_was_said_to_be_stopped_starts_when_a_person_wants_it() {
+    let host = Host::new("said-and-wanted").await;
+    host.local.label_strict(&host.machine, true);
+    host.lose_the_vmms();
+    let file = host.directory.path().join("ended.json");
+    let mut past: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    past["ended"][&host.machine.0] = serde_json::json!({
+        "why": "it did not come back", "strict": true, "stopped": false, "said": true
+    });
+    std::fs::write(file, past.to_string()).unwrap();
+    host.local
+        .change(|state| {
+            let machine = state.machines.get_mut(&host.machine).unwrap();
+            (machine.phase, machine.wanted) = (Phase::Stopped, Phase::Running);
+        })
+        .unwrap();
+    let working = host.work(BEFORE);
+    soon("it is started from its disks", || host.starts() == 2).await;
+    working.end().await;
+    host.end();
+}
+
+/// A machine that rests here, as one that was stopped before it ever ran here,
+/// needs no stop of its own to be given up.
+#[tokio::test]
+async fn the_file_of_a_machine_that_is_stopped_here_goes() {
+    let host = Host::new("rests-here").await;
+    host.write(&host.refused("a page is missing"));
+    host.lose_the_vmms();
+    host.local
+        .change(|state| {
+            let machine = state.machines.get_mut(&host.machine).unwrap();
+            (machine.phase, machine.wanted) = (Phase::Stopped, Phase::Stopped);
+        })
+        .unwrap();
+    let working = host.work(NOW);
+    soon("the file is gone", || !host.file().exists()).await;
+    assert_eq!((host.starts(), host.told()), (1, String::new()));
+    working.end().await;
     host.end();
 }
 
@@ -677,6 +1163,7 @@ async fn what_the_next_linux_did_not_bring_back_starts_only_when_nothing_keeps_i
         if file {
             host.write(&Record {
                 mode: if strict { "strict" } else { "keep" }.into(),
+                until: Until::Reset,
                 ..host.refused("a page is missing")
             });
         }
@@ -722,11 +1209,13 @@ async fn what_the_next_linux_did_not_bring_back_starts_only_when_nothing_keeps_i
 #[tokio::test]
 async fn a_file_of_a_comeback_that_ended_in_a_restart_keeps_no_ordinary_machine_down() {
     const ENDED_TOO: &str = "the Linux that was to go on with it ended as well";
-    for (name, why, mode, label) in [
-        ("whole-refused", Some("a page is missing"), "keep", false),
-        ("whole-unsaid", None, "keep", false),
-        ("whole-label", Some("a page is missing"), "keep", true),
-        ("whole-mode", Some("a page is missing"), "strict", false),
+    let missing = Some("a page is missing");
+    for (name, why, mode, label, by_firmware) in [
+        ("whole-refused", missing, "keep", false, true),
+        ("whole-unsaid", None, "keep", false, true),
+        ("whole-label", missing, "keep", true, true),
+        ("whole-mode", missing, "strict", false, true),
+        ("whole-by-kexec", missing, "keep", false, false),
     ] {
         let host = Host::new(name).await;
         host.local.label_strict(&host.machine, label);
@@ -737,20 +1226,12 @@ async fn a_file_of_a_comeback_that_ended_in_a_restart_keeps_no_ordinary_machine_
             ..host.record()
         });
         let said = why.unwrap_or(ENDED_TOO);
-        let working = host.work(LATER);
-        host.is_told(&["did not come back", said]).await;
-        working.passes(5, &host).await;
-        assert_eq!(host.starts(), 1, "{name}: not by the firmware");
-        working.end().await;
-
-        crate::waiting::forget(&host.machine);
-        let working = host.work_with(Some(host.records(LATER, true)), &host.local);
-        if label || mode == "strict" {
-            host.is_told(&["did not come back", said, "stop it"]).await;
+        let working = host.work_with(Some(host.records(LATER, by_firmware)), &host.local);
+        if label || mode == "strict" || !by_firmware {
+            host.is_lost(&["did not come back", said]).await;
+            soon("its file is gone", || !host.file().exists()).await;
             working.passes(10, &host).await;
             assert_eq!(host.starts(), 1, "{name}");
-            assert!(host.file().exists());
-            host.stop().await;
             host.wants(Phase::Running).await;
             soon("a person's start is an ordinary one", || host.starts() == 2).await;
         } else {
@@ -917,36 +1398,23 @@ async fn a_file_without_a_reason_has_the_one_that_was_left_for_all() {
     host.lose_the_vmms();
     let gone = ["did not come back", "the second Linux took too long"];
     let comes = ["is being brought back", "how that ends has not been said"];
-    for (of, told) in [(BEFORE, gone), (LATER, comes)] {
+    for of in [LATER, BEFORE] {
         let last = serde_json::json!({
             "boot": of, "utc": 1, "why": "the second Linux took too long\nmore of it"
         });
         std::fs::write(&ended, last.to_string()).unwrap();
         let records = host.records(NOW, false).with_ended(Some(ended.clone()));
         let working = host.work_with(Some(records), &host.local);
-        host.is_told(&told).await;
+        match of {
+            LATER => host.is_told(&comes).await,
+            _ => host.is_lost(&gone).await,
+        }
         assert!(!host.told().contains("more of it"));
         working.passes(5, &host).await;
         assert_eq!(host.starts(), 1);
         working.end().await;
         crate::waiting::forget(&host.machine);
     }
-    host.end();
-}
-
-/// Neither is it hibernated, which would take it from an older state.
-#[tokio::test]
-async fn a_machine_that_did_not_come_back_is_not_hibernated() {
-    let host = Host::new("no-sleep").await;
-    host.write(&host.refused("a page is missing"));
-    host.lose_the_vmms();
-    let working = host.work(NOW);
-    host.wants(Phase::Hibernated).await;
-    host.is_told(&["a page is missing"]).await;
-    working.passes(10, &host).await;
-    assert_eq!(host.phase(), Phase::Running);
-    assert_eq!(host.starts(), 1);
-    working.end().await;
     host.end();
 }
 
@@ -999,20 +1467,22 @@ async fn while_the_folder_does_not_read_no_machine_is_started() {
     host.end();
 }
 
-/// A person who stops the machine gives up what it had in its memory: the
-/// file goes once the cluster has the machine stopped, and a later start is
-/// one from its disks.
+/// A person who stops the machine before its worker could say that it ended
+/// gives up what it had in its memory: the file goes once the cluster has the
+/// machine stopped, and a later start is one from its disks.
 #[tokio::test]
 async fn a_stop_by_a_person_frees_the_machine_for_a_start() {
     let host = Host::new("given-up").await;
     host.write(&host.refused("a page is missing"));
     host.lose_the_vmms();
+    host.wants(Phase::Stopped).await;
     let working = host.work(NOW);
-    host.is_told(&["a page is missing"]).await;
-    assert!(host.file().exists());
-    host.stop().await;
     soon("the file is gone", || !host.file().exists()).await;
-    assert_eq!(host.told(), "");
+    working.passes(5, &host).await;
+    let told = crate::waiting::told(&host.machine);
+    let is_lost = |told: &String| told.contains("is lost");
+    assert!(!told.iter().flatten().any(is_lost), "{told:?}");
+    assert_eq!(host.told(), "", "who stopped it knows that it is stopped");
     assert_eq!(host.starts(), 1, "a stop starts nothing");
     host.wants(Phase::Running).await;
     soon("a person's start is an ordinary one", || host.starts() == 2).await;
@@ -1109,8 +1579,8 @@ async fn a_vmm_here_does_not_let_a_stop_free_what_waits_for_a_reset() {
 }
 
 /// A reset ends every processor that may still have run the machine. It frees
-/// an ordinary one, and by itself none that is kept strictly: that takes a
-/// person's stop.
+/// an ordinary one, and starts none that is kept strictly: the cluster has that
+/// one stopped then, and only a person starts it.
 #[tokio::test]
 async fn a_reset_alone_starts_no_strict_machine() {
     for mode in ["strict", "keep"] {
@@ -1126,14 +1596,10 @@ async fn a_reset_alone_starts_no_strict_machine() {
             soon("it is started from its disks", || host.starts() == 2).await;
             soon("the file is gone", || !host.file().exists()).await;
         } else {
-            host.is_told(&[
-                "processor 3 did not stop",
-                "to give up what it had in its memory, stop it: after",
-            ])
-            .await;
+            host.is_lost(&["processor 3 did not stop"]).await;
+            soon("its file is gone", || !host.file().exists()).await;
             working.passes(10, &host).await;
-            assert_eq!(host.starts(), 1);
-            assert!(host.file().exists());
+            assert_eq!((host.starts(), host.phase()), (1, Phase::Stopped));
         }
         working.end().await;
         host.end();
@@ -1177,7 +1643,8 @@ async fn a_machine_whose_vmm_lost_its_socket_is_never_run_twice() {
     // worker after the one that saw that vmm.
     host.lose_the_vmms();
     let working = host.work(NOW);
-    host.is_told(&["did not come back", "stop it"]).await;
+    host.is_lost(&["did not come back"]).await;
+    assert_eq!(host.starts(), 1);
     working.end().await;
     host.end();
 }
@@ -1288,8 +1755,6 @@ async fn the_file_of_a_removed_machine_goes() {
     let host = Host::new("removed").await;
     host.write(&host.refused("a page is missing"));
     host.lose_the_vmms();
-    let working = host.work(NOW);
-    host.is_told(&["a page is missing"]).await;
     want(
         &host.local,
         Want::Remove {
@@ -1297,6 +1762,7 @@ async fn the_file_of_a_removed_machine_goes() {
         },
     )
     .await;
+    let working = host.work(NOW);
     soon("the file is gone", || !host.file().exists()).await;
     soon("its memory is given up", || {
         host.memory.0.lock().unwrap().regions.is_empty()
@@ -1428,9 +1894,9 @@ async fn a_machine_that_is_not_the_one_of_its_file_is_left_alone() {
     let working = host.work(NOW);
     host.is_told(&["does not take it back"]).await;
     host.lose_the_vmms();
-    host.is_told(&["did not come back"]).await;
+    host.is_lost(&["did not come back"]).await;
     working.passes(5, &host).await;
-    assert_eq!((host.starts(), host.phase()), (1, Phase::Running));
+    assert_eq!((host.starts(), host.phase()), (1, Phase::Stopped));
     working.end().await;
     host.end();
 }
@@ -1608,22 +2074,23 @@ async fn a_file_that_is_written_anew_as_it_is_taken_away_stays() {
 /// before, unless a newer one is there.
 #[tokio::test]
 async fn a_file_whose_worker_ended_as_it_took_it_away_is_there_still() {
-    let host = Host::new("half-taken").await;
-    let aside = host.file().with_extension("taking");
-    host.lose_the_vmms();
     for (newer, why) in [(false, "a page is missing"), (true, "a layer is missing")] {
+        let host = Host::new(&format!("half-taken-{newer}")).await;
+        let aside = host.file().with_extension("taking");
+        host.lose_the_vmms();
         host.write(&host.refused("a page is missing"));
         std::fs::rename(host.file(), &aside).unwrap();
         if newer {
             host.write(&host.refused(why));
         }
         let working = host.work(NOW);
-        host.is_told(&["did not come back", why]).await;
+        host.is_lost(&["did not come back", why]).await;
+        soon("the file is gone", || !host.file().exists()).await;
         working.passes(5, &host).await;
         assert_eq!((host.starts(), aside.exists()), (1, false), "{newer}");
         working.end().await;
+        host.end();
     }
-    host.end();
 }
 
 /// A person stops a machine that runs and was not taken back: it ends, and
@@ -2096,9 +2563,9 @@ async fn a_label_that_an_older_view_lacks_stops_the_start_that_began_without_it(
 }
 
 /// The view catches up while the worker looks at its machines: what it read
-/// before that is no older for it. A machine that did not come back keeps its
-/// file, a strict one without a file stands still, and one that came back
-/// runs on.
+/// before that is no older for it. A machine that did not come back is stopped
+/// and not started, a strict one without a file stands still, and one that
+/// came back runs on.
 #[tokio::test]
 async fn a_view_that_catches_up_meanwhile_makes_nothing_older_true() {
     for what in OLDER {
@@ -2121,14 +2588,42 @@ async fn a_view_that_catches_up_meanwhile_makes_nothing_older_true() {
                 assert_eq!(host.processes.count(), 1, "{what}: it runs on");
                 soon("the file is gone", || !host.file().exists()).await;
                 assert_eq!(host.told(), "", "{what}");
+            } else if case == "refused" {
+                host.is_lost(&["a page is missing"]).await;
             } else {
-                assert_eq!(host.file().exists(), case == "refused", "{what}");
                 assert!(host.told().contains("stop it"), "{what} {case}");
             }
             working.end().await;
             host.end();
         }
     }
+}
+
+/// The reason why a machine that did not come back was stopped stays while the
+/// machine's disk waits for the storage server's word, and after that.
+#[tokio::test]
+async fn the_reason_of_a_lost_machine_stays_while_its_disk_waits_to_be_let_go() {
+    let host = Host::new("lost-and-waits").await;
+    host.write(&host.refused("a page is missing"));
+    host.lose_the_vmms();
+    let says = Arc::new(tokio::sync::Notify::new());
+    host.here.lock().unwrap().holds_later = Some(says.clone());
+    let working = host.work(NOW);
+    host.is_lost(&["a page is missing"]).await;
+    soon("its file goes", || !host.file().exists()).await;
+    working.passes(10, &host).await;
+    assert_eq!(
+        host.let_go(),
+        [""; 0],
+        "the storage server said nothing yet"
+    );
+    host.is_lost(&["a page is missing"]).await;
+    says.notify_one();
+    soon("its disk is let go", || !host.let_go().is_empty()).await;
+    working.passes(3, &host).await;
+    host.is_lost(&["a page is missing"]).await;
+    working.end().await;
+    host.end();
 }
 
 /// An ordinary machine that ended with the Linux before waits for the view
@@ -2179,10 +2674,10 @@ async fn an_older_view_does_not_take_the_file_of_a_machine_away() {
         assert_eq!(host.told().is_empty(), what != "stopped", "{what}");
         assert_eq!(host.let_go(), [""; 0], "{what}: its disks stay here");
         host.follows(agreed);
-        host.is_told(&["did not come back", "a page is missing", "stop it"])
+        host.is_lost(&["did not come back", "a page is missing"])
             .await;
         working.passes(10, &host).await;
-        assert_eq!((host.starts(), host.file().exists()), (1, true), "{what}");
+        assert_eq!((host.starts(), host.file().exists()), (1, false), "{what}");
         working.end().await;
         host.end();
     }
@@ -2550,14 +3045,23 @@ async fn a_machine_that_is_over_for_good_and_still_runs_is_ended() {
             host.end();
             continue;
         }
-        host.is_told(&[WHY, "stop it"]).await;
+        // With a file it is one that did not come back.
+        if how == "came-back" {
+            host.is_lost(&[WHY]).await;
+        } else {
+            host.is_told(&[WHY, "stop it"]).await;
+        }
         working.end().await;
         crate::waiting::forget(&host.machine);
         let working = host.work(boot);
-        host.is_told(&[WHY, "stop it"]).await;
+        if how != "came-back" {
+            host.is_told(&[WHY, "stop it"]).await;
+        }
         working.passes(10, &host).await;
         assert_eq!((host.starts(), host.processes.count()), (1, 0), "{name}");
-        host.stop().await;
+        if how != "came-back" {
+            host.stop().await;
+        }
         soon("it is told nothing more", || {
             host.wake();
             host.told().is_empty()
@@ -2661,18 +3165,19 @@ async fn why_a_vmm_ended_a_machine_outlives_the_vmm() {
         } else {
             "did not come back"
         };
-        host.is_told(&[word]).await;
-        working.passes(10, &host).await;
-        assert_eq!((host.starts(), host.phase()), (1, Phase::Running), "{vmm}");
-        assert!(host.file().exists(), "{vmm}");
-        if !vmm {
-            host.is_told(&["volume root is not here"]).await;
+        if vmm {
+            host.is_told(&[word]).await;
+            working.passes(10, &host).await;
+            assert_eq!((host.starts(), host.phase()), (1, Phase::Running));
+            assert!(host.file().exists());
+        } else {
+            host.is_lost(&[word, "volume root is not here"]).await;
+            soon("the file is gone", || !host.file().exists()).await;
+            assert_eq!(host.starts(), 1);
         }
         working.end().await;
     }
     let working = host.work(NOW);
-    host.stop().await;
-    soon("the file is gone", || !host.file().exists()).await;
     host.keeping(|keeping| keeping.ended = None);
     host.wants(Phase::Running).await;
     want(&host.local, phase_of("ended-before", Phase::Running)).await;
@@ -2768,6 +3273,8 @@ async fn a_machine_that_moves_here_is_not_held_for_what_ended_here() {
 /// A machine was on its way here when the host's Linux ended, and its file says
 /// that it did not come back. The server that it comes from may still have its
 /// memory, and a stop would have that one give it up: no text asks for a stop.
+/// Nor does this worker say that the machine did not run here: the other server
+/// would let its older copy run on.
 /// After a restart by the firmware the file is of the past, and what is sent
 /// here is judged as any machine that arrives.
 #[tokio::test]
@@ -2796,6 +3303,13 @@ async fn nothing_asks_for_a_stop_of_a_machine_that_was_on_its_way_here() {
         working.passes(5, &host).await;
         for told in [host.told(), host.is_not_done()] {
             assert!(!told.contains("stop it: after"), "{told}");
+        }
+        // It may have run here for a moment that worker-1 has not heard of.
+        for keep in [false, true] {
+            assert_eq!(
+                crate::work::runs::answer(&working.runs, &host.machine, None, keep),
+                crate::work::runs::Answer::CannotTell
+            );
         }
         assert_eq!(host.starts(), 1);
         assert!(host.file().exists());

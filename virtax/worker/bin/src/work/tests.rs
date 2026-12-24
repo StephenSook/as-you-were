@@ -2269,6 +2269,9 @@ struct Here {
     /// Never says its sizes, which it tells last of what it holds, as a
     /// storage server that is not up yet.
     never_sized: bool,
+    /// Says what it holds, on a new link or asked again, only once told to, as
+    /// a storage server that has only just come up.
+    holds_later: Option<Arc<tokio::sync::Notify>>,
     /// The places each read on up to a point was given, as the worker that
     /// writes the disk named them.
     followed_with: Vec<Vec<(String, u64)>>,
@@ -2809,7 +2812,14 @@ impl FakeStorage {
                 here.forget_orders += 1;
                 vec![]
             }
-            O::Local(wire::OrderLocal {}) => vec![self.local()],
+            O::Local(wire::OrderLocal {}) => {
+                let later = self.here.lock().unwrap().holds_later.is_some();
+                if later {
+                    Vec::new()
+                } else {
+                    vec![self.local()]
+                }
+            }
             O::Grow(grow) => {
                 self.here
                     .lock()
@@ -2856,10 +2866,20 @@ impl StorageLink for FakeStorage {
         let (saying, said) = mpsc::channel(64);
         self.here.lock().unwrap().talking = Some(saying.clone());
         let storage = self.clone();
-        saying
-            .send(storage.local())
-            .await
-            .map_err(|_| Status::internal("the fake storage server cannot talk"))?;
+        let later = storage.here.lock().unwrap().holds_later.clone();
+        match later {
+            Some(later) => {
+                let (storage, saying) = (storage.clone(), saying.clone());
+                tokio::spawn(async move {
+                    later.notified().await;
+                    let _ = saying.send(storage.local()).await;
+                });
+            }
+            None => saying
+                .send(storage.local())
+                .await
+                .map_err(|_| Status::internal("the fake storage server cannot talk"))?,
+        }
         let old_build = storage.here.lock().unwrap().old_build;
         let (store, behind) = {
             let here = storage.here.lock().unwrap();

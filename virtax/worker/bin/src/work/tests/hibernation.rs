@@ -566,6 +566,12 @@ struct Staged {
     after_waking: Duration,
     /// What says how its machines came through the end of its Linux.
     records: Option<crate::work::raised::Records>,
+    /// How its worker writes files, when not as it does.
+    steps: Option<Arc<dyn crate::work::durable::Steps>>,
+    common: Common,
+    worker_at: Ipv4Addr,
+    /// Ends what the worker serves of the cluster.
+    node: CancellationToken,
     _logs: tracing::dispatcher::DefaultGuard,
 }
 
@@ -736,29 +742,8 @@ impl Staged {
             });
         }
 
-        let real = Real::start(
-            Node::Learner(Learner::Worker(virtax_cluster::Worker {
-                name: NodeName::from("worker-0".to_owned()),
-                at: NodeAddress::from(worker_at.to_string()),
-            })),
-            common.clone(),
-            &directory.path().join("worker"),
-            vec![crate::state::Stretch {
-                on: "p0".into(),
-                from: 0,
-                to: POOL,
-            }],
-            Fitted {
-                kernel: directory.path().join("no-kernel"),
-                command_line: String::new(),
-                firmware: Some(directory.path().join("no-firmware")),
-                inside: None,
-                kek: None,
-            },
-        )
-        .await
-        .unwrap();
-        serve_cluster(real.cluster(), worker_at, false, &stop);
+        let node = stop.child_token();
+        let real = Self::node(directory.path(), &common, worker_at, &node).await;
         tokio::time::timeout(PATIENCE, async {
             while control.leader().is_none() {
                 tokio::time::sleep(Duration::from_millis(50)).await;
@@ -794,6 +779,10 @@ impl Staged {
             silences,
             after_waking,
             records: None,
+            steps: None,
+            common,
+            worker_at,
+            node,
             _logs: logs,
         };
         staged
@@ -824,6 +813,67 @@ impl Staged {
         staged
     }
 
+    /// The worker's part in the cluster, with what its folder has of it.
+    async fn node(
+        directory: &Path,
+        common: &Common,
+        worker_at: Ipv4Addr,
+        stop: &CancellationToken,
+    ) -> Arc<Real> {
+        let real = Real::start(
+            Node::Learner(Learner::Worker(virtax_cluster::Worker {
+                name: NodeName::from("worker-0".to_owned()),
+                at: NodeAddress::from(worker_at.to_string()),
+            })),
+            common.clone(),
+            &directory.join("worker"),
+            vec![crate::state::Stretch {
+                on: "p0".into(),
+                from: 0,
+                to: POOL,
+            }],
+            Fitted {
+                kernel: directory.join("no-kernel"),
+                command_line: String::new(),
+                firmware: Some(directory.join("no-firmware")),
+                inside: None,
+                kek: None,
+            },
+        )
+        .await
+        .unwrap();
+        serve_cluster(real.cluster(), worker_at, false, stop);
+        real
+    }
+
+    /// Ends the worker's program at once, and its part in the cluster with it:
+    /// what it has not written down or sent by then is lost. Its vmms and the
+    /// storage server go on.
+    async fn kill_worker(&mut self) {
+        let running = self.worker.take().expect("the worker runs");
+        running.working.abort();
+        self.node.cancel();
+        let ended = move || {
+            running
+                .runtime
+                .shutdown_timeout(std::time::Duration::from_secs(10))
+        };
+        tokio::task::spawn_blocking(ended).await.unwrap();
+        self.real.cluster().stop().await;
+    }
+
+    /// Starts the worker's part in the cluster again, from its folder.
+    async fn start_node(&mut self) {
+        self.node = self.stop.child_token();
+        self.real = Self::node(
+            self.directory.path(),
+            &self.common,
+            self.worker_at,
+            &self.node,
+        )
+        .await;
+    }
+
     fn start_worker(&mut self) {
         let directory = self.directory.path().to_owned();
         let (real, memories, processes, silences, after_waking, records) = (
@@ -834,6 +884,7 @@ impl Staged {
             self.after_waking,
             self.records.clone(),
         );
+        let steps = self.steps.clone();
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .on_thread_start(|| std::mem::forget(tracing::dispatcher::set_default(logs())))
@@ -871,6 +922,10 @@ impl Staged {
                 let worker = Worker::taking_back(records, parts)?
                     .with_silences(silences)
                     .with_after_waking(after_waking);
+                let worker = match steps {
+                    Some(steps) => worker.with_steps(steps),
+                    None => worker,
+                };
                 worker.work(stop).await
             }
         });
