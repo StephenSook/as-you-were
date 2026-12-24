@@ -97,8 +97,9 @@ impl Plant {
             for number in 0..head.processors_count as usize {
                 let at = head.processors as usize + number * head.processor_size as usize;
                 let long = |field: usize| u64::from_le_bytes(record[at + field..][..8].try_into().expect("8 bytes"));
-                // A note of an entry before the last one is not read.
-                if long(offset_of!(record::Processor, taken_in)) == long(offset_of!(record::Processor, entries)) {
+                let taken_in = long(offset_of!(record::Processor, taken_in));
+                // A note of an entry before the last one is not read, and a place of no processor has none.
+                if taken_in != 0 && taken_in == long(offset_of!(record::Processor, entries)) {
                     let interrupt = long(offset_of!(record::Processor, taken)) as u32;
                     dropped.push(format!("interrupt {interrupt} of processor {number}"));
                 }
