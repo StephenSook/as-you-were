@@ -6,7 +6,8 @@ arms.py show <folder>...     these rounds, all with one release of virtax. When 
                              ones in results/ stand beside them, and it says so
 arms.py readme [--check]     all recorded ones in results/, written between the two marks in README.md: a table of those with the
                              release that tests/qemu/virtax.txt names, and a line for each earlier one. The crashes in results/vx
-                             are the column with As You Were. With --check it only says whether that is what stands there
+                             are the column with As You Were: those of the build that crashed last, and a line for each build
+                             before it. With --check it only says whether that is what stands there
 arms.py check [<folder>...]  counts them again from their raw files, without a folder all that make the table
 """
 import json
@@ -66,35 +67,51 @@ KINDS = {"qemu": "a virtual server", "metal": "a real server"}
 
 
 def judged(root, release):
-    """What both judges say of the counted crashes with our build, for each kind of server: its build, how many there were, after how
-    many the machine went on, and the longest silence of each of those in seconds. again.py writes that down, tests/facts.py
-    holds it against the raw files, and nothing else is believed: a crash after which the machine did not go on counts as one."""
+    """What both judges say of the counted crashes with our builds, for each kind of server and with the build that crashed last in
+    front: how many there were, after how many the machine went on, and for each of those the longest silence and the time until
+    a new connection had its answer, in seconds. again.py writes that down, tests/facts.py holds it against the raw files, and
+    nothing else is believed: a crash after which the machine did not go on counts as one."""
     said = [json.loads(line[5:]) for line in (root / "again.txt").read_text(encoding="utf-8").splitlines() if line.startswith("FACT ")]
     facts, made = {x["id"]: x for x in said}, {}
     for path in sorted(root.glob("*/judged/*-panic/meta.json")):
         meta, name = json.loads(path.read_text(encoding="utf-8")), path.parts[-4]
-        build = (meta["virtax"].split(",")[0], meta["provenance"].get("build") or "", meta["provenance"]["commit"])
-        made.setdefault(meta["rig"], {}).setdefault(build, []).extend([name, f"{name}.{path.parts[-2].split('-')[0]}"])
+        ran = meta["provenance"]
+        build = (meta["virtax"].split(",")[0], ran.get("build") or "", ran["commit"])
+        crashed = made.setdefault(meta["rig"], {}).setdefault(build, {"names": [], "times": [], "images": set()})
+        crashed["names"] += [name, f"{name}.{path.parts[-2].split('-')[0]}"]
+        crashed["times"].append(ran["date_utc"])
+        # The installer puts the image of the second Linux under /usr/lib/raise. Rounds before form 6 do not say where it was.
+        crashed["images"].add((ran.get("second") or {}).get("image", "").startswith("/usr/lib/raise/"))
     found = {}
     for rig, builds in made.items():
-        if len(builds) != 1:
-            sys.exit(f"{root} has crashes of {KINDS[rig]} with {len(builds)} builds, and one column is for one: {', '.join(sorted(b[0] for b in builds))}")
-        ((version, build, commit), names), = builds.items()
-        if not version.startswith(f"vx {release}+ayw."):
-            sys.exit(f"{root} has crashes with {version}, and the table is for v{release}")
-        count = facts.get(f"{root.name}-went-on-{rig}-{build[:8]}-{commit[:8]}")
-        silent = sorted(facts[x]["value"] / 1000 for x in (f"{root.name}-silence-{name}" for name in names) if x in facts)
-        if not count or len(silent) != count["value"]:
-            sys.exit(f"{root}/again.txt does not have what these crashes show: python3 tests/rounds/again.py {root}")
-        found[rig] = {"build": version.split("+ayw.")[1], "crashes": count["n"], "went_on": count["value"], "silent": silent}
+        for (version, build, commit), crashed in sorted(builds.items(), key=lambda pair: max(pair[1]["times"]), reverse=True):
+            if not version.startswith(f"vx {release}+ayw."):
+                sys.exit(f"{root} has crashes with {version}, and the table is for v{release}")
+            if len(crashed["images"]) != 1:
+                sys.exit(f"{root}: in some crashes with {version} the installer had loaded the second Linux and in some our test, and one column is for one of the two")
+            count = facts.get(f"{root.name}-went-on-{rig}-{build[:8]}-{commit[:8]}")
+            silent, new = (sorted(facts[x]["value"] / 1000 for x in (f"{root.name}-{what}-{name}" for name in crashed["names"]) if x in facts)
+                           for what in ("silence", "new"))
+            if not count or len(silent) != count["value"] or len(new) not in (0, len(silent)):
+                sys.exit(f"{root}/again.txt does not have what these crashes show: python3 tests/rounds/again.py {root}")
+            found.setdefault(rig, []).append({"build": version.split("+ayw.")[1], "crashes": count["n"], "went_on": count["value"],
+                                              "silent": silent, "new": new, "installed": crashed["images"] == {True}})
     return found
 
 
 def of_judged(x):
     """One column of the table. Both judges say PASS only if the connections, the machine and its memory are the same as before."""
     whole = x["went_on"] == x["crashes"]
+    lost = [] if whole else [None]
     return [f"{word}{'' if whole else ' in {went_on} of {crashes}'.format(**x)}" for word in ("kept", "goes on", "kept")] + [
-        span(x["silent"] + ([] if whole else [None]), "no end counted"), "-", str(x["crashes"])]
+        span(x["silent"] + lost, "no end counted"), span(x["new"] + lost, "not counted") if x["new"] else "-", str(x["crashes"])]
+
+
+def before(rig, x):
+    """A build whose crashes came before those in the table. Its crashes are not left out, whatever came of them."""
+    new = f"; seconds until it answers a new connection: {span(x['new'], '')}" if x["new"] else ""
+    return (f"With our build {x['build']}, which came before and is not counted above: the machine went on after {x['went_on']} of {x['crashes']} "
+            f"crashes of {KINDS[rig]}; longest silence on the open connection, in seconds: {span(x['silent'], '') or 'no end counted'}{new}.")
 
 
 def releases(rounds):
@@ -119,7 +136,7 @@ def table(alone, ours, release, of="", judges=None):
     """Markdown that a terminal shows well, too."""
     names = [name for name, _ in ROWS] + ["Longest silence on the open connection, in seconds", "Seconds until it answers a new connection", "Rounds counted"]
     right = [("with As You Were", column(ours))] if ours or not judges else []
-    for rig, x in (judges or {}).items():
+    for rig, (x, *_) in (judges or {}).items():
         right.append((f"with As You Were, build {x['build']}{', on a real server' if rig == 'metal' else ''}", of_judged(x)))
     lines = [["When the server's Linux crashes", f"with virtax v{release} alone{of}", *(title for title, _ in right)],
              *zip(names, column(alone, "not recorded yet"), *(cells for _, cells in right))]
@@ -135,13 +152,14 @@ def readme(check, path=ROOT / "README.md", results=ROOT / "results"):
     text = path.read_text(encoding="utf-8")
     if [text.count(mark) for mark in MARKS] != [1, 1]:
         sys.exit(f"{path.name} does not have the two marks once each")
-    before, rest = text.split(MARKS[0])
+    top, rest = text.split(MARKS[0])
     after = rest.split(MARKS[1])[1]
     release = re.search(r"(?m)^version (\S+)$", (ROOT / "tests/qemu/virtax.txt").read_text())[1]
     rounds = releases(alone)
     judges = judged(results / "vx", release) if (results / "vx").exists() else None
-    said = [table(rounds.pop(release, []), counted(sorted(results.glob("ours-*"))), release, judges=judges), *(earlier(*x) for x in rounds.items())]
-    wanted = "\n\n".join([before + MARKS[0], *said, MARKS[1] + after])
+    said = [table(rounds.pop(release, []), counted(sorted(results.glob("ours-*"))), release, judges=judges),
+            *(before(rig, x) for rig, (_, *older) in (judges or {}).items() for x in older), *(earlier(*x) for x in rounds.items())]
+    wanted = "\n\n".join([top + MARKS[0], *said, MARKS[1] + after])
     if check and wanted != text:
         sys.exit(f"{path.name} says something else than the raw files: python3 tests/rounds/arms.py readme")
     if not check:
@@ -168,7 +186,7 @@ def check(folders, results=ROOT / "results"):
                 print(run.stderr.strip())
                 worst = max(worst, 1)
                 continue
-        for rig, x in judged(root, release).items():
+        for rig, x in ((rig, x) for rig, builds in judged(root, release).items() for x in builds):
             print(f"{x['crashes']} crashes of {KINDS[rig]} with our build {x['build']}, asked about by run.py: the machine went on after {x['went_on']}, "
                   f"silent for {span(x['silent'], '')} s\n  {root.name}: "
                   + (f"not counted again here, {why}. This is what again.txt says" if why else "both judges were asked again and say so"))
@@ -182,9 +200,9 @@ if __name__ == "__main__":
         found = list(releases(alone + [x for x in ours if x["virtax"]]))
         if len(found) != 1:
             sys.exit(f"these rounds have a crash with {len(found)} releases of virtax, and one table is for one: {', '.join(found)}")
-        before = [] if alone else releases(recorded(["plain-*", "try-*"])).get(found[0], [])
-        print(table(alone or before, ours, found[0], ", recorded" if before else ""))
-        if before:
+        kept = [] if alone else releases(recorded(["plain-*", "try-*"])).get(found[0], [])
+        print(table(alone or kept, ours, found[0], ", recorded" if kept else ""))
+        if kept:
             print("\nRecorded: not a round of this computer. Its raw files are in results/, and ./try plain makes a new one here.")
     elif sys.argv[1:] in (["readme"], ["readme", "--check"]):
         readme(len(sys.argv) == 3)
