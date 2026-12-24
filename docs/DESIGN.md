@@ -97,7 +97,7 @@ If no machine goes on, the reason goes to the console and, once nothing of the d
 
 ## The bad moments
 
-"A pause": the next answer comes later, on the same connection. "The end": the connection is lost, as it is without us. The module's own crash tests (`virtax/worker/kernel/try/crash`) ask for memory, not for running machines: `results/module/crashes.txt`. No result of `tests/rounds/still.sh` is kept here.
+"A pause": the next answer comes later, on the same connection. "The end": the connection is lost, as it is without us. The module's own crash tests (`virtax/worker/kernel/try/crash`) ask for memory, not for running machines: `results/module/crashes.txt`. Their results named on this page are of a build from before the module gave pages back in batches. The cases for that (`virtax/worker/kernel/tests/crash/batch.rs`) have no result here. No result of `tests/rounds/still.sh` is kept here.
 
 | Moment | What happens | The caller sees | Test |
 |---|---|---|---|
@@ -134,11 +134,11 @@ Lines are counted with the tests and rounded to hundreds. For `virtax/` it is wh
 | `raise/net` | the network, from a list and the dead kernel's memory | Rust, to use virtax's own network library | 4,500 | taps, packet programs, maps |
 | `raise/next` | bring all machines back | Rust, to use virtax's monitor as a library | 1,800 | the orders to a monitor |
 | `raise/install`, `raise/image` | set the areas aside, make the image | shell: it only calls the server's tools | 1,000 | files beside its units |
-| `virtax/worker/kernel` | kept region, crash path | C for the kernel's side, Zig for the module's rules: it had both | 9,700 | page store, faults, freeze, merge |
+| `virtax/worker/kernel` | kept region, crash path | C for the kernel's side, Zig for the module's rules: it had both | 10,400 | page store, faults, freeze, merge |
 | `virtax/worker/vmm` | kept state, comeback, the gate of [HOLD.md](HOLD.md) | Rust, as the monitor | 15,200 | processors, buses, serial port, disks |
-| `virtax/worker/storage` | open requests, disks after a crash | Rust, as the storage server | 8,200 | vhost, opening of disks |
-| `virtax/worker/bin` | what came back is not started again | Rust, as the worker | 3,800 | the start of machines |
-| `tests/rounds/judge.py`, `tests/rounds/recheck.go` | the ten points | Python and Go: no mistake is made twice | 1,600 | nothing |
+| `virtax/worker/storage` | open requests, disks after a crash | Rust, as the storage server | 8,500 | vhost, opening of disks |
+| `virtax/worker/bin` | what came back is not started again | Rust, as the worker | 5,400 | the start of machines |
+| `tests/rounds/judge.py`, `tests/rounds/recheck.go` | the ten points | Python and Go: no mistake is made twice | 1,900 | nothing |
 
 ## What it rests on
 
@@ -164,6 +164,7 @@ If N rounds in a row go well, the true failure rate can still be as high as `1 -
 | callers' connections go on, without a machine | `results/net/callers-1` and two more | 3 of 3 | 63% <!-- not a result: counted --> |
 | an access is made once although its monitor was stopped | `results/stops` | 200 of 200, in ten cells of 20 | 1.5%, for one cell 14% <!-- not a result: counted --> |
 | the module finds memory again after a crash at each of its steps | `results/module/crash-steps.txt` | 390 of 390 | not said: each step was tried once <!-- not a result: counted --> |
+| the same after a crash at a random moment, with 16 threads that write | `results/module/crash-busy.txt` | 1000 of 1000 | 0.3% <!-- not a result: counted --> |
 | our reading of a machine is virtax's own save, but for timers that fired in between | `results/state-4`, `results/state-1`, `results/state-2` | 330 of 330 | 0.9% <!-- not a result: counted --> |
 | virtax v0.1.19 without our parts loses the machine (control) | `results/plain-0.1.19-1` and two more | 3 of 3 | 63% <!-- not a result: counted --> |
 
