@@ -26,6 +26,9 @@ else:
     from witness import BOOT, RECOVERY, SILENT, Missing, progress, save
 
 
+SEARCH = Path(__file__).resolve().parents[1] / "ci/keys.sh"
+
+
 def target(rig):
     """The private folder of this server on this computer, and what shows that it is the same server all
     the time."""
@@ -255,9 +258,23 @@ def started_anew(r, case, reasons):
         case == "panic" and stream == "missing_reply" and waited and len(r.asked) == len(r.answers) + 1)
 
 
+def key_scan(keys, out):
+    """Is a key of this server in a file of the round? A search that does not find what it has planted by
+    itself says nothing."""
+    codes = [subprocess.run(["bash", SEARCH, key, out], stdin=subprocess.DEVNULL, capture_output=True,
+                            timeout=120).returncode for key in keys]
+    return "FOUND" if 1 in codes else "unchecked" if any(codes) or not codes else "checked"
+
+
 def rounds(rig, bound, trials, root, answers=None):
-    """Every trial that reached the guest counts. One that missed it ends the run."""
-    ok, answers = True, [] if answers is None else answers
+    """Every trial that reached the guest counts. One that missed it ends the run, and so does one that
+    must not be shown to others."""
+    with rig.keys(bound[0]) as keys:
+        return with_keys(rig, bound, trials, root, [] if answers is None else answers, keys)
+
+
+def with_keys(rig, bound, trials, root, answers, keys):
+    ok = True
     for trial in trials:
         out = root / f"{trial['round']}-{trial['case']}"
         offset, stream, error = -1, None, None
@@ -276,12 +293,15 @@ def rounds(rig, bound, trials, root, answers=None):
             reason = type(error).__name__
             verdict = "INCOMPLETE" if verdict == "PASS" else verdict
         answers.append(verdict)
-        hit = not error and scan == "checked" and observed(out, trial)
+        secret = key_scan(keys, out)
+        hit = not error and scan == secret == "checked" and observed(out, trial)
         rows, _ = read(out / "meta.json")
         beside = {k: rows[0].get(k) if rows else None for k in ("stage", "by_hand")}
         beside.update({k: found[k] for k in SAID})
         save(root / "rounds.jsonl", dict(**trial, **beside, verdict=verdict, observed=reason,
-             hits=int(hit), stream=stream, console_scan=scan))
+             hits=int(hit), stream=stream, console_scan=scan, key_scan=secret))
+        if secret == "FOUND":
+            print(out.name, "holds a key of its server. Keep this folder private.", flush=True)
         if error:
             raise error
         silent = "" if found["silence_ms"] is None else f"silent for {found['silence_ms']} ms, met a {found['met_by']}"

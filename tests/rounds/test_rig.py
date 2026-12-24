@@ -167,5 +167,32 @@ def test_two_kinds_are_not_one_number(played, tmp_path, checker):
         record.controls(root, checker)
 
 
+def test_no_round_holds_a_key(metal, played):
+    """After each round its files are searched for the keys of its server. The search has to find first what
+    it planted itself."""
+    for root in (metal, played):
+        assert {row["key_scan"] for row in record.rows(root / "rounds.jsonl")} == {"checked"}
+
+
+@pytest.mark.parametrize("leak,kind", [("login", "qemu"), ("host", "qemu"), ("api", "qemu"), ("login", "metal"),
+                                       (None, "qemu")])
+def test_a_round_that_holds_a_key(stand, tmp_path, monkeypatch, leak, kind):
+    """The console says it, in a place that the excerpt keeps. That round does not count, and none follows."""
+    rig = stand(takeover=True, away=1, boots=1, kind=kind)
+    bound = run.target(rig) if kind == "metal" else (rig.folder, dict(qemu_pid=1, start_ticks=1))
+    monkeypatch.setattr(run, "target", lambda rig: bound)
+    monkeypatch.setenv("AYW_COMMIT", "0" * 40)
+    if leak:
+        rig.extra = f"[    9.000000] Linux version {rig.played[leak]}\n"
+    else:
+        (rig.folder / "key").unlink()
+    (tmp_path / "rounds").mkdir()
+    trials = [t for t in run.schedule(run.catalog(), [5, 6], True) if t["case"] == "panic"]
+    run.rounds(rig, bound, trials, tmp_path / "rounds")
+    row, = record.rows(tmp_path / "rounds/rounds.jsonl")
+    assert (row["key_scan"], row["hits"]) == ("FOUND" if leak else "unchecked", 0)
+    assert not [p for p in rig.folder.iterdir() if p.name.startswith("tmp")]
+
+
 def test_kinds():
     assert judge.RIGS.keys() == {"qemu", "metal"}

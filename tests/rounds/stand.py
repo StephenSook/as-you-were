@@ -110,6 +110,9 @@ class Stand(Rig):
             child.kill()
             child.wait(timeout=5)
 
+    def key_files(self, folder):
+        return super().key_files(folder) if self.kind == "metal" else [folder / "key", folder / "ssh_host_ed25519_key"]
+
     def inspection(self, timeout=2):
         return super().inspection(min(timeout, 2))
 

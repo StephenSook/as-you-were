@@ -1,5 +1,6 @@
 """Run the outside controls through a dedicated QEMU server's SSH interface."""
 import argparse
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -9,6 +10,7 @@ import shlex
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -112,6 +114,22 @@ class Rig:
             # A failed CLI command can include the private endpoint in stderr.
             raise RuntimeError(f"{action} failed ({result.returncode})")
         return result.stdout.decode(errors="replace" if action == "console" else "strict")
+
+    def key_files(self, folder):
+        """The private keys of this server that this computer holds."""
+        if self.kind == "qemu":
+            return [folder.parent / "key", folder / "ssh_host_ed25519_key"]
+        info = dict(line.split("=", 1) for line in self.call("show", timeout=30).splitlines())
+        return [Path(info["login_file"])]
+
+    @contextmanager
+    def keys(self, folder):
+        """Files with all the keys of this server: those, and the one of virtax, which lies only there."""
+        with tempfile.TemporaryDirectory(dir=folder) as d:
+            own = Path(d) / "api"
+            own.touch(0o600)
+            own.write_text(self.call("ssh", "cat /root/cluster/.virtax-state/api-key", timeout=10))
+            yield [*self.key_files(folder), own]
 
     def scan(self, path, offset):
         path.mkdir(parents=True, exist_ok=True)
