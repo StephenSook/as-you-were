@@ -49,12 +49,15 @@ class Together(cluster.Crash):
         self.beside.wait(timeout=60)
         with ThreadPoolExecutor(8) as pool:
             said = list(pool.map(lambda rig: Stand.call(rig, "crash"), self.rigs))
+        for rig in self.rigs:  # All machines of one server see the same next Linux.
+            same = next(one for one in self.rigs if one.number == rig.number)
+            rig.boot, rig.second_boot = same.boot, same.second_boot
         time.sleep(max(0, self.seen - clock()) / SEC)
         for n in [n + 59 for n in self.servers]:
             fields = [dict(s.split("=", 1) for s in text.splitlines()) for rig, text in zip(self.rigs, said)
                       if rig.number == str(n) or n == 60]
-            # Each server died at its own moment.
-            self.rows.append(dict(fields[0], server=n - 59,
+            # Each server died at its own moment. Server 1 has no machine that could tell of its start.
+            self.rows.append(dict(fields[0], **(dict(boot_before=str(uuid4())) if n == 60 else {}), server=n - 59,
                                   panic_seen_ns=self.seen - (n == 61) * 5_000_000, back_ns=self.seen + n,
                                   back="second_linux" if self.rigs[0].takeover else "reset"))
         for row in [*self.rows, dict(panic_window_ns=1)]:
@@ -132,16 +135,19 @@ def play_once(folder, servers, **kind):
             rig.stop()
     state = dict(leader="ctl-1", node=[dict(name=n, health="alive", membership="serving")
                                        for n in ("ingress-1", *WORKERS)],
-                 machine=[dict(id=rig.machine, on=rig.on, phase="running") for rig in rigs],
+                 machine=[dict(id=rig.machine, on=rig.on, phase="running", made="played", shape=dict(
+                     devices=[dict(kind="block", disk=f"d-{i}")])) for i, rig in enumerate(rigs)],
                  disk=[dict(id=f"d-{i}") for i in range(8)], network=[], port=[])
     seen = max(row["panic_seen_ns"] for row in crash.rows)
-    for when, at in (("before", seen - 9 * SEC), ("after", seen + 40 * SEC)):
+    began = min(json.loads((root / f"{t['round']}-live/meta.json").read_text())["start_ns"] for t in live)
+    for when, at in (("before", began - 1), ("after", seen + 40 * SEC)):
         save(root / "control.jsonl", dict(when=when, at_ns=at, said={f"ctl-{i}": state for i in (1, 2, 3)},
              guests=dict.fromkeys(WORKERS, 4)))
     for rig in rigs:
         save(root / "machines.jsonl", dict(id=rig.machine, on=rig.on, ready_ns=seen - 60 * SEC))
     for n in (1, 2, 3):
-        save(root / "servers.jsonl", dict(server=n, crash=n in servers, second_linux=rigs[0].takeover))
+        save(root / "servers.jsonl", dict(
+            server=n, crash=n in servers, second_linux=rigs[0].takeover, uptime_s=9.5))
     save(root / "faults.json", dict.fromkeys("1234", 0))
     save(root / "times.json", dict(asked_ns=int(crash.asked), leader_ns=seen + 4 * SEC, servers=[
         dict(server=n, login_ns=seen + 5 * SEC, unit_ns=seen + 6 * SEC) for n in servers], health=[]))
@@ -315,6 +321,26 @@ WRONG = [
     ("rounds", "crash.jsonl", lambda rows: rows[1].update(panic_seen_ns=rows[1]["panic_seen_ns"] + 5_000_000),
      "INCOMPLETE", "another_crash"),
     ("rounds", "3-panic/meta.json", lambda m: m[0].update(by_hand=["a hand"]), "INCOMPLETE", "round_does_not_count"),
+    ("one_story", "machines.jsonl", lambda rows: rows[0].update(on="worker-3"), "INCOMPLETE", "files_of_two_runs"),
+    ("one_story", "machines.jsonl", lambda rows: rows[0].update(id="m-9"), "INCOMPLETE", "files_of_two_runs"),
+    ("one_story", "machines.jsonl", lambda rows: rows[0].update(ready_ns=2**62), "INCOMPLETE", "files_of_two_runs"),
+    ("one_story", "times.json", lambda rows: rows[0].update(asked_ns=rows[0]["asked_ns"] - 1),
+     "INCOMPLETE", "files_of_two_runs"),
+    ("one_story", "crash.jsonl", lambda rows: rows[1].update(boot_before="b"), "INCOMPLETE", "files_of_two_runs"),
+    ("one_story", "crash.jsonl", lambda rows: rows[0].update(boot_before=rows[1]["boot_before"]),
+     "INCOMPLETE", "files_of_two_runs"),
+    ("one_story", "servers.jsonl", lambda rows: rows[1].update(uptime_s=99), "INCOMPLETE", "files_of_two_runs"),
+    ("one_story", "control.jsonl", lambda rows: rows[0].update(at_ns=2**62), "INCOMPLETE", "files_of_two_runs"),
+    ("one_story", "control.jsonl", lambda rows: [
+        said["machine"][0]["shape"].update(devices=[dict(kind="block", disk="d-1")])
+        for row in rows for said in row["said"].values()], "INCOMPLETE", "files_of_two_runs"),
+    *(("one_story", "control.jsonl", lambda rows, phase=phase: [
+        said["machine"][0].update(phase=phase) for row in rows for said in row["said"].values()],
+     "INCOMPLETE", "files_of_two_runs") for phase in ("stopped", "starting")),
+    ("one_story", "3-live/meta.json", lambda rows: rows[0].update(server_boot_after="b"), "INCOMPLETE", "files_of_two_runs"),
+    ("one_story", "1-panic/meta.json", lambda rows: rows[0].update(server_boot_after="b"), "INCOMPLETE", "files_of_two_runs"),
+    ("one_story", "3-panic/meta.json", lambda rows: rows[0].update(after=dict(id="m-2", phase="unknown")),
+     "INCOMPLETE", "last_place_unknown"),
     ("one_crash", "crash.jsonl", lambda rows: rows[0].update(asked_ns=str(int(rows[0]["asked_ns"]) - 2 * SEC)),
      "INCOMPLETE", "not_one_crash"),
     ("every_server", "crash.jsonl", lambda rows: rows[0].update(panic="no panic"), "INCOMPLETE", "no_panic"),
@@ -357,14 +383,15 @@ def test_what_is_no_pass(copy, check, name, edit, verdict, reason):
     found = judge(copy)
     assert found["verdict"] == verdict and reason in found["reasons"] + found["gaps"]
     assert not expected(found)
-    others = without(copy, check)
+    # That all files agree is held up by many of these too.
+    others = without(copy, check, "one_story")
     assert reason not in others["reasons"] + others["gaps"]
     if name.count("/") == 0:
         assert others["verdict"] == "PASS"
 
 
-def without(root, name):
-    return judge(root, [c for c in CHECKS if c.__name__ != name])
+def without(root, *names):
+    return judge(root, [c for c in CHECKS if c.__name__ not in names])
 
 
 def test_one_machine_is_not_two(copy):

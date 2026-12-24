@@ -49,6 +49,7 @@ class Run:
         self.crashes = [row for row in read(root / "crash.jsonl")[0] if "server" in row]
         rows = read(root / "machines.jsonl")[0]
         self.ready = {row["id"]: row["ready_ns"] for row in rows}
+        self.on = {row["id"]: row["on"] for row in rows}
         self.made_on = {row["id"]: row.get("made_on", row["on"]) for row in rows}
         self.from_point = {row["id"] for row in rows if row.get("from_point")}
         # The last look at each machine, as `vx machine get` showed it to a user.
@@ -149,6 +150,44 @@ def one_of_each(c):
         raise Missing("another_start")
 
 
+def one_story(c):
+    """Each file tells of the same machines on the same workers and disks and of the same starts of the same servers,
+    and the times follow each other as in a run. So no file can come from another run."""
+    before, after = (c.control[when]["said"]["ctl-1"] for when in ("before", "after"))
+    # A machine that a point was taken of is stopped by then. All others run.
+    first, last = ({row["id"]: row for row in said["machine"] if row["phase"] != "stopped"} for said in (before, after))
+    disks = {disk["id"] for disk in before["disk"]}
+    crash = {row["server"]: row for row in c.crashes}
+    of = {r.meta["before"]["id"]: r for r in c.live}
+    if not set(first) == set(last) == set(c.on) == set(of) == {r.meta["before"]["id"] for r in c.then}:
+        raise Missing("files_of_two_runs")
+    asked, next_boot = min(int(row["asked_ns"]) for row in c.crashes), {}
+    same = [len({row["boot_before"] for row in c.crashes}) == len(crash),
+            read(c.root / "times.json")[0][0]["asked_ns"] == asked,
+            c.control["after"]["at_ns"] > max(row["back_ns"] for row in c.crashes),
+            all(uptime(crash[s["server"]]["panic"]) >= s["uptime_s"] for s in c.servers if s["server"] in crash)]
+    for r in c.then:
+        was, now, live = r.meta["before"], r.meta["after"], of[r.meta["before"]["id"]].meta
+        i, n, boots = was["id"], WORKERS[was["on"]], [r.meta[f"server_boot_{when}"] for when in ("before", "after")]
+        if now["phase"] != "running" or "on" not in now:
+            raise Missing("last_place_unknown")
+        mine = [d["disk"] for d in first[i]["shape"]["devices"] if d["kind"] == "block"]
+        same += [was["on"] == c.on[i] == live["before"]["on"] == now["on"] == first[i]["on"] == last[i]["on"],
+                 was["made"] == live["before"]["made"] == now["made"] == first[i]["made"] == last[i]["made"],
+                 first[i]["phase"] == last[i]["phase"] == "running" and len(mine) == 1 and set(mine) <= disks,
+                 live["server_boot_before"] == live["server_boot_after"] == boots[0],
+                 next_boot.setdefault(n, boots[1]) == boots[1],
+                 c.ready[i] < c.control["before"]["at_ns"] < live["start_ns"] < r.meta["start_ns"] < asked]
+        if n in crash:
+            seen = r.steps["kernel_changed"]
+            same += [crash[n]["boot_before"] == boots[0] == seen["before"], seen["after"] == boots[1] != boots[0]]
+        else:
+            same.append(boots[0] == boots[1])
+        disks -= set(mine)
+    if not all(same):
+        raise Missing("files_of_two_runs")
+
+
 def others(c):
     """A machine whose server did not crash was asked from before the crash until virtax would have given up that server,
     and every answer came from the same start of it."""
@@ -233,7 +272,7 @@ def platform(c):
         raise Missing("unchecked_server")
 
 
-CHECKS = (rounds, one_of_each, others, one_crash, every_server, comeback, control_plane, once, platform)
+CHECKS = (rounds, one_of_each, one_story, others, one_crash, every_server, comeback, control_plane, once, platform)
 
 
 def judge(root, checks=CHECKS):
