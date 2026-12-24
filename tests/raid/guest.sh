@@ -14,8 +14,9 @@ ayw=$(told ayw) layout=$(told layout) size=$(told size)
 # Linux' own lines would stand in the middle of what this program says. A panic is still printed.
 echo 1 > /proc/sys/kernel/printk
 say() { echo "SAYS $*"; }
-# So slow that the two are never equal in this test: there is always something left to do after a crash.
-for limit in max min; do echo 100 > /proc/sys/dev/raid/speed_limit_$limit; done
+speed() { for limit in max min; do echo "$1" > /proc/sys/dev/raid/speed_limit_$limit; done; }
+# So slow that there is always something left to do after a crash. Only a layout that ends in -equal was ever done.
+speed 100
 asks() { # asks <word> <command...>: how it ended and what it said, on one line
   word=$1 code=0
   shift
@@ -26,6 +27,13 @@ end() { sync; poweroff -f; sleep 60; }
 sum() { sha256sum < "$1" | cut -c1-16; }
 md() { cat "/sys/block/md0/md/$1" 2> /dev/null; }
 raid() { say "$1: state $(md array_state), action $(md sync_action), without $(md degraded), equal up to $(md resync_start)"; }
+
+settled() { # waits until the two are equal
+  for _ in $(seq 600); do [ "$(md sync_action) $(md resync_start)" != 'idle none' ] || return 0; sleep 0.1; done
+  raid 'still not equal'
+}
+# What was read from or written to the drive with the most of it, in MiB.
+moved() { cat /sys/block/nvme*n1/stat | while read -r _ _ read _ _ _ written _; do echo "$read"; echo "$written"; done | sort -n | tail -1 | { read -r most; echo $((most / 2048)); }; }
 
 # Each layout has the root on the second part of each drive, as a rented server has it.
 root=/dev/md0
@@ -51,8 +59,10 @@ together() { # together make|find: lets $root be what this layout's root lies on
       else mdadm --assemble --run $root $one; fi ;;
     *) case $1-$layout in
       find-*) mdadm --assemble --run $root $one $two ;;
-      make-raid1-bitmap) make_raid --level=1 --metadata=1.2 --bitmap=internal --raid-devices=2 $one $two ;;
-      make-raid1-*) make_raid --level=1 --metadata="${layout#raid1-}" --bitmap=none --raid-devices=2 $one $two ;;
+      # A bit for each MiB. md's own choice is 64 MiB, which is a tenth of these drives.
+      make-raid1-bitmap*) make_raid --level=1 --metadata=1.2 --bitmap=internal --bitmap-chunk=1M --raid-devices=2 $one $two ;;
+      make-raid1-*) kind=${layout#raid1-}
+        make_raid --level=1 --metadata="${kind%-equal}" --bitmap=none --raid-devices=2 $one $two ;;
       make-raid0) make_raid --level=0 --raid-devices=2 $one $two ;;
       make-raid*) make_raid --level="${layout#raid}" --bitmap=none --raid-devices=2 $one $two ;;
     esac ;;
@@ -65,6 +75,7 @@ case $ayw in
     for drive in /dev/nvme0n1 /dev/nvme1n1; do printf 'label: gpt\nsize=8MiB\nsize=+\n' | sfdisk -q $drive; done
     parts
     together make
+    case $layout in *-equal) speed 1000000; settled ;; esac
     # By its path: busybox has one of this name too and takes its own first.
     /bin/mke2fs -q -F -t ext4 $root && mount -t ext4 $root /new
     for part in bin sbin lib lib64 usr modules init raise-next vmlinuz; do [ ! -e /$part ] || cp -a /$part /new/; done
@@ -95,7 +106,9 @@ case $ayw in
       head -c "$size" /dev/vdb > /second.img
       kexec -p /vmlinuz --initrd=/second.img --append='console=ttyS0 panic=-1 nr_cpus=1 ayw=second' && say loaded
     fi
-    while :; do dd if=/dev/zero of=/busy bs=64k count=64 conv=fsync 2> /dev/null; done &
+    # legs.py knows it again on the drive.
+    yes | head -c 4194304 > /pattern
+    while :; do dd if=/pattern of=/busy bs=64k conv=fsync 2> /dev/null; done &
     sleep 1
     raid 'before the crash'
     echo c > /proc/sysrq-trigger
@@ -124,6 +137,12 @@ case $ayw in
     say "next $?: $(tail -1 /said)"
     raid 'let go'
     cat /said
+    if [ "$(told until)" = equal ]; then
+      speed 1000000
+      settled
+      raid 'made equal'
+      say "went over $(moved) MiB of $(($(cat /sys/block/md0/size) / 2048))"
+    fi
     end
     ;;
 esac
