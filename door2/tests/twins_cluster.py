@@ -21,6 +21,13 @@ RESTARTED = "rescue:restarted_destination_can_be_replaced_at_either_boundary"
 NEXT = "rescue:the_linux_after_one_that_said_nothing_may_claim"
 LOCKED_OUT = "another Linux since the claim"
 IN_A_MOVE = "rescue:a_machine_in_a_move_is_not_claimed"
+WISH = "rescue:a_wish_that_was_not_carried_out_goes_along_with_a_rescue"
+SILENT = "rescue:a_silent_linux_runs_its_machine_as_long_as_its_server_lives"
+AFTER = "rescue:a_machine_whose_linux_ended_can_be_stopped_and_only_then_by_the_next_linux"
+ASK = "rescue:a_disk_gets_places_from_the_ask_that_a_worker_makes"
+CALLED_OFF = "rescue:a_hibernation_is_called_off_by_the_owner_and_by_no_other"
+NAMES = "rescue:a_report_of_a_strict_machine_names_its_server_and_no_other"
+NOT_THE_OWNER = "not from the active owner"
 WRONG = "rescue:wrong_disk"
 STILL = "if now != grant.boot && now != r.said {"
 BEFORE = "if now != grant.boot && now != grant.previous_boot {"
@@ -37,7 +44,10 @@ ACCEPTED = "accepted, and not refused for|instead of"
 CHANGED = "assertion failed: matches!(apply(state, change), Outcome::Refused(_))"
 FIRST = [
     ("claim of another place", "if m.on.as_deref() != Some(from)\n", "if false\n", PLACE, ACCEPTED),
-    ("claim during a stop", "        || m.phase != m.wanted\n", "", PLACE, ACCEPTED),
+    ("claim of one that does not run", "        || !matches!(m.phase(), Phase::Running | Phase::Paused)\n", "", PLACE,
+     ACCEPTED),
+    ("claim with a wish left", "        || m.moving.is_some()\n",
+     "        || m.phase != m.wanted\n        || m.moving.is_some()\n", WISH, "phase or move changed"),
     ("claim while it leaves", "        || m.moving.is_some()\n", "", IN_A_MOVE, ACCEPTED),
     ("claim while it arrives", "        || m.arriving.is_some()\n", "", IN_A_MOVE, ACCEPTED),
     ("claim before it is let go", "        || m.from.is_some()\n", "", IN_A_MOVE, ACCEPTED),
@@ -68,13 +78,44 @@ FIRST = [
     ("grown during a rescue", "return check_disk(state, &x.disk, None),", "return Ok(()),", MOVED, ACCEPTED),
     ("program for its Linux", "let linux = state.table::<Linuxes>().under(&v.by, v.incarnation);",
      "let linux = Some(v.incarnation);", RESTART, "not from the active owner"),
-    ("claim from a living server", "if c.from != c.to && lives(state, &c.from, r.boot) {", "if false {",
+    ("claim from a living server", "if c.from != c.to && lives(state, r, &c.from, r.boot) {", "if false {",
      "rescue:a_machine_is_not_claimed_from_a_server_that_runs_it", ACCEPTED),
-    ("the server lives with another Linux", "\n        && state.table::<Linuxes>().now(node) == Some(boot)", "",
+    ("the server lives with another Linux", "\n        && (now == boot || silent)", "",
      "rescue:a_machine_is_not_claimed_from_a_server_that_runs_it", "the server that has the machine is alive"),
-    ("given up while it runs", "if lives(state, &grant.from, grant.previous_boot) {", "if false {", GIVEN_UP, ACCEPTED),
-    ("given up while it may start", "if r.takeover_digest.is_some() && lives(state, &grant.to, grant.boot) {",
+    ("given up while it runs", "if lives(state, r, &grant.from, grant.previous_boot) {", "if false {", GIVEN_UP, ACCEPTED),
+    ("given up while it may start", "if r.takeover_digest.is_some() && lives(state, r, &grant.to, grant.boot) {",
      "if false {", GIVEN_UP, ACCEPTED),
+    ("silent, so it does not run", "(now == boot || silent)", "(now == boot)", SILENT, ACCEPTED),
+    ("silent for the Linux before", "is_some_and(claims)", "is_some()", SILENT, "instead of"),
+    ("silent although another one spoke", "let silent = now == r.said && ", "let silent = ", GIVEN_UP,
+     "the server that takes the machine over is alive"),
+    ("the next Linux says stopped", " && !stopped_after(m, r, linux, v)", "", AFTER, NOT_THE_OWNER),
+    ("stopped without a wish", "m.wanted() == Phase::Stopped\n        && linux != r.said", "linux != r.said", AFTER,
+     ACCEPTED),
+    ("late stop of the Linux before", "        && linux != r.said\n", "",
+     "rescue:a_late_stop_of_the_linux_before_does_not_end_the_run_of_a_silent_one", ACCEPTED),
+    ("the next Linux says that it runs", "Some(Reported::Transition(t)) => t.to() == Phase::Stopped,",
+     "Some(Reported::Transition(_)) => true,", AFTER, ACCEPTED),
+    ("the next Linux lets go", "            Some(Reported::Dropped(_)) => true,\n", "", AFTER, NOT_THE_OWNER),
+    ("any word of the next Linux", "            _ => false,\n        }\n}", "            _ => true,\n        }\n}", AFTER,
+     ACCEPTED),
+    ("the ask of a worker", "if r.by.is_empty() => {", "if false => {", ASK, NOT_THE_OWNER),
+    ("the ask for another server", "return check_layer(state, v.to.as_ref(), &asked, &v.by);", "return Ok(());", ASK,
+     ACCEPTED),
+    ("hibernation called off", "Some(Reported::Stayed(s)) if s.doing() != proto::Doing::Hibernation",
+     "Some(Reported::Stayed(_))", CALLED_OFF, NOT_THE_OWNER),
+    ("move called off",
+     "            || matches!(&v.reported, Some(Reported::Stayed(s)) if s.doing() != proto::Doing::Hibernation)\n", "",
+     CALLED_OFF, ACCEPTED),
+    ("moved by a report", "            || matches!(&v.reported, Some(Reported::Moved(_)))\n", "", NAMES, ACCEPTED),
+    ("report of another server", "            || m.on.as_ref().is_some_and(|on| *on != v.by)\n", "", NAMES, ACCEPTED),
+    ("another server in the report",
+     "            || matches!(&v.reported, Some(Reported::Transition(t)) if !t.on.is_empty() && t.on != v.by)\n", "",
+     NAMES, ACCEPTED),
+    ("another sender of the disk", 'return Err(malformed("strict disk sender differs from reporter"));', "", NAMES,
+     ACCEPTED),
+    ("the Linux that claimed speaks", STILL, "if now != r.said {",
+     "rescue:the_linux_that_claimed_may_speak_before_its_rescue_ends", LOCKED_OUT),
     ("word of a run that was given up",
      "|| (m.on.is_none() && matches!(&v.reported, Some(Reported::Transition(t)) if t.to() != Phase::Stopped))", "",
      GIVEN_UP, "Done("),
@@ -115,7 +156,8 @@ FIRST = [
     ("word of an older program", "known.incarnation < said.incarnation", "true",
      "rescue:a_program_that_ended_does_not_speak_for_the_linux_after_it", CHANGED),
     ("program that did not say its Linux", "linux.is_none()\n            || ", "", RESTART, CHANGED),
-    ("report of another Linux", "(r.boot != 0 && Some(r.boot) != linux)", "false", RESTART, CHANGED),
+    ("report of another Linux", "r.boot != 0 && r.boot != linux && !stopped_after(m, r, linux, v)", "false", RESTART,
+     CHANGED),
     ("stopped under the old number", "(r.epoch.checked_add(1), 0)", "(Some(r.epoch), 0)", STOPPED, "left: (1, 22)"),
 ]
 SECOND = []

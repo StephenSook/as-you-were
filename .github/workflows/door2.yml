@@ -1,7 +1,7 @@
 name: door2
 
-# Only on this branch: every test of virtax's cluster with the rules of a strict machine, and each of these rules
-# broken once. No worker and no cluster runs here.
+# Only on this branch: every test of virtax's cluster with the rules of a strict machine, every test of the vote and
+# the pool (door2), and each of these rules broken once. No worker, no cluster and no machine runs here.
 on:
   push:
     branches: ['look/door2']
@@ -87,9 +87,41 @@ jobs:
           path: ${{ runner.temp }}/part-${{ matrix.part }}.txt
           if-no-files-found: error
 
+  vote:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    name: the vote and the pool
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cd virtax && rustup toolchain install && echo "RUSTUP_TOOLCHAIN=$(rustup show active-toolchain | cut -d' ' -f1)" >> "$GITHUB_ENV"
+      - run: cd door2 && cargo fmt -- --check && cargo clippy --locked --all-targets -- -D warnings
+      - run: cd door2 && cargo test --locked --no-fail-fast
+
+  vote-faults:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    name: faults of the vote, part ${{ matrix.part }} of 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cd virtax && rustup toolchain install && echo "RUSTUP_TOOLCHAIN=$(rustup show active-toolchain | cut -d' ' -f1)" >> "$GITHUB_ENV"
+      - run: cd door2 && python3 -B tests/twins.py part=${{ matrix.part }}/6 | tee "$RUNNER_TEMP/vote-${{ matrix.part }}.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vote-${{ matrix.part }}
+          path: ${{ runner.temp }}/vote-${{ matrix.part }}.txt
+          if-no-files-found: error
+
   # The parts together have to be the whole list: each fault by its name, once.
   sum:
-    needs: faults
+    needs: [faults, vote-faults]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -105,13 +137,15 @@ jobs:
           from pathlib import Path
           import re
           import sys
-          from twins_cluster import FIRST, SECOND
-          said = "".join(p.read_text() for p in sorted(Path(sys.argv[1]).glob("part-*.txt")))
-          print(said)
-          red = re.findall(r"^caught (.*?): ", said, re.M)
-          explained = re.findall(r"^second (.*?): ", said, re.M)
-          print(f"together: {len(FIRST) + len(SECOND)} faults given, {len(red) + len(explained)} run, "
-                f"{len(red)} red, {len(explained)} explained")
-          if sorted(red) != sorted(c[0] for c in FIRST) or sorted(explained) != sorted(c[0] for c in SECOND):
-              raise SystemExit("not the whole list, each once")
+          import twins
+          import twins_cluster
+          for name, parts, of in ("the cluster's record", "part", twins_cluster), ("the vote and the pool", "vote", twins):
+              said = "".join(p.read_text() for p in sorted(Path(sys.argv[1]).glob(parts + "-*.txt")))
+              print(said)
+              red = re.findall(r"^caught (.*?): ", said, re.M)
+              explained = re.findall(r"^second (.*?): ", said, re.M)
+              print(f"{name}: {len(of.FIRST) + len(of.SECOND)} faults given, {len(red) + len(explained)} run, "
+                    f"{len(red)} red, {len(explained)} explained")
+              if sorted(red) != sorted(c[0] for c in of.FIRST) or sorted(explained) != sorted(c[0] for c in of.SECOND):
+                  raise SystemExit("not the whole list, each once")
           P

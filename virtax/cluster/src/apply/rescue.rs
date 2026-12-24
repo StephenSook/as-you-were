@@ -120,9 +120,9 @@ pub(super) fn owner_said(
     })
 }
 
+/// A wish that its server had not carried out yet, such as a stop, goes along: the next owner carries it out.
 fn eligible(state: &State, m: &proto::Placed, from: &str, to: &str) -> Result<(), Refusal> {
     if m.on.as_deref() != Some(from)
-        || m.phase != m.wanted
         || !matches!(m.phase(), Phase::Running | Phase::Paused)
         || m.moving.is_some()
         || m.arriving.is_some()
@@ -142,9 +142,14 @@ fn eligible(state: &State, m: &proto::Placed, from: &str, to: &str) -> Result<()
 }
 
 /// Whether the Linux that has this number runs on, as far as the cluster knows.
-fn lives(state: &State, node: &str, boot: u64) -> bool {
+/// One that claimed the machine and has said nothing since counts too, until
+/// its server says another one.
+fn lives(state: &State, r: &proto::Recovery, node: &str, boot: u64) -> bool {
+    let now = state.table::<Linuxes>().now(node).unwrap_or(0);
+    let claims = |c: &proto::ReserveRescue| c.to == node && c.boot == boot;
+    let silent = now == r.said && r.reservation.as_ref().is_some_and(claims);
     worker_at(state, node).is_ok_and(|w| w.health() == proto::Health::Alive)
-        && state.table::<Linuxes>().now(node) == Some(boot)
+        && (now == boot || silent)
 }
 
 /// A stop ends a rescue that did not come to its end. The machine is stopped
@@ -154,10 +159,10 @@ pub(super) fn give_up(state: &mut State, id: &str) -> Option<Applied> {
     let m = machine_of(state, id)?;
     let r = m.recovery.as_ref().filter(|r| r.restore_required)?;
     let grant = r.reservation.as_ref()?;
-    if lives(state, &grant.from, grant.previous_boot) {
+    if lives(state, r, &grant.from, grant.previous_boot) {
         return Some(Err(refused(id, "the server that had the machine is alive")));
     }
-    if r.takeover_digest.is_some() && lives(state, &grant.to, grant.boot) {
+    if r.takeover_digest.is_some() && lives(state, r, &grant.to, grant.boot) {
         return Some(Err(refused(
             id,
             "the server that takes the machine over is alive and may run it",
@@ -257,7 +262,7 @@ pub(super) fn reserve(state: &mut State, c: proto::ReserveRescue) -> Applied {
     }
     eligible(state, m, &c.from, &c.to)?;
     destination_boot(state, &c)?;
-    if c.from != c.to && lives(state, &c.from, r.boot) {
+    if c.from != c.to && lives(state, r, &c.from, r.boot) {
         return Err(refused(&m.id, "the server that has the machine is alive"));
     }
     let epoch = r
@@ -396,12 +401,12 @@ fn adoptable(m: &proto::Placed) -> Result<(), Refusal> {
     )))
 }
 
-/// The update of the labels that `competing` let through makes the record.
 /// A string as one shell word in single quotes, safe whatever printable text it holds.
 fn quote(word: &str) -> String {
     format!("'{}'", word.replace('\'', "'\\''"))
 }
 
+/// The update of the labels that `competing` let through makes the record.
 pub(super) fn adopt(m: &mut proto::Placed) {
     m.recovery.get_or_insert_with(|| proto::Recovery {
         epoch: 1,
@@ -467,6 +472,20 @@ pub(super) fn competing(state: &State, c: &Change) -> Result<(), Refusal> {
     Ok(())
 }
 
+/// A person asked for a stop, and the Linux that had the machine has ended: its
+/// server says one that is not the owner, and not the one from before a claim.
+/// Then the program there now says that the machine is stopped and that its
+/// disks are let go. No run is left that could say it.
+fn stopped_after(m: &proto::Placed, r: &proto::Recovery, linux: u64, v: &proto::Reported) -> bool {
+    m.wanted() == Phase::Stopped
+        && linux != r.said
+        && match &v.reported {
+            Some(Reported::Transition(t)) => t.to() == Phase::Stopped,
+            Some(Reported::Dropped(_)) => true,
+            _ => false,
+        }
+}
+
 fn check_owner(
     state: &State,
     m: &proto::Placed,
@@ -479,9 +498,10 @@ fn check_owner(
         linux.is_none()
             || m.on.as_ref().is_some_and(|on| *on != v.by)
             || (m.on.is_none() && matches!(&v.reported, Some(Reported::Transition(t)) if t.to() != Phase::Stopped))
-            || (r.boot != 0 && Some(r.boot) != linux)
+            || linux.is_some_and(|linux| r.boot != 0 && r.boot != linux && !stopped_after(m, r, linux, v))
             || matches!(&v.reported, Some(Reported::Transition(t)) if !t.on.is_empty() && t.on != v.by)
-            || matches!(&v.reported, Some(Reported::Moved(_) | Reported::Stayed(_)))
+            || matches!(&v.reported, Some(Reported::Moved(_)))
+            || matches!(&v.reported, Some(Reported::Stayed(s)) if s.doing() != proto::Doing::Hibernation)
     })) {
         return Err(refused(
             &m.id,
@@ -544,6 +564,17 @@ pub(super) fn check_report(state: &State, r: &proto::Reported) -> Result<(), Ref
         Some(Reported::Waiting(v)) => &v.machine,
         Some(Reported::Frozen(v)) => return check_disk(state, &v.frozen, Some(r)),
         Some(Reported::DiskWaiting(v)) => return check_disk(state, &v.disk, Some(r)),
+        Some(Reported::Granted(v)) if r.by.is_empty() => {
+            // A worker asks for places past its reports in order, so the ask names a server and no program. It is
+            // taken for one of the program that the server said last. A late one gives a place to a disk of that server.
+            let known = state.table::<Linuxes>().get(&v.by);
+            let asked = proto::Reported {
+                by: v.by.clone(),
+                incarnation: known.map_or(0, |known| known.incarnation),
+                ..Default::default()
+            };
+            return check_layer(state, v.to.as_ref(), &asked, &v.by);
+        }
         Some(Reported::Granted(v)) => return check_layer(state, v.to.as_ref(), r, &v.by),
         Some(Reported::GivenBack(v)) => return check_layer(state, v.layer.as_ref(), r, &v.node),
         Some(Reported::Whole(v)) => return check_layer(state, Some(v), r, &r.by),
