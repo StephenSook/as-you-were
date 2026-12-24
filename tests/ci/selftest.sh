@@ -69,6 +69,14 @@ text_group() {
   printf 'Nobody has done this before.\n' >> "$repo/README.md"
   want 1 'README.md' 'text: a boast' bash "$repo/tests/ci/text.sh" "$repo"
 
+  fresh first
+  printf 'This is the first to do it.\n' >> "$repo/README.md"
+  want 1 'README.md' 'text: a claim to have done it before all others' bash "$repo/tests/ci/text.sh" "$repo"
+
+  fresh range
+  printf 'It reads from the first to the last page.\n' >> "$repo/README.md"
+  want 0 - 'text: from the first to the last of something is no such claim' bash "$repo/tests/ci/text.sh" "$repo"
+
   fresh core
   printf 'The core of virtax is open source.\n' >> "$repo/README.md"
   want 1 'README.md' 'text: wrong word for the licence of the core' bash "$repo/tests/ci/text.sh" "$repo"
@@ -1757,7 +1765,7 @@ case $group in
     papers_group
     ;;
   text)
-    planned=7
+    planned=9
     text_group
     ;;
   history)
