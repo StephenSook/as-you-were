@@ -150,7 +150,7 @@ def reason(wake, boot="b1"):
     return json.dumps({"boot": boot, "utc": wake["utc"], "why": why}) + "\n"
 
 
-def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n", clock=(KHZ, ""), keeps="machines", further=FURTHER, first=FIRST, load=OWN_LOAD, processors=(1, 1), third=None):
+def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n", clock=(KHZ, ""), keeps="machines", further=FURTHER, first=FIRST, load=OWN_LOAD, processors=(1, 1), third=None, hole=False):
     """The word that count.py has for this round."""
     if last is None:
         last = "" if OWN in console or kind in ("stranger", "stuck") or not wake["processors"] else reason(wake)
@@ -167,7 +167,7 @@ def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="
         for name, text in ("load.json", at_load), ("crash.load.json", at_crash), ("held.txt", held):
             (to / name).write_text(text)
         khz, measured = clock
-        (to / "round.json").write_text(json.dumps({"kind": kind, "keeps": keeps, "deaf": 2 if "deaf" in kind or kind == "late" else -1, "crash": processors[1], "processors": 4, "boot": "b1", "khz": khz, "loaded_by": loaded_by}))
+        (to / "round.json").write_text(json.dumps({"kind": kind, "keeps": keeps, "deaf": 2 if "deaf" in kind or kind == "late" else -1, "crash": processors[1], "processors": 4, "boot": "b1", "khz": khz, "hole": hole, "loaded_by": loaded_by}))
         (to / "measured.txt").write_text(measured)
         (to / "console.txt").write_text(console)
         (to / "wake.jsonl").write_text(json.dumps(wake) + "\n")
@@ -215,6 +215,12 @@ def grown(further=FURTHER, first=FIRST, kind="again"):
 def third(text):
     """The second of two crashes, and this is what the third Linux did then."""
     return "again", PANIC + LOOK2, BOTH, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "machines", FURTHER, FIRST, OWN_LOAD, (1, 1), text
+
+
+def broken_piece(name, hole=True):
+    """A server of which a piece of memory is broken, and what the line of the second Linux says of it."""
+    look = LOOK.replace("memmap=1M$0x10 ", f"memmap=1M$0x10 {name}")
+    return "whole", PANIC + look, WAKE, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "machines", FURTHER, FIRST, OWN_LOAD, (1, 1), None, hole
 
 
 MEMORY = (
@@ -429,6 +435,9 @@ CASES += [("two monitors", "as it has to be", beside())] + [
         ("service-stop placed beats 70", "service-stop placed is gone"),
     ]
 ] + [
+    ("a broken piece of memory that the second Linux is told of", "as it has to be", broken_piece("memmap=1M%0x30-1+5 ")),
+    ("one that it is not told of", "WRONG", broken_piece("")),
+    ("one that is not there", "WRONG", broken_piece("memmap=1M%0x30-1+5 ", hole=False)),
     ("memory that came back", "as it has to be", grown()),
     ("memory that came back only in part", "WRONG", grown(*sizes(6000000, 5000000, 900))),
     ("a page table that was given out", "WRONG", grown(TAKEN_TOO)),

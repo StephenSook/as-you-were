@@ -81,13 +81,14 @@ LINE = re.compile(r"look: my line is (.+)")
 STUCK = re.compile(r"planted: (\S+) stays on the bus")
 
 
-def line_wrong(console, boot, machines=True):
+def line_wrong(console, boot, machines=True, broken=False):
     """What is not as it has to be on the kernel line of the Linux that looks: a word twice, or one of an older start."""
     words = "".join(LINE.findall(console)[:1]).split()
     names = [word.split("=")[0] for word in words]
     once = ["elfcorehdr", "raise.boot", "maxcpus", "panic"] + ["raise.still"] * machines
     # A server without machines has no region for them, and no place where processors answer.
-    areas = 2 if machines else 1
+    # A piece of memory that is broken is named there too, or this Linux would use it.
+    areas = (2 if machines else 1) + broken
     return (
         [f"{name} is there {names.count(name)} times" for name in once if names.count(name) != 1]
         + [f"{word} is there twice" for word in sorted(set(words)) if words.count(word) > 1]
@@ -377,7 +378,7 @@ def judge(folder):
         if kind == "again":
             chosen.append(json.loads((folder.parent / folder.name.replace("again", "twice") / "round.json").read_text())["crash"])
         whole = whole and wake["asleep"] == (0 if any(chosen) else None)
-        bad_line = line_wrong(console, meta["boot"], has_machines)
+        bad_line = line_wrong(console, meta["boot"], has_machines, meta.get("hole", False))
         whole = whole and not bad_line
         seen += "".join(f", its line: {what}" for what in bad_line)
         whole = whole and others == 0 and deaf_one == 0 and looks[0][3] == "1000" and marks[0] == ("1000", "1000")

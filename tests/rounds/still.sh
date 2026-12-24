@@ -204,7 +204,7 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
 }
 
 round() { # round <kind> <number>
-  local kind=$1 number=$2 to=$out/$1-$2 crash=$(($2 % cpus)) deaf=-1 late=0 first=raise-first boot from running flood
+  local kind=$1 number=$2 to=$out/$1-$2 crash=$(($2 % cpus)) deaf=-1 late=0 first=raise-first boot from running flood hole
   local over='' way='' raise=raise khz end loaded_by=arm
   mkdir "$to"
   case $kind in
@@ -300,6 +300,7 @@ round() { # round <kind> <number>
   fi
   running=$(on nproc)
   boot=$(on cat /proc/sys/kernel/random/boot_id)
+  hole=$(on 'if grep -q " : Unusable memory" /proc/iomem; then echo true; else echo false; fi')
   from=$(server console "$n" --size)
   [ "$kind" != memory ] || breaks "$from" > "$work/breaks.txt" 2>&1 &
   timeout 5 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "bash /root/still/server.sh crash $crash $deaf $late $way" \
@@ -326,8 +327,8 @@ round() { # round <kind> <number>
   # What the dead Linux could still write to its disk about programs that died before the crash.
   # ignored: in most kinds none died.
   on "journalctl -k -o cat _BOOT_ID=${boot//-/} | grep segfault" > "$to/segfaults.txt" || true
-  printf '{"kind":"%s","keeps":"%s","processors":%s,"crash":%s,"deaf":%s,"boot":"%s","khz":%s,"loaded_by":"%s","utc":"%s"}\n' \
-    "$kind" "$keeps" "$running" "$crash" "$deaf" "$boot" "${khz:-null}" "$loaded_by" "$(date -u +%FT%TZ)" > "$to/round.json"
+  printf '{"kind":"%s","keeps":"%s","processors":%s,"crash":%s,"deaf":%s,"boot":"%s","khz":%s,"hole":%s,"loaded_by":"%s","utc":"%s"}\n' \
+    "$kind" "$keeps" "$running" "$crash" "$deaf" "$boot" "${khz:-null}" "$hole" "$loaded_by" "$(date -u +%FT%TZ)" > "$to/round.json"
   # ignored: whatever becomes of this Linux then, it is given what is not its own.
   [ "$kind" != CONTROL-grow ] || on 'bash /root/still/server.sh further raise-take-used' > "$to/further.txt" 2>&1 || true
   if [ "$kind" = memory ]; then
