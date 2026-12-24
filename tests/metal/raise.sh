@@ -32,6 +32,11 @@ install_it() { # install_it <programs> <region> <kept disk> [words]
   bash "$to/tree/raise/install/list.sh" "$to"
   bash "$to/tree/raise/install/install.sh" --region "$region" --keep "$keep" --programs "$to" "$@"
   bash "$to/server.sh" settings
+  # The second Linux gets the drivers of the watchdogs that are there when it is loaded, and takes them over. One that
+  # comes later would strike in the middle of a comeback. Ubuntu loads none of these drivers by itself.
+  mkdir -p /etc/systemd/system/raise-arm.service.d
+  printf '[Service]\nExecStartPre=/sbin/modprobe sp5100_tco\n' > /etc/systemd/system/raise-arm.service.d/watchdog.conf
+  systemctl daemon-reload
 }
 
 start() {
@@ -51,7 +56,9 @@ image() {
 remove() {
   bash "$to/tree/raise/install/remove.sh"
   systemctl disable --quiet raise-net.service raise-arm.service
-  rm /etc/systemd/system/raise-{net,arm}.service /etc/systemd/system/virtax-worker.service.d/raise-state.conf
+  rm /etc/systemd/system/raise-{net,arm}.service /etc/systemd/system/virtax-worker.service.d/raise-state.conf \
+    /etc/systemd/system/raise-arm.service.d/watchdog.conf
+  rmdir /etc/systemd/system/raise-arm.service.d
   systemctl daemon-reload
   rm -r -- "$to"
 }
