@@ -1,6 +1,7 @@
 """Run the outside controls through a dedicated QEMU server's SSH interface."""
 import argparse
 from contextlib import contextmanager
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -201,17 +202,33 @@ class Rig:
                           + self.image) from exc
         return disk
 
+    def callers(self):
+        """Who may reach the guest's port. A real server stands in the open internet, and virtax takes a
+        public port off the network card before the server's own filter sees the packet. So there only the
+        computer that asks is let in, which is the one that listens. A virtual one has a network of its own."""
+        if self.kind == "qemu":
+            return []
+        info = dict(line.split("=", 1) for line in self.call("show", timeout=30).splitlines())
+        address = ipaddress.ip_address(info["listener_address"].strip())
+        if address.is_unspecified:
+            raise ValueError("listener address")
+        return [str(ipaddress.ip_network(address))]
+
     def create(self, owner):
         def make(kind, *args, command=()):
             return self.make(owner, kind, *args, command=command)
 
+        callers = self.callers()
         disk = self.disk(owner)
         net = make("network", "create")["id"]
         machine = make(
             "machine", "create", disk, "--name", owner.run, "--cpus", str(self.cpus), "--memory", "512M",
             "--net", "eth0=" + net, "--wait", command=("--", "python", "-I", "-c",
             (HERE / "work.py").read_text(), "8080", (HERE / "guest.sh").read_text(), "/dev/console"))["id"]
-        port = make("port", "allocate", "ports", "tcp", "--to", machine + ":eth0:8080")
+        port = make("port", "allocate", "ports", "tcp", "--to", machine + ":eth0:8080",
+                    *(word for block in callers for word in ("--from", block)))
+        if callers and port.get("from") != callers:
+            raise ValueError("the port is open to others")
         self.machine = machine
         self.version = self.call("ssh", "if test -r ./env; then . ./env; fi; vx version").strip()
         self.right_release()
