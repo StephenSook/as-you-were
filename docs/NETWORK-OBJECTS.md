@@ -147,6 +147,8 @@ this second network loses every connection through a public port: the answers of
 | Its address in the nft set `nets` | `outside.rs:36` | the machines |
 | Entry in `VIRTAX_PUBLIC` and `VIRTAX_SEGMENTS` of the ingress node for each public port | `network.rs:1279` | the cluster's state |
 
+A machine learns the hardware address of its gateway from `maps::hardware` (`worker/network/maps/src/lib.rs:75`), which is `02:00:` and the four bytes of the gateway address, the same value every start. `Network::tap` gives the tap that same address (`network.rs:993`, before it brings the tap up), so a tap made again after a crash carries the address the machine already knows: the machine's frames to the gateway are taken by the tap's `at_the_machine` program at `tc` ingress, before the host's own stack, and match its address in any case. So the machine keeps sending without waiting for ARP again. The connections of the age trial all went on with none wrong and none backwards, which is this. It is virtax's own code and holds by how the address is worked out, not by anything our build sets.
+
 ## 6. What only the dead Linux had
 
 | What | Where | Without it |
