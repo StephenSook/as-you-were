@@ -74,7 +74,7 @@ class Round:
     def __init__(self, folder):
         self.folder = pathlib.Path(folder)
         self.wrong, self.missing, self.facts = [], [], {}
-        # The longest standstill of a program before the crash and after it, in pieces of the same length.
+        # The longest standstill of a program before the crash, and in the first and the last piece of that length after it.
         self.pieces = None
         self.about = json.loads((self.folder / "round.json").read_text())
         # Where a processor of the machine stood still at the crash (cpu/places).
@@ -212,7 +212,8 @@ class Round:
             if known is not None and again is None:
                 same = min(old[-1][0] - old[0][0], new[-1][0] - new[0][0])
                 piece = (longest([point for point in old if point[0] >= old[-1][0] - same]),
-                         longest([point for point in new if point[0] <= new[0][0] + same]))
+                         longest([point for point in new if point[0] <= new[0][0] + same]),
+                         longest([point for point in new if point[0] >= new[-1][0] - same]))
                 self.pieces = piece if self.pieces is None else tuple(map(max, self.pieces, piece))
 
         count = self.about["processors"]
@@ -345,10 +346,11 @@ def main():
     # Beside the verdicts, as a standstill after the comeback says little where there are such ones without a crash.
     for kind, rounds in stood.items():
         pieces = [pieces for _, pieces, _ in rounds if pieces]
-        before, after = (sum(piece[at] > STANDS for piece in pieces) for at in (0, 1))
+        before, first, last = (sum(piece[at] > STANDS for piece in pieces) for at in range(3))
         out = [f"{name} ({reasons[0] if reasons else 'nothing to compare'})" for name, piece, reasons in rounds if not piece]
-        print(f"{kind}: a program stood still for more than 1.5 s, in pieces of the same length: in {before} of {len(pieces)} "
-              f"rounds before the crash, in {after} after it; left out {len(out)}{': ' if out else ''}{', '.join(out)}")
+        print(f"{kind}: a program stood still for more than 1.5 s, in pieces of the same length: before the crash in {before} "
+              f"of {len(pieces)} rounds, in the first piece after it in {first}, in the last in {last}; "
+              f"left out {len(out)}{': ' if out else ''}{', '.join(out)}")
     sys.exit(worst)
 
 
