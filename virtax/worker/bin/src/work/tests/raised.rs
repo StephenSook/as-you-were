@@ -1006,6 +1006,51 @@ async fn a_machine_whose_vmm_lost_its_socket_while_it_runs_is_not_said_to_be_sto
     host.end();
 }
 
+/// The vmm at a machine's socket has another machine all at once: it is not
+/// ended for the one that is looked for, not even when a person stops that one
+/// or the cluster has it elsewhere, and that one is not said to be stopped.
+#[tokio::test]
+async fn a_vmm_that_has_another_machine_is_not_ended() {
+    let host = Host::new("whose-socket").await;
+    let working = host.work(BEFORE);
+    working.passes(3, &host).await;
+    let socket = host.socket();
+    let has = |machine: &str| {
+        let running = host.processes.running.lock().unwrap();
+        let mut held = running[&socket].1.0.lock().unwrap();
+        machine.clone_into(&mut held.holding.as_mut().unwrap().0.id);
+    };
+    let says = || crate::waiting::reason(&host.machine, Source::Worker).unwrap_or_default();
+    let is = || (host.phase(), host.starts(), host.processes.count());
+    has("another-one");
+    for wanted in [Phase::Running, Phase::Stopped] {
+        host.wants(wanted).await;
+        soon("it says why", || {
+            host.wake();
+            says().contains("has the machine another-one now")
+        })
+        .await;
+        working.passes(10, &host).await;
+        assert_eq!(is(), (Phase::Running, 1, 1), "{wanted:?}");
+        crate::waiting::forget(&host.machine);
+    }
+    let agreed = (*host.local.state()).clone();
+    host.local
+        .change(|state| {
+            let machine = state.machines.get_mut(&host.machine).unwrap();
+            machine.on = Some("worker-1".into());
+        })
+        .unwrap();
+    working.passes(10, &host).await;
+    assert_eq!(is(), (Phase::Running, 1, 1), "it is elsewhere");
+    host.local.change(|state| *state = agreed.clone()).unwrap();
+    has("whose-socket");
+    host.stop().await;
+    assert_eq!(is(), (Phase::Stopped, 1, 0), "it is its own again");
+    working.end().await;
+    host.end();
+}
+
 /// The machine of a file that the cluster no longer has: the file goes.
 #[tokio::test]
 async fn the_file_of_a_removed_machine_goes() {

@@ -11230,6 +11230,13 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             Some(still) => still.may_end()?,
             None => self.shared.gate.may_end()?,
         }
+        if self.shared.raised.is_some()
+            && let Some(running) = self.running.as_mut()
+            && let Ok(Holding::Machine(holds, ..)) = holding(&mut running.orders).await
+            && holds != *id
+        {
+            bail!("{}", raised::another_ones(&running.socket, &holds));
+        }
         if matches!(leaving, Leaving::Leaves) {
             waiting::forget(id);
         }
