@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Is a server whole again after each of several crashes in a row, without a start in between? tests/rounds/whole.sh asks
+each Linux that runs on it, and this puts their answers together. What became of the machines is not asked here: that is
+for judge.py and recheck.go.
+
+    whole.py look                       in the server: what this Linux has and says of itself, as JSON
+    whole.py judge <folder> <crashes>   the folder has one such answer of each Linux, whatever its file is called"""
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+RECORD = Path("/run/raise/grow.json")
+BLOCK = Path("/sys/devices/system/memory/block_size_bytes")
+MIB = 1 << 20
+# At least this part of the memory that the server's first Linux had. What the next second Linux waits in counts too.
+PART = 0.95
+# What may be missing without a name, all together: pages at the edges, which no list of whole blocks can name. In MiB.
+EDGES = 8
+# What the worker says of the server's memory and what Linux says of it are asked a moment apart.
+NEAR = 0.01
+
+
+def said(*command):
+    done = subprocess.run(command, capture_output=True, text=True, timeout=20)
+    return done.returncode, done.stdout + done.stderr
+
+
+def look():
+    iomem = Path("/proc/iomem").read_text()
+    pieces = {name: [[int(first, 16), int(last, 16) + 1] for first, last in re.findall(rf"^ *(\w+)-(\w+) : {name}$", iomem, re.M)]
+              for name in ("System RAM", "Crash kernel")}
+    nodes = said("vx", "node", "list", "--json")
+    workers = [node for node in json.loads(nodes[1])["members"] if node["kind"] == "worker"] if nodes[0] == 0 else []
+    print(json.dumps(dict(
+        boot=Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
+        line=Path("/proc/cmdline").read_text().strip(),
+        memory=pieces["System RAM"],
+        place=pieces["Crash kernel"],
+        block=int(BLOCK.read_text(), 16),
+        total_kb=int(re.search(r"^MemTotal: *(\d+)", Path("/proc/meminfo").read_text(), re.M)[1]),
+        processors=len(re.findall(r"^processor\s*:", Path("/proc/cpuinfo").read_text(), re.M)),
+        grown=json.loads(RECORD.read_text()) if RECORD.exists() else None,
+        loaded=said("/usr/lib/raise/raise", "loaded"),
+        worker=dict(cpus=workers[0]["cpus"], memory=workers[0]["memoryTotal"]) if len(workers) == 1 else None,
+    )))
+
+
+def without(pieces, others):
+    """The parts of `pieces` that are in none of `others`. All are pairs of a begin and an end."""
+    left = [tuple(piece) for piece in pieces]
+    for begin, end in others:
+        left = [part for first, last in left for part in ((first, min(last, begin)), (max(first, end), last)) if part[0] < part[1]]
+    return left
+
+
+def size(pieces):
+    return sum(last - first for first, last in pieces)
+
+
+def every(linux):
+    """All memory of a Linux. The place of the next one lies inside its own memory, or beside it when it came later."""
+    return linux["memory"] + without(linux["place"], linux["memory"])
+
+
+def words(linux):
+    return dict(re.findall(r"(?:^| )(elfcorehdr|raise\.boot)=(\S+)", linux["line"]))
+
+
+def row(linuxes):
+    """The Linuxes in the order in which they ran: each one names the one that died before it."""
+    first = [linux for linux in linuxes if "elfcorehdr" not in words(linux)]
+    if len(first) != 1:
+        raise ValueError(f"{len(first)} starts of the server, and there has to be one")
+    after = {words(linux).get("raise.boot"): linux for linux in linuxes if linux is not first[0]}
+    ordered = first
+    while ordered[-1]["boot"] in after:
+        ordered.append(after.pop(ordered[-1]["boot"]))
+    if len(ordered) != len(linuxes):
+        raise ValueError(f"{len(linuxes) - len(ordered)} answers are of no Linux in the row")
+    return ordered
+
+
+def wrong(first, linux):
+    """What is not as it has to be in a Linux after a crash, and the MiB that it has not got."""
+    grown, worker = linux["grown"], linux["worker"]
+    if not grown:
+        return ["it did not take the dead Linux' memory"], None
+    missing = without(every(first), every(linux))
+    away = size(missing) / MIB
+    unnamed = size(without(missing, [(left["at"], left["at"] + linux["block"]) for left in grown["left"]])) / MIB
+    part = size(every(linux)) / size(every(first))
+    found = list(grown["reasons"])
+    if linux["loaded"][0] != 0 or "NOT PROTECTED" in linux["loaded"][1] or not linux["place"]:
+        found.append(f"no second Linux waits: {linux['loaded'][1].strip()}")
+    if part < PART:
+        found.append(f"it has {100 * part:.1f} % of the memory")
+    if unnamed > EDGES:
+        found.append(f"{unnamed:.0f} MiB stay away without a name")
+    if extra := size(without(linux["memory"], every(first))):
+        found.append(f"{extra} bytes are its memory that were none of the first Linux")
+    if linux["processors"] < first["processors"] - 1:
+        found.append(f"it has {linux['processors']} of {first['processors']} processors")
+    if not worker or worker["cpus"] != linux["processors"] or abs(worker["memory"] / 1024 / linux["total_kb"] - 1) > NEAR:
+        found.append(f"the worker tells of another server: {worker}")
+    return found, away
+
+
+def judge(folder, crashes):
+    try:
+        linuxes = [json.loads(path.read_text()) for path in sorted(folder.glob("*.json"))]
+        first, *others = row(linuxes)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        print(f"NOTHING SHOWN: {error}")
+        return 1
+    bad = 0
+    print(f"before: {size(every(first)) / MIB:.0f} MiB with the place of the second Linux, {first['processors']} processors")
+    for number, linux in enumerate(others, 1):
+        found, away = wrong(first, linux)
+        bad += bool(found)
+        names = {}
+        for left in (linux["grown"] or {}).get("left", []):
+            names[left["why"]] = names.get(left["why"], 0) + left["bytes"] / MIB
+        print(f"crash {number}: {'WRONG, ' + '; '.join(found) if found else 'whole again'}; "
+              + (f"{away:.0f} MiB less than at the start, {linux['processors']} processors" if away is not None else "nothing is known")
+              + "".join(f"; {mib:.0f} MiB: {why}" for why, mib in names.items()))
+    if len(others) != crashes:
+        print(f"NOTHING SHOWN: {len(others)} crashes in a row, and there were {crashes}")
+        return 1
+    print(f"whole again after {crashes - bad} of {crashes} crashes in a row")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["look"]:
+        look()
+    elif len(sys.argv) == 4 and sys.argv[1] == "judge":
+        sys.exit(judge(Path(sys.argv[2]), int(sys.argv[3])))
+    else:
+        sys.exit(__doc__)
