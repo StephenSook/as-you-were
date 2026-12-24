@@ -7,6 +7,8 @@
       ends say of each connection.
   ways.py judge <in|out> <what the caller printed> <what the machine printed on its console>
       `in` are the connections that the caller opened, `out` those that the machine opened to the outside.
+  ways.py fact <name> <commit> <result folder>...
+      the numbers for results/facts.json, counted anew from what both ends said in these rounds.
 
 On each TCP connection only one side says something, a number every 100 ms (every 10 ms on those that are held from the
 start), so that after the crash it is known who has to be the first there. New connections are opened all the time and the
@@ -19,8 +21,10 @@ import itertools
 import json
 import os
 import queue
+import re
 import selectors
 import socket
+import statistics
 import sys
 import threading
 import time
@@ -39,8 +43,9 @@ PAUSE, HURRY = 0.02, 0.002
 ASKERS, ASKED = 12, 2
 # A server that says nothing for so long, after it was told to crash, is dead.
 SILENT = 0.5
-# And one that is heard again after so long had crashed. That is how the machine finds out.
-CRASHED = 2
+# And one that is heard again after so long had crashed. That is how the machine finds out, and then it asks no more. It has
+# to be shorter than any crash takes: else the machine forgets what it asked before, and asks one that answers no more.
+CRASHED = 1
 SHORTLY = 0.005
 
 
@@ -440,15 +445,25 @@ def give_up(died):
     os._exit(1)
 
 
+def clock(ends):
+    """How far the machine's clock is before the caller's: both know when a connection was opened."""
+    machine, caller = ends["machine"], ends["caller"]
+    return statistics.median(
+        [machine[name]["opened"] - caller[name]["opened"] for name in machine.keys() & caller.keys()] or [0]
+    )
+
+
 def judge(kind, told, printed):
     """Says how many of which connections went on, and gives the reasons against a pass and those against a verdict."""
     ends = {side: told[side]["connections"] for side in ("caller", "machine")}
     opener = "caller" if kind == "in" else "machine"
+    dead, back = told["heard_last"], told["heard_again"]
+    crash = (dead + back) / 2 + (clock(ends) if kind == "out" else 0)
+    early = {name: one for name, one in told[opener]["questions"].items() if one["asked"] < crash}
     # A question that was on its way when the server died is lost, as any datagram may be.
     arrived = told["machine" if kind == "in" else "caller"]["asked_here"]
-    asks = {name: one for name, one in told[opener]["questions"].items() if name in arrived}
-    never = len(told[opener]["questions"]) - len(asks)
-    dead, back = told["heard_last"], told["heard_again"]
+    asks = {name: one for name, one in early.items() if name in arrived}
+    never = len(early) - len(asks)
     wrong, lacks, lines = [], [], []
     for speaker, listener in (("machine", "caller"), ("caller", "machine")):
         names = [name for name in ends[opener] if name.startswith(kind) and name.endswith(speaker)]
@@ -514,6 +529,49 @@ def judge(kind, told, printed):
     return lines, wrong, lacks
 
 
+def judged(kind, folder):
+    told = json.loads((folder / "told.json").read_text().splitlines()[-1])
+    lines, wrong, lacks = judge(kind, told, (folder / "machine.txt").read_text(errors="replace"))
+    return (
+        told,
+        [[int(some) for pair in re.findall(r"(\d+) of (\d+)", line) for some in pair] for line in lines],
+        wrong + lacks,
+    )
+
+
+def facts(name, commit, folders):
+    rounds = {kind: [judged(kind, Path(folder)) for folder in folders] for kind in ("in", "out")}
+    silences = [told["silence_s"] for told, _, _ in rounds["in"]]
+    passed = sum(not one[2] and not other[2] for one, other in zip(rounds["in"], rounds["out"], strict=True))
+    found = [("rounds", passed, "crashes after which every connection went on, both ways", len(folders), None)]
+    for kind, opened in (("in", "callers opened through a public port"), ("out", "the machine opened to the outside")):
+        tcp = [line for _, counts, _ in rounds[kind] for line in counts[:2]]
+        udp = [counts[2] for _, counts, _ in rounds[kind]]
+        for what, unit, lines, at in (
+            ("", f"connections that {opened} before the crash and that went on with every number", tcp, 0),
+            ("-late", f"connections that {opened} in the last 5 ms before the crash and that went on", tcp, 4),
+            ("-udp", f"questions on UDP ways that {opened} before the crash, answered after it", udp, 0),
+        ):
+            found.append(
+                (kind + what, sum(line[at] for line in lines), unit, sum(line[at + 1] for line in lines), None)
+            )
+    shortest, middle, longest = min(silences), statistics.median(silences), max(silences)
+    found.append(("silence", middle, "s in which the caller heard nothing", len(silences), longest))
+    found.append(("silence-shortest", shortest, "s in which the caller heard nothing", len(silences), None))
+    return [
+        {
+            "id": f"network-{name}-{what}",
+            "value": value,
+            "unit": unit,
+            "n": n,
+            "worst": worst,
+            "commit": commit,
+            "run": "tests/rounds/port.sh 2",
+        }
+        for what, value, unit, n, worst in found
+    ]
+
+
 def main(words):
     threading.excepthook = give_up
     match words:
@@ -531,6 +589,9 @@ def main(words):
             verdict = "FAIL" if wrong else "INCOMPLETE" if lacks else "PASS"
             print(f"{verdict} ({len(wrong)} wrong, {len(lacks)} not measured)")
             sys.exit({"PASS": 0, "FAIL": 1, "INCOMPLETE": 2}[verdict])
+        case ["fact", name, commit, *folders] if folders:
+            for fact in facts(name, commit, folders):
+                print("FACT", json.dumps(fact))
         case _:
             sys.exit(__doc__)
 

@@ -1,6 +1,7 @@
 """What port.sh and opened.sh call a pass: every connection with every number, whoever speaks first, and nothing unmeasured."""
 
 import copy
+import json
 import pathlib
 import socket
 import subprocess
@@ -82,6 +83,47 @@ def test_each_thing_that_is_missing_or_wrong_stops_the_round(kind):
         spoil(round_)
         _, wrong, lacks = ways.judge(kind, round_, PRINTED)
         assert bool(wrong) == (sort == "wrong") and (wrong or lacks), what
+
+
+@pytest.mark.parametrize("ahead", [0, -90, 5000])
+def test_a_question_from_after_the_crash_is_not_one_of_before(ahead):
+    round_ = told()
+    machine = round_["machine"]
+    for end in machine["connections"].values():
+        end["opened"] += ahead
+    for question in machine["questions"].values():
+        question["asked"] += ahead
+    late = {"asked": BACK + 1 + ahead, "answered_at": None, "again_at": None, "after_the_crash": False}
+    machine["questions"]["out-2.1"] = late
+    round_["caller"]["asked_here"].append("out-2.1")
+    lines, wrong, lacks = ways.judge("out", round_, PRINTED)
+    assert (wrong, lacks) == ([], []) and "UDP: 2 of 2 questions" in lines[2]
+
+
+def test_the_machine_knows_of_a_short_crash(monkeypatch):
+    now = [50.0]
+    monkeypatch.setattr(ways.time, "monotonic", lambda: now[0])
+    side = types.SimpleNamespace(last_sign=0.0, crashed=False)
+    for later, crashed in ((0, False), (0.3, False), (1.6, True), (0.01, True)):
+        now[0] += later
+        ways.Side.sign(side)
+        assert side.crashed is crashed
+
+
+def test_facts_count_the_rounds_anew(tmp_path):
+    good, bad = tmp_path / "good", tmp_path / "bad"
+    for folder in good, bad:
+        folder.mkdir()
+        (folder / "machine.txt").write_text(PRINTED)
+    (good / "told.json").write_text(json.dumps(dict(told(), silence_s=2.0)))
+    round_ = dict(told(), silence_s=3.0)
+    round_["caller"]["connections"]["in-0.7-machine"]["heard"] = 1
+    (bad / "told.json").write_text(json.dumps(round_))
+    found = {one["id"]: (one["value"], one["n"], one["worst"]) for one in ways.facts("x", "c", [good, bad])}
+    assert found["network-x-rounds"] == (1, 2, None)
+    assert found["network-x-in"] == (7, 8, None) and found["network-x-in-late"] == (3, 4, None)
+    assert found["network-x-out"] == (8, 8, None) and found["network-x-out-udp"] == (4, 4, None)
+    assert found["network-x-silence"] == (2.5, 2, 3.0) and found["network-x-silence-shortest"] == (2.0, 2, None)
 
 
 def test_nothing_is_said_on_a_connection_before_its_name():
