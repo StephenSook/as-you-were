@@ -514,7 +514,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 }
                 continue;
             }
-            if follows && here(id).is_none() {
+            if false {
                 self.end_silent(entry, id).await;
             }
             if let Some(why) = self.may_live(entry, id) {
