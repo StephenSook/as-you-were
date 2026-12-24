@@ -124,7 +124,8 @@ impl Written {
     /// Forgets a machine whose memory is given up: whoever still asks for it
     /// has no list any more.
     pub(super) fn forget(&self, id: &MachineId) {
-        if let Some(lists) = lock(&self.lists).remove(id) {
+        let lists = lock(&self.lists).remove(id);
+        if let Some(lists) = lists {
             let lists = std::mem::take(&mut *lock(&lists));
             #[cfg(test)]
             lock(&self.forgotten).insert(id.clone(), lists);

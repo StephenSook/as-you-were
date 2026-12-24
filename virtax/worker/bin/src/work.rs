@@ -2775,6 +2775,7 @@ async fn holding(orders: &mut Orders) -> anyhow::Result<Holding> {
 }
 
 impl<C: Cluster, P: Processes> Worker<C, P> {
+    #[cfg(test)]
     pub fn new(parts: Parts<C, P>) -> anyhow::Result<Self> {
         Self::taking_back(None, parts)
     }
