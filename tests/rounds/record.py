@@ -334,7 +334,9 @@ def then(folder, repository=HERE.parents[1]):
         files = subprocess.run([*git, "archive", commit, "tests"], check=True, capture_output=True).stdout
         subprocess.run(["tar", "-x", "-C", tree], input=files, check=True)
         there = tree / "tests/rounds"
-        used = {p.name for p in there.glob("*.py")} | {p.name for p in there.glob("*.json")} | {"recheck.go", "plan.sha256"}
+        used = {p.name for p in there.glob("*.py")} | {"recheck.go", "cases.json", "plan.sha256"}
+        if (there / "bars.json").exists():  # Before that the limits stood in the judges.
+            used.add("bars.json")
         for name in sorted(used | named.keys()):
             if name not in named:
                 raise ValueError(f"the round does not say that it used {name}, so it is not asked")
