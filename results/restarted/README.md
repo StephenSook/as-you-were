@@ -38,7 +38,11 @@ server was made by the scripts of the wrong commit at first, and lacked the two 
 build was played before the count to try the scripts. It went as it has to, and it is not counted.
 
 In the third round of `named` 1 minute 59 passed between the order to restart and the order to crash, and 13 or 14 seconds
-in the other two (`orders.txt`). It passed before the machines were asked. Why is not known yet.
+in the other two (`orders.txt`). It passed before the machines were asked. The likely reason is the way down of the server:
+in later restarts of the same kind, which were not counted, most were through after 12 to 16 seconds and a few after 113
+to 119. The server's journal of one of those shows that virtax's storage server took 100 seconds to stop, which is what
+virtax gives it to bring its writes to the pool (`push_before_stop_seconds`). Every step after that took as long as in the
+others. Of the third round itself no journal is left, so for that one it is not proven.
 
 Files: `before-<n>.json` and `after-<n>.json` are what the server said right before the crash and after it: this Linux, the
 one that died, the start of each machine, and the memory that the worker's record gives to it. `crash-<n>.txt` is the order,
