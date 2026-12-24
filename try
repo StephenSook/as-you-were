@@ -1,0 +1,33 @@
+#!/bin/sh
+# One command: a real virtax server crashes in front of you, and you see what becomes of the machine on it.
+# It works on an x86-64 Linux computer with KVM. ./try doctor says whether this is one. ./try help says the rest.
+here=$(cd "$(dirname "$0")" && pwd) || exit
+# These two run on any computer: what a round left can be counted again where no server can run.
+case ${1:-} in
+  help | --help | -h)
+    sed -n '2,/^"""$/p' "$here/tests/qemu/try.py" | sed 's/^"""//'
+    exit ;;
+  check)
+    shift
+    [ $# -gt 0 ] || set -- "$here"/results/plain-* "$here"/results/try-*
+    for python in python3 python py; do # on Windows the first one can be a door to a shop
+      if "$python" -I -c 'import sys; sys.exit(sys.version_info < (3, 8))' > /dev/null 2>&1; then
+        exec "$python" -I "$here/tests/rounds/plain.py" check "$@"
+      fi
+    done
+    echo 'This needs Python 3.8 or newer, which is not here' >&2
+    exit 2 ;;
+esac
+if [ "$(uname -s) $(uname -m)" != "Linux x86_64" ]; then
+  cat "$here/tests/qemu/elsewhere.txt" >&2
+  exit 2
+fi
+if ! command -v python3 > /dev/null; then
+  echo "python3 is missing (Ubuntu: sudo apt-get install -y python3), then ./try once more" >&2
+  exit 2
+fi
+if ! python3 -I -c 'import sys; sys.exit(sys.version_info < (3, 10))'; then
+  echo "This needs Python 3.10 or newer, and python3 here is $(python3 -I -V 2>&1)" >&2
+  exit 2
+fi
+exec python3 -I "$here/tests/qemu/try.py" "$@"
