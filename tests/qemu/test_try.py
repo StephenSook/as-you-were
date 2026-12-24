@@ -1249,6 +1249,39 @@ class Round(unittest.TestCase):
         last = subprocess.run([TRY, "forget"], env=self.environment, stdin=subprocess.DEVNULL, capture_output=True, text=True)
         self.assertEqual(last.returncode, 0, last.stdout + last.stderr)
 
+    def test_ctrl_c_in_the_middle_of_each_step_leaves_nothing_that_runs(self):
+        """From nothing: each start goes on from what the one before had finished, gets one step further and is stopped there.
+        AYW_BUILD is a folder with our build unpacked, and then the other half is gone through, too.
+        About 5 minutes, with it 25."""
+        build = os.environ.get("AYW_BUILD")
+        halves = [([TRY, "plain"], try_py.STEPS)] + ([([TRY, "ours", "--build", build], try_py.OURS)] if build else [])
+        self.environment["AYW_CACHE"] = str(self.state / "cache")
+        stopped = []
+        for words, steps in halves:
+            for key, says, *_ in steps[1:]:
+                if key == "build" or (key in try_py.LOADED and ("ours" in words)):
+                    continue  # given as a folder, and loaded by the other half
+                log = self.state / f"{words[1]}-{key}.txt"
+                with open(log, "w") as out:
+                    run = subprocess.Popen(words, env=self.environment, stdin=subprocess.DEVNULL, stdout=out, stderr=out)
+                self.addCleanup(self.nothing_runs_on, run)
+                until = time.monotonic() + 600
+                while f"  now          {says}" not in log.read_text():
+                    self.assertIsNone(run.poll(), f"it ended before the step: {says}\n{log.read_text()}")
+                    self.assertLess(time.monotonic(), until, log.read_text())
+                    time.sleep(0.02)
+                time.sleep(0.3)
+                run.send_signal(signal.SIGINT)
+                code = run.wait(120)
+                said = log.read_text()
+                left = subprocess.run(["pgrep", "-af", str(self.state)], capture_output=True, text=True).stdout
+                cables = [x.name for x in pathlib.Path("/sys/class/net").glob(f"*t{NET}*")]
+                self.assertEqual((code, left, cables), (2, "", []), f"stopped at: {says}\n{said}")
+                self.assertRegex(said, r"stopping, and taking down what was put up", says)
+                stopped.append(key)
+                print(f"stopped while it was {says}: nothing runs on", flush=True)
+        self.assertEqual(len(stopped), 21 if build else 11)
+
     def test_ctrl_c_takes_the_server_down_and_a_second_try_does_not(self):
         run, log, running = self.started()
         for words in ([], ["forget"]):
