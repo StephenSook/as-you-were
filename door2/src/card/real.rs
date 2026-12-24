@@ -201,7 +201,7 @@ fn request(cfg: &Config, l: Lane, action: Action) -> CardRequest {
     }
 }
 async fn call(cfg: &Config, proof: NodeProof, q: CardRequest) -> Result<CardAnswer, Gone> {
-    let channel = tonic::transport::Endpoint::from_shared(format!("http://{}", cfg.storage))
+    let channel = tonic::transport::Endpoint::from_shared(format!("http://{}", cfg.control()))
         .map_err(|_| Gone::Configuration)?
         .connect_timeout(Duration::from_secs(5))
         .timeout(Duration::from_secs(5))

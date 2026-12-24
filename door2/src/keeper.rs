@@ -40,6 +40,9 @@ pub struct Config {
     pub files: Option<[PathBuf; 5]>,
     pub common: Common,
     pub strict_note: Option<StrictNote>,
+    #[cfg(feature = "rig")]
+    #[serde(default)]
+    pub ssh_control: bool,
 }
 
 #[derive(Clone, serde::Deserialize)]
@@ -70,6 +73,13 @@ fn private(p: &Path, dir: bool) -> Result<(), Gone> {
     Ok(())
 }
 impl Config {
+    pub(crate) fn control(&self) -> SocketAddrV4 {
+        #[cfg(feature = "rig")]
+        if self.ssh_control {
+            return SocketAddrV4::new(Ipv4Addr::LOCALHOST, self.storage.port());
+        }
+        self.storage
+    }
     pub fn from_env() -> Result<Self, Gone> {
         let path = PathBuf::from(std::env::var_os("DOOR2_CONFIG").ok_or(Gone::Configuration)?);
         private(&path, false)?;
@@ -384,7 +394,7 @@ pub fn serve(cfg: Config) -> Result<(), Gone> {
         .block_on(
             tonic::transport::Server::builder()
                 .add_service(service)
-                .serve(cfg.storage.into()),
+                .serve(cfg.control().into()),
         )
         .map_err(|_| Gone::Reset)
 }

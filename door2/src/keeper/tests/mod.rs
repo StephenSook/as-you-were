@@ -67,6 +67,8 @@ impl Fixture {
             lanes: vec![LANE],
             files: Some(files),
             strict_note: None,
+            #[cfg(feature = "rig")]
+            ssh_control: false,
             common: toml::from_str("controls=[]").unwrap(),
         })
     }
@@ -233,4 +235,23 @@ fn strict_note_refuses_a_bad_record_and_keep() {
     assert!(ask(&k, Action::Attach, &t, 1).is_err());
     assert_ne!(ask(&k, Action::Prepare, &[], 0).unwrap().ticket, t);
     assert_eq!(std::fs::read(path).unwrap(), bad);
+}
+
+#[cfg(feature = "rig")]
+#[test]
+fn ssh_control_is_loopback_only_and_keeps_the_card_address() {
+    let mut fixture = Fixture::new();
+    let cfg = &mut fixture.0;
+    let card = Ipv4Addr::new(192, 0, 2, 1);
+    let addr = SocketAddrV4::new(card, 5507);
+    cfg.local = card;
+    cfg.storage = addr;
+    assert_eq!(cfg.control(), addr);
+    cfg.ssh_control = true;
+    assert_eq!(
+        cfg.control(),
+        SocketAddrV4::new(Ipv4Addr::LOCALHOST, addr.port())
+    );
+    assert_eq!(cfg.local, card);
+    assert_eq!(cfg.storage, addr);
 }
