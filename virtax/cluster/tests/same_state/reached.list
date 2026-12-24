@@ -180,6 +180,7 @@ virtax.cluster.ResizeMachine
 virtax.cluster.ResumeMachine
 virtax.cluster.RevokeKey
 virtax.cluster.RevokeSshKey
+virtax.cluster.RunsOn
 virtax.cluster.Segment
 virtax.cluster.Segment.Free
 virtax.cluster.Segment.Held
