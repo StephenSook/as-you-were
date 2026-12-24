@@ -131,7 +131,12 @@ impl Storage {
         for old in [&blocks, &link] {
             let _ = std::fs::remove_file(old);
         }
-        let environment = [("VIRTAX_KEEP_STORAGE", tables.to_str().unwrap())];
+        // The tables are on a drive here, which is right while no Linux
+        // crashes: only a storage server built for tests takes that.
+        let environment = [
+            ("VIRTAX_KEEP_STORAGE", tables.to_str().unwrap()),
+            ("VIRTAX_TEST_KEEP_ON_A_DRIVE", "1"),
+        ];
         if again {
             // The boot whose Linux crashed: here it is the one that runs.
             let boot = std::fs::read("/proc/sys/kernel/random/boot_id").unwrap();
@@ -185,7 +190,7 @@ impl Storage {
     }
 
     /// Stops it where it is, with the requests it has. It ends when it is
-    /// dropped, and never runs again.
+    /// dropped, and does not run again without [`Storage::thaw`].
     pub fn freeze(&self) {
         let id = libc::pid_t::try_from(self.running.id().unwrap()).unwrap();
         // SAFETY: it is this test's own child.
@@ -194,6 +199,12 @@ impl Storage {
         // SAFETY: `status` is a valid place for the answer.
         let of = unsafe { libc::waitpid(id, &raw mut status, libc::WUNTRACED) };
         assert!(of == id && libc::WIFSTOPPED(status), "it stops");
+    }
+
+    pub fn thaw(&self) {
+        let id = libc::pid_t::try_from(self.running.id().unwrap()).unwrap();
+        // SAFETY: it is this test's own child.
+        assert_eq!(unsafe { libc::kill(id, libc::SIGCONT) }, 0);
     }
 }
 

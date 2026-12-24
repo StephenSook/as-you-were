@@ -737,6 +737,15 @@ impl VhostUserBlock {
         })
     }
 
+    /// The block as the machine has it now. If it is one that the machine had
+    /// before, as `disk`, what was in flight then is void.
+    pub fn had(mut self, disk: Option<&kept::Disk>) -> Self {
+        let table = disk.and_then(|disk| disk.table.as_ref());
+        self.region = table.and_then(|table| Region::found(table, true).ok());
+        self.spent = self.region.is_some();
+        self
+    }
+
     /// A block made as the machine will see it, with `queues` queues, and
     /// joined to the storage server only by [`Backend::join`].
     pub fn pending(
@@ -2425,6 +2434,38 @@ mod tests {
         let mut bytes = [0; 2];
         file.read_exact_at(&mut bytes, marked as u64).unwrap();
         assert_eq!(bytes, [0, 7], "only the mark goes");
+    }
+
+    /// So does the disk of a machine that restarted itself while it ran, in
+    /// the same vmm: what was in flight for the life before is void.
+    #[test]
+    fn a_disk_the_machine_had_before_it_restarted_gives_its_table_back_too() {
+        let directory = tempfile::tempdir().unwrap();
+        let (written, file, beside) = let_go(directory.path());
+        let running = kept::Disk {
+            spent: false,
+            ..written
+        };
+        file.write_all_at(&[1], REGION_HEAD as u64).unwrap();
+        let mut block = disk();
+        let (asked, serving) = joined(&mut block);
+        let mut block = block.had(Some(&running));
+        block.keep(beside);
+        let now = block.disk().unwrap();
+        assert!(!now.spent && now.table != running.table, "{now:?}");
+        let asked = closed(&mut block, &asked, serving);
+        assert_eq!(set_region(&asked), file.metadata().unwrap().ino());
+        let first = |request| at(&asked, request).unwrap();
+        assert!(first(SET_INFLIGHT_FD) < first(GET_INFLIGHT_FD), "{asked:?}");
+        let mut mark = [1];
+        file.read_exact_at(&mut mark, REGION_HEAD as u64).unwrap();
+        assert_eq!(mark, [0]);
+        std::fs::remove_file(directory.path().join("inflight")).unwrap();
+        let gone = disk().had(Some(&running));
+        assert!(
+            gone.region.is_none() && !gone.spent,
+            "it asks for one alone"
+        );
     }
 
     /// A machine is not held for ever by a storage server that refuses a new

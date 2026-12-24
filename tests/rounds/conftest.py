@@ -16,6 +16,9 @@ from stand import PROCESSORS, Stand
 import witness
 
 
+collect_ignore_glob = ["*/*_test.py"]  # Programs of other tests, which have a script that runs them.
+
+
 @pytest.fixture
 def service(tmp_path):
     children = []
@@ -80,19 +83,62 @@ def change(path, name, mutate):
     file.write_text("".join(json.dumps(r) + "\n" for r in rows))
 
 
-def play(folder, count, *cases, recovery=None, suite="A", **kind):
+def recount(path):
+    """The counters of TCP as they have to be for what the files of this round say now. For tests that
+    change what was asked and answered on purpose, and for rounds that were recorded without counters."""
+    r = judge.Round(path)
+    now = {name: dict(sent=0, read=0, acked=1, received=0, resent=0, segs_out=1, segs_in=1, state=1, unread_ms=0,
+                      socket=n, ends=str(n) * 64) for n, name in enumerate(judge.TCP, 1)}
+    lines = [dict(now, count=0, t_ms=r.stamps["open"])]
+    for n, (m, a) in enumerate(r.pairs, 1):
+        if a["op"] == "finish":
+            break
+        question = {k: m[k] for k in ("op", "count", "nonce", "wait_ms") if k in m}
+        sent = [0, 0] if m["op"] == "pulse" else [len(json.dumps(question)) + 1, 32]
+        read = [600, len(json.dumps(dict(count=n, chain=r.chains[n-1]))) + 1]
+        for name, out, back in zip(judge.TCP, sent, read):
+            now[name] = dict(now[name], **{k: now[name][k] + more for k, more in dict(
+                sent=out, acked=out, read=back, received=back, segs_out=1, segs_in=1).items()})
+        lines.append(dict(now, count=n, t_ms=a["t_ms"]))
+    (path / "tcp.jsonl").write_bytes(b"".join(map(record.line, lines)))
+
+
+def renew(path):
+    """A crash round of form 4, with what form 5 wants beside it. It is a test of what the judges say about
+    the crash itself, and no round that counts."""
+    change(path, "meta.json", lambda rows: rows[0].update(schema=5, rig="qemu"))
+
+    def ran(rows):
+        for row in rows:
+            if row["step"] in ("second_linux", "kernel_changed"):
+                row["data"]["up_ms"] = 1000
+    change(path, "events.jsonl", ran)
+    meta, = record.rows(path / "meta.json")
+    console = path / f"console-{meta['server']}.log"
+    console.write_text(f"[    1.000000] as-you-were round {meta['event_id']}\n" + console.read_text())
+    recount(path)
+
+
+SEEDS = [350397805, 1596285792]  # The same rounds each time.
+
+
+def play(folder, count, *cases, recovery=None, suite="A", prepare=None, **kind):
     """The rounds of run.py from end to end, with only the server played."""
     root = folder / "rounds"
     root.mkdir()
     rig = Stand(folder, **kind)
-    bound = (folder, 1, 1)
+    if prepare:
+        prepare(rig)
+    bound = run.target(rig) if rig.kind == "metal" else (folder, dict(qemu_pid=1, start_ticks=1))
     try:
         with pytest.MonkeyPatch.context() as patch:
-            patch.setattr(run, "target", lambda rig: bound)
+            if rig.kind == "qemu":  # There is no such process.
+                patch.setattr(run, "target", lambda rig: bound)
             patch.setenv("AYW_COMMIT", "0" * 40)
             for module in (witness, judge, run) if recovery else ():
                 patch.setattr(module, "RECOVERY", recovery)
-            trials = [t for t in run.schedule(*run.catalog(), count, rig.takeover, suite) if t["case"] in cases]
+            trials = [t for t in run.schedule(run.catalog(), SEEDS[:count], rig.takeover, suite)
+                      if t["case"] in cases]
             run.rounds(rig, bound, trials, root)
     finally:
         rig.stop()
@@ -122,7 +168,14 @@ def recovered(tmp_path_factory):
     """PLAYED, on Linux loopback: two crashes that the guest survives, one for each side that speaks
     first. Made anew for each run of the tests and never saved: a record of a real one comes from
     a real server only."""
-    return play(tmp_path_factory.mktemp("recovered"), 2, "panic", away=1, takeover=True)
+    return play(tmp_path_factory.mktemp("recovered"), 2, "panic", away=1, takeover=True, lingers=0.1, boots=2)
+
+
+@pytest.fixture(scope="session")
+def metal(tmp_path_factory):
+    """PLAYED: the same crashes as `recovered`, with what the driver of a real server gives."""
+    return play(tmp_path_factory.mktemp("metal"), 2, "live", "panic", away=1, takeover=True, lingers=0.1,
+                boots=2, kind="metal")
 
 
 @pytest.fixture
@@ -131,7 +184,7 @@ def stand(tmp_path):
 
     def make(**kind):
         folder = tmp_path / f"server-{len(rigs)}"
-        folder.mkdir()
+        folder.mkdir(0o700)
         rigs.append(Stand(folder, **kind))
         return rigs[-1]
 

@@ -460,6 +460,9 @@ pub trait Cluster: Send + Sync + 'static {
     }
 }
 
+#[cfg(test)]
+type AsAsked = Box<dyn FnOnce(&Local) + Send>;
+
 pub struct Local {
     node: NodeName,
     path: PathBuf,
@@ -485,6 +488,9 @@ pub struct Local {
     /// Whether this worker's view is behind what the cluster agreed.
     #[cfg(test)]
     behind: std::sync::atomic::AtomicBool,
+    /// What happens as the view is next asked whether it follows.
+    #[cfg(test)]
+    as_asked: Mutex<Option<AsAsked>>,
     /// The machines with the label `recovery=strict`.
     #[cfg(test)]
     strict: Arc<Mutex<std::collections::BTreeSet<MachineId>>>,
@@ -523,6 +529,8 @@ impl Local {
             #[cfg(test)]
             behind: std::sync::atomic::AtomicBool::new(false),
             #[cfg(test)]
+            as_asked: Mutex::default(),
+            #[cfg(test)]
             strict: Arc::default(),
             #[cfg(test)]
             owned: Arc::default(),
@@ -559,6 +567,23 @@ impl Local {
         self.behind
             .store(behind, std::sync::atomic::Ordering::SeqCst);
         self.changed.send_modify(|generation| *generation += 1);
+    }
+
+    /// Does `change` at the moment the view is next asked whether it follows
+    /// the cluster.
+    #[cfg(test)]
+    pub fn when_asked(&self, change: impl FnOnce(&Self) + Send + 'static) {
+        *self.as_asked.lock().expect("the view is not poisoned") = Some(Box::new(change));
+    }
+
+    /// Has the view, which is behind, be `agreed` and follow the cluster at
+    /// the moment it is next asked whether it does.
+    #[cfg(test)]
+    pub fn catches_up_when_asked(&self, agreed: State) {
+        self.when_asked(|local| {
+            *local.state.lock().expect("the state is not poisoned") = agreed;
+            local.behind(false);
+        });
     }
 
     /// Has the cluster drop every machine's transition registered from now
@@ -623,6 +648,8 @@ impl Local {
             #[cfg(test)]
             ninth: std::sync::atomic::AtomicBool::new(false),
             behind: std::sync::atomic::AtomicBool::new(false),
+            #[cfg(test)]
+            as_asked: Mutex::default(),
             strict: self.strict.clone(),
             #[cfg(test)]
             owned: self.owned.clone(),
@@ -725,6 +752,14 @@ impl Cluster for Local {
 
     #[cfg(test)]
     fn follows_now(&self) -> bool {
+        let change = self
+            .as_asked
+            .lock()
+            .expect("the view is not poisoned")
+            .take();
+        if let Some(change) = change {
+            change(self);
+        }
         !self.behind.load(std::sync::atomic::Ordering::SeqCst) && self.held().is_none()
     }
 

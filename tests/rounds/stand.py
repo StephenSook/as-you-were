@@ -10,10 +10,11 @@ import threading
 import time
 from uuid import uuid4
 
-from judge import VERSION
-from virtax import Rig
+from judge import VIRTAX
+from virtax import Rig, TODAY
 from witness import clock
 
+VERSION = f"vx {TODAY}, built from {VIRTAX[TODAY]}."
 LINE = "[   12.000000] Kernel panic - not syncing: sysrq triggered crash"
 KERNEL = "6.18.66-played"
 ARGUMENTS = "console=ttyS0 nousershstk"
@@ -62,20 +63,31 @@ exec(compile(source.replace("IDLE = 150 ", f"IDLE = {idle} "), work, "exec"),
 
 class Stand(Rig):
     def __init__(self, folder, *, cpus=2, away=None, slow=0.5, new=False, reset=False,
-                 lost=False, takeover=False, forgets=False, idle=150):
+                 lost=False, takeover=False, forgets=False, idle=150, lingers=0, boots=0, kind="qemu"):
         """A crash freezes the guest: for good, or for `away` seconds. With `new` another start
         of it answers at the same address, with `reset` the connections end at once. With `lost`
         the server knows no such machine when it is back. With `takeover` a second Linux starts
-        with the record of the crash, and with `forgets` the disk lost a confirmed number."""
-        super().__init__(7)
+        with the record of the crash, and with `forgets` the disk lost a confirmed number. The old Linux
+        `lingers` after its last line, and the next one can be asked after `boots` seconds."""
+        super().__init__(7, kind=kind)
         self.folder, self.cpus = folder, cpus
         self.away, self.slow, self.new, self.reset = away, slow, new, reset
         self.lost, self.known = lost, True
         self.takeover, self.forgets, self.idle = takeover, forgets, idle
+        self.lingers, self.boots = lingers, boots
         self.arguments, self.second_boot = ARGUMENTS, None
         self.after_crash, self.extra = "", ""  # What the console shows of the next Linux.
         self.listener = ["tail", "-n", "0", "-F", str(folder / "witness.console")]
         self.children = []
+        self.deaf = False  # Does the console show nothing of what the server says?
+        self.began = clock() - 100 * 10**9  # Since when does this Linux run?
+        self.played = {name: 2 * uuid4().hex for name in ("login", "host", "api")}  # Its keys.
+        for name, file in (("login", "key"), ("host", "ssh_host_ed25519_key")):
+            (folder / file).write_text(f"-----BEGIN PLAYED-----\n{self.played[name]}\n-----END PLAYED-----\n")
+        # What the driver of a real server says of it, and of the other one that hears its console.
+        self.shown = [f"folder={folder}", "address=server.example", "host_key=ssh-ed25519 AAAAserver",
+                      "listener_address=listener.example", "listener_key=ssh-ed25519 AAAAlistener",
+                      f"listener_boot={uuid4()}", f"login_file={folder / 'key'}"]
         self.machine, self.version = "m-played", VERSION
         self.boot, self.text = str(uuid4()), "a line of an earlier boot\n"
         self.start()
@@ -98,6 +110,9 @@ class Stand(Rig):
             child.kill()
             child.wait(timeout=5)
 
+    def key_files(self, folder):
+        return super().key_files(folder) if self.kind == "metal" else [folder / "key", folder / "ssh_host_ed25519_key"]
+
     def inspection(self, timeout=2):
         return super().inspection(min(timeout, 2))
 
@@ -105,12 +120,21 @@ class Stand(Rig):
         return self.listener
 
     def call(self, action, *args, timeout=120):
+        if action == "show" and self.kind == "metal":
+            return "\n".join(self.shown) + "\n"
         if action == "ssh":
+            up = f"{(clock() - self.began) / 10**9:.2f} 0.00"
+            if "/dev/kmsg" in args[0]:
+                if not self.deaf:
+                    self.text += "[   11.000000] " + args[0].split("<1>")[1].split("'")[0] + "\n"
+                return ""
+            if "api-key" in args[0]:
+                return self.played["api"] + "\n"
             if "/proc/cpuinfo" in args[0]:
                 return f"6.8.0-played\nmodel name : played\n{'0' * 64}  SHA256SUMS\n{self.arguments}\n"
             if "/proc/vmcore" in args[0]:
                 there = self.second_boot == self.boot
-                return f"{SECOND}\n#1 SMP played\n{self.boot}\n" if there else ""
+                return f"{SECOND}\n#1 SMP played\n{self.boot}\n{up}\n" if there else ""
             if "virtax-vmm" in args[0]:
                 return f"{self.children[-1].pid}\n"
             if args[0].startswith("kill -"):
@@ -118,11 +142,15 @@ class Stand(Rig):
                 assert int(pid) == self.children[-1].pid
                 self.children[-1].send_signal(dict([("-STOP", signal.SIGSTOP), ("-CONT", signal.SIGCONT)])[how])
                 return ""
-            return self.boot + "\nN\n"
+            return f"{self.boot}\nN\n{up}\n"
         if action == "console":
             return str(len(self.text)) if args[0] == "--size" else self.text[int(args[1]):]
         if action == "wait":
+            time.sleep(self.boots)
             self.text += self.after_crash + self.extra
+            if self.new:
+                # The old connections are known to no program there now. The caller hears that a moment later.
+                self.later(1.5, self.children[-2].kill)
             return ""
         assert action == "crash"
         before, start = self.boot, len(self.text)
@@ -130,27 +158,37 @@ class Stand(Rig):
         asked = clock()
         time.sleep(0.3)
         child = self.children[-1]
-        child.send_signal(signal.SIGKILL if self.reset else signal.SIGSTOP)
+        if self.lingers:
+            self.later(self.lingers, self.end, child)
+        else:
+            self.end(child)
         if self.forgets:
             # The last number can still be on its way. The one before it was confirmed.
             numbers = max(self.folder.glob("witness.numbers-*"), key=lambda p: p.stat().st_mtime_ns)
             blocks = numbers.stat().st_size // 4096
             (self.folder / "lost-block").write_text(str(blocks - 2))
         self.text += LINE + "\n"
-        self.boot = str(uuid4())
+        self.boot, self.began = str(uuid4()), clock()
         self.second_boot = self.boot if self.takeover else None
         release, record = (SECOND, " elfcorehdr=0x34000000") if self.takeover else ("6.8.0-played", "")
         self.after_crash = (f"[    0.000000] Linux version {release} (played)\n"
                             f"[    0.000000] Kernel command line: {ARGUMENTS}{record}\n")
-        if self.away is not None:
-            timer = threading.Timer(self.away, child.send_signal, [signal.SIGCONT])
-            timer.daemon = True
-            timer.start()
         self.known = not self.lost
         if self.new:
             self.start()
         return (f"planted=sysrq\nasked_ns={asked}\nconsole_from={start}\n"
                 f"boot_before={before}\npanic={LINE}\n")
+
+    def end(self, child):
+        child.send_signal(signal.SIGKILL if self.reset else signal.SIGSTOP)
+        if self.away is not None:
+            self.later(self.away, child.send_signal, signal.SIGCONT)
+
+    @staticmethod
+    def later(seconds, *what):
+        timer = threading.Timer(seconds, what[0], what[1:])
+        timer.daemon = True
+        timer.start()
 
     def vx(self, *args, timeout=60):
         action = args[:2]

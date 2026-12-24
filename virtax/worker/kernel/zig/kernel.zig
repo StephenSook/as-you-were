@@ -68,8 +68,9 @@ pub const lock = struct {
 pub const store = struct {
     extern fn virtax_store_counts(of: *Store, held: *u64, away: *u64) void;
     pub const counts = virtax_store_counts;
-    extern fn virtax_store_new() ?*Store;
+    extern fn virtax_store_new(layer: u32) ?*Store;
     extern fn virtax_store_free(of: *Store) void;
+    extern fn virtax_store_own(of: *Store, named: [*]u64) void;
     extern fn virtax_store_get(of: *Store, index: u64) ?*Page;
     extern fn virtax_store_absent(of: *Store, index: u64) bool;
     extern fn virtax_store_offer(of: *Store, index: u64, offered: *Page, failed: *c_int) ?*Page;
@@ -97,6 +98,7 @@ pub const store = struct {
     pub const unzero = virtax_store_unzero;
     pub const new = virtax_store_new;
     pub const free = virtax_store_free;
+    pub const own = virtax_store_own;
     pub const get = virtax_store_get;
     pub const isAbsent = virtax_store_absent;
     pub const offer = virtax_store_offer;
@@ -114,6 +116,8 @@ pub const store = struct {
 
 pub const page = struct {
     extern fn virtax_page_new() ?*Page;
+    extern fn virtax_page_spare() ?*Page;
+    pub const spare = virtax_page_spare;
     extern fn virtax_page_copy(to: *Page, from: *Page) void;
     extern fn virtax_page_put(put: *Page) void;
     extern fn virtax_page_to_user(to: u64, page: *Page) c_int;
@@ -184,6 +188,59 @@ pub const inode = struct {
     pub const protect = virtax_protect;
 };
 
+/// The kept region (c/keep.h).
+pub const keep = struct {
+    extern fn virtax_keep_armed() bool;
+    extern fn virtax_keep_found() bool;
+    extern fn virtax_keep_size() u64;
+    extern fn virtax_keep_pages() u64;
+    extern fn virtax_keep_free() u64;
+    extern fn virtax_keep_had(at: *u64, layer: *u32, index: *u64) ?*Page;
+    extern fn virtax_keep_unnote(page: *Page) void;
+    pub const armed = virtax_keep_armed;
+    pub const found = virtax_keep_found;
+    pub const size = virtax_keep_size;
+    pub const pages = virtax_keep_pages;
+    pub const free = virtax_keep_free;
+    pub const had = virtax_keep_had;
+    pub const unnote = virtax_keep_unnote;
+    extern fn virtax_keep_say_refused(region: [*]const u8, own: [*]const u8, why: u32) void;
+    pub const sayRefused = virtax_keep_say_refused;
+
+    /// The region's tables (c/tables.c): what `zig/tables.zig` writes there
+    /// and who has which number.
+    pub const table = struct {
+        extern fn virtax_keep_number(table: u32) c_int;
+        extern fn virtax_keep_number_again(table: u32, number: u32) bool;
+        extern fn virtax_keep_number_hold(table: u32, number: u32) void;
+        extern fn virtax_keep_number_put(table: u32, number: u32) void;
+        extern fn virtax_keep_number_shared(table: u32, number: u32) bool;
+        extern fn virtax_keep_open(table: u32, number: u32) *anyopaque;
+        extern fn virtax_keep_close(table: u32, number: u32) void;
+        extern fn virtax_keep_entry(table: u32, number: u32, damaged: *bool) ?*const anyopaque;
+        extern fn virtax_keep_wipe(table: u32, number: u32) void;
+        extern fn virtax_keep_named() u64;
+        pub const layers: u32 = 0;
+        pub const regions: u32 = 1;
+        pub const again = virtax_keep_number_again;
+        pub const hold = virtax_keep_number_hold;
+        pub const put = virtax_keep_number_put;
+        pub const isShared = virtax_keep_number_shared;
+        pub const open = virtax_keep_open;
+        pub const close = virtax_keep_close;
+        pub const entry = virtax_keep_entry;
+        pub const wipe = virtax_keep_wipe;
+        pub const named = virtax_keep_named;
+
+        /// A number for a new layer or region, 0 when nothing is kept; null
+        /// when none is left.
+        pub fn number(of: u32) ?u32 {
+            const made = virtax_keep_number(of);
+            return if (made < 0) null else @intCast(made);
+        }
+    };
+};
+
 /// How a fault that must wait for room may wait, and its answers.
 pub const fault = struct {
     extern fn virtax_fault_waiting(fault: *VmFault) u32;
@@ -203,7 +260,10 @@ pub const fault = struct {
 /// module without them would, unless a test set it.
 pub const hooks = struct {
     extern fn virtax_refuse_runs_buffer() bool;
+    extern fn virtax_step(name: [*:0]const u8) void;
     pub const refuseRunsBuffer = virtax_refuse_runs_buffer;
+    /// Between two writes that a second kernel tells apart: tests stop this one here.
+    pub const step = virtax_step;
 };
 
 pub const away = struct {

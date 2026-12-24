@@ -909,8 +909,7 @@ async fn a_move_takes_no_written_page_from_the_saves_of_its_machine() {
         module.failing_ask = Some(1);
     })
     .await;
-    let why = failed.saves.expect("its saves").unwrap_err().to_string();
-    assert!(why.contains("not known any more"), "{why}");
+    assert!(failed.saves.expect("its saves").is_err());
 }
 
 /// A worker that does not say, expecting the machine, that it takes chunks

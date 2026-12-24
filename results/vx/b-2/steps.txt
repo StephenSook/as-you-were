@@ -1,0 +1,6 @@
+  1827 ms the worker is told of 2 machines
+  2167 ms the server's own drives are there
+  2219 ms the storage server is started
+  3447 ms the network is there
+  3465 ms machine mch_13e8dca4831c2e601c19 does NOT go on: no machine is kept in /keep/machines/mch_13e8dca4831c2e601c19
+  3541 ms machine mch_25b011aa42ec183663c3 goes on

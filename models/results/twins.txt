@@ -1,0 +1,26 @@
+# broken versions of the two doors (TLC jar b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7)
+CAUGHT local-start | breaks OneOwner after 16 states of the trace, 2s | doors-two | the second Linux starts a strict machine at once, as it may for a keep machine: no vote
+CAUGHT one-vote | breaks OneOwner after 16 states of the trace, 4s | doors-two | one memory of three is enough
+CAUGHT empty-votes | breaks OneOwner after 25 states of the trace, 47s | doors-two | a memory that lost its power counts again, empty
+CAUGHT reused-lane | breaks OneOwner after 26 states of the trace, 2s | doors-late | a writer goes on in the same lane over a new connection, and its old write lands there late
+CAUGHT early | breaks SafeAnswer after 6 states of the trace, 1s | doors-two | an answer leaves when its save lies in one memory
+CAUGHT no-accept | breaks SafeAnswer after 19 states of the trace, 5s | doors-three | no second vote: a writer runs the machine right after its number won
+CAUGHT image-first | breaks SafeAnswer after 33 states of the trace, 296s | doors-three | the second Linux trusts the crash instant in its own memory, whatever a newer owner agreed since
+CAUGHT no-floor | breaks NoLateEffect after 10 states of the trace, 3s | doors-two | the receivers do not compare the owner number
+CAUGHT forgets | breaks Once after 21 states of the trace, 13s | doors-two | the receiver keeps what it passed on per owner number only
+CAUGHT resend-all | breaks AtMostTwice after 34 states of the trace, 214s | doors-three | every new owner sends the held answers without identity again
+CAUGHT read-first | breaks Whole after 14 states of the trace, 3s | doors-two | the winning state is read before the receivers refuse the old owner
+CAUGHT no-recheck | breaks Whole after 26 states of the trace, 65s | doors-three | a writer whose second vote ends late starts its copy without asking the receiver again
+CAUGHT no-record | breaks Whole after 13 states of the trace, 2s | doors-two | the crash instant is read before its record says that it is complete
+CAUGHT no-carry | breaks Kept after 19 states of the trace, 3s | doors-two | a new owner takes the state of the first memory it reads, not the highest
+CAUGHT no-look | breaks Kept after 19 states of the trace, 4s | doors-two | the owner does not read the lanes after it wrote its save
+# broken versions of the control log
+CAUGHT writes-anew | breaks Safe after 15 states of the trace, 2s | log-story | a writer starts its lane again from nothing
+CAUGHT writes-anew | breaks Safe after 17 states of the trace, 3s | log-allback | the same in the story where all three crash
+CAUGHT cuts-one-more | breaks CutKeeps after 24 states of the trace, 205s | log-turns | a leader cuts one entry more than its lane and its log share
+CAUGHT votes-at-once | breaks Safe after 16 states of the trace, 2s | log-allback | a restarted server with an empty memory votes at once
+CAUGHT hears-one | breaks Safe after 17 states of the trace, 3s | log-allback | a restarted server hears only one of the others before it votes
+CAUGHT no-second-look | breaks Safe after 9 states of the trace, 1s | log-turns | a writer does not read the lanes after it wrote
+CAUGHT does-not-look-at-own | breaks Safe after 9 states of the trace, 2s | log-turns | a writer does not read the lanes in its own memory
+CAUGHT same-field-again | breaks Safe after 21 states of the trace, 14s | log-story | a late write of a crashed leader lands in the field that newer data uses
+# all 23 twins caught

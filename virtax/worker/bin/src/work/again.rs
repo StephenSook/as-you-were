@@ -13,13 +13,16 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::raised::{Entry, Records, WAITS_FOR_VIEW};
-use super::{Cluster, Processes, Shared, WARMING, Worker, durable, lock};
+use super::{Cluster, Held, Processes, Shared, WARMING, Worker, durable, lock};
 use crate::names::MachineId;
 use crate::state::{Phase, State};
 use crate::waiting;
 
 /// What is told of every machine that ended with its host's Linux.
 const NOT_BACK: &str = "this server's Linux ended and the machine was not brought back";
+/// What is told of one that had memory here and does not run, when this
+/// worker's file of the Linux before is missing or does not read.
+const NOT_KNOWN: &str = "the machine does not run, and whether this server's Linux ended meanwhile is not known: the worker's record of it is missing or does not read";
 /// The most that is told of a reason somebody else wrote down.
 const LONGEST: usize = 400;
 
@@ -47,6 +50,10 @@ pub(super) struct Ended {
     strict: bool,
     /// A person stopped it since.
     stopped: bool,
+    /// Its vmm ended it for good, or its start was refused after it had begun
+    /// to run: whatever its label, it stands still until a person stops it.
+    #[serde(default)]
+    for_good: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -84,8 +91,12 @@ fn now() -> String {
 }
 
 impl Records {
-    /// Why the machines of the Linux with the boot id `boot` are gone.
+    /// Why the machines of the Linux with the boot id `boot` are gone; none
+    /// is one that is not known.
     fn why_ended(&self, boot: &str) -> String {
+        if boot.is_empty() {
+            return String::from(NOT_KNOWN);
+        }
         let said = self.ended.as_ref().and_then(|file| {
             let last: Last = serde_json::from_slice(&std::fs::read(file).ok()?).ok()?;
             (last.boot == boot).then_some(last.why)
@@ -115,6 +126,11 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
     /// Why `id`, which ended with a Linux before this one, is not to be
     /// started from its disks here, as the cluster has it labelled now.
     pub(super) fn stands_still(&self, id: &MachineId) -> Option<String> {
+        if let Some(why) = self.over_for_good(id) {
+            return Some(format!(
+                "{why}. It is not started again by itself; to give up what it had in its memory, stop it: after that it can be started from its disks"
+            ));
+        }
         let ended = lock(&self.ended).get(id).cloned()?;
         (ended.strict || self.parts.cluster.kept_strictly(id)).then(|| {
             format!(
@@ -122,6 +138,57 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
                 ended.why
             )
         })
+    }
+
+    /// Has `id` stand still until a person stops it, whatever becomes of its
+    /// vmm and of this worker, and answers what it is told.
+    pub(super) fn stands_for_good(&self, id: &MachineId, why: String) -> String {
+        if self.raised.is_some() {
+            lock(&self.over).insert(id.clone(), why.clone());
+        }
+        self.stands_still(id).unwrap_or(why)
+    }
+
+    /// Why `id` is over for good, if it is.
+    pub(super) fn over_for_good(&self, id: &MachineId) -> Option<String> {
+        let over = lock(&self.over).get(id).cloned();
+        over.or_else(|| {
+            let ended = lock(&self.ended).get(id).cloned()?;
+            ended.for_good.then_some(ended.why)
+        })
+    }
+
+    /// Why the worker after the end of this host's Linux would not know that
+    /// `id` had memory here, as this worker's files are now. It is what keeps
+    /// that worker from starting the machine from its disks.
+    pub(super) fn would_not_be_known(&self, id: &MachineId) -> Option<String> {
+        let records = self.raised.as_ref()?;
+        let held = &self.parts.paths.held;
+        let past = path(held);
+        // A write that failed was logged only, and so was a sync.
+        let read = |file: &Path| -> std::io::Result<Vec<u8>> {
+            std::fs::File::open(file)?.sync_all()?;
+            std::fs::read(file)
+        };
+        let says = |file: &Path, says: &dyn Fn(&[u8]) -> bool| match read(file) {
+            Ok(bytes) if says(&bytes) => None,
+            Ok(_) => Some(format!("{} does not say it", file.display())),
+            Err(error) => Some(format!("{} does not read: {error}", file.display())),
+        };
+        let has_memory = |bytes: &[u8]| {
+            serde_json::from_slice::<Held>(bytes).is_ok_and(|held| {
+                let machine = held.0.get(id);
+                machine.is_some_and(|machine| !machine.regions.is_empty())
+            })
+        };
+        let is_of_this_boot = |bytes: &[u8]| {
+            serde_json::from_slice::<Past>(bytes).is_ok_and(|past| past.boot == records.boot())
+        };
+        says(held, &has_memory)
+            .or_else(|| says(&past, &is_of_this_boot))
+            .map(|why| {
+                format!("after the end of this server's Linux it would not be known that the machine ran here: {why}")
+            })
     }
 
     /// Waits until this worker's view of the cluster follows it, for a machine
@@ -149,10 +216,18 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             let file = path(&self.shared.parts.paths.held);
             let read = match std::fs::read(&file) {
                 Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| error.to_string()),
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Past {
-                    boot: records.boot().to_owned(),
-                    ..Past::default()
-                }),
+                // Without the file only a worker that held nothing is known to
+                // be the first one here.
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    let boot = match self.raised.had_memory().is_empty() {
+                        true => records.boot().to_owned(),
+                        false => String::new(),
+                    };
+                    Ok(Past {
+                        boot,
+                        ..Past::default()
+                    })
+                }
                 Err(error) => Err(error.to_string()),
             };
             let mut past: Past = read.unwrap_or_else(|why| {
@@ -241,24 +316,37 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     /// stand still, each with what it is told. The ones with a file, and those
     /// in `alone`, are spoken for already. That a machine runs here this
     /// worker knows by itself; where it is, how it is labelled and whether a
-    /// person stopped it are judged only from a view that follows the cluster.
+    /// person stopped it are judged only when `state` is from a view that
+    /// `follows` the cluster.
     pub(super) fn ended_before(
         &mut self,
         state: &State,
+        follows: bool,
         files: &BTreeMap<MachineId, Entry>,
         alone: &BTreeMap<MachineId, String>,
     ) -> BTreeMap<MachineId, String> {
         let node = self.shared.node();
-        let follows = self.shared.parts.cluster.follows_now();
         let Some(mut past) = self.before.past.take() else {
             return BTreeMap::new();
         };
         let (mut stand, mut standing, mut changed) = (BTreeMap::new(), Vec::new(), false);
+        {
+            let mut over = lock(&self.shared.over);
+            let mut shared = lock(&self.shared.ended);
+            for (id, why) in std::mem::take(&mut *over) {
+                let ended = past.ended.entry(id.clone()).or_default();
+                (ended.why, ended.for_good, ended.stopped) = (why, true, false);
+                shared.insert(id, ended.clone());
+                changed = true;
+            }
+        }
         for (id, mut ended) in std::mem::take(&mut past.ended) {
             let machine = state.machines.get(&id);
             let busy = self.slots.get(&id).is_some_and(|slot| slot.busy.is_some());
             let file = files.get(&id);
-            let why = file.map(|entry| format!("{NOT_BACK}: {}", entry.why()));
+            let why = file
+                .filter(|_| !ended.for_good)
+                .map(|entry| format!("{NOT_BACK}: {}", entry.why()));
             if let Some(why) = why.filter(|why| *why != ended.why) {
                 ended.why = why;
                 changed = true;
@@ -267,10 +355,11 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 past.ended.insert(id, ended);
                 continue;
             }
-            if self.runs_still(&id) {
+            let over = ended.for_good && self.phase_of(&id) == Some(Phase::Stopped);
+            if self.runs_still(&id) && !over {
                 // A strict one is never started from its disks: it came here
                 // with its memory.
-                if !ended.strict
+                if !(ended.strict || ended.for_good)
                     && let Some(socket) = self.socket_of(&id)
                 {
                     let says = format!("started again from its disks: {}, {}", ended.why, now());
@@ -284,15 +373,16 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             if !follows {
                 // An ordinary one goes on to its start as ever, which waits
                 // for the storage server to open its disks.
-                if here.is_some() && (ended.strict || self.shared.parts.cluster.kept_strictly(&id))
-                {
-                    stand.insert(
-                        id.clone(),
-                        format!(
+                let strict = ended.strict || self.shared.parts.cluster.kept_strictly(&id);
+                if here.is_some() && (strict || ended.for_good) {
+                    let why = match ended.for_good {
+                        true => format!("{}. It stands still, and {WAITS_FOR_VIEW}", ended.why),
+                        false => format!(
                             "{}. It has the label recovery=strict, and {WAITS_FOR_VIEW}",
                             ended.why
                         ),
-                    );
+                    };
+                    stand.insert(id.clone(), why);
                 }
                 past.ended.insert(id, ended);
                 continue;
@@ -305,9 +395,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             if here.arriving.is_some() {
                 // It comes here with its memory. The last step of its start
                 // refuses a strict one that comes without.
-                changed |= !strict || !ended.strict;
+                changed |= !strict || !ended.strict || ended.for_good;
                 if strict {
-                    ended.strict = true;
+                    (ended.strict, ended.for_good) = (true, false);
                     past.ended.insert(id, ended);
                 }
                 continue;
@@ -319,7 +409,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 changed = true;
                 continue;
             }
-            let stands = strict && here.wanted != Phase::Stopped;
+            let stands = (strict || ended.for_good) && here.wanted != Phase::Stopped;
             past.ended.insert(id.clone(), ended);
             if stands {
                 standing.push(id);
@@ -355,7 +445,11 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         stand
     }
 
-    fn socket_of(&self, id: &MachineId) -> Option<PathBuf> {
+    fn phase_of(&self, id: &MachineId) -> Option<Phase> {
+        Some(self.slots.get(id)?.running.as_ref()?.phase)
+    }
+
+    pub(super) fn socket_of(&self, id: &MachineId) -> Option<PathBuf> {
         let running = self.slots.get(id)?.running.as_ref()?;
         Some(running.socket.clone())
     }

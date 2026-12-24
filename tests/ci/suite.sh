@@ -153,7 +153,8 @@ printf 'suite %s: %s\n' "$part" "${selected[*]}"
 if [ "${AYW_PREPARE:-}" = 1 ]; then
   bash "$lib/tools.sh" zig bpf-linker pebble
   sudo apt-get update -qq
-  sudo apt-get install -y -qq --no-install-recommends erofs-utils > /dev/null
+  # The monitor's tests of an end at any moment read with bpftrace what KVM holds of a processor.
+  sudo apt-get install -y -qq --no-install-recommends erofs-utils bpftrace > /dev/null
   if [[ " ${selected[*]} " == *" virtax-guest-module "* ]]; then bash "$lib/tools.sh" llvm; fi
   # virtax's own check needs this for its DNS test, and /dev/kvm for the tests that boot a machine.
   sudo sysctl -qw net.ipv4.ip_unprivileged_port_start=0

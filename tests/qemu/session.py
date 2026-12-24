@@ -32,7 +32,9 @@ def session(run):
     owner = Owned.create(run)
     main = threading.current_thread() is threading.main_thread()
     if main:
-        previous = signal.signal(signal.SIGTERM, interrupted)
+        # A lost SSH login sends SIGHUP. Under nohup it is ignored, and stays so.
+        previous = {s: signal.signal(s, interrupted) for s in (signal.SIGTERM, signal.SIGHUP)
+                    if signal.getsignal(s) != signal.SIG_IGN}
     try:
         yield owner
     finally:
@@ -42,7 +44,8 @@ def session(run):
                 raise RuntimeError("cleanup incomplete: " + ", ".join(leftovers))
         finally:
             if main:
-                signal.signal(signal.SIGTERM, previous)
+                for s, handler in previous.items():
+                    signal.signal(s, handler)
 
 
 class Deadline(Exception):
