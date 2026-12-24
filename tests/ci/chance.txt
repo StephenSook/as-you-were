@@ -10,4 +10,5 @@ virtax-install	-	endpoint_host_tests::as_root_a_link_whose_card_is_missing_holds
 # New in v0.1.20. Red when a worker is told of the next move before its view shows that the one before it was undone: then
 # forget_called_off in work.rs, which is virtax's own, forgets the next one with it. Red in 1 of the first 2 public runs of our
 # tree on that release, and in none of 80 runs of each tree on a machine of our own.
+# A tree on an older release does not have this test: chance.yml counts no run of it there and ends red, which says nothing.
 virtax-worker	--bin virtax-worker	work::tests::two_workers::a_move_undone_is_followed_at_once_by_a_move_to_the_same_worker_that_is_expected	user
