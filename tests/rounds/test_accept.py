@@ -63,8 +63,8 @@ def console(edit):
 
 def quiet_crash(path):
     """The request that waited longest was sent only when the machine was back."""
-    answers = [a["t_ms"] for a in record.rows(path / "guest.jsonl")]
-    n = max(range(3, len(answers)), key=lambda n: answers[n] - answers[n-1])
+    asked, answers = ([row["t_ms"] for row in record.rows(path / name)] for name in ("caller.jsonl", "guest.jsonl"))
+    n = max(range(3, len(answers)), key=lambda n: answers[n] - asked[n])
     change(path, "caller.jsonl", lambda rows: rows[n].update(t_ms=answers[n] - 1))
 
 

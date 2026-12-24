@@ -135,12 +135,16 @@ fn found(twice: bool) -> String {
 }
 
 /// One machine lost a page in the middle of a batch. After a second crash its
-/// refusal may have been told by the kernel before this one.
+/// refusal may have been told by the kernel before this one: not where that
+/// crash was in a batch, but surely where it only came after all was found.
 fn found_without_one() -> String {
     let control = &control();
     let told = told_of_refused(control);
     let again = std::env::var("VIRTAX_CRASH_AGAIN").unwrap_or_default();
-    if !told.is_empty() || again.is_empty() || again.starts_with("batch-") {
+    let after_all = again == "0" || again.ends_with(":0");
+    if after_all {
+        assert_eq!(told, [""; 0], "it was told before the second crash");
+    } else if !told.is_empty() || again.is_empty() || again.starts_with("batch-") {
         assert_eq!(told, ["region-2 forwards-own forwards LostPage"]);
     }
     agrees();

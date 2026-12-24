@@ -693,13 +693,13 @@ func (r *round) meeting() (waited, silence int64, by string, at int) {
 			}
 			paused := sent-last > rest
 			need(met || !paused, "")
+			if back := r.stamps["kernel_changed"]; back != nil && sent >= number(back) {
+				break
+			}
 			if wait := got - sent; !paused && (wait > waited || wait == waited && got-last > silence) {
 				waited, silence, by, at = wait, got-last, waiting(r.asked[i]), i
 			}
 			met = met || got > line && got-sent > rest
-			if back := r.stamps["kernel_changed"]; back != nil && sent >= number(back) {
-				break
-			}
 		}
 	})
 	if hidden != nil || waited <= rest {

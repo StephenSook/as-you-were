@@ -5,403 +5,403 @@ too, at that step while it finds the machines again, and a third one looks. NAME
 Lines of the build are left out, and the folders of the logs.
 
 Machines are made, share layers, write, freeze, merge, forget, end: a crash at every step of the module in that:
-commit 5d36c9f14f02c89ee693a351b174f05487cd7985, region 1024 MiB, 2 at once
+commit 74c6f8001698a1181d09d1745f6ca8ad6d919289, region 1024 MiB, 2 at once
 command: worker/kernel/try/crash 7.0.0-56-generic steps@all
-load at the start: 42.39 31.32 28.68
-virtax-try: the module, built with its test hooks, is sha256 aa2055688f104192a4e7a0e37fddf86f16b017d408a12803faafeac631d024f7; the region has 1024 MiB
-virtax-try: steps@0: found all as it was before "all acts"
+load at the start: 50.29 49.36 52.16
+virtax-try: the module, built with its test hooks, is sha256 e3a4474601c0a03770a3c64a9ba4f670b077e01963a0017ce21c9186583679b2; the region has 1024 MiB
+virtax-try: steps@0: found all as it was before "all acts", in 12406 us
 virtax-try: steps@all: 389 of them
-virtax-try: steps@1: found all as it was before "base is received"
-virtax-try: steps@2: found all as it was before "base is received"
-virtax-try: steps@4: found all as it was before "base gets page 0"
-virtax-try: steps@3: found all as it was after "base is received"
-virtax-try: steps@5: found all as it was before "base gets page 0"
-virtax-try: steps@6: found all as it was before "base gets page 0"
-virtax-try: steps@7: found all as it was before "base gets page 0"
-virtax-try: steps@8: found all as it was after "base gets page 0"
-virtax-try: steps@9: found all as it was before "base gets page 1"
-virtax-try: steps@10: found all as it was before "base gets page 1"
-virtax-try: steps@11: found all as it was before "base gets page 1"
-virtax-try: steps@12: found all as it was before "base gets page 1"
-virtax-try: steps@13: found all as it was after "base gets page 1"
-virtax-try: steps@14: found all as it was before "base gets page 6"
-virtax-try: steps@15: found all as it was before "base gets page 6"
-virtax-try: steps@16: found all as it was before "base gets page 6"
-virtax-try: steps@17: found all as it was before "base gets page 6"
-virtax-try: steps@18: found all as it was after "base gets page 6"
-virtax-try: steps@19: found all as it was before "base is whole"
-virtax-try: steps@20: found all as it was before "base is whole"
-virtax-try: steps@21: found all as it was after "base is whole"
-virtax-try: steps@22: found all as it was before "a is made over base"
-virtax-try: steps@23: found all as it was before "a is made over base"
-virtax-try: steps@24: found all as it was before "a is made over base"
-virtax-try: steps@25: found all as it was before "a is made over base"
-virtax-try: steps@26: found all as it was before "a is made over base"
-virtax-try: steps@27: found all as it was after "a is made over base"
-virtax-try: steps@28: found all as it was before "a is mapped"
-virtax-try: steps@29: found all as it was before "a is mapped"
-virtax-try: steps@30: found all as it was after "a is mapped"
-virtax-try: steps@31: found all as it was before "a writes page 1"
-virtax-try: steps@32: found all as it was before "a writes page 1"
-virtax-try: steps@33: found all as it was before "a writes page 1"
-virtax-try: steps@34: found all as it was before "a writes page 1"
-virtax-try: steps@35: found all as it was before "a writes page 1"
-virtax-try: steps@36: found all as it was before "a writes page 2"
-virtax-try: steps@37: found all as it was before "a writes page 2"
-virtax-try: steps@38: found all as it was before "a writes page 2"
-virtax-try: steps@39: found all as it was before "a writes page 2"
-virtax-try: steps@40: found all as it was before "a writes page 2"
-virtax-try: steps@41: found all as it was before "a writes page 3"
-virtax-try: steps@42: found all as it was before "a writes page 3"
-virtax-try: steps@43: found all as it was before "a writes page 3"
-virtax-try: steps@44: found all as it was before "a writes page 3"
-virtax-try: steps@45: found all as it was before "a writes page 3"
-virtax-try: steps@46: found all as it was after "a gives page 3 back"
-virtax-try: steps@47: found all as it was after "a gives page 3 back"
-virtax-try: steps@48: found all as it was before "a is frozen"
-virtax-try: steps@49: found all as it was before "a is frozen"
-virtax-try: steps@50: found all as it was before "a is frozen"
-virtax-try: steps@51: found all as it was before "a is frozen"
-virtax-try: steps@52: found all as it was before "a is frozen"
-virtax-try: steps@53: found all as it was after "a is frozen"
-virtax-try: steps@54: found all as it was after "a is frozen"
-virtax-try: steps@55: found all as it was after "a is frozen"
-virtax-try: steps@56: found all as it was after "a is frozen"
-virtax-try: steps@57: found all as it was after "a is frozen"
-virtax-try: steps@58: found all as it was before "a writes page 2 over its point"
-virtax-try: steps@59: found all as it was before "a writes page 2 over its point"
-virtax-try: steps@60: found all as it was before "a writes page 2 over its point"
-virtax-try: steps@61: found all as it was before "a writes page 2 over its point"
-virtax-try: steps@62: found all as it was before "a writes page 2 over its point"
-virtax-try: steps@63: found all as it was before "a writes page 4"
-virtax-try: steps@64: found all as it was before "a writes page 4"
-virtax-try: steps@65: found all as it was before "a writes page 4"
-virtax-try: steps@66: found all as it was before "a writes page 4"
-virtax-try: steps@67: found all as it was before "a writes page 4"
-virtax-try: steps@68: found all as it was before "a is frozen again"
-virtax-try: steps@69: found all as it was before "a is frozen again"
-virtax-try: steps@70: found all as it was before "a is frozen again"
-virtax-try: steps@71: found all as it was before "a is frozen again"
-virtax-try: steps@72: found all as it was before "a is frozen again"
-virtax-try: steps@73: found all as it was after "a is frozen again"
-virtax-try: steps@74: found all as it was after "a is frozen again"
-virtax-try: steps@75: found all as it was after "a is frozen again"
-virtax-try: steps@77: found all as it was after "a is frozen again"
-virtax-try: steps@76: found all as it was after "a is frozen again"
-virtax-try: steps@78: found all as it was before "a writes page 4 over its point"
-virtax-try: steps@79: found all as it was before "a writes page 4 over its point"
-virtax-try: steps@80: found all as it was before "a writes page 4 over its point"
-virtax-try: steps@81: found all as it was before "a writes page 4 over its point"
-virtax-try: steps@82: found all as it was before "a writes page 4 over its point"
-virtax-try: steps@83: found all as it was before "b is made over a's points"
-virtax-try: steps@85: found all as it was before "b is made over a's points"
-virtax-try: steps@84: found all as it was before "b is made over a's points"
-virtax-try: steps@86: found all as it was before "b is made over a's points"
-virtax-try: steps@87: found all as it was before "b is made over a's points"
-virtax-try: steps@88: found all as it was after "b is made over a's points"
-virtax-try: steps@89: found all as it was before "b is mapped"
-virtax-try: steps@90: found all as it was before "b is mapped"
-virtax-try: steps@91: found all as it was after "b is mapped"
-virtax-try: steps@92: found all as it was before "b writes page 0"
-virtax-try: steps@93: found all as it was before "b writes page 0"
-virtax-try: steps@94: found all as it was before "b writes page 0"
-virtax-try: steps@95: found all as it was before "b writes page 0"
-virtax-try: steps@96: found all as it was before "b writes page 0"
-virtax-try: steps@97: found all as it was before "b writes page 4"
-virtax-try: steps@98: found all as it was before "b writes page 4"
-virtax-try: steps@99: found all as it was before "b writes page 4"
-virtax-try: steps@100: found all as it was before "b writes page 4"
-virtax-try: steps@101: found all as it was before "b writes page 4"
-virtax-try: steps@102: found all as it was before "a's points are merged"
-virtax-try: steps@103: found all as it was before "a's points are merged"
-virtax-try: steps@104: found all as it was before "a's points are merged"
-virtax-try: steps@105: found all as it was before "a's points are merged"
-virtax-try: steps@106: found all as it was before "a's points are merged"
-virtax-try: steps@107: found all as it was before "a's points are merged"
-virtax-try: steps@108: found all as it was before "a's points are merged"
-virtax-try: steps@109: found all as it was before "a's points are merged"
-virtax-try: steps@110: found all as it was before "a's points are merged"
-virtax-try: steps@111: found all as it was before "a's points are merged"
-virtax-try: steps@112: found all as it was before "a's points are merged"
-virtax-try: steps@113: found all as it was after "a's points are merged"
-virtax-try: steps@114: found all as it was after "a's points are merged"
-virtax-try: steps@115: found all as it was after "a's points are merged"
-virtax-try: steps@116: found all as it was after "a's points are merged"
-virtax-try: steps@117: found all as it was after "a's points are merged"
-virtax-try: steps@118: found all as it was before "b is frozen"
-virtax-try: steps@119: found all as it was before "b is frozen"
-virtax-try: steps@120: found all as it was before "b is frozen"
-virtax-try: steps@121: found all as it was before "b is frozen"
-virtax-try: steps@122: found all as it was before "b is frozen"
-virtax-try: steps@123: found all as it was after "b is frozen"
-virtax-try: steps@124: found all as it was after "b is frozen"
-virtax-try: steps@125: found all as it was after "b is frozen"
-virtax-try: steps@126: found all as it was after "b is frozen"
-virtax-try: steps@127: found all as it was after "b is frozen"
-virtax-try: steps@128: found all as it was before "b's points are merged over base"
-virtax-try: steps@129: found all as it was before "b's points are merged over base"
-virtax-try: steps@130: found all as it was before "b's points are merged over base"
-virtax-try: steps@131: found all as it was before "b's points are merged over base"
-virtax-try: steps@132: found all as it was before "b's points are merged over base"
-virtax-try: steps@133: found all as it was before "b's points are merged over base"
-virtax-try: steps@134: found all as it was before "b's points are merged over base"
-virtax-try: steps@135: found all as it was before "b's points are merged over base"
-virtax-try: steps@136: found all as it was before "b's points are merged over base"
-virtax-try: steps@137: found all as it was before "b's points are merged over base"
-virtax-try: steps@138: found all as it was before "b's points are merged over base"
-virtax-try: steps@139: found all as it was before "b's points are merged over base"
-virtax-try: steps@141: found all as it was before "b's points are merged over base"
-virtax-try: steps@140: found all as it was before "b's points are merged over base"
-virtax-try: steps@143: found all as it was after "b's points are merged over base"
-virtax-try: steps@142: found all as it was before "b's points are merged over base"
-virtax-try: steps@144: found all as it was after "b's points are merged over base"
-virtax-try: steps@145: found all as it was after "b's points are merged over base"
-virtax-try: steps@146: found all as it was after "b's points are merged over base"
-virtax-try: steps@147: found all as it was after "b's points are merged over base"
-virtax-try: steps@148: found all as it was before "a-own is forgotten"
-virtax-try: steps@149: found all as it was before "a-own is forgotten"
-virtax-try: steps@150: found all as it was after "a-own is forgotten"
-virtax-try: steps@151: found all as it was after "a-own is forgotten"
-virtax-try: steps@152: found all as it was after "a-own is forgotten"
-virtax-try: steps@153: found all as it was after "a-own is forgotten"
-virtax-try: steps@154: found all as it was before "a-2 is forgotten"
-virtax-try: steps@155: found all as it was before "a-2 is forgotten"
-virtax-try: steps@156: found all as it was after "a-2 is forgotten"
-virtax-try: steps@157: found all as it was after "a-2 is forgotten"
-virtax-try: steps@158: found all as it was after "a-2 is forgotten"
-virtax-try: steps@159: found all as it was before "b-own is forgotten"
-virtax-try: steps@160: found all as it was before "b-own is forgotten"
-virtax-try: steps@161: found all as it was after "b-own is forgotten"
-virtax-try: steps@162: found all as it was after "b-own is forgotten"
-virtax-try: steps@163: found all as it was after "b-own is forgotten"
-virtax-try: steps@164: found all as it was before "a is frozen a third time"
-virtax-try: steps@165: found all as it was before "a is frozen a third time"
-virtax-try: steps@166: found all as it was before "a is frozen a third time"
-virtax-try: steps@167: found all as it was before "a is frozen a third time"
-virtax-try: steps@168: found all as it was before "a is frozen a third time"
-virtax-try: steps@169: found all as it was after "a is frozen a third time"
-virtax-try: steps@170: found all as it was after "a is frozen a third time"
-virtax-try: steps@171: found all as it was after "a is frozen a third time"
-virtax-try: steps@172: found all as it was after "a is frozen a third time"
-virtax-try: steps@173: found all as it was after "a is frozen a third time"
-virtax-try: steps@174: found all as it was before "a's points are merged over base"
-virtax-try: steps@175: found all as it was before "a's points are merged over base"
-virtax-try: steps@176: found all as it was before "a's points are merged over base"
-virtax-try: steps@177: found all as it was before "a's points are merged over base"
-virtax-try: steps@178: found all as it was before "a's points are merged over base"
-virtax-try: steps@179: found all as it was before "a's points are merged over base"
-virtax-try: steps@180: found all as it was before "a's points are merged over base"
-virtax-try: steps@181: found all as it was before "a's points are merged over base"
-virtax-try: steps@182: found all as it was before "a's points are merged over base"
-virtax-try: steps@183: found all as it was before "a's points are merged over base"
-virtax-try: steps@184: found all as it was before "a's points are merged over base"
-virtax-try: steps@186: found all as it was before "a's points are merged over base"
-virtax-try: steps@185: found all as it was before "a's points are merged over base"
-virtax-try: steps@187: found all as it was before "a's points are merged over base"
-virtax-try: steps@188: found all as it was before "a's points are merged over base"
-virtax-try: steps@189: found all as it was after "a's points are merged over base"
-virtax-try: steps@190: found all as it was after "a's points are merged over base"
-virtax-try: steps@192: found all as it was after "a's points are merged over base"
-virtax-try: steps@191: found all as it was after "a's points are merged over base"
-virtax-try: steps@194: found all as it was before "a-low is forgotten"
-virtax-try: steps@193: found all as it was after "a's points are merged over base"
-virtax-try: steps@195: found all as it was before "a-low is forgotten"
-virtax-try: steps@196: found all as it was after "a-low is forgotten"
-virtax-try: steps@198: found all as it was after "a-low is forgotten"
-virtax-try: steps@197: found all as it was after "a-low is forgotten"
-virtax-try: steps@199: found all as it was after "a-low is forgotten"
-virtax-try: steps@200: found all as it was after "a-low is forgotten"
-virtax-try: steps@201: found all as it was before "a-3 is forgotten"
-virtax-try: steps@202: found all as it was before "a-3 is forgotten"
-virtax-try: steps@203: found all as it was after "a-3 is forgotten"
-virtax-try: steps@204: found all as it was after "a-3 is forgotten"
-virtax-try: steps@205: found all as it was before "base is forgotten"
-virtax-try: steps@206: found all as it was before "base is forgotten"
-virtax-try: steps@207: found all as it was after "base is forgotten"
-virtax-try: steps@208: found all as it was after "base is forgotten"
-virtax-try: steps@209: found all as it was after "base is forgotten"
-virtax-try: steps@210: found all as it was after "base is forgotten"
-virtax-try: steps@211: found all as it was after "base is forgotten"
-virtax-try: steps@212: found all as it was before "a writes page 5"
-virtax-try: steps@214: found all as it was before "a writes page 5"
-virtax-try: steps@213: found all as it was before "a writes page 5"
-virtax-try: steps@215: found all as it was before "a writes page 5"
-virtax-try: steps@216: found all as it was before "a writes page 5"
-virtax-try: steps@217: found all as it was before "b writes page 5"
-virtax-try: steps@218: found all as it was before "b writes page 5"
-virtax-try: steps@219: found all as it was before "b writes page 5"
-virtax-try: steps@220: found all as it was before "b writes page 5"
-virtax-try: steps@221: found all as it was before "b writes page 5"
-virtax-try: steps@222: found all as it was before "a layer named base again is received"
-virtax-try: steps@223: found all as it was before "a layer named base again is received"
-virtax-try: steps@224: found all as it was after "a layer named base again is received"
-virtax-try: steps@225: found all as it was before "c is made over b's points"
-virtax-try: steps@226: found all as it was before "c is made over b's points"
-virtax-try: steps@227: found all as it was before "c is made over b's points"
-virtax-try: steps@228: found all as it was before "c is made over b's points"
-virtax-try: steps@229: found all as it was before "c is made over b's points"
-virtax-try: steps@230: found all as it was after "c is made over b's points"
-virtax-try: steps@231: found all as it was before "c is laid a page"
-virtax-try: steps@232: found all as it was before "c is laid a page"
-virtax-try: steps@233: found all as it was before "c is laid a page"
-virtax-try: steps@234: found all as it was before "c is laid a page"
-virtax-try: steps@235: found all as it was after "c is laid a page"
-virtax-try: steps@236: found all as it was before "c is laid a page over it"
-virtax-try: steps@237: found all as it was before "c is laid a page over it"
-virtax-try: steps@238: found all as it was before "c is laid a page over it"
-virtax-try: steps@239: found all as it was before "c is laid a page over it"
-virtax-try: steps@240: found all as it was before "c is laid a page over it"
-virtax-try: steps@241: found all as it was after "c is laid a page over it"
-virtax-try: steps@242: found all as it was after "c is laid a page over it"
-virtax-try: steps@244: found all as it was before "c is laid zeros over a page of the layer below"
-virtax-try: steps@243: found all as it was before "c is laid zeros over a page of the layer below"
-virtax-try: steps@245: found all as it was before "c is laid zeros over a page of the layer below"
-virtax-try: steps@246: found all as it was before "c is laid zeros over a page of the layer below"
-virtax-try: steps@247: found all as it was after "c is laid zeros over a page of the layer below"
-virtax-try: steps@248: found all as it was before "c is laid zeros over its own page"
-virtax-try: steps@249: found all as it was before "c is laid zeros over its own page"
-virtax-try: steps@250: found all as it was before "c is laid zeros over its own page"
-virtax-try: steps@251: found all as it was before "c is laid zeros over its own page"
-virtax-try: steps@252: found all as it was before "c is laid zeros over its own page"
-virtax-try: steps@253: found all as it was after "c is laid zeros over its own page"
-virtax-try: steps@254: found all as it was after "c is laid zeros over its own page"
-virtax-try: steps@255: found all as it was before "d is made"
-virtax-try: steps@257: found all as it was before "d is made"
-virtax-try: steps@256: found all as it was before "d is made"
-virtax-try: steps@258: found all as it was before "d is made"
-virtax-try: steps@259: found all as it was before "d is made"
-virtax-try: steps@260: found all as it was after "d is made"
-virtax-try: steps@261: found all as it was before "d is mapped"
-virtax-try: steps@262: found all as it was before "d is mapped"
-virtax-try: steps@263: found all as it was after "d is mapped"
-virtax-try: steps@264: found all as it was before "d writes page 0"
-virtax-try: steps@265: found all as it was before "d writes page 0"
-virtax-try: steps@266: found all as it was before "d writes page 0"
-virtax-try: steps@267: found all as it was before "d writes page 0"
-virtax-try: steps@268: found all as it was before "d writes page 0"
-virtax-try: steps@269: found all as it was before "d writes page 1"
-virtax-try: steps@270: found all as it was before "d writes page 1"
-virtax-try: steps@271: found all as it was before "d writes page 1"
-virtax-try: steps@272: found all as it was before "d writes page 1"
-virtax-try: steps@273: found all as it was before "d writes page 1"
-virtax-try: steps@274: found all as it was before "d is removed"
-virtax-try: steps@275: found all as it was before "d is removed"
-virtax-try: steps@276: found all as it was after "d is removed"
-virtax-try: steps@277: found all as it was after "d is removed"
-virtax-try: steps@278: found all as it was after "d is removed"
-virtax-try: steps@279: found all as it was after "d is removed"
-virtax-try: steps@280: found all as it was after "d is removed"
-virtax-try: steps@281: found all as it was after "d is removed"
-virtax-try: steps@282: found all as it was after "d is removed"
-virtax-try: steps@283: found all as it was after "d is removed"
-virtax-try: steps@284: found all as it was before "e is made over all of a's"
-virtax-try: steps@285: found all as it was before "e is made over all of a's"
-virtax-try: steps@286: found all as it was before "e is made over all of a's"
-virtax-try: steps@287: found all as it was before "e is made over all of a's"
-virtax-try: steps@288: found all as it was before "e is made over all of a's"
-virtax-try: steps@289: found all as it was after "e is made over all of a's"
-virtax-try: steps@290: found all as it was before "e is mapped"
-virtax-try: steps@291: found all as it was before "e is mapped"
-virtax-try: steps@292: found all as it was after "e is mapped"
-virtax-try: steps@293: found all as it was before "e writes page 0"
-virtax-try: steps@294: found all as it was before "e writes page 0"
-virtax-try: steps@295: found all as it was before "e writes page 0"
-virtax-try: steps@296: found all as it was before "e writes page 0"
-virtax-try: steps@297: found all as it was before "e writes page 0"
-virtax-try: steps@298: found all as it was before "a is removed"
-virtax-try: steps@299: found all as it was before "a is removed"
-virtax-try: steps@300: found all as it was after "a is removed"
-virtax-try: steps@301: found all as it was after "a is removed"
-virtax-try: steps@302: found all as it was after "a is removed"
-virtax-try: steps@303: found all as it was after "a is removed"
-virtax-try: steps@304: found all as it was after "a is removed"
-virtax-try: steps@305: found all as it was after "a is removed"
-virtax-try: steps@306: found all as it was before "e is frozen"
-virtax-try: steps@307: found all as it was before "e is frozen"
-virtax-try: steps@308: found all as it was before "e is frozen"
-virtax-try: steps@309: found all as it was before "e is frozen"
-virtax-try: steps@310: found all as it was before "e is frozen"
-virtax-try: steps@311: found all as it was after "e is frozen"
-virtax-try: steps@312: found all as it was after "e is frozen"
-virtax-try: steps@313: found all as it was after "e is frozen"
-virtax-try: steps@314: found all as it was after "e is frozen"
-virtax-try: steps@315: found all as it was after "e is frozen"
-virtax-try: steps@316: found all as it was before "e writes page 0 over its point"
-virtax-try: steps@318: found all as it was before "e writes page 0 over its point"
-virtax-try: steps@317: found all as it was before "e writes page 0 over its point"
-virtax-try: steps@320: found all as it was before "e writes page 0 over its point"
-virtax-try: steps@319: found all as it was before "e writes page 0 over its point"
-virtax-try: steps@321: found all as it was before "e is removed"
-virtax-try: steps@322: found all as it was before "e is removed"
-virtax-try: steps@323: found all as it was after "e is removed"
-virtax-try: steps@324: found all as it was after "e is removed"
-virtax-try: steps@325: found all as it was after "e is removed"
-virtax-try: steps@326: found all as it was after "e is removed"
-virtax-try: steps@327: found all as it was after "e is removed"
-virtax-try: steps@328: found all as it was after "e is removed"
-virtax-try: steps@329: found all as it was before "e's point is forgotten"
-virtax-try: steps@330: found all as it was before "e's point is forgotten"
-virtax-try: steps@331: found all as it was after "e's point is forgotten"
-virtax-try: steps@332: found all as it was after "e's point is forgotten"
-virtax-try: steps@333: found all as it was after "e's point is forgotten"
-virtax-try: steps@334: found all as it was before "a-all is forgotten"
-virtax-try: steps@335: found all as it was before "a-all is forgotten"
-virtax-try: steps@336: found all as it was after "a-all is forgotten"
-virtax-try: steps@338: found all as it was after "a-all is forgotten"
-virtax-try: steps@337: found all as it was after "a-all is forgotten"
-virtax-try: steps@339: found all as it was after "a-all is forgotten"
-virtax-try: steps@340: found all as it was after "a-all is forgotten"
-virtax-try: steps@341: found all as it was after "a-all is forgotten"
-virtax-try: steps@342: found all as it was after "a-all is forgotten"
-virtax-try: steps@343: found all as it was after "a-all is forgotten"
-virtax-try: steps@344: found all as it was after "a-all is forgotten"
-virtax-try: steps@345: found all as it was after "a-all is forgotten"
-virtax-try: steps@346: found all as it was after "a-all is forgotten"
-virtax-try: steps@347: found all as it was before "b is removed"
-virtax-try: steps@348: found all as it was before "b is removed"
-virtax-try: steps@350: found all as it was after "b is removed"
-virtax-try: steps@349: found all as it was after "b is removed"
-virtax-try: steps@351: found all as it was after "b is removed"
-virtax-try: steps@352: found all as it was after "b is removed"
-virtax-try: steps@353: found all as it was after "b is removed"
-virtax-try: steps@354: found all as it was after "b is removed"
-virtax-try: steps@355: found all as it was before "c is removed"
-virtax-try: steps@356: found all as it was before "c is removed"
-virtax-try: steps@357: found all as it was after "c is removed"
-virtax-try: steps@358: found all as it was after "c is removed"
-virtax-try: steps@359: found all as it was after "c is removed"
-virtax-try: steps@360: found all as it was after "c is removed"
-virtax-try: steps@361: found all as it was after "c is removed"
-virtax-try: steps@362: found all as it was after "c is removed"
-virtax-try: steps@364: found all as it was after "c is removed"
-virtax-try: steps@363: found all as it was after "c is removed"
-virtax-try: steps@366: found all as it was before "b-all is forgotten"
-virtax-try: steps@365: found all as it was before "b-all is forgotten"
-virtax-try: steps@367: found all as it was after "b-all is forgotten"
-virtax-try: steps@368: found all as it was after "b-all is forgotten"
-virtax-try: steps@369: found all as it was after "b-all is forgotten"
-virtax-try: steps@370: found all as it was after "b-all is forgotten"
-virtax-try: steps@371: found all as it was after "b-all is forgotten"
-virtax-try: steps@372: found all as it was after "b-all is forgotten"
-virtax-try: steps@373: found all as it was after "b-all is forgotten"
-virtax-try: steps@374: found all as it was after "b-all is forgotten"
-virtax-try: steps@376: found all as it was after "b-all is forgotten"
-virtax-try: steps@375: found all as it was after "b-all is forgotten"
-virtax-try: steps@377: found all as it was after "b-all is forgotten"
-virtax-try: steps@378: found all as it was after "b-all is forgotten"
-virtax-try: steps@379: found all as it was after "b-all is forgotten"
-virtax-try: steps@380: found all as it was after "b-all is forgotten"
-virtax-try: steps@381: found all as it was after "b-all is forgotten"
-virtax-try: steps@382: found all as it was after "b-all is forgotten"
-virtax-try: steps@383: found all as it was after "b-all is forgotten"
-virtax-try: steps@384: found all as it was after "b-all is forgotten"
-virtax-try: steps@385: found all as it was after "b-all is forgotten"
-virtax-try: steps@386: found all as it was after "b-all is forgotten"
-virtax-try: steps@387: found all as it was after "b-all is forgotten"
-virtax-try: steps@388: found all as it was after "b-all is forgotten"
-virtax-try: steps@389: found all as it was after "b-all is forgotten"
+virtax-try: steps@1: found all as it was before "base is received", in 23215 us
+virtax-try: steps@2: found all as it was before "base is received", in 10427 us
+virtax-try: steps@3: found all as it was after "base is received", in 12400 us
+virtax-try: steps@4: found all as it was before "base gets page 0", in 24376 us
+virtax-try: steps@5: found all as it was before "base gets page 0", in 10705 us
+virtax-try: steps@6: found all as it was before "base gets page 0", in 14302 us
+virtax-try: steps@8: found all as it was after "base gets page 0", in 22637 us
+virtax-try: steps@7: found all as it was before "base gets page 0", in 11554 us
+virtax-try: steps@9: found all as it was before "base gets page 1", in 13297 us
+virtax-try: steps@10: found all as it was before "base gets page 1", in 25417 us
+virtax-try: steps@11: found all as it was before "base gets page 1", in 10490 us
+virtax-try: steps@12: found all as it was before "base gets page 1", in 20397 us
+virtax-try: steps@14: found all as it was before "base gets page 6", in 11345 us
+virtax-try: steps@13: found all as it was after "base gets page 1", in 27032 us
+virtax-try: steps@15: found all as it was before "base gets page 6", in 8438 us
+virtax-try: steps@16: found all as it was before "base gets page 6", in 17460 us
+virtax-try: steps@17: found all as it was before "base gets page 6", in 14424 us
+virtax-try: steps@18: found all as it was after "base gets page 6", in 16187 us
+virtax-try: steps@19: found all as it was before "base is whole", in 11986 us
+virtax-try: steps@20: found all as it was before "base is whole", in 10713 us
+virtax-try: steps@21: found all as it was after "base is whole", in 14931 us
+virtax-try: steps@23: found all as it was before "a is made over base", in 6244 us
+virtax-try: steps@22: found all as it was before "a is made over base", in 25394 us
+virtax-try: steps@24: found all as it was before "a is made over base", in 13205 us
+virtax-try: steps@25: found all as it was before "a is made over base", in 9536 us
+virtax-try: steps@27: found all as it was after "a is made over base", in 10323 us
+virtax-try: steps@26: found all as it was before "a is made over base", in 13312 us
+virtax-try: steps@28: found all as it was before "a is mapped", in 16481 us
+virtax-try: steps@29: found all as it was before "a is mapped", in 9187 us
+virtax-try: steps@30: found all as it was after "a is mapped", in 11433 us
+virtax-try: steps@31: found all as it was before "a writes page 1", in 16445 us
+virtax-try: steps@32: found all as it was before "a writes page 1", in 13749 us
+virtax-try: steps@33: found all as it was before "a writes page 1", in 19461 us
+virtax-try: steps@34: found all as it was before "a writes page 1", in 14906 us
+virtax-try: steps@35: found all as it was before "a writes page 1", in 23019 us
+virtax-try: steps@36: found all as it was before "a writes page 2", in 5465 us
+virtax-try: steps@37: found all as it was before "a writes page 2", in 23510 us
+virtax-try: steps@38: found all as it was before "a writes page 2", in 16522 us
+virtax-try: steps@39: found all as it was before "a writes page 2", in 14348 us
+virtax-try: steps@40: found all as it was before "a writes page 2", in 35398 us
+virtax-try: steps@41: found all as it was before "a writes page 3", in 16915 us
+virtax-try: steps@42: found all as it was before "a writes page 3", in 8339 us
+virtax-try: steps@43: found all as it was before "a writes page 3", in 11252 us
+virtax-try: steps@44: found all as it was before "a writes page 3", in 18095 us
+virtax-try: steps@45: found all as it was before "a writes page 3", in 11714 us
+virtax-try: steps@47: found all as it was after "a gives page 3 back", in 15246 us
+virtax-try: steps@46: found all as it was after "a gives page 3 back", in 25552 us
+virtax-try: steps@48: found all as it was before "a is frozen", in 13572 us
+virtax-try: steps@49: found all as it was before "a is frozen", in 19869 us
+virtax-try: steps@50: found all as it was before "a is frozen", in 34281 us
+virtax-try: steps@51: found all as it was before "a is frozen", in 24686 us
+virtax-try: steps@52: found all as it was before "a is frozen", in 20386 us
+virtax-try: steps@53: found all as it was after "a is frozen", in 8144 us
+virtax-try: steps@54: found all as it was after "a is frozen", in 8585 us
+virtax-try: steps@55: found all as it was after "a is frozen", in 7068 us
+virtax-try: steps@56: found all as it was after "a is frozen", in 10680 us
+virtax-try: steps@57: found all as it was after "a is frozen", in 21319 us
+virtax-try: steps@58: found all as it was before "a writes page 2 over its point", in 20595 us
+virtax-try: steps@59: found all as it was before "a writes page 2 over its point", in 16359 us
+virtax-try: steps@60: found all as it was before "a writes page 2 over its point", in 15012 us
+virtax-try: steps@61: found all as it was before "a writes page 2 over its point", in 22986 us
+virtax-try: steps@62: found all as it was before "a writes page 2 over its point", in 16737 us
+virtax-try: steps@63: found all as it was before "a writes page 4", in 21941 us
+virtax-try: steps@65: found all as it was before "a writes page 4", in 8314 us
+virtax-try: steps@64: found all as it was before "a writes page 4", in 7424 us
+virtax-try: steps@66: found all as it was before "a writes page 4", in 11556 us
+virtax-try: steps@67: found all as it was before "a writes page 4", in 14307 us
+virtax-try: steps@69: found all as it was before "a is frozen again", in 13229 us
+virtax-try: steps@68: found all as it was before "a is frozen again", in 9555 us
+virtax-try: steps@71: found all as it was before "a is frozen again", in 19082 us
+virtax-try: steps@70: found all as it was before "a is frozen again", in 13882 us
+virtax-try: steps@72: found all as it was before "a is frozen again", in 7470 us
+virtax-try: steps@73: found all as it was after "a is frozen again", in 7945 us
+virtax-try: steps@74: found all as it was after "a is frozen again", in 14356 us
+virtax-try: steps@75: found all as it was after "a is frozen again", in 5083 us
+virtax-try: steps@76: found all as it was after "a is frozen again", in 7424 us
+virtax-try: steps@77: found all as it was after "a is frozen again", in 20627 us
+virtax-try: steps@78: found all as it was before "a writes page 4 over its point", in 10249 us
+virtax-try: steps@79: found all as it was before "a writes page 4 over its point", in 16676 us
+virtax-try: steps@80: found all as it was before "a writes page 4 over its point", in 9872 us
+virtax-try: steps@81: found all as it was before "a writes page 4 over its point", in 12870 us
+virtax-try: steps@82: found all as it was before "a writes page 4 over its point", in 8552 us
+virtax-try: steps@83: found all as it was before "b is made over a's points", in 14905 us
+virtax-try: steps@84: found all as it was before "b is made over a's points", in 19388 us
+virtax-try: steps@85: found all as it was before "b is made over a's points", in 20007 us
+virtax-try: steps@86: found all as it was before "b is made over a's points", in 23147 us
+virtax-try: steps@87: found all as it was before "b is made over a's points", in 13975 us
+virtax-try: steps@89: found all as it was before "b is mapped", in 16343 us
+virtax-try: steps@88: found all as it was after "b is made over a's points", in 11222 us
+virtax-try: steps@91: found all as it was after "b is mapped", in 21050 us
+virtax-try: steps@90: found all as it was before "b is mapped", in 14538 us
+virtax-try: steps@92: found all as it was before "b writes page 0", in 7204 us
+virtax-try: steps@93: found all as it was before "b writes page 0", in 15911 us
+virtax-try: steps@94: found all as it was before "b writes page 0", in 21213 us
+virtax-try: steps@95: found all as it was before "b writes page 0", in 17767 us
+virtax-try: steps@96: found all as it was before "b writes page 0", in 22345 us
+virtax-try: steps@97: found all as it was before "b writes page 4", in 11679 us
+virtax-try: steps@98: found all as it was before "b writes page 4", in 6627 us
+virtax-try: steps@99: found all as it was before "b writes page 4", in 44574 us
+virtax-try: steps@100: found all as it was before "b writes page 4", in 15575 us
+virtax-try: steps@101: found all as it was before "b writes page 4", in 37685 us
+virtax-try: steps@102: found all as it was before "a's points are merged", in 4934 us
+virtax-try: steps@103: found all as it was before "a's points are merged", in 48053 us
+virtax-try: steps@104: found all as it was before "a's points are merged", in 27542 us
+virtax-try: steps@105: found all as it was before "a's points are merged", in 29893 us
+virtax-try: steps@106: found all as it was before "a's points are merged", in 25106 us
+virtax-try: steps@107: found all as it was before "a's points are merged", in 17670 us
+virtax-try: steps@108: found all as it was before "a's points are merged", in 19900 us
+virtax-try: steps@109: found all as it was before "a's points are merged", in 23743 us
+virtax-try: steps@110: found all as it was before "a's points are merged", in 14688 us
+virtax-try: steps@111: found all as it was before "a's points are merged", in 44803 us
+virtax-try: steps@112: found all as it was before "a's points are merged", in 6181 us
+virtax-try: steps@113: found all as it was after "a's points are merged", in 14709 us
+virtax-try: steps@114: found all as it was after "a's points are merged", in 4850 us
+virtax-try: steps@115: found all as it was after "a's points are merged", in 8467 us
+virtax-try: steps@117: found all as it was after "a's points are merged", in 5274 us
+virtax-try: steps@116: found all as it was after "a's points are merged", in 8518 us
+virtax-try: steps@118: found all as it was before "b is frozen", in 7570 us
+virtax-try: steps@119: found all as it was before "b is frozen", in 7037 us
+virtax-try: steps@120: found all as it was before "b is frozen", in 12982 us
+virtax-try: steps@121: found all as it was before "b is frozen", in 25981 us
+virtax-try: steps@122: found all as it was before "b is frozen", in 16558 us
+virtax-try: steps@123: found all as it was after "b is frozen", in 5663 us
+virtax-try: steps@124: found all as it was after "b is frozen", in 4962 us
+virtax-try: steps@125: found all as it was after "b is frozen", in 7891 us
+virtax-try: steps@126: found all as it was after "b is frozen", in 12203 us
+virtax-try: steps@127: found all as it was after "b is frozen", in 22233 us
+virtax-try: steps@128: found all as it was before "b's points are merged over base", in 9103 us
+virtax-try: steps@129: found all as it was before "b's points are merged over base", in 9499 us
+virtax-try: steps@130: found all as it was before "b's points are merged over base", in 20179 us
+virtax-try: steps@131: found all as it was before "b's points are merged over base", in 17027 us
+virtax-try: steps@132: found all as it was before "b's points are merged over base", in 5795 us
+virtax-try: steps@133: found all as it was before "b's points are merged over base", in 8352 us
+virtax-try: steps@134: found all as it was before "b's points are merged over base", in 5779 us
+virtax-try: steps@135: found all as it was before "b's points are merged over base", in 8020 us
+virtax-try: steps@136: found all as it was before "b's points are merged over base", in 16035 us
+virtax-try: steps@138: found all as it was before "b's points are merged over base", in 7592 us
+virtax-try: steps@137: found all as it was before "b's points are merged over base", in 6892 us
+virtax-try: steps@140: found all as it was before "b's points are merged over base", in 5867 us
+virtax-try: steps@139: found all as it was before "b's points are merged over base", in 23240 us
+virtax-try: steps@141: found all as it was before "b's points are merged over base", in 8593 us
+virtax-try: steps@142: found all as it was before "b's points are merged over base", in 7542 us
+virtax-try: steps@143: found all as it was after "b's points are merged over base", in 12202 us
+virtax-try: steps@144: found all as it was after "b's points are merged over base", in 4786 us
+virtax-try: steps@146: found all as it was after "b's points are merged over base", in 15230 us
+virtax-try: steps@145: found all as it was after "b's points are merged over base", in 18288 us
+virtax-try: steps@148: found all as it was before "a-own is forgotten", in 8493 us
+virtax-try: steps@147: found all as it was after "b's points are merged over base", in 9027 us
+virtax-try: steps@149: found all as it was before "a-own is forgotten", in 5694 us
+virtax-try: steps@150: found all as it was after "a-own is forgotten", in 5475 us
+virtax-try: steps@151: found all as it was after "a-own is forgotten", in 4928 us
+virtax-try: steps@152: found all as it was after "a-own is forgotten", in 5359 us
+virtax-try: steps@154: found all as it was before "a-2 is forgotten", in 14816 us
+virtax-try: steps@153: found all as it was after "a-own is forgotten", in 19330 us
+virtax-try: steps@156: found all as it was after "a-2 is forgotten", in 4939 us
+virtax-try: steps@155: found all as it was before "a-2 is forgotten", in 19816 us
+virtax-try: steps@157: found all as it was after "a-2 is forgotten", in 8367 us
+virtax-try: steps@158: found all as it was after "a-2 is forgotten", in 11219 us
+virtax-try: steps@159: found all as it was before "b-own is forgotten", in 13501 us
+virtax-try: steps@160: found all as it was before "b-own is forgotten", in 4883 us
+virtax-try: steps@162: found all as it was after "b-own is forgotten", in 4859 us
+virtax-try: steps@161: found all as it was after "b-own is forgotten", in 21459 us
+virtax-try: steps@163: found all as it was after "b-own is forgotten", in 4569 us
+virtax-try: steps@164: found all as it was before "a is frozen a third time", in 17753 us
+virtax-try: steps@165: found all as it was before "a is frozen a third time", in 17530 us
+virtax-try: steps@166: found all as it was before "a is frozen a third time", in 11109 us
+virtax-try: steps@167: found all as it was before "a is frozen a third time", in 8233 us
+virtax-try: steps@168: found all as it was before "a is frozen a third time", in 20213 us
+virtax-try: steps@169: found all as it was after "a is frozen a third time", in 13826 us
+virtax-try: steps@170: found all as it was after "a is frozen a third time", in 14264 us
+virtax-try: steps@171: found all as it was after "a is frozen a third time", in 10369 us
+virtax-try: steps@172: found all as it was after "a is frozen a third time", in 13595 us
+virtax-try: steps@173: found all as it was after "a is frozen a third time", in 8361 us
+virtax-try: steps@174: found all as it was before "a's points are merged over base", in 24263 us
+virtax-try: steps@175: found all as it was before "a's points are merged over base", in 4528 us
+virtax-try: steps@176: found all as it was before "a's points are merged over base", in 25991 us
+virtax-try: steps@177: found all as it was before "a's points are merged over base", in 22189 us
+virtax-try: steps@178: found all as it was before "a's points are merged over base", in 16314 us
+virtax-try: steps@179: found all as it was before "a's points are merged over base", in 10703 us
+virtax-try: steps@180: found all as it was before "a's points are merged over base", in 7261 us
+virtax-try: steps@181: found all as it was before "a's points are merged over base", in 10145 us
+virtax-try: steps@182: found all as it was before "a's points are merged over base", in 7319 us
+virtax-try: steps@183: found all as it was before "a's points are merged over base", in 19444 us
+virtax-try: steps@184: found all as it was before "a's points are merged over base", in 28204 us
+virtax-try: steps@185: found all as it was before "a's points are merged over base", in 18900 us
+virtax-try: steps@186: found all as it was before "a's points are merged over base", in 12341 us
+virtax-try: steps@187: found all as it was before "a's points are merged over base", in 20586 us
+virtax-try: steps@188: found all as it was before "a's points are merged over base", in 15584 us
+virtax-try: steps@189: found all as it was after "a's points are merged over base", in 9678 us
+virtax-try: steps@190: found all as it was after "a's points are merged over base", in 12611 us
+virtax-try: steps@191: found all as it was after "a's points are merged over base", in 8633 us
+virtax-try: steps@192: found all as it was after "a's points are merged over base", in 19435 us
+virtax-try: steps@193: found all as it was after "a's points are merged over base", in 5440 us
+virtax-try: steps@194: found all as it was before "a-low is forgotten", in 14138 us
+virtax-try: steps@195: found all as it was before "a-low is forgotten", in 17752 us
+virtax-try: steps@196: found all as it was after "a-low is forgotten", in 15581 us
+virtax-try: steps@197: found all as it was after "a-low is forgotten", in 9526 us
+virtax-try: steps@198: found all as it was after "a-low is forgotten", in 25292 us
+virtax-try: steps@199: found all as it was after "a-low is forgotten", in 13829 us
+virtax-try: steps@200: found all as it was after "a-low is forgotten", in 18334 us
+virtax-try: steps@201: found all as it was before "a-3 is forgotten", in 39847 us
+virtax-try: steps@202: found all as it was before "a-3 is forgotten", in 24482 us
+virtax-try: steps@203: found all as it was after "a-3 is forgotten", in 8731 us
+virtax-try: steps@204: found all as it was after "a-3 is forgotten", in 22808 us
+virtax-try: steps@205: found all as it was before "base is forgotten", in 16905 us
+virtax-try: steps@206: found all as it was before "base is forgotten", in 11725 us
+virtax-try: steps@207: found all as it was after "base is forgotten", in 11971 us
+virtax-try: steps@208: found all as it was after "base is forgotten", in 38508 us
+virtax-try: steps@209: found all as it was after "base is forgotten", in 36891 us
+virtax-try: steps@210: found all as it was after "base is forgotten", in 20991 us
+virtax-try: steps@211: found all as it was after "base is forgotten", in 21791 us
+virtax-try: steps@212: found all as it was before "a writes page 5", in 25731 us
+virtax-try: steps@213: found all as it was before "a writes page 5", in 7574 us
+virtax-try: steps@214: found all as it was before "a writes page 5", in 25569 us
+virtax-try: steps@215: found all as it was before "a writes page 5", in 14588 us
+virtax-try: steps@216: found all as it was before "a writes page 5", in 18690 us
+virtax-try: steps@217: found all as it was before "b writes page 5", in 14003 us
+virtax-try: steps@218: found all as it was before "b writes page 5", in 22364 us
+virtax-try: steps@219: found all as it was before "b writes page 5", in 15306 us
+virtax-try: steps@220: found all as it was before "b writes page 5", in 17167 us
+virtax-try: steps@221: found all as it was before "b writes page 5", in 41010 us
+virtax-try: steps@222: found all as it was before "a layer named base again is received", in 13005 us
+virtax-try: steps@223: found all as it was before "a layer named base again is received", in 6345 us
+virtax-try: steps@224: found all as it was after "a layer named base again is received", in 11352 us
+virtax-try: steps@225: found all as it was before "c is made over b's points", in 5571 us
+virtax-try: steps@226: found all as it was before "c is made over b's points", in 12428 us
+virtax-try: steps@227: found all as it was before "c is made over b's points", in 16807 us
+virtax-try: steps@229: found all as it was before "c is made over b's points", in 33669 us
+virtax-try: steps@228: found all as it was before "c is made over b's points", in 19854 us
+virtax-try: steps@231: found all as it was before "c is laid a page", in 9072 us
+virtax-try: steps@230: found all as it was after "c is made over b's points", in 23221 us
+virtax-try: steps@232: found all as it was before "c is laid a page", in 12587 us
+virtax-try: steps@233: found all as it was before "c is laid a page", in 13574 us
+virtax-try: steps@234: found all as it was before "c is laid a page", in 14117 us
+virtax-try: steps@235: found all as it was after "c is laid a page", in 6364 us
+virtax-try: steps@236: found all as it was before "c is laid a page over it", in 10474 us
+virtax-try: steps@237: found all as it was before "c is laid a page over it", in 14385 us
+virtax-try: steps@238: found all as it was before "c is laid a page over it", in 10976 us
+virtax-try: steps@239: found all as it was before "c is laid a page over it", in 8334 us
+virtax-try: steps@240: found all as it was before "c is laid a page over it", in 9484 us
+virtax-try: steps@241: found all as it was after "c is laid a page over it", in 9960 us
+virtax-try: steps@242: found all as it was after "c is laid a page over it", in 6682 us
+virtax-try: steps@243: found all as it was before "c is laid zeros over a page of the layer below", in 7048 us
+virtax-try: steps@244: found all as it was before "c is laid zeros over a page of the layer below", in 9211 us
+virtax-try: steps@245: found all as it was before "c is laid zeros over a page of the layer below", in 23013 us
+virtax-try: steps@246: found all as it was before "c is laid zeros over a page of the layer below", in 10407 us
+virtax-try: steps@247: found all as it was after "c is laid zeros over a page of the layer below", in 5644 us
+virtax-try: steps@248: found all as it was before "c is laid zeros over its own page", in 12368 us
+virtax-try: steps@249: found all as it was before "c is laid zeros over its own page", in 6177 us
+virtax-try: steps@250: found all as it was before "c is laid zeros over its own page", in 15590 us
+virtax-try: steps@251: found all as it was before "c is laid zeros over its own page", in 17852 us
+virtax-try: steps@252: found all as it was before "c is laid zeros over its own page", in 6757 us
+virtax-try: steps@253: found all as it was after "c is laid zeros over its own page", in 6617 us
+virtax-try: steps@254: found all as it was after "c is laid zeros over its own page", in 12564 us
+virtax-try: steps@255: found all as it was before "d is made", in 14826 us
+virtax-try: steps@256: found all as it was before "d is made", in 5601 us
+virtax-try: steps@257: found all as it was before "d is made", in 14387 us
+virtax-try: steps@258: found all as it was before "d is made", in 7796 us
+virtax-try: steps@260: found all as it was after "d is made", in 7909 us
+virtax-try: steps@259: found all as it was before "d is made", in 5132 us
+virtax-try: steps@261: found all as it was before "d is mapped", in 5151 us
+virtax-try: steps@262: found all as it was before "d is mapped", in 12063 us
+virtax-try: steps@263: found all as it was after "d is mapped", in 11788 us
+virtax-try: steps@264: found all as it was before "d writes page 0", in 4772 us
+virtax-try: steps@265: found all as it was before "d writes page 0", in 9730 us
+virtax-try: steps@266: found all as it was before "d writes page 0", in 8909 us
+virtax-try: steps@267: found all as it was before "d writes page 0", in 5234 us
+virtax-try: steps@268: found all as it was before "d writes page 0", in 5866 us
+virtax-try: steps@269: found all as it was before "d writes page 1", in 8277 us
+virtax-try: steps@270: found all as it was before "d writes page 1", in 7862 us
+virtax-try: steps@271: found all as it was before "d writes page 1", in 4993 us
+virtax-try: steps@272: found all as it was before "d writes page 1", in 5068 us
+virtax-try: steps@273: found all as it was before "d writes page 1", in 5045 us
+virtax-try: steps@274: found all as it was before "d is removed", in 5319 us
+virtax-try: steps@275: found all as it was before "d is removed", in 4718 us
+virtax-try: steps@276: found all as it was after "d is removed", in 7685 us
+virtax-try: steps@277: found all as it was after "d is removed", in 30851 us
+virtax-try: steps@278: found all as it was after "d is removed", in 5749 us
+virtax-try: steps@279: found all as it was after "d is removed", in 6767 us
+virtax-try: steps@280: found all as it was after "d is removed", in 12381 us
+virtax-try: steps@281: found all as it was after "d is removed", in 6169 us
+virtax-try: steps@282: found all as it was after "d is removed", in 7601 us
+virtax-try: steps@283: found all as it was after "d is removed", in 4530 us
+virtax-try: steps@284: found all as it was before "e is made over all of a's", in 7804 us
+virtax-try: steps@285: found all as it was before "e is made over all of a's", in 4859 us
+virtax-try: steps@286: found all as it was before "e is made over all of a's", in 11212 us
+virtax-try: steps@287: found all as it was before "e is made over all of a's", in 4732 us
+virtax-try: steps@288: found all as it was before "e is made over all of a's", in 5642 us
+virtax-try: steps@289: found all as it was after "e is made over all of a's", in 4882 us
+virtax-try: steps@290: found all as it was before "e is mapped", in 4754 us
+virtax-try: steps@291: found all as it was before "e is mapped", in 4743 us
+virtax-try: steps@292: found all as it was after "e is mapped", in 4956 us
+virtax-try: steps@293: found all as it was before "e writes page 0", in 5297 us
+virtax-try: steps@294: found all as it was before "e writes page 0", in 4555 us
+virtax-try: steps@295: found all as it was before "e writes page 0", in 4405 us
+virtax-try: steps@296: found all as it was before "e writes page 0", in 3970 us
+virtax-try: steps@297: found all as it was before "e writes page 0", in 5210 us
+virtax-try: steps@298: found all as it was before "a is removed", in 4939 us
+virtax-try: steps@299: found all as it was before "a is removed", in 4947 us
+virtax-try: steps@300: found all as it was after "a is removed", in 4916 us
+virtax-try: steps@301: found all as it was after "a is removed", in 5125 us
+virtax-try: steps@302: found all as it was after "a is removed", in 5125 us
+virtax-try: steps@303: found all as it was after "a is removed", in 6332 us
+virtax-try: steps@304: found all as it was after "a is removed", in 5084 us
+virtax-try: steps@305: found all as it was after "a is removed", in 7011 us
+virtax-try: steps@306: found all as it was before "e is frozen", in 4397 us
+virtax-try: steps@307: found all as it was before "e is frozen", in 4932 us
+virtax-try: steps@308: found all as it was before "e is frozen", in 4841 us
+virtax-try: steps@309: found all as it was before "e is frozen", in 4195 us
+virtax-try: steps@310: found all as it was before "e is frozen", in 4587 us
+virtax-try: steps@311: found all as it was after "e is frozen", in 5694 us
+virtax-try: steps@312: found all as it was after "e is frozen", in 5338 us
+virtax-try: steps@313: found all as it was after "e is frozen", in 5601 us
+virtax-try: steps@314: found all as it was after "e is frozen", in 4545 us
+virtax-try: steps@315: found all as it was after "e is frozen", in 4329 us
+virtax-try: steps@316: found all as it was before "e writes page 0 over its point", in 4928 us
+virtax-try: steps@317: found all as it was before "e writes page 0 over its point", in 5083 us
+virtax-try: steps@318: found all as it was before "e writes page 0 over its point", in 5985 us
+virtax-try: steps@319: found all as it was before "e writes page 0 over its point", in 5012 us
+virtax-try: steps@320: found all as it was before "e writes page 0 over its point", in 7922 us
+virtax-try: steps@321: found all as it was before "e is removed", in 4695 us
+virtax-try: steps@322: found all as it was before "e is removed", in 5336 us
+virtax-try: steps@323: found all as it was after "e is removed", in 4971 us
+virtax-try: steps@324: found all as it was after "e is removed", in 4649 us
+virtax-try: steps@325: found all as it was after "e is removed", in 4796 us
+virtax-try: steps@326: found all as it was after "e is removed", in 6809 us
+virtax-try: steps@327: found all as it was after "e is removed", in 7764 us
+virtax-try: steps@328: found all as it was after "e is removed", in 5478 us
+virtax-try: steps@329: found all as it was before "e's point is forgotten", in 7129 us
+virtax-try: steps@330: found all as it was before "e's point is forgotten", in 11780 us
+virtax-try: steps@331: found all as it was after "e's point is forgotten", in 9565 us
+virtax-try: steps@332: found all as it was after "e's point is forgotten", in 5704 us
+virtax-try: steps@333: found all as it was after "e's point is forgotten", in 4659 us
+virtax-try: steps@334: found all as it was before "a-all is forgotten", in 5076 us
+virtax-try: steps@335: found all as it was before "a-all is forgotten", in 4711 us
+virtax-try: steps@336: found all as it was after "a-all is forgotten", in 10355 us
+virtax-try: steps@337: found all as it was after "a-all is forgotten", in 11519 us
+virtax-try: steps@338: found all as it was after "a-all is forgotten", in 7692 us
+virtax-try: steps@339: found all as it was after "a-all is forgotten", in 4494 us
+virtax-try: steps@340: found all as it was after "a-all is forgotten", in 8019 us
+virtax-try: steps@341: found all as it was after "a-all is forgotten", in 9447 us
+virtax-try: steps@342: found all as it was after "a-all is forgotten", in 7049 us
+virtax-try: steps@343: found all as it was after "a-all is forgotten", in 4699 us
+virtax-try: steps@344: found all as it was after "a-all is forgotten", in 4947 us
+virtax-try: steps@345: found all as it was after "a-all is forgotten", in 4847 us
+virtax-try: steps@346: found all as it was after "a-all is forgotten", in 4661 us
+virtax-try: steps@347: found all as it was before "b is removed", in 4850 us
+virtax-try: steps@348: found all as it was before "b is removed", in 4844 us
+virtax-try: steps@349: found all as it was after "b is removed", in 10771 us
+virtax-try: steps@350: found all as it was after "b is removed", in 11301 us
+virtax-try: steps@351: found all as it was after "b is removed", in 6952 us
+virtax-try: steps@352: found all as it was after "b is removed", in 12440 us
+virtax-try: steps@353: found all as it was after "b is removed", in 5829 us
+virtax-try: steps@354: found all as it was after "b is removed", in 5138 us
+virtax-try: steps@355: found all as it was before "c is removed", in 8022 us
+virtax-try: steps@356: found all as it was before "c is removed", in 5074 us
+virtax-try: steps@357: found all as it was after "c is removed", in 4476 us
+virtax-try: steps@358: found all as it was after "c is removed", in 4996 us
+virtax-try: steps@359: found all as it was after "c is removed", in 4757 us
+virtax-try: steps@360: found all as it was after "c is removed", in 6779 us
+virtax-try: steps@361: found all as it was after "c is removed", in 16725 us
+virtax-try: steps@362: found all as it was after "c is removed", in 10862 us
+virtax-try: steps@363: found all as it was after "c is removed", in 7864 us
+virtax-try: steps@364: found all as it was after "c is removed", in 5257 us
+virtax-try: steps@365: found all as it was before "b-all is forgotten", in 4927 us
+virtax-try: steps@366: found all as it was before "b-all is forgotten", in 5349 us
+virtax-try: steps@367: found all as it was after "b-all is forgotten", in 4720 us
+virtax-try: steps@368: found all as it was after "b-all is forgotten", in 18534 us
+virtax-try: steps@369: found all as it was after "b-all is forgotten", in 8432 us
+virtax-try: steps@370: found all as it was after "b-all is forgotten", in 5084 us
+virtax-try: steps@371: found all as it was after "b-all is forgotten", in 10153 us
+virtax-try: steps@372: found all as it was after "b-all is forgotten", in 12320 us
+virtax-try: steps@373: found all as it was after "b-all is forgotten", in 8236 us
+virtax-try: steps@374: found all as it was after "b-all is forgotten", in 6310 us
+virtax-try: steps@375: found all as it was after "b-all is forgotten", in 9019 us
+virtax-try: steps@376: found all as it was after "b-all is forgotten", in 4905 us
+virtax-try: steps@378: found all as it was after "b-all is forgotten", in 5077 us
+virtax-try: steps@377: found all as it was after "b-all is forgotten", in 4964 us
+virtax-try: steps@379: found all as it was after "b-all is forgotten", in 4854 us
+virtax-try: steps@380: found all as it was after "b-all is forgotten", in 4829 us
+virtax-try: steps@381: found all as it was after "b-all is forgotten", in 4855 us
+virtax-try: steps@382: found all as it was after "b-all is forgotten", in 8479 us
+virtax-try: steps@383: found all as it was after "b-all is forgotten", in 7821 us
+virtax-try: steps@384: found all as it was after "b-all is forgotten", in 4836 us
+virtax-try: steps@386: found all as it was after "b-all is forgotten", in 4618 us
+virtax-try: steps@385: found all as it was after "b-all is forgotten", in 6864 us
+virtax-try: steps@387: found all as it was after "b-all is forgotten", in 4891 us
+virtax-try: steps@388: found all as it was after "b-all is forgotten", in 5080 us
+virtax-try: steps@389: found all as it was after "b-all is forgotten", in 4572 us
 virtax-try: 390 of 390 crashes came back as they must
-load at the end: 48.58 59.35 49.06
+load at the end: 42.81 59.04 73.47
 exit 0
 
-FACT {"id": "module-crash-steps", "value": 390, "unit": "of 390 crashes, one at each step, came back as they must", "n": 390, "worst": 390, "commit": "5d36c9f14f02c89ee693a351b174f05487cd7985", "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic steps@all"}
+FACT {"id": "module-crash-steps", "value": 390, "unit": "of 390 crashes, one at each step, came back as they must", "n": 390, "worst": 390, "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289", "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic steps@all"}

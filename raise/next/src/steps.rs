@@ -2,6 +2,8 @@
 //! comeback spent its time or stopped can be read later. On a server without virtax's module nobody wrote down when it
 //! crashed, and the time is the one since the second Linux began.
 
+use crate::programs::brief;
+use raise_first::consoles;
 use raise_first::still::{self, Stopped};
 use std::fs::{self, File};
 use std::io::{Read, Write};
@@ -9,6 +11,8 @@ use std::path::Path;
 use std::sync::Mutex;
 
 pub const FILE: &str = "/run/raise/steps.txt";
+/// How many bytes one step may have.
+const MOST: usize = 4000;
 
 enum Since {
     /// The processor's time counter runs on from one Linux into the next, and the crash path wrote down where it stood.
@@ -72,11 +76,11 @@ impl Steps {
             Since::Crash { counter: crashed, khz } => since(crashed, khz, counter()),
             Since::Start => up(),
         };
-        let line = format!("{time:>6} ms {what}\n");
-        print!("raise-next: {line}");
+        let line = format!("{time:>6} ms {}", brief(what, MOST));
+        consoles::say(&format!("raise-next: {line}"));
         if let Ok(mut file) = self.file.lock() {
             // ignored: the machines go on all the same when it cannot be written
-            let _ = file.write_all(line.as_bytes());
+            let _ = writeln!(file, "{line}");
         }
     }
 }
@@ -96,7 +100,8 @@ mod tests {
     fn without_the_time_of_the_crash_a_step_says_so() {
         let file = std::env::temp_dir().join(format!("raise-next-since-{}", std::process::id()));
         let before = up();
-        Steps::since_start(&file).expect("a file").done("the drive is there");
+        // A step is one line, whatever a program said.
+        Steps::since_start(&file).expect("a file").done("the drive\nis there");
         let text = fs::read_to_string(&file).expect("the file");
         let (first, second) = text.trim_end().split_once('\n').expect("two lines");
         assert!(first.ends_with("ms this is the time since the second Linux began, which is later than the crash"));
