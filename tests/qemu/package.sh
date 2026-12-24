@@ -29,6 +29,7 @@ again() ( # the list of the programs, made once more from what came out of the p
   cd "$dir/package" && cp raise/bin/release "$dir/list" && bash raise/install/list.sh raise/bin . > /dev/null && cmp "$dir/list" raise/bin/release
 )
 takes 'its list of programs is right' again
+takes 'it names all software of others that a program says is linked in' python3 -I "$here/notices.py" check "$dir/package" "$dir/package/THIRD-PARTY.txt"
 
 # As much memory as in tests/rounds/next.sh, where it says why.
 server up "$n" --fresh --virtax "$dir/package" --mem 8448
@@ -63,4 +64,4 @@ out=$(install)
 echo "$out"
 says 'the memory is kept and /keep is there' 1 grep -c '^The kept areas are in force and /keep is mounted\.$' <<< "$out"
 says 'and a second call ends well too' 'code 0' tail -1 <<< "$out"
-finish package 8
+finish package 9
