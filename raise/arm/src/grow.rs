@@ -12,7 +12,7 @@ use std::time::Instant;
 
 use raise_dead::{Dead, Vmcore, beginning, give_away};
 use raise_first::grow::{self, Block, Door, Known, Online, Plan, Span, Use};
-use raise_first::{devices, iommu};
+use raise_first::{devices, holders, iommu};
 use serde::{Deserialize, Serialize};
 
 use crate::kernel::{Memory, Types, address, build};
@@ -22,6 +22,8 @@ use crate::{AREAS, load};
 /// What became of it, for whoever asks later.
 const RECORD: &str = "/run/raise/grow.json";
 const MEMORY: &str = "/proc/meminfo";
+const CPUINFO: &str = "/proc/cpuinfo";
+const PROCESSORS: &str = "/sys/devices/system/cpu";
 /// There from the first byte on until all is done. Each block is a moment in which nothing would start the second
 /// Linux, so the server does not call itself protected before that, although most crashes would end well.
 const BUSY: &str = "/run/raise/growing";
@@ -108,6 +110,10 @@ fn look() -> Result<(Plan, u64), Vec<String>> {
         println!("{card}");
     }
     let mut reasons = cards.reasons;
+    match processors() {
+        Ok(more) => reasons.extend(more),
+        Err(reason) => reasons.push(reason),
+    }
     let plan = || -> Result<(Plan, u64), String> {
         let text = |path: &str| fs::read_to_string(path).map_err(|error| format!("{path}: {error}"));
         let (dead, told) = Vmcore::open()?;
@@ -146,6 +152,13 @@ fn look() -> Result<(Plan, u64), Vec<String>> {
             Err(reasons)
         }
     }
+}
+
+/// Why its processors, or the firmware behind them, may still use the dead Linux' memory.
+fn processors() -> Result<Vec<String>, String> {
+    let mut all = holders::hold(&fs::read_to_string(CPUINFO).map_err(|error| format!("{CPUINFO}: {error}"))?)?;
+    all.extend(holders::asleep(Path::new(PROCESSORS), |switch| fs::write(switch, "1"))?);
+    Ok(all)
 }
 
 /// The dead Linux kept away from pages that the hardware had found broken. Which ones is not read here, so with a single

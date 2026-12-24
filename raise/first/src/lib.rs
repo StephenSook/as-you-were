@@ -5,6 +5,7 @@ pub mod counted;
 pub mod devices;
 pub mod disks;
 pub mod grow;
+pub mod holders;
 pub mod host;
 pub mod iommu;
 pub mod keeps;
