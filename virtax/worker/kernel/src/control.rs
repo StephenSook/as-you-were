@@ -611,7 +611,8 @@ pub enum RefusedFor {
     Damaged,
     /// One of its layers is not there.
     NoLayer,
-    /// One of its layers comes from a file, whose pages are not all in memory.
+    /// One of its layers comes from a file: the pages that were read of it
+    /// are not all, and which file it was is not kept.
     NoFile,
 }
 
