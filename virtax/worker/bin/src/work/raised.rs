@@ -278,7 +278,7 @@ pub(super) const WAITS_FOR_VIEW: &str =
 
 /// Why a machine with this file does not run, and what a person can do;
 /// `free` when a stop is enough.
-fn refusal(entry: &Entry, free: bool) -> String {
+fn refusal(why: &str, free: bool) -> String {
     let out = match free {
         true => {
             "to give up what it had in its memory, stop it: after that it can be started from its disks"
@@ -288,8 +288,7 @@ fn refusal(entry: &Entry, free: bool) -> String {
         }
     };
     format!(
-        "it ran when this server's Linux ended and did not come back: {}. It is not started from its disks by itself; {out}",
-        entry.why()
+        "it ran when this server's Linux ended and did not come back: {why}. It is not started from its disks by itself; {out}"
     )
 }
 
@@ -305,7 +304,7 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         let records = self.raised.as_ref()?;
         let file = records.file(id);
         match records.entry(id, &file) {
-            Ok(entry) => Some(refusal(&entry, entry.until() == Until::Stop)),
+            Ok(entry) => Some(refusal(&entry.why(), entry.until() == Until::Stop)),
             Err(error)
                 if error.kind() == std::io::ErrorKind::NotFound && records.folder.is_dir() =>
             {
@@ -417,6 +416,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     true => Ok(()),
                     false => self.is_the_one(&records, entry, id),
                 };
+                if one.is_err() {
+                    self.ask_whether_over(id).await;
+                }
                 match one {
                     // Where it belongs shows only in a view that follows.
                     Ok(()) if !follows => {
@@ -466,13 +468,11 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             // ended: its vmm may come yet.
             let may_come = matches!(entry, Entry::Read(record)
                 if record.why.is_none() && record.boot == records.boot);
+            let not_back = self.why_not_back(id, entry);
             if !follows {
                 let why = match stopping {
-                    true => format!(
-                        "it did not come back: {}, and {WAITS_FOR_VIEW}",
-                        entry.why()
-                    ),
-                    false => refusal(entry, free),
+                    true => format!("it did not come back: {not_back}, and {WAITS_FOR_VIEW}"),
+                    false => refusal(&not_back, free),
                 };
                 alone.insert(id.clone(), why);
                 if !free || may_come {
@@ -485,14 +485,14 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             }
             let over = here(id).is_none_or(|machine| machine.phase == Phase::Stopped);
             if !free || !(stopping || (over && self.raised.given_up.contains(id))) {
-                alone.insert(id.clone(), refusal(entry, free));
+                alone.insert(id.clone(), refusal(&not_back, free));
                 if !free || may_come {
                     untold.insert(id.clone());
                 }
                 continue;
             }
             if over {
-                tracing::warn!(%id, why = entry.why(), "a machine that did not come back was stopped: what it had in its memory is given up, and it may be started from its disks");
+                tracing::warn!(%id, why = not_back, "a machine that did not come back was stopped: what it had in its memory is given up, and it may be started from its disks");
                 match self
                     .not_ended(id)
                     .and_then(|()| self.take_away(&records, id, entry))
@@ -519,6 +519,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         for (id, why) in &alone {
             if self.raised.alone.get(id) != Some(why) {
                 tracing::error!(%id, "{why}");
+            }
+            if waiting::reason(id, waiting::Source::Worker).as_ref() == Some(why) {
+                waiting::over(id, waiting::Source::Worker);
             }
             // Of one that is on another worker, that one speaks.
             let runs = |slot: &super::Slot| slot.running.is_some();
@@ -547,6 +550,29 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             }
         }
         back
+    }
+
+    /// Asks the vmm of `id`, which this worker does not take back, whether it
+    /// ended the machine for good: that is told also once the vmm is gone.
+    async fn ask_whether_over(&self, id: &MachineId) {
+        let running = self.slots.get(id).and_then(|slot| slot.running.as_ref());
+        if let Some(running) = running.filter(|running| running.phase == Phase::Stopped)
+            && self.shared.over_for_good(id).is_none()
+            && let Ok(protection) = super::protection::asked(&running.socket).await
+            && !protection.ended.is_empty()
+        {
+            let why = super::protection::ended_it(&protection.ended);
+            self.shared.stands_for_good(id, why);
+        }
+    }
+
+    /// Why `id` did not come back, as its file says, or as its vmm said.
+    fn why_not_back(&self, id: &MachineId, entry: &Entry) -> String {
+        match entry {
+            Entry::Read(record) if record.why.is_none() => self.shared.over_for_good(id),
+            _ => None,
+        }
+        .unwrap_or_else(|| entry.why())
     }
 
     /// What a machine without a file had before is asked no more: it is this

@@ -1657,28 +1657,75 @@ async fn a_machine_whose_vmm_ended_it_for_good_is_not_started_by_itself() {
     let working = host.work(NOW);
     soon("it is taken back", || !host.file().exists()).await;
     host.keeping(|keeping| keeping.ended = Some("volume root is not here".into()));
+    let why = "must not run here: volume root is not here";
+    host.is_told(&[why, "stop it"]).await;
     let says = || crate::waiting::reason(&host.machine, Source::Worker).unwrap_or_default();
-    soon("it says why", || {
-        host.wake();
-        says().contains("must not run here: volume root is not here")
-    })
-    .await;
     working.passes(20, &host).await;
     assert_eq!((host.starts(), host.phase()), (1, Phase::Running));
+    assert_eq!(says(), "", "it is told once");
     working.end().await;
-    crate::waiting::forget(&host.machine);
+    for vmm in [true, false] {
+        crate::waiting::forget(&host.machine);
+        if !vmm {
+            host.lose_the_vmms();
+        }
+        let working = host.work(NOW);
+        host.is_told(&[why, "stop it"]).await;
+        working.passes(20, &host).await;
+        assert_eq!((host.starts(), host.phase()), (1, Phase::Running), "{vmm}");
+        working.end().await;
+    }
     let working = host.work(NOW);
-    soon("it says so still", || says().contains("volume root")).await;
-    working.passes(20, &host).await;
-    assert_eq!(host.starts(), 1);
 
     host.wants(Phase::Stopped).await;
     want(&host.local, phase_of("ended-for-good", Phase::Stopped)).await;
     host.keeping(|keeping| keeping.ended = None);
     host.wants(Phase::Running).await;
     want(&host.local, phase_of("ended-for-good", Phase::Running)).await;
-    soon("it says nothing more", || says().is_empty()).await;
+    soon("it says nothing more", || {
+        says().is_empty() && host.told().is_empty()
+    })
+    .await;
     assert_eq!(host.starts(), 2);
+    working.end().await;
+    host.end();
+}
+
+/// The same before this worker took the machine back: its file stays, and
+/// why its vmm ended it is told also once that vmm is gone.
+#[tokio::test]
+async fn why_a_vmm_ended_a_machine_outlives_the_vmm() {
+    let host = Host::new("ended-before").await;
+    host.write(&host.record());
+    host.keeping(|keeping| keeping.ended = Some("volume root is not here".into()));
+    for vmm in [true, false] {
+        if !vmm {
+            host.lose_the_vmms();
+        }
+        crate::waiting::forget(&host.machine);
+        let working = host.work(NOW);
+        let word = if vmm {
+            "take it back"
+        } else {
+            "did not come back"
+        };
+        host.is_told(&[word]).await;
+        working.passes(10, &host).await;
+        assert_eq!((host.starts(), host.phase()), (1, Phase::Running), "{vmm}");
+        assert!(host.file().exists(), "{vmm}");
+        if !vmm {
+            host.is_told(&["volume root is not here"]).await;
+        }
+        working.end().await;
+    }
+    let working = host.work(NOW);
+    host.wants(Phase::Stopped).await;
+    want(&host.local, phase_of("ended-before", Phase::Stopped)).await;
+    soon("the file is gone", || !host.file().exists()).await;
+    host.keeping(|keeping| keeping.ended = None);
+    host.wants(Phase::Running).await;
+    want(&host.local, phase_of("ended-before", Phase::Running)).await;
+    assert_eq!((host.starts(), host.told()), (2, String::new()));
     working.end().await;
     host.end();
 }

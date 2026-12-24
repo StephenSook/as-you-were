@@ -65,8 +65,13 @@ fn not_started(why: &str) -> anyhow::Error {
     )
 }
 
+/// What is told of a machine whose vmm ended it for good.
+pub(super) fn ended_it(why: &str) -> String {
+    format!("it came back, and its vmm ended it, since it must not run here: {why}")
+}
+
 /// Asks the vmm at `socket` how it keeps its machine.
-async fn asked(socket: &Path) -> Result<kept::Protection, tonic::Status> {
+pub(super) async fn asked(socket: &Path) -> Result<kept::Protection, tonic::Status> {
     let mut keeping = KeepingClient::new(virtax_program::unix_channel(socket));
     let asked = keeping.protection(kept::ProtectionRequest {});
     match tokio::time::timeout(ASKING, asked).await {
@@ -157,16 +162,18 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
     /// An error for a machine that is to run here and that its vmm ended for
     /// good: what it had in its memory is lost, so it is not started from its
     /// disks before a person stopped it.
-    pub(super) async fn ended_for_good(&self, wanted: &Machine) -> anyhow::Result<()> {
+    pub(super) async fn ended_for_good(
+        &self,
+        id: &MachineId,
+        wanted: &Machine,
+    ) -> anyhow::Result<()> {
         let ended = |running: &super::Running| running.phase == Phase::Stopped;
         if wanted.wanted == Phase::Stopped || !self.running.as_ref().is_some_and(ended) {
             return Ok(());
         }
         match self.ended().await {
             Ok(None) => Ok(()),
-            Ok(Some(why)) => bail!(
-                "it came back, and its vmm ended it, since it must not run here: {why}. It is not started from its disks by itself; to give up what it had in its memory, stop it: after that it can be started from its disks"
-            ),
+            Ok(Some(why)) => bail!("{}", self.shared.stands_for_good(id, ended_it(&why))),
             Err(status) => bail!(
                 "the machine ended, and its vmm does not say why: it is looked at again later ({})",
                 status.message()

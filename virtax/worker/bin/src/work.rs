@@ -1178,6 +1178,9 @@ struct Shared<C, P> {
     /// The machines that ended with the Linux before and were neither started
     /// nor given up since.
     ended: Mutex<BTreeMap<MachineId, again::Ended>>,
+    /// Those of which it was learned since the worker last looked at them
+    /// that they are not to be started again by themselves, each with why.
+    over: Mutex<BTreeMap<MachineId, String>>,
     /// Where each vmm keeps its machine, on such a host.
     keeps: Option<protection::Keeps>,
     /// held.json, written one state at a time, the newest last.
@@ -2871,6 +2874,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 steps: Arc::new(durable::Disk),
                 raised: records,
                 ended: Mutex::default(),
+                over: Mutex::default(),
                 keeps: None,
                 left_over_file: Arc::new(durable::Kept::new(
                     left_over::path(&held_path),
@@ -7112,7 +7116,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             }
             Job::Reconcile { wanted, captures } => {
                 let reconciled = match self.look(id).await {
-                    Ok(()) => match self.ended_for_good(&wanted).await {
+                    Ok(()) => match self.ended_for_good(id, &wanted).await {
                         Ok(()) => self.reconcile(state, id, &wanted).await,
                         Err(error) => Err(error),
                     },
