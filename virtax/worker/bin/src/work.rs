@@ -7782,6 +7782,16 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                     (Some(attempt), Some(expected)) if attempt != expected => {
                         tracing::info!(%machine, %from, called_off = attempt, expected, "a move's attempt that is no longer the one expected is called off: the one expected is kept");
                     }
+                    // A last of this very attempt that was under way may have
+                    // marked the machine since: none does now. A call that
+                    // names no attempt may be late and have met a newer one,
+                    // whose sender was told that it is here: its mark stays.
+                    (Some(_), Some(_)) => {
+                        self.forget_coming(&machine, &from).await;
+                        if !self.switched_here(&machine) {
+                            self.arriving(&machine, false);
+                        }
+                    }
                     _ => self.forget_coming(&machine, &from).await,
                 }
                 Ok(())
@@ -8072,10 +8082,6 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             tracing::warn!(socket = %vmm.socket().display(), "the vmm held for a machine that is not coming does not end: {error:#}");
         }
         self.shared.stop_receiving(id).await;
-        // A last that was under way may have marked it since. None does now.
-        if !self.switched_here(id) {
-            self.arriving(id, false);
-        }
         self.forget_attempts();
         let Some(expected) = removed else {
             return;

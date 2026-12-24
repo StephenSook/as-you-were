@@ -115,7 +115,7 @@ async fn restart(coming: &mut Coming, before_start: impl FnOnce(&Coming)) -> Res
 
 /// The switch is agreed: the machine is on this worker, arriving from
 /// worker-0, its disk open here, as the cluster's second rules have it.
-fn switched(coming: &Coming) {
+pub(super) fn switched(coming: &Coming) {
     coming
         .local
         .change(|state| {
