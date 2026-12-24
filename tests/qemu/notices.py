@@ -25,6 +25,7 @@ CRATE = re.compile(rb"/cargo/registry/src/[^/\0]+/([A-Za-z0-9_-]+-[0-9]+\.[0-9]+
 CHECKOUT = re.compile(rb"/cargo/git/checkouts/([A-Za-z0-9_.-]+)/")
 MODULE = re.compile(rb"([a-z0-9-]+(?:\.[a-z0-9-]+)+/[A-Za-z0-9_./-]*[A-Za-z0-9_-]@v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+incompatible)?)/")
 LINE = re.compile(r"^(\S+) (\S+) \| (.+) \| in (.+)$")
+GLIBC = b"GLIBC_TUNABLES"  # what it looks for when a program starts, so it stands in each one that has it linked in
 RULE = "=" * 100
 
 
@@ -93,11 +94,11 @@ class Linked:
 
 
 def debian(path):
-    """The Ubuntu package that a file is of, and what it says of its licences."""
+    """The Ubuntu package that a file is of, the version of its source, and what it says of its licences."""
     path = pathlib.Path(path).resolve()
     package = run("/", "dpkg", "-S", str(path)).split(": ")[0]
-    name, version = run("/", "dpkg-query", "-W", "-f", "${Package} ${Version}", package).split()
-    return name, version, pathlib.Path("/usr/share/doc") / name / "copyright"
+    name, version, source = run("/", "dpkg-query", "-W", "-f", "${Package} ${Version} ${source:Version}", package).split()
+    return name, version, source, pathlib.Path("/usr/share/doc") / name / "copyright"
 
 
 def write(parts, out, groups):
@@ -107,16 +108,17 @@ def write(parts, out, groups):
         folder, package, programs = group.split(":")
         programs = programs.split(",")
         linked.crates(pathlib.Path(folder), package, programs)
-        whole += [x for x in programs if "INTERP" not in run(parts, "readelf", "-lW", x)]
+        whole += [x for x in programs if GLIBC in (parts / x).read_bytes() and "INTERP" not in run(parts, "readelf", "-lW", x)]
     rust = pathlib.Path(run(pathlib.Path(groups[0].split(":")[0]), "rustc", "--print", "sysroot").strip()) / "share/doc/rust/COPYRIGHT-library.html"
     if not rust.is_file():
         sys.exit(f"notices: {rust} is missing, and it is what Rust's makers say of their library")
     out.with_name("THIRD-PARTY-rust-library.html").write_bytes(rust.read_bytes())
-    if whole:  # they have no libraries beside them, so the C library is in them
+    # Those that have no libraries beside them and Ubuntu's C library in them. The others have musl, which comes with Rust.
+    if whole:
         for file, licence in (("libc.a", "LGPL-2.1-or-later"), ("libgcc_eh.a", "GPL-3.0-or-later WITH GCC-exception-3.1")):
-            name, version, says = debian(run("/", "gcc", f"-print-file-name={file}").strip())
+            name, version, source, says = debian(run("/", "gcc", f"-print-file-name={file}").strip())
             linked.all[name, version] = {"licence": licence, "in": set(whole), "texts": {"copyright": says.read_text(encoding="utf-8").strip()},
-                                         "source": "Its source is beside this package: as-you-were-<commit>-glibc-source.tar" if file == "libc.a"
+                                         "source": f"Its source is beside this package: as-you-were-<commit>-glibc-{source}-source.tar" if file == "libc.a"
                                          else "https://launchpad.net/ubuntu/+source/gcc-13", "authors": ()}
 
     known, bare = {}, []
@@ -163,6 +165,8 @@ def check(parts, out):
         named = {f"{crate}-{version}" for crate, version in listed.get(name, ())} | {f"{crate}@{version}" for crate, version in listed.get(name, ())}
         there = {found.decode() for pattern in (CRATE, MODULE) for found in pattern.findall(data)}
         there |= {f"a crate from git, {found.decode()}" for found in CHECKOUT.findall(data)}
+        if GLIBC in data and "libc6-dev" not in {crate for crate, _ in listed.get(name, ())}:
+            there.add("Ubuntu's C library")
         seen += len(there)
         if name not in listed:
             print(f"notices: {out.name} says nothing about {name}")
