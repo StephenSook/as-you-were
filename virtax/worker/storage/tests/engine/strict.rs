@@ -642,6 +642,163 @@ fn the_next_owner_takes_the_same_state_after_a_stop_in_the_middle() {
     assert!(stops >= 5 && almost > 0, "{stops} {almost}");
 }
 
+/// What the servers share: the pool, and to whom the cluster granted which of
+/// its segments.
+struct Shared(Vec<u8>, Vec<Segment>);
+
+impl Shared {
+    fn of(place: &Place) -> Self {
+        let segments = place.record.state.lock().expect("record").segments.clone();
+        Self(place.pool_snapshot(), segments)
+    }
+
+    fn back(&self, place: &Place) {
+        restore(place, &self.0);
+        place.record.state.lock().expect("record").segments = self.1.clone();
+    }
+}
+
+/// Takes the first `left` blocks of what is written, and no more.
+struct Takes {
+    pool: Arc<dyn PoolIo>,
+    left: AtomicU64,
+}
+
+impl Through for Takes {
+    fn inner(&self) -> &dyn PoolIo {
+        self.pool.as_ref()
+    }
+
+    fn write(&self, at: u64, data: &[u8]) -> Result<(), PoolFailure> {
+        let blocks = data.len() as u64 / 4096;
+        let less = |left: u64| left.saturating_sub(blocks);
+        let left = self.left.update(Ordering::AcqRel, Ordering::Acquire, less);
+        if left > 0 {
+            let written = left.min(blocks) as usize * 4096;
+            self.pool.write(at, &data[..written])?;
+        }
+        match left < blocks {
+            true => Err(PoolFailure("the server is gone".to_owned())),
+            false => Ok(()),
+        }
+    }
+
+    fn write_then(&self, at: u64, data: Arc<[u8]>, done: WriteDone) {
+        done(Through::write(self, at, &data));
+    }
+}
+
+through!(Takes);
+
+/// The first new owner stops after each number of batches, and in the middle of
+/// each. The second is another server, that knows nothing of it: with the same
+/// state it ends what was begun. With one that the pool goes on behind, or on
+/// another branch than, it is refused and nothing changes. While the pool has
+/// nothing against another state, that one is taken whole: only the vote keeps
+/// it out.
+#[test]
+fn the_second_new_owner_ends_what_the_first_one_began() {
+    const EACH: u64 = 2;
+    let mut machine = Machine::begins();
+    pushed_to(&machine.server, agrees(&machine.place));
+    let more = |machine: &mut Machine, seeds: std::ops::Range<u64>| {
+        let disk = machine.server.engine.disk(&volume()).expect("it is open");
+        for seed in seeds {
+            let bytes = pattern(seed, 4096 * seed as usize);
+            machine.model.write(&disk, seed << 16, &bytes);
+        }
+    };
+    more(&mut machine, 1..1 + EACH);
+    let older = machine.saves("older");
+    more(&mut machine, 1 + EACH..1 + 2 * EACH);
+    let chosen = machine.saves("chosen");
+    let batches = cut_in(&chosen.file).batches;
+    assert_eq!(batches.len() as u64, 2 * EACH);
+    let place = machine.gone();
+    let died = Shared::of(&place);
+
+    // Another branch: one went on from the older save.
+    opened_by(&place, Some("aside"));
+    let aside = neighbour(&place, "aside");
+    let strict = aside.engine.put_to_save(&volume(), &older.file, 2, ROOM);
+    let strict = strict.expect("put").expect("the pool lacks nothing");
+    let mut model = Model {
+        bytes: older.bytes.clone(),
+    };
+    let disk = aside.engine.disk(&volume()).expect("it is open");
+    model.write(&disk, 0, &pattern(8, 4096));
+    let other = Save {
+        bytes: model.bytes,
+        file: place.dir.path().join("other"),
+    };
+    std::fs::copy(&strict.file, &other.file).expect("a save");
+    drop(disk);
+    dies(&place, aside);
+
+    let blocks = |count: u64| -> u64 {
+        let of = batches.iter().take(count as usize);
+        of.map(|batch| batch.bytes.len() as u64 / 4096).sum()
+    };
+    for (count, torn) in (0..=2 * EACH).flat_map(|count| [(count, 0), (count, 1)]) {
+        let when = format!("after {count} batches and {torn} blocks");
+        died.back(&place);
+        let first = format!("first-{count}-{torn}");
+        opened_by(&place, Some(&first));
+        let pool = Arc::new(Takes {
+            pool: place.base(),
+            left: AtomicU64::new(blocks(count) + torn),
+        });
+        let first = Server::boots_on(&place, &first, "a", None, pool);
+        match first.engine.put_to_save(&volume(), &chosen.file, 2, ROOM) {
+            Err(EngineError::Pool(_)) => {}
+            // The last block is the segment for what comes next.
+            Ok(_) if count == 2 * EACH && torn == 1 => {}
+            put => panic!("{when}: {put:?}"),
+        }
+        dies(&place, first);
+        let left = Shared::of(&place);
+        let second = |save: &Save, name: &str| {
+            left.back(&place);
+            let node = format!("{name}-{count}-{torn}");
+            opened_by(&place, Some(&node));
+            let second = neighbour(&place, &node);
+            let put = second.engine.put_to_save(&volume(), &save.file, 3, ROOM);
+            let why = match put {
+                Ok(_) => {
+                    is_as_saved(&second, save);
+                    None
+                }
+                put => {
+                    let why = refused(put);
+                    assert!(place.pool_snapshot() == left.0, "{when}: {why}: it wrote");
+                    Some(why)
+                }
+            };
+            dies(&place, second);
+            why
+        };
+        assert_eq!(second(&chosen, "same"), None, "{when}");
+        let why = second(&older, "older");
+        match (count, torn) < (EACH, 1) {
+            true => assert_eq!(why, None, "{when}"),
+            false => assert!(matches!(why, Some(NotPut::Newer { .. })), "{when}: {why:?}"),
+        }
+        let why = second(&other, "other");
+        match count.cmp(&EACH) {
+            std::cmp::Ordering::Less => {
+                assert!(matches!(why, Some(NotPut::Lacks { .. })), "{when}: {why:?}");
+            }
+            std::cmp::Ordering::Equal => assert_eq!(why, None, "{when}"),
+            std::cmp::Ordering::Greater => {
+                assert!(
+                    matches!(why, Some(NotPut::OtherEnd { .. })),
+                    "{when}: {why:?}"
+                );
+            }
+        }
+    }
+}
+
 /// Refused by name, with nothing changed.
 #[test]
 fn a_save_and_a_pool_that_do_not_belong_together_are_refused() {

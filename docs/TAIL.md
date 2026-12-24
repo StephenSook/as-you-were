@@ -19,7 +19,7 @@ A write is answered to the machine at once, as before. What waits for the save i
 |---|---|---|
 | the pool | the log up to the newest agreed save, at most | the other servers too |
 | kept memory of the owner's server, one file for each disk | the batches that the pool may lack, put there before the write is answered | the second Linux. A neighbour, if its card can read that file: not tried |
-| each memory that votes | the same batches up to the cut of its save | the one who wins the vote |
+| each memory that votes | the batches themselves up to the cut of its save, not only the state's name | the one who wins the vote |
 | the drive of the owner's server | its own log, also what is not agreed | this server alone |
 
 A batch leaves these memories only when the pool has flushed it.
@@ -58,7 +58,7 @@ They are on the storage server's own socket, beside `Attach` (`service Storage` 
 
 ## One rule: the pool gets nothing that is not agreed
 
-The push of a strict disk stops at the end of the newest agreed save. Checkpoints and segments that are given back stop with it, because virtax does both only behind what is pushed (`checkpoint` and `give_back` in `engine/layer.rs`). So the pool is never newer than the agreed state, and it still has every segment that this state reads. To put a disk to the agreed state means to add batches. Nothing is ever cut off.
+The push of a strict disk stops at the end of the newest agreed save. Checkpoints and segments that are given back stop with it, because virtax does both only behind what is pushed (`checkpoint` and `give_back` in `engine/layer.rs`). That is what makes a take-over safe, and not the order in which a new owner reads: the owner pushes only batches of an agreed save. So the pool is never newer than the agreed state, and it still has every segment that this state reads. To put a disk to the agreed state means to add batches. Nothing is ever cut off.
 
 ## The new owner
 
@@ -91,9 +91,9 @@ Refused by name (`NotPut` in `engine/put.rs`):
 | `Lacks` | the pool ends before the first batch of the save |
 | `Newer` | the pool has a batch behind the end of the save |
 | `OtherBatch` | the pool has a batch of another branch |
-| `OtherEnd` | with all batches added the log does not end where the save does |
+| `OtherEnd` | the pool's log goes on at other places than the save's, or with all batches added it does not end where the save does |
 
-The storage server cannot tell whether an owner number is the one that won. It only knows the ones it was given itself. The receiver and the cluster's record keep a wrong one out.
+The storage server cannot tell whether an owner number is the one that won. It only knows the ones it was given itself, and what the pool has. After an owner that died early, another server can be asked for an older state of the same branch, and takes it while the pool has nothing behind that. The vote, the receiver and the cluster's record keep a wrong one out.
 
 ## Batches in the pool behind the agreed end
 

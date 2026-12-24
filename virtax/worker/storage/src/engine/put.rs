@@ -53,7 +53,7 @@ pub enum NotPut {
     )]
     Lacks { pool: u64, from: u64 },
     #[error(
-        "with the save's batches its log in the pool ends after {pool} batches at {pool_at}, and the save after {save} at {save_at}"
+        "its log in the pool ends after {pool} batches at {pool_at}, and in the save after {save} at {save_at}"
     )]
     OtherEnd {
         pool: u64,
@@ -340,6 +340,10 @@ impl Engine {
                 },
             });
         }
+        refuse_other_end(cut, log.seq(), log.at).map_err(|why| EngineError::NotPut {
+            volume: volume.clone(),
+            why,
+        })?;
         // Refused before here, nothing is changed.
         let begun = || {
             if !dir.exists() {
@@ -545,6 +549,28 @@ impl Engine {
     }
 }
 
+/// Refuses a log in the pool, of `batches` up to `at`, that goes on behind the
+/// save's first batch at other places than the save does: another branch can
+/// have its batches where the save has none.
+fn refuse_other_end(cut: &Cut, batches: u64, at: u64) -> Result<(), NotPut> {
+    if batches <= cut.from.sequence {
+        return Ok(());
+    }
+    let last = cut.batches.iter().find(|one| one.sequence + 1 == batches);
+    let end = last.map_or(cut.end.at, |last| last.at + last.bytes.len() as u64);
+    // Or it goes on in the segment after that.
+    let next = (end - 1) / cut.segment * cut.segment + cut.segment + BLOCK_U64;
+    if last.is_some() && (at == end || at == next) {
+        return Ok(());
+    }
+    Err(NotPut::OtherEnd {
+        pool: batches,
+        pool_at: at,
+        save: last.map_or(cut.end.sequence, |_| batches),
+        save_at: end,
+    })
+}
+
 fn ordinals(cut: &Cut) -> BTreeSet<u32> {
     let ordinal = |at| u32::try_from(at / cut.segment).unwrap_or(u32::MAX);
     cut.batches.iter().map(|batch| ordinal(batch.at)).collect()
@@ -596,4 +622,65 @@ fn write_batches(cut: &Cut, places: &BTreeMap<u32, PoolPlace>) -> Result<(), Eng
     drop(sender);
     every_answer(&receiver, issued)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tail::{Batch, Point};
+
+    /// The pool can have none of the save's batches, each one that it has where
+    /// the save has it, or its log's end moved on to the next segment already.
+    #[test]
+    fn the_pools_log_ends_where_the_save_has_that_batch() {
+        const SEGMENT: u64 = 4 << 20;
+        const AT: u64 = 7 * SEGMENT + BLOCK_U64;
+        let point = |sequence, at| Point {
+            sequence,
+            at,
+            bytes: 0,
+            check: 0,
+        };
+        let batch = |sequence, at| Batch {
+            at,
+            sequence,
+            bytes: vec![0; 2 * BLOCK],
+        };
+        let one = AT + 2 * BLOCK_U64;
+        let two = one + 2 * BLOCK_U64;
+        let cut = Cut {
+            layer: LayerName::from("v-0"),
+            segment: SEGMENT,
+            from: point(4, AT),
+            end: point(6, two),
+            batches: vec![batch(4, AT), batch(5, one)],
+        };
+        let next = 8 * SEGMENT + BLOCK_U64;
+        for (batches, at) in [(4, 77), (5, one), (5, next), (6, two), (6, next)] {
+            assert_eq!(
+                refuse_other_end(&cut, batches, at),
+                Ok(()),
+                "{batches} {at}"
+            );
+        }
+        for (batches, at, save, save_at) in [
+            (5, two, 5, one),
+            (5, AT, 5, one),
+            (6, one, 6, two),
+            (6, next + SEGMENT, 6, two),
+            (7, two, 6, two),
+        ] {
+            let why = NotPut::OtherEnd {
+                pool: batches,
+                pool_at: at,
+                save,
+                save_at,
+            };
+            assert_eq!(
+                refuse_other_end(&cut, batches, at),
+                Err(why),
+                "{batches} {at}"
+            );
+        }
+    }
 }
