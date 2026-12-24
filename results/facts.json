@@ -219,6 +219,26 @@
     "value": 3.1,
     "worst": 3.3
   },
+  "cloud-init-off-ping-silent": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 1,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:489",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "s",
+    "value": 2.25,
+    "worst": null
+  },
+  "cloud-init-off-ssh-silent": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 1,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:490",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "s",
+    "value": 11.42,
+    "worst": null
+  },
   "cluster-ours-22907e04d-confirmed-before-on-disk": {
     "commit": "05465cd70208115a67c8a3059038e973f9a82c1e",
     "n": 482,
@@ -1545,7 +1565,7 @@
     "n": 3,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:371",
-    "source_sha256": "fd37e6a74e45c42b5b6d8f89da2f01ed4be1dc53a02fd7d3807cb742fa2fb950",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
     "unit": "MB/s",
     "value": 1782.0,
     "worst": 2804.0
@@ -1555,7 +1575,7 @@
     "n": 3,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:370",
-    "source_sha256": "fd37e6a74e45c42b5b6d8f89da2f01ed4be1dc53a02fd7d3807cb742fa2fb950",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
     "unit": "s",
     "value": 12.77,
     "worst": 12.83
@@ -3580,6 +3600,46 @@
     "value": 0,
     "worst": 0
   },
+  "power-cuts-blocks-confirmed": {
+    "commit": "9527884d4f0429f0981932650b341990cb52d675",
+    "n": 60,
+    "run": "bash tests/rounds/disk.sh with the orders of results/disk-power/orders.txt",
+    "source_line": "results/disk-power/count.txt:5",
+    "source_sha256": "53f65d59386366af46bd5cb4dd9d2880859cf03ae5229557c95407e71fb052f5",
+    "unit": "confirmed blocks",
+    "value": 58182,
+    "worst": null
+  },
+  "power-cuts-blocks-lost": {
+    "commit": "9527884d4f0429f0981932650b341990cb52d675",
+    "n": 60,
+    "run": "bash tests/rounds/disk.sh with the orders of results/disk-power/orders.txt",
+    "source_line": "results/disk-power/count.txt:4",
+    "source_sha256": "53f65d59386366af46bd5cb4dd9d2880859cf03ae5229557c95407e71fb052f5",
+    "unit": "confirmed blocks lost",
+    "value": 0,
+    "worst": 0
+  },
+  "power-cuts-not-kept-that-lost": {
+    "commit": "9527884d4f0429f0981932650b341990cb52d675",
+    "n": 11,
+    "run": "bash tests/rounds/disk.sh with the orders of results/disk-power/orders.txt",
+    "source_line": "results/disk-power/count.txt:6",
+    "source_sha256": "53f65d59386366af46bd5cb4dd9d2880859cf03ae5229557c95407e71fb052f5",
+    "unit": "cuts that lost confirmed blocks",
+    "value": 11,
+    "worst": null
+  },
+  "power-cuts-unchanged-that-lost": {
+    "commit": "34a012b4f189629e1b08e8d0f232e2cc74b2e916",
+    "n": 2,
+    "run": "bash tests/rounds/disk.sh with the orders of results/disk-power/orders-unchanged.txt",
+    "source_line": "results/disk-power/count.txt:7",
+    "source_sha256": "53f65d59386366af46bd5cb4dd9d2880859cf03ae5229557c95407e71fb052f5",
+    "unit": "cuts that lost confirmed blocks",
+    "value": 2,
+    "worst": null
+  },
   "restarts-alone": {
     "commit": "75e1748a992fca7186878dba65ad3740014041e6",
     "n": 20,
@@ -3649,6 +3709,316 @@
     "unit": "resets that a caller saw",
     "value": 3,
     "worst": 3
+  },
+  "stay-answers-1-first": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 3,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:433",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "answers a second",
+    "value": 14366,
+    "worst": 14228
+  },
+  "stay-answers-1-second": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 3,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:444",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "answers a second",
+    "value": 14757,
+    "worst": 14752
+  },
+  "stay-answers-8-first": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 3,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:434",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "answers a second",
+    "value": 45219,
+    "worst": 43018
+  },
+  "stay-answers-8-second": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 3,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:445",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "answers a second",
+    "value": 49180,
+    "worst": 49120
+  },
+  "stay-card-queues-first": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 1,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:428",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "queues of the card",
+    "value": 3,
+    "worst": null
+  },
+  "stay-card-queues-second": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 1,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:439",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "queues of the card",
+    "value": 1,
+    "worst": null
+  },
+  "stay-goes-on": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 1,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:466",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "ms after the processors stopped",
+    "value": 1909,
+    "worst": null
+  },
+  "stay-keep-grew": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 36,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:465",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "KiB between the smallest and the largest /keep",
+    "value": 0,
+    "worst": null
+  },
+  "stay-large-reads-after-writes": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 1,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:448",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "MB/s",
+    "value": 3924,
+    "worst": null
+  },
+  "stay-large-reads-first": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 2,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:432",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "MB/s",
+    "value": 3881,
+    "worst": 3881
+  },
+  "stay-large-reads-new-file": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 3,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:447",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "MB/s",
+    "value": 6701,
+    "worst": 6701
+  },
+  "stay-large-reads-second": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 3,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:443",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "MB/s",
+    "value": 3935,
+    "worst": 3920
+  },
+  "stay-longest-answer-first": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 6,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:435",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "ms",
+    "value": 2.92,
+    "worst": null
+  },
+  "stay-longest-answer-second": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 6,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:446",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "ms",
+    "value": 3.14,
+    "worst": null
+  },
+  "stay-looks": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 36,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:464",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "looks, one each minute",
+    "value": 36,
+    "worst": null
+  },
+  "stay-memory-first": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 1,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:425",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "MiB",
+    "value": 17959,
+    "worst": null
+  },
+  "stay-memory-second": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 1,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:436",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "MiB",
+    "value": 2958,
+    "worst": null
+  },
+  "stay-one-at-a-time-first": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 3,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:430",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "a second",
+    "value": 13685,
+    "worst": 13418
+  },
+  "stay-one-at-a-time-second": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 3,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:441",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "a second",
+    "value": 13687,
+    "worst": 13682
+  },
+  "stay-processors-first": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 1,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:426",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "processors",
+    "value": 12,
+    "worst": null
+  },
+  "stay-processors-second": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 1,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:437",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "processors",
+    "value": 11,
+    "worst": null
+  },
+  "stay-queues-hole": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 4,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:474",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "ms",
+    "value": 15.2,
+    "worst": 15.2
+  },
+  "stay-queues-lost": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 4,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:475",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "pings of 5 ms lost at one setting",
+    "value": 1,
+    "worst": 1
+  },
+  "stay-queues-took": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 4,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:473",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "ms",
+    "value": 7.7,
+    "worst": 7.8
+  },
+  "stay-requests-first": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 1,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:427",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "requests for each queue of a drive",
+    "value": 1023,
+    "worst": null
+  },
+  "stay-requests-second": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 1,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:438",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "requests for each queue of a drive",
+    "value": 64,
+    "worst": null
+  },
+  "stay-small-reads-first": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 3,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:429",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "a second",
+    "value": 917289,
+    "worst": 909215
+  },
+  "stay-small-reads-second": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 3,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:440",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "a second",
+    "value": 918131,
+    "worst": 916845
+  },
+  "stay-small-writes-first": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 3,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:431",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "a second",
+    "value": 368207,
+    "worst": 367687
+  },
+  "stay-small-writes-second": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 3,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:442",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "a second",
+    "value": 368450,
+    "worst": 368345
+  },
+  "stay-waits-for-the-card": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 1,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:467",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
+    "unit": "ms in which all but the network was ready",
+    "value": 578,
+    "worst": null
   },
   "still-1-idle-differ": {
     "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
@@ -4085,7 +4455,7 @@
     "n": 3,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:372",
-    "source_sha256": "fd37e6a74e45c42b5b6d8f89da2f01ed4be1dc53a02fd7d3807cb742fa2fb950",
+    "source_sha256": "312b0af87699ff95a97f5fa1e43710bcd88429ba6435e3ac77e5c8c35bf73cdc",
     "unit": "s",
     "value": 1.34,
     "worst": 1.35

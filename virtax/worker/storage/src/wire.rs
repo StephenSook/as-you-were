@@ -491,6 +491,9 @@ pub enum Order {
     Release(VolumeName),
     Resume(VolumeName),
     GiveUp(VolumeName),
+    /// One that another worker has by the cluster's record, though it takes
+    /// writes here.
+    GiveUpElsewhere(VolumeName),
     /// A volume served here whose record is gone, and those of its layers
     /// no other user in the record has.
     LetGo {
@@ -574,7 +577,11 @@ pub fn order(ordered: crate::Ordered) -> Result<Order, Unreadable> {
             volume_name(resume.volume).map(Order::Resume)
         }
         Some(crate::ordered::Order::GiveUp(give_up)) => {
-            volume_name(give_up.volume).map(Order::GiveUp)
+            let order = match give_up.elsewhere {
+                true => Order::GiveUpElsewhere,
+                false => Order::GiveUp,
+            };
+            volume_name(give_up.volume).map(order)
         }
         Some(crate::ordered::Order::LetGo(let_go)) => Ok(Order::LetGo {
             volume: volume_name(let_go.volume)?,
