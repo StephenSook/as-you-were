@@ -133,7 +133,7 @@ pub fn running(release: Option<&Release>) -> Vec<String> {
         let Ok(path) = fs::read_link(&exe) else { continue };
         let path = path.to_string_lossy().into_owned();
         let name = path.strip_suffix(" (deleted)").unwrap_or(&path).rsplit('/').next().unwrap_or_default();
-        if !name.starts_with("virtax-") {
+        if !name.starts_with("virtax-") || !by_root(&process.path()) {
             continue;
         }
         // Many monitors run from one file.
@@ -159,6 +159,13 @@ pub fn running(release: Option<&Release>) -> Vec<String> {
         }
     }
     reasons
+}
+
+/// Whether root runs it, as all of virtax's. Any other user can give a program one of their names too.
+fn by_root(process: &Path) -> bool {
+    let status = fs::read_to_string(process.join("status")).unwrap_or_default();
+    let users = status.lines().find_map(|line| line.strip_prefix("Uid:"));
+    users.is_some_and(|users| users.split_whitespace().all(|user| user == "0"))
 }
 
 /// The reason, when a program does not have a word that it needs for machines that come back.
@@ -232,6 +239,19 @@ mod tests {
         let reason = release.other("virtax-worker", "the worker", &format!("{:064x}", 3)).expect("a reason");
         assert_eq!(reason, "the worker is of another build");
         assert!(release.other("raise-next", "raise-next in the image", &format!("{:064x}", 3)).is_some());
+    }
+
+    #[test]
+    fn only_what_root_runs_is_ours() {
+        let process = std::env::temp_dir().join(format!("raise-user-{}", std::process::id()));
+        fs::create_dir(&process).expect("a folder");
+        assert!(!by_root(&process), "it has ended");
+        for (users, ours) in [("0\t0\t0\t0", true), ("1000\t1000\t1000\t1000", false), ("1000\t0\t0\t0", false)] {
+            fs::write(process.join("status"), format!("Name:\tvirtax-vmm\nUid:\t{users}\nGid:\t0\t0\t0\t0\n"))
+                .expect("users");
+            assert_eq!(by_root(&process), ours, "{users}");
+        }
+        fs::remove_dir_all(&process).expect("removed");
     }
 
     #[test]
