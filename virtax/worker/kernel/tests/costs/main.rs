@@ -3,6 +3,8 @@
 //! module loaded each way in turn, so that one is held against the other.
 
 #[cfg(target_arch = "x86_64")]
+mod asked;
+#[cfg(target_arch = "x86_64")]
 mod guest;
 
 use std::os::fd::AsRawFd;
@@ -21,7 +23,7 @@ fn layer(name: &str) -> MemoryLayerName {
 
 /// A machine's memory of its own, mapped as a vmm maps it.
 pub(crate) struct Machine {
-    region: Region,
+    pub(crate) region: Region,
     memory: Option<Memory>,
     at: *mut u8,
 }
