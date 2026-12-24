@@ -2,7 +2,7 @@
 # As You Were on this rented server, on which virtax.sh has put virtax: the kept areas, the start with them, and the second
 # Linux. It runs on the server itself, as root, in a copy of this repository, and does what tests/rounds/next.sh does for a
 # server of tests/qemu/server.sh. Usage, in this order:
-#   raise.sh install <folder of programs> <region, GiB> <kept disk, GiB> <second Linux, MiB>
+#   raise.sh install <folder of programs> <region, GiB> <kept disk, GiB> [more words for raise/install/install.sh]
 #   raise.sh start       this Linux ends and the next one starts with the kept areas. The watchdog is left running
 #   raise.sh image       stops the watchdog, makes the second Linux' image and loads it
 #   raise.sh remove      takes it all back. The memory comes back with the next restart
@@ -15,21 +15,22 @@ die() { echo "$1" >&2; exit 1; }
 usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/raise.sh" >&2; exit 2; }
 [ "$(id -u)" = 0 ] || die 'run this as root'
 
-install_it() { # install_it <programs> <region> <kept disk> <second Linux>
-  local name
-  [ -s "$1/manifest.json" ] || die "$1 is not an unpacked release"
+install_it() { # install_it <programs> <region> <kept disk> [words]
+  local name programs=$1 region=$2 keep=$3
+  shift 3
+  [ -s "$programs/manifest.json" ] || die "$programs is not an unpacked release"
   [ ! -e "$to" ] || die "$to is there already"
   mkdir -p -- "$to/tree/raise/net" "$to/tree/virtax/worker/storage/systemd"
   cp -R "$repo/raise/install" "$repo/raise/image" "$to/tree/raise/"
   cp "$repo/raise/net/image.sh" "$repo/raise/net/raise-net.service" "$to/tree/raise/net/"
   cp "$repo/virtax/worker/storage/systemd/keep.conf" "$to/tree/virtax/worker/storage/systemd/"
-  cp "$repo/tests/rounds/next/server.sh" "$1"/raise/bin/* "$1"/virtax-host-dkms_*_all.deb "$to/"
+  cp "$repo/tests/rounds/next/server.sh" "$programs"/raise/bin/* "$programs"/virtax-host-dkms_*_all.deb "$to/"
   for name in virtax-control virtax-worker virtax-vmm virtax-ingress; do
-    cmp -- "$1/$name" "/usr/local/bin/$name" || die "this server runs another $name"
-    cp "$1/$name" "$to/"
+    cmp -- "$programs/$name" "/usr/local/bin/$name" || die "this server runs another $name"
+    cp "$programs/$name" "$to/"
   done
   bash "$to/tree/raise/install/list.sh" "$to"
-  bash "$to/tree/raise/install/install.sh" --region "$2" --keep "$3" --second "$4" --programs "$to"
+  bash "$to/tree/raise/install/install.sh" --region "$region" --keep "$keep" --programs "$to" "$@"
   bash "$to/server.sh" settings
 }
 
@@ -56,7 +57,7 @@ remove() {
 }
 
 case ${1:-} in
-  install) [ $# = 5 ] || usage; shift; install_it "$@" ;;
+  install) [ $# -ge 4 ] || usage; shift; install_it "$@" ;;
   start) [ $# = 1 ] || usage; start ;;
   image) [ $# = 1 ] || usage; image ;;
   remove) [ $# = 1 ] || usage; remove ;;
