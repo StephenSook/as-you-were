@@ -86,12 +86,18 @@ pub enum Refused {
     Lost(u64),
     CannotSay,
     SlotsExhausted(usize),
+    NoManifest,
+    MissingPage(usize),
+    Repair(usize),
 }
 impl std::fmt::Display for Refused {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Lost(n) => write!(f, "lost to owner {n}"),
             Self::CannotSay => f.write_str("cannot determine the owner"),
+            Self::NoManifest => f.write_str("no matching agreed save manifest"),
+            Self::MissingPage(i) => write!(f, "no matching copy of page {i}"),
+            Self::Repair(n) => write!(f, "cannot rebuild memory {n}"),
             Self::SlotsExhausted(n) => write!(
                 f,
                 "no fresh writer slot in this directory of {n}. Stop and agree a new generation before retrying"
@@ -106,6 +112,9 @@ pub type Outcome = Result<Won, Refused>;
 pub trait Receiver {
     fn hush(&mut self, grant: &Grant) -> Result<(), Refused>;
     fn fence(&mut self, grant: &Grant) -> Result<(), Refused>;
+    fn saved(&self, _grant: &Grant) -> Result<Option<Head>, Refused> {
+        Ok(None)
+    }
     fn restore(&mut self, grant: &Grant, source: Source, head: Head) -> Result<(), Refused>;
     fn put_disk(&mut self, grant: &Grant, head: Head) -> Result<(), Refused>;
     fn start(&mut self, grant: &Grant, head: Head) -> Result<(), Refused>;
@@ -482,6 +491,18 @@ impl<'a> Attempt<'a> {
             }
             Fence => {
                 gate.fence(&self.grant)?;
+                // The owner could publish until the fence, even after preparation.
+                if let Some(h) = gate.saved(&self.grant)? {
+                    if !h.valid()
+                        || h.owner >= epoch
+                        || (h.rank() == self.high.rank() && h != self.high)
+                    {
+                        return Err(unknown);
+                    }
+                    if h.rank() > self.high.rank() {
+                        self.high = h;
+                    }
+                }
                 Restore
             }
             Restore => {

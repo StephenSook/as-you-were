@@ -99,6 +99,7 @@ impl Receipt {
 
 pub struct Door<'a> {
     pool: &'a Pool,
+    saves: Option<[&'a mut dyn crate::card::Card; 2]>,
     host: &'a mut dyn Host,
     hush: Option<Owner>,
     receipt: Option<Receipt>,
@@ -110,6 +111,7 @@ impl<'a> Door<'a> {
     pub fn new(pool: &'a Pool, host: &'a mut dyn Host) -> Self {
         Self {
             pool,
+            saves: None,
             host,
             hush: None,
             receipt: None,
@@ -117,6 +119,10 @@ impl<'a> Door<'a> {
             put: false,
             opened: false,
         }
+    }
+    pub fn with_saves(mut self, mem: [&'a mut dyn crate::card::Card; 2]) -> Self {
+        self.saves = Some(mem);
+        self
     }
     pub fn receipt(&self) -> Option<Receipt> {
         self.receipt
@@ -169,10 +175,34 @@ impl Receiver for Door<'_> {
         self.receipt = Some(Receipt(o));
         Ok(())
     }
+    fn saved(&self, g: &Grant) -> Result<Option<Head>, Refused> {
+        let inner = self.pool.lock().map_err(|_| CannotSay)?;
+        self.check(&inner, g.owner())?;
+        Ok(inner.agreed.get(&g.owner().machine).map(|a| a.head()))
+    }
     // Restore
     fn restore(&mut self, g: &Grant, source: Source, h: Head) -> Result<(), Refused> {
         if self.receipt.map(Receipt::owner) != Some(g.owner()) || self.chosen.is_some() {
             return Err(CannotSay);
+        }
+        if let Some(saved) = self.saved(g)? {
+            if h.save < saved.save {
+                return Err(Refused::NoManifest);
+            }
+            if source == Source::Save {
+                let mem = self.saves.take().ok_or(Refused::NoManifest)?;
+                let state =
+                    crate::recover::recover(self.pool, g, self.receipt.ok_or(CannotSay)?, h, mem)?;
+                self.chosen = Some((
+                    h,
+                    Image {
+                        state,
+                        disk: vec![],
+                        held: vec![],
+                    },
+                ));
+                return Ok(());
+            }
         }
         let image = self.host.read(source, h)?;
         if image.state.is_empty()

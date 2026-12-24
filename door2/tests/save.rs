@@ -343,7 +343,8 @@ fn lost_marks_and_layout_edges() {
             &mut r.votes.each_mut().map(|m| Some(m as &mut dyn Card)),
             &mut door,
         );
-        assert!(new.is_ok() || door.receipt().is_some());
+        assert_eq!(new, Err(Refused::NoManifest));
+        assert!(door.receipt().is_some());
         assert_eq!(r.publish(4, &b, &[]), Err(Failure::Stale));
     }
 }
@@ -377,4 +378,100 @@ fn warm_slot_retry_keeps_pages_on_both_lists() {
         let a = r.publish(5, &b, &[3]).unwrap();
         r.check(a, &b);
     }
+}
+
+#[test]
+fn never_reopen_an_older_image_when_the_agreed_save_is_unavailable() {
+    let mut r = Rig::new(SIZE);
+    r.publish(1, &vec![2; SIZE], &[]).unwrap();
+    let mut host = Start;
+    let mut door = Door::new(&r.pool, &mut host);
+    let result = claim(
+        &r.book,
+        request(1),
+        &mut r.votes.each_mut().map(|m| Some(m as &mut dyn Card)),
+        &mut door,
+    );
+    assert!(result.is_err(), "opened stale host image: {result:?}");
+    assert!(door.image().is_none());
+    assert!(r.pool.session(&r.won.grant).is_err());
+}
+
+fn take(r: &mut Rig, slot: usize) -> Result<(Won, Vec<u8>), Refused> {
+    let mut host = Start;
+    let mut door = Door::new(&r.pool, &mut host).with_saves(pair(&mut r.mem));
+    let won = claim(
+        &r.book,
+        request(slot),
+        &mut r.votes.each_mut().map(|m| Some(m as &mut dyn Card)),
+        &mut door,
+    )?;
+    Ok((won, door.image().unwrap().state.clone()))
+}
+
+#[test]
+fn recover_one_missing_memory_or_different_bad_pages_and_repair_both() {
+    for mode in 0..6 {
+        let mut r = Rig::new(SIZE);
+        let old = vec![23; SIZE];
+        let mut b = old.clone();
+        r.publish(1, &b, &[]).unwrap();
+        b[PAGE] = 99;
+        let a = r.publish(2, &b, &[1]).unwrap();
+        r.saver
+            .stage(&r.pool, pair(&mut r.mem), 3, &old, Written::All)
+            .unwrap();
+        let off = a.offset();
+        match mode {
+            0 | 1 => r.mem[mode] = Memory::new(SIZE),
+            2 => {
+                r.mem[0].damage(off + 8);
+                r.mem[1].damage(off + 8 + PAGE);
+            }
+            3 => r.mem[0].damage(off),
+            4 => r.mem[1].damage(off + 8 + SIZE + 24),
+            _ => r.mem[0].damage(off + 8 + SIZE + 72),
+        }
+        let (won, bytes) = take(&mut r, 1).unwrap();
+        assert_eq!(bytes, b);
+        assert_eq!((won.from.save, won.from.digest), (2, a.digest()));
+        for (n, m) in r.mem.iter_mut().enumerate() {
+            a.check(m, n, LANES[1], &b).unwrap();
+        }
+        assert!(r.pool.session(&r.won.grant).is_err());
+        let (again, bytes) = take(&mut r, 2).unwrap();
+        assert_eq!((again.from.save, again.from.digest), (2, a.digest()));
+        assert_eq!(bytes, b);
+    }
+}
+
+#[test]
+fn recover_names_shared_damage_and_preserves_unique_good_pages() {
+    for (at, why) in [
+        (0, Refused::NoManifest),
+        (8 + SIZE, Refused::NoManifest),
+        (8 + SIZE + 8, Refused::NoManifest),
+        (8 + SIZE + 24, Refused::NoManifest),
+        (8 + PAGE, Refused::MissingPage(1)),
+    ] {
+        let mut r = Rig::new(SIZE);
+        let b = vec![2; SIZE];
+        let a = r.publish(1, &b, &[]).unwrap();
+        for m in &mut r.mem {
+            m.damage(a.offset() + at);
+            m.writes.clear();
+        }
+        assert_eq!(take(&mut r, 1), Err(why));
+        assert!(r.mem.iter().all(|m| m.writes.is_empty()));
+        assert!(r.pool.session(&r.won.grant).is_err());
+    }
+    let mut r = Rig::new(SIZE);
+    let b = vec![7; SIZE];
+    let a = r.publish(1, &b, &[]).unwrap();
+    r.mem[0].damage(a.offset() + 8);
+    r.mem[1].damage(a.offset() + 8 + PAGE);
+    r.mem[0].die = Some(r.mem[0].writes.len());
+    assert_eq!(take(&mut r, 1), Err(Refused::Repair(0)));
+    r.mem[0].die = None;
+    assert_eq!(take(&mut r, 2).unwrap().1, b);
 }
