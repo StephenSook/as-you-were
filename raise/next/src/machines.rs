@@ -146,6 +146,12 @@ fn exit(exit: state::Exit) -> Exit {
     }
 }
 
+/// Whether a monitor takes orders there. Its socket has a name a moment before anybody listens at it, and an order that
+/// comes in between is refused.
+fn listens(socket: &Path) -> bool {
+    std::os::unix::net::UnixStream::connect(socket).is_ok()
+}
+
 /// What all machines share on their way back.
 #[derive(Clone)]
 pub struct Way {
@@ -187,7 +193,7 @@ pub async fn go_on(machine: String, way: Way) -> Result<(), String> {
 
         let socket = programs::socket(&machine);
         let mut monitor = Monitor(Some(programs::monitor(&socket)?));
-        while !socket.exists() {
+        while !listens(&socket) {
             let ended = monitor.0.as_mut().and_then(|child| child.try_wait().ok()?);
             if let Some(status) = ended {
                 return Err(format!("its monitor ended: {status}"));
@@ -240,6 +246,20 @@ mod tests {
         assert!(kept(&folder.join("note")).is_err_and(|why| why.contains("raise-next-machines")));
         fs::remove_dir_all(&folder).expect("removed");
         assert_eq!(kept(&folder), Ok(vec![]));
+    }
+
+    #[test]
+    fn a_monitor_is_ready_when_somebody_listens_and_not_when_its_socket_has_a_name() {
+        let socket = std::env::temp_dir().join(format!("raise-next-listens-{}", std::process::id()));
+        assert!(!listens(&socket));
+        // As between bind and listen: the name is there, and nobody listens.
+        drop(std::os::unix::net::UnixListener::bind(&socket).expect("a socket"));
+        assert!(socket.exists() && !listens(&socket));
+        fs::remove_file(&socket).expect("removed");
+        let listener = std::os::unix::net::UnixListener::bind(&socket).expect("a socket");
+        assert!(listens(&socket));
+        drop(listener);
+        fs::remove_file(&socket).expect("removed");
     }
 
     #[test]
