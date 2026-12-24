@@ -65,6 +65,7 @@ def played():
     ask("psql", "rows", "SELECT string_agg", [" string_agg ", "-----", f" {everything} ", "(1 row)"])
     ask("another psql", "hidden", "SELECT count(*)", ["0"])
     ask("psql", "commit", "COMMIT;", ["COMMIT"])
+    ask("psql", "checkpoint", "CHECKPOINT;", ["CHECKPOINT"])
     for table, there in (("writes", everything), ("bench", everything[2:])):
         ask("another psql", "table", "SELECT to_regclass", ["t"])
         ask("another psql", table, "SELECT string_agg", [there])
@@ -152,6 +153,8 @@ REASONS = [  # What is changed in the round that went on, and what the judge has
     ("FAIL", "transaction_lost_rows", say("psql", "rows", 0, [" string_agg ", "---", " 1,2,3 ", "(1 row)"])),
     ("FAIL", "row_seen_before_commit", say("another psql", "hidden", 0, ["1"])),
     ("FAIL", "not_committed", say("psql", "commit", 0, ["ROLLBACK"])),
+    ("FAIL", "no_checkpoint", say("psql", "checkpoint", 0, ["ERROR:  checkpoint request failed"])),
+    ("FAIL", "psql_ended", ended("psql", "checkpoint")),
     ("FAIL", "row_not_there_after_commit", say("another psql", "writes", 0, [",".join(map(str, range(1, N + 1)))])),
     ("FAIL", "postgres_writes_lost", say("another psql", "writes", 0, [",".join(map(str, range(N)))])),
     ("FAIL", "postgres_writes_lost", say("another psql", "bench", 0, ["none"])),
@@ -168,6 +171,7 @@ REASONS = [  # What is changed in the round that went on, and what the judge has
     ("INCOMPLETE", "missing_sessions", lambda lines: [lines.remove(line) for line in those("curl", "id")(lines)]),
     ("INCOMPLETE", "missing_connections", lambda lines: lines.remove(those("curl", "connection", 1)(lines)[0])),
     ("INCOMPLETE", "missing_transaction", lambda lines: [lines.remove(line) for line in those("psql", "who")(lines)[1:]]),
+    ("INCOMPLETE", "missing_commit", lambda lines: lines.remove(those("psql", "checkpoint", 0)(lines)[0])),
     ("INCOMPLETE", "missing_commit", lambda lines: lines.remove(those("another psql", "hidden", 0)(lines)[0])),
     ("INCOMPLETE", "missing_writes", lambda lines: lines.remove(those("psql", "write", 3)(lines)[0])),
     ("INCOMPLETE", "missing_curl", lambda lines: lines.remove(those("curl", "ping", 0)(lines)[0])),

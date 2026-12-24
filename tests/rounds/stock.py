@@ -305,6 +305,7 @@ class Clients:
             psql.ask("rows", f"SELECT string_agg(n::text, ',' ORDER BY n) FROM {case}.writes;")
             self.other("psql", "hidden", f"SELECT count(*) FROM {case}.writes WHERE n = 0")
             psql.ask("commit", "COMMIT;")
+            psql.ask("checkpoint", "CHECKPOINT;")  # By itself it comes every five minutes, and its lines are in postgres.log.
         there = "SELECT coalesce(string_agg(n::text, ',' ORDER BY n), 'none') FROM {}.{}"
         for table in "writes", "bench":
             present = self.other("psql", "table", f"SELECT to_regclass('{case}.{table}') IS NOT NULL")

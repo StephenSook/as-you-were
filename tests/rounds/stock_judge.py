@@ -90,7 +90,7 @@ def row(said):
 
 def fail(*found):
     """Each is (is it wrong, its name)."""
-    names = [name for wrong, name in found if wrong]
+    names = list(dict.fromkeys(name for wrong, name in found if wrong))
     if names:
         raise Wrong(*names)
 
@@ -144,7 +144,8 @@ def commit(t):
     fail((numbers(row(t.one("psql", "rows"))) != everything, "transaction_lost_rows"),
          (hidden != ["0"], "row_seen_before_commit"),
          (done != ["COMMIT"], "not_committed"),
-         (0 not in numbers(seen), "row_not_there_after_commit"))
+         (0 not in numbers(seen), "row_not_there_after_commit"),
+         (t.one("psql", "checkpoint") != ["CHECKPOINT"], "no_checkpoint"))
 
 
 def writes(t):
@@ -244,7 +245,7 @@ def terminal(run, case):
         return "psql did not get to its transaction.\n"
     shown = []
     for line in ours:
-        if line["sent_ns"] >= begin:
+        if line["sent_ns"] >= begin and line["what"] != "checkpoint":
             shown.append((line["sent_ns"], "postgres=# " + line["asked"]))
             shown += [(line["t_ns"], text) for text in line.get("said", [f"({line.get('ended')}: psql has ended)"])]
     if (witness / "events.jsonl").exists() and (witness / "meta.json").exists():
