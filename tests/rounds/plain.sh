@@ -124,7 +124,9 @@ run() {
   [ "$at" = "$address" ] || { echo 'the public port is at another address than the server' >&2; exit 2; }
 
   value=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
-  before=$(server ssh "$n" cat /proc/sys/kernel/random/boot_id)
+  # Here and not shortly before the crash: a login needs the processors that the machine needs for its answers. So the server
+  # is told here too that it shall restart after its panic, when nothing else helps it up.
+  before=$(server ssh "$n" "$([ -n "$build$calm" ] || echo 'sysctl -qw kernel.panic=2;') cat /proc/sys/kernel/random/boot_id")
   # Its program needs a moment until it listens. This connection hands no value over.
   why="the machine runs, but its program gave no answer within $up seconds"
   python3 -I "$here/plain.py" ask "$address" "$port" "$up" "$out/start.jsonl" "$value" --again
@@ -144,11 +146,10 @@ run() {
   else
     if [ -n "$build" ]; then
       next "The server's Linux panics, for real. The second Linux in its memory has to take over"
-      said=$(server crash "$n")
     else
       next "The server's Linux panics, for real. Nothing helps it up but its own restart"
-      said=$(server crash "$n" --restart 2)
     fi
+    said=$(server crash "$n" --boot "$before")
     planted=1
     asked=$(sed -n 's/^asked_ns=//p' <<< "$said") panic=$(sed -n 's/^panic_after_ns=//p' <<< "$said") from=$(sed -n 's/^console_from=//p' <<< "$said")
     say "planted crash: $(server console "$n" --from "$from" | tr -d '\r' | sed -n 's/.*\(Kernel panic.*\)/\1/p' | sed -n 1p)"
