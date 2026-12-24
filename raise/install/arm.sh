@@ -5,7 +5,8 @@
 #           upgrade of virtax puts another module in while the worker is away.
 #   now     loads the image of an earlier time when nothing is loaded, makes a new one from what is at work here, and loads
 #           that when anything changed. Only then raise loaded calls this server protected
-#   watch   each minute: tries again when the reasons are new or 10 minutes old, and says them when they are new or an hour old
+#   watch   each minute: tries again when the reasons are new or 10 minutes old, and says them when they are new or an hour old.
+#           It fails as long as there is one, but not in a second Linux: that none waits behind it is as it should be
 # What fails here is written down in /run/raise/unready, and raise loaded has it among its reasons until it is right.
 set -euo pipefail
 lib=/usr/lib/raise unready=/run/raise/unready tried=/run/raise/tried told=/run/raise/told
@@ -110,7 +111,7 @@ watch() {
   elif [ -z "$(find "$told" -mmin -60 2> /dev/null)" ] || [ "$said" != "$(cat "$told")" ]; then
     echo "$said" | tee "$told"
   fi
-  return "$rc"
+  comeback || return "$rc"
 }
 
 case ${1:-} in

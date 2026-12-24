@@ -263,6 +263,11 @@ check 'only the second Linux waits for any card, and not for long' '1 0 0' "$(on
   unshare -m sh -c "mount --bind second.line /proc/cmdline; /usr/lib/systemd/system-generators/raise /run/gen-second"; /usr/lib/systemd/system-generators/raise /run/gen-now
   for made in gen-second gen-now; do grep -hc -- "--any .*--timeout=15" $made/systemd-networkd-wait-online.service.d/raise.conf 2> /dev/null || echo 0; done
   ls gen-now/systemd-networkd-wait-online.service.d 2> /dev/null | wc -l; rm -r gen-second gen-now second.line' | xargs)"
+# shellcheck disable=SC2016 # it runs over there
+check 'in a second Linux the minute timer says that none waits behind it, and its service does not fail' '0 1' \
+  "$(on 'sed "s/$/ raise.boot=x/" /proc/cmdline > second.line
+  unshare -m sh -c "mount --bind second.line /proc/cmdline; mount -t tmpfs none /run/raise; bash /usr/lib/raise/arm.sh watch" > said; echo $?
+  grep -c "^NOT PROTECTED: " said; rm second.line said' | xargs)"
 check "virtax's storage server has its folder there" 'VIRTAX_KEEP_STORAGE=/keep/storage VIRTAX_STORAGE_TAKES_OVER=1 .' "$(words storage)"
 check 'and so has its worker, which hands them on to each monitor' \
   'VIRTAX_KEEP_MACHINES=/keep/machines VIRTAX_PROTECTED=/run/raise/server.json VIRTAX_RAISED_ENDED=/var/lib/virtax/raised/last.json VIRTAX_RAISED_MACHINES=/keep/worker .' "$(words worker)"
