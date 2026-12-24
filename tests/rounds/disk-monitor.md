@@ -9,7 +9,7 @@ The storage server keeps two files for each open disk in the folder `VIRTAX_KEEP
 
 ## Who starts the server after a crash
 
-Before the storage server starts, write the boot id of the Linux that crashed, one line, into `virtax_storage::raised_file(link: &Path) -> PathBuf`: the file `raised` beside the server's link socket. With it the server serves disks from `answer` and asks no worker. It begins to open all of them when it starts, so attach as soon as its socket takes the call: the call waits for the rest. It uses only what was kept by the boot named there, and what a server of its own boot has taken over from it. A file that does not hold a whole boot id ends the server with an error, and nothing kept is touched. It removes the file when a worker opens the link.
+Before the storage server starts, write the boot id of the Linux that crashed, one line, into `virtax_storage::raised_file(link: &Path) -> PathBuf`: the file `raised` beside the server's link socket. With it the server serves disks from `answer` and asks no worker. It begins to open all of them when it starts, so attach as soon as its socket takes the call: the call waits for the rest. It uses only what was kept by the boot named there, and what a server of its own boot has taken over from it. A file that does not hold a whole boot id ends the server with an error, and nothing kept is touched. So does an `answer` that cannot be read; one that reads and is damaged has its own disk refused, and the others are served. It removes the file when a worker opens the link.
 
 Without it, everything another boot left in the folder is moved to `before` and not used.
 
