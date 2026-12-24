@@ -1,4 +1,0 @@
-listed: the first new caller was answered 6.33 s after the crash
-late: the first new caller was answered 21.16 s after the crash
-the port that was not in the list waited 14.83 s longer
-PASS

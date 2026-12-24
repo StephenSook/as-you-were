@@ -1,1 +1,0 @@
-the crash happens on processor 1, everything else is on 0,2,3, enp0s1 too

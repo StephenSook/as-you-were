@@ -1,3 +1,0 @@
-removed: its own copy of the disk
-removed: machine on worker-2 (server 61), public port at the ingress
-removed: 3 resets came from the public port

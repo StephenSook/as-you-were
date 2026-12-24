@@ -482,15 +482,14 @@ async fn serve(root: &Path, crashed: Option<&str>) -> Result<Server, virtax_stor
 /// The cluster the worker stands for: the disk's size, its layers from the
 /// oldest to the live one, and the layer each place of the pool went to. All is
 /// written down before it is answered.
-pub(super) struct Cluster {
+struct Cluster {
     path: PathBuf,
     size: u64,
     chain: Vec<String>,
     /// With whether the layer is whole there.
     places: Vec<(String, bool)>,
     /// The server that has the disk.
-    pub(super) open: String,
-    pub(super) heard: Vec<told::Told>,
+    open: String,
 }
 
 impl Cluster {
@@ -502,7 +501,6 @@ impl Cluster {
             chain: vec![format!("{NAME}-live")],
             places: Vec::new(),
             open: "worker-test".to_owned(),
-            heard: Vec::new(),
         };
         let kept = fs::read_to_string(&cluster.path).unwrap_or_default();
         for line in kept.lines() {
@@ -593,7 +591,6 @@ impl Cluster {
     }
 
     fn heard(&mut self, told: told::Told) {
-        self.heard.push(told.clone());
         match told {
             told::Told::Frozen(virtax_storage::TellFrozen { live, .. }) => {
                 if !self.chain.contains(&live) {
@@ -619,7 +616,7 @@ impl Cluster {
 
 /// A worker, as long as it has the link.
 pub(super) struct AtWork {
-    pub(super) cluster: Arc<Mutex<Cluster>>,
+    cluster: Arc<Mutex<Cluster>>,
     orders: UnboundedSender<TalkRequest>,
 }
 
@@ -652,7 +649,7 @@ impl AtWork {
         at_work
     }
 
-    pub(super) fn order(&self, order: ordered::Order) {
+    fn order(&self, order: ordered::Order) {
         self.orders
             .send(TalkRequest {
                 from_worker: Some(talk_request::FromWorker::Ordered(Ordered {
@@ -663,7 +660,7 @@ impl AtWork {
             .unwrap();
     }
 
-    pub(super) async fn until(&self, what: impl Fn(&Cluster) -> bool) {
+    async fn until(&self, what: impl Fn(&Cluster) -> bool) {
         let start = Instant::now();
         while !what(&self.cluster.lock().unwrap()) {
             assert!(start.elapsed() < PATIENCE, "the worker heard nothing");

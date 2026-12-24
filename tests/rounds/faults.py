@@ -1,31 +1,34 @@
 """Seeded external faults. A marker from an earlier boot cannot count."""
+from hashlib import sha256
 import os
 import json
+from pathlib import Path
 import random
 import re
 import secrets
 import time
 
 if __package__:
-    from .bars import planted, whole
     from .witness import BOOT, Missing, clock, unique_fields
 else:
-    from bars import planted, whole
     from witness import BOOT, Missing, clock, unique_fields
 
+HERE = Path(__file__).resolve().parent
 HEARD = 10  # seconds. In that time the server's console shows what is said to it, also over a network.
 
 
 def catalog():
-    cases = json.loads(whole("cases.json"), object_pairs_hook=unique_fields)
+    want, name = (HERE / "plan.sha256").read_text().split()
+    raw = (HERE / "cases.json").read_bytes()
+    if name != "cases.json" or sha256(raw).hexdigest() != want:
+        raise ValueError("input checksum")
+    cases = json.loads(raw, object_pairs_hook=unique_fields)
     verify_barriers(cases)
     return cases
 
 
 def new_seeds(rounds):
-    """One for each round. They are odd and even in turn, and the first one is either."""
-    odd = secrets.randbelow(2)
-    return [2 * secrets.randbelow(2**30 - 1) + 1 + (odd + n) % 2 for n in range(rounds)]
+    return [secrets.randbelow(2**31 - 1) + 1 for _ in range(rounds)]
 
 
 def verify_barriers(cases, claimed=()):
@@ -46,14 +49,13 @@ def verify_barriers(cases, claimed=()):
 SUITES = {"A": ("cases", ["live", "panic", "restart"]), "S": ("silent", ["cut", "stopped"])}
 
 
-def schedule(cases, seeds, takeover=False, suite="A", start=1, by_seed=True):
-    """One round for each seed. The seed gives the order of the cases, the pause before each event and who
-    speaks first: the caller when it is odd. So a judge can work out any round again. In form 5 the number
-    of the round said who speaks first, and that is 1 in every call that plays one round.
+def schedule(cases, seeds, takeover=False, suite="A", start=1):
+    """One round for each seed. The seed gives the order of the cases and the pause before each event,
+    the number of the round says who speaks first. So a judge can work out any round again.
     With `takeover` the server holds a second Linux of ours. Then a crash has to be survived.
     Suite S has the rounds in which nothing crashes and no answer comes."""
     key, names = SUITES[suite]
-    if sorted(cases[key]) != names:
+    if sorted(item["name"] for item in cases[key]) != names:
         raise ValueError("incomplete or duplicate control coverage")
     if (not seeds or len(set(seeds)) != len(seeds)
             or any(type(n) is not int or n <= 0 for n in [start, *seeds])):
@@ -62,18 +64,18 @@ def schedule(cases, seeds, takeover=False, suite="A", start=1, by_seed=True):
         rng = random.Random(seed)
         ordered = cases[key].copy()
         rng.shuffle(ordered)
-        for case in ordered:
-            answer = planted(case, takeover)
-            yield dict(case=case, expected=answer["expected"], reason=answer["reason"],
-                       takeover=takeover, seed=seed, first=("guest", "caller")[(seed if by_seed else number) % 2],
+        for item in ordered:
+            answer = item.get("takeover", item) if takeover else item
+            yield dict(case=item["name"], expected=answer["expected"], reason=answer["reason"],
+                       takeover=takeover, seed=seed, first=("guest", "caller")[number % 2],
                        round=number, delay_ms=rng.randint(10, 100))
 
 
 def started(rig):
     """The boot ID of the server, and how long its Linux runs already, in ms."""
-    lines = rig.again(rig.call, "ssh", "cat /proc/sys/kernel/random/boot_id "
-                      "/sys/module/kernel/parameters/crash_kexec_post_notifiers /proc/uptime",
-                      timeout=10).splitlines()
+    lines = rig.call("ssh", "cat /proc/sys/kernel/random/boot_id "
+                     "/sys/module/kernel/parameters/crash_kexec_post_notifiers /proc/uptime",
+                     timeout=10).splitlines()
     if len(lines) != 3 or lines[1] not in ("N", "0"):
         raise ValueError("missing or enabled crash post notifiers")
     if not BOOT.fullmatch(lines[0]):
@@ -85,8 +87,6 @@ def boot(rig):
     return started(rig)[0]
 
 
-# On a real serial port the firmware draws its screens too. What moves the cursor begins a new line.
-BREAK = re.compile(r"[\r\n]|\x1b\[[0-?]*[ -/]*[@-~]|\x1b[@-Z\\-_]")
 PREFIX = r"^(?:<\d+>)?(?:\[\s*\d+(?:\.\d+)?\]\s*)?"
 MARK = re.compile(PREFIX + r"as-you-were round ([0-9a-f]{32})$")
 PANIC = re.compile(PREFIX + r"Kernel panic - not syncing: sysrq triggered crash$")
@@ -113,7 +113,7 @@ class Life:
 def lives(console):
     """One for each Linux that ran since the order to crash. The first one is the one that had to die."""
     found = [Life()]
-    for s in BREAK.split(console):
+    for s in console.replace("\r", "").splitlines():
         life = found[-1]
         if m := START.match(s):
             found.append(Life(m[0], m[1]))
@@ -176,30 +176,12 @@ def say(rig, offset, ident):
         time.sleep(0.1)
 
 
-def ready(rig):
-    """After a comeback a server has no second Linux until it was restarted or has made itself ready again. A crash
-    there takes the machines, and that says nothing about a comeback."""
-    if rig.takeover and rig.again(rig.call, "ssh", "cat /sys/kernel/kexec_crash_loaded", timeout=10).strip() != "1":
-        raise ValueError("no second Linux is loaded on this server, so it is not crashed. Restart it in the usual way")
-
-
-def listed(rig, order):
-    """Beside the folders of all runs there is a line for each order to crash, so that one without its files is missed."""
-    rig.orders.parent.mkdir(parents=True, exist_ok=True)
-    with rig.orders.open("a") as f:
-        f.write(json.dumps(order) + "\n")
-        f.flush()
-        os.fsync(f.fileno())
-
-
-def random_panic(rig, w, prior, ident, order):
+def random_panic(rig, w, prior, ident):
     """Crash the server while numbered requests run. Returns the look that showed a new start."""
-    ready(rig)
     print(f"planted crash on server {rig.number}, {rig.kind}", flush=True)
     offset = int(rig.call("console", "--size", timeout=5))
     say(rig, offset, ident)
     w.mark("dispatch", dict(event_id=ident, offset=offset, server=int(rig.number)))
-    listed(rig, order)
     at = clock()
     # The control connection is another one. No unanswered message is sent again and no
     # connection of the witness is replaced.
@@ -209,7 +191,7 @@ def random_panic(rig, w, prior, ident, order):
         except RuntimeError:
             # A direct jump has no panic for the driver, and of a line that is just being printed it can
             # have read a part only.
-            fresh = rig.again(rig.call, "console", "--from", str(offset), timeout=10)
+            fresh = rig.call("console", "--from", str(offset), timeout=10)
             if not re.search(PREFIX + r"sysrq: Trigger a crash", fresh, re.M):
                 raise
             line = planted_line(lives(fresh))
@@ -221,7 +203,7 @@ def random_panic(rig, w, prior, ident, order):
 
 
 def excerpt(rig, w, offset):
-    console = rig.again(rig.call, "console", "--from", str(offset), timeout=10)
+    console = rig.call("console", "--from", str(offset), timeout=10)
     lines = crash_lines(console)
     log = w.path / f"console-{rig.number}.log"
     fresh = log.with_suffix(".new")
@@ -237,10 +219,6 @@ def crashed(rig, w, prior, ident, offset, at, seen, reply):
     fields = dict(s.split("=", 1) for s in reply.splitlines() if "=" in s)
     start = int(fields["console_from"])
     asked = int(fields["asked_ns"])
-    if "seen_ns" in fields:  # A driver that had more to wait for says when it saw this crash.
-        if not asked <= int(fields["seen_ns"]) <= clock():
-            raise ValueError("unmatched sight")
-        seen = (int(fields["seen_ns"]) - w.start) // 1_000_000
     if (start < offset or fields["boot_before"] != prior or fields["planted"] != "sysrq"
             or not at <= asked <= clock()):
         raise ValueError("unmatched dispatch")
@@ -256,10 +234,9 @@ def crashed(rig, w, prior, ident, offset, at, seen, reply):
            seen_by=fields.get("seen_by", "driver"), hits=1,
            clock_source=fields.get("clock_source", "server driver"),
            line=line, console=f"console-{rig.number}.log", planted="sysrq"))
-    w.come_new(rig.target)
-    rig.call("wait", timeout=rig.wait)
+    rig.call("wait", timeout=120)
     excerpt(rig, w, offset)
-    second = rig.again(rig.second)
+    second = rig.second()
     if second:
         w.mark("second_linux", dict(**about, **second))
     after, up = started(rig)

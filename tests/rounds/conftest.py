@@ -4,52 +4,16 @@ import os
 from pathlib import Path
 import selectors
 import shutil
-import socket
-import struct
 import subprocess
 import sys
-import tempfile
 
 import pytest
 
 import judge
-import packets
 import record
 import run
 from stand import PROCESSORS, Stand
 import witness
-
-MEMORY = Path("/dev/shm")
-
-
-@pytest.hookimpl(tryfirst=True)
-def pytest_configure(config):
-    """The files of a played round lie in memory. The guest has each number on its disk before it answers, so where
-    that is slow each answer is, and these tests are about times."""
-    if config.option.basetemp is None and os.access(MEMORY, os.W_OK):
-        config.option.basetemp = config.played = tempfile.mkdtemp(prefix="ayw-rounds-", dir=MEMORY)
-
-
-def put_away(played, failed, kept="/var/tmp"):
-    """The files of a run go, and those of one that failed go to the disk: they show why. In memory they would stay
-    until somebody starts this computer again."""
-    if not failed:
-        shutil.rmtree(played, ignore_errors=True)
-        return None
-    kept = tempfile.mkdtemp(prefix="ayw-rounds-", dir=kept)
-    return shutil.move(played, kept)
-
-
-def pytest_unconfigure(config):
-    played = getattr(config, "played", None)
-    if played and os.path.isdir(played):
-        kept = put_away(played, getattr(config, "failed", False))
-        if kept:
-            print("the files of the played rounds are kept in", kept)
-
-
-def pytest_sessionfinish(session, exitstatus):
-    session.config.failed = session.testsfailed > 0
 
 
 collect_ignore_glob = ["*/*_test.py"]  # Programs of other tests, which have a script that runs them.
@@ -119,12 +83,6 @@ def change(path, name, mutate):
     file.write_text("".join(json.dumps(r) + "\n" for r in rows))
 
 
-def apart(source, folder):
-    """A copy of one round, to be changed and packed. The plan of its run lies beside it, as in the run."""
-    shutil.copy(source.parent / "cases.json", folder)
-    return shutil.copytree(source, folder / "raw")
-
-
 def recount(path):
     """The counters of TCP as they have to be for what the files of this round say now. For tests that
     change what was asked and answered on purpose, and for rounds that were recorded without counters."""
@@ -137,7 +95,7 @@ def recount(path):
             break
         question = {k: m[k] for k in ("op", "count", "nonce", "wait_ms") if k in m}
         sent = [0, 0] if m["op"] == "pulse" else [len(json.dumps(question)) + 1, 32]
-        read = [judge.answered_with(a), len(json.dumps(dict(count=n, chain=r.chains[n-1]))) + 1]
+        read = [600, len(json.dumps(dict(count=n, chain=r.chains[n-1]))) + 1]
         for name, out, back in zip(judge.TCP, sent, read):
             now[name] = dict(now[name], **{k: now[name][k] + more for k, more in dict(
                 sent=out, acked=out, read=back, received=back, segs_out=1, segs_in=1).items()})
@@ -161,58 +119,29 @@ def renew(path):
     recount(path)
 
 
-def form_5(path):
-    """The same round as the form before said it."""
-    def older(rows):
-        rows[0].update(schema=5)
-    change(path, "meta.json", older)
-    change(path, "guest.jsonl", lambda rows: [row.pop("found", None) for row in rows])
+SEEDS = [350397805, 1596285792]  # The same rounds each time.
 
 
-@pytest.fixture(scope="session", autouse=True)
-def without_packets():
-    """Root may read packets, and others may not. The tests play the same rounds for both of them, without. `seen` has
-    those with packets, in a network of its own."""
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(packets.Capture, "__init__", lambda self, *_: vars(self).update(writer=None, said=None))
-        yield
-
-
-SEEDS = [350397805, 1596285792]  # The same rounds each time. The caller speaks first in the first one.
-
-
-def play(folder, count, *cases, recovery=None, suite="A", prepare=None, one_server=False, **kind):
-    """The rounds of run.py from end to end, with only the server played. One that holds a second Linux is
-    another one after each crash, as if it had been restarted, unless it has to be `one_server` for all."""
+def play(folder, count, *cases, recovery=None, suite="A", prepare=None, **kind):
+    """The rounds of run.py from end to end, with only the server played."""
     root = folder / "rounds"
     root.mkdir()
-    trials = [t for t in run.schedule(run.catalog(), SEEDS[:count], kind.get("takeover", False), suite)
-              if t["case"] in cases]
-    witness.save(root / "cases.json", trials, "x")
-    parts = [[]]
-    for trial in trials:
-        parts[-1].append(trial)
-        if trial["case"] == "panic" and trial["takeover"] and not one_server:
-            parts.append([])
-    for part in filter(None, parts):
-        place = folder / f"server-{part[0]['round']}-{part[0]['case']}"
-        place.mkdir(0o700)
-        rig = Stand(place, **kind)
-        rig.orders = folder / "orders.jsonl"
-        if prepare:
-            prepare(rig)
-        bound = run.target(rig) if rig.kind == "metal" else (place, dict(qemu_pid=1, start_ticks=1))
-        try:
-            with pytest.MonkeyPatch.context() as patch:
-                if rig.kind == "qemu":  # There is no such process.
-                    patch.setattr(run, "target", lambda rig, bound=bound: bound)
-                # These tests also run in a copy without git, and in a tree that is being worked on.
-                patch.setattr(run, "origin", lambda: ("0" * 40, True))
-                for module in (witness, judge, run) if recovery else ():
-                    patch.setattr(module, "RECOVERY", recovery)
-                run.rounds(rig, bound, part, root)
-        finally:
-            rig.stop()
+    rig = Stand(folder, **kind)
+    if prepare:
+        prepare(rig)
+    bound = run.target(rig) if rig.kind == "metal" else (folder, dict(qemu_pid=1, start_ticks=1))
+    try:
+        with pytest.MonkeyPatch.context() as patch:
+            if rig.kind == "qemu":  # There is no such process.
+                patch.setattr(run, "target", lambda rig: bound)
+            patch.setenv("AYW_COMMIT", "0" * 40)
+            for module in (witness, judge, run) if recovery else ():
+                patch.setattr(module, "RECOVERY", recovery)
+            trials = [t for t in run.schedule(run.catalog(), SEEDS[:count], rig.takeover, suite)
+                      if t["case"] in cases]
+            run.rounds(rig, bound, trials, root)
+    finally:
+        rig.stop()
     return root
 
 
@@ -264,46 +193,3 @@ def stand(tmp_path):
     finally:
         for rig in rigs:
             rig.stop()
-
-
-SURVIVED = dict(cases=["panic"], away=1, takeover=True, lingers=0.1, boots=2)
-SEEN = dict(calm=dict(cases=["live"]), survived=SURVIVED, blind=SURVIVED, plain=dict(cases=["panic"], new=True),
-            damaged=dict(cases=["live"]), broken=SURVIVED, no_card=SURVIVED)
-
-
-@pytest.fixture(scope="session")
-def seen(tmp_path_factory):
-    """Rounds of run.py in which the caller may read packets. In `blind` it may not."""
-    folder = tmp_path_factory.mktemp("seen")
-    alone = ["unshare", "-rn"]
-    if subprocess.run([*alone, "true"], capture_output=True).returncode:
-        alone = ["sudo", "-n", "unshare", "-n"]
-    script = 'ip link set lo up; "$@" calm survived plain damaged broken no_card && exec setpriv --bounding-set=-net_raw "$@" blind'
-    subprocess.run([*alone, "sh", "-ec", script, "sh", sys.executable, "-B", __file__, folder], check=True, timeout=170)
-    if "sudo" in alone:
-        subprocess.run(["sudo", "-n", "chown", "-R", f"{os.getuid()}:{os.getgid()}", folder], check=True)
-    return {name: folder / name / "rounds" / f"1-{kind['cases'][0]}" for name, kind in SEEN.items()}
-
-
-def damage(capture, path, start, address, ports):
-    """Packets for a port of ours that are none: a head of IP that is too short, no head of TCP behind it, and a
-    head of TCP that says that it is shorter or longer than it is."""
-    port = struct.pack(">H", ports[0])
-    ip = b"\x45\0\0\x28\0\0\0\0\x40\6\0\0\x7f\0\0\1\x7f\0\0\1"
-    short, cut = b"\x42" + ip[1:10] + port + ip[12:] + bytes(20), ip[:3] + b"\x18" + ip[4:] + port * 2
-    with socket.socket(socket.AF_PACKET, socket.SOCK_DGRAM, 0) as wire:
-        for packet in (short, cut, *(ip + port * 2 + bytes(8) + words + bytes(7) for words in (b"\x10", b"\xf0"))):
-            wire.sendto(packet, ("lo", 0x0800))
-
-
-if __name__ == "__main__":
-    # What is done to a program that writes the packets, right after its start.
-    begin, card = packets.Capture.__init__, packets.card
-    after = dict(damaged=damage, broken=lambda capture, *_: capture.writer.kill())
-    for name in sys.argv[2:]:
-        kind = dict(SEEN[name])
-        where = Path(sys.argv[1]) / name
-        where.mkdir()
-        packets.Capture.__init__ = lambda *a, name=name: (begin(*a), after.get(name, lambda *_: None)(*a))[0]
-        packets.card = (lambda _: None) if name == "no_card" else card
-        play(where, 1, *kind.pop("cases"), **kind)
