@@ -13,6 +13,7 @@ mod processors;
 mod programs;
 mod raid;
 mod steps;
+mod words;
 
 use cause::Cause;
 use drive::{REAL, SETTING, Setting};
@@ -51,6 +52,8 @@ const ALONG: [&str; 5] = ["/dev", "/proc", "/sys", "/run", "/keep"];
 /// The first program's word for what this server is kept for, and the one for a server that has no worker.
 const KEEPS: &str = "RAISE_KEEPS";
 const CONNECTIONS: &str = "connections";
+/// And the boot id of the Linux that died, which is empty when nobody knows it.
+const BOOT: &str = "RAISE_BOOT";
 /// How long one step of a machine may take.
 const PATIENCE: Duration = Duration::from_secs(30);
 /// How long the network's program may take, and how much longer for each tap. It took 0.6 s for two taps, and 2.5 s for
@@ -219,6 +222,11 @@ fn later(rest: Rest, steps: &Steps) {
     let (run, asleep) = rest.waking.join().unwrap_or_else(|_| (1, vec!["waking the processors broke off".into()]));
     asleep.iter().for_each(|why| steps.done(why));
     steps.done(&format!("{run} processors run"));
+    match words::keep(&std::env::var(BOOT).unwrap_or_default()) {
+        Ok(Some(reason)) => steps.done(&format!("the dead Linux said: {reason}")),
+        Ok(None) => steps.done("the dead Linux said nothing of a panic"),
+        Err(why) => steps.done(&format!("the last words of the dead Linux cannot be read: {why}")),
+    }
     grow::grow(steps);
 }
 

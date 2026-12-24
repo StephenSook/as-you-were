@@ -115,6 +115,8 @@ Who can ask the module for this: `/dev/virtax-next` is there only in a Linux tha
 
 A server that goes on after each crash would also go on crashing. So the crash path writes down for which machine the crashed processor was at work: the kernel's code ran there for that machine's monitor, and no interrupt had only happened to come (`virtax/worker/kernel/c/crash.c`, `guilty`). The third such crash within ten minutes for one machine, and that machine stays down with the reason in `vx machine get`, while the others go on (`raise/next/src/cause.rs::may_go_on`). It stays down also when the server crashes again (`raise/next/src/files.rs::stayed_down`). A crash of which no machine is known to be the cause counts for none. Each one has a line in `/keep/raise/crashes.jsonl`.
 
+What the dead Linux said last is still in its memory. Before that is given away, the end of its log is read out of it by the description that every kernel leaves for such readers (`raise/dead/src/words.rs::last`). It is kept in `/keep/raise/words.json`, for root alone, and `raise status` shows the line that says what it died of.
+
 One processor may be missing at the end. The one that a server starts with cannot be started a second time by another processor. When the crash was on another one, it sleeps until the server is restarted.
 
 ## The bad moments
