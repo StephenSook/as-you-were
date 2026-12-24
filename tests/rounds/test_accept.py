@@ -237,6 +237,10 @@ CASES = {
         "inspection", lambda d: d.update(ram_hash=one_more(d["ram_hash"]))), "FAIL", "identity_changed"),
     "another disk under the same guest": (6, "new_connection", step(
         "inspection", lambda d: d.update(disk=one_more(d["disk"]))), "FAIL", "identity_changed"),
+    "another guest on a new connection beside the old ones": (6, "new_connection", step(
+        "new_connection", lambda d: d.update(boot=one_more(d["boot"]))), "FAIL", "guest_restarted"),
+    "a new connection to one without the word": (6, "new_connection", step(
+        "new_connection", lambda d: d.update(word_ok=False)), "FAIL", "wrong_word"),
     "no second look": (6, "new_connection", drop("inspection"), "INCOMPLETE", "missing_inspection"),
     "a processor that stands still": (7, "processors", lambda p: devices(lambda d: d["cpus"].update(
         {"1": record.rows(p / "guest.jsonl")[0]["devices"]["cpus"]["1"]}))(p), "FAIL", "processor_stalled"),

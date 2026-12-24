@@ -200,7 +200,7 @@ def again(root, checker):
         fact(f"went-on-{rig}-{(build or 'plain')[:8]}-{commit[:8]}", sum(goods),
              f"crashes of {KINDS[rig]} after which the machine went on, as both judges say ({virtax.split(',')[0]})",
              len(goods), commit)
-        disk = record.on_the_disk(writes[rig, virtax, build, commit])
+        disk = record.on_the_disk(writes.get((rig, virtax, build, commit), []))
         if disk["n"]:
             fact(f"confirmed-before-on-disk-{rig}-{(build or 'plain')[:8]}-{commit[:8]}", disk["value"], disk["unit"],
                  disk["n"], commit)

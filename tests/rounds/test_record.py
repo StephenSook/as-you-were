@@ -8,7 +8,7 @@ import sys
 import pytest
 
 import cluster_judge
-from conftest import apart, change
+from conftest import apart, change, recount
 from judge import VIRTAX, judge, report
 import record
 import run
@@ -71,6 +71,7 @@ def test_timer_of_one_processor(played, tmp_path, checker, fault, answer):
         timers["1"] = {"early": [start, start + 9_999_999], "exact": [start, start + 10_000_000],
                        "old": [before["1"][1], fired]}[fault]
     (raw / "guest.jsonl").write_bytes(b"".join(map(record.line, lines)))
+    recount(raw)
     assert record.pack(raw, tmp_path / "run-timer", checker) == answer
 
 

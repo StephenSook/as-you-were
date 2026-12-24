@@ -471,7 +471,12 @@ func startsOf(now, first any) {
 }
 
 // A second connection finds the same guest. How well it is there, the device checks see.
+// newConnection: right after the crash too a new connection may only find the same guest, or there would be two of them.
 func newConnection(r *round) {
+	if beside := r.steps["new_connection"]; beside != nil {
+		violate(beside["boot"] != r.open["boot"], "guest_restarted")
+		violate(beside["word_ok"] != true, "wrong_word")
+	}
 	if in := r.steps["inspection"]; in != nil {
 		compare(in, r.open)
 	} else {

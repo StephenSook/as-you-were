@@ -213,9 +213,11 @@ def test_reset_ends_the_wait(stand, tmp_path):
 
 @pytest.mark.parametrize("away,reason,answer", [
     (1, "answered", ("INCOMPLETE", "recovery_checks_pending")),
-    (3.5, "TimeoutError", ("FAIL", "connection_silent"))])
+    (7, "TimeoutError", ("FAIL", "connection_silent"))])
 def test_both_sides_of_the_recovery_time(stand, tmp_path, short, away, reason, answer):
-    result, steps = crash(stand(away=away), tmp_path / "limit")
+    rig = stand(away=away)
+    rig.looks = 30  # The guest is back after the caller gave up. On a busy computer that can be long after.
+    result, steps = crash(rig, tmp_path / "limit")
     assert steps["traffic_stopped"]["reason"] == reason
     assert (silence(tmp_path / "limit") >= 2000) == (reason == "TimeoutError")
     assert said(result) == answer
