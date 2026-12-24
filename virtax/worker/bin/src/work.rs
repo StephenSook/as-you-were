@@ -8375,6 +8375,9 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
     }
 
     async fn order(&mut self, id: &MachineId, order: Steer) -> anyhow::Result<()> {
+        if let Steer::Resume { known, .. } | Steer::Stop { known, .. } = &order {
+            debug_assert!(known.is_of(id), "it is known of {id}");
+        }
         if matches!(order, Steer::Resume { .. }) {
             runs::may_start(&self.shared.runs, id, self.toward_here(id))?;
         }
