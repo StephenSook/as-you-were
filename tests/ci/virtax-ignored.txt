@@ -507,6 +507,7 @@ virtax-storage	virtax/worker/storage/tests/engine/follow.rs	how_long_writes_wait
 virtax-storage	virtax/worker/storage/tests/engine/pin.rs	how_long_a_pinned_layer_of_memory_takes_to_bring_from_here_and_from_the_pool	not run	a measurement: run alone, with --nocapture
 virtax-storage	virtax/worker/storage/tests/engine/priority.rs	a_save_of_memory_beside_disks_pushing_on_a_slow_pool	not run	measures a save of memory beside disks pushing, on a slowed file pool
 virtax-storage	virtax/worker/storage/tests/engine/priority.rs	random_writes_while_the_layer_is_cleaned	not run	measures the latency of random 4 KiB writes while the layer's cleaner and checkpoints work
+virtax-storage	virtax/worker/storage/tests/engine/saved.rs	the_disks_of_a_save	not run	run by tests/rounds/tail.py, which judges it
 virtax-storage	virtax/worker/storage/tests/golden.rs	write_a_golden_pool	not run	writes a golden pool into VIRTAX_GOLDEN_OUT; run it against the engine of the commit it is named for
 virtax-storage	virtax/worker/storage/tests/server.rs	a_guest_writes_its_block_through_vhost_user_and_reads_it_back_after_booting_again	not run	boots a guest under QEMU: needs KVM, qemu-system-x86_64 and the files VIRTAX_TRY_KERNEL and VIRTAX_TRY_INITRAMFS name
 virtax-storage	virtax/worker/storage/tests/server.rs	a_layer_of_memory_and_a_frozen_layer_of_a_disk_go_into_the_pool_and_memory_comes_back	not run	reaches the pool: run by worker/storage/try/on-pool on a worker

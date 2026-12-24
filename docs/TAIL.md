@@ -108,6 +108,10 @@ By the rule there are none. These are the ways in which some could come there:
 | Only the monitor died, and the machine goes back to a save. | The later batches are in this server's log and file only. That copy is removed, and the disk is opened from the pool, as by a neighbour. |
 | A batch behind the end is there all the same. | Refused by name, and the machine stays stopped. Pool and save do not belong together. An older save must not be taken: answers may have left since. |
 
+## One round of it
+
+`python3 tests/rounds/tail.py` lets three disks be written, saves them twice, ends their server and puts them to the second save on another one. It works out from the list of the writes alone what each disk was at that save, and compares every sector. The writes go over the ends of segments, some are zeroes and discards, and those to the pool land in the opposite order. One disk's pool has all of the save already, and the others lack it. The engines and the pool are real, but no machine runs and nothing crashes: the server ends in the test's own program.
+
 ## What does not go together with it
 
 - A server whose kept folder is in ordinary memory for once, as its second Linux could not be made ready. `BeginStrict` and `PutToSave` are refused there: a crash would lose the newest batches.

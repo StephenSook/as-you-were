@@ -478,7 +478,7 @@ impl Machine {
 
 /// `server` is gone from one moment to the next: the pool has nothing that its
 /// stop writes there.
-fn dies(place: &Place, server: Server) {
+pub(super) fn dies(place: &Place, server: Server) {
     let pool = place.pool_snapshot();
     assert!(server.engine.stop());
     restore(place, &pool);
@@ -694,15 +694,15 @@ fn a_strict_disk_that_another_worker_has_is_let_go() {
 
 /// What the servers share: the pool, and to whom the cluster granted which of
 /// its segments.
-struct Shared(Vec<u8>, Vec<Segment>);
+pub(super) struct Shared(Vec<u8>, Vec<Segment>);
 
 impl Shared {
-    fn of(place: &Place) -> Self {
+    pub(super) fn of(place: &Place) -> Self {
         let segments = place.record.state.lock().expect("record").segments.clone();
         Self(place.pool_snapshot(), segments)
     }
 
-    fn back(&self, place: &Place) {
+    pub(super) fn back(&self, place: &Place) {
         restore(place, &self.0);
         place.record.state.lock().expect("record").segments = self.1.clone();
     }
