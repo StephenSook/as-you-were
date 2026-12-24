@@ -73,16 +73,31 @@ Right after a crash the worker's view of the cluster may be older than what the 
 
 | it waits for | at most | what happens then |
 |---|---|---|
-| each of the server's own drives, by its file system's id | 8 s; 3 s for the second drive of a RAID1 once one is there | no machine goes on, the server starts again and says which drive: virtax's programs are on it. With one drive of a RAID1 it goes on |
-| `raise-net put`, the server's network | 5 s, and 0.2 s more for each tap | it is ended with all that it started. The machines go on without a network: `raise-next` makes their taps, with nothing behind them. Their connections are lost, and new ones work once virtax's worker has made its network anew. The same when it fails or refuses |
-| the end of `raise-net put` after that | 1 s | it is left alone: the kernel is stuck in what it asked for |
-| these taps | 1 s | the monitor of a machine whose tap is not there refuses it, with that reason |
+| each of the server's own drives, by its file system's id | 8 s; 3 s for the second drive of a RAID1 once one is there | no machine goes on, the server starts again and says which drive: virtax's programs are on it. With one drive of a RAID1 it goes on <!-- not a result: a limit in the program --> |
+| `raise-net put`, the server's network | 5 s, and 0.2 s more for each tap | it is ended with all that it started. The machines go on without a network: `raise-next` makes their taps, with nothing behind them. Their connections are lost, and new ones work once virtax's worker has made its network anew. The same when it fails or refuses <!-- not a result: a limit in the program --> |
+| the end of `raise-net put` after that | 1 s | it is left alone: the kernel is stuck in what it asked for <!-- not a result: a limit in the program --> |
+| these taps | 1 s | the monitor of a machine whose tap is not there refuses it, with that reason <!-- not a result: a limit in the program --> |
 | the storage server | not at all: it is started, and nothing waits for its answer. When its pool is behind the network it starts after that | a machine goes on without it, and its requests to a disk wait |
-| a monitor, from its start until it has taken a machine back | 30 s for each machine | this machine does not go on, its monitor is ended, the others go on |
-| a machine's taps, and the word that it is over with the network | 30 s longer than `raise-net put` may take | the machine goes on as it is |
-| the monitor's answer that it has the machine's devices | 30 s | as for its start |
-| the monitor's answer that the machine runs | 30 s | as for its start |
+| a monitor, from its start until it has taken a machine back | 30 s for each machine | this machine does not go on, its monitor is ended, the others go on <!-- not a result: a limit in the program --> |
+| a machine's taps, and the word that it is over with the network | 30 s longer than `raise-net put` may take | the machine goes on as it is <!-- not a result: a limit in the program --> |
+| the monitor's answer that it has the machine's devices | 30 s | as for its start <!-- not a result: a limit in the program --> |
+| the monitor's answer that the machine runs | 30 s | as for its start <!-- not a result: a limit in the program --> |
 
 After the last machine it still waits for `raise-net end` (as long as for `put`, and then says so) and for the server's other processors, where the kernel itself gives each one up. The server's own system starts after both.
 
-Two things have no limit here. A call into the kernel that does not come back, such as a read from a drive that is there and does not answer, holds this program for as long as the kernel lets it. And `raise-first` waits for the end of `raise-next` without a limit of its own.
+One thing has no limit here: a call into the kernel that does not come back, such as a read from a drive that is there and does not answer. `raise-first` waits for this program, and that has one.
+
+## How long the first program of the second Linux waits
+
+`raise-first` runs before and around `raise-next`. The table has each thing it waits for. It says on every console what it gave up.
+
+| it waits for | at most | what happens then |
+|---|---|---|
+| a console that takes no line | not at all; 0.5 s before the server's own system starts or the server starts again | the rest of what it had for that console is lost there <!-- not a result: a limit in the program --> |
+| the end of `raise-next`, which `raise-net put`, the drives and every machine are part of | 180 s, and 0.2 s more for each folder in `/keep/machines` | when a machine goes on already, the server's own system starts beside it and `raise-next` is left where it is. When none does, the server starts again <!-- not a result: a limit in the program --> |
+| the server's own drive, for the reason that it leaves there | 10 s until it is mounted, 10 s until the file is written | the server starts again without it, and the worker's texts say only that the server's Linux ended <!-- not a result: a limit in the program --> |
+| every drive, for what is still to be written | 10 s | the server starts again <!-- not a result: a limit in the program --> |
+| a kernel module that it loads, a card that it takes off the bus | no limit of ours: the kernel's | it runs before anything else, so no machine goes on before it is done |
+| the restart of the server | no limit of ours | a driver that hangs in it is ended by a watchdog of the hardware when one runs, else by a person who presses reset |
+
+What a machine loses when a comeback ends in a restart, for example because a drive hangs: what it had in its memory and had not flushed to its disk, and its connections. It is as after a power cut. An ordinary machine starts again from its disks, and its `waiting` text says so. One with `recovery=strict` waits for a person.
