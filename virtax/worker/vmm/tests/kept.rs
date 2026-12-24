@@ -48,6 +48,8 @@ struct Little {
     vmm: Option<Vmm>,
     msrs: Vec<u32>,
     environment: Vec<(&'static str, String)>,
+    /// From the order to take the machine to the answer that it runs.
+    started_in: Duration,
     /// How often each kind of access was cut, and what was done about it.
     seen: BTreeMap<String, u32>,
 }
@@ -146,6 +148,7 @@ impl Start {
             let told = vmm.keep(&kept, None).await;
             told.expect("the vmm keeps the machine");
         }
+        let began = Instant::now();
         vmm.orders
             .take(TakeRequest {
                 machine: Some(machine::Machine {
@@ -183,6 +186,7 @@ impl Start {
             .start(StartRequest::default())
             .await
             .expect("the machine starts");
+        let started_in = began.elapsed();
         let msrs = vmm.msrs().await;
         assert!(!msrs.is_empty());
         Little {
@@ -195,6 +199,7 @@ impl Start {
             vmm: Some(vmm),
             msrs,
             environment,
+            started_in,
             seen: BTreeMap::new(),
         }
     }
@@ -1250,6 +1255,43 @@ async fn an_access_takes_so_long() {
                 us(1.0)
             );
         }
+    }
+}
+
+/// How long a start takes, from the order to take the machine to the answer
+/// that it runs, with the same three builds in turn. All of them have the
+/// kernel and the assets on another file system than what is kept, as a
+/// server has.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs /dev/kvm; takes times, so it wants a build with --release and an idle computer"]
+async fn a_start_takes_so_long() {
+    let before = std::env::var("VIRTAX_TRY_BEFORE").ok();
+    let mut builds = vec![("kept", vmm::program(), Keeps::Told)];
+    builds.push(("not kept", vmm::program(), Keeps::Not));
+    builds.extend(before.map(|before| ("before", before, Keeps::Not)));
+    let mut took = vec![Vec::new(); builds.len()];
+    for _ in 0..number("VIRTAX_TRY_STARTS", 100) {
+        for ((_, build, keeps), took) in builds.iter().zip(&mut took) {
+            let files = tempfile::tempdir().unwrap();
+            let start = Start {
+                of: build.clone(),
+                keeps: *keeps,
+                files: Some(files.path().to_owned()),
+                ..Start::of(Program::Writes)
+            };
+            took.push(start.run().await.started_in.as_micros());
+        }
+    }
+    for ((name, ..), mut took) in builds.iter().zip(took) {
+        took.sort_unstable();
+        let us = |part: f64| took[(part * (took.len() - 1) as f64) as usize];
+        println!(
+            "kept: {name}: a start, {} times: {} us in the middle, {} us 99 of 100, {} us at worst",
+            took.len(),
+            us(0.5),
+            us(0.99),
+            us(1.0)
+        );
     }
 }
 
