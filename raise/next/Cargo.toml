@@ -19,6 +19,7 @@ serde_json = "1"
 tokio = { version = "1", features = ["macros", "process", "rt-multi-thread", "sync", "time"] }
 toml = "1"
 tonic = "0.14"
+virtax-host-module = { path = "../../virtax/worker/kernel" }
 virtax-machine = { path = "../../virtax/machine" }
 virtax-network-maps = { path = "../../virtax/worker/network/maps" }
 virtax-program = { path = "../../virtax/program" }

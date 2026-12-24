@@ -34,6 +34,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use steps::Steps;
 use tokio::sync::watch;
+use virtax_host_module::Control;
+use virtax_machine::Bytes;
 
 const USAGE: &str = "usage: raise-next check\n\
                      Whether this server's own system could be brought back in the second Linux: nothing, or one line that \
@@ -44,7 +46,10 @@ const USAGE: &str = "usage: raise-next check\n\
                      for it.\n\
                      usage: raise-next unprotected\n\
                      The machines that run in this server and that a crash would end, one in a line, with a tab before \
-                     the reason.";
+                     the reason.\n\
+                     usage: raise-next region\n\
+                     How many bytes the kept region has left, and how many its machines may still take of it. Nothing \
+                     where no region is kept.";
 /// Brings the network back (raise/net), and what it goes by. Its two outputs go into the file.
 const NET: &str = "/bin/raise-net";
 const NET_FILE: &str = "/keep/raise/net.json";
@@ -90,6 +95,7 @@ fn main() -> ExitCode {
         (Some("mount"), []) => mount(),
         (_, ["check"]) => describe().map(|_| ()),
         (_, ["unprotected"]) => unprotected(),
+        (_, ["region"]) => region(),
         (_, ["image", folder]) => image(Path::new(folder)),
         _ => {
             eprintln!("{USAGE}");
@@ -138,6 +144,25 @@ fn unprotected() -> Result<(), String> {
     let machines = runtime.block_on(machines::unprotected(Path::new(programs::MONITORS), Path::new(MACHINES)))?;
     machines.iter().for_each(|(machine, why)| println!("{machine}\t{}", why.replace(['\n', '\t'], " ")));
     Ok(())
+}
+
+/// For `raise status`, on the running server.
+fn region() -> Result<(), String> {
+    let failed = |error| format!("{}: {error}", virtax_host_module::CONTROL);
+    let control = Control::open().map_err(failed)?;
+    // First: what a machine takes between the two questions is in neither number then, and nobody is accused for it.
+    let kept = control.keep_status().map_err(failed)?;
+    let regions = control.regions().map_err(failed)?.ok_or("virtax's module does not list its regions")?;
+    if kept.armed {
+        println!("{} {}", kept.free.0, may_take(regions.iter().map(|region| (region.size, region.held))));
+    }
+    Ok(())
+}
+
+/// A machine gets a page of the region when it first writes there, and then it has it. What it only reads of a snapshot or
+/// a template is there once for all of them, and it gets a page of its own there too when it writes.
+fn may_take(regions: impl Iterator<Item = (Bytes, Bytes)>) -> u64 {
+    regions.map(|(size, held)| size.0.saturating_sub(held.0)).sum()
 }
 
 /// Without machines. The server is restarted soon after it, so what it needs for long is left to its next start.
@@ -513,6 +538,13 @@ fn ended(program: &mut Child, most: Duration) -> Result<Option<ExitStatus>, Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_machine_may_take_what_it_has_not_written_yet() {
+        let mib = |mib: u64| Bytes(mib << 20);
+        assert_eq!(may_take([(mib(768), mib(100)), (mib(768), mib(0)), (mib(256), mib(256))].into_iter()), 1436 << 20);
+        assert_eq!(may_take(std::iter::empty()), 0);
+    }
 
     #[test]
     fn the_words_that_others_read_stay() {

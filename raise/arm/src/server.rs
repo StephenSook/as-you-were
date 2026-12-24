@@ -11,6 +11,7 @@ use std::time::Duration;
 use raise_first::keeps::Keeps;
 use raise_first::spare;
 use raise_state::device;
+use serde::Serialize;
 
 use crate::gap;
 use crate::release::{self, Release};
@@ -117,18 +118,60 @@ fn system() -> Vec<String> {
     }
 }
 
-/// The machines that run here and that a crash would end, each with the reason, though this server itself is protected.
-pub fn unprotected() -> Result<BTreeMap<String, String>, String> {
+/// What raise-next says to a question about this server as it runs.
+fn ask(what: &str) -> Result<String, String> {
     if !Path::new(NEXT).exists() {
         return Err(format!("{NEXT} is not there"));
     }
-    let output = bounded(NEXT, &["unprotected"]).output().map_err(|error| format!("{NEXT}: {error}"))?;
+    let output = bounded(NEXT, &[what]).output().map_err(|error| format!("{NEXT}: {error}"))?;
     if !output.status.success() {
         let said = String::from_utf8_lossy(&[output.stdout, output.stderr].concat()).trim().to_owned();
         return Err(if said.is_empty() { format!("raise-next: {}", ended(output.status)) } else { said });
     }
-    let told = String::from_utf8_lossy(&output.stdout).into_owned();
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+/// The machines that run here and that a crash would end, each with the reason, though this server itself is protected.
+pub fn unprotected() -> Result<BTreeMap<String, String>, String> {
+    let told = ask("unprotected")?;
     Ok(told.lines().filter_map(|line| line.split_once('\t')).map(|(name, why)| (name.into(), why.into())).collect())
+}
+
+/// How many bytes the kept region has left, and how many its machines may still take of it.
+pub fn region() -> Result<Region, String> {
+    let told = ask("region")?;
+    let read = || {
+        let (left, may_take) = told.trim().split_once(' ')?;
+        Some(Region { left: left.parse().ok()?, may_take: may_take.parse().ok()? })
+    };
+    read().ok_or_else(|| match told.trim() {
+        "" => "virtax's module keeps no region".into(),
+        other => format!("raise-next says {other}"),
+    })
+}
+
+/// In bytes. A machine is made when it is no larger than what is free at that moment, so several together can have been
+/// promised more than there is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Region {
+    pub left: u64,
+    pub may_take: u64,
+}
+
+impl Region {
+    /// What it means that they do not fit. It has nothing to do with a crash, so it is no reason against the second Linux.
+    pub fn short(&self) -> Option<String> {
+        let mib = |bytes: u64| bytes.div_ceil(1 << 20);
+        (self.may_take > self.left).then(|| {
+            format!(
+                "the machines here may still take {} MiB of the kept region, and {} MiB are left. When it is full, a \
+                 machine that needs one more page stands still until there is room again, with a crash or without one. \
+                 Stop a machine, or give the region more: install.sh --region",
+                mib(self.may_take),
+                self.left >> 20
+            )
+        })
+    }
 }
 
 fn cannot(right: bool, output: &[u8], status: &str) -> Vec<String> {
@@ -357,6 +400,14 @@ mod tests {
     use std::os::unix::process::ExitStatusExt;
 
     use super::*;
+
+    #[test]
+    fn machines_that_do_not_fit_are_said_with_both_numbers() {
+        let short = |left: u64, may_take: u64| Region { left, may_take }.short();
+        assert_eq!(short(976 << 20, 976 << 20), None);
+        let said = short(976 << 20, (976 << 20) + 4096).expect("one page too many");
+        assert!(said.contains("may still take 977 MiB of the kept region, and 976 MiB are left"), "{said}");
+    }
 
     #[test]
     fn a_small_place_is_named_with_both_sizes() {

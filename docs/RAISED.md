@@ -111,6 +111,8 @@ One program: cloud-init. The first program has put the network back before the s
 | `/var/lib/virtax/raised/last.json` | the same program, before the server starts again | see above |
 | `/run/raise/server.json` | `raise` at each `loaded`, `status`, `arm` and `disarm`, and so once a minute | `boot`, the Linux of now; `at_ms`, when that was, in milliseconds since its start; `lacks`, a line for each reason why a crash now would end what the server keeps. Empty means that none is known |
 
+The kept disk is made anew at a start before which its memory was lost: after a power cut, or where the firmware clears it. So `arm.sh remember` copies the first two to `/var/lib/raise` when the server's own system starts in the second Linux, and `arm.sh watch` at each later look. Lines that are there stay. `raise status` reads both places.
+
 `raise status` puts the first three together for the newest crash. Passed checks without the second file are no comeback, and it says that nothing is written down of how it went on. A file that does not read is named.
 
 The answer is only as good as the last look. On an installed server `raise-watch.timer` looks each minute, and `raise` counts it as a reason of its own when no look was over for ten minutes. A check that gives no answer within 20 seconds is a reason too. <!-- not a result: limits in the program -->
