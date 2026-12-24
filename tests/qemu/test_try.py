@@ -634,6 +634,59 @@ class Follow(unittest.TestCase):
             self.assertEqual((code, stopped, log.read_text()), (5, "Ctrl+C", "runs\ncleaned up\n"))
 
 
+class Growing(unittest.TestCase):
+    """What a step that loads or writes says while it runs. The files are real, only the times are shorter."""
+
+    def setUp(self):
+        self.folder = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+        for thing, name, value in ((try_py, "CACHE", self.folder), (try_py.Growing, "LONG", 2), (try_py.Growing, "STILL", 2)):
+            self.addCleanup(setattr, thing, name, getattr(thing, name))
+            setattr(thing, name, value)
+        self.said = []
+
+    def watch(self, step, line, path, each):
+        """For three seconds so many bytes are written every tenth of a second. Gives back what the moving line says last."""
+        growing = try_py.Growing(step, line, self)
+        file = self.folder / path
+        file.parent.mkdir(exist_ok=True)
+        with open(file, "wb", buffering=0) as out:
+            out.write(bytes(5_000_000))
+            for _ in range(30):
+                out.write(bytes(each))
+                moving = growing.said()
+                time.sleep(0.1)
+        return moving
+
+    def say(self, line):
+        self.said.append(line)
+
+    def test_a_slow_line_is_said_while_it_is_slow_and_once(self):
+        name = (HERE / "packages.txt").read_text().splitlines()[-1].split("/")[-1]
+        moving = self.watch("packages", "image: downloading 47 packages of Ubuntu, 259 MB", f"packages/{name}.part", 4096)
+        self.assertEqual(moving, "5 MB of 259 MB are here")
+        self.assertEqual(len(self.said), 1, self.said)
+        self.assertRegex(self.said[0], r"only [34]\d kB came in each second for 2 s, from all addresses together")
+        self.assertIn("the next start goes on from there", self.said[0])
+
+    def test_a_fast_one_is_not(self):
+        moving = self.watch("ubuntu", "image: downloading ubuntu-24.04-server-cloudimg-amd64.img, 608 MB", "ubuntu-24.04-0.img.part", 1_000_000)
+        self.assertEqual((moving, self.said), ("35 MB of 608 MB are here", []))
+
+    def test_a_disk_on_which_nothing_is_written(self):
+        moving = self.watch("disk", "image: making the disk", "making.x/disk.qcow2", 0)
+        self.assertEqual((moving, len(self.said)), ("0.01 GB written so far", 1), self.said)
+        self.assertRegex(self.said[0], "nothing was written to the disk for 2 s")
+
+    def test_the_lines_that_begin_a_step_are_those_of_image_sh(self):
+        text = (HERE / "image.sh").read_text(encoding="utf-8")
+        said = [f"image: {x}" for x in re.findall(r"""say ["'](.*)["']""", text)]
+        said = [x.replace('$(wc -l <<< "$list")', "47") for x in said]
+        for step in try_py.STEPS:
+            if step[2] and step[2].startswith("image: "):
+                self.assertEqual(sum(bool(re.match(step[2], x)) for x in said), 1, f"{step[0]}: {step[2]}")
+
+
 class Shown(unittest.TestCase):
     """./try --step, the report of a round, and the recording of a run."""
 
