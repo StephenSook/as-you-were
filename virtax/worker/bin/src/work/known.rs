@@ -4,7 +4,8 @@
 //! or written that it is over.
 //!
 //! A worker that was started again knows two things only later. What the
-//! cluster agreed meanwhile it knows once its view follows ([`Followed`]). What
+//! cluster agreed meanwhile it knows once its view follows ([`Followed`]), and
+//! what it said itself counts for nothing before the cluster took it. What
 //! a vmm here holds it knows once that vmm said so or was seen to be gone:
 //! that one does not answer says nothing. Whoever does such a step hands over a
 //! [`Known`], and only this file makes one, from both. Without it nothing is
@@ -225,6 +226,11 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         if followed.is_none() {
             return Err(format!("{NOT_KNOWN}{WAITS_FOR_VIEW}"));
         }
+        if let Some(on) = self.is_here_by_its_own_word(id) {
+            return Err(format!(
+                "{NOT_KNOWN}whether it is this server's. The cluster has it on {on}, and has not taken or refused yet what this server said of it"
+            ));
+        }
         let Some(socket) = had else {
             return self.nothing_has(id).map(|()| known(None));
         };
@@ -257,6 +263,16 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
                 Err(format!("{NOT_KNOWN}{}", silent(socket)))
             }
         }
+    }
+
+    /// The worker that `id` is on by what the cluster agreed, where this
+    /// worker's view has it here all the same: the view shows what this worker
+    /// said as if it were agreed until the cluster has taken or refused it.
+    fn is_here_by_its_own_word(&self, id: &MachineId) -> Option<NodeName> {
+        let (cluster, node) = (&self.parts.cluster, self.node());
+        let on = |state: Arc<State>| state.machines.get(id).and_then(|it| it.on.clone());
+        let agreed = on(cluster.agreed()).filter(|on| *on != node)?;
+        (on(cluster.state()) == Some(node)).then_some(agreed)
     }
 
     /// Nothing unless a vmm here may have `id`, for which this worker knows
