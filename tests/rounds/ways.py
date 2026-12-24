@@ -146,6 +146,7 @@ make -s -C /lib/modules/$(uname -r)/build M=$PWD modules > make.txt 2>&1 || {{ c
     print(f"now server {SERVER}: {args.way}", flush=True)
     {"reset": reset, "hang": hang, "off": off}[args.way]()
     there, _ = wait_for(lambda: boot(HIT) != before, time.monotonic() + 180)
+    # ignored: the word it says is looked at, whatever the exit code
     works, _ = wait_for(lambda: HIT.call("ssh", "systemctl is-active virtax-worker || true",
                                          timeout=6).strip() == "active", time.monotonic() + 120)
     second = bool(HIT.second()) if there else None

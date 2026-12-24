@@ -85,6 +85,7 @@ def evidence(folder, led):
     for number in SERVERS:
         for unit in ("worker", "control"):
             (folder / f"{number}-{unit}.txt").write_text(Rig(number).call(
+                # ignored: no line in that time is an answer too, and is written down as such
                 "ssh", f"journalctl --no-pager -o short-precise -u virtax-{unit} --since -5min || true", timeout=60))
 
 
