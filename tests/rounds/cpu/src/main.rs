@@ -6,6 +6,7 @@
 mod monitor;
 mod network;
 mod numbers;
+mod room;
 mod storage;
 #[path = "../../../../raise/next/src/whole.rs"]
 mod whole;
@@ -13,12 +14,12 @@ mod whole;
 use monitor::{Monitor, said};
 use network::{Network, TAP};
 use prost::Message;
-use raise_first::disks::give_leave;
 use raise_first::order::Order;
 use raise_state::record::Record;
 use raise_state::room::Room;
 use raise_state::state;
 use serde::{Deserialize, Serialize};
+use std::ffi::CString;
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::os::fd::AsRawFd;
@@ -43,8 +44,7 @@ const ORDER: &str = "/keep/cpu.json";
 const SOCKETS: &str = "/run/cpu";
 /// Where the monitor puts what a machine starts from. Nothing of it outlives the server's Linux.
 const ASSETS: &str = "/run/cpu/assets";
-/// The copy of what the crash path wrote, made by the program that started this one. It has the registers of all
-/// machines in it.
+/// What the crash path wrote, before virtax's module writes over it. It has the registers of all machines in it.
 const ROOM: &str = "/run/raise/room";
 /// What virtax's module says a crash would write down now.
 const KEPT: &str = "/sys/module/virtax_host/parameters/crash_kept";
@@ -55,6 +55,8 @@ struct Setting {
     network: Network,
     /// The disk of the server that the machine's disk lies on.
     disk: PathBuf,
+    /// The words with which virtax's module was loaded, for the second Linux to load it with the same.
+    module: String,
     /// For how long the second Linux runs the machine.
     seconds: u64,
     /// What the second Linux does wrong on purpose.
@@ -98,6 +100,20 @@ impl Plant {
         }
         println!("round: planted by this test: {self:?}");
     }
+}
+
+/// Where the kept memory is and how it is laid out, as the module that runs says it.
+fn kept_memory() -> Result<String, String> {
+    let word = |name: &str| {
+        let path = format!("/sys/module/virtax_host/parameters/{name}");
+        let value = fs::read_to_string(&path).map_err(|error| format!("{path}: {error}"))?;
+        Ok(format!("{name}={}", value.trim()))
+    };
+    ["keep_at", "keep_size", "keep_room"]
+        .map(word)
+        .into_iter()
+        .collect::<Result<Vec<_>, String>>()
+        .map(|all| all.join(" "))
 }
 
 const USAGE: &str = "cpu-round start <machine's address> <port> <disk> <processors, as 2 or 2of4> <MiB> \
@@ -159,7 +175,7 @@ async fn start(
     let mut monitor = Monitor::start(&programs, sockets, Path::new(ASSETS), "").await?;
     let keeps = after.is_some();
     if let Some((seconds, plant)) = after {
-        let setting = Setting { network, disk: disk.into(), seconds, plant };
+        let setting = Setting { network, disk: disk.into(), module: kept_memory()?, seconds, plant };
         write(ORDER, serde_json::to_vec(&setting).expect("plain values"))?;
         monitor.keep(Path::new(MACHINE), None).await?;
     }
@@ -240,11 +256,12 @@ async fn protected(monitor: &mut Monitor, processors: u32) -> Result<(), String>
 }
 
 /// Loads a module; one that is there already is fine.
-fn module(name: &str) -> Result<(), String> {
+fn module(name: &str, words: &str) -> Result<(), String> {
     let failed = |error: std::io::Error| format!("{name}: {error}");
+    let words = CString::new(words).map_err(|error| failed(error.into()))?;
     let file = File::open(Path::new("/cpu").join(name)).map_err(failed)?;
     // SAFETY: an open file and a text that ends.
-    if unsafe { libc::syscall(libc::SYS_finit_module, file.as_raw_fd(), c"".as_ptr(), 0) } != 0 {
+    if unsafe { libc::syscall(libc::SYS_finit_module, file.as_raw_fd(), words.as_ptr(), 0) } != 0 {
         let error = std::io::Error::last_os_error();
         if error.raw_os_error() != Some(libc::EEXIST) {
             return Err(failed(error));
@@ -256,7 +273,7 @@ fn module(name: &str) -> Result<(), String> {
 /// Loads the drivers that the server's disk needs, in their order.
 fn drivers() -> Result<(), String> {
     let names = fs::read_to_string("/cpu/modules").map_err(|error| format!("/cpu/modules: {error}"))?;
-    names.lines().try_for_each(module)
+    names.lines().try_for_each(|name| module(name, ""))
 }
 
 fn there(path: &Path) -> Result<(), String> {
@@ -289,6 +306,14 @@ async fn second() -> Result<(), String> {
 
     let line = fs::read_to_string("/proc/cmdline").map_err(|error| error.to_string())?;
     let order = Order::read(&line)?;
+    room::copy(order.at, Path::new(ROOM))?;
+    module("virtax_host.ko", &setting.module)?;
+    // A record that is still there now would be taken for that of the next crash.
+    match room::copy(order.at, Path::new("/run/cpu/late")) {
+        Err(why) => println!("round: after the module has loaded: {why}"),
+        Ok(()) => return Err("virtax's module left the record of the crash where it was".into()),
+    }
+    steps.done("module");
     let room = Room::open(Path::new(ROOM))?;
     let record = Record::read(&room, order.number)?;
     let directory = Path::new(MACHINE);
@@ -313,8 +338,6 @@ async fn second() -> Result<(), String> {
 
     let (programs, sockets) = (Path::new("/cpu"), Path::new(SOCKETS));
     there(&setting.disk)?;
-    // The storage server goes on with the disks that the Linux before it kept only when it is told that it may.
-    give_leave(&Path::new(STORAGE).join("tables"), &sockets.join("raised"), &order.boot)?;
     let _server = storage::start(programs, Path::new(STORAGE), sockets, &setting.disk, true).await?;
     steps.done("storage");
     let mut monitor = Monitor::start(programs, sockets, Path::new(ASSETS), "").await?;
