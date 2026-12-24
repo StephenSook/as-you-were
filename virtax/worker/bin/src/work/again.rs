@@ -60,9 +60,10 @@ pub(super) struct Ended {
     #[serde(default)]
     for_good: bool,
     /// The cluster had it arriving here when that was found, and has since: it
-    /// is not one that went elsewhere and comes here again.
+    /// is not one that went elsewhere and comes here again. Not known until a
+    /// view follows the cluster: an older one may not show it arriving yet.
     #[serde(default)]
-    arriving: bool,
+    arriving: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -403,13 +404,17 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             for (id, why) in std::mem::take(&mut *over) {
                 let ended = past.ended.entry(id.clone()).or_default();
                 (ended.why, ended.for_good, ended.stopped) = (why, true, false);
-                ended.arriving = state.machines.get(&id).is_some_and(arrives);
+                ended.arriving = None;
                 shared.insert(id, ended.clone());
                 changed = true;
             }
         }
         for (id, mut ended) in std::mem::take(&mut past.ended) {
             let machine = state.machines.get(&id);
+            if follows && ended.arriving.is_none() {
+                ended.arriving = Some(ended.for_good && machine.is_some_and(arrives));
+                changed = true;
+            }
             let busy = self.slots.get(&id).is_some_and(|slot| slot.busy.is_some());
             let file = files.get(&id);
             let why = file
@@ -473,9 +478,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 continue;
             };
             let strict = ended.strict || self.shared.parts.cluster.kept_strictly(&id);
-            let arriving = ended.arriving && arrives(here);
-            changed |= arriving != ended.arriving;
-            ended.arriving = arriving;
+            let arriving = ended.arriving == Some(true) && arrives(here);
+            changed |= ended.arriving != Some(arriving);
+            ended.arriving = Some(arriving);
             if arrives(here) && !arriving {
                 // It comes here with its memory. The last step of its start
                 // refuses a strict one that comes without.
