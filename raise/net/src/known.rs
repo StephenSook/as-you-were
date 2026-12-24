@@ -55,6 +55,8 @@ pub struct Known {
     pub worker: Option<Node>,
     pub ingress: Option<Node>,
     pub taps: Vec<Tap>,
+    /// virtax' own table of them, by the numbers of their devices.
+    pub tapped: Option<Table>,
     /// The kernel's settings for networks, by their place in /proc/sys/net.
     pub settings: Vec<(String, String)>,
     /// How many connections the kernel's table may hold, and in how many rows. The second Linux has less memory and
@@ -132,7 +134,7 @@ impl Known {
         if Table::read(pins, names::FABRIC)?.entries.iter().any(|(_, value)| value.iter().any(|byte| *byte != 0)) {
             return Err("this server is part of a fabric, and that is not put back".to_owned());
         }
-        let (mut taps, mut worker) = (Vec::new(), None);
+        let (mut taps, mut tapped, mut worker) = (Vec::new(), None, None);
         if let Some(pins) = here.worker {
             let outside = outside(&words(&setting("worker.env", "VIRTAX_WORKER_ARGS")?))?;
             if let Some(Outside { card, .. }) = &outside
@@ -142,7 +144,9 @@ impl Known {
                     "{card} is no card of this server with an IPv4 address, and nothing else is put back"
                 ));
             }
-            taps = tapped(pins)?;
+            let table = Table::read(pins, names::TAPS)?;
+            taps = names_of(&table)?;
+            tapped = Some(table);
             let mut node = Node::take(pins, &STATE, &flows::OF_WORKER, outside)?;
             node.keep_only(&taps);
             worker = Some(node);
@@ -175,6 +179,7 @@ impl Known {
             worker,
             ingress,
             taps,
+            tapped,
             connections,
             kernel,
         })
@@ -214,6 +219,12 @@ impl Known {
         }
     }
 
+    /// The addresses of this server's cards. A machine is seen outside by one of them.
+    pub(crate) fn own_addresses(&self) -> Vec<Ipv4Addr> {
+        let all = self.cards.iter().flat_map(|card| &card.addresses);
+        all.filter_map(|address| address.split('/').next()?.parse().ok()).collect()
+    }
+
     /// Where callers from outside are led to.
     fn public(&self) -> &[(Vec<u8>, Vec<u8>)] {
         self.ingress.as_ref().map_or(&[], |node| node.entries_in(names::PUBLIC))
@@ -246,12 +257,20 @@ impl Known {
             let mut bytes = [0; 16];
             dead.read(self.kernel.address(BOOT_ID)?, &mut bytes).map(|()| written(bytes))
         });
-        match (from_memory.ok(), told.filter(|told| !told.is_empty())) {
-            (Some(crashed), _) if crashed != self.boot => Err(crashed),
-            (None, Some(crashed)) if crashed != self.boot => Err(crashed.to_owned()),
-            _ => Ok(()),
+        let crashed = match (from_memory, told.filter(|told| !told.is_empty())) {
+            (Ok(crashed), _) => crashed,
+            (Err(_), Some(crashed)) => crashed.to_owned(),
+            (Err(why), None) => {
+                let list = &self.boot;
+                return Err(format!(
+                    "the list is of start {list}, and which one crashed cannot be known: {why}, and there is no RAISE_BOOT"
+                ));
+            }
+        };
+        if crashed == self.boot {
+            return Ok(());
         }
-        .map_err(|crashed| format!("the list is of start {} of this server, and start {crashed} crashed", self.boot))
+        Err(format!("the list is of start {} of this server, and start {crashed} crashed", self.boot))
     }
 
     pub fn read(path: &Path) -> Result<Self, String> {
@@ -314,8 +333,8 @@ impl Node {
     }
 
     /// Leaves out a net that is on this server and has no tap: its number is that of no device or of another one.
-    fn keep_only(&mut self, taps: &[Tap]) {
-        for table in self.tables.iter_mut().filter(|table| table.name == names::NETS) {
+    pub(crate) fn keep_only(&mut self, taps: &[Tap]) {
+        for table in self.tables.iter_mut().filter(|table| table.map.name == names::NETS) {
             table.entries.retain(|(key, value)| {
                 !is_here(value) || address(key).is_ok_and(|at| taps.iter().any(|tap| tap.address == at))
             });
@@ -323,12 +342,12 @@ impl Node {
     }
 
     fn entries_in(&self, name: &str) -> &[(Vec<u8>, Vec<u8>)] {
-        self.tables.iter().find(|table| table.name == name).map_or(&[], |table| &table.entries)
+        self.tables.iter().find(|table| table.map.name == name).map_or(&[], |table| &table.entries)
     }
 
     /// The addresses that are the keys of a table.
     pub(crate) fn addresses_in(&self, name: &str) -> Result<Vec<Ipv4Addr>, String> {
-        let entries = self.tables.iter().filter(|table| table.name == name).flat_map(|table| &table.entries);
+        let entries = self.tables.iter().filter(|table| table.map.name == name).flat_map(|table| &table.entries);
         let mut found = entries.map(|(key, _)| address(key)).collect::<Result<Vec<_>, _>>()?;
         found.sort();
         Ok(found)
@@ -391,14 +410,14 @@ pub fn look() -> Vec<Result<Table, String>> {
 }
 
 /// The machines here, each by its tap.
-fn tapped(pins: &Path) -> Result<Vec<Tap>, String> {
+fn names_of(tapped: &Table) -> Result<Vec<Tap>, String> {
     let devices = devices()?;
     let mut taps = Vec::new();
-    for (key, value) in Table::read(pins, names::TAPS)?.entries {
-        let index = number(&key)?;
+    for (key, value) in &tapped.entries {
+        let index = number(key)?;
         // A tap that is taken away right now has lost its device before its entry.
         if let Some((_, name)) = devices.iter().find(|(number, _)| *number == index) {
-            taps.push(Tap { name: name.clone(), address: address(&value)? });
+            taps.push(Tap { name: name.clone(), address: address(value)? });
         }
     }
     taps.sort_by(|one, two| one.name.cmp(&two.name));
@@ -626,18 +645,18 @@ fn routes_of(text: &str, card: &str) -> Vec<String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod made_up {
     use super::*;
 
-    const ID: [u8; 16] =
+    pub const ID: [u8; 16] =
         [0x22, 0x72, 0xff, 0xb9, 0xc3, 0x10, 0x48, 0x1c, 0xae, 0x79, 0x45, 0xc2, 0x87, 0x55, 0x95, 0x61];
 
     fn table(name: &str, entries: &[(&[u8], &[u8])]) -> Table {
         let entries = entries.iter().map(|(key, value)| (key.to_vec(), value.to_vec())).collect();
-        Table { name: name.to_owned(), key: 8, value: 1, entries }
+        Table { map: Map { name: name.to_owned(), id: 1, key: 8, value: 1, most: 9 }, entries }
     }
 
-    fn a_list(kernel: Shape) -> Known {
+    pub fn a_list(kernel: Shape) -> Known {
         let here = Ipv4Addr::new(192, 0, 2, 7);
         let node = |tables| Node {
             addresses: "10.64.0.0/10".to_owned(),
@@ -660,11 +679,18 @@ mod tests {
             worker: Some(node(Vec::new())),
             ingress: Some(node(vec![table(names::PUBLIC, &[(&[192, 0, 2, 7, 0x78, 0xa8, 6, 0], &[1])])])),
             taps: vec![Tap { name: "virtax-x1".to_owned(), address: Ipv4Addr::new(10, 64, 0, 2) }],
+            tapped: None,
             settings: Vec::new(),
             connections: None,
             kernel,
         }
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::made_up::*;
+    use super::*;
 
     #[test]
     fn only_the_owner_can_read_the_list() {
@@ -720,9 +746,10 @@ mod tests {
         let unread = || Err::<&Dead<&made_up::Pages>, _>("encrypted".to_owned());
         assert_eq!(list.is_of(unread(), Some(&list.boot)), Ok(()));
         assert!(list.is_of(unread(), Some("another")).is_err());
-        // Then nothing is known about it, and the answer of `put` says that no connection was found.
-        assert_eq!(list.is_of(unread(), None), Ok(()));
-        assert_eq!(list.is_of(unread(), Some("")), Ok(()));
+        for told in [None, Some("")] {
+            let why = list.is_of(unread(), told).expect_err("nobody knows which start crashed");
+            assert!(why.contains("encrypted") && why.contains("RAISE_BOOT"), "{why}");
+        }
     }
 
     #[test]
