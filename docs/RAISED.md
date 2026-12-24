@@ -29,7 +29,7 @@ This is `docs/raised/mch_comes_back.json`, and `docs/raised/mch_refused.json` is
 
 1. For every machine that was kept, before the first one is restored and before anything can refuse: the file with `why` empty. Written beside its place under another ending than `.json`, synced, renamed, and the folder synced.
 2. A machine that is refused: the same file with `why`, and with `until` set to `reset` when a processor of the Linux that ended did not stop.
-3. Only the worker takes a file away.
+3. Only the worker takes a file away. It gives the file the ending `.taking` first, reads it once more and then removes it, so a refusal that is written at that moment stays. A `.taking` file that a worker left behind counts as the machine's file again, unless there is a newer one.
 
 ## What the worker does with it
 

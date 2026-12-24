@@ -3688,6 +3688,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     }
 
     async fn inventory(&mut self) -> anyhow::Result<()> {
+        if let Some(Err(why)) = self.shared.raised.as_ref().map(raised::Records::all) {
+            tracing::error!("{why}");
+        }
         let mut sockets: Vec<PathBuf> = std::fs::read_dir(&self.shared.parts.paths.vmms)?
             .filter_map(Result::ok)
             .map(|entry| entry.path())
