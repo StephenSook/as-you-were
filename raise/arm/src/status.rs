@@ -194,8 +194,24 @@ fn crashes(
         (wake.boot, Crash { utc: wake.utc, text })
     });
     let newest = match (woke, refused) {
-        // Both can be of one crash, and then this one was written later. A clock may have been set between two of them.
-        (Some(woke), Some(refused)) if refused.0 == woke.0 || refused.1.utc > woke.1.utc => Some(refused),
+        // Both can be of one crash, and then this one was written later.
+        (Some(woke), Some(refused)) if refused.0 == woke.0 => Some(refused),
+        (Some(woke), Some(refused)) => {
+            // The list has them in their order, whatever the clock said. A Linux that is not in it could not write there,
+            // or the list is a new one since then.
+            let boots = wakes.lines().filter_map(|line| serde_json::from_str::<Wake>(line).ok()).map(|wake| wake.boot);
+            if boots.into_iter().any(|boot| boot == refused.0) {
+                Some(woke)
+            } else {
+                torn.push(format!(
+                    "{LAST} tells of a crash that {WAKES} does not know, so only the clock says which was the last one: \
+                     that at {}, or that at {}",
+                    date(refused.1.utc),
+                    date(woke.1.utc)
+                ));
+                Some(if refused.1.utc > woke.1.utc { refused } else { woke })
+            }
+        }
         (woke, refused) => woke.or(refused),
     };
     (wakes.lines().count(), newest.map(|(_, crash)| crash), asleep, torn)
@@ -301,10 +317,25 @@ mod tests {
         let went =
             r#"{"boot":"a","ended":"no machine goes on: db: it is torn","machines":[],"refused":{},"network":null}"#;
         assert_eq!(told(&format!("{ON}\n"), went, "").1.map(|crash| crash.text).as_deref(), Some(why));
-        // An older one on the drive is not the last.
-        assert_eq!(told(&format!("{ON}\n"), WENT, r#"{"boot":"z","utc":50,"why":"z"}"#).1, Some(on));
+        // An older one on the drive is not the last, also when somebody has set the clock back between the two.
+        let before = OFF.replace("\"b\"", "\"z\"");
+        for utc in [50, 200] {
+            let last = format!(r#"{{"boot":"z","utc":{utc},"why":"z"}}"#);
+            assert_eq!(told(&format!("{before}\n{ON}\n"), WENT, &last).1, Some(on.clone()));
+        }
         // Lost power took /keep, and the drive still knows it.
         assert_eq!(told("", "", r#"{"boot":"a","utc":50,"why":"z"}"#).1.map(|crash| crash.utc), Some(50));
+    }
+
+    #[test]
+    fn where_only_the_clock_knows_the_order_that_is_said() {
+        for (utc, newest) in [(50, 100), (200, 200)] {
+            let last = format!(r#"{{"boot":"z","utc":{utc},"why":"z"}}"#);
+            let (_, crash, _, notes) = crashes(ON, WENT, &last, |_| String::new());
+            assert_eq!(crash.map(|crash| crash.utc), Some(newest));
+            assert_eq!(notes.len(), 1);
+            assert!(notes[0].starts_with(&format!("{LAST} tells of a crash that {WAKES} does not know")), "{notes:?}");
+        }
     }
 
     #[test]
