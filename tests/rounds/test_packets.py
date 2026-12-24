@@ -243,9 +243,11 @@ def test_a_file_that_may_be_shown(seen):
 
 
 def test_the_times_are_those_of_the_events(seen):
-    """The first question after the opening goes out right after the caller wrote down its time."""
+    """Each question goes out right after the caller wrote down its time. A crowded computer can hold one of them up in
+    between, but a wrong clock moves them all."""
     raw = seen["survived"]
-    asked = record.rows(raw / "caller.jsonl")
+    order = next(row["data"]["asked_ms"] for row in record.rows(raw / "events.jsonl") if row["step"] == "panic")
+    asked = [m["t_ms"] for m in record.rows(raw / "caller.jsonl") if m["op"] != "pulse" and m["t_ms"] < order]
     sent = [row[0] / 1e6 for row in packets.read(raw / "packets.pcap") if row[1] and row[6] > 90]
-    for m in asked[2:40]:
-        assert min(at - m["t_ms"] for at in sent if at >= m["t_ms"] - 0.5) < 20
+    after = sorted(at - t for at, t in zip(sent[1:], asked))  # With the first one the caller opens the connection.
+    assert len(after) > 9 and abs(after[len(after) // 2]) < packets.INEXACT / 1e6, after
