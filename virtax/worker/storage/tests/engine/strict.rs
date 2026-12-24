@@ -155,6 +155,76 @@ fn the_pool_gets_nothing_before_a_save_with_it_is_agreed() {
     }
 }
 
+/// One thread takes the writes of others into its batch and then waits for
+/// room, without the log. Each of them goes into the log once: one that its own
+/// thread writes too would be written again later, over what came after it.
+#[test]
+fn a_write_that_waits_with_others_is_written_once() {
+    const WRITERS: u64 = 8;
+    const EACH: usize = 256 << 10;
+    const ROUNDS: u64 = 10;
+    let place = Place::small();
+    opened_by(&place, Some(HERE));
+    let mut model = Model::new(SIZE);
+    let server = Server::boots(&place, "a", None);
+    let disk = server.engine.warm(&volume()).expect("a volume warms");
+    server.engine.hold_cleaning(true);
+    begins_with(&server, 4 * MIB);
+    // Each batch stays in the file until a save with it is agreed.
+    let mut batches = std::collections::BTreeMap::new();
+    let mut agrees = || {
+        let now = cut(&place);
+        for batch in now.batches {
+            batches.insert(batch.sequence, batch.bytes.len() - 4096);
+        }
+        let agreed = Agreed::open(&file(&place)).expect("the file");
+        agreed.to(now.end.sequence);
+    };
+    let place_of = |writer: u64| 3 * MIB + writer * EACH as u64;
+    for round in 0..ROUNDS {
+        // Then there is room for three of the writers.
+        for at in 0..3 {
+            model.write(&disk, at * MIB, &pattern(round + at, MIB as usize));
+        }
+        let start = std::sync::Barrier::new(WRITERS as usize);
+        let in_time = thread::scope(|scope| {
+            let (disk, start) = (&disk, &start);
+            let writers: Vec<_> = (0..WRITERS)
+                .map(|writer| {
+                    scope.spawn(move || {
+                        start.wait();
+                        for turn in [100, 200] {
+                            let bytes = pattern(turn + round + writer, EACH);
+                            disk.write(place_of(writer), &bytes).expect("a write");
+                        }
+                    })
+                })
+                .collect();
+            thread::sleep(Duration::from_millis(50));
+            let began = Instant::now();
+            let done = || writers.iter().all(|writer| writer.is_finished());
+            while !done() && began.elapsed() < Duration::from_secs(60) {
+                agrees();
+                thread::sleep(Duration::from_millis(1));
+            }
+            let in_time = done();
+            if !in_time {
+                server.engine.end_strict(&volume()).expect("it ends");
+            }
+            in_time
+        });
+        assert!(in_time, "it stood though saves were agreed");
+        agrees();
+        for writer in 0..WRITERS {
+            model.wrote(place_of(writer), &pattern(200 + round + writer, EACH));
+        }
+        model.check(&disk);
+    }
+    let written: usize = batches.values().sum();
+    let once = 3 * MIB as usize + 2 * WRITERS as usize * EACH;
+    assert_eq!(written, ROUNDS as usize * once);
+}
+
 /// A write that finds no room waits for the next save, and the cleaner never
 /// takes the last of it.
 #[test]
