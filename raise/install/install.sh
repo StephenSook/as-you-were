@@ -111,6 +111,7 @@ if [ ! -d "$state/before" ]; then
   findmnt -rno TARGET,SOURCE,FSTYPE | sort > "$part/mounts"
   systemctl list-unit-files --no-legend --no-pager | sort > "$part/units"
   cut -d' ' -f1 /proc/modules | sort > "$part/modules"
+  systemctl list-units --failed --plain --no-legend --no-pager | cut -d' ' -f1 > "$part/failed"
   sync -f "$part"
   mv -T "$part" "$state/before"
 fi

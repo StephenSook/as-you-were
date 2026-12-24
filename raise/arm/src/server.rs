@@ -2,6 +2,7 @@
 
 use std::fs::{self, File};
 use std::io;
+use std::path::Path;
 use std::process::Command;
 
 use raise_first::keeps::Keeps;
@@ -38,6 +39,9 @@ const SWITCHES: &str = "/proc/sys/kernel";
 
 /// Where the second Linux finds what was written down for it, and writes down what it did.
 const KEEP: &str = "/keep";
+/// The installer's words for the kernel, and what is there since a start with them came up.
+const LINE: &str = "/usr/lib/raise/line";
+const CAME_UP: &str = "/usr/lib/raise/came-up";
 const WHY: &str = "journalctl -b -u raise-keep.service -u keep.mount";
 /// Nobody but a person decides that, because a damaged one may have the only copy of machines.
 const ANEW: &str =
@@ -143,14 +147,21 @@ pub fn reasons(keeps: Keeps, network_too: bool) -> Vec<String> {
     reasons
 }
 
-/// What a person should know although it is no reason against the server: nothing here can switch it on.
+/// What a person should know although it is no reason against the server as it runs now.
 pub fn notes() -> Vec<String> {
-    match read("nmi_watchdog").as_deref() {
-        Some("1") => Vec::new(),
-        _ => {
-            vec!["kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed".into()]
-        }
+    let mut notes = Vec::new();
+    if read("nmi_watchdog").as_deref() != Some("1") {
+        notes.push(
+            "kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed".into(),
+        );
     }
+    if Path::new(LINE).exists() && !Path::new(CAME_UP).exists() {
+        notes.push(format!(
+            "the start with kept memory is still on trial, and the next one may be without it: journalctl -b -u \
+             raise-came-up. If all is well here, say: {CAME_UP}.sh done"
+        ));
+    }
+    notes
 }
 
 fn read(name: &str) -> Option<String> {

@@ -212,6 +212,18 @@ bash "$server" down "$n" --hard > /dev/null 2>&1
 bash "$server" up "$n" $made > /dev/null 2>&1
 as_before 'after the power was off and on it has the line from before'
 install "$sizes" > /dev/null
+# The network of this one is there in truth, or nobody could look.
+on 'cd /etc/systemd/system; mkdir -p network-online.target.wants
+  printf "[Service]\\nType=oneshot\\nExecStart=sh -c \"! grep -q memmap= /proc/cmdline\"\\n" > planted.service; ln -s ../planted.service network-online.target.wants/'
+restart
+armed > /dev/null
+out=$(on 'journalctl -b -o cat -u raise-came-up; mountpoint /keep; raise status')
+check 'planted: a start whose network does not come up is there, and does not stay' '1 1 1 again' \
+  "$(grep -c '^planted.service failed: the next start is as before the installation' <<< "$out") $(grep -c '^/keep is a mountpoint' <<< "$out") $(grep -c '^note: the start with kept memory is still on trial' <<< "$out") $(tried)"
+on 'rm -r /etc/systemd/system/planted.service /etc/systemd/system/network-online.target.wants/planted.service; systemctl daemon-reload'
+restart
+as_before 'the start after it has the line from before'
+install "$sizes" > /dev/null
 
 echo '== after the restart'
 restart
@@ -230,6 +242,13 @@ check 'every write goes to it at once' 'dax=always sync' \
 check 'the kernel ends after an error of its own' '1 1 10' "$(on 'cd /proc/sys/kernel; cat panic_on_oops hardlockup_panic panic' | xargs)"
 check 'a restart that hangs has two minutes' RebootWatchdogUSec=2min "$(on 'systemctl show --property RebootWatchdogUSec')"
 check 'from now on every start is with it' 'ok 0' "$(tried) $(on 'bash /usr/lib/raise/came-up.sh check' > /dev/null; echo $?)"
+# This login goes on without the service.
+out=$(on 'systemctl stop ssh.socket ssh.service; bash /usr/lib/raise/came-up.sh look; echo "ended with $?"; systemctl start ssh.socket; bash /usr/lib/raise/came-up.sh look; echo "ended with $?"')
+check 'one where nobody can log in would not count as good' '1 1 1' \
+  "$(grep -c '^ssh does not run: ' <<< "$out") $(grep -cx 'ended with 1' <<< "$out") $(grep -cx 'ended with 0' <<< "$out")"
+out=$(on 'cd /run; cp -r /usr/lib/raise empty; : > empty/line; sed -i s#^lib=.*#lib=/run/empty# empty/came-up.sh; bash empty/came-up.sh check; echo "ended with $?"; rm -r empty')
+check 'without any words for the kernel nothing is as it has to be' '1 1' \
+  "$(grep -c '^NOT PROTECTED: .*/line has no words' <<< "$out") $(grep -cx 'ended with 1' <<< "$out")"
 check 'a second Linux waits for a crash, and nobody had to say so' '0 1' "$(armed)"
 # shellcheck disable=SC2016 # it runs over there
 check 'raise status says so' "0 protected against a crash of this server's Linux: yes" "$(on 'raise status > said; echo $? $(head -1 said)')"
