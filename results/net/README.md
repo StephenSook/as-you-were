@@ -340,6 +340,33 @@ sure. One crash each. The computer had much other work (`load.txt`). The machine
 `list-of-another-version` is no round. The image for a crash had a newer `raise-net` than the server, so it could not read the
 list. The machines went on, but callers were refused until virtax came back, 133 s after the crash (`docs/LIMITS.md`).
 
+## When `raise-net put` is ended in the middle
+
+Made with `tests/rounds/late.sh` and `LATE=unfinished` on 24 December between 07:57 and 08:18 UTC, on one virtual server with
+four processors, with virtax v0.1.19. A program that has the real `raise-net` in itself takes its place in the second Linux.
+It ends `put`, with all that this has started, as soon as a certain path is there (`ENDED_AT`), and then asks for `put` once
+more. `unfinished-1.txt` is what the network was made of before the second one, `unfinished-2.txt` after it: links,
+addresses, routes, nft's rules and virtax' pins. What stands in virtax' tables was not compared. The callers are outside and
+open new connections all the time, to one port of each of two machines.
+
+| Folder | Ended when this was there | `raise-net` | The second `put` | First answer after the crash | Tries that were refused | Verdict |
+|---|---|---|---|---|---|---|
+| `ended-tap` | the tap of the second machine | 00354d0e3 with the repair of the way to the ingress node | refused, nothing changed | 30.61 s | 0 | PASS |
+| `ended-host` | the way to the ingress node | the same | refused, nothing changed | 40.10 s | 0 | PASS |
+| `ended-all` | everything, and the cards were not up yet | the same | refused, nothing changed | 17.13 s | 0 | PASS |
+| `ended-card-old` | the name of the server's card | the same | refused, nothing changed | 23.63 s | 416 | FAIL |
+| `ended-card-1` | the same | silence first | refused, nothing changed | 13.17 s | 0 | PASS |
+| `ended-card-2` | the same | silence first | refused, nothing changed | 15.92 s | 0 | PASS |
+| `ended-card-3` | the same | silence first | refused, nothing changed | 16.61 s | 0 | PASS |
+
+- In all of them both machines are the same start as before the crash, and no caller was answered by a wrong machine.
+- `ended-card-old` is a fault that this round found. The card had its name and nothing kept the server from answering, so
+  the server's own system brought the card up and callers were refused until virtax led them again. Since then `put` makes
+  the silence before it names a card.
+- `raise-net` is a trial build in all of them, put in by hand; `programs.txt` has its hash. The other programs are those of
+  commit 00354d0e3.
+- The computer had much other work (`load.txt`), so the seconds are no measurement of how long this takes on a server.
+
 ## Servers of a cluster
 
 Three virtual servers with virtax v0.1.18 as a cluster, as its makers install it: server 60 is the ingress node, 61 and 62
@@ -489,3 +516,5 @@ After the counted rounds, trials all of them. The ones that are kept are in the 
 | 06:44:29, 06:46:13, 06:47:55, 06:56:03 | the same, after the repair | PASS, 0.001 s each | the same |
 | 06:53:21, 06:54:09 | the same, after the repair | no verdict, 0.001 s each | The round asked virtax for the machine's log while its start was held up. |
 | 06:54:59 | `port.sh`, after the repair | in PASS, out none late | One round, to see that nothing else changed. |
+| 07:35, 07:37, 07:40 | `raise-net put` ended in the middle | never began | Another machine was on the server, then the image of the second Linux was made of the wrong folder, then that Linux had not enough room for the machines that the server still had written down. No crash. |
+| 08:04, 08:05 | the same | never began | Not enough room, as at 07:40, because of the removed machines of the rounds before. They were taken away by hand from then on. No crash. |

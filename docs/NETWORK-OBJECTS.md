@@ -20,7 +20,7 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
 - `put` runs once in a Linux that has just started. Where a folder of virtax' pins is there already, it changes nothing and
   ends with 1: that network is newer than the list. From before its first change until it is done there is the file
   `/run/raise/net-begun`. A second `put` that finds it changes nothing and ends with 1, whether the other one still runs or
-  broke off half way: only a new start of the server makes such a network whole. A `put` that was refused before it changed
+  broke off half way: only a new start of the server makes such a network whole (`results/net/ended-tap`). A `put` that was refused before it changed
   anything takes the file away again.
 - Who gets a packet is put back only where two say the same: the list, and virtax' tables as they stand in the dead Linux'
   memory (nets, taps, public ports, nodes, services). The list can be a moment too old, and the memory of a Linux that
