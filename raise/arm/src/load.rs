@@ -476,7 +476,8 @@ pub fn check(record: &Record) -> Vec<String> {
     reasons
 }
 
-/// The second Linux stops only the cards that it was told about, and does not go on when it finds another one.
+/// The second Linux stops only the cards that it was told about, and does not go on when it finds another one, unless a
+/// driver of its own kernel has stopped that one for sure.
 fn new_cards(then: &[String], now: &[Card]) -> Vec<String> {
     let told = |card: &Card| then.iter().any(|line| line.starts_with(&format!("{} {} ", card.at, card.id)));
     now.iter()

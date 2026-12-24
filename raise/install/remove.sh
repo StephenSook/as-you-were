@@ -40,6 +40,13 @@ if [ -d "$state/before" ] && ! mountpoint -q /boot; then
   mounts=$(cat "$state/before/mounts") || refuse 'Whether /boot had a drive before the installation cannot be read.'
   [[ $'\n'$mounts != *$'\n/boot '* ]] || refuse '/boot is not mounted, and it was before the installation: mount /boot.'
 fi
+# A drive that somebody mounted there would go with it, and what is on it would be deleted. And a folder that is a mount
+# itself cannot be moved: that would end every removal, after all else is gone.
+for folder in "$state" "$lib"; do
+  there=$(awk -v at="$folder" '$5 == at || index($5, at "/") == 1 {print $5; exit}' /proc/self/mountinfo) ||
+    refuse "Whether something is mounted at $folder cannot be read."
+  [ -z "$there" ] || refuse "Something is mounted at $there, and what is on it is not ours: umount it first."
+done
 # What the installer wrote down goes into this folder at the end, and only that is deleted. It is new, so nothing in it is
 # somebody else's. It goes when it is empty.
 gone=$(mktemp -d "$state.XXXXXX") || refuse "No folder can be made beside $state."
@@ -77,7 +84,7 @@ fi
 grub-editenv - unset raise_state raise_good
 # Why the last crash took the machines with it: a later installation would tell it as its own.
 rm -f /var/lib/virtax/raised/last.json
-rm -rf "$lib"
+rm -rf --one-file-system "$lib"
 made=''
 [ ! -e "$state/keep-made" ] || made=yes
 # A further call needs all of it or nothing, so it goes away in one step.
@@ -85,4 +92,4 @@ mv -T "$state" "$gone/state"
 echo 'Removed. Restart this server now: until then the memory stays taken, and services that run go on with /keep.'
 # It can go now only when nothing was mounted there yet. One that was there before the installation stays.
 [ -z "$made" ] || rmdir /keep 2> /dev/null || echo 'After it the folder /keep is empty and nobody needs it: rmdir /keep'
-rm -rf "$gone/state" || { echo "Something of what the installer had written down could not be deleted, and nobody needs it: $gone"; exit 1; }
+rm -rf --one-file-system "$gone/state" || { echo "Something of what the installer had written down could not be deleted, and nobody needs it: $gone"; exit 1; }

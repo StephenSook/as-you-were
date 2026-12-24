@@ -199,6 +199,16 @@ out=$(install "$sizes"); rc=$?
 echo "$out"
 check 'install' 0 $rc
 check 'without the programs it says that nothing is loaded' 1 "$(grep -c '^The programs are not here' <<< "$out")"
+# A folder of the same drive, one of ours itself, and a drive.
+for mounted in '/usr/lib/raise/theirs --bind theirs' '/var/lib/raise --bind /var/lib/raise' '/var/lib/raise/theirs -t tmpfs none'; do
+  at=${mounted%% *}
+  on "mkdir -p $at theirs; mount ${mounted#* } $at; echo theirs > $at/file"
+  before=$(state)
+  out=$(remove); rc=$?
+  check "what somebody mounted at $at stays, and nothing is taken back" \
+    "1 Something is mounted at $at, and what is on it is not ours: umount it first. Nothing was changed. $before" "$rc $(tail -n 1 <<< "$out") $(state)"
+  on "rm -f $at/file; umount $at; [ $at = /var/lib/raise ] || rmdir $at"
+done
 out=$(on 'sudo bash tree/raise/install/remove.sh 2>&1'); rc=$?
 check 'before the restart it can be taken back, and neither what the removal before it left nor the folder of somebody else is touched' \
   '0 theirs 2' "$rc $(beside)"
@@ -1042,6 +1052,12 @@ check 'the start after these has the kept disk again' "/keep ext4 $disk 0" "$(on
 check 'and a second Linux waits' '0 1' "$(armed)"
 
 echo '== the way back'
+on 'mkdir /var/lib/raise/theirs; mount -t tmpfs none /var/lib/raise/theirs; echo theirs > /var/lib/raise/theirs/file; raise status | head -n 1 > was'
+before=$(units) files=$(state)
+out=$(remove); rc=$?
+check 'not while a drive of somebody is mounted there, and the second Linux stays loaded' "1 1 $before $files 0 1 none" \
+  "$rc $(grep -c '^Something is mounted at /var/lib/raise/theirs, .* Nothing was changed\.$' <<< "$out") $(units) $(state) $(armed) $(on 'raise status | head -n 1 | diff was - && echo none')"
+on 'umount /var/lib/raise/theirs; rmdir /var/lib/raise/theirs'
 one=$(state)
 # A worker that runs takes the file of a machine away that the cluster does not have.
 on 'systemctl stop virtax-worker && touch /keep/worker/m-1.json'
