@@ -110,14 +110,14 @@ fn main() -> ExitCode {
 /// The kernel and the image to load.
 fn files(options: &[&str]) -> Result<(PathBuf, PathBuf), Vec<String>> {
     let one = |reason: String| vec![reason];
-    let release = release().map_err(one)?;
+    let release = load::release().map_err(one)?;
     let mut kernel = PathBuf::from(format!("/boot/vmlinuz-{release}"));
     let copy = copy(&release);
     // Right after a crash the drive with /boot is not there yet.
     if !kernel.exists() && copy.exists() {
         kernel = copy;
     }
-    let mut image = PathBuf::from(format!("/usr/lib/raise/second-{release}.img"));
+    let mut image = load::image(&release);
     let mut rest = options.iter();
     // `raise loaded` looks for the image again, from whatever folder it is asked.
     while let Some(option) = rest.next() {
@@ -155,16 +155,10 @@ fn keep_copy(bytes: &[u8], release: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Of the Linux that runs.
-fn release() -> Result<String, String> {
-    const RELEASE: &str = "/proc/sys/kernel/osrelease";
-    fs::read_to_string(RELEASE).map(|text| text.trim().to_owned()).map_err(|error| format!("{RELEASE}: {error}"))
-}
-
 fn arm(kernel: &Path, image: &Path, system: System) -> Result<(), Vec<String>> {
     let read = |path: &str| fs::read_to_string(path).map_err(|error| format!("{path}: {error}"));
     let one = |reason: String| vec![reason];
-    let release = release().map_err(one)?;
+    let release = load::release().map_err(one)?;
     let keeps = server::keeps(system).map_err(one)?;
     let machines = keeps == Keeps::Machines;
     let areas = line::Areas::read(&read(AREAS).map_err(one)?).map_err(one)?;
@@ -355,7 +349,7 @@ fn same_build(kernel: &Path, bytes: &[u8], version: &str, release: &str) -> Resu
 }
 
 fn disarm() -> Result<(), String> {
-    load::unload_ours()?;
+    load::unload()?;
     if Path::new(server::WATCH).exists() {
         println!("this server loads it again in some minutes, unless you say: systemctl stop raise-watch.timer");
     }

@@ -13,6 +13,9 @@ LOOK = re.compile(
 FOREIGN = re.compile(r"segfault at .* error 4[46]\b|exitcode=0x0000008b")
 FAULT = re.compile(r"Oops: .*\[#\d+\]")
 STAYED = re.compile(r"look: still here after (\d+) s")
+WORKED = re.compile(r"look: (\d+) processors worked for (\d+) s")
+# Linux says so when its own watch over processors that hang runs, on a counter of each of them.
+COUNTS = "NMI watchdog: Enabled. Permanently consumes one hw-PMU counter."
 # What look.c writes down, as far as it is handed on, and how it ended behind it.
 SAID = ("no machine goes on: web-1: its state is torn; planted: " + 4000 * "x")[:4000] + " (/next ended: exit status: 1)"
 # The list that the image and look.c go by too.
@@ -247,6 +250,9 @@ def judge(folder):
         if armed.count("/state:active") != 2 or armed.count("/timeout:60") != 2:
             return False, False, "there were no two running watchdogs of 60 s before the crash"
         seen += f", still there {max(stayed, default=0)} s later"
+    worked = WORKED.findall(console)
+    if kind == "counters":
+        seen += "".join(f", {number} processors worked for {seconds} s" for number, seconds in worked) or ", IT DIED BEFORE ITS WORK WAS DONE"
     switched = 0
     if kind == "switches":
         switched = len(re.findall(r"^> cpuid", (folder / "switched.txt").read_text(), re.M))
@@ -396,6 +402,9 @@ def judge(folder):
         "program": lambda: whole,
         "memory": lambda: whole and OWN in console and not missing,
         "words": lambda: whole,
+        "counters": lambda: whole
+        and COUNTS in (folder / "counters.txt").read_text()
+        and worked == [(str(meta["processors"] - (wake["asleep"] is not None)), "40")],
         "twice": lambda: whole and OWN in console,
         "again": lambda: whole and not missing,
         "less": lambda: whole and wake["processors"] == 3,
