@@ -203,7 +203,7 @@ pub fn end(known: &Known, tap: &str) -> Result<usize, String> {
         known.worker.iter().flat_map(|_| OF_WORKER).map(|map| (PIN_DIRECTORY, map)).collect::<Vec<_>>(),
         known.ingress.iter().flat_map(|_| OF_INGRESS).map(|map| (ingress, map)).collect(),
     ];
-    let mut ended = nat::end(&known.kernel.dead()?, known, tap.address)?;
+    let mut ended = if known.connections.is_some() { nat::end(tap.address)? } else { 0 };
     for (pins, map) in maps.concat() {
         let path = Path::new(pins).join(map);
         let failed = |error: io::Error| format!("{}: {error}", path.display());

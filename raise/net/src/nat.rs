@@ -108,13 +108,6 @@ impl Connection {
         out.done()
     }
 
-    /// The message that takes this entry away (IPCTNL_MSG_CT_DELETE).
-    fn end(&self, number: u32) -> Vec<u8> {
-        let mut out = Message::new(DELETE, 0, number);
-        out.nest(1, |out| self.tuple(out, self.from, self.to));
-        out.done()
-    }
-
     fn tuple(&self, out: &mut Message, from: End, to: End) {
         out.nest(1, |out| {
             out.put(1, &from.address);
@@ -332,8 +325,9 @@ impl<'a, M: Memory> Walk<'a, M> {
 /// A netlink message for the kernel's connection table.
 struct Message(Vec<u8>);
 
-/// The table's part of nfnetlink, and in it "a new entry" and "an entry goes".
+/// The table's part of nfnetlink, and in it "a new entry", "all entries" and "an entry goes".
 const NEW: u16 = 1 << 8;
+const LIST: u16 = 1 << 8 | 1;
 const DELETE: u16 = 1 << 8 | 2;
 
 impl Message {
@@ -385,30 +379,89 @@ pub fn carry(
     dead.is_untouched()?;
     let (mut counted, wanted) = sort(&found.connections, machines, &known.own_addresses(), left_out);
     (counted.broken, counted.why) = (found.broken.rows.len(), found.broken.why);
-    ask(&wanted, Connection::message, |one, error| {
-        let Some(error) = error else { return counted.put += 1 };
-        counted.refused += 1;
-        left_out.add(one.from.address.into(), "this Linux refused them");
-        counted.why.get_or_insert_with(|| format!("{error} for {one:?}"));
-    })?;
+    ask(
+        &wanted,
+        |one, number| one.message(number),
+        |one, error| {
+            let Some(error) = error else { return counted.put += 1 };
+            counted.refused += 1;
+            left_out.add(one.from.address.into(), "this Linux refused them");
+            counted.why.get_or_insert_with(|| format!("{error} for {one:?}"));
+        },
+    )?;
     Ok(counted)
 }
 
-/// Takes the connections of one machine away again, those that `carry` gave to this kernel. Their far ends are told
-/// with the next packet that they send.
-pub fn end(dead: &Dead<Vmcore>, known: &Known, machine: Ipv4Addr) -> Result<usize, String> {
-    let Some([most, _]) = known.connections else { return Ok(0) };
-    let found = find(dead, &known.kernel, most)?;
-    dead.is_untouched()?;
-    let (_, wanted) = sort(&found.connections, |from| from == machine, &known.own_addresses(), &mut LeftOut::default());
+/// Takes the connections of one machine out of this kernel's table, whoever put them there. Their far ends are told with
+/// the next packet that they send. The dead Linux' memory is not needed: machines may use it by now.
+pub fn end(machine: Ipv4Addr) -> Result<usize, String> {
+    let socket = socket()?;
+    send(&socket, &Message::new(LIST, libc::NLM_F_DUMP, 0).done())?;
+    let mut opened = Vec::new();
+    while !opened_by(machine, &receive(&socket)?, &mut opened)? {}
     let (mut ended, mut refused) = (0, None);
-    ask(&wanted, Connection::end, |one, error| match error {
-        None => ended += 1,
-        // It was over in the meantime.
-        Some(error) if error.kind() == io::ErrorKind::NotFound => {}
-        Some(error) => drop(refused.get_or_insert_with(|| format!("{error} for {one:?}"))),
-    })?;
+    ask(
+        &opened,
+        |tuple, number| {
+            let mut out = Message::new(DELETE, 0, number);
+            out.0.extend(tuple);
+            out.done()
+        },
+        |_, error| match error {
+            None => ended += 1,
+            // It was over in the meantime.
+            Some(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Some(error) => drop(refused.get_or_insert_with(|| format!("the kernel's connection table: {error}"))),
+        },
+    )?;
     refused.map_or(Ok(ended), Err)
+}
+
+/// Finds the entries of a machine in a part of the kernel's list, each as the attribute by which the kernel finds it
+/// again. True when the list ends with this part.
+fn opened_by(machine: Ipv4Addr, mut bytes: &[u8], opened: &mut Vec<Vec<u8>>) -> Result<bool, String> {
+    const ERROR: u16 = 2;
+    const DONE: u16 = 3;
+    let broken = || "the kernel's list of connections breaks off".to_owned();
+    let number = |bytes: &[u8], at: usize| Some(u32::from_ne_bytes(bytes.get(at..at + 4)?.try_into().ok()?));
+    loop {
+        let length = number(bytes, 0).and_then(|length| usize::try_from(length).ok()).ok_or_else(broken)?;
+        let one = bytes.get(..length).filter(|_| length >= 20).ok_or_else(broken)?;
+        match u16::from_ne_bytes([one[4], one[5]]) {
+            kind @ (ERROR | DONE) => {
+                return match number(one, 16).map(u32::cast_signed) {
+                    Some(0) if kind == DONE => Ok(true),
+                    error => Err(failed(io::Error::from_raw_os_error(-error.unwrap_or(0)))),
+                };
+            }
+            NEW => {
+                let tuple = attribute(&one[20..], 1).ok_or_else(broken)?;
+                let from = attribute(&tuple[4..], 1).and_then(|addresses| attribute(&addresses[4..], 1));
+                if from.is_some_and(|from| from[4..] == machine.octets()) {
+                    opened.push(tuple.to_vec());
+                }
+            }
+            _ => {}
+        }
+        bytes = bytes.get(length.next_multiple_of(4)..).unwrap_or_default();
+        if bytes.is_empty() {
+            return Ok(false);
+        }
+    }
+}
+
+/// The first attribute of this kind, with its head.
+fn attribute(mut bytes: &[u8], kind: u16) -> Option<&[u8]> {
+    /// Two bits of the kind say how to read what is inside.
+    const KIND: u16 = 0x3fff;
+    loop {
+        let length = usize::from(u16::from_ne_bytes(bytes.get(..2)?.try_into().ok()?));
+        let one = bytes.get(..length).filter(|_| length >= 4)?;
+        if u16::from_ne_bytes([one[2], one[3]]) & KIND == kind {
+            return Some(one);
+        }
+        bytes = bytes.get(length.next_multiple_of(4)..)?;
+    }
 }
 
 /// This Linux has less memory than the other one had, and by itself would refuse connections long before that one did.
@@ -452,36 +505,53 @@ fn sort<'a>(
     (counted, wanted)
 }
 
-/// Sends the kernel one message for each connection. `answered` hears of each one, with the error if it was refused.
-fn ask(
-    wanted: &[&Connection],
-    message: impl Fn(&Connection, u32) -> Vec<u8>,
-    mut answered: impl FnMut(&Connection, Option<io::Error>),
-) -> Result<(), String> {
-    let failed = |error: io::Error| format!("the kernel's connection table: {error}");
+fn failed(error: io::Error) -> String {
+    format!("the kernel's connection table: {error}")
+}
+
+fn socket() -> Result<OwnedFd, String> {
     // SAFETY: only numbers go in, and the descriptor that comes out belongs to nobody else.
-    let socket = unsafe {
+    unsafe {
         let fd = libc::socket(libc::AF_NETLINK, libc::SOCK_RAW | libc::SOCK_CLOEXEC, libc::NETLINK_NETFILTER);
         if fd < 0 {
             return Err(failed(io::Error::last_os_error()));
         }
-        OwnedFd::from_raw_fd(fd)
-    };
+        Ok(OwnedFd::from_raw_fd(fd))
+    }
+}
+
+fn send(socket: &OwnedFd, messages: &[u8]) -> Result<(), String> {
+    // SAFETY: the buffer lives through the call, and its length goes with it.
+    let sent = unsafe { libc::send(socket.as_raw_fd(), messages.as_ptr().cast(), messages.len(), 0) };
+    if usize::try_from(sent) != Ok(messages.len()) {
+        return Err(failed(io::Error::last_os_error()));
+    }
+    Ok(())
+}
+
+/// One packet of answers. The kernel makes none longer than 32 KiB.
+fn receive(socket: &OwnedFd) -> Result<Vec<u8>, String> {
+    let mut answer = vec![0_u8; 32768];
+    // SAFETY: the kernel writes at most as many bytes as the buffer has.
+    let got = unsafe { libc::recv(socket.as_raw_fd(), answer.as_mut_ptr().cast(), answer.len(), 0) };
+    answer.truncate(usize::try_from(got).map_err(|_| failed(io::Error::last_os_error()))?);
+    Ok(answer)
+}
+
+/// Sends the kernel one message for each one. `answered` hears of each, with the error if it was refused.
+fn ask<T>(
+    wanted: &[T],
+    message: impl Fn(&T, u32) -> Vec<u8>,
+    mut answered: impl FnMut(&T, Option<io::Error>),
+) -> Result<(), String> {
+    let socket = socket()?;
     // The kernel answers each message, and its answers have to fit into what the socket holds.
     for some in wanted.chunks(64) {
         let messages: Vec<u8> = some.iter().zip(1..).flat_map(|(one, number)| message(one, number)).collect();
-        // SAFETY: the buffer lives through the call, and its length goes with it.
-        let sent = unsafe { libc::send(socket.as_raw_fd(), messages.as_ptr().cast(), messages.len(), 0) };
-        if usize::try_from(sent) != Ok(messages.len()) {
-            return Err(failed(io::Error::last_os_error()));
-        }
+        send(&socket, &messages)?;
         let mut left = some.len();
         while left > 0 {
-            let mut answer = [0_u8; 32768];
-            // SAFETY: the kernel writes at most as many bytes as the buffer has.
-            let got = unsafe { libc::recv(socket.as_raw_fd(), answer.as_mut_ptr().cast(), answer.len(), 0) };
-            let got = usize::try_from(got).map_err(|_| failed(io::Error::last_os_error()))?;
-            for (number, error) in answers(&answer[..got]) {
+            for (number, error) in answers(&receive(&socket)?) {
                 left = left.saturating_sub(1);
                 let which = usize::try_from(number).ok().and_then(|at| some.get(at.checked_sub(1)?));
                 let which = which.ok_or_else(|| format!("the kernel's connection table answers message {number}"))?;
@@ -695,6 +765,36 @@ mod tests {
         let with = one.message(1).len();
         one.answers_to = one.from;
         assert!(one.message(1).len() < with);
+    }
+
+    #[test]
+    fn a_machines_entries_are_found_in_the_kernels_list() {
+        let machine = Ipv4Addr::from(one().from.address);
+        let from = |address, port| Connection { from: End { address, port }, ..one() };
+        // The kernel lists an entry in the form in which it takes a new one.
+        let list = [from([10, 64, 0, 2], [0, 80]), from([10, 64, 0, 3], [0, 80]), from([10, 64, 0, 2], [0, 81])];
+        let bytes: Vec<u8> = list.iter().flat_map(|one| one.message(0)).collect();
+        let mut opened = Vec::new();
+        assert_eq!(opened_by(machine, &bytes, &mut opened), Ok(false));
+        let tuple = |of: &Connection| {
+            let mut out = Message(Vec::new());
+            out.nest(1, |out| of.tuple(out, of.from, of.to));
+            out.0
+        };
+        assert_eq!(opened, [tuple(&list[0]), tuple(&list[2])]);
+
+        let done = |kind: u16, error: i32| {
+            let head =
+                [20_u32.to_ne_bytes(), [kind.to_ne_bytes(), [0; 2]].concat().try_into().expect("four"), [0; 4], [0; 4]];
+            [head.concat(), error.to_ne_bytes().to_vec()].concat()
+        };
+        assert_eq!(opened_by(machine, &[list[0].message(0), done(3, 0)].concat(), &mut opened), Ok(true));
+        assert_eq!(opened.len(), 3);
+        assert!(opened_by(machine, &done(2, -1), &mut opened).expect_err("refused").contains("not permitted"));
+        // One that says it is longer than what came, and nothing at all: neither may be asked for again for ever.
+        for cut in [&bytes[..bytes.len() - 4], &[][..]] {
+            assert!(opened_by(machine, cut, &mut opened).is_err(), "{} bytes", cut.len());
+        }
     }
 
     #[test]
