@@ -22,6 +22,7 @@ mod at_once;
 mod guest;
 mod late;
 mod record;
+mod still;
 use guest::Guest;
 use record::Journal;
 

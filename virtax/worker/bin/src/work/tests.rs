@@ -1786,6 +1786,17 @@ impl Vmm for FakeVmm {
                     .as_ref()
                     .map(|(machine, _)| machine.id.clone())
                     .ok_or_else(|| Status::failed_precondition("this vmm has no machine"))?;
+                let closed = async {
+                    while self.6.rings.lock().unwrap().contains(&machine) {
+                        tokio::time::sleep(Duration::from_millis(1)).await;
+                    }
+                };
+                let closed = tokio::time::timeout(Duration::from_secs(30), closed).await;
+                closed.map_err(|_| {
+                    Status::internal(format!(
+                        "the stand-in for the guest of {machine} did not let go of its disk in 30 s"
+                    ))
+                })?;
                 states.save(&machine)?
             }
             None => vec![7, 7, 7],
