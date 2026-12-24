@@ -38,7 +38,7 @@ A machine cannot write to notes, entries or the room: it only ever gets pages be
 | its accesses to devices | kept state | An access that is not clear is refused, not guessed (`virtax/worker/vmm/src/keep/access.rs::answer_again`; its test is `virtax/worker/vmm/src/keep/access.rs::what_is_unclear_is_refused`). |
 | the numbers of its disk requests | the table of open requests | A number beyond the queue is passed over (`virtax/worker/storage/src/vhost/inflight.rs::taken`). The table's shape and file are compared with the kept ones (`virtax/worker/storage/src/vhost/inflight.rs::take_for`). |
 | the used index in its own memory | which requests are done again | Nothing. A false one changes the work on that machine's own disk only. |
-| how many connections it opens, and to where | the dead kernel's tables | Chains have a longest length and may not lead in a circle (`raise/net/src/rows.rs::walk`). Only connections of machines of this server are put back (`raise/net/src/nat.rs::put`). |
+| how many connections it opens, and to where | the dead kernel's tables | Chains have a longest length and may not lead in a circle (`raise/net/src/rows.rs::walk`). Only connections of machines of this server are put back (`raise/net/src/nat.rs::sort`). |
 | how much memory it touches | the kept region | A machine larger than the free part is not made (`virtax/worker/kernel/zig/control.zig::createRegion`). But no machine has a part of its own reserved: one that touches much can leave too little for another, and that one then ends. **Open 4.** |
 
 ## What the second Linux believes
