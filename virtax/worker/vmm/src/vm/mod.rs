@@ -472,10 +472,13 @@ impl Maker {
         let device = match &self.gate {
             Some(gate) => {
                 // None when it cannot be kept: the machine is noted as not protected there, and runs on.
-                let sent = self
-                    .keep
-                    .as_ref()
-                    .and_then(|keep| keep.sent(net.name.as_str(), device.pairs()));
+                // An error for a machine that comes back without the words of the vmm before: it does not.
+                let sent = match &self.keep {
+                    Some(keep) => keep
+                        .words(net.name.as_str(), device.pairs())
+                        .with_context(|| format!("the net {} cannot come back", net.name))?,
+                    None => None,
+                };
                 device
                     .held(net.name.as_str(), gate.clone(), sent)
                     .with_context(|| format!("the net {} cannot be held at the gate", net.name))?

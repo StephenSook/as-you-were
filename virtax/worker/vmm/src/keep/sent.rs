@@ -101,6 +101,12 @@ impl All {
         })
     }
 
+    /// Whether the file held words of `net` when it was opened: what a vmm
+    /// before this one wrote of that net.
+    pub fn had(&self, net: &str) -> bool {
+        self.old.contains(&key(net))
+    }
+
     /// The words of `net`, which has `queues` transmit queues. The machine
     /// has the nets `has`: the words of another one can be taken.
     pub fn of<'a>(

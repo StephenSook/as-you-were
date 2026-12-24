@@ -80,7 +80,7 @@ A machine that is kept (`docs/KEPT.md`) can get a new monitor on the same server
 
 When a queue's thread starts (`begin` in the same file) it reads how far the ring in the machine's memory is marked used, and goes on from there. If the word is one ahead of the ring, the frame at that index may have left: it is marked used and not sent. Any other distance is a ring that the machine set up again, and nothing is marked. The queue goes on at the later of the two places, the word's and its own record's. Then it writes the word again, for where it stands now.
 
-So no frame leaves twice through a change of monitors. One can be missing: the frame whose word was written and that had not reached the tap. A net with more queues than can be written down gets no words; the machine runs on and is noted as not protected (`Keep::sent`).
+So no frame leaves twice through a change of monitors. One can be missing: the frame whose word was written and that had not reached the tap. A net with more queues than can be written down gets no words; the machine runs on and is noted as not protected (`Keep::sent`). That holds for a first start only. A machine that comes back has to find the words that the monitor before it wrote: when their file is gone, cannot be read, or says nothing of a strict net, that net cannot come back and the machine is not taken up (`Keep::words`). To begin the words anew there would be to send again what may have left.
 
 A place has 48 bits. A state that names a larger one is refused before anything changes.
 

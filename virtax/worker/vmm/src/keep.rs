@@ -670,6 +670,39 @@ impl Keep {
         Ok(plugged::Kept::new(record, before))
     }
 
+    /// As [`Keep::sent`], for a net of a strict machine. When the machine
+    /// comes back, the words that the vmm before wrote have to be there and
+    /// readable: they alone say how far it had sent. Without them this is an
+    /// error, and the machine does not come back: to begin the words anew
+    /// would be to send again what may have left.
+    pub fn words(&self, net: &str, queues: u16) -> anyhow::Result<Option<sent::Sent>> {
+        if !self.comes_back() {
+            return Ok(self.sent(net, queues));
+        }
+        let path = self.directory.join(SENT);
+        anyhow::ensure!(
+            path.exists(),
+            "what says how far the net {net} had sent is not there: {}",
+            path.display()
+        );
+        let had = match lock(&self.sent).as_ref() {
+            Some(all) => all.had(net),
+            None => sent::All::open(&path)
+                .with_context(|| format!("how far the net {net} had sent cannot be read"))?
+                .had(net),
+        };
+        anyhow::ensure!(
+            had,
+            "nothing says how far the net {net} had sent under the vmm before"
+        );
+        let words = self.sent(net, queues);
+        anyhow::ensure!(
+            words.is_some(),
+            "how far the net {net} had sent cannot be had again"
+        );
+        Ok(words)
+    }
+
     /// Where `net` writes down how far each of its `queues` transmit queues
     /// has sent, for a net whose frames this vmm sends itself. None when that
     /// cannot be kept: the machine is not protected then, and runs on.

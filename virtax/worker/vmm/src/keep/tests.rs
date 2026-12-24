@@ -219,6 +219,53 @@ fn a_device_comes_back_with_everything_it_had() {
     assert_eq!(read.state.devices, [net]);
 }
 
+/// A strict machine comes back only with the words of the vmm before: a
+/// file that is gone, or one that says nothing of the net, is not begun anew.
+#[test]
+fn a_strict_net_does_not_come_back_without_what_says_how_far_it_had_sent() {
+    let net = |keep: &Keep| {
+        keep.order(|order| {
+            let machine = order.prepare.as_mut().unwrap().machine.as_mut().unwrap();
+            machine.nets = vec![virtax_machine::proto::Net {
+                name: "eth0".into(),
+                ..Default::default()
+            }];
+            order.set_phase(kept::Phase::Running);
+        });
+    };
+    // A first run: the words are made, and the net writes one.
+    let directory = tempfile::tempdir().unwrap();
+    let keep = running(directory.path());
+    net(&keep);
+    let words = keep.words("eth0", 1).unwrap().expect("words");
+    words.set(0, 7, 3);
+    drop(keep);
+
+    // It comes back with them.
+    let keep = Keep::take_up(directory.path(), Vec::new()).unwrap();
+    let words = keep.words("eth0", 1).unwrap().expect("its words again");
+    let stood = words.stood(0).unwrap();
+    assert_eq!((stood.place, stood.used), (7, 3));
+    // A net of which the file says nothing: under the vmm before it had no words.
+    let other = keep.words("eth1", 1).map(drop).unwrap_err();
+    assert!(
+        format!("{other:#}").contains("nothing says how far"),
+        "{other:#}"
+    );
+    drop(keep);
+
+    // The file is gone.
+    std::fs::remove_file(directory.path().join(SENT)).unwrap();
+    let keep = Keep::take_up(directory.path(), Vec::new()).unwrap();
+    let gone = keep.words("eth0", 1).map(drop).unwrap_err();
+    assert!(format!("{gone:#}").contains("is not there"), "{gone:#}");
+    assert!(
+        !directory.path().join(SENT).exists(),
+        "and it is not made anew, as if nothing had been sent"
+    );
+    keep.end();
+}
+
 /// A refused gate is written down before the refusal is answered, and the
 /// vmm that takes the machine up reads it: also when the vmm that refused it
 /// ended at once after.
