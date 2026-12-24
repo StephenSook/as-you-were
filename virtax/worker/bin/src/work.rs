@@ -4646,14 +4646,13 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     /// gone from it is removed, once the worker follows the cluster; one being
     /// made is not gone.
     fn drop_removed_not_served(&self) {
+        let state = self.shared.parts.cluster.state();
         // A worker that does not follow the cluster yet, one started again,
         // may have a view that lacks a volume agreed before its start: gone
         // from it is no sign of a removal until it follows.
         if !self.shared.parts.cluster.follows_now() {
             return;
         }
-        // Read only now: the state of this pass may be from before that.
-        let state = self.shared.parts.cluster.state();
         let heard = &self.shared.parts.link.heard;
         let gone: Vec<VolumeName> = heard.read(|heard| {
             heard
