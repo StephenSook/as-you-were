@@ -46,7 +46,7 @@ Where GRUB cannot write, as with `/boot` on RAID or LVM, it cannot note that a s
 - **An empty one is made anew only where the memory is this server's own.** The line of the running Linux has to have our word for that place, and the firmware has to call it usual memory.
 - **In the second Linux nothing is ever made anew,** whoever asks.
 
-When the kept disk is refused, virtax starts all the same. `/keep` is ordinary memory then, as large as the kept disk at most. Machines run, each of them says that it is not protected, and one with the label `recovery=strict` is not started. No second Linux is loaded, so a crash is what it was before the installation. `raise status` says why the disk was refused and what to type. After that the next start has it again.
+When the kept disk is refused, virtax starts all the same. `/keep` is ordinary memory then, as large as the kept disk at most. Machines run, each of them says that it is not protected, and one with the label `recovery=strict` is not started. No second Linux is loaded, so a crash is what it was before the installation. `raise status` says why the disk was refused and what to type. After that the next start has it again. It is the same when the disk cannot be mounted, when its memory does not appear, or when all that has not come to an end after 30 seconds. <!-- not a result: the limit in raise-keep.service -->
 
 ## Is there always a place for the second Linux?
 

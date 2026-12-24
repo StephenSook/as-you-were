@@ -13,5 +13,11 @@ Type=oneshot
 RemainAfterExit=yes
 UMask=0077
 ExecStart=/usr/lib/raise/keep.sh
-# However that failed: the storage server keeps in ordinary memory only when this names the Linux that runs.
-ExecStopPost=/usr/bin/install -D -m 0644 /proc/sys/kernel/random/boot_id /run/virtax/storage/unprotected
+# A unit of this type has no limit by itself, and the whole start waits for it. keep.sh waits 10 s at most for the disk and
+# 10 s for systemd, and what it does itself takes less than a second, also with a disk of 128 GiB.
+TimeoutStartSec=30
+TimeoutStopSec=5
+# However that failed: the storage server keeps in ordinary memory only when this names the Linux that runs. In one step,
+# because half a name would keep that server from its start.
+ExecStopPost=/usr/bin/install -D -m 0644 /proc/sys/kernel/random/boot_id /run/virtax/storage/unprotected.new
+ExecStopPost=/usr/bin/mv -T /run/virtax/storage/unprotected.new /run/virtax/storage/unprotected

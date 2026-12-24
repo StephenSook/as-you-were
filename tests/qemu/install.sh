@@ -814,6 +814,36 @@ check 'and the list is kept' "active root 600 $newer" "$(listed)"
 out=$(on 'sudo bash /usr/lib/raise/keep.sh new 2>&1'); rc=$?
 check 'but not while it is in use' '1 1' "$rc $(grep -c 'systemctl stop keep.mount first' <<< "$out")"
 
+echo '== a kept disk that does not come'
+# keep.sh is ours in all of these. What it calls is not, so that it breaks, waits, or finds no device.
+broken() { # broken <program> <what it does>
+  on "mkdir -p planted /etc/systemd/system/raise-keep.service.d; printf '#!/bin/sh\\n%s\\n' '$2' > planted/$1; chmod 755 planted/$1
+    printf '[Service]\\nEnvironment=PATH=%s:/usr/sbin:/usr/bin:/sbin:/bin\\n' \"\$PWD/planted\" > /etc/systemd/system/raise-keep.service.d/planted.conf; sync"
+}
+whole_again() { on 'rm -rf planted /etc/systemd/system/raise-keep.service.d /etc/modprobe.d/planted.conf; sync'; }
+runs_without() { # runs_without <what> <what raise status says> <seconds that raise-keep may take>
+  local took
+  restart
+  check "$1: virtax runs all the same, with ordinary memory in its place" "yes /keep ordinary-memory tmpfs $((1 << 30)) $tight" "$(alive) $(ordinary)"
+  check '  raise status says why' '1 1' "$(on "raise status > said; echo \$?; grep -c '^NOT PROTECTED: the kept disk was refused because $2' said" | xargs)"
+  took=$(on "systemctl show --property InactiveExitTimestampMonotonic,InactiveEnterTimestampMonotonic raise-keep.service | cut -d= -f2 | sort -n | xargs" | awk '{ print int(($2 - $1) / 1000000) }')
+  echo "  the start waited $took s"
+  check "  and no start waits longer than $3 s for it" yes "$([ "$took" -le "$3" ] && echo yes)"
+}
+broken mount 'exit 32'
+runs_without 'planted: it cannot be mounted' 'keep.sh ended with 32: ' 15
+whole_again
+broken blkid 'exec sleep infinity'
+runs_without 'planted: keep.sh hangs' 'keep.sh did not come to its end in time: ' 40
+whole_again
+on 'echo "install nd_pmem /bin/true" > /etc/modprobe.d/planted.conf; sync'
+runs_without 'planted: the device never appears' "there is none at $keep with $((1 << 30)) bytes, only: none" 20
+check '  it is not there in truth' none "$(on 'ls /dev/pmem0 2> /dev/null || echo none')"
+whole_again
+restart
+check 'the start after these has the kept disk again' "/keep ext4 $id 0" "$(on 'findmnt -no TARGET,FSTYPE,UUID /keep; find /run/virtax/storage/unprotected /run/raise/refused 2> /dev/null | wc -l' | xargs)"
+check 'and a second Linux waits' '0 1' "$(armed)"
+
 echo '== the way back'
 one=$(state)
 # A worker that runs takes the file of a machine away that the cluster does not have.

@@ -15,6 +15,7 @@ case ${1:-} in '' | new) ;; *) echo 'usage: keep.sh [new]'; exit 2 ;; esac
 . /var/lib/raise/areas
 used=/var/lib/raise/used # is there since such a Linux ran
 refused=/run/raise/refused device='' told=''
+unprotected=/run/virtax/storage/unprotected # raise-keep.service writes it whenever this did not go well
 anew='bash /usr/lib/raise/keep.sh new && systemctl reboot'
 
 # ignored: it ends with 1 when nothing is mounted there.
@@ -22,6 +23,7 @@ mounted=$(findmnt -n -o FSTYPE --mountpoint /keep) || true
 # After a crash the second Linux has mounted it already and machines use it.
 if [ "$mounted" = ext4 ]; then
   chmod 0700 /keep
+  rm -f "$unprotected"
   echo '/keep is mounted already'
   [ "${1:-}" != new ] || { echo '/keep is in use: systemctl stop keep.mount first, which stops virtax here too. Nothing was changed.'; exit 1; }
   exit 0
@@ -45,6 +47,9 @@ refuse() { # refuse <why> <what a person can do>
   tell "the kept disk${device:+ $device} was refused because $1. It stays as it is. $2"
   exit 1
 }
+# shellcheck disable=SC2329 # the trap calls it
+late() { tell 'the kept disk was refused because keep.sh did not come to its end in time: journalctl -b -u raise-keep.service'; exit 1; }
+trap late TERM
 trap 'rc=$?; [ "$rc" = 0 ] || [ -n "$told" ] || tell "the kept disk was refused because keep.sh ended with $rc: journalctl -b -u raise-keep.service"; exit "$rc"' EXIT
 
 look() { # sets device, or seen to what is there instead
@@ -163,7 +168,7 @@ umount "$aside"
 rmdir "$aside"
 mkdir -p /keep
 mount -o dax=always,sync,nosuid,nodev,noexec "$device" /keep
-rm -f "$refused"
+rm -f "$refused" "$unprotected"
 # As long as systemd has not seen it, it would mount ordinary memory over it.
 for _ in $(seq 100); do
   [ "$(timeout -k 2 20 systemctl show --property ActiveState --value keep.mount)" != active ] || exit 0
