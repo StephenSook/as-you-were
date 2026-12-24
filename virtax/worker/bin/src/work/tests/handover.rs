@@ -973,10 +973,9 @@ pub(super) async fn hand_over_shaped(
             !shared.written.lists(&id, moving)
         })
         .await;
-        let state = local.state();
-        if state.machines[&id].on == Some("worker-1".into()) {
-            assert!(!shared.written.lists(&id, saving), "it was given up here");
-        }
+        let stays = local.state().machines[&id].on != Some("worker-1".into());
+        let lists = shared.written.lists(&id, saving);
+        assert_eq!(lists, stays, "the save's list goes with the machine only");
     }
     let saves = saved.map(|shared| shared.written.left_for(&id, saving));
     Handed {

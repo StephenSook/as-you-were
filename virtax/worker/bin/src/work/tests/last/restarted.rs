@@ -422,6 +422,15 @@ async fn no_worker_starts_while_what_it_said_not_to_run_does_not_read() {
                 std::fs::remove_file(&file).unwrap();
                 starts().expect("without the file it promised nothing");
                 if said {
+                    std::fs::write(&file, &whole).unwrap();
+                    let link = stopped._directory.path().join("none.sock");
+                    let worker =
+                        Worker::taking_back(stopped.raised.clone(), parts(stopped, link)).unwrap();
+                    std::fs::write(&file, "{}").unwrap();
+                    let runs = crate::work::runs::Runs::default();
+                    drop(worker.with_runs(Arc::clone(&runs)));
+                    let takes = crate::work::runs::takes(&runs, &MachineId::from("m"));
+                    assert_eq!(takes.is_err(), raises, "as it read when it began");
                     std::fs::write(&file, whole).unwrap();
                 }
             })
