@@ -1,0 +1,1 @@
+ 07:20:16 up 1 day,  4:59, 29 users,  load average: 70.08, 79.01, 66.59, and 0 programs that count begin now, on processors 0-3,8-11
