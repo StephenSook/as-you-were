@@ -40,7 +40,7 @@ want() { # want <0|1> <text that must be in the output, or -> <name> <command...
   out=$("$@" 2>&1) || rc=$?
   ran=$((ran + 1))
   if [ "$code" = 0 ] && [ "$rc" = 0 ] && { [ "$text" = - ] || grep -qF -- "$text" <<< "$out"; }; then
-    echo "ok   $name"
+    echo "ok   $name (control)"
   elif [ "$code" = 1 ] && [ "$rc" = 1 ] && grep -qF -- "$text" <<< "$out"; then
     echo "ok   $name"
   else
@@ -68,6 +68,14 @@ text_group() {
   fresh boast
   printf 'Nobody has done this before.\n' >> "$repo/README.md"
   want 1 'README.md' 'text: a boast' bash "$repo/tests/ci/text.sh" "$repo"
+
+  fresh first
+  printf 'This is the first to do it.\n' >> "$repo/README.md"
+  want 1 'README.md' 'text: a claim to have done it before all others' bash "$repo/tests/ci/text.sh" "$repo"
+
+  fresh range
+  printf 'It reads from the first to the last page.\n' >> "$repo/README.md"
+  want 0 - 'text: from the first to the last of something is no such claim' bash "$repo/tests/ci/text.sh" "$repo"
 
   fresh core
   printf 'The core of virtax is open source.\n' >> "$repo/README.md"
@@ -103,6 +111,7 @@ history_group() {
 }
 
 secrets_group() {
+  unset GITHUB_REF # a run of GitHub names a branch here, and each case below says its own
   fresh clean
   want 0 - 'secrets: clean tree' bash "$repo/tests/ci/secrets.sh" "$repo"
 
@@ -139,6 +148,46 @@ secrets_group() {
   git -C "$repo" commit -qm 'File gone'
   want 0 ', 3 have no text' 'secrets: commits without a line of text' bash "$repo/tests/ci/secrets.sh" "$repo"
 
+  # Keys where git shows no line of text: each must be found all the same.
+  local key
+  key=$(printf 'key = "%s%s"' 'ghp_' 'R7kQ2mX9vB4nT6wY1zL8cJ5hF3sD0gA2pE7u')
+  fresh in-binary
+  printf '\000\001\002\n%s\n' "$key" > "$repo/docs/key.bin"
+  git -C "$repo" add docs/key.bin
+  git -C "$repo" commit -qm 'Binary'
+  want 1 'secret' 'secrets: a key in a file that git takes for binary' bash "$repo/tests/ci/secrets.sh" "$repo"
+
+  fresh no-diff
+  printf 'docs/key.md -diff\n' >> "$repo/.gitattributes"
+  printf '%s\n' "$key" > "$repo/docs/key.md"
+  git -C "$repo" add .gitattributes docs/key.md
+  git -C "$repo" commit -qm 'No diff'
+  want 1 'secret' 'secrets: a key in a file marked -diff' bash "$repo/tests/ci/secrets.sh" "$repo"
+
+  fresh utf16
+  { printf '\377\376'; printf '%s\n' "$key" | iconv -f ASCII -t UTF-16LE; } > "$repo/docs/key.txt"
+  git -C "$repo" add docs/key.txt
+  git -C "$repo" commit -qm 'UTF-16'
+  git -C "$repo" rm -q docs/key.txt
+  git -C "$repo" commit -qm 'Gone'
+  want 1 'secret' 'secrets: a key in a UTF-16 file that was deleted again' bash "$repo/tests/ci/secrets.sh" "$repo"
+
+  # A run of a branch reads that branch's history only; the run on main, and a run by hand, read all.
+  fresh other-branch
+  git -C "$repo" checkout -qb side
+  printf '%s\n' "$key" > "$repo/docs/key.md"
+  printf '\000%s\n' "$key" > "$repo/docs/key.bin"
+  git -C "$repo" add docs/key.md docs/key.bin
+  git -C "$repo" commit -qm 'Key on another branch'
+  git -C "$repo" checkout -q main
+  scan() { env "$@" bash "$repo/tests/ci/secrets.sh" "$repo"; }
+  want 0 'read the history of this commit' 'secrets: a key on another branch is that branch'"'"'s own run'"'"'s' \
+    scan GITHUB_REF=refs/heads/lane/x
+  want 1 'secret' 'secrets: the run on main reads every branch' scan GITHUB_REF=refs/heads/main
+  want 1 'secret' 'secrets: a run by hand reads every branch' scan AYW_BY_HAND=1
+  git -C "$repo" checkout -q side
+  want 1 'secret' 'secrets: the branch'"'"'s own run finds its key' scan GITHUB_REF=refs/heads/lane/x
+
   # A gitleaks that is content, but looked at nothing.
   mkdir "$repo/../blind"
   printf '#!/bin/sh\necho "0 commits scanned."\n' > "$repo/../blind/gitleaks"
@@ -163,6 +212,28 @@ base() { # a repository that stands for ours right after virtax came in
   printf 'Import commit: `%s`\n' "$(git -C "$repo" rev-parse HEAD)" > "$repo/docs/VIRTAX-IMPORT.md"
   git -C "$repo" add docs/VIRTAX-IMPORT.md
   git -C "$repo" commit -qm 'Note'
+}
+
+named_tree() { # named_tree <name>: a repository whose two papers name what is there, and one word more than that each
+  local at
+  fresh "$1"
+  mkdir -p "$repo/code" "$repo/results/round-1"
+  printf 'raw\n' > "$repo/results/round-1/raw.txt"
+  {
+    printf '// fn only_in_a_comment() {}\n'
+    for at in $(seq 200); do printf '#[test]\nfn case_%s() {}\n' "$at"; done
+  } > "$repo/code/a.rs"
+  # shellcheck disable=SC2016 # the backticks are part of the papers
+  for at in $(seq 200); do printf -- '- `code/a.rs::case_%s`\n' "$at"; done > "$repo/docs/DESIGN.md"
+  # shellcheck disable=SC2016
+  printf 'See `results/round-1`, `case_7` and [the limits](LIMITS.md).\n' >> "$repo/docs/DESIGN.md"
+  cp "$repo/docs/DESIGN.md" "$repo/docs/SECURITY.md"
+}
+
+named() { # named <text of docs/DESIGN.md that is planted> <what has to be said of it> <name>
+  named_tree "named-$ran"
+  printf '%s\n' "$1" >> "$repo/docs/DESIGN.md"
+  want 1 "$2" "named: $3" python3 "$repo/tests/ci/named.py" "$repo"
 }
 
 papers_group() {
@@ -226,6 +297,25 @@ papers_group() {
   want 1 'tool/inner/go.mod has no lock file' 'papers: a Go module without its own checksum file' \
     bash "$repo/tests/ci/papers.sh" "$repo"
 
+  # shellcheck disable=SC2016 # the backticks are part of the papers
+  {
+    named_tree named
+    want 0 '0 wrong' 'named: papers that name what is there' python3 "$repo/tests/ci/named.py" "$repo"
+    named 'Red without it: `code/a.rs::a_test_that_is_gone`' 'DESIGN.md:202: code/a.rs does not define a_test_that_is_gone' \
+      'a test that is not there'
+    named '`code/a.rs::only_in_a_comment`' 'does not define only_in_a_comment' 'a function that only a comment has'
+    named '`code/gone.rs::case_1`' 'there is no code/gone.rs' 'a file that is not there'
+    named 'Result: `results/round-2`' 'there is no results/round-2' 'a folder of results that is not there'
+    # Made of parts, because this script is code in that repository too.
+    named "\`case_$((200 + 1))\`" 'no file of code has the word case_2' 'a word that no code has'
+    named 'See [this](GONE.md).' 'the link GONE.md leads to nothing' 'a link that leads to nothing'
+    named_tree named-few
+    tail -50 "$repo/docs/DESIGN.md" > "$repo/docs/few"
+    mv "$repo/docs/few" "$repo/docs/DESIGN.md"
+    want 1 'names found, there were at least' 'named: a paper that has lost its names' \
+      python3 "$repo/tests/ci/named.py" "$repo"
+  }
+
   # The import test must see one changed byte of virtax.
   repo="$work/import"
   git -c advice.detachedHead=false clone -q --no-local "$here/../.." "$repo"
@@ -244,6 +334,42 @@ papers_group() {
   # shellcheck disable=SC2016 # the backticks are part of the page
   printf 'Import commit: `%s`\n' "$(git -C "$repo" rev-parse HEAD)" > "$repo/docs/VIRTAX-IMPORT.md"
   want 1 '2478 files, 2 different' 'import: one changed file of virtax' bash "$repo/tests/import.sh"
+  # A diff that breaks prints no difference, which is not the same as none.
+  mkdir "$work/broken-diff"
+  printf '#!/bin/sh\nexit 2\n' > "$work/broken-diff/diff"
+  chmod +x "$work/broken-diff/diff"
+  want 1 'diff could not compare' 'import: a comparison that failed' env PATH="$work/broken-diff:$PATH" bash "$repo/tests/import.sh"
+
+  # The earlier imports: the search for private words leaves them out, so none may be anything but theirs.
+  repo="$work/earlier"
+  git -c advice.detachedHead=false clone -q --no-local "$here/../.." "$repo"
+  git -C "$repo" config user.name T
+  git -C "$repo" config user.email 1+t@users.noreply.github.com
+  git -C "$repo" config core.autocrlf false
+  want 0 'virtax v0.1.18: the earlier import 3974462ed is theirs' 'import: an earlier import is that release' \
+    bash "$repo/tests/import.sh"
+  local page="$repo/docs/VIRTAX-IMPORT.md" whole old=3974462ed632602324c0edc6299b44e45d29667e
+  whole=$(cat "$page")
+  listed() { # listed <text of the line>: the page with that line of earlier imports
+    { grep -v '^Earlier import commits:' <<< "$whole"; printf 'Earlier import commits: %s\n' "$1"; } > "$page"
+  }
+  printf 'x\n' >> "$repo/virtax/NOTICE"
+  git -C "$repo" commit -qam 'A commit of ours'
+  # shellcheck disable=SC2016 # the backticks are part of the page
+  listed "$(printf '`%s` (v0.1.18), `%s` (v0.1.18).' "$old" "$(git -C "$repo" rev-parse HEAD)")"
+  want 1 'is not virtax v0.1.18' 'import: a commit of ours on the list of earlier imports' bash "$repo/tests/import.sh"
+  git -C "$repo" rm -rq virtax
+  git -C "$repo" checkout -q "$old" -- virtax
+  printf 'x\n' >> "$repo/README.md"
+  git -C "$repo" commit -qm 'Their tree, and a change of ours beside it' virtax README.md
+  # shellcheck disable=SC2016 # the backticks are part of the page
+  listed "$(printf '`%s` (v0.1.18).' "$(git -C "$repo" rev-parse HEAD)")"
+  want 1 'changes files outside virtax/' 'import: a listed commit that changes more than virtax' bash "$repo/tests/import.sh"
+  # shellcheck disable=SC2016 # the backticks are part of the page
+  listed "$(printf '`%s` (v9.9.9).' "$old")"
+  want 1 'virtax has no tag v9.9.9' 'import: a release that virtax does not have' bash "$repo/tests/import.sh"
+  listed "$old"
+  want 1 'the line of earlier import commits' 'import: a list that cannot be read' bash "$repo/tests/import.sh"
 }
 
 plant_ebpf() { # an eBPF program as virtax has them: a workspace of its own whose program has no tests
@@ -381,8 +507,66 @@ claims_group() {
   want 1 'the number 1.25' 'claims: a number that no result holds' "${claims[@]}" "$repo" "$python"
 
   claims_base known
-  printf 'The pause is 1.5 s, at worst 2.5 s, over 7 rounds.\n' >> "$repo/README.md"
+  printf 'The pause is 1.5 s, at worst 2.5 s, over 7 rounds. <!-- fact: pause -->\n' >> "$repo/README.md"
   want 0 '1 PROVEN' 'claims: numbers that the results hold' "${claims[@]}" "$repo" "$python"
+
+  # A number stands for a measurement only with the name of its fact, and in that fact's unit.
+  claims_base unnamed
+  printf 'The pause is 1.5 s.\n' >> "$repo/README.md"
+  want 1 'the number 1.5 s names no fact' 'claims: a measured number without the name of its fact' "${claims[@]}" "$repo" "$python"
+
+  claims_base count-as-time
+  printf 'The pause was 7 ms. <!-- fact: pause -->\n' >> "$repo/README.md"
+  want 1 'the number 7 ms is not in the fact pause' 'claims: the count of rounds given as a time' "${claims[@]}" "$repo" "$python"
+
+  claims_base unit
+  printf 'The pause was 1.5 ms. <!-- fact: pause -->\n' >> "$repo/README.md"
+  want 1 'the number 1.5 ms is not in the fact pause' 'claims: a number in another unit than measured' "${claims[@]}" "$repo" "$python"
+
+  claims_base small-unit
+  printf 'The pause was 987654 microseconds. <!-- fact: pause -->\n' >> "$repo/README.md"
+  want 1 'the number 987654 microseconds' 'claims: a unit that was not read before' "${claims[@]}" "$repo" "$python"
+
+  claims_base no-such
+  printf 'The pause is 1.5 s. <!-- fact: paws -->\n' >> "$repo/README.md"
+  want 1 'there is no fact paws' 'claims: a fact that does not exist' "${claims[@]}" "$repo" "$python"
+
+  claims_base of
+  printf 'It held in 7 of 9 rounds. <!-- fact: pause -->\n' >> "$repo/README.md"
+  want 1 'the number 7 of 9 is not in the fact pause' 'claims: a share that no fact holds' "${claims[@]}" "$repo" "$python"
+
+  claims_base reason
+  printf 'The pause is 9 s. <!-- not a result: example -->\n' >> "$repo/README.md"
+  want 1 'a reason of three words or more' 'claims: "not a result" without a real reason' "${claims[@]}" "$repo" "$python"
+
+  claims_base kinds
+  printf 'The pause is 1.5 s. <!-- fact: pause -->\nIt waits 9 s. <!-- not a result: a chosen limit -->\n' >> "$repo/README.md"
+  want 0 '1 lines with a number name a fact, 1 are marked not a result' 'claims: the report counts both marks' "${claims[@]}" "$repo" "$python"
+
+  claims_base listed
+  printf 'The pause is 1.5 s, at worst 3 s.\n' >> "$repo/README.md"
+  cp "$repo/README.md" "$work/before.md"
+  # shellcheck disable=SC2016 # the inner shell expands these
+  local list=(bash -c 'cd "$1" && "$2" tests/claims.py --list "$3"' -)
+  want 0 'the same number as 1.5: pause (s)' 'claims: the list names the fact with the same number' "${list[@]}" "$repo" "$python" .
+  want 0 'no fact has 3' 'claims: and says so where none has it' "${list[@]}" "$repo" "$python" .
+  want 0 - 'claims: the list writes nothing' cmp "$repo/README.md" "$work/before.md"
+  git -C "$repo" add -A
+  git -C "$repo" commit -qm 'A number'
+  cp "$repo/docs/LIMITS.md" "$repo/README.md"
+  want 0 'README.md:' 'claims: the list of a branch that is not checked out' "${list[@]}" "$repo" "$python" main
+
+  # What a real run uses stands under tests/ too: ./try starts a program there.
+  claims_base real-run
+  mkdir -p "$repo/tests/qemu"
+  printf 'start_server || true\n' > "$repo/tests/qemu/run.sh"
+  want 1 'a result is thrown away' 'claims: an error swallowed in a program under tests/ that a run uses' "${claims[@]}" "$repo" "$python"
+
+  claims_base real-test
+  mkdir -p "$repo/tests/qemu" "$repo/raise/tests"
+  printf 'start_server || true\n' > "$repo/tests/qemu/test_run.py"
+  printf 'start_server || true\n' > "$repo/raise/tests/any.sh"
+  want 0 '1 PROVEN' 'claims: a test may swallow one' "${claims[@]}" "$repo" "$python"
 
   claims_base result
   sed -i 's#| results/pause.txt | PROVEN#| raw files not published | PROVEN#' "$repo/CLAIMS.md"
@@ -415,9 +599,24 @@ claims_group() {
   printf 'raise/count.rs\tno such line\tplanted reason\n' >> "$repo/tests/claims-allowed.txt"
   want 1 'allows nothing' 'claims: an allowance that fits no line' "${claims[@]}" "$repo" "$python"
 
+  claims_base table
+  printf '<!-- made by tests/facts.py table -->\nold\n<!-- end of what facts.py made -->\n' > "$repo/docs/NUMBERS.md"
+  facts_check() { (cd "$repo" && "$python" tests/facts.py check); }
+  want 1 'is not what facts.py writes' 'claims: a table of facts that nothing wrote' facts_check
+  (cd "$repo" && "$python" tests/facts.py table)
+  want 0 - 'claims: the table as facts.py wrote it' facts_check
+  sed -i '/^| pause /s/1.5 s/1.4 s/' "$repo/docs/NUMBERS.md"
+  want 1 'is not what facts.py writes' 'claims: one digit of a table changed by hand' facts_check
+  sed -i '/end of what facts.py made/d' "$repo/docs/NUMBERS.md"
+  want 1 'needs its two marks' 'claims: a table without its end' facts_check
+
   claims_base stale
   sed -i 's/"value": 1.5/"value": 1.4/' "$repo/results/pause.txt"
   want 1 'differs from the result files' 'claims: a result file changed, the facts did not' \
+    bash -c 'cd "$1" && "$2" tests/facts.py check' - "$repo" "$python"
+  claims_base sample
+  printf 'sample 9.9\n' >> "$repo/results/pause.txt"
+  want 1 'differs from the result files' 'claims: a sample changed, its FACT line did not' \
     bash -c 'cd "$1" && "$2" tests/facts.py check' - "$repo" "$python"
 
   claims_base none
@@ -425,15 +624,116 @@ claims_group() {
   want 1 'holds no claim' 'claims: an empty table' "${claims[@]}" "$repo" "$python"
 }
 
+merge_online() { # runs inside merge_group: merge-ok.sh asks "gh" for everything
+  local ok="$here/../merge-ok.sh" sha=0123456789012345678901234567890123456789 at="$work/github" job sep=''
+  mkdir -p "$at/bin"
+  cat > "$at/bin/gh" <<'GH'
+#!/usr/bin/env bash
+at=$(dirname "$0")/..
+where='' filter=''
+shift
+while [ $# -gt 0 ]; do
+  case $1 in
+    --jq) filter=$2; shift ;;
+    -H | -f | -F) shift ;;
+    --paginate) ;;
+    *) where=$1 ;;
+  esac
+  shift
+done
+case $where in
+  graphql) exit 0 ;;
+  *contents/tests/ci/jobs.txt*) cat "$at/jobs.txt"; exit ;;
+  *contents/tests/ci/left-out.txt*) exit 0 ;;
+  *check-runs*) file=checks ;;
+  */compare/*) file=compare ;;
+  */pulls) file=pulls ;;
+  *workflows/ci.yml/runs*) file=runs ;;
+  */actions/runs/*/jobs*) file=jobs ;;
+  */comments*) file=comments ;;
+  */issues/*) file=issue ;;
+  *) echo "no answer planted for $where" >&2; exit 1 ;;
+esac
+jq -r "$filter" "$at/$file.json"
+GH
+  chmod +x "$at/bin/gh"
+  cp "$here/jobs.txt" "$at/jobs.txt"
+  local checks='' jobs=''
+  while IFS= read -r job; do
+    case $job in '' | '#'*) continue ;; esac
+    checks+="$sep{\"name\":\"$job\",\"status\":\"completed\",\"conclusion\":\"success\",\"app\":{\"slug\":\"github-actions\"}}"
+    jobs+="$sep{\"name\":\"$job\",\"conclusion\":\"success\"}"
+    sep=,
+  done < "$here/jobs.txt"
+  printf '{"check_runs":[%s]}' "$checks" > "$at/checks.json"
+  printf '{"jobs":[%s]}' "$jobs" > "$at/jobs.json"
+  cp "$at/jobs.json" "$at/jobs.green"
+  printf '{"files":[{"filename":"docs/LIMITS.md"}]}' > "$at/compare.json"
+  printf '[{"number":7}]' > "$at/pulls.json"
+  printf '{"author_association":"OWNER","body":""}' > "$at/issue.json"
+  printf '[]' > "$at/comments.json"
+  on() { # on <branch>: the one run of the commit is on it
+    jq -n --arg branch "$1" '{workflow_runs: [{id: 11, head_branch: $branch}]}' > "$at/runs.json"
+  }
+  ask() { env -u AYW_CHECK_RUNS -u AYW_PULLS "PATH=$at/bin:$PATH" bash "$ok" "$sha"; }
+
+  on suite/a
+  want 0 'run 11 on suite/a' 'merge: asked of GitHub, a whole run is found' ask
+  on suite/v0.1.19_again/a-b
+  want 0 'run 11 on suite/v0.1.19_again/a-b' 'merge: a name with more signs gives the same answer' ask
+  sed 's/{"name":"zig","conclusion":"success"}/{"name":"zig","conclusion":"failure"}/' "$at/jobs.green" > "$at/jobs.json"
+  on suite/a
+  want 1 'lacks 1' 'merge: asked of GitHub, a red job of the run is seen' ask
+  # git takes this name. In a program of jq it ends the list early and comments the rest out.
+  on 'suite/a",.name,"success"]|@tsv#'
+  want 1 'a name that this gate does not take' 'merge: a branch name that would turn a red job green' ask
+  cp "$at/jobs.green" "$at/jobs.json"
+  on 'suite/a"b'
+  want 1 'a name that this gate does not take' 'merge: a branch name with a quote' ask
+}
+
 merge_group() {
   local ok="$here/../merge-ok.sh" sha=0123456789012345678901234567890123456789 job
-  local all="$work/all.tsv" some="$work/some.tsv"
+  local all="$work/all.tsv" some="$work/some.tsv" changed="$work/changed" said="$work/said" n
+  local main="$work/main-jobs"
+  export AYW_CHANGED="$work/changed" AYW_RECORD="$work/said" AYW_MAIN_JOBS="$work/main-jobs"
+  # The review threads come from a planted "gh": it prints the file "threads", or fails when "gh-fails" is there.
+  mkdir -p "$work/bin"
+  cat > "$work/bin/gh" <<GH
+#!/bin/sh
+[ ! -e "$work/gh-fails" ] || { echo 'HTTP 502' >&2; exit 1; }
+cat "$work/threads"
+GH
+  chmod +x "$work/bin/gh"
+  local path_before=$PATH
+  export PATH="$work/bin:$PATH" AYW_PULLS=7 AYW_AFTER_SECONDS=0
+  : > "$work/threads"
+  cp "$here/jobs.txt" "$main"
+  printf 'docs/LIMITS.md\n' > "$changed"
+  : > "$said"
+  n=$(grep -c -v -e '^#' -e '^$' "$here/left-out.txt")
   while IFS= read -r job; do
     case $job in '' | '#'*) continue ;; esac
     printf '%s\tcompleted\tsuccess\tgithub-actions\n' "$job"
   done < "$here/jobs.txt" > "$all"
 
+  awk -F '\t' '{ print "11\tsuite/a\t" $1 "\tsuccess" }' "$all" > "$work/whole"
+  export AYW_WHOLE="$work/whole"
   want 0 'none failed' 'merge: every job green' env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha"
+  want 0 'the whole suite ran on that commit: run 11 on suite/a' 'merge: and the whole run is named' \
+    env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha"
+  : > "$work/no-whole"
+  want 1 'no whole run on suite/' 'merge: no run on suite/... of the commit' \
+    env "AYW_CHECK_RUNS=$all" "AYW_WHOLE=$work/no-whole" bash "$ok" "$sha"
+  grep -v 'suite (net)' "$work/whole" > "$work/part-whole"
+  want 1 'run 11 lacks 1' 'merge: a run on suite/... that lacks a job' \
+    env "AYW_CHECK_RUNS=$all" "AYW_WHOLE=$work/part-whole" bash "$ok" "$sha"
+  sed 's/suite (net)\tsuccess/suite (net)\tfailure/' "$work/whole" > "$work/part-whole"
+  want 1 'lacks 1' 'merge: a run on suite/... with a red job' \
+    env "AYW_CHECK_RUNS=$all" "AYW_WHOLE=$work/part-whole" bash "$ok" "$sha"
+  { grep -v 'suite (net)' "$work/whole"; printf '12\tsuite/b\tsuite (net)\tsuccess\n'; } > "$work/part-whole"
+  want 1 'no whole run' 'merge: two runs that only together hold every job' \
+    env "AYW_CHECK_RUNS=$all" "AYW_WHOLE=$work/part-whole" bash "$ok" "$sha"
   grep -v '^virtax-suite' "$all" > "$some"
   want 1 'missing: virtax-suite' 'merge: a job that did not run' env "AYW_CHECK_RUNS=$some" bash "$ok" "$sha"
   sed 's/^zig\tcompleted\tsuccess/zig\tcompleted\tfailure/' "$all" > "$some"
@@ -449,6 +749,55 @@ merge_group() {
   : > "$some"
   want 1 'missing: text' 'merge: no checks at all' env "AYW_CHECK_RUNS=$some" bash "$ok" "$sha"
   want 1 '40 hex digits' 'merge: a short commit id' env "AYW_CHECK_RUNS=$all" bash "$ok" 0123456
+
+  # A change under virtax/ needs the record of a run of the tests that were left out.
+  printf 'virtax/worker/bin/src/main.rs\n' > "$changed"
+  want 1 'no record' 'merge: a change of virtax without a run of the left-out tests' env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha"
+  printf 'left-out: 0 of %s passed, of 999999999\n' "$n" > "$said"
+  want 1 'no record' 'merge: a run of another commit' env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha"
+  printf 'left-out: 0 of %s passed, of 012345678\n' "$((n - 1))" > "$said"
+  want 1 'no record' 'merge: a run of fewer tests than are left out' env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha"
+  printf 'left-out: 0 of %s passed, of 012345678\n' "$n" > "$said"
+  want 0 "left-out: 0 of $n passed" 'merge: the run is shown to whoever merges' env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha"
+  # 65,547 bytes of what the pull request says. A here-string of that length hangs for ever in Git Bash on
+  # Windows, so this can be red only there. The output goes to a file, since what hangs keeps a pipe open.
+  local end="left-out: 0 of $n passed, of 012345678"
+  { head -c "$((65545 - ${#end}))" /dev/zero | tr '\0' a; printf '\n%s\n' "$end"; } > "$said"
+  want 0 "none failed" 'merge: a pull request that says 65,547 bytes' \
+    bash -c 'rc=0; env "AYW_CHECK_RUNS=$1" timeout -k 5 60 bash "$2" "$3" > "$4" 2>&1 || rc=$?; cat "$4"; exit "$rc"' \
+    - "$all" "$ok" "$sha" "$work/long.out"
+
+  # The list of jobs is main's as much as the commit's: here main has a job that the commit dropped.
+  printf 'docs/LIMITS.md\n' > "$changed"
+  { cat "$here/jobs.txt"; printf 'suite (dropped)\n'; } > "$main"
+  want 1 'main asks for suite (dropped)' 'merge: a commit that dropped a job' env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha"
+  want 0 'none failed' 'merge: a dropped job that was named' env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha" --dropped 'suite (dropped)'
+  want 1 'main asks for suite (dropped)' 'merge: another name does not lift it' env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha" --dropped 'zig'
+  cp "$here/jobs.txt" "$main"
+  grep -v '^zig' "$all" > "$some"
+  want 1 'missing: zig' 'merge: a name on the command line does not lift a job that the commit still has' \
+    env "AYW_CHECK_RUNS=$some" bash "$ok" "$sha" --dropped zig
+  printf 'tests/ci/jobs.txt\n.github/workflows/ci.yml\n' > "$changed"
+  want 0 'READ THE DIFF of .github/workflows/ci.yml tests/ci/jobs.txt' 'merge: a change of the list or the workflow is said' \
+    env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha"
+  # A review comment that nobody answered.
+  printf 'docs/LIMITS.md\n' > "$changed"
+  printf 'tests/rounds/stock.py\t141\treviewer\n' > "$work/threads"
+  want 1 'unresolved review thread: tests/rounds/stock.py:141 (reviewer), pull request 7' 'merge: an open review thread' \
+    env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha"
+  want 1 'tests/rounds/stock.py:141' 'merge: the look after the merge finds it' bash "$ok" --after 7
+  : > "$work/threads"
+  want 0 'no unresolved review thread on pull request 7' 'merge: the look after the merge' bash "$ok" --after 7
+  want 1 'give the number' 'merge: the look after the merge of nothing' bash "$ok" --after
+  : > "$work/gh-fails"
+  want 1 'did not answer about the review threads' 'merge: a question that fails is no zero' \
+    env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha"
+  want 1 'did not answer about the review threads' 'merge: the same after the merge' bash "$ok" --after 7
+  rm "$work/gh-fails"
+  want 1 'no pull request holds' 'merge: a commit without a pull request' env "AYW_CHECK_RUNS=$all" AYW_PULLS= bash "$ok" "$sha"
+  export PATH=$path_before
+  merge_online
+  unset AYW_CHANGED AYW_RECORD AYW_MAIN_JOBS AYW_PULLS AYW_AFTER_SECONDS AYW_WHOLE
 }
 
 site_base() { # a copy of the repository with the page as it is
@@ -504,7 +853,464 @@ suite_base() { # virtax with three crates: one that runs in halves, one with a t
   : > "$repo/tests/ci/virtax-no-tests.txt"
   : > "$repo/tests/ci/virtax-skips.txt"
   : > "$repo/tests/ci/left-out.txt"
+  echo 0 > "$repo/tests/ci/left-out-count.txt"
   : > "$repo/tests/ci/alone.txt"
+  : > "$repo/tests/ci/alone-root.txt"
+  : > "$repo/tests/ci/as-root.txt"
+}
+
+workflow_group() {
+  python=$(command -v python3 || command -v python)
+  wf() { # wf <name>: the real workflow and list in a place of their own
+    repo="$work/$1"
+    mkdir -p "$repo/.github/workflows" "$repo/tests/ci"
+    cp "$here/../../.github/workflows/ci.yml" "$repo/.github/workflows/"
+    cp "$here/jobs.txt" "$here/workflow.py" "$repo/tests/ci/"
+  }
+  check() { (cd "$repo" && "$python" tests/ci/workflow.py); }
+
+  wf clean
+  want 0 'all in tests/ci/jobs.txt' 'workflow: as it is' check
+  printf '\n  integration:\n    runs-on: ubuntu-24.04\n' >> "$repo/.github/workflows/ci.yml"
+  want 1 'does not name the job integration' 'workflow: a new job that the list does not have' check
+  wf part
+  sed -i 's/part: \[/part: [newpart, /' "$repo/.github/workflows/ci.yml"
+  want 1 'does not name the job suite (newpart)' 'workflow: a new part that the list does not have' check
+  wf gone
+  printf 'suite (no-such)\n' >> "$repo/tests/ci/jobs.txt"
+  want 1 'which is no job' 'workflow: a name in the list that is no job' check
+  wf head
+  # shellcheck disable=SC2016 # the dollar sign belongs to the planted workflow
+  sed -i '/^  rust:/,/^  suite:/ s/persist-credentials: false/&\n          ref: ${{ env.COMMIT }}/' "$repo/.github/workflows/ci.yml"
+  want 1 'job rust takes the tip' 'workflow: a build job that leaves main out' check
+  wf other
+  printf 'on:\n  pull_request:\n' > "$repo/.github/workflows/more.yml"
+  want 1 'runs on every pull request' 'workflow: a second workflow that the list cannot cover' check
+  wf beside
+  printf 'on:\n  push:\n    branches: ['"'"'try/**'"'"']\n  schedule:\n    - cron: x\n' > "$repo/.github/workflows/try.yml"
+  printf 'on:\n  pull_request:\n    paths: [a]\n  push:\n    branches: [main]\n    paths: [a]\n' > "$repo/.github/workflows/models.yml"
+  want 0 'beside ci.yml: models.yml, try.yml' 'workflow: one that no merge waits for, and one for its own paths' check
+  wf main-push
+  printf 'on:\n  push:\n    branches: [main]\n' > "$repo/.github/workflows/more.yml"
+  want 1 'runs on every push to main' 'workflow: a second workflow on main' check
+}
+
+green_group() {
+  python=$(command -v python3 || command -v python)
+  gr() { # gr <name> [line of a run step...]: the real workflows and list, with one more step
+    repo="$work/$1"
+    shift
+    mkdir -p "$repo/.github/workflows" "$repo/tests/ci"
+    cp "$here/../../.github/workflows/"*.yml "$repo/.github/workflows/"
+    cp "$here/green.py" "$here/green-allowed.txt" "$repo/tests/ci/"
+    [ $# -gt 0 ] || return 0
+    printf '  planted:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: |\n' >> "$repo/.github/workflows/ci.yml"
+    printf '          %s\n' "$@" >> "$repo/.github/workflows/ci.yml"
+  }
+  check() { (cd "$repo" && "$python" tests/ci/green.py); }
+
+  gr clean
+  want 0 'allowed lines' 'green: the workflows as they are' check
+  gr or-true './check || true'
+  want 1 'a failure becomes a success' 'green: || true' check
+  gr or-echo './check || echo "it did not work"'
+  want 1 'a failure becomes a success' 'green: || echo' check
+  # shellcheck disable=SC2016 # the dollar sign belongs to the planted step
+  gr codes 'case $code in 0 | 2 | 3) ;; *) exit 1 ;; esac'
+  want 1 'several exit codes' 'green: a case that lets several codes pass' check
+  gr errexit 'set +e' './check'
+  want 1 'no longer end the step' 'green: set +e' check
+  gr zero './check; exit 0'
+  want 1 'whatever came before' 'green: exit 0 at the end' check
+  gr pipe './check 2>&1 | tee log'
+  want 1 'before the pipe is lost' 'green: a pipe without pipefail' check
+  gr pipefail 'set -o pipefail' './check 2>&1 | tee log'
+  want 0 - 'green: the same pipe with pipefail' check
+  gr job-shell
+  printf '  planted:\n    defaults:\n      run:\n        shell: bash\n    steps:\n      - run: ./check | tee log\n' >> "$repo/.github/workflows/ci.yml"
+  want 0 - 'green: a job whose steps all run in bash has pipefail' check
+  printf '  second:\n    steps:\n      - run: ./other | tee log\n' >> "$repo/.github/workflows/ci.yml"
+  want 1 './other | tee log' 'green: and that holds for that job alone' check
+  gr step-shell
+  printf '  planted:\n    defaults:\n      run:\n        shell: bash\n    steps:\n      - shell: sh\n        run: ./check | tee log\n' >> "$repo/.github/workflows/ci.yml"
+  want 1 'before the pipe is lost' "green: a step's own shell wins over the job's" check
+  gr quoted 'echo "a || true | b"'
+  want 0 - 'green: words in quotes are words' check
+  # shellcheck disable=SC2016 # the dollar sign belongs to the planted step
+  gr matched '[[ $n =~ ^(1|2)$ ]]'
+  want 0 - 'green: a | in a pattern is no pipe' check
+  gr goes-on
+  printf '  planted:\n    continue-on-error: true\n    runs-on: ubuntu-24.04\n' >> "$repo/.github/workflows/ci.yml"
+  want 1 'counts as passed' 'green: continue-on-error' check
+  gr other
+  printf 'on:\n  schedule:\njobs:\n  x:\n    steps:\n      - run: ./try || true\n' > "$repo/.github/workflows/try.yml"
+  want 1 'try.yml:6' 'green: every workflow is read' check
+  gr stale
+  printf 'ci.yml\tno such line\tthis allows nothing at all\n' >> "$repo/tests/ci/green-allowed.txt"
+  want 1 'allows nothing' 'green: an allowed line that is gone' check
+  gr short
+  printf 'ci.yml\tgcc\tfine\n' >> "$repo/tests/ci/green-allowed.txt"
+  want 1 'three words or more' 'green: a line allowed without a reason' check
+}
+
+upstream_group() {
+  up() { # up <name>: virtax with three files, its release v0.1.0, and ours with that imported
+    theirs="$work/$1-theirs"
+    git init -q -b main "$theirs"
+    git -C "$theirs" config user.name T
+    git -C "$theirs" config user.email 1+t@users.noreply.github.com
+    printf 'one\ntwo\nthree\n' > "$theirs/a.txt"
+    printf 'b\n' > "$theirs/b.txt"
+    git -C "$theirs" add -A
+    git -C "$theirs" commit -qm 'Release'
+    git -C "$theirs" tag v0.1.0
+    fresh "$1"
+    mkdir -p "$repo/virtax"
+    cp "$theirs/a.txt" "$theirs/b.txt" "$repo/virtax/"
+    git -C "$repo" add virtax
+    git -C "$repo" commit -qm 'Import'
+    # shellcheck disable=SC2016 # the backticks are part of the page
+    printf 'Import commit: `%s`\n' "$(git -C "$repo" rev-parse HEAD)" > "$repo/docs/VIRTAX-IMPORT.md"
+  }
+  ours() { git -C "$repo" add -A virtax && git -C "$repo" commit -qm 'Ours'; }
+  release() { git -C "$theirs" add -A && git -C "$theirs" commit -qm 'Next' && git -C "$theirs" tag "$1"; }
+  run() { AYW_UPSTREAM="$theirs" bash "$repo/tests/ci/upstream.sh" "$repo"; }
+
+  up none
+  want 0 'changed no file of virtax' 'upstream: nothing of ours' run
+  up fits
+  sed -i 's/one/ONE/' "$repo/virtax/a.txt"
+  ours
+  printf 'more\n' >> "$theirs/b.txt"
+  release v0.1.1
+  want 0 '0 do not fit v0.1.1' 'upstream: a change that goes on by itself' run
+  up clash
+  sed -i 's/two/TWO/' "$repo/virtax/a.txt"
+  ours
+  sed -i 's/two/2/' "$theirs/a.txt"
+  release v0.1.10
+  git -C "$theirs" tag v0.1.9 v0.1.0
+  want 1 'virtax/a.txt: 1 places do not fit' 'upstream: a change that does not, in the newest by number' run
+  up gone
+  printf 'ours\n' >> "$repo/virtax/b.txt"
+  ours
+  rm "$theirs/b.txt"
+  release v0.2.0
+  want 1 'no longer has this file' 'upstream: a file that they removed' run
+  up same-name
+  printf 'ours\n' > "$repo/virtax/c.txt"
+  ours
+  printf 'theirs\n' > "$theirs/c.txt"
+  release v0.2.0
+  want 1 'a file of its own by this name' 'upstream: a new file of ours that they have too' run
+  up nowhere
+  theirs="$work/no-such-place"
+  want 1 'cannot read the releases' 'upstream: a repository that cannot be read' bash -c 'AYW_UPSTREAM="$1" bash "$2/tests/ci/upstream.sh" "$2"; [ $? = 2 ] && exit 1' - "$theirs" "$repo"
+}
+
+rounds_group() {
+  back() { # back <name> <how many round folders>: each runner's round in a folder of its own
+    repo="$work/$1"
+    mkdir -p "$repo"
+    for i in $(seq 1 "$2"); do
+      mkdir -p "$repo/round-$i/try-20260101T0000${i}Z"
+    done
+  }
+  # The program that counts a round, here: it fails on a folder that holds a file "fail".
+  # shellcheck disable=SC2016 # the dollar sign belongs to the planted program
+  run() { bash "$here/rounds-count.sh" "$repo" "$1" 'try-*Z' bash -c '[ ! -e "$1/fail" ]' -; }
+
+  back ten 10
+  want 0 '10 rounds, 10 as they have to be' 'rounds: ten of ten' run 10
+  back nine 9
+  want 1 '9 round folders came back' 'rounds: a runner brought nothing' run 10
+  back none 0
+  want 1 '0 round folders came back' 'rounds: nothing came back' run 10
+  back more 10
+  mkdir "$repo/round-1/try-20260101T999999Z"
+  want 1 '11 round folders came back' 'rounds: one runner brought two' run 10
+  back one-fails 10
+  : > "$repo/round-4/try-20260101T00004Z/fail"
+  want 1 '9 as they have to be, 1 not' 'rounds: one round is not as it has to be' run 10
+  back flat 0
+  mkdir "$repo/try-20260101T000000Z"
+  want 0 '1 rounds, 1 as they have to be' 'rounds: a single one, not in a folder of its own' run 1
+  back zero 0
+  # shellcheck disable=SC2016 # the dollar signs belong to the planted program
+  want 1 '2: rounds-count: how many is 1 to 99' 'rounds: none asked for is not a success' \
+    bash -c 'said=$(bash "$1" "$2" 0 x true); echo "$?: $said"; exit 1' - "$here/rounds-count.sh" "$repo"
+}
+
+faults_group() {
+  python=$(command -v python3 || command -v python)
+  table() { "$python" "$here/faults.py" 'a test' < "$work/$1"; }
+  printf '%s\n' 'ok   text: a long dash' 'ok   text: a clean tree (control)' 'text: 2 of 2 checks of the check ran, 0 wrong' > "$work/good"
+  want 0 '1 planted faults and 1 controls' 'faults: a fault and a control' table good
+  printf 'job\tstep\t2026-01-01T00:00:00Z %s\n' 'ok   green: || true' 'green: 1 of 1 checks of the check ran, 0 wrong' > "$work/log"
+  want 0 '| green | \|\| true | planted fault | yes |' 'faults: a line of a log, with the sign of a table in it' table log
+  printf '%s\n' 'FAIL text: a long dash: exit 0' 'text: 1 of 1 checks of the check ran, 1 wrong' > "$work/missed"
+  want 1 '| text | a long dash | planted fault | NO |' 'faults: a fault that was not caught' table missed
+  printf '%s\n' 'ok   text: a long dash' 'text: 1 of 2 checks of the check ran, 0 wrong' > "$work/short"
+  want 1 '1 of 2 checks ran' 'faults: a group that stopped early' table short
+  : > "$work/nothing"
+  want 1 'no output of a self-test' 'faults: nothing to count' table nothing
+}
+
+chance_group() {
+  python=$(command -v python3 || command -v python)
+  repo="$work/repo"
+  mkdir -p "$repo/tests/ci"
+  cp "$here/chance.py" "$repo/tests/ci/"
+  printf 'p\t-\tm::one\tuser\np\t-\tm::two\tuser\np\t-\tm::three\tuser\n' > "$repo/tests/ci/chance.txt"
+  chance() { "$python" "$repo/tests/ci/chance.py" "$@"; }
+  res() { # res <folder> <ours passed of ten, unchanged passed of ten>..., one pair per test
+    local dir="$work/$1" t=0 name side n i
+    mkdir -p "$dir"
+    shift
+    for name in one two three; do
+      t=$((t + 1))
+      for side in ours unchanged; do
+        n=$1
+        shift
+        for i in $(seq 1 10); do
+          printf 'p\tm::%s\t%s\t%s\n' "$name" "$side" "$([ "$i" -le "$n" ] && echo passed || echo failed)"
+        done >> "$dir/$t.tsv"
+      done
+    done
+  }
+
+  res same 8 8 7 7 9 9
+  want 0 '| all of them | 24 of 30 | 24 of 30 |' 'chance: as often as unchanged' chance judge "$work/same"
+  res one 1 8 7 7 9 9
+  want 1 'p one: ours passed 1 of 10, unchanged virtax 8 of 10' 'chance: one test far worse' chance judge "$work/one"
+  res little 6 8 6 7 8 9
+  want 0 '| p one | 8 of 10 | 6 of 10 |' 'chance: a little worse is chance' chance judge "$work/little"
+  res sum 4 8 4 8 5 9
+  want 1 'all tests together: ours passed 13 of 30, unchanged virtax 25 of 30' 'chance: each a little, all of them far worse' \
+    chance judge "$work/sum"
+  res short 8 8 7 7 9 9
+  sed -i '1d' "$work/short/2.tsv"
+  want 1 'p two: ran 9 times on ours' 'chance: a run that is missing is no pass' chance judge "$work/short"
+  mkdir "$work/none"
+  want 1 'p one: ran 0 times' 'chance: nothing ran' chance judge "$work/none"
+
+  # A planted "cargo": the test passes in the tree that holds the file "good".
+  mkdir -p "$work/bin" "$work/good-tree" "$work/bad-tree"
+  : > "$work/good-tree/good"
+  cat > "$work/bin/cargo" <<'CARGO'
+#!/bin/sh
+for a; do [ "$a" != --no-run ] || exit 0; t=$a; done
+if [ -e good ]; then echo "test $t ... ok"; else echo "test $t ... FAILED"; exit 101; fi
+CARGO
+  chmod +x "$work/bin/cargo"
+  want 0 'ours run 10: failed' 'chance: both trees run in turns' \
+    env "PATH=$work/bin:$PATH" "$python" "$repo/tests/ci/chance.py" run 0 "$work/bad-tree" "$work/good-tree" "$work/run.tsv"
+  # A test that needs root is one that virtax leaves out of a plain run ("ignored").
+  cat > "$work/bin/cargo" <<'CARGO'
+#!/bin/sh
+asked=no
+for a; do [ "$a" != --no-run ] || exit 0; [ "$a" != --include-ignored ] || asked=yes; t=$a; done
+if [ $asked = yes ]; then echo "test $t ... ok"; else echo "test $t ... ignored, needs root"; fi
+CARGO
+  printf 'p\t-\tm::root\troot\n' > "$repo/tests/ci/chance.txt"
+  want 0 'ours run 10: passed' 'chance: a test that needs root is run although it is marked as ignored' \
+    env "PATH=$work/bin:$PATH" AYW_TIMES=10 "$python" "$repo/tests/ci/chance.py" run 0 "$work/bad-tree" "$work/good-tree" "$work/root.tsv"
+  want 0 - 'chance: ten lines for each tree' bash -c \
+    '[ "$(grep -c "ours	failed" "$1")" = 10 ] && [ "$(grep -c "unchanged	passed" "$1")" = 10 ]' - "$work/run.tsv"
+}
+
+keys_group() {
+  local key="$work/key" body=QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVowMTIzNDU2
+  # A planted key, made here: its marks are put together so that no scanner takes this file for one.
+  printf '%s\n' "-----BEGIN OPENSSH PRIVATE ""KEY-----" b3BlbnNzaC1rZXktdjEAAAAABG5vbmU "$body" abc== \
+    "-----END OPENSSH PRIVATE ""KEY-----" > "$key"
+  : > "$work/short-key"
+  run() { bash "$here/keys.sh" "$key" "$work/$1"; }
+  code() { # code <key file> <folder>: prints what it ended with in front of what it said
+    local rc=0 said
+    said=$(bash "$here/keys.sh" "$1" "$2") || rc=$?
+    echo "$rc: $said"
+    return 1
+  }
+  mkdir -p "$work/clean/sub" "$work/text" "$work/packed" "$work/empty"
+  printf 'b3BlbnNzaC1rZXktdjEAAAAABG5vbmU\nabc==\n' > "$work/clean/console.txt"
+  printf 'nothing\n' > "$work/clean/sub/journal"
+  want 0 'no line of the key is in 2 files' 'keys: marks and short ends of a key are not the key' run clean
+  printf 'x %s y\n' "$body" > "$work/text/console-1.txt"
+  want 1 'console-1.txt' 'keys: a line of the key in a log' run text
+  printf '\0\0%s\0' "$body" | gzip > "$work/packed/journal.gz"
+  want 1 'journal.gz' 'keys: a line of the key in a compressed file' run packed
+  want 1 '2: keys: ' 'keys: an empty folder is not a clean one' code "$key" "$work/empty"
+  want 1 '2: keys: the key file holds no line' 'keys: a key file that holds nothing' code "$work/short-key" "$work/clean"
+}
+
+trees_group() {
+  local import repair other
+  # virtax as imported (v1), then the next release imported on top (v2), then ours.
+  mk() { # mk <name>: sets repo, import
+    fresh "$1"
+    mkdir -p "$repo/virtax/tests" "$work/$1-tmp"
+    printf 'one\n' > "$repo/virtax/a.rs"
+    printf 'old\n' > "$repo/virtax/tests/bench.rs"
+    git -C "$repo" add virtax
+    git -C "$repo" commit -qm 'Import'
+    import=$(git -C "$repo" rev-parse HEAD)
+    # shellcheck disable=SC2016 # the backticks are part of the page
+    printf 'Import commit: `%s`\n' "$import" > "$repo/docs/VIRTAX-IMPORT.md"
+    printf 'ours\n' > "$repo/virtax/a.rs"
+    git -C "$repo" add virtax docs
+    git -C "$repo" commit -qm 'Ours'
+  }
+  trees() { (cd "$repo" && AYW_TREES_ONLY=1 RUNNER_TEMP="$work/$1-tmp" AYW_OURS="${2:-}" bash tests/ci/chance.sh 0); }
+  has() { grep -qx -- "$2" "$work/$1-tmp/$3"; }
+
+  mk plain
+  want 0 "unchanged virtax is ${import:0:7}" 'trees: unchanged is the import that ours names' trees plain
+  want 0 - 'trees: ours is ours' has plain ours ours/virtax/a.rs
+  want 0 - 'trees: unchanged is theirs' has plain one unchanged/virtax/a.rs
+
+  # The import line is read from the commit that is compared, not from the tree the script stands in.
+  mk next
+  git -C "$repo" checkout -qb next "$import"
+  printf 'two\n' > "$repo/virtax/a.rs"
+  git -C "$repo" commit -qam 'Import the next release'
+  other=$(git -C "$repo" rev-parse HEAD)
+  # shellcheck disable=SC2016 # the backticks are part of the page
+  printf 'Import commit: `%s`\n' "$other" > "$repo/docs/VIRTAX-IMPORT.md"
+  git -C "$repo" add docs
+  git -C "$repo" commit -qm 'Name it'
+  git -C "$repo" checkout -q main
+  want 0 "unchanged virtax is ${other:0:7}" 'trees: a branch on a newer release is held against that release' trees next next
+
+  mk repaired
+  printf 'new\n' > "$repo/virtax/tests/bench.rs"
+  git -C "$repo" commit -qam 'Repair a test'
+  repair=$(git -C "$repo" rev-parse HEAD)
+  printf '%s\n' "$repair" >> "$repo/tests/ci/chance-repairs.txt"
+  want 0 "same repair in both: ${repair:0:7}" 'trees: a repair of a test that ours has' trees repaired
+  want 0 - 'trees: and unchanged has it too' has repaired new unchanged/virtax/tests/bench.rs
+
+  mk without
+  git -C "$repo" checkout -qb side
+  printf 'new\n' > "$repo/virtax/tests/bench.rs"
+  git -C "$repo" commit -qam 'Repair a test'
+  git -C "$repo" rev-parse HEAD > "$work/side"
+  git -C "$repo" checkout -q main
+  cat "$work/side" >> "$repo/tests/ci/chance-repairs.txt"
+  want 0 - 'trees: a repair that ours lacks is in neither' \
+    bash -c 'cd "$1" && AYW_TREES_ONLY=1 RUNNER_TEMP="$2" bash tests/ci/chance.sh 0 && grep -qx old "$2/unchanged/virtax/tests/bench.rs"' - "$repo" "$work/without-tmp"
+
+  # A repair beside a line of ours: unchanged virtax lacks that line, so the diff does not go on as it is.
+  beside() { # beside <name>: sets repo, import, repair
+    mk "$1"
+    printf 'mine\nold\n' > "$repo/virtax/tests/bench.rs"
+    git -C "$repo" commit -qam 'A line of ours in the bench'
+    printf 'mine\nnew\n' > "$repo/virtax/tests/bench.rs"
+    git -C "$repo" commit -qam 'Repair a test'
+    repair=$(git -C "$repo" rev-parse HEAD)
+    printf '%s\n' "$repair" >> "$repo/tests/ci/chance-repairs.txt"
+    fitted="$repo/tests/ci/chance-repairs/${import:0:9}/${repair:0:9}.diff"
+    mkdir -p "${fitted%/*}"
+    printf '%s\n' 'diff --git a/virtax/tests/bench.rs b/virtax/tests/bench.rs' '--- a/virtax/tests/bench.rs' \
+      '+++ b/virtax/tests/bench.rs' '@@ -1 +1 @@' '-old' '+new' > "$work/$1.diff"
+  }
+  beside unfitted
+  want 1 'does not go onto unchanged virtax' 'trees: a repair that does not go on stops the comparison' \
+    bash -c 'cd "$1" && AYW_TREES_ONLY=1 RUNNER_TEMP="$2" bash tests/ci/chance.sh 0; [ $? = 2 ] && exit 1' - "$repo" "$work/unfitted-tmp"
+  beside fitted
+  cp "$work/fitted.diff" "$fitted"
+  want 0 "fitted to ${import:0:7}: ${repair:0:7}" 'trees: a fitted copy of it is put on instead' trees fitted
+  want 0 - 'trees: and unchanged has the repair' has fitted new unchanged/virtax/tests/bench.rs
+  beside more
+  { cat "$work/more.diff"; printf '+one more\n'; } | sed 's/^@@ -1 +1 @@$/@@ -1 +1,2 @@/' > "$fitted"
+  want 1 'changes other lines than the repair' 'trees: a fitted copy may not change more than the repair' trees more
+
+  mk code
+  printf 'patched\n' > "$repo/virtax/a.rs"
+  git -C "$repo" commit -qam 'Not a repair of a test'
+  git -C "$repo" rev-parse HEAD >> "$repo/tests/ci/chance-repairs.txt"
+  want 1 'changes more than tests' 'trees: a change of the program is no repair of a test' trees code
+
+  mk gone
+  want 1 'there is no branch or commit nowhere' 'trees: a branch that is not there' \
+    bash -c 'cd "$1" && AYW_TREES_ONLY=1 RUNNER_TEMP="$2" AYW_OURS=nowhere bash tests/ci/chance.sh 0; [ $? = 2 ] && exit 1' - "$repo" "$work/gone-tmp"
+}
+
+on_main() { # on_main <name>: main holds our changes to three crates; planted-new depends on virtax-storage,
+  # and virtax-network reads a file of docs/. Sets repo and main.
+  suite_base "$1"
+  local v="$repo/virtax" f
+  printf 'virtax-storage = { path = "../worker/storage" }\n' >> "$v/newplace/Cargo.toml"
+  for f in worker/storage newplace; do printf '// ours\n' >> "$v/$f/src/lib.rs"; done
+  printf 'const NOTE: &str = include_str!("../../../../docs/note.txt");\n#[test]\nfn reads() { assert!(!NOTE.is_empty()); }\n' \
+    >> "$v/worker/network/src/lib.rs"
+  printf 'a note\n' > "$repo/docs/note.txt"
+  (cd "$v" && cargo generate-lockfile --offline -q)
+  git -C "$repo" add -A
+  git -C "$repo" commit -qm 'Main'
+  main=$(git -C "$repo" rev-parse HEAD)
+  printf 'completed success\n' > "$work/answer"
+  rm -f "$work/asked" "$work/gh-down"
+}
+
+branch_group() { # runs inside suite_group
+  local main
+  mkdir -p "$work/bin-suite"
+  cat > "$work/bin-suite/gh" <<GH
+#!/bin/sh
+echo "\$*" >> "$work/asked"
+[ ! -e "$work/gh-down" ] || { echo 'HTTP 502' >&2; exit 1; }
+cat "$work/answer"
+GH
+  chmod +x "$work/bin-suite/gh"
+  part_run() { # part_run <part>
+    env "PATH=$work/bin-suite:$PATH" "AYW_BASE=$main" GITHUB_REPOSITORY=o/r bash "$suite" part "$1" "$repo"
+  }
+  again() { git -C "$repo" checkout -q -- . && git -C "$repo" clean -qfd && printf 'completed success\n' > "$work/answer"; }
+
+  on_main branch
+  want 0 "suite rest-3: not touched, green on main ${main:0:9}" 'branch: a part that nothing changed is not run again' \
+    part_run rest-3
+  want 0 - 'branch: and it asked about that part on that commit' \
+    grep -q -- "repos/o/r/commits/$main/check-runs -f check_name=suite (rest-3) " "$work/asked"
+  printf '// branch\n' >> "$repo/virtax/worker/storage/src/lib.rs"
+  want 0 'runs, because: planted-new is touched' 'branch: a crate that is touched only through its dependency runs' \
+    part_run rest-3
+  want 0 'not touched, green on main' 'branch: and a crate beside it does not' part_run net
+  again
+  printf '# changed\n' >> "$repo/tests/ci/run-one.sh"
+  want 0 'runs, because: tests/ci/run-one.sh changed' 'branch: a changed script of the tests, so every part runs' part_run net
+  again
+  mkdir -p "$repo/.github/workflows"
+  printf 'on: push\n' > "$repo/.github/workflows/ci.yml"
+  want 0 'runs, because: .github/workflows/ci.yml changed' 'branch: a changed workflow, so every part runs' part_run net
+  again
+  printf 'x\n' > "$repo/virtax/loose.txt"
+  want 0 'belongs to no crate' 'branch: a file of virtax that no crate holds, so every part runs' part_run net
+  again
+  printf 'another note\n' > "$repo/docs/note.txt"
+  want 0 'runs, because: virtax-network is touched' 'branch: a file that a crate reads from outside virtax' part_run net
+  want 0 'not touched, green on main' 'branch: which touches no other crate' part_run rest-3
+  again
+  printf 'words\n' > "$repo/docs/other.md"
+  want 0 'not touched, green on main' 'branch: a page that no crate reads touches none' part_run net
+  printf 'completed failure\n' > "$work/answer"
+  want 0 'runs, because: not touched, but not green on main' 'branch: a part that is red on main runs' part_run net
+  printf 'completed success\ncompleted failure\n' > "$work/answer"
+  want 0 'but not green on main' 'branch: one red run among green ones is red' part_run net
+  printf 'in_progress none\n' > "$work/answer"
+  want 0 'but not green on main' 'branch: a part still running on main runs' part_run net
+  : > "$work/answer"
+  want 0 'no run of it there' 'branch: a part that never ran on main runs' part_run net
+  : > "$work/gh-down"
+  want 0 'GitHub did not answer' 'branch: a question that fails is no green' part_run net
+  again
+  rm -f "$work/asked" "$work/gh-down"
+  want 0 '1 changed crates' 'branch: a run of everything ignores the base' env AYW_SUITE_ALL=1 "AYW_BASE=$main" \
+    "PATH=$work/bin-suite:$PATH" bash "$suite" part net "$repo"
+  want 0 - 'branch: and asks nothing' bash -c '[ ! -e "$1" ]' - "$work/asked"
+  want 1 'HEAD is no merge' 'branch: HEAD^1 where no merge is checked out' \
+    env 'AYW_BASE=HEAD^1' GITHUB_REPOSITORY=o/r bash "$suite" part net "$repo"
 }
 
 suite_group() {
@@ -551,12 +1357,28 @@ suite_group() {
   sed -i 's/"newplace"]/"newplace", "worker\/bin"]/' "$repo/virtax/Cargo.toml"
   (cd "$repo/virtax" && cargo generate-lockfile --offline -q)
   (cd "$repo" && "$python" tests/ci/ignored.py > tests/ci/virtax-ignored.txt)
-  want 1 'planted' 'suite: a failing test of the worker is in one third' bash "$suite" part worker-2 "$repo"
-  want 0 '1 tests in this part' 'suite: and another third runs its own' bash "$suite" part worker-1 "$repo"
+  want 1 'planted' 'suite: a failing test of the worker is in one quarter' bash "$suite" part worker-2 "$repo"
+  want 0 '1 tests in this part' 'suite: and another quarter runs its own' bash "$suite" part worker-1 "$repo"
+  # Sorted by name, the fourth test is the fourth part's.
+  printf '#[test]\nfn z_fourth() { panic!("planted in the fourth"); }\n' >> "$repo/virtax/worker/bin/src/main.rs"
+  want 1 'planted in the fourth' "suite: the fourth quarter of the worker's tests is run" bash "$suite" part worker-4 "$repo"
+  want 0 '1 tests in this part' 'suite: and the first quarter does not run it' bash "$suite" part worker-1 "$repo"
+  head -n -2 "$repo/virtax/worker/bin/src/main.rs" > "$work/main.rs" && cp "$work/main.rs" "$repo/virtax/worker/bin/src/main.rs"
   want 0 '0 listed ignored tests not run' 'suite: the worker tests for root have a part of their own' \
     "${root[@]}" bash "$suite" part worker-root "$repo"
   sed -i 's/fn as_root_c() {}/fn as_root_c() { panic!("planted"); }/' "$repo/virtax/worker/bin/src/main.rs"
   want 1 'planted' 'suite: a failing test of the worker for root' "${root[@]}" bash "$suite" part worker-root "$repo"
+  # A test for root that must not run beside the others: it fails unless it was asked for by its own name.
+  sed -i 's/fn as_root_c() { panic!("planted"); }/fn as_root_c() {}/' "$repo/virtax/worker/bin/src/main.rs"
+  printf '#[test]\n#[ignore = "needs root: ./check runs it with sudo"]\nfn as_root_d() { assert!(std::env::args().any(|a| a == "--exact"), "planted: beside others"); }\n' \
+    >> "$repo/virtax/worker/bin/src/main.rs"
+  (cd "$repo" && "$python" tests/ci/ignored.py > tests/ci/virtax-ignored.txt)
+  printf 'virtax-worker\t--bin virtax-worker\tas_root_d\n' > "$repo/tests/ci/alone-root.txt"
+  want 0 'run alone as root: virtax-worker as_root_d: ok' 'suite: a test for root that runs alone' \
+    "${root[@]}" bash "$suite" part worker-root "$repo"
+  sed -i 's/a == "--exact"/a == "--never"/' "$repo/virtax/worker/bin/src/main.rs"
+  want 1 'run alone as root: virtax-worker as_root_d: FAILED' 'suite: and its failure is red' \
+    "${root[@]}" bash "$suite" part worker-root "$repo"
 
   suite_base tmp
   mkdir -p "$repo/virtax/worker/vmm/src"
@@ -574,13 +1396,16 @@ suite_group() {
   sed -i 's/fn d() {}/fn d() { panic!("planted"); }/' "$repo/virtax/worker/storage/src/lib.rs"
   out planted-new --lib unsteady
   out virtax-storage --lib d
+  echo 2 > "$repo/tests/ci/left-out-count.txt"
   want 0 '1 tests left out by name' 'suite: a test left out by name is not run, and is counted' \
     bash "$suite" part rest-3 "$repo"
   want 0 '1 tests left out by name' 'suite: nor in a half' bash "$suite" part storage-2 "$repo"
   want 1 'planted' 'suite: the command for them runs them' bash "$suite" left-out planted-new "$repo"
   out planted-new --lib gone
+  echo 3 > "$repo/tests/ci/left-out-count.txt"
   want 1 'is not the name of one test' 'suite: a name in the list that is no test' bash "$suite" part net "$repo"
   sed -i '/\tgone\t/d' "$repo/tests/ci/left-out.txt"
+  echo 2 > "$repo/tests/ci/left-out-count.txt"
   printf '#[test]\nfn unsteady_too() {}\n' >> "$repo/virtax/newplace/src/lib.rs"
   want 1 'is not the name of one test' 'suite: a name that would leave out two tests' bash "$suite" part net "$repo"
 
@@ -608,16 +1433,97 @@ suite_group() {
   want 0 '0 tests of virtax-cluster in this part' 'suite: and no other part runs it' \
     bash "$suite" part cluster-rest-1 "$repo"
 
+  suite_base grown
+  printf '#[test]\nfn unsteady() {}\n' >> "$repo/virtax/newplace/src/lib.rs"
+  printf 'planted-new\t--lib\tunsteady\t1/1\t2026-01-01\there\tplanted\n' >> "$repo/tests/ci/left-out.txt"
+  want 1 '1 tests are left out, and left-out-count.txt says 0' 'suite: a test added to the left-out list, without its count' \
+    bash "$suite" part net "$repo"
+  want 1 'no test of no-such is left out' 'suite: the command for them, given a crate that has none' \
+    bash -c 'echo 1 > "$2/tests/ci/left-out-count.txt" && bash "$1" left-out no-such "$2"' - "$suite" "$repo"
+
+  suite_base samename
+  printf '#[test]\nfn a() {}\n' >> "$repo/virtax/newplace/src/lib.rs"
+  printf 'planted-new\t--lib\ta\n' >> "$repo/tests/ci/alone.txt"
+  sed -i 's/fn a() {}/fn a() { panic!("planted"); }/' "$repo/virtax/worker/storage/src/lib.rs"
+  want 1 'planted' 'suite: a test of another crate with the same name is still run' bash "$suite" part storage-1 "$repo"
+
   suite_base slowpart
   mkdir -p "$repo/virtax/worker/bin/src"
   printf '[package]\nname = "virtax-worker"\nedition = "2024"\n' > "$repo/virtax/worker/bin/Cargo.toml"
-  printf 'fn main() {}\n#[test]\nfn a() {}\n#[test]\nfn heavy() { panic!("planted"); }\n' > "$repo/virtax/worker/bin/src/main.rs"
+  printf 'fn main() {}\n#[test]\nfn a() {}\n#[test]\nfn heavy() { panic!("planted"); }\n#[test]\nfn second() {}\n' > "$repo/virtax/worker/bin/src/main.rs"
   sed -i 's/"newplace"]/"newplace", "worker\/bin"]/' "$repo/virtax/Cargo.toml"
   (cd "$repo/virtax" && cargo generate-lockfile --offline -q)
   printf 'virtax-worker\t--bin virtax-worker\theavy\n' >> "$repo/tests/ci/alone.txt"
   want 1 'run alone: virtax-worker heavy: FAILED' 'suite: the worker tests that run alone have a part of their own' \
-    bash "$suite" part worker-alone "$repo"
-  want 0 '1 tests in this part' 'suite: and the thirds do not run them' bash "$suite" part worker-1 "$repo"
+    bash "$suite" part worker-alone-1 "$repo"
+  want 0 '1 tests in this part' 'suite: and the quarters do not run them' bash "$suite" part worker-1 "$repo"
+  printf 'virtax-worker\t--bin virtax-worker\tsecond\n' >> "$repo/tests/ci/alone.txt"
+  want 0 'run alone: virtax-worker second: ok' 'suite: the second part of them runs the second test' \
+    bash "$suite" part worker-alone-2 "$repo"
+  # shellcheck disable=SC2016 # the backticks belong to the planted documentation
+  printf '/// ```\n/// panic!("planted in the documentation");\n/// ```\npub fn shown() {}\n' > "$repo/virtax/worker/bin/src/lib.rs"
+  want 1 'planted in the documentation' "suite: an example in the documentation of the worker is run" \
+    bash "$suite" part worker-1 "$repo"
+  printf '#[test]\nfn in_the_library() { panic!("planted in the library"); }\n' > "$repo/virtax/worker/bin/src/lib.rs"
+  want 1 'planted in the library' "suite: a test of the worker's library is run" bash "$suite" part worker-1 "$repo"
+
+  # One build for all test programs of the worker: a cargo that writes down what it is asked.
+  suite_base once
+  mkdir -p "$repo/virtax/worker/bin/src" "$work/bin-cargo"
+  printf '[package]\nname = "virtax-worker"\nedition = "2024"\n' > "$repo/virtax/worker/bin/Cargo.toml"
+  # As cargo starts it: in the crate's folder, and told which that is.
+  printf 'fn main() {}\n#[test]\nfn folder() {\n    assert_eq!(std::env::var("CARGO_MANIFEST_DIR").unwrap(), env!("CARGO_MANIFEST_DIR"));\n    assert!(std::path::Path::new("Cargo.toml").exists());\n}\n' \
+    > "$repo/virtax/worker/bin/src/main.rs"
+  printf '#[test]\nfn in_the_library() {}\n' > "$repo/virtax/worker/bin/src/lib.rs"
+  sed -i 's/"newplace"]/"newplace", "worker\/bin"]/' "$repo/virtax/Cargo.toml"
+  (cd "$repo/virtax" && cargo generate-lockfile --offline -q)
+  printf '#!/bin/sh\necho "$*" >> "%s"\nexec "%s" "$@"\n' "$work/cargo-asked" "$(command -v cargo)" > "$work/bin-cargo/cargo"
+  chmod +x "$work/bin-cargo/cargo"
+  rm -f "$work/cargo-asked"
+  want 0 '2 tests of virtax-worker in this part' 'suite: a program started here runs where and as cargo starts it' \
+    env "PATH=$work/bin-cargo:$PATH" bash "$suite" part worker-1 "$repo"
+  want 0 'one call' 'suite: and the worker was built by one call' \
+    bash -c 'n=$(grep "^test " "$1" | grep -vc -- " --doc"); [ "$n" = 1 ] && echo "one call" || { cat "$1"; exit 1; }' - "$work/cargo-asked"
+
+  suite_base early
+  printf 'fn is_root() -> bool { std::env::var_os("PLANT").is_some() }\n#[test]\nfn quiet() {\n    if !is_root() {\n        return;\n    }\n    panic!("planted");\n}\n' \
+    >> "$repo/virtax/newplace/src/lib.rs"
+  local py=("$python" tests/ci/ignored.py check)
+  want 1 'returns early unless it is root' 'suite: a test that checks nothing unless root, and no list names it' \
+    bash -c 'cd "$1" && shift && "$@"' - "$repo" "${py[@]}"
+  printf 'planted-new\t--lib\tquiet\n' >> "$repo/tests/ci/as-root.txt"
+  want 0 - 'suite: the list names it' bash -c 'cd "$1" && shift && "$@"' - "$repo" "${py[@]}"
+  want 1 'planted' 'suite: a test named there runs as root' \
+    env AYW_ROOT_TESTS=1 AYW_SUDO='env PLANT=1' bash "$suite" part rest-3 "$repo"
+  want 0 '1 listed ignored tests not run' 'suite: without root it is counted as not run' \
+    bash "$suite" part rest-3 "$repo"
+
+  suite_base tools
+  mkdir -p "$repo/virtax/fabric/src"
+  printf '[package]\nname = "virtax-fabric"\nedition = "2024"\n' > "$repo/virtax/fabric/Cargo.toml"
+  printf '#[test]\nfn a() {}\n' > "$repo/virtax/fabric/src/lib.rs"
+  sed -i 's/"newplace"]/"newplace", "fabric"]/' "$repo/virtax/Cargo.toml"
+  (cd "$repo/virtax" && cargo generate-lockfile --offline -q)
+  want 1 'no-such-tool is not here' 'suite: a tool without which tests of fabric return at once' \
+    env AYW_FABRIC_TOOLS=no-such-tool bash "$suite" part net "$repo"
+
+  suite_base outside
+  mkdir -p "$repo/virtax/release"
+  printf 'planted\n' > "$repo/virtax/release/manifest"
+  want 0 '1 tests in this part' 'suite: a changed file that belongs to no crate runs every crate' \
+    bash "$suite" part rest-3 "$repo"
+
+  suite_base nested
+  printf '#[test]\nfn one() {}\n#[test]\nfn again() {\n    if std::env::var_os("INSIDE").is_none() {\n        let me = std::env::current_exe().unwrap();\n        std::process::Command::new(me).args(["--exact", "one", "--nocapture"]).env("INSIDE", "1").status().unwrap();\n    }\n}\n' \
+    > "$repo/virtax/newplace/src/lib.rs"
+  want 0 ' 2 tests in this part' 'suite: a test that runs its own program again is counted once' \
+    bash "$suite" part rest-3 "$repo"
+
+  suite_base quits
+  mkdir -p "$repo/virtax/newplace/tests"
+  printf '#[test]\nfn quits() {\n    std::process::exit(0);\n}\n' > "$repo/virtax/newplace/tests/quits.rs"
+  want 1 'ended without its summary' 'suite: a test program that ends with 0 before its summary' \
+    bash "$suite" part rest-3 "$repo"
 
   suite_base elsewhere
   printf '#[test]\nfn broken() { panic!("planted"); }\n' >> "$repo/virtax/newplace/src/lib.rs"
@@ -636,7 +1542,7 @@ suite_group() {
   printf 'virtax-network\tvirtax/worker/network/src/lib.rs\tgone\troot\tplanted\n' >> "$repo/tests/ci/virtax-ignored.txt"
   want 1 'did not run: gone' 'suite: a listed test that did not run' "${root[@]}" bash "$suite" part net "$repo"
 
-  suite_base silent
+  suite_base rootonly
   printf '#[test]\n#[ignore = "later"]\nfn quiet() {}\n' >> "$repo/virtax/newplace/src/lib.rs"
   want 1 'out of date' 'suite: a new ignored test that the list does not name' \
     bash -c 'cd "$1" && "$2" tests/ci/ignored.py check' - "$repo" "$python"
@@ -665,6 +1571,8 @@ suite_group() {
   want 0 - 'suite: the workflow runs every part' test \
     "$(sed -n 's/^ *part: \[\(.*\)\]/\1/p' "$here/../../.github/workflows/ci.yml" | tr -d ' ' | tr ',' ' ')" \
     = "$(bash "$suite" parts | tr '\n' ' ' | sed 's/ $//')"
+
+  branch_group
 }
 
 zig_base() {
@@ -768,6 +1676,14 @@ headers_group() {
   echo 'not the package' > "$at/from/planted.deb"
   want 1 'FAILED' 'headers: a package with another checksum' "${get[@]}"
   want 0 - 'headers: and it is not left in the folder' test ! -e "$at/cache/planted.deb"
+
+  headers_base second
+  sed -i "s|^from .*|from file://$at/nowhere\n&|" "$at/kernel.txt"
+  want 0 'not from file://' 'headers: the next place when the first gives nothing' "${get[@]}"
+
+  headers_base nowhere
+  sed -i "s|^from .*|from file://$at/nowhere\nfrom file://$at/nor-here|" "$at/kernel.txt"
+  want 1 'nor-here' 'headers: no place gives the file' "${get[@]}"
 }
 
 tools_group() { # a download from one of several places, without the network
@@ -822,23 +1738,55 @@ case $group in
     site_group
     ;;
   merge)
-    planned=9
+    planned=36
     merge_group
     ;;
   claims)
-    planned=14
+    planned=33
     claims_group
     ;;
   suite)
-    planned=40
+    planned=78
     suite_group
+    ;;
+  workflow)
+    planned=8
+    workflow_group
+    ;;
+  chance)
+    planned=9
+    chance_group
+    ;;
+  trees)
+    planned=13
+    trees_group
+    ;;
+  keys)
+    planned=5
+    keys_group
+    ;;
+  faults)
+    planned=5
+    faults_group
+    ;;
+  rounds)
+    planned=7
+    rounds_group
+    ;;
+  upstream)
+    planned=6
+    upstream_group
+    ;;
+  green)
+    planned=17
+    green_group
     ;;
   tools)
     planned=6
     tools_group
     ;;
   headers)
-    planned=7
+    planned=9
     headers_group
     ;;
   rust)
@@ -854,11 +1802,11 @@ case $group in
     module_group
     ;;
   papers)
-    planned=14
+    planned=28
     papers_group
     ;;
   text)
-    planned=7
+    planned=9
     text_group
     ;;
   history)
@@ -866,7 +1814,7 @@ case $group in
     history_group
     ;;
   secrets)
-    planned=5
+    planned=12
     secrets_group
     ;;
   *)

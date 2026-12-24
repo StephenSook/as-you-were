@@ -3,6 +3,7 @@
 //! when it ends well. On a server without a machine it brings back the network alone, for the connections that go through
 //! it. As `/mount` it only mounts that system, for a server on which no machine goes on.
 
+mod bare;
 mod drive;
 mod files;
 mod machines;
@@ -10,21 +11,24 @@ mod processors;
 mod programs;
 mod raid;
 mod steps;
+mod whole;
 
 use drive::{REAL, SETTING, Setting};
 use files::Files;
 use machines::Way;
 use programs::MACHINES;
-use raise_first::host;
 use raise_first::order::Order;
+use raise_first::{consoles, host};
 use raise_state::room::Room;
 use std::collections::BTreeMap;
 use std::fs::{self, File};
+use std::os::fd::AsRawFd;
 use std::os::unix::fs::{PermissionsExt, symlink};
-use std::path::Path;
-use std::process::{Child, Command, ExitCode};
+use std::os::unix::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, ExitCode, ExitStatus};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use steps::Steps;
 use tokio::sync::watch;
 
@@ -47,11 +51,22 @@ const KEEPS: &str = "RAISE_KEEPS";
 const CONNECTIONS: &str = "connections";
 /// How long one step of a machine may take.
 const PATIENCE: Duration = Duration::from_secs(30);
+/// How long the network's program may take, and how much longer for each tap. It took 0.6 s for two taps, and 2.5 s for
+/// eleven on a server that did much else. But it waits up to 10 s itself for a card that its driver finds late, and has
+/// all its other work beside that. A network that comes late still has its connections, while one that was ended has none.
+const NETWORK_PATIENCE: Duration = Duration::from_secs(20);
+const TAP_PATIENCE: Duration = Duration::from_millis(200);
+/// How long this program waits for what only a kernel that is stuck does not do at once.
+const AT_ONCE: Duration = Duration::from_secs(1);
 
 fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().collect();
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let name = Path::new(words.first().unwrap_or(&"")).file_name().unwrap_or_default();
+    if matches!((name.to_str(), &words[1..]), (Some("next" | "mount"), [])) {
+        // In the second Linux. Whoever started this program still has them open, and sees to it that all is sent.
+        consoles::open();
+    }
     let done = match (name.to_str(), &words[1..]) {
         (Some("next"), []) => next(),
         (Some("mount"), []) => mount(),
@@ -65,7 +80,7 @@ fn main() -> ExitCode {
     match done {
         Ok(()) => ExitCode::SUCCESS,
         Err(why) => {
-            println!("raise-next: {why}");
+            consoles::say(&format!("raise-next: {why}"));
             ExitCode::FAILURE
         }
     }
@@ -77,7 +92,7 @@ fn read(path: &str) -> Result<String, String> {
 
 /// Without machines. The server is restarted soon after it, so what it needs for long is left to its next start.
 fn mount() -> Result<(), String> {
-    Setting::read(Path::new(SETTING))?.mount()?.iter().for_each(|wrong| println!("raise-next: {wrong}"));
+    Setting::read(Path::new(SETTING))?.mount()?.iter().for_each(|wrong| consoles::say(&format!("raise-next: {wrong}")));
     Ok(())
 }
 
@@ -140,11 +155,13 @@ fn next() -> Result<(), String> {
 fn without_machines(steps: &Steps) -> Result<(), String> {
     let list = Path::new(NET_FILE).exists();
     steps.done(nothing_kept(list));
-    let network = list.then(network);
+    // Its own machines' connections stay away. Those that go through to machines of other servers come back.
+    let network = list.then(|| network(&[]));
     let rest = go_over(steps)?;
     if let Some(network) = network {
         // Without its network the server's own system makes a new one, as after any start.
-        steps.done(network.and_then(wait).as_ref().map_or_else(|why| &**why, |()| NETWORK));
+        let network = network.and_then(|network| wait(network, patience(0)));
+        steps.done(network.as_ref().map_or_else(|why| &**why, |()| NETWORK));
     }
     later(rest, steps);
     Ok(())
@@ -214,18 +231,28 @@ async fn before_machines<N, S>(far: bool, network: impl Future<Output = N>, stor
 }
 
 fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Steps) -> Result<(), String> {
-    let network = network();
+    let taps_of = |machine: &String| (machine.clone(), machines::taps_of(&Path::new(MACHINES).join(machine)));
+    let taps: BTreeMap<_, _> = kept.iter().map(taps_of).collect();
+    // Its name leads to nothing any more once this program has gone over to the server's own drive.
+    let program = File::open(NET).map_err(|error| format!("{NET}: {error}"));
+    let all: Vec<_> = taps.values().flatten().cloned().collect();
+    let network = network(&all);
     let rest = go_over(steps)?;
     let far = programs::pool_is_far(fs::read_to_string(programs::CONFIG).as_deref().unwrap_or_default());
     // No machine waits for the reading of another one.
     let mut runtime = tokio::runtime::Builder::new_multi_thread();
     let runtime = runtime.worker_threads(4).enable_all().build().map_err(|error| format!("no runtime: {error}"))?;
-    let refused = runtime.block_on(async {
+    let (back, refused) = runtime.block_on(async {
         let network = async {
-            let network = tokio::task::spawn_blocking(move || network.and_then(wait)).await;
-            let network = network.unwrap_or_else(|error| Err(error.to_string()));
-            // A machine without a network goes on all the same. The monitor refuses one whose way is not there.
-            steps.done(network.as_ref().map_or_else(|why| &**why, |()| NETWORK));
+            let most = patience(all.len());
+            let network = tokio::task::spawn_blocking(move || or_bare(network, most, &all, bare::taps)).await;
+            let network = network.unwrap_or_else(|error| Err(vec![error.to_string()]));
+            if network.is_ok() {
+                steps.done(NETWORK);
+            }
+            let (Ok(said) | Err(said)) = &network;
+            said.iter().for_each(|said| steps.done(said));
+            network.is_ok()
         };
         let storage = || {
             let storage = programs::storage();
@@ -234,15 +261,17 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
         };
         let (over, heard) = watch::channel(false);
         let before = async {
-            let ((), storage) = before_machines(far, network, storage).await;
+            let done = before_machines(far, network, storage).await;
             over.send_replace(true);
-            storage
+            done
         };
         let way = Way {
             room: Arc::new(Room::open(room)?.to_vec()),
             number: order.number,
             patience: PATIENCE,
             network: heard,
+            // It has a limit of its own, which is over before this one. What else comes before the machines has none.
+            network_patience: patience(taps.values().flatten().count()) + PATIENCE,
         };
         let said = |machine: &str, result: &Result<(), String>| match result {
             Ok(()) => steps.done(&format!("machine {machine} goes on")),
@@ -254,16 +283,23 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
             }
         };
         let machines = machines::each(kept, |machine| machines::go_on(machine, way.clone()), said);
-        let (mut storage, refused) = tokio::join!(before, machines);
+        let ((back, mut storage), refused) = tokio::join!(before, machines);
         if let Ok(server) = &mut storage
             && let Ok(Some(status)) = server.try_wait()
         {
             steps.done(&format!("the storage server ended: {status}"));
         }
-        Ok::<_, String>(refused)
+        Ok::<_, String>((back, refused))
     })?;
+    let all_refused = refused.len() == kept.len();
+    // Their connections came back with the network, and nobody would answer in them.
+    let left: Vec<_> = refused.keys().filter_map(|machine| taps.get(machine)).flatten().cloned().collect();
+    if back && !left.is_empty() && !all_refused {
+        let done = program.and_then(|program| end(&program, &left));
+        steps.done(&done.map_or_else(|why| why, |()| format!("the connections over {} are ended", left.join(", "))));
+    }
     later(rest, steps);
-    if refused.len() == kept.len() { Err(none(&refused)) } else { Ok(()) }
+    if all_refused { Err(none(&refused)) } else { Ok(()) }
 }
 
 /// Why the server starts again although machines were kept.
@@ -273,22 +309,111 @@ fn none(refused: &BTreeMap<String, String>) -> String {
 }
 
 /// Starts to bring the network back. It has to be there before the first machine: a packet for one whose way is not
-/// there yet is answered with an error.
-fn network() -> Result<Child, String> {
-    let failed = |error: std::io::Error| format!("{NET}: {error}");
-    let log = File::create(NET_LOG).map_err(failed)?;
-    let errors = log.try_clone().map_err(failed)?;
-    Command::new(NET).args(["put", NET_FILE]).stdout(log).stderr(errors).spawn().map_err(failed)
+/// there yet is answered with an error. Of the machines only those with `taps` get their connections back.
+fn network(taps: &[String]) -> Result<Child, String> {
+    net(Path::new(NET), "put", named(taps))
 }
 
-fn wait(mut program: Child) -> Result<(), String> {
-    match program.wait() {
-        Ok(status) if status.success() => Ok(()),
-        Ok(status) => {
-            let said = fs::read_to_string(NET_LOG).unwrap_or_default();
-            Err(format!("the network does not come back, {status}: {}", said.lines().last().unwrap_or_default()))
+/// Without a word raise-net brings back the connections of every machine.
+fn named(taps: &[String]) -> Vec<&str> {
+    if taps.is_empty() { vec!["--none"] } else { taps.iter().map(String::as_str).collect() }
+}
+
+/// Takes the connections of machines away that did not go on after all, so that their far ends do not wait for ever.
+fn end(program: &File, taps: &[String]) -> Result<(), String> {
+    net(&opened(program), "end", named(taps)).and_then(|program| wait(program, patience(taps.len())))
+}
+
+fn net(program: &Path, word: &str, taps: Vec<&str>) -> Result<Child, String> {
+    let failed = |error: std::io::Error| format!("{NET}: {error}");
+    let log = File::options().create(true).append(true).open(NET_LOG).map_err(failed)?;
+    let errors = log.try_clone().map_err(failed)?;
+    let mut command = Command::new(program);
+    // The programs that it starts are in its group, so they can be ended with it.
+    command.args([word, NET_FILE]).args(taps).stdout(log).stderr(errors).process_group(0);
+    command.spawn().map_err(failed)
+}
+
+fn patience(taps: usize) -> Duration {
+    NETWORK_PATIENCE + TAP_PATIENCE * u32::try_from(taps).unwrap_or(u32::MAX)
+}
+
+type Said = Vec<String>;
+
+/// Waits for the network. Without it the machines go on all the same, each with taps that lead nowhere: what they have
+/// in their memory and on their disks lives, and what they send is lost until virtax has made its network anew. So does
+/// a machine that a network that is back leaves out, as that makes no tap for one that it is not sure of. The answer is
+/// what to write down.
+fn or_bare<B>(network: Result<Child, String>, most: Duration, taps: &[String], bare: B) -> Result<Said, Said>
+where
+    B: FnOnce(&[String]) -> Vec<bare::Made> + Send + 'static,
+{
+    let network = network.and_then(|network| wait(network, most));
+    // The kernel may still be stuck where it was for the network's program.
+    let (done, heard) = std::sync::mpsc::channel();
+    let names = taps.to_vec();
+    // ignored: nobody hears an answer that came too late
+    std::thread::spawn(move || done.send(bare(&names)));
+    let (mut made, mut failed) = (Vec::new(), Vec::new());
+    match heard.recv_timeout(AT_ONCE) {
+        Ok(taps) => taps.into_iter().for_each(|(tap, done)| match done {
+            Ok(()) => made.push(tap),
+            Err(why) => failed.push(why),
+        }),
+        Err(_) => failed.push(format!("their taps were not there after {} ms", AT_ONCE.as_millis())),
+    }
+    match network {
+        Ok(()) => {
+            let log = fs::read_to_string(NET_LOG).unwrap_or_default();
+            let left = made.iter().map(|tap| format!("tap {tap} leads nowhere yet: {}", left_out(&log, tap)));
+            Ok(left.chain(failed).collect())
         }
-        Err(error) => Err(format!("{NET}: {error}")),
+        Err(why) => {
+            let without = "the machines go on without their network until virtax makes it anew";
+            Err([vec![why, without.to_owned()], failed].concat())
+        }
+    }
+}
+
+/// Why the network's program made no tap of this name, in its own words.
+fn left_out<'log>(log: &'log str, tap: &str) -> &'log str {
+    let line = log.lines().rfind(|line| line.split([' ', '(', ')']).any(|word| word == tap));
+    line.map_or("raise-net did not say why", |line| line.trim_start_matches("LEFT OUT: "))
+}
+
+/// Where an opened program can be started, whatever became of its name.
+fn opened(program: &File) -> PathBuf {
+    format!("/proc/self/fd/{}", program.as_raw_fd()).into()
+}
+
+/// Waits for the network's program. One that is not done in time is ended, with every program that it had started.
+fn wait(mut program: Child, most: Duration) -> Result<(), String> {
+    match ended(&mut program, most)? {
+        Some(status) if status.success() => Ok(()),
+        Some(status) => {
+            let said = fs::read_to_string(NET_LOG).unwrap_or_default();
+            Err(format!("{NET} failed, {status}: {}", said.lines().last().unwrap_or_default()))
+        }
+        None => {
+            // SAFETY: a call without memory. The group has this program's number, which stays its own until it is waited for.
+            unsafe { libc::kill(-program.id().cast_signed(), libc::SIGKILL) };
+            let how = match ended(&mut program, AT_ONCE)? {
+                Some(_) => "was ended",
+                None => "does not end: the kernel is stuck in what it asked for",
+            };
+            Err(format!("{NET} was not done after {} ms and {how}", most.as_millis()))
+        }
+    }
+}
+
+fn ended(program: &mut Child, most: Duration) -> Result<Option<ExitStatus>, String> {
+    let begun = Instant::now();
+    loop {
+        let status = program.try_wait().map_err(|error| format!("{NET}: {error}"))?;
+        if status.is_some() || begun.elapsed() > most {
+            return Ok(status);
+        }
+        std::thread::sleep(Duration::from_millis(1));
     }
 }
 
@@ -304,6 +429,98 @@ mod tests {
             none(&refused),
             "no machine goes on: one: its tap is not there; two: the machine was still being started"
         );
+    }
+
+    #[test]
+    fn the_network_is_told_when_no_machine_goes_on() {
+        assert_eq!(named(&["tap7".into(), "tap9".into()]), ["tap7", "tap9"]);
+        assert_eq!(named(&[]), ["--none"]);
+    }
+
+    #[test]
+    fn a_program_that_was_opened_can_be_started_when_its_name_leads_to_nothing() {
+        let name = std::env::temp_dir().join(format!("raise-next-opened-{}", std::process::id()));
+        symlink("/bin/true", &name).expect("a name");
+        let program = File::open(&name).expect("a program");
+        fs::remove_file(&name).expect("removed");
+        assert!(Command::new(&name).status().is_err());
+        assert!(Command::new(opened(&program)).status().expect("started").success());
+    }
+
+    /// A program that starts another one, writes down its number and waits for it.
+    fn stuck(file: &Path) -> Child {
+        let words = format!("sleep 60 & echo $! > {0}.new; mv {0}.new {0}; wait", file.display());
+        let program = Command::new("sh").args(["-c", &words]).process_group(0).spawn().expect("started");
+        while !file.exists() {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        program
+    }
+
+    #[tokio::test]
+    async fn a_network_that_never_comes_back_holds_up_no_machine() {
+        let file = std::env::temp_dir().join(format!("raise-next-stuck-{}", std::process::id()));
+        let network = stuck(&file);
+        let started = fs::read_to_string(&file).expect("a number");
+        fs::remove_file(&file).expect("removed");
+        let (over, heard) = watch::channel(false);
+        let taps = ["tap7".to_owned()];
+        let bare = |names: &[String]| vec![(names.join(" "), Err(format!("asked for {}", names.join(" "))))];
+        let network = tokio::task::spawn_blocking(move || or_bare(Ok(network), AT_ONCE / 20, &taps, bare));
+        let before = async {
+            let (network, ()) = before_machines(true, network, || ()).await;
+            over.send_replace(true);
+            network.expect("it did not break off")
+        };
+        let go_on = |_| {
+            let mut heard = heard.clone();
+            async move { heard.wait_for(|over| *over).await.map(drop).map_err(|error| error.to_string()) }
+        };
+        let machines = ["one", "two"].map(String::from);
+        let machines = machines::each(&machines, go_on, |_, _| ());
+        let both = async { tokio::join!(before, machines) };
+        let (network, refused) = tokio::time::timeout(AT_ONCE * 5, both).await.expect("no machine waits for ever");
+        assert_eq!(refused, BTreeMap::new());
+        assert_eq!(
+            network.expect_err("it did not come back"),
+            [
+                "/bin/raise-net was not done after 50 ms and was ended",
+                "the machines go on without their network until virtax makes it anew",
+                "asked for tap7",
+            ]
+        );
+        // What it had started is ended with it, or it would go on with half a network.
+        let stat = format!("/proc/{}/stat", started.trim());
+        let runs = || fs::read_to_string(&stat).is_ok_and(|stat| !stat.contains(") Z "));
+        for _ in 0..1000 {
+            if !runs() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        panic!("it still runs");
+    }
+
+    #[test]
+    fn the_taps_are_asked_for_however_the_network_ended() {
+        let run = |words: &str| Command::new("sh").args(["-c", words]).process_group(0).spawn().map_err(|_| "".into());
+        let taps = ["tap7".to_owned()];
+        // One that is back can have left a machine out.
+        let made = or_bare(run("exit 0"), AT_ONCE * 5, &taps, |names| vec![(names.join(" "), Ok(()))]);
+        assert_eq!(made, Ok(vec!["tap tap7 leads nowhere yet: raise-net did not say why".to_owned()]));
+        assert_eq!(or_bare(run("exit 0"), AT_ONCE * 5, &taps, |_| vec![]), Ok(vec![]));
+        let log = "LEFT OUT: machine 10.64.0.3 (tap7) has no network: why\nLEFT OUT: machine 10.64.0.2 (tap70)\n{}\n";
+        assert_eq!(left_out(log, "tap7"), "machine 10.64.0.3 (tap7) has no network: why");
+        let log = "LEFT OUT: tap7 is not in the list, so its machine has no network\n";
+        assert_eq!(left_out(log, "tap7"), "tap7 is not in the list, so its machine has no network");
+        let said = or_bare(run("exit 3"), AT_ONCE * 5, &taps, |_| vec![]).expect_err("it failed");
+        assert!(said.len() == 2 && said[0].starts_with("/bin/raise-net failed, exit status: 3"), "{said:?}");
+        let said = or_bare(Err("not started".into()), AT_ONCE, &taps, |_| {
+            std::thread::sleep(AT_ONCE * 2);
+            vec![]
+        });
+        let said = said.expect_err("it was not started");
+        assert_eq!((&*said[0], &*said[2]), ("not started", "their taps were not there after 1000 ms"));
     }
 
     /// What happened in which order, when the network takes a while.

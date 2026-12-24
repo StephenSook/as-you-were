@@ -150,13 +150,14 @@ pub enum Unplugging {
     Failed(#[from] std::io::Error),
 }
 
-/// The waits between two tries to join again a device whose link broke: for
-/// [`MEND_SOON`] these, as what serves it is mostly back in moments and the
-/// machine's requests wait for it.
+/// The waits between two tries to join again a device of a kept machine whose
+/// link broke: for [`MEND_SOON`] these, as what serves it is mostly back in
+/// moments and the machine's requests wait for it.
 const MEND_SOON_FIRST: std::time::Duration = std::time::Duration::from_millis(5);
 const MEND_SOON_MOST: std::time::Duration = std::time::Duration::from_millis(10);
 const MEND_SOON: std::time::Duration = std::time::Duration::from_millis(200);
-/// Then this, doubled after each try that fails up to [`MEND_MOST`].
+/// Then, and for any other machine, this, doubled after each try that fails
+/// up to [`MEND_MOST`].
 const MEND_FIRST: std::time::Duration = std::time::Duration::from_millis(50);
 const MEND_MOST: std::time::Duration = std::time::Duration::from_secs(2);
 /// The same for a device that came back before what serves it: that is being
@@ -339,6 +340,7 @@ fn mend(
             true => AWAY_MOST,
             false => MEND_MOST,
         };
+        let kept = root.is_kept();
         drop(root);
         if !lost {
             if tries > 1 {
@@ -346,7 +348,7 @@ fn mend(
             }
             return;
         }
-        if began.elapsed() < MEND_SOON {
+        if kept && began.elapsed() < MEND_SOON {
             std::thread::sleep(soon);
             soon = MEND_SOON_MOST;
         } else {
@@ -1085,17 +1087,18 @@ impl Built {
     }
 
     /// Has what changes of the machine written down from now on, before its
-    /// processors run. In a machine that comes back this is asked twice: what
-    /// a device goes on from is `early`, before its queues are served.
+    /// processors run. This is asked twice: `early`, before a state is set,
+    /// for what a device goes on from in a machine that comes back, and for
+    /// the memory device, which answers from the moment its state is set.
     fn keep(&self, early: bool) -> anyhow::Result<()> {
         let Some(keep) = &self.keep else {
             return Ok(());
         };
         let back = keep.comes_back();
+        if early && let Some(plugged) = &self.memory {
+            plugged.keep(keep.plugged()?, back);
+        }
         if early == back {
-            if let Some(plugged) = &self.memory {
-                plugged.keep(keep.plugged()?, back);
-            }
             self.connector.keep(keep.word(Word::VsockPort), back);
         }
         if early {
@@ -1130,12 +1133,6 @@ impl Built {
             keep.unprotected(
                 "it was started by firmware, whose timer and host bridge are not written down",
                 false,
-            );
-        }
-        for block in self.fittings.files.keys() {
-            keep.unprotected(
-                &format!("its block {block} is a file its vmm writes by itself"),
-                true,
             );
         }
         Ok(())
@@ -1209,7 +1206,12 @@ impl Built {
                 },
             }
         }
-        lock(&self.root).announce();
+        let mut root = lock(&self.root);
+        if how == How::Back {
+            root.configured_again();
+        }
+        root.announce();
+        drop(root);
         self.steps.mark("set");
         Ok(())
     }
@@ -1262,15 +1264,17 @@ impl Built {
         }
         // Before the first of them runs, so that the machine has never been
         // without it when the host module is there.
-        let files: Vec<_> = vcpus.iter().map(AsRawFd::as_raw_fd).collect();
-        let ask_again = keep.filter(|keep| {
-            !keep.write_down(Path::new(crash::CRASH), files.len(), |device, name, id| {
+        let ask_again = keep.and_then(|keep| {
+            let files: Vec<_> = vcpus.iter().map(AsRawFd::as_raw_fd).collect();
+            let one = |device: &_, name, id: usize| {
                 crash::keep(device, name, files[id]).map_err(|not| not.to_string())
-            })
+            };
+            let taken = keep.write_down(Path::new(crash::CRASH), files.len(), one);
+            (!taken).then_some((keep, files))
         });
         gate.set(wanted);
         let processors = Processors::start(gate, vcpus, buses.clone(), endings)?;
-        if let Some(keep) = ask_again {
+        if let Some((keep, files)) = ask_again {
             processors.ask_to_write_down(keep, files)?;
         }
         steps.mark("started");
@@ -1418,9 +1422,7 @@ impl Prepared {
             );
         }
         self.0.steps.mark("joined");
-        if how == How::Back {
-            self.0.keep(true).map_err(NotRestored::Failed)?;
-        }
+        self.0.keep(true).map_err(NotRestored::Failed)?;
         self.0.set(state, how).map_err(NotRestored::Failed)?;
         self.0.keep(false).map_err(NotRestored::Failed)?;
         if let (How::Back, Some(keep)) = (how, &self.0.keep) {
@@ -1496,6 +1498,7 @@ impl Vm {
                 for (id, vcpu) in built.vcpus.iter().enumerate() {
                     arch::processor(&built.kvm, vcpu, u8::try_from(id)?, built.room.cpus, entry)?;
                 }
+                built.keep(true)?;
                 built.keep(false)?;
                 built.steps.mark("set");
                 built.finish(wanted, How::Booted)
@@ -1505,6 +1508,7 @@ impl Vm {
                 fits(state, shape.room.cpus, setup.memory)?;
                 let mut built = Built::make(setup, shape, false, keep, gate)?;
                 comeback::carried(&built.guest)?;
+                built.keep(true)?;
                 built.set(state, How::Carried)?;
                 built.keep(false)?;
                 built.finish(wanted, How::Carried)

@@ -486,7 +486,9 @@ impl Network {
     /// this network set up itself has its program already. A pinned tap that
     /// no machine found has, or whose entry or link cannot be written, keeps
     /// the program it had, said as an error: a running machine's tap is
-    /// never left without one.
+    /// never left without one. A found machine's tap that has no pin was
+    /// never set up, as when its host's Linux ended and whoever brought the
+    /// machine back had no network for it: it is set up as a new one is.
     pub fn take_the_taps(&mut self, found: &[FoundTap]) {
         let pinned = match pinned_in(&self.settings.pins.join(TAPS)) {
             Ok(pinned) => pinned,
@@ -549,6 +551,25 @@ impl Network {
                 Err(error) => {
                     error!(tap = name, index, error = %error, "the tap's link cannot take this worker's program: it keeps the program it had");
                 }
+            }
+        }
+        for tap in found {
+            let name = tap.tap.as_str();
+            let pin = self.settings.pins.join(TAPS).join(name);
+            // One whose pin cannot be asked for may have its program.
+            if self.tapped.contains_key(&tap.tap) || pin.try_exists().unwrap_or(true) {
+                continue;
+            }
+            // A new device in its place would carry nothing to the machine.
+            if system::index(name).is_none() {
+                error!(
+                    tap = name,
+                    "the tap of a machine that ran on is gone: the machine has no network on it"
+                );
+                continue;
+            }
+            if let Err(error) = self.tap(&tap.tap, tap.scope, tap.address) {
+                error!(tap = name, error = %error, "the tap of a machine that ran on has no program and cannot be given one: the machine has no network on it");
             }
         }
         self.share_taps();

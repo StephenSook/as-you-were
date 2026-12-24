@@ -457,6 +457,43 @@ fn nothing_is_taken_from_memory_that_is_not_the_machine_s_any_more() {
     assert_eq!(region.left_open().next(), None, "a request of nobody");
 }
 
+/// The machine is gone before its ring is there again: what it left open is no
+/// request for the first sector, as its memory reads now, and stays open.
+#[test]
+fn nothing_is_taken_again_from_memory_that_is_not_the_machine_s_any_more() {
+    let disk = Arc::new(Recorded::default());
+    let mut crashed = Crashed::with(disk.clone(), [8, 8], &[0]);
+    crashed.device.mapped.let_go();
+    crashed.start(0);
+    std::thread::sleep(Duration::from_millis(100));
+    let region = crashed.device.inflight.clone().unwrap();
+    assert_eq!(region.left_open().collect::<Vec<_>>(), [0]);
+    assert!(disk.done().is_empty());
+}
+
+/// Ring 0 is stopped as soon as both are there again. What it had open was
+/// taken after what ring 1 had, and is answered by the stop.
+#[test]
+fn a_ring_that_is_stopped_waits_until_the_others_have_taken_theirs_again() {
+    for round in 0..50 {
+        let disk = Arc::new(Slow(Mutex::new(vec![b'-'; 1 << 20])));
+        let mut crashed = Crashed::with(disk.clone(), [8, 8], &[1, 0]);
+        for (ring, byte) in [(0, b'A'), (1, b'B')] {
+            let data = Crashed::<Slow>::at(ring, BUFFERS + 0x1000);
+            crashed.memory.write_slice(&[byte; 4096], data).unwrap();
+        }
+        crashed.start(0);
+        crashed.start(1);
+        crashed.stop(0);
+        assert_eq!(crashed.answered(0), 1, "round {round}");
+        crashed.until_answered(1, 1);
+        assert!(
+            disk.0.lock().unwrap()[4096..8191] == [b'A'; 4095],
+            "round {round}"
+        );
+    }
+}
+
 /// The crash came when the answer was in the used ring and its machine not yet
 /// called: with nothing left open and nothing new to ask, it sleeps until
 /// somebody does. The vmm gives what to call before the ring runs, or after.

@@ -1,0 +1,19 @@
+0.675 0.36 the second kernel's first program runs
+0.710 0.39 KVM is loaded: /dev/kvm avic=N
+0.722 0.40 RESULT last count before the crash 161832, first count after it 161833, the next one | OWN pause by the processor's coun
+0.722 0.40 PROCESSORS of the dead kernel that stopped and left their registers: 12 of 12, all
+1.366 1.05 the lists of this kernel are written: 416 lines
+2.370 2.05 BM-END 7 devices without a driver, bus master was on in 4, is on in 4
+2.525 2.21 watch: WATCH look: 1398598 pages of the devices, 0 left out (only readable, or not old memory, or tables of the IOMMU) WATCH no room for the copy 
+2.526 2.21 load on card and drives begins
+11.316 11.00 card without its driver, bus master on: WATCH no room for the copy
+11.317 11.00 BM-END 7 devices without a driver, bus master was on in 4, is on in 0
+22.360 22.04 card without its driver, bus master off: WATCH no room for the copy
+22.614 22.30 network device eth0 is on
+22.617 22.30 the guest is on the network again
+62.527 62.21 load ends: DRIVES under load for 60.0 s: read 4241 MB/s from both, errors 0 | written and read back 756 MB/s, errors 0, WRONG DATA 0
+62.527 62.21 card: 
+62.528 62.21 lines of the IOMMU about faults: 0
+62.529 62.21 WATCH no room for the copy
+62.529 62.21 BM-END 6 devices without a driver, bus master was on in 0, is on in 0
+77.388 77.07 end of the round
