@@ -5,10 +5,11 @@ When the Linux of a server crashes, its memory stays as it is, and the machines 
 Seen so far:
 
 - **The whole product: not shown yet.** Crashes of a virtual server with virtax, our parts and machines made by `vx` are recorded in a form that the two judges take no more, so both say INCOMPLETE. They are set aside, `results/superseded/README.md` says why, and nothing here rests on them. <!-- the judged crashes of results/vx/again.txt go here -->
-- One machine went on without its disk (`results/vx/first`), and after two crashes, without kept files, none could be reached.
-- In our own rig a machine with two busy processors went on after each of six crashes. After one its test program missed 48 traps of a hardware breakpoint; in three other rounds some were missed before the crash. We do not know the cause. `results/crash-controls-1`, `results/crash-busy-1`
+- One machine went on without its disk (`results/vx/first`), and after the crashes tried before it none could be reached; their files are not kept (`results/vx/README.txt`).
+- In our own rig a machine with two busy processors went on after each of six crashes. After one its test program missed 48 traps of a hardware breakpoint; in three other rounds some were missed before the crash. We do not know the cause. `results/crash-controls-1`, `results/crash-busy-1` <!-- fact: counted-busy-went-on -->
 
-All these crashes are of one kind: a QEMU server on an AMD EPYC 4345P, Linux 7.0.0-56-generic, ended by `echo c > /proc/sysrq-trigger`, with at most 2 processors in a machine. <!-- not a result: the setting --> Our parts were on virtax v0.1.18 then. This tree is on v0.1.19. With that, a machine made by `vx` gave new callers the boot ID from before after each of three planted crashes of a virtual server (`results/net/late-wait-1` and two more). Neither judge was asked, and old connections were not looked at. No comeback is recorded of a real server with our parts (with throwaway programs a small test machine went on there, `results/metal`), with a pool on other servers, or with a machine that sleeps.
+All these crashes are of one kind: a QEMU server on an AMD EPYC 4345P, Linux 7.0.0-56-generic, ended by `echo c > /proc/sysrq-trigger`, with at most 2 processors in a machine. <!-- not a result: the setting of those rounds -->
+Our parts were on virtax v0.1.18 then. This tree is on v0.1.19. With that, a machine made by `vx` gave new callers the boot ID from before after each of three planted crashes of a virtual server (`results/net/late-wait-1` and two more). Neither judge was asked, and old connections were not looked at. No comeback is recorded of a real server with our parts (with throwaway programs a small test machine went on there, `results/metal`), with a pool on other servers, or with a machine that sleeps. <!-- fact: counted-late-wait-boot -->
 
 Kept memory is one copy: a server that loses power loses it. More limits are in [LIMITS.md](LIMITS.md), what we believe in [ASSUMPTIONS.md](ASSUMPTIONS.md), who can read and change what in [SECURITY.md](SECURITY.md).
 
@@ -34,7 +35,8 @@ Machine, monitor (`virtax-vmm`), worker, storage server and layer are virtax's w
 
 ## What must hold
 
-`tests/rounds/judge.py` asks these ten points of a round. `tests/rounds/recheck.go` asks them again, and `tests/rounds/again.py` lets both ask about all crashes kept here. Points 2 and 10 are about the measurement. **There is no crash yet, of a virtual server or a real one, for which both say PASS today.** "Also" names results of narrower tests.
+`tests/rounds/judge.py` asks these ten points of a round. `tests/rounds/recheck.go` asks them again, and `tests/rounds/again.py` lets both ask about all crashes kept here. <!-- not a result: what the programs do -->
+Points 2 and 10 are about the measurement. **There is no crash yet, of a virtual server or a real one, for which both say PASS today.** "Also" names results of narrower tests.
 
 **1. The server crashed, and another Linux took over.**
 - Code: `raise/arm/src/load.rs::load` puts the second Linux in place, `raise/first/src/main.rs::begin` is what it does first.
