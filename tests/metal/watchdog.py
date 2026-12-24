@@ -8,7 +8,7 @@
 #   watchdog.py restart <seconds>    without the driver: Linux stops a watchdog that it knows before it stops the devices,
 #                                    and that is where a server can hang. This one runs on until the new start, and also
 #                                    over a crash until somebody stops it or loads the driver, which stops it by that alone
-#   watchdog.py off                  stops it. The driver stays where it was loaded before: a second Linux has it for itself
+#   watchdog.py off                  stops it. The driver stays where it was loaded before, and in a second Linux
 # It knows the watchdog in AMD's chipsets (driver sp5100_tco), and refuses every other one.
 import fcntl
 import mmap
@@ -68,7 +68,8 @@ def main() -> None:
     word, seconds = sys.argv[1], int(sys.argv[2]) if len(sys.argv) == 3 else 0
     if word not in ("crash", "restart", "off") or (word != "off" and not 30 <= seconds <= 3600):
         sys.exit("usage: watchdog.py crash|restart <30 to 3600 seconds>, or watchdog.py off")
-    loaded = os.path.exists(f"/sys/module/{DRIVER}")
+    # A second Linux loads it for its own restart, maybe only a moment from now.
+    loaded = os.path.exists(f"/sys/module/{DRIVER}") or os.path.exists("/proc/vmcore")
     modprobe()
     registers = Registers(address())
     if word == "crash":
