@@ -64,6 +64,9 @@ Network after a crash (`raise/net`), changed:
   loads the maps and the packet programs and pins them, once for the worker and once for the ingress node. Only the kernel's
   check of each program waits until something attaches that program. Without it the machines stand still while programs are
   checked that this server attaches nowhere. `Network::open` and all that virtax' own services do stays as it was.
+- `Network::apply`: virtax's worker calls it from its first pass on, with the routes of the view that it has then. Ours,
+  where machines are brought back, calls it only once that view follows the cluster (`route` in
+  `worker/bin/src/work.rs`). Until then the ways stay that the worker before it wrote, or `raise-net` after a crash.
 - `Network::take_the_taps`, `worker/network/src/network.rs:498`: virtax's worker calls it once after its start, for all taps
   at once. Ours calls it at each pass with the taps that it does not have yet, and only with those that the routes that
   were put in last lead to (`worker/bin/src/work/found.rs`). Where machines are brought back, it asks only once its view
