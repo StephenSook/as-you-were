@@ -41,11 +41,11 @@ make() { # make <file>: the machines, a line each
 
 away() { # away: the server has no machine and no network of these any more
   # shellcheck disable=SC2016 # this shell is on the server
-  on 'for id in $(vx machine list --json | jq -r ".[].id"); do
+  on 'for id in $(vx machine list --json | jq -r ".machines[].id"); do
       vx machine stop "$id" --force --wait; vx machine remove "$id" --disks all
     done >&2
-    vx network remove "$(vx network list --json | jq -r ".[] | select(.name == \"waits\").id")" >&2
-    [ "$(vx machine list --json | jq length)" = 0 ]' || { echo 'a machine of the last crash is still there' >&2; exit 2; }
+    vx network remove "$(vx network list --json | jq -r ".networks[] | select(.name == \"waits\").id")" >&2
+    [ "$(vx machine list --json | jq ".machines | length")" = 0 ]' || { echo 'a machine of the last crash is still there' >&2; exit 2; }
 }
 
 answers() { # answers <file>: every machine in it does, and the next second Linux is loaded
@@ -91,6 +91,7 @@ crash() { # crash <kind> <folder>
   done < "$2/machines"
   # In the control that program is away, so this does not end with 0.
   on 'cat /run/raise/steps.txt; free -m; nproc; uptime; /usr/lib/raise/raise loaded 2>&1; echo "loaded ends with $?"' > "$2/steps.txt"
+  away
   boot=$(on cat /proc/sys/kernel/random/boot_id)
   [ "$1" = grows ] || on 'mv /usr/lib/raise/raise.away /usr/lib/raise/raise; sync'
   on 'systemctl reboot' || true # ignored: the connection ends with the server
@@ -100,7 +101,6 @@ crash() { # crash <kind> <folder>
     sleep 0.5
   done
   server wait "$n"
-  away
 }
 
 for round in $(seq "$rounds"); do
