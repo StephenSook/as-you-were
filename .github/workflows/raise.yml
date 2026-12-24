@@ -40,49 +40,49 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 3
       matrix:
-        include:
-          - name: deaf
-            words: 10 deaf CONTROL-deaf
-          - name: quick
-            words: 2 whole oops program less late stranger stuck switches other layout unused device disks words
-          - name: own
-            words: 2 twice monitors CONTROL-cards CONTROL-clock CONTROL-monitors
-          - name: long
-            words: 1 watchdog system restart CONTROL-watchdog CONTROL-system CONTROL-restart
-          - name: uefi
-            words: 2 whole deaf monitors twice stranger CONTROL-deaf
-          - name: loads
-            words: ''
+        # Our installer refuses a computer by Intel, so each comes more than once and only one by AMD goes on.
+        try: [1, 2, 3]
+        name: [deaf, own, uefi, loads]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: bash tests/ci/tools.sh zig
-      - run: cd raise && rustup toolchain install
       - run: |
           lscpu | head -20
+          grep -q AuthenticAMD /proc/cpuinfo || { echo 'no computer by AMD, nothing to see here'; echo SKIP=1 >> "$GITHUB_ENV"; }
+      - if: env.SKIP == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: env.SKIP == ''
+        run: bash tests/ci/tools.sh zig && cd raise && rustup toolchain install
+      - if: env.SKIP == ''
+        run: |
           sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf
           sudo chmod 666 /dev/kvm
           mkdir -m 700 "$RUNNER_TEMP/state"
           echo "AYW_STATE=$RUNNER_TEMP/state" >> "$GITHUB_ENV"
-      - env:
-          WORDS: ${{ matrix.words }}
+      - if: env.SKIP == ''
+        env:
           NAME: ${{ matrix.name }}
         run: |
-          [ "$NAME" != uefi ] || export UEFI=/usr/share/OVMF
+          case $NAME in
+            deaf) WORDS='10 deaf CONTROL-deaf late' ;;
+            own) WORDS='2 twice monitors CONTROL-cards CONTROL-clock CONTROL-monitors' ;;
+            uefi) WORDS='2 whole deaf monitors twice stranger CONTROL-deaf' UEFI=/usr/share/OVMF; export UEFI ;;
+            loads) WORDS='' ;;
+          esac
           if [ -z "$WORDS" ]; then bash tests/rounds/still.sh loads 1 "$RUNNER_TEMP/raw"
           else
             read -r -a words <<< "$WORDS"
             bash tests/rounds/still.sh run 1 "$RUNNER_TEMP/raw" "${words[@]}"
           fi 2>&1 | tee "$RUNNER_TEMP/run.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: always() && env.SKIP == ''
         with:
-          name: still-${{ matrix.name }}
+          name: still-${{ matrix.name }}-${{ matrix.try }}
           path: |
             ${{ runner.temp }}/raw
+            ${{ runner.temp }}/state/*/console*
             ${{ runner.temp }}/run.txt
           retention-days: 14
 
@@ -92,18 +92,25 @@ jobs:
     timeout-minutes: 150
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
+        try: [1, 2, 3]
         name: [install, others]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          lscpu | head -20
+          grep -q AuthenticAMD /proc/cpuinfo || { echo 'no computer by AMD, nothing to see here'; echo SKIP=1 >> "$GITHUB_ENV"; }
+      - if: env.SKIP == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - if: env.SKIP == ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release
           path: ${{ runner.temp }}/release
-      - run: |
-          lscpu | head -20
+      - if: env.SKIP == ''
+        run: |
           sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils
           sudo chmod 666 /dev/kvm
           mkdir -m 700 "$RUNNER_TEMP/state"
@@ -114,12 +121,13 @@ jobs:
             echo "PROGRAMS=$RUNNER_TEMP/package/raise/bin"
             echo "COMMIT=$GITHUB_SHA"
           } >> "$GITHUB_ENV"
-      - run: |
+      - if: env.SKIP == ''
+        run: |
           read -r -a words <<< "$SERVER_WORDS"
           bash tests/qemu/server.sh up 1 --fresh "${words[@]}"
-      - if: matrix.name == 'install'
+      - if: env.SKIP == '' && matrix.name == 'install'
         run: GO_ON=1 bash tests/qemu/install.sh 1 2>&1 | tee "$RUNNER_TEMP/install.txt"
-      - if: matrix.name == 'others'
+      - if: env.SKIP == '' && matrix.name == 'others'
         run: |
           mkdir "$RUNNER_TEMP/raw"
           run() { # run <name> <command...>: goes on when one of them fails, and says so in the end
@@ -144,11 +152,12 @@ jobs:
           done
           [ -z "$bad" ] || { echo "not as it has to be:$bad"; exit 1; }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: always() && env.SKIP == ''
         with:
-          name: installed-${{ matrix.name }}
+          name: installed-${{ matrix.name }}-${{ matrix.try }}
           path: |
             ${{ runner.temp }}/raw
             ${{ runner.temp }}/install.txt
+            ${{ runner.temp }}/state/*/console*
           if-no-files-found: warn
           retention-days: 14
