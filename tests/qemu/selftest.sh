@@ -243,6 +243,8 @@ PY
 }
 spoil quiet 'no answers in the last second before the crash' 'no answer shortly before the crash' \
   'x = [y for y in x if y["ns"] < m["crash_ns"] - 1e9 or "end" in y]'
+spoil quiet-late 'no answers in that second, and new ones only after the panic' 'no answer shortly before the crash' \
+  'o = m["crash_ns"]; m["panic_after_ns"] = o + 1; x = [{**y, "ns": o - 10 ** 9 if o - 10 ** 9 < y["ns"] < o else y["ns"]} for y in x]'
 spoil open 'nothing says how the connection ended' 'caller.jsonl: line' 'x = [y for y in x if "end" not in y]'
 spoil slow 'the connection ended, but not with a reset' 'the connection ended with TimeoutError' 'x[-1]["end"] = "TimeoutError: timed out"'
 spoil silent-short 'a silence that was cut short' 'the connection ended with TimeoutError' 'x[-1]["ns"] -= 300 * 10 ** 9'

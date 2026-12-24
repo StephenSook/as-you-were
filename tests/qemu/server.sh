@@ -634,7 +634,7 @@ up() {
 }
 
 crash() {
-  local by=sysrq restart='' from boot at end line planted order=''
+  local by=sysrq restart='' from boot at look yet end line planted order=''
   while [ $# -gt 0 ]; do
     [ $# -ge 2 ] || usage
     case $1 in
@@ -660,14 +660,17 @@ crash() {
   case $by in sysrq) planted='sysrq triggered crash' ;; nmi) planted=NMI ;; esac
   end=$((SECONDS + 20))
   # The line is looked for while the server writes it. Half of it would read like another panic than the planted one.
-  until line=$(whole_line 'Kernel panic' < <(tail -c "+$((from + 1))" "$dir/console.txt" | tr -d '\r\0')); do
+  # When a look finds none, the panic came after the beginning of that look. The last of these is what can be said of its time.
+  yet=$at
+  until look=$(now); line=$(whole_line 'Kernel panic' < <(tail -c "+$((from + 1))" "$dir/console.txt" | tr -d '\r\0')); do
+    yet=$look
     [ "$SECONDS" -lt "$end" ] || die "no panic on its console after 20 s"
     sleep 0.05
   done
   [ -z "$order" ] || kill "$order" 2> /dev/null || true # ignored: it may have ended by itself
   [[ $line == *"Kernel panic - not syncing: $planted"* ]] || die "it panicked by itself, before the planted crash: $line"
   # A planted crash, and it says so. Times are CLOCK_MONOTONIC_RAW of this computer in nanoseconds.
-  printf 'planted=%s\nasked_ns=%s\nconsole_from=%s\nboot_before=%s\npanic=%s\n' "$by" "$at" "$from" "$boot" "$line"
+  printf 'planted=%s\nasked_ns=%s\npanic_after_ns=%s\nconsole_from=%s\nboot_before=%s\npanic=%s\n' "$by" "$at" "$yet" "$from" "$boot" "$line"
 }
 
 console() {
