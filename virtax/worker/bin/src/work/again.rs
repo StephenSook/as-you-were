@@ -55,7 +55,7 @@ pub(super) struct Ended {
     /// It was kept strictly at any time since it ended.
     strict: bool,
     /// A person stopped it since.
-    stopped: bool,
+    pub(super) stopped: bool,
     /// Its vmm ended it for good, or its start was refused after it had begun
     /// to run: whatever its label, it stands still until a person stops it.
     #[serde(default)]
@@ -69,6 +69,11 @@ pub(super) struct Ended {
     /// follows: it is read and not taken for known.
     #[serde(default, rename = "arriving", skip_serializing)]
     _arriving: Option<bool>,
+    /// This worker says to the cluster that it is stopped, or was about to: it
+    /// is written down before it is said. A stop that a person did not order is
+    /// this one, and a start after it is a new order.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(super) said: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -376,6 +381,35 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         }
     }
 
+    /// What the record says of `id`, which did not come back.
+    pub(super) fn noted(&self, id: &MachineId) -> Ended {
+        let past = self.before.past.as_ref();
+        let ended = past.and_then(|past| past.ended.get(id));
+        ended.cloned().unwrap_or_default()
+    }
+
+    /// Has the record say `what` of `id`, which did not come back for `why`. An
+    /// error unless it is on disk when this returns.
+    pub(super) fn note(
+        &mut self,
+        id: &MachineId,
+        why: &str,
+        what: impl FnOnce(&mut Ended),
+    ) -> Result<(), String> {
+        let past = self.before.past.get_or_insert_default();
+        let mut ended = past.ended.get(id).cloned().unwrap_or_else(|| Ended {
+            why: format!("{NOT_BACK}: {why}"),
+            ..Ended::default()
+        });
+        let was = (ended.stopped, ended.said);
+        what(&mut ended);
+        if (ended.stopped, ended.said) == was && !self.before.unwritten {
+            return Ok(());
+        }
+        past.ended.insert(id.clone(), ended);
+        self.keep_past()
+    }
+
     /// `id` came back, or a person gave it up: it did not end with the Linux
     /// before, whatever else becomes of it.
     pub(super) fn not_ended(&mut self, id: &MachineId, known: &Known) -> Result<(), String> {
@@ -562,7 +596,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             ended.stopped |= here.wanted == Phase::Stopped;
             ended.strict = strict;
             if let Ok(known) = known
-                && ended.stopped
+                && (ended.stopped || ended.said)
                 && here.phase == Phase::Stopped
             {
                 past.is_over(id, known);
