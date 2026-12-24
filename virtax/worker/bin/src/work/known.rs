@@ -326,10 +326,11 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         }
     }
 
-    /// Whether `volume` is not this worker's any more by what the cluster
-    /// agreed: another one has it, or had it and let it go. What this server
-    /// has of it is old then. A worker that takes no machine back finds no such
-    /// disk.
+    /// Whether `volume` is another worker's by what the cluster agreed: that one
+    /// has it, or the machine it is a disk of. What this server has of it is
+    /// old then. The storage server looks by itself whether another one had it
+    /// and let it go: it has more to tell that by. A worker that takes no
+    /// machine back finds no such disk.
     pub(super) fn is_elsewhere(&self, volume: &VolumeName) -> Result<bool, &'static str> {
         if self.raised.is_none() {
             return Ok(false);
@@ -350,19 +351,7 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         let node = self.node();
         let has = |machine: &Machine| machine.disks.iter().any(|disk| disk.volume == *volume);
         let mut machines = agreed.machines.values();
-        if machines.any(|it| it.on.as_ref().is_some_and(|on| *on != node) && has(it)) {
-            return Ok(true);
-        }
-        // The record has it here only once the cluster took this worker's word
-        // that its machine runs. Whoever had it since and let it go froze the
-        // layer that is live here, and the record has a new one.
-        let heard = &self.parts.link.heard;
-        let here = heard.read(|heard| {
-            let frozen = heard.frozen.get(volume);
-            frozen.or_else(|| heard.lives.get(volume)).cloned()
-        });
-        let live = |state: &State| state.volumes.get(volume).and_then(|it| it.live.clone());
-        Ok(here.is_some_and(|here| ![live(&agreed), live(&view.state)].contains(&Some(here))))
+        Ok(machines.any(|it| it.on.as_ref().is_some_and(|on| *on != node) && has(it)))
     }
 
     /// The worker that `id` comes from by what the cluster agreed, where this
