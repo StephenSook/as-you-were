@@ -34,7 +34,8 @@
 #                   system finds the beginning of that as the reason, in one line
 #   counters        performance counters run on every processor when it dies, as Linux uses them to see that one hangs, and the
 #                   second Linux ends when a counter that it does not know runs over: all processors work for 40 s in it
-#   watchdog        two watchdogs of the hardware strike in 60 s: the server is still up five minutes later
+#   watchdog        two watchdogs of the hardware strike in 60 s: the server is still up 170 s later. The first
+#                   program ends what goes on after 180 s, and the chipset's watchdog counts twice
 #   system          the server's own system starts in the second Linux: it is still up ten minutes later, although
 #                   a dump tool is installed on this server
 #   restart         the server's own system in the second Linux is told to restart, and a driver hangs in it: the watchdog of
@@ -218,8 +219,8 @@ round() { # round <kind> <number>
       over="look.how 'work 40'"
       on 'sysctl -q kernel.nmi_watchdog=1; dmesg | grep "NMI watchdog: " | tail -n 1' > "$to/counters.txt"
       ;;
-    watchdog) over="look.how 'stay 300'" ;;
-    CONTROL-watchdog) over="look.how 'stay 300' raise/watchdogs ''" ;;
+    watchdog) over="look.how 'stay 170'" ;;
+    CONTROL-watchdog) over="look.how 'stay 170' raise/watchdogs ''" ;;
     CONTROL-restart) [ $((number % 2)) = 0 ] || raise='raise-stop-watchdog' ;;&
     system | CONTROL-system | restart | CONTROL-restart | twice) over="look.how 'real /dev/vda1'" ;;
     *monitors) over="look.how 'monitor real /dev/vda1'" ;;

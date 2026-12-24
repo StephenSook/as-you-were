@@ -308,7 +308,7 @@ def judge(folder):
         "unused": lambda: refused
         and wake["reasons"] == ["virtax's module found nothing of the dead Linux in the kept memory"],
         "device": lambda: refused and wake["reasons"] == ["there is no /dev/vhost-net, which machines need"],
-        "watchdog": lambda: whole and max(stayed, default=0) == 300,
+        "watchdog": lambda: whole and max(stayed, default=0) == 170,
         "system": lambda: whole and not gone and not dumped and "masked" in system.split() and uptime >= 600,
         "restart": lambda: whole and took is not None and 110 <= took <= 330,
         "old": lambda: whole and not missing,
