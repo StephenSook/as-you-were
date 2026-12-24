@@ -149,6 +149,11 @@ check 'as services without the folders, which are named' '1 2' "$rc $(grep -cE '
 out=$(on "mv tree/virtax virtax-away; sudo bash tree/raise/install/install.sh $sizes 2>&1; echo \"ended with \$?\"; mv virtax-away tree/virtax")
 check 'half a copy of the repository is refused' '1 1' "$(grep -c 'keep.conf is missing' <<< "$out") $(grep -cx 'ended with 1' <<< "$out")"
 check 'and nothing is changed' "$one" "$(state)"
+# A release has nothing of virtax's source, and that file beside the installer.
+out=$(on "mkdir tree/raise/storage; mv tree/virtax virtax-away; cp virtax-away/worker/storage/systemd/keep.conf tree/raise/storage/
+  sudo bash tree/raise/install/install.sh $sizes 2>&1; echo \"ended with \$?\"; mv virtax-away tree/virtax; rm -r tree/raise/storage")
+check 'a release has it beside the installer' 'ended with 0' "$(tail -n 1 <<< "$out")"
+check 'and nothing is changed there' "$one" "$(state)"
 
 echo '== a first start that does not come up'
 plant() { on "sed -i 's#^  set raise=\"memmap=.*#  set raise=\"$1\"#' /boot/grub/grub.cfg; grep -cxF '  set raise=\"$1\"' /boot/grub/grub.cfg"; }

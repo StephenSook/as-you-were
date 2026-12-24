@@ -15,8 +15,9 @@
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 state=/var/lib/raise lib=/usr/lib/raise generator=/usr/lib/systemd/system-generators/raise
-# What virtax's storage server needs is beside its source.
-storage=$here/../../virtax/worker/storage/systemd/keep.conf
+# What virtax's storage server needs is beside its source. A release has it here (tests/qemu/release.sh).
+storage=$here/../storage/keep.conf
+[ -f "$storage" ] || storage=$here/../../virtax/worker/storage/systemd/keep.conf
 network=$here/../net/raise-net.service
 # The last one of its folder: a dump tool adds a place for its own second Linux there, and only one can count.
 menu=/etc/default/grub.d/zz-raise.cfg grub=/boot/grub/grub.cfg
