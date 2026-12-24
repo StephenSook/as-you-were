@@ -67,7 +67,10 @@ def test_a_crash_that_fails_leaves_no_caller(tmp_path):
     """The caller has the lock of the server, and it is one of those that hold what play() reads: that ends only with the last."""
     with socket.create_server(("127.0.0.1", 0)) as door:
         port = door.getsockname()[1]
-    guest = subprocess.Popen(["python3", "-I", "-c", (HERE / "plain_guest.py").read_text().replace("8080", str(port))])
+    # In a machine it listens on every address. Here others could reach it for as long as the test runs.
+    program, door = (HERE / "plain_guest.py").read_text(), '("0.0.0.0", 8080)'
+    assert program.count(door) == 1
+    guest = subprocess.Popen(["python3", "-I", "-c", program.replace(door, f'("127.0.0.1", {port})')])
     try:
         code, said, meta = play(tmp_path, "echo '{\"id\": \"machine\"}'", port, 10, "  crash) echo planted >&2; exit 1 ;;")
     finally:
