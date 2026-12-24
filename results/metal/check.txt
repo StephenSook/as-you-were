@@ -473,3 +473,18 @@ the card was given 3 queues in 7.4 ms; the longest hole of the ping beside it wa
 FACT {"id": "stay-queues-took", "value": 7.7, "unit": "ms", "n": 4, "worst": 7.8, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
 FACT {"id": "stay-queues-hole", "value": 15.2, "unit": "ms", "n": 4, "worst": 15.2, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
 FACT {"id": "stay-queues-lost", "value": 1, "unit": "pings of 5 ms lost at one setting", "n": 4, "worst": 1, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+== cloud-init: who took the route away
+without the word, cloud-init's own log:
+  ephemeral.py[DEBUG]: Skip adding ip address: enp1s0f0np0 already has address (address)
+  ephemeral.py[DEBUG]: Skip bringing up network link: interface enp1s0f0np0 is already up
+  ephemeral.py[DEBUG]: Not queueing link down: link [enp1s0f0np0] was up prior before receiving a dhcp lease
+  subp.py[DEBUG]: Running command ['ip', '-4', 'route', 'append', '0.0.0.0/0', 'via', '(address)', 'dev', 'enp1s0f0np0']
+  subp.py[DEBUG]: Running command ['ip', '-4', 'route', 'append', '169.254.169.254/32', 'via', '(address)', 'dev', 'enp1s0f0np0']
+  subp.py[DEBUG]: Running command ['ip', '-4', 'route', 'del', '169.254.169.254/32', 'via', '(address)', 'dev', 'enp1s0f0np0']
+  subp.py[DEBUG]: Running command ['ip', '-4', 'route', 'del', '0.0.0.0/0', 'via', '(address)', 'dev', 'enp1s0f0np0']
+  its last act on the routes: del 0.0.0.0/0
+  Linux' table of routes two minutes later, as cloud-init printed it: 3 routes, of them for everywhere (0.0.0.0): 0
+  the server answered by ssh again after 667 s; the watchdog had been set to 600 s
+with the word: ping silent for 2.25 s, ssh for 11.42 s; cloud-init's own units in the journal: 0
+FACT {"id": "cloud-init-off-ping-silent", "value": 2.25, "unit": "s", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "cloud-init-off-ssh-silent", "value": 11.42, "unit": "s", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}

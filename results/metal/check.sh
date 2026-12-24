@@ -43,3 +43,5 @@ echo '== shut-way: where the packets of the callers went'
 "$python" "$room/shutway.py" shut-way
 echo '== long-stay: what the server is after a comeback'
 "$python" "$room/stay.py" long-stay/stay-1
+echo '== cloud-init: who took the route away'
+"$python" "$room/cloudinit.py" cloud-init
