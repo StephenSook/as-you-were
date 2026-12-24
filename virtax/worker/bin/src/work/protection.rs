@@ -16,7 +16,8 @@ use virtax_vmm::proto::kept;
 use virtax_vmm::proto::kept::keeping_client::KeepingClient;
 
 use super::{
-    ASKING, Cluster, Hand, Leaving, Orders, Processes, Shared, Worker, phase, refused, vmm,
+    ASKING, Cluster, Hand, Leaving, Orders, Processes, Shared, Worker, durable, lock, phase,
+    refused, vmm,
 };
 use crate::names::MachineId;
 use crate::state::{Machine, Phase, State};
@@ -156,11 +157,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
     /// good: what it had in its memory is lost, so it is not started from its
     /// disks before a person stopped it. One that is over for good and runs
     /// still, since the worker before did not come to end it, is ended.
-    pub(super) async fn ended_for_good(
-        &mut self,
-        id: &MachineId,
-        wanted: &Machine,
-    ) -> anyhow::Result<()> {
+    async fn ended_for_good(&mut self, id: &MachineId, wanted: &Machine) -> anyhow::Result<()> {
         let phase = match &self.running {
             Some(running) if wanted.wanted != Phase::Stopped => running.phase,
             _ => return Ok(()),
@@ -212,6 +209,50 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         let until = Instant::now() + keeps.within;
         let looked = protected(&running.socket, Duration::ZERO, until).await;
         looked.map_err(|why| not_started(&why))
+    }
+
+    /// An error for a machine that is not to go on in its vmm: it is over for
+    /// good, or its start is and it lacks something.
+    pub(super) async fn may_go_on(
+        &mut self,
+        id: &MachineId,
+        wanted: &Machine,
+    ) -> anyhow::Result<()> {
+        self.ended_for_good(id, wanted).await?;
+        self.protected_since_it_runs(id, wanted).await
+    }
+
+    /// Goes on with the start of the machine `id`, which runs in its vmm, if
+    /// it is one kept strictly that was let run and that no worker saw
+    /// protected since: the worker that began it ended, or it was started held
+    /// and is let run only now. It is ended when it is not protected, as its
+    /// start would have ended it.
+    pub(super) async fn protected_since_it_runs(
+        &mut self,
+        id: &MachineId,
+        wanted: &Machine,
+    ) -> anyhow::Result<()> {
+        let runs = |running: &&super::Running| running.phase == Phase::Running;
+        let Some(running) = self.running.as_ref().filter(runs) else {
+            return Ok(());
+        };
+        let starts = lock(&self.held)
+            .0
+            .get(id)
+            .is_some_and(|held| held.strict_start);
+        if wanted.wanted != Phase::Running || !starts {
+            return Ok(());
+        }
+        if let Some(keeps) = &self.shared.keeps {
+            let until = Instant::now() + keeps.within;
+            if let Err(why) = protected(&running.socket, keeps.steady, until).await {
+                let why = self.shared.ended_at_its_start(id, &why);
+                self.give_up_machine(id, Leaving::Stays).await?;
+                return Err(why);
+            }
+        }
+        self.shared.strict_start(id, false);
+        Ok(())
     }
 
     /// Has the vmm at `socket` refuse the start of `id` when it cannot keep
@@ -270,17 +311,36 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                     bail!("the vmm does not run the machine");
                 }
                 match carried_on {
-                    true => return Ok(Some(busy)),
+                    true => Ok(busy),
                     false => protected(socket, keeps.steady, until).await.map(|()| busy),
                 }
             }
             Err(_) => Err(String::from("its vmm does not say in time that it runs")),
         };
-        // What it did while it ran is not to be done again by itself.
-        ran.map(Some).map_err(|why| {
-            let why = format!("{}. It had begun to run and was ended", not_started(&why));
-            anyhow::anyhow!("{}", self.shared.stands_for_good(id, why))
-        })
+        let busy = ran.map_err(|why| self.shared.ended_at_its_start(id, &why))?;
+        self.shared.strict_start(id, false);
+        Ok(Some(busy))
+    }
+}
+
+impl<C: Cluster, P: Processes> Shared<C, P> {
+    /// Writes down whether `id` is at a start that ends only once it is seen
+    /// protected while it runs: a worker after this one goes on with that.
+    pub(super) fn strict_start(&self, id: &MachineId, starts: bool) {
+        let changed = lock(&self.held)
+            .0
+            .get_mut(id)
+            .is_some_and(|held| std::mem::replace(&mut held.strict_start, starts) != starts);
+        if changed {
+            self.keep_held(durable::Keeping::Synced);
+        }
+    }
+
+    /// The error of a strict start that is ended for `why` after the machine
+    /// began to run: what it did meanwhile is not to be done again by itself.
+    fn ended_at_its_start(&self, id: &MachineId, why: &str) -> anyhow::Error {
+        let why = format!("{}. It had begun to run and was ended", not_started(why));
+        anyhow::anyhow!("{}", self.stands_for_good(id, why))
     }
 }
 

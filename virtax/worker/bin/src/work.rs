@@ -488,6 +488,10 @@ pub struct HeldMachine {
     /// starts in this Linux and not for the first alone.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub had: Vec<(RegionName, MemoryLayerName)>,
+    /// The machine is kept strictly and at its start: it was not seen
+    /// protected yet since it runs ([`protection`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub strict_start: bool,
 }
 
 /// The volumes of a held machine its storage server served. A held file of a
@@ -7127,7 +7131,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             }
             Job::Reconcile { wanted, captures } => {
                 let reconciled = match self.look(id).await {
-                    Ok(()) => match self.ended_for_good(id, &wanted).await {
+                    Ok(()) => match self.may_go_on(id, &wanted).await {
                         Ok(()) => self.reconcile(state, id, &wanted).await,
                         Err(error) => Err(error),
                     },
@@ -7884,6 +7888,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                         .context("its disks are not ready to be resumed on")?;
                     self.protected_before_it_runs(id, wanted).await?;
                     self.order(id, Steer::Resume).await?;
+                    self.protected_since_it_runs(id, wanted).await?;
                     self.alter(state, id, wanted).await;
                     self.tell(id, wanted);
                     if self.reached(wanted) {
@@ -9337,6 +9342,8 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         let mut begin_started_at = None;
         let started = async {
             let strictly = self.keep_strictly(id, wanted, socket.socket()).await?;
+            self.shared
+                .strict_start(id, strictly.is_some() && !carried_on);
             let took = orders.take(request.clone()).await;
             let took = match (took, point.filter(|_| carried_on)) {
                 (Err(status), Some(point)) => {

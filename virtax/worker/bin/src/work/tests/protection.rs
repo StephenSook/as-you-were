@@ -539,6 +539,70 @@ async fn a_strict_machine_found_held_runs_only_once_it_is_protected() {
     }
 }
 
+/// A worker ends in the middle of the start of a strict machine, held still or
+/// running already. The next one goes on with that start: a machine that
+/// lacks something once it runs is ended and not tried again, as its first
+/// worker would have done it. One that lacks nothing runs, and is not ended
+/// later for what it lacks then.
+#[tokio::test]
+async fn the_next_worker_goes_on_with_a_strict_start() {
+    const NO_TABLE: &str = "disk root has no table";
+    for (held, lacking) in [(true, true), (false, true), (true, false), (false, false)] {
+        let name = format!("start-goes-on-{held}-{lacking}");
+        let mut host = stopped(&name, true).await;
+        host.within = Duration::from_secs(60);
+        host.keeping(|keeping| match held {
+            true => keeping.lacks = vec!["the module is not ready".into()],
+            false => keeping.lacks_once_it_ran = vec![NO_TABLE.into()],
+        });
+        let working = host.work(BEFORE);
+        host.wants(Phase::Running).await;
+        let begun = if held { 1 } else { 2 };
+        soon("it is started", || {
+            (host.starts(), ran(&host)) == (2, begun)
+        })
+        .await;
+        working.end().await;
+        assert_eq!((host.processes.count(), refused(&host)), (1, String::new()));
+
+        host.within = Duration::from_millis(600);
+        let lacks = |some: bool| {
+            if some {
+                vec![NO_TABLE.into()]
+            } else {
+                Vec::new()
+            }
+        };
+        host.keeping(|keeping| {
+            keeping.lacks.clear();
+            keeping.lacks_once_it_ran = lacks(lacking);
+        });
+        let working = host.work(BEFORE);
+        if lacking {
+            host.is_told(&["recovery=strict", NO_TABLE, "had begun to run", "stop it"])
+                .await;
+            soon("its vmm is ended", || host.processes.count() == 0).await;
+            working.passes(10, &host).await;
+            assert_ne!(host.phase(), Phase::Running, "{name}");
+        } else {
+            want(&host.local, phase_of(&name, Phase::Running)).await;
+            working.end().await;
+            host.keeping(|keeping| keeping.lacks_once_it_ran = lacks(true));
+            let working = host.work(BEFORE);
+            soon("it says so", || shows(&host).contains(NO_TABLE)).await;
+            working.passes(10, &host).await;
+            assert_eq!(host.processes.count(), 1, "{name}: it runs on");
+            working.end().await;
+            assert_eq!((host.starts(), ran(&host)), (2, 2), "{name}");
+            host.end();
+            continue;
+        }
+        assert_eq!((host.starts(), ran(&host)), (2, 2), "{name}");
+        working.end().await;
+        host.end();
+    }
+}
+
 /// The files that tell the worker after the end of this Linux that a machine
 /// had memory here cannot be written: a strict machine is not started, since
 /// that worker would start it from its disks. An ordinary one is.

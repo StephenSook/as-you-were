@@ -24,6 +24,8 @@ pub(super) struct Host {
     pub(super) serving: CancellationToken,
     /// How its workers write to the disk, where a test says it.
     steps: Option<Arc<dyn durable::Steps>>,
+    /// How long a strict machine has at its start.
+    pub(super) within: Duration,
 }
 
 pub(super) struct Working {
@@ -106,6 +108,7 @@ impl Host {
             here,
             serving,
             steps: None,
+            within: Duration::from_millis(600),
         };
         let working = host.work(BEFORE);
         host.create(machine, "10.64.0.3").await;
@@ -217,11 +220,10 @@ impl Host {
     }
 
     pub(super) fn keeps(&self) -> crate::work::protection::Keeps {
-        let (within, steady) = (Duration::from_millis(600), Duration::from_millis(200));
-        let every = Duration::from_millis(100);
+        let (steady, every) = (Duration::from_millis(200), Duration::from_millis(100));
         crate::work::protection::Keeps::new(
             self.directory.path().join("keep"),
-            within,
+            self.within,
             steady,
             every,
         )
