@@ -1,5 +1,6 @@
 """Both original TCP streams. A later inspection can explain failure but cannot repair it."""
 from contextlib import contextmanager
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -8,6 +9,7 @@ import secrets
 import select
 import socket
 import struct
+import termios
 import threading
 import time
 
@@ -73,6 +75,18 @@ def unique_fields(items):
     return result
 
 
+def held_back(sock):
+    """Has less come in than `cut` asks for? Linux keeps that back by itself, but while memory is short it
+    gives it out all the same. The end of a connection is never held back."""
+    mark = sock.getsockopt(socket.SOL_SOCKET, socket.SO_RCVLOWAT)
+    if mark <= 1:
+        return False
+    there, = struct.unpack("i", fcntl.ioctl(sock, termios.FIONREAD, bytes(4)))
+    ended = select.poll()
+    ended.register(sock, select.POLLRDHUP)
+    return there < mark and not ended.poll(0)
+
+
 def packet(sock, deadline, over=None, buf=None):
     """One line. What was heard of it stays in `buf`, also when the rest does not come."""
     # A drip feed must not renew the timeout.
@@ -81,6 +95,9 @@ def packet(sock, deadline, over=None, buf=None):
         remaining = deadline - time.monotonic()
         if remaining <= 0 or over and over.is_set():
             raise TimeoutError
+        if held_back(sock):
+            time.sleep(min(remaining, 0.2))
+            continue
         sock.settimeout(min(remaining, 0.2))
         try:
             b = sock.recv(1)
@@ -423,7 +440,8 @@ class Witness:
         """An answer that came through on one connection only, or that is wrong in its form."""
         try:
             # On the second connection it can lie there unread.
-            if self.halves and not self.halves["from_guest"] and select.select([self.reverse], [], [], 0)[0]:
+            if (self.halves and not self.halves["from_guest"] and not held_back(self.reverse)
+                    and select.select([self.reverse], [], [], 0)[0]):
                 self.halves["from_guest"] += self.reverse.recv(REPLY).split(b"\n")[0]
         except OSError:
             pass
