@@ -64,6 +64,30 @@ def test_what_cannot_be_removed_stays_in_the_journal(server, monkeypatch, capsys
     assert owner.journal.exists()
 
 
+def test_what_is_gone_already_is_done(server):
+    """The cleanup before this one was killed after it had removed the machine, and before it wrote that down."""
+    owner = left(server, "halfway")
+    del server.rows[1]
+    assert clean.main(["--run", "halfway", "--server", "7"]) == 0
+    assert server.gone == [("disk", "id-disk")] and not owner.root.exists()
+
+
+def test_what_may_still_be_made_is_not_called_gone(server):
+    """virtax never answered to the making of this one. It is not there now, and it can come later."""
+    owner = Owned.create("waiting")
+    owner._intent("virtax", "machine")
+    owner.release()
+    assert clean.main(["--run", "waiting", "--server", "7"]) == 1
+    assert owner.journal.exists()
+
+
+def test_another_one_with_our_label_is_not_removed(server):
+    owner = left(server, "changed")
+    server.rows[1]["id"] = "id-other"
+    assert clean.main(["--run", "changed", "--server", "7"]) == 1
+    assert server.gone == [("disk", "id-disk")] and owner.journal.exists()
+
+
 def test_a_run_without_a_journal(server):
     with pytest.raises(SystemExit):
         clean.main(["--run", "never", "--server", "7"])

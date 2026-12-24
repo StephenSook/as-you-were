@@ -297,6 +297,9 @@ mac() { printf '52:54:%02x:%02x:00:%02x' "$1" "$net" "$n"; }
 start() { # start <disk>
   stat -c %s "$dir/console.txt" > "$dir/begun" 2> /dev/null || echo 0 > "$dir/begun"
   : > "$dir/qemu.txt"
+  # Without the internet its Linux asks for names again and again, and QEMU keeps a socket for each of these questions for
+  # minutes. With the usual 1024 files none was left after four minutes, and nobody could give QEMU an order any more.
+  ulimit -n "$(ulimit -Hn)"
   # logappend: what an earlier Linux said last stays in the file. The clock runs through a restart into a second Linux.
   # shellcheck disable=SC2086 # more_qemu is a list of words
   "$qemu" -name "$name" -machine q35,accel=kvm -cpu "$cpu" -smp "$cpus" -m "$mem" -nodefaults -display none \

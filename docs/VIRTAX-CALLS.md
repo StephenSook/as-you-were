@@ -40,7 +40,6 @@ In the storage server all of it is on only where `VIRTAX_KEEP_STORAGE` names a f
 - `worker/vmm/src/orders.rs`: the machine's order is written at its start and at each disk, card and size that is added or taken away.
 - `worker/vmm/src/vm/mod.rs`, `Built::finish`: the machine's processors are given to the host module's `/dev/virtax-crash` before the first of them runs. Without it nothing of them is left after a crash of the server's Linux.
 
-
 - `worker/vmm/src/vm/vcpu.rs`, `Processors::ask_to_write_down`: they are offered again while the machine runs, and `Gate` holds one processor back for each call. Without it a module that comes after the machine would never have it.
 - `/dev/virtax-control`, request 17 (`keep_status` in `virtax/worker/kernel/zig/Keep.zig`), and `/sys/module/virtax_host/parameters/keep_state`: the second Linux loads the module with the `keep_at`, `keep_size` and `keep_room` of the one that ran, and these say whether it found what that one kept. Without them no machine goes on.
 - `worker/bin/src/work.rs`, `pass`: calls `take_back` before it hands out work and before the worker answers whether it runs a machine, and hands out none for a machine that is left alone. Without it a machine that did not come back is started from its disks at once.
@@ -51,6 +50,9 @@ In the storage server all of it is on only where `VIRTAX_KEEP_STORAGE` names a f
 - `worker/bin/src/waiting.rs`, `Source::Again`: the text a machine shows while it runs again without what it had. Without it a comeback and a start look the same.
 - `client/src/route.rs`, `endpoint`: a connection to a control node has pings while a call is open. Without them `vx` itself waits for ever when the server it asked stops; with one server that is always the case.
 - `cli/src/inside.rs`, `broken`, and `cli/src/machine.rs`: what `vx` says when an exec or a console that was open breaks off. Without it a person reads only that the connection broke, and may start again what still runs.
+- Cluster installation uses `installer/src/up.rs:502` for preflight and `:565` to install controls. Each control needs its own address beside a worker or ingress (`:1542-1581`).
+- `control/bin/src/network.rs:73-90` proposes a network and reads it from local state. Reading its ID through each control checks the same committed change on all three. Control health is empty in `cli/src/cluster.rs:135-145`.
+- `control/bin/src/cluster.rs:328-336` returns membership and the observed leader. Check the running units too. A stopped member can still read as alive (`control/bin/src/health.rs:18-36`).
 
 Network after a crash (`raise/net`), changed:
 
@@ -80,6 +82,11 @@ Network after a crash (`raise/net`), called and not changed:
 The crash and the kept memory:
 
 
+- `virtax/cli/src/machine.rs:936-964` requests the live move to the requested worker. The caller reads placement and challenges the original sockets after each move.
+- After a guest reset, `virtax/control/bin/src/cluster.rs:328-337` reads the elected leader and members. Check new Linux boot IDs and running workers separately because the member state can predate a reset.
+- The plain cluster control requests two processors per guest and checks placement on each worker. `virtax/cluster/src/apply/place.rs:180-196` checks processor count per machine and free memory per worker.
+- `virtax/sdk/rust/src/machine.rs:576-580,743-751` names the boot disk in the machine shape. The one-disk test records that ID separately from the marker read from the filesystem.
+- After recording all eight outcomes, request the stops together by label and ID. `virtax/worker/bin/src/work.rs:36,11038-11051` waits up to ten seconds per busy region before another attempt. Waiting for one guest can delay the stop of the guest still using that region.
 - `storage/src/vhost/queue.rs` `run` asks `Gate::takes_new` before it takes a request. Without it a ring could read a change that another ring left open, answer it, and lose what came after when the change is done again. The gate gives each request of the disk a number that the table keeps, and does again what was open in that order. Without it a read on one ring could see half of a write on another that was taken before it.
 
 - `storage/src/lib.rs` `serve` takes the local store by `alone.rs` before anything else, and its last push does not wait after a crash while no worker came. Without the first, the storage server of the comeback and the one of the unit write to the same disks; without the second, the change from one to the other takes up to `push_before_stop_seconds`. The one that takes over opens its pools (`pools::look`) and looks at what is kept before it tells the other one to stop. Without that, one that cannot serve leaves the machines without disks.
@@ -94,6 +101,7 @@ The crash and the kept memory:
 - `worker/bin/src/work.rs` and `switch.rs`, the four places where a move asks the host module what the machine wrote, and the one where it begins: they ask through `worker/bin/src/work/written.rs`. The module tells each written page once, to whoever asks. Without one place that asks, a save of a machine that moves would lack the pages that the move was told, and the other way round.
 - `worker/bin/src/work.rs`, the work of each machine: a machine that is paused here and wanted running is let run at the next look. A save that pauses it says so in `worker/bin/src/work/standing.rs`, and the look leaves it alone until the save is over or has said nothing for 10 s. Without it a machine runs on in the middle of its save. <!-- not a result: a limit set in the code -->
 - `tests/rounds/layers.sh` makes its ten machines with `virtax/cli/src/machine.rs`: `create`, also with `--point`, `capture`, and `pause --wait`; and reads the disk of a point from `vx point get --json`. If one of them changes, the round ends as INCOMPLETE.
+- `tests/rounds/cluster.py` asks the same file for a machine that came to its worker by another way than `create --on`: `move --to` with `--moved`, and `capture`, `vx point wait`, `vx point get --json`, `vx disk copy` and `create --point` with `--point`. It keeps what `vx machine get` says, with and without `--json`, 10 s and 60 s after the last server came back: that is what a user would look at. If one of the calls changes, the run ends before its crash. <!-- not a result: the two times are a setting of the test, LOOKS -->
 - `virtax/worker/vmm/src/vm/virtio/net.rs`, `Net::start_pair`, `quiesce` and `reset` (changed): for a strict machine the transmit ring is not given to vhost, and a thread of the monitor serves it (`vm/virtio/held.rs`, new). Without it a frame leaves the moment the machine sends it. A machine that is not strict takes the same calls in the same order as before.
 - `virtax/worker/vmm/src/vm/mod.rs`, `Vm::start_gated` and `Vm::prepare_gated` (new), `Maker::net` (changed): hand the gate to each net of a strict machine. `Vm::start`, `Vm::start_paused` and `Vm::prepare` are as before.
 - `virtax/worker/vmm/src/orders.rs` and `orders/gate.rs` (new), `main.rs`: the monitor serves `virtax.vmm.gate.Gate` beside `virtax.vmm.Vmm` on the same socket. Without it nothing can close or open a gate. See `docs/HOLD.md`.

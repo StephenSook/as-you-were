@@ -8,6 +8,8 @@
 #                               programs come from the folder TOOLS, or are built here.
 #   next.sh placed <n>          before each round: starts server n again until its Linux has found room for the second one,
 #                               and says how many starts had none
+#   next.sh more <n> <build>    server n, which runs with this build already, as each server of a cluster does. One
+#                               without a worker keeps only the connections of callers, and has no region.
 #
 # REGION is the size of the kept region for machines in GiB (1), MACHINES how many the server may have at most. SECOND is
 # what is set aside for the second Linux in MiB: without it as much as raise/install/install.sh asks for by itself.
@@ -72,19 +74,18 @@ placed() {
   echo "starts without room for the second Linux: $none"
 }
 
-ready() {
-  local boot region=${REGION:-1} itself=''
-  n=$1
+prepare() { # prepare <build>
+  local boot keeps sizes region=${REGION:-1} itself=''
   work=$(mktemp -d)
   # shellcheck disable=SC2064 # this very folder
   trap "rm -r -- '$work'" EXIT
   mkdir "$work/programs"
-  tools "$2" "$work/programs"
+  tools "$1" "$work/programs"
   # A build brings the scripts that were made with its programs. Those in here may be newer. A build without a list of its
   # programs is one of before 24 December 2026, and its installer misses a file: it gets those in here.
-  if [ -f "$2/raise/bin/release" ]; then
+  if [ -f "$1/raise/bin/release" ]; then
     mkdir "$work/tree"
-    cp -R "$2/raise" "$work/tree/"
+    cp -R "$1/raise" "$work/tree/"
     rm -r -- "$work/tree/raise/bin"
   else
     mkdir -p "$work/tree/raise/net" "$work/tree/virtax/worker/storage/systemd"
@@ -94,15 +95,13 @@ ready() {
   fi
   # A build with this script makes the second Linux ready itself, at every start. Nothing here helps it: or a round would say
   # nothing about a server on which somebody has only called the installer.
-  [ ! -f "$2/raise/install/arm.sh" ] || itself=1
+  [ ! -f "$1/raise/install/arm.sh" ] || itself=1
   cp "$here/next/server.sh" "$work/"
-  say 'a new server'
-  # Linux puts itself somewhere else at each start. The second one needs a place in one piece, so there is room for it
-  # on either side of the first, above the 2 GiB below 4 GiB and beside both kept areas.
-  server up "$n" --fresh --virtax "$2" --mem $((3328 + region * 1024 + 2 * ${SECOND:-2048})) --cpus 4
   tar -C "$work" -c . | on 'mkdir -p /root/raise && tar -x --no-same-owner -C /root/raise'
-  on "bash /root/raise/tree/raise/install/install.sh --region $region --keep 1 ${MACHINES:+--machines $MACHINES} \
-    ${SECOND:+--second $SECOND} --programs /root/raise/programs" >&2
+  keeps=$(on 'bash /root/raise/tree/raise/install/role.sh')
+  sizes='--keep 1'
+  [ "$keeps" = connections ] || sizes+=" --region $region ${MACHINES:+--machines $MACHINES}"
+  on "bash /root/raise/tree/raise/install/install.sh $sizes ${SECOND:+--second $SECOND} --programs /root/raise/programs" >&2
   [ -n "$itself" ] || on 'bash /root/raise/server.sh settings'
   boot=$(on cat /proc/sys/kernel/random/boot_id)
   on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
@@ -116,11 +115,21 @@ ready() {
   else
     on 'bash /root/raise/server.sh image'
   fi
-  say 'ready'
+  say "server $n is ready and keeps $keeps"
+}
+
+ready() {
+  n=$1
+  say 'a new server'
+  # Linux puts itself somewhere else at each start. The second one needs a place in one piece, so there is room for it
+  # on either side of the first, above the 2 GiB below 4 GiB and beside both kept areas.
+  server up "$n" --fresh --virtax "$2" --mem $((3328 + ${REGION:-1} * 1024 + 2 * ${SECOND:-2048})) --cpus 4
+  prepare "$2"
 }
 
 case ${1:-} in
   ready) [ $# = 3 ] && [ -d "$3" ] || usage; ready "$2" "$3" ;;
   placed) [ $# = 2 ] || usage; n=$2; placed ;;
+  more) [ $# = 3 ] && [ -d "$3" ] || usage; n=$2; prepare "$3" ;;
   *) usage ;;
 esac

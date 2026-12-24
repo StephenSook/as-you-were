@@ -378,6 +378,33 @@ makes ten machines that share layers, crashes the server, and compares a SHA-256
 whole memory before and after. Its files and its check (`layers/check.py`) are its own, and the two
 judges here do not read them.
 
+## Three servers at once
+
+`three.sh` makes three servers with virtax and a fourth one with the shared pool, starts eight machines
+on two of the three and lets all three crash with one order (`cluster.py`). Each machine has a caller of
+its own. It has a round before the crash (`live`) and one through it (`panic`), with the same files and
+the same judges as any other round. What the rounds have in common lies beside their folders, and
+`cluster_judge.py` decides about it. How to run it is in docs/CLUSTER-TEST.md.
+
+| File | Meaning |
+|---|---|
+| `cases.json` `rounds.jsonl` `totals.json` | The plan of the sixteen rounds, a line for each as above, and how many had which verdict. |
+| `N-live/` `N-panic/` | The files of machine N's two rounds. The `verdict.json` in `N-panic/` is the caller's own word from before the judges looked: `INCOMPLETE` with `recovery_checks_pending` is as it has to be there. What the judges say of each round is in `rounds.jsonl`. |
+| `servers.jsonl` | One line for each server just before the crash: whether it is one of those that crash (`crash`), whether a second Linux was loaded there, how long its Linux had been running, after how many hundredths of a second it writes changed files out, and the line that it was started with (`line`). |
+| `machines.jsonl` | One line for each machine: its worker, the worker that it was made on and moved away from before the crash (`made_on`), whether it began from a point of another machine (`from_point`), and when virtax said that it was there (`ready_ns`). |
+| `looked-up.jsonl` | What a user sees who asks virtax for a machine: the whole answers of `vx machine get <id> --json` and `vx machine get <id>`, for each machine 10 s after the last server came back, and once more after 60 s when not all of them went on. |
+| `crash.jsonl` | One line for each server: when the order went out, when its panic was seen, how it came back, and the line of the panic. All times are of the computer's clock (CLOCK_MONOTONIC_RAW). |
+| `control.jsonl` | What each of the three control nodes said of members, machines, disks, networks and ports, before the crash and at least 40 s after it, and how many machine processes each worker had. |
+| `times.json` | When the parts were there again, each as it was seen from outside: a leader, the login of each server, its worker or its ingress. `health` has one row for each change in what virtax said of its members. |
+| `N-live.jsonl` | Only with `--only`: how a machine beside the crash answered on new connections meanwhile, one line for each look. |
+| `programs.txt` | Only with our release: the SHA-256 of virtax's programs on each server, compared with the release's manifest.json. |
+| `way.json` | Only of `three.sh ways`: how the one server died, and what became of its machines. |
+| `faults.json` | 0 for each server that did not die by itself, 3 for one that did. |
+
+Under results/ each run is packed (`1.tar.xz`), and a folder with several of them has a `summary.txt`,
+written by `cluster_sum.py` from these files alone. `cluster_sum.py --check <folder>` reads them again
+and compares.
+
 ## The network alone
 
 These have their own form and no judge of the list above. Only `port.sh`, `opened.sh` and `late.sh` have a machine
