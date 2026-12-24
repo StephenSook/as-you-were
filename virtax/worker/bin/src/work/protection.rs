@@ -3,7 +3,9 @@
 //! the folder ([`FOLDER`]), and says why when it cannot. An ordinary machine
 //! runs all the same, and its `waiting` says that it is not protected; one
 //! kept strictly ([`Cluster::kept_strictly`]) is not started without
-//! protection.
+//! protection. What a vmm says is the machine's half of it. The host's half is
+//! that a second Linux stands ready ([`SecondLinux`]): a machine is protected
+//! when neither lacks anything.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -20,6 +22,7 @@ use super::{
     refused, vmm,
 };
 use crate::names::MachineId;
+use crate::second_linux::SecondLinux;
 use crate::state::{Machine, Phase, State};
 use crate::waiting;
 
@@ -39,6 +42,8 @@ const NOT_KEPT: &str = "virtax.vmm.kept.NotKept";
 #[derive(Debug, Clone)]
 pub struct Keeps {
     folder: PathBuf,
+    /// What says whether the host itself is ready, if anything does.
+    behind: Option<SecondLinux>,
     /// How long it may lack something.
     within: Duration,
     /// How long it has to lack nothing once it runs: what one of its disks
@@ -54,11 +59,18 @@ impl Keeps {
     pub fn new(folder: PathBuf, within: Duration, steady: Duration, every: Duration) -> Self {
         Self {
             folder,
+            behind: None,
             within,
             steady,
             every,
             after_a_crash: false,
         }
+    }
+
+    /// The same on a host that says whether it is ready itself.
+    pub fn with_second_linux(mut self, behind: Option<SecondLinux>) -> Self {
+        self.behind = behind;
+        self
     }
 
     /// The same on a host whose Linux is, or is not, the one that a crash
@@ -79,18 +91,24 @@ impl Keeps {
             Duration::from_secs(2),
             super::TICK,
         );
+        let keeps = keeps.with_second_linux(SecondLinux::from_environment()?);
         Ok(Some(keeps.after_a_crash(Path::new(DEAD).exists())))
     }
 
-    /// What is told of a machine here that lacks `lacks`. That a host whose
-    /// Linux crashed writes no processors down until it is restarted is no
-    /// fault of the machine, and a person has to know what each way costs.
-    fn unprotected(&self, lacks: &[String]) -> String {
-        let why = lacks.join("; ");
-        let until_restarted = self.after_a_crash
-            && lacks
-                .iter()
-                .any(|lack| lack.starts_with(virtax_vmm::keep::NOT_WRITTEN));
+    fn host_lacks(&self) -> Vec<String> {
+        let behind = self.behind.as_ref();
+        behind.map(SecondLinux::lacks).unwrap_or_default()
+    }
+
+    /// What is told of a machine here that lacks `lacks`, on a host that
+    /// itself lacks `host`. That a host whose Linux crashed is not ready for
+    /// another crash until it is restarted is no fault of the machine, and a
+    /// person has to know what each way costs.
+    fn unprotected(&self, lacks: &[String], host: &[String]) -> String {
+        let why = [lacks, host].concat().join("; ");
+        let not_written = |lack: &String| lack.starts_with(virtax_vmm::keep::NOT_WRITTEN);
+        let until_restarted =
+            self.after_a_crash && (!host.is_empty() || lacks.iter().any(not_written));
         let costs = match until_restarted {
             false => "",
             true => {
@@ -131,18 +149,28 @@ async fn lacks(socket: &Path) -> Result<Vec<String>, String> {
     }
 }
 
-/// Waits until the machine at `socket` has lacked nothing for `steady`, and
-/// no longer than `until`: then why it is not so.
+/// Waits until the machine at `socket` has lacked nothing for as long as it
+/// has to, and no longer than `until`: then why it is not so. What the host
+/// lacks counts only before the machine `runs`: it is no reason to end one
+/// that does.
 pub(super) async fn protected(
+    keeps: &Keeps,
     socket: &Path,
-    steady: Duration,
+    runs: bool,
     until: Instant,
 ) -> Result<(), String> {
+    let steady = if runs { keeps.steady } else { Duration::ZERO };
     let mut last = String::from("its vmm does not say in time");
     let looks = async {
         let mut since = None;
         loop {
-            last = match lacks(socket).await {
+            let lacks = lacks(socket).await.map(|mut lacks| {
+                if !runs {
+                    lacks.extend(keeps.host_lacks());
+                }
+                lacks
+            });
+            last = match lacks {
                 Ok(lacks) if lacks.is_empty() => {
                     let since: &Instant = since.get_or_insert_with(Instant::now);
                     if since.elapsed() >= steady {
@@ -246,7 +274,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             return Ok(());
         };
         let until = Instant::now() + keeps.within;
-        let looked = protected(&running.socket, Duration::ZERO, until).await;
+        let looked = protected(&keeps, &running.socket, false, until).await;
         looked.map_err(|why| not_started(&why))
     }
 
@@ -284,7 +312,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         }
         if let Some(keeps) = &self.shared.keeps {
             let until = Instant::now() + keeps.within;
-            if let Err(why) = protected(&running.socket, keeps.steady, until).await {
+            if let Err(why) = protected(keeps, &running.socket, true, until).await {
                 let why = self.shared.ended_at_its_start(id, &why);
                 self.give_up_machine(id, Leaving::Stays).await?;
                 return Err(why);
@@ -308,6 +336,11 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         };
         if let Some(why) = self.shared.would_not_be_known(id) {
             return Err(not_started(&why));
+        }
+        let lacks = keeps.host_lacks();
+        if !lacks.is_empty() {
+            let why = not_started(&lacks.join("; "));
+            bail!("{why}. It is started once this server is ready");
         }
         let request = kept::KeepRequest {
             directory: keeps.folder.join(&id.0).display().to_string(),
@@ -337,7 +370,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         orders: &mut Orders,
     ) -> anyhow::Result<Option<vmm::Busy>> {
         let until = Instant::now() + keeps.within;
-        let looked = protected(socket, Duration::ZERO, until).await;
+        let looked = protected(keeps, socket, false, until).await;
         looked.map_err(|why| not_started(&why))?;
         if wanted.wanted == Phase::Paused {
             return Ok(None);
@@ -351,7 +384,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                 }
                 match carried_on {
                     true => Ok(busy),
-                    false => protected(socket, keeps.steady, until).await.map(|()| busy),
+                    false => protected(keeps, socket, true, until).await.map(|()| busy),
                 }
             }
             Err(_) => Err(String::from("its vmm does not say in time that it runs")),
@@ -363,6 +396,14 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
 }
 
 impl<C: Cluster, P: Processes> Shared<C, P> {
+    /// Whether `id` waits for its host rather than fails: a host that started
+    /// is ready for a crash only a while after its worker runs.
+    pub(super) fn waits_for_its_host(&self, id: &MachineId) -> bool {
+        let keeps = self.keeps.as_ref();
+        keeps.is_some_and(|keeps| !keeps.host_lacks().is_empty())
+            && self.parts.cluster.kept_strictly(id)
+    }
+
     /// Writes down whether `id` is at a start that ends only once it is seen
     /// protected while it runs: a worker after this one goes on with that.
     pub(super) fn strict_start(&self, id: &MachineId, starts: bool) {
@@ -436,10 +477,12 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         let Some(keeps) = &self.keeps else {
             return;
         };
+        let host = keeps.host_lacks();
         let why = match lacks(socket).await {
-            Ok(lacks) if lacks.is_empty() => None,
-            Ok(lacks) => Some(keeps.unprotected(&lacks)),
-            Err(why) => Some(format!("not protected as far as is known: {why}")),
+            Ok(lacks) if lacks.is_empty() && host.is_empty() => None,
+            Ok(lacks) => Some(keeps.unprotected(&lacks, &host)),
+            Err(why) if host.is_empty() => Some(format!("not protected as far as is known: {why}")),
+            Err(why) => Some(keeps.unprotected(&[why], &host)),
         };
         let known = self.parts.sockets.read();
         let known = known.expect("the sockets are not poisoned");

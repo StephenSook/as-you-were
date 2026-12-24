@@ -1162,6 +1162,8 @@ struct StartsOf {
     refusing: std::sync::atomic::AtomicBool,
     refusing_resume: std::sync::atomic::AtomicBool,
     asked: std::sync::atomic::AtomicUsize,
+    /// How many vmms were started.
+    spawned: std::sync::atomic::AtomicUsize,
     /// The vmms are of a build that cannot be built ahead for a machine.
     old: std::sync::atomic::AtomicBool,
     /// A vmm built ahead refuses the state it is given as one of a machine
@@ -2077,6 +2079,9 @@ impl Processes for FakeProcesses {
 
     fn spawn(&self, socket: &Path) -> anyhow::Result<()> {
         let stop = CancellationToken::new();
+        self.starts
+            .spawned
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let vmm = FakeVmm(
             Arc::default(),
             self.begun.clone(),
