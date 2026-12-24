@@ -82,8 +82,8 @@ run() {
   server ssh "$n" 'cat /sys/module/virtax_host/parameters/keep_state' > "$out/state.txt"
   server ssh "$n" /usr/local/lib/ayw-layers/machines.sh > "$out/machines.txt"
   server ssh "$n" "/usr/local/lib/ayw-layers/second.sh $beside"
-  # virtax still puts a question or two to a paused machine, by its vsock device, and those are written into its memory.
-  # So read until nothing has changed for three times; where that never comes, the check sees it.
+  # The monitor still pings a paused machine over their open connection, and 5 s later gives that up: both are written into
+  # its memory. So read until nothing has changed for three times; where that never comes, the check sees it.
   same=0
   server ssh "$n" "$sums" > "$out/before-2.txt"
   for _ in {1..20}; do
