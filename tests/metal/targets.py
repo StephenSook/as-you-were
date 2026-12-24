@@ -56,7 +56,8 @@ def require_target(run: str, target: str, *, probe=None) -> Target:
     valid("console", item.console)
     if type(item.card_required) is not bool or probe is None:
         raise ValueError("card_required or missing outside probe")
-    observed = probe(item)
+    # Only the name: a probe that knew the approved row could repeat it instead of looking.
+    observed = probe(item.name)
     expected = dict(identity=item.identity, console=item.console, outside=True,
                     watchdog=True, crash_kernel=True, kdump=False)
     if item.card_required:

@@ -1,0 +1,95 @@
+How long the module takes to find machines again after a crash, by the size of the kept region, on Ubuntu's kernel 7.0.0-56-generic.
+Each line is a virtual server of its own whose second kernel has one processor. Four of the lab server's eight cores were set aside for it;
+the load at each size is that of the whole server. It is the module's test build, which counts its steps and reads tables and notes twice more.
+full: one machine has every page of the region. unharmed: three small machines, so that nearly nothing is in it.
+
+commit 2b71e81072408f608bccfbb4ec9795e3765e529f
+command: VIRTAX_TRY_KEEP_MIB=1024 worker/kernel/try/crash 7.0.0-56-generic, 5 times full and 5 times unharmed
+load at the start: 58.58 53.98 49.65
+virtax-try: the module, built with its test hooks, is sha256 99863608659da8f3b19f91505d2914a61fd9caf599b40ff10453f3ba78fd8b55; the region has 1024 MiB
+virtax-try: full: found a machine of 248832 pages with every page in its place, in 10458 us
+virtax-try: full: found a machine of 248832 pages with every page in its place, in 10624 us
+virtax-try: full: found a machine of 248832 pages with every page in its place, in 10608 us
+virtax-try: full: found a machine of 248832 pages with every page in its place, in 10789 us
+virtax-try: full: found a machine of 248832 pages with every page in its place, in 10629 us
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 3211 us
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 3307 us
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 3493 us
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 3098 us
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 3264 us
+virtax-try: 10 of 10 crashes came back as they must
+exit 0
+command: VIRTAX_TRY_KEEP_MIB=2048 worker/kernel/try/crash 7.0.0-56-generic, 5 times full and 5 times unharmed
+load at the start: 60.44 55.04 50.17
+virtax-try: the module, built with its test hooks, is sha256 99863608659da8f3b19f91505d2914a61fd9caf599b40ff10453f3ba78fd8b55; the region has 2048 MiB
+virtax-try: full: found a machine of 506368 pages with every page in its place, in 24453 us
+virtax-try: full: found a machine of 506368 pages with every page in its place, in 35056 us
+virtax-try: full: found a machine of 506368 pages with every page in its place, in 23084 us
+virtax-try: full: found a machine of 506368 pages with every page in its place, in 22835 us
+virtax-try: full: found a machine of 506368 pages with every page in its place, in 23080 us
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 5666 us
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 5475 us
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 6124 us
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 5460 us
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 5329 us
+virtax-try: 10 of 10 crashes came back as they must
+exit 0
+command: VIRTAX_TRY_KEEP_MIB=4096 worker/kernel/try/crash 7.0.0-56-generic, 5 times full and 5 times unharmed
+load at the start: 61.46 55.53 50.41
+virtax-try: the module, built with its test hooks, is sha256 99863608659da8f3b19f91505d2914a61fd9caf599b40ff10453f3ba78fd8b55; the region has 4096 MiB
+virtax-try: full: found a machine of 1021440 pages with every page in its place, in 62080 us
+virtax-try: full: found a machine of 1021440 pages with every page in its place, in 44025 us
+virtax-try: full: found a machine of 1021440 pages with every page in its place, in 49696 us
+virtax-try: full: found a machine of 1021440 pages with every page in its place, in 46686 us
+virtax-try: full: found a machine of 1021440 pages with every page in its place, in 85731 us
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 9724 us
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 9770 us
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 10396 us
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 10133 us
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 9992 us
+virtax-try: 10 of 10 crashes came back as they must
+exit 0
+command: VIRTAX_TRY_KEEP_MIB=8192 worker/kernel/try/crash 7.0.0-56-generic, 5 times full and 5 times unharmed
+load at the start: 58.40 55.34 50.51
+virtax-try: the module, built with its test hooks, is sha256 99863608659da8f3b19f91505d2914a61fd9caf599b40ff10453f3ba78fd8b55; the region has 8192 MiB
+virtax-try: full: found a machine of 2051584 pages with every page in its place, in 151598 us
+virtax-try: full: found a machine of 2051584 pages with every page in its place, in 139193 us
+virtax-try: full: found a machine of 2051584 pages with every page in its place, in 135557 us
+virtax-try: full: found a machine of 2051584 pages with every page in its place, in 128827 us
+virtax-try: full: found a machine of 2051584 pages with every page in its place, in 187553 us
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 19866 us
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 18565 us
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 19742 us
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 19297 us
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 19132 us
+virtax-try: 10 of 10 crashes came back as they must
+exit 0
+command: VIRTAX_TRY_KEEP_MIB=16384 worker/kernel/try/crash 7.0.0-56-generic, 5 times full and 5 times unharmed
+load at the start: 60.47 56.19 50.97
+virtax-try: the module, built with its test hooks, is sha256 99863608659da8f3b19f91505d2914a61fd9caf599b40ff10453f3ba78fd8b55; the region has 16384 MiB
+virtax-try: full: found a machine of 4111872 pages with every page in its place, in 285172 us
+virtax-try: full: found a machine of 4111872 pages with every page in its place, in 179386 us
+virtax-try: full: found a machine of 4111872 pages with every page in its place, in 179074 us
+virtax-try: full: found a machine of 4111872 pages with every page in its place, in 221843 us
+virtax-try: full: found a machine of 4111872 pages with every page in its place, in 263855 us
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 41014 us
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 36452 us
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 37831 us
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 37718 us
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 36783 us
+virtax-try: 10 of 10 crashes came back as they must
+exit 0
+load at the end: 56.65 56.15 51.30
+
+FACT {"id": "found-again-full-1-gib", "value": 10.6, "unit": "ms until one processor had found a machine that has all 248832 pages of the region again, kept region of 1 GiB, module with its test hooks", "n": 5, "worst": 10.8, "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f", "run": "VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic full"}
+FACT {"id": "found-again-full-2-gib", "value": 23.1, "unit": "ms until one processor had found a machine that has all 506368 pages of the region again, kept region of 2 GiB, module with its test hooks", "n": 5, "worst": 35.1, "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f", "run": "VIRTAX_TRY_KEEP_MIB=2048 virtax/worker/kernel/try/crash 7.0.0-56-generic full"}
+FACT {"id": "found-again-full-4-gib", "value": 49.7, "unit": "ms until one processor had found a machine that has all 1021440 pages of the region again, kept region of 4 GiB, module with its test hooks", "n": 5, "worst": 85.7, "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f", "run": "VIRTAX_TRY_KEEP_MIB=4096 virtax/worker/kernel/try/crash 7.0.0-56-generic full"}
+FACT {"id": "found-again-full-8-gib", "value": 139.2, "unit": "ms until one processor had found a machine that has all 2051584 pages of the region again, kept region of 8 GiB, module with its test hooks", "n": 5, "worst": 187.6, "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f", "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic full"}
+FACT {"id": "found-again-full-16-gib", "value": 221.8, "unit": "ms until one processor had found a machine that has all 4111872 pages of the region again, kept region of 16 GiB, module with its test hooks", "n": 5, "worst": 285.2, "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f", "run": "VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic full"}
+FACT {"id": "found-again-unharmed-1-gib", "value": 3.3, "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 1 GiB, module with its test hooks", "n": 5, "worst": 3.5, "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f", "run": "VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed"}
+FACT {"id": "found-again-unharmed-2-gib", "value": 5.5, "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 2 GiB, module with its test hooks", "n": 5, "worst": 6.1, "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f", "run": "VIRTAX_TRY_KEEP_MIB=2048 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed"}
+FACT {"id": "found-again-unharmed-4-gib", "value": 10.0, "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 4 GiB, module with its test hooks", "n": 5, "worst": 10.4, "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f", "run": "VIRTAX_TRY_KEEP_MIB=4096 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed"}
+FACT {"id": "found-again-unharmed-8-gib", "value": 19.3, "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 8 GiB, module with its test hooks", "n": 5, "worst": 19.9, "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f", "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed"}
+FACT {"id": "found-again-unharmed-16-gib", "value": 37.7, "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 16 GiB, module with its test hooks", "n": 5, "worst": 41.0, "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f", "run": "VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed"}
+FACT {"id": "found-again-smallest-region", "value": 1, "unit": "GiB, the smallest kept region in which the time to find machines again was measured", "n": 5, "worst": 1, "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f", "run": "VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic full"}
+FACT {"id": "found-again-largest-region", "value": 16, "unit": "GiB, the largest kept region in which the time to find machines again was measured", "n": 5, "worst": 16, "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f", "run": "VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic full"}

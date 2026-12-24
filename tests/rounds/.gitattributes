@@ -1,0 +1,2 @@
+# git writes the tree into it when it packs an archive, see which-tree.sh.
+packed-tree.txt export-subst

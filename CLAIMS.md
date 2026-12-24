@@ -11,7 +11,7 @@ What this project says it does, and how far each sentence is shown. Only a PROVE
 
 | id | sentence | file | marker | test | result file | state |
 |----|----------|------|--------|------|-------------|-------|
-| IMPORT | virtax v0.1.18 came into this repository unchanged, all 2395 files. | docs/VIRTAX-IMPORT.md | Import commit: | tests/import.sh::different | results/import.txt | PROVEN |
+| IMPORT | virtax v0.1.19 came into this repository unchanged, all 2478 files. | docs/VIRTAX-IMPORT.md | Import commit: | tests/import.sh::different | results/import.txt | PROVEN |
 | P1 | A second Linux starts by itself after a panic and reads the dead one's memory. Virtual servers, 18 of 18; a real server with an Intel E810 card, 3 of 3. | - | - | - | raw files not published | EARLIER |
 | P2 | It runs an unchanged Linux guest on in place, open TCP connection included. Our own small monitor, virtual servers, AMD processors, 26 of 26. | - | - | - | raw files not published | EARLIER |
 | P3 | It grows back into the full server while the guest runs. Virtual servers, 7 of 7. | - | - | - | raw files not published | EARLIER |

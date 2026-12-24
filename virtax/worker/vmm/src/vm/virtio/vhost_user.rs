@@ -1,13 +1,14 @@
 use std::net::Shutdown;
 use std::os::fd::{AsRawFd, BorrowedFd};
+use std::os::unix::fs::{FileExt, MetadataExt};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
 use anyhow::Context;
-use vhost::vhost_user::message::{VhostUserConfigFlags, VhostUserInflight};
+use vhost::vhost_user::message::{VhostUserConfigFlags, VhostUserHeaderFlag, VhostUserInflight};
 use vhost::vhost_user::{
     Error as Broken, Frontend, FrontendReqHandler, HandlerResult, VhostUserFrontend,
     VhostUserFrontendReqHandler, VhostUserProtocolFeatures, VhostUserVirtioFeatures,
@@ -18,10 +19,11 @@ use virtio_queue::{Queue, QueueT};
 use vm_memory::{Bytes, GuestAddress, GuestMemoryBackend, GuestMemoryMmap};
 
 use super::{
-    Activation, Backend, Changes, Position, Positions, RING_EVENT_IDX, RING_INDIRECT_DESC,
-    VERSION_1,
+    Activated, Activation, Backend, Changes, Position, Positions, RING_EVENT_IDX,
+    RING_INDIRECT_DESC, VERSION_1,
 };
-use crate::storage::Lease;
+use crate::proto::{kept, saved};
+use crate::storage::{Lease, Refused};
 use crate::vm::memory;
 
 const QUEUE_SIZE: u16 = 256;
@@ -29,6 +31,12 @@ const CONFIG_SIZE: usize = 60;
 const NUM_QUEUES: usize = 34;
 const PATIENCE: Duration = Duration::from_secs(5);
 const RETRY: Duration = Duration::from_millis(50);
+/// How long the storage server may take over a new table of a kept disk.
+const TABLE_MOST: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 5 });
+/// Where the entries of one queue begin in a table, and the size of each: its
+/// first byte is set while the storage server has that request.
+const REGION_HEAD: usize = 16;
+const REGION_ENTRY: usize = 16;
 const PROTOCOL_FEATURES: u64 = VhostUserVirtioFeatures::PROTOCOL_FEATURES.bits();
 
 const SECTOR: u64 = 512;
@@ -233,6 +241,8 @@ struct Link {
     /// Whether the storage server keeps what it has in flight in a region
     /// the vmm holds for it (vhost-user's INFLIGHT_SHMFD).
     inflight: bool,
+    /// Whether the storage server says when it refuses what it is told.
+    answers: bool,
 }
 
 /// The region a storage server keeps a block's requests in flight in,
@@ -242,9 +252,176 @@ struct Link {
 struct Region {
     description: VhostUserInflight,
     file: std::fs::File,
+    /// Where a vmm after this one finds it, or why it would not.
+    place: Result<kept::Table, String>,
+}
+
+impl Region {
+    /// The region the storage server gave, of a machine kept on the file
+    /// system `beside`.
+    fn given(description: VhostUserInflight, file: std::fs::File, beside: Option<u64>) -> Self {
+        let place = place(&description, &file, beside);
+        Self {
+            description,
+            file,
+            place,
+        }
+    }
+
+    /// The region a vmm before this one was given. `Any` file in its place
+    /// will do where nothing can be open in it: one made anew has its shape,
+    /// and may not have been written down yet.
+    fn found(table: &kept::Table, any: bool) -> anyhow::Result<Self> {
+        let file = std::fs::File::options()
+            .read(true)
+            .write(true)
+            .open(&table.file)
+            .with_context(|| format!("cannot open its table of requests {}", table.file))?;
+        let is = file.metadata()?;
+        anyhow::ensure!(
+            is.is_file() && (any || is.ino() == table.inode) && is.len() == table.bytes,
+            "{} is not the table of requests it had: it is the inode {} of {} bytes, not {} of {}",
+            table.file,
+            is.ino(),
+            is.len(),
+            table.inode,
+            table.bytes
+        );
+        Ok(Self {
+            description: VhostUserInflight::new(
+                table.bytes,
+                0,
+                table.queues.try_into()?,
+                table.size.try_into()?,
+            ),
+            file,
+            place: Ok(kept::Table {
+                inode: is.ino(),
+                ..table.clone()
+            }),
+        })
+    }
+
+    /// Marks no request as in flight any more, as vhost-user has the vmm do
+    /// for a device that the machine reset. No ring may run with the region.
+    fn clear(&self) -> std::io::Result<()> {
+        let mut bytes = vec![0; self.description.mmap_size.try_into().unwrap_or(0)];
+        self.file.read_exact_at(&mut bytes, 0)?;
+        let queues = usize::from(self.description.num_queues).max(1);
+        let each = bytes.len() / queues;
+        for queue in 0..queues {
+            for request in 0..usize::from(self.description.queue_size) {
+                let at = queue * each + REGION_HEAD + request * REGION_ENTRY;
+                if bytes.get(at).is_some_and(|marked| *marked != 0) {
+                    self.file.write_all_at(&[0], at as u64)?;
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+fn place(
+    description: &VhostUserInflight,
+    file: &std::fs::File,
+    beside: Option<u64>,
+) -> Result<kept::Table, String> {
+    let read = |error: std::io::Error| {
+        format!("its table of requests in flight cannot be looked at: {error}")
+    };
+    let is = file.metadata().map_err(read)?;
+    let path = std::fs::read_link(format!("/proc/self/fd/{}", file.as_raw_fd())).map_err(read)?;
+    if beside != Some(is.dev())
+        || std::fs::metadata(&path).map_or(true, |named| {
+            (named.dev(), named.ino()) != (is.dev(), is.ino())
+        })
+    {
+        return Err(
+            "its storage server keeps no table of its requests in flight beside what is kept of the machine"
+                .to_owned(),
+        );
+    }
+    Ok(kept::Table {
+        file: path.display().to_string(),
+        inode: is.ino(),
+        bytes: is.len(),
+        queues: description.num_queues.into(),
+        size: description.queue_size.into(),
+    })
+}
+
+/// A disk as the machine knows it, while it has no link.
+#[derive(Clone)]
+struct Was {
+    features: u64,
+    shown: Arc<Shown>,
+}
+
+impl Was {
+    /// Whether `link` serves the disk the machine knows: it may have grown,
+    /// and offer more.
+    fn is(&self, link: &Link) -> anyhow::Result<()> {
+        let (volume, was, now) = (&link.volume, *self.shown.bytes(), *link.shown.bytes());
+        anyhow::ensure!(
+            capacity(&now) >= capacity(&was),
+            "the storage server serves {volume} with {} bytes, and the machine knows it with {}",
+            capacity(&now) * SECTOR,
+            capacity(&was) * SECTOR
+        );
+        anyhow::ensure!(
+            now[8..] == was[8..],
+            "the storage server serves {volume} in another shape than the machine knows"
+        );
+        anyhow::ensure!(
+            self.features & !link.features == 0,
+            "the storage server no longer offers the features {:#x} of {volume}",
+            self.features & !link.features
+        );
+        Ok(())
+    }
+}
+
+/// Whether nothing came back on a link, so that it cannot be used any more.
+fn unanswered(error: &vhost::Error) -> bool {
+    use vhost::vhost_user::Error::{Disconnected, PartialMessage, SocketBroken, SocketError};
+    matches!(
+        error,
+        vhost::Error::VhostUserProtocol(
+            SocketBroken(_) | SocketError(_) | Disconnected | PartialMessage
+        )
+    )
 }
 
 impl Link {
+    fn give(&mut self, region: &Region) -> vhost::Result<()> {
+        self.frontend
+            .set_inflight_fd(&region.description, region.file.as_raw_fd())
+    }
+
+    /// Asks for a table like `wanted`. The storage server answers with
+    /// nothing when it refuses one, and the machine may be waiting: the link
+    /// is broken off when `most` is over.
+    fn table(
+        &mut self,
+        wanted: &VhostUserInflight,
+        most: Option<Duration>,
+    ) -> vhost::Result<(VhostUserInflight, std::fs::File)> {
+        let Some(most) = most else {
+            return self.frontend.get_inflight_fd(wanted);
+        };
+        let (watched, (answered, answer)) = (&self.watched, mpsc::channel::<()>());
+        std::thread::scope(|scope| {
+            scope.spawn(move || {
+                if answer.recv_timeout(most) == Err(mpsc::RecvTimeoutError::Timeout) {
+                    let _ = watched.shutdown(Shutdown::Both);
+                }
+            });
+            let given = self.frontend.get_inflight_fd(wanted);
+            drop(answered);
+            given
+        })
+    }
+
     fn open(stream: UnixStream, volume: VolumeName, cpus: u16) -> anyhow::Result<Self> {
         let watched = stream.try_clone()?;
         let mut frontend = Frontend::from_stream(stream, 1);
@@ -298,6 +475,7 @@ impl Link {
             watched,
             watching: false,
             inflight,
+            answers: wanted.contains(VhostUserProtocolFeatures::REPLY_ACK),
         })
     }
 
@@ -387,6 +565,10 @@ pub struct Join {
     block: virtax_machine::BlockName,
     cpus: u16,
     queues: u16,
+    /// The disk of a kept machine while it has no link.
+    was: Arc<Mutex<Option<Was>>>,
+    /// Why the storage server, asked last, does not serve it here any more.
+    refused: Arc<Mutex<Option<String>>>,
 }
 
 /// A block served with a different count of queues than the machine was
@@ -405,7 +587,12 @@ impl Join {
     /// Asks the storage server for the volume and opens a new link to it,
     /// served with the queues the block was made with.
     fn open(&self) -> anyhow::Result<(Link, Lease)> {
-        let lease = self.storage.attach(&self.volume, &self.block)?;
+        let lease = self.storage.attach(&self.volume, &self.block);
+        *self.refused.lock().unwrap_or_else(PoisonError::into_inner) = match &lease {
+            Err(refused @ Refused::NotServed { .. }) => Some(refused.to_string()),
+            _ => None,
+        };
+        let lease = lease?;
         let stream = connect(lease.socket())?;
         let link = Link::open(stream, self.volume.clone(), self.cpus)?;
         if link.queues != self.queues {
@@ -416,7 +603,21 @@ impl Join {
             }
             .into());
         }
+        if let Some(was) = self.was() {
+            was.is(&link)?;
+        }
         Ok((link, lease))
+    }
+
+    fn was(&self) -> Option<Was> {
+        self.was
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    fn set_was(&self, was: Option<Was>) {
+        *self.was.lock().unwrap_or_else(PoisonError::into_inner) = was;
     }
 }
 
@@ -479,8 +680,14 @@ struct Started {
 
 pub struct VhostUserBlock {
     link: Option<Link>,
-    /// Kept from the device's first start in this vmm until it resets.
+    /// Kept from the device's first start in this vmm until it resets; that
+    /// of a kept machine from the moment it is kept.
     region: Option<Region>,
+    /// Whether the machine reset the block since a queue ran with `region`:
+    /// nothing in it counts, and the next start has a new one. It is still
+    /// held, as after a crash the storage server makes no new one before it
+    /// is given back.
+    spent: bool,
     /// Set when a stop was given up on: refused again until a new session.
     in_flight: Option<InFlight>,
     /// A stop given up on after a reset, off the PCI root's lock: taken up
@@ -492,6 +699,12 @@ pub struct VhostUserBlock {
     volume: VolumeName,
     changes: Option<Changes>,
     ready: Ready,
+    /// The file system the machine is kept on, if it is kept.
+    beside: Option<u64>,
+    /// Whether the storage server was asked for the region.
+    asked: bool,
+    /// Whether the block came back and has had no link since.
+    away: bool,
 }
 
 impl VhostUserBlock {
@@ -505,9 +718,12 @@ impl VhostUserBlock {
                 block,
                 cpus,
                 queues: link.queues,
+                was: Arc::default(),
+                refused: Arc::default(),
             },
             link: Some(link),
             region: None,
+            spent: false,
             in_flight: None,
             given_up: Arc::default(),
             started: Vec::new(),
@@ -515,7 +731,19 @@ impl VhostUserBlock {
             lease: Some(lease),
             changes: None,
             ready: Ready::default(),
+            beside: None,
+            asked: false,
+            away: false,
         })
+    }
+
+    /// The block as the machine has it now. If it is one that the machine had
+    /// before, as `disk`, what was in flight then is void.
+    pub fn had(mut self, disk: Option<&kept::Disk>) -> Self {
+        let table = disk.and_then(|disk| disk.table.as_ref());
+        self.region = table.and_then(|table| Region::found(table, true).ok());
+        self.spent = self.region.is_some();
+        self
     }
 
     /// A block made as the machine will see it, with `queues` queues, and
@@ -530,6 +758,7 @@ impl VhostUserBlock {
         Self {
             link: None,
             region: None,
+            spent: false,
             in_flight: None,
             given_up: Arc::default(),
             started: Vec::new(),
@@ -541,9 +770,14 @@ impl VhostUserBlock {
                 block,
                 cpus,
                 queues,
+                was: Arc::default(),
+                refused: Arc::default(),
             },
             changes: None,
             ready: Ready::default(),
+            beside: None,
+            asked: false,
+            away: false,
         }
     }
 
@@ -561,8 +795,7 @@ impl VhostUserBlock {
             .unwrap_or_else(PoisonError::into_inner)
             .take()
             .filter(|(_, lease)| lease.attachment() != 0);
-        self.link = None;
-        drop(self.lease.take());
+        self.unlink();
         let started = Instant::now();
         let (mut link, lease) = match ready {
             Some(ready) => ready,
@@ -573,6 +806,17 @@ impl VhostUserBlock {
         {
             tracing::warn!(volume = %self.volume, error = format!("{error:#}"), "cannot listen for the block's changes");
         }
+        if let Some(was) = self.join.was()
+            && was.shown.capacity() != link.shown.capacity()
+            && let Some(changes) = self.changes.clone()
+        {
+            // The PCI root is locked here, and what is raised locks it.
+            std::thread::Builder::new()
+                .name(format!("grown-{}", self.volume))
+                .spawn(move || changes.raise())?;
+        }
+        self.join.set_was(None);
+        self.away = false;
         tracing::info!(volume = %self.join.volume, took_us = started.elapsed().as_micros(), "a block is joined to the storage server");
         self.link = Some(link);
         self.lease = Some(lease);
@@ -580,41 +824,101 @@ impl VhostUserBlock {
         Ok(())
     }
 
+    /// Lets the block's link go. The disk of a kept machine stays what it
+    /// was meanwhile: that is what is written of it.
+    fn unlink(&mut self) {
+        if let Some(link) = self.link.take()
+            && self.beside.is_some()
+        {
+            self.join.set_was(Some(Was {
+                features: link.features,
+                shown: link.shown.clone(),
+            }));
+        }
+        drop(self.lease.take());
+    }
+
+    /// Asks the storage server for the table of the block's requests in
+    /// flight, for queues of up to `size` places, unless the block has one
+    /// that counts. Answers false when the link gives no answer.
+    fn ask_for_table(&mut self, size: u16) -> bool {
+        let Some(link) = &mut self.link else {
+            return false;
+        };
+        self.asked = true;
+        if !link.inflight || (self.region.is_some() && !self.spent) {
+            return true;
+        }
+        let kept = self.beside.is_some();
+        if let Some(spent) = &self.region {
+            if link.answers {
+                link.frontend.set_hdr_flags(VhostUserHeaderFlag::NEED_REPLY);
+            }
+            let back = spent
+                .clear()
+                .map_err(anyhow::Error::from)
+                .and_then(|()| Ok(link.give(spent)?));
+            if let Err(error) = back {
+                tracing::warn!(volume = %self.volume, error = format!("{error:#}"), "the storage server does not take back the table of requests the block had before its reset");
+            }
+        }
+        // Of one shape for a kept machine, whatever its driver sets.
+        let size = if kept { QUEUE_SIZE } else { size };
+        let wanted = VhostUserInflight::new(0, 0, link.queues, size);
+        let region = match link.table(&wanted, kept.then_some(TABLE_MOST)) {
+            Ok((description, file)) => Some(Region::given(description, file, self.beside)),
+            Err(error) if kept && unanswered(&error) => {
+                tracing::error!(volume = %self.volume, %error, "the storage server does not answer with a table for the block's requests in flight");
+                return false;
+            }
+            Err(error) => {
+                tracing::error!(volume = %self.volume, %error, "the storage server gives no region for the block's requests in flight; the block goes on without one, and a session that ends without a save takes up its rings from the used index alone");
+                None
+            }
+        };
+        self.region = region;
+        self.spent = false;
+        true
+    }
+
     /// Starts the queues of `activation` on the block's link.
     fn start(&mut self, activation: &Activation) -> anyhow::Result<()> {
         self.stop()?;
+        let kept = self.beside.is_some();
+        let begun = activation.activated != Activated::ByDriver && !self.spent;
+        if kept && self.region.is_none() && begun {
+            nothing_open(activation)
+                .with_context(|| format!("no table says what {} has in flight", self.volume))?;
+        }
+        let queues = activation.queues.iter().flatten();
+        let largest = queues.map(|active| active.queue.size()).max();
+        let answered = self.ask_for_table(largest.unwrap_or(0));
         let volume = self.volume.clone();
+        anyhow::ensure!(
+            answered || !kept || self.link.is_none(),
+            "the storage server gives no table for what {volume} has in flight"
+        );
         let link = self
             .link
             .as_mut()
             .with_context(|| format!("the block {volume} is not joined to the storage server"))?;
         let memory = &activation.memory;
         if link.inflight {
-            if self.region.is_none() {
-                let size = activation
-                    .queues
-                    .iter()
-                    .flatten()
-                    .map(|active| active.queue.size())
-                    .max()
-                    .unwrap_or(0);
-                match link.frontend.get_inflight_fd(&VhostUserInflight::new(
-                    0,
-                    0,
-                    link.queues,
-                    size,
-                )) {
-                    Ok((description, file)) => self.region = Some(Region { description, file }),
-                    Err(error) => {
-                        tracing::error!(%volume, %error, "the storage server gives no region for the block's requests in flight; the block goes on without one, and a session that ends without a save takes up its rings from the used index alone");
-                    }
-                }
+            // A kept machine's disk has the table, or it has nothing: without
+            // it a request could be carried out twice after a comeback.
+            if kept && link.answers {
+                link.frontend.set_hdr_flags(VhostUserHeaderFlag::NEED_REPLY);
             }
             if let Some(region) = &self.region
-                && let Err(error) = link
-                    .frontend
-                    .set_inflight_fd(&region.description, region.file.as_raw_fd())
+                && let Err(error) = link.give(region)
             {
+                if kept {
+                    return Err(error).with_context(|| {
+                        format!(
+                            "the storage server refuses the table of requests in flight of {volume}"
+                        )
+                    });
+                }
                 tracing::error!(%volume, %error, "the storage server refuses the block's region of requests in flight; this session goes on without it, and a session that ends without a save takes up its rings from the used index alone");
             }
         }
@@ -696,8 +1000,7 @@ impl VhostUserBlock {
     /// until a new session.
     fn give_up(&mut self, in_flight: InFlight) {
         tracing::error!(volume = %self.volume, error = %in_flight, "the block's link is dropped");
-        self.link = None;
-        drop(self.lease.take());
+        self.unlink();
         self.in_flight = Some(in_flight);
     }
 
@@ -712,6 +1015,24 @@ impl VhostUserBlock {
             self.give_up(in_flight);
         }
     }
+}
+
+/// Whether every request in the queues of `activation` was answered.
+pub(crate) fn nothing_open(activation: &Activation) -> anyhow::Result<()> {
+    for active in activation.queues.iter().flatten() {
+        let asked = active
+            .queue
+            .avail_idx(&activation.memory, Ordering::Acquire)?;
+        let answered = active
+            .queue
+            .used_idx(&activation.memory, Ordering::Acquire)?;
+        anyhow::ensure!(
+            asked == answered,
+            "{} requests of one queue are not answered",
+            (asked - answered).0
+        );
+    }
+    Ok(())
 }
 
 /// A block's started rings, to be asked to stop.
@@ -834,7 +1155,10 @@ impl Backend for VhostUserBlock {
     }
 
     fn features(&self) -> u64 {
-        self.link.as_ref().map_or(0, |link| link.features)
+        match &self.link {
+            Some(link) => link.features,
+            None => self.join.was().map_or(0, |was| was.features),
+        }
     }
 
     fn queues(&self) -> u16 {
@@ -850,8 +1174,89 @@ impl Backend for VhostUserBlock {
     fn read_config(&self, offset: u64, data: &mut [u8]) {
         match &self.link {
             Some(link) => link.shown.read(offset, data),
-            None => data.fill(0),
+            None => match self.join.was() {
+                Some(was) => was.shown.read(offset, data),
+                None => data.fill(0),
+            },
         }
+    }
+
+    fn keep(&mut self, beside: u64) {
+        self.beside = Some(beside);
+        if self.link.is_some() {
+            self.ask_for_table(QUEUE_SIZE);
+        }
+    }
+
+    fn disk(&self) -> Option<kept::Disk> {
+        let place = match &self.region {
+            Some(region) => region.place.clone().map(Some),
+            None if self.asked => {
+                Err("its storage server keeps no table of its requests in flight".to_owned())
+            }
+            None => Ok(None),
+        };
+        let (table, lack) = match place {
+            Ok(table) => (table, String::new()),
+            Err(why) => (None, format!("block {}: {why}", self.join.block)),
+        };
+        Some(kept::Disk {
+            slot: 0,
+            features: self.features(),
+            table,
+            lack,
+            spent: self.spent,
+        })
+    }
+
+    fn recall(&mut self, was: &saved::Device, disk: &kept::Disk) -> anyhow::Result<()> {
+        let found = |table| Region::found(table, disk.spent);
+        self.region = match disk.table.as_ref().map(found).transpose() {
+            Err(error) if disk.spent => {
+                tracing::warn!(volume = %self.volume, error = format!("{error:#}"), "the table of requests a disk had before its reset is gone");
+                None
+            }
+            region => region?,
+        };
+        self.spent = disk.spent;
+        self.asked = self.region.is_some();
+        self.beside = Some(match &self.region {
+            Some(region) => region.file.metadata()?.dev(),
+            None => 0,
+        });
+        self.join.set_was(Some(Was {
+            features: disk.features,
+            shown: Arc::new(Shown::new(&was.device_config, self.join.queues)),
+        }));
+        self.away = true;
+        Ok(())
+    }
+
+    fn refused(&self) -> Option<String> {
+        let refused = self.join.refused.lock();
+        refused.unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    fn before_start(&mut self, largest: u16) {
+        if self.away {
+            return;
+        }
+        self.taken_up();
+        if (self.in_flight.is_some() || !self.ask_for_table(largest)) && self.connect().is_ok() {
+            self.ask_for_table(largest);
+        }
+    }
+
+    fn before_repair(&mut self) -> bool {
+        let due = self.beside.is_some() && self.spent;
+        if due && (self.link.is_some() || self.connect().is_ok()) {
+            self.before_start(QUEUE_SIZE);
+        }
+        due
+    }
+
+    fn away(&self) -> bool {
+        self.away
     }
 
     fn activate(&mut self, activation: Activation) -> anyhow::Result<()> {
@@ -890,7 +1295,8 @@ impl Backend for VhostUserBlock {
 
     /// Stops the queues; the machine reset the device, so what the storage
     /// server kept in flight for it is let go: its next start asks for a
-    /// new region. The storage server is asked to stop, and what it still
+    /// new region, and only a kept machine holds the old one until then. The
+    /// storage server is asked to stop, and what it still
     /// had is waited for, once the PCI root's lock is let go.
     fn reset(&mut self) -> super::Ending {
         self.taken_up();
@@ -923,7 +1329,10 @@ impl Backend for VhostUserBlock {
                 tracing::warn!(volume = %self.volume, error = format!("{error:#}"), "cannot stop a block's queues");
             }
         }
-        self.region = None;
+        self.spent = self.beside.is_some();
+        if !self.spent {
+            self.region = None;
+        }
         ending
     }
 
@@ -964,7 +1373,6 @@ impl Backend for VhostUserBlock {
 mod tests {
     use std::io::{Read, Write};
     use std::sync::atomic::AtomicU64;
-    use std::sync::mpsc;
 
     use vmm_sys_util::eventfd::EventFd;
     use vmm_sys_util::sock_ctrl_msg::ScmSocket;
@@ -1358,11 +1766,23 @@ mod tests {
     /// As [`serve_inflight_refusing`], answering a ring's stop only once
     /// `settle` has passed, as ours answers it once every request it took
     /// is answered.
-    fn serve_inflight_settling(
+    fn serve_inflight_settling(stream: UnixStream, asked: Asked, refusing: bool, settle: Duration) {
+        let region = || {
+            let region = vmm_sys_util::tempfile::TempFile::new().unwrap();
+            Some(region.as_file().try_clone().unwrap())
+        };
+        serve_inflight_from(stream, asked, refusing, settle, region, |_| {});
+    }
+
+    /// As [`serve_inflight_settling`], with each region from `region`, which
+    /// may give none, and `watch` told of each request before it is taken.
+    fn serve_inflight_from(
         mut stream: UnixStream,
         asked: Asked,
         refusing: bool,
         settle: Duration,
+        region: impl Fn() -> Option<std::fs::File>,
+        watch: impl Fn(u32),
     ) {
         let offered = PROTOCOL_FEATURES | VERSION_1;
         let protocol = (VhostUserProtocolFeatures::CONFIG
@@ -1380,6 +1800,7 @@ mod tests {
             let inode = file
                 .as_ref()
                 .map(|file| std::os::unix::fs::MetadataExt::ino(&file.metadata().unwrap()));
+            watch(request);
             asked.lock().unwrap().push((request, inode));
             match request {
                 GET_FEATURES => reply(&mut stream, request, &offered.to_le_bytes()),
@@ -1398,14 +1819,17 @@ mod tests {
                     reply(&mut stream, request, &state);
                 }
                 GET_INFLIGHT_FD => {
-                    let region = vmm_sys_util::tempfile::TempFile::new().unwrap();
-                    region.as_file().set_len(4096).unwrap();
+                    let Some(region) = region() else {
+                        reply(&mut stream, request, &[0; 24]);
+                        continue;
+                    };
+                    region.set_len(4096).unwrap();
                     let mut answer = header(request, VERSION | REPLY, body.len());
                     answer.extend_from_slice(&4096u64.to_le_bytes());
                     answer.extend_from_slice(&0u64.to_le_bytes());
                     answer.extend_from_slice(&body[16..]);
                     stream
-                        .send_with_fd(&answer[..], region.as_file().as_raw_fd())
+                        .send_with_fd(&answer[..], region.as_raw_fd())
                         .unwrap();
                 }
                 _ => {}
@@ -1747,5 +2171,488 @@ mod tests {
         drop(window);
         drop(root);
         serving.join().unwrap();
+    }
+
+    /// Before the storage server is given a queue of a kept disk, it is
+    /// written down where the disk's requests in flight stand, or that the
+    /// server gives no place for them and the machine is not protected.
+    #[test]
+    #[ignore = "needs /dev/kvm"]
+    fn a_kept_disk_s_table_is_written_down_before_a_queue_starts() {
+        use crate::keep::{Keep, Part, access::Word};
+        use crate::vm::bus::Device as _;
+        use crate::vm::pci::Function as _;
+        for gives in [true, false] {
+            let directory = tempfile::tempdir().unwrap();
+            let vm = crate::vm::arch::machine_for_tests();
+            let routes = Arc::new(
+                crate::vm::interrupts::Routes::new(Arc::new(vm), Default::default())
+                    .expect("routes"),
+            );
+            let backing = vmm_sys_util::tempfile::TempFile::new().unwrap().into_file();
+            backing.set_len(0x10000).unwrap();
+            let memory = GuestMemoryMmap::from_ranges_with_files([(
+                GuestAddress(0),
+                0x10000,
+                Some(vm_memory::FileOffset::new(backing, 0)),
+            )])
+            .unwrap();
+            let kept = directory.path().join("kept");
+            let keep = Arc::new(Keep::begin(&kept, Default::default(), None).unwrap());
+            let mut block = disk();
+            let (ours, theirs) = UnixStream::pair().unwrap();
+            let asked = Asked::default();
+            let (saying, said) = mpsc::channel();
+            let serving = std::thread::spawn({
+                let (asked, keep) = (asked.clone(), keep.clone());
+                let at = directory.path().join("table");
+                let region = move || gives.then(|| anew(&at));
+                move || {
+                    let watch = move |request| {
+                        if request == SET_VRING_NUM {
+                            saying.send(keep.devices().unwrap()).unwrap();
+                        }
+                    };
+                    serve_inflight_from(theirs, asked, false, Duration::ZERO, region, watch);
+                }
+            });
+            block.link = Some(Link::open(ours, VolumeName::from("kept"), 1).unwrap());
+            let base = 0xe000_0000;
+            let mut device = super::super::Transport::new(
+                super::super::Label {
+                    kind: crate::proto::saved::Kind::Block,
+                    name: String::from("root"),
+                },
+                Box::new(block),
+                routes,
+                Arc::new(super::super::Windows(vec![(base, 0x1000_0000)])),
+                memory,
+                base,
+                0,
+            )
+            .expect("a transport");
+            device.config_write(
+                crate::vm::pci::COMMAND,
+                &crate::vm::pci::COMMAND_MEMORY.to_le_bytes(),
+            );
+            let root = Arc::new(Mutex::new(crate::vm::pci::Root::new()));
+            let untold = {
+                let mut root = crate::vm::bus::lock(&root);
+                assert!(root.place(1, Box::new(device)));
+                let answers = keep.answers(Part::Devices).unwrap();
+                let beside = keep.file_system().unwrap();
+                root.keep(answers, keep.word(Word::PciAddress), beside)
+            };
+            assert_eq!(untold, [""; 0]);
+            let kept = || keep.devices().unwrap();
+            let first = kept().disks[0].clone();
+            assert_eq!(first.table.is_some(), gives, "before the machine runs");
+            assert_eq!(first.lack.is_empty(), gives, "{first:?}");
+            let mut window = crate::vm::pci::Window {
+                root: root.clone(),
+                base: 0,
+            };
+            let mut start = || {
+                window.write(base + 0x14, &[1 | 2]);
+                window.write(base + 0x14, &[1 | 2 | 8]);
+                window.write(base + 0x16, &0u16.to_le_bytes());
+                window.write(base + 0x18, &16u16.to_le_bytes());
+                for (register, address) in [(0x20, 0x1000), (0x28, 0x2000), (0x30, 0x3000)] {
+                    window.write(base + register, &u32::to_le_bytes(address));
+                }
+                window.write(base + 0x1c, &1u16.to_le_bytes());
+                window.write(base + 0x14, &[1 | 2 | 8 | 4]);
+                let before = said.recv_timeout(PATIENT).expect("the disk starts");
+                let transport = before.devices[0].transport.as_ref().unwrap();
+                assert_eq!(transport.status, 1 | 2 | 8 | 4);
+                assert_eq!(kept(), before, "nothing is new after it");
+                let disk = before.disks[0].clone();
+                window.write(base + 0x14, &[0]);
+                let reset = kept().disks[0].clone();
+                assert!(reset.spent && !disk.spent);
+                assert_eq!((&reset.table, &reset.lack), (&disk.table, &disk.lack));
+                disk
+            };
+            assert_eq!(start(), first);
+            let second = start();
+            assert_eq!(second.table != first.table, gives, "a new one: {second:?}");
+            assert_eq!(second.lack, first.lack);
+            drop(window);
+            drop(root);
+            serving.join().unwrap();
+        }
+    }
+
+    /// A new file in the place of the one at `at`.
+    fn anew(at: &Path) -> std::fs::File {
+        let next = at.with_extension("next");
+        let file = std::fs::File::create_new(&next).unwrap();
+        std::fs::rename(next, at).unwrap();
+        file
+    }
+
+    /// A disk of one queue whose link is yet to come.
+    fn disk() -> VhostUserBlock {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        VhostUserBlock::pending(
+            crate::storage::Storage::new(
+                std::path::Path::new("/nowhere/blocks.sock"),
+                runtime.handle().clone(),
+            ),
+            VolumeName::from("kept"),
+            virtax_machine::BlockName::from("root"),
+            1,
+            1,
+        )
+    }
+
+    /// A table of requests as a storage server that keeps it by name gives
+    /// it, and the file system it is on.
+    fn table(directory: &Path) -> (VhostUserInflight, std::fs::File, u64) {
+        let file = std::fs::File::options()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(directory.join("inflight"))
+            .unwrap();
+        file.set_len(4096).unwrap();
+        let beside = file.metadata().unwrap().dev();
+        (VhostUserInflight::new(4096, 0, 1, 16), file, beside)
+    }
+
+    fn known() -> saved::Device {
+        let mut config = vec![0; CONFIG_SIZE];
+        config[..8].copy_from_slice(&2048u64.to_le_bytes());
+        saved::Device {
+            device_config: config,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_disk_that_comes_back_is_what_the_machine_knows_while_it_has_no_link() {
+        let directory = tempfile::tempdir().unwrap();
+        let (description, file, beside) = table(directory.path());
+        let mut first = disk();
+        first.keep(beside);
+        first.asked = true;
+        first.region = Some(Region::given(description, file, Some(beside)));
+        first.join.set_was(Some(Was {
+            features: VERSION_1,
+            shown: Arc::new(Shown::new(&known().device_config, 1)),
+        }));
+        let written = first.disk().unwrap();
+        assert_eq!(written.lack, "");
+        drop(first);
+
+        let mut second = disk();
+        second.recall(&known(), &written).unwrap();
+        assert!(second.away());
+        assert_eq!(second.features(), VERSION_1);
+        let mut size = [0; 8];
+        second.read_config(0, &mut size);
+        assert_eq!(u64::from_le_bytes(size), 2048);
+        // Kept again before its storage server is there, it is the same.
+        second.keep(beside);
+        assert_eq!(second.disk().unwrap(), written);
+
+        // A table made anew in the place of that one is another.
+        let path = directory.path().join("inflight");
+        let bytes = std::fs::read(&path).unwrap();
+        std::fs::write(directory.path().join("new"), bytes).unwrap();
+        std::fs::rename(directory.path().join("new"), &path).unwrap();
+        assert!(disk().recall(&known(), &written).is_err());
+        std::fs::remove_file(&path).unwrap();
+        assert!(disk().recall(&known(), &written).is_err());
+    }
+
+    /// A disk that its driver let go before the crash.
+    fn let_go(directory: &Path) -> (kept::Disk, std::fs::File, u64) {
+        let (description, file, beside) = table(directory);
+        let mut block = disk();
+        block.keep(beside);
+        let again = file.try_clone().unwrap();
+        block.region = Some(Region::given(description, again, Some(beside)));
+        block.join.set_was(Some(Was {
+            features: VERSION_1,
+            shown: Arc::new(Shown::new(&known().device_config, 1)),
+        }));
+        block.reset().end();
+        (block.disk().unwrap(), file, beside)
+    }
+
+    /// The storage server may have made the next table before the crash, and
+    /// that was not written down any more: nothing can be open in it.
+    #[test]
+    fn a_disk_that_was_let_go_comes_back_with_the_table_in_its_place() {
+        let directory = tempfile::tempdir().unwrap();
+        let (written, _, beside) = let_go(directory.path());
+        assert!(written.spent && written.table.is_some(), "{written:?}");
+        let back = || {
+            let mut block = disk();
+            block.recall(&known(), &written).unwrap();
+            block.keep(beside);
+            block.disk().unwrap()
+        };
+        assert_eq!(back(), written);
+        let at = directory.path().join("inflight");
+        let next = anew(&at);
+        next.set_len(4096).unwrap();
+        let table = back().table.unwrap();
+        assert_eq!(table.inode, next.metadata().unwrap().ino());
+        std::fs::remove_file(&at).unwrap();
+        let gone = back();
+        assert_eq!((gone.table, gone.lack.as_str()), (None, ""));
+    }
+
+    /// After a crash the storage server makes no new table for a disk before
+    /// it has the old one back, with nothing open in it.
+    #[test]
+    fn a_disk_that_was_let_go_gives_its_table_back_for_a_new_one() {
+        let directory = tempfile::tempdir().unwrap();
+        let (written, file, beside) = let_go(directory.path());
+        let marked = REGION_HEAD + 3 * REGION_ENTRY;
+        file.write_all_at(&[1, 7], marked as u64).unwrap();
+        let mut block = disk();
+        block.recall(&known(), &written).unwrap();
+        block.keep(beside);
+        let (asked, serving) = joined(&mut block);
+        block.away = false;
+        assert!(block.before_repair());
+        let now = block.disk().unwrap();
+        assert!(!now.spent && now.table != written.table, "{now:?}");
+        assert!(!block.before_repair(), "it has a table that counts");
+        let asked = closed(&mut block, &asked, serving);
+        assert_eq!(set_region(&asked), file.metadata().unwrap().ino());
+        assert!(
+            at(&asked, SET_INFLIGHT_FD) < at(&asked, GET_INFLIGHT_FD),
+            "{asked:?}"
+        );
+        assert_eq!(at(&asked, SET_VRING_NUM), None, "{asked:?}");
+        let mut bytes = [0; 2];
+        file.read_exact_at(&mut bytes, marked as u64).unwrap();
+        assert_eq!(bytes, [0, 7], "only the mark goes");
+    }
+
+    /// So does the disk of a machine that restarted itself while it ran, in
+    /// the same vmm: what was in flight for the life before is void.
+    #[test]
+    fn a_disk_the_machine_had_before_it_restarted_gives_its_table_back_too() {
+        let directory = tempfile::tempdir().unwrap();
+        let (written, file, beside) = let_go(directory.path());
+        let running = kept::Disk {
+            spent: false,
+            ..written
+        };
+        file.write_all_at(&[1], REGION_HEAD as u64).unwrap();
+        let mut block = disk();
+        let (asked, serving) = joined(&mut block);
+        let mut block = block.had(Some(&running));
+        block.keep(beside);
+        let now = block.disk().unwrap();
+        assert!(!now.spent && now.table != running.table, "{now:?}");
+        let asked = closed(&mut block, &asked, serving);
+        assert_eq!(set_region(&asked), file.metadata().unwrap().ino());
+        let first = |request| at(&asked, request).unwrap();
+        assert!(first(SET_INFLIGHT_FD) < first(GET_INFLIGHT_FD), "{asked:?}");
+        let mut mark = [1];
+        file.read_exact_at(&mut mark, REGION_HEAD as u64).unwrap();
+        assert_eq!(mark, [0]);
+        std::fs::remove_file(directory.path().join("inflight")).unwrap();
+        let gone = disk().had(Some(&running));
+        assert!(
+            gone.region.is_none() && !gone.spent,
+            "it asks for one alone"
+        );
+    }
+
+    /// A machine is not held for ever by a storage server that refuses a new
+    /// table: it says so with no answer at all.
+    #[test]
+    fn a_table_that_does_not_come_is_not_waited_for() {
+        let directory = tempfile::tempdir().unwrap();
+        let (written, _, beside) = let_go(directory.path());
+        let mut block = disk();
+        block.recall(&known(), &written).unwrap();
+        block.keep(beside);
+        let (ours, theirs) = UnixStream::pair().unwrap();
+        let silent = || {
+            std::thread::sleep(2 * TABLE_MOST);
+            None
+        };
+        let serving = std::thread::spawn(move || {
+            serve_inflight_from(
+                theirs,
+                Asked::default(),
+                false,
+                Duration::ZERO,
+                silent,
+                |_| {},
+            );
+        });
+        block.link = Some(Link::open(ours, VolumeName::from("kept"), 1).unwrap());
+        let began = Instant::now();
+        let answered = block.ask_for_table(16);
+        assert!(!answered, "{:?} after {:?}", block.disk(), began.elapsed());
+        assert!(began.elapsed() < TABLE_MOST * 3 / 2);
+        assert_eq!(block.disk().unwrap().table, written.table);
+        block.link = None;
+        let _ = serving.join();
+    }
+
+    #[test]
+    fn a_kept_disk_says_what_it_lacks() {
+        let directory = tempfile::tempdir().unwrap();
+        let (description, file, beside) = table(directory.path());
+        let lack = |region: Option<Region>, asked| {
+            let mut block = disk();
+            block.keep(beside);
+            block.asked = asked;
+            block.region = region;
+            block.disk().unwrap().lack
+        };
+        // The machine has not started the disk: nothing can be open.
+        assert_eq!(lack(None, false), "");
+        assert_ne!(lack(None, true), "");
+        let elsewhere = Region::given(
+            description,
+            file.try_clone().unwrap(),
+            Some(beside.wrapping_add(1)),
+        );
+        assert_ne!(lack(Some(elsewhere), true), "");
+        // A file without a name is gone with the storage server.
+        std::fs::remove_file(directory.path().join("inflight")).unwrap();
+        let nameless = Region::given(description, file, Some(beside));
+        assert_ne!(lack(Some(nameless), true), "");
+    }
+
+    #[test]
+    fn only_the_disk_the_machine_knows_is_joined_and_it_may_have_grown() {
+        let link = |sectors: u64| {
+            let (ours, theirs) = UnixStream::pair().unwrap();
+            let (giving, _given) = mpsc::channel();
+            std::thread::spawn(move || serve(theirs, Arc::new(AtomicU64::new(sectors)), giving));
+            Link::open(ours, VolumeName::from("kept"), 1).unwrap()
+        };
+        let was = |change: &dyn Fn(&mut Vec<u8>), features| {
+            let mut config = known().device_config;
+            change(&mut config);
+            Was {
+                features,
+                shown: Arc::new(Shown::new(&config, 1)),
+            }
+        };
+        let same = was(&|_| {}, VERSION_1);
+        same.is(&link(2048)).unwrap();
+        same.is(&link(4096)).unwrap();
+        assert!(same.is(&link(2047)).is_err(), "a smaller disk");
+        assert!(
+            was(&|config| config[20] = 9, VERSION_1)
+                .is(&link(2048))
+                .is_err(),
+            "a disk of another shape"
+        );
+        assert!(
+            was(&|_| {}, VERSION_1 | RING_EVENT_IDX)
+                .is(&link(2048))
+                .is_err(),
+            "a disk without a feature it had"
+        );
+    }
+
+    /// A kept disk's queue is started with the table it had, once the storage
+    /// server has said that it takes it, and with nothing else.
+    #[test]
+    #[ignore = "needs /dev/kvm"]
+    fn a_kept_disk_s_queue_starts_with_its_table_or_not_at_all() {
+        let vm = crate::vm::arch::machine_for_tests();
+        let routes = Arc::new(
+            crate::vm::interrupts::Routes::new(Arc::new(vm), Default::default()).expect("routes"),
+        );
+        let msix = Arc::new(crate::vm::interrupts::Msix::new(routes, 2, 0).expect("MSI-X"));
+        let backing = vmm_sys_util::tempfile::TempFile::new().unwrap().into_file();
+        backing.set_len(0x10000).unwrap();
+        let memory = GuestMemoryMmap::from_ranges_with_files([(
+            GuestAddress(0),
+            0x10000,
+            Some(vm_memory::FileOffset::new(backing, 0)),
+        )])
+        .unwrap();
+        let activation = |activated| {
+            let mut queue = Queue::new(256).unwrap();
+            queue.set_size(16);
+            queue.set_desc_table_address(Some(0x1000), Some(0));
+            queue.set_avail_ring_address(Some(0x2000), Some(0));
+            queue.set_used_ring_address(Some(USED as u32), Some(0));
+            queue.set_ready(true);
+            Activation {
+                activated,
+                memory: memory.clone(),
+                features: VERSION_1,
+                queues: vec![Some(Active {
+                    queue,
+                    kick: EventFd::new(0).unwrap(),
+                    interrupt: Interrupt {
+                        msix: msix.clone(),
+                        vector: 0,
+                    },
+                })],
+            }
+        };
+        let directory = tempfile::tempdir().unwrap();
+        let (description, file, beside) = table(directory.path());
+        let inode = file.metadata().unwrap().ino();
+        let written = kept::Disk {
+            features: VERSION_1,
+            table: Some(
+                Region::given(description, file, Some(beside))
+                    .place
+                    .unwrap(),
+            ),
+            ..Default::default()
+        };
+        let back = |with: &kept::Disk| {
+            let mut block = disk();
+            block.recall(&known(), with).unwrap();
+            block.keep(beside);
+            block
+        };
+
+        let mut block = back(&written);
+        let (asked, serving) = joined(&mut block);
+        block.start(&activation(Activated::AfterPause)).unwrap();
+        let asked = closed(&mut block, &asked, serving);
+        assert_eq!(at(&asked, GET_INFLIGHT_FD), None, "{asked:?}");
+        assert_eq!(set_region(&asked), inode);
+        assert!(at(&asked, SET_INFLIGHT_FD) < at(&asked, SET_VRING_NUM));
+
+        let mut block = back(&written);
+        let (asked, serving) = joined_refusing(&mut block, true);
+        let refused = block.start(&activation(Activated::AfterPause));
+        assert!(refused.is_err(), "a refused table starts nothing");
+        let asked = closed(&mut block, &asked, serving);
+        assert!(at(&asked, SET_INFLIGHT_FD).is_some(), "{asked:?}");
+        assert_eq!(at(&asked, SET_VRING_NUM), None, "{asked:?}");
+
+        // One request is in the ring and has no answer, and no table says
+        // whether the storage server had taken it.
+        let tableless = kept::Disk {
+            table: None,
+            ..written
+        };
+        memory.write_obj(1u16, GuestAddress(0x2002)).unwrap();
+        let mut block = back(&tableless);
+        let (asked, serving) = joined(&mut block);
+        assert!(block.start(&activation(Activated::AfterPause)).is_err());
+        let asked = closed(&mut block, &asked, serving);
+        assert_eq!(at(&asked, SET_VRING_NUM), None, "{asked:?}");
+        // A driver that starts the disk itself had nothing in flight.
+        let mut block = back(&tableless);
+        let (asked, serving) = joined(&mut block);
+        block.start(&activation(Activated::ByDriver)).unwrap();
+        let asked = closed(&mut block, &asked, serving);
+        assert!(at(&asked, GET_INFLIGHT_FD) < at(&asked, SET_VRING_NUM));
     }
 }

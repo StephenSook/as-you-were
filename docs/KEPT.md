@@ -1,0 +1,220 @@
+# What a machine's monitor leaves behind
+
+A monitor (`virtax-vmm`) that is told to keep its machine writes everything a new monitor needs into one directory while the machine runs. The bodies are the messages of `virtax/worker/vmm/proto/virtax/vmm/kept.proto`; this page says how the bytes lie in the files. All numbers are little-endian. The code is the authority: `virtax/worker/vmm/src/keep/record.rs` and `access.rs`.
+
+## Keeping a machine, and going on with it
+
+The monitor serves one more service on its socket, `virtax.vmm.kept.Keeping`, with two calls. `Keep` is called before the monitor is given a machine, and it holds for that machine. `Protection` says while the machine runs whether it could go on if the server's Linux ended now.
+
+| | calls, in this order |
+|---|---|
+| a machine that starts | `Keeping.Keep{directory}`, `Vmm.Take`, `Vmm.Start` |
+| a machine that arrives in a move | `Keeping.Keep{directory}`, `Vmm.Prepare`, `Vmm.Restore` |
+| a machine that goes on after its monitor or its server's Linux ended | `Keeping.Keep{directory, back{exits}}`, `Vmm.Prepare`, `Vmm.Restore` |
+
+`directory` is one machine's own, by its whole path, and is made if it is missing. For the last row, everything comes from it, through `virtax_vmm::keep`:
+
+```
+pub fn load(directory: &Path, after: After) -> Result<Kept, Refused>;
+pub enum After { Vmm, Panic }
+pub struct Kept { pub prepare: PrepareRequest, pub state: saved::State, pub paused: bool, pub backing: kept::Backing, pub crash: u64, pub assets: Vec<kept::Asset> }
+```
+
+`Kept::prepare` goes into `Vmm.Prepare` as it is. In `Kept::state` two things are missing, because no monitor can write them: `processors` and `chips`. The caller fills them in. `processors[i]` is the processor with the number `present[i]`. Then `Vmm.Restore{state: virtax_vmm::saved::encode(&state), paused: Some(kept.paused)}`.
+
+After a crash of the server's Linux both come from the host module's record (`virtax/worker/kernel/c/crash.h`), under the name `Kept::crash`. The monitor opens `/dev/virtax-crash` and hands over every processor of the machine, also those that are not switched on, before the machine runs or runs again. Then it writes the name into `order`. Until that is written, `order` has the name from before: a machine that has not run since the last crash goes on from that crash's record. Without the device, or when the module refuses one processor, the machine runs all the same, `load` with `After::Panic` answers `NotProtected` with the reason, and `After::Vmm` still works.
+
+## Starting the monitor of a machine that goes on
+
+One monitor for each machine, started by whoever starts it the way virtax's worker does (`virtax/worker/bin/src/vmm.rs`):
+
+```
+virtax-vmm --orders /run/virtax/vmm/<any name>.sock --storage /run/virtax/storage/blocks.sock
+```
+
+- Both are what the worker gives. A machine that goes on needs no `--assets`: its files lie in its kept directory.
+- As root, in a session of its own (`setsid`), standard input from `/dev/null`, standard output and error into a file, `VIRTAX_LOG=info`. With virtax's worker that file is the socket's name with `.log`. The program goes on when the one that started it ends: it must not be in a systemd unit that kills all of its processes when it stops (`KillMode=process`, as `virtax-worker.service` has it). That unit also gives `LimitNOFILE=1048576` and `LimitMEMLOCK=infinity`.
+- `--orders` is where it listens. The directory is made if it is missing. The worker takes in every `*.sock` it finds in its `--vmms` directory (`/run/virtax/vmm`) when it starts, so a monitor started before it is the worker's from then on, by whatever name.
+- `VIRTAX_KEEP_MACHINES=<directory>` belongs into its environment too, with the parent of the machine's directory: `Keep` holds for the one machine, and the worker may give this monitor another one later.
+- No descriptor is handed to it. It opens `/dev/kvm`, `/dev/net/tun`, `/dev/vhost-net`, `/dev/virtax-memory` when the memory is the host module's (`Kept::backing` is `MODULE`), and `/dev/virtax-crash` when it is there. Its vsock needs no device.
+
+What has to be there before `Vmm.Prepare`:
+
+1. the kept file system, at the same path as before the crash: the records name the assets and the disks' tables by their whole paths;
+2. the machine's memory in the host module, by the name `Kept::prepare.fittings.memory`, when the module has it;
+3. every tap in `Kept::prepare.fittings.taps`, by its name, persistent, up, and made with `multi_queue vnet_hdr` (`ip tuntap add dev <tap> mode tap multi_queue vnet_hdr`, `ip link set <tap> up`). The monitor makes none and refuses one that is not there or is down. What the machine reaches through it is not the monitor's matter.
+
+The storage server may come later, and need not have made its socket yet.
+
+The calls, in this order, over gRPC on the socket:
+
+1. `keep::load(directory, After::Panic)` in the starter, before it starts a monitor at all. `Err(Refused)` is the answer for this machine: it does not go on, and the text says why.
+2. The starter fills `state.processors` and `state.chips` in, and makes one `Exit` for every processor (below).
+3. Start the program and wait until the socket is there: it listens from the moment it is.
+4. `Keeping.Keep{directory, back: ComeBack{exits}, or_unprotected: false}`.
+5. `Vmm.Prepare(kept.prepare)`. It opens and maps everything, and nothing of the machine runs.
+6. `Vmm.Restore{state, paused: Some(kept.paused)}`. Its answer is the word that the machine runs: `Busy{phase: RUNNING}` comes after every processor was let go, and `PAUSED` for a machine that was held. Nothing has to be called after it.
+7. If somebody wants to know: `Keeping.Protection{}` says since when a next crash is survived, and `Vmm.Changes{}` is a stream of `Busy`, one now and one for each change.
+
+What can go wrong is always the status of one of these calls, never an exit code. The program goes on listening after a refused call. The starter then ends it with SIGTERM and leaves the machine's directory as it is.
+
+| call | status | what it is |
+|---|---|---|
+| `Keep` | `INVALID_ARGUMENT`, `FAILED_PRECONDITION` with `virtax.vmm.Occupied` | a path that is not whole, a monitor that has a machine already: a fault of the starter |
+| `Prepare` | `UNAVAILABLE` with `virtax.machine.CannotStart` | the text says what is missing: a tap, the memory, a file, or that another monitor lives in the directory (`Held`) |
+| `Prepare` | `UNAVAILABLE` with `virtax.vmm.CannotShow` | this Linux gives machines less of the processor than the last one did; `lacks` names it |
+| `Restore` | `UNAVAILABLE` with `virtax.machine.CannotStart` | the machine cannot go on from this: an access that does not fit its record, a clock rate this processor cannot give, a state KVM refuses |
+| `Restore` | `FAILED_PRECONDITION` or `INVALID_ARGUMENT` | a call out of its order, or a state of another machine |
+
+`Keep` and `Prepare` change nothing in the machine's directory. So when `Prepare` was refused for something that was not there yet, the calls can be made again with a new monitor and the same `exits`. A refused `Restore` is final: what it had done until then is not taken back, and a second try after it is not tested. Once `Restore` has answered `Busy`, the same `exits` must never be used again: the machine is further by then.
+
+The program's exit code says only how it ended itself: 0 after SIGTERM or SIGINT, within 6 seconds; 1 when it could not listen or its server failed; 2 for a wrong command line. A machine that switches itself off does not end its monitor. The other way round it does: SIGTERM for a monitor whose machine runs ends the machine and takes its kept directory away, as a stop by the worker does. <!-- not a result: a time limit in the monitor -->
+
+## Whether a running machine is protected
+
+```
+pub fn protection(directory: &Path) -> Result<kept::Protection, Refused>;
+message Protection { repeated string lacks = 1; uint32 processors = 2; uint32 written = 3; uint64 started = 4; uint64 since = 5; string ended = 6; }
+```
+
+`Keeping.Protection{}` answers the same from the monitor. The machine is protected when `lacks` is empty, and only then. Otherwise each entry is one reason, the ones `load` with `After::Panic` would give at this moment. `processors` counts the machine's processors, also those that are not switched on, and `written` how many of them the host module writes down. It is 0 or all of them: a machine with one processor missing cannot go on. `order` holds both numbers. `started` is when this monitor had the machine ready to run, and `since` when the last reason went away, in milliseconds since 1970 by the server's clock. `since` is 0 while `lacks` is not empty, so `since - started` is how long the machine ran without protection after its start, and `since` moves when it lost its protection later and got it back. A machine that comes back starts anew in both. Both answers read what is written, not what the monitor remembers. `Refused::Nothing` means that no machine is kept in the directory.
+
+A machine that the host module did not take is offered to it again every 2 seconds while it runs. A processor that is in KVM is held back for the length of that call. So the answer changes by itself when the module is loaded or made ready later. A module that has a machine cannot be unloaded: the monitor holds its device open until it ends. All processors are handed over at the start, so switching one on later changes nothing. <!-- not a result: how often the monitor asks -->
+
+A machine whose memory comes from the host module is protected only when that module says `armed` in `/sys/module/virtax_host/parameters/keep_state`. The monitor reads it as it begins to keep the machine, and gives what stands there as the reason when it is anything else, and when it does not read. The module sets it as it is loaded and not again.
+
+## Machines of a worker
+
+A worker that knows nothing of this keeps its machines too: a monitor started with `VIRTAX_KEEP_MACHINES=<directory>` in its environment keeps each machine that it is not told about in `<directory>/<the machine's id>`. virtax's worker hands its own environment on to every monitor, so one line in a drop-in of its unit is enough. Such a machine runs also when it cannot be kept, on a full disk for example: `Protection` then says why, nothing half written stays, and the next start tries again.
+
+A caller of `Keep` decides that by `or_unprotected`. With it, the machine is one of those. Without it, `Vmm.Start` and `Vmm.Prepare` refuse. They also refuse, with it or without, when another monitor that lives keeps its machine in the directory, because that machine may be this one and may run. The refusal is known by its detail and not by its text: `virtax.vmm.kept.NotKept{why}`, read with `virtax_program::failure_detail::<kept::NotKept>(&status, "virtax.vmm.kept.NotKept")`. Every other failed start has `virtax.machine.CannotStart` as before.
+
+A machine comes back once from what is kept: the new monitor writes on in the same files. If its server crashes again before the machine ran, the processors' notes are the ones of that second end, and the same calls are made again.
+
+`Refused` says why a machine cannot go on: `Nothing`, `Starting`, `HandedOut` (it may run somewhere else), `Ended` (it had switched itself off or asked for a restart), `NotProtected` with every reason, `Unreadable`, `Held` (another monitor that lives keeps its machine there).
+
+A monitor holds its machine's directory with a lock (`flock` on the directory itself) for as long as it lives. The kernel takes the lock back when the monitor ends, in any way. A second monitor that is told to keep a machine there, or to go on with it, waits two seconds for that and then refuses, and changes nothing.
+
+The files, in this order when the machine starts: `access`, `devices`, `serial`, `hotplug`, `processors`, `plugged`, `memory`, and `order` with the phase `STARTING`. A machine with a net whose frames the monitor sends itself has `sent` too. The phase becomes `RUNNING` or `PAUSED` when the machine is whole.
+
+## What has to lie on the same file system
+
+In the directory or beside it, on the same file system: the files the machine was started from, and the tables of its disks' requests. If one of them does not, the machine runs and is not protected, and `order` or `devices` says why.
+
+- The assets, and the kernel and initramfs the machine was started from. The monitor's `--assets` lies in `/run` on a normal server, which a crash empties, and a normal machine runs its first program straight from such a file. So the monitor puts each of these files beside what is kept, as `asset-<SHA-256 of all of it>` in the machine's directory, before the machine starts and again when its assets gain a file. The prepare in `order` names these and not where they came from. A file is there once for all machines that have it: the name in each machine's directory is a hard link to one file, and `.assets/<SHA-256>` beside the machines' directories is one more. So a name that begins with a dot there is no machine. Assets that already lie on the same file system are linked and not copied. The last machine that ends takes the file along. `load` and `protection` read each file and compare its SHA-256, once in a process for all machines that share it; a monitor that comes back relies on that and does not read it again. A file that cannot be put there makes the machine not protected, and it runs on.
+- A disk's table (message `Table`): the monitor finds the file by the name behind the descriptor that GET_INFLIGHT_FD answers with, and notes its inode, length and shape, or that the server gives none. It asks for the table before the machine runs, always one of 256 places for each queue, and writes the answer down before it enables a queue. So a machine whose disk has no table says so before its first request. After the end it opens the same file, checks inode and length, and gives it back with SET_INFLIGHT_FD before it enables a queue. It never asks for a new one then, and a storage server that refuses the table gets no queue.
+- A disk that its driver let go (`Disk.spent`): when the machine resets a disk, nothing in its table counts any more, but the record keeps the table. When the driver starts the disk again, the monitor takes all marks out of the old table, gives it back, asks for a new one and writes that down, and only then enables a queue. This order is what makes a crash between the reset and the start harmless: the storage server of the second Linux makes no new table before it has the one from before, and refuses while a request in it is open. A table that the storage server had made and that was not written down yet is found in the place of the old one; so for such a disk only the length is checked.
+- A machine that starts again in the same monitor, by itself or by orders: the monitor remembers the disks of the run before with their tables, and gives each table back with no mark in it before it asks for a new one, as after a reset. What is owed belongs to one run of a machine and not to a process, and only the monitor knows when that run is over. So a storage server that waits for the requests of a crash hears that they are void. A machine that restarts itself while its storage server is not there does not stop for it: its disk is made as it was, its requests wait, and it is joined when the storage server comes. A start by orders is refused then, as in virtax.
+
+What the storage server has to do for this: answer SET_INFLIGHT_FD with an error when it refuses (REPLY_ACK), and make a new table each time it is asked with GET_INFLIGHT_FD, also in the second Linux once it has the old one back and nothing in it is open. It may refuse one with no answer at all, as vhost-user has no word for it: the monitor breaks the link off after 5 seconds and joins the disk again. <!-- not a result: a time limit in the monitor -->
+
+A machine does not wait for its storage server to come back: `Vmm.Restore` returns, the machine runs, and a disk whose server is not there yet keeps the size, features and queues it had. Its requests wait. When the server is there, the monitor compares what it offers with what the machine knows, and only then starts the queues. A larger disk is the same disk; a smaller one, another shape or a missing feature is refused and tried again.
+
+One refusal is final: `FAILED_PRECONDITION` with `virtax.storage.NotServed`, which the storage server gives when the disk is another server's or on its way to one, or when what it kept of the disk is missing, damaged or of another boot. It can come when the monitor asks for the disk for the first time, or later, after the storage server dropped the disk's link because the worker had said so. A machine that came back ends on that word: its nets and its vsock stop first, then its processors, and the disk is not asked for again. Its phase is `STOPPED` then, `Protection.ended` of `Keeping.Protection` has the reason, and nothing of it is kept any more. A `Vmm.Resume` of a machine that was held is refused with the same reason. A machine that did not come back was placed here by a worker that knew where it belongs; for it such a refusal is tried again like every other, as virtax does.
+
+## A record
+
+Files `order`, `devices`, `serial`, `hotplug`, `processors`, `plugged`: one record each, in two slots.
+
+| at | bytes | what |
+|---|---|---|
+| 0 | 8 | `virtax-k` |
+| 8 | 4 | version, 1 |
+| 12 | 4 | bytes of a slot, S |
+| 64 | 24 | how many writes, the nanoseconds they took, the longest |
+| 88 | 8 | bytes of the last record, when it did not fit into a slot; otherwise 0 |
+| 96 | 8 | since when records fit again, in milliseconds since 1970; 0 when they always did |
+| 4096 | S | slot 0 |
+| 4096 + S | S | slot 1 |
+
+A slot: u64 number, u64 length of the body, 32 bytes SHA-256 over number, length and body, and at 64 the body. The number is 0 while the slot is written. The whole slot with the higher number is the record.
+
+A record that does not fit makes both slots count for nothing, with the one store at 88: the one before is not what the machine is any more. The machine runs on and is not protected, `Protection` names the file and the bytes, and the next record that fits gives the protection back.
+
+No cache line is flushed before the number is stored, and none has to be. Linux ends in a panic or a stopped monitor, and in neither case does the memory lose its power or a processor its caches. The stores of one processor are seen in their order by every other one and by a card, now and by the next kernel. A flush would cost time on every access and would protect only against a loss of power, which nothing here promises to survive. Two things would make this wrong: a processor that drops its caches without writing them back (`INVD`, which Linux never does after its start, or a reset by the firmware), and a second Linux that maps this memory as uncached. It has to be ordinary write-back memory there too, as the pmem driver maps it.
+
+## The accesses
+
+File `access`: the numbers of each processor's accesses to devices.
+
+| at | bytes | what |
+|---|---|---|
+| 0 | 8 | `virtax-n` |
+| 8 | 4 | version, 1 |
+| 12 | 4 | processors |
+| 64 | 4 each | words: the PCI address, the clock's index, vsock's next port, how the machine ended (0: it runs) |
+| 4096 + 64 n | 24 | processor n: u64 begun, u64 finished, u64 the one carried out again (0: none; highest bit set: a write the processor is past) |
+
+An access that changed a device stands with its answer (message `Access`) in the record of that device's new state, so that both are there or neither.
+
+In the processor's `kvm_run`, the monitor sets `exit_reason |= 0x4b500000` when it has begun the access. KVM writes the field afresh at its next exit.
+
+## What a net has sent
+
+Only for a net whose frames the monitor sends itself, one at a time, instead of the kernel's vhost. `Keep::sent(net, queues)` gives it its words before its queues start, and makes the file `sent` at the first such net. `Sent::set(queue, place, used)` is one store and cannot fail.
+
+| at | bytes | what |
+|---|---|---|
+| 0 | 8 | `virtax-s` |
+| 8 | 4 | version, 1 |
+| 64 | 8 each | the names of 8 nets: the first 8 bytes of the SHA-256 of each, 0 for none |
+| 4096 + 512 n | 512 | net n: 64 words of 8 bytes, one for each transmit queue |
+
+A word: in the upper 48 bits how many frames were taken out of the queue so far, in the lower 16 the ring's used index after the last of them is marked used.
+
+The order of each frame: take it from the ring, set the word, write it to the tap, mark it used. A frame that is dropped goes the same way without the tap. The word is also set when the queue starts, before its first frame.
+
+A new monitor reads the word with `Sent::stood` and the used index in the machine's memory. When the word is one ahead (`Stood::is_unmarked`), the last frame may have left: it is marked used and not sent again. Any other distance is a ring that was set up again since, and nothing is left to be marked. So no frame leaves twice. One can be missing: the frame whose word was set and that had not reached the tap.
+
+More than 8 such nets, or more than 64 transmit queues of one, cannot be kept: `sent` gives none, the machine runs on and is not protected, with that reason.
+
+## What the new monitor is told of each processor
+
+Message `Exit` of `kept.proto`, one for every processor of the machine, as the last kernel left it:
+
+| field | from |
+|---|---|
+| `processor` | the processor's number in its machine, `vcpu->vcpu_id` |
+| `reason` | `vcpu->run->exit_reason`, with the monitor's mark |
+| `port`, `write`, `place`, `size`, `count`, `data` | `run->io` with its data at `run->io.data_offset` when the reason without the mark is 2, `run->mmio` when it is 6; `count` is 1 for memory |
+| `part`, `parts` | `vcpu->mmio_cur_fragment` and `vcpu->mmio_nr_fragments`; 0 and 0 for a port |
+| `open` | `vcpu->arch.pio.count != 0 \|\| vcpu->mmio_needed != 0`, whatever the reason |
+| `instruction` | the processor's `rip` |
+| `inside` | whether the processor was stopped inside the KVM_RUN call |
+
+While KVM waits for the answers of a read, the processor stands on the instruction. A string instruction (`rep insb`) stands there also after KVM took the answers, with its count and its address moved on: only `open` tells the two apart, not `rip`.
+
+For any other reason the fields of the access stay empty. What is done then:
+
+| the processor's last exit | done |
+|---|---|
+| a read that changed the device | the recorded answer is given, once |
+| a read that changed nothing, or was not begun | the processor makes it again |
+| a write to memory, or a string of a port, not carried out | the monitor makes it, once: the processor is past it |
+| a write to a port not carried out | the processor makes it again: KVM left it on the instruction |
+| a write to a port that was carried out | the processor is moved past it, and the device sees nothing |
+| a write to memory, or a string of a port, that was carried out | nothing: the processor is past it |
+| anything that does not fit together | the comeback is refused, with the reason |
+
+A request for memory (plugging in, unplugging) is one record in `plugged`: the request, the new state and the answer. When the machine comes back and its queue stands at that request, the request in the machine's memory has to be the same one, with the same descriptor, and gets the recorded answer. When the queue is past it, the answer had arrived. Another request at its place refuses the comeback.
+
+Free memory that the machine reports is given back before the machine is told so. When the monitor ends between the two, the new one finds the report still open, because a queue goes on from the used index in the machine's memory, and gives the same memory back once more. The machine waits for that answer and does not use the memory meanwhile, so nothing is lost (`balloon.rs`, `memory_is_given_back_twice_only_while_the_machine_still_waits`). A machine whose memory is a file of the kept directory gives nothing back at all.
+
+Two places decide it, and they are opposite for the two kinds of write. How often an access was made in all, with the monitor stopped exactly there, its end, and a new monitor that is told everything, or not told one of the two things it needs:
+
+| the monitor ends when | access | with the notes | without `Exit` | without the monitor's mark |
+|---|---|---|---|---|
+| KVM has given it the access | OUT to a register that is read back | 20 stops: 1 | 3 stops: 1 | 3 stops: 1 |
+|  | OUT of a byte to the serial port | 20 stops: 1 | 3 stops: 1 | 3 stops: 1 |
+|  | a write to a register in memory that is read back | 20 stops: 1 | 3 stops: 0 | 3 stops: 1 |
+|  | OUT of seven bytes by one instruction | 20 stops: 1 | 3 stops: 0 | 3 stops: 1 |
+|  | IN of a byte from the serial port | 20 stops: 1 | 3 stops: 1 | 3 stops: 1 |
+| it has made the access, KVM has not gone on | OUT to a register that is read back | 20 stops: 1 | 3 stops: 2 | 3 stops: 2 |
+|  | OUT of a byte to the serial port | 20 stops: 1 | 3 stops: 2 | 3 stops: 2 |
+|  | a write to a register in memory that is read back | 20 stops: 1 | 3 stops: 1 | 3 stops: 2 |
+|  | OUT of seven bytes by one instruction | 20 stops: 1 | 3 stops: 1 | 3 stops: 2 |
+|  | IN of a byte from the serial port | 20 stops: 1 | 3 stops: 0 | 3 stops: 0 |
+
+Each cell is counted from one line for each stop in `results/stops/stops.txt`. `tests/rounds/stops.sh 20` makes the stops again, and `tests/rounds/stops.sh table results/stops` makes this table.
+
+So the monitor's mark and numbers say whether the effect has happened, and only the saved registers with `open` say whether the processor has moved on. Neither is enough alone.

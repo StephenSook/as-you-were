@@ -1,0 +1,43 @@
+==> /run/virtax/vmm/raised-mch_4ef0cbe1be923f4f7fc7.log <==
+2026-12-23T23:42:39.216998Z  INFO virtax_guest_program: listening at=/run/virtax/vmm/raised-mch_4ef0cbe1be923f4f7fc7.sock
+2026-12-23T23:42:39.218228Z  INFO virtax_vmm::orders: the next machine is kept directory="/keep/machines/mch_4ef0cbe1be923f4f7fc7" back=true
+2026-12-23T23:42:39.218759Z  INFO virtax_vmm::orders: the machine is taken took_us=28
+2026-12-23T23:42:39.221609Z  INFO virtax_vmm::vm: the machine is made how="prepared" total_us=2247 steps_us="vm=455 memory=1419 disks=93 nets=134 devices=17 processors=122"
+2026-12-23T23:42:39.221627Z  INFO virtax_vmm::orders: the machine is prepared took_us=3124
+2026-12-23T23:42:39.221961Z  INFO virtax_vmm::orders: the machine's state is read decoded_us=25 bytes=42816
+2026-12-23T23:42:39.227445Z  WARN virtax_vmm::keep: the machine is not protected why="nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it"
+2026-12-23T23:42:39.227963Z  INFO virtax_vmm::vm: the machine is made how="come back" total_us=6338 steps_us="joined=471 set=4485 answered=836 started=502 told=39"
+2026-12-23T23:42:39.228024Z  INFO virtax_vmm::orders: the machine is restored took_us=6103 paused=false
+2026-12-23T23:42:39.332192Z  INFO virtax_vmm::vm::virtio::vhost_user: a block is joined to the storage server volume=dsk_b852c4cb902e341400d5 took_us=161
+2026-12-23T23:42:39.332938Z  INFO virtax_vmm::vm::virtio: a device whose link broke goes on device=boot
+2026-12-23T23:42:41.638544Z  WARN virtax_vmm::vm::virtio::vhost_user: the storage server hung up the block's link volume=dsk_b852c4cb902e341400d5
+2026-12-23T23:42:41.638863Z  WARN virtax_vmm::vm: a device whose link broke cannot be joined again yet: it is lost, and tried again until it can be had, its requests waiting meanwhile device=boot error="the storage server cannot serve the volume dsk_b852c4cb902e341400d5: No such file or directory (os error 2)"
+2026-12-23T23:42:42.072502Z  WARN virtax_vmm::vm::virtio::vhost_user: the block's link is down; the block is joined to the storage server again volume=dsk_b852c4cb902e341400d5 error="vhost-user: socket is broken: Broken pipe (os error 32)"
+2026-12-23T23:42:42.074812Z  INFO virtax_vmm::storage: the storage server had given the volume a later attachment: this one let nothing go volume=dsk_b852c4cb902e341400d5 attachment=1798069358802456869
+2026-12-23T23:42:42.074881Z  INFO virtax_vmm::vm::virtio::vhost_user: a block is joined to the storage server volume=dsk_b852c4cb902e341400d5 took_us=52
+2026-12-23T23:42:42.075135Z  INFO virtax_vmm::vm::virtio: a device whose link broke goes on device=boot
+2026-12-23T23:42:42.075149Z  INFO virtax_vmm::vm: a device whose link broke is joined again device=boot tries=4 took_ms=436
+2026-12-23T23:42:42.432127Z  INFO virtax_vmm::orders: the machine's processors run a share of the time share=1.0
+
+==> /run/virtax/vmm/raised-mch_89f160aa788027cfe0c0.log <==
+2026-12-23T23:42:39.216998Z  INFO virtax_guest_program: listening at=/run/virtax/vmm/raised-mch_89f160aa788027cfe0c0.sock
+2026-12-23T23:42:39.218218Z  INFO virtax_vmm::orders: the next machine is kept directory="/keep/machines/mch_89f160aa788027cfe0c0" back=true
+2026-12-23T23:42:39.218755Z  INFO virtax_vmm::orders: the machine is taken took_us=13
+2026-12-23T23:42:39.222544Z  INFO virtax_vmm::vm: the machine is made how="prepared" total_us=2226 steps_us="vm=362 memory=1545 disks=76 nets=123 devices=32 processors=82"
+2026-12-23T23:42:39.222568Z  INFO virtax_vmm::orders: the machine is prepared took_us=4077
+2026-12-23T23:42:39.222914Z  INFO virtax_vmm::orders: the machine's state is read decoded_us=29 bytes=42816
+2026-12-23T23:42:39.227794Z  WARN virtax_vmm::keep: the machine is not protected why="nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it"
+2026-12-23T23:42:39.228298Z  INFO virtax_vmm::vm: the machine is made how="come back" total_us=5732 steps_us="joined=624 set=3402 answered=1180 started=496 told=27"
+2026-12-23T23:42:39.228348Z  INFO virtax_vmm::orders: the machine is restored took_us=5474 paused=false
+2026-12-23T23:42:39.336236Z  INFO virtax_vmm::vm::virtio::vhost_user: a block is joined to the storage server volume=dsk_2e0132a96f16899811e1 took_us=2159
+2026-12-23T23:42:39.337360Z  INFO virtax_vmm::vm::virtio: a device whose link broke goes on device=boot
+2026-12-23T23:42:41.638507Z  WARN virtax_vmm::vm::virtio::vhost_user: the storage server hung up the block's link volume=dsk_2e0132a96f16899811e1
+2026-12-23T23:42:41.638851Z  WARN virtax_vmm::vm: a device whose link broke cannot be joined again yet: it is lost, and tried again until it can be had, its requests waiting meanwhile device=boot error="the storage server cannot serve the volume dsk_2e0132a96f16899811e1: No such file or directory (os error 2)"
+2026-12-23T23:42:42.074403Z  WARN virtax_vmm::vm::virtio::vhost_user: the block's link is down; the block is joined to the storage server again volume=dsk_2e0132a96f16899811e1 error="vhost-user: socket is broken: Broken pipe (os error 32)"
+2026-12-23T23:42:42.075580Z  INFO virtax_vmm::storage: the storage server had given the volume a later attachment: this one let nothing go volume=dsk_2e0132a96f16899811e1 attachment=1798069358802456870
+2026-12-23T23:42:42.075620Z  INFO virtax_vmm::vm::virtio::vhost_user: a block is joined to the storage server volume=dsk_2e0132a96f16899811e1 took_us=28
+2026-12-23T23:42:42.075832Z  INFO virtax_vmm::vm::virtio: a device whose link broke goes on device=boot
+2026-12-23T23:42:42.075845Z  INFO virtax_vmm::vm: a device whose link broke is joined again device=boot tries=4 took_ms=437
+2026-12-23T23:42:42.433116Z  INFO virtax_vmm::orders: the machine's processors run a share of the time share=1.0
+2026-12-23T23:42:46.500243Z  INFO virtax_vmm::vm::virtio::net: the frames left unread on the tap as the vmm lets it go, and those it dropped tap=virtax-xc031fc2 unread=0 dropped=Some(0)
+2026-12-23T23:42:46.525053Z  INFO virtax_guest_program: stopping

@@ -155,6 +155,7 @@ fn outgoing(key: Key, op: Op, flags: u32, len: usize, buffer: u32) -> Header {
 pub struct Connections {
     driver: Driver,
     next_port: u32,
+    kept: Option<crate::keep::KeptWord>,
     open: HashMap<Key, Connection>,
     due: VecDeque<(Key, Op, u32)>,
     signs: tokio::sync::watch::Sender<u64>,
@@ -165,6 +166,7 @@ impl Default for Connections {
         Self {
             driver: Driver::Absent,
             next_port: FIRST_PORT,
+            kept: None,
             open: HashMap::new(),
             due: VecDeque::new(),
             signs: tokio::sync::watch::channel(0).0,
@@ -185,6 +187,15 @@ impl Connections {
         if port >= FIRST_PORT {
             self.next_port = port;
         }
+    }
+
+    /// Writes the next port to `word`, as it is unless it comes back from
+    /// it, and each change of it from now on before the machine sees it.
+    pub fn keep(&mut self, word: crate::keep::KeptWord, back: bool) {
+        if !back {
+            word.set(self.next_port);
+        }
+        self.kept = Some(word);
     }
 
     pub fn ready(&mut self) {
@@ -417,6 +428,9 @@ impl Connections {
                 break key;
             }
         };
+        if let Some(kept) = &self.kept {
+            kept.set(self.next_port);
+        }
         self.open.insert(key, Connection::new());
         self.owe(key, Op::Request, 0);
         Ok(key)

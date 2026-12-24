@@ -1,0 +1,26 @@
+[package]
+name = "raise-arm"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "raise"
+path = "src/main.rs"
+
+[features]
+# A control of tests/rounds/still.sh: the second Linux measures the time counter itself. It says so when it runs.
+control-measure-again = []
+
+[dependencies]
+libc.workspace = true
+raise-dead.workspace = true
+raise-first.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[lints]
+workspace = true

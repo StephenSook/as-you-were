@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""Does count.py see what is wrong? It gets a round that is right, and the same one with one thing changed each time."""
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+STOP, PAUSE = 100, 2000  # The number of the last line before the crash, and the pause in ms.
+DATE = 1_798_000_000_000_000_000
+PANIC = (
+    "[   27.8] sysrq: Trigger a crash\n"
+    "[   27.8] Kernel panic - not syncing: sysrq triggered crash\n"
+    "[   27.9] Call Trace:\n"
+    "[    0.0] No irq handler for 0.35\n"
+)
+LISTS = ("work", "tick", "late", "struck", "ran")
+
+
+def line(number, processors):
+    """What the machine says at its line of this number; there are 25 ms between two of them, and once the pause."""
+    up = 25 * number + (PAUSE if number > STOP else 0)
+    said = {
+        "me": "2ba4", "clock": "tsc", "used": 2500 * number, "stat": number // 4, "disk": number, "got": number - 1,
+        "bad_registers": 0, "bad_rights": 0, "bad_traps": 0, "bad_blocks": 0, "bad_words": 0, "bad_alarms": 0,
+        "alarms": number // 2, "due": 1_000_000, "rang": 1_100_000,
+        "work": [number] * processors, "tick": [5 * number] * processors, "late": [40] * processors,
+        "struck": [9 * number] * processors, "ran": [2000 * number] * processors,
+        "date": DATE + up * 1_000_000, "up": up * 1_000_000, "own": up * 1_000_000,
+    }
+    if number > STOP + 1:
+        said |= {"due": (25 * STOP + 20) * 1_000_000, "rang": (25 * STOP + PAUSE + 26) * 1_000_000}
+    return said
+
+
+def words(said):
+    return " ".join(f"{name}={','.join(map(str, value)) if name in LISTS else value}" for name, value in said.items())
+
+
+class Case:
+    """A right round. `change` gets each line of the machine and may change it, or give None to leave it out."""
+
+    def __init__(self, processors=1):
+        self.processors = processors
+        self.about = {"kind": f"{processors}-quiet", "processors": processors, "crash": 1, "boot": "b1",
+                      "notifiers": "N", "kept": f"0x1 {processors}", "faults": 0}
+        self.files = {
+            "arm.txt": "2 machines can be kept\n",
+            "wake.jsonl": json.dumps({"boot": "b1", "went_on": True, "reasons": []}) + "\n",
+            "vectors.txt": "0.35 60 nvme0q1\n1.35 61 virtio0-input.0\n",
+        }
+        self.second = ["round: kernel <0> No irq handler for 0.35"]
+        self.panic = PANIC
+        self.after = ""
+        self.stop = {"me": "2ba4", "sent": STOP, "got": STOP - 1, "lines": STOP // 10, "disk": STOP,
+                     "work": [STOP] * processors, "tick": [5 * STOP] * processors, "holds": [0] * processors}
+        self.heard = lambda said, number: said
+        self.shown = lambda said, number: said
+
+    def judged(self, folder):
+        far, before, after = ["1 called"], [], []
+        for number in range(1, 501):
+            came = line(number, self.processors)["date"] + 1_000_000
+            said = self.heard(line(number, self.processors), number)
+            if said:
+                far.append(f"{came} n={number} {words(said)}")
+            if number % 10 == 0:
+                said = self.shown(line(number, self.processors), number)
+                if said:
+                    (before if number <= STOP else after).append(f"guest: line={number // 10} {words(said)}")
+        console = "\n".join(before) + "\n" + self.panic
+        if self.stop:
+            exits = [[0, 0, 1]] * self.processors
+            console += f"round: stop {json.dumps(self.stop)}\nround: exits {exits}\nround:   677 ms went on\n"
+        console += "\n".join(after) + "\nround: 12684 ms still runs\n" + "\n".join(self.second) + "\n" + self.after
+        for name, text in (self.files | {"round.json": json.dumps(self.about), "far.txt": "\n".join(far) + "\n",
+                                         "console.txt": console}).items():
+            (folder / name).write_text(text)
+        count = [sys.executable, "-I", str(HERE / "count.py"), str(folder)]
+        done = subprocess.run(count, capture_output=True, text=True)
+        return done.returncode, done.stdout + done.stderr
+
+
+def frozen(name, at=None):
+    """From the crash on, this number stands where it stood."""
+    def change(said, number):
+        if number > STOP:
+            was = line(STOP, len(said["work"]))[name]
+            said[name] = was if at is None else [was[i] if i == at else value for i, value in enumerate(said[name])]
+        return said
+    return change
+
+
+def shifted(names, ms):
+    """From the crash on, these clocks are that much ahead."""
+    def change(said, number):
+        for name in names if number > STOP else ():
+            said[name] += ms * 1_000_000
+        return said
+    return change
+
+
+def put(name, value):
+    return lambda said, number: said | ({name: value} if number > STOP + 1 else {})
+
+
+CASES = []
+
+
+def case(name, code, words, processors=1):
+    def add(change):
+        CASES.append((name, code, words, processors, change))
+    return add
+
+
+def wrong(name, words, processors=1, **given):
+    """A case that only sets fields of the round."""
+    CASES.append((name, 1, words, processors, lambda this: vars(this).update(given)))
+
+
+wrong("the program of a processor", "program of processor 1 stands still", 2, heard=frozen("work", 1))
+wrong("the timer of a processor", "timer of processor 1 stands still", 2, heard=frozen("tick", 1))
+wrong("the timer as the kernel counts it", "timer of processor 1, as its kernel", 2, heard=frozen("struck", 1))
+wrong("the disk", "the disk stands still", heard=frozen("disk"))
+wrong("what the machine hears", "what the machine hears stands still", heard=frozen("got"))
+wrong("the console", "the console says nothing", shown=lambda said, number: said if number <= STOP + 10 else None)
+wrong("the connection", "connection says nothing", heard=lambda said, number: said if number <= STOP + 1 else None)
+wrong("a line that is missing", "not one after the other", heard=lambda said, number: said if number != 300 else None)
+wrong("another machine", "another machine answers", heard=put("me", "77"))
+wrong("a register", "registers: 1 wrong", heard=put("bad_registers", 1))
+wrong("a block", "blocks: 2 wrong", heard=put("bad_blocks", 2))
+wrong("an alarm that rang twice", "alarms: 1 wrong", heard=put("bad_alarms", 1))
+wrong("an alarm that rang late", "rang 900.0 ms after", heard=put("rang", (25 * (STOP + 2) + PAUSE + 900) * 1_000_000))
+wrong("an alarm that never was due", "not the one that rang latest", heard=put("due", 5_000_000))
+wrong("alarms that stopped", "no alarm of the machine rang", heard=frozen("alarms"))
+wrong("a time that stood still", "date is -2000.0 ms off", heard=shifted(["date", "up", "own"], -PAUSE))
+wrong("a date alone", "date is 40.0 ms off", heard=shifted(["date"], 40))
+wrong("an uptime alone", "uptime is -3.0 ms off", heard=shifted(["up"], -3))
+wrong("another clock", "clock was kvm-clock and tsc and not tsc", heard=put("clock", "kvm-clock"))
+wrong("programs that were charged", "all programs: charged 2", heard=lambda said, number: said | (
+    {"used": said["used"] + 2_000_000} if number > STOP else {}))
+wrong("programs that were charged, as /proc says it", "as /proc says it: charged 2", heard=lambda said, number: said | (
+    {"stat": said["stat"] + 200} if number > STOP else {}))
+wrong("one program that was charged", "the program of processor 1: charged 2", 2, heard=lambda said, number: said | (
+    {"ran": [said["ran"][0], said["ran"][1] + 2_000_000]} if number > STOP else {}))
+wrong("a stall in the machine", "rcu: INFO", after="[   30.1] rcu: INFO: rcu_preempt detected stalls\n")
+wrong("a second panic", "Kernel panic - not syncing: F", after="[    9.1] Kernel panic - not syncing: Fatal exception\n")
+wrong("a fault before the crash", "general protection", panic="[   26.1] Oops: general protection fault\n" + PANIC)
+wrong("an interrupt that no card explains", "for 0.36", second=["round: kernel <0> No irq handler for 0.36"])
+wrong("a machine that was refused", "was not started again", stop=None)
+
+
+@case("a second Linux that gave up", 1, "did not go on")
+def _(this):
+    this.files["wake.jsonl"] = json.dumps({"went_on": False, "reasons": ["a card"]}) + "\n"
+
+
+@case("a late interrupt of a card that was moved away", 1, "No irq handler for 0.35")
+def _(this):
+    this.about["kind"] = "1-quiet-moved"
+
+
+@case("a crash path that was not ready", 2, "not made ready")
+def _(this):
+    this.files["arm.txt"] = "refused\n"
+
+
+@case("a machine that the module does not list", 2, "listed '0x1 1'", 2)
+def _(this):
+    this.about["kept"] = "0x1 1"
+
+
+@case("a panic with notifiers", 2, "notifiers was Y")
+def _(this):
+    this.about["notifiers"] = "Y"
+
+
+@case("a sick test server", 2, "died of the computer")
+def _(this):
+    this.about["faults"] = 3
+
+
+@case("a round that is right", 0, '"open": 0, "inside": 1')
+def _(this):
+    pass
+
+
+@case("a machine with KVM's clock that has another", 1, "clock was tsc and not kvm-clock")
+def _(this):
+    this.about["kind"] = "1-quiet-kvmclock"
+
+
+@case("a machine with KVM's clock, whose program is charged", 0, "RIGHT")
+def _(this):
+    this.about["kind"] = "1-quiet-kvmclock"
+    this.heard = lambda said, number: said | {"clock": "kvm-clock"} | (
+        {"used": said["used"] + 2_000_000} if number > STOP else {})
+
+
+@case("the same with two processors", 0, "RIGHT", 2)
+def _(this):
+    pass
+
+
+def main():
+    failed = 0
+    for name, code, words_wanted, processors, change in CASES:
+        this = Case(processors)
+        change(this)
+        with tempfile.TemporaryDirectory() as folder:
+            got, said = this.judged(Path(folder))
+        if got != code or words_wanted not in said:
+            failed += 1
+            print(f"FAILED {name}: ended with {got} and not {code}, or without {words_wanted!r}\n{said}")
+    print(f"{len(CASES) - failed} of {len(CASES)} as they have to be")
+    sys.exit(failed != 0)
+
+
+if __name__ == "__main__":
+    main()

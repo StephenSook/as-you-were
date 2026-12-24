@@ -1,0 +1,1073 @@
+[   18.767148] sysrq: Trigger a crash
+[   18.767310] Kernel panic - not syncing: sysrq triggered crash
+[   18.768549] CPU: 2 UID: 0 PID: 1791 Comm: sh Kdump: loaded Tainted: G           OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   18.770465] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[   18.771287] Hardware name: QEMU Standard PC (Q35 + ICH9, 2009), BIOS 1.16.3-debian-1.16.3-2 04/01/2014
+[   18.772746] Call Trace:
+[   18.773031]  <TASK>
+[   18.773292]  dump_stack_lvl+0x27/0xa0
+[   18.773707]  dump_stack+0x10/0x20
+[   18.774084]  vpanic+0x38c/0x450
+[   18.774449]  panic+0x5f/0x60
+[   18.774781]  sysrq_handle_crash+0x1a/0x20
+[   18.775233]  __handle_sysrq+0xe5/0x260
+[   18.775652]  write_sysrq_trigger+0x62/0x90
+[   18.776106]  proc_reg_write+0x69/0xa0
+[   18.776649]  vfs_write+0x10d/0x480
+[   18.777162]  ? lruvec_stat_mod_folio+0x8b/0xf0
+[   18.777784]  ? set_ptes.isra.0+0x3b/0x90
+[   18.778416]  ksys_write+0x71/0xf0
+[   18.778940]  __x64_sys_write+0x19/0x30
+[   18.779481]  x64_sys_call+0x259/0x26e0
+[   18.780008]  do_syscall_64+0xd9/0x5a0
+[   18.780565]  ? __handle_mm_fault+0x56a/0x760
+[   18.781188]  ? count_memcg_events+0x101/0x1d0
+[   18.781751]  ? handle_mm_fault+0x260/0x3a0
+[   18.782281]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0x100
+[   18.783194]  ? irqentry_exit+0x9d/0x640
+[   18.783923]  ? exc_page_fault+0x92/0x1c0
+[   18.784629]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   18.785436] RIP: 0033:0x7ccb93f1c484
+[   18.785981] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d c5 eb 0e 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[   18.788589] RSP: 002b:00007ffef4988438 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[   18.789719] RAX: ffffffffffffffda RBX: 0000000000000002 RCX: 00007ccb93f1c484
+[   18.790754] RDX: 0000000000000002 RSI: 00006177f6747700 RDI: 0000000000000001
+[   18.791863] RBP: 00007ffef4988580 R08: 00007ccb94003b20 R09: 0000000000000000
+[   18.793033] R10: 0000000000000001 R11: 0000000000000202 R12: 00006177f6747700
+[   18.794378] R13: 0000000000000001 R14: 0000000000000002 R15: 0000000000000000
+[   18.795470]  </TASK>
+[    0.020114] No irq handler for 0.35
+raise-first: all 4 processors of the dead Linux stopped, 772 ms ago; processor 2 had crashed
+round:    14 ms network
+round: after the module has loaded: nothing in kept memory says what the machines' processors were doing
+round:    94 ms module
+round: note processor 0: its vector registers were in the processor
+round:   135 ms record
+round: stop {"me":"91388af5da068529","sent":340,"got":340,"lines":34,"disk":7081,"work":[1117,885],"tick":[1391,1391],"holds":[1,1]}
+round:   145 ms numbers
+round: exits [[0, 0, 1], [0, 0, 1]]
+[2m2026-12-23T21:24:32.957912Z[0m [32m INFO[0m [2mvirtax_storage[0m[2m:[0m the local store is the one this server had [3mstore[0m[2m=[0m"known" [3mfresh[0m[2m=[0mfalse
+[2m2026-12-23T21:24:32.960813Z[0m [32m INFO[0m [2mvirtax_storage::pools[0m[2m:[0m pool volume [3mpool[0m[2m=[0mpool [3msize[0m[2m=[0m1073741824 [3mtook_ms[0m[2m=[0m0
+[2m2026-12-23T21:24:32.963301Z[0m [32m INFO[0m [2mvirtax_guest_program[0m[2m:[0m listening [3mat[0m[2m=[0m/run/cpu/blocks.sock
+[2m2026-12-23T21:24:32.964982Z[0m [32m INFO[0m [2mvirtax_guest_program[0m[2m:[0m listening [3mat[0m[2m=[0m/run/cpu/link.sock
+[2m2026-12-23T21:24:32.968394Z[0m [32m INFO[0m [2mvirtax_storage::link[0m[2m:[0m the worker opened the link
+[2m2026-12-23T21:24:32.969762Z[0m [32m INFO[0m [2mvirtax_storage::orders[0m[2m:[0m ordered [3morder[0m[2m=[0mLocal
+round:   411 ms storage
+[2m2026-12-23T21:24:32.972964Z[0m [32m INFO[0m [2mvirtax_guest_program[0m[2m:[0m listening [3mat[0m[2m=[0m/run/cpu/vmm.sock
+[2m2026-12-23T21:24:33.023476Z[0m [32m INFO[0m [2mvirtax_vmm::orders[0m[2m:[0m the next machine is kept [3mdirectory[0m[2m=[0m"/keep/machines/one" [3mback[0m[2m=[0mtrue
+[2m2026-12-23T21:24:33.026220Z[0m [32m INFO[0m [2mvirtax_vmm::orders[0m[2m:[0m the machine is taken [3mtook_us[0m[2m=[0m75
+[2m2026-12-23T21:24:33.030851Z[0m [32m INFO[0m [2mvirtax_vmm::vm[0m[2m:[0m the machine is made [3mhow[0m[2m=[0m"prepared" [3mtotal_us[0m[2m=[0m2495 [3msteps_us[0m[2m=[0m"vm=471 memory=1657 disks=74 nets=169 devices=19 processors=95"
+[2m2026-12-23T21:24:33.033682Z[0m [32m INFO[0m [2mvirtax_vmm::orders[0m[2m:[0m the machine is prepared [3mtook_us[0m[2m=[0m7859
+round:   475 ms prepared
+[2m2026-12-23T21:24:33.036103Z[0m [32m INFO[0m [2mvirtax_vmm::orders[0m[2m:[0m the machine's state is read [3mdecoded_us[0m[2m=[0m34 [3mbytes[0m[2m=[0m42806
+[2m2026-12-23T21:24:33.039761Z[0m [33m WARN[0m [2mvirtax_vmm::keep[0m[2m:[0m the machine is not protected [3mwhy[0m[2m=[0m"nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it"
+[2m2026-12-23T21:24:33.042929Z[0m [32m INFO[0m [2mvirtax_vmm::vm[0m[2m:[0m the machine is made [3mhow[0m[2m=[0m"come back" [3mtotal_us[0m[2m=[0m9253 [3msteps_us[0m[2m=[0m"joined=4703 set=661 answered=697 started=3177 told=11"
+[2m2026-12-23T21:24:33.053679Z[0m [32m INFO[0m [2mvirtax_vmm::orders[0m[2m:[0m the machine is restored [3mtook_us[0m[2m=[0m17623 [3mpaused[0m[2m=[0mfalse
+round:   501 ms went on
+guest: line=35 me=91388af5da068529 clock=tsc used=14354914 stat=1435 disk=7081 got=340 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=169 due=8183106158 rang=9463256599 work=1117,885 tick=1431,1457 late=1290605,1297882 ran=6315342,6020567 struck=9305,8325 date=1798061072052782528 up=9472185973 own=9455923591
+[2m2026-12-23T21:24:33.160495Z[0m [32m INFO[0m [2mvirtax_storage::engine::engine[0m[2m:[0m a layer's log was read back from this worker's disk [3mlayer[0m[2m=[0mdata-live [3mend[0m[2m=[0m67112960 [3mbatches[0m[2m=[0m7082 [3mfrom[0m[2m=[0m4096 [3mpushed[0m[2m=[0m57995264
+[2m2026-12-23T21:24:33.313764Z[0m [32m INFO[0m [2mvirtax_storage::engine::engine[0m[2m:[0m a volume is warm [3mvolume[0m[2m=[0mdata [3mlayers[0m[2m=[0m1 [3mextents[0m[2m=[0m4096 [3mtook[0m[2m=[0m262.794955ms
+[2m2026-12-23T21:24:33.322517Z[0m [32m INFO[0m [1mgrpc.server[0m[1m{[0m[3motel.name[0m[2m=[0mvirtax.storage.Storage/Attach [3motel.kind[0m[2m=[0m"server" [3mrpc.system[0m[2m=[0m"grpc" [3mrpc.service[0m[2m=[0m"virtax.storage.Storage" [3mrpc.method[0m[2m=[0m"Attach"[1m}[0m[2m:[0m [2mvirtax_storage::blocks[0m[2m:[0m attached [3mvolume[0m[2m=[0mdata [3mpid[0m[2m=[0m113 [3mattachment[0m[2m=[0m1798061072963223297
+[2m2026-12-23T21:24:33.340613Z[0m [32m INFO[0m [1mgrpc.server[0m[1m{[0m[3motel.name[0m[2m=[0mvirtax.storage.Storage/Attach [3motel.kind[0m[2m=[0m"server" [3mrpc.system[0m[2m=[0m"grpc" [3mrpc.service[0m[2m=[0m"virtax.storage.Storage" [3mrpc.method[0m[2m=[0m"Attach"[1m}[0m[2m:[0m [2mvirtax_storage::link[0m[2m:[0m a vmm attached a volume nothing was told of since this storage server started: it is told warm [3mvolume[0m[2m=[0mdata [3mlive[0m[2m=[0mSome(LayerName("data-live"))
+guest: line=36 me=91388af5da068529 clock=tsc used=14823734 stat=1481 disk=7081 got=350 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=174 due=8183106158 rang=9463256599 work=1132,899 tick=1700,1700 late=1290605,1297882 ran=6500816,6222359 struck=9686,8663 date=1798061072285751278 up=9705154703 own=9688892321
+[2m2026-12-23T21:24:33.362914Z[0m [32m INFO[0m [2mvirtax_storage::blocks[0m[2m:[0m the vmm connected [3mvolume[0m[2m=[0mdata [3mpid[0m[2m=[0m113
+[2m2026-12-23T21:24:33.365626Z[0m [32m INFO[0m [2mvirtax_vmm::vm::virtio::vhost_user[0m[2m:[0m a block is joined to the storage server [3mvolume[0m[2m=[0mdata [3mtook_us[0m[2m=[0m61
+[2m2026-12-23T21:24:33.371770Z[0m [32m INFO[0m [2mvirtax_storage::vhost[0m[2m:[0m requests in flight when the last session ended are taken again [3mqueue[0m[2m=[0m1 [3magain[0m[2m=[0m1 [3mused[0m[2m=[0m13750
+[2m2026-12-23T21:24:33.378557Z[0m [32m INFO[0m [2mvirtax_vmm::vm::virtio[0m[2m:[0m a device whose link broke goes on [3mdevice[0m[2m=[0mdata
+guest: line=37 me=91388af5da068529 clock=tsc used=15280917 stat=1527 disk=7117 got=361 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=179 due=8183106158 rang=9463256599 work=1147,909 tick=1746,1746 late=1290605,1297882 ran=6722742,6423209 struck=9853,8814 date=1798061072518323924 up=9937727369 own=9921464997
+guest: line=38 me=91388af5da068529 clock=tsc used=15710666 stat=1570 disk=7165 got=371 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=185 due=8183106158 rang=9463256599 work=1161,924 tick=1791,1791 late=1290605,1297882 ran=6890217,6644677 struck=10035,8963 date=1798061072742932350 up=10162335796 own=10146073424
+guest: line=39 me=91388af5da068529 clock=tsc used=16158753 stat=1615 disk=7221 got=381 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=190 due=8183106158 rang=9463256599 work=1174,938 tick=1838,1838 late=1290605,1297882 ran=7057168,6876658 struck=10222,9107 date=1798061072977210513 up=10396613959 own=10380351577
+guest: line=40 me=91388af5da068529 clock=tsc used=16730332 stat=1671 disk=7271 got=390 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=196 due=8183106158 rang=9463256599 work=1191,958 tick=1896,1897 late=1290605,1297882 ran=7260065,7158660 struck=10437,9312 date=1798061073271710898 up=10691114353 own=10674851971
+guest: line=41 me=91388af5da068529 clock=tsc used=17334859 stat=1733 disk=7351 got=401 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=203 due=8183106158 rang=9463256599 work=1210,979 tick=1959,1959 late=1290605,1297882 ran=7491214,7414759 struck=10686,9520 date=1798061073584194885 up=11003598330 own=10987335948
+guest: line=42 me=91388af5da068529 clock=tsc used=17942506 stat=1793 disk=7413 got=411 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=211 due=8183106158 rang=9463256599 work=1231,1000 tick=2022,2022 late=1290605,1297882 ran=7736945,7671230 struck=10941,9737 date=1798061073897493984 up=11316897430 own=11300635048
+guest: line=43 me=91388af5da068529 clock=tsc used=18540928 stat=1854 disk=7480 got=420 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=218 due=8183106158 rang=9463256599 work=1252,1021 tick=2085,2085 late=1290605,1297882 ran=7979381,7926415 struck=11206,9960 date=1798061074209873916 up=11629277361 own=11613014979
+guest: line=44 me=91388af5da068529 clock=tsc used=19092066 stat=1908 disk=7532 got=430 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=225 due=8183106158 rang=9463256599 work=1270,1040 tick=2142,2142 late=1290605,1297882 ran=8209188,8166794 struck=11447,10161 date=1798061074496118413 up=11915521858 own=11899259486
+guest: line=45 me=91388af5da068529 clock=tsc used=19582165 stat=1957 disk=7587 got=440 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=231 due=8183106158 rang=9463256599 work=1285,1056 tick=2193,2193 late=1290605,1297882 ran=8401776,8407756 struck=11642,10332 date=1798061074752116104 up=12171519560 own=12155257178
+guest: line=46 me=91388af5da068529 clock=tsc used=20218432 stat=2021 disk=7660 got=451 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=239 due=8183106158 rang=9463256599 work=1308,1074 tick=2259,2259 late=1290605,1297882 ran=8705205,8624747 struck=11900,10555 date=1798061075080919443 up=12500322878 own=12484060496
+guest: line=47 me=91388af5da068529 clock=tsc used=20721913 stat=2071 disk=7714 got=460 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=245 due=8183106158 rang=9463256599 work=1326,1092 tick=2311,2310 late=1290605,1297882 ran=8912358,8853987 struck=12103,10742 date=1798061075341822971 up=12761226427 own=12744964035
+guest: line=48 me=91388af5da068529 clock=tsc used=21363068 stat=2136 disk=7791 got=471 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=252 due=8183106158 rang=9463256599 work=1345,1113 tick=2378,2378 late=1290605,1297882 ran=9168545,9116692 struck=12371,10968 date=1798061075675521497 up=13094924942 own=13078662640
+guest: line=49 me=91388af5da068529 clock=tsc used=21948533 stat=2193 disk=7861 got=480 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=258 due=8183106158 rang=9463256599 work=1364,1131 tick=2438,2438 late=1290605,1297882 ran=9405890,9349976 struck=12616,11179 date=1798061075978087992 up=13397491437 own=13381229045
+guest: line=50 me=91388af5da068529 clock=tsc used=22493475 stat=2249 disk=7909 got=491 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=264 due=8183106158 rang=9463256599 work=1387,1147 tick=2495,2495 late=1290605,1297882 ran=9686233,9540812 struck=12838,11386 date=1798061076262854329 up=13682257774 own=13665995402
+guest: line=51 me=91388af5da068529 clock=tsc used=23081188 stat=2307 disk=7968 got=501 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=271 due=8183106158 rang=9463256599 work=1411,1166 tick=2556,2556 late=1290605,1297882 ran=9985338,9740922 struck=13059,11613 date=1798061076567505254 up=13986908699 own=13970646317
+guest: line=52 me=91388af5da068529 clock=tsc used=23635187 stat=2363 disk=8021 got=510 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=277 due=8183106158 rang=9463256599 work=1433,1184 tick=2613,2613 late=1290605,1297882 ran=10244718,9955475 struck=13270,11816 date=1798061076851699265 up=14271102710 own=14254840328
+guest: line=53 me=91388af5da068529 clock=tsc used=24241869 stat=2424 disk=8092 got=520 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=283 due=8183106158 rang=9463256599 work=1453,1205 tick=2676,2676 late=1290605,1297882 ran=10488222,10210651 struck=13512,12033 date=1798061077168740432 up=14588143888 own=14571881506
+guest: line=54 me=91388af5da068529 clock=tsc used=24852259 stat=2485 disk=8160 got=530 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=290 due=8183106158 rang=9463256599 work=1473,1226 tick=2739,2739 late=1290605,1297882 ran=10735895,10468822 struck=13754,12245 date=1798061077484370035 up=14903773480 own=14887511098
+guest: line=55 me=91388af5da068529 clock=tsc used=25441345 stat=2543 disk=8214 got=540 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=297 due=8183106158 rang=9463256599 work=1495,1247 tick=2800,2800 late=1290605,1297882 ran=10986385,10719195 struck=13984,12473 date=1798061077788917486 up=15208320941 own=15192058549
+guest: line=56 me=91388af5da068529 clock=tsc used=26008205 stat=2600 disk=8272 got=550 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=303 due=8183106158 rang=9463256599 work=1516,1265 tick=2859,2859 late=1290605,1297882 ran=11257337,10931187 struck=14205,12684 date=1798061078080237809 up=15499641254 own=15483378882
+guest: line=57 me=91388af5da068529 clock=tsc used=26619128 stat=2661 disk=8345 got=560 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=310 due=8183106158 rang=9463256599 work=1538,1284 tick=2922,2922 late=1290605,1297882 ran=11542864,11145270 struck=14444,12911 date=1798061078397691302 up=15817094747 own=15800832365
+guest: line=58 me=91388af5da068529 clock=tsc used=27171226 stat=2716 disk=8395 got=570 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=316 due=8183106158 rang=9463256599 work=1561,1300 tick=2979,2979 late=1290605,1297882 ran=11823678,11338969 struck=14655,13119 date=1798061078681474070 up=16100877515 own=16084615133
+guest: line=59 me=91388af5da068529 clock=tsc used=27742989 stat=2773 disk=8448 got=581 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=323 due=8183106158 rang=9463256599 work=1586,1318 tick=3038,3038 late=1290605,1297882 ran=12115036,11538461 struck=14857,13340 date=1798061078977842918 up=16397246363 own=16380983982
+guest: line=60 me=91388af5da068529 clock=tsc used=28299316 stat=2829 disk=8506 got=590 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=329 due=8183106158 rang=9463256599 work=1609,1335 tick=3096,3096 late=1290605,1297882 ran=12402949,11721576 struck=15078,13550 date=1798061079268325206 up=16687728651 own=16671466269
+guest: line=61 me=91388af5da068529 clock=tsc used=28836426 stat=2883 disk=8517 got=600 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=335 due=8183106158 rang=9463256599 work=1631,1354 tick=3150,3151 late=1290605,1297882 ran=12670662,11944107 struck=15303,13758 date=1798061079539874997 up=16959278442 own=16943016060
+guest: line=62 me=91388af5da068529 clock=tsc used=29420926 stat=2941 disk=8565 got=611 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=341 due=8183106158 rang=9463256599 work=1656,1372 tick=3211,3211 late=1290605,1297882 ran=12966079,12149121 struck=15533,13976 date=1798061079839744058 up=17259147493 own=17242885121
+guest: line=63 me=91388af5da068529 clock=tsc used=29960362 stat=2995 disk=8635 got=620 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=347 due=8183106158 rang=9463256599 work=1674,1391 tick=3267,3267 late=1290605,1297882 ran=13183807,12389743 struck=15754,14179 date=1798061080123202255 up=17542605700 own=17526343318
+guest: line=64 me=91388af5da068529 clock=tsc used=30532153 stat=3052 disk=8702 got=631 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=354 due=8183106158 rang=9463256599 work=1693,1412 tick=3327,3327 late=1290605,1297882 ran=13407913,12639839 struck=15990,14378 date=1798061080423851985 up=17843255430 own=17826993048
+guest: line=65 me=91388af5da068529 clock=tsc used=31128782 stat=3112 disk=8772 got=640 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=362 due=8183106158 rang=9463256599 work=1713,1432 tick=3389,3389 late=1290605,1297882 ran=13649862,12895100 struck=16233,14601 date=1798061080733880073 up=18153283518 own=18137021136
+guest: line=66 me=91388af5da068529 clock=tsc used=31656569 stat=3165 disk=8828 got=650 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=368 due=8183106158 rang=9463256599 work=1734,1450 tick=3444,3444 late=1290605,1297882 ran=13895200,13102839 struck=16449,14804 date=1798061081009761801 up=18429165246 own=18412902874
+guest: line=67 me=91388af5da068529 clock=tsc used=32247337 stat=3224 disk=8898 got=660 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=375 due=8183106158 rang=9463256599 work=1753,1470 tick=3506,3506 late=1290605,1297882 ran=14125792,13354120 struck=16677,15031 date=1798061081317087757 up=18736491212 own=18720228850
+guest: line=68 me=91388af5da068529 clock=tsc used=32851120 stat=3284 disk=8969 got=671 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=383 due=8183106158 rang=9463256599 work=1774,1492 tick=3569,3569 late=1290605,1297882 ran=14369129,13614110 struck=16929,15249 date=1798061081631511381 up=19050914827 own=19034652445
+guest: line=69 me=91388af5da068529 clock=tsc used=33449644 stat=3344 disk=9045 got=681 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=390 due=8183106158 rang=9463256599 work=1793,1512 tick=3631,3631 late=1290605,1297882 ran=14612079,13864035 struck=17186,15460 date=1798061081944034662 up=19363438107 own=19347175725
+guest: line=70 me=91388af5da068529 clock=tsc used=33915121 stat=3391 disk=9093 got=691 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=396 due=8183106158 rang=9463256599 work=1809,1528 tick=3680,3679 late=1290605,1297882 ran=14813335,14089392 struck=17376,15621 date=1798061082185493280 up=19604896725 own=19588634343
+guest: line=71 me=91388af5da068529 clock=tsc used=34502330 stat=3449 disk=9153 got=701 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=403 due=8183106158 rang=9463256599 work=1831,1550 tick=3741,3741 late=1290605,1297882 ran=15061034,14340470 struck=17632,15838 date=1798061082493353310 up=19912756755 own=19896494373
+guest: line=72 me=91388af5da068529 clock=tsc used=35092109 stat=3508 disk=9230 got=711 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=410 due=8183106158 rang=9463256599 work=1852,1571 tick=3803,3802 late=1290605,1297882 ran=15314844,14576012 struck=17872,16068 date=1798061082800775306 up=20220178751 own=20203916370
+guest: line=73 me=91388af5da068529 clock=tsc used=35639670 stat=3563 disk=9287 got=721 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=417 due=8183106158 rang=9463256599 work=1876,1588 tick=3859,3859 late=1290605,1297882 ran=15588748,14766831 struck=18086,16270 date=1798061083082896689 up=20502300134 own=20486037763
+guest: line=74 me=91388af5da068529 clock=tsc used=36165428 stat=3616 disk=9348 got=731 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=423 due=8183106158 rang=9463256599 work=1894,1607 tick=3914,3914 late=1290605,1297882 ran=15806203,15001511 struck=18299,16466 date=1798061083356268467 up=20775671912 own=20759409530
+guest: line=75 me=91388af5da068529 clock=tsc used=36733554 stat=3673 disk=9431 got=741 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=430 due=8183106158 rang=9463256599 work=1917,1625 tick=3973,3973 late=1290605,1297882 ran=16077241,15216151 struck=18532,16662 date=1798061083651478406 up=21070881851 own=21054619469
+guest: line=76 me=91388af5da068529 clock=tsc used=37231828 stat=3722 disk=9486 got=750 bad_registers=0 bad_rights=0 bad_traps=0 bad_blocks=0 bad_words=0 bad_alarms=0 alarms=436 due=8183106158 rang=9463256599 work=1935,1644 tick=4024,4024 late=1290605,1297882 ran=16281018,15438622 struck=18729,16830 date=1798061083906463874 up=21325867319 own=21309604937
+round: 12502 ms still runs
+round: kernel <4> [Firmware Bug]: TSC doesn't count with P0 frequency!
+round: kernel <4> CPU topo: Boot CPU APIC ID not the first enumerated APIC ID: 2 != 0
+round: kernel <4> CPU topo: Crash kernel detected. Disabling real BSP to prevent machine INIT
+round: kernel <4> Spurious LAPIC timer interrupt on cpu 0
+round: kernel <0> No irq handler for 0.35
+round: kernel <4> amd_pstate: The CPPC feature is supported but currently disabled by the BIOS.\x0aPlease enable it if your BIOS has the CPPC option.
+round: kernel <4> amd_pstate: the _CPC object is not present in SBIOS or ACPI disabled
+round: kernel <4> nd_pmem namespace0.0: unable to guarantee persistence of writes
+round: kernel <4> virtax_host: loading out-of-tree module taints kernel.
+[2m2026-12-23T21:24:45.094014Z[0m [32m INFO[0m [2mvirtax_storage::vhost::mapped[0m[2m:[0m the machine's memory is let go [3mregions[0m[2m=[0m1
+[2m2026-12-23T21:24:45.096949Z[0m [32m INFO[0m [2mvirtax_storage::blocks[0m[2m:[0m the vmm disconnected [3mvolume[0m[2m=[0mdata
+round: the machine's console ended
+raise-first: /next ended: exit status: 0; the server starts again
+[   12.996304] reboot: Restarting system
+[    0.000000] Linux version 7.0.0-56-generic (buildd@lcy02-amd64-058) (x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #56~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Dec 10 13:49:54 UTC 2 (Ubuntu 7.0.0-56.56~24.04.1-generic 7.0.14)
+[    0.000000] Command line: BOOT_IMAGE=/vmlinuz-7.0.0-56-generic root=UUID=49f4dbbd-3903-43fd-a853-f3182dc12f52 ro memmap=1024M$0x100000000 memmap=1024M!0x140000000 crashkernel=512M console=tty1 console=ttyS0 nousershstk
+[    0.000000] KERNEL supported cpus:
+[    0.000000]   Intel GenuineIntel
+[    0.000000]   AMD AuthenticAMD
+[    0.000000]   Hygon HygonGenuine
+[    0.000000]   Centaur CentaurHauls
+[    0.000000]   zhaoxin   Shanghai  
+[    0.000000] [Firmware Bug]: TSC doesn't count with P0 frequency!
+[    0.000000] BIOS-provided physical RAM map:
+[    0.000000] BIOS-e820: [mem 0x0000000000000000-0x000000000009fbff]  System RAM
+[    0.000000] BIOS-e820: [mem 0x000000000009fc00-0x000000000009ffff]  device reserved
+[    0.000000] BIOS-e820: [gap 0x00000000000a0000-0x00000000000effff]
+[    0.000000] BIOS-e820: [mem 0x00000000000f0000-0x00000000000fffff]  device reserved
+[    0.000000] BIOS-e820: [mem 0x0000000000100000-0x000000007ffd9fff]  System RAM
+[    0.000000] BIOS-e820: [mem 0x000000007ffda000-0x000000007fffffff]  device reserved
+[    0.000000] BIOS-e820: [gap 0x0000000080000000-0x00000000afffffff]
+[    0.000000] BIOS-e820: [mem 0x00000000b0000000-0x00000000bfffffff]  device reserved
+[    0.000000] BIOS-e820: [gap 0x00000000c0000000-0x00000000fed1bfff]
+[    0.000000] BIOS-e820: [mem 0x00000000fed1c000-0x00000000fed1ffff]  device reserved
+[    0.000000] BIOS-e820: [gap 0x00000000fed20000-0x00000000feffbfff]
+[    0.000000] BIOS-e820: [mem 0x00000000feffc000-0x00000000feffffff]  device reserved
+[    0.000000] BIOS-e820: [gap 0x00000000ff000000-0x00000000fffbffff]
+[    0.000000] BIOS-e820: [mem 0x00000000fffc0000-0x00000000ffffffff]  device reserved
+[    0.000000] BIOS-e820: [mem 0x0000000100000000-0x00000001bfffffff]  System RAM
+[    0.000000] BIOS-e820: [gap 0x00000001c0000000-0x000000fcffffffff]
+[    0.000000] BIOS-e820: [mem 0x000000fd00000000-0x000000ffffffffff]  device reserved
+[    0.000000] NX (Execute Disable) protection: active
+[    0.000000] APIC: Static calls initialized
+[    0.000000] user-defined physical RAM map:
+[    0.000000] user: [mem 0x0000000000000000-0x000000000009fbff]  System RAM
+[    0.000000] user: [mem 0x000000000009fc00-0x000000000009ffff]  device reserved
+[    0.000000] user: [gap 0x00000000000a0000-0x00000000000effff]
+[    0.000000] user: [mem 0x00000000000f0000-0x00000000000fffff]  device reserved
+[    0.000000] user: [mem 0x0000000000100000-0x000000007ffd9fff]  System RAM
+[    0.000000] user: [mem 0x000000007ffda000-0x000000007fffffff]  device reserved
+[    0.000000] user: [gap 0x0000000080000000-0x00000000afffffff]
+[    0.000000] user: [mem 0x00000000b0000000-0x00000000bfffffff]  device reserved
+[    0.000000] user: [gap 0x00000000c0000000-0x00000000fed1bfff]
+[    0.000000] user: [mem 0x00000000fed1c000-0x00000000fed1ffff]  device reserved
+[    0.000000] user: [gap 0x00000000fed20000-0x00000000feffbfff]
+[    0.000000] user: [mem 0x00000000feffc000-0x00000000feffffff]  device reserved
+[    0.000000] user: [gap 0x00000000ff000000-0x00000000fffbffff]
+[    0.000000] user: [mem 0x00000000fffc0000-0x000000013fffffff]  device reserved
+[    0.000000] user: [mem 0x0000000140000000-0x000000017fffffff]  persistent RAM (type 12)
+[    0.000000] user: [mem 0x0000000180000000-0x00000001bfffffff]  System RAM
+[    0.000000] user: [gap 0x00000001c0000000-0x000000fcffffffff]
+[    0.000000] user: [mem 0x000000fd00000000-0x000000ffffffffff]  device reserved
+[    0.000000] SMBIOS 3.0.0 present.
+[    0.000000] DMI: QEMU Standard PC (Q35 + ICH9, 2009), BIOS 1.16.3-debian-1.16.3-2 04/01/2014
+[    0.000000] DMI: Memory slots populated: 1/1
+[    0.000000] Hypervisor detected: KVM
+[    0.000000] last_pfn = 0x7ffda max_arch_pfn = 0x400000000
+[    0.000000] kvm-clock: Using msrs 4b564d01 and 4b564d00
+[    0.000001] kvm-clock: using sched offset of 78065228708 cycles
+[    0.000003] clocksource: kvm-clock: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns
+[    0.000007] tsc: Detected 3792.854 MHz processor
+[    0.000216] last_pfn = 0x1c0000 max_arch_pfn = 0x400000000
+[    0.000286] MTRR map: 4 entries (3 fixed + 1 variable; max 19), built from 8 variable MTRRs
+[    0.000291] x86/PAT: Configuration [0-7]: WB  WC  UC- UC  WB  WP  UC- WT  
+[    0.000387] last_pfn = 0x7ffda max_arch_pfn = 0x400000000
+[    0.002540] found SMP MP-table at [mem 0x000f5460-0x000f546f]
+[    0.002559] Using GB pages for direct mapping
+[    0.002679] RAMDISK: [mem 0x31f6d000-0x34fadfff]
+[    0.002908] ACPI: Early table checksum verification disabled
+[    0.002912] ACPI: RSDP 0x00000000000F5280 000014 (v00 BOCHS )
+[    0.002916] ACPI: RSDT 0x000000007FFE2409 000038 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.002921] ACPI: FACP 0x000000007FFE21E9 0000F4 (v03 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.002925] ACPI: DSDT 0x000000007FFE0040 0021A9 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.002927] ACPI: FACS 0x000000007FFE0000 000040
+[    0.002928] ACPI: APIC 0x000000007FFE22DD 000090 (v03 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.002930] ACPI: HPET 0x000000007FFE236D 000038 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.002931] ACPI: MCFG 0x000000007FFE23A5 00003C (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.002932] ACPI: WAET 0x000000007FFE23E1 000028 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.002933] ACPI: Reserving FACP table memory at [mem 0x7ffe21e9-0x7ffe22dc]
+[    0.002934] ACPI: Reserving DSDT table memory at [mem 0x7ffe0040-0x7ffe21e8]
+[    0.002935] ACPI: Reserving FACS table memory at [mem 0x7ffe0000-0x7ffe003f]
+[    0.002935] ACPI: Reserving APIC table memory at [mem 0x7ffe22dd-0x7ffe236c]
+[    0.002935] ACPI: Reserving HPET table memory at [mem 0x7ffe236d-0x7ffe23a4]
+[    0.002936] ACPI: Reserving MCFG table memory at [mem 0x7ffe23a5-0x7ffe23e0]
+[    0.002936] ACPI: Reserving WAET table memory at [mem 0x7ffe23e1-0x7ffe2408]
+[    0.003356] No NUMA configuration found
+[    0.003358] Faking a node at [mem 0x0000000000000000-0x00000001bfffffff]
+[    0.003363] NODE_DATA(0) allocated [mem 0x1bffd5280-0x1bfffffff]
+[    0.003436] crashkernel reserved: 0x000000005f000000 - 0x000000007f000000 (512 MB)
+[    0.004000] ACPI: PM-Timer IO Port: 0x608
+[    0.004018] ACPI: LAPIC_NMI (acpi_id[0xff] dfl dfl lint[0x1])
+[    0.004059] IOAPIC[0]: apic_id 0, version 17, address 0xfec00000, GSI 0-23
+[    0.004063] ACPI: INT_SRC_OVR (bus 0 bus_irq 0 global_irq 2 dfl dfl)
+[    0.004065] ACPI: INT_SRC_OVR (bus 0 bus_irq 5 global_irq 5 high level)
+[    0.004066] ACPI: INT_SRC_OVR (bus 0 bus_irq 9 global_irq 9 high level)
+[    0.004066] ACPI: INT_SRC_OVR (bus 0 bus_irq 10 global_irq 10 high level)
+[    0.004067] ACPI: INT_SRC_OVR (bus 0 bus_irq 11 global_irq 11 high level)
+[    0.004069] ACPI: Using ACPI (MADT) for SMP configuration information
+[    0.004070] ACPI: HPET id: 0x8086a201 base: 0xfed00000
+[    0.004072] TSC deadline timer available
+[    0.004074] CPU topo: Max. logical packages:   1
+[    0.004075] CPU topo: Max. logical nodes:      1
+[    0.004075] CPU topo: Num. nodes per package:  1
+[    0.004076] CPU topo: Max. logical dies:       1
+[    0.004076] CPU topo: Max. dies per package:   1
+[    0.004078] CPU topo: Max. threads per core:   1
+[    0.004079] CPU topo: Num. cores per package:     4
+[    0.004079] CPU topo: Num. threads per package:   4
+[    0.004079] CPU topo: Allowing 4 present CPUs plus 0 hotplug CPUs
+[    0.004097] kvm-guest: APIC: eoi() replaced with kvm_guest_apic_eoi_write()
+[    0.004114] kvm-guest: KVM setup pv remote TLB flush
+[    0.004121] kvm-guest: setup PV sched yield
+[    0.004128] PM: hibernation: Registered nosave memory: [mem 0x00000000-0x00000fff]
+[    0.004130] PM: hibernation: Registered nosave memory: [mem 0x0009f000-0x000fffff]
+[    0.004131] PM: hibernation: Registered nosave memory: [mem 0x7ffda000-0x17fffffff]
+[    0.004132] [gap 0xc0000000-0xfed1bfff] available for PCI devices
+[    0.004133] Booting paravirtualized kernel on KVM
+[    0.004134] clocksource: refined-jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1910969940391419 ns
+[    0.004149] Zone ranges:
+[    0.004149]   DMA      [mem 0x0000000000001000-0x0000000000ffffff]
+[    0.004151]   DMA32    [mem 0x0000000001000000-0x00000000ffffffff]
+[    0.004152]   Normal   [mem 0x0000000100000000-0x00000001bfffffff]
+[    0.004152]   Device   empty
+[    0.004153] Movable zone start for each node
+[    0.004154] Early memory node ranges
+[    0.004154]   node   0: [mem 0x0000000000001000-0x000000000009efff]
+[    0.004155]   node   0: [mem 0x0000000000100000-0x000000007ffd9fff]
+[    0.004155]   node   0: [mem 0x0000000180000000-0x00000001bfffffff]
+[    0.004156] Initmem setup node 0 [mem 0x0000000000001000-0x00000001bfffffff]
+[    0.004165] On node 0, zone DMA: 1 pages in unavailable ranges
+[    0.004175] On node 0, zone DMA: 97 pages in unavailable ranges
+[    0.006424] On node 0, zone Normal: 38 pages in unavailable ranges
+[    0.006438] setup_percpu: NR_CPUS:8192 nr_cpumask_bits:4 nr_cpu_ids:4 nr_node_ids:1
+[    0.006571] percpu: Embedded 85 pages/cpu s225280 r8192 d114688 u524288
+[    0.006613] kvm-guest: PV spinlocks enabled
+[    0.006616] PV qspinlock hash table entries: 256 (order: 0, 4096 bytes, linear)
+[    0.006620] Kernel command line: BOOT_IMAGE=/vmlinuz-7.0.0-56-generic root=UUID=49f4dbbd-3903-43fd-a853-f3182dc12f52 ro memmap=1024M$0x100000000 memmap=1024M!0x140000000 crashkernel=512M console=tty1 console=ttyS0 nousershstk
+[    0.006681] Unknown kernel command line parameters "nousershstk", will be passed to user space.
+[    0.006888] random: crng init done
+[    0.006889] printk: log buffer data + meta data: 262144 + 1114112 = 1376256 bytes
+[    0.007050] Dentry cache hash table entries: 524288 (order: 10, 4194304 bytes, linear)
+[    0.007137] Inode-cache hash table entries: 262144 (order: 9, 2097152 bytes, linear)
+[    0.007181] software IO TLB: area num 4.
+[    0.012471] Fallback order for Node 0: 0 
+[    0.012477] Built 1 zonelists, mobility grouping on.  Total pages: 786296
+[    0.012479] Policy zone: Normal
+[    0.012488] mem auto-init: stack:all(zero), heap alloc:on, heap free:off
+[    0.012492] KHO: Failed to reserve lowmem scratch buffer
+[    0.012493] KHO: Failed to reserve scratch area, disabling kexec handover
+[    0.016491] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=4, Nodes=1
+[    0.027638] ftrace: allocating 64096 entries in 252 pages
+[    0.027642] ftrace: allocated 252 pages with 6 groups
+[    0.028229] Dynamic Preempt: lazy
+[    0.028282] rcu: Preemptible hierarchical RCU implementation.
+[    0.028283] rcu: 	RCU restricting CPUs from NR_CPUS=8192 to nr_cpu_ids=4.
+[    0.028285] 	Trampoline variant of Tasks RCU enabled.
+[    0.028285] 	Rude variant of Tasks RCU enabled.
+[    0.028286] 	Tracing variant of Tasks RCU enabled.
+[    0.028286] rcu: RCU calculated value of scheduler-enlistment delay is 100 jiffies.
+[    0.028287] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=4
+[    0.028295] RCU Tasks: Setting shift to 2 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=4.
+[    0.028296] RCU Tasks Rude: Setting shift to 2 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=4.
+[    0.030112] NR_IRQS: 524544, nr_irqs: 456, preallocated irqs: 16
+[    0.030361] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.030370] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1911260446275000 ns
+[    0.031568] Console: colour VGA+ 80x25
+[    0.031572] printk: legacy console [tty1] enabled
+[    0.050619] printk: console [ttyS0] enabled
+[    0.219021] ACPI: Core revision 20251212
+[    0.219990] clocksource: hpet: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604467 ns
+[    0.221729] APIC: Switch to symmetric I/O mode setup
+[    0.223037] x2apic enabled
+[    0.224011] APIC: Switched APIC routing to: physical x2apic
+[    0.225051] kvm-guest: APIC: send_IPI_mask() replaced with kvm_send_ipi_mask()
+[    0.226354] kvm-guest: APIC: send_IPI_mask_allbutself() replaced with kvm_send_ipi_mask_allbutself()
+[    0.227961] kvm-guest: setup PV IPIs
+[    0.230336] ..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
+[    0.231459] clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x6d57f2b4e54, max_idle_ns: 881590952995 ns
+[    0.233310] Calibrating delay loop (skipped) preset value.. 7585.70 BogoMIPS (lpj=3792854)
+[    0.235523] x86/cpu: User Mode Instruction Prevention (UMIP) activated
+[    0.236584] Last level iTLB entries: 4KB 512, 2MB 255, 4MB 127
+[    0.237417] Last level dTLB entries: 4KB 512, 2MB 255, 4MB 127, 1GB 0
+[    0.238431] mitigations: Enabled attack vectors: user_kernel, user_user, guest_host, guest_guest, SMT mitigations: auto
+[    0.239427] Speculative Store Bypass: Mitigation: Speculative Store Bypass disabled via prctl
+[    0.240427] Transient Scheduler Attacks: Vulnerable: No microcode
+[    0.241416] Spectre V2 : Mitigation: Enhanced / Automatic IBRS
+[    0.242415] Speculative Return Stack Overflow: Mitigation: IBPB on VMEXIT only
+[    0.243426] Spectre V1 : Mitigation: usercopy/swapgs barriers and __user pointer sanitization
+[    0.244436] Spectre V2 : Enabling IBPB for BPF
+[    0.245418] Spectre V2 : mitigation: Enabling conditional Indirect Branch Prediction Barrier
+[    0.246469] x86/fpu: Supporting XSAVE feature 0x001: 'x87 floating point registers'
+[    0.247424] x86/fpu: Supporting XSAVE feature 0x002: 'SSE registers'
+[    0.248414] x86/fpu: Supporting XSAVE feature 0x004: 'AVX registers'
+[    0.249414] x86/fpu: Supporting XSAVE feature 0x020: 'AVX-512 opmask'
+[    0.250413] x86/fpu: Supporting XSAVE feature 0x040: 'AVX-512 Hi256'
+[    0.251413] x86/fpu: Supporting XSAVE feature 0x080: 'AVX-512 ZMM_Hi256'
+[    0.253302] x86/fpu: Supporting XSAVE feature 0x200: 'Protection Keys User registers'
+[    0.254423] x86/fpu: xstate_offset[2]:  576, xstate_sizes[2]:  256
+[    0.255419] x86/fpu: xstate_offset[5]:  832, xstate_sizes[5]:   64
+[    0.256412] x86/fpu: xstate_offset[6]:  896, xstate_sizes[6]:  512
+[    0.257412] x86/fpu: xstate_offset[7]: 1408, xstate_sizes[7]: 1024
+[    0.258412] x86/fpu: xstate_offset[9]: 2432, xstate_sizes[9]:    8
+[    0.260302] x86/fpu: Enabled xstate features 0x2e7, context size is 2440 bytes, using 'compacted' format.
+[    0.284234] Freeing SMP alternatives memory: 56K
+[    0.284416] pid_max: default: 32768 minimum: 301
+[    0.285527] landlock: Up and running.
+[    0.286413] Yama: becoming mindful.
+[    0.287515] AppArmor: AppArmor initialized
+[    0.288302] AppArmor: AppArmor secmark mediation reserved: ready to be enabled
+[    0.289569] LSM support for eBPF active
+[    0.290490] Mount-cache hash table entries: 8192 (order: 4, 65536 bytes, linear)
+[    0.291430] Mountpoint-cache hash table entries: 8192 (order: 4, 65536 bytes, linear)
+[    0.293374] VFS: Finished mounting rootfs on nullfs
+[    0.294570] smpboot: CPU0: AMD EPYC 4345P 8-Core Processor (family: 0x1a, model: 0x44, stepping: 0x0)
+[    0.295572] Performance Events: Fam17h+ core perfctr, AMD PMU driver.
+[    0.296422] ... version:                   0
+[    0.297218] ... bit width:                 48
+[    0.297414] ... generic counters:          6
+[    0.298210] ... generic bitmap:            000000000000003f
+[    0.298420] ... fixed-purpose counters:    0
+[    0.299224] ... fixed-purpose bitmap:      0000000000000000
+[    0.299415] ... value mask:                0000ffffffffffff
+[    0.300415] ... max period:                00007fffffffffff
+[    0.301415] ... global_ctrl mask:          000000000000003f
+[    0.302502] signal: max sigframe size: 3376
+[    0.303346] rcu: Hierarchical SRCU implementation.
+[    0.304242] rcu: 	Max phase no-delay instances is 400.
+[    0.304466] Timer migration: 1 hierarchy levels; 8 children per group; 1 crossnode level
+[    0.305693] smp: Bringing up secondary CPUs ...
+[    0.306560] smpboot: x86: Booting SMP configuration:
+[    0.307425] .... node  #0, CPUs:      #1 #2 #3
+[    0.309342] smp: Brought up 1 node, 4 CPUs
+[    0.311182] smpboot: Total of 4 processors activated (30342.83 BogoMIPS)
+[    0.311815] Memory: 2380312K/3145184K available (23301K kernel code, 4946K rwdata, 16664K rodata, 5448K init, 5708K bss, 756952K reserved, 0K cma-reserved)
+[    0.312578] devtmpfs: initialized
+[    0.313366] x86/mm: Memory block size: 128MB
+[    0.314464] posixtimers hash table entries: 2048 (order: 3, 32768 bytes, linear)
+[    0.315431] futex hash table entries: 1024 (65536 bytes on 1 NUMA nodes, total 64 KiB, linear).
+[    0.316677] PM: RTC time: 21:24:46, date: 2026-12-23
+[    0.317693] NET: Registered PF_NETLINK/PF_ROUTE protocol family
+[    0.318523] DMA: preallocated 512 KiB GFP_KERNEL pool for atomic allocations
+[    0.319434] DMA: preallocated 512 KiB GFP_KERNEL|GFP_DMA pool for atomic allocations
+[    0.320441] DMA: preallocated 512 KiB GFP_KERNEL|GFP_DMA32 pool for atomic allocations
+[    0.321435] audit: initializing netlink subsys (disabled)
+[    0.322427] audit: type=2000 audit(1798061086.758:1): state=initialized audit_enabled=0 res=1
+[    0.322427] thermal_sys: Registered thermal governor 'fair_share'
+[    0.322584] thermal_sys: Registered thermal governor 'bang_bang'
+[    0.322738] thermal_sys: Registered thermal governor 'step_wise'
+[    0.322897] thermal_sys: Registered thermal governor 'user_space'
+[    0.323058] thermal_sys: Registered thermal governor 'power_allocator'
+[    0.323316] cpuidle: using governor ladder
+[    0.324304] cpuidle: using governor menu
+[    0.329998] acpiphp: ACPI Hot Plug PCI Controller Driver version: 0.5
+[    0.330591] PCI: ECAM [mem 0xb0000000-0xbfffffff] (base 0xb0000000) for domain 0000 [bus 00-ff]
+[    0.331428] PCI: ECAM [mem 0xb0000000-0xbfffffff] reserved as E820 entry
+[    0.332425] PCI: Using configuration type 1 for base access
+[    0.333477] kprobes: kprobe jump-optimization is enabled. All kprobes are optimized if possible.
+[    0.333477] HugeTLB: registered 1.00 GiB page size, pre-allocated 0 pages
+[    0.333477] HugeTLB: 16380 KiB vmemmap can be freed for a 1.00 GiB page
+[    0.333564] HugeTLB: registered 2.00 MiB page size, pre-allocated 0 pages
+[    0.334310] HugeTLB: 28 KiB vmemmap can be freed for a 2.00 MiB page
+[    0.341781] ACPI: Added _OSI(Module Device)
+[    0.341903] ACPI: Added _OSI(Processor Device)
+[    0.342019] ACPI: Added _OSI(Processor Aggregator Device)
+[    0.344280] ACPI: 1 ACPI AML tables successfully acquired and loaded
+[    0.347315] ACPI: \_SB_: platform _OSC: OS support mask [006e7eff]
+[    0.347524] ACPI: Interpreter enabled
+[    0.347524] ACPI: PM: (supports S0 S3 S4 S5)
+[    0.347711] ACPI: Using IOAPIC for interrupt routing
+[    0.348046] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+[    0.348281] PCI: Using E820 reservations for host bridge windows
+[    0.348486] ACPI: Enabled 2 GPEs in block 00 to 3F
+[    0.352787] ACPI: PCI Root Bridge [PCI0] (domain 0000 [bus 00-ff])
+[    0.352960] acpi PNP0A08:00: _OSC: OS supports [ExtendedConfig ASPM ClockPM Segments MSI EDR HPX-Type3]
+[    0.353274] acpi PNP0A08:00: _OSC: platform does not support [PCIeHotplug LTR DPC]
+[    0.353475] acpi PNP0A08:00: _OSC: OS now controls [SHPCHotplug PME AER PCIeCapability]
+[    0.353977] PCI host bridge to bus 0000:00
+[    0.354208] pci_bus 0000:00: root bus resource [io  0x0000-0x0cf7 window]
+[    0.354305] pci_bus 0000:00: root bus resource [io  0x0d00-0xffff window]
+[    0.354506] pci_bus 0000:00: root bus resource [mem 0x000a0000-0x000bffff window]
+[    0.354702] pci_bus 0000:00: root bus resource [mem 0x80000000-0xafffffff window]
+[    0.354879] pci_bus 0000:00: root bus resource [mem 0xc0000000-0xfebfffff window]
+[    0.355089] pci_bus 0000:00: root bus resource [mem 0x380000000000-0x3807ffffffff window]
+[    0.355285] pci_bus 0000:00: root bus resource [bus 00-ff]
+[    0.355410] pci 0000:00:00.0: [8086:29c0] type 00 class 0x060000 conventional PCI endpoint
+[    0.357158] pci 0000:00:01.0: [1af4:1000] type 00 class 0x020000 conventional PCI endpoint
+[    0.358675] pci 0000:00:01.0: BAR 0 [io  0xc140-0xc15f]
+[    0.358891] pci 0000:00:01.0: BAR 1 [mem 0xfeb80000-0xfeb80fff]
+[    0.359168] pci 0000:00:01.0: BAR 4 [mem 0x380040000000-0x380040003fff 64bit pref]
+[    0.359327] pci 0000:00:01.0: ROM [mem 0xfea80000-0xfeafffff pref]
+[    0.361194] pci 0000:00:02.0: [1af4:1000] type 00 class 0x020000 conventional PCI endpoint
+[    0.363329] pci 0000:00:02.0: BAR 0 [io  0xc160-0xc17f]
+[    0.363510] pci 0000:00:02.0: BAR 1 [mem 0xfeb81000-0xfeb81fff]
+[    0.363757] pci 0000:00:02.0: BAR 4 [mem 0x380040004000-0x380040007fff 64bit pref]
+[    0.363948] pci 0000:00:02.0: ROM [mem 0xfeb00000-0xfeb7ffff pref]
+[    0.365326] pci 0000:00:03.0: [1b36:0010] type 00 class 0x010802 PCIe Root Complex Integrated Endpoint
+[    0.366268] pci 0000:00:03.0: BAR 0 [mem 0x380000000000-0x380000003fff 64bit]
+[    0.367679] pci 0000:00:04.0: [1af4:1001] type 00 class 0x010000 conventional PCI endpoint
+[    0.368885] pci 0000:00:04.0: BAR 0 [io  0xc000-0xc07f]
+[    0.369061] pci 0000:00:04.0: BAR 1 [mem 0xfeb82000-0xfeb82fff]
+[    0.369276] pci 0000:00:04.0: BAR 4 [mem 0x380040008000-0x38004000bfff 64bit pref]
+[    0.370822] pci 0000:00:05.0: [1af4:1001] type 00 class 0x010000 conventional PCI endpoint
+[    0.372102] pci 0000:00:05.0: BAR 0 [io  0xc080-0xc0ff]
+[    0.372273] pci 0000:00:05.0: BAR 1 [mem 0xfeb83000-0xfeb83fff]
+[    0.373356] pci 0000:00:05.0: BAR 4 [mem 0x38004000c000-0x38004000ffff 64bit pref]
+[    0.385054] pci 0000:00:1f.0: [8086:2918] type 00 class 0x060100 conventional PCI endpoint
+[    0.385901] pci 0000:00:1f.0: quirk: [io  0x0600-0x067f] claimed by ICH6 ACPI/GPIO/TCO
+[    0.386497] pci 0000:00:1f.2: [8086:2922] type 00 class 0x010601 conventional PCI endpoint
+[    0.387540] pci 0000:00:1f.2: BAR 4 [io  0xc180-0xc19f]
+[    0.387725] pci 0000:00:1f.2: BAR 5 [mem 0xfeb84000-0xfeb84fff]
+[    0.388524] pci 0000:00:1f.3: [8086:2930] type 00 class 0x0c0500 conventional PCI endpoint
+[    0.389492] pci 0000:00:1f.3: BAR 4 [io  0x0700-0x073f]
+[    0.393894] ACPI: PCI: Interrupt link LNKA configured for IRQ 10
+[    0.394185] ACPI: PCI: Interrupt link LNKB configured for IRQ 10
+[    0.394417] ACPI: PCI: Interrupt link LNKC configured for IRQ 11
+[    0.394703] ACPI: PCI: Interrupt link LNKD configured for IRQ 11
+[    0.394988] ACPI: PCI: Interrupt link LNKE configured for IRQ 10
+[    0.395276] ACPI: PCI: Interrupt link LNKF configured for IRQ 10
+[    0.395422] ACPI: PCI: Interrupt link LNKG configured for IRQ 11
+[    0.395706] ACPI: PCI: Interrupt link LNKH configured for IRQ 11
+[    0.395917] ACPI: PCI: Interrupt link GSIA configured for IRQ 16
+[    0.396092] ACPI: PCI: Interrupt link GSIB configured for IRQ 17
+[    0.396261] ACPI: PCI: Interrupt link GSIC configured for IRQ 18
+[    0.396314] ACPI: PCI: Interrupt link GSID configured for IRQ 19
+[    0.396480] ACPI: PCI: Interrupt link GSIE configured for IRQ 20
+[    0.396651] ACPI: PCI: Interrupt link GSIF configured for IRQ 21
+[    0.396817] ACPI: PCI: Interrupt link GSIG configured for IRQ 22
+[    0.396993] ACPI: PCI: Interrupt link GSIH configured for IRQ 23
+[    0.397586] iommu: Default domain type: Translated
+[    0.397586] iommu: DMA domain TLB invalidation policy: lazy mode
+[    0.401436] SCSI subsystem initialized
+[    0.401619] ACPI: bus type USB registered
+[    0.401619] usbcore: registered new interface driver usbfs
+[    0.401681] usbcore: registered new interface driver hub
+[    0.401834] usbcore: registered new device driver usb
+[    0.402322] pps_core: LinuxPPS API ver. 1 registered
+[    0.402484] pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
+[    0.402659] PTP clock support registered
+[    0.403315] EDAC MC: Ver: 3.0.0
+[    0.405336] NetLabel: Initializing
+[    0.405505] NetLabel:  domain hash size = 128
+[    0.405659] NetLabel:  protocols = UNLABELED CIPSOv4 CALIPSO
+[    0.405828] NetLabel:  unlabeled traffic allowed by default
+[    0.406333] mctp: management component transport protocol core
+[    0.406474] NET: Registered PF_MCTP protocol family
+[    0.406474] PCI: Using ACPI for IRQ routing
+[    0.599921] e820: register RAM buffer resource [mem 0x0009fc00-0x0009ffff]
+[    0.600036] e820: register RAM buffer resource [mem 0x7ffda000-0x7fffffff]
+[    0.600332] vgaarb: loaded
+[    0.600430] hpet0: at MMIO 0xfed00000, IRQs 2, 8, 0
+[    0.600549] hpet0: 3 comparators, 64-bit 100.000000 MHz counter
+[    0.604662] clocksource: Switched to clocksource kvm-clock
+[    0.605000] VFS: Disk quotas dquot_6.6.0
+[    0.605168] VFS: Dquot-cache hash table entries: 512 (order 0, 4096 bytes)
+[    0.605248] AppArmor: AppArmor Filesystem Enabled
+[    0.605451] acpi PNP0C01:00: Reserved [mem 0xb0000000-0xbfffffff]
+[    0.605643] pnp: PnP ACPI init
+[    0.606226] pnp: PnP ACPI: found 3 devices
+[    0.613408] clocksource: acpi_pm: mask: 0xffffff max_cycles: 0xffffff, max_idle_ns: 2085701024 ns
+[    0.613599] NET: Registered PF_INET protocol family
+[    0.613750] IP idents hash table entries: 65536 (order: 7, 524288 bytes, linear)
+[    0.622970] tcp_listen_portaddr_hash hash table entries: 2048 (order: 3, 32768 bytes, linear)
+[    0.623112] Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)
+[    0.623250] TCP established hash table entries: 32768 (order: 6, 262144 bytes, linear)
+[    0.623405] TCP bind hash table entries: 32768 (order: 8, 1048576 bytes, linear)
+[    0.623559] TCP: Hash tables configured (established 32768 bind 32768)
+[    0.623716] MPTCP token hash table entries: 4096 (order: 5, 98304 bytes, linear)
+[    0.623855] UDP hash table entries: 2048 (order: 5, 131072 bytes, linear)
+[    0.623993] UDP-Lite hash table entries: 2048 (order: 5, 131072 bytes, linear)
+[    0.624235] NET: Registered PF_UNIX/PF_LOCAL protocol family
+[    0.624414] NET: Registered PF_XDP protocol family
+[    0.624599] pci_bus 0000:00: resource 4 [io  0x0000-0x0cf7 window]
+[    0.624765] pci_bus 0000:00: resource 5 [io  0x0d00-0xffff window]
+[    0.624945] pci_bus 0000:00: resource 6 [mem 0x000a0000-0x000bffff window]
+[    0.625118] pci_bus 0000:00: resource 7 [mem 0x80000000-0xafffffff window]
+[    0.625288] pci_bus 0000:00: resource 8 [mem 0xc0000000-0xfebfffff window]
+[    0.625463] pci_bus 0000:00: resource 9 [mem 0x380000000000-0x3807ffffffff window]
+[    0.625784] PCI: CLS 0 bytes, default 64
+[    0.626048] PCI-DMA: Using software bounce buffering for IO (SWIOTLB)
+[    0.626092] Trying to unpack rootfs image as initramfs...
+[    0.626213] software IO TLB: mapped [mem 0x000000005b000000-0x000000005f000000] (64MB)
+[    0.626597] clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x6d57f2b4e54, max_idle_ns: 881590952995 ns
+[    0.626849] clocksource: Switched to clocksource tsc
+[    0.627422] Initialise system trusted keyrings
+[    0.627621] Key type blacklist registered
+[    0.629402] workingset: timestamp_bits=36 max_order=20 bucket_order=0
+[    0.629794] squashfs: version 4.0 (2009/01/31) Phillip Lougher
+[    0.630105] fuse: init (API version 7.45)
+[    0.637890] integrity: Platform Keyring initialized
+[    0.638084] integrity: Machine keyring initialized
+[    0.643248] Key type asymmetric registered
+[    0.643419] Asymmetric key parser 'x509' registered
+[    0.643636] Block layer SCSI generic (bsg) driver version 0.4 loaded (major 242)
+[    0.643947] io scheduler mq-deadline registered
+[    0.648277] ledtrig-cpu: registered to indicate activity on CPUs
+[    0.648629] input: Power Button as /devices/platform/LNXPWRBN:00/input/input0
+[    0.648864] ACPI: button: Power Button [PWRF]
+[    0.650924] ACPI: \_SB_.GSIF: Enabled at IRQ 21
+[    0.652781] ACPI: \_SB_.GSIG: Enabled at IRQ 22
+[    0.654542] ACPI: \_SB_.GSIE: Enabled at IRQ 20
+[    0.661726] Serial: 8250/16550 driver, 32 ports, IRQ sharing enabled
+[    0.685445] 00:02: ttyS0 at I/O 0x3f8 (irq = 4, base_baud = 115200) is a 16550A
+[    0.688736] Freeing initrd memory: 49412K
+[    0.689193] Linux agpgart interface v0.103
+[    0.691504] loop: module loaded
+[    0.691901] virtio_blk virtio2: 4/0/0 default/read/poll queues
+[    0.693938] virtio_blk virtio2: [vda] 83886080 512-byte logical blocks (42.9 GB/40.0 GiB)
+[    0.694904]  vda: vda1 vda14 vda15 vda16
+[    0.695455] virtio_blk virtio3: 4/0/0 default/read/poll queues
+[    0.697404] virtio_blk virtio3: [vdb] 2118 512-byte logical blocks (1.08 MB/1.03 MiB)
+[    0.698341] ACPI: bus type drm_connector registered
+[    0.698635] tun: Universal TUN/TAP device driver, 1.6
+[    0.703632] PPP generic driver version 2.4.2
+[    0.703917] i8042: PNP: PS/2 Controller [PNP0303:KBD,PNP0f13:MOU] at 0x60,0x64 irq 1,12
+[    0.705063] serio: i8042 KBD port at 0x60,0x64 irq 1
+[    0.705226] serio: i8042 AUX port at 0x60,0x64 irq 12
+[    0.705472] mousedev: PS/2 mouse device common for all mice
+[    0.705764] rtc_cmos PNP0B00:00: RTC can wake from S4
+[    0.706912] rtc_cmos PNP0B00:00: registered as rtc0
+[    0.707287] rtc_cmos PNP0B00:00: setting system clock to 2026-12-23T21:24:46 UTC (1798061086)
+[    0.707560] rtc_cmos PNP0B00:00: alarms up to one day, y3k, 242 bytes nvram, hpet irqs
+[    0.707751] i2c_dev: i2c /dev entries driver
+[    0.707919] device-mapper: core: CONFIG_IMA_DISABLE_HTABLE is disabled. Duplicate IMA measurements will not be recorded in the IMA log.
+[    0.708143] device-mapper: uevent: version 1.0.3
+[    0.708356] device-mapper: ioctl: 4.50.0-ioctl (2025-04-28) initialised: dm-devel@lists.linux.dev
+[    0.708540] amd_pstate: The CPPC feature is supported but currently disabled by the BIOS.
+[    0.708540] Please enable it if your BIOS has the CPPC option.
+[    0.708732] amd_pstate: the _CPC object is not present in SBIOS or ACPI disabled
+[    0.708966] drop_monitor: Initializing network drop monitor service
+[    0.709200] NET: Registered PF_INET6 protocol family
+[    0.709635] Segment Routing with IPv6
+[    0.709780] In-situ OAM (IOAM) with IPv6
+[    0.709994] NET: Registered PF_PACKET protocol family
+[    0.710212] Key type dns_resolver registered
+[    0.711981] input: AT Translated Set 2 keyboard as /devices/platform/i8042/serio0/input/input1
+[    0.712474] IPI shorthand broadcast: enabled
+[    0.713412] sched_clock: Marking stable (517001963, 195930286)->(731751117, -18818868)
+[    0.718334] registered taskstats version 1
+[    0.723003] Loading compiled-in X.509 certificates
+[    0.723496] Loaded X.509 cert 'Build time autogenerated kernel key: (hash)'
+[    0.723870] Loaded X.509 cert 'Canonical Ltd. Live Patch Signing 2025 Kmod: (hash)'
+[    0.724254] Loaded X.509 cert 'Canonical Ltd. Live Patch Signing: (hash)'
+[    0.724624] Loaded X.509 cert 'Canonical Ltd. Kernel Module Signing 2025 Kmod: (hash)'
+[    0.725015] Loaded X.509 cert 'Canonical Ltd. Kernel Module Signing: (hash)'
+[    0.725193] blacklist: Loading compiled-in revocation X.509 certificates
+[    0.725382] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing: (hash)'
+[    0.725571] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (2017): (hash)'
+[    0.725759] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (ESM 2018): (hash)'
+[    0.725953] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (2019): (hash)'
+[    0.726137] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (2021 v1): (hash)'
+[    0.726334] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (2021 v2): (hash)'
+[    0.726540] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (2021 v3): (hash)'
+[    0.726702] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (Ubuntu Core 2019): (hash)'
+[    0.728739] Demotion targets for Node 0: null
+[    0.729012] Key type .fscrypt registered
+[    0.729184] Key type fscrypt-provisioning registered
+[    0.729397] Key type big_key registered
+[    0.753479] Key type encrypted registered
+[    0.753662] AppArmor: AppArmor sha256 policy hashing enabled
+[    0.753829] ima: No TPM chip found, activating TPM-bypass!
+[    0.754014] Loading compiled-in module X.509 certificates
+[    0.754387] Loaded X.509 cert 'Build time autogenerated kernel key: (hash)'
+[    0.754576] ima: Allocated hash algorithm: sha256
+[    0.754748] ima: No architecture policies found
+[    0.754943] evm: Initialising EVM extended attributes:
+[    0.755124] evm: security.selinux
+[    0.755289] evm: security.SMACK64
+[    0.755451] evm: security.SMACK64EXEC
+[    0.755605] evm: security.SMACK64TRANSMUTE
+[    0.755760] evm: security.SMACK64MMAP
+[    0.755924] evm: security.apparmor
+[    0.756097] evm: security.ima
+[    0.756255] evm: security.capability
+[    0.756426] evm: HMAC attrs: 0x1
+[    0.756835] PM:   Magic number: 6:370:450
+[    0.757016]  machinecheck: hash matches
+[    0.757364] RAS: Correctable Errors collector initialized.
+[    0.757669] clk: Disabling unused clocks
+[    0.757813] PM: genpd: Disabling unused power domains
+[    0.766179] Freeing unused decrypted memory: 2028K
+[    0.767200] Freeing unused kernel image (initmem) memory: 5448K
+[    0.767398] Write protecting the kernel read-only data: 43008k
+[    0.769477] Freeing unused kernel image (text/rodata gap) memory: 1272K
+[    0.770593] Freeing unused kernel image (rodata/data gap) memory: 1768K
+[    0.789741] x86/mm: Checked W+X mappings: passed, no W+X pages found.
+[    0.789859] Run /init as init process
+Loading, please wait...
+Starting systemd-udevd version 255.4-1ubuntu8.19
+[    0.823978] virtio_net virtio1 enp0s2: renamed from eth1
+[    0.826550] ACPI: \_SB_.GSIA: Enabled at IRQ 16
+[    0.826950] Key type psk registered
+[    0.828819] ahci 0000:00:1f.2: AHCI vers 0001.0000, 32 command slots, 1.5 Gbps, SATA mode
+[    0.828999] ahci 0000:00:1f.2: 6/6 ports implemented (port mask 0x3f)
+[    0.829136] ahci 0000:00:1f.2: flags: 64bit ncq only 
+[    0.829502] nd_pmem namespace0.0: unable to guarantee persistence of writes
+[    0.831230] virtio_net virtio0 enp0s1: renamed from eth0
+[    0.834117] scsi host0: ahci
+[    0.835031] scsi host1: ahci
+[    0.836010] scsi host2: ahci
+[    0.836427] scsi host3: ahci
+[    0.840211] scsi host4: ahci
+[    0.840666] scsi host5: ahci
+[    0.840786] input: VirtualPS/2 VMware VMMouse as /devices/platform/i8042/serio1/input/input4
+[    0.840880] ata1: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84100 irq 40 lpm-pol 1
+[    0.841217] ata2: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84180 irq 40 lpm-pol 1
+[    0.841434] ata3: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84200 irq 40 lpm-pol 1
+[    0.841682] ata4: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84280 irq 40 lpm-pol 1
+[    0.841879] ata5: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84300 irq 40 lpm-pol 1
+[    0.842122] ata6: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84380 irq 40 lpm-pol 1
+[    0.845703] input: VirtualPS/2 VMware VMMouse as /devices/platform/i8042/serio1/input/input3
+[    0.850997] nvme nvme0: pci function 0000:00:03.0
+[    0.851519] ACPI: \_SB_.GSIH: Enabled at IRQ 23
+[    0.857706] nvme nvme0: 4/0/0 default/read/poll queues
+[    0.858257] nvme nvme0: Ignoring bogus Namespace Identifiers
+[    1.151679] ata6: SATA link down (SStatus 0 SControl 300)
+[    1.152030] ata1: SATA link down (SStatus 0 SControl 300)
+[    1.159699] ata5: SATA link down (SStatus 0 SControl 300)
+[    1.160042] ata2: SATA link down (SStatus 0 SControl 300)
+[    1.160526] ata4: SATA link down (SStatus 0 SControl 300)
+[    1.160988] ata3: SATA link down (SStatus 0 SControl 300)
+Begin: Loading essential drivers ... [    2.214952] raid6: avx512x4 gen() 61296 MB/s
+[    2.231946] raid6: avx512x2 gen() 64781 MB/s
+[    2.248935] raid6: avx512x1 gen() 64542 MB/s
+[    2.265944] raid6: avx2x4   gen() 60461 MB/s
+[    2.282935] raid6: avx2x2   gen() 61970 MB/s
+[    2.299944] raid6: avx2x1   gen() 62818 MB/s
+[    2.300057] raid6: using algorithm avx512x2 gen() 64781 MB/s
+[    2.316944] raid6: .... xor() 61083 MB/s, rmw enabled
+[    2.317056] raid6: using avx512x2 recovery algorithm
+[    2.317858] xor: automatically using best checksumming function   avx       
+[    2.320055] async_tx: api initialized (async)
+done.
+Begin: Running /scripts/init-premount ... done.
+Begin: Mounting root file system ... Begin: Running /scripts/local-top ... done.
+Begin: Running /scripts/local-premount ... [    2.389127] Btrfs loaded, zoned=yes, fsverity=yes
+Scanning for Btrfs filesystems
+done.
+Begin: Will now check root file system ... fsck from util-linux 2.39.3
+[/usr/sbin/fsck.ext4 (1) -- /dev/vda1] fsck.ext4 -a -C0 /dev/vda1 
+cloudimg-rootfs: recovering journal
+cloudimg-rootfs: clean, 128671/5111808 files, 1106476/10223355 blocks
+done.
+[    2.413904] EXT4-fs (vda1): mounted filesystem 49f4dbbd-3903-43fd-a853-f3182dc12f52 ro with ordered data mode. Quota mode: none.
+done.
+Begin: Running /scripts/local-bottom ... [    2.421158] EXT4-fs (vda1): re-mounted 49f4dbbd-3903-43fd-a853-f3182dc12f52 r/w.
+[    2.422144] EXT4-fs (vdb): mounted filesystem 2db8da85-3154-4ad7-a482-995e0c981e1e ro without journal. Quota mode: none.
+[    2.426462] EXT4-fs (vdb): unmounting filesystem 2db8da85-3154-4ad7-a482-995e0c981e1e.
+[    2.427821] EXT4-fs (vda1): re-mounted 49f4dbbd-3903-43fd-a853-f3182dc12f52 ro.
+done.
+Begin: Running /scripts/init-bottom ... done.
+[    2.483761] systemd[1]: Inserted module 'autofs4'
+[    2.501365] systemd[1]: systemd 255.4-1ubuntu8.19 running in system mode (+PAM +AUDIT +SELINUX +APPARMOR +IMA +SMACK +SECCOMP +GCRYPT -GNUTLS +OPENSSL +ACL +BLKID +CURL +ELFUTILS +FIDO2 +IDN2 -IDN +IPTC +KMOD +LIBCRYPTSETUP +LIBFDISK +PCRE2 -PWQUALITY +P11KIT +QRENCODE +TPM2 +BZIP2 +LZ4 +XZ +ZLIB +ZSTD -BPF_FRAMEWORK -XKBCOMMON +UTMP +SYSVINIT default-hierarchy=unified)
+[    2.501527] systemd[1]: Detected virtualization kvm.
+
+[    2.501646] systemd[1]: Detected architecture x86-64.
+Welcome to [1mUbuntu 24.04.5 LTS[0m!
+
+[    2.507345] systemd[1]: Hostname set to <ayw91-1>.
+[    2.560144] systemd[1]: Queued start job for default target graphical.target.
+[[0;32m  OK  [0m] Created slic[    2.571654] systemd[1]: Created slice system-modprobe.slice - Slice /system/modprobe.
+e [0;1;39msystem-modprobe.slice[0m - Slice /system/modprobe.
+[[0;32m  OK  [0m] Created slice [0;1;39msystem-serial\x2dget…slice[0m - Sl[    2.574076] systemd[1]: Created slice system-serial\x2dgetty.slice - Slice /system/serial-getty.
+ice /system/serial-getty.
+[[0;32m  OK  [0m] Created slic[    2.576619] systemd[1]: Created slice system-systemd\x2dfsck.slice - Slice /system/systemd-fsck.
+e [0;1;39msystem-systemd\x2dfs…slice[0m - Slice /system/systemd-fsck.
+[[0;32m  OK  [0m] Created slice [0;1;39muser.slice[0m - User and Session Sli[    2.579110] systemd[1]: Created slice user.slice - User and Session Slice.
+ce.
+[[0;32m  OK  [0m] Started [0;1;39msystemd-ask-password-wall.…[0md Requests[    2.581056] systemd[1]: Started systemd-ask-password-wall.path - Forward Password Requests to Wall Directory Watch.
+ to Wall Directory Watch.
+[[0;32m  OK  [0m] Set up autom[    2.583746] systemd[1]: Set up automount proc-sys-fs-binfmt_misc.automount - Arbitrary Executable File Formats File System Automount Point.
+ount [0;1;39mproc-sys-fs-binfm…[0mormats File System Automount Point.
+         Expecting device [0;1;39mdev-disk-by\x[    2.586514] systemd[1]: Expecting device dev-disk-by\x2dlabel-BOOT.device - /dev/disk/by-label/BOOT...
+2dla…device[0m - /dev/disk/by-label/BOOT...
+[    2.588840] systemd[1]: Expecting device dev-disk-by\x2dlabel-UEFI.device - /dev/disk/by-label/UEFI...
+         Expecting device [0;1;39mdev-disk-by\x2dla…device[0m - /dev/disk/by-label/UEFI...
+         Expecting device [0;1;39mdev-disk-by\x2duu…[0m914c-[    2.591190] systemd[1]: Expecting device dev-disk-by\x2duuid-de4c914c\x2d2378\x2d4697\x2da9ba\x2d4543eb888707.device - /dev/disk/by-uuid/de4c914c-2378-4697-a9ba-4543eb888707...
+2378-4697-a9ba-4543eb888707...
+         Expecting device [0;1;39mdev-ttyS0.device[0m - /dev/ttyS0...
+[    2.594209] systemd[1]: Expecting device dev-ttyS0.device - /dev/ttyS0...
+[[0;32m  OK  [0m] Reached target [0;1;39mintegritysetup.targ…[0m Local Int[    2.596007] systemd[1]: Reached target integritysetup.target - Local Integrity Protected Volumes.
+egrity Protected Volumes.
+[[0;32m  OK  [0m] Reached target [0;1;39mslic[    2.598420] systemd[1]: Reached target slices.target - Slice Units.
+es.target[0m - Slice Units.
+[[0;32m  OK  [0m] Reached target [0;1;39mswap.target[0m - Sw[    2.600182] systemd[1]: Reached target swap.target - Swaps.
+aps.
+[[0;32m  OK  [0m] Reached targ[    2.601770] systemd[1]: Reached target veritysetup.target - Local Verity Protected Volumes.
+et [0;1;39mveritysetup.target[0m - Local Verity Protected Volumes.
+[[0;32m  OK  [0m] Listening on [0;1;39mdm-event.socket[0m - Device-mapper ev[    2.604127] systemd[1]: Listening on dm-event.socket - Device-mapper event daemon FIFOs.
+ent daemon FIFOs.
+[[0;32m  OK  [0m] Listening on [0;1;39mlvm2-l[    2.606470] systemd[1]: Listening on lvm2-lvmpolld.socket - LVM2 poll daemon socket.
+vmpolld.socket[0m - LVM2 poll daemon socket.
+[[0;32m  OK  [0m] Listening on[    2.608721] systemd[1]: Listening on multipathd.socket - multipathd control socket.
+ [0;1;39mmultipathd.socket[0m - multipathd control socket.
+[[0;32m  OK  [0m] Listening on [0;1;39msyslog.socket[0m - Syslog Socket.
+[    2.610965] systemd[1]: Listening on syslog.socket - Syslog Socket.
+[    2.612121] systemd[1]: Listening on systemd-fsckd.socket - fsck to fsckd communication Socket.
+[[0;32m  OK  [0m] Listening on [0;1;39msystemd-fsckd.socket[0m …fsck to fsckd communication Socket.
+[[0;32m  OK  [0m] Listening on [0;1;39msystemd-initctl.socke…[0m- initctl [    2.615051] systemd[1]: Listening on systemd-initctl.socket - initctl Compatibility Named Pipe.
+Compatibility Named Pipe.
+[[0;32m  OK  [0m] Listening on [0;1;39msystem[    2.617545] systemd[1]: Listening on systemd-journald-dev-log.socket - Journal Socket (/dev/log).
+d-journald-dev-…socket[0m - Journal Socket (/dev/log).
+[[0;32m  OK  [0m] Listening on [0;1;39msystemd-journald.socket[0m - Journal [    2.620048] systemd[1]: Listening on systemd-journald.socket - Journal Socket.
+Socket.
+[[0;32m  OK  [0m] Listening on [0;1;39msystemd-networkd.socket[0m - Network [    2.622108] systemd[1]: Listening on systemd-networkd.socket - Network Service Netlink Socket.
+Service Netlink Socket.
+[[0;32m  OK  [0m] Listening on [0;1;39msystem[    2.624323] systemd[1]: systemd-pcrextend.socket - TPM2 PCR Extension (Varlink) was skipped because of an unmet condition check (ConditionSecurity=measured-uki).
+d-udevd-control.[    2.624596] systemd[1]: Listening on systemd-udevd-control.socket - udev Control Socket.
+socket[0m - udev Control Socket.
+[[0;32m  OK  [0m] Listening on [0;1;39msystemd-udevd-kernel.s[    2.628200] systemd[1]: Listening on systemd-udevd-kernel.socket - udev Kernel Socket.
+ocket[0m - udev Kernel Socket.
+         Mounting [0;1;39mdev-hugepages.mount[0m - Huge Pages File System...[    2.636030] systemd[1]: Mounting dev-hugepages.mount - Huge Pages File System...
+
+         Mounting [0;1;39mdev-mqueue.mount[0m [    2.638373] systemd[1]: Mounting dev-mqueue.mount - POSIX Message Queue File System...
+- POSIX Message Queue File System...
+         Mounting [0;1;39msys-k[    2.640745] systemd[1]: Mounting sys-kernel-debug.mount - Kernel Debug File System...
+ernel-debug.mount[0m - Kernel Debug File System...
+         Mounting [0;1;39msys-kernel-tracing.mount[0m - Kernel Trace File Syst[    2.643267] systemd[1]: Mounting sys-kernel-tracing.mount - Kernel Trace File System...
+em...
+         Starting [0;1;39msyste[    2.646636] systemd[1]: Starting systemd-journald.service - Journal Service...
+md-journald.service[0m - Journal Service...
+[    2.648848] systemd[1]: Starting keyboard-setup.service - Set the console keyboard layout...
+         Starting [0;1;39mkeyboard-setup.service[0m - Set the console keyboard layout...
+         Starting [0;1;39mkmod-static-nodes.ser[    2.651557] systemd[1]: Starting kmod-static-nodes.service - Create List of Static Device Nodes...
+vice[0m…eate List of Static Device Nodes...
+         Starting [0;1;39mlvm2-monitor.service[    2.654378] systemd[1]: Starting lvm2-monitor.service - Monitoring of LVM2 mirrors, snapshots etc. using dmeventd or progress polling...
+[0m - Mo…ing dmeventd or progress polling...[    2.656569] systemd-journald[331]: Collecting audit messages is disabled.
+
+         Starting [0;1;39mmodprobe@configfs.ser[    2.658355] systemd[1]: Starting modprobe@configfs.service - Load Kernel Module configfs...
+vice[0m - Load Kernel Module configfs...
+         Starting [0;1;39mmodprobe@dm_mod.service[0m - Load Kernel Module dm_mod...
+[    2.662345] systemd[1]: Starting modprobe@dm_mod.service - Load Kernel Module dm_mod...
+         Starting [0;1;39mmodprobe@drm.service[0m - Load Kernel Module drm...
+[    2.665128] systemd[1]: Starting modprobe@drm.service - Load Kernel Module drm...
+[    2.667831] systemd[1]: Starting modprobe@efi_pstore.service - Load Kernel Module efi_pstore...
+         Starting [0;1;39mmodprobe@efi_pstore.servi…[0m - Load Kernel Module efi_pstore...
+[    2.672923] systemd[1]: Starting modprobe@fuse.service - Load Kernel Module fuse...
+         Starting [0;1;39mmodprobe@fuse.service[0m - Load Kernel Module fuse...
+         Starting [0;1;39mmodprobe@loop.service[0m - Load Kernel Module loop...[    2.675522] systemd[1]: Starting modprobe@loop.service - Load Kernel Module loop...
+
+[    2.677754] systemd[1]: netplan-ovs-cleanup.service - OpenVSwitch configuration for cleanup was skipped because of an unmet condition check (ConditionFileIsExecutable=/usr/bin/ovs-vsctl).
+[    2.677977] systemd[1]: systemd-fsck-root.service - File System Check on Root Device was skipped because of an unmet condition check (ConditionPathExists=!/run/initramfs/fsck-root).
+         Startin[    2.679031] systemd[1]: Starting systemd-modules-load.service - Load Kernel Modules...
+g [0;1;39msystemd-modules-load.service[0m - Load Kernel Modules...
+[    2.683635] systemd[1]: systemd-pcrmachine.service - TPM2 PCR Machine ID Measurement was skipped because of an unmet condition check (ConditionSecurity=measured-uki).
+[    2.684347] systemd[1]: Starting systemd-remount-fs.service - Remount Root and Kernel File Systems...
+         Starting [0;1;39msystemd-remount-fs.servic…[0munt Root and Kernel File Systems...
+[    2.688192] systemd[1]: systemd-tpm2-setup-early.service - TPM2 SRK Setup (Early) was skipped because of an unmet condition check (ConditionSecurity=measured-uki).
+[    2.688870] systemd[1]: Starting systemd-udev-trigger.service - Coldplug All udev Devices...
+         Starting [0;1;39msystemd-udev-trigger.service[0m - Coldplug All udev Devices...
+[[0;32m  OK  [[    2.693717] systemd[1]: Started systemd-journald.service - Journal Service.
+0m] Started [0;1;39msystemd-journald.service[0m - Journal Service.
+[    2.695284] EXT4-fs (vda1): re-mounted 49f4dbbd-3903-43fd-a853-f3182dc12f52 r/w.
+[[0;32m  OK  [0m] Mounted [0;1;39mdev-hugepages.mount[0m - Huge Pages File System.
+[[0;32m  OK  [0m] Mounted [0;1;39mdev-mqueue.mount[0m - POSIX Message Queue File System.
+[[0;32m  OK  [0m] Mounted [0;1;39msys-kernel-debug.mount[0m - Kernel Debug File System.
+[[0;32m  OK  [0m] Mounted [0;1;39msys-kernel-tracing.mount[0m - Kernel Trace File System.
+[    2.701827] virtax_host: loading out-of-tree module taints kernel.
+[    2.701962] virtax_host: module verification failed: signature and/or required key missing - tainting kernel
+[[0;32m  OK  [0m] Finished [0;1;39mkeyboard-setup.service[0m - Set the console keyboard layout.
+[[0;32m  OK  [[    2.705631] virtax_host: unknown parameter 'keep_at' ignored
+[    2.705753] virtax_host: unknown parameter 'keep_size' ignored
+0m] Finished [0;1;39mkmod-static-nodes.service[0m…Create List of Static Device Nodes.
+[[0;32m  OK  [0m] Finished [0;1;39mlvm2-monitor.service[0m - Mo…using dmeventd or progress polling.
+[[0;32m  OK  [0m] Finished [0;1;39mmodprobe@configfs.service[0m - Load Kernel Module configfs.
+[[0;32m  OK  [0m] Finished [0;1;39mmodprobe@dm_mod.service[0m - Load Kernel Module dm_mod.
+[[0;32m  OK  [0m] Finished [0;1;39mmodprobe@drm.service[0m - Load Kernel Module drm.
+[[0;32m  OK  [0m] Finished [0;1;39mmodprobe@efi_pstore.service[0m - Load Kernel Module efi_pstore.
+[[0;32m  OK  [0m] Finished [0;1;39mmodprobe@fuse.service[0m - Load Kernel Module fuse.
+[[0;32m  OK  [0m] Finished [0;1;39mmodprobe@loop.service[0m - Load Kernel Module loop.
+[[0;32m  OK  [0m] Finished [0;1;39msystemd-modules-load.service[0m - Load Kernel Modules.
+[[0;32m  OK  [0m] Finished [0;1;39msystemd-remount-fs.servic…[0mmount Root and Kernel File Systems.
+         Mounting [0;1;39msys-fs-fuse-connections.mount[0m - FUSE Control File System...
+         Mounting [0;1;39msys-kernel-config.mount[0m - Kernel Configuration File System...
+         Starting [0;1;39mmultipathd.service[0m - Devi…pper Multipath Device Controller...
+         Starting [0;1;39msystemd-journal-flush.ser…[0msh Journal to Persistent Storage...
+         Starting [0;1;39msystemd-random-seed.service[0m - Load/Save OS Random Seed...
+         Starting [0;1;39msystemd-sysctl.service[0m - Apply Kernel Variables...
+         Starting [0;1;39msystemd-tmpfiles-setup-de…[0m Device Nodes in /dev gracefully...
+[[0;32m  OK  [0m] Finished [0;1;39msystemd-udev-trigger.service[0m - Coldplug All udev Devices.
+[[0;32m  OK  [0m] Mounted [0;1;39msys-fs-fuse-connections.mount[0m - FUSE Control File System.
+[[0;32m  OK  [0m] Mounted [0;1;39msys-kernel-config.mount[0m - Kernel Configuration File System.
+[    2.747252] systemd-journald[331]: Received client request to flush runtime journal.
+[[0;32m  OK  [0m] Finished [0[    2.748909] systemd-journald[331]: File /var/log/journal/9b9acfcffbd84f4aa3e10441d6805f7a/system.journal corrupted or uncleanly shut down, renaming and replacing.
+;1;39msystemd-random-seed.service[0m - Load/Save OS Random Seed.
+[[0;32m  OK  [0m] Finished [0;1;39msystemd-sysctl.service[0m - Apply Kernel Variables.
+[[0;32m  OK  [0m] Finished [0;1;39msystemd-tmpfiles-setup-de…[0mic Device Nodes in /dev gracefully.
+         Starting [0;1;39msystemd-tmpfiles-setup-de…[0meate Static Device Nodes in /dev...
+         Starting [0;1;39msystemd-udev-settle.servi…[0mo Complete Device Initialization...
+[[0;32m  OK  [0m] Finished [0;1;39msystemd-journal-flush.ser…[0mlush Journal to Persistent Storage.
+[[0;32m  OK  [0m] Started [0;1;39mmultipathd.service[0m - Devic…Mapper Multipath Device Controller.
+[[0;32m  OK  [0m] Finished [0;1;39msystemd-tmpfiles-setup-de…[0mCreate Static Device Nodes in /dev.
+[[0;32m  OK  [0m] Reached target [0;1;39mlocal-fs-pre.target[0m…Preparation for Local File Systems.
+         Starting [0;1;39msystemd-udevd.service[0m - R…ager for Device Events and Files...
+[[0;32m  OK  [0m] Started [0;1;39msystemd-udevd.service[0m - Ru…anager for Device Events and Files.
+[[0;32m  OK  [0m] Started [0;1;39msystemd-ask-password-conso…[0mequests to Console Directory Watch.
+[[0;32m  OK  [0m] Reached target [0;1;39mcryptsetup.target[0m - Local Encrypted Volumes.
+[[0;32m  OK  [0m] Found device [0;1;39mdev-ttyS0.device[0m - /dev/ttyS0.
+[[0;32m  OK  [0m] Found device [0;1;39mdev-disk-by\x2duuid-d…[0m4c914c-2378-4697-a9ba-4543eb888707.
+[[0;32m  OK  [0m] Found device [0;1;39mdev-disk-by\x2dlabel-…T.device[0m - /dev/disk/by-label/BOOT.
+[[0;32m  OK  [0m] Found device [0;1;39mdev-disk-by\x2dlabel-…I.device[0m - /dev/disk/by-label/UEFI.
+         Starting [0;1;39msystemd-fsck@dev-disk-by\…[0mCheck on /dev/disk/by-label/BOOT...
+         Starting [0;1;39msystemd-fsck@dev-disk-by\…[0mCheck on /dev/disk/by-label/UEFI...
+[[0;32m  OK  [0m] Started [0;1;39msystemd-fsckd.service[0m - Fi…stem Check Daemon to report status.
+[[0;32m  OK  [0m] Finished [0;1;39msystemd-fsck@dev-disk-by\…[0mm Check on /dev/disk/by-label/BOOT.
+Checking in progress on 1 disk (0.0% complete)Checking in progress on 0 disks (100.0% complete)         Mounting [0;1;39mboot.mount[0m - /boot...
+[[0;32m  OK  [0m] Finished [0;1;39msystemd-fsck@dev-disk-by\…[0mm Check on /dev/disk/by-label/UEFI.
+[    2.917580] EXT4-fs (vda16): mounted filesystem 57ca1e72-7b1f-4185-ac6f-14411cb96695 r/w with ordered data mode. Quota mode: none.
+[[0;32m  OK  [0m] Mounted [0;1;39mboot.mount[0m - /boot.
+         Mounting [0;1;39mboot-efi.mount[0m - /boot/efi...
+[    2.937627] lpc_ich 0000:00:1f.0: I/O space for GPIO uninitialized
+[[0;32m  OK  [0m] Mounted [0;1;39mboot-efi.mount[0m - /boot/efi.
+[    2.953650] i801_smbus 0000:00:1f.3: SMBus using PCI interrupt
+[    2.960220] i2c i2c-0: Memory type 0x07 not supported yet, not instantiating SPD
+[[0;32m  OK  [0m] Listening on [0;1;39msystemd-rfkill.socket[0m…ll Switch Status /dev/rfkill Watch.
+[    3.010617] kvm_amd: TSC scaling supported
+[    3.010749] kvm_amd: Nested Virtualization enabled
+[    3.010861] kvm_amd: Nested Paging enabled
+[    3.010997] kvm_amd: LBR virtualization supported
+[    3.011192] kvm_amd: Virtual VMLOAD VMSAVE supported
+[    3.011383] kvm_amd: Virtual GIF supported
+[    3.011561] kvm_amd: Virtual NMI enabled
+[[0;32m  OK  [0m] Finished [0;1;39msystemd-udev-settle.servi…[0m To Complete Device Initialization.
+         Starting [0;1;39mraise-keep.service[0m - The kept disk has its file system...
+[[0;32m  OK  [0m] Finished [0;1;39mraise-keep.service[0m - The kept disk has its file system.
+         Mounting [0;1;39mkeep.mount[0m - The kept disk...
+[    3.093355] EXT4-fs (pmem0): mounted filesystem de4c914c-2378-4697-a9ba-4543eb888707 r/w with ordered data mode. Quota mode: none.
+[[0;32m  OK  [0m] Mounted [0;1;39mkeep.mount[0m - The kept disk.
+[[0;32m  OK  [0m] Reached target [0;1;39mlocal-fs.target[0m - Local File Systems.
+[[0;32m  OK  [0m] Listening on [0;1;39msystemd-sysext.socket[0m…tension Image Management (Varlink).
+         Starting [0;1;39mapparmor.service[0m - Load AppArmor profiles...
+         Starting [0;1;39mconsole-setup.service[0m - Set console font and keymap...
+         Starting [0;1;39mfinalrd.service[0m - Create …time dir for shutdown pivot root...
+         Starting [0;1;39mplymouth-read-write.servi…[0mymouth To Write Out Runtime Data...
+         Starting [0;1;39msystemd-binfmt.service[0m - Set Up Additional Binary Formats...
+         Starting [0;1;39msystemd-tmpfiles-setup.se…[0me Volatile Files and Directories...
+         Starting [0;1;39mufw.service[0m - Uncomplicated firewall...
+[[0;32m  OK  [0m] Finished [0;1;39mconsole-setup.service[0m - Set console font and keymap.
+[[0;32m  OK  [0m] Finished [0;1;39mfinalrd.service[0m - Create …untime dir for shutdown pivot root.
+[[0;32m  OK  [0m] Finished [0;1;39mufw.service[0m - Uncomplicated firewall.
+[[0;32m  OK  [0m] Reached target [0;1;39mnetwork-pre.target[0m - Preparation for Network.
+         Starting [0;1;39msystemd-networkd.service[0m - Network Configuration...
+[[0;32m  OK  [0m] Finished [0;1;39mplymouth-read-write.servi…[0mPlymouth To Write Out Runt[    3.121971] audit: type=1400 audit(1798061088.913:2): apparmor="STATUS" operation="profile_load" profile="unconfined" name="1password" pid=524 comm="apparmor_parser"
+ime Data.
+[    3.122498] audit: type=1400 audit(1798061088.913:3): apparmor="STATUS" operation="profile_load" profile="unconfined" name=4D6F6E676F444220436F6D70617373 pid=526 comm="apparmor_parser"
+[    3.125501] audit: type=1400 audit(1798061088.916:4): apparmor="STATUS" operation="profile_load" profile="unconfined" name="QtWebEngineProcess" pid=527 comm="apparmor_parser"
+[    3.126782] audit: type=1400 audit(1798061088.917:5): apparmor="STATUS" operation="profile_load" profile="unconfined" name="Discord" pid=525 comm="apparmor_parser"
+[    3.127389] audit: type=1400 audit(1798061088.918:6): apparmor="STATUS" operation="profile_load" profile="unconfined" name="balena-etcher" pid=529 comm="apparmor_parser"
+[    3.128131] audit: type=1400 audit(1798061088.919:7): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ch-checkns" pid=533 comm="apparmor_parser"
+[    3.130944] audit: type=1400 audit(1798061088.919:8): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ch-run" pid=534 comm="apparmor_parser"
+[[0;32m  OK  [[    3.131182] audit: type=1400 audit(1798061088.919:9): apparmor="STATUS" operation="profile_load" profile="unconfined" name="buildah" pid=531 comm="apparmor_parser"
+0m] Finished [0[    3.131438] audit: type=1400 audit(1798061088.919:10): apparmor="STATUS" operation="profile_load" profile="unconfined" name="vscode" pid=536 comm="apparmor_parser"
+;1;39msystemd-tm[    3.131682] audit: type=1400 audit(1798061088.922:11): apparmor="STATUS" operation="profile_load" profile="unconfined" name="cam" pid=532 comm="apparmor_parser"
+pfiles-setup.se�[    3.131941] audit: type=1400 audit(1798061088.922:12): apparmor="STATUS" operation="profile_load" profile="unconfined" name="crun" pid=537 comm="apparmor_parser"
+[    3.132171] audit: type=1400 audit(1798061088.922:13): apparmor="STATUS" operation="profile_load" profile="unconfined" name="brave" pid=530 comm="apparmor_parser"
+��[0mate Volati[    3.132862] audit: type=1400 audit(1798061088.923:14): apparmor="STATUS" operation="profile_load" profile="unconfined" name="epiphany" pid=540 comm="apparmor_parser"
+[    3.133552] audit: type=1400 audit(1798061088.924:15): apparmor="STATUS" operation="profile_load" profile="unconfined" name="evolution" pid=541 comm="apparmor_parser"
+le Files and Dir[    3.134368] audit: type=1400 audit(1798061088.925:16): apparmor="STATUS" operation="profile_load" profile="unconfined" name="firefox" pid=542 comm="apparmor_parser"
+ectories.
+[    3.135159] audit: type=1400 audit(1798061088.926:17): apparmor="STATUS" operation="profile_load" profile="unconfined" name="flatpak" pid=543 comm="apparmor_parser"
+[    3.136238] audit: type=1400 audit(1798061088.926:18): apparmor="STATUS" operation="profile_load" profile="unconfined" name="element-desktop" pid=539 comm="apparmor_parser"
+[    3.140665] audit: type=1400 audit(1798061088.931:19): apparmor="STATUS" operation="profile_load" profile="unconfined" name="chrome" pid=535 comm="apparmor_parser"
+[    3.141421] audit: type=1400 audit(1798061088.931:20): apparmor="STATUS" operation="profile_load" profile="unconfined" name="geary" pid=545 comm="apparmor_parser"
+[    3.142465] audit: type=1400 audit(1798061088.931:21): apparmor="STATUS" operation="profile_load" profile="unconfined" name="devhelp" pid=538 comm="apparmor_parser"
+[    3.145452] audit: type=1400 audit(1798061088.936:22): apparmor="STATUS" operation="profile_load" profile="unconfined" name="github-desktop" pid=546 comm="apparmor_parser"
+[    3.149196] audit: type=1400 audit(1798061088.936:23): apparmor="STATUS" operation="profile_load" profile="unconfined" name="goldendict" pid=547 comm="apparmor_parser"
+[    3.149711] audit: type=1400 audit(1798061088.941:24): apparmor="STATUS" operation="profile_load" profile="unconfined" name="foliate" pid=544 comm="apparmor_parser"
+[    3.150575] audit: type=1400 audit(1798061088.941:25): apparmor="STATUS" operation="profile_load" profile="unconfined" name="kchmviewer" pid=549 comm="apparmor_parser"
+[    3.150830] audit: type=1400 audit(1798061088.941:26): apparmor="STATUS" operation="profile_load" profile="unconfined" name="lc-compliance" pid=551 comm="apparmor_parser"
+[    3.151308] audit: type=1400 audit(1798061088.942:27): apparmor="STATUS" operation="profile_load" profile="unconfined" name="keybase" pid=550 comm="apparmor_parser"
+[    3.151988] audit: type=1400 audit(1798061088.942:28): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ipa_verify" pid=548 comm="apparmor_parser"
+[    3.152232] audit: type=1400 audit(1798061088.942:29): apparmor="STATUS" operation="profile_load" profile="unconfined" name="libcamerify" pid=552 comm="apparmor_parser"
+[    3.153664] audit: type=1400 audit(1798061088.944:30): apparmor="STATUS" operation="profile_load" profile="unconfined" name="lxc-attach" pid=558 comm="apparmor_parser"
+         Startin[    3.154555] audit: type=1400 audit(1798061088.945:31): apparmor="STATUS" operation="profile_load" profile="unconfined" name="lxc-create" pid=559 comm="apparmor_parser"
+g [0;1;39msyste[    3.154761] audit: type=1400 audit(1798061088.945:32): apparmor="STATUS" operation="profile_load" profile="unconfined" name="linux-sandbox" pid=553 comm="apparmor_parser"
+[    3.155016] audit: type=1400 audit(1798061088.945:33): apparmor="STATUS" operation="profile_load" profile="unconfined" name="loupe" pid=555 comm="apparmor_parser"
+md-resolved.serv[    3.155763] audit: type=1400 audit(1798061088.946:34): apparmor="STATUS" operation="profile_load" profile="unconfined" name="lxc-destroy" pid=560 comm="apparmor_parser"
+[    3.156281] audit: type=1400 audit(1798061088.947:35): apparmor="STATUS" operation="profile_load" profile="unconfined" name="lxc-stop" pid=562 comm="apparmor_parser"
+ice[0m - Networ[    3.156595] audit: type=1400 audit(1798061088.947:36): apparmor="STATUS" operation="profile_load" profile="unconfined" name="lsb_release" pid=556 comm="apparmor_parser"
+k Name Resolutio[    3.156821] audit: type=1400 audit(1798061088.947:37): apparmor="STATUS" operation="profile_load" profile="unconfined" name="lxc-unshare" pid=563 comm="apparmor_parser"
+n...
+[    3.157273] audit: type=1400 audit(1798061088.947:38): apparmor="STATUS" operation="profile_load" profile="unconfined" name="lxc-execute" pid=561 comm="apparmor_parser"
+[    3.158144] audit: type=1400 audit(1798061088.948:39): apparmor="STATUS" operation="profile_load" profile="unconfined" name="msedge" pid=566 comm="apparmor_parser"
+[    3.158393] audit: type=1400 audit(1798061088.949:40): apparmor="STATUS" operation="profile_load" profile="unconfined" name="lxc-usernsexec" pid=564 comm="apparmor_parser"
+[    3.158651] audit: type=1400 audit(1798061088.949:41): apparmor="STATUS" operation="profile_load" profile="unconfined" name="nautilus" pid=567 comm="apparmor_parser"
+[    3.159245] audit: type=1400 audit(1798061088.950:42): apparmor="STATUS" operation="profile_load" profile="unconfined" name="mmdebstrap" pid=565 comm="apparmor_parser"
+[    3.159988] audit: type=1400 audit(1798061088.951:43): apparmor="STATUS" operation="profile_load" profile="unconfined" name="nvidia_modprobe" pid=569 comm="apparmor_parser"
+[    3.160160] audit: type=1400 audit(1798061088.951:44): apparmor="STATUS" operation="profile_load" profile="unconfined" name="nvidia_modprobe//kmod" pid=569 comm="apparmor_parser"
+         Startin[    3.160873] audit: type=1400 audit(1798061088.951:46): apparmor="STATUS" operation="profile_load" profile="unconfined" name="notepadqq" pid=568 comm="apparmor_parser"
+g [0;1;39msyste[    3.161632] audit: type=1400 audit(1798061088.952:47): apparmor="STATUS" operation="profile_load" profile="unconfined" name="pageedit" pid=573 comm="apparmor_parser"
+[    3.162004] audit: type=1400 audit(1798061088.953:48): apparmor="STATUS" operation="profile_load" profile="unconfined" name="opam" pid=571 comm="apparmor_parser"
+md-timesyncd.ser[    3.162951] audit: type=1400 audit(1798061088.953:49): apparmor="STATUS" operation="profile_load" profile="unconfined" name="podman" pid=576 comm="apparmor_parser"
+[    3.163191] audit: type=1400 audit(1798061088.953:50): apparmor="STATUS" operation="profile_load" profile="unconfined" name="polypane" pid=577 comm="apparmor_parser"
+vice[0m - Netwo[    3.163393] audit: type=1400 audit(1798061088.954:51): apparmor="STATUS" operation="profile_load" profile="unconfined" name="opera" pid=572 comm="apparmor_parser"
+[    3.164398] audit: type=1400 audit(1798061088.955:52): apparmor="STATUS" operation="profile_load" profile="unconfined" name="privacybrowser" pid=578 comm="apparmor_parser"
+rk Time Synchron[    3.165642] audit: type=1400 audit(1798061088.956:53): apparmor="STATUS" operation="profile_load" profile="unconfined" name="plasmashell" pid=575 comm="apparmor_parser"
+[    3.165921] audit: type=1400 audit(1798061088.956:54): apparmor="STATUS" operation="profile_load" profile="unconfined" name="plasmashell//QtWebEngineProcess" pid=575 comm="apparmor_parser"
+ization...
+[    3.166151] audit: type=1400 audit(1798061088.956:55): apparmor="STATUS" operation="profile_load" profile="unconfined" name="qmapshack" pid=580 comm="apparmor_parser"
+[    3.167156] audit: type=1400 audit(1798061088.958:56): apparmor="STATUS" operation="profile_load" profile="unconfined" name="rootlesskit" pid=582 comm="apparmor_parser"
+[    3.167399] audit: type=1400 audit(1798061088.958:57): apparmor="STATUS" operation="profile_load" profile="unconfined" name="qutebrowser" pid=581 comm="apparmor_parser"
+[    3.167765] audit: type=1400 audit(1798061088.958:58): apparmor="STATUS" operation="profile_load" profile="unconfined" name="qcam" pid=579 comm="apparmor_parser"
+[    3.167767] audit: type=1400 audit(1798061088.958:59): apparmor="STATUS" operation="profile_load" profile="unconfined" name="rpm" pid=583 comm="apparmor_parser"
+[    3.168558] audit: type=1400 audit(1798061088.959:60): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-abort" pid=587 comm="apparmor_parser"
+[    3.168976] audit: type=1400 audit(1798061088.960:61): apparmor="STATUS" operation="profile_load" profile="unconfined" name="runc" pid=585 comm="apparmor_parser"
+[    3.169895] audit: type=1400 audit(1798061088.960:62): apparmor="STATUS" operation="profile_load" profile="unconfined" name="rssguard" pid=584 comm="apparmor_parser"
+[    3.170138] audit: type=1400 audit(1798061088.960:63): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild" pid=586 comm="apparmor_parser"
+[    3.171115] audit: type=1400 audit(1798061088.962:64): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-apt" pid=589 comm="apparmor_parser"
+[    3.171544] audit: type=1400 audit(1798061088.962:65): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-adduser" pid=588 comm="apparmor_parser"
+         Startin[    3.172284] audit: type=1400 audit(1798061088.963:66): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-clean" pid=591 comm="apparmor_parser"
+g [0;1;39msyste[    3.172741] audit: type=1400 audit(1798061088.963:67): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-checkpackages" pid=590 comm="apparmor_parser"
+[    3.173234] audit: type=1400 audit(1798061088.963:68): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-createchroot" pid=592 comm="apparmor_parser"
+md-update-utmp.s[    3.173452] audit: type=1400 audit(1798061088.964:69): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-destroychroot" pid=593 comm="apparmor_parser"
+[    3.173683] audit: type=1400 audit(1798061088.964:70): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-distupgrade" pid=594 comm="apparmor_parser"
+ervi…[0mord S[    3.174202] audit: type=1400 audit(1798061088.965:71): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-hold" pid=595 comm="apparmor_parser"
+[    3.174905] audit: type=1400 audit(1798061088.965:72): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-shell" pid=596 comm="apparmor_parser"
+ystem Boot/Shutd[    3.175255] audit: type=1400 audit(1798061088.966:73): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-update" pid=598 comm="apparmor_parser"
+own in UTMP...[    3.176170] audit: type=1400 audit(1798061088.967:74): apparmor="STATUS" operation="profile_load" profile="unconfined" name="scide" pid=600 comm="apparmor_parser"
+[    3.176469] audit: type=1400 audit(1798061088.967:75): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-unhold" pid=597 comm="apparmor_parser"
+
+[    3.179175] audit: type=1400 audit(1798061088.967:76): apparmor="STATUS" operation="profile_load" profile="unconfined" name="slirp4netns" pid=603 comm="apparmor_parser"
+[    3.181026] audit: type=1400 audit(1798061088.967:77): apparmor="STATUS" operation="profile_load" profile="unconfined" name="slack" pid=602 comm="apparmor_parser"
+[    3.181273] audit: type=1400 audit(1798061088.972:78): apparmor="STATUS" operation="profile_load" profile="unconfined" name="steam" pid=604 comm="apparmor_parser"
+[    3.183523] audit: type=1400 audit(1798061088.972:79): apparmor="STATUS" operation="profile_load" profile="unconfined" name="stress-ng" pid=605 comm="apparmor_parser"
+[    3.189417] audit: type=1400 audit(1798061088.972:80): apparmor="STATUS" operation="profile_load" profile="unconfined" name="signal-desktop" pid=601 comm="apparmor_parser"
+[[0;32m  OK  [[    3.189723] audit: type=1400 audit(1798061088.981:81): apparmor="STATUS" operation="profile_load" profile="unconfined" name="surfshark" pid=606 comm="apparmor_parser"
+0m] Finished [0[    3.190039] audit: type=1400 audit(1798061088.981:82): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-upgrade" pid=599 comm="apparmor_parser"
+;1;39mapparmor.s[    3.192729] audit: type=1400 audit(1798061088.983:83): apparmor="STATUS" operation="profile_load" profile="unconfined" name="toybox" pid=610 comm="apparmor_parser"
+[    3.193577] audit: type=1400 audit(1798061088.984:84): apparmor="STATUS" operation="profile_load" profile="unconfined" name="thunderbird" pid=609 comm="apparmor_parser"
+ervice[0m - Loa[    3.193909] audit: type=1400 audit(1798061088.984:85): apparmor="STATUS" operation="profile_load" profile="unconfined" name="systemd-coredump" pid=607 comm="apparmor_parser"
+d AppArmor profi[    3.195156] audit: type=1400 audit(1798061088.986:86): apparmor="STATUS" operation="profile_load" profile="unconfined" name="tup" pid=613 comm="apparmor_parser"
+[    3.195714] audit: type=1400 audit(1798061088.986:87): apparmor="STATUS" operation="profile_load" profile="unconfined" name="trinity" pid=612 comm="apparmor_parser"
+les.
+[    3.198617] audit: type=1400 audit(1798061088.988:88): apparmor="STATUS" operation="profile_load" profile="unconfined" name="tuxedo-control-center" pid=614 comm="apparmor_parser"
+[    3.198845] audit: type=1400 audit(1798061088.989:89): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_apt_news" pid=615 comm="apparmor_parser"
+[    3.203949] audit: type=1400 audit(1798061088.993:90): apparmor="STATUS" operation="profile_load" profile="unconfined" name="unix-chkpwd" pid=617 comm="apparmor_parser"
+[    3.204190] audit: type=1400 audit(1798061088.994:91): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_esm_cache" pid=616 comm="apparmor_parser"
+[[0;32m  OK  [[    3.204393] audit: type=1400 audit(1798061088.994:92): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_esm_cache//apt_methods" pid=616 comm="apparmor_parser"
+0m] Finished [0[    3.204642] audit: type=1400 audit(1798061088.994:93): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_esm_cache//apt_methods_gpgv" pid=616 comm="apparmor_parser"
+;1;39msystemd-up[    3.204884] audit: type=1400 audit(1798061088.994:94): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_esm_cache//cloud_id" pid=616 comm="apparmor_parser"
+[    3.205101] audit: type=1400 audit(1798061088.994:95): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_esm_cache//dpkg" pid=616 comm="apparmor_parser"
+date-utmp.servi�[    3.205347] audit: type=1400 audit(1798061088.994:96): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_esm_cache//ps" pid=616 comm="apparmor_parser"
+��[0mecord Syst[    3.205594] audit: type=1400 audit(1798061088.994:97): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_esm_cache//ubuntu_distro_info" pid=616 comm="apparmor_parser"
+[    3.205819] audit: type=1400 audit(1798061088.994:98): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_esm_cache_systemctl" pid=616 comm="apparmor_parser"
+em Boot/Shutdown[    3.206062] audit: type=1400 audit(1798061088.994:99): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_esm_cache_systemd_detect_virt" pid=616 comm="apparmor_parser"
+ in UTMP.
+[    3.208147] audit: type=1400 audit(1798061088.995:100): apparmor="STATUS" operation="profile_load" profile="unconfined" name="unprivileged_userns" pid=618 comm="apparmor_parser"
+[    3.222028] audit: type=1400 audit(1798061089.013:101): apparmor="STATUS" operation="profile_load" profile="unconfined" name="/usr/bin/man" pid=620 comm="apparmor_parser"
+[    3.222353] audit: type=1400 audit(1798061089.013:102): apparmor="STATUS" operation="profile_load" profile="unconfined" name="man_filter" pid=620 comm="apparmor_parser"
+[    3.222508] audit: type=1400 audit(1798061089.013:103): apparmor="STATUS" operation="profile_load" profile="unconfined" name="man_groff" pid=620 comm="apparmor_parser"
+[    3.223301] audit: type=1400 audit(1798061089.014:104): apparmor="STATUS" operation="profile_load" profile="unconfined" name="userbindmount" pid=619 comm="apparmor_parser"
+[    3.223535] audit: type=1400 audit(1798061089.014:105): apparmor="STATUS" operation="profile_load" profile="unconfined" name="transmission-cli" pid=611 comm="apparmor_parser"
+[    3.223724] audit: type=1400 audit(1798061089.014:106): apparmor="STATUS" operation="profile_load" profile="unconfined" name="transmission-daemon" pid=611 comm="apparmor_parser"
+[    3.223981] audit: type=1400 audit(1798061089.014:107): apparmor="STATUS" operation="profile_load" profile="unconfined" name="transmission-gtk" pid=611 comm="apparmor_parser"
+[    3.224288] audit: type=1400 audit(1798061089.014:108): apparmor="STATUS" operation="profile_load" profile="unconfined" name="transmission-qt" pid=611 comm="apparmor_parser"
+[    3.225170] audit: type=1400 audit(1798061089.015:109): apparmor="STATUS" operation="profile_load" profile="unconfined" name="tcpdump" pid=621 comm="apparmor_parser"
+[    3.226226] audit: type=1400 audit(1798061089.017:110): apparmor="STATUS" operation="profile_load" profile="unconfined" name="rsyslogd" pid=622 comm="apparmor_parser"
+[    3.226478] audit: type=1400 audit(1798061089.017:111): apparmor="STATUS" operation="profile_load" profile="unconfined" name="virtiofsd" pid=625 comm="apparmor_parser"
+[    3.226799] audit: type=1400 audit(1798061089.017:112): apparmor="STATUS" operation="profile_load" profile="unconfined" name="uwsgi-core" pid=623 comm="apparmor_parser"
+[    3.227109] audit: type=1400 audit(1798061089.018:113): apparmor="STATUS" operation="profile_load" profile="unconfined" name="vivaldi-bin" pid=627 comm="apparmor_parser"
+[    3.227864] audit: type=1400 audit(1798061089.018:114): apparmor="STATUS" operation="profile_load" profile="unconfined" name="vdens" pid=624 comm="apparmor_parser"
+[    3.228197] audit: type=1400 audit(1798061089.018:115): apparmor="STATUS" operation="profile_load" profile="unconfined" name="wpcom" pid=630 comm="apparmor_parser"
+[    3.228472] audit: type=1400 audit(1798061089.018:116): apparmor="STATUS" operation="profile_load" profile="unconfined" name="wike" pid=629 comm="apparmor_parser"
+[    3.228721] audit: type=1400 audit(1798061089.019:117): apparmor="STATUS" operation="profile_load" profile="unconfined" name="vpnns" pid=628 comm="apparmor_parser"
+         Mounting [0;1;39mproc-sys-fs-binfmt_misc.m…[0mcutable File Formats File System...
+[[0;32m  OK  [0m] Mounted [0;1;39mproc-sys-fs-binfmt_misc.mo…[0mxecutable File Formats File System.
+[[0;32m  OK  [0m] Finished [0;1;39msystemd-binfmt.service[0m - Set Up Additional Binary Formats.
+[[0;32m  OK  [0m] Started [0;1;39msystemd-timesyncd.service[0m - Network Time Synchronization.
+[[0;32m  OK  [0m] Reached target [0;1;39mtime-set.target[0m - System Time Set.
+[[0;32m  OK  [0m] Started [0;1;39msystemd-resolved.service[0m - Network Name Resolution.
+[[0;32m  OK  [0m] Reached target [0;1;39mnss-lookup.target[0m - Host and Network Name Lookups.
+[[0;32m  OK  [0m] Reached target [0;1;39msysinit.target[0m - System Initialization.
+[[0;32m  OK  [0m] Started [0;1;39mdpkg-db-backup.timer[0m - Daily dpkg database backup timer.
+[[0;32m  OK  [0m] Started [0;1;39me2scrub_all.timer[0m - Period…Metadata Check for All Filesystems.
+[[0;32m  OK  [0m] Started [0;1;39mfstrim.timer[0m - Discard unused filesystem blocks once a week.
+[[0;32m  OK  [0m] Started [0;1;39mfwupd-refresh.timer[0m - Refresh fwupd metadata regularly.
+[[0;32m  OK  [0m] Started [0;1;39mlogrotate.timer[0m - Daily rotation of log files.
+[[0;32m  OK  [0m] Started [0;1;39msysstat-collect.timer[0m - Ru…y accounting tool every 10 minutes.
+[[0;32m  OK  [0m] Started [0;1;39msysstat-summary.timer[0m - Ge… of yesterday's process accounting.
+[[0;32m  OK  [0m] Started [0;1;39msystemd-tmpfiles-clean.tim…[0my Cleanup of Temporary Directories.
+[[0;32m  OK  [0m] Reached target [0;1;39mpaths.target[0m - Path Units.
+[[0;32m  OK  [0m] Listening on [0;1;39mdbus.socket[0m - D-Bus System Message Bus Socket.
+[[0;32m  OK  [0m] Listening on [0;1;39miscsid.socket[0m - Open-iSCSI iscsid Socket.
+         Starting [0;1;39mlxd-installer.socket[0m - He…er to install lxd snap on demand...
+[[0;32m  OK  [0m] Listening on [0;1;39mssh.socket[0m - OpenBSD Secure Shell server socket.
+[[0;32m  OK  [0m] Listening on [0;1;39muuidd.socket[0m - UUID daemon activation socket.
+[[0;32m  OK  [0m] Listening on [0;1;39mlxd-installer.socket[0m …lper to install lxd snap on demand.
+[    3.773127] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+[    3.774609] Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+[    3.774920] Loaded X.509 cert 'wens: (hash)'
+[[0;32m  OK  [0m] Reached target [0;1;39msockets.target[0m - Socket Units.
+[[0;32m  OK  [0m] Reached target [0;1;39mbasic.target[0m - Basic System.
+         Starting [0;1;39mdbus.service[0m - D-Bus System Message Bus...
+[[0;32m  OK  [0m] Started [0;1;39mdmesg.service[0m - Save initial kernel messages after boot.
+         Starting [0;1;39me2scrub_reap.service[0m - Re…ne ext4 Metadata Check Snapshots...
+         Starting [0;1;39mgrub-common.service[0m - Record successful boot for GRUB...
+         Starting [0;1;39mpolkit.service[0m - Authorization Manager...
+         Starting [0;1;39mrsyslog.service[0m - System Logging Service...
+         Starting [0;1;39msysstat.service[0m - Resets System Activity Logs...
+         Starting [0;1;39msystemd-logind.service[0m - User Login Management...
+         Starting [0;1;39mudisks2.service[0m - Disk Manager...
+[[0;32m  OK  [0m] Started [0;1;39msystemd-networkd.service[0m - Network Configuration.
+[[0;32m  OK  [0m] Started [0;1;39mdbus.service[0m - D-Bus System Message Bus.
+[[0;32m  OK  [0m] Finished [0;1;39me2scrub_reap.service[0m - Re…line ext4 Metadata Check Snapshots.
+[[0;32m  OK  [0m] Finished [0;1;39msysstat.service[0m - Resets System Activity Logs.
+[[0;32m  OK  [0m] Reached target [0;1;39mnetwork.target[0m - Network.
+         Starting [0;1;39msystemd-networkd-wait-onl…[0mait for Network to be Configured...
+[[0;32m  OK  [0m] Finished [0;1;39mgrub-common.service[0m - Record successful boot for GRUB.
+[[0;32m  OK  [0m] Started [0;1;39msystemd-logind.service[0m - User Login Management.
+         Starting [0;1;39mgrub-initrd-fallback.service[0m - GRUB failed boot detection...
+[[0;32m  OK  [0m] Finished [0;1;39mgrub-initrd-fallback.service[0m - GRUB failed boot detection.
+[[0;32m  OK  [0m] Started [0;1;39mpolkit.service[0m - Authorization Manager.
+         Starting [0;1;39mModemManager.service[0m - Modem Manager...
+[    3.847433] audit: type=1400 audit(1798061089.638:118): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="rsyslogd" pid=673 comm="apparmor_parser"
+[[0;32m  OK  [0m] Started [0;1;39mudisks2.service[0m - Disk Manager.
+[    3.864355] NET: Registered PF_QIPCRTR protocol family
+[[0;32m  OK  [0m] Started [0;1;39mModemManager.service[0m - Modem Manager.
+[[0;32m  OK  [0m] Started [0;1;39mrsyslog.service[0m - System Logging Service.
+[[0;32m  OK  [0m] Finished [0;1;39msystemd-networkd-wait-onl…[0m Wait for Network to be Configured.
+[[0;32m  OK  [0m] Reached target [0;1;39mnetwork-online.target[0m - Network is Online.
+[[0;32m  OK  [0m] Started [0;1;39mupdate-notifier-download.t…[0mhat failed at package install time.
+[[0;32m  OK  [0m] Started [0;1;39mupdate-notifier-motd.timer[0m… a new version of Ubuntu available.
+[[0;32m  OK  [0m] Reached target [0;1;39mtimers.target[0m - Timer Units.
+[[0;32m  OK  [0m] Reached target [0;1;39mremote-fs-pre.targe…[0mreparation for Remote File Systems.
+[[0;32m  OK  [0m] Reached target [0;1;39mremote-fs.target[0m - Remote File Systems.
+         Starting [0;1;39mapport.service[0m - automatic crash report generation...
+[[0;32m  OK  [0m] Finished [0;1;39mblk-availability.service[0m - Availability of block devices.
+[[0;32m  OK  [0m] Started [0;1;39mcron.service[0m - Regular background program processing daemon.
+         Starting [0;1;39mssh.service[0m - OpenBSD Secure Shell server...
+         Starting [0;1;39msystemd-user-sessions.service[0m - Permit User Sessions...
+[[0;32m  OK  [0m] Finished [0;1;39msystemd-user-sessions.service[0m - Permit User Sessions.
+         Starting [0;1;39mplymouth-quit-wait.servic…[0md until boot process finishes up...
+         Starting [0;1;39mplymouth-quit.service[0m - Terminate Plymouth Boot Screen...
+[[0;32m  OK  [0m] Started [0;1;39mssh.service[0m - OpenBSD Secure Shell server.
+[[0;32m  OK  [0m] Finished [0;1;39mplymouth-quit-wait.servic…[0mold until boot process finishes up.
+[[0;32m  OK  [0m] Started [0;1;39mserial-getty@ttyS0.service[0m - Serial Getty on ttyS0.
+         Starting [0;1;39msetvtrgb.service[0m - Set console scheme...
+[[0;32m  OK  [0m] Finished [0;1;39msetvtrgb.service[0m - Set console scheme.
+[[0;32m  OK  [0m] Finished [0;1;39mplymouth-quit.service[0m - Terminate Plymouth Boot Screen.
+[[0;32m  OK  [0m] Created slice [0;1;39msystem-getty.slice[0m - Slice /system/getty.
+[[0;32m  OK  [0m] Started [0;1;39mgetty@tty1.service[0m - Getty on tty1.
+[[0;32m  OK  [0m] Reached target [0;1;39mgetty.target[0m - Login Prompts.
+[[0;32m  OK  [0m] Finished [0;1;39mapport.service[0m - automatic crash report generation.
+[[0;32m  OK  [0m] Reached target [0;1;39mmulti-user.target[0m - Multi-User System.
+[[0;32m  OK  [0m] Reached target [0;1;39mgraphical.target[0m - Graphical Interface.
+         Starting [0;1;39msystemd-update-utmp-runle…[0m- Record Runlevel Change in UTMP...
+[[0;32m  OK  [0m] Finished [0;1;39msystemd-update-utmp-runle…e[0m - Record Runlevel Change in UTMP.
