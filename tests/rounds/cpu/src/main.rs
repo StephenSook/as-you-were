@@ -118,6 +118,9 @@ fn misses(processor: &saved::Processor, interrupt: u32) -> bool {
     own.is_none_or(|own| timer(processor).is_none() || has(processor, IN_SERVICE, own))
 }
 
+/// What a record has no more: a processor of the machine, with an interrupt of its or the server's processor it ran on.
+type Dropped = Vec<(usize, u32)>;
+
 impl Plant {
     fn named(name: &str) -> Option<Self> {
         Some(match name {
@@ -133,7 +136,7 @@ impl Plant {
 
     /// The record, before it is read, and what is not in it any more: each processor and interrupt whose note is gone, or
     /// the processor whose registers are, with the server's that had them.
-    fn forget(self, room: &[u8]) -> Result<(Vec<u8>, Vec<(usize, u32)>), String> {
+    fn forget(self, room: &[u8]) -> Result<(Vec<u8>, Dropped), String> {
         let mut record = room.get(..record::size(room)?).ok_or("the record is larger than its room")?.to_vec();
         let mut dropped = Vec::new();
         if self == Self::Notes {
