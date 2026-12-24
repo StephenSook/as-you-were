@@ -38,11 +38,13 @@ This is `docs/raised/mch_comes_back.json`, and `docs/raised/mch_refused.json` is
 | the machine runs, and it is the one of the file | takes it back: no start, no question to the machine, the monitor counts its starts on. The file goes |
 | the machine runs, and the cluster has it on another server by now | ends it, writes that into its log, and takes the file away. The other server speaks for the machine, so nothing is told to the cluster |
 | the monitor ended the machine because its storage server refused one of its disks, and the cluster still has it here | does not start it from its disks, also not after a restart of the worker. Its `waiting` text says why, until a person stops it. This is so with and without a file |
-| the machine runs, and something does not fit | leaves it running and does nothing for it but a stop. To whoever asks whether the machine runs here it says that it cannot tell |
+| the machine runs, and something does not fit | leaves it running and does nothing for it but a stop, and with `until` at `reset` not even that before the reset. To whoever asks whether the machine runs here it says that it cannot tell |
 | the machine runs, and the worker before had written down that it is over for good and had not ended it yet | ends it. It stands still until a person stops it. This is so with and without a file |
 | a monitor that waits for the machine's state, or the one at `socket` that has no machine yet | leaves it alone and looks again |
 | a monitor that runs on and whose socket's file is gone | names its process; neither ends it nor starts a second one |
 | a monitor that listens at `socket` only after the worker started | finds it at its next look, 5 seconds later at most <!-- not a result: how often the worker looks --> |
+| a monitor at `socket` that does not say which machine it has | asks it again at each look. Until then nothing is done for the machine and nothing of it is let go, and its `waiting` text names the monitor |
+| the same, and the cluster has the machine on another server by now, or not at all | ends that monitor by its process, without an answer. The file goes once the process is gone |
 | the file was written anew while the worker looked at the machine | leaves the file and looks again |
 | no monitor, and `why` is still empty in the Linux of now | the same as in the next row, and to whoever asks whether the machine runs here it says that it cannot tell |
 | no monitor | does not start the machine: not later, not after a restart of the worker or of the control, not when it is asked to hibernate or to move it |
@@ -105,7 +107,7 @@ One program: cloud-init. The first program has put the network back before the s
 
 The answer is only as good as the last look. On an installed server `raise-watch.timer` looks each minute, and `raise` counts it as a reason of its own when no look was over for ten minutes. A check that gives no answer within 20 seconds is a reason too. <!-- not a result: limits in the program -->
 
-Whoever reads `server.json` must take each of these for a reason too: the file is missing or does not read, `boot` is another Linux, `at_ms` is more than five minutes ago or still to come, or `/sys/kernel/kexec_crash_loaded` is not 1. <!-- not a result: a limit for who reads it --> The steps of `raise-next` with their times are in `/run/raise/steps.txt` and in the journal of the second Linux.
+Whoever reads `server.json` must take each of these for a reason too: the file is missing or does not read, `boot` is another Linux, `at_ms` is more than five minutes ago or still to come, or `/sys/kernel/kexec_crash_loaded` is not 1. <!-- not a result: a limit for who reads it --> The steps of `raise-next` with their times are in `/run/raise/steps.txt` and in the journal of the second Linux. When it ends badly it writes why into `/run/raise/why`. `raise-first` hands that on as one line of 4000 bytes at most, with how the program ended behind it, to the console, `went.json` and `last.json`. <!-- not a result: a limit of ours -->
 
 ## How long the first program of the second Linux waits
 

@@ -96,10 +96,13 @@ impl Keeping {
 
     /// This vmm has nothing left to do with the directory.
     fn let_go(&mut self) {
-        if self.owned.is_some() {
-            crate::keep::assets::let_go(&self.directory, &[]);
+        let Some(owned) = self.owned.take() else {
+            return;
+        };
+        if let Err(error) = crate::keep::clear(&self.directory) {
+            tracing::warn!(directory = %self.directory.display(), %error, "what is kept of a machine that is over cannot be taken away");
         }
-        self.owned = None;
+        drop(owned);
     }
 
     /// The run it was in is over, and it had `blocks`.
@@ -1470,6 +1473,11 @@ impl vmm_server::Vmm for Orders {
                     ));
                 }
             }
+            if asked.is_none() && shared.keeps() {
+                return Err(Status::aborted(
+                    "this vmm was told to keep its machine while this one was on its way, so nothing of it could be kept: it may be asked again",
+                ));
+            }
             let kept = asked.and_then(|asked| shared.keeping(&machine, asked));
             let held = Held {
                 machine,
@@ -1513,7 +1521,7 @@ impl vmm_server::Vmm for Orders {
             let Holding::Busy(held) = &mut *holding else {
                 return Err(unoccupied());
             };
-            if held.phase != Phase::Stopped {
+            if held.phase != Phase::Stopped || held.kept.is_some() && held.prepared.is_some() {
                 return Err(wrong_phase(held.phase));
             }
             let state = held.fittings.state.take();
@@ -1576,6 +1584,7 @@ impl vmm_server::Vmm for Orders {
             }
             None => None,
         };
+        let id = request.machine.clone().unwrap_or_default().id;
         self.take(Request::new(proto::TakeRequest {
             machine: request.machine,
             fittings: request.fittings,
@@ -1588,6 +1597,11 @@ impl vmm_server::Vmm for Orders {
             let Holding::Busy(held) = &mut *holding else {
                 return Err(unoccupied());
             };
+            // Another order may have come since the take.
+            let goes_on = held.phase != Phase::Stopped || held.ending || held.prepared.is_some();
+            if goes_on || held.machine.id.as_str() != id {
+                return Err(wrong_phase(held.phase));
+            }
             if assets.is_some() {
                 held.assets = assets;
             }
@@ -2045,17 +2059,21 @@ impl vmm_server::Vmm for Orders {
                 Phase::Stopped | Phase::Running | Phase::Paused => {}
                 Phase::Hibernated => return Err(wrong_phase(held.phase)),
             }
+            let keep = held.kept.as_ref().and_then(|kept| kept.keep.clone());
             let shown = held
                 .shown(&shared.assets)
                 .map_err(unshown)?
                 .ok_or_else(no_assets)?;
-            shown
-                .gain(std::path::Path::new(&file), &within)
-                .map_err(|error| ungained(&at, error))?;
-            let (name, file) = shown.seen(&shared.assets).map_err(unseen)?;
-            if let Some(kept) = &mut held.kept
-                && let Some(keep) = kept.keep.clone()
+            let before = keep.as_ref().is_some_and(|keep| keep.gains(true));
+            let gained = shown.gain(std::path::Path::new(&file), &within);
+            if let (Some(keep), Err(error)) = (&keep, &gained)
+                && !(before || error.half())
             {
+                keep.gains(false);
+            }
+            gained.map_err(|error| ungained(&at, error))?;
+            let (name, file) = shown.seen(&shared.assets).map_err(unseen)?;
+            if let (Some(kept), Some(keep)) = (&mut held.kept, keep) {
                 let (assets, lack) = kept.keep_assets(&keep, Some((name, file)));
                 if let Some(kept) = &held.kept {
                     let order = held.order_as_built(kept, &held.machine, &held.fittings);
@@ -2097,7 +2115,7 @@ impl vmm_server::Vmm for Orders {
             match (held.phase, &held.vm) {
                 (Phase::Running, Some(vm)) => {
                     if let Some(memory) = memory
-                        && memory != vm.size().memory
+                        && [vm.size().memory, vm.memory_asked()] != [memory; 2]
                     {
                         vm.resize_memory(memory).map_err(|error| match error {
                             Unresizable::NoRoom => Status::unavailable(error.to_string()),

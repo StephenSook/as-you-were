@@ -12,6 +12,7 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use raise_net::follow::{self, Keeper};
+use raise_net::ground;
 use raise_net::known::Known;
 use raise_net::left::{self, LeftOut};
 use raise_net::nat::{self, Counted};
@@ -80,6 +81,8 @@ fn main() -> ExitCode {
             Ok(told)
         }),
         ["follow", file] => left::said(Path::new(left::FILE)).and_then(|lines| {
+            let refused = ground::ask_as_before().unwrap_or_else(|why| vec![why]);
+            refused.iter().for_each(|why| eprintln!("raise-net: the cards go on asking often: {why}"));
             lines.iter().for_each(|line| println!("LEFT OUT: {line}"));
             follow::follow(Path::new(file), |found| match found {
             Ok(known) => println!("{}", told(file, known)),

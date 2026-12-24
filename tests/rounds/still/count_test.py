@@ -8,6 +8,8 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+LIST = (HERE.parents[2] / "raise/image/devices").read_text().splitlines()
+DEVICES = len([name for name in LIST if not name.startswith("#")])
 PANIC = "[   14.9] Kernel panic - not syncing: planted by a test, on processor 1\n"
 OOPS = (
     "[   14.9] planted by a test: a wrong write in an interrupt, on processor 1\n"
@@ -19,7 +21,7 @@ LOOK = (
     "look: the machines would go on now\n"
     + LINE
     + "look: the copy of the crash path's room has 16777216 bytes, mode 600, and the number of this crash: 1, the room itself: 0\n"
-    "look: 6 devices of machines work\n"
+    f"look: {DEVICES} devices of machines work\n"
     "look: the region of kept memory is there again, with 64 of 64 pages as they were, and 0 of 0 older ones\n"
     "look: marked pages whole: kept 1000, of the dead Linux 1000\n"
     "look: 0 of 917210 pages changed, first 0; own marked pages whole 1000; a deaf processor counted 0\n"
@@ -107,9 +109,13 @@ LOOK3 = (
 LEFT = "1 of 4 processors did not answer the stop"
 
 
-def reason(wake, boot="b1"):
+SHORT = "no machine goes on: web-1: its state is torn; planted: " + 3945 * "x"
+ENDED = " (/next ended: exit status: 1)"
+
+
+def reason(wake, boot="b1", why=None):
     """What the first program leaves on the server's own drive when it starts the server again."""
-    why = "; ".join(wake["reasons"]) or "/next did not mount the server's own system on /real"
+    why = why or "; ".join(wake["reasons"]) or "/next did not mount the server's own system on /real"
     return json.dumps({"boot": boot, "utc": wake["utc"], "why": why}) + "\n"
 
 
@@ -253,6 +259,10 @@ CASES = [
     ("it is told of another crash", "WRONG", ("disks", PANIC, no(OTHER_BOOT), "", "", "", "", reason(no(OTHER_BOOT), "b0"))),
     ("it is told another time", "WRONG", ("disks", PANIC, no(OTHER_BOOT), "", "", "", "", reason({**no(OTHER_BOOT), "utc": 1}))),
     ("it is told another reason", "WRONG", ("disks", PANIC, no(OTHER_BOOT), "", "", "", "", reason(no(UNUSED)))),
+    ("the program's own words", "as it has to be", ("words", PANIC + LOOK, WAKE, "", "", "", "", reason(WAKE, why=SHORT + ENDED))),
+    ("all of them", "WRONG", ("words", PANIC + LOOK, WAKE, "", "", "", "", reason(WAKE, why=SHORT + "x" + ENDED))),
+    ("not how it ended", "WRONG", ("words", PANIC + LOOK, WAKE, "", "", "", "", reason(WAKE, why=SHORT))),
+    ("only how it ended", "WRONG", ("words", PANIC + LOOK, WAKE, "", "", "", "", reason(WAKE, why="/next ended: exit status: 1"))),
     ("a strange card", "as it has to be", ("stranger", PANIC, no(STRANGER))),
     ("a strange card, and an older reason on the drive", "as it has to be", ("stranger", PANIC, no(STRANGER), "", "", "", "", reason(no(UNUSED), "b0"))),
     ("a strange card, and its drive is written", "WRONG", ("stranger", PANIC, no(STRANGER), "", "", "", "", reason(no(STRANGER)))),
@@ -260,7 +270,7 @@ CASES = [
     ("another card is named", "WRONG", ("stuck", PANIC + STUCK.replace("05.0", "04.0"), no(STAYS))),
     ("no card stays there", "WRONG", ("stuck", PANIC, no(STAYS))),
     ("a card stays there and it goes on", "WRONG", ("stuck", PANIC + STUCK + LOOK)),
-    ("one device that does not work", "WRONG", ("whole", PANIC + LOOK.replace("6 devices", "5 devices"))),
+    ("one device that does not work", "WRONG", ("whole", PANIC + LOOK.replace(f"{DEVICES} devices", f"{DEVICES - 1} devices"))),
     ("disks of another boot, and it goes on", "WRONG", ("disks", PANIC + LOOK)),
     ("a deaf processor", "as it has to be", ("deaf", PANIC, alive(WAKE, ALIVE))),
     ("another one is named as deaf", "WRONG", ("deaf", PANIC, alive(WAKE, ALIVE.replace("2", "1")))),

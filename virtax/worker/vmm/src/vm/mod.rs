@@ -437,23 +437,23 @@ impl Maker {
                     self.queues(),
                     queues,
                 )
+                .of_kept(self.keep.is_some())
                 .had(had),
             ),
             (None, None) => {
-                let lease = storage.attach(&block.volume, &block.name)?;
+                use virtio::vhost_user::{IN_FLIGHT, VhostUserBlock, attach};
+                let kept = self.keep.is_some();
+                let until = kept.then(|| std::time::Instant::now() + IN_FLIGHT);
+                let lease = attach(storage, &block.volume, &block.name, until)?;
                 Box::new(
-                    virtio::vhost_user::VhostUserBlock::new(
-                        lease,
-                        block.name.clone(),
-                        self.queues(),
-                    )
-                    .with_context(|| {
-                        format!(
-                            "cannot take the block {} from the storage server",
-                            block.name
-                        )
-                    })?
-                    .had(had),
+                    VhostUserBlock::new(lease, block.name.clone(), self.queues(), until)
+                        .with_context(|| {
+                            format!(
+                                "cannot take the block {} from the storage server",
+                                block.name
+                            )
+                        })?
+                        .had(had),
                 )
             }
         };
@@ -1088,8 +1088,9 @@ impl Built {
 
     /// Has what changes of the machine written down from now on, before its
     /// processors run. This is asked twice: `early`, before a state is set,
-    /// for what a device goes on from in a machine that comes back, and for
-    /// the memory device, which answers from the moment its state is set.
+    /// for what a device goes on from in a machine that comes back, for the
+    /// disks, whose queues run from the moment their state is set, and for
+    /// the memory device, which answers from then on.
     fn keep(&self, early: bool) -> anyhow::Result<()> {
         let Some(keep) = &self.keep else {
             return Ok(());
@@ -1102,6 +1103,10 @@ impl Built {
             self.connector.keep(keep.word(Word::VsockPort), back);
         }
         if early {
+            // One that comes back has been told with what is kept of it.
+            if !back {
+                lock(&self.root).will_keep(keep.file_system()?);
+            }
             return Ok(());
         }
         lock(&self.clock).keep(keep.word(Word::ClockIndex));
@@ -1629,6 +1634,13 @@ impl Vm {
             self.processors.kick();
         }
         Ok(())
+    }
+
+    /// The memory the machine was asked to have last. It has another size for
+    /// as long as it did not follow, and may still do so.
+    pub fn memory_asked(&self) -> u64 {
+        let more = self.memory.as_ref();
+        self.size + more.map_or(0, |plugged| plugged.requested())
     }
 
     pub fn resize_memory(&self, memory: u64) -> Result<(), Unresizable> {

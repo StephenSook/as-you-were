@@ -104,7 +104,7 @@ Where the installer got our programs, a service arms at each start of the server
 - To set such a tap down does not help. Linux then refuses only what a program writes to the tap. A machine's packets come from vhost-net, and that way does not ask whether the tap is up (`tun_xdp_one` in the kernel's `drivers/net/tun.c`). The test of the door shows it: `raise/next/src/door.rs::this_server_hears_a_machine_at_a_tap_without_a_door_also_when_it_is_down`.
 - When the door itself cannot be made, the tap stays down and its machine does not go on (`raise/next/src/machines.rs::taps`). The console, `/run/raise/steps.txt` and the machine's `waiting` text say why. It is as after a power cut: an ordinary machine starts again from its disks.
 
-If putting the network back fails half way, the silence stays. That is safe and not friendly: callers wait instead of getting an error.
+If putting the network back fails half way, the silence stays. That is safe and not friendly: callers wait instead of getting an error. The silence is there before a card has its name back, because the server's own system brings a card up as soon as it knows it, also when `raise-net` was ended in the middle (`results/net/ended-card-1`). With the names first, callers were refused then (`results/net/ended-card-old`).
 
 ## Open
 

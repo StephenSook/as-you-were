@@ -1,14 +1,14 @@
 cluster-ours: 3 runs, vx 0.1.19+ayw.00354d0e3820, built from 00354d0e382012ab06546da6e6a9bf002b944e12. Tests at 50bfad96c47d4b7b59a6df0bc751111cad011ccb: 3 PASS
 
 run 1, as planned
-machine 1 on worker-2, moved there from worker-3, 65.1 s old: PASS crash_survived; confirmed 128 (71 before the crash), on its disk 128; marker True; silent for 1.9 s
-machine 2 on worker-2, 68.4 s old: PASS crash_survived; confirmed 101 (48 before the crash), on its disk 101; marker True; silent for 2.0 s
-machine 3 on worker-3, 66.9 s old: PASS crash_survived; confirmed 131 (70 before the crash), on its disk 131; marker True; silent for 1.9 s
-machine 4 on worker-3, 66.3 s old: PASS crash_survived; confirmed 107 (52 before the crash), on its disk 107; marker True; silent for 1.9 s
-machine 5 on worker-2, 63.6 s old: PASS crash_survived; confirmed 148 (83 before the crash), on its disk 148; marker True; silent for 2.0 s
-machine 6 on worker-2, made from a point, 54.8 s old: PASS crash_survived; confirmed 105 (48 before the crash), on its disk 105; marker True; silent for 2.0 s
-machine 7 on worker-3, 61.7 s old: PASS crash_survived; confirmed 123 (71 before the crash), on its disk 123; marker True; silent for 1.9 s
-machine 8 on worker-3, 60.6 s old: PASS crash_survived; confirmed 107 (50 before the crash), on its disk 107; marker True; silent for 1.9 s
+machine 1 on worker-2, moved there from worker-3, 65.1 s old: PASS crash_survived; confirmed 128 (64 before the order to crash, 71 until the panic was seen), on its disk 128; marker True; silent for 1.9 s
+machine 2 on worker-2, 68.4 s old: PASS crash_survived; confirmed 101 (44 before the order to crash, 48 until the panic was seen), on its disk 101; marker True; silent for 2.0 s
+machine 3 on worker-3, 66.9 s old: PASS crash_survived; confirmed 131 (64 before the order to crash, 70 until the panic was seen), on its disk 131; marker True; silent for 1.9 s
+machine 4 on worker-3, 66.3 s old: PASS crash_survived; confirmed 107 (46 before the order to crash, 52 until the panic was seen), on its disk 107; marker True; silent for 1.9 s
+machine 5 on worker-2, 63.6 s old: PASS crash_survived; confirmed 148 (77 before the order to crash, 83 until the panic was seen), on its disk 148; marker True; silent for 2.0 s
+machine 6 on worker-2, made from a point, 54.8 s old: PASS crash_survived; confirmed 105 (42 before the order to crash, 48 until the panic was seen), on its disk 105; marker True; silent for 2.0 s
+machine 7 on worker-3, 61.7 s old: PASS crash_survived; confirmed 123 (64 before the order to crash, 71 until the panic was seen), on its disk 123; marker True; silent for 1.9 s
+machine 8 on worker-3, 60.6 s old: PASS crash_survived; confirmed 107 (44 before the order to crash, 50 until the panic was seen), on its disk 107; marker True; silent for 1.9 s
 server 1: crashed after 86.7 s, came back by second_linux
 server 2: crashed after 87.8 s, came back by second_linux
 server 3: crashed after 88.9 s, came back by second_linux
@@ -19,14 +19,14 @@ leader: ctl-1 before, ctl-1 after
 PASS: 8 of 8 machines went on
 
 run 2, as planned
-machine 1 on worker-2, moved there from worker-3, 65.5 s old: PASS crash_survived; confirmed 116 (62 before the crash), on its disk 116; marker True; silent for 1.4 s
-machine 2 on worker-2, 68.2 s old: PASS crash_survived; confirmed 117 (55 before the crash), on its disk 117; marker True; silent for 1.4 s
-machine 3 on worker-3, 66.7 s old: PASS crash_survived; confirmed 136 (65 before the crash), on its disk 136; marker True; silent for 1.4 s
-machine 4 on worker-3, 66.8 s old: PASS crash_survived; confirmed 109 (50 before the crash), on its disk 109; marker True; silent for 1.4 s
-machine 5 on worker-2, 63.1 s old: PASS crash_survived; confirmed 128 (69 before the crash), on its disk 128; marker True; silent for 2.3 s
-machine 6 on worker-2, made from a point, 54.7 s old: PASS crash_survived; confirmed 109 (49 before the crash), on its disk 109; marker True; silent for 1.4 s
-machine 7 on worker-3, 62.1 s old: PASS crash_survived; confirmed 131 (63 before the crash), on its disk 131; marker True; silent for 1.4 s
-machine 8 on worker-3, 61.0 s old: PASS crash_survived; confirmed 105 (49 before the crash), on its disk 105; marker True; silent for 2.3 s
+machine 1 on worker-2, moved there from worker-3, 65.5 s old: PASS crash_survived; confirmed 116 (55 before the order to crash, 62 until the panic was seen), on its disk 116; marker True; silent for 1.4 s
+machine 2 on worker-2, 68.2 s old: PASS crash_survived; confirmed 117 (49 before the order to crash, 55 until the panic was seen), on its disk 117; marker True; silent for 1.4 s
+machine 3 on worker-3, 66.7 s old: PASS crash_survived; confirmed 136 (58 before the order to crash, 65 until the panic was seen), on its disk 136; marker True; silent for 1.4 s
+machine 4 on worker-3, 66.8 s old: PASS crash_survived; confirmed 109 (45 before the order to crash, 50 until the panic was seen), on its disk 109; marker True; silent for 1.4 s
+machine 5 on worker-2, 63.1 s old: PASS crash_survived; confirmed 128 (61 before the order to crash, 69 until the panic was seen), on its disk 128; marker True; silent for 2.3 s
+machine 6 on worker-2, made from a point, 54.7 s old: PASS crash_survived; confirmed 109 (44 before the order to crash, 49 until the panic was seen), on its disk 109; marker True; silent for 1.4 s
+machine 7 on worker-3, 62.1 s old: PASS crash_survived; confirmed 131 (57 before the order to crash, 63 until the panic was seen), on its disk 131; marker True; silent for 1.4 s
+machine 8 on worker-3, 61.0 s old: PASS crash_survived; confirmed 105 (44 before the order to crash, 49 until the panic was seen), on its disk 105; marker True; silent for 2.3 s
 server 1: crashed after 86.6 s, came back by second_linux
 server 2: crashed after 88.8 s, came back by second_linux
 server 3: crashed after 87.8 s, came back by second_linux
@@ -37,14 +37,14 @@ leader: ctl-1 before, ctl-1 after
 PASS: 8 of 8 machines went on
 
 run 3, as planned
-machine 1 on worker-2, moved there from worker-3, 66.0 s old: PASS crash_survived; confirmed 147 (67 before the crash), on its disk 147; marker True; silent for 1.4 s
-machine 2 on worker-2, 68.7 s old: PASS crash_survived; confirmed 125 (55 before the crash), on its disk 125; marker True; silent for 1.4 s
-machine 3 on worker-3, 67.0 s old: PASS crash_survived; confirmed 130 (78 before the crash), on its disk 130; marker True; silent for 1.6 s
-machine 4 on worker-3, 67.0 s old: PASS crash_survived; confirmed 103 (50 before the crash), on its disk 103; marker True; silent for 1.6 s
-machine 5 on worker-2, 63.6 s old: PASS crash_survived; confirmed 154 (63 before the crash), on its disk 154; marker True; silent for 1.4 s
-machine 6 on worker-2, made from a point, 54.9 s old: PASS crash_survived; confirmed 119 (47 before the crash), on its disk 119; marker True; silent for 1.4 s
-machine 7 on worker-3, 61.9 s old: PASS crash_survived; confirmed 113 (63 before the crash), on its disk 113; marker True; silent for 1.6 s
-machine 8 on worker-3, 61.0 s old: PASS crash_survived; confirmed 105 (53 before the crash), on its disk 105; marker True; silent for 1.6 s
+machine 1 on worker-2, moved there from worker-3, 66.0 s old: PASS crash_survived; confirmed 147 (61 before the order to crash, 67 until the panic was seen), on its disk 147; marker True; silent for 1.4 s
+machine 2 on worker-2, 68.7 s old: PASS crash_survived; confirmed 125 (50 before the order to crash, 55 until the panic was seen), on its disk 125; marker True; silent for 1.4 s
+machine 3 on worker-3, 67.0 s old: PASS crash_survived; confirmed 130 (70 before the order to crash, 78 until the panic was seen), on its disk 130; marker True; silent for 1.6 s
+machine 4 on worker-3, 67.0 s old: PASS crash_survived; confirmed 103 (44 before the order to crash, 50 until the panic was seen), on its disk 103; marker True; silent for 1.6 s
+machine 5 on worker-2, 63.6 s old: PASS crash_survived; confirmed 154 (55 before the order to crash, 63 until the panic was seen), on its disk 154; marker True; silent for 1.4 s
+machine 6 on worker-2, made from a point, 54.9 s old: PASS crash_survived; confirmed 119 (42 before the order to crash, 47 until the panic was seen), on its disk 119; marker True; silent for 1.4 s
+machine 7 on worker-3, 61.9 s old: PASS crash_survived; confirmed 113 (54 before the order to crash, 63 until the panic was seen), on its disk 113; marker True; silent for 1.6 s
+machine 8 on worker-3, 61.0 s old: PASS crash_survived; confirmed 105 (48 before the order to crash, 53 until the panic was seen), on its disk 105; marker True; silent for 1.6 s
 server 1: crashed after 88.0 s, came back by second_linux
 server 2: crashed after 87.1 s, came back by second_linux
 server 3: crashed after 89.1 s, came back by second_linux
@@ -59,6 +59,7 @@ FACT {"id": "cluster-ours-went-on", "value": 24, "unit": "machines", "n": 24, "w
 FACT {"id": "cluster-ours-marker-kept", "value": 24, "unit": "machines", "n": 24, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours"}
 FACT {"id": "cluster-ours-confirmed-on-disk", "value": 2897, "unit": "writes", "n": 2897, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours"}
 FACT {"id": "cluster-ours-confirmed-before-on-disk", "value": 1431, "unit": "writes", "n": 1431, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours"}
+FACT {"id": "cluster-ours-confirmed-before-order-on-disk", "value": 1282, "unit": "writes", "n": 1282, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours"}
 FACT {"id": "cluster-ours-met-request", "value": 18, "unit": "machines", "n": 24, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours"}
 FACT {"id": "cluster-ours-met-guest-line", "value": 6, "unit": "machines", "n": 24, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours"}
 FACT {"id": "cluster-ours-silent-s", "value": 1.6, "unit": "seconds", "n": 24, "worst": 2.3, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours"}
@@ -67,3 +68,4 @@ FACT {"id": "cluster-ours-last-panic-s", "value": 0.3, "unit": "seconds", "n": 3
 FACT {"id": "cluster-ours-leader-s", "value": 5.0, "unit": "seconds", "n": 3, "worst": 5.0, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours"}
 FACT {"id": "cluster-ours-machine-age-s", "value": 64.3, "unit": "seconds", "n": 24, "worst": 68.7, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours"}
 FACT {"id": "cluster-ours-server-up-s", "value": 87.8, "unit": "seconds", "n": 9, "worst": 89.1, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours"}
+FACT {"id": "cluster-ours-load-before", "value": 1.17, "unit": "load", "n": 3, "worst": 1.53, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours"}
