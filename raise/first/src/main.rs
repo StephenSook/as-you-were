@@ -17,7 +17,7 @@ use raise_dead::Vmcore;
 use raise_first::keeps::{self, Keeps};
 use raise_first::last::{LAST, Last};
 use raise_first::order::Order;
-use raise_first::{counted, devices, disks, host, last, named, needed, order, processor, still, watchdogs};
+use raise_first::{consoles, counted, devices, disks, host, last, named, needed, order, processor, still, watchdogs};
 use serde::Serialize;
 
 /// What the loader puts beside this program: the cards; the kept disk's place, size and id; the drivers of the
@@ -138,6 +138,7 @@ fn main() {
         Ok(()) => say(&format!("the reason is in {LAST}")),
         Err(error) => say(&format!("the reason is not on the server's own drive: {error}")),
     }
+    consoles::finish();
     sys::restart()
 }
 
@@ -156,8 +157,9 @@ fn begin(wake: &mut Wake, machines: bool) -> Result<(), String> {
         fs::create_dir_all(to).map_err(|error| format!("{to}: {error}"))?;
         sys::mount(kind, to, kind, 0, options)?;
     }
+    consoles::open();
     for line in named::lines(kernel_log().iter().map(String::as_str)) {
-        println!("{line}");
+        consoles::say(&line);
     }
 
     let list = read(CARDS);
@@ -355,6 +357,7 @@ fn go_on(wake: &Wake) -> String {
     match Command::new(NEXT).env("RAISE_BOOT", &wake.boot).env(keeps::VARIABLE, wake.keeps).status() {
         Ok(status) if status.success() && is_mounted() => {
             say(&format!("the server's own system starts beside the {}", wake.keeps));
+            consoles::finish();
             sys::switch(REAL, &["/dev", "/proc", "/sys", "/run", "/keep"], "/sbin/init")
         }
         Ok(status) if status.success() => format!("{NEXT} did not mount the server's own system on {REAL}"),
@@ -390,5 +393,5 @@ fn tell(wake: &Wake, why: &str) -> Result<(), String> {
 }
 
 fn say(text: &str) {
-    println!("raise-first: {text}");
+    consoles::say(&format!("raise-first: {text}"));
 }

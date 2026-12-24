@@ -1,5 +1,6 @@
 //! What the second Linux and the loader that prepares it have to agree on.
 
+pub mod consoles;
 pub mod counted;
 pub mod devices;
 pub mod disks;
