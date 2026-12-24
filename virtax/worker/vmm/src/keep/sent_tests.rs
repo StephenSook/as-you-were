@@ -8,21 +8,26 @@ use super::*;
 /// Where a vmm is killed in the way of one frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum At {
+    /// Before anything of the frame is written.
     Taken,
+    /// The word is written, the frame is not marked used.
     Written,
-    Left,
+    /// The frame is marked used: the machine is told "sent". Its copy has not left.
     Marked,
+    /// The copies that wait may leave, and none has.
+    Opened,
+    /// They have left.
+    Left,
 }
 
-/// What a vmm that comes after knows of the last frame.
+/// What a vmm that comes after goes on from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Knows {
-    /// What the words say.
-    Words,
-    /// Only the place: it takes the last frame for marked.
-    Marked,
-    /// Only the place: it takes the last frame for unmarked.
-    Unmarked,
+    /// The ring: a frame that is marked used there was taken, any other is
+    /// still to be taken. The word gives the place to go on counting.
+    Ring,
+    /// The word alone: it takes the frame whose word is written for taken.
+    Word,
 }
 
 const FRAMES: u32 = 6;
@@ -45,8 +50,11 @@ impl Way {
         self.ring.word(0).store(u32::from(used), Ordering::Release);
     }
 
-    /// Sends what is in the ring from `place` on. Nothing here needs memory:
-    /// it runs in a process that was split off from one with many threads.
+    /// Serves what is in the ring from `place` on, as the queue of a strict
+    /// net does: each frame is taken into a buffer and marked used at once,
+    /// and the copies leave with an opening, here after every second frame.
+    /// Nothing here needs memory: it runs in a process that was split off
+    /// from one with many threads.
     fn serve(&mut self, mut place: u64, end: Option<(u32, At)>) {
         let kill = |frame, at| {
             if end == Some((frame, at)) {
@@ -54,6 +62,7 @@ impl Way {
                 unsafe { libc::kill(libc::getpid(), libc::SIGKILL) };
             }
         };
+        let (mut buffer, mut held) = ([0u32; FRAMES as usize], 0);
         self.sent.set(3, place, self.used());
         while self.used() != FIRST.wrapping_add(FRAMES as u16) {
             let used = self.used();
@@ -62,10 +71,23 @@ impl Way {
             place += 1;
             self.sent.set(3, place, used.wrapping_add(1));
             kill(frame, At::Written);
-            let _ = self.tap.write_all(&frame.to_le_bytes());
-            kill(frame, At::Left);
             self.mark(used.wrapping_add(1));
             kill(frame, At::Marked);
+            buffer[held] = frame;
+            held += 1;
+            if frame % 2 == 1 {
+                kill(frame, At::Opened);
+                self.leave(&buffer[..held]);
+                held = 0;
+                kill(frame, At::Left);
+            }
+        }
+        self.leave(&buffer[..held]);
+    }
+
+    fn leave(&mut self, copies: &[u32]) {
+        for copy in copies {
+            let _ = self.tap.write_all(&copy.to_le_bytes());
         }
     }
 }
@@ -98,18 +120,15 @@ fn left(end: (u32, At), knows: Knows) -> Vec<u32> {
 
     way.sent = words(All::open(&path).unwrap());
     let stood = way.sent.stood(3).unwrap();
-    let used = way.used();
-    let unmarked = match knows {
-        Knows::Words => stood.is_unmarked(used),
-        Knows::Marked => false,
-        Knows::Unmarked => true,
-    };
-    if unmarked {
-        way.mark(used.wrapping_add(1));
+    if knows == Knows::Word {
+        way.mark(stood.used);
     }
     way.serve(stood.place, None);
-    if knows == Knows::Words {
-        assert_eq!(way.sent.stood(3).unwrap().place, u64::from(FRAMES));
+    if knows == Knows::Ring {
+        // A frame whose word was written and that was not marked used is taken again under the word's place:
+        // one number stays unused.
+        let unused = u64::from(end.1 == At::Written);
+        assert_eq!(way.sent.stood(3).unwrap().place, u64::from(FRAMES) + unused);
     }
     let mut frames = Vec::new();
     way.tap.seek(SeekFrom::Start(0)).unwrap();
@@ -118,38 +137,36 @@ fn left(end: (u32, At), knows: Knows) -> Vec<u32> {
     frames.chunks(4).map(frame).collect()
 }
 
-/// A frame is lost only where it cannot be known whether it left, and never
-/// sent twice. Without the ring's index in the word one of both goes wrong.
+/// No frame leaves twice, wherever its vmm ends. What is missing is what the
+/// vmm that ended held as copies: frames that the machine was told were sent
+/// and that had not left. A frame that was not marked used is taken by the
+/// vmm after it and leaves. Who believes the word and not the ring loses a
+/// frame that no vmm ever took.
 #[test]
 fn a_frame_leaves_at_most_once_wherever_its_vmm_ends() {
     let all: Vec<u32> = (0..FRAMES).collect();
     // The ring goes round behind frame 2.
-    for frame in 0..FRAMES - 1 {
-        let but: Vec<u32> = all.iter().copied().filter(|it| *it != frame).collect();
-        for at in [At::Taken, At::Written, At::Left, At::Marked] {
-            let right = match at {
-                At::Written => &but,
-                _ => &all,
+    for frame in 0..FRAMES {
+        for at in [At::Taken, At::Written, At::Marked, At::Opened, At::Left] {
+            if matches!(at, At::Opened | At::Left) && frame % 2 == 0 {
+                continue;
+            }
+            // The copies of the vmm that ended: taken since the last opening, and not yet out.
+            let since = frame - frame % 2;
+            let lost: Vec<u32> = match at {
+                At::Taken | At::Written => (since..frame).collect(),
+                At::Marked | At::Opened => (since..=frame).collect(),
+                At::Left => Vec::new(),
             };
-            assert_eq!(&left((frame, at), Knows::Words), right, "{frame} {at:?}");
+            let right: Vec<u32> = all
+                .iter()
+                .copied()
+                .filter(|it| !lost.contains(it))
+                .collect();
+            assert_eq!(left((frame, at), Knows::Ring), right, "{frame} {at:?}");
         }
-        let twice = left((frame, At::Left), Knows::Marked);
-        assert_eq!(twice.iter().filter(|it| **it == frame).count(), 2);
-        let lost = left((frame, At::Marked), Knows::Unmarked);
-        assert!(!lost.contains(&(frame + 1)), "{lost:?}");
-    }
-}
-
-#[test]
-fn a_ring_that_was_set_up_again_has_no_frame_to_be_marked() {
-    let stood = |used| Stood {
-        place: 70_000,
-        used,
-    };
-    assert!(stood(0).is_unmarked(u16::MAX));
-    assert!(stood(58).is_unmarked(57));
-    for used in [58, 0, 59, 56] {
-        assert!(!stood(58).is_unmarked(used), "{used}");
+        let believed = left((frame, At::Written), Knows::Word);
+        assert!(!believed.contains(&frame), "{frame} {believed:?}");
     }
 }
 

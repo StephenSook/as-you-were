@@ -162,9 +162,9 @@ Only for a net whose frames the monitor sends itself, one at a time, instead of 
 
 A word: in the upper 48 bits how many frames were taken out of the queue so far, in the lower 16 the ring's used index after the last of them is marked used.
 
-The order of each frame: take it from the ring, set the word, write it to the tap, mark it used. A frame that is dropped goes the same way without the tap. The word is also set when the queue starts, before its first frame.
+The order of each frame: read it from the ring, set the word, mark it used, and put its copy into the monitor's buffer, from where it leaves when the save that holds it is agreed (`docs/HOLD.md`, "The rule"). The word is also set when the queue starts, before its first frame.
 
-A new monitor reads the word with `Sent::stood` and the used index in the machine's memory. When the word is one ahead (`Stood::is_unmarked`), the last frame may have left: it is marked used and not sent again. Any other distance is a ring that was set up again since, and nothing is left to be marked. So no frame leaves twice. One can be missing: the frame whose word was set and that had not reached the tap.
+A new monitor reads the word with `Sent::stood` and the used index in the machine's memory. It goes on in the ring at that index: every frame is marked used as it is taken, so a frame that is not marked was never where it could leave, and it is taken again like any other. It goes on counting at the word's place; when the word was written and the frame was not marked, one number stays unused. So no frame leaves twice. What can be missing is every copy that the monitor before held and had not sent: frames of which the machine was told that they are sent.
 
 More than 8 such nets, or more than 64 transmit queues of one, cannot be kept: `sent` gives none, the machine runs on and is not protected, with that reason.
 

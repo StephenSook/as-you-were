@@ -29,13 +29,19 @@ def main(address, tcp_port, udp_port, out, remote):
     def look():
         return [json.loads(row) for row in on_server(f"{ASKER} look {monitor}").splitlines() if row.startswith("{")]
 
-    def open_to(lane, place):
-        on_server(f"{ASKER} open {monitor} {lane['owner']} {lane['net']} {lane['queue']} {place}")
+    def instant(owner):
+        # One instant and no word for it: its number.
+        return on_server(f"{ASKER} instant {monitor} {owner}").strip()
+
+    def agreed(owner, number):
+        # The word that the save of that instant is agreed: what the monitor held then may leave.
+        on_server(f"{ASKER} open {monitor} {owner} {number}")
 
     def open_all():
-        for lane in look():
-            if lane["waiting_to"] > lane["open_to"]:
-                open_to(lane, lane["waiting_to"])
+        # An instant and the word for it, when anything waits: in the monitor's buffer or behind it in the ring.
+        lanes = look()
+        if any(lane["waiting_to"] > lane["next"] for lane in lanes):
+            on_server(f"{ASKER} open {monitor} {lanes[0]['owner']}")
 
     udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     udp.settimeout(0.2)
@@ -112,31 +118,37 @@ def main(address, tcp_port, udp_port, out, remote):
         time.sleep(0.3)
         echoes(0.3)
 
-    # 2. Twenty datagrams in, twenty echoes made, none leaves. The machine puts only a few of them into its ring
-    #    while none is taken; the others wait further inside it.
+    # 2. Twenty datagrams in, twenty echoes made, none leaves. The monitor takes each of them off the ring into
+    #    its buffer, so the machine is told at once that they are sent.
     send(range(20))
     early = echoes(2.0)
     held = look()
-    waiting = sum(lane["waiting_to"] - lane["next"] for lane in held)
-    note("with the gate closed no echo leaves, and the gate says that frames wait", early == [] and waiting >= 1,
-         askers_left=left, echoes_before_any_opening=len(early), frames_waiting_in_the_ring=waiting, lanes=held)
+    taken = sum(lane["taken_to"] - lane["next"] for lane in held)
+    in_the_ring = sum(lane["waiting_to"] - lane["taken_to"] for lane in held)
+    note("with the gate closed no echo leaves, and the gate says that copies of the frames wait in its buffer",
+         early == [] and taken >= 20,
+         askers_left=left, echoes_before_any_opening=len(early), copies_in_the_buffer=taken,
+         frames_waiting_in_the_ring=in_the_ring, lanes=held)
     if early or not held:
         end()
 
-    # 3. Opened to a place: exactly the frames below it leave, in the order in which the machine made them, and
-    #    what comes into the ring behind them waits.
-    lane = max(held, key=lambda lane: lane["waiting_to"] - lane["next"])
-    few = min(3, lane["waiting_to"] - lane["next"])
-    open_to(lane, lane["next"] + few)
+    # 3. An instant is taken, and five more datagrams come in after it. The word for that instant lets exactly
+    #    what the monitor held then leave, in the order in which the machine made it; the five wait.
+    owner = held[0]["owner"]
+    number = instant(owner)
+    send(range(20, 25))
+    between = echoes(1.5)
+    agreed(owner, number)
     some = echoes(1.5)
-    after = [row for row in look() if (row["net"], row["queue"]) == (lane["net"], lane["queue"])][0]
-    note("opened a few places further, exactly that many echoes leave, in order, and no more",
-         some == named(range(few)) and after["next"] == lane["next"] + few, opened=few, echoes=some,
-         next_before=lane["next"], next_after=after["next"], waiting_behind=after["waiting_to"] - after["next"])
+    after = look()
+    behind = sum(lane["taken_to"] - lane["next"] for lane in after)
+    note("the word for an instant lets leave what was held at it, in order, and nothing that was handed over after it",
+         between == [] and some == named(range(20)) and behind >= 5, instant=number,
+         echoes_before_the_word=len(between), echoes=some, copies_waiting_behind=behind)
 
-    # 4. The rest follows in order when the gate is opened again and again to where frames wait.
-    rest = pump_until(20 - len(some), 20)
-    note("opened again and again, the other echoes follow in order", some + rest == named(range(20)), echoes=len(some) + len(rest))
+    # 4. The rest follows in order with the next instant and its word.
+    rest = pump_until(5, 20)
+    note("with the next instant, the other echoes follow in order", some + rest == named(range(25)), echoes=len(some) + len(rest))
 
     # 5. The same for an answer over TCP on the connection from before.
     ask("1")
@@ -149,15 +161,16 @@ def main(address, tcp_port, udp_port, out, remote):
     note("an answer over TCP waits for the gate and comes when it opens", closed is None and opened == "2",
          before_opening=closed, after_opening=opened)
 
-    # 6. Closed for more than five seconds with frames waiting: the machine's driver says that its queue timed out.
-    #    Then all of it leaves, in order.
+    # 6. Closed for more than five seconds with copies waiting. The machine's driver was told "sent" for each
+    #    frame when it was taken, so its queue does not time out. Then all of it leaves, in order.
     send(range(1000, 1100))
     silent = echoes(8.0)
     full = look()
     many = pump_until(100, 40)
     note("a hundred echoes wait eight seconds and then leave, all and in order",
          silent == [] and many == named(range(1000, 1100)), echoes_while_closed=len(silent),
-         frames_waiting_in_the_ring=sum(row["waiting_to"] - row["next"] for row in full), echoes_after=len(many),
+         copies_in_the_buffer=sum(row["taken_to"] - row["next"] for row in full),
+         frames_waiting_in_the_ring=sum(row["waiting_to"] - row["taken_to"] for row in full), echoes_after=len(many),
          lost_at_the_tap=sum(row["lost"] for row in look()))
 
     # 7. The connection from the start still carries answers, and the machine says what its kernel printed.

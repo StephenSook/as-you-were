@@ -5,15 +5,20 @@
 //!   save-cost busy <vmm socket>...        the sockets whose vmm holds a machine, with the machine's id
 //!   save-cost run <vmm socket> <region> <bytes of the region> [file]
 //!   save-cost look <vmm socket>           how the gate of a strict machine stands, one line per transmit queue
-//!   save-cost open <vmm socket> <owner> <net> <queue> <place>
+//!   save-cost instant <vmm socket> <owner>
+//!                                         one instant and no word for it (Gate.Still, Gate.GoOn): its number
+//!   save-cost open <vmm socket> <owner> [instant]
+//!                                         the word that the save of that instant is agreed (Gate.Open): the copies
+//!                                         that the monitor held then may leave. Without a number, an instant first
 //!   save-cost shown <vmm socket> <region> <bytes of the region> <owner>
-//!                                         pauses the machine, empties the module's list of written pages, copies
-//!                                         the memory, opens the gate to where frames wait, copies the memory again
-//!                                         and asks the list: every page that differs has to be in it
+//!                                         one instant, then pauses the machine, empties the module's list of written
+//!                                         pages, copies the memory, opens the gate for the instant, copies the
+//!                                         memory again and asks the list: every page that differs has to be in it
 //!   save-cost pump <vmm socket> <owner> <microseconds> [file [<region> <bytes of the region>]]
-//!                                         the stand-in for a saver, without any save: whenever frames wait it makes
-//!                                         the machine stand still for one instant (Gate.Still, Gate.GoOn) and lets
-//!                                         exactly the frames of that instant leave, that many microseconds later
+//!                                         the stand-in for a saver, without any save: whenever frames wait, in the
+//!                                         monitor's buffer or in the ring, it makes the machine stand still for one
+//!                                         instant (Gate.Still, Gate.GoOn) and lets the copies that the monitor held
+//!                                         at that instant leave, and no later one, that many microseconds later
 //!                                         (the time of a save), and writes one line per opening into the file:
 //!                                         microseconds, frames, pages. With a region, the module's list of
 //!                                         written pages is asked at each instant too, as a saver has to
@@ -21,8 +26,8 @@
 //!                                         the stand-in for the saver of a strict machine, WITHOUT a copy: each time
 //!                                         the machine stands still for one instant (Gate.Still), the module's list
 //!                                         of written pages is asked, the machine goes on (Gate.GoOn), and the gate
-//!                                         is opened up to the frames that the state of that instant holds, never
-//!                                         further. One line of JSON per save.
+//!                                         is opened for that instant: the copies that the monitor held then leave,
+//!                                         never a later one. One line of JSON per save.
 //!   save-cost go-on <vmm socket> <owner>  lets a machine go on that a stand-in left standing still when it was ended
 //!   save-cost leave <vmm socket> <owner>  a saver that dies: makes the machine stand still for a save, and ends
 //!   save-cost resume <vmm socket>         the order without an owner number that the worker gives a paused machine
@@ -72,7 +77,7 @@ use virtax_host_module::{Control, PAGE, RegionName};
 use virtax_machine::Bytes;
 use virtax_vmm::proto::gate::gate_client::GateClient;
 use virtax_vmm::proto::gate::{
-    CloseRequest, GoOnRequest, LookRequest, OpenRequest, StillRequest, Upto,
+    CloseRequest, GoOnRequest, LookRequest, OpenRequest, StillRequest,
 };
 use virtax_vmm::proto::holding_answer::Holding;
 use virtax_vmm::proto::vmm_client::VmmClient;
@@ -151,15 +156,16 @@ fn memory(control: &Control, region: &RegionName, size: u64) -> anyhow::Result<V
     Ok(into)
 }
 
-/// Whether what the monitor writes into the machine's memory when frames leave (the used ring) shows up in the
-/// module's list of written pages. The processors stand still from the first copy to the last asking.
+/// Whether what the monitor writes into the machine's memory while the processors are paused and the queue's
+/// thread runs (the used ring, when it takes a frame that waited there) shows up in the module's list of written
+/// pages. The processors stand still from the first copy to the last asking.
 async fn shown(socket: &str, region: &str, size: u64, owner: u64) -> anyhow::Result<()> {
     let region = RegionName::try_from(region).context("the region's name")?;
     let control = Control::open().context("the host module")?;
     let mut orders = VmmClient::new(virtax_program::unix_channel(socket));
     let mut gate =
         GateClient::new(virtax_program::unix_channel(socket)).max_decoding_message_size(usize::MAX);
-    // An instant first: only frames that were copied at one can leave, and an opening names its number.
+    // An instant first: an opening names its number, and the copies that the monitor held then may leave.
     let instant = gate
         .still(StillRequest { owner })
         .await
@@ -188,22 +194,9 @@ async fn shown(socket: &str, region: &str, size: u64, owner: u64) -> anyhow::Res
         .iter()
         .map(|lane| lane.waiting_to - lane.next)
         .sum();
-    let upto: Vec<Upto> = standing
-        .lanes
-        .iter()
-        .map(|lane| Upto {
-            net: lane.net.clone(),
-            queue: lane.queue,
-            place: lane.waiting_to,
-        })
-        .collect();
-    gate.open(OpenRequest {
-        owner,
-        upto,
-        instant,
-    })
-    .await
-    .context("open")?;
+    gate.open(OpenRequest { owner, instant })
+        .await
+        .context("open")?;
     let mut left = waiting;
     for _ in 0..200 {
         let standing = gate.look(LookRequest {}).await?.into_inner();
@@ -503,8 +496,14 @@ async fn still(
         let state = virtax_vmm::saved::decode(&stilled.state)
             .map_err(|error| anyhow::anyhow!("the state does not decode: {error:?}"))?;
         let standing = stilled.standing.unwrap_or_default();
-        let mut upto = Vec::new();
         let (mut nets, mut waiting, mut differ, mut queues) = (0u32, 0u64, 0u32, 0usize);
+        // The copies that the monitor holds at this instant: an opening that names it reaches all of them.
+        let copies: u64 = standing
+            .lanes
+            .iter()
+            .map(|lane| lane.taken_to.saturating_sub(lane.next))
+            .sum();
+        let buffered: u64 = standing.lanes.iter().map(|lane| lane.buffered_bytes).sum();
         // The frames that have left since the machine was made, as the gate counts them at this instant: the
         // difference to the instant before is what really left meanwhile, not what was allowed to.
         let left_so_far: u64 = standing.lanes.iter().map(|lane| lane.next).sum();
@@ -520,34 +519,28 @@ async fn still(
                     .lanes
                     .iter()
                     .find(|lane| lane.net == device.name && lane.queue == queue.queue);
-                if said.is_none_or(|lane| lane.next != queue.next || lane.waiting_to != queue.end) {
+                // A state holds what the monitor has taken as sent: its copies are no part of it.
+                if said
+                    .is_none_or(|lane| lane.taken_to != queue.next || lane.waiting_to != queue.end)
+                {
                     differ += 1;
                 }
-                upto.push(Upto {
-                    net: device.name.clone(),
-                    queue: queue.queue,
-                    place: queue.end,
-                });
             }
         }
         // A queue that the gate knows and the state says nothing of differs too.
         differ += u32::try_from(standing.lanes.len().saturating_sub(queues)).unwrap_or(u32::MAX);
         let opened = match went_on {
             Ok(_) => gate
-                .open(OpenRequest {
-                    owner,
-                    upto,
-                    instant,
-                })
+                .open(OpenRequest { owner, instant })
                 .await
-                .map(|_| waiting)
+                .map(|_| copies)
                 .map_err(|status| status.message().to_owned()),
             Err(status) => Err(format!("go on: {}", status.message())),
         };
         match opened {
             Ok(frames) => writeln!(
                 out,
-                "{{\"still_us\":{still_us},\"pause_us\":{},\"state_us\":{},\"state_bytes\":{},\"written_us\":{written_us},\"runs\":{},\"pages\":{pages},\"go_on_us\":{go_on_us},\"stood_us\":{stood_us},\"orders_us\":{orders_us},\"nets_with_a_gate\":{nets},\"frames_opened\":{frames},\"frames_left_since_the_instant_before\":{left},\"frames_left_so_far\":{left_so_far},\"state_and_gate_differ\":{differ},\"instant\":{instant},\"steps\":\"{}\"}}",
+                "{{\"still_us\":{still_us},\"pause_us\":{},\"state_us\":{},\"state_bytes\":{},\"written_us\":{written_us},\"runs\":{},\"pages\":{pages},\"go_on_us\":{go_on_us},\"stood_us\":{stood_us},\"orders_us\":{orders_us},\"nets_with_a_gate\":{nets},\"frames_opened\":{frames},\"frames_in_the_ring\":{waiting},\"buffered_bytes\":{buffered},\"frames_left_since_the_instant_before\":{left},\"frames_left_so_far\":{left_so_far},\"state_and_gate_differ\":{differ},\"instant\":{instant},\"steps\":\"{}\"}}",
                 stilled.pause_us,
                 stilled.state_us,
                 stilled.state.len(),
@@ -597,40 +590,58 @@ async fn main() -> anyhow::Result<()> {
             let standing = gate.look(LookRequest {}).await?.into_inner();
             for lane in standing.lanes {
                 println!(
-                    "{{\"owner\":{},\"net\":\"{}\",\"queue\":{},\"next\":{},\"waiting_to\":{},\"open_to\":{},\"lost\":{}}}",
+                    "{{\"owner\":{},\"instant\":{},\"net\":\"{}\",\"queue\":{},\"next\":{},\"open_to\":{},\"taken_to\":{},\"waiting_to\":{},\"buffered_bytes\":{},\"thrown_away\":{},\"lost\":{}}}",
                     standing.owner,
+                    standing.instant,
                     lane.net,
                     lane.queue,
                     lane.next,
-                    lane.waiting_to,
                     lane.open_to,
+                    lane.taken_to,
+                    lane.waiting_to,
+                    lane.buffered_bytes,
+                    lane.thrown_away,
                     lane.lost
                 );
             }
             return Ok(());
         }
-        ["open", socket, owner, net, queue, place] => {
+        // An instant and nothing else: its number. What the monitor holds then is what an opening that names
+        // the number lets leave.
+        ["instant", socket, owner] => {
             let mut gate = GateClient::new(virtax_program::unix_channel(*socket))
                 .max_decoding_message_size(usize::MAX);
-            let upto = vec![Upto {
-                net: (*net).to_owned(),
-                queue: queue.parse()?,
-                place: place.parse()?,
-            }];
             let owner = owner.parse()?;
-            // An instant first: only what was copied at one can leave, and the opening names it.
             let instant = gate
                 .still(StillRequest { owner })
                 .await?
                 .into_inner()
                 .instant;
             gate.go_on(GoOnRequest { owner, instant }).await?;
-            gate.open(OpenRequest {
-                owner,
-                upto,
-                instant,
-            })
-            .await?;
+            println!("{instant}");
+            return Ok(());
+        }
+        // The word that the save of an instant is agreed. Without a number: an instant first, and then the word
+        // for it.
+        ["open", socket, owner, rest @ ..] => {
+            let mut gate = GateClient::new(virtax_program::unix_channel(*socket))
+                .max_decoding_message_size(usize::MAX);
+            let owner = owner.parse()?;
+            let instant = match rest {
+                [instant] => instant.parse()?,
+                [] => {
+                    let instant = gate
+                        .still(StillRequest { owner })
+                        .await?
+                        .into_inner()
+                        .instant;
+                    gate.go_on(GoOnRequest { owner, instant }).await?;
+                    instant
+                }
+                _ => anyhow::bail!("open <vmm socket> <owner> [instant]"),
+            };
+            gate.open(OpenRequest { owner, instant }).await?;
+            println!("{instant}");
             return Ok(());
         }
         ["pump", socket, owner, save, rest @ ..] => {
@@ -669,8 +680,8 @@ async fn main() -> anyhow::Result<()> {
                     tokio::time::sleep(std::time::Duration::from_micros(200)).await;
                     continue;
                 }
-                // Output waits: that begins an instant. Only what the machine holds at an instant can leave
-                // (the monitor copies the waiting frames then), so without one an opening lets nothing go.
+                // Output waits, in the monitor's buffer or behind it in the ring: that begins an instant. A copy
+                // leaves when an opening names the instant after which it was taken, or a later one.
                 let stilled = match gate.still(StillRequest { owner }).await {
                     Ok(stilled) => stilled.into_inner(),
                     // A machine that does not run yet, or that something else holds: try again.
@@ -689,29 +700,16 @@ async fn main() -> anyhow::Result<()> {
                     pages = runs.iter().map(|run| run.size.0 / PAGE).sum();
                 }
                 gate.go_on(GoOnRequest { owner, instant }).await?;
-                let state = virtax_vmm::saved::decode(&stilled.state)
-                    .map_err(|error| anyhow::anyhow!("the state does not decode: {error:?}"))?;
-                let mut upto = Vec::new();
-                let mut frames = 0u64;
-                for device in &state.devices {
-                    let Some(held) = &device.held else { continue };
-                    for queue in &held.queues {
-                        frames += queue.end.saturating_sub(queue.next);
-                        upto.push(Upto {
-                            net: device.name.clone(),
-                            queue: queue.queue,
-                            place: queue.end,
-                        });
-                    }
-                }
-                // What that instant holds leaves one save later, and nothing that comes to wait meanwhile.
+                // The copies that the monitor held at the instant: they leave one save later, and nothing that
+                // the machine hands over meanwhile.
+                let frames: u64 = stilled
+                    .standing
+                    .iter()
+                    .flat_map(|standing| &standing.lanes)
+                    .map(|lane| lane.taken_to.saturating_sub(lane.next))
+                    .sum();
                 tokio::time::sleep(save).await;
-                gate.open(OpenRequest {
-                    owner,
-                    upto,
-                    instant,
-                })
-                .await?;
+                gate.open(OpenRequest { owner, instant }).await?;
                 if let Some(rounds) = &mut rounds {
                     writeln!(rounds, "{} {frames} {pages}", us(started))?;
                     rounds.flush()?;
@@ -905,7 +903,7 @@ async fn main() -> anyhow::Result<()> {
             (*socket, *region, *size)
         }
         _ => anyhow::bail!(
-            "usage: save-cost regions | busy <vmm socket>... | run <vmm socket> <region> <bytes of the region> [file] | look <vmm socket> | open <vmm socket> <owner> <net> <queue> <place> | pump <vmm socket> <owner> <microseconds> [file [<region> <bytes of the region>]] | shown <vmm socket> <region> <bytes of the region> <owner> | still <vmm socket> <owner> <region> <bytes of the region> <saves> <microseconds between> [unlisted] | go-on <vmm socket> <owner> | leave <vmm socket> <owner> | resume <vmm socket> | phase <vmm socket> | close <vmm socket> <owner> | word <vmm socket> <owner> | gate <vmm socket> | quiet <vmm socket> | rings <vmm socket> <region> <bytes of the region> <owner or -> <file> | blink <vmm socket> <times> <microseconds between> <paused or saved> | stands <vmm socket> <region> <bytes of the region> <owner, - or quiet> <milliseconds>"
+            "usage: save-cost regions | busy <vmm socket>... | run <vmm socket> <region> <bytes of the region> [file] | look <vmm socket> | instant <vmm socket> <owner> | open <vmm socket> <owner> [instant] | pump <vmm socket> <owner> <microseconds> [file [<region> <bytes of the region>]] | shown <vmm socket> <region> <bytes of the region> <owner> | still <vmm socket> <owner> <region> <bytes of the region> <saves> <microseconds between> [unlisted] | go-on <vmm socket> <owner> | leave <vmm socket> <owner> | resume <vmm socket> | phase <vmm socket> | close <vmm socket> <owner> | word <vmm socket> <owner> | gate <vmm socket> | quiet <vmm socket> | rings <vmm socket> <region> <bytes of the region> <owner or -> <file> | blink <vmm socket> <times> <microseconds between> <paused or saved> | stands <vmm socket> <region> <bytes of the region> <owner, - or quiet> <milliseconds>"
         ),
     };
     let region = RegionName::try_from(region).context("the region's name")?;

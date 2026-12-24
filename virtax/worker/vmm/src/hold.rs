@@ -1,28 +1,40 @@
 //! The gate of a strict machine: nothing it sends leaves before the save that
 //! holds the sending is agreed.
 //!
-//! A frame that waits stays what the machine made it, a waiting entry of its
-//! own transmit ring, so every save of the machine carries its unsent frames
-//! by itself, and a full ring brakes the machine instead of losing a frame.
-//! The monitor serves such a ring itself (`vm/virtio/held.rs`); the kernel's
-//! vhost never sees it.
-//!
 //! THE RULE. An instant is one moment at which the machine stands with its
 //! devices quiet; `Still` gives it a number, and `GoOn` ends it by that
-//! number, once. The frames that wait at an instant are copied under its
-//! number, and only an opening that names that number or a later one lets
-//! them leave: as that copy, never as the machine holds them afterwards. A
-//! ring that the machine sets up again loses its copies and what was opened
-//! of it.
+//! number, once. A frame that the machine hands to its card is taken off the
+//! ring at once: copied into a buffer of this monitor, marked used, and given
+//! the number of the NEXT instant, whose state is the earliest that holds the
+//! frame as sent. A copy leaves only on an opening that names its number or a
+//! later one, and it is never part of a state: a monitor that ends takes its
+//! copies with it, which for the world is a packet lost on the way.
 //!
-//! Why a copy: the machine runs on between the instant of a save and the
-//! opening, and it may write into a frame that waits (a page of a file that
-//! it sends). Bytes read at the opening could be bytes that no save holds.
+//! Why this is right: a queue's thread reads the number before it takes a
+//! frame, and `Still` raises the number and waits for the thread's end before
+//! the state is read. So a frame that a state holds as sent carries that
+//! state's number or the one after it, never a lower one. Each byte of a copy
+//! is read once, between the handing over and the instant, in the run that
+//! led to the state: no byte comes from after the state. A copy is not said
+//! to be the frame of one moment. A machine that writes into a frame while it
+//! is read gets a mix, as it does from a card that reads while it runs.
+//!
+//! What must hold in this file: a copy is not changed after it is taken, and
+//! whether it may leave is one comparison of its number with the highest
+//! instant that an opening named, made under the lock of the buffer that the
+//! copy is taken out of. An opening never names a place, and nothing stands
+//! between "this opening reaches the copy" and "the copy is taken out".
+//!
+//! The buffer has a limit. When it is full, frames stay in the machine's own
+//! ring (`vm/virtio/held.rs` serves it; the kernel's vhost never sees it), a
+//! full ring brakes the machine, and nothing is lost or grows without end.
+//! Frames that wait in the ring at an instant are part of that state, and a
+//! new owner finds them there.
 //!
 //! A place counts the frames of one transmit queue since the machine was made
 //! and never goes back: the ring's own index is 16 bits and wraps.
 //!
-//! The gate never opens by itself. Whoever opens it names a place.
+//! The gate never opens by itself. Whoever opens it names an instant.
 
 use std::collections::VecDeque;
 use std::io::Write;
@@ -56,7 +68,8 @@ impl Way for ToTap {
 }
 
 /// More frames than a queue sends: a place has 48 bits, because that is what
-/// is written down of it before each frame leaves (`crate::keep::sent`).
+/// is written down of it before each frame is marked used
+/// (`crate::keep::sent`).
 pub const PLACES: u64 = 1 << 48;
 
 /// The first number of a gate's instants is the time at which it was made,
@@ -67,39 +80,60 @@ fn first_instant() -> u64 {
     now.map_or(1, |now| u64::try_from(now.as_millis()).unwrap_or(1) << 16)
 }
 
+/// How many bytes of frames one queue's buffer holds at most. A limit that
+/// is set, not measured: it is more than Linux lets one connection have on
+/// its way at once.
+pub const BUFFER_BYTES: u64 = 16 << 20;
+/// How many frames one queue's buffer holds at most.
+pub const BUFFER_FRAMES: usize = 8192;
+/// The largest frame a card takes, with its header: no buffer takes a frame
+/// when it has less room than this.
+pub const LARGEST_FRAME: u64 = 12 + 65_535 + 14;
+
 /// One transmit queue of a strict machine, as the gate sees it.
 pub struct Lane {
     net: String,
     queue: u16,
     owner: u64,
+    /// The place of the next frame to leave: the first of the buffer, or
+    /// where the next frame is taken when the buffer is empty.
     next: AtomicU64,
+    /// The place up to which frames were taken off the ring.
+    taken_to: AtomicU64,
+    /// That, and the frames that waited in the ring at the last look.
     waiting_to: AtomicU64,
-    open_to: AtomicU64,
     lost: AtomicU64,
     looks: AtomicU64,
     skip: AtomicU64,
     began: AtomicU64,
     skipped: AtomicU64,
-    /// The frames from `next` on as they stood at an instant, in order.
-    copies: Mutex<VecDeque<Copied>>,
-    copied_to: AtomicU64,
-    /// The gate's: the number of the instant for which the machine stands
-    /// now, 0 while it does not.
-    stands: Arc<AtomicU64>,
+    /// The frames that were taken and have not left, in order.
+    buffer: Mutex<VecDeque<Copied>>,
+    buffered_bytes: AtomicU64,
+    /// Copies that were thrown away when the gate was refused.
+    thrown_away: AtomicU64,
+    /// The gate's: the number of its last instant.
+    instants: Arc<AtomicU64>,
+    /// The gate's: the highest instant that an opening named. A copy may
+    /// leave when its number is not above this.
+    opened: Arc<AtomicU64>,
+    /// Held while a copy is on its way out: who refuses the gate waits here,
+    /// so that nothing leaves after the refusal is answered.
+    leaving: Mutex<()>,
     refused: Arc<AtomicBool>,
     wake: EventFd,
 }
 
-/// A frame that waits, as it stood in the machine's memory at an instant.
+/// A frame that the machine handed over and that has not left.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Copied {
     pub place: u64,
-    /// The number of the instant at which it was copied.
+    /// The number of the instant whose state is the earliest that holds this
+    /// frame as sent: it leaves on an opening for that number or a later one.
     pub instant: u64,
-    /// The head of its chain in the ring, by which it is found again.
-    pub head: u16,
-    /// Its bytes, or why the ring cannot be followed at this frame.
-    pub frame: Result<Vec<u8>, &'static str>,
+    /// Its bytes as the machine held them when it handed the frame over,
+    /// read once and checked.
+    pub frame: Vec<u8>,
 }
 
 /// One transmit queue at the gate, as a state of the machine holds it.
@@ -107,13 +141,16 @@ pub struct Copied {
 pub struct Stood {
     /// Which of the net's transmit queues this is, counted from 0.
     pub queue: u16,
-    /// The place of the next frame to leave.
+    /// The place up to which frames were taken off the ring when the state
+    /// was taken: the state holds them as sent. Those of them that had not
+    /// left are gone with their monitor, and no owner sends them again.
     pub next: u64,
     /// Frames below this place were made before the owner before.
     pub skip: u64,
     /// The place at which the owner of the state began.
     pub began: u64,
-    /// The place up to which frames waited when the state was taken.
+    /// The place up to which frames waited in the ring when the state was
+    /// taken: those from `next` on are waiting entries of the state.
     pub end: u64,
 }
 
@@ -193,78 +230,129 @@ impl Lane {
         self.next.load(Ordering::Acquire)
     }
 
+    /// The place up to which frames were taken off the ring: the place of
+    /// the next frame to be taken.
+    pub fn taken_to(&self) -> u64 {
+        self.taken_to.load(Ordering::Acquire)
+    }
+
+    /// The place up to which frames wait: those taken, and those that were
+    /// in the ring at the last look.
     pub fn waiting_to(&self) -> u64 {
         self.waiting_to.load(Ordering::Acquire)
     }
 
+    /// Frames below this place may leave: the first copy whose number no
+    /// opening has named, or where the next frame is taken.
     pub fn open_to(&self) -> u64 {
-        self.open_to.load(Ordering::Acquire)
+        self.reached_by(self.opened.load(Ordering::Acquire))
     }
 
-    /// The place up to which frames were copied at an instant: no opening
-    /// reaches further.
-    pub fn copied_to(&self) -> u64 {
-        self.copied_to.load(Ordering::Acquire)
+    /// The bytes of the frames that were taken and have not left.
+    pub fn buffered_bytes(&self) -> u64 {
+        self.buffered_bytes.load(Ordering::Acquire)
     }
 
-    /// The number of the instant for which the machine stands now, if it
-    /// stands for one: only then is what waits copied.
-    pub fn stands(&self) -> Option<u64> {
-        Some(self.stands.load(Ordering::Acquire)).filter(|instant| *instant != 0)
+    /// Copies that were thrown away because the gate was refused.
+    pub fn thrown_away(&self) -> u64 {
+        self.thrown_away.load(Ordering::Acquire)
     }
 
-    /// The frames that wait from the next place on, copied now, while the
-    /// machine stands for the instant whose number they carry. A frame that
-    /// an opening already reaches keeps the copy it has: that is the one
-    /// whose save was agreed.
-    pub fn copied(&self, frames: Vec<Copied>) {
-        let mut copies = self.copies.lock().unwrap_or_else(PoisonError::into_inner);
-        let (next, open_to) = (self.next(), self.open_to());
-        copies.retain(|copy| copy.place >= next && copy.place < open_to);
-        let from = copies.back().map_or(next, |last| last.place + 1);
-        copies.extend(frames.into_iter().filter(|frame| frame.place >= from));
-        let end = copies.back().map_or(next, |last| last.place + 1);
-        self.copied_to.store(end, Ordering::Release);
+    /// The number a frame gets that is taken now: that of the next instant.
+    /// To be read BEFORE the frame is taken from the ring (see the head of
+    /// this file).
+    pub fn number(&self) -> u64 {
+        self.instants.load(Ordering::Acquire) + 1
+    }
+
+    /// Whether the buffer takes one more frame, however large.
+    pub fn has_room(&self) -> bool {
+        let buffer = self.buffer.lock().unwrap_or_else(PoisonError::into_inner);
+        buffer.len() < BUFFER_FRAMES && self.buffered_bytes() + LARGEST_FRAME <= BUFFER_BYTES
+    }
+
+    fn settle(&self, buffer: &VecDeque<Copied>) {
+        let next = buffer
+            .front()
+            .map_or_else(|| self.taken_to(), |copy| copy.place);
+        self.next.store(next, Ordering::Release);
+        self.waiting_to.fetch_max(self.taken_to(), Ordering::AcqRel);
+    }
+
+    /// A frame was taken off the ring and marked used: its copy waits here
+    /// under `number`, at the next place. A frame that is not sent again
+    /// (made before the owner before, see [`Kept::taken_by`]) has its place
+    /// and no copy.
+    pub fn take(&self, number: u64, frame: Vec<u8>) {
+        let mut buffer = self.buffer.lock().unwrap_or_else(PoisonError::into_inner);
+        let place = self.taken_to.fetch_add(1, Ordering::AcqRel);
+        if place >= self.skip.load(Ordering::Acquire) {
+            self.buffered_bytes
+                .fetch_add(frame.len() as u64, Ordering::AcqRel);
+            buffer.push_back(Copied {
+                place,
+                instant: number,
+                frame,
+            });
+        } else {
+            self.skipped.fetch_add(1, Ordering::AcqRel);
+        }
+        self.settle(&buffer);
+    }
+
+    /// Lets the next copy leave by `send`, if an opening has named its
+    /// number or a later one. Whether there was one. A copy is not changed
+    /// after it was taken, and whether it may leave is one comparison of two
+    /// numbers under the buffer's lock: no opening can so reach a copy of an
+    /// instant that it did not name.
+    pub fn leave(&self, send: impl FnOnce(&Copied) -> std::io::Result<()>) -> bool {
+        let _leaving = self.leaving.lock().unwrap_or_else(PoisonError::into_inner);
+        if self.refused.load(Ordering::Acquire) {
+            return false;
+        }
+        let copy = {
+            let mut buffer = self.buffer.lock().unwrap_or_else(PoisonError::into_inner);
+            let opened = self.opened.load(Ordering::Acquire);
+            let reached = buffer.front().is_some_and(|copy| copy.instant <= opened);
+            let Some(copy) = (if reached { buffer.pop_front() } else { None }) else {
+                return false;
+            };
+            self.buffered_bytes
+                .fetch_sub(copy.frame.len() as u64, Ordering::AcqRel);
+            self.settle(&buffer);
+            copy
+        };
+        if send(&copy).is_err() {
+            self.lost.fetch_add(1, Ordering::AcqRel);
+        }
+        true
     }
 
     /// The place up to which an opening that names `instant` reaches: the
-    /// first frame whose copy is of a later instant, and no frame without a
-    /// copy.
-    fn copied_by(&self, instant: u64) -> u64 {
-        let copies = self.copies.lock().unwrap_or_else(PoisonError::into_inner);
-        let later = copies.iter().find(|copy| copy.instant > instant);
-        later.map_or_else(|| self.copied_to(), |copy| copy.place)
+    /// first copy with a later number, and no frame that is not taken yet.
+    fn reached_by(&self, instant: u64) -> u64 {
+        let buffer = self.buffer.lock().unwrap_or_else(PoisonError::into_inner);
+        let later = buffer.iter().find(|copy| copy.instant > instant);
+        later.map_or_else(|| self.taken_to(), |copy| copy.place)
+    }
+
+    /// Throws the copies away: the gate is refused, and nothing leaves. It
+    /// comes back only when a copy that was on its way out has left.
+    fn throw_away(&self) {
+        let _leaving = self.leaving.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut buffer = self.buffer.lock().unwrap_or_else(PoisonError::into_inner);
+        self.thrown_away
+            .fetch_add(buffer.len() as u64, Ordering::AcqRel);
+        buffer.clear();
+        self.buffered_bytes.store(0, Ordering::Release);
+        self.settle(&buffer);
     }
 
     /// The machine set the ring up again, or took it down: what waited in it
-    /// is gone. Its copies go, and nothing that was opened of it reaches the
-    /// frames of the ring that comes after.
+    /// is gone. The copies stay: they were handed over before, and leave
+    /// when their instant is agreed.
     pub fn ring_gone(&self) {
-        let mut copies = self.copies.lock().unwrap_or_else(PoisonError::into_inner);
-        copies.clear();
-        let next = self.next();
-        self.copied_to.store(next, Ordering::Release);
-        self.open_to.store(next, Ordering::Release);
-        self.waiting_to.store(next, Ordering::Release);
-    }
-
-    /// The head of the chain of the frame at `place`, if that frame was
-    /// copied at an instant.
-    pub fn copy_at(&self, place: u64) -> Option<u16> {
-        let copies = self.copies.lock().unwrap_or_else(PoisonError::into_inner);
-        copies
-            .front()
-            .filter(|copy| copy.place == place)
-            .map(|copy| copy.head)
-    }
-
-    /// Takes the copy of the frame at `place` to send it.
-    pub fn take_copy(&self, place: u64) -> Option<Copied> {
-        let mut copies = self.copies.lock().unwrap_or_else(PoisonError::into_inner);
-        match copies.front() {
-            Some(copy) if copy.place == place => copies.pop_front(),
-            _ => None,
-        }
+        self.waiting_to.store(self.taken_to(), Ordering::Release);
     }
 
     pub fn lost(&self) -> u64 {
@@ -272,12 +360,10 @@ impl Lane {
     }
 
     /// Told by the queue's thread at each look at the ring: `waiting` frames
-    /// wait now. The gate closes behind them: a frame that comes to wait
-    /// later does not leave on an opening that was asked before it was made.
+    /// wait there now, behind those that were taken.
     pub fn seen(&self, waiting: u16) {
-        let end = self.next() + u64::from(waiting);
+        let end = self.taken_to() + u64::from(waiting);
         self.waiting_to.store(end, Ordering::Release);
-        self.open_to.fetch_min(end, Ordering::AcqRel);
         self.looks.fetch_add(1, Ordering::AcqRel);
     }
 
@@ -293,39 +379,14 @@ impl Lane {
         let _ = self.wake.write(1);
     }
 
-    /// The place of the next frame, if it may leave now.
-    pub fn may_send(&self) -> Option<u64> {
-        let next = self.next();
-        (next < self.open_to() && !self.refused.load(Ordering::Acquire)).then_some(next)
-    }
-
-    /// The frame at the next place was taken from the ring.
-    pub fn taken(&self) {
-        self.next.fetch_add(1, Ordering::AcqRel);
-    }
-
-    /// The frames before `place` were taken from the ring by a monitor
-    /// before this one, which wrote that down and no more: this queue goes on
-    /// at `place` if it stands before it.
+    /// The frames before `place` were taken off the ring by a monitor before
+    /// this one, which wrote that down and no more: this queue goes on at
+    /// `place` if it stands before it. Only for a queue whose buffer is
+    /// empty, as it is before its first frame.
     pub fn not_before(&self, place: u64) {
-        self.next.fetch_max(place, Ordering::AcqRel);
-        self.waiting_to.fetch_max(place, Ordering::AcqRel);
-    }
-
-    /// The way did not take a frame.
-    pub fn lose(&self) {
-        self.lost.fetch_add(1, Ordering::AcqRel);
-    }
-
-    /// Whether the frame at `place` is sent when it is taken from the ring:
-    /// not one that was made before the owner before (see [`Kept::taken_by`]).
-    pub fn sends(&self, place: u64) -> bool {
-        place >= self.skip.load(Ordering::Acquire)
-    }
-
-    /// A frame was taken from the ring and not sent again.
-    pub fn skip(&self) {
-        self.skipped.fetch_add(1, Ordering::AcqRel);
+        let buffer = self.buffer.lock().unwrap_or_else(PoisonError::into_inner);
+        self.taken_to.fetch_max(place, Ordering::AcqRel);
+        self.settle(&buffer);
     }
 
     pub fn skipped(&self) -> u64 {
@@ -339,26 +400,25 @@ impl Lane {
     fn stood(&self) -> Stood {
         Stood {
             queue: self.queue,
-            next: self.next(),
+            next: self.taken_to(),
             skip: self.skip.load(Ordering::Acquire),
             began: self.began(),
-            end: self.waiting_to(),
+            end: self.waiting_to().max(self.taken_to()),
         }
     }
 
-    /// Goes on from a state: nothing of it may leave until the gate is opened.
+    /// Goes on from a state: with an empty buffer, at the place up to which
+    /// the state's frames were taken. What waits in the ring of the state is
+    /// taken when the queue starts, and leaves with this gate's own instants.
     fn go_on_from(&self, stood: Stood) {
-        self.next.store(stood.next, Ordering::Release);
+        let mut buffer = self.buffer.lock().unwrap_or_else(PoisonError::into_inner);
+        buffer.clear();
+        self.buffered_bytes.store(0, Ordering::Release);
         self.skip.store(stood.skip, Ordering::Release);
         self.began.store(stood.began, Ordering::Release);
+        self.taken_to.store(stood.next, Ordering::Release);
+        self.next.store(stood.next, Ordering::Release);
         self.waiting_to.store(stood.end, Ordering::Release);
-        self.open_to.store(stood.next, Ordering::Release);
-        // The frames of the state are copied when the queue starts, with the machine still standing.
-        self.copies
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clear();
-        self.copied_to.store(stood.next, Ordering::Release);
     }
 
     /// What wakes the queue's thread when the gate opens further.
@@ -457,9 +517,11 @@ pub struct Gate {
     /// begin above those of any gate that this server made before it, so a
     /// word that names an instant of a monitor before this one names none of
     /// this one's.
-    instants: AtomicU64,
+    instants: Arc<AtomicU64>,
+    /// The highest instant that an opening named.
+    opened: Arc<AtomicU64>,
     /// The instant for which the machine stands now, 0 while it does not.
-    stands: Arc<AtomicU64>,
+    stands: AtomicU64,
     /// The highest owner number that a word to this gate came under, or that
     /// a refusal named: its own to begin with.
     seen: AtomicU64,
@@ -484,16 +546,17 @@ impl Gate {
             owner,
             before: AtomicU64::new(0),
             lanes: Mutex::default(),
-            instants: AtomicU64::new(first_instant()),
-            stands: Arc::default(),
+            instants: Arc::new(AtomicU64::new(first_instant())),
+            opened: Arc::default(),
+            stands: AtomicU64::new(0),
             seen: AtomicU64::new(owner),
             refused: Arc::default(),
             why: Mutex::default(),
         })
     }
 
-    /// The machine stands from now on for a new instant: its number. What
-    /// waits in its queues is copied under it as they stop.
+    /// The machine stands from now on for a new instant: its number. The
+    /// copies that its queues took before carry this number or a lower one.
     pub fn begin_instant(&self) -> u64 {
         let instant = self.instants.fetch_add(1, Ordering::AcqRel) + 1;
         self.stands.store(instant, Ordering::Release);
@@ -521,8 +584,7 @@ impl Gate {
         Some(self.stands.load(Ordering::Acquire)).filter(|instant| *instant != 0)
     }
 
-    /// The number of the last instant, or the one under which the frames of
-    /// the state were copied that this gate went on from.
+    /// The number of the last instant.
     pub fn instant(&self) -> u64 {
         self.instants.load(Ordering::Acquire)
     }
@@ -561,6 +623,10 @@ impl Gate {
         }
         self.seen.fetch_max(seen, Ordering::AcqRel);
         self.refused.store(true, Ordering::Release);
+        // What waited to leave is thrown away: no save of it will be agreed by this owner.
+        for lane in self.lanes() {
+            lane.throw_away();
+        }
         let mut said = self.why.lock().unwrap_or_else(PoisonError::into_inner);
         if said.refused.is_none() {
             // A refusal without a reason is a refusal: it must not read as none anywhere.
@@ -695,16 +761,19 @@ impl Gate {
             queue,
             owner: self.owner,
             next: AtomicU64::new(0),
+            taken_to: AtomicU64::new(0),
             waiting_to: AtomicU64::new(0),
-            open_to: AtomicU64::new(0),
             lost: AtomicU64::new(0),
             looks: AtomicU64::new(0),
             skip: AtomicU64::new(0),
             began: AtomicU64::new(0),
             skipped: AtomicU64::new(0),
-            copies: Mutex::default(),
-            copied_to: AtomicU64::new(0),
-            stands: self.stands.clone(),
+            buffer: Mutex::default(),
+            buffered_bytes: AtomicU64::new(0),
+            thrown_away: AtomicU64::new(0),
+            instants: self.instants.clone(),
+            opened: self.opened.clone(),
+            leaving: Mutex::default(),
             refused: self.refused.clone(),
             wake: EventFd::new(EFD_NONBLOCK)?,
         });
@@ -719,34 +788,18 @@ impl Gate {
             .clone()
     }
 
-    /// Lets the frames of one queue below `place` leave that were copied at
-    /// the instant `instant` or before it. An opening is never taken back.
-    /// It reaches no frame without a copy, and none whose copy is of a later
-    /// instant: that one's save is another, and this word does not speak of
-    /// it.
-    pub fn open(
-        &self,
-        owner: u64,
-        instant: u64,
-        net: &str,
-        queue: u16,
-        place: u64,
-    ) -> Result<(), Unopened> {
+    /// Lets the copies leave that carry the number `instant` or an older
+    /// one, in every queue: the save of that instant is agreed. An opening
+    /// is never taken back. It reaches no copy with a later number, also when
+    /// it names an instant that this gate has not begun yet, and no frame
+    /// that is not taken off its ring.
+    pub fn open(&self, owner: u64, instant: u64) -> Result<(), Unopened> {
         self.word_of(owner)?;
-        let lanes = self.lanes.lock().unwrap_or_else(PoisonError::into_inner);
-        let Some(lane) = lanes
-            .iter()
-            .find(|lane| lane.net == net && lane.queue == queue)
-        else {
-            return Err(Unopened::NoSuchLane {
-                net: net.to_owned(),
-                queue,
-            });
-        };
-        lane.open_to
-            .fetch_max(place.min(lane.copied_by(instant)), Ordering::AcqRel);
-        let _ = lane.wake.write(1);
-        drop(lanes);
+        self.opened
+            .fetch_max(instant.min(self.instant()), Ordering::AcqRel);
+        for lane in self.lanes() {
+            let _ = lane.wake.write(1);
+        }
         self.why
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -760,61 +813,104 @@ impl Gate {
 mod tests {
     use super::*;
 
-    /// The machine stands with `waiting` frames in the queue: seen, and copied.
-    fn stood(lane: &Lane, waiting: u16) {
-        lane.seen(waiting);
-        let frames = (0..u64::from(waiting)).map(|at| Copied {
-            place: lane.next() + at,
-            instant: 1,
-            head: 0,
-            frame: Ok(Vec::new()),
-        });
-        lane.copied(frames.collect());
+    /// The machine hands `frames` frames to its card, which are taken off the ring, and then stands for an
+    /// instant, which ends. The instant's number.
+    fn hands(gate: &Gate, lane: &Lane, frames: usize) -> u64 {
+        for _ in 0..frames {
+            lane.take(lane.number(), vec![0; 60]);
+        }
+        let instant = gate.begin_instant();
+        assert!(gate.end_instant(instant));
+        instant
+    }
+
+    /// Lets every copy leave that an opening reaches: their places.
+    fn leaves(lane: &Lane) -> Vec<u64> {
+        let mut places = Vec::new();
+        while lane.leave(|copy| {
+            places.push(copy.place);
+            Ok(())
+        }) {}
+        places
     }
 
     #[test]
-    fn a_gate_is_closed_when_it_is_made_and_opens_only_to_the_place_named_by_its_owner() {
+    fn a_gate_is_closed_when_it_is_made_and_opens_only_to_the_instant_named_by_its_owner() {
         let gate = Gate::closed(7);
         let lane = gate.lane("eth0", 0).expect("a lane");
-        stood(&lane, 5);
-        assert_eq!(lane.may_send(), None, "a new gate lets nothing leave");
+        let first = hands(&gate, &lane, 3);
         assert_eq!(
-            gate.open(6, u64::MAX, "eth0", 0, 5),
+            (lane.next(), lane.taken_to(), lane.open_to()),
+            (0, 3, 0),
+            "three copies wait"
+        );
+        assert_eq!(leaves(&lane), [0u64; 0], "a new gate lets nothing leave");
+        assert_eq!(
+            gate.open(6, first),
             Err(Unopened::NotTheOwner { has: 7, asked: 6 })
         );
-        assert_eq!(lane.may_send(), None, "an older owner opens nothing");
-        assert_eq!(
-            gate.open(7, u64::MAX, "eth1", 0, 5),
-            Err(Unopened::NoSuchLane {
-                net: "eth1".into(),
-                queue: 0
-            })
-        );
-        gate.open(7, u64::MAX, "eth0", 0, 3)
-            .expect("its owner opens it");
-        for place in 0..3 {
-            assert_eq!(lane.may_send(), Some(place));
-            lane.taken();
-        }
-        assert_eq!(lane.may_send(), None, "it opens to the place named");
-        gate.open(7, u64::MAX, "eth0", 0, 2).expect("a lower place");
+        assert_eq!(leaves(&lane), [0u64; 0], "an older owner opens nothing");
+        // Two more frames are handed over after the instant: they carry the next number.
+        lane.take(lane.number(), vec![0; 60]);
+        lane.take(lane.number(), vec![0; 60]);
+        gate.open(7, first).expect("its owner opens it");
+        assert_eq!(leaves(&lane), [0, 1, 2], "it opens to the instant named");
+        assert_eq!((lane.next(), lane.open_to()), (3, 3));
+        gate.open(7, first - 1).expect("an older instant");
         assert_eq!(lane.open_to(), 3, "an opening is not taken back");
+        // An instant that has not begun is no instant: naming it opens no more than the last one.
+        gate.open(7, u64::MAX).expect("the order is taken");
+        assert_eq!(
+            leaves(&lane),
+            [0u64; 0],
+            "a copy does not leave before its instant was taken"
+        );
+        let second = hands(&gate, &lane, 0);
+        gate.open(7, second).expect("opened");
+        assert_eq!(leaves(&lane), [3, 4]);
     }
 
     #[test]
-    fn an_opening_does_not_reach_a_frame_that_came_to_wait_after_the_ring_was_looked_at() {
+    fn an_opening_reaches_its_own_number_and_every_older_one_and_no_later_one() {
         let gate = Gate::closed(1);
         let lane = gate.lane("eth0", 0).expect("a lane");
-        stood(&lane, 2);
-        gate.open(1, u64::MAX, "eth0", 0, 100)
-            .expect("an opening past what waits");
-        stood(&lane, 2);
-        assert_eq!(lane.open_to(), 2, "the gate closes behind what waits");
-        lane.taken();
-        lane.taken();
-        stood(&lane, 4);
-        assert_eq!(lane.waiting_to(), 6);
-        assert_eq!(lane.may_send(), None, "frames made later wait");
+        // The save of the first instant is never agreed: its saver ends. The copies keep their number.
+        let never_agreed = hands(&gate, &lane, 2);
+        let second = hands(&gate, &lane, 3);
+        lane.take(lane.number(), vec![0; 60]);
+        assert!(second > never_agreed);
+        gate.open(1, second).expect("opened");
+        assert_eq!(
+            leaves(&lane),
+            [0, 1, 2, 3, 4],
+            "the older copies leave with the newer instant, and nothing waits for ever"
+        );
+        assert_eq!((lane.next(), lane.taken_to()), (5, 6), "the last one waits");
+    }
+
+    #[test]
+    fn a_buffer_takes_no_frame_when_it_has_no_room_for_the_largest_one() {
+        let gate = Gate::closed(1);
+        let large = gate.lane("eth0", 0).expect("a lane");
+        let mut taken = 0u64;
+        while large.has_room() {
+            large.take(large.number(), vec![0; LARGEST_FRAME as usize]);
+            taken += 1;
+        }
+        assert_eq!(taken, BUFFER_BYTES / LARGEST_FRAME);
+        assert!(large.buffered_bytes() <= BUFFER_BYTES);
+        let instant = hands(&gate, &large, 0);
+        gate.open(1, instant).expect("opened");
+        assert_eq!(leaves(&large).len() as u64, taken);
+        assert!(large.has_room(), "a copy that left makes room");
+
+        let small = gate.lane("eth0", 1).expect("a lane");
+        let mut taken = 0;
+        while small.has_room() {
+            small.take(small.number(), vec![0; 60]);
+            taken += 1;
+        }
+        assert_eq!(taken, BUFFER_FRAMES);
     }
 
     #[test]
@@ -982,9 +1078,10 @@ mod tests {
             .expect("its own state");
         let lane = own.lane("eth0", 0).expect("the lane");
         assert_eq!((lane.next(), lane.waiting_to(), lane.open_to()), (9, 12, 9));
+        assert_eq!(lane.taken_to(), 9, "its buffer is empty");
         assert_eq!(
-            lane.may_send(),
-            None,
+            leaves(&lane),
+            [0u64; 0],
             "nothing leaves before the gate is opened"
         );
         assert_eq!(
@@ -1003,7 +1100,7 @@ mod tests {
 
     #[test]
     fn an_opening_of_the_owner_before_that_arrives_late_is_refused_by_its_number() {
-        // Owner 1 saved with three frames waiting, and its word "open to place 3" is still on its way.
+        // Owner 1 saved with three frames waiting in the ring, and a word of its own is still on its way.
         let saved = Kept {
             owner: 1,
             before: 0,
@@ -1015,40 +1112,37 @@ mod tests {
                 end: 3,
             }],
         };
-        // Owner 2 has the machine now. The late word of owner 1 reaches its gate.
+        // Owner 2 has the machine now. Its queue starts and takes the three frames off the ring.
         let gate = Gate::closed(2);
         gate.go_on_from("eth0", 1, saved).expect("taken over");
         let lane = gate.lane("eth0", 0).expect("the lane");
+        for _ in 0..3 {
+            lane.take(lane.number(), vec![0; 60]);
+        }
         assert_eq!(
-            gate.open(1, u64::MAX, "eth0", 0, 3),
+            gate.open(1, u64::MAX),
             Err(Unopened::NotTheOwner { has: 2, asked: 1 }),
-            "refused by number, whatever place it names"
+            "refused by number, whatever instant it names"
         );
-        assert_eq!(lane.may_send(), None, "and nothing leaves on it");
-        assert_eq!(
-            gate.open(1, u64::MAX, "eth0", 0, 1),
-            Err(Unopened::NotTheOwner { has: 2, asked: 1 }),
-            "also for a place the new owner has passed"
-        );
-        gate.open(2, u64::MAX, "eth0", 0, 3)
+        assert_eq!(leaves(&lane), [0u64; 0], "and nothing leaves on it");
+        // A word of owner 2 that names an instant of the monitor before: those numbers lie below this gate's.
+        gate.open(2, gate.instant() - 1)
             .expect("the owner's own word is taken");
         assert_eq!(
-            lane.may_send(),
-            None,
-            "but the frames of the state are not copied yet: the queue has not started"
+            leaves(&lane),
+            [0u64; 0],
+            "it names none of this gate's instants"
         );
-        // The queue starts with the machine still standing, and copies the three frames of the state.
-        stood(&lane, 3);
-        gate.open(2, u64::MAX, "eth0", 0, 3)
-            .expect("the owner's own word opens it");
-        assert_eq!(lane.may_send(), Some(0));
+        let own = hands(&gate, &lane, 0);
+        gate.open(2, own).expect("the owner's own word opens it");
+        assert_eq!(leaves(&lane), [0, 1, 2]);
     }
 
     #[test]
     fn a_gate_that_waits_says_why_and_a_refused_gate_never_opens_again() {
         let gate = Gate::closed(2);
         let lane = gate.lane("eth0", 0).expect("a lane");
-        stood(&lane, 3);
+        let first = hands(&gate, &lane, 3);
         assert_eq!(
             gate.wait(1, "x"),
             Err(Unopened::NotTheOwner { has: 2, asked: 1 })
@@ -1057,10 +1151,12 @@ mod tests {
             .expect("the saver's word");
         assert_eq!(gate.why().waiting, "the neighbour does not answer");
         assert!(!gate.refused(), "a gate that waits is not refused");
-        gate.open(2, u64::MAX, "eth0", 0, 1)
-            .expect("it still opens");
+        gate.open(2, first).expect("it still opens");
         assert_eq!(gate.why().waiting, "", "an opening ends the waiting");
-        assert_eq!(lane.may_send(), Some(0));
+        assert_eq!(leaves(&lane), [0, 1, 2]);
+        // Two more frames are handed over, and their instant is taken and named.
+        let second = hands(&gate, &lane, 2);
+        gate.open(2, second).expect("opened");
 
         assert_eq!(
             gate.refuse(1, "an old owner's word"),
@@ -1069,12 +1165,17 @@ mod tests {
         );
         gate.refuse(2, "the receiver said no").expect("refused");
         assert_eq!(
-            lane.may_send(),
-            None,
+            leaves(&lane),
+            [0u64; 0],
             "what was opened before leaves no more"
         );
         assert_eq!(
-            gate.open(2, u64::MAX, "eth0", 0, 3),
+            (lane.thrown_away(), lane.buffered_bytes(), lane.next()),
+            (2, 0, 5),
+            "the copies that waited are thrown away"
+        );
+        assert_eq!(
+            gate.open(2, first),
             Err(Unopened::Refused("the receiver said no".into())),
             "and no order opens it again"
         );
@@ -1090,17 +1191,14 @@ mod tests {
     fn a_word_under_a_higher_owner_number_refuses_the_gate() {
         let gate = Gate::closed(2);
         let lane = gate.lane("eth0", 0).expect("a lane");
-        stood(&lane, 1);
+        let first = hands(&gate, &lane, 1);
         assert_eq!(
-            gate.open(3, u64::MAX, "eth0", 0, 1),
+            gate.open(3, first),
             Err(Unopened::NewerOwner { has: 2, seen: 3 })
         );
         assert!(gate.refused());
-        assert_eq!(lane.may_send(), None);
-        assert!(matches!(
-            gate.open(2, u64::MAX, "eth0", 0, 1),
-            Err(Unopened::Refused(_))
-        ));
+        assert_eq!(leaves(&lane), [0u64; 0]);
+        assert!(matches!(gate.open(2, first), Err(Unopened::Refused(_))));
     }
 
     #[test]
@@ -1154,6 +1252,107 @@ mod tests {
     }
 
     #[test]
+    fn a_copy_carries_the_number_of_the_next_instant_and_never_a_lower_one() {
+        let gate = Gate::closed(1);
+        let lane = gate.lane("eth0", 0).expect("a lane");
+        // (a) Read and taken before the instant: it is in that instant's state, and leaves with it.
+        let read_before = lane.number();
+        lane.take(read_before, vec![1; 60]);
+        // (b) The number is read, then the instant begins, then the frame is taken, still before the queue's
+        // thread has ended: it is in that instant's state too, and carries that instant's number.
+        let read_just_before = lane.number();
+        let instant = gate.begin_instant();
+        lane.take(read_just_before, vec![2; 60]);
+        // (c) The thread reads the number after the instant has begun and takes one more frame before it is
+        // ended: the state holds the frame as sent, and its copy carries the number after.
+        let read_late = lane.number();
+        lane.take(read_late, vec![3; 60]);
+        assert!(gate.end_instant(instant));
+        assert_eq!(
+            (read_before, read_just_before, read_late),
+            (instant, instant, instant + 1)
+        );
+        assert_eq!(
+            gate.kept("eth0").queues[0].next,
+            3,
+            "the state of the instant holds all three as sent"
+        );
+
+        gate.open(1, instant)
+            .expect("the save of the instant is agreed");
+        assert_eq!(
+            leaves(&lane),
+            [0, 1],
+            "(c) leaves one instant late, never early"
+        );
+        let next = hands(&gate, &lane, 0);
+        gate.open(1, next).expect("opened");
+        assert_eq!(leaves(&lane), [2]);
+    }
+
+    #[test]
+    fn a_state_holds_what_was_taken_as_sent_and_no_owner_sends_a_lost_copy_again() {
+        let gate = Gate::closed(1);
+        let lane = gate.lane("eth0", 0).expect("a lane");
+        // Four frames are taken; two more wait in the ring because the queue has not come to them.
+        let first = hands(&gate, &lane, 2);
+        gate.open(1, first).expect("opened");
+        assert_eq!(leaves(&lane), [0, 1]);
+        lane.take(lane.number(), vec![0; 60]);
+        lane.take(lane.number(), vec![0; 60]);
+        lane.seen(2);
+        let state = gate.kept("eth0");
+        assert_eq!(
+            (state.queues[0].next, state.queues[0].end),
+            (4, 6),
+            "taken up to 4, two more wait in the ring"
+        );
+        // The monitor ends here. Its two copies had not left: they are gone with it.
+        drop((lane, gate));
+
+        // The same owner goes on from the state in another monitor.
+        let after = Gate::closed(1);
+        after.go_on_from("eth0", 1, state).expect("its own state");
+        let lane = after.lane("eth0", 0).expect("the lane");
+        assert_eq!((lane.next(), lane.taken_to(), lane.waiting_to()), (4, 4, 6));
+        // Its queue takes the two frames that wait in the state's ring.
+        lane.take(lane.number(), vec![0; 60]);
+        lane.take(lane.number(), vec![0; 60]);
+        let own = hands(&after, &lane, 0);
+        after.open(1, own).expect("opened");
+        assert_eq!(
+            leaves(&lane),
+            [4, 5],
+            "the places 2 and 3 are never sent: for the world two packets lost on the way"
+        );
+    }
+
+    #[test]
+    fn a_frame_made_before_the_owner_before_has_its_place_and_no_copy() {
+        let saved = Kept {
+            owner: 3,
+            before: 2,
+            queues: vec![Stood {
+                queue: 0,
+                next: 5,
+                skip: 6,
+                began: 6,
+                end: 7,
+            }],
+        };
+        let gate = Gate::closed(3);
+        gate.go_on_from("eth0", 1, saved).expect("its own state");
+        let lane = gate.lane("eth0", 0).expect("the lane");
+        // Two frames wait in the state's ring: the one at place 5 is older than the owner before.
+        lane.take(lane.number(), vec![0; 60]);
+        lane.take(lane.number(), vec![0; 60]);
+        assert_eq!((lane.skipped(), lane.taken_to(), lane.next()), (1, 7, 6));
+        let own = hands(&gate, &lane, 0);
+        gate.open(3, own).expect("opened");
+        assert_eq!(leaves(&lane), [6]);
+    }
+
+    #[test]
     fn an_instant_ends_by_its_number_once_and_by_no_other() {
         let gate = Gate::closed(1);
         assert_eq!(gate.stands(), None);
@@ -1190,23 +1389,169 @@ mod tests {
     }
 
     #[test]
+    fn an_opening_wakes_the_thread_of_each_queue() {
+        let woken = |lane: &Lane| {
+            let mut polled = libc::pollfd {
+                fd: lane.wake(),
+                events: libc::POLLIN,
+                revents: 0,
+            };
+            // SAFETY: polled is one valid pollfd that outlives the call.
+            unsafe { libc::poll(&mut polled, 1, 0) > 0 }
+        };
+        let gate = Gate::closed(1);
+        let (zero, one) = (
+            gate.lane("eth0", 0).expect("a lane"),
+            gate.lane("eth0", 1).expect("a lane"),
+        );
+        let now = hands(&gate, &zero, 1);
+        zero.woken();
+        one.woken();
+        assert!(!woken(&zero) && !woken(&one));
+
+        gate.open(1, now).expect("opened");
+
+        // The thread then lets the copies leave and takes what waited in the ring for room, without a word of
+        // the machine.
+        assert!(woken(&zero) && woken(&one));
+    }
+
+    #[test]
+    fn two_queues_are_opened_by_the_number_each_copy_carries_and_not_by_their_order_among_each_other()
+     {
+        let gate = Gate::closed(1);
+        let (zero, one) = (
+            gate.lane("eth0", 0).expect("a lane"),
+            gate.lane("eth0", 1).expect("a lane"),
+        );
+        // Queue 0 reads the number, 90; the instant 90 begins; queue 1 reads 91 and puts its copy first; then
+        // queue 0 puts its copy, with 90. Both threads are ended before the state is read.
+        let read_by_zero = zero.number();
+        let ninety = gate.begin_instant();
+        one.take(one.number(), vec![1; 60]);
+        zero.take(read_by_zero, vec![0; 60]);
+        assert!(gate.end_instant(ninety));
+
+        gate.open(1, ninety).expect("opened");
+        assert_eq!(leaves(&zero), [0], "queue 0's copy leaves");
+        assert_eq!(
+            leaves(&one),
+            [0u64; 0],
+            "queue 1's waits for the next instant"
+        );
+    }
+
+    #[test]
+    fn a_copy_leaves_once_also_when_every_opening_comes_one_instant_late() {
+        let gate = Gate::closed(1);
+        let lane = gate.lane("eth0", 0).expect("a lane");
+        let first = hands(&gate, &lane, 1);
+        let mut left = Vec::new();
+        let mut late = first;
+        for _ in 0..5 {
+            // The next instant is taken before the opening for the one before it arrives.
+            let now = hands(&gate, &lane, 0);
+            gate.open(1, late).expect("opened");
+            left.extend(leaves(&lane));
+            late = now;
+        }
+        assert_eq!(left, [0], "it does not wait for ever, and it leaves once");
+    }
+
+    #[test]
+    fn two_openings_at_once_let_each_copy_leave_once() {
+        let gate = Gate::closed(1);
+        let lane = gate.lane("eth0", 0).expect("a lane");
+        let first = hands(&gate, &lane, 200);
+        let left = std::sync::Mutex::new(Vec::new());
+        std::thread::scope(|scope| {
+            for _ in 0..2 {
+                scope.spawn(|| {
+                    gate.open(1, first).expect("opened");
+                    while lane.leave(|copy| {
+                        left.lock().expect("unpoisoned").push(copy.place);
+                        Ok(())
+                    }) {}
+                });
+            }
+        });
+        let mut left = left.into_inner().expect("unpoisoned");
+        left.sort_unstable();
+        assert_eq!(left, (0..200).collect::<Vec<u64>>());
+    }
+
+    #[test]
+    fn a_refusal_comes_back_only_when_the_copy_that_was_on_its_way_has_left() {
+        let gate = Gate::closed(1);
+        let lane = gate.lane("eth0", 0).expect("a lane");
+        let first = hands(&gate, &lane, 2);
+        gate.open(1, first).expect("opened");
+        let (in_the_tap, reached) = std::sync::mpsc::channel();
+        let (let_go, held_up) = std::sync::mpsc::channel::<()>();
+        let events = std::sync::Mutex::new(Vec::new());
+        let waited = std::thread::scope(|scope| {
+            // The queue's thread: its write to the tap stands.
+            let (lane, events) = (&lane, &events);
+            scope.spawn(move || {
+                lane.leave(|_| {
+                    in_the_tap.send(()).expect("told");
+                    held_up.recv().expect("let go");
+                    events.lock().expect("unpoisoned").push("left");
+                    Ok(())
+                });
+            });
+            reached.recv().expect("the write has begun");
+            let refusing = scope.spawn(|| {
+                gate.refuse(1, "the receiver said no").expect("refused");
+                events.lock().expect("unpoisoned").push("refused");
+            });
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            let waited = events.lock().expect("unpoisoned").is_empty();
+            // The write is let go before anything is judged: a failure must not leave a thread waiting.
+            let_go.send(()).expect("let go");
+            refusing.join().expect("refused");
+            waited
+        });
+        assert!(
+            waited,
+            "the refusal waits for the write that was allowed before it"
+        );
+        assert_eq!(*events.lock().expect("unpoisoned"), ["left", "refused"]);
+        assert_eq!(leaves(&lane), [0u64; 0], "and after it nothing leaves");
+        assert_eq!(lane.thrown_away(), 1);
+        // A copy that comes to a refused gate afterwards does not leave either, whatever number it carries.
+        lane.take(first, vec![7; 60]);
+        assert_eq!(leaves(&lane), [0u64; 0]);
+    }
+
+    #[test]
     fn a_lane_goes_on_at_a_later_place_and_never_at_an_earlier_one() {
         let gate = Gate::closed(1);
         let lane = gate.lane("eth0", 0).expect("a lane");
         lane.not_before(7);
-        assert_eq!((lane.next(), lane.waiting_to()), (7, 7));
-        assert_eq!(lane.may_send(), None, "what is written down opens nothing");
+        assert_eq!((lane.next(), lane.taken_to(), lane.waiting_to()), (7, 7, 7));
+        assert_eq!(
+            leaves(&lane),
+            [0u64; 0],
+            "what is written down opens nothing"
+        );
         lane.not_before(3);
-        assert_eq!(lane.next(), 7);
+        assert_eq!(lane.taken_to(), 7);
+        lane.take(lane.number(), vec![0; 60]);
+        assert_eq!(
+            (lane.next(), lane.taken_to()),
+            (7, 8),
+            "the next frame has that place"
+        );
     }
 
     #[test]
     fn a_lane_keeps_its_places_when_it_is_asked_for_again() {
         let gate = Gate::closed(1);
         let lane = gate.lane("eth0", 1).expect("a lane");
-        stood(&lane, 1);
-        gate.open(1, u64::MAX, "eth0", 1, 1).expect("opened");
-        lane.taken();
+        let first = hands(&gate, &lane, 1);
+        gate.open(1, first).expect("opened");
+        assert_eq!(leaves(&lane), [0]);
         let again = gate.lane("eth0", 1).expect("the same lane");
         assert_eq!(again.next(), 1);
         assert_eq!(gate.lanes().len(), 1);

@@ -37,6 +37,9 @@ fn as_seen(gate: &hold::Gate) -> proto::Standing {
                 lost: lane.lost(),
                 began: lane.began(),
                 skipped: lane.skipped(),
+                taken_to: lane.taken_to(),
+                buffered_bytes: lane.buffered_bytes(),
+                thrown_away: lane.thrown_away(),
             })
             .collect(),
     }
@@ -167,27 +170,15 @@ impl proto::gate_server::Gate for Orders {
         &self,
         request: Request<proto::OpenRequest>,
     ) -> Result<Response<proto::Standing>, Status> {
-        let proto::OpenRequest {
-            owner,
-            upto,
-            instant,
-        } = request.into_inner();
+        let proto::OpenRequest { owner, instant } = request.into_inner();
         self.blocking(move |shared| {
             let Some(gate) = lock(&shared.gate).clone() else {
                 return Err(not_strict());
             };
-            // Whose word this is, is asked before anything else, also of a word that names no queue.
-            if let Err(unopened) = gate.word_of(owner) {
+            // Whose word this is, is asked before anything else.
+            if let Err(unopened) = gate.open(owner, instant) {
                 stand_still(shared, &gate);
                 return Err(Status::failed_precondition(unopened.to_string()));
-            }
-            for upto in upto {
-                let queue = u16::try_from(upto.queue)
-                    .map_err(|_| Status::invalid_argument("a net has no such queue"))?;
-                if let Err(unopened) = gate.open(owner, instant, &upto.net, queue, upto.place) {
-                    stand_still(shared, &gate);
-                    return Err(Status::failed_precondition(unopened.to_string()));
-                }
             }
             Ok(Response::new(standing(&gate)))
         })

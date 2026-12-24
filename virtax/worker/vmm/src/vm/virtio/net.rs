@@ -13,8 +13,8 @@ use super::held::{self, Held};
 use super::ring::{self, Stop};
 use super::tap::{self, Queues};
 use super::{
-    Activated, Activation, Active, Backend, Ending, Position, Positions, RING_EVENT_IDX,
-    RING_INDIRECT_DESC, VERSION_1,
+    Activation, Active, Backend, Ending, Position, Positions, RING_EVENT_IDX, RING_INDIRECT_DESC,
+    VERSION_1,
 };
 use crate::hold::{Gate, Kept, Stood, ToTap};
 use crate::keep::sent::Sent;
@@ -231,10 +231,6 @@ impl Backend for Net {
     fn activate(&mut self, activation: Activation) -> anyhow::Result<()> {
         self.reset().end();
         let features = activation.features;
-        // Only a queue that comes from a state has frames to copy as it starts: the machine stands then,
-        // and the state is their instant. After a pause the copies of the stop are kept, and a ring that
-        // the machine's own driver starts holds nothing yet.
-        let from_state = matches!(activation.activated, Activated::FromState);
         let mut offload = 0;
         for (feature, flag) in [
             (GUEST_CSUM, tap::OFFLOAD_CSUM),
@@ -268,7 +264,6 @@ impl Backend for Net {
                     gate.lane(name, u16::try_from(pair)?)?,
                     Arc::new(ToTap(self.taps.0[pair].try_clone()?)),
                     self.sent.clone(),
-                    from_state.then(|| gate.instant()),
                 )?),
                 None => None,
             };
@@ -402,8 +397,7 @@ impl Backend for Net {
                 if let Some((name, gate)) = &self.gate
                     && let Ok(lane) = gate.lane(name, u16::try_from(pair.first / 2).unwrap_or(0))
                 {
-                    let sent = self.sent.clone();
-                    ending.then(move || held::ring_gone(&lane, sent.as_ref()));
+                    ending.then(move || held::ring_gone(&lane));
                 }
             }
         }
