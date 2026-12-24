@@ -365,3 +365,18 @@ def test_the_made_up_round_is_not_shared():
     kept = copy.deepcopy(one)
     stays(good())
     assert one == kept
+
+
+def test_a_server_that_goes_on_talking_after_the_end_breaks_nothing(monkeypatch, tmp_path):
+    """Seen in a round: what ran on the other server outlived the program that it was asked through."""
+    talk = "exec sleep 30 & while kill -0 $!; do echo '{\"n\": 1}'; sleep .1; done"
+    monkeypatch.setattr(elsewhere, "reach", lambda server, command: ["bash", "-c", f"({talk}) & wait"])
+    fell = []
+    monkeypatch.setattr(elsewhere.threading, "excepthook", fell.append)
+    one = elsewhere.Listens("7", "any", path=tmp_path / "said.jsonl")
+    assert one.until(lambda said: said["n"] == 1, 5)
+    monkeypatch.setattr(one.thread, "join", lambda seconds: None)
+    one.close()
+    size, heard = (tmp_path / "said.jsonl").stat().st_size, len(one.heard)
+    assert one.until(lambda said: len(one.heard) > heard + 2, 5)
+    assert not fell and (tmp_path / "said.jsonl").stat().st_size == size

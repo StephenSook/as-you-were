@@ -239,8 +239,10 @@ class Listens:
         self.child.kill()
         self.child.wait()
         self.thread.join(10)
-        if self.out:
-            self.out.close()
+        with self.news:  # What the other server still says now is no part of the round.
+            out, self.out = self.out, None
+        if out:
+            out.close()
 
 
 class Caller(threading.Thread):
