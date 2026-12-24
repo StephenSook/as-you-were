@@ -183,13 +183,17 @@ def without_packets():
 SEEDS = [350397805, 1596285792]  # The same rounds each time. The caller speaks first in the first one.
 
 
-def play(folder, count, *cases, recovery=None, suite="A", prepare=None, one_server=False, **kind):
+def play(folder, count, *cases, recovery=None, suite="A", prepare=None, one_server=False, row=None, **kind):
     """The rounds of run.py from end to end, with only the server played. One that holds a second Linux is
-    another one after each crash, as if it had been restarted, unless it has to be `one_server` for all."""
+    another one after each crash, as if it had been restarted, unless it has to be `one_server` for all. `row` is the seed
+    of a row of crashes."""
     root = folder / "rounds"
     root.mkdir()
     trials = [t for t in run.schedule(run.catalog(), SEEDS[:count], kind.get("takeover", False), suite)
               if t["case"] in cases]
+    if row:
+        trials, one_server = list(run.in_a_row(run.catalog(), row, count)), True
+        witness.save(root / "row.json", dict(seed=row, crashes=count), "x")
     witness.save(root / "cases.json", trials, "x")
     parts = [[]]
     for trial in trials:
@@ -212,7 +216,7 @@ def play(folder, count, *cases, recovery=None, suite="A", prepare=None, one_serv
                 patch.setattr(run, "origin", lambda: ("0" * 40, True))
                 for module in (witness, judge, run) if recovery else ():
                     patch.setattr(module, "RECOVERY", recovery)
-                run.rounds(rig, bound, part, root)
+                run.rounds(rig, bound, part, root, look=run.looks_of(rig, root) if row else None)
         finally:
             rig.stop()
     return root

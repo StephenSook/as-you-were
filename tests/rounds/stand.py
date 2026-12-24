@@ -88,14 +88,16 @@ class Stand(Rig):
     looks = 2  # s. How long a new connection waits at most for the guest.
 
     def __init__(self, folder, *, cpus=2, away=None, slow=0.5, new=False, reset=False,
-                 lost=False, takeover=False, forgets=False, idle=150, lingers=0, boots=0.3, kind="qemu"):
+                 lost=False, takeover=False, forgets=False, idle=150, lingers=0, boots=0.3, rearms=None,
+                 kind="qemu"):
         """A crash freezes the guest: for good, or for `away` seconds. With `new` another start
         of it answers at the same address, with `reset` the connections end at once. With `lost`
         the server knows no such machine when it is back. With `takeover` a second Linux starts
         with the record of the crash, and with `forgets` the disk lost a confirmed number: for good, or until
         the guest has written so many more. The old Linux
         `lingers` for so many seconds after its last line, or longer until the caller has had an answer in
-        them, and the next one can be asked after `boots` seconds. No server is back at once: the caller
+        them, and the next one can be asked after `boots` seconds. After `rearms` more it is protected again.
+        No server is back at once: the caller
         has to have read the last answer and sent the request that meets the crash."""
         super().__init__(7, kind=kind)
         self.folder, self.cpus = folder, cpus
@@ -104,7 +106,7 @@ class Stand(Rig):
         self.lost, self.known = lost, True
         self.takeover, self.forgets, self.idle = takeover, forgets, idle
         self.loaded = takeover  # Is a second Linux ready for the next crash?
-        self.lingers, self.boots = lingers, boots
+        self.lingers, self.boots, self.rearms = lingers, boots, rearms
         self.dying = None
         self.arguments, self.second_boot = ARGUMENTS, None
         self.after_crash, self.extra = "", ""  # What the console shows of the next Linux.
@@ -137,6 +139,17 @@ class Stand(Rig):
         return dict(node=self.on, programs=there, running={name: [made[name]] for name in made if name not in ours},
                     release=made if self.takeover else None,
                     second=dict(boot=self.boot, kernel="1" * 64, image=image, loaded="2" * 64) if self.loaded else None)
+
+    def protection(self):
+        """What `raise loaded` says there, and what the Linux after a crash has written of itself."""
+        if self.rearms is not None and clock() - self.began > (self.boots + self.rearms) * 10**9:
+            self.loaded = True
+        why = [] if self.loaded else ["no second Linux is loaded yet"]
+        server = dict(boot=self.boot, at_ms=1, lacks=why)
+        grown = dict(cpus=self.cpus, memory_kb=2000000, micros=700000, reasons=[])
+        return "\n".join([self.boot, str(self.cpus), "2000000", str(len(why)), json.dumps(server),
+                          json.dumps(grown) if self.second_boot == self.boot else "",
+                          *(f"NOT PROTECTED: {reason}" for reason in why)]) + "\n"
 
     def start(self):
         self.log = self.folder / f"guest-{len(self.children)}.log"
@@ -196,6 +209,8 @@ class Stand(Rig):
             if "/proc/vmcore" in args[0]:
                 there = self.second_boot == self.boot
                 return f"{SECOND}\n#1 SMP played\n{self.boot}\n{up}\n" if there else ""
+            if "raise loaded" in args[0]:
+                return self.protection()
             if "kexec_crash_loaded" in args[0]:
                 return f"{int(self.loaded)}\n"
             if "virtax-vmm" in args[0]:

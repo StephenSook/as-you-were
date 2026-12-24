@@ -537,6 +537,28 @@ makes ten machines that share layers, crashes the server, and compares a SHA-256
 whole memory before and after. Its files and its check (`layers/check.py`) are its own, and the two
 judges here do not read them.
 
+## Crash after crash
+
+A server that went on can crash again. A row is several crashes of one server, with the same machine in it and no start
+in between:
+
+    tests/rounds/run.py --rig qemu --suite A --server 7 --row --rounds 5 --takeover --run <name>
+    tests/rounds/row.py results/<name>
+
+Each crash is a round like any other: the same files, and the same two judges. `row.py` says what they are together, and a
+row counts once. It is PASS only if each crash is. The Linux after crash k has to be the one that crash k+1 ends, and the
+guest and all programs of ours have to be the same from the first crash to the last.
+
+Before each crash the server is asked whether it is protected (`raise loaded`), for at most three minutes. If it says no, it
+is not crashed: the row ends there and is INCOMPLETE. If it says yes and the crash starts it anew, the row is FAIL with a
+reason of its own, `said_protected`.
+
+| File | Meaning |
+|---|---|
+| `row.json` | The one seed from which the pauses and first speakers of all rounds are worked out, and how many crashes were planned. Written before the first one. |
+| `looks.jsonl` | What the server said of itself before each crash and after the last one: the boot ID, its processors and memory, all that `raise loaded` printed with its exit code, and `/run/raise/server.json` and `grow.json`. |
+| `old-connection.jsonl` | Of a second caller that asks another machine of that server all the time, on one connection through all the crashes. A line for each long answer, and one with the counts. `run.py` does not write it: that caller is a program of its own, which has to run from before the first crash until after the last. Without it a row is INCOMPLETE. |
+
 ## Three servers at once
 
 `three.sh` makes three servers with virtax and a fourth one with the shared pool, starts eight machines

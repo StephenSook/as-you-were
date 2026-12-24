@@ -16,16 +16,18 @@ import traceback
 
 if __package__:
     from .bars import planted
-    from .faults import BARRIERS, SUITES, boot, catalog, excerpt, new_seeds, schedule
+    from .faults import BARRIERS, SUITES, boot, catalog, excerpt, in_a_row, new_seeds, schedule
     from . import judge as judges
     from .judge import SAID, SCHEMA, Round, read, report, totals
+    from .ready import looks_of
     from .virtax import ROUND, Rig, Told, recovery, session, startup
     from .witness import BOOT, RECOVERY, SILENT, Missing, progress, save
 else:
     from bars import planted
-    from faults import BARRIERS, SUITES, boot, catalog, excerpt, new_seeds, schedule
+    from faults import BARRIERS, SUITES, boot, catalog, excerpt, in_a_row, new_seeds, schedule
     import judge as judges
     from judge import SAID, SCHEMA, Round, read, report, totals
+    from ready import looks_of
     from virtax import ROUND, Rig, Told, recovery, session, startup
     from witness import BOOT, RECOVERY, SILENT, Missing, progress, save
 
@@ -357,18 +359,20 @@ def noted(path, name):
         threading.excepthook = before
 
 
-def rounds(rig, bound, trials, root, answers=None):
+def rounds(rig, bound, trials, root, answers=None, look=None):
     """Every trial that reached the guest counts. One that missed it ends the run, and so does one that
-    must not be shown to others."""
+    must not be shown to others. In a row of crashes `look` asks the server before each one, and after the last."""
     if any(trial["case"] == "stopped" for trial in trials):
         rig.only_guest()
     with rig.keys(bound[0]) as keys:
-        return with_keys(rig, bound, trials, root, [] if answers is None else answers, keys)
+        return with_keys(rig, bound, trials, root, [] if answers is None else answers, keys, look)
 
 
-def with_keys(rig, bound, trials, root, answers, keys):
+def with_keys(rig, bound, trials, root, answers, keys, look=None):
     ok = True
     for trial in trials:
+        if look and not look(trial["round"]):
+            return False, answers
         out = root / f"{trial['round']}-{trial['case']}"
         with noted(root / "threads.jsonl", out.name):
             row, error = counted(rig, bound, trial, out, keys, lambda: recovery(ROUND[rig.kind]))
@@ -382,11 +386,13 @@ def with_keys(rig, bound, trials, root, answers, keys):
         silent = "" if row["silence_ms"] is None else f"silent for {row['silence_ms']} ms, met a {row['met_by']}"
         print(out.name, verdict, reason, silent, "hits", hit, flush=True)
         ok &= hit == 1 and verdict == trial["expected"] and reason == trial["reason"]
-        if not hit:
-            break
+        if not hit or look and not ok:
+            return False, answers
         if reason in SILENT:
             with recovery():
                 rig.revive()
+    if look:
+        ok &= look(trials[-1]["round"] + 1)
     return ok, answers
 
 
@@ -404,19 +410,27 @@ def main():
                    help="the server holds a second Linux of ours, so a crash has to be survived")
     p.add_argument("--new-worker", action="store_true",
                    help="start virtax's worker again before each crash, while the machine runs and the old connections are open")
+    p.add_argument("--row", action="store_true",
+                   help="only crashes, one after the other, with no start in between and one seed for all. row.py judges them")
     p.add_argument("--server", type=int, default=os.getenv("AYW_SERVER_NUMBER"))
     args = p.parse_args()
     if not re.fullmatch("[a-z][a-z0-9-]{0,39}", args.run) or not 1 <= args.rounds <= 99:
         p.error("run ID or rounds")
-    seeds = args.seed or new_seeds(args.rounds)
-    if len(seeds) != args.rounds or len(set(seeds)) != len(seeds) or min(args.start, *seeds) < 1:
+    if args.row and not (args.takeover and args.suite == "A" and args.start == 1):
+        p.error("a row is of suite A, begins with its first crash and needs --takeover")
+    seeds = args.seed or new_seeds(1 if args.row else args.rounds)
+    if len(seeds) != (1 if args.row else args.rounds) or len(set(seeds)) != len(seeds) or min(args.start, *seeds) < 1:
         p.error("one seed for each round, all different, and rounds from 1 on")
     if args.suite not in SUITES or not args.server:
         print("INCOMPLETE: these controls require --suite A or S and an explicit server")
         return 2
     root = Path("results") / args.run
     root.mkdir(parents=True)
-    trials = list(schedule(catalog(), seeds, args.takeover, args.suite, args.start))
+    if args.row:
+        save(root / "row.json", dict(seed=seeds[0], crashes=args.rounds), "x")
+        trials = list(in_a_row(catalog(), seeds[0], args.rounds))
+    else:
+        trials = list(schedule(catalog(), seeds, args.takeover, args.suite, args.start))
     save(root / "cases.json", trials, "x")
     if not origin()[1]:
         print("These scripts are not known to be those of a commit, so no round of them can count.", flush=True)
@@ -427,7 +441,7 @@ def main():
         with locked_server(rig) as bound, session(args.run) as owner:
             with startup():
                 rig.create(owner)
-            ok, _ = rounds(rig, bound, trials, root, answers)
+            ok, _ = rounds(rig, bound, trials, root, answers, looks_of(rig, root) if args.row else None)
     except (Exception, KeyboardInterrupt) as e:
         why = dict(why=str(e)) if isinstance(e, Told) else {}
         save(root / "interrupted.json", dict(status="INCOMPLETE", reason=type(e).__name__, **why), "x")

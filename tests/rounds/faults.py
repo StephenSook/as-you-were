@@ -1,4 +1,5 @@
 """Seeded external faults. A marker from an earlier boot cannot count."""
+from hashlib import sha256
 import os
 import json
 import random
@@ -67,6 +68,14 @@ def schedule(cases, seeds, takeover=False, suite="A", start=1, by_seed=True):
             yield dict(case=case, expected=answer["expected"], reason=answer["reason"],
                        takeover=takeover, seed=seed, first=("guest", "caller")[(seed if by_seed else number) % 2],
                        round=number, delay_ms=rng.randint(10, 100))
+
+
+def in_a_row(cases, seed, crashes):
+    """All rounds from one seed that is written down before the first crash. Each has the pause and the first speaker that a
+    single round with its own seed would have, so the judges work it out as always."""
+    for number in range(1, crashes + 1):
+        own = int.from_bytes(sha256(f"{seed} {number}".encode()).digest()[:4]) or 1
+        yield from (trial for trial in schedule(cases, [own], True, "A", number) if trial["case"] == "panic")
 
 
 def started(rig):
