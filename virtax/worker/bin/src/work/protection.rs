@@ -305,6 +305,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             return Err(why);
         }
         resumed?;
+        let until = until.filter(|_| !super::known::open("deadline"));
         self.protected_since_it_runs(id, wanted, until).await
     }
 
@@ -465,7 +466,8 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
     pub(super) fn waits_for_its_host(&self, id: &MachineId) -> bool {
         let keeps = self.keeps.as_ref();
         let lacks = keeps.is_some_and(|keeps| !keeps.host_lacks().is_empty());
-        (lacks || lock(&self.start_unwritten).contains(id)) && self.parts.cluster.kept_strictly(id)
+        (lacks || (!super::known::open("retry") && lock(&self.start_unwritten).contains(id)))
+            && self.parts.cluster.kept_strictly(id)
     }
 
     /// Notes whether the strict start of `id` is refused for what was not

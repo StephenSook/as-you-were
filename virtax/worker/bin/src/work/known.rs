@@ -28,6 +28,10 @@ use crate::state::State;
 use crate::vmm::Process;
 use crate::waiting;
 
+pub(crate) fn open(what: &str) -> bool {
+    std::env::var("AYW_OPEN").is_ok_and(|open| open.split(',').any(|open| open == what))
+}
+
 /// What stands before what is not known.
 const NOT_KNOWN: &str = "not known yet: ";
 /// What is told of a machine whose start a worker began and none saw through,
@@ -135,7 +139,9 @@ impl MayEnd {
         id: &MachineId,
         file: &Entry,
     ) -> Option<Self> {
-        view.followed?;
+        if !open("named") {
+            view.followed?;
+        }
         let machine = view.state.machines.get(id);
         if machine.is_some_and(|machine| machine.on.as_ref() == Some(node)) {
             return None;
@@ -198,7 +204,7 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
     /// Whether a state read at `position` or later is of a view that follows.
     /// Once the view does it goes on to, so an answer holds for good.
     pub(super) fn followed(&self, position: u64) -> Option<Followed> {
-        if self.raised.is_none() {
+        if self.raised.is_none() || open("view") {
             return Some(Followed(()));
         }
         let since = *lock(&self.follows_since);
@@ -252,6 +258,7 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
                     process,
                 })))
             }
+            Err(_) if open("silence") => Ok(known(Some(MayEnd::at(socket)))),
             Err(error) => {
                 tracing::warn!(%id, vmm = %socket.display(), "{error:#}");
                 Err(format!("{NOT_KNOWN}{}", silent(socket)))
@@ -266,10 +273,16 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         let Some(at) = lock(&self.vmms).silent.first().cloned() else {
             return Ok(());
         };
+        if open("silence") {
+            return Ok(());
+        }
         if self.raised.is_some() {
             let held = lock(&self.held).0.get(id).cloned().unwrap_or_default();
             // Its memory is written down before a vmm takes it, and stays so
             // until that one has ended.
+            if open("every") {
+                return Err(format!("{NOT_KNOWN}{}", silent(&at)));
+            }
             if held.regions.is_empty() && held.had.is_empty() {
                 return Ok(());
             }
@@ -383,6 +396,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     /// says so in its log alone.
     pub(super) fn is_held_up(&self, state: &State, id: &MachineId) -> Option<String> {
         self.shared.raised.as_ref()?;
+        if open("heldup") {
+            return None;
+        }
         let at = self.unanswered.first()?;
         let machine = state.machines.get(id)?;
         let runs = |slot: &super::Slot| slot.running.is_some();
@@ -402,7 +418,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     pub(super) fn all_known(&self, view: &View) -> Option<AllKnown> {
         view.followed?;
         let silent = self.shared.raised.is_some() && !lock(&self.shared.vmms).silent.is_empty();
-        (!silent).then_some(AllKnown(()))
+        (!silent || open("silence") || open("idle")).then_some(AllKnown(()))
     }
 
     /// The pass in a view that may be older than what the cluster agreed

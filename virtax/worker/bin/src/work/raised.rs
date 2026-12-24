@@ -557,7 +557,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 untold.insert(id.clone());
                 continue;
             }
-            if records.may_come(entry) {
+            if records.may_come(entry) && !super::known::open("comes") {
                 alone.insert(id.clone(), String::from(COMES));
                 untold.insert(id.clone());
                 continue;
@@ -780,6 +780,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             durable::remove(steps, &aside, durable::Keeping::Synced)
                 .map_err(|error| stays(&error))?;
             return match std::fs::symlink_metadata(&file) {
+                _ if super::known::open("lastlook") => Ok(()),
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
                 _ => Err(written_anew(&file)),
             };

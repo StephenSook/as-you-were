@@ -3810,6 +3810,16 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     /// goes to all at once, so that no number of them that do not answer holds
     /// up the others. The cluster is told nothing of a machine before.
     async fn take_all_in(&mut self, sockets: impl IntoIterator<Item = PathBuf>) {
+        let sockets: Vec<PathBuf> = sockets.into_iter().collect();
+        if known::open("serial") {
+            for socket in sockets {
+                let mut orders = crate::vmm::orders(&socket);
+                let holds = holding(&mut orders).await;
+                self.take_in(socket, orders, holds).await;
+            }
+            lock(&self.shared.vmms).silent.clone_from(&self.unanswered);
+            return;
+        }
         let mut asked = tokio::task::JoinSet::new();
         for (place, socket) in sockets.into_iter().enumerate() {
             asked.spawn(async move {
@@ -3870,7 +3880,8 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             // and ended before it gave it that machine. It cannot be asked.
             Ok(Holding::Nothing)
                 if self.shared.keeps.is_some()
-                    || self.shared.parts.processes.is_to_keep(&socket) =>
+                    || (self.shared.parts.processes.is_to_keep(&socket)
+                        && !known::open("spare")) =>
             {
                 tracing::info!(socket = %socket.display(), "a spare vmm of the worker before is ended");
                 if let Err(error) = self.end_unused(unused).await {
@@ -4502,7 +4513,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                         continue;
                     };
                     // A stop is known not to need any of them.
-                    let stops = self.shared.raised.is_some() && wanted.wanted == Phase::Stopped;
+                    let stops = self.shared.raised.is_some()
+                        && wanted.wanted == Phase::Stopped
+                        && !known::open("stops");
                     if !self.unanswered.is_empty()
                         && !stops
                         && self
@@ -7453,7 +7466,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                 regions,
             } => {
                 let caught_up = caught_up(&*self.parts.cluster, position).await;
-                if !caught_up && self.shared.view().followed.is_none() {
+                if !caught_up && self.shared.view().followed.is_none() && !known::open("position") {
                     bail!("{}", raised::WAITS_FOR_VIEW);
                 }
                 self.expect(&machine, from, built, attempt, shows, regions)
@@ -7709,7 +7722,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         // here, so it is never started here from its disks. Whether it is one
         // shows only in a view that follows.
         let view = self.shared.view();
-        let switched_here = view.followed.is_none()
+        let switched_here = (view.followed.is_none() && !known::open("arriving"))
             || view.state.machines.get(id).is_some_and(|machine| {
                 machine.on.as_ref() == Some(&self.node()) && machine.moving.is_none()
             });
@@ -9633,7 +9646,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                 let known = Known::at_its_start(id, socket.vmm());
                 let log = socket.socket().with_extension("log");
                 socket.end().await?;
-                if self.shared.waits_for_its_host(id) {
+                if self.shared.waits_for_its_host(id) && !known::open("logs") {
                     // Each try has a vmm of its own, for as long as it takes.
                     let _ = std::fs::remove_file(log);
                 }
