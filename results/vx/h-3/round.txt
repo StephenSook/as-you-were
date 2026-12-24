@@ -1,0 +1,265 @@
+loaded: /boot/vmlinuz-7.0.0-56-generic and /root/raise/second.img, as written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+05:14:38 ready
+the second Linux has 2499805184 bytes
+starts without room for the second Linux: 0
+loaded: /boot/vmlinuz-7.0.0-56-generic and /root/raise/second.img, as written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+No machines.
+ls: cannot access '/keep/machines/*': No such file or directory
+               total        used        free      shared  buff/cache   available
+Mem:            3794        1233        2345           1         438        2561
+Swap:              0           0           0
+BOOT_IMAGE=/vmlinuz-7.0.0-56-generic root=UUID=49f4dbbd-3903-43fd-a853-f3182dc12f52 ro memmap=5120M$0x100000000 memmap=1024M!0x240000000 crashkernel=2128M panic=10 kho=off console=tty1 console=ttyS0 nousershstk
+│ Waiting for the disk dsk_ccd96c1f847111cfa2d8…
+│ Creating machine mch_e74995dddb821a7ad97f
+machine=mch_e74995dddb821a7ad97f from=image
+│ Waiting for the disk dsk_22643a01e60a1ad5d529…
+│ Creating machine mch_42c0354fbac19d105f1e
+machine=mch_42c0354fbac19d105f1e from=image
+│ Waiting for the disk dsk_b72089488bdab73d8de3…
+│ Creating machine mch_97897a396ae42558252c
+machine=mch_97897a396ae42558252c from=image
+│ Waiting for the disk dsk_9ea796c8b6765c119da4…
+│ Creating machine mch_e1fe832a29d3fdc2035b
+machine=mch_e1fe832a29d3fdc2035b from=image
+│ Waiting for the point pnt_4ef4a3e74b64651420ca…
+│ Waiting for the disk dsk_70fa04f98f946ed6552a…
+│ Creating machine mch_80a35b43df1b10c1b2f8
+machine=mch_80a35b43df1b10c1b2f8 from=pnt_4ef4a3e74b64651420ca
+│ Waiting for the disk dsk_0339e9fc42391b815a95…
+│ Creating machine mch_71e96ecb07fac51eee19
+machine=mch_71e96ecb07fac51eee19 from=pnt_4ef4a3e74b64651420ca
+│ Waiting for the point pnt_0c3804156d1d88cd7aee…
+│ Waiting for the disk dsk_efc4013e23bbeaa7e62d…
+│ Creating machine mch_387ec32143a2cc1f2a08
+machine=mch_387ec32143a2cc1f2a08 from=pnt_0c3804156d1d88cd7aee
+│ Waiting for the disk dsk_adf8aa954a931758b18e…
+│ Creating machine mch_64c0a181a18a2453a37b
+machine=mch_64c0a181a18a2453a37b from=pnt_0c3804156d1d88cd7aee
+│ Waiting for the point pnt_482a5456b20b6b5c3e52…
+│ Waiting for the disk dsk_bcc44d012742c456756b…
+│ Creating machine mch_e0f76239c430f8066f1f
+machine=mch_e0f76239c430f8066f1f from=pnt_482a5456b20b6b5c3e52
+│ Waiting for the disk dsk_d4e9f17e476b5ab26fee…
+│ Creating machine mch_a03134fd089ba3b0133f
+machine=mch_a03134fd089ba3b0133f from=pnt_482a5456b20b6b5c3e52
+│ Waiting for the point pnt_1c25f41756abfbf1cb6c…
+│ Waiting for the point pnt_79d51be9a825136da139…
+│ Waiting for the point pnt_4b480f427c5e7a9a261e…
+│ Waiting for the point pnt_5d17730737e655b3670c…
+│ Waiting for the point pnt_76504b5f2c2a96f91718…
+│ Waiting for the point pnt_da0368252d96b5da0fdf…
+│ Waiting for the point pnt_880ea6b27acd0abceecd…
+│ Waiting for the point pnt_0548365a18dafa40f1bd…
+│ Waiting for the point pnt_6b49b8df2a624237c5fd…
+machine=mch_7f56a83784d31068b854 from=image-2-of-4
+│ Hibernating machine mch_e74995dddb821a7ad97f
+│ Waiting for: not protected: the machine's state was handed out: it may run somewhere else
+The machine mch_e74995dddb821a7ad97f is hibernated.
+       Phase: hibernated
+│ Waking machine mch_e74995dddb821a7ad97f
+The machine mch_e74995dddb821a7ad97f is running.
+       Phase: running
+hibernated=mch_e74995dddb821a7ad97f
+mch_e74995dddb821a7ad97f 
+mch_42c0354fbac19d105f1e 
+mch_97897a396ae42558252c 
+mch_e1fe832a29d3fdc2035b 
+mch_80a35b43df1b10c1b2f8 
+mch_71e96ecb07fac51eee19 
+mch_387ec32143a2cc1f2a08 
+mch_64c0a181a18a2453a37b 
+mch_e0f76239c430f8066f1f 
+mch_a03134fd089ba3b0133f 
+mch_7f56a83784d31068b854 
+0c6808981ad72755d9495ab91083ab4c1cb8857240b81ae7d3ceba2bc614a700  /root/raise/programs/raise-net
+0c6808981ad72755d9495ab91083ab4c1cb8857240b81ae7d3ceba2bc614a700  /usr/lib/raise/raise-net
+13e1b0f761c3bf76c60e0c12866d8282f1d7da14f82fbcb0bd73482c64ce95c6  /usr/lib/raise/watchdog.sh
+168baa61a6070dfc0ab15d637c60d28552d60baa879008ecf71beb548d110238  /root/raise/programs/virtax-vmm
+168baa61a6070dfc0ab15d637c60d28552d60baa879008ecf71beb548d110238  /usr/local/bin/virtax-vmm
+29a84fccc219dfa7348307eaa145ef39b31fb50af1df83f322ce379da98e69d5  /usr/lib/raise/role.sh
+2b91e3f025f590d432d3253c8f02402e684c50c224c89fe9419bc490f7988149  /usr/lib/raise/size.sh
+2c55fc44a6ada0ac7e97089dba3d7b262e66350da7ad5b0b351f3b98fd4e00f4  /usr/lib/raise/came-up.sh
+31370626a047eeddaaf7d0cabece1862bc229fca92f002e2a92eedc67001d9e8  /root/raise/programs/raise-next
+31370626a047eeddaaf7d0cabece1862bc229fca92f002e2a92eedc67001d9e8  /usr/lib/raise/raise-next
+33af85b14904c30c37f07580636dfe6454b4a6b52950470459964dd0fe3a3624  /usr/lib/raise/processor.sh
+353e6fd094204dc438f58a55d72dfdf9896382d67de94a94de6d71e8eb282ed6  /usr/lib/raise/units/raise-came-up.service
+3576bb9a091aebbf357a4de81ff8f2144962a0b89e16364c02f52d7227d8c745  /usr/lib/raise/arm.sh
+37AFE92A571AB94A1266F5F
+3bf70a0df10ca6e4d3bf1a82517513defef43e69abe71841321d525c6e700873  /root/raise/programs/raise-state
+3bf70a0df10ca6e4d3bf1a82517513defef43e69abe71841321d525c6e700873  /usr/lib/raise/raise-state
+3c7797c8ce0a8e05545572d0854a66229d10ff70c3f87981d547184effb76ae4  /usr/lib/raise/restart.sh
+3f0937d2d3112559f2e074e6394aa24387251f197d8e0472ca1bd54bb08cc1ae  /usr/lib/raise/build.sh
+40de2f18a1f6de5b240ba6bf1b62fc9cab2739129b8bf8b8453a83893c2b1952  /usr/lib/raise/net-image.sh
+4621c98e47ff4c8b25a6eb883fd54baf96844f6a31e9d7c8844910efd4b6aea3  /root/raise/programs/virtax-ingress
+4621c98e47ff4c8b25a6eb883fd54baf96844f6a31e9d7c8844910efd4b6aea3  /usr/local/bin/virtax-ingress
+47e7dfa33e8ce3c10e42df078d9ed79c2612036283a9a9119faa4d2acda7b69a  /usr/lib/raise/units/raise-watch.timer
+48ac46b0214ce9adcb473b102b1d83813ac36499fe7e3a660581f936cc113b1a  /root/raise/programs/virtax-host-dkms_0.1.19+ayw.e0b8af46bca0_all.deb
+48ca8a711fdd938e9b5bbdc70a7d45faf8949f0cea527ec1768cd13f090e283f  /usr/lib/raise/line
+67d6095943d127f0ddacff27954cb451e0b4d787c518302dc7bae3339fcfe4ec  /root/raise/programs/virtax-install
+7.0.0-56-generic
+73e10f82602bb426956e37f2e7cf6c76e5e0e664850edb5204c8612f13686c38  /root/raise/programs/raise
+73e10f82602bb426956e37f2e7cf6c76e5e0e664850edb5204c8612f13686c38  /usr/lib/raise/raise
+73ec97eebd2fe2a4bd1533c8d97e531ba2867ec5e40f86c6dfdce11ee2ca5e53  /root/raise/server.sh
+7bd82fba45f9141cd138b5fb6bfb601004331cbb29b27fe7a53e446b9857039f  /usr/lib/raise/devices
+836b10f7b2c201f034a55184abcfec02a4871fa3143dd83cc2eba8e0c59c2a59  /usr/local/bin/virtax-console
+8fd0d058cce116ca87c1a19bd24bfecabe7fadd2612cb98f9801417459f54f8c  /usr/local/bin/vx
+940fb2c653402260cb87d38948afd93db262953cd6cffabb2af21dfd91cd517d  /root/raise/programs/raise-first
+940fb2c653402260cb87d38948afd93db262953cd6cffabb2af21dfd91cd517d  /usr/lib/raise/raise-first
+9d4a78c56ee16985c2114fd28998c0abf0ec8458feb4eb789fca7eb0a150a945  /root/raise/programs/virtax-control
+9d4a78c56ee16985c2114fd28998c0abf0ec8458feb4eb789fca7eb0a150a945  /usr/local/bin/virtax-control
+a7b3d6155c9e9c69df28604faafb9a2aebc14309859e86204e9a7b6881caeffd  /usr/lib/raise/dumps.sh
+a8cc7623c96f5db2a1f1886eeeb7a0bf2cb19cae0849e864322f40dc0d428b8e  /usr/lib/raise/units/raise-watch.service
+b0d7dbd534549b7cfeef6d33edad0c89bfae16fd0fb2bc96ccc1aea37dd2149a  /usr/lib/raise/units/raise-arm.service
+b4aa21cfbca7e413403c7833def264d2eabda53ac3df7f7caa9cc4864f59a125  /root/raise/programs/release
+b4aa21cfbca7e413403c7833def264d2eabda53ac3df7f7caa9cc4864f59a125  /usr/lib/raise/release
+b7bf1feaedc3e253809ce2c09d0c11a5697455004648fb193e50200d1360b626  /usr/lib/raise/units/keep.mount
+cbabed4cf8184bef4bff7f390860687c07bf6929be64056ab03d69d1a5e72c5c  /usr/lib/raise/units/virtax-worker.conf
+cd0a942ea6382b9d126914212cb2edba645b755b5a0485dfebc1a453140bbfc2  /root/raise/second.img
+cd5016b124a0be777f0ff7b15c0fec7699dce17e39d71f59e256d0f0b3b93835  /usr/lib/raise/units/virtax-storage.conf
+d0d419661d9bacb4e0d27012f1d9abd7489caa3a20278ca1e38e3f5a14405151  /usr/lib/raise/start.sh
+d1bbb34056c9f08c43da96172547231ae6c206d114c9e536ecbf76d89cb14974  /usr/lib/raise/units/raise-keep.service
+dfaa3c332db8a8e68a7a576718d1e85b40635881db5802ea2076cb37abc5cad1  /root/raise/programs/virtax-worker
+dfaa3c332db8a8e68a7a576718d1e85b40635881db5802ea2076cb37abc5cad1  /usr/local/bin/virtax-worker
+e14c2af129a53bd0b0d3051dde153fd1533a863e4a162a79e69a5a1500b1fb4c  /usr/lib/raise/units/raise-net.service
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  /usr/lib/raise/came-up
+e6f3909643b424908032ea24eed83010185490b90d377688f5f2c22a6a152828  /usr/lib/raise/units/raise-watchdog.service
+e78786e47214317b80400b1da73edaf5fd85efe111513526806ce23928209cf8  /usr/lib/raise/apic.sh
+ea7ab073621309fe5e3839c909e819307079d014d96a8923e87f831a03f8e620  /usr/lib/raise/kept.sh
+fb31ba118e7a709f4287f12c2957b303466a4b621309de4873247070cf9fccdc  /usr/lib/raise/keep.sh
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 11 now
+Linux 7.0.0-56-generic started 2026-12-24T05:14:29Z, in the usual way
+since then it was 7.7 s without a second Linux
+no crash is written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+05:15:05 round 1, beside:
+mch_e74995dddb821a7ad97f 32377
+mch_42c0354fbac19d105f1e 30711
+mch_97897a396ae42558252c 32385
+mch_e1fe832a29d3fdc2035b 30474
+mch_80a35b43df1b10c1b2f8 30562
+mch_71e96ecb07fac51eee19 30375
+mch_387ec32143a2cc1f2a08 31414
+mch_64c0a181a18a2453a37b 31546
+mch_e0f76239c430f8066f1f 32064
+mch_a03134fd089ba3b0133f 32677
+mch_7f56a83784d31068b854 32595
+planted crash on server 1, qemu
+2003-panic PASS crash_survived silent for 2640 ms, met a request hits 1
+2003-restart FAIL guest_restarted  hits 1
+2003-live PASS no_crash_continuous  hits 1
+judged rc=0
+exec mch_e74995dddb821a7ad97f 0
+exec mch_42c0354fbac19d105f1e 0
+exec mch_97897a396ae42558252c 0
+exec mch_e1fe832a29d3fdc2035b 0
+exec mch_80a35b43df1b10c1b2f8 0
+exec mch_71e96ecb07fac51eee19 0
+exec mch_387ec32143a2cc1f2a08 0
+exec mch_64c0a181a18a2453a37b 0
+exec mch_e0f76239c430f8066f1f 0
+exec mch_a03134fd089ba3b0133f 0
+exec mch_7f56a83784d31068b854 0
+==> five-3/1/heard-mch_387ec32143a2cc1f2a08.jsonl <==
+{"kind": "ask", "silent_from": 1798089311.544, "seconds": 2.669, "guest_clock": 1.965, "next_number": 124}
+{"kind": "tell", "silent_from": 1798089311.585, "seconds": 2.633, "guest_clock": 1.916, "next_number": 122}
+{"kind": "tell", "boots": ["c28585b4-edbf-45a0-a4ba-1d37d6ba3664"], "answered": 555, "out_of_order": 0, "ended": null, "last": 1798089335.529}
+{"kind": "ask", "boots": ["c28585b4-edbf-45a0-a4ba-1d37d6ba3664"], "answered": 563, "out_of_order": 0, "ended": null, "last": 1798089333.54, "asked": 563}
+
+==> five-3/1/heard-mch_42c0354fbac19d105f1e.jsonl <==
+{"kind": "tell", "silent_from": 1798089311.547, "seconds": 2.666, "guest_clock": 1.83, "next_number": 121}
+{"kind": "ask", "silent_from": 1798089311.558, "seconds": 2.654, "guest_clock": 1.835, "next_number": 124}
+{"kind": "ask", "boots": ["c28585b4-edbf-45a0-a4ba-1d37d6ba3664"], "answered": 563, "out_of_order": 0, "ended": null, "last": 1798089333.546, "asked": 563}
+{"kind": "tell", "boots": ["c28585b4-edbf-45a0-a4ba-1d37d6ba3664"], "answered": 557, "out_of_order": 0, "ended": null, "last": 1798089335.512}
+
+==> five-3/1/heard-mch_64c0a181a18a2453a37b.jsonl <==
+{"kind": "ask", "silent_from": 1798089311.569, "seconds": 2.643, "guest_clock": 1.851, "next_number": 124}
+{"kind": "tell", "silent_from": 1798089311.568, "seconds": 2.645, "guest_clock": 1.759, "next_number": 122}
+{"kind": "ask", "boots": ["c28585b4-edbf-45a0-a4ba-1d37d6ba3664"], "answered": 562, "out_of_order": 0, "ended": null, "last": 1798089333.507, "asked": 562}
+{"kind": "tell", "boots": ["c28585b4-edbf-45a0-a4ba-1d37d6ba3664"], "answered": 558, "out_of_order": 0, "ended": null, "last": 1798089335.526}
+
+==> five-3/1/heard-mch_71e96ecb07fac51eee19.jsonl <==
+{"kind": "ask", "silent_from": 1798089311.571, "seconds": 2.642, "guest_clock": 1.865, "next_number": 124}
+{"kind": "tell", "silent_from": 1798089311.555, "seconds": 2.657, "guest_clock": 1.885, "next_number": 121}
+{"kind": "tell", "boots": ["426316f7-6e00-4df3-96e2-3cce75291e18"], "answered": 557, "out_of_order": 0, "ended": null, "last": 1798089335.525}
+{"kind": "ask", "boots": ["426316f7-6e00-4df3-96e2-3cce75291e18"], "answered": 562, "out_of_order": 0, "ended": null, "last": 1798089333.508, "asked": 562}
+
+==> five-3/1/heard-mch_7f56a83784d31068b854.jsonl <==
+{"kind": "ask", "silent_from": 1798089311.554, "seconds": 2.659, "guest_clock": 1.906, "next_number": 124}
+{"kind": "tell", "silent_from": 1798089311.578, "seconds": 2.64, "guest_clock": 1.823, "next_number": 125}
+{"kind": "tell", "boots": ["52309600-f753-4a14-a785-6f9989e2dd03"], "answered": 560, "out_of_order": 0, "ended": null, "last": 1798089335.512}
+{"kind": "ask", "boots": ["52309600-f753-4a14-a785-6f9989e2dd03"], "answered": 563, "out_of_order": 0, "ended": null, "last": 1798089333.543, "asked": 563}
+
+==> five-3/1/heard-mch_80a35b43df1b10c1b2f8.jsonl <==
+{"kind": "ask", "silent_from": 1798089311.554, "seconds": 2.659, "guest_clock": 1.925, "next_number": 123}
+{"kind": "tell", "silent_from": 1798089311.561, "seconds": 2.652, "guest_clock": 1.91, "next_number": 121}
+{"kind": "tell", "boots": ["426316f7-6e00-4df3-96e2-3cce75291e18"], "answered": 555, "out_of_order": 0, "ended": null, "last": 1798089335.545}
+{"kind": "ask", "boots": ["426316f7-6e00-4df3-96e2-3cce75291e18"], "answered": 562, "out_of_order": 0, "ended": null, "last": 1798089333.543, "asked": 562}
+
+==> five-3/1/heard-mch_97897a396ae42558252c.jsonl <==
+{"kind": "ask", "silent_from": 1798089311.566, "seconds": 2.646, "guest_clock": 1.832, "next_number": 123}
+{"kind": "tell", "silent_from": 1798089311.562, "seconds": 2.65, "guest_clock": 1.823, "next_number": 121}
+{"kind": "tell", "boots": ["d003db3e-02a9-4c39-a9e3-6a48d99becca"], "answered": 557, "out_of_order": 0, "ended": null, "last": 1798089335.509}
+{"kind": "ask", "boots": ["d003db3e-02a9-4c39-a9e3-6a48d99becca"], "answered": 561, "out_of_order": 0, "ended": null, "last": 1798089333.507, "asked": 561}
+
+==> five-3/1/heard-mch_a03134fd089ba3b0133f.jsonl <==
+{"kind": "ask", "silent_from": 1798089311.531, "seconds": 2.682, "guest_clock": 1.919, "next_number": 123}
+{"kind": "tell", "silent_from": 1798089311.588, "seconds": 2.627, "guest_clock": 1.745, "next_number": 122}
+{"kind": "tell", "boots": ["d003db3e-02a9-4c39-a9e3-6a48d99becca"], "answered": 557, "out_of_order": 0, "ended": null, "last": 1798089335.51}
+{"kind": "ask", "boots": ["d003db3e-02a9-4c39-a9e3-6a48d99becca"], "answered": 562, "out_of_order": 0, "ended": null, "last": 1798089333.532, "asked": 562}
+
+==> five-3/1/heard-mch_e0f76239c430f8066f1f.jsonl <==
+{"kind": "ask", "silent_from": 1798089311.566, "seconds": 2.646, "guest_clock": 1.93, "next_number": 124}
+{"kind": "tell", "silent_from": 1798089311.566, "seconds": 2.647, "guest_clock": 1.902, "next_number": 123}
+{"kind": "tell", "boots": ["d003db3e-02a9-4c39-a9e3-6a48d99becca"], "answered": 558, "out_of_order": 0, "ended": null, "last": 1798089335.509}
+{"kind": "ask", "boots": ["d003db3e-02a9-4c39-a9e3-6a48d99becca"], "answered": 562, "out_of_order": 0, "ended": null, "last": 1798089333.507, "asked": 562}
+
+==> five-3/1/heard-mch_e1fe832a29d3fdc2035b.jsonl <==
+{"kind": "ask", "silent_from": 1798089311.542, "seconds": 2.67, "guest_clock": 1.926, "next_number": 124}
+{"kind": "tell", "silent_from": 1798089311.574, "seconds": 2.644, "guest_clock": 1.857, "next_number": 125}
+{"kind": "ask", "boots": ["23eeb824-515a-4817-8a53-edd2811a506f"], "answered": 563, "out_of_order": 0, "ended": null, "last": 1798089333.536, "asked": 563}
+{"kind": "tell", "boots": ["23eeb824-515a-4817-8a53-edd2811a506f"], "answered": 559, "out_of_order": 0, "ended": null, "last": 1798089335.508}
+
+==> five-3/1/heard-mch_e74995dddb821a7ad97f.jsonl <==
+{"kind": "ask", "silent_from": 1798089311.558, "seconds": 2.654, "guest_clock": 1.892, "next_number": 124}
+{"kind": "tell", "silent_from": 1798089311.55, "seconds": 2.662, "guest_clock": 1.829, "next_number": 122}
+{"kind": "ask", "boots": ["426316f7-6e00-4df3-96e2-3cce75291e18"], "answered": 563, "out_of_order": 0, "ended": null, "last": 1798089333.551, "asked": 563}
+{"kind": "tell", "boots": ["426316f7-6e00-4df3-96e2-3cce75291e18"], "answered": 556, "out_of_order": 0, "ended": null, "last": 1798089335.524}
+faults 0
+killed for memory: 0
+   864 ms the worker is told of 12 machines
+   966 ms the server's own drives are there
+  1016 ms the storage server is started
+  1592 ms the network is there
+  1596 ms machine mch_e0f76239c430f8066f1f goes on
+  1603 ms machine mch_42c0354fbac19d105f1e goes on
+  1604 ms machine mch_64c0a181a18a2453a37b goes on
+  1612 ms machine mch_a03134fd089ba3b0133f goes on
+  1618 ms machine mch_97897a396ae42558252c goes on
+  1618 ms machine mch_ccc2b0ea0fb3f128a2db goes on
+  1623 ms machine mch_7f56a83784d31068b854 goes on
+  1623 ms machine mch_e1fe832a29d3fdc2035b goes on
+  1632 ms machine mch_80a35b43df1b10c1b2f8 goes on
+  1635 ms machine mch_387ec32143a2cc1f2a08 goes on
+  1636 ms machine mch_71e96ecb07fac51eee19 goes on
+  1651 ms machine mch_e74995dddb821a7ad97f goes on
+  1652 ms 3 processors run
+Its disks stay: dsk_ccd96c1f847111cfa2d8.
+Its disks stay: dsk_22643a01e60a1ad5d529.
+Its disks stay: dsk_b72089488bdab73d8de3.
+Its disks stay: dsk_9ea796c8b6765c119da4.
+Its disks stay: dsk_70fa04f98f946ed6552a.
+Its disks stay: dsk_0339e9fc42391b815a95.
+Its disks stay: dsk_efc4013e23bbeaa7e62d.
+Its disks stay: dsk_adf8aa954a931758b18e.
+Its disks stay: dsk_bcc44d012742c456756b.
+Its disks stay: dsk_d4e9f17e476b5ab26fee.
+Its disks stay: dsk_27a9343c05c65a7be95a.
+{"by_hand":[],"case":"panic","confirmed":174,"console_scan":"checked","delay_ms":28,"expected":"PASS","first":"caller","hits":1,"key_scan":"checked","met_by":"request","next_wait_at_ms":4088,"next_wait_by":"request","next_wait_ms":198,"observed":"crash_survived","on_disk":174,"reason":"crash_survived","reasons":["crash_survived"],"resent":8,"rig":"qemu","round":2003,"seed":648013399,"silence_ms":2640,"stage":"second_linux","stream":"continuous","takeover":true,"verdict":"PASS","waited_ms":2640}
+set rc=0
