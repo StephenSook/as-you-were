@@ -77,6 +77,12 @@ pub const MEMORY: &str = "memory";
 /// The most processors a machine has.
 const PROCESSORS: usize = 255;
 
+/// What a machine that is new here leaves free of the file system it is kept
+/// on. After a crash the storage server and whoever brings the machines back
+/// have to write there before any of them goes on: where nothing is free, all
+/// are lost.
+pub const STAYS_FREE: u64 = 64 << 20;
+
 const LARGE: usize = 512 << 10;
 const SMALL: usize = 32 << 10;
 
@@ -623,6 +629,34 @@ pub struct Keep {
     owned: Arc<File>,
 }
 
+/// The bytes that are free on the file system of `at`.
+fn free(at: &Path) -> std::io::Result<u64> {
+    let at = std::ffi::CString::new(at.as_os_str().as_encoded_bytes())?;
+    // SAFETY: an all-zero statvfs is a valid value for the kernel to fill in.
+    let mut seen: libc::statvfs = unsafe { std::mem::zeroed() };
+    // SAFETY: the string ends with a zero, and both live through the call.
+    if unsafe { libc::statvfs(at.as_ptr(), &raw mut seen) } != 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(seen.f_bavail.saturating_mul(seen.f_frsize))
+}
+
+fn is_room(left: u64, takes: u64) -> bool {
+    left.checked_sub(takes)
+        .is_some_and(|rest| rest >= STAYS_FREE)
+}
+
+/// Whether a machine may take `takes` bytes more for `what` where the file
+/// `at` is to be.
+fn room(at: &Path, takes: u64, what: &str) -> anyhow::Result<()> {
+    let left = free(at.parent().unwrap_or(at))?;
+    anyhow::ensure!(
+        is_room(left, takes),
+        "no room in what is kept for {what}: {left} bytes are left, it takes {takes}, and {STAYS_FREE} have to stay free",
+    );
+    Ok(())
+}
+
 /// A file, whatever its name is: its file system and its inode.
 type Id = (u64, u64);
 
@@ -708,7 +742,15 @@ impl Keep {
         memory: Option<u64>,
         region: std::io::Result<String>,
     ) -> anyhow::Result<Self> {
+        // One that starts itself again takes no more than it had there, and
+        // may have nobody who would start it later.
+        let new = !directory.join(ORDER).try_exists()?;
+        let room = |takes| match new {
+            true => room(&directory.join(ORDER), takes, "its records"),
+            false => Ok(()),
+        };
         discard(directory)?;
+        room(memory.unwrap_or(0))?;
         let order = kept::Order {
             prepare: Some(prepare),
             phase: kept::Phase::Starting.into(),
@@ -752,6 +794,7 @@ impl Keep {
             .map(|bytes| record::zeroes(&directory.join(MEMORY), bytes).map(Arc::new))
             .transpose()?;
         File::open(directory)?.sync_all()?;
+        room(0)?;
         Ok(Self {
             files: files(directory, memory.is_some())?,
             directory: directory.to_owned(),
