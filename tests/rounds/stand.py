@@ -146,6 +146,7 @@ class Stand(Rig):
             blocks = numbers.stat().st_size // 4096
             (self.folder / "lost-block").write_text(str(blocks - 2))
         self.text += LINE + "\n"
+        self.died = clock()
         self.boot = str(uuid4())
         self.second_boot = self.boot if self.takeover else None
         release, record = (SECOND, " elfcorehdr=0x34000000") if self.takeover else ("6.8.0-played", "")

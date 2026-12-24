@@ -32,8 +32,9 @@ class Together(cluster.Crash):
     def strike(self):
         with ThreadPoolExecutor(8) as pool:
             said = list(pool.map(lambda rig: Stand.call(rig, "crash"), self.rigs))
+        # A new guest needs its time to start. That is the comeback and not the crash.
+        seen = max(rig.died for rig in self.rigs) + 20_000_000
         time.sleep(.02)
-        seen = clock()
         for n in (60, 61, 62):
             fields = [dict(s.split("=", 1) for s in text.splitlines()) for rig, text in zip(self.rigs, said)
                       if rig.number == str(n) or n == 60]
@@ -162,12 +163,24 @@ def elsewhere(rows):
         one["machine"][3]["on"] = WORKERS[0]
 
 
+def two_silent(rows):
+    for row in rows:
+        row["said"] = {"ctl-1": row["said"]["ctl-1"]}
+
+
+def less(rows):
+    for one in rows[1]["said"].values():
+        del one["port"]
+
+
 def guests(when, **now):
     return "control.jsonl", lambda rows: rows[when]["guests"].update({k.replace("_", "-"): n for k, n in now.items()})
 
 
 WRONG = [
     ("rounds", "3-live/console-scan.log", None, "INCOMPLETE", "not_well_before"),
+    ("rounds", "cases.json", lambda rows: rows[0].__delitem__(slice(8)), "INCOMPLETE", "not_well_before"),
+    ("rounds", "cases.json", lambda rows: rows[0][0].update(round=rows[0][1]["round"]), "INCOMPLETE", "not_well_before"),
     ("rounds", "3-panic/meta.json", lambda m: m[0]["before"].update(id="m-0"), "FAIL", "other_machines"),
     ("rounds", "crash.jsonl", lambda rows: rows[1].update(asked_ns=str(int(rows[1]["asked_ns"]) - 1)),
      "INCOMPLETE", "another_crash"),
@@ -181,6 +194,8 @@ WRONG = [
     ("control_plane", *control("before", leader=None), "INCOMPLETE", "control_plane_before"),
     ("control_plane", *control("after", leader=None), "FAIL", "control_plane_lost"),
     ("control_plane", "control.jsonl", silent, "FAIL", "control_plane_lost"),
+    ("control_plane", "control.jsonl", two_silent, "INCOMPLETE", "not_all_controls_asked"),
+    ("control_plane", "control.jsonl", less, "INCOMPLETE", "not_all_asked"),
     ("control_plane", "control.jsonl", dead, "FAIL", "control_plane_lost"),
     ("control_plane", *control("after", disk=[]), "FAIL", "control_plane_changed"),
     ("control_plane", "control.jsonl", elsewhere, "FAIL", "control_plane_changed"),
@@ -188,8 +203,10 @@ WRONG = [
      "INCOMPLETE", "asked_too_early"),
     ("once", *guests(0, worker_2=5), "INCOMPLETE", "other_guests"),
     ("once", *guests(1, worker_2=5), "FAIL", "started_twice"),
+    ("once", "control.jsonl", lambda rows: rows[1]["guests"].clear(), "INCOMPLETE", "not_all_workers_asked"),
     ("once", *guests(1, worker_3=3), "FAIL", "guest_gone"),
     ("platform", "faults.json", lambda rows: rows[0].update({"4": 2}), "INCOMPLETE", "unchecked_server"),
+    ("platform", "faults.json", lambda rows: rows[0].clear(), "INCOMPLETE", "unchecked_server"),
 ]
 
 

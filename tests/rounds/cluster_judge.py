@@ -21,12 +21,16 @@ from run import observed
 from witness import Missing, Violation
 
 WORKERS = {"worker-2": 2, "worker-3": 3}
+FIELDS = ("node", "machine", "disk", "network", "port")
 NODES = {"ingress-1", *WORKERS}
+CONTROLS = {"ctl-1", "ctl-2", "ctl-3"}
 QUIET = 30 * 10**9  # virtax gives up a silent server after this time.
 
 
 def together(said):
     """All three control nodes tell the same, name one leader, and every member serves."""
+    if set(said) != CONTROLS:
+        raise Missing("not_all_controls_asked")
     first = said["ctl-1"]
     return (first is not None and all(one == first for one in said.values()) and first["leader"] in said
             and {n["name"] for n in first["node"] if (n["health"], n["membership"]) == ("alive", "serving")} == NODES)
@@ -41,6 +45,7 @@ class Run:
         self.control = {row["when"]: row for row in read(root / "control.jsonl")[0]}
         self.crashes = [row for row in read(root / "crash.jsonl")[0] if "server" in row]
         self.ready = {row["id"]: row["ready_ns"] for row in read(root / "machines.jsonl")[0]}
+        self.live = [Round(self.root / f"{t['round']}-live") for t in self.plan if t["case"] == "live"]
         self.machines = {str(trial["round"]): self.machine(trial) for trial in self.plan if trial["case"] == "panic"}
 
     def machine(self, trial):
@@ -62,9 +67,11 @@ def rounds(c):
     for trial in c.plan:
         if trial["case"] == "live" and report(c.root / f"{trial['round']}-live")["verdict"] != "PASS":
             raise Missing("not_well_before")
-    if (Counter(m["on"] for m in c.machines.values()) != dict.fromkeys(WORKERS, 4)
-            or len({m["id"] for m in c.machines.values()}) != 8):
+    ids = {m["id"] for m in c.machines.values()}
+    if Counter(m["on"] for m in c.machines.values()) != dict.fromkeys(WORKERS, 4) or len(ids) != 8:
         raise Missing("other_machines")
+    if len(c.live) != 8 or {r.meta["before"]["id"] for r in c.live} != ids:
+        raise Missing("not_well_before")
     crash = {row["server"]: (int(row["asked_ns"]), int(row["panic_seen_ns"])) for row in c.crashes}
     for m in c.machines.values():
         asked, seen = crash[WORKERS[m["on"]]]
@@ -98,8 +105,10 @@ def control_plane(c):
         raise Missing("asked_too_early")
     if not together(after):
         raise Violation("control_plane_lost")
+    if any(set(FIELDS) - set(said["ctl-1"]) for said in (before, after)):
+        raise Missing("not_all_asked")
     # Any of the three may lead now. All else has to be as it was.
-    if any(before["ctl-1"][kind] != now for kind, now in after["ctl-1"].items() if kind != "leader"):
+    if any(before["ctl-1"][kind] != after["ctl-1"][kind] for kind in FIELDS):
         raise Violation("control_plane_changed")
 
 
@@ -107,13 +116,16 @@ def once(c):
     """One process for each machine, on its own server. The machine's own count of starts is in its round."""
     if c.control["before"]["guests"] != dict.fromkeys(WORKERS, 4):
         raise Missing("other_guests")
-    for name, n in c.control["after"]["guests"].items():
+    now = c.control["after"]["guests"]
+    if set(now) != set(WORKERS):
+        raise Missing("not_all_workers_asked")
+    for n in now.values():
         if n != 4:
             raise Violation("started_twice" if n > 4 else "guest_gone")
 
 
 def platform(c):
-    if any(json.loads((c.root / "faults.json").read_text()).values()):
+    if json.loads((c.root / "faults.json").read_text()) != dict.fromkeys("1234", 0):
         raise Missing("unchecked_server")
 
 
