@@ -26,6 +26,7 @@ FIELDS = ("node", "machine", "disk", "network", "port")
 NODES = {"ingress-1", *WORKERS}
 CONTROLS = {"ctl-1", "ctl-2", "ctl-3"}
 QUIET = 30 * 10**9  # virtax gives up a silent server after this time.
+PANIC = "Kernel panic - not syncing: sysrq"  # The end that cluster_crash.py plants.
 
 
 def together(said):
@@ -43,10 +44,12 @@ class Run:
         self.plan = json.loads((root / "cases.json").read_text())
         self.takeover = self.plan[0]["takeover"]
         self.servers, _ = read(root / "servers.jsonl")
-        self.control = {row["when"]: row for row in read(root / "control.jsonl")[0]}
+        self.looks = read(root / "control.jsonl")[0]
+        self.control = {row["when"]: row for row in self.looks}
         self.crashes = [row for row in read(root / "crash.jsonl")[0] if "server" in row]
         rows = read(root / "machines.jsonl")[0]
         self.ready = {row["id"]: row["ready_ns"] for row in rows}
+        self.on = {row["id"]: row["on"] for row in rows}
         self.made_on = {row["id"]: row.get("made_on", row["on"]) for row in rows}
         self.from_point = {row["id"] for row in rows if row.get("from_point")}
         # The last look at each machine, as `vx machine get` showed it to a user.
@@ -56,6 +59,7 @@ class Run:
         # a live one with a number above eight.
         before = [t for t in self.plan if t["case"] == "live" and t["round"] <= 8]
         self.live = [Round(root / f"{t['round']}-live") for t in before]
+        self.then = [Round(root / f"{t['round']}-{t['case']}") for t in self.plan if t not in before]
         self.machines = {str(t["round"]): self.machine(t) for t in self.plan if t not in before}
 
     def vx_says(self, ident):
@@ -98,7 +102,14 @@ class Run:
                     confirmed_before_order=earlier,
                     wrote_ms=None if crash is None or not r.answers else crash - r.answers[0]["t_ms"],
                     counts=observed(path, trial), again_ms=again,
-                    disk_survived=r.meta.get("disk_survived"))
+                    disk_survived=marker_kept(r))
+
+
+def marker_kept(r):
+    """Has the machine's disk after the crash the marker that it had before it? As the two looks at it say, and not as
+    the program says that wrote the files down. None: nobody looked."""
+    looked = r.steps.get("inspection") or r.steps.get("close")
+    return looked.get("disk") == r.open["disk"] if looked and "disk" in r.open else None
 
 
 def longest_pause(looks):
@@ -126,6 +137,57 @@ def rounds(c):
         raise Missing("round_does_not_count")
 
 
+def one_of_each(c):
+    """No machine is shown as two. Each start of a machine has a boot ID and a secret of its own, each round a session and
+    an event of its own. And the two rounds of one machine tell of the same start of it."""
+    every = list({r.path: r for r in c.live + c.then}.values())
+    names = [[r.open[name] for r in c.then] for name in ("boot", "ram_hash", "disk")]
+    if any(len(set(of)) != len(of) for of in (*names, [r.open["session"] for r in every],
+                                              [r.meta["event_id"] for r in every])):
+        raise Violation("counted_twice")
+    then = {r.meta["before"]["id"]: r.open for r in c.then}
+    if any(r.open[name] != then[r.meta["before"]["id"]][name] for r in c.live for name in ("boot", "ram_hash", "disk")):
+        raise Missing("another_start")
+
+
+def one_story(c):
+    """Each file tells of the same machines on the same workers and disks and of the same starts of the same servers,
+    and the times follow each other as in a run. So no file can come from another run."""
+    before, after = (c.control[when]["said"]["ctl-1"] for when in ("before", "after"))
+    # A machine that a point was taken of is stopped by then. All others run.
+    first, last = ({row["id"]: row for row in said["machine"] if row["phase"] != "stopped"} for said in (before, after))
+    disks = {disk["id"] for disk in before["disk"]}
+    crash = {row["server"]: row for row in c.crashes}
+    of = {r.meta["before"]["id"]: r for r in c.live}
+    if not set(first) == set(last) == set(c.on) == set(of) == {r.meta["before"]["id"] for r in c.then}:
+        raise Missing("files_of_two_runs")
+    asked, next_boot = min(int(row["asked_ns"]) for row in c.crashes), {}
+    same = [len({row["boot_before"] for row in c.crashes}) == len(crash),
+            read(c.root / "times.json")[0][0]["asked_ns"] == asked,
+            c.control["after"]["at_ns"] > max(row["back_ns"] for row in c.crashes),
+            all(uptime(crash[s["server"]]["panic"]) >= s["uptime_s"] for s in c.servers if s["server"] in crash)]
+    for r in c.then:
+        was, now, live = r.meta["before"], r.meta["after"], of[r.meta["before"]["id"]].meta
+        i, n, boots = was["id"], WORKERS[was["on"]], [r.meta[f"server_boot_{when}"] for when in ("before", "after")]
+        if now["phase"] != "running" or "on" not in now:
+            raise Missing("last_place_unknown")
+        mine = [d["disk"] for d in first[i]["shape"]["devices"] if d["kind"] == "block"]
+        same += [was["on"] == c.on[i] == live["before"]["on"] == now["on"] == first[i]["on"] == last[i]["on"],
+                 was["made"] == live["before"]["made"] == now["made"] == first[i]["made"] == last[i]["made"],
+                 first[i]["phase"] == last[i]["phase"] == "running" and len(mine) == 1 and set(mine) <= disks,
+                 live["server_boot_before"] == live["server_boot_after"] == boots[0],
+                 next_boot.setdefault(n, boots[1]) == boots[1],
+                 c.ready[i] < c.control["before"]["at_ns"] < live["start_ns"] < r.meta["start_ns"] < asked]
+        if n in crash:
+            seen = r.steps["kernel_changed"]
+            same += [crash[n]["boot_before"] == boots[0] == seen["before"], seen["after"] == boots[1] != boots[0]]
+        else:
+            same.append(boots[0] == boots[1])
+        disks -= set(mine)
+    if not all(same):
+        raise Missing("files_of_two_runs")
+
+
 def others(c):
     """A machine whose server did not crash was asked from before the crash until virtax would have given up that server,
     and every answer came from the same start of it."""
@@ -145,6 +207,24 @@ def one_crash(c):
         bound(c.crashes, c.dying)
     except ValueError as exc:
         raise Missing("not_one_crash") from exc
+
+
+def every_server(c):
+    """The plan says which servers crash: all three, or the one whose machines have a round through a crash, or server 1
+    when no machine has one. Those and no others did. Each was seen to panic, and seen again from outside as another
+    Linux with virtax in it."""
+    on = {WORKERS[m["on"]] for m in c.machines.values() if m["case"] != "live"}
+    planned = [1, 2, 3] if len(on) == 2 else sorted(on) or [1]
+    if c.dying != planned or [row["server"] for row in c.crashes] != planned:
+        raise Missing("not_the_planned_servers")
+    if any(row["planted"] != "sysrq" or PANIC not in row["panic"] for row in c.crashes):
+        raise Missing("no_panic")
+    seen = {row["server"]: row for row in read(c.root / "times.json")[0][0]["servers"]}
+    for row in c.crashes:
+        if any(ns is None for ns in (seen[row["server"]]["login_ns"], seen[row["server"]]["unit_ns"])):
+            raise Violation("server_not_back")
+        if min(seen[row["server"]]["login_ns"], seen[row["server"]]["unit_ns"]) <= int(row["panic_seen_ns"]):
+            raise Missing("not_seen_to_come_back")
 
 
 def comeback(c):
@@ -173,9 +253,12 @@ def control_plane(c):
 
 
 def once(c):
-    """One process for each machine, on its own server. The machine's own count of starts is in its round."""
+    """One process for each machine, on its own server, and never one more, whenever somebody looked. The machine's own
+    count of starts is in its round."""
     if c.control["before"]["guests"] != dict.fromkeys(WORKERS, 4):
         raise Missing("other_guests")
+    if any(n > 4 for look in c.looks for n in look["guests"].values()):
+        raise Violation("started_twice")
     now = c.control["after"]["guests"]
     if set(now) != set(WORKERS):
         raise Missing("not_all_workers_asked")
@@ -189,7 +272,7 @@ def platform(c):
         raise Missing("unchecked_server")
 
 
-CHECKS = (rounds, others, one_crash, comeback, control_plane, once, platform)
+CHECKS = (rounds, one_of_each, one_story, others, one_crash, every_server, comeback, control_plane, once, platform)
 
 
 def judge(root, checks=CHECKS):

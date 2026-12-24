@@ -66,8 +66,23 @@ def test_a_summary_that_was_typed_is_found(series):
     (series / "summary.txt").write_text(text.replace('"value": 0', '"value": 16'))
     assert cluster_sum.main(["--check", str(series)]) == 1
     (series / "summary.txt").write_text(text)
-    change(series / "1", "3-panic/meta.json", lambda rows: rows[0].update(disk_survived=not rows[0]["disk_survived"]))
+    change(series / "1", "3-panic/events.jsonl", lambda rows: [
+        r["data"].update(disk="0" * 64) for r in rows if r["step"] == "inspection"])
     assert cluster_sum.main(["--check", str(series)]) == 1
+
+
+def test_the_marker_is_what_the_machine_showed_and_not_what_the_test_wrote_of_it(series):
+    """meta.json has a field for it, and whoever writes that file can write anything there."""
+    cluster_sum.main([str(series)])
+    before = facts(series)["marker-kept"]
+    assert before[0] > 0
+    change(series / "1", "3-panic/meta.json", lambda rows: rows[0].update(disk_survived=not rows[0]["disk_survived"]))
+    cluster_sum.main([str(series)])
+    assert facts(series)["marker-kept"] == before
+    change(series / "1", "3-panic/events.jsonl", lambda rows: [
+        r["data"].update(disk="0" * 64) for r in rows if r["step"] == "inspection"])
+    cluster_sum.main([str(series)])
+    assert facts(series)["marker-kept"] == (before[0] - 1, *before[1:])
 
 
 def test_runs_of_two_programs_are_no_series(series):
@@ -92,8 +107,7 @@ def test_machines_beside_the_crash_are_counted_by_themselves(one_of_three, tmp_p
     """Four went on through the crash of their own server. The other four were only asked, and are in no sum with them."""
     folder = tmp_path / "results/one-of-three/played"
     shutil.copytree(one_of_three, folder / "1")
-    (folder / "1/times.json").write_text(json.dumps(dict(asked_ns=0, leader_ns=10**9, health=[], servers=[
-        dict(server=3, login_ns=5 * 10**9, unit_ns=7 * 10**9)])) + "\n")
+    change(folder / "1", "times.json", lambda rows: rows[0]["servers"][0].update(unit_ns=rows[0]["asked_ns"] + 7 * 10**9))
     assert cluster_sum.main([str(folder)]) == 0
     rows = [json.loads(line[5:]) for line in (folder / "summary.txt").read_text().splitlines() if line.startswith("FACT ")]
     assert all(row["id"].startswith("one-of-three-played-") and row["run"] == "one-of-three-played" for row in rows)
