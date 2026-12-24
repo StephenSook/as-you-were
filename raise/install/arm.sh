@@ -3,11 +3,15 @@
 # Usage: arm.sh state | now | watch
 #   state   virtax's module learns where KVM keeps the machines' state in this kernel. Before each start of the worker: an
 #           upgrade of virtax puts another module in while the worker is away.
-#   now     makes the image of the second Linux from what is at work here, and loads it when anything changed
-#   watch   each minute: tries again when the reasons are new or 10 minutes old, and says them when they are new or an hour old
+#   now     loads the image of an earlier time when nothing is loaded, makes a new one from what is at work here, and loads
+#           that when anything changed. Only then raise loaded calls this server protected
+#   watch   each minute: tries again when the reasons are new or 10 minutes old, and says them when they are new or an hour old.
+#           It fails as long as there is one, but not in a second Linux: that none waits behind it is as it should be
 # What fails here is written down in /run/raise/unready, and raise loaded has it among its reasons until it is right.
 set -euo pipefail
 lib=/usr/lib/raise unready=/run/raise/unready tried=/run/raise/tried told=/run/raise/told
+# What `now` is doing and since when, for raise loaded, and that what is loaded has not been held against a new image.
+making=/run/raise/making early=/run/raise/early
 release=$(uname -r)
 image=$lib/second-$release.img
 # The installer was called without the programs: then nothing can be loaded, and it said so.
@@ -34,18 +38,30 @@ state() {
 }
 
 now() {
-  local work said drivers driver words=() end=$((SECONDS + 120))
+  local work said drivers driver words=() end=$((SECONDS + 120)) since
   ! comeback || { echo 'this is a second Linux already, and none waits behind it'; return 0; }
   # Not two at a time: this one waits, and then finds that nothing has changed.
   exec 9> /run/raise/arm.lock
   flock 9
+  since=$(cut -d. -f1 /proc/uptime)
+  doing() { echo "$since $1" > "$making"; echo "$1"; }
+  doing 'virtax is asked where this KVM keeps a machine'
   # ignored: it says why itself, and connections go on without it.
   bash "$lib/arm.sh" state || true
+  # Most often nothing has changed since the last start, and what comes now takes some seconds.
+  if [ "$(cat /sys/kernel/kexec_crash_loaded)" = 0 ] && [ -e "$image" ]; then
+    doing 'the one of an earlier time is loaded'
+    : > "$early"
+    # Why it could not be is asked again with the new image.
+    if said=$("$lib/raise" arm); then echo "$said"; else rm -f "$early"; fi
+  fi
   # The list is right only when virtax has made its network, some time after its services have started.
+  doing 'virtax has not made all of its network yet'
   until said=$("$lib/raise-net" status /keep/raise/net.json); do
     [ "$SECONDS" -lt "$end" ] || fail image "${said//NOT PROTECTED: /}"
     sleep 1
   done
+  doing 'its image is made'
   # Left by one that was ended in the middle.
   find "$lib" -maxdepth 1 -name 'new.*' -exec rm -r -- {} +
   work=$(mktemp -d "$lib/new.XXXXXX")
@@ -58,14 +74,15 @@ now() {
   said=$(bash "$lib/build.sh" --first "$lib/raise-first" --out "$work/image" --kernel "$release" "${words[@]}" \
     --add "$work/net" --add "$work/next" 2>&1) || fail image "the second Linux' image cannot be made: ${said##*$'\n'}"
   if cmp -s "$work/image" "$image"; then
-    rm -f "$unready/image"
+    rm -f "$unready/image" "$early"
     ! "$lib/raise" loaded > /dev/null || { echo 'the second Linux that is loaded is as it would be made now'; return 0; }
   else
     mv "$work/image" "$image"
     find "$lib" -maxdepth 1 -name 'second-*.img' ! -path "$image" -delete
   fi
+  doing 'it is loaded'
   said=$("$lib/raise" arm) || fail image "$(sed -n 's/^NOT PROTECTED: //p' <<< "$said")"
-  rm -f "$unready/image"
+  rm -f "$unready/image" "$early"
   echo "$said"
 }
 
@@ -94,7 +111,7 @@ watch() {
   elif [ -z "$(find "$told" -mmin -60 2> /dev/null)" ] || [ "$said" != "$(cat "$told")" ]; then
     echo "$said" | tee "$told"
   fi
-  return "$rc"
+  comeback || return "$rc"
 }
 
 case ${1:-} in

@@ -69,7 +69,7 @@ echo "server $address, machine $machine, public ports $tcp/tcp and $udp/udp"
 caller=''
 # The machine and its disk go away again, so that the next round on this server has the room.
 tidy() {
-  [ -z "$caller" ] || kill "$caller" 2> /dev/null || true # it may have ended
+  [ -z "$caller" ] || kill "$caller" 2> /dev/null || true # ignored: it may have ended by itself
   rm -f "$out/order"
   on "disk=\$(vx machine get $machine --json | jq -r '.shape.devices[].disk // empty')
     vx machine stop $machine --wait; vx machine remove $machine; vx disk remove \$disk" > /dev/null 2>&1 < /dev/null || true # ignored: the round counts
@@ -100,9 +100,9 @@ caller=''
 
 for file in steps net; do on "cat /run/raise/$file.txt" > "$out/$file.txt" < /dev/null; done
 on "vx machine logs $machine" > "$out/machine.txt" 2>&1 < /dev/null
-echo "raise-net: $(python3 -I "$here/objects.py" answer "$out/net.txt" || true)"
+echo "raise-net: $(python3 -I "$here/objects.py" answer "$out/net.txt" || true)" # ignored: it says what is wrong, and the round counts
 for way in in out; do
-  python3 -I "$here/ways.py" judge "$way" "$out/told.json" "$out/machine.txt" > "$out/verdict-$way.txt" || true # read below
+  python3 -I "$here/ways.py" judge "$way" "$out/told.json" "$out/machine.txt" > "$out/verdict-$way.txt" || true # ignored: the last line of it is read below
 done
 cat "$out/verdict-$kind.txt"
 verdict=$(sed -n '$s/ .*//p' "$out/verdict-$kind.txt")
