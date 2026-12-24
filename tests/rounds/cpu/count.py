@@ -157,6 +157,9 @@ class Round:
             return "INCOMPLETE", self.missing + self.wrong
         if stop:
             self.after(json.loads(stop[1]), console, far, int(stopped[-1]) + int(went[1]) if went else 0)
+        # Then what was taken away was of no use to the machine any more, or it was: only a wrong one says which.
+        if not self.wrong and re.search(r"^round: planted by this test: .*, while the machine's kernel ran$", console, re.M):
+            self.missing.append("the machine's kernel ran, and its program may have put its registers away before")
         return self.verdict()
 
     def after(self, stop, console, far, stood):
