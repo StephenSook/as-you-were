@@ -13,9 +13,5 @@ if [ -e "$lib/raise-net" ]; then
   ln -s "$lib/units/raise-net.service" raise-net.service
   ln -s ../raise-net.service multi-user.target.wants/
 fi
-if grep -q 'raise\.boot=' /proc/cmdline; then
-  ln -s "$lib/units/raise-watchdog.service" raise-watchdog.service
-  ln -s ../raise-watchdog.service multi-user.target.wants/
-fi
 ln -s "$lib/units/virtax-storage.conf" virtax-storage.service.d/keep.conf
 ln -s "$lib/units/virtax-worker.conf" virtax-worker.service.d/raise.conf

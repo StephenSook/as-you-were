@@ -67,9 +67,7 @@ build() { # build <folder>: everything the server gets, made from this tree
   (cd "$repo/raise" && made "$to" --bins)
   (cd "$here/cpu" && made "$to")
   "${CC:-cc}" -O2 -Wall -Wextra -Werror -static -pthread -o "$to/guest" "$here/cpu/guest.c"
-  # The installer takes some files from beside its own folder.
-  (cd "$repo" && cp -R --parents raise/install raise/image raise/net/image.sh raise/net/raise-net.service \
-    virtax/worker/storage/systemd/keep.conf "$to/install/")
+  cp "$repo"/raise/install/* "$to/install/"
   cp "$here/still/server.sh" "$to/"
 
   # The second Linux: what goes on with the machine, with its libraries, the drivers of the server's
@@ -103,11 +101,11 @@ setup() { # a new server with our areas in force and virtax's own services switc
   # virtax writes nothing more to a disk with less than 20 GiB free. The file has holes and stays small.
   truncate -s 40G "$work/pool.img"
   server down "$n"
-  server up "$n" --fresh --virtax release --mem $((7168 + region * 1024)) --cpus 4 \
+  server up "$n" --fresh --virtax release --mem $((4096 + region * 1024)) --cpus 4 \
     --qemu "-drive file=$work/pool.img,if=none,id=pool,format=raw -device nvme,serial=1,drive=pool"
   tar -C "$work" -c install server.sh virtax_host.ko virtax-vmm virtax-worker cpu-round raise raise-state guest second.img |
     on 'mkdir -p /root/cpu && tar -x -C /root/cpu && cp /usr/share/virtax/guest/bzImage /root/cpu/guest-kernel'
-  on "bash /root/cpu/install/raise/install/install.sh --region $region --keep 1" > "$out/install.txt"
+  on "bash /root/cpu/install/install.sh --region $region --keep 1 --second 512" > "$out/install.txt"
   # What this test starts has to be the only thing that uses the module and the kept memory.
   on 'bash /root/cpu/server.sh alone'
   boot=$(on cat /proc/sys/kernel/random/boot_id)

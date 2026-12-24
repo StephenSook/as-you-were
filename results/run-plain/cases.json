@@ -1,1 +1,1 @@
-[{"case":"panic","delay_ms":56,"expected":"FAIL","first":"caller","reason":"guest_restarted","round":1,"seed":1020884901,"takeover":false}]
+[{"case":"panic","delay_ms":38,"expected":"FAIL","first":"caller","reason":"guest_restarted","round":1,"seed":350397805,"takeover":false}]

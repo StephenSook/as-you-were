@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 
-use raise_dead::{Dead, Memory, Vmcore};
+use raise_dead::{Dead, Vmcore};
 use serde::{Deserialize, Serialize};
 
 const TYPES: &str = "/sys/kernel/btf";
@@ -86,11 +86,6 @@ impl Shape {
     /// The kernel that this is about, now that it is dead.
     pub fn dead(&self) -> Result<Dead<Vmcore>, String> {
         Dead::open(&self.build, self.address(BEGINNING)?)
-    }
-
-    /// The same kernel in memory that is read in another way. `told` is what it left for readers of its memory.
-    pub fn of_kernel<M: Memory>(&self, memory: M, told: &str) -> Result<Dead<M>, String> {
-        Dead::new(memory, told, &self.build, self.address(BEGINNING)?)
     }
 
     #[cfg(test)]

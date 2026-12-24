@@ -532,7 +532,7 @@ struct Module {
     /// How the module answers what its regions are.
     listing: Listing,
     /// The regions it says it could not bring back, each with the reason.
-    refused: Vec<(Option<RegionName>, String)>,
+    refused: Vec<(RegionName, String)>,
     /// Layers `held` fails for, as an ask that fails does, whether or not the
     /// module has them.
     held_fails: BTreeSet<MemoryLayerName>,
@@ -893,7 +893,7 @@ impl Memory for FakeMemory {
         ))
     }
 
-    fn refused(&self) -> anyhow::Result<Vec<(Option<RegionName>, String)>> {
+    fn refused(&self) -> anyhow::Result<Vec<(RegionName, String)>> {
         Ok(self.0.lock().unwrap().refused.clone())
     }
 
@@ -1162,8 +1162,6 @@ struct StartsOf {
     refusing: std::sync::atomic::AtomicBool,
     refusing_resume: std::sync::atomic::AtomicBool,
     asked: std::sync::atomic::AtomicUsize,
-    /// How many vmms were started.
-    spawned: std::sync::atomic::AtomicUsize,
     /// The vmms are of a build that cannot be built ahead for a machine.
     old: std::sync::atomic::AtomicBool,
     /// A vmm built ahead refuses the state it is given as one of a machine
@@ -1200,10 +1198,8 @@ struct FakeKeeping {
     silent_resume: bool,
     /// What the worker asked for, in order.
     asked: Vec<kept::KeepRequest>,
-    /// How many times a vmm was asked whether its machine is protected, and
-    /// how long each takes to answer.
+    /// How many times a vmm was asked whether its machine is protected.
     questions: usize,
-    answers_after: Duration,
     /// How many guests ran, each once in its vmm.
     ran: usize,
 }
@@ -1305,16 +1301,9 @@ impl Keeping for FakeVmm {
         &self,
         _: Request<kept::ProtectionRequest>,
     ) -> Result<Response<kept::Protection>, Status> {
-        let answers_after = {
-            let mut keeping = self.6.keeping.lock().unwrap();
-            keeping.questions += 1;
-            keeping.answers_after
-        };
-        if !answers_after.is_zero() {
-            tokio::time::sleep(answers_after).await;
-        }
         let held = self.0.lock().unwrap();
-        let keeping = self.6.keeping.lock().unwrap();
+        let mut keeping = self.6.keeping.lock().unwrap();
+        keeping.questions += 1;
         if keeping.old {
             return Err(Status::unimplemented("no such call"));
         }
@@ -2079,9 +2068,6 @@ impl Processes for FakeProcesses {
 
     fn spawn(&self, socket: &Path) -> anyhow::Result<()> {
         let stop = CancellationToken::new();
-        self.starts
-            .spawned
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let vmm = FakeVmm(
             Arc::default(),
             self.begun.clone(),

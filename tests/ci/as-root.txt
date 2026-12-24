@@ -1,7 +1,0 @@
-# Tests of virtax that return at once, and say ok, unless they run as root. suite.sh runs each as root
-# by its name, besides the usual run. Tab separated: package, cargo's words for the test program, full
-# test name. ignored.py refuses such a test that is not named here.
-virtax-init	--lib	files::tests::operations_are_done_as_the_machines_user
-virtax-init	--lib	files::tests::a_rewritten_file_keeps_its_owner
-virtax-init	--lib	files::tests::the_named_user_is_who_the_operation_is_done_as
-virtax-init	--lib	files::tests::a_user_can_be_named_by_number

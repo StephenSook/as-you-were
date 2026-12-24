@@ -1,12 +1,10 @@
 // The second judge. It holds the checks of judge.py once more, under the same names, and was written
-// from README.md. It reads a packed run folder. The recorded verdict is never an input. Only the limits
-// are the same file for both, bars.json.
+// from README.md. It reads a packed run folder. The recorded verdict is never an input.
 package main
 
 import (
 	"bytes"
 	"crypto/sha256"
-	_ "embed"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
@@ -24,45 +22,19 @@ type row = map[string]any
 type violation string // measured, and not as it has to be
 type gap string       // not measured
 
-//go:embed bars.json
-var barsFile []byte
-
-var bars = func() (b struct {
-	Limits map[string]struct {
-		Value int64 `json:"value"`
-	} `json:"limits"`
-	Releases    map[string]string `json:"releases"`
-	GuestKernel string            `json:"guest_kernel"`
-	ServerFault string            `json:"server_fault"`
-}) {
-	if err := json.Unmarshal(barsFile, &b); err != nil || b.GuestKernel == "" || b.ServerFault == "" {
-		panic("bars.json cannot be read")
-	}
-	return
-}()
-
-func limit(name string) int64 {
-	v := bars.Limits[name].Value
-	if v <= 0 {
-		panic("bars.json has no " + name)
-	}
-	return v
-}
-
-var (
-	recovery = limit("recovery_ms")
-	rest     = limit("rest_ms")
-	timer    = limit("timer_ms") * 1000000 // ns
-	streams  = limit("connections")
-	// virtax' releases that count, each with the commit that its vx names. A build of ours names the
-	// release it was made from and a commit of ours: it may take over, and it is no control.
-	releases    = bars.Releases
-	guestKernel = regexp.MustCompile("^(?:" + bars.GuestKernel + ")$")
-	// The test server died of the computer under it, not of a planted crash.
-	fault = regexp.MustCompile(bars.ServerFault)
-)
-
+// What a request gets that is on its way when the server dies.
+const recovery = 120000 // ms
 const block = 4096
+
+// The caller asks again within some ms. A crash with the start of another Linux takes far longer.
+const rest = 500 // ms
+
+// virtax' releases that count, each with the commit that its vx names. A build of ours names the release
+// it was made from and a commit of ours: it may take over, and it is no control.
+var releases = map[string]string{
+	"0.1.18": "0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d",
+	"0.1.19": "bf8e61e60e770c839b10fc7e5bd153cf838e2e04",
+}
 
 // What shows that it is one and the same server all the time. Beneath a virtual one there is a computer
 // that hears it. A real one has another server for that.
@@ -396,7 +368,7 @@ func processorsOf(d, before row, made int64) {
 	for k := range cpus {
 		t := timers[k].([]any)
 		start, fired := number(t[0]), number(t[1])
-		violate(fired-start < timer, "timer_stalled")
+		violate(fired-start < 10000000, "timer_stalled")
 		violate(before != nil && start <= number(before["timers"].(row)[k].([]any)[1]), "timer_stalled")
 	}
 }
@@ -404,7 +376,7 @@ func processorsOf(d, before row, made int64) {
 func kernelOf(d row) {
 	k, ok := d["kernel"].(string)
 	need(ok, "missing_kernel")
-	violate(!guestKernel.MatchString(k), "guest_kernel")
+	violate(!regexp.MustCompile(`^6\.18\.66[\w.+-]*$`).MatchString(k), "guest_kernel")
 }
 
 func diskOf(d row, chain string) (size int64, sum string) {
@@ -863,13 +835,12 @@ func server(r *round) {
 		ran, _ := m["provenance"].(row)
 		need(trial["takeover"] == true && ran["build"] == made[3] && strings.HasPrefix(made[3], made[2]), "other_virtax")
 	}
-	need(number(r.open["streams"]) == streams, "missing_stream")
+	need(number(r.open["streams"]) == 2, "missing_stream")
 }
 
 const prefix = `^(?:<\d+>)?(?:\[\s*\d+(?:\.\d+)?\]\s*)?`
 
 var (
-	lineBreak = regexp.MustCompile(`[\r\n]|\x1b\[[0-?]*[ -/]*[@-~]|\x1b[@-Z\\-_]`) // A real port has the firmware's screens too.
 	markLine  = regexp.MustCompile(prefix + `as-you-were round ([0-9a-f]{32})$`)
 	panicLine = regexp.MustCompile(prefix + `Kernel panic`)
 	planted   = regexp.MustCompile(prefix + `Kernel panic - not syncing: sysrq triggered crash$`)
@@ -889,7 +860,7 @@ type life struct {
 
 func lives(log string) []*life {
 	ran := []*life{{}}
-	for _, s := range lineBreak.Split(log, -1) {
+	for _, s := range strings.Split(strings.ReplaceAll(log, "\r", ""), "\n") {
 		now := ran[len(ran)-1]
 		if m := startLine.FindStringSubmatch(s); m != nil {
 			ran = append(ran, &life{release: m[1]})
@@ -1133,6 +1104,9 @@ var checks = []struct {
 	{"order", order},
 	{"closing", closing},
 }
+
+// The test server died of the computer under it, not of a planted crash.
+var fault = regexp.MustCompile(`segfault at .*? error [4-7c-f][0-9a-f]\b|control protection|exitcode=0x0000008b\b`)
 
 // All that is wrong stands side by side: a restarted guest does not hide a disk that lost writes.
 // With nothing wrong, the first thing that is missing.

@@ -488,15 +488,6 @@ pub struct HeldMachine {
     /// starts in this Linux and not for the first alone.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub had: Vec<(RegionName, MemoryLayerName)>,
-    /// The machine is kept strictly and at its start: it was not seen
-    /// protected yet since it runs ([`protection`]).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub strict_start: bool,
-    /// Why the machine is over for good, until the record of the machines that
-    /// ended says it ([`again`]): one write lets the machine's memory go here
-    /// and keeps this.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub over: Option<String>,
 }
 
 /// The volumes of a held machine its storage server served. A held file of a
@@ -567,12 +558,6 @@ pub(crate) fn nets_with_scopes(
 }
 
 impl Held {
-    /// The machines that are over for good by this record, each with why.
-    fn over(&self) -> BTreeMap<MachineId, String> {
-        let over = |(id, held): (&MachineId, &HeldMachine)| Some((id.clone(), held.over.clone()?));
-        self.0.iter().filter_map(over).collect()
-    }
-
     /// Where this worker let go each disk it still holds.
     fn left(&self) -> BTreeMap<VolumeName, crate::state::LiveLeft> {
         self.0
@@ -1196,13 +1181,8 @@ struct Shared<C, P> {
     /// Those of which it was learned since the worker last looked at them
     /// that they are not to be started again by themselves, each with why.
     over: Mutex<BTreeMap<MachineId, String>>,
-    /// Whether held.json says of a machine that it is at its start and this
-    /// worker could not write yet that it is not any more.
-    start_unsaid: AtomicBool,
     /// Where each vmm keeps its machine, on such a host.
     keeps: Option<protection::Keeps>,
-    /// Told after each pass.
-    passed: tokio::sync::Notify,
     /// held.json, written one state at a time, the newest last.
     held_file: Arc<durable::Kept>,
     /// The record of the regions left over, written as held.json is.
@@ -1259,9 +1239,6 @@ pub struct Worker<C, P> {
     /// at every pass, and until then no machine without a vmm known here is
     /// started.
     unanswered: BTreeSet<PathBuf>,
-    /// The machines found just now whose vmms were not asked yet whether they
-    /// are protected.
-    unasked: Vec<(MachineId, PathBuf)>,
     raised: raised::Raised,
     before: again::Before,
     /// The phase in which each machine that shows a text for as long as it
@@ -1408,12 +1385,6 @@ struct Failing {
 }
 
 impl Failing {
-    /// The same after so few failures that it is tried again soon.
-    fn early(mut self) -> Self {
-        self.tries = self.tries.min(1);
-        self
-    }
-
     fn holds(&self, wanted: &Machine, now: Instant, has_vmm: bool) -> bool {
         asked(wanted) == *self.asked && (now < self.next || (!has_vmm && self.tries >= TRIES))
     }
@@ -2823,10 +2794,8 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         let mut held = Held::load(&parts.paths.held)?;
         let raised = raised::Raised::of(&held);
         let took_up = held.take_up(parts.memory.as_ref());
-        let mut over = BTreeMap::new();
         if records.is_some() {
             raised.keep_had(&mut held);
-            over = held.over();
         }
         parts.link.heard.keep_left(held.left());
         let rests = kept_rests(&rests_path(&parts.paths.held), STILL_AT_MOST_KEPT);
@@ -2905,10 +2874,8 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 steps: Arc::new(durable::Disk),
                 raised: records,
                 ended: Mutex::default(),
-                over: Mutex::new(over),
-                start_unsaid: AtomicBool::new(false),
+                over: Mutex::default(),
                 keeps: None,
-                passed: tokio::sync::Notify::new(),
                 left_over_file: Arc::new(durable::Kept::new(
                     left_over::path(&held_path),
                     "the regions left over",
@@ -2941,7 +2908,6 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             absent: None,
             woken,
             unanswered: BTreeSet::new(),
-            unasked: Vec::new(),
             raised,
             before: again::Before::default(),
             told: BTreeMap::new(),
@@ -3165,7 +3131,6 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             .asked
             .take()
             .map(|asked| self.answer_calls(asked, stop.clone()));
-        tokio::spawn(Arc::clone(&self.shared).show_protection(stop.clone()));
         let mut changes = self.shared.parts.cluster.changes();
         let mut ticked = true;
         loop {
@@ -3173,7 +3138,6 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             self.forget_called_off();
             self.shared.unfollow_not_coming();
             self.pass(ticked).await;
-            self.shared.passed.notify_one();
             self.take_the_taps();
             ticked = false;
             let mut stopped = false;
@@ -3719,9 +3683,6 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     }
 
     async fn inventory(&mut self) -> anyhow::Result<()> {
-        if let Some(Err(why)) = self.shared.raised.as_ref().map(raised::Records::all) {
-            tracing::error!("{why}");
-        }
         let mut sockets: Vec<PathBuf> = std::fs::read_dir(&self.shared.parts.paths.vmms)?
             .filter_map(Result::ok)
             .map(|entry| entry.path())
@@ -3731,7 +3692,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             })
             .collect();
         sockets.sort();
-        self.take_all_in(sockets).await;
+        for socket in sockets {
+            self.take_in(socket).await;
+        }
         Ok(())
     }
 
@@ -3780,25 +3743,6 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             .take_the_taps(&taps);
     }
 
-    /// Looks at the vmms found on this worker, and asks those that have a
-    /// machine whether it is protected: all at once, so that no number of them
-    /// that do not answer holds up the others. The cluster is told nothing of
-    /// a machine before.
-    async fn take_all_in(&mut self, sockets: impl IntoIterator<Item = PathBuf>) {
-        for socket in sockets {
-            self.take_in(socket).await;
-        }
-        let mut asked = tokio::task::JoinSet::new();
-        for (id, socket) in std::mem::take(&mut self.unasked) {
-            let shared = Arc::clone(&self.shared);
-            asked.spawn(async move {
-                shared.show_protection_of(&id, &socket).await;
-                crate::waiting::found(&id);
-            });
-        }
-        while asked.join_next().await.is_some() {}
-    }
-
     /// Looks at one vmm found on this worker: a spare one is kept spare, one
     /// that holds a machine is that machine's, and a socket nothing listens
     /// on any more is removed. A vmm that is there but does not answer, or
@@ -3816,16 +3760,6 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             {
                 tracing::info!(%id, socket = %socket.display(), "found a vmm in which the machine is being brought back: it is left alone and looked at again");
                 self.raised.awaited.insert(socket, Some(id));
-            }
-            // The worker before may have told it which machine it is to keep,
-            // and ended before it gave it that machine. It cannot be asked.
-            Ok(Holding::Nothing) if self.shared.keeps.is_some() => {
-                tracing::info!(socket = %socket.display(), "a spare vmm of the worker before is ended");
-                let processes = &self.shared.parts.processes;
-                if let Err(error) = processes.end(&socket, crate::vmm::ENDING).await {
-                    tracing::warn!(socket = %socket.display(), "a spare vmm of the worker before does not end; it is looked at again: {error:#}");
-                    self.unanswered.insert(socket);
-                }
             }
             Ok(Holding::Nothing) => {
                 tracing::info!(socket = %socket.display(), "found a spare vmm");
@@ -3869,21 +3803,15 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 if let Some(found) = &mut self.found_running {
                     found.push((id.clone(), has.nets.clone()));
                 }
-                // Reached and answered for only once it is known to be this
-                // worker's.
-                let refused = self.shared.not_started(&id).is_some();
-                if refused {
-                    self.raised.untold.insert(id.clone());
-                    runs::opening(&self.shared.runs, &id, true);
-                }
                 runs::found(&self.shared.runs, &id, phase == Phase::Running);
                 run_freely(&mut orders, &id, &self.shared.maybe_slowed).await;
+                crate::waiting::found(&id);
                 self.shared.attach_vmm_telemetry(&socket, orders.clone());
-                match refused {
-                    true => drop(self.raised.unreached.insert(id.clone(), socket.clone())),
-                    false => self.shared.sockets_insert(&id, &socket),
+                match self.shared.not_started(&id) {
+                    // Reached here only once it is known to be this worker's.
+                    Some(_) => drop(self.raised.unreached.insert(id.clone(), socket.clone())),
+                    None => self.shared.sockets_insert(&id, &socket),
                 }
-                self.unasked.push((id.clone(), socket.clone()));
                 let slot = self.slots.entry(id).or_default();
                 slot.seen = Some(Seen {
                     phase,
@@ -3951,14 +3879,12 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     if let Some(asked) = slot.trying.take() {
                         slot.failing = match back.failed {
                             false => None,
-                            true => {
-                                let mut before = slot.failing.take();
-                                if self.shared.waits_for_its_host(id) {
-                                    // Tried until the host is ready, not left as it is.
-                                    before = before.map(Failing::early);
-                                }
-                                Some(failed_again(id, before, asked, slot.running.is_some()))
-                            }
+                            true => Some(failed_again(
+                                id,
+                                slot.failing.take(),
+                                asked,
+                                slot.running.is_some(),
+                            )),
                         };
                         if let Some(failing) = &slot.failing {
                             let (wake, next) = (self.shared.wake.clone(), failing.next);
@@ -4272,8 +4198,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         self.shared.forget_attempts();
         self.shared.forget_receive_locks();
         self.shared.delete_given_back();
-        let unanswered = std::mem::take(&mut self.unanswered);
-        self.take_all_in(unanswered).await;
+        for socket in std::mem::take(&mut self.unanswered) {
+            self.take_in(socket).await;
+        }
         self.take_back().await;
         if self.unanswered.is_empty() {
             runs::ready(&self.shared.runs);
@@ -4509,14 +4436,6 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     .keys()
                     .filter_map(|id| state.machines.get(id))
                     .flat_map(|machine| machine.disks.iter().map(|disk| disk.volume.clone())),
-            )
-            // An older view may lack the machine: the disks stay here as well.
-            .chain(
-                lock(&self.shared.held)
-                    .0
-                    .iter()
-                    .filter(|(id, _)| self.raised.alone.contains_key(*id))
-                    .flat_map(|(_, held)| held.volumes.iter().cloned()),
             )
             .collect()
     }
@@ -5640,13 +5559,12 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
             .insert(id.clone(), socket.to_owned());
     }
 
-    /// `id` is reached here no longer. Answers the socket of its vmm, if it
-    /// was.
-    fn sockets_remove(&self, id: &MachineId) -> Option<PathBuf> {
-        let sockets = self.parts.sockets.write();
-        let was = sockets.expect("the sockets are not poisoned").remove(id);
-        waiting::over(id, waiting::Source::Unprotected);
-        was
+    fn sockets_remove(&self, id: &MachineId) {
+        self.parts
+            .sockets
+            .write()
+            .expect("the sockets are not poisoned")
+            .remove(id);
     }
 
     /// Waits until `done` holds of what the storage server said, without
@@ -7198,12 +7116,13 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             }
             Job::Reconcile { wanted, captures } => {
                 let reconciled = match self.look(id).await {
-                    Ok(()) => match self.may_go_on(id, &wanted).await {
+                    Ok(()) => match self.ended_for_good(id, &wanted).await {
                         Ok(()) => self.reconcile(state, id, &wanted).await,
                         Err(error) => Err(error),
                     },
                     Err(error) => Err(error),
                 };
+                self.say_protection(id).await;
                 match reconciled {
                     Ok(()) => {
                         if self
@@ -7313,9 +7232,6 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                     running.altered = alter::Altered::default();
                 }
             }
-            Ok(Holding::Machine(other, ..)) if self.shared.raised.is_some() => {
-                bail!("{}", raised::another_ones(&running.socket, &other));
-            }
             Ok(_) => {
                 tracing::warn!(%id, "the vmm no longer holds the machine");
                 running.phase = Phase::Stopped;
@@ -7326,9 +7242,6 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                 );
             }
             Err(error) => {
-                if let Some(why) = self.shared.without_file(&running.socket) {
-                    bail!("{why} ({error:#})");
-                }
                 tracing::warn!(%id, "the machine's vmm is gone: nothing listens on its socket ({error:#})");
                 running.phase = Phase::Stopped;
             }
@@ -7959,7 +7872,8 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                     self.warm(id, &wanted.disks)
                         .await
                         .context("its disks are not ready to be resumed on")?;
-                    self.resume_protected(id, wanted).await?;
+                    self.protected_before_it_runs(id, wanted).await?;
+                    self.order(id, Steer::Resume).await?;
                     self.alter(state, id, wanted).await;
                     self.tell(id, wanted);
                     if self.reached(wanted) {
@@ -8293,10 +8207,10 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
     }
 
     async fn order(&mut self, id: &MachineId, order: Steer) -> anyhow::Result<()> {
-        if matches!(order, Steer::Resume { .. }) {
+        if matches!(order, Steer::Resume) {
             runs::may_start(&self.shared.runs, id, self.toward_here(id))?;
         }
-        let resuming = matches!(order, Steer::Resume { .. });
+        let resuming = matches!(order, Steer::Resume);
         let pausing = matches!(order, Steer::Pause);
         let ordered = self.order_now(order).await;
         if pausing
@@ -8354,19 +8268,11 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                 .pause(vmm::PauseRequest {})
                 .await
                 .map_err(refused("pause"))?,
-            Steer::Resume { until } => {
-                let resumed = running.orders.resume(vmm::ResumeRequest {});
-                let resumed = match until {
-                    None => resumed.await,
-                    Some(until) => {
-                        let resumed = tokio::time::timeout_at(until.into(), resumed);
-                        let resumed =
-                            async { resumed.await.context(protection::SAYS_NOT_THAT_IT_RUNS) };
-                        unless_stopped(&self.stopping, resumed).await?
-                    }
-                };
-                resumed.map_err(refused("resume"))?
-            }
+            Steer::Resume => running
+                .orders
+                .resume(vmm::ResumeRequest {})
+                .await
+                .map_err(refused("resume"))?,
             Steer::Stop { power_button } => running
                 .orders
                 .stop(vmm::StopRequest {
@@ -9421,10 +9327,6 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         let mut begin_started_at = None;
         let started = async {
             let strictly = self.keep_strictly(id, wanted, socket.socket()).await?;
-            match strictly.is_some() && !carried_on {
-                true => self.shared.strict_start_begins(id)?,
-                false => self.shared.strict_start_ends(id),
-            }
             let took = orders.take(request.clone()).await;
             let took = match (took, point.filter(|_| carried_on)) {
                 (Err(status), Some(point)) => {
@@ -9514,10 +9416,6 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             }),
             Err(error) => {
                 socket.end().await?;
-                if self.shared.over_for_good(id).is_none() {
-                    // It never ran, and nothing is left that could.
-                    self.shared.strict_start_ends(id);
-                }
                 Err(error)
             }
         }
@@ -10172,7 +10070,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             .as_ref()
             .is_some_and(|running| running.phase == Phase::Paused);
         let resumed = match before == Phase::Running && paused {
-            true => self.order(id, Steer::Resume { until: None }).await,
+            true => self.order(id, Steer::Resume).await,
             false => Ok(()),
         };
         let said = format!("its state could not be saved: {why}");
@@ -11192,7 +11090,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         let resumed = match self.warm(id, &wanted.disks).await {
             Err(error) => Err(error.context("its disks are not ready here again")),
             Ok(()) if wanted.wanted == Phase::Running && self.paused_here(id).await => {
-                self.order(id, Steer::Resume { until: None }).await
+                self.order(id, Steer::Resume).await
             }
             Ok(()) => Ok(()),
         };
@@ -11257,13 +11155,6 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         match &self.still {
             Some(still) => still.may_end()?,
             None => self.shared.gate.may_end()?,
-        }
-        if self.shared.raised.is_some()
-            && let Some(running) = self.running.as_mut()
-            && let Ok(Holding::Machine(holds, ..)) = holding(&mut running.orders).await
-            && holds != *id
-        {
-            bail!("{}", raised::another_ones(&running.socket, &holds));
         }
         if matches!(leaving, Leaving::Leaves) {
             waiting::forget(id);
@@ -11615,11 +11506,7 @@ enum Leaving {
 
 enum Steer {
     Pause,
-    /// Lets the machine run; with `until`, its vmm is waited for no longer
-    /// than that, nor once the machine is wanted stopped.
-    Resume {
-        until: Option<Instant>,
-    },
+    Resume,
     /// Ends the machine; with `power_button`, the vmm first presses its power
     /// button and waits up to that long for it to power itself off.
     Stop {
