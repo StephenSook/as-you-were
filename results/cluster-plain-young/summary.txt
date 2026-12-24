@@ -1,0 +1,63 @@
+cluster-plain-young: 3 crashes, vx 0.1.18, built from 0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d. Tests at 5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae: 3 FAIL
+
+run 1, as planned
+machine 1 on worker-2, 22.6 s old: FAIL guest_restarted, wrong_word, original_connection_lost, disk_lost_writes; confirmed 67, on its disk 0; marker False; started again after 14.5 s
+machine 2 on worker-2, 22.5 s old: FAIL guest_restarted, wrong_word, disk_lost_writes; confirmed 48, on its disk 0; marker False; started again after 14.1 s
+machine 3 on worker-3, 22.7 s old: FAIL guest_restarted, wrong_word, original_connection_lost, disk_lost_writes; confirmed 72, on its disk 0; marker False; started again after 14.4 s
+machine 4 on worker-3, 22.5 s old: FAIL guest_restarted, wrong_word, disk_lost_writes; confirmed 48, on its disk 0; marker False; started again after 14.5 s
+machine 5 on worker-2, 17.7 s old: FAIL guest_restarted, wrong_word, original_connection_lost, disk_lost_writes; confirmed 67, on its disk 0; marker False; started again after 14.4 s
+machine 6 on worker-2, 18.1 s old: FAIL guest_restarted, wrong_word, original_connection_lost, disk_lost_writes; confirmed 53, on its disk 0; marker False; started again after 14.0 s
+machine 7 on worker-3, 17.9 s old: FAIL guest_restarted, wrong_word, original_connection_lost, disk_lost_writes; confirmed 64, on its disk 0; marker False; started again after 14.4 s
+machine 8 on worker-3, 17.8 s old: FAIL guest_restarted, wrong_word, original_connection_lost, disk_lost_writes; confirmed 49, on its disk 0; marker False; started again after 14.2 s
+server 1: crashed after 161.0 s, came back by reset
+server 2: crashed after 159.8 s, came back by reset
+server 3: crashed after 158.6 s, came back by reset
+last panic 0.32 s, leader 8.13 s, server 1 login 7.24 s, server 1 virtax 7.46 s, server 2 login 8.38 s, server 2 virtax 8.6 s, server 3 login 7.78 s, server 3 virtax 8.02 s
+the crash met 6 requests and 2 lines of a guest
+leader: ctl-3 before, ctl-3 after
+FAIL: 0 of 8 machines went on; guest_restarted; wrong_word; disk_lost_writes; original_connection_lost
+
+run 2, as planned
+machine 1 on worker-2, 22.7 s old: FAIL guest_restarted, wrong_word, original_connection_lost, disk_lost_writes; confirmed 80, on its disk 0; marker False; started again after 14.6 s
+machine 2 on worker-2, 22.7 s old: FAIL guest_restarted, wrong_word, disk_lost_writes; confirmed 48, on its disk 0; marker False; started again after 14.6 s
+machine 3 on worker-3, 22.4 s old: FAIL guest_restarted, wrong_word, original_connection_lost, disk_lost_writes; confirmed 85, on its disk 0; marker False; started again after 14.6 s
+machine 4 on worker-3, 22.7 s old: FAIL guest_restarted, wrong_word, disk_lost_writes; confirmed 46, on its disk 0; marker False; started again after 14.6 s
+machine 5 on worker-2, 18.0 s old: FAIL guest_restarted, wrong_word, original_connection_lost, disk_lost_writes; confirmed 73, on its disk 0; marker False; started again after 14.7 s
+machine 6 on worker-2, 18.0 s old: FAIL guest_restarted, wrong_word, disk_lost_writes; confirmed 48, on its disk 0; marker False; started again after 14.6 s
+machine 7 on worker-3, 18.0 s old: FAIL guest_restarted, wrong_word, original_connection_lost, disk_lost_writes; confirmed 74, on its disk 0; marker False; started again after 14.6 s
+machine 8 on worker-3, 17.9 s old: FAIL guest_restarted, wrong_word, disk_lost_writes; confirmed 50, on its disk 0; marker False; started again after 14.4 s
+server 1: crashed after 160.8 s, came back by reset
+server 2: crashed after 159.6 s, came back by reset
+server 3: crashed after 158.4 s, came back by reset
+last panic 0.31 s, leader 9.32 s, server 1 login 7.88 s, server 1 virtax 8.09 s, server 2 login 7.71 s, server 2 virtax 7.96 s, server 3 login 7.96 s, server 3 virtax 8.18 s
+the crash met 4 requests and 4 lines of a guest
+leader: ctl-3 before, ctl-3 after
+FAIL: 0 of 8 machines went on; guest_restarted; wrong_word; disk_lost_writes; original_connection_lost
+
+run 3, as planned
+machine 1 on worker-2, 22.5 s old: FAIL guest_restarted, wrong_word, original_connection_lost, disk_lost_writes; confirmed 78, on its disk 0; marker False; started again after 14.8 s
+machine 2 on worker-2, 22.5 s old: FAIL guest_restarted, wrong_word, disk_lost_writes; confirmed 48, on its disk 0; marker False; started again after 14.8 s
+machine 3 on worker-3, 23.0 s old: FAIL guest_restarted, wrong_word, original_connection_lost, disk_lost_writes; confirmed 67, on its disk 0; marker False; started again after 14.6 s
+machine 4 on worker-3, 23.0 s old: FAIL guest_restarted, wrong_word, disk_lost_writes; confirmed 50, on its disk 0; marker False; started again after 14.8 s
+machine 5 on worker-2, 18.4 s old: FAIL guest_restarted, wrong_word, original_connection_lost, disk_lost_writes; confirmed 74, on its disk 0; marker False; started again after 14.5 s
+machine 6 on worker-2, 18.3 s old: FAIL guest_restarted, wrong_word, original_connection_lost, disk_lost_writes; confirmed 51, on its disk 0; marker False; started again after 14.3 s
+machine 7 on worker-3, 18.0 s old: FAIL guest_restarted, wrong_word, original_connection_lost, disk_lost_writes; confirmed 73, on its disk 0; marker False; started again after 15.0 s
+machine 8 on worker-3, 18.0 s old: FAIL guest_restarted, wrong_word, disk_lost_writes; confirmed 46, on its disk 0; marker False; started again after 14.4 s
+server 1: crashed after 159.9 s, came back by reset
+server 2: crashed after 161.0 s, came back by reset
+server 3: crashed after 158.6 s, came back by reset
+last panic 0.32 s, leader 8.17 s, server 1 login 7.72 s, server 1 virtax 7.94 s, server 2 login 8.7 s, server 2 virtax 8.89 s, server 3 login 8.77 s, server 3 virtax 8.99 s
+the crash met 5 requests and 3 lines of a guest
+leader: ctl-3 before, ctl-3 after
+FAIL: 0 of 8 machines went on; guest_restarted; wrong_word; disk_lost_writes; original_connection_lost
+
+FACT {"id": "cluster-plain-young-runs", "value": 3, "unit": "runs", "n": 3, "worst": null, "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae", "run": "cluster-plain-young"}
+FACT {"id": "cluster-plain-young-went-on", "value": 0, "unit": "machines", "n": 24, "worst": 0, "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae", "run": "cluster-plain-young"}
+FACT {"id": "cluster-plain-young-marker-kept", "value": 0, "unit": "machines", "n": 24, "worst": null, "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae", "run": "cluster-plain-young"}
+FACT {"id": "cluster-plain-young-met-request", "value": 15, "unit": "machines", "n": 24, "worst": null, "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae", "run": "cluster-plain-young"}
+FACT {"id": "cluster-plain-young-met-guest-line", "value": 9, "unit": "machines", "n": 24, "worst": null, "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae", "run": "cluster-plain-young"}
+FACT {"id": "cluster-plain-young-started-again-s", "value": 14.6, "unit": "seconds", "n": 24, "worst": 15.0, "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae", "run": "cluster-plain-young"}
+FACT {"id": "cluster-plain-young-last-panic-s", "value": 0.3, "unit": "seconds", "n": 3, "worst": 0.3, "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae", "run": "cluster-plain-young"}
+FACT {"id": "cluster-plain-young-leader-s", "value": 8.2, "unit": "seconds", "n": 3, "worst": 9.3, "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae", "run": "cluster-plain-young"}
+FACT {"id": "cluster-plain-young-machine-age-s", "value": 20.4, "unit": "seconds", "n": 24, "worst": 23.0, "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae", "run": "cluster-plain-young"}
+FACT {"id": "cluster-plain-young-server-up-s", "value": 159.8, "unit": "seconds", "n": 9, "worst": 161.0, "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae", "run": "cluster-plain-young"}

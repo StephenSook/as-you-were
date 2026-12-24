@@ -1,104 +1,86 @@
-# Three servers running plain virtax
+# Three servers crash at once
 
-The storage box stays up. The three Linux servers reboot. All 8 machines start again with their original disk IDs. Each loses both TCP connections and the values in memory.
+Three servers run one virtax cluster, with eight machines on two of them. A caller outside talks to each machine over TCP. Then all three servers crash with one order. This page says what became of the machines, who decides about it, and how to do it again.
 
-An earlier caller judged both runs below. They do not count any more, and new ones take their place here.
+## What runs where
 
-**MEASURED** in two runs of `vx 0.1.18`. The records for [run A](../results/superseded/cluster-plain/rounds.jsonl) and [run B](../results/superseded/cluster-repeat/rounds.jsonl) show the same machine ID, creation time, worker and boot disk ID before and after each reset. The guest boot ID and both memory hashes change. In each run, all 8 original sessions fail with `guest_restarted`. Only the new sessions answer.
+| Server | What virtax runs on it | Memory in MiB |
+| --- | --- | ---: |
+| 1 | control node 1, and the ingress that all connections from outside come in by | 2048 |
+| 2 | control node 2, and worker 2 with four machines | 5120 |
+| 3 | control node 3, and worker 3 with four machines | 5120 |
+| 4 | the shared pool (NVMe over TCP), `vx`, and nothing of the cluster. It stays up | 1536 |
 
-**Disk warning.** In run A, 8 of 8 marker hashes changed. In run B, 8 of 8 survived. The guest creates the marker only when absent. It syncs the file and its directory, then reads the file back (`tests/rounds/work.py:22-37`). A matching disk ID alone cannot establish that the write survived. The cause of the difference remains open. The runs used different machine disks and host loads. They cannot isolate an effect of load. A later write and read succeeded in each new guest.
+They are virtual servers on one computer, each with two processors. virtax comes from its makers' own release and is installed by its own installer. The machines are made with `vx machine create`, with virtax's own guest kernel, and reached through `vx port`.
 
-## Recovery times
+## What happens in one run
 
-**MEASURED** from the earliest QEMU guest reset. The caller records the instant when it observes success. Load is the host's one-minute load average before the crash command and after recovery.
+1. Eight machines are made. Each one gets a caller with two TCP connections: one that the caller opened, and one that the machine opened back to it.
+2. Each machine has a round without a crash. If one of them is not well, nothing crashes and the run counts for nothing.
+3. All eight callers ask and get answers without a pause. While they do, one order goes to all three servers: a planted panic of Linux.
+4. The callers go on asking on the same connections. When the servers are back, a new connection looks at each machine: is it the same start of it, are its confirmed writes on its disk, do its processors, its timers and its console work?
+5. The three control nodes are asked what the cluster is made of, before the crash and at least 40 s after it. <!-- not a result: a setting of the test, GIVEN_UP in tests/rounds/cluster.py -->
 
-| Run | Load before / after | From earliest request to last panic confirmation | Records |
-| --- | --- | ---: | --- |
-| A | 10.67 / 10.73 | 278.754 ms | [Timing](../results/superseded/cluster-plain/timing.json), [panics](../results/superseded/cluster-plain/panic.jsonl) |
-| B | 16.38 / 19.07 | 289.483 ms | [Timing](../results/superseded/cluster-repeat/timing.json), [panics](../results/superseded/cluster-repeat/panic.jsonl) |
+Two programs in two languages judge each round from its files alone (`judge.py` and `recheck.go`, see [tests/rounds/README.md](../tests/rounds/README.md)). `cluster_judge.py` decides about the run: was it one crash, within one second, and did it meet a request on every machine? <!-- not a result: what the judge asks for -->
 
-| Observation | A, seconds | B, seconds |
-| --- | ---: | ---: |
-| Server 1 accepts SSH with a new Linux boot ID | 7.471 | 10.634 |
-| Server 2 accepts SSH with a new Linux boot ID | 6.689 | 11.595 |
-| Server 3 accepts SSH with a new Linux boot ID | 7.233 | 11.912 |
-| The helper sees leader `ctl-3` | 7.869 | 11.416 |
-| Both worker services are active locally | 7.456 | 12.266 |
-| Both workers are alive and serving in `vx node list` | 8.083 | 11.731 |
-| Both local and membership checks have succeeded | 8.083 | 12.266 |
-| The complete cluster check succeeds | 8.697 | 13.262 |
-| Earliest valid reply on a fresh connection | 12.749 | 19.121 |
-| All 8 machines have answered | 13.804 | 20.354 |
+## Plain virtax: what a crash of all three does
 
-The test sets a one-second Linux panic delay with `server.sh crash --restart 1`. This delay precedes the reset. The caller records QEMU reset events and probe results on the same clock (`CLOCK_MONOTONIC_RAW`). Subtract `start_ns` and divide by 1,000,000,000 for seconds.
+This is the control. virtax v0.1.18 runs as its makers publish it, and nothing of ours is in it. Three crashes of each kind:
 
-Probes begin at least two seconds after the last panic confirmation. The old Linux can still answer while it stops. Failed probes wait 0.4 seconds before another attempt. A list or guest inspection can itself take two seconds. The caller samples the leader through control 1, then samples worker membership. A saved member entry can predate the reset. The caller checks each local worker service after that server's Linux boot ID changes. These observations include sampling and command time. They do not isolate each cause of delay.
+| Machines when the servers crash | Linux on the workers writes changed files out | Machines that went on | Old marker still on the machine's disk |
+| --- | --- | ---: | ---: |
+| 141.3 s old | after 30 s, as Ubuntu sets it <!-- not a result: vm.dirty_expire_centisecs --> | 0 of 24 | 24 of 24 |
+| 20.4 s old | after 30 s <!-- not a result: the same setting --> | 0 of 24 | 0 of 24 |
+| 20.8 s old | after 1 s <!-- not a result: set for this kind --> | 0 of 24 | 24 of 24 |
 
-After recovery in each run, a new machine moved from worker 2 to worker 3 and back. Its [counter](../results/superseded/cluster-plain/move/events.jsonl) reached 3 on worker 3 and 4 back on worker 2. The [final exchange](../results/superseded/cluster-plain/move/verdict.json) reached 6 on the original streams. The [second move record](../results/superseded/cluster-repeat/move/events.jsonl) and [final reply](../results/superseded/cluster-repeat/move/verdict.json) show the same counts.
+The ages are middle values. No machine went on. Its memory was gone with the server, so each connection ended. The cluster came back by itself. In the second kind it had a leader again 8.2 s after the last panic, and the callers found their machines started again from their disks after 14.6 s (middle values). The control nodes then named the same members, machines, disks, networks and ports as before, and no machine ran twice.
 
-Run A used the tree at `2f9e5ea`. Run B used the tree at `dae66b4`, which checks bridge ownership. Both used the same plain release. A separate installer rerun after run B failed to reach the local release server. Both guest tests and the removal of their machines and ports had already finished. The reason for that connection refusal is unknown. Two consecutive installs succeeded in a separate run from a cold start. The [service check extract](../results/superseded/cluster-repeat/installation.txt) shows the same committed ID on all controls. It also shows the stopped ingress in red while its recorded membership still says alive.
+The last of the three panics came 0.3 s after the first order each time. A request of the caller was on its way to 50 of the 72 machines when their server died, and to the other 22 a line that the machine itself had to send. <!-- not a result: added up from the three summaries: 18 + 15 + 17 and 6 + 9 + 7 -->
 
-## Where virtax waits
+One more run of the first kind ended before its crash and is in no number here. After two minutes of rest the four machines of one worker took a connection and gave no answer for some seconds. Its cause is not known yet. It has nothing to do with a crash: no server had crashed.
 
-**SOURCED** from the vendored virtax release. Virtax paths start in `virtax/`. The SSH probe lives under `tests/`. The waits overlap. Adding them would give a misleading estimate.
+The files: [old](../results/cluster-plain-old/summary.txt), [young](../results/cluster-plain-young/summary.txt), [young, written out early](../results/cluster-plain-young-written/summary.txt). Each `summary.txt` is made from the packed runs beside it, and `python3 tests/rounds/cluster_sum.py --check <folder>` makes it again and compares.
 
-| What waits | Setting and source |
-| --- | --- |
-| SSH | Linux must start and accept a login. The caller reads the boot ID in `tests/rounds/faults.py` outside virtax. |
-| Leader | Raft heartbeats every 250 ms. The election timeout ranges from 1,000 to 2,000 ms. See `cluster/src/raft/mod.rs:128,311-315`. |
-| Member health | The leader checks each second. A leadership change starts a grace period. The default time to declare a member dead is 30 seconds. See `control/bin/src/health.rs:8-36` and `cluster/src/configuration.rs:506-507,1380`. |
-| Storage and worker | Storage waits for its sockets. The worker checks storage and the sockets before it starts. Each loop allows 300 sleeps of 0.1 seconds and exits early on success. See `installer/node/systemd/virtax-storage.service:15-17` and `virtax-worker.service:16-21` in the same directory. |
-| Failed services | The restart delay is two seconds. See the same two units and `installer/node/systemd/virtax-control.service:11-12`, `virtax-ingress.service:12-13`. |
-| Guest work | The worker takes inventory and runs a pass immediately. Changes can wake it before its five-second tick. See `worker/bin/src/work.rs:27,3071-3105`. |
-| Pool | The NVMe connection has a 30-second keep-alive timeout. The worker sends keep-alives every 2.5 seconds. This is a connection limit. See `worker/storage/pool/src/volume.rs:22-23` and `worker/storage/pool/src/lib.rs:123`. |
-| Installer | The 120-second worker readiness limit applies during installation. See `installer/src/up.rs:21,2258`. The measured reboot runs without the installer. |
+## Why some machines lose their marker too
+
+Each machine writes a marker to its disk when it starts, and asks for it to be flushed. After a crash of all three servers this marker was there in one kind of run and gone in another.
+
+The table shows the cause of it. The servers were equally old in all three kinds. Between the first and the second only the age of the machines differs, and between the second and the third only the time after which Linux writes changed files out. virtax's storage server puts what a machine writes into a file on the server's drive. Linux holds the new bytes of a file in memory until that time is over. A marker that is older than that is on the drive when Linux dies. A younger one is not.
+
+This is what virtax says of itself. On its page about [writes and flushes](https://docs.virtax.dev/internals/storage#writes-and-flushes) a flush waits for the storage server and not for the server's drive.
+
+Each caller's last session began about two seconds before the crash. <!-- not a result: "open" and "panic" in events.jsonl of each round --> Nothing that a machine confirmed in that time was on its disk afterwards, in all three kinds. The third kind shows no more than this: a marker of about 20 seconds is on the drive when Linux writes early. <!-- not a result: the third row of the table --> It does not make a confirmed write safe.
+
+## What this does not show
+
+- The servers are virtual, on one computer. They have one kind of processor and one clock, and their network is inside that computer.
+- The fourth server, with the pool, stays up. What happens when it crashes too was not tried.
+- All crashes here are one kind: a panic planted by `sysrq`.
+- It is virtax v0.1.18. This repository has the newer v0.1.19 since, and these runs were not made again with it.
+- How the times grow with more machines or more servers was not measured.
 
 ## Run it
 
-**SOURCED** from `tests/qemu/cluster.sh` and `tests/rounds/virtax.py`. Use a dedicated Linux test host with nested KVM, QEMU, SSH and permission to make a private bridge and network namespace. Each role has its own address.
-
-| Server number | Roles | Memory in MiB | Virtual processors |
-| --- | --- | ---: | ---: |
-| 60 | Control 1 and ingress | 2048 | 2 |
-| 61 | Control 2 and worker 2 | 5120 | 2 |
-| 62 | Control 3 and worker 3 | 5120 | 2 |
-| 63 | Shared NVMe/TCP pool and installer | 1536 | 2 |
-
-The four servers use 13.5 GiB and eight virtual processors. The helper has a 192 GiB sparse backing file. Each worker runs four nested machines with two processors and 512 MiB each.
-
-Use a free network number. Keep the cache and state private. Prepare the release and guest image with network access from the repository root.
+On Ubuntu with KVM that allows virtual servers inside virtual servers, as root. The four servers take 14 GiB of memory and 8 processors. <!-- not a result: what tests/qemu/cluster.sh gives them -->
 
 ```bash
-export AYW_NET=160
-export AYW_STATE="$HOME/.local/state/ayw-cluster"
-export AYW_CACHE="$HOME/.cache/ayw-cluster"
-(
-  set -eu
-  trap 'tests/qemu/cluster.sh down' EXIT
-  tests/qemu/cluster.sh up 3
-  python3 -I tests/rounds/cluster.py prepare
-)
+apt-get install qemu-system-x86 qemu-utils jq curl xz-utils
 ```
-
-Run the caller and bridge together inside a private network namespace. This gives the guest a route back to the caller on the reverse TCP connection. Use the same environment and disks. A private mount of sysfs lets the ownership check read this bridge and its taps.
 
 ```bash
-unshare --net --mount --propagation private bash -c '
-  set -eu
-  mount -t sysfs -o ro,nosuid,nodev,noexec sysfs /sys
-  test "$(ls /sys/class/net)" = lo
-  ip link set lo up
-  trap "tests/qemu/cluster.sh down" EXIT
-  tests/qemu/cluster.sh up 3
-  tests/qemu/cluster.sh check
-  python3 -I tests/rounds/cluster.py plain
-  python3 -I tests/rounds/cluster.py move
-'
+tests/rounds/three.sh plain /tmp/three-1
 ```
 
-- `up 3` runs the release installer and its preflight. A network created once provides a committed ID to read back through each control. `tests/qemu/clustertest.sh` repeats installation and stops the ingress to check for a red service line. It shuts down the servers on exit.
-- `tests/qemu/cluster.sh crash 1 2 3` plants SysRq panics through `server.sh` and prints the times. For a timed reset without nested machines use `python3 -I tests/rounds/cluster.py reset`. It waits for `check` to succeed. The storage box stays up.
-- `plain` creates machines with `vx machine create --wait` and reaches them through `vx port`. It tests each old stream. Fresh challenges check both processors, a disk write and read, a timer and console output. Its expected outcome is eight named continuity failures. Missing evidence fails the command. Disk markers have a separate result.
-- `move` checks placement by machine ID after each move. A move completed in testing while the CLI event wait still blocked. The two live streams must still exchange counters on each destination.
-- Find each new run under `.lab/results/`. In the saved [sample](../results/superseded/cluster-plain/), folders `0` to `7` hold the original and fresh transcripts. The guest verdict applies only to its own session. A successful new session cannot restore an old session.
-- `down` removes the running servers, taps and bridge. It keeps the installation and pool disks. After a reset, stop all measured machines before waiting for any one to release memory. During serial shutdown, a worker reported memory still in use after its machine process ended. The region became free as shutdown continued.
+The call makes the servers, starts the eight machines, crashes the three servers, judges, prints a line for each machine and stops the servers. The folder must not be there yet. With the servers already made, one run takes about five minutes. <!-- not a result: from the clock of the runs above --> The first call also makes the servers and loads Ubuntu's image, virtax's release and the machines' image. The servers stay in `~/.local/state/as-you-were-three` for the next call.
+
+The three kinds of the table:
+
+```bash
+tests/rounds/three.sh plain /tmp/old-1 --create-at 0 --crash-at 150
+tests/rounds/three.sh plain /tmp/young-1 --create-at 130 --wait 0 --crash-at 150
+tests/rounds/three.sh plain /tmp/written-1 --create-at 130 --wait 0 --crash-at 150 --write-out
+```
+
+It ends with 0 when the run is as planned: for plain virtax that is a run in which every machine is lost, every round is whole and nothing else went wrong. What each file in the folder means is in [tests/rounds/README.md](../tests/rounds/README.md).
+
+`tests/qemu/clustertest.sh` tests the four servers alone, without machines: a second installation changes nothing, and a service that was stopped is seen.
