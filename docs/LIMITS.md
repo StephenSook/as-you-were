@@ -47,7 +47,8 @@ Network after a crash:
 - Of the connections that machines opened to the outside only TCP, UDP and ping over IPv4 are put back. A put-back
   connection is not ended when the server's own address changes later, as the kernel does for others.
 - Where the dead kernel's table of connections is damaged, the connections behind that place in the same row are lost and
-  counted (`broken` in the answer of `raise-net put`). If the table cannot be read at all, because the server encrypts its
+  counted (`broken` in the answer of `raise-net put`). An entry whose answers went to an address that this server does not
+  have is left out and counted (`unfit`). Other damage inside of an entry is not seen. If the table cannot be read at all, because the server encrypts its
   memory or does not tell its kernel's addresses, the machines go on without those connections.
 - A machine that got its tap after the last list of the network has no network after a crash: the tap's name is not in
   virtax' tables. `raise-net put` says so with the machine's address. Public ports and machines that went away after the

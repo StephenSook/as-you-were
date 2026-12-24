@@ -219,6 +219,12 @@ impl Known {
         }
     }
 
+    /// The addresses of this server's cards. A machine is seen outside by one of them.
+    pub(crate) fn own_addresses(&self) -> Vec<Ipv4Addr> {
+        let all = self.cards.iter().flat_map(|card| &card.addresses);
+        all.filter_map(|address| address.split('/').next()?.parse().ok()).collect()
+    }
+
     /// Where callers from outside are led to.
     fn public(&self) -> &[(Vec<u8>, Vec<u8>)] {
         self.ingress.as_ref().map_or(&[], |node| node.entries_in(names::PUBLIC))

@@ -51,6 +51,8 @@ pub struct Counted {
     pub away: usize,
     /// Entries that were about to go.
     pub over: usize,
+    /// Entries whose answers went to an address that this server does not have: something wrote over them.
+    pub unfit: usize,
     pub refused: usize,
     /// Rows of the dead kernel's table that break off. What was behind that is lost.
     pub broken: usize,
@@ -381,7 +383,7 @@ pub fn carry(
     let Some([most, _]) = known.connections else { return Ok(Counted::default()) };
     let found = find(dead, &known.kernel, most)?;
     dead.is_untouched()?;
-    let (mut counted, wanted) = sort(&found.connections, machines, left_out);
+    let (mut counted, wanted) = sort(&found.connections, machines, &known.own_addresses(), left_out);
     (counted.broken, counted.why) = (found.broken.rows.len(), found.broken.why);
     ask(&wanted, Connection::message, |one, error| {
         let Some(error) = error else { return counted.put += 1 };
@@ -398,7 +400,7 @@ pub fn end(dead: &Dead<Vmcore>, known: &Known, machine: Ipv4Addr) -> Result<usiz
     let Some([most, _]) = known.connections else { return Ok(0) };
     let found = find(dead, &known.kernel, most)?;
     dead.is_untouched()?;
-    let (_, wanted) = sort(&found.connections, |from| from == machine, &mut LeftOut::default());
+    let (_, wanted) = sort(&found.connections, |from| from == machine, &known.own_addresses(), &mut LeftOut::default());
     let (mut ended, mut refused) = (0, None);
     ask(&wanted, Connection::end, |one, error| match error {
         None => ended += 1,
@@ -418,10 +420,12 @@ pub fn make_room(known: &Known) -> Result<(), String> {
     Ok(())
 }
 
-/// Those connections that a machine opened and that can go on, and what became of the others.
+/// Those connections that a machine opened and that can go on, and what became of the others. `own` are this server's
+/// addresses: without a translation the answers go to the machine itself, and else to one of these.
 fn sort<'a>(
     connections: &'a [Connection],
     machines: impl Fn(Ipv4Addr) -> bool,
+    own: &[Ipv4Addr],
     left_out: &mut LeftOut,
 ) -> (Counted, Vec<&'a Connection>) {
     let mut counted = Counted::default();
@@ -436,6 +440,9 @@ fn sort<'a>(
             counted.other_kinds += 1;
         } else if one.status & DYING != 0 || one.left == 0 {
             counted.over += 1;
+        } else if one.answers_to != one.from && !own.contains(&one.answers_to.address.into()) {
+            counted.unfit += 1;
+            left_out.add(machine, "what stands in them cannot be right");
         } else if left_out.is_away(machine) {
             counted.away += 1;
         } else {
@@ -647,6 +654,22 @@ mod tests {
             let dead = Dead::new(&pages, TOLD, BUILD, BEGINS).expect("it is the kernel that was asked");
             assert!(find(&dead, &shape, 8).expect_err("no table").contains("rows"));
         }
+    }
+
+    #[test]
+    fn answers_go_only_to_an_address_of_this_server() {
+        let (own, machine) = ([[192, 0, 2, 11].into()], Ipv4Addr::new(10, 64, 0, 2));
+        let with =
+            |answers_to: [u8; 4]| Connection { answers_to: End { address: answers_to, ..one().answers_to }, ..one() };
+        // The last one goes from one machine to another, and nothing is translated.
+        let all = [one(), with([192, 0, 2, 99]), with([0; 4]), Connection { answers_to: one().from, ..one() }];
+        let mut left_out = LeftOut::default();
+        let (counted, wanted) = sort(&all, |from| from == machine, &own, &mut left_out);
+        assert_eq!(counted, Counted { unfit: 2, ..Counted::default() });
+        assert_eq!(wanted, [&all[0], &all[3]]);
+        let why =
+            "machine 10.64.0.2: 2 entries of its connections did not come back: what stands in them cannot be right";
+        assert_eq!(left_out.lines(&[], Vec::new()), [why]);
     }
 
     #[test]
