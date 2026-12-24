@@ -21,6 +21,8 @@ RESTARTED = "rescue:restarted_destination_can_be_replaced_at_either_boundary"
 NEXT = "rescue:the_linux_after_one_that_said_nothing_may_claim"
 LOCKED_OUT = "another Linux since the claim"
 IN_A_MOVE = "rescue:a_machine_in_a_move_is_not_claimed"
+AFTER = "rescue:a_machine_whose_linux_ended_can_be_stopped_and_only_then_by_the_next_linux"
+NOT_THE_OWNER = "not from the active owner"
 WRONG = "rescue:wrong_disk"
 STILL = "if now != grant.boot && now != r.said {"
 BEFORE = "if now != grant.boot && now != grant.previous_boot {"
@@ -75,6 +77,16 @@ FIRST = [
     ("given up while it runs", "if lives(state, &grant.from, grant.previous_boot) {", "if false {", GIVEN_UP, ACCEPTED),
     ("given up while it may start", "if r.takeover_digest.is_some() && lives(state, &grant.to, grant.boot) {",
      "if false {", GIVEN_UP, ACCEPTED),
+    ("the next Linux says stopped", " && !stopped_after(m, r, linux, v)", "", AFTER, NOT_THE_OWNER),
+    ("stopped without a wish", "m.wanted() == Phase::Stopped\n        && linux != r.said", "linux != r.said", AFTER,
+     ACCEPTED),
+    ("late stop of the Linux before", "        && linux != r.said\n", "",
+     "rescue:a_late_stop_of_the_linux_before_does_not_end_the_run_of_a_silent_one", ACCEPTED),
+    ("the next Linux says that it runs", "Some(Reported::Transition(t)) => t.to() == Phase::Stopped,",
+     "Some(Reported::Transition(_)) => true,", AFTER, ACCEPTED),
+    ("the next Linux lets go", "            Some(Reported::Dropped(_)) => true,\n", "", AFTER, NOT_THE_OWNER),
+    ("any word of the next Linux", "            _ => false,\n        }\n}", "            _ => true,\n        }\n}", AFTER,
+     ACCEPTED),
     ("word of a run that was given up",
      "|| (m.on.is_none() && matches!(&v.reported, Some(Reported::Transition(t)) if t.to() != Phase::Stopped))", "",
      GIVEN_UP, "Done("),
@@ -115,7 +127,8 @@ FIRST = [
     ("word of an older program", "known.incarnation < said.incarnation", "true",
      "rescue:a_program_that_ended_does_not_speak_for_the_linux_after_it", CHANGED),
     ("program that did not say its Linux", "linux.is_none()\n            || ", "", RESTART, CHANGED),
-    ("report of another Linux", "(r.boot != 0 && Some(r.boot) != linux)", "false", RESTART, CHANGED),
+    ("report of another Linux", "r.boot != 0 && r.boot != linux && !stopped_after(m, r, linux, v)", "false", RESTART,
+     CHANGED),
     ("stopped under the old number", "(r.epoch.checked_add(1), 0)", "(Some(r.epoch), 0)", STOPPED, "left: (1, 22)"),
 ]
 SECOND = []

@@ -467,6 +467,20 @@ pub(super) fn competing(state: &State, c: &Change) -> Result<(), Refusal> {
     Ok(())
 }
 
+/// A person asked for a stop, and the Linux that had the machine has ended: its
+/// server says one that is not the owner, and not the one from before a claim.
+/// Then the program there now says that the machine is stopped and that its
+/// disks are let go. No run is left that could say it.
+fn stopped_after(m: &proto::Placed, r: &proto::Recovery, linux: u64, v: &proto::Reported) -> bool {
+    m.wanted() == Phase::Stopped
+        && linux != r.said
+        && match &v.reported {
+            Some(Reported::Transition(t)) => t.to() == Phase::Stopped,
+            Some(Reported::Dropped(_)) => true,
+            _ => false,
+        }
+}
+
 fn check_owner(
     state: &State,
     m: &proto::Placed,
@@ -479,7 +493,7 @@ fn check_owner(
         linux.is_none()
             || m.on.as_ref().is_some_and(|on| *on != v.by)
             || (m.on.is_none() && matches!(&v.reported, Some(Reported::Transition(t)) if t.to() != Phase::Stopped))
-            || (r.boot != 0 && Some(r.boot) != linux)
+            || linux.is_some_and(|linux| r.boot != 0 && r.boot != linux && !stopped_after(m, r, linux, v))
             || matches!(&v.reported, Some(Reported::Transition(t)) if !t.on.is_empty() && t.on != v.by)
             || matches!(&v.reported, Some(Reported::Moved(_) | Reported::Stayed(_)))
     })) {

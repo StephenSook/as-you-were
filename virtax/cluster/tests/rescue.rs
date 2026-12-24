@@ -1571,3 +1571,90 @@ fn a_linux_that_has_said_nothing_may_claim_again() {
 fn the_linux_after_one_that_said_nothing_may_claim() {
     claims_again(33);
 }
+
+const NOT_THE_OWNER: &str = "not from the active owner";
+
+fn wish(to: Phase) -> Change {
+    let machine = "vm".into();
+    match to {
+        Phase::Paused => Change::PauseMachine(p::PauseMachine { machine }),
+        Phase::Hibernated => Change::HibernateMachine(p::HibernateMachine { machine }),
+        _ => stop(),
+    }
+}
+
+fn let_go(node: &str) -> Reported {
+    Reported::Dropped(p::reported::Dropped {
+        node: node.into(),
+        volumes: vec!["boot".into(), "data".into()],
+    })
+}
+
+/// The server started again and nothing claimed the machine. The worker tells
+/// a person to stop it then, and reports it stopped once it runs nowhere.
+#[test]
+fn a_machine_whose_linux_ended_can_be_stopped_and_only_then_by_the_next_linux() {
+    for before in [Phase::Running, Phase::Paused, Phase::Hibernated] {
+        let mut s = running(true);
+        if before != Phase::Running {
+            done(&mut s, wish(before));
+        }
+        if before == Phase::Hibernated {
+            // Its state was taken already, so it cannot be claimed. No point of that name is there to start from.
+            let named = |m: &mut p::Placed| m.from = Some("point".into());
+            let Some(Ok(())) = s.update::<Machines, _>(&"vm".into(), named) else {
+                panic!("missing machine")
+            };
+        }
+        done(&mut s, runs_on("home", 33, 33));
+        let stopped = transition("home", 33, 2, Phase::Stopped);
+        let disks = report("home", 33, 1, let_go("home"));
+        for early in [stopped.clone(), disks.clone()] {
+            refused_for(&mut s, early, NOT_THE_OWNER);
+        }
+        done(&mut s, stop());
+        for wrong in [
+            transition("home", 11, 9, Phase::Stopped),
+            transition("home", 33, 1, Phase::Running),
+            transition("peer", 22, 2, Phase::Stopped),
+            report("peer", 22, 2, let_go("peer")),
+            report(
+                "home",
+                33,
+                1,
+                Reported::Frozen(p::reported::Frozen {
+                    frozen: "data".into(),
+                    live: "data-live-2".into(),
+                }),
+            ),
+        ] {
+            refused_for(&mut s, wrong, NOT_THE_OWNER);
+        }
+        done(&mut s, disks);
+        done(&mut s, stopped);
+        assert_eq!((placed(&s).phase(), owner(&s)), (Phase::Stopped, (2, 0)));
+        if before == Phase::Hibernated {
+            continue;
+        }
+        done(&mut s, start("peer"));
+        done(&mut s, transition("peer", 22, 2, Phase::Running));
+        assert_eq!(owner(&s), (2, 22));
+    }
+}
+
+/// Linux 22 has the machine and has said nothing yet. A late word of the
+/// program on the Linux before it does not end that run.
+#[test]
+fn a_late_stop_of_the_linux_before_does_not_end_the_run_of_a_silent_one() {
+    let mut s = running(true);
+    done(&mut s, Change::ReserveRescue(claim("home")));
+    for change in end_at_home(&mut s, "home", 2, 22) {
+        done(&mut s, change);
+    }
+    done(&mut s, stop());
+    let late = transition("home", 11, 9, Phase::Stopped);
+    refused_for(&mut s, late, NOT_THE_OWNER);
+    done(&mut s, runs_on("home", 22, 22));
+    done(&mut s, transition("home", 22, 1, Phase::Stopped));
+    assert_eq!(owner(&s), (3, 0));
+}
