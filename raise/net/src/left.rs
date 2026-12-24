@@ -1,6 +1,6 @@
 //! What of the machines' connections did not come back, so that it can be said after the crash.
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::net::Ipv4Addr;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::Path;
@@ -12,13 +12,16 @@ use crate::known::{self, Tap};
 pub const FILE: &str = "/run/raise/net-left-out.txt";
 /// The reason for a machine that nobody brings back.
 const AWAY: &str = "the machine does not go on";
+/// The reason for one that came after the last list. It may go on, but nothing says so here.
+const UNNAMED: &str = "the machine is not in the list";
 
 /// Entries that are missing now, with the first reason for each machine. A reason is only of what kind it is: the lines are
 /// kept, and neither who called nor a place in memory belongs in them.
 #[derive(Debug, Default)]
 pub struct LeftOut {
-    /// Machines of the list that do not go on. What was theirs would only keep their far ends waiting.
-    away: HashSet<Ipv4Addr>,
+    /// Machines that do not go on as far as is known, and why it is thought so. What was theirs would only keep their far
+    /// ends waiting.
+    away: HashMap<Ipv4Addr, &'static str>,
     of: BTreeMap<Ipv4Addr, (usize, &'static str)>,
 }
 
@@ -42,17 +45,17 @@ impl LeftOut {
         // A machine can have had two taps for a moment.
         let goes_on = taps.iter().filter(|tap| back.contains(&tap.name.as_str()));
         let goes_on: HashSet<Ipv4Addr> = goes_on.map(|tap| tap.address).collect();
-        let all = taps.iter().map(|tap| tap.address).chain(unnamed.iter().copied());
-        Self { away: all.filter(|machine| !goes_on.contains(machine)).collect(), of: BTreeMap::new() }
+        let all = taps.iter().map(|tap| (tap.address, AWAY)).chain(unnamed.iter().map(|machine| (*machine, UNNAMED)));
+        Self { away: all.filter(|(machine, _)| !goes_on.contains(machine)).collect(), of: BTreeMap::new() }
     }
 
     /// Whether this machine does not go on. Then one more entry of it is left out.
     pub fn is_away(&mut self, machine: Ipv4Addr) -> bool {
-        let away = self.away.contains(&machine);
-        if away {
-            self.add(machine, AWAY);
+        let away = self.away.get(&machine).copied();
+        if let Some(why) = away {
+            self.add(machine, why);
         }
-        away
+        away.is_some()
     }
 
     pub fn add(&mut self, machine: Ipv4Addr, why: &'static str) {
@@ -115,6 +118,10 @@ mod tests {
             let mut left_out = LeftOut::new(&taps, &BTreeSet::from([unnamed]), back(words));
             assert_eq!(addresses.map(|machine| left_out.is_away(machine)), away, "{words:?}");
             assert_eq!(left_out.is_away(unnamed), !words.is_empty(), "{words:?}");
+            let last = left_out.lines(&taps, []).pop().filter(|_| !words.is_empty());
+            let said =
+                "machine 10.64.0.4: 1 entries of its connections did not come back: the machine is not in the list";
+            assert_eq!(last.as_deref(), (!words.is_empty()).then_some(said), "{words:?}");
         }
         assert_eq!(back(&["--none"]), Some(&[][..]), "it is no tap that could be missing");
     }
