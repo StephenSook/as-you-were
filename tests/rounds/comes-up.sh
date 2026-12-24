@@ -59,7 +59,7 @@ wait "$wire" || true
 sudo -n tcpdump -n -tt -r "$out/wire.pcap" > "$out/wire.txt" 2> /dev/null || true
 sudo -n rm -f "$out/wire.pcap"
 say "Linux on the console after the crash: $(server console "$n" --from "$from" | grep -ac 'Linux version') times"
-server ssh "$n" 'cat /proc/sys/kernel/random/boot_id; cat /proc/cmdline; uptime; free -m; vx machine list; dmesg | tail -60; journalctl -b --no-pager | tail -150; tail -n 3 /keep/raise/wakes.jsonl; ls -la /keep/raise /run/raise' > "$out/after.txt" 2>&1 || say 'no login after the crash'
+server ssh "$n" 'cat /proc/sys/kernel/random/boot_id; cat /proc/cmdline; uptime; free -m; vx machine list; dmesg | tail -60; journalctl -b --no-pager | tail -150; tail -n 3 /keep/raise/wakes.jsonl; ls -la /keep/raise /run/raise; echo TRACE; head -c 300000 /sys/kernel/tracing/trace' > "$out/after.txt" 2>&1 || say 'no login after the crash'
 server ssh "$n" 'gzip -c /run/raise/room' > "$out/room.gz" 2> /dev/null || true
 say "boot id before $before, after $(head -1 "$out/after.txt")"
 jq -rs --argjson crash "$asked" '[.[] | select(.answer)] as $a | ($a | map(select(.ns < $crash))) as $b | ($a | map(select(.ns > $crash + 2e9))) as $l |

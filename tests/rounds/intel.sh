@@ -41,12 +41,12 @@ look() {
     server console "$n" > "$out/state-console.txt" 2> /dev/null || true
     server forget "$n" --hard || true
   else
-    KINDS=${KINDS:-2-busy:4 2-busy-one:2 1-busy:2}
+    KINDS=${KINDS:-2-busy:3 1-busy-nmi:2 2-busy-nmi:2 1-busy:2 CONTROL-address:1}
   fi
   BUILT=$built/still bash "$here/still.sh" run "$n" "$out/still" "${COUNTERS:-2}" counters || echo "still.sh ended with $?"
   server forget "$n" --hard || true
   # shellcheck disable=SC2086 # a list of words
-  UNMADE=1 BUILT=$built/cpu bash "$here/cpu.sh" run "$n" "$out/cpu" "${ROUNDS:-2}" ${KINDS:-2-busy 2-busy-unwatched 1-busy-nmi 2-busy-nmi 2-busy-one:3 2-quiet:3 1-busy:3 1-quiet:3 CONTROL-registers:3} ||
+  UNMADE=1 BUILT=$built/cpu bash "$here/cpu.sh" run "$n" "$out/cpu" "${ROUNDS:-2}" ${KINDS:-1-busy-nmi:8 2-busy-nmi:8 2-busy:4 2-busy-unwatched:3 2-busy-one:1 2-quiet:3 1-busy:3 1-quiet:3 CONTROL-registers:3 CONTROL-address:2} ||
     echo "cpu.sh ended with $?"
   server console "$n" > "$out/cpu-console.txt" 2> /dev/null || true
   server down "$n" --hard || true

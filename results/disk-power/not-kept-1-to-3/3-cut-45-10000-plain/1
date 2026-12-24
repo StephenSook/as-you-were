@@ -1,0 +1,20 @@
+
+running 1 test
+DID server
+
+thread 'durability::disk_round' (102) panicked at worker/storage/tests/server.rs:378:14:
+the fixture works: Status { code: Unavailable, message: "Connection refused (os error 111)", source: Some(tonic::transport::Error(Transport, ConnectError(Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }))) }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test durability::disk_round ... FAILED
+
+failures:
+
+failures:
+    durability::disk_round
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 60 filtered out; finished in 0.16s
+
+LIFE failed
+[    8.767910] reboot: Power down
+cat: /root/ayw/store-target/cuts/disk.xa4CDAAB/3-cut-45-10000-plain/pid: No such file or directory
+tests/rounds/disk.sh: line 282: kill: `': not a pid or valid job spec

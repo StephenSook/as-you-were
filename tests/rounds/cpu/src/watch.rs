@@ -77,7 +77,7 @@ fn network() {
             format!("{name} {}", text.trim())
         };
         let counts = ["rx_packets", "rx_dropped", "rx_errors", "tx_packets", "tx_dropped", "tx_errors"].map(count);
-        println!("round: look: card {:?}: {}", card.file_name(), counts.join(", "));
+        println!("round: look: card {:?}: {}", card.file_name(), counts.join(", ") + &fs::read_to_string(card.path().join("address")).map(|mac| format!(", address {}", mac.trim())).unwrap_or_default());
     }
     for arguments in ["neigh show", "route show", "-o address show"] {
         let said = std::process::Command::new("ip").args(arguments.split(' ')).output();

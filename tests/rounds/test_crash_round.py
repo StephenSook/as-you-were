@@ -7,16 +7,18 @@ import shutil
 import signal
 import socket
 import subprocess
+import sys
 import threading
 import time
 from uuid import uuid4
 
 import pytest
 
-from conftest import change, play
+from conftest import change, form_5, play
 import faults
 import judge
 import run
+import virtax
 import witness
 from stand import LINE
 from virtax import halt
@@ -27,7 +29,7 @@ def crash(rig, path, first="caller"):
     prior = rig.boot
     w = rig.witness(path, first)
     w.mark("boundary", dict(case="panic", event_id="1" * 32, seed=1))
-    look = faults.random_panic(rig, w, prior, "1" * 32)
+    look = faults.random_panic(rig, w, prior, "1" * 32, {})
     result = w.check(diagnostic=look or rig.inspection, recovery=True)
     return result, {e["step"]: e["data"] for e in rows(path / "events.jsonl")}
 
@@ -91,7 +93,7 @@ def test_an_answer_that_the_caller_read_late(tmp_path, replay):
         ask, slept = witness.packet, []
 
         def late(sock, end, over=None, buf=None):
-            if rig.after_crash and not slept:
+            if rig.after_crash and over and not slept:  # Not the new connection, which asks beside the old ones.
                 slept.append(1)
                 time.sleep(3)
             return ask(sock, end, over, buf)
@@ -212,9 +214,11 @@ def test_reset_ends_the_wait(stand, tmp_path):
 
 @pytest.mark.parametrize("away,reason,answer", [
     (1, "answered", ("INCOMPLETE", "recovery_checks_pending")),
-    (3.5, "TimeoutError", ("FAIL", "connection_silent"))])
+    (7, "TimeoutError", ("FAIL", "connection_silent"))])
 def test_both_sides_of_the_recovery_time(stand, tmp_path, short, away, reason, answer):
-    result, steps = crash(stand(away=away), tmp_path / "limit")
+    rig = stand(away=away)
+    rig.looks = 30  # The guest is back after the caller gave up. On a busy computer that can be long after.
+    result, steps = crash(rig, tmp_path / "limit")
     assert steps["traffic_stopped"]["reason"] == reason
     assert (silence(tmp_path / "limit") >= 2000) == (reason == "TimeoutError")
     assert said(result) == answer
@@ -302,8 +306,157 @@ def test_silence_needs_its_time_and_the_server(played, tmp_path, replay, waited,
     assert replay(raw) == answer
 
 
-def test_a_round_is_longer_than_the_recovery_time():
+@pytest.mark.parametrize("wrong", [RuntimeError("ssh failed (255)"), subprocess.TimeoutExpired("ssh", 10)],
+                         ids=["refused", "slow"])
+def test_one_lost_answer_of_the_server_is_no_end(tmp_path, wrong):
+    """After the crash everything that the server is asked goes wrong once. The machine went on, and that counts."""
+    lost = []
+
+    def busy(rig):
+        call, crashed = rig.call, []
+
+        def once(action, *args, timeout=120):
+            what = action if action != "ssh" else "vx" if args[0] == "vx" else args[0][:40]
+            if crashed and action != "wait" and what not in lost:
+                lost.append(what)
+                raise wrong
+            if action == "crash":
+                crashed.append(True)
+            return "" if args[:1] == ("vx",) else call(action, *args, timeout=timeout)
+
+        vx = rig.vx
+        rig.call = once
+        rig.vx = lambda *args, **kind: (once("ssh", "vx"), vx(*args, **kind))[1]
+
+    root = play(tmp_path, 1, "panic", away=1, takeover=True, lingers=0.1, boots=2, prepare=busy)
+    row, = rows(root / "rounds.jsonl")
+    assert (row["verdict"], row["observed"], row["hits"]) == ("PASS", "crash_survived", 1)
+    assert "console" in lost and "vx" in lost and len(lost) >= 4
+
+
+def test_no_order_to_crash_without_a_second_linux(tmp_path):
+    """A server on which machines came back is not ready for the next crash. A plain restart there says nothing."""
+    with pytest.raises(ValueError, match="no second Linux"):
+        play(tmp_path, 2, "panic", away=1, takeover=True, lingers=0.1, boots=2, one_server=True)
+    good, bad = rows(tmp_path / "rounds/rounds.jsonl")
+    assert (good["verdict"], good["hits"]) == ("PASS", 1)
+    assert (bad["verdict"], bad["observed"], bad["hits"]) == ("INCOMPLETE", "ValueError", 0)
+    said = [e["step"] for e in rows(tmp_path / "rounds/2-panic/events.jsonl")]
+    assert "boundary" in said and "dispatch" not in said
+
+
+def test_each_order_to_crash_is_in_the_list(recovered):
+    """Beside the folders, so that one without its folder is missed."""
+    lines = rows(recovered.parent / "orders.jsonl")
+    kept = [rows(recovered / f"{n}-panic/meta.json")[0] for n in (1, 2)]
+    assert [line["event_id"] for line in lines] == [meta["event_id"] for meta in kept]
+    for line, meta in zip(lines, kept):
+        made = meta["provenance"]
+        assert line.pop("at") > made["date_utc"]
+        assert (line.pop("qemu_pid"), line.pop("caller_pid")) == (meta["qemu_pid"], os.getpid())
+        assert line == dict(run="rounds", round=meta["trial"]["round"], case="panic", seed=meta["trial"]["seed"],
+                            event_id=meta["event_id"], rig="qemu", virtax=meta["virtax"], build=made["build"],
+                            commit=made["commit"])
+
+
+@pytest.mark.parametrize("broken", [False, True], ids=["ends at the order", "no room for the list"])
+def test_the_list_comes_before_the_order(tmp_path, broken):
+    asked = []
+
+    def ends(rig):
+        call = rig.call
+
+        def crash(action, *args, timeout=120):
+            if action == "crash":
+                assert not broken
+                asked.append(rows(tmp_path / "orders.jsonl"))
+                raise KeyboardInterrupt
+            return call(action, *args, timeout=timeout)
+        rig.call = crash
+        if broken:
+            (tmp_path / "orders.jsonl").mkdir()
+    with pytest.raises(OSError if broken else KeyboardInterrupt):
+        play(tmp_path, 1, "panic", away=1, takeover=True, prepare=ends)
+    said = {e["step"]: e["data"] for e in rows(tmp_path / "rounds/1-panic/events.jsonl")}
+    if not broken:
+        (line,), = asked
+        assert line["event_id"] == said["dispatch"]["event_id"]
+
+
+def test_a_plain_server_needs_none(played):
+    """There the crash has no second Linux to meet, and that is the control."""
+    assert [row["hits"] for row in rows(played / "rounds.jsonl")] == [1] * 6
+
+
+@pytest.mark.parametrize("says", ["starting", None], ids=["not running yet", "no answer"])
+@pytest.mark.parametrize("late", [1, 60], ids=["a moment", "never"])
+def test_virtax_that_needs_a_moment_after_the_crash(tmp_path, replay, says, late):
+    """The machine is asked about until virtax says that it runs. What it never says is not said for it."""
+    def slow(rig):
+        call, vx, asked = rig.call, rig.vx, []
+
+        def crash(action, *args, timeout=120):
+            if action == "crash":
+                asked.append(None)
+            return call(action, *args, timeout=timeout)
+
+        def answer(*args, **kind):
+            if asked == [None]:
+                asked.append(time.monotonic())
+            if not asked or time.monotonic() - asked[1] > late:
+                return vx(*args, **kind)
+            if says is None:
+                raise RuntimeError("vx machine get")
+            return json.dumps(dict(json.loads(vx(*args, **kind)), phase=says))
+        rig.call, rig.vx = crash, answer
+
+    root = play(tmp_path, 1, "panic", away=1, takeover=True, lingers=0.1, boots=2, prepare=slow)
+    row, = rows(root / "rounds.jsonl")
+    right = ("PASS", ["crash_survived"]) if late == 1 else (
+        ("INCOMPLETE", ["missing_machine"]) if says is None else ("FAIL", ["machine_changed"]))
+    assert (row["verdict"], row["reasons"]) == right
+    assert replay(root / "1-panic") == (right[0], right[1][0])
+    if (late, says) == (60, None):  # Form 5 took it as it was, because the second Linux can be without virtax.
+        form_5(root / "1-panic")
+        assert replay(root / "1-panic") == ("PASS", "crash_survived")
+
+
+def test_a_crash_stops_the_whole_played_guest_at_once(stand):
+    """Linux hands the word to stop to one thread, and the others run on until that one gets a processor. A guest that ran
+    on read a file of the played server that was only half written, and answered that it has an error."""
+    rig, spins = stand(), "import threading\nthreading.Thread(target=lambda: print(1, flush=True) or all(iter(int, 1))).start()"
+    with subprocess.Popen([sys.executable, "-c", f"{spins}\nwhile all([1]): pass"], stdout=subprocess.PIPE) as child:
+        try:
+            child.stdout.readline()
+            for _ in range(300):
+                rig.end(child)
+                tasks = Path(f"/proc/{child.pid}/task").glob("*/stat")
+                assert {task.read_text().rsplit(") ", 1)[1][0] for task in tasks} == {"T"}
+                child.send_signal(signal.SIGCONT)
+        finally:
+            child.kill()
+
+
+def test_only_a_number_puts_a_lost_one_back(stand):
+    """The guest's console writes ten times a second and took part in the count. Two of its lines could put the lost
+    number back before anybody looked, and in the middle of one the guest could read a count that was not there."""
+    rig = stand()
+    assert rig.inspection()["devices"]["console"]
+    (rig.folder / "written-again").write_text("9")
+    time.sleep(0.5)
+    assert (rig.folder / "written-again").read_text() == "9"
+
+
+@pytest.mark.parametrize("kind", ["qemu", "metal"])
+def test_a_round_is_longer_than_all_its_waits(kind):
+    """A driver gives the server its own time to come back. The caller must not give up before that, and a round has
+    to have room for it, for the crash, the last wait for a reply and what is asked once more."""
     import session
     assert witness.RECOVERY == session.RECOVERY == 120
-    # The crash, the last wait for a reply and the server's own return have to fit in.
-    assert session.ROUND >= 2 * session.RECOVERY + session.SHUTDOWN
+    driver = virtax.DRIVERS[kind].read_text()
+    found = re.findall(r"SECONDS \+ (180|120)\)", driver) if kind == "qemu" else re.findall(
+        r"WATCHDOG:-(\d+)\} \+ (\d+)\)", driver)[-1]
+    longest = sum(map(int, found))
+    assert longest == dict(qemu=300, metal=900)[kind] < virtax.WAIT[kind]
+    assert run.ROUND[kind] >= virtax.WAIT[kind] + 2 * session.RECOVERY + virtax.ASK
+    assert virtax.ASK == 60 == virtax.Rig.patience

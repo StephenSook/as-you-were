@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
 # A test server on which a machine made with vx goes on when its Linux crashes. This only makes it ready: virtax is
 # installed by its own installer from a release with our build in it, and the kept areas and the second Linux are in
-# force. What becomes of a machine there is for tests/rounds/run.py to say (see README.md).
+# force. What becomes of a machine there is for tests/rounds/run.py to say. What it needs for a round that counts stands in
+# README.md beside this, under "Before a series".
 #
 #   next.sh ready <n> <build>   server n of tests/qemu/server.sh, new, with this build: what tests/qemu/release.sh packs,
 #                               unpacked. Or virtax-vmm, virtax-worker and the module's package alone; then our own
 #                               programs come from the folder TOOLS, or are built here.
 #   next.sh placed <n>          before each round: starts server n again until its Linux has found room for the second one,
 #                               waits until that one is loaded, and says how many starts had no room
+#   next.sh play <run> -- <command>
+#                               one round: the command that calls run.py with that name for --run. When it ends with 75 and
+#                               says NOT STARTED or NOT A RESULT, the computer under the server had no memory left. That is
+#                               neither for nor against, and it is written into the list of the orders. The round is not
+#                               played again by itself: it needs a new order with another name.
 #   next.sh more <n> <build>    server n, which runs with this build already, as each server of a cluster does. One
 #                               without a worker keeps only the connections of callers, and has no region.
 #
@@ -134,9 +140,28 @@ ready() {
   prepare "$2"
 }
 
+play() {
+  local run=$1 orders=${AYW_ORDERS:-results/orders.jsonl} code=0 began said
+  shift 2
+  # again.py takes no list in which another name stands.
+  [[ $run =~ ^[a-z0-9][a-z0-9-]{0,39}$ ]] || { printf '%q is no name of a run\n' "$run" >&2; exit 2; }
+  if [ -f "$orders" ] && grep -qF "\"run\": \"$run\"" "$orders"; then
+    echo "$run was ordered already. Give the new round another name" >&2
+    exit 2
+  fi
+  began=$(date -u +%FT%T+00:00)
+  said=$(mktemp)
+  "$@" 2>&1 | tee "$said" || code=${PIPESTATUS[0]}
+  # ignored: it has said why the round stays in the number
+  [ "$code" != 75 ] || python3 "$here/again.py" --ended "$orders" "$run" "$said" "$began" "results/$run" || true
+  rm -- "$said"
+  exit "$code"
+}
+
 case ${1:-} in
   ready) [ $# = 3 ] && [ -d "$3" ] || usage; ready "$2" "$3" ;;
   placed) [ $# = 2 ] || usage; n=$2; placed; loaded ;;
+  play) [ $# -ge 4 ] && [ "$3" = -- ] || usage; shift; play "$@" ;;
   more) [ $# = 3 ] && [ -d "$3" ] || usage; n=$2; prepare "$3" ;;
   *) usage ;;
 esac

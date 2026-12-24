@@ -5,12 +5,12 @@ use super::*;
 
 use virtax_storage::keep::{Keep, Kept};
 
-const SIZE: u64 = 64 * MIB;
-const HERE: &str = "worker-0";
+pub(super) const SIZE: u64 = 64 * MIB;
+pub(super) const HERE: &str = "worker-0";
 
-struct Server {
-    keep: Arc<Keep>,
-    engine: Arc<Engine>,
+pub(super) struct Server {
+    pub(super) keep: Arc<Keep>,
+    pub(super) engine: Arc<Engine>,
     cluster: Kept,
 }
 
@@ -22,7 +22,17 @@ fn boot(name: &str) -> String {
 impl Server {
     /// Starts the storage server in the Linux of boot `now`, which `crashed`
     /// started if it says so.
-    fn boots(place: &Place, now: &str, crashed: Option<&str>) -> Self {
+    pub(super) fn boots(place: &Place, now: &str, crashed: Option<&str>) -> Self {
+        Self::boots_on(place, place.base(), now, crashed)
+    }
+
+    /// As [`Self::boots`], with `pool` as the pool of the place.
+    pub(super) fn boots_on(
+        place: &Place,
+        pool: Arc<dyn PoolIo>,
+        now: &str,
+        crashed: Option<&str>,
+    ) -> Self {
         let root = place.dir.path().join("kept");
         std::fs::create_dir_all(&root).expect("the kept folder");
         let raised = place.dir.path().join("raised");
@@ -40,7 +50,7 @@ impl Server {
         let engine = Engine::new(EngineConfig {
             node: NodeName::from(HERE),
             local: place.dir.path().join(HERE),
-            pools: HashMap::from([(PoolName::from("pool-a"), place.base())]),
+            pools: HashMap::from([(PoolName::from("pool-a"), pool)]),
             chunk: place.chunk,
             segment: place.segment,
             cluster: Arc::new(cluster.clone()),
@@ -55,12 +65,12 @@ impl Server {
         }
     }
 
-    fn ends(self) {
+    pub(super) fn ends(self) {
         assert!(self.engine.stop());
     }
 }
 
-fn opened_by(place: &Place, node: Option<&str>) {
+pub(super) fn opened_by(place: &Place, node: Option<&str>) {
     place.record.put("v", SIZE, &[], Some("v-0"), node);
 }
 
@@ -654,9 +664,10 @@ fn a_disk_whose_log_ends_before_what_was_answered_is_refused() {
 }
 
 /// While this storage server did not run, another server had the disk, without
-/// what this one had not yet brought to the pool, and made the layer whole.
+/// what this one had not yet brought to the pool, and made the layer whole. Its
+/// machine went on there: an order opens it as it was left, and nothing else.
 #[test]
-fn a_disk_with_a_layer_made_whole_before_all_that_was_answered_is_refused() {
+fn a_disk_with_a_layer_made_whole_elsewhere_is_opened_by_an_order_alone() {
     let place = Place::small();
     let volume = VolumeName::from("v");
     opened_by(&place, Some(HERE));
@@ -686,10 +697,16 @@ fn a_disk_with_a_layer_made_whole_before_all_that_was_answered_is_refused() {
     place.record.put("v", SIZE, before, Some("v-1"), Some(HERE));
     let second = Server::boots(&place, "a", None);
     let why = second.engine.warm(&volume).map(|_| "served").unwrap_err();
-    let why = why.to_string();
-    assert!(
-        why.contains("after 3 batches, and 8 were answered"),
-        "{why}"
-    );
+    assert!(why.to_string().contains("another server had it"), "{why}");
+    assert!(second.engine.agree_or_old(&volume).expect("a word"));
+    let within = Duration::from_secs(30);
+    let forgotten = second.engine.forget_old(&volume, within);
+    forgotten.expect("forgotten");
+    let disk = second.engine.warm(&volume).expect("opened by an order");
+    let mut read = vec![0; 4 * 4096];
+    disk.read(0, &mut read).expect("a read");
+    assert_eq!(read[..4096], pattern(1, 4096));
+    assert_eq!(read[3 * 4096..], [0; 4096], "never in the pool");
+    drop(disk);
     second.ends();
 }

@@ -3,11 +3,14 @@
 
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::io::ErrorKind;
 use std::process::Command;
 
 pub const TAP: &str = "cpu0";
 /// The machine knows its neighbour by this address, so the tap must have it again after the crash.
 const TAP_MAC: &str = "02:00:00:00:00:91";
+/// What the machine learns instead of it in the control of that.
+const ANOTHER: &str = "02:00:00:00:00:92";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Network {
@@ -25,6 +28,17 @@ fn ip(arguments: &str) -> Result<String, String> {
         Ok(String::from_utf8_lossy(&done.stdout).into_owned())
     } else {
         Err(failed(&String::from_utf8_lossy(&done.stderr).trim()))
+    }
+}
+
+/// udev gives a new card an address of its own making, and may do so after this program has: it looks whether somebody
+/// has chosen one before it sets its own. So it has to be done with the card first. The second Linux has no udev.
+fn settled() -> Result<(), String> {
+    match Command::new("udevadm").args(["settle", "--timeout=10"]).status() {
+        Ok(done) if done.success() => Ok(()),
+        Ok(done) => Err(format!("udevadm settle: {done}")),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(format!("udevadm settle: {error}")),
     }
 }
 
@@ -60,10 +74,11 @@ impl Network {
             .ok_or(format!("no network card has the address {}", self.card))
     }
 
-    pub fn up(&self) -> Result<(), String> {
-        let card = self.name()?;
+    pub fn up(&self, another: bool) -> Result<(), String> {
+        let (card, address) = (self.name()?, if another { ANOTHER } else { TAP_MAC });
         ip(&format!("tuntap add dev {TAP} mode tap multi_queue vnet_hdr"))?;
-        ip(&format!("link set {TAP} address {TAP_MAC} up"))?;
+        settled()?;
+        ip(&format!("link set {TAP} address {address} up"))?;
         ip(&format!("address replace {} dev {card}", self.server))?;
         ip(&format!("link set {card} up"))?;
         ip(&format!("route replace {}/32 dev {TAP}", self.machine))?;

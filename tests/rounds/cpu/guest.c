@@ -213,28 +213,42 @@ static void *ticker(void *number) {
   return number;
 }
 
-// One alarm after the other, each set for once. So there is always one that is due soon, also when the server crashes.
+// Alarms, each set for once, 40 ms apart. The last one is due in more than half a second, so there are some to come at a crash
+// of the server, also when this program has waited long for a processor.
 static void *alarms_of_one(void *unused) {
-  int clock = timerfd_create(CLOCK_MONOTONIC, TFD_NONBLOCK);
-  for (;;) {
-    u64 at = clock_ns(CLOCK_MONOTONIC) + 40000000, times = 0, more = 0;
-    struct itimerspec once = {.it_value = {at / 1000000000, at % 1000000000}};
-    int failed = timerfd_settime(clock, TFD_TIMER_ABSTIME, &once, 0);
-    failed |= poll(&(struct pollfd){.fd = clock, .events = POLLIN}, 1, 10000) != 1;
-    u64 now = clock_ns(CLOCK_MONOTONIC);
-    failed |= read(clock, &times, 8) != 8;
-    nap(1000000);
-    failed |= read(clock, &more, 8) != -1;
-    if (failed || times != 1 || now < at) {
+  enum { AHEAD = 16, APART = 40000000 };
+  int clocks[AHEAD];
+  u64 at[AHEAD], last = 0;
+  for (int i = 0; i < AHEAD; i++) clocks[i] = -1;
+  for (u64 turn = 0;; turn++) {
+    int i = turn % AHEAD, failed = 0;
+    if (clocks[i] < 0) {
+      clocks[i] = timerfd_create(CLOCK_MONOTONIC, TFD_NONBLOCK);
+    } else {
+      u64 times = 0, more = 0;
+      failed |= poll(&(struct pollfd){.fd = clocks[i], .events = POLLIN}, 1, 10000) != 1;
+      u64 now = clock_ns(CLOCK_MONOTONIC);
+      failed |= read(clocks[i], &times, 8) != 8;
+      nap(1000000);
+      failed |= read(clocks[i], &more, 8) != -1;
+      if (failed || times != 1 || now < at[i]) {
+        bad_alarms++;
+        tell("ALARM %llu: rang %llu times and %llu more, %lld ns after it was due", (unsigned long long)alarms,
+          (unsigned long long)times, (unsigned long long)more, (long long)(now - at[i]));
+      }
+      if (now - at[i] > rang - due) {
+        due = at[i];
+        rang = now;
+      }
+      alarms++;
+    }
+    u64 soon = clock_ns(CLOCK_MONOTONIC);
+    last = at[i] = (last > soon ? last : soon) + APART;
+    struct itimerspec once = {.it_value = {last / 1000000000, last % 1000000000}};
+    if (timerfd_settime(clocks[i], TFD_TIMER_ABSTIME, &once, 0)) {
       bad_alarms++;
-      tell("ALARM %llu: rang %llu times and %llu more, %lld ns after it was due", (unsigned long long)alarms,
-        (unsigned long long)times, (unsigned long long)more, (long long)(now - at));
+      tell("ALARM %llu: not set, errno %d", (unsigned long long)alarms, errno);
     }
-    if (now - at > rang - due) {
-      due = at;
-      rang = now;
-    }
-    alarms++;
   }
   return unused;
 }

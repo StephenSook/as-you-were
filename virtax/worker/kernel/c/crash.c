@@ -492,6 +492,8 @@ void notrace virtax_crash_save(unsigned int cpu, struct pt_regs *regs)
 		virtax_crash_registers(host);
 	if (regs)
 		host->address = regs->ip;
+	else if (intel)
+		host->address = virtax_crash_vmx_broke_at();
 	/* The one that crashed reads the control structures, and has to find them in memory. */
 	if (intel && regs && READ_ONCE(head->state) == VIRTAX_CRASH_BEGUN) {
 		hash_for_each_rcu(virtax_crash_processors, bucket, kept, node)
@@ -1373,6 +1375,7 @@ void virtax_crash_end(void)
 	misc_deregister(&virtax_crash_device);
 	unregister_tracepoint_module_notifier(&virtax_crash_modules);
 	WRITE_ONCE(armed, false);
+	virtax_crash_vmx_end();
 	if (head)
 		head->magic = 0;
 	head = NULL;

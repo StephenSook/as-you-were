@@ -5,12 +5,14 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	_ "embed"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -232,8 +234,8 @@ func read(path string) (out []row, whole bool) {
 	return out, whole
 }
 
-// The form of a round's files that counts today.
-const form = 5
+// The forms of a round's files that count, and the one that is written today.
+const oldest, form = 5, 6
 
 // The two connections, by who opened them.
 var connections = []string{"from_caller", "from_guest"}
@@ -255,6 +257,7 @@ type round struct {
 	kind                   any
 	crash                  bool
 	chains                 []string
+	files                  []found
 	probes                 []probe
 	looked                 []row // the second connection, if there was one
 }
@@ -297,6 +300,7 @@ func newRound(dir string) *round {
 			r.chains = append(r.chains, chain)
 		}
 	})
+	r.files = filesWith(r.chains)
 	if in := r.steps["inspection"]; in != nil {
 		r.looked = []row{in}
 	}
@@ -306,6 +310,33 @@ func newRound(dir string) *round {
 		}
 	}
 	return r
+}
+
+// found is a file of the guest's disk: its length and its hash.
+type found struct {
+	size int64
+	sum  string
+}
+
+// filesWith says what the guest's file has to be with none of these numbers in it, with the first one, and so on.
+func filesWith(chains []string) []found {
+	h := sha256.New()
+	made := []found{{0, hex.EncodeToString(h.Sum(nil))}}
+	for i, c := range chains {
+		h.Write(record(c))
+		made = append(made, found{int64(i+1) * block, hex.EncodeToString(h.Sum(nil))})
+	}
+	return made
+}
+
+// foundIn reads what a look at the disk says.
+func foundIn(x any) found {
+	said, ok := x.([]any)
+	need(ok && len(said) == 2, "missing_disk")
+	size, whole := said[0].(json.Number)
+	sum, named := said[1].(string)
+	need(whole && named, "missing_disk")
+	return found{number(size), sum}
 }
 
 func (r *round) step(name, reason string) row {
@@ -328,7 +359,7 @@ func events(r *round) {
 	every(len(r.events), func(i int) {
 		e := r.events[i]
 		step := e["step"].(string)
-		violate(seen[step] && step != "confirmed" && step != "read_back", "step_twice")
+		violate(seen[step], "step_twice")
 		violate(step == "guest_error" || step == "reconnect", step)
 		seen[step] = true
 		_, ok := e["data"].(row)
@@ -440,7 +471,12 @@ func startsOf(now, first any) {
 }
 
 // A second connection finds the same guest. How well it is there, the device checks see.
+// newConnection: right after the crash too a new connection may only find the same guest, or there would be two of them.
 func newConnection(r *round) {
+	if beside := r.steps["new_connection"]; beside != nil {
+		violate(beside["boot"] != r.open["boot"], "guest_restarted")
+		violate(beside["word_ok"] != true, "wrong_word")
+	}
 	if in := r.steps["inspection"]; in != nil {
 		compare(in, r.open)
 	} else {
@@ -486,7 +522,7 @@ func (r *round) reply(i int, heard *int64, nonces map[any]bool) {
 		whole = whole && ok
 		fields++
 	}
-	for _, k := range []string{"t_ms", "proof_ok", "word_ok", "reverse", "devices"} {
+	for _, k := range []string{"t_ms", "proof_ok", "word_ok", "reverse", "devices", "found"} {
 		if _, ok := a[k]; ok {
 			fields++
 		}
@@ -506,6 +542,7 @@ func (r *round) reply(i int, heard *int64, nonces map[any]bool) {
 	sent, got := number(m["t_ms"]), number(a["t_ms"])
 	violate(sent < *heard || got < sent, "times_disagree")
 	*heard = got
+	violate(got-sent > recovery, "guest_silent") // As if it had never come, though this caller had the patience.
 	sender := "caller"
 	if m["op"] == "pulse" {
 		sender = "guest"
@@ -576,7 +613,12 @@ func processors(r *round) {
 	}, func() {
 		every(len(r.looked), func(i int) {
 			d := devicesOf(r.looked[i])
-			processorsOf(d, nil, number(r.open["cpus"]))
+			// In the same life of the guest they went on from what they were at its last answer. Another start counts anew.
+			var before row
+			if r.form() > 5 && len(r.probes) > 0 && r.looked[i]["boot"] == r.open["boot"] {
+				before = r.probes[len(r.probes)-1].devices
+			}
+			processorsOf(d, before, number(r.open["cpus"]))
 			kernelOf(d)
 		})
 	}, func() {
@@ -602,6 +644,10 @@ func starts(r *round) {
 			startsOf(d["starts"], r.open["starts"])
 		})
 	}, func() {
+		if r.form() > 5 { // A new connection says it twice: with the first word, and after the look at the devices.
+			every(len(r.looked), func(i int) { startsOf(r.looked[i]["starts"], r.open["starts"]) })
+		}
+	}, func() {
 		before, after := r.meta["before"].(row), r.meta["after"].(row)
 		need(before["phase"] == "running", "missing_machine")
 		for _, k := range []string{"id", "on", "made", "cpus"} {
@@ -609,32 +655,64 @@ func starts(r *round) {
 		}
 		need(after["phase"] != nil, "")
 		if after["phase"] == "unknown" {
-			// Without virtax there is no record to ask. A server that is whole again has one.
-			need(r.meta["stage"] == "second_linux", "missing_machine")
+			// Without virtax there is no record to ask. Form 5 took that from a second Linux, where virtax may be missing.
+			need(r.meta["stage"] == "second_linux" && r.form() <= 5, "missing_machine")
 		} else {
 			violate(!reflect.DeepEqual(before, after), "machine_changed")
 		}
 	}, func() { r.twice("missing_starts") })
 }
 
-// onDisk says how many of the caller's numbers a new connection found on the disk after the event.
+// placeIn says how many numbers a look at the disk found, by the files that it can be with the first ones of them.
+func placeIn(files []found, x any) int64 {
+	at := slices.Index(files, foundIn(x))
+	need(at >= 0, "")
+	return int64(at)
+}
+
+// lastLook says how many of the caller's numbers a new connection found on the disk after the event.
 // -1: there was no second look, or what is there is not the beginning of them.
-func (r *round) onDisk() int64 {
+func (r *round) lastLook() int64 {
 	n := int64(-1)
 	attempt(func() {
-		kept := devicesOf(r.looked[0])["kept"].([]any)
-		size := number(kept[0])
 		chains, last := r.chains, r.asked[len(r.asked)-1]
 		if last["op"] == "arm" && len(r.answers) < len(r.asked) {
 			// The guest got this one and spoke by itself after it, and no word of that came through.
 			nonce := hash(digest(last["nonce"]))
 			chains = append(slices.Clone(chains), advance(chains[len(chains)-1], len(chains)+1, nonce))
 		}
-		if size%block == 0 && size/block <= int64(len(chains)) && kept[1] == ledger(chains[:size/block]) {
-			n = size / block
-		}
+		n = placeIn(filesWith(chains), devicesOf(r.looked[0])["kept"])
 	})
 	return n
+}
+
+// onDisk says how many of them the disk kept. From form 6 on the guest looks before each number too, and one counts only
+// if every look after it found it: a number that was gone and is there in the end was written again.
+// -1: as above, or one of those looks says nothing or found something else.
+func (r *round) onDisk() int64 {
+	there := r.lastLook()
+	if there < 0 || r.form() <= 5 {
+		return there
+	}
+	gone := map[int64]bool{}
+	look := func(x any, had int) {
+		for i := placeIn(r.files[:had+1], x) + 1; i <= int64(had); i++ {
+			if i <= there {
+				gone[i] = true
+			}
+		}
+	}
+	if attempt(func() {
+		for i, a := range r.answers {
+			look(a["found"], i)
+			if d, told := a["devices"]; told {
+				look(d.(row)["kept"], i+1)
+			}
+		}
+	}) != nil {
+		return -1
+	}
+	return there - int64(len(gone))
 }
 
 // waiting names what waits for the answer to a number: a request of ours, or a line of the guest while
@@ -663,6 +741,20 @@ func (r *round) nextWait() (wait, at int64, by string, ok bool) {
 		}
 	})
 	return wait, at, by, ok && broken == nil
+}
+
+// newcomer is how long after the order to crash a new connection had its answer. It is told and never judged, and it says
+// nothing when the old Linux could still have given that answer.
+func (r *round) newcomer() (after *int64) {
+	attempt(func() {
+		n, p := r.steps["new_connection"], r.steps["panic"]
+		began, answered := number(n["began_ms"]), number(n["answered_ms"])
+		if began >= number(p["seen_ms"])+rest && answered >= began {
+			took := answered - number(p["asked_ms"])
+			after = &took
+		}
+	})
+	return after
 }
 
 // meeting says how long the request waited that met the crash, how long the caller heard nothing
@@ -716,32 +808,18 @@ func disk(r *round) {
 			violate(size != int64(p.n)*block || sum != ledger(r.chains[:p.n]), "disk_lost_writes")
 		})
 	}, func() {
+		if r.form() > 5 {
+			every(len(r.answers), func(i int) {
+				want := r.files[i]
+				violate(foundIn(r.answers[i]["found"]) != want, "disk_lost_writes")
+			})
+		}
+	}, func() {
 		every(len(r.looked), func(i int) {
 			diskOf(devicesOf(r.looked[i]), r.looked[i]["challenge"].(string))
 			// A number may have been on its way: it is there or not. What is there has to be whole.
-			violate(r.onDisk() < int64(len(r.answers)), "disk_lost_writes")
+			violate(r.lastLook() < int64(len(r.answers)), "disk_lost_writes")
 		})
-	}, func() {
-		confirmed, open := map[string]bool{}, false
-		for _, e := range r.events {
-			data := e["data"].(row)
-			if e["step"] == "confirmed" {
-				id := data["txid"].(string)
-				violate(confirmed[id], "confirmed_twice")
-				confirmed[id], open = true, true
-			} else if e["step"] == "read_back" {
-				back := map[string]bool{}
-				for _, id := range data["txids"].([]any) {
-					violate(back[id.(string)], "disk_lost_writes")
-					back[id.(string)] = true
-				}
-				for id := range confirmed {
-					violate(!back[id], "disk_lost_writes")
-				}
-				open = false
-			}
-		}
-		need(!open, "missing_disk")
 	}, func() { r.twice("missing_disk") })
 }
 
@@ -827,6 +905,12 @@ func kindOf(m row) string {
 	return kind
 }
 
+// form says which one these files are of. 0: they do not say it.
+func (r *round) form() (n int64) {
+	attempt(func() { n = number(r.meta["schema"]) })
+	return n
+}
+
 func server(r *round) {
 	m := r.meta
 	kind := kindOf(m)
@@ -838,7 +922,8 @@ func server(r *round) {
 		need(positive(m[k]), "missing_server")
 	}
 	schema, ok := m["schema"].(json.Number)
-	need(ok && schema.String() == strconv.Itoa(form) && number(m["server"]) <= 99, "missing_server")
+	whole := ok && schema.String() == strconv.FormatInt(number(schema), 10)
+	need(whole && oldest <= number(schema) && number(schema) <= form && number(m["server"]) <= 99, "missing_server")
 	violate(m["start_ticks"] != m["end_ticks"] || m["server_id_before"] != m["server_id_after"], "server_replaced")
 	violate(!r.crash && m["server_boot_before"] != m["server_boot_after"], "server_restarted")
 	if kind == "metal" {
@@ -849,9 +934,23 @@ func server(r *round) {
 	trial, mark := r.trial(), r.step("boundary", "missing_boundary")
 	plan, whole := load(filepath.Join(r.dir, "cases.json"))
 	need(whole && json.Valid(plan), "missing_trial")
+	// Who speaks first: the caller when the seed is odd. In form 5 it was the number of the round.
+	odd := number(trial["seed"])
+	if r.form() <= 5 {
+		odd = number(trial["round"])
+	}
+	need(trial["first"] == []string{"guest", "caller"}[odd%2], "missing_trial")
 	dec := json.NewDecoder(bytes.NewReader(plan))
 	dec.UseNumber()
-	need(reflect.DeepEqual(value(dec), []any{trial}), "missing_trial")
+	// The plan of the whole run, from before its first round. Up to form 5 it was only the line of this one.
+	rows, found := value(dec).([]any), 0
+	for _, x := range rows {
+		if x := x.(row); x["round"] == trial["round"] && x["case"] == trial["case"] {
+			need(reflect.DeepEqual(x, trial), "missing_trial")
+			found++
+		}
+	}
+	need(found == 1 && (len(rows) == 1 || r.form() > 5), "missing_trial")
 	need(trial["case"] == r.kind && trial["first"] == m["first"] && r.open["first"] == trial["first"] &&
 		mark["case"] == r.kind && mark["seed"] != nil && mark["seed"] == trial["seed"] && mark["event_id"] == id,
 		"missing_trial")
@@ -864,6 +963,94 @@ func server(r *round) {
 		need(trial["takeover"] == true && ran["build"] == made[3] && strings.HasPrefix(made[3], made[2]), "other_virtax")
 	}
 	need(number(r.open["streams"]) == streams, "missing_stream")
+}
+
+// Without these no round can be made or judged. The driver of a server lies beside this folder.
+var scripts = []string{"run.py", "faults.py", "virtax.py", "witness.py", "work.py", "judge.py", "recheck.go", "bars.json"}
+
+// What has to be on a server, and what of it has to run. A module says what it was made from.
+var (
+	run      = []string{"virtax-vmm", "virtax-worker"}
+	module   = "virtax_host"
+	ourTools = []string{"raise", "raise-first", "raise-net", "raise-next", "raise-state"}
+)
+
+// Our scripts are those of a commit. The machine ran on the server that the round is about: where there are
+// several, another one can crash beside it. Of each program on the server there is the hash, and with a second
+// Linux all that belongs to it is of one release, on the drive and in what runs.
+func provenance(r *round) {
+	if r.form() <= 5 {
+		return
+	}
+	const gone = "missing_provenance"
+	ran, takeover := r.meta["provenance"].(row), r.trial()["takeover"] == true
+	type program struct {
+		name string
+		hash any
+	}
+	found, has := []program{}, map[string]bool{}
+	commit, _ := ran["commit"].(string)
+	need(regexp.MustCompile("^[0-9a-f]{40}$").MatchString(commit), gone)
+
+	ours, driver := ran["source_sha256"].(row), false
+	for _, x := range ours {
+		need(isDigest(x), gone)
+		driver = driver || x == ran["driver"]
+	}
+	need(driver, gone)
+	for _, name := range append([]string{"../" + r.meta["rig"].(string) + "/server.sh"}, scripts...) {
+		need(ours[name] != nil, gone)
+	}
+	programs := ran["programs"].(row)
+	for path, x := range programs {
+		need(isDigest(x) && strings.Contains(path, "/"), gone)
+		name := path[strings.LastIndex(path, "/")+1:]
+		has[name] = true
+		found = append(found, program{name, x})
+	}
+	running := ran["running"].(row)
+	for name, all := range running {
+		need(len(all.([]any)) > 0, gone)
+		for _, x := range all.([]any) {
+			need(isDigest(x), gone)
+			found = append(found, program{name, x})
+		}
+	}
+	for _, name := range run {
+		need(has[name] && running[name] != nil, gone)
+	}
+	need(has["vx"], gone)
+	if takeover {
+		need(running[module] != nil, gone)
+		for _, name := range ourTools {
+			need(has[name], gone)
+		}
+	}
+	clean, said := ran["clean"].(bool)
+	need(said, gone)
+	node, _ := ran["node"].(string)
+	need(node != "", gone)
+	need(r.meta["before"].(row)["on"] == node, "other_server")
+	need(clean, "changed_tree")
+	if !takeover {
+		return
+	}
+	release := ran["release"].(row)
+	for _, x := range release {
+		need(isDigest(x), gone)
+	}
+	for _, name := range append(append([]string{module}, run...), ourTools...) {
+		need(release[name] != nil, gone)
+	}
+	if r.crash {
+		// What the kernel holds was loaded by this very Linux, or it is not known what came up after the crash.
+		second := ran["second"].(row)
+		need(isDigest(second["kernel"]) && isDigest(second["loaded"]) && isDigest(programs[second["image"].(string)]) &&
+			second["boot"] == r.meta["server_boot_before"], gone)
+	}
+	for _, p := range found {
+		need(release[p.name] == nil || release[p.name] == p.hash, "other_programs")
+	}
 }
 
 const prefix = `^(?:<\d+>)?(?:\[\s*\d+(?:\.\d+)?\]\s*)?`
@@ -960,6 +1147,20 @@ func crash(r *round) {
 	need(slices.Contains(ran[0].marks, id), "missing_planted_line") // Beside it there can be those of other callers.
 }
 
+// worker: where virtax's worker was started again before the crash, it is another start of it, and later than the opening
+// of the old connections.
+func worker(r *round) {
+	said, had := r.steps["worker_restarted"]
+	if !had {
+		return
+	}
+	start := regexp.MustCompile("^[0-9a-f]{32}$")
+	before, after := said["before"].(string), said["after"].(string)
+	need(start.MatchString(before) && start.MatchString(after) && before != after && r.crash, "missing_worker_restart")
+	at := number(r.stamps["worker_restarted"])
+	violate(at < number(r.answers[1]["t_ms"]) || at > number(r.stamps["boundary"]), "times_disagree")
+}
+
 func takenOver(r *round) {
 	if !r.crash {
 		return
@@ -1041,6 +1242,43 @@ func closing(r *round) {
 
 // What the caller's own Linux counted on the two connections: open all the time, with the same two ends,
 // and every byte that was said on them once.
+// written is how long a value is in the JSON of the guest: plain ASCII, a space after each comma and each colon.
+func written(x any) (n int64) {
+	inside := func(parts int, more int64) int64 { return 2 + max(0, int64(parts-1))*2 + more }
+	switch x := x.(type) {
+	case row:
+		for k, v := range x {
+			n += written(k) + 2 + written(v)
+		}
+		return inside(len(x), n)
+	case []any:
+		for _, v := range x {
+			n += written(v)
+		}
+		return inside(len(x), n)
+	case string:
+		return int64(len(strconv.QuoteToASCII(x)))
+	case json.Number:
+		return int64(len(x))
+	case bool:
+		if !x {
+			return 5
+		}
+	}
+	return 4 // true and null
+}
+
+// answeredWith is how many bytes the guest sent on the caller's connection for this answer. Only its word is not in
+// the files, and that is always as long as a hash.
+func answeredWith(a row) int64 {
+	line := maps.Clone(a)
+	for _, k := range []string{"t_ms", "proof_ok", "word_ok", "reverse"} {
+		delete(line, k)
+	}
+	line["word"] = strings.Repeat("0", 64)
+	return written(line) + 1
+}
+
 func oneConnection(r *round) {
 	answered := len(r.answers)
 	if answered > 0 && r.answers[answered-1]["op"] == "finish" {
@@ -1087,6 +1325,10 @@ func oneConnection(r *round) {
 				}
 				sent["from_caller"], sent["from_guest"] = int64(len(line)+len("}\n")), 32
 			}
+			read := map[string]int64{"from_guest": int64(len(fmt.Sprintf(`{"count": %d, "chain": "%s"}`, n, r.chains[i])) + 1)}
+			if r.form() > 5 {
+				read["from_caller"] = answeredWith(r.answers[i])
+			}
 			for _, name := range connections {
 				of := func(n int) func(string) int64 {
 					c := r.tcp[n][name].(row)
@@ -1096,13 +1338,211 @@ func oneConnection(r *round) {
 				violate(now("sent")-last("sent") != sent[name], "bytes_unaccounted")
 				violate(now("acked")-now("sent") != start("acked")-start("sent"), "bytes_unaccounted")
 				violate(now("received")-now("read") < start("received")-start("read"), "bytes_unaccounted")
-				if name == "from_guest" {
-					heard := len(fmt.Sprintf(`{"count": %d, "chain": "%s"}`, n, r.chains[i])) + 1
-					violate(now("read")-last("read") != int64(heard), "bytes_unaccounted")
-				}
+				want, known := read[name]
+				violate(known && now("read")-last("read") != want, "bytes_unaccounted")
 			}
 		})
-	}, func() { need(len(r.tcp) > answered && number(r.tcp[0]["count"]) == 0, "") })
+	}, func() {
+		need(len(r.tcp) > answered && number(r.tcp[0]["count"]) == 0, "")
+		a, b := first["from_caller"], first["from_guest"]
+		need(r.form() <= 5 || a["socket"] != b["socket"] && a["ends"] != b["ends"], "") // Else it is one, told twice.
+	})
+}
+
+// packet is the head of one: when, whether the caller sent it, the two ports with the caller's first.
+type packet struct {
+	at               int64
+	sent             bool
+	ends             [2]uint16
+	flags            byte
+	number, confirms uint32
+	carried          int64
+}
+
+const fin, syn, rst, ack = 1, 2, 4, 16
+
+// packets reads the file: pcap with times in ns, where each packet begins with the head of IP.
+func packets(path string) (found []packet) {
+	b, ok := load(path)
+	begin := append(binary.LittleEndian.AppendUint32(nil, 0xa1b23c4d), 2, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 120, 0, 0, 0, 101, 0, 0, 0)
+	need(ok && bytes.HasPrefix(b, begin), "")
+	caller, server := []byte{192, 0, 2, 1}, []byte{192, 0, 2, 2}
+	for b = b[len(begin):]; len(b) > 0; {
+		field := func(i int) int64 { return int64(binary.LittleEndian.Uint32(b[4*i:])) }
+		p := packet{at: field(0)*1e9 + field(1)}
+		head, length := b[16:16+field(2)], field(3)
+		b = b[16+len(head):]
+		from, to := head[12:16], head[16:20]
+		p.sent = bytes.Equal(from, caller)
+		need(p.sent && bytes.Equal(to, server) || bytes.Equal(from, server) && bytes.Equal(to, caller), "")
+		size := int(head[0]&15) * 4
+		tcp := head[size : size+14]
+		p.ends = [2]uint16{binary.BigEndian.Uint16(tcp), binary.BigEndian.Uint16(tcp[2:])}
+		if !p.sent {
+			p.ends[0], p.ends[1] = p.ends[1], p.ends[0]
+		}
+		p.number, p.confirms = binary.BigEndian.Uint32(tcp[4:]), binary.BigEndian.Uint32(tcp[8:])
+		p.flags, p.carried = tcp[13], length-int64(size)-int64(tcp[12]>>4)*4
+		found = append(found, p)
+	}
+	return
+}
+
+// onTheWire has the packets of each connection up to the last number of all, or nothing if they were not kept.
+func (r *round) onTheWire() map[string][]packet {
+	if r.steps["stream"]["packets"] == nil {
+		return nil // The caller had no right to read them.
+	}
+	said := r.steps["stream"]["packets"].(row)
+	all := packets(filepath.Join(r.dir, "packets.pcap"))
+	need(int64(len(all)) == number(said["kept"]), "")
+	wire := map[string][]packet{}
+	for _, name := range connections {
+		first := slices.IndexFunc(all, func(p packet) bool {
+			return p.flags&(syn|ack) == syn && p.sent == (name == "from_caller")
+		})
+		for _, p := range all {
+			if p.ends == all[first].ends {
+				wire[name] = append(wire[name], p)
+			}
+		}
+		// The guest closes its side after the last question, so this looks up to there.
+		if mine := wire[name]; r.asked[len(r.asked)-1]["op"].(string) == "finish" {
+			begin := mine[slices.IndexFunc(mine, func(p packet) bool { return p.sent })].number
+			last, far := 0, int64(-1)
+			for i, p := range mine {
+				if place := int64(p.number - begin); p.sent && p.carried > 0 && place > far {
+					last, far = i, place
+				}
+			}
+			wire[name] = mine[:last]
+		}
+	}
+	return wire
+}
+
+// side: how far the bytes go that one side sent, how far the other one confirmed them, what was sent once more.
+func side(wire []packet, ours bool, until int64) (whole, confirmed int64, again []int64) {
+	begin := wire[slices.IndexFunc(wire, func(p packet) bool { return p.sent == ours })]
+	need(begin.flags&syn != 0, "")
+	var parts [][2]int64
+	var top int64
+	for _, p := range wire {
+		if p.sent == ours && p.carried > 0 {
+			start := int64(p.number - begin.number - 1)
+			if start < top {
+				again = append(again, p.at)
+			}
+			top = max(top, start+p.carried)
+			parts = append(parts, [2]int64{start, start + p.carried})
+		} else if p.sent != ours && p.flags&ack != 0 && p.at < until {
+			confirmed = max(confirmed, int64(p.confirms-begin.number-1))
+		}
+	}
+	slices.SortFunc(parts, func(a, b [2]int64) int { return cmp.Compare(a[0], b[0]) })
+	for _, part := range parts {
+		if part[0] > whole {
+			break
+		}
+		whole = max(whole, part[1])
+	}
+	return
+}
+
+// told is what a judge says of the packets besides the verdict.
+type told struct {
+	Kept     int   `json:"kept"`
+	Lost     int64 `json:"lost"`
+	Skipped  int64 `json:"skipped"`
+	Silent   int64 `json:"silent_ms"`
+	From     int64 `json:"silent_from_ms"`
+	Resent   int   `json:"resent"`
+	InSilent int   `json:"resent_in_silence"`
+}
+
+func (r *round) tell(wire map[string][]packet) *told {
+	opened, end := number(r.stamps["open"])*1e6, number(r.tcp[len(r.tcp)-1]["t_ms"])*1e6
+	said := r.steps["stream"]["packets"].(row)
+	heard, again, t := []int64{opened, end}, []int64{}, &told{Lost: number(said["lost"]), Skipped: number(said["skipped"])}
+	for _, all := range wire {
+		t.Kept += len(all)
+		for _, p := range all {
+			if !p.sent && opened < p.at && p.at < end {
+				heard = append(heard, p.at)
+			}
+		}
+		_, _, more := side(all, true, end)
+		again = append(again, more...)
+	}
+	slices.Sort(heard)
+	var silent, from int64 = -1, 0
+	for i := range heard[1:] {
+		if gap := heard[i+1] - heard[i]; gap >= silent {
+			silent, from = gap, heard[i]
+		}
+	}
+	t.Silent, t.From, t.Resent = silent/1e6, from/1e6, len(again)
+	for _, at := range again {
+		if from < at && at < from+silent {
+			t.InSilent++
+		}
+	}
+	return t
+}
+
+func everyPacket(r *round) {
+	first, last := r.tcp[0], r.tcp[len(r.tcp)-1]
+	end := number(last["t_ms"])*1e6 - 5e6 // The times in the file are nearer than that to the caller's.
+	_, said := r.steps["stream"]["packets"]
+	_, counted := r.steps["stream"]["linux"]
+	need(said && counted || r.form() <= 5, "")
+	wire := r.onTheWire()
+	each(func() {
+		linux, _ := r.steps["stream"]["linux"].(row)
+		if linux == nil {
+			return
+		}
+		before, after := linux["before"].(row), linux["after"].(row)
+		for k := range before {
+			need(number(after[k]) >= number(before[k]), "")
+		}
+		var ours int64
+		for _, name := range connections {
+			ours += number(last[name].(row)["resent"]) - number(first[name].(row)["resent"])
+		}
+		need(number(after["RetransSegs"])-number(before["RetransSegs"]) >= ours, "")
+	}, func() {
+		for _, name := range connections {
+			begin, spoke := map[bool]uint32{}, map[bool]bool{}
+			for _, p := range wire[name] {
+				violate(p.flags&rst != 0, "connection_reset")
+				violate(p.flags&fin != 0, "connection_closed")
+				if p.flags&syn == 0 {
+					spoke[p.sent] = true
+					continue
+				}
+				if _, had := begin[p.sent]; !had {
+					begin[p.sent] = p.number
+				}
+				violate(spoke[p.sent] || p.number != begin[p.sent], "other_connection")
+			}
+		}
+	}, func() {
+		if wire == nil {
+			return
+		}
+		every(4, func(i int) {
+			name, ours, count := connections[i/2], i%2 == 0, "received"
+			if ours {
+				count = "acked"
+			}
+			whole, confirmed, again := side(wire[name], ours, end)
+			now, was := last[name].(row), first[name].(row)
+			need(number(now[count])-number(was[count]) <= whole && confirmed <= min(whole, number(now[count])), "")
+			before := slices.DeleteFunc(again, func(at int64) bool { return at >= end })
+			need(!ours || int64(len(before)) <= number(now["resent"]), "")
+		})
+	})
 }
 
 var checks = []struct {
@@ -1119,6 +1559,7 @@ var checks = []struct {
 	{"word", word},
 	{"stream", stream},
 	{"one_connection", oneConnection},
+	{"every_packet", everyPacket},
 	{"processors", processors},
 	{"starts", starts},
 	{"disk", disk},
@@ -1126,7 +1567,9 @@ var checks = []struct {
 	{"carried", carried},
 	{"spoke", spoke},
 	{"server", server},
+	{"provenance", provenance},
 	{"crash", crash},
+	{"worker", worker},
 	{"taken_over", takenOver},
 	{"requests", requests},
 	{"questions", questions},
@@ -1147,8 +1590,11 @@ type answer struct {
 	Next      *int64   `json:"next_wait_ms"`
 	NextAt    *int64   `json:"next_wait_at_ms"`
 	NextBy    *string  `json:"next_wait_by"`
+	Newcomer  *int64   `json:"new_connection_ms"`
 	Resent    *int64   `json:"resent"`
 	Rig       *string  `json:"rig"`
+	Packets   *told    `json:"packets,omitempty"`
+	Worker    *int64   `json:"worker_restarted_ms,omitempty"`
 }
 
 func judge(dir string) (a answer) {
@@ -1167,6 +1613,7 @@ func judge(dir string) (a answer) {
 	if wait, at, by, ok := r.nextWait(); ok {
 		a.Next, a.NextAt, a.NextBy = &wait, &at, &by
 	}
+	a.Newcomer = r.newcomer()
 	if kind := kindOf(r.meta); kind != "" {
 		a.Rig = &kind
 	}
@@ -1176,6 +1623,17 @@ func judge(dir string) (a answer) {
 			sum += number(r.tcp[len(r.tcp)-1][name].(row)["resent"])
 		}
 		a.Resent = &sum
+	})
+	attempt(func() {
+		if at, had := r.stamps["worker_restarted"]; had {
+			before := number(r.steps["panic"]["asked_ms"]) - number(at)
+			a.Worker = &before
+		}
+	})
+	attempt(func() {
+		if wire := r.onTheWire(); wire != nil {
+			a.Packets = r.tell(wire)
+		}
 	})
 	if _, err := os.Lstat(filepath.Join(dir, "SHA256SUMS")); os.IsNotExist(err) {
 		return say("INCOMPLETE", "not_packed")
@@ -1194,8 +1652,8 @@ func judge(dir string) (a answer) {
 	}
 	wrong, missing := []string{}, ""
 	attempt(func() {
-		if n := number(r.meta["schema"]); 0 < n && n < form {
-			missing = fmt.Sprintf("recorded_before_form_%d", form)
+		if n := r.form(); 0 < n && n < oldest {
+			missing = fmt.Sprintf("recorded_before_form_%d", oldest)
 		}
 	})
 	for _, c := range checks {
