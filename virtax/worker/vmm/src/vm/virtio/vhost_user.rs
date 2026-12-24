@@ -404,25 +404,22 @@ impl Link {
             .set_inflight_fd(&region.description, region.file.as_raw_fd())
     }
 
-    /// Asks for a table like `wanted`. The storage server answers with
-    /// nothing when it refuses one, and the machine may be waiting: the link
-    /// is broken off when `most` is over.
-    fn table(
-        &mut self,
-        wanted: &VhostUserInflight,
-        most: Option<Duration>,
-    ) -> vhost::Result<(VhostUserInflight, std::fs::File)> {
-        let Some(most) = most else {
-            return self.frontend.get_inflight_fd(wanted);
+    /// Has `ask` ask the storage server and wait for its answers, for no
+    /// longer than `most`, if it says how long: the link is broken off then.
+    /// One that is stuck answers nothing, and the machine may be waiting.
+    fn within<T>(&mut self, most: Option<Duration>, ask: impl FnOnce(&mut Self) -> T) -> T {
+        let watched = most.and_then(|most| Some((most, self.watched.try_clone().ok()?)));
+        let Some((most, watched)) = watched else {
+            return ask(self);
         };
-        let (watched, (answered, answer)) = (&self.watched, mpsc::channel::<()>());
+        let (answered, answer) = mpsc::channel::<()>();
         std::thread::scope(|scope| {
             scope.spawn(move || {
                 if answer.recv_timeout(most) == Err(mpsc::RecvTimeoutError::Timeout) {
                     let _ = watched.shutdown(Shutdown::Both);
                 }
             });
-            let given = self.frontend.get_inflight_fd(wanted);
+            let given = ask(self);
             drop(answered);
             given
         })
@@ -875,6 +872,7 @@ impl VhostUserBlock {
             (self.region, self.spent) = (None, false);
             return true;
         }
+        let most = kept.then_some(TABLE_MOST);
         if let Some(spent) = &self.region {
             if link.answers {
                 link.frontend.set_hdr_flags(VhostUserHeaderFlag::NEED_REPLY);
@@ -882,7 +880,7 @@ impl VhostUserBlock {
             let back = spent
                 .clear()
                 .map_err(anyhow::Error::from)
-                .and_then(|()| Ok(link.give(spent)?));
+                .and_then(|()| Ok(link.within(most, |link| link.give(spent))?));
             if let Err(error) = back {
                 tracing::warn!(volume = %self.volume, error = format!("{error:#}"), "the storage server does not take back the table of requests the block had before its reset");
             }
@@ -890,7 +888,7 @@ impl VhostUserBlock {
         // Of one shape for a kept machine, whatever its driver sets.
         let size = if kept { QUEUE_SIZE } else { size };
         let wanted = VhostUserInflight::new(0, 0, link.queues, size);
-        let region = match link.table(&wanted, kept.then_some(TABLE_MOST)) {
+        let region = match link.within(most, |link| link.frontend.get_inflight_fd(&wanted)) {
             Ok((description, file)) => Some(Region::given(description, file, self.beside)),
             Err(error) if kept && unanswered(&error) => {
                 tracing::error!(volume = %self.volume, %error, "the storage server does not answer with a table for the block's requests in flight");
@@ -933,18 +931,33 @@ impl VhostUserBlock {
             .link
             .as_mut()
             .with_context(|| format!("the block {volume} is not joined to the storage server"))?;
-        let memory = &activation.memory;
         anyhow::ensure!(
             !kept || self.region.is_none() || link.takes_table(kept),
             "the storage server does not take the table of what {volume} has in flight"
         );
+        let (region, started) = (self.region.as_ref(), &mut self.started);
+        link.within(kept.then_some(IN_FLIGHT), |link| {
+            Self::set_up(link, region, activation, kept, started)
+        })
+    }
+
+    /// Gives the storage server `region` and the queues, and says in `started`
+    /// which may run.
+    fn set_up(
+        link: &mut Link,
+        region: Option<&Region>,
+        activation: &Activation,
+        kept: bool,
+        started: &mut Vec<Started>,
+    ) -> anyhow::Result<()> {
+        let (memory, volume) = (&activation.memory, link.volume.clone());
         if link.inflight {
             // A kept machine's disk has the table, or it has nothing: without
             // it a request could be carried out twice after a comeback.
             if kept && link.answers {
                 link.frontend.set_hdr_flags(VhostUserHeaderFlag::NEED_REPLY);
             }
-            if let Some(region) = &self.region
+            if let Some(region) = region
                 && let Err(error) = link.give(region)
             {
                 if kept {
@@ -973,7 +986,7 @@ impl VhostUserBlock {
             }
             link.frontend.set_vring_kick(index, &active.kick)?;
             // Before it runs: on a link that breaks now it may run or not.
-            self.started.push(Started {
+            started.push(Started {
                 index,
                 used: GuestAddress(queue.used_ring()),
                 memory: memory.clone(),
@@ -2731,6 +2744,38 @@ mod tests {
         assert_eq!(block.disk().unwrap().table, written.table);
         block.link = None;
         let _ = serving.join();
+    }
+
+    /// Nor by one that is stuck while it is given the queues.
+    #[test]
+    #[ignore = "needs /dev/kvm"]
+    fn a_storage_server_that_is_stuck_as_a_disk_starts_is_not_waited_for() {
+        let machine = machine();
+        let (ours, theirs) = UnixStream::pair().unwrap();
+        let (ends, stuck) = mpsc::channel::<()>();
+        let serving = std::thread::spawn(move || {
+            let watch = |request| request != SET_MEM_TABLE || stuck.recv().is_ok();
+            let region = || Some(vmm_sys_util::tempfile::TempFile::new().unwrap().into_file());
+            let gives = (region, watch);
+            serve_offering(
+                offered(),
+                theirs,
+                Asked::default(),
+                false,
+                Duration::ZERO,
+                gives,
+            );
+        });
+        let mut block = disk();
+        block.link = Some(Link::open(ours, VolumeName::from("kept"), 1).unwrap());
+        block.keep(0);
+        block.written();
+        let began = Instant::now();
+        let started = block.start(&activation(&machine, Activated::ByDriver, 1));
+        assert!(started.is_err());
+        assert!(began.elapsed() < IN_FLIGHT * 3 / 2);
+        drop(ends);
+        serving.join().unwrap();
     }
 
     #[test]
