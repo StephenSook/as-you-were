@@ -18,14 +18,14 @@ THROUGH = 1
 class Client:
     """A server's side of it, as QEMU has it."""
 
-    def __init__(self, folder, seed=None):
-        self.file, at = folder / 'data.raw', folder / f'socket-{seed}'
+    def __init__(self, folder, keeps='none', seconds=0):
+        self.file, at = folder / 'data.raw', folder / f'socket-{time.monotonic_ns()}'
         if not self.file.exists():
             self.file.write_bytes(b'-' * SIZE)
         self.unflushed = folder / 'unflushed'
         self.drive = subprocess.Popen(
             [sys.executable, '-I', str(Path(__file__).with_name('drive.py')), str(self.file), str(at), str(self.unflushed),
-             *([] if seed is None else [str(seed)])], stdout=subprocess.PIPE, text=True)
+             str(keeps), str(seconds)], stdout=subprocess.PIPE, text=True)
         self.at = socket.socket(socket.AF_UNIX)
         for _ in range(100):
             try:
@@ -122,22 +122,44 @@ def test_a_part_is_kept_in_any_order_and_the_same_part_for_the_same_seed(tmp_pat
         client.do(WRITE, 0, b'c' * 100 * SECTOR)
         said = client.cut(signal.SIGTERM).split()
         kept = letters(client.file.read_bytes()[:101 * SECTOR])
-        assert said[:3] == ['DRIVE', 'unflushed=100', f'kept={kept.count("c")}']
-        assert said[3:5] == [f'kept-older={kept.count("b")}', f'seed={seed}']
+        assert said[:3] == ['unflushed=100', f'kept={kept.count("c")}', f'kept-older={kept.count("b")}']
         assert kept[100] == '-' and set(kept[:100]) == set('abc')
         seen.append(kept)
     assert seen[0] == seen[1] != seen[2]
 
 
+def test_a_drive_that_keeps_all_and_one_that_keeps_nothing(tmp_path):
+    for keeps, there in ('all', 'c'), ('none', 'a'):
+        (tmp_path / keeps).mkdir()
+        client = Client(tmp_path / keeps, keeps)
+        client.do(WRITE, 0, b'a' * 9 * SECTOR)
+        client.do(FLUSH)
+        client.do(WRITE, 0, b'b' * 9 * SECTOR)
+        client.do(WRITE, 0, b'c' * 9 * SECTOR)
+        assert client.cut(signal.SIGTERM).startswith(f'unflushed=9 kept={9 * (keeps == "all")} kept-older=0 ')
+        assert letters(client.file.read_bytes()[:9 * SECTOR]) == there * 9
+
+
 def test_a_server_that_ends_in_order_has_lost_nothing_and_one_that_is_killed_has(tmp_path):
-    for goodbye, there in (True, 'a'), (False, 'a-'):
-        client = Client(tmp_path, 1 if goodbye else None)
-        client.do(WRITE, 0 if goodbye else 1, b'a' * SECTOR)
-        if goodbye:
-            client.at.sendall(client.request(GOODBYE))
-        client.at.close()
-        assert client.drive.communicate(timeout=10)[0] == '' and client.drive.returncode == 0
-        assert letters(client.file.read_bytes()[:2 * SECTOR]).startswith(there)
+    client = Client(tmp_path)
+    client.do(WRITE, 0, b'a' * SECTOR)
+    client.at.sendall(client.request(GOODBYE))
+    assert client.drive.communicate(timeout=10)[0] == '' and client.drive.returncode == 0
+    client.at.close()
+    client = Client(tmp_path, 'none')
+    client.do(WRITE, 1, b'b' * SECTOR)
+    client.at.close()
+    assert client.drive.communicate(timeout=10)[0].startswith('unflushed=1 kept=0 ')
+    assert letters(client.file.read_bytes()[:2 * SECTOR]) == 'a-'
+
+
+def test_a_flush_that_takes_its_time_has_kept_nothing_before_it_is_over(tmp_path):
+    client = Client(tmp_path, seconds=30)
+    client.do(WRITE, 0, b'a' * SECTOR)
+    client.at.sendall(client.request(FLUSH))
+    time.sleep(0.3)
+    client.cut()
+    assert letters(client.file.read_bytes()[:SECTOR]) == '-'
 
 
 def test_what_is_not_on_the_drive_is_refused(tmp_path):

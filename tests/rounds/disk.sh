@@ -10,10 +10,11 @@
 #                                       the storage server of the unit takes over, RUNS times (20);
 #                                       with --broken NAME before it, how long it is then
 #
-# With forget- before its name a scenario runs on the drive of drive.py, which loses at a power cut all
-# that was not flushed. With some-SEED- before it, it keeps a part of that, in any order, by the chance
-# of SEED. Without either the drive keeps all that the server gave it. probe asks from in the server
-# which of the three the drive is.
+# With forget- before its name a scenario runs on two drives of drive.py, one for the server's own files
+# and one for the pool, whose flush takes POOL_FLUSH seconds, as with a pool that is far away. At a power
+# cut they lose all that was not flushed. With some-SEED- they keep a part of that, in any order, by the
+# chance of SEED, and with keep- all of it. Without these, one drive has both, it is a file, and it keeps
+# all that the server gave it. probe asks from in the server what a drive keeps.
 #
 # With --broken the code is built with disk-broken/NAME.patch, and the run passes only if something
 # goes wrong: a scenario that finds nothing there finds nothing at all. storm-used-index is a
@@ -32,7 +33,7 @@ if [[ ${1:-} == --broken ]]; then broken=${2:?a name}; shift 2; fi
 if [[ -n ${RESULTS:-} ]]; then mkdir "$RESULTS"; fi
 
 # A scenario without the name of the drive it runs on.
-bare() { if [[ $1 =~ ^(forget|some-[0-9]+)-(.+)$ ]]; then echo "${BASH_REMATCH[2]}"; else echo "$1"; fi; }
+bare() { if [[ $1 =~ ^(forget|keep|some-[0-9]+)-(.+)$ ]]; then echo "${BASH_REMATCH[2]}"; else echo "$1"; fi; }
 # Each line is one life. Without "worker" no worker runs in it: the disk is served from what was kept.
 lives() {
   set -- "$(bare "$1")"
@@ -278,6 +279,11 @@ case $ROUND_LIFE in
     mount -t ext4 /dev/vda /data ;;
   *) mount -t ext4 -o commit=3600 /dev/vda /data ;;
 esac
+if [ -e /dev/vdb ]; then
+  mkdir /pool
+  mount -t ext4 /dev/vdb /pool
+  [ -L /data/pool ] || ln -s /pool/pool /data/pool
+fi
 while read -r module; do insmod "/modules/$module"; done < /modules/order
 case $ROUND_LIFE in
   unprotected,*) mount -t tmpfs -o size=256M tmpfs /keep; export ROUND_UNPROTECTED=1 ROUND_LIFE=${ROUND_LIFE#unprotected,} ;;
@@ -294,23 +300,31 @@ INIT
 chmod 755 "$root/init"
 (cd "$root" && find . -print0 | cpio --null -o -H newc --quiet) > "$out/initrd"
 
-# The drive of the next life, for the scenario $1 in the folder $2: a file, or the program that forgets, on it.
+# The drives of the next life, for the scenario $1 in the folder $2.
 drive() {
-  local seed='' socket
-  drive=file=$2/data.raw drive_pid='' forgets=''
+  local which socket
+  drives=() drive_pids=() keeps=''
   case $1 in
-    forget-*) forgets=all ;;
-    some-*) forgets=some seed=${1#some-} seed=${seed%%-*} ;;
-    *) return 0 ;;
+    forget-*) keeps=none ;;
+    keep-*) keeps=all ;;
+    some-*) keeps=${1#some-} keeps=${keeps%%-*} ;;
+    *) drives=(-drive "file=$2/data.raw,format=raw,if=virtio,cache=writeback"); return 0 ;;
   esac
-  socket=$(mktemp -u "$2/drive.XXXXXXXX")
-  python3 -I "$here/drive.py" "$2/data.raw" "$socket" "$2/unflushed" ${seed:+"$seed"} > "$2/drive" 2>&1 &
-  drive_pid=$!
-  for _ in {1..100}; do
-    if [[ -S $socket ]]; then break; fi
-    sleep 0.1
+  for which in data pool; do
+    if [[ ! -e $2/$which.raw ]]; then
+      truncate -s 24G "$2/$which.raw"
+      mkfs.ext4 -q -F "$2/$which.raw"
+    fi
+    socket=$(mktemp -u "$2/$which.XXXXXXXX")
+    python3 -I "$here/drive.py" "$2/$which.raw" "$socket" "$2/$which.unflushed" "$keeps" \
+      "$(if [[ $which == pool ]]; then echo "${POOL_FLUSH:-0.05}"; else echo 0; fi)" > "$2/$which.drive" 2>&1 &
+    drive_pids+=($!)
+    for _ in {1..100}; do
+      if [[ -S $socket ]]; then break; fi
+      sleep 0.1
+    done
+    drives+=(-drive "file=nbd:unix:$socket,format=raw,if=virtio,cache=writeback")
   done
-  drive=file=nbd:unix:$socket
 }
 # A life is steps for the server that is told so.
 life() {
@@ -319,32 +333,36 @@ life() {
     -object "memory-backend-file,id=ram,share=on,mem-path=$1/memory,size=2G" -nodefaults \
     -display none -no-reboot -serial stdio -nic none -kernel "$kernel" -initrd "$out/initrd" \
     -append "console=ttyS0 quiet panic=1 nousershstk disk_round_guest memmap=256M!1G ROUND_LIFE=$2" \
-    -drive "$drive,format=raw,if=virtio,cache=writeback" -pidfile "$1/pid"
+    "${drives[@]}" -pidfile "$1/pid"
 }
 # As life, and SECONDS after its first write its QEMU is killed, a power cut by the hypervisor:
 # what its Linux had not given to the drive yet is lost, and what was in its memory. A drive that
 # forgets loses its power with it, never later: SIGKILL, or the word to keep a part and end.
 cut_life() {
   life "$1" "$2" &
-  local ended=$! began='' pid='' cut=''
+  local ended=$! began='' pid='' cut='' which
   for _ in {1..600}; do
     if grep -aq '^PACED' "$1/1"; then began=yes; break; fi
     sleep 0.1
   done
   if [[ -n $began ]]; then sleep "$3"; fi
   pid=$(cat "$1/pid") || true # ignored: a server that ended by itself has none, and was not cut
-  if [[ $forgets == some ]]; then kill -TERM "$drive_pid"; fi
-  if [[ $forgets == all ]]; then kill -KILL "$drive_pid"; fi
+  case $keeps in
+    '') ;;
+    none) kill -KILL "${drive_pids[@]}" || true ;; # ignored: a server that ended by itself had its drives end
+    *) kill -TERM "${drive_pids[@]}" || true ;; # ignored: the same
+  esac
   if [[ -n $pid ]] && kill -KILL "$pid"; then cut=yes; fi
   wait "$ended" || true # ignored: it was killed a line above
+  empty_memory "$1/memory"
   # What it said last can be half a line.
   if [[ -n $began && -n $cut ]]; then printf '\nCUT after %s s\n' "$3" >> "$1/1"; fi
-  if [[ -n $forgets ]]; then wait "$drive_pid" || true; fi # ignored: it was killed as well
-  case $forgets in
-    all) echo "DRIVE unflushed=$((10#$(cat "$1/unflushed"))) kept=0 kept-older=0" >> "$1/1" ;;
-    some) cat "$1/drive" >> "$1/1" ;;
-  esac
-  empty_memory "$1/memory"
+  if [[ -z $keeps ]]; then return; fi
+  wait "${drive_pids[@]}" || true # ignored: they were killed as well
+  for which in data pool; do
+    if [[ $keeps == none ]]; then echo "unflushed=$((10#$(cat "$1/$which.unflushed"))) kept=0 kept-older=0" > "$1/$which.drive"; fi
+    echo "DRIVE $which $(cat "$1/$which.drive")" >> "$1/1"
+  done
 }
 empty_memory() {
   rm -f "$1"
@@ -389,11 +407,11 @@ for scenario; do
       continue
     fi
     life "$dir" "${steps/CONFIRMED/$confirmed}" > "$dir/$number" 2>&1 || echo "QEMU ended with $?" >> "$dir/$number"
-    if [[ -n $drive_pid ]]; then wait "$drive_pid" || echo "the drive ended with $?" >> "$dir/$number"; fi
+    for pid in "${drive_pids[@]}"; do wait "$pid" || echo "a drive ended with $?" >> "$dir/$number"; done
     # After a life that did not come to its crash the next one would show nothing.
     if (( number < ${#plan[@]} )) && ! grep -aqE 'Kernel panic.*sysrq' "$dir/$number"; then break; fi
   done
-  rm -f "$dir/data.raw" "$dir/memory" "$dir/pid"
+  rm -f "$dir/data.raw" "$dir/pool.raw" "$dir/memory" "$dir/pid"
   python3 -I "$here/disk_judge.py" "$dir"
 done
 judged=0

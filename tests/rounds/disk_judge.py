@@ -41,13 +41,14 @@ FOUND = {
 }
 
 
-# The drive that a scenario runs on, before its name. drive.py is the one of forget and some.
-DRIVE = re.compile(r'(?:(forget|some)(?:(?<=some)-\d+)?-)?(.+)')
+# The drives that a scenario runs on, before its name. Those of drive.py have a word there.
+DRIVE = re.compile(r'(?:(forget|keep|some)(?:(?<=some)-\d+)?-)?(.+)')
 # How many sectors of 512 bytes probe writes, once with a flush, and twice elsewhere without.
 SECTORS = 2048
 # What such a drive has of the second kind after the power cut: the newest content, and the one before it.
 KEEPS = {
     None: lambda newest, older: newest == SECTORS,
+    'keep': lambda newest, older: newest == SECTORS,
     'forget': lambda newest, older: newest == older == 0,
     'some': lambda newest, older: newest and older and newest + older < SECTORS,
 }
@@ -72,8 +73,8 @@ class Life:
 
     def power_goes(self):
         self.says(r'CUT after \d+ s')
-        if self.drive:
-            self.says(r'DRIVE unflushed=\d+ kept=\d+ kept-older=\d+(?: seed=\d+ share=[\d.]+)?')
+        for which in ('data', 'pool') if self.drive else ():
+            self.says(rf'DRIVE {which} unflushed=\d+ kept=\d+ kept-older=\d+(?: share=[\d.]+)?')
 
     def does(self, step, counts):
         """Takes what a step says, and adds what it counted."""

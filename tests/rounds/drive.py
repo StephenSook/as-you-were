@@ -2,15 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 """The drive of a virtual server, as a program that forgets.
 
-  drive.py FILE SOCKET UNFLUSHED [SEED]
+  drive.py FILE SOCKET UNFLUSHED KEEPS [SECONDS]
 
 It serves FILE as a block device (NBD, one client, on the Unix socket SOCKET). What is written is kept in this
 program's memory alone. It goes into FILE when the client flushes, or at once with a write that asks for that (FUA).
 UNFLUSHED always holds how many sectors of 512 bytes are written and not flushed.
 
-A power cut is the end of this program. SIGKILL: all that was not flushed is gone. SIGTERM, with a SEED: of each such
-sector one of the contents it had since the last flush is in FILE, or the one from before it, by chance. So writes are
-kept in any order, and one write can be there in part. Both is what a drive with a volatile cache may do.
+A power cut is the end of this program: SIGKILL, and all that was not flushed is gone. After SIGTERM it ends itself, and
+KEEPS says what goes into FILE before that: "none" of it, "all", or by the chance of a number, a part. Then a sector has
+one of the contents that it got since the last flush, or still the one from before it. So writes are kept in any order,
+and one write can be there in part. Both is what a drive with a volatile cache may do.
+Each flush takes SECONDS, none if it is not said, and nothing else is answered meanwhile.
 
 A flush covers the writes that were answered before it was read here, and no other: a client that does not wait for
 its writes before it flushes has no right to them.
@@ -21,6 +23,7 @@ import signal
 import socket
 import struct
 import sys
+import time
 
 SECTOR = 512
 OPTION, ANSWER, REQUEST, REPLY = b'IHAVEOPT', 0x3e889045565a9, 0x25609513, 0x67446698
@@ -39,8 +42,8 @@ class Cut(Exception):
 
 
 class Drive:
-    def __init__(self, file, unflushed):
-        self.file, self.said = file, unflushed
+    def __init__(self, file, unflushed, seconds=0.0):
+        self.file, self.said, self.seconds = file, unflushed, seconds
         self.size = os.fstat(file).st_size
         self.pending = {}  # sector: what it was given since it was last flushed, the newest at the end
 
@@ -63,6 +66,7 @@ class Drive:
                 self.pending.setdefault(sector, []).append(part)
 
     def flush(self):
+        time.sleep(self.seconds)
         for sector, contents in self.pending.items():
             os.pwrite(self.file, contents[-1], sector * SECTOR)
         self.pending = {}
@@ -70,18 +74,18 @@ class Drive:
     def say(self):
         os.pwrite(self.said, b'%012d\n' % len(self.pending), 0)
 
-    def cut(self, seed):
+    def cut(self, keeps):
         """The power goes: what is in FILE afterwards is all there is."""
-        chance = random.Random(seed)
-        share, newest, older = chance.random(), 0, 0
+        chance = random.Random(keeps)
+        share = {'none': 0, 'all': 1}.get(keeps, chance.random())
+        newest = older = 0
         for sector, contents in sorted(self.pending.items()):
             if chance.random() < share:
-                which = chance.randrange(len(contents))
+                which = -1 if keeps == 'all' else chance.randrange(-len(contents), 0)
                 os.pwrite(self.file, contents[which], sector * SECTOR)
-                newest += which == len(contents) - 1
-                older += which < len(contents) - 1
-        return (f'DRIVE unflushed={len(self.pending)} kept={newest} kept-older={older} '
-                f'seed={seed} share={share:.2f}')
+                newest += which == -1
+                older += which < -1
+        return f'unflushed={len(self.pending)} kept={newest} kept-older={older} share={share:.2f}'
 
 
 def exactly(client, length):
@@ -166,9 +170,9 @@ def serve(client, drive):
             client.sendall(struct.pack('>IIQ', REPLY, error, handle) + answer)
 
 
-def main(path, at, unflushed, seed=None):
+def main(path, at, unflushed, keeps, seconds='0'):
     file = os.open(path, os.O_RDWR)
-    drive = Drive(file, os.open(unflushed, os.O_WRONLY | os.O_CREAT, 0o644))
+    drive = Drive(file, os.open(unflushed, os.O_WRONLY | os.O_CREAT, 0o644), float(seconds))
     drive.say()
 
     def power_gone(*_):
@@ -187,8 +191,7 @@ def main(path, at, unflushed, seed=None):
                         return
     except Cut:
         signal.signal(signal.SIGTERM, signal.SIG_IGN)
-        if seed is not None:
-            print(drive.cut(int(seed)), flush=True)
+        print(drive.cut(keeps), flush=True)
 
 
 if __name__ == '__main__':
