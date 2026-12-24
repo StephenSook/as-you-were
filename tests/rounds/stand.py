@@ -63,12 +63,13 @@ exec(compile(source.replace("IDLE = 150 ", f"IDLE = {idle} "), work, "exec"),
 
 class Stand(Rig):
     def __init__(self, folder, *, cpus=2, away=None, slow=0.5, new=False, reset=False,
-                 lost=False, takeover=False, forgets=False, idle=150, lingers=0, boots=0):
+                 lost=False, takeover=False, forgets=False, idle=150, lingers=0, boots=0.3):
         """A crash freezes the guest: for good, or for `away` seconds. With `new` another start
         of it answers at the same address, with `reset` the connections end at once. With `lost`
         the server knows no such machine when it is back. With `takeover` a second Linux starts
         with the record of the crash, and with `forgets` the disk lost a confirmed number. The old Linux
-        `lingers` after its last line, and the next one can be asked after `boots` seconds."""
+        `lingers` after its last line, and the next one can be asked after `boots` seconds. No server is back
+        at once: the caller has to have read the last answer and sent the request that meets the crash."""
         super().__init__(7)
         self.folder, self.cpus = folder, cpus
         self.away, self.slow, self.new, self.reset = away, slow, new, reset
