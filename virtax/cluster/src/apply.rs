@@ -763,10 +763,10 @@ fn applied(state: &mut State, change: Change) -> Applied {
                 return Err(unknown_below_rescue());
             }
             Change::CreateMachine(c) if c.described.as_ref().is_some_and(rescue::strict) => {
-                return Err(malformed(rescue::UPGRADE));
+                return Err(recovery_refusal(rescue::UPGRADE));
             }
             Change::UpdateMachine(c) if c.described.as_ref().is_some_and(rescue::strict) => {
-                return Err(malformed(rescue::UPGRADE));
+                return Err(recovery_refusal(rescue::UPGRADE));
             }
             _ => {}
         }
@@ -1058,6 +1058,14 @@ pub(crate) fn malformed_for_tests(what: &str) -> Refusal {
 /// [`malformed`], for the places named by runs.
 pub(crate) fn malformed_for_runs(what: &str) -> Refusal {
     malformed(what)
+}
+
+// Keep the remedy visible to callers that display only the status message.
+fn recovery_refusal(what: &str) -> Refusal {
+    Refusal {
+        reason: what.into(),
+        ..malformed(what)
+    }
 }
 
 fn malformed(what: &str) -> Refusal {
@@ -3262,7 +3270,7 @@ fn create_machine(state: &mut State, change: proto::CreateMachine) -> Applied {
                     .and_then(|l| l.labels.get("recovery"))
                     .is_none_or(|v| v != "keep")
             {
-                return Err(malformed(
+                return Err(recovery_refusal(
                     "add recovery=strict to restore a strict point or recovery=keep for a new ordinary machine",
                 ));
             }

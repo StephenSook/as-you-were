@@ -138,6 +138,7 @@ pub fn not_proposed(error: &virtax_cluster::NotProposed) -> Status {
     match error {
         virtax_cluster::NotProposed::NoLeader => no_leader(),
         virtax_cluster::NotProposed::Unknown(why) => outcome_unknown(why),
+        virtax_cluster::NotProposed::Recovery(why) => Status::failed_precondition(why.as_str()),
         virtax_cluster::NotProposed::TooLarge { size, most } => failure(
             Code::InvalidArgument,
             "the change is larger than the cluster takes in one change",

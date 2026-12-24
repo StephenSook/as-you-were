@@ -25,6 +25,8 @@ pub enum NotProposed {
     NoLeader,
     #[error("the change may or may not have been made: {0}")]
     Unknown(String),
+    #[error("{0}")]
+    Recovery(String),
     #[error("the change takes {size} bytes, more than the {most} the cluster takes in one change")]
     TooLarge { size: usize, most: usize },
     #[error(
@@ -44,6 +46,7 @@ impl NotProposed {
         let (mut status, said) = match self {
             Self::NoLeader => (Status::unavailable(self.to_string()), "no"),
             Self::Unknown(_) => (Status::unavailable(self.to_string()), "unknown"),
+            Self::Recovery(_) => (Status::failed_precondition(self.to_string()), RECOVERY),
             Self::TooLarge { .. } => (Status::invalid_argument(self.to_string()), TOO_LARGE),
             Self::KeyTooLong { .. } => (Status::invalid_argument(self.to_string()), KEY_TOO_LONG),
         };
@@ -64,6 +67,7 @@ impl NotProposed {
 
 const TOO_LARGE: &str = "too-large";
 const KEY_TOO_LONG: &str = "key-too-long";
+const RECOVERY: &str = "recovery";
 
 /// The kind and the length a refusal of a key too long names, carried to
 /// the node that sent the change on.
@@ -259,8 +263,8 @@ impl Proposer {
             return Ok(());
         }
         if !self.keyed {
-            return Err(NotProposed::Unknown(
-                "recovery=strict requires a node key".into(),
+            return Err(NotProposed::Recovery(
+                "configure a node key on every member before using recovery=strict".into(),
             ));
         }
         if !self
@@ -268,7 +272,7 @@ impl Proposer {
             .as_ref()
             .is_some_and(|s| crate::rules::rescue(&s.current().state))
         {
-            return Err(NotProposed::Unknown(crate::apply::rescue::UPGRADE.into()));
+            return Err(NotProposed::Recovery(crate::apply::rescue::UPGRADE.into()));
         }
         Ok(())
     }
@@ -442,6 +446,7 @@ impl Proposer {
                 Ok(_) => "ok",
                 Err(NotProposed::NoLeader) => "no_leader",
                 Err(NotProposed::Unknown(_)) => "unknown",
+                Err(NotProposed::Recovery(_)) => "recovery",
                 Err(NotProposed::TooLarge { .. }) => "too_large",
                 Err(NotProposed::KeyTooLong { .. }) => "key_too_long",
             });
@@ -501,6 +506,14 @@ impl Proposer {
                 }
                 Err(status) if let Some(refused) = key_too_long(&status) => {
                     return Err(refused);
+                }
+                Err(status)
+                    if status
+                        .metadata()
+                        .get(PROPOSED)
+                        .is_some_and(|said| said.as_bytes() == RECOVERY.as_bytes()) =>
+                {
+                    return Err(NotProposed::Recovery(status.message().to_owned()));
                 }
                 Err(status) if never_proposed(&status) => {
                     tracing::debug!(%status, "a control node did not take a change");

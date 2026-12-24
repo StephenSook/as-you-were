@@ -216,9 +216,7 @@ async fn strict_needs_a_node_key_before_proposal() {
             .propose(p::Change { change: Some(c) })
             .await;
         if strict {
-            assert!(
-                matches!(answer, Err(NotProposed::Unknown(reason)) if reason.contains("node key"))
-            );
+            assert!(matches!(answer, Err(NotProposed::Recovery(why)) if why.contains("node key")));
         } else {
             assert!(matches!(answer, Err(NotProposed::NoLeader)));
         }
@@ -551,6 +549,12 @@ fn rescue_rules_refuse_before_the_raise() {
             panic!("accepted before raise")
         };
         let why = r.decode::<p::Malformed>().expect("malformed change").what;
+        if label {
+            assert_eq!(
+                r.reason, why,
+                "the caller needs the fix in the status message"
+            );
+        }
         assert!(
             if label {
                 why.contains("upgrade") && why.contains("recovery=strict")
@@ -591,7 +595,7 @@ async fn rescue_rules_block_even_a_keyed_sender_without_agreement() {
             .propose(p::Change { change: Some(c) })
             .await;
         assert!(
-            matches!(&result,Err(NotProposed::Unknown(why)) if why.contains("upgrade")),
+            matches!(&result, Err(NotProposed::Recovery(why)) if why.contains("upgrade")),
             "{result:?}"
         );
     }

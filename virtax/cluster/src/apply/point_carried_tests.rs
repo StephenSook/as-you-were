@@ -456,6 +456,7 @@ fn restoring_a_strict_point_requires_a_deliberate_recovery_label() {
         let Outcome::Refused(r) = apply(&mut s, restore(mode)) else {
             panic!("silently lost strict recovery")
         };
+        assert_eq!(r.reason, r.decode::<proto::Malformed>().unwrap().what);
         assert!(
             r.decode::<proto::Malformed>()
                 .unwrap()
