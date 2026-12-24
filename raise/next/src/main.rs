@@ -264,18 +264,22 @@ fn none(refused: &BTreeMap<String, String>) -> String {
 }
 
 /// Starts to bring the network back. It has to be there before the first machine: a packet for one whose way is not
-/// there yet is answered with an error. Only what goes over `taps` gets its connections back, or everything when there
-/// are none.
+/// there yet is answered with an error. Of the machines only those with `taps` get their connections back.
 fn network(taps: &[String]) -> Result<Child, String> {
-    net(Path::new(NET), "put", taps)
+    net(Path::new(NET), "put", named(taps))
+}
+
+/// Without a word raise-net brings back the connections of every machine.
+fn named(taps: &[String]) -> Vec<&str> {
+    if taps.is_empty() { vec!["--none"] } else { taps.iter().map(String::as_str).collect() }
 }
 
 /// Takes the connections of machines away that did not go on after all, so that their far ends do not wait for ever.
 fn end(program: &File, taps: &[String]) -> Result<(), String> {
-    net(&opened(program), "end", taps).and_then(wait)
+    net(&opened(program), "end", named(taps)).and_then(wait)
 }
 
-fn net(program: &Path, word: &str, taps: &[String]) -> Result<Child, String> {
+fn net(program: &Path, word: &str, taps: Vec<&str>) -> Result<Child, String> {
     let failed = |error: std::io::Error| format!("{NET}: {error}");
     let log = File::options().create(true).append(true).open(NET_LOG).map_err(failed)?;
     let errors = log.try_clone().map_err(failed)?;
@@ -310,6 +314,12 @@ mod tests {
             none(&refused),
             "no machine goes on: one: its tap is not there; two: the machine was still being started"
         );
+    }
+
+    #[test]
+    fn the_network_is_told_when_no_machine_goes_on() {
+        assert_eq!(named(&["tap7".into(), "tap9".into()]), ["tap7", "tap9"]);
+        assert_eq!(named(&[]), ["--none"]);
     }
 
     #[test]
