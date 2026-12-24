@@ -96,7 +96,7 @@ One program: cloud-init. The first program has put the network back before the s
 
 | file | who writes it, and when | what is in it |
 |---|---|---|
-| `/keep/raise/wakes.jsonl` | the first program of the second Linux, when its checks are done and before anything goes on. A line for each crash | what it found, `went_on` for whether every check passed, and `reasons` when not |
+| `/keep/raise/wakes.jsonl` | the first program of the second Linux, when its checks are done and before anything goes on. A line for each crash <!-- not a result: what the program does --> | what it found, `went_on` for whether every check passed, and `reasons` when not |
 | `/keep/raise/went.json` | the same program, when `raise-next` has ended or was given up. The newest crash alone | `boot`, the Linux that ended; `machines`, those that go on; `refused`, the others with why; `network`, whether it came back, `null` when there was none to bring back; `ended`, why the server starts again after all, `null` when it does not |
 | `/var/lib/virtax/raised/last.json` | the same program, before the server starts again | see above |
 | `/run/raise/server.json` | `raise` at each `loaded`, `status`, `arm` and `disarm`, and so once a minute | `boot`, the Linux of now; `at_ms`, when that was, in milliseconds since its start; `lacks`, a line for each reason why a crash now would end what the server keeps. Empty means that none is known |
