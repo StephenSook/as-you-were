@@ -422,7 +422,11 @@ install "$sizes" > /dev/null
 check 'a further installation puts the word right' 1 "$(on "grep -c ' keep_at=$region ' /etc/modprobe.d/raise.conf")"
 
 echo '== a warm restart keeps the file system'
+on 'echo "SUBSYSTEM==\"mem\", KERNEL==\"zero\", RUN+=\"/usr/bin/sleep 60\"" > /etc/udev/rules.d/99-planted.rules'
 restart
+check 'planted: a device that needs long is not there yet, and the kept disk is' 'waits active' \
+  "$(on 'udevadm settle --timeout=0 && echo there || echo waits; systemctl is-active keep.mount' | xargs)"
+on 'rm /etc/udev/rules.d/99-planted.rules'
 check 'the same file system' "/keep ext4 $id" "$(on 'findmnt -no TARGET,FSTYPE,UUID /keep' | tr -s ' ')"
 check 'the mark is still there' here "$(on 'cat /keep/mark')"
 
