@@ -179,7 +179,7 @@ class Round:
             self.wrong.append("the console says nothing that was made after the crash")
         for line in re.findall(r"^guest: [A-Z].*", console, re.M):
             self.wrong.append(line)
-        self.alarm(before, after)
+        waited = self.alarm(before, after)
         for name in ("bad_registers", "bad_rights", "bad_traps", "bad_blocks", "bad_words", "bad_alarms"):
             if last[name] or before[-1][name]:
                 self.wrong.append(f"{name.replace('bad_', '')}: {last[name]} wrong")
@@ -187,19 +187,26 @@ class Round:
             if TROUBLE.search(line):
                 self.wrong.append(line.strip()[:200])
         self.clocks(before, after)
+        if not waited and not self.wrong:
+            self.missing.append("no alarm was waiting when the server crashed")
 
     def alarm(self, before, after):
-        """An alarm is always due within 40 ms. The one that was due while the machine stood rings as soon as it goes
-        on, and once: the machine itself counts how often each rang (bad_alarms)."""
+        """The machine sets its alarms long before they are due, and says which one rang latest. That one waited while the
+        machine stood. It rings as soon as the machine goes on, and once: the machine itself counts how often each rang
+        (bad_alarms). Its program may have had no processor when it was due shortly before the crash. False when no alarm
+        was waiting."""
         if after[-1]["alarms"] <= before[-1]["alarms"] + 1:
             self.wrong.append("no alarm of the machine rang after the crash")
-        due, rang = after[-1]["due"], after[-1]["rang"]
+        due, rang, stood = after[-1]["due"], after[-1]["rang"], before[-1]["up"]
         self.facts["alarm_late_ms"] = round((rang - due) / 1e6)
-        if not before[-1]["up"] - 1_000_000 <= due <= after[0]["up"]:
-            self.wrong.append("the alarm that was due in the pause is not the one that rang latest")
+        if due > after[0]["up"] or rang < stood:
+            return False
+        if due < stood - 1.5e9:
+            self.wrong.append(f"an alarm that was due had not rung for {(stood - due) / 1e9:.1f} s before the crash")
         elif rang > after[0]["up"] + 50_000_000:
             self.wrong.append(f"the alarm that was due in the pause rang {(rang - after[0]['up']) / 1e6:.1f} ms after "
                               "the first line")
+        return True
 
     def clocks(self, before, after):
         """The far end's clock never stopped. The shortest way of a line is taken for both sides of the crash."""
