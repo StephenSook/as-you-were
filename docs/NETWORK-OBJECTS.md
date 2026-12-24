@@ -43,9 +43,10 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
   the kernel's memory; anybody else who asks gets `NOT PROTECTED` with that reason. That a program follows is told by its
   lock for writing on the file beside the list, and no other lock counts. `raise-net take <file>` writes the list once, for
   a server where the unit does not run.
-- `raise-net put <file> <tap>...` puts connections back only for the machines with these taps: those that were kept and are
-  about to go on. All machines keep their nets and public ports. Without a tap everyone's connections come
-  back, and with `--none` in place of the taps not a single one.
+- `raise-net put <file> <tap>...` puts connections back only for the machines of this server with these taps: those that
+  were kept and are about to go on. All machines keep their nets and public ports. Without a tap everyone's connections
+  come back. `--none` in place of the taps says that no machine of this server goes on. The machines behind an ingress node
+  of a cluster are on other servers, which did not crash: their connections come back with every one of these words.
 - `raise-net end <file> <tap>...` is for a machine that was to go on and then did not. It takes its connections and its net
   away again, out of the tables of the Linux that runs now: the dead Linux' memory may be other machines' by then. Whoever
   the machine had connected to outside gets a reset for the next packet and does not wait. A caller of a public port hears

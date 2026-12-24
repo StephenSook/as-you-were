@@ -527,6 +527,20 @@ mod tests {
         assert_eq!(sorted(&[]), [(2, 0, 0); 2]);
         // Whoever says which machines go on cannot have named one that is not in the list.
         assert_eq!(sorted(&["one"]), [(1, 1, 0); 2]);
+        assert_eq!(sorted(&["--none"]), [(0, 2, 0); 2]);
+
+        // The machines behind an ingress node are on other servers. Those did not crash, whatever became of this one's.
+        (list.worker, list.tapped, list.taps) = (None, None, Vec::new());
+        let End { known, waits, .. } = last::at_the_end(&list, &Ok(&dead));
+        let fits = Fits::new(&known, &waits, 0).expect("everything is known");
+        let node = known.ingress.as_ref().expect("it has one");
+        for back in [&[][..], &["--none"]] {
+            let (mut flows, mut count) = (Flows::default(), Counted::default());
+            let held = hash::read(&dead, &list.kernel, &node.flows[0]).expect("it can be read");
+            let mut left_out = LeftOut::new(&list.taps, &waits.unnamed, crate::left::back(back));
+            fits.sort(node, names::ENTERED, held.entries, &mut flows, &mut count, &mut left_out);
+            assert_eq!((flows.entered.len(), count.away, count.unfit), (2, 0, 0), "{back:?}");
+        }
     }
 
     #[test]

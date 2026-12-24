@@ -108,7 +108,8 @@ pub fn at_the_end<M: Memory>(list: &Known, dead: &Result<&Dead<M>, String>) -> E
                 names::NETS if whose == machines_of => {
                     for (at, wait) in waiting.iter().filter_map(|wait| Some((address(&wait.key).ok()?, wait))) {
                         waits.machines.insert(at, wait.why);
-                        if wait.values.iter().any(|net| is_here(net)) {
+                        // The machines behind an ingress node are on other servers.
+                        if whose == "worker: " && wait.values.iter().any(|net| is_here(net)) {
                             waits.unnamed.insert(at);
                         }
                     }
