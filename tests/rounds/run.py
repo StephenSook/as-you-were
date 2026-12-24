@@ -255,10 +255,16 @@ def started_anew(r, case, reasons):
     if not set(bar.get("one_of", reasons)) & set(reasons):
         return False
     stream, stopped = r.steps["stream"]["result"], r.steps.get("traffic_stopped", {})
-    waited = (stopped.get("reason") == "new_start" or stopped.get("reason") == "TimeoutError"
-              and (r.silence or 0) >= RECOVERY * 1000)
-    return stream == "original_connection_lost" or (
-        case == "panic" and stream == "missing_reply" and waited and len(r.asked) == len(r.answers) + 1)
+    if stream == "original_connection_lost":
+        return True
+    if stream != "missing_reply" or len(r.asked) != len(r.answers) + 1:
+        return False
+    if case == "restart":
+        # The guest was gone before the line that it had been asked for. Nothing of the caller's was on
+        # its way then, and an end of the machine says nothing on the old connections.
+        return r.asked[-1]["op"] == "pulse"
+    return stopped.get("reason") == "new_start" or (
+        stopped.get("reason") == "TimeoutError" and (r.silence or 0) >= RECOVERY * 1000)
 
 
 def key_scan(keys, out):
