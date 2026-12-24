@@ -237,6 +237,83 @@ def test_a_line_of_a_start_from_the_disk_is_no_fault():
     assert any("a start of it from its disk" in note for note in notes)
 
 
+def alone():
+    """virtax alone: the target comes back without the machine."""
+    files = cut()
+    files["meta"]["plain"] = True
+    files["said"].update(steps=[], journal=[])
+    for one in files["to"]:
+        one["monitors"] = []
+    return files
+
+
+def alive(ends_at=None):
+    """The target does not crash, it only has no network from 1000.5 to 1020 s, and it has the machine until `ends_at`."""
+    files = cut()
+    files["meta"]["alive"] = True
+    files["crash"]["panic"] = None
+    files["said"].update(boot=OLD, steps=[], journal=[f"[ 100.0] virtax-worker: {elsewhere.ENDED[1]} id={M} of an earlier day"])
+    files["to"] = [one for one in files["to"] if one["ns"] > 1020 * S]
+    for one in files["to"]:
+        # That Linux began at 100 s, its worker at 105 s and the machine moved there at 980 s.
+        one.update(boot=OLD, up=one["ns"] / S - 100, worker=5.0,
+                   monitors=[dict(pid=70, began=880.5, used=one["ns"] / S / 10)] if not ends_at or one["ns"] < ends_at * S else [])
+    if ends_at:
+        files["said"]["journal"].append(f"[ {ends_at - 100:.1f}] virtax-worker: {elsewhere.ENDED[1]} id={M}")
+    else:
+        files["said"]["journal"].append(f"[ 921.0] virtax-worker: nothing moved it: {elsewhere.KEPT} id={M}")
+    return files
+
+
+def no_start(files):
+    files["reads"]["started"], files["lines-started"] = None, ""
+    files["no-start"] = dict(machine=dict(phase="stopped"), journal=[
+        f"[ 1.0] virtax-worker: ERROR it waits for its disks: earlier words id={M}",
+        f"[ 2.0] virtax-worker: ERROR it waits for its disks: two segments are its Log segment 1 id={M}",
+        f"[ 3.0] virtax-worker: INFO tried again later id={M}"])
+    return files
+
+
+def test_virtax_alone_that_does_not_bring_the_machine_back_has_no_fault():
+    faults, notes = elsewhere.judge(alone())
+    assert faults == []
+    assert "the target did not bring it back" in notes and not any("there were two" in note for note in notes)
+    # With our build the same output is not a round of this kind.
+    files = alone()
+    del files["meta"]["plain"]
+    with pytest.raises(elsewhere.Incomplete, match="never two"):
+        elsewhere.judge(files)
+
+
+def test_a_target_that_never_crashed():
+    faults, notes = elsewhere.judge(alive(1030))
+    assert faults == []
+    assert any("went on 0.0 s after" in note and "ended at 30.0 s" in note and "two for at most 29.0 s" in note for note in notes), notes
+    faults, notes = elsewhere.judge(alive())
+    assert {name for name, _ in faults} == {"two_run"}
+    assert any("two for at least 97.5 s" in note for note in notes) and any("leaves it running" in note for note in notes), notes
+    silent = alive(1030)
+    silent["said"]["journal"].pop()
+    assert names(silent) == {"no_reason_told"}
+    again = alive(1030)
+    again["to"][-1]["monitors"] = [dict(pid=99, began=990.0, used=0.1)]
+    assert "started_on_target" in names(again)
+    crashed = alive()
+    crashed["said"]["boot"] = NEW
+    with pytest.raises(elsewhere.Incomplete, match="did not stay"):
+        elsewhere.judge(crashed)
+
+
+@pytest.mark.parametrize("round_", [good, cut, alone, alive])
+def test_a_disk_that_does_not_start_again_is_a_fault_with_the_reason(round_):
+    before = names(round_())
+    faults, notes = elsewhere.judge(no_start(round_()))
+    assert {name for name, _ in faults} == before | {"not_from_its_disk"}
+    why, = (why for name, why in faults if name == "not_from_its_disk")
+    assert "two segments are its Log segment 1" in why and "earlier words" not in why and "has it stopped" in why
+    assert any("of the 930 lines were heard outside" in note for note in notes)
+
+
 def no_steps(files):
     files["said"]["steps"] = [f"machine {M} does NOT go on: a page is missing"]
 
@@ -321,6 +398,9 @@ def test_what_check_says_of_a_folder(tmp_path, capsys):
     broke = good()
     code, out = says("broke", broke, lambda folder: ((folder / "broke_off.txt").write_text("the disk is not ready\n"), seal(folder)))
     assert code == 2 and "the disk is not ready" in out
+    dead = no_start(good())
+    code, out = says("dead", dead, lambda folder: ((folder / "no-start.json").write_text(json.dumps(dead["no-start"])), seal(folder)))
+    assert (code, out.split("\n")[0]) == (1, "FAIL dead: not_from_its_disk"), out
     died = dict(good(), faults="KVM internal error\n")
     code, out = says("died", died)
     assert code == 3 and out.startswith("INVALID")
