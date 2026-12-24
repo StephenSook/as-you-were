@@ -386,7 +386,7 @@ pub fn carry(
     ask(&wanted, Connection::message, |one, error| {
         let Some(error) = error else { return counted.put += 1 };
         counted.refused += 1;
-        left_out.add(one.from.address.into(), &format!("{error}"));
+        left_out.add(one.from.address.into(), "this Linux refused them");
         counted.why.get_or_insert_with(|| format!("{error} for {one:?}"));
     })?;
     Ok(counted)

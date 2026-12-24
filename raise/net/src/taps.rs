@@ -124,8 +124,9 @@ pub fn put(known: &Known, back: &[&str]) -> Result<Done, String> {
                     for (map, machines) in carried? {
                         let of = led.iter_mut().find(|count| count.map.strip_prefix(whose) == Some(map));
                         of.ok_or_else(|| format!("{whose}{map} was not read"))?.without(machines.len());
-                        let why = format!("{map} is smaller here");
-                        machines.into_iter().for_each(|machine| left_out.add(machine, &why));
+                        machines
+                            .into_iter()
+                            .for_each(|machine| left_out.add(machine, "a map of virtax is smaller here"));
                     }
                     Ok(led)
                 });
@@ -144,24 +145,23 @@ pub fn put(known: &Known, back: &[&str]) -> Result<Done, String> {
     Ok(Done { steps: watch.steps, refused, opened, led, left_out })
 }
 
-/// Tables that could not be read, or not to their end. Which machines had what was there, nobody knows.
+/// Tables that could not be read, or not to their end. Which machines had what was there, nobody knows. The reasons can
+/// name a place in memory or a caller, so they stay in what `put` counts.
 fn missing(opened: &Result<nat::Counted, String>, led: &Result<Vec<flows::Counted>, String>) -> Vec<String> {
-    let table = |name: &str, broken: usize, why: &Option<String>| {
-        (broken > 0).then(|| format!("{broken} rows of {name} break off: {}", why.as_deref().unwrap_or("no reason")))
-    };
+    let table = |name: &str, broken: usize| (broken > 0).then(|| format!("{broken} rows of {name} break off"));
     let opened = match opened {
-        Ok(counted) => table(nat::MODULE, counted.broken, &counted.why),
-        Err(why) => Some(why.clone()),
+        Ok(counted) => table(nat::MODULE, counted.broken),
+        Err(_) => Some(format!("{} could not be read", nat::MODULE)),
     };
     let led = match led {
         Ok(maps) => maps
             .iter()
             .filter_map(|map| match &map.lost {
-                Some(why) => Some(format!("{}: {why}", map.map)),
-                None => table(&map.map, map.broken, &map.why),
+                Some(_) => Some(format!("{} could not be read", map.map)),
+                None => table(&map.map, map.broken),
             })
             .collect(),
-        Err(why) => vec![why.clone()],
+        Err(_) => vec!["the maps of virtax could not be read".to_owned()],
     };
     opened.into_iter().chain(led).collect()
 }
@@ -394,6 +394,22 @@ mod tests {
         value[PLACE].copy_from_slice(&place.to_ne_bytes());
         value[20] = kind;
         value
+    }
+
+    #[test]
+    fn what_is_missing_is_told_without_a_place_in_memory_and_without_a_caller() {
+        let secret = || "0xffff888100200040 of 198.51.100.9:40000".to_owned();
+        let broken = nat::Counted { broken: 2, why: Some(secret()), ..Default::default() };
+        let map = |map: &str| flows::Counted { map: map.to_owned(), ..Default::default() };
+        let maps = vec![
+            flows::Counted { broken: 3, why: Some(secret()), ..map("one") },
+            flows::Counted { lost: Some(secret()), ..map("two") },
+            map("three"),
+        ];
+        let [some, none] =
+            [(Ok(broken), Ok(maps)), (Err(secret()), Err(secret()))].map(|(opened, led)| missing(&opened, &led));
+        assert_eq!(some, ["2 rows of nf_conntrack break off", "3 rows of one break off", "two could not be read"]);
+        assert_eq!(none, ["nf_conntrack could not be read", "the maps of virtax could not be read"]);
     }
 
     #[test]

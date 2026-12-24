@@ -269,7 +269,7 @@ impl Fits {
                 Err(why) => {
                     count.unfit += 1;
                     if let Some(machine) = machine {
-                        left_out.add(machine, &why);
+                        left_out.add(machine, "what stands in them cannot be right");
                     }
                     count.why.get_or_insert(why);
                 }
@@ -548,8 +548,9 @@ mod tests {
             fits.sort(&node(), names::FLOWS, entries.to_vec(), &mut flows, &mut count, &mut left_out);
             (flows.connections.public.len(), [count.kept, count.away, count.unfit], left_out.lines(&taps, []))
         };
+        // Who called is for root alone, so the line has no address but that of the machine.
         let wrong = "machine 10.64.0.2 (one): 1 entries of its connections did not come back: \
-                     [10, 255, 255, 249] is a node of kind 2";
+                     what stands in them cannot be right";
         let away =
             "machine 10.64.0.3 (two): 2 entries of its connections did not come back: the machine does not go on";
         assert_eq!(sorted(&["one"]), (1, [1, 2, 1], vec![wrong.to_owned(), away.to_owned()]));

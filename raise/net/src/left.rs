@@ -2,22 +2,24 @@
 
 use std::collections::{BTreeMap, HashSet};
 use std::net::Ipv4Addr;
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::Path;
 use std::{fs, io};
 
-use crate::known::Tap;
+use crate::known::{self, Tap};
 
 /// The server's own system finds it here too: `/run` goes on into it, and a new start of the server begins without it.
 pub const FILE: &str = "/run/raise/net-left-out.txt";
 /// The reason for a machine that nobody brings back.
 const AWAY: &str = "the machine does not go on";
 
-/// Entries that are missing now, with the first reason for each machine.
+/// Entries that are missing now, with the first reason for each machine. A reason is only of what kind it is: the lines are
+/// kept, and neither who called nor a place in memory belongs in them.
 #[derive(Debug, Default)]
 pub struct LeftOut {
     /// Machines of the list that do not go on. What was theirs would only keep their far ends waiting.
     away: HashSet<Ipv4Addr>,
-    of: BTreeMap<Ipv4Addr, (usize, String)>,
+    of: BTreeMap<Ipv4Addr, (usize, &'static str)>,
 }
 
 impl LeftOut {
@@ -36,8 +38,8 @@ impl LeftOut {
         away
     }
 
-    pub fn add(&mut self, machine: Ipv4Addr, why: &str) {
-        self.of.entry(machine).or_insert_with(|| (0, why.to_owned())).0 += 1;
+    pub fn add(&mut self, machine: Ipv4Addr, why: &'static str) {
+        self.of.entry(machine).or_insert((0, why)).0 += 1;
     }
 
     /// One line for each machine that has lost something. `whole` are reasons for which nobody knows what is missing.
@@ -67,9 +69,11 @@ pub fn say(file: &Path, lines: &[String]) -> Result<(), String> {
     }
     let write = || {
         if let Some(folder) = file.parent() {
-            fs::create_dir_all(folder)?;
+            fs::DirBuilder::new().recursive(true).mode(0o700).create(folder)?;
         }
-        let mut to = fs::File::options().create(true).append(true).open(file)?;
+        let mut to = fs::File::options().create(true).append(true).mode(known::OWNERS).open(file)?;
+        // One that was there already keeps its mode.
+        to.set_permissions(fs::Permissions::from_mode(known::OWNERS))?;
         io::Write::write_all(&mut to, (lines.join("\n") + "\n").as_bytes())
     };
     write().map_err(|error| format!("{}: {error}", file.display()))
@@ -90,6 +94,12 @@ mod tests {
         say(&file, &["three".to_owned()]).expect("said");
         assert_eq!(said(&file), Ok(vec!["one".to_owned(), "two".to_owned(), "three".to_owned()]));
         assert!(said(&folder).is_err(), "a folder is no text");
+        let mode = |path: &Path| fs::metadata(path).expect("it is there").permissions().mode() & 0o777;
+        assert_eq!((mode(&folder), mode(&file)), (0o700, 0o600));
+        // One that everybody could read before is the owner's alone from the next line on.
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).expect("changed");
+        say(&file, &["four".to_owned()]).expect("said");
+        assert_eq!(mode(&file), 0o600);
         fs::remove_dir_all(&folder).expect("removed");
     }
 }
