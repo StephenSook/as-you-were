@@ -190,6 +190,8 @@ pub fn line(running: &str, areas: &Areas, told: &Told, rate: Option<u32>) -> Res
     let same = running
         .split_whitespace()
         .filter(|word| SAME.contains(&word.split('=').next().unwrap_or_default()))
+        // Otherwise the line grew with each crash.
+        .filter(|word| !OWN.split(' ').any(|own| own == *word))
         .map(str::to_owned);
     let rate = rate.and_then(|rate| rate_words(running, rate));
     let switches = switches(running).into_iter().filter(|word| rate.is_none() || !word.starts_with("setcpuid="));
