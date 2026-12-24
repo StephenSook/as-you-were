@@ -389,7 +389,7 @@ def again(root, checker, into):
                      " ".join([*why, "no_result:lack_of_memory" if no_result else left]))
                 continue
             count(order, good)
-            if good:
+            if good and trial["takeover"]:
                 for client in SESSIONS:
                     waited[client].append(took[client])
         tell(f"{name} {trial['case']}", said["verdict"], None if good is None else "yes" if good else "no",

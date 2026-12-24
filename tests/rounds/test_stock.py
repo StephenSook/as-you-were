@@ -493,6 +493,17 @@ def test_a_series_is_counted(series):
     assert "given in this order: 1-ours, 1-plain, 2-plain, 2-ours" in text
 
 
+def test_a_round_of_virtax_alone_that_went_on_counts_and_gives_no_wait_of_ours(series):
+    series("1-plain", waited=(900, 900, 900))
+    counted = facts(series.again())
+    assert list(counted) == ["stock-went-on-plain"]
+    assert (counted["stock-went-on-plain"]["value"], counted["stock-went-on-plain"]["n"]) == (1, 1)
+    series("1-ours", waited=(300, 200, 100))
+    counted = facts(series.again())
+    assert [(counted[f"stock-wait-{client}"]["value"], counted[f"stock-wait-{client}"]["n"])
+            for client in ("psql", "redis_cli", "curl")] == [(300, 1), (200, 1), (100, 1)]
+
+
 def test_an_order_without_its_round_counts_as_a_failure(series):
     """Also when nothing at all is left of the run, and when its folder has no order."""
     series("1-ours", waited=(1900, 2000, 2100))
