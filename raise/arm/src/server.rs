@@ -1,5 +1,6 @@
 //! What has to be so on this server besides the load itself. The installer sets it, and anybody can change it later.
 
+use std::collections::BTreeMap;
 use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::Path;
@@ -113,6 +114,20 @@ fn system() -> Vec<String> {
         Err(error) => vec![format!("{NEXT}: {error}")],
         Ok(output) => cannot(output.status.success(), &output.stdout, &ended(output.status)),
     }
+}
+
+/// The machines that run here and that a crash would end, each with the reason, though this server itself is protected.
+pub fn unprotected() -> Result<BTreeMap<String, String>, String> {
+    if !Path::new(NEXT).exists() {
+        return Err(format!("{NEXT} is not there"));
+    }
+    let output = bounded(NEXT, &["unprotected"]).output().map_err(|error| format!("{NEXT}: {error}"))?;
+    if !output.status.success() {
+        let said = String::from_utf8_lossy(&[output.stdout, output.stderr].concat()).trim().to_owned();
+        return Err(if said.is_empty() { format!("raise-next: {}", ended(output.status)) } else { said });
+    }
+    let told = String::from_utf8_lossy(&output.stdout).into_owned();
+    Ok(told.lines().filter_map(|line| line.split_once('\t')).map(|(name, why)| (name.into(), why.into())).collect())
 }
 
 fn cannot(right: bool, output: &[u8], status: &str) -> Vec<String> {

@@ -41,7 +41,10 @@ const USAGE: &str = "usage: raise-next check\n\
                      usage: raise-next image <folder>\n\
                      It puts this program and what it has to know of this server into a folder for the image of the \
                      second Linux\n(raise/image/build.sh --add <folder>), and prints the drivers that the image needs \
-                     for it.";
+                     for it.\n\
+                     usage: raise-next unprotected\n\
+                     The machines that run in this server and that a crash would end, one in a line, with a tab before \
+                     the reason.";
 /// Brings the network back (raise/net), and what it goes by. Its two outputs go into the file.
 const NET: &str = "/bin/raise-net";
 const NET_FILE: &str = "/keep/raise/net.json";
@@ -84,6 +87,7 @@ fn main() -> ExitCode {
         (Some("next"), ["living"]) => living(),
         (Some("mount"), []) => mount(),
         (_, ["check"]) => describe().map(|_| ()),
+        (_, ["unprotected"]) => unprotected(),
         (_, ["image", folder]) => image(Path::new(folder)),
         _ => {
             eprintln!("{USAGE}");
@@ -122,6 +126,15 @@ fn living() -> Result<(), String> {
     let runtime = runtime.enable_all().build().map_err(|error| format!("no runtime: {error}"))?;
     let living = runtime.block_on(machines::living(Path::new(programs::MONITORS), AT_ONCE))?;
     living.iter().for_each(|machine| println!("{machine}"));
+    Ok(())
+}
+
+/// For `raise status`, on the running server.
+fn unprotected() -> Result<(), String> {
+    let mut runtime = tokio::runtime::Builder::new_current_thread();
+    let runtime = runtime.enable_all().build().map_err(|error| format!("no runtime: {error}"))?;
+    let machines = runtime.block_on(machines::unprotected(Path::new(programs::MONITORS), Path::new(MACHINES)))?;
+    machines.iter().for_each(|(machine, why)| println!("{machine}\t{}", why.replace(['\n', '\t'], " ")));
     Ok(())
 }
 
