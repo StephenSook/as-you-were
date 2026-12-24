@@ -7,6 +7,7 @@ use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// A line for each crash, the newest last.
 pub const FILE: &str = "/keep/raise/crashes.jsonl";
@@ -18,7 +19,7 @@ const LINES: usize = 100;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct Crash {
-    /// Seconds since 1970 on the clock of the Linux that died, and its boot id.
+    /// Seconds since 1970 when that Linux died, and its boot id.
     utc: u64,
     boot: String,
     machine: Option<String>,
@@ -52,6 +53,19 @@ impl Cause {
             guilty: record.guilty(),
             found: Mutex::default(),
         })
+    }
+
+    /// The kernel writes its record for machines. Where there was none it has written nothing, and that crash counts too:
+    /// this Linux began seconds after the other one died.
+    pub fn unknown(boot: &str) -> Self {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH);
+        Self {
+            file: FILE.into(),
+            utc: now.map_or(0, |since| since.as_secs()),
+            boot: boot.to_owned(),
+            guilty: None,
+            found: Mutex::default(),
+        }
     }
 
     /// Before a machine goes on, or it could crash the server again without a word of the last time. An error is why it
@@ -177,6 +191,23 @@ mod tests {
         assert_eq!(server.crash(1600, Some(1)), (vec!["two"], Some("one".into())));
         let machines: Vec<_> = server.lines().into_iter().map(|crash| crash.machine.expect("a machine")).collect();
         assert_eq!(machines, ["one", "two", "one", "one"]);
+    }
+
+    #[test]
+    fn a_crash_of_which_the_kernel_wrote_nothing_down_is_written_down_too() {
+        let server = Server::new("nothing");
+        for boot in ["one", "two"] {
+            let cause = Cause { file: server.0.clone(), ..Cause::unknown(boot) };
+            assert_eq!(cause.over(), (None, vec!["of this crash no machine is known to be the cause".into()]));
+        }
+        let lines = server.lines();
+        assert_eq!(
+            lines.iter().map(|crash| (&*crash.boot, &crash.machine)).collect::<Vec<_>>(),
+            [("one", &None), ("two", &None)]
+        );
+        // Together with those that have a record, so it is the same clock.
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).expect("a clock").as_secs();
+        assert!(lines.iter().all(|crash| now.abs_diff(crash.utc) < 60), "{lines:?}");
     }
 
     #[test]

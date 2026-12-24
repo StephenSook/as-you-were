@@ -211,7 +211,13 @@ fn apart(kept: Vec<String>, stayed_down: impl Fn(&str) -> Option<String>) -> (Ve
 /// need its network, and its own system does the rest. `crash` is what the crash path left, on a server that has one.
 fn without_machines(steps: &Steps, crash: Option<(&Order, &Path)>) -> Result<(), String> {
     // Its name leads to nothing any more once this program has gone over to the server's own drive.
-    let cause = crash.map(|(order, room)| Cause::read(&Room::open(room)?, order.number, &order.boot));
+    let cause = crash.map(|(order, room)| {
+        let read = Room::open(room).and_then(|room| Cause::read(&room, order.number, &order.boot));
+        read.unwrap_or_else(|why| {
+            steps.done(&why);
+            Cause::unknown(&order.boot)
+        })
+    });
     let list = Path::new(NET_FILE).exists();
     steps.done(nothing_kept(list));
     // Its own machines' connections stay away. Those that go through to machines of other servers come back.
@@ -222,10 +228,8 @@ fn without_machines(steps: &Steps, crash: Option<(&Order, &Path)>) -> Result<(),
         let network = network.and_then(|network| wait(network, patience(0)));
         steps.done(network.as_ref().map_or_else(|why| &**why, |()| NETWORK));
     }
-    match cause {
-        Some(Ok(cause)) => cause.over().1.iter().for_each(|line| steps.done(line)),
-        Some(Err(why)) => steps.done(&format!("this crash is not written down: {why}")),
-        None => {}
+    if let Some(cause) = cause {
+        cause.over().1.iter().for_each(|line| steps.done(line));
     }
     after_one_more(ready::anew(), steps);
     later(rest, steps);
