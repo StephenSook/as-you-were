@@ -121,10 +121,13 @@ Network after a crash:
 - Of the connections that machines opened to the outside only TCP, UDP and ping over IPv4 are put back. A put-back
   connection is not ended when the server's own address changes later, as the kernel does for others.
 - Where the dead kernel's table of connections is damaged, the connections behind that place in the same row are lost and
-  counted (`broken` in the answer of `raise-net put`). If the table cannot be read at all, because the server encrypts its
+  counted (`broken` in the answer of `raise-net put`). An entry whose answers went to an address that this server does not
+  have is left out and counted (`unfit`). Other damage inside of an entry is not seen. If the table cannot be read at all, because the server encrypts its
   memory or does not tell its kernel's addresses, the machines go on without those connections.
-- A public port, or a net of a machine, that came after the last list of the network is not put back, and neither are its
-  connections: nothing that is known says where they may lead. In the running server a new one was in the list 220 ms after
+- A machine that got its tap after the last list of the network has no network after a crash: the tap's name is not in
+  virtax' tables. `raise-net put` says so with the machine's address. Public ports and machines that went away after the
+  last list are right, because these tables are read out of the dead Linux' memory. Where that cannot be read, they are as
+  the list has them, also when they had changed since. In the running server a new one was in the list 220 ms after
   `vx` was done at the latest (`tests/rounds/follow.sh` with 20 ports and 5 nets on a test server; a little later in one of
   the rounds before, `results/net`). While it is not,
   `raise-net status` says `NOT PROTECTED` with its name. It looks twice and tells what is missing both times.
