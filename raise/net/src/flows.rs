@@ -14,6 +14,7 @@ use virtax_network_maps::{host, names, protocol};
 
 use crate::hash::{self, Entry};
 use crate::known::{Known, Node};
+use crate::left::LeftOut;
 use crate::shape::{Shape, Wanted};
 
 /// The maps with them, of the worker and of the ingress node. Every value in them is an address, a port or a time: a
@@ -45,6 +46,9 @@ pub struct Flows {
     places: HashMap<Flow, usize>,
 }
 
+/// The machine of each entry that a map had no place for.
+pub type NoRoom = Vec<(&'static str, Vec<Ipv4Addr>)>;
+
 /// What became of the entries of one map.
 #[derive(Debug, Default, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Counted {
@@ -56,6 +60,8 @@ pub struct Counted {
     pub over: usize,
     /// Entries for which the map of this Linux has no place, because it is smaller than that of the dead one.
     pub no_room: usize,
+    /// Entries of machines that do not go on.
+    pub away: usize,
     /// Rows of the map that break off. What was behind that is lost.
     pub broken: usize,
     /// The first reason for one that is unfit or broken.
@@ -65,39 +71,42 @@ pub struct Counted {
 }
 
 impl Flows {
-    /// Leaves out what the maps of this Linux have no place for, and says how many of which map. A full map takes an entry
+    /// Leaves out what the maps of this Linux have no place for, and says of which machines. A full map takes an entry
     /// more all the same and forgets another one without a word.
-    pub fn fit(&mut self, room: impl Fn(&str) -> Result<u32, String>) -> Result<Vec<(&'static str, usize)>, String> {
-        let mut beyond = Vec::new();
-        let mut places = |map: &'static str, have: usize| {
-            if have == 0 {
-                return Ok::<_, String>(0);
+    pub fn fit(&mut self, room: impl Fn(&str) -> Result<u32, String>) -> Result<NoRoom, String> {
+        let mut beyond = NoRoom::new();
+        let places = |map: &str, have: usize| if have == 0 { Ok(0) } else { room(map).map(|room| room as usize) };
+        let mut without = |map: &'static str, machines: Vec<Ipv4Addr>| {
+            if !machines.is_empty() {
+                beyond.push((map, machines));
             }
-            let room = room(map)? as usize;
-            if have > room {
-                beyond.push((map, have - room));
-            }
-            Ok(room)
         };
         let Connections { public, outside } = &mut self.connections;
-        public.truncate(places(names::FLOWS, public.len())?);
-        let mut answers = places(names::ANSWERS, public.iter().filter(|flow| flow.answers.is_some()).count())?;
-        for flow in public.iter_mut().filter(|flow| flow.answers.is_some()) {
-            if answers == 0 {
-                flow.answers = None;
-            }
-            answers = answers.saturating_sub(1);
+        let fit = places(names::FLOWS, public.len())?.min(public.len());
+        without(names::FLOWS, public.drain(fit..).map(|flow| flow.flow.machine).collect());
+
+        let fit = places(names::ANSWERS, public.iter().filter(|flow| flow.answers.is_some()).count())?;
+        let more = public.iter_mut().filter(|flow| flow.answers.is_some()).skip(fit);
+        let silent = |flow: &mut PublicFlow| {
+            flow.answers = None;
+            flow.flow.machine
+        };
+        without(names::ANSWERS, more.map(silent).collect());
+
+        for (map, moved) in [(names::OPENED, false), (names::LEFT, true)] {
+            let fit = places(map, outside.iter().filter(|flow| flow.left.is_some() == moved).count())?;
+            let mut have = 0;
+            let more = outside.extract_if(.., |flow| {
+                let of = flow.left.is_some() == moved;
+                have += usize::from(of);
+                of && have > fit
+            });
+            without(map, more.map(|flow| flow.flow.machine).collect());
         }
-        let here = outside.iter().filter(|flow| flow.left.is_none()).count();
-        let mut opened = places(names::OPENED, here)?;
-        let mut left = places(names::LEFT, outside.len() - here)?;
-        outside.retain(|flow| {
-            let places = if flow.left.is_none() { &mut opened } else { &mut left };
-            let fits = *places > 0;
-            *places = places.saturating_sub(1);
-            fits
-        });
-        self.entered.truncate(places(names::ENTERED, self.entered.len())?);
+
+        let fit = places(names::ENTERED, self.entered.len())?.min(self.entered.len());
+        let more = self.entered.drain(fit..).filter_map(|(key, _)| part::<4>(&key, 0));
+        without(names::ENTERED, more.map(Ipv4Addr::from).collect());
         Ok(beyond)
     }
 }
@@ -111,7 +120,11 @@ impl Counted {
 }
 
 /// Reads the maps of both networks. A map that cannot be read is no reason to leave out the others.
-pub fn find<M: Memory>(dead: &Dead<M>, known: &Known) -> Result<([Flows; 2], Vec<Counted>), String> {
+pub fn find<M: Memory>(
+    dead: &Dead<M>,
+    known: &Known,
+    left_out: &mut LeftOut,
+) -> Result<([Flows; 2], Vec<Counted>), String> {
     let fits = Fits::new(known, now(dead, &known.kernel)?)?;
     let mut counted = Vec::new();
     let found = [("worker", &known.worker), ("ingress", &known.ingress)].map(|(whose, node)| {
@@ -122,7 +135,7 @@ pub fn find<M: Memory>(dead: &Dead<M>, known: &Known) -> Result<([Flows; 2], Vec
             match hash::read(dead, &known.kernel, map) {
                 Ok((entries, broken)) => {
                     (count.broken, count.why) = (broken.rows, broken.why);
-                    fits.sort(node, &map.name, entries, &mut flows, &mut count);
+                    fits.sort(node, &map.name, entries, &mut flows, &mut count, left_out);
                 }
                 Err(why) => count.lost = Some(why),
             }
@@ -235,13 +248,29 @@ impl Fits {
     }
 
     /// Puts the entries of a map where they belong, and counts those that are left out.
-    fn sort(&self, node: &Node, map: &str, entries: Vec<Entry>, to: &mut Flows, count: &mut Counted) {
+    fn sort(
+        &self,
+        node: &Node,
+        map: &str,
+        entries: Vec<Entry>,
+        to: &mut Flows,
+        count: &mut Counted,
+        left_out: &mut LeftOut,
+    ) {
         for (key, value) in entries {
+            let machine = part::<4>(&key, 0).filter(|machine| self.machines.contains(machine)).map(Ipv4Addr::from);
+            if machine.is_some_and(|machine| left_out.is_away(machine)) {
+                count.away += 1;
+                continue;
+            }
             match self.take(node, map, &key, &value, to) {
                 Ok(true) => count.kept += 1,
                 Ok(false) => count.over += 1,
                 Err(why) => {
                     count.unfit += 1;
+                    if let Some(machine) = machine {
+                        left_out.add(machine, "what stands in them cannot be right");
+                    }
                     count.why.get_or_insert(why);
                 }
             }
@@ -315,6 +344,7 @@ impl Fits {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::known::Tap;
 
     const MACHINE: [u8; 4] = [10, 64, 0, 2];
     const INGRESS: [u8; 4] = [10, 255, 255, 250];
@@ -359,7 +389,7 @@ mod tests {
 
     fn sorted(map: &str, entries: &[(Vec<u8>, Vec<u8>)]) -> (Flows, Counted) {
         let (mut flows, mut count) = (Flows::default(), Counted::default());
-        fits().sort(&node(), map, entries.to_vec(), &mut flows, &mut count);
+        fits().sort(&node(), map, entries.to_vec(), &mut flows, &mut count, &mut LeftOut::default());
         (flows, count)
     }
 
@@ -411,7 +441,7 @@ mod tests {
         let fits = Fits { public: None, reached: HashSet::new(), ..fits() };
         let take = |map: &str, key: Vec<u8>, value: &[u8], fits: &Fits, flows: &mut Flows| {
             let mut count = Counted::default();
-            fits.sort(&node(), map, vec![(key, value.to_vec())], flows, &mut count);
+            fits.sort(&node(), map, vec![(key, value.to_vec())], flows, &mut count, &mut LeftOut::default());
             (count.kept, count.unfit)
         };
         let mut flows = Flows::default();
@@ -432,9 +462,16 @@ mod tests {
         let (fits, node) = (fits(), node());
         let (mut flows, mut count) = (Flows::default(), Counted::default());
         let good = key(MACHINE, 8080, protocol::TCP);
-        fits.sort(&node, names::FLOWS, vec![(good.clone(), INGRESS.to_vec())], &mut flows, &mut count);
+        fits.sort(
+            &node,
+            names::FLOWS,
+            vec![(good.clone(), INGRESS.to_vec())],
+            &mut flows,
+            &mut count,
+            &mut LeftOut::default(),
+        );
         let public = [&PUBLIC[..], &[0x78, 0xa8, 0, 0]].concat();
-        fits.sort(&node, names::ANSWERS, vec![(good, public)], &mut flows, &mut count);
+        fits.sort(&node, names::ANSWERS, vec![(good, public)], &mut flows, &mut count, &mut LeftOut::default());
         assert_eq!((count.kept, count.unfit), (2, 0));
         assert_eq!(flows.connections.public[0].answers, Some("192.0.2.7:30888".parse().expect("an address")));
     }
@@ -452,7 +489,7 @@ mod tests {
             let (mut flows, mut count) = (Flows::default(), Counted::default());
             let mut sort = |map: &str, value: &[u8]| {
                 let entries = (1..=5).map(|number| (caller(number), value.to_vec())).collect();
-                fits.sort(&node, map, entries, &mut flows, &mut count);
+                fits.sort(&node, map, entries, &mut flows, &mut count, &mut LeftOut::default());
             };
             sort(names::FLOWS, &INGRESS);
             sort(names::ANSWERS, &public);
@@ -482,7 +519,8 @@ mod tests {
         };
         let beyond = flows.fit(room).expect("each map is known");
         let expected =
-            [(names::FLOWS, 1), (names::ANSWERS, 1), (names::OPENED, 4), (names::LEFT, 5), (names::ENTERED, 3)];
+            [(names::FLOWS, 1), (names::ANSWERS, 1), (names::OPENED, 4), (names::LEFT, 5), (names::ENTERED, 3)]
+                .map(|(map, entries)| (map, vec![Ipv4Addr::from(MACHINE); entries]));
         assert_eq!((&beyond[..], sizes(&flows)), (&expected[..], [4, 3, 2, 1, 0]));
 
         assert!(full().fit(|map| Err(format!("no {map}"))).is_err());
@@ -491,6 +529,32 @@ mod tests {
         let mut count = Counted { kept: 5, ..Counted::default() };
         count.without(3);
         assert_eq!((count.kept, count.no_room), (2, 3));
+    }
+
+    #[test]
+    fn a_machine_that_does_not_go_on_gets_no_connection_and_each_lost_one_is_said() {
+        const OTHER: [u8; 4] = [10, 64, 0, 3];
+        let fits = Fits { machines: HashSet::from([MACHINE, OTHER]), public: None, ..fits() };
+        let taps = [("one", MACHINE), ("two", OTHER)].map(|(name, at)| Tap { name: name.into(), address: at.into() });
+        let entries = [
+            (key(MACHINE, 8080, protocol::TCP), INGRESS.to_vec()),
+            (key(OTHER, 8080, protocol::TCP), INGRESS.to_vec()),
+            (key(OTHER, 8081, protocol::TCP), INGRESS.to_vec()),
+            (key(MACHINE, 8081, protocol::TCP), WORKER.to_vec()),
+        ];
+        let sorted = |back: &[&str]| {
+            let (mut flows, mut count, mut left_out) =
+                (Flows::default(), Counted::default(), LeftOut::new(&taps, back));
+            fits.sort(&node(), names::FLOWS, entries.to_vec(), &mut flows, &mut count, &mut left_out);
+            (flows.connections.public.len(), [count.kept, count.away, count.unfit], left_out.lines(&taps, []))
+        };
+        // Who called is for root alone, so the line has no address but that of the machine.
+        let wrong = "machine 10.64.0.2 (one): 1 entries of its connections did not come back: \
+                     what stands in them cannot be right";
+        let away =
+            "machine 10.64.0.3 (two): 2 entries of its connections did not come back: the machine does not go on";
+        assert_eq!(sorted(&["one"]), (1, [1, 2, 1], vec![wrong.to_owned(), away.to_owned()]));
+        assert_eq!(sorted(&[]), (3, [3, 0, 1], vec![wrong.to_owned()]));
     }
 
     #[test]

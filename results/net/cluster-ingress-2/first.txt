@@ -1,0 +1,9 @@
+ended the monitor of virtax-xf156116
+cable virtax-xf156116
+index of virtax-xf156116: 6
+{"boot":"66472903-ac80-48f3-ba1f-2c28faa9bb03","number":1,"server":"ingress node of a cluster","taken":"/root/known.json","taps":0,"us":550236}
+entries virtax-net VIRTAX_FLOWS 0
+entries virtax-ingress VIRTAX_ENTERED 0
+{"boot":"2f906cad-2104-4f69-905c-7e62679d98f4","number":1,"server":"worker of a cluster","taken":"/root/known.json","taps":1,"us":1601085}
+entries virtax-net VIRTAX_FLOWS 808
+entries virtax-ingress VIRTAX_ENTERED 0

@@ -1,6 +1,6 @@
 //! The command line of the second Linux. It is made here and nowhere else.
 
-use raise_first::order::Order;
+use raise_first::order::{self, Order};
 
 /// Longer ones are cut off by the kernel, which puts one more word in front.
 const LONGEST: usize = 2000;
@@ -73,10 +73,10 @@ const RATE_KNOWN: &str = "tsc_known_freq";
 /// The kernel reads no more of one word than this.
 const LONGEST_WORD: usize = 127;
 
-/// The two areas as the installer wrote them down (/var/lib/raise/areas).
+/// The areas as the installer wrote them down (/var/lib/raise/areas). A server without machines has no region for them.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Areas {
-    pub region: (u64, u64),
+    pub region: Option<(u64, u64)>,
     pub keep: (u64, u64),
     pub keep_id: String,
 }
@@ -94,7 +94,7 @@ impl Areas {
             bytes(value).ok_or(format!("{name}={value} is no number"))
         };
         Ok(Areas {
-            region: (number("REGION_AT")?, number("REGION_SIZE")?),
+            region: Some((number("REGION_AT")?, number("REGION_SIZE")?)).filter(|(_, size)| *size != 0),
             keep: (number("KEEP_AT")?, number("KEEP_SIZE")?),
             keep_id: value("KEEP_ID")?.into(),
         })
@@ -149,10 +149,19 @@ fn rate_words(running: &str, rate: u32) -> Option<String> {
     (flags.len() <= LONGEST_WORD).then(|| format!("{RATE}{rate} setcpuid={flags}"))
 }
 
+/// What the first program has to know of the Linux that may crash.
+pub enum Told {
+    /// Where virtax's module writes down which processors stopped.
+    Answers(Order),
+    /// Only its boot id, on a server without that module.
+    Boot(String),
+}
+
 /// Makes it from the running Linux' own line. Both must have the same areas: what only one of them leaves alone, the
 /// other one overwrites.
-pub fn line(running: &str, areas: &Areas, order: &Order, rate: Option<u32>) -> Result<String, String> {
-    for (what, mark, area) in [("kept region", '$', areas.region), ("kept disk", '!', areas.keep)] {
+pub fn line(running: &str, areas: &Areas, told: &Told, rate: Option<u32>) -> Result<String, String> {
+    let region = areas.region.map(|region| ("kept region", '$', region));
+    for (what, mark, area) in region.into_iter().chain([("kept disk", '!', areas.keep)]) {
         let (at, size) = area;
         if !marked(running, mark).contains(&area) {
             return Err(format!(
@@ -163,17 +172,23 @@ pub fn line(running: &str, areas: &Areas, order: &Order, rate: Option<u32>) -> R
             return Err(format!("the {what} at {at:#x} does not start and end on a border of 128 MiB"));
         }
     }
-    let (at, size) = areas.region;
-    if !(at..at + size).contains(&order.at) {
-        return Err(format!("the module's kept region is not the one of {size} bytes at {at:#x} that was set aside"));
-    }
+    let told = match (told, areas.region) {
+        (Told::Answers(order), Some((at, size))) if (at..at + size).contains(&order.at) => order.to_string(),
+        (Told::Answers(_), Some((at, size))) => {
+            return Err(format!(
+                "the module's kept region is not the one of {size} bytes at {at:#x} that was set aside"
+            ));
+        }
+        (Told::Answers(_), None) => return Err("no kept region was set aside for the machines of this server".into()),
+        (Told::Boot(boot), _) => order::boot_word(boot),
+    };
     let same = running
         .split_whitespace()
         .filter(|word| SAME.contains(&word.split('=').next().unwrap_or_default()))
         .map(str::to_owned);
     let rate = rate.and_then(|rate| rate_words(running, rate));
     let switches = switches(running).into_iter().filter(|word| rate.is_none() || !word.starts_with("setcpuid="));
-    let own = [Some(OWN.into()), rate.clone(), Some(order.to_string())];
+    let own = [Some(OWN.into()), rate.clone(), Some(told)];
     let line = same.chain(switches).chain(own.into_iter().flatten()).collect::<Vec<_>>().join(" ");
     if line.len() > LONGEST {
         return Err(format!("the command line of the second Linux has {} letters, more than {LONGEST}", line.len()));
@@ -191,8 +206,12 @@ mod tests {
         nosmt panic=30";
     const KHZ: Option<u32> = Some(2_994_374);
 
-    fn order() -> Order {
-        Order { number: 1, at: 0x1_0000_0000, boot: "b".into() }
+    fn answers(number: u64, at: u64, boot: &str) -> Told {
+        Told::Answers(Order { number, at, boot: boot.into() })
+    }
+
+    fn order() -> Told {
+        answers(1, 0x1_0000_0000, "b")
     }
 
     fn areas() -> Areas {
@@ -214,7 +233,7 @@ mod tests {
         let second = line(RUNNING, &areas(), &order(), KHZ).expect("a line");
         // The kernel puts the place of the dead one's memory in front of it, which is no place in the next one.
         let running = format!("elfcorehdr=0x50000000 {second}");
-        let next = Order { number: 2, at: 0x1_0000_0000, boot: "c".into() };
+        let next = answers(2, 0x1_0000_0000, "c");
         let third = line(&running, &areas(), &next, KHZ).expect("a line");
         assert_eq!(third, second.replace("=0000000000000001@", "=0000000000000002@").replace("boot=b", "boot=c"));
     }
@@ -237,14 +256,28 @@ mod tests {
     #[test]
     fn another_region_of_the_module_is_refused() {
         for at in [0xff_ffff_f000, 0x1_4000_0000, 0] {
-            let error = line(RUNNING, &areas(), &Order { at, ..order() }, KHZ).expect_err("another place");
+            let error = line(RUNNING, &areas(), &answers(1, at, "b"), KHZ).expect_err("another place");
             assert!(error.contains("not the one of 1073741824 bytes at 0x100000000"), "{at:#x}: {error}");
         }
     }
 
     #[test]
+    fn a_server_without_machines_has_only_a_kept_disk() {
+        let text = AREAS.replace("REGION_AT=0x100000000\nREGION_SIZE=1073741824", "REGION_AT=0x0\nREGION_SIZE=0x0");
+        let areas = Areas::read(&text).expect("areas");
+        assert_eq!(areas.region, None);
+        let running = RUNNING.replace("memmap=1024M$0x100000000 ", "");
+        let made = line(&running, &areas, &Told::Boot("b".into()), None).expect("a line");
+        assert!(made.starts_with("memmap=1024M!0x140000000 console=tty1 "), "{made}");
+        assert!(made.ends_with(" panic=-1 raise.boot=b") && !made.contains("raise.still="), "{made}");
+        assert!(line(&running, &areas, &order(), None).expect_err("machines").contains("no kept region"));
+        let without = running.replace("memmap=1024M!0x140000000", "");
+        assert!(line(&without, &areas, &Told::Boot("b".into()), None).expect_err("no disk").contains("kept disk"));
+    }
+
+    #[test]
     fn borders_and_length() {
-        let odd = Areas { region: (0x1_0100_0000, 1 << 30), ..areas() };
+        let odd = Areas { region: Some((0x1_0100_0000, 1 << 30)), ..areas() };
         let running = RUNNING.replace("$0x100000000", "$0x101000000");
         assert!(line(&running, &odd, &order(), KHZ).expect_err("odd").contains("128 MiB"));
         let long = format!("{RUNNING} pci={}", "x".repeat(LONGEST));

@@ -12,6 +12,7 @@ use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use raise_dead::{Dead, Memory, Vmcore};
 
 use crate::known::{CONNECTION_ROWS, Known, MOST_CONNECTIONS};
+use crate::left::LeftOut;
 use crate::rows::{self, Broken};
 use crate::shape::{Shape, Wanted};
 
@@ -46,6 +47,8 @@ pub struct Counted {
     /// Entries of the server itself and not of a machine: their other end was a program that is dead.
     pub not_a_machines: usize,
     pub other_kinds: usize,
+    /// Entries of machines that do not go on.
+    pub away: usize,
     /// Entries that were about to go.
     pub over: usize,
     pub refused: usize,
@@ -71,7 +74,7 @@ impl Connection {
     /// The message that makes this entry (IPCTNL_MSG_CT_NEW). The kernel is told the answers' way without the
     /// translation, and the translation by itself: only so it knows that there is one.
     fn message(&self, number: u32) -> Vec<u8> {
-        let mut out = Message::new(number);
+        let mut out = Message::new(NEW, libc::NLM_F_CREATE | libc::NLM_F_EXCL, number);
         out.nest(1, |out| self.tuple(out, self.from, self.to));
         out.nest(2, |out| self.tuple(out, self.to, self.from));
         out.put(3, &(self.status & (SEEN_REPLY | ASSURED) | CONFIRMED).to_be_bytes());
@@ -100,6 +103,13 @@ impl Connection {
                 });
             });
         }
+        out.done()
+    }
+
+    /// The message that takes this entry away (IPCTNL_MSG_CT_DELETE).
+    fn end(&self, number: u32) -> Vec<u8> {
+        let mut out = Message::new(DELETE, 0, number);
+        out.nest(1, |out| self.tuple(out, self.from, self.to));
         out.done()
     }
 
@@ -320,13 +330,15 @@ impl<'a, M: Memory> Walk<'a, M> {
 /// A netlink message for the kernel's connection table.
 struct Message(Vec<u8>);
 
+/// The table's part of nfnetlink, and in it "a new entry" and "an entry goes".
+const NEW: u16 = 1 << 8;
+const DELETE: u16 = 1 << 8 | 2;
+
 impl Message {
-    fn new(number: u32) -> Self {
-        /// The table's part of nfnetlink, and in it "a new entry".
-        const NEW: u16 = 1 << 8;
-        let flags = libc::NLM_F_REQUEST | libc::NLM_F_ACK | libc::NLM_F_CREATE | libc::NLM_F_EXCL;
+    fn new(what: u16, flags: i32, number: u32) -> Self {
+        let flags = libc::NLM_F_REQUEST | libc::NLM_F_ACK | flags;
         let mut out = vec![0; 4];
-        out.extend(NEW.to_ne_bytes());
+        out.extend(what.to_ne_bytes());
         out.extend(u16::try_from(flags).unwrap_or(0).to_ne_bytes());
         out.extend(number.to_ne_bytes());
         out.extend([0; 4]);
@@ -359,13 +371,42 @@ impl Message {
 }
 
 /// Takes the connections of machines out of the dead kernel's table and gives them to this one. `machines` knows their
-/// addresses.
-pub fn carry(dead: &Dead<Vmcore>, known: &Known, machines: impl Fn(Ipv4Addr) -> bool) -> Result<Counted, String> {
+/// addresses. Has to be done before the card is up: the first packet that meets no entry is answered with a reset.
+pub fn carry(
+    dead: &Dead<Vmcore>,
+    known: &Known,
+    machines: impl Fn(Ipv4Addr) -> bool,
+    left_out: &mut LeftOut,
+) -> Result<Counted, String> {
     let Some([most, _]) = known.connections else { return Ok(Counted::default()) };
     let found = find(dead, &known.kernel, most)?;
     dead.is_untouched()?;
-    let counted = put(&found.connections, machines)?;
-    Ok(Counted { broken: found.broken.rows, why: found.broken.why.or(counted.why), ..counted })
+    let (mut counted, wanted) = sort(&found.connections, machines, left_out);
+    (counted.broken, counted.why) = (found.broken.rows, found.broken.why);
+    ask(&wanted, Connection::message, |one, error| {
+        let Some(error) = error else { return counted.put += 1 };
+        counted.refused += 1;
+        left_out.add(one.from.address.into(), "this Linux refused them");
+        counted.why.get_or_insert_with(|| format!("{error} for {one:?}"));
+    })?;
+    Ok(counted)
+}
+
+/// Takes the connections of one machine away again, those that `carry` gave to this kernel. Their far ends are told
+/// with the next packet that they send.
+pub fn end(dead: &Dead<Vmcore>, known: &Known, machine: Ipv4Addr) -> Result<usize, String> {
+    let Some([most, _]) = known.connections else { return Ok(0) };
+    let found = find(dead, &known.kernel, most)?;
+    dead.is_untouched()?;
+    let (_, wanted) = sort(&found.connections, |from| from == machine, &mut LeftOut::default());
+    let (mut ended, mut refused) = (0, None);
+    ask(&wanted, Connection::end, |one, error| match error {
+        None => ended += 1,
+        // It was over in the meantime.
+        Some(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Some(error) => drop(refused.get_or_insert_with(|| format!("{error} for {one:?}"))),
+    })?;
+    refused.map_or(Ok(ended), Err)
 }
 
 /// This Linux has less memory than the other one had, and by itself would refuse connections long before that one did.
@@ -377,9 +418,39 @@ pub fn make_room(known: &Known) -> Result<(), String> {
     Ok(())
 }
 
-/// Gives this kernel every connection that a machine opened. Has to be done before the card is up:
-/// the first packet that meets no entry is answered with a reset.
-fn put(connections: &[Connection], machines: impl Fn(Ipv4Addr) -> bool) -> Result<Counted, String> {
+/// Those connections that a machine opened and that can go on, and what became of the others.
+fn sort<'a>(
+    connections: &'a [Connection],
+    machines: impl Fn(Ipv4Addr) -> bool,
+    left_out: &mut LeftOut,
+) -> (Counted, Vec<&'a Connection>) {
+    let mut counted = Counted::default();
+    let mut wanted = Vec::new();
+    for one in connections {
+        let machine = one.from.address.into();
+        if !machines(machine) {
+            counted.not_a_machines += 1;
+        } else if ![TCP, UDP, ICMP].contains(&one.protocol) || one.to != one.answers_from {
+            // The second is a connection that was led to another place than the machine asked for. virtax does no such
+            // thing in the kernel's own table.
+            counted.other_kinds += 1;
+        } else if one.status & DYING != 0 || one.left == 0 {
+            counted.over += 1;
+        } else if left_out.is_away(machine) {
+            counted.away += 1;
+        } else {
+            wanted.push(one);
+        }
+    }
+    (counted, wanted)
+}
+
+/// Sends the kernel one message for each connection. `answered` hears of each one, with the error if it was refused.
+fn ask(
+    wanted: &[&Connection],
+    message: impl Fn(&Connection, u32) -> Vec<u8>,
+    mut answered: impl FnMut(&Connection, Option<io::Error>),
+) -> Result<(), String> {
     let failed = |error: io::Error| format!("the kernel's connection table: {error}");
     // SAFETY: only numbers go in, and the descriptor that comes out belongs to nobody else.
     let socket = unsafe {
@@ -389,49 +460,29 @@ fn put(connections: &[Connection], machines: impl Fn(Ipv4Addr) -> bool) -> Resul
         }
         OwnedFd::from_raw_fd(fd)
     };
-    let mut counted = Counted::default();
-    let mut wanted = Vec::new();
-    for one in connections {
-        if !machines(one.from.address.into()) {
-            counted.not_a_machines += 1;
-        } else if ![TCP, UDP, ICMP].contains(&one.protocol) || one.to != one.answers_from {
-            // The second is a connection that was led to another place than the machine asked for. virtax does no such
-            // thing in the kernel's own table.
-            counted.other_kinds += 1;
-        } else if one.status & DYING != 0 || one.left == 0 {
-            counted.over += 1;
-        } else {
-            wanted.push(one);
-        }
-    }
     // The kernel answers each message, and its answers have to fit into what the socket holds.
     for some in wanted.chunks(64) {
-        let messages: Vec<u8> = some.iter().zip(1..).flat_map(|(one, number)| one.message(number)).collect();
+        let messages: Vec<u8> = some.iter().zip(1..).flat_map(|(one, number)| message(one, number)).collect();
         // SAFETY: the buffer lives through the call, and its length goes with it.
         let sent = unsafe { libc::send(socket.as_raw_fd(), messages.as_ptr().cast(), messages.len(), 0) };
         if usize::try_from(sent) != Ok(messages.len()) {
             return Err(failed(io::Error::last_os_error()));
         }
-        let mut answered = 0;
-        while answered < some.len() {
+        let mut left = some.len();
+        while left > 0 {
             let mut answer = [0_u8; 32768];
             // SAFETY: the kernel writes at most as many bytes as the buffer has.
             let got = unsafe { libc::recv(socket.as_raw_fd(), answer.as_mut_ptr().cast(), answer.len(), 0) };
             let got = usize::try_from(got).map_err(|_| failed(io::Error::last_os_error()))?;
             for (number, error) in answers(&answer[..got]) {
-                answered += 1;
-                if error == 0 {
-                    counted.put += 1;
-                } else {
-                    counted.refused += 1;
-                    let which = usize::try_from(number).ok().and_then(|at| some.get(at.checked_sub(1)?));
-                    let error = io::Error::from_raw_os_error(-error);
-                    counted.why.get_or_insert_with(|| format!("{error} for {which:?}"));
-                }
+                left = left.saturating_sub(1);
+                let which = usize::try_from(number).ok().and_then(|at| some.get(at.checked_sub(1)?));
+                let which = which.ok_or_else(|| format!("the kernel's connection table answers message {number}"))?;
+                answered(which, (error != 0).then(|| io::Error::from_raw_os_error(-error)));
             }
         }
     }
-    Ok(counted)
+    Ok(())
 }
 
 /// The number of each message that the kernel answers here, and its error or 0.
