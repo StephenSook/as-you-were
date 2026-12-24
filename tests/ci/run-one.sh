@@ -15,7 +15,7 @@ out=$(mktemp)
 rc=${PIPESTATUS[0]}
 # A program with a main of its own has no summary. It counts when it says ok for as many tests as the list says.
 own=$(awk -F '\t' -v p="$(basename -- "$program")" '{ n = p; sub(/-[0-9a-f]+$/, "", n) } $1 == n { print $2 }' \
-  "$(dirname -- "${BASH_SOURCE[0]}")/virtax-own-main.txt")
+  "$AYW_OWN_MAIN")
 if [ -n "$own" ]; then
   said=$(grep -a -c -E '^test [^ ]+ \.\.\. ok$' "$out")
   rm -f -- "$out"

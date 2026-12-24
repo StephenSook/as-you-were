@@ -905,6 +905,7 @@ suite_base() { # virtax with three crates: one that runs in halves, one with a t
   : > "$repo/tests/ci/alone.txt"
   : > "$repo/tests/ci/alone-root.txt"
   : > "$repo/tests/ci/as-root.txt"
+  : > "$repo/tests/ci/virtax-own-main.txt"
 }
 
 workflow_group() {

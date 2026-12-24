@@ -36,6 +36,9 @@ no_tests=$PWD/tests/ci/virtax-no-tests.txt
 skips=$PWD/tests/ci/virtax-skips.txt
 left=$PWD/tests/ci/left-out.txt
 [ -f "$no_tests" ] && [ -f "$skips" ] && [ -f "$left" ] || stop 'a list beside virtax-ignored.txt is missing'
+# How many tests a program with a main of its own has, for run-one.sh.
+export AYW_OWN_MAIN=$PWD/tests/ci/virtax-own-main.txt
+[ -f "$AYW_OWN_MAIN" ] || stop 'a list beside virtax-ignored.txt is missing'
 alone=$PWD/tests/ci/alone.txt
 [ -f "$alone" ] || stop 'a list beside virtax-ignored.txt is missing'
 # Tests for root that do not run beside the others of their program either: the same three columns.
@@ -441,14 +444,14 @@ as_root() { # as_root <programs, one a line> [filter] [NAME=value...]
   while read -r program; do
     programs+=("$program")
     # sudo drops the variables of this run, so the file of skipped tests is named again.
-    ran "${sudo[@]}" env "VIRTAX_CHECK_SKIPPED=$skipped" "AYW_TALLY=$AYW_TALLY" "$@" bash "$lib/run-one.sh" "$program" --ignored ${filter:+"$filter"} "${skip[@]}"
+    ran "${sudo[@]}" env "VIRTAX_CHECK_SKIPPED=$skipped" "AYW_TALLY=$AYW_TALLY" "AYW_OWN_MAIN=$AYW_OWN_MAIN" "$@" bash "$lib/run-one.sh" "$program" --ignored ${filter:+"$filter"} "${skip[@]}"
   done <<< "$found"
   out=$(mktemp)
   for test in $alone; do
     local passed=0
     for program in "${programs[@]}"; do
       # A program without this test runs none and says so: the test has to pass in one of them.
-      ran "${sudo[@]}" env "VIRTAX_CHECK_SKIPPED=$skipped" "AYW_TALLY=$AYW_TALLY" "$@" bash "$lib/run-one.sh" "$program" --ignored --exact "$test" > "$out"
+      ran "${sudo[@]}" env "VIRTAX_CHECK_SKIPPED=$skipped" "AYW_TALLY=$AYW_TALLY" "AYW_OWN_MAIN=$AYW_OWN_MAIN" "$@" bash "$lib/run-one.sh" "$program" --ignored --exact "$test" > "$out"
       cat "$out"
       if grep -q '^test result: ok\. 1 passed' "$out"; then passed=1; fi
     done
