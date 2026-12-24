@@ -81,7 +81,7 @@ second_crash() {
   local from i
   from=$(date +%s)
   say 'crash, planted through sysrq'
-  timeout 5 bash "$server" ssh "$n" 'rm -f /root/second.txt; sync; taskset -c 0 bash -c "echo c > /proc/sysrq-trigger"' || true
+  timeout 5 bash "$server" ssh "$n" 'rm -f /root/second.txt; sync; taskset -c 0 bash -c "echo c > /proc/sysrq-trigger"' || true  # ignored: the login never ends in order; the loop below waits for the second Linux
   for i in $(seq 60); do
     if timeout 5 bash "$server" ssh "$n" 'grep -q ayw_second /proc/cmdline && [ -e /run/second.done ]' 2> /dev/null; then
       say "the second Linux has done its part, $(($(date +%s) - from)) s after the crash (try $i)"

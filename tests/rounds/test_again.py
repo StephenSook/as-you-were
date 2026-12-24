@@ -2,21 +2,40 @@
 import json
 from pathlib import Path
 import shutil
+import subprocess
+import sys
 
 import pytest
 
 import again
-from conftest import renew
+from conftest import change, renew
 
 RESULTS = Path(__file__).resolve().parents[2] / "results"
+COMMIT = "a" * 40
+WENT_ON = "vx-went-on-qemu-plain-aaaaaaaa"
+
+
+def keep(kept, run, commit=COMMIT):
+    """One of our older crashes in the form of today, as if run.py had made it so. This is a test of again.py and no
+    result."""
+    shutil.copytree(RESULTS / "superseded" / kept / "judged", run)
+    renew(crash(run))
+    change(run, "rounds.jsonl", lambda rows: [row.update(key_scan="checked") for row in rows])
+    made_with(run, commit=commit)
+    return run
+
+
+def made_with(run, meta=(), **provenance):
+    for folder in run.glob("*-*"):
+        if (folder / "meta.json").exists():
+            change(folder, "meta.json", lambda rows: (rows[0].update(meta), rows[0]["provenance"].update(provenance)))
 
 
 @pytest.fixture
 def two(tmp_path):
-    """One crash that the judges cannot decide and that was set aside, and one after which the machine went on. Their
-    files are given the form of today, so this is a test of again.py and no result."""
-    for kept, name in (("vx-a-2", "superseded/vx-a-2"), ("vx-e-2", "vx/e-2")):
-        renew(crash(shutil.copytree(RESULTS / "superseded" / kept / "judged", tmp_path / name / "judged")))
+    """One crash that the judges cannot decide and that was set aside, and one after which the machine went on."""
+    keep("vx-a-2", tmp_path / "superseded/vx-a-2/judged")
+    keep("vx-e-2", tmp_path / "vx/e-2/judged")
     return tmp_path / "vx"
 
 
@@ -29,24 +48,33 @@ def facts(text):
     return {f["id"]: f["value"] for f in (json.loads(line[5:]) for line in text.splitlines() if line.startswith("FACT "))}
 
 
+def counts(text):
+    """How many of how many went on, by the name of the number."""
+    lines = [json.loads(line[5:]) for line in text.splitlines() if line.startswith("FACT ")]
+    return {f["id"]: (f["value"], f["n"]) for f in lines if "-went-on-" in f["id"]}
+
+
+def row(text, name):
+    line, = [line.split() for line in text.splitlines() if line.split()[:1] == [name]]
+    return line
+
+
 def test_the_silence_and_the_wait_after_it_are_two_numbers(two, checker):
     """A request that was on its way in the crash waits for the whole silence. It says nothing of what came later."""
     text = again.again(two, checker)
-    assert facts(text) == {"vx-silence-e-2": 2486, "vx-later-e-2": 951, "vx-went-on": 1}
+    assert facts(text) == {"vx-silence-e-2": 2486, "vx-later-e-2": 951, WENT_ON: 1}
 
 
 def test_a_crash_that_was_set_aside_still_counts(two, checker):
     text = again.again(two, checker)
-    assert [line.split()[:3] for line in text.splitlines() if line.startswith(("a-2", "e-2"))] == [
-        ["a-2*", "INCOMPLETE", "INCOMPLETE"], ["e-2", "PASS", "PASS"]]
-    assert '"value": 1, "unit": "crashes after which the machine went on, as both judges say", "n": 2' in text
+    assert row(text, "a-2*")[1:4] == ["INCOMPLETE", "INCOMPLETE", "no"] and row(text, "e-2")[1:4] == ["PASS", "PASS", "yes"]
+    assert counts(text) == {WENT_ON: (1, 2)}
 
 
 def test_a_crash_in_an_older_form_is_named_and_makes_no_number(two, checker):
     shutil.copytree(RESULTS / "superseded/vx-g-1/judged", two.parent / "superseded/vx-g-1/judged")
     text = again.again(two, checker)
-    assert facts(text) == {"vx-silence-e-2": 2486, "vx-later-e-2": 951, "vx-went-on": 1}
-    assert '"n": 2' in text and "than their files have: g-1\n" in text
+    assert counts(text) == {WENT_ON: (1, 2)} and "than their files have: g-1\n" in text
     shutil.rmtree(two / "e-2")
     shutil.rmtree(two.parent / "superseded/vx-a-2")
     assert facts(again.again(two, checker)) == {}
@@ -54,20 +82,116 @@ def test_a_crash_in_an_older_form_is_named_and_makes_no_number(two, checker):
 
 def test_a_failure_in_an_older_form_still_counts(two, checker):
     kept = shutil.copytree(RESULTS / "superseded/vx-g-1/judged", two / "g-1/judged")
+    made_with(kept, commit=COMMIT)
     lose(crash(kept) / "guest.jsonl")
+    assert counts(again.again(two, checker)) == {WENT_ON: (1, 3)}
+
+
+def test_a_crash_after_which_nothing_came_back_counts(two, checker):
+    """The caller wrote its last line about the server only at the end, so there is none. The order to crash was given."""
+    lost = shutil.copytree(two / "e-2/judged", two / "e-3/judged")
+    events = crash(lost) / "events.jsonl"
+    renamed(lost)
+    (crash(lost) / "meta.json").unlink()
+    lines = events.read_text().splitlines(keepends=True)
+    order, = [i for i, line in enumerate(lines) if json.loads(line)["step"] == "dispatch"]
+    events.write_text("".join(lines[: order + 1]) + lines[order + 1][:40])  # The caller was ended while it wrote.
     text = again.again(two, checker)
-    assert facts(text)["vx-went-on"] == 1 and '"n": 3' in text
+    assert row(text, "e-3")[1:4] == ["-", "-", "no"] and "broke_off_after_the_order_to_crash" in text
+    assert counts(text) == {WENT_ON: (1, 3)}
+    # Without the other rounds of its run nothing says what it was made with. It is not left out for that.
+    for folder in lost.glob("*-*"):
+        (folder / "meta.json").unlink(missing_ok=True)
+    text = again.again(two, checker)
+    assert counts(text) == {WENT_ON: (1, 3)} and "nothing says what it was made with: e-3\n" in text
 
 
-def test_a_round_that_broke_off_is_named_and_makes_no_number(two, checker):
-    """The judges have nothing to read then. What became of its machines stands beside it, in words."""
+def renamed(run):
+    """Another round, though all else in it is the same."""
+    event = crash(run) / "events.jsonl"
+    old = json.loads(event.read_text().splitlines()[1])["data"]["event_id"]
+    for file in crash(run).iterdir():
+        file.write_text(file.read_text().replace(old, old[::-1]))
+
+
+def test_the_kept_crash_that_broke_off_counts(two, checker):
+    """What became of its machines stands beside it, in words."""
     kept = shutil.copytree(RESULTS / "superseded/vx-memory/judged", two / "memory/judged")
     assert not (crash(kept) / "meta.json").exists()
+    assert counts(again.again(two, checker)) == {WENT_ON: (1, 2), "vx-went-on-qemu-ea1f77ab-0eb31375": (0, 1)}
+
+
+def test_a_round_that_ended_before_the_order_to_crash_does_not_count(two, checker):
+    early = shutil.copytree(two / "e-2/judged", two / "e-3/judged")
+    renamed(early)
+    (crash(early) / "meta.json").unlink()
+    change(crash(early), "events.jsonl", lambda rows: rows.__delitem__(slice(2, None)))
     text = again.again(two, checker)
-    assert [line.split() for line in text.splitlines() if line.startswith("memory")] == [
-        ["memory", *["-"] * 6, "broke_off"]]
-    assert "Broke off, so the judges have no word on it: memory\n" in text
-    assert facts(text) == {"vx-silence-e-2": 2486, "vx-later-e-2": 951, "vx-went-on": 1} and '"n": 2' in text
+    assert counts(text) == {WENT_ON: (1, 2)} and "no order to crash was given: e-3\n" in text
+    # The run ended before it came to its crash.
+    shutil.rmtree(crash(early))
+    change(early, "rounds.jsonl", lambda rows: rows.pop())
+    text = again.again(two, checker)
+    assert counts(text) == {WENT_ON: (1, 2)} and row(text, "e-3")[-1] == "not_begun"
+
+
+def test_two_crashes_of_one_run_are_two(two, checker):
+    run = two / "e-2/judged"
+    second = keep("vx-f-1", two / "other")
+    lose(crash(second) / "guest.jsonl")
+    shutil.move(crash(second), run / "2-panic")
+    for name in ("cases.json", "rounds.jsonl"):
+        ours, theirs = ((folder / name).read_text() for folder in (run, second))
+        (run / name).write_text(ours + theirs if name == "rounds.jsonl" else json.dumps(json.loads(ours) + json.loads(theirs)))
+    shutil.rmtree(second)
+    text = again.again(two, checker)
+    assert row(text, "e-2.1")[3] == "yes" and row(text, "e-2.2")[3] == "no"
+    assert counts(text) == {WENT_ON: (1, 3)} and "vx-silence-e-2.1" in facts(text)
+
+
+@pytest.mark.parametrize("other,name", [
+    (dict(commit="b" * 40), "vx-went-on-qemu-plain-bbbbbbbb"),
+    (dict(build="c" * 40), "vx-went-on-qemu-cccccccc-aaaaaaaa"),
+    (dict(meta=dict(rig="metal")), "vx-went-on-metal-plain-aaaaaaaa")])
+def test_what_was_made_otherwise_is_another_number(two, checker, other, name):
+    made_with(two.parent / "superseded/vx-a-2/judged", **other)
+    assert counts(again.again(two, checker)) == {WENT_ON: (1, 1), name: (0, 1)}
+
+
+def test_one_crash_under_two_names(two, checker):
+    shutil.copytree(two / "e-2", two / "e-3")
+    with pytest.raises(ValueError, match="kept twice"):
+        again.again(two, checker)
+
+
+@pytest.mark.parametrize("name", ["cases.json", "rounds.jsonl"])
+def test_a_folder_that_does_not_fit_its_run(two, checker, name):
+    """A crash that the plan does not know, and one of which only the line is left."""
+    if name == "cases.json":
+        (two / "e-2/judged/cases.json").write_text("[]")
+    else:
+        shutil.rmtree(crash(two / "e-2/judged"))
+    with pytest.raises(ValueError, match="do not fit together"):
+        again.again(two, checker)
+
+
+def test_a_machine_that_was_helped_did_not_go_on_by_itself(two, checker):
+    change(crash(two / "e-2/judged"), "meta.json", lambda rows: rows[0].update(by_hand=["restarted a program"]))
+    text = again.again(two, checker)
+    assert row(text, "e-2")[1:4] == ["PASS", "PASS", "no"] and "helped_by_hand" in text
+    assert facts(text) == {WENT_ON: 0}
+
+
+@pytest.mark.parametrize("line", [
+    dict(hits=0), dict(verdict="INCOMPLETE"), dict(key_scan="FOUND"), dict(console_scan="unchecked"), dict(confirmed=1), None])
+def test_a_pass_that_run_py_did_not_count(two, checker, line):
+    def edit(rows):
+        last = next(row for row in rows if row["case"] == "panic")
+        last.update(line) if line else rows.remove(last)
+    change(two / "e-2/judged", "rounds.jsonl", edit)
+    text = again.again(two, checker)
+    assert facts(text) == {WENT_ON: 0} and counts(text) == {WENT_ON: (0, 2)}
+    assert row(text, "e-2")[-1] == "run_py_did_not_count_it"
 
 
 def lose(answers):
@@ -83,7 +207,7 @@ def test_a_caller_that_stopped_asking_says_nothing_of_later(two, checker, monkey
 
 def test_a_lost_answer_is_seen(two, checker):
     lose(crash(two / "e-2/judged") / "guest.jsonl")
-    assert facts(again.again(two, checker)) == {"vx-went-on": 0}
+    assert facts(again.again(two, checker)) == {WENT_ON: 0}
 
 
 def test_a_number_that_somebody_typed_is_seen(two):
@@ -93,6 +217,14 @@ def test_a_number_that_somebody_typed_is_seen(two):
     file.write_text(file.read_text().replace("2486", "1486"))
     with pytest.raises(SystemExit, match="differs"):
         again.main(two, True)
+
+
+def test_kept_crashes_that_nobody_asked_about(two):
+    """A text can then count without them. tests/facts.py is run by the check of every commit."""
+    shutil.copytree(two, two.parent / "results/vx")
+    said = subprocess.run([sys.executable, Path(__file__).parents[1] / "facts.py", "check"], cwd=two.parent,
+                          capture_output=True, text=True)
+    assert said.returncode == 1 and "results/vx has crashes and no again.txt" in said.stderr
 
 
 def test_a_folder_without_a_crash(tmp_path, checker):

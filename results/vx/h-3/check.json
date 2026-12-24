@@ -1,0 +1,31 @@
+{
+ "name": "five-3-1",
+ "round": 2003,
+ "seed": 648013399,
+ "first": "caller",
+ "verdict": "PASS",
+ "reasons": [
+  "crash_survived"
+ ],
+ "waited_ms": 2640,
+ "next_wait_ms": 198,
+ "next_wait_at_ms": 4088,
+ "confirmed": 174,
+ "on_disk": 174,
+ "beside_went_on": "11 of 11",
+ "machines_at_ms": [
+  1596,
+  1651
+ ],
+ "starts_without_room": 0,
+ "wrong": [],
+ "host": {
+  "begun_utc": "05:14:15",
+  "ended_utc": "05:17:32",
+  "available_mib_before": 26495,
+  "given_back_mib_before": 8162,
+  "measured_during_from_utc": "05:14:15",
+  "least_available_mib_during": 17360,
+  "kills_for_want_of_memory_during": 0
+ }
+}

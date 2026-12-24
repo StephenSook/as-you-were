@@ -588,8 +588,7 @@ check 'removal' '0 1' "$rc $(grep -c 'Restart this server now' <<< "$out")"
 restart
 check 'the server is alive' yes "$(alive)"
 on 'timeout 120 systemctl is-system-running --wait' > /dev/null
-# ignored: the check shows what differs.
-check 'settings, mounts, units and drivers are those from before' none "$(diff <(cat <<< "$usual") <(whole) || true; echo none)"
+check 'settings, mounts, units and drivers are those from before' none "$(diff <(cat <<< "$usual") <(whole) && echo none)"
 check 'the dump tool has its own second Linux again' '1 1' \
   "$(on 'cat /sys/kernel/kexec_crash_loaded; grep -c crashkernel= /proc/cmdline' | xargs)"
 out=$(remove); rc=$?

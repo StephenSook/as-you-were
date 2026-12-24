@@ -155,6 +155,13 @@ def unlike(said, value=None):
     return "" if said and what[0] == "end" else "nothing is in it"
 
 
+def armed(ours):
+    """Who made the second Linux ready. Before this was written down, it was always a unit that the test had brought."""
+    unit = ours.get("armed_by", "/etc/systemd/system/raise-arm.service")
+    words = {"/run/systemd/generator/raise-arm.service": "armed by what its installer put there", "/etc/systemd/system/raise-arm.service": "armed by a unit of the test"}
+    return words.get(unit)
+
+
 def judge(folder, seen):
     """One round: its exit code, the word that it is counted by, what there is to say about it, and what it showed."""
     def incomplete(why):
@@ -175,6 +182,8 @@ def judge(folder, seen):
     ours = meta.get("ours")
     if ours and not all(re.fullmatch(x, str(ours[name])) for name, x in (("commit", "[0-9a-f]{40}"), ("manifest_sha256", "[0-9a-f]{64}"))):
         return incomplete("meta.json does not say what our build was made from")
+    if ours and not armed(ours):
+        return incomplete(f"the second Linux was made ready by a unit that is not known here: {ours['armed_by']}")
     if ours and "unanswered" in meta:
         # The crash is there, and nothing came after it. That is no round that broke off, it is the worst that can come out.
         old, new = lines(folder / "caller.jsonl"), lines(folder / "after.jsonl")
@@ -184,7 +193,7 @@ def judge(folder, seen):
             shown = {"ours": ours, "planted": 1, "connection": "silent", "boot": "none", "value": "gone", "seconds": None, "virtax": None}
             return 1, "did not carry on", (f"LOST As You Were: no new connection was answered for {waited:.0f} s after the crash\n"
                                            f"  {folder.name}: {before} answers before and {late} after the crash was asked for; our build of "
-                                           f"commit {ours['commit'][:12]}"), shown
+                                           f"commit {ours['commit'][:12]}, {armed(ours)}"), shown
     if "broke_off" in meta:
         why = meta["broke_off"]
         return incomplete("the round broke off" + (f": {why}" if isinstance(why, str) else ""))
@@ -312,7 +321,7 @@ def judge(folder, seen):
         said = (f"{'CARRIED ON' if carried else 'LOST'} As You Were on virtax v{release[1]}: connection {connection}, boot id {boot}, value {value}\n"
                 f"  {folder.name}: {len(before)} answers before and {len(late)} after {moment}, {dying} of these before the longest wait, so from the dying Linux; "
                 f"that wait was {pause / 1e9:.1f} s; {'; '.join(broken) or 'the machine counted each question once'}; server's boot id {server}; "
-                f"a new connection answered {seconds:.1f} s after it; our build of commit {ours['commit'][:12]}{silence}")
+                f"a new connection answered {seconds:.1f} s after it; our build of commit {ours['commit'][:12]}, {armed(ours)}{silence}")
         return (0, "carried on", said, shown) if carried else (1, "did not carry on", said, shown)
     if planted:
         lost = connection in ("reset", "silent") and (boot, value, server) == ("different", "gone", "different")
@@ -333,10 +342,10 @@ def check(folders):
             code, word, shown = 2, "incomplete", None
             said = f"INCOMPLETE {folder.name}: it cannot be read: {type(error).__name__}: {error}"
         print(said)
-        kind = shown and (("ours", shown["ours"]["commit"][:12]) if shown["ours"] else ("alone", shown["virtax"]))
+        kind = shown and (("ours", f"{shown['ours']['commit'][:12]}, {armed(shown['ours'])}") if shown["ours"] else ("alone", shown["virtax"]))
         counted.setdefault(kind, dict.fromkeys(words[kind[0]] if kind else nothing, 0))[word] += 1
         worst = max(worst, code)
-    # Rounds of two releases of virtax, or of two builds of ours, are never one number. Those without a crash are named only
+    # Rounds of two releases of virtax, of two builds of ours, or armed in two ways, are never one number. Those without a crash are named only
     # when there are any.
     for kind, found in sorted(counted.items(), key=lambda x: (x[0] is None, x[0] or ())):
         name = "show nothing" if not kind else f"with virtax v{kind[1]}" if kind[0] == "alone" else f"with our build of commit {kind[1]}"
