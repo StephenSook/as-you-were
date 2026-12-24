@@ -1,7 +1,11 @@
 cluster-plain-old/summary.txt
 sample, not a run: made by make-sample.ts
 
+machine 1 on worker-2, 60.1 s old: FAIL guest_restarted, machine_started_again; confirmed 1340, on its disk 0; marker True; started again after 14.1 s
+machine 2 on worker-3, 60.2 s old: FAIL guest_restarted, machine_started_again; confirmed 1340, on its disk 0; marker True; started again after 14.1 s
 FAIL: 0 of 2 machines went on; guest_restarted
+machine 1 on worker-2, 60.1 s old: FAIL guest_restarted, machine_started_again; confirmed 1340, on its disk 0; marker True; started again after 14.1 s
+machine 2 on worker-3, 60.2 s old: FAIL guest_restarted, machine_started_again; confirmed 1340, on its disk 0; marker True; started again after 14.1 s
 FAIL: 0 of 2 machines went on; guest_restarted
 
 FACT {"id":"cluster-plain-old-runs","value":1,"n":1,"unit":"runs","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}

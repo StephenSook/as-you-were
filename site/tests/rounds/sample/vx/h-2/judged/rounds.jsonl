@@ -1,3 +1,3 @@
 {"sample":true,"round":2,"case":"live","verdict":"PASS"}
-{"sample":true,"round":2,"case":"panic","by_hand":[],"console_scan":"checked","key_scan":"checked","hits":1,"rig":"qemu","expected":"PASS","verdict":"PASS","reason":"crash_survived","reasons":["crash_survived"],"confirmed":3276,"on_disk":3276,"silence_ms":1100}
+{"sample":true,"round":2,"case":"panic","by_hand":[],"console_scan":"checked","key_scan":"checked","hits":1,"rig":"qemu","expected":"PASS","verdict":"PASS","reason":"crash_survived","reasons":["crash_survived"],"confirmed":3202,"on_disk":3202,"silence_ms":1260}
 {"sample":true,"round":2,"case":"restart","verdict":"FAIL"}

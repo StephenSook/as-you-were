@@ -22,8 +22,9 @@ const jsonl = (rows: object[]) => rows.map((row) => JSON.stringify({ sample: tru
 export function count(first: number, panic: number, back: number, end: number): Asked[] {
   const rows: Asked[] = []
   let [now, seed] = [first, first]
-  for (let t = 0; t <= Math.min(end, back === Infinity ? panic : end); t += 100) {
-    if (t > panic && t < back) continue
+  for (let step = 0; step <= Math.min(end, back === Infinity ? panic : end); step += 100) {
+    if (step > panic && step < back) continue
+    const t = step > panic && step - 100 < back ? back : step
     if (t === back) now += 1
     else if (t > 0) {
       seed = (seed * 1103515245 + 12345) % 2147483648
@@ -85,8 +86,8 @@ export function cluster(ours: boolean): Files {
 }
 
 // One server crashes, in the form of a round of tests/rounds/run.py. This one also comes back as a whole server.
-export function single(id: number, first = 500): Files {
-  const [panic, back, end] = [3000, 4100, 8000]
+export function single(id: number, first = 500, back = 4100): Files {
+  const [panic, end] = [3000, 8000]
   const rows = count(first, panic, back, end)
   const dir = `judged/${id}-panic`
   return {
@@ -129,19 +130,24 @@ const fact = (id: string, value: number, n: number, unit: string, worst: number 
 const lines = (title: string, rows: string[], facts: object[]) => [title, note, '', ...rows, '', ...facts.map((row) => `FACT ${JSON.stringify(row)}`)].join('\n') + '\n'
 
 // What stands beside the rounds: the count over all of them, line by line, and once more in facts.json.
+// One line for each machine, as tests/rounds/cluster_sum.py writes them. A machine whose server did not crash has a line too.
+const row = (n: number, how: string) => `machine ${n} on worker-${n + 1}, 60.${n} s old: ${how}`
+const kept = (n: number, seconds: number) => row(n, `PASS crash_survived; confirmed 1340, on its disk 1340; marker True; silent for ${seconds.toFixed(1)} s`)
+const gone = (n: number) => row(n, 'FAIL guest_restarted, machine_started_again; confirmed 1340, on its disk 0; marker True; started again after 14.1 s')
+
 function told(): Files {
   const sums: Record<string, { rows: string[]; facts: ReturnType<typeof fact>[] }> = {
     'cluster-ours/summary.txt': {
-      rows: ['PASS: 2 of 2 machines went on', 'PASS: 2 of 2 machines went on'],
-      facts: [fact('cluster-ours-runs', 1, 1, 'runs'), fact('cluster-ours-went-on', 4, 4, 'machines', 2), fact('cluster-ours-silent-s', 1.2, 4, 'seconds', 1.2), fact('cluster-ours-confirmed-before-on-disk', 5358, 5358, 'writes')],
+      rows: [kept(1, 1.2), kept(2, 1.2), 'PASS: 2 of 2 machines went on', kept(1, 1.3), kept(2, 1.4), 'PASS: 2 of 2 machines went on'],
+      facts: [fact('cluster-ours-runs', 1, 1, 'runs'), fact('cluster-ours-went-on', 4, 4, 'machines', 2), fact('cluster-ours-silent-s', 1.2, 4, 'seconds', 1.4), fact('cluster-ours-confirmed-before-on-disk', 5358, 5358, 'writes')],
     },
     'cluster-plain-old/summary.txt': {
-      rows: ['FAIL: 0 of 2 machines went on; guest_restarted', 'FAIL: 0 of 2 machines went on; guest_restarted'],
+      rows: [gone(1), gone(2), 'FAIL: 0 of 2 machines went on; guest_restarted', gone(1), gone(2), 'FAIL: 0 of 2 machines went on; guest_restarted'],
       facts: [fact('cluster-plain-old-runs', 1, 1, 'runs'), fact('cluster-plain-old-went-on', 0, 4, 'machines', 0), fact('cluster-plain-old-confirmed-before-on-disk', 0, 5358, 'writes')],
     },
     'vx/again.txt': {
       rows: ['h-1    PASS        PASS        yes', 'h-2    PASS        PASS        yes'],
-      facts: [fact('vx-silence-h-1', 1100, 1, 'ms without an answer'), fact('vx-silence-h-2', 1100, 1, 'ms without an answer'), fact('vx-went-on-qemu-sample', 2, 2, 'crashes of a virtual server after which the machine went on (vx 0.1.19+sample)')],
+      facts: [fact('vx-silence-h-1', 1100, 1, 'ms without an answer'), fact('vx-silence-h-2', 1260, 1, 'ms without an answer'), fact('vx-went-on-qemu-sample', 2, 2, 'crashes of a virtual server after which the machine went on (vx 0.1.19+sample)')],
     },
   }
   const files: Files = {}
@@ -172,7 +178,7 @@ export function makeSample(root: string): void {
   put(join(root, 'cluster-ours', '1'), cluster(true))
   put(join(root, 'cluster-plain-old', '1'), cluster(false))
   put(join(root, 'vx', 'h-1'), single(1))
-  put(join(root, 'vx', 'h-2'), single(2, 700))
+  put(join(root, 'vx', 'h-2'), single(2, 700, 4260))
   for (const n of [1, 2]) put(join(root, `plain-0.1.19-${n}`), alone())
 }
 

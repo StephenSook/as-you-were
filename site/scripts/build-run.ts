@@ -77,6 +77,13 @@ class Results {
     return { text: words.exec(lines[i]!)![0], path: `docs/${name}`, line: i + 1, kept }
   }
 
+  // What a row says, in its own words.
+  words(file: string, line: number, words: RegExp): { holds: string; file: string; line: number } {
+    const holds = words.exec(this.lines(file)[line - 1] ?? '')?.[0]
+    if (holds === undefined) throw new Refused(`${file} line ${line} does not hold ${String(words)}`)
+    return { holds, file, line }
+  }
+
   // The folders of a series: they differ in the number at the end.
   series(name: string): string[] {
     const [parent, own] = [dirname(name), basename(name)]
@@ -85,33 +92,43 @@ class Results {
   }
 }
 
+// One silence of a caller as a row of a file has it: in the words of that row.
+type Silence = { ms: number; holds: string; file: string; line: number }
+
 const same = (id: string, fact: number[], own: number[]): void => {
   if (fact.join() !== own.join()) throw new Refused(`${id} says ${fact.join(' of ')}, and the rounds themselves say ${own.join(' of ')}`)
 }
 
 // How many went on in all rounds of the series, which the round that is shown is the first of. The facts say it, and it is
-// counted here once more from what lies beside them. `longest` names the facts about the silences.
-function overall(results: Results, name: string, raw: Raw): Pick<Run, 'rounds' | 'went_on' | 'of' | 'writes'> & { longest: string[] } {
+// counted here once more from what lies beside them. `silences` has one row for each machine that went on.
+function overall(results: Results, name: string, raw: Raw): Pick<Run, 'rounds' | 'went_on' | 'of' | 'writes'> & { silences: Silence[] } {
   if (raw.machine.of > 1) {
     const series = dirname(name)
     const id = `${series}-went-on`
     const fact = results.fact(id)
-    const told = results.lines(`${series}/summary.txt`).flatMap((line) => {
+    const summary = `${series}/summary.txt`
+    const silences = results.lines(summary).flatMap((line, i) => {
+      const found = /silent for (\d+(?:\.\d+)?) s\b/.exec(line)
+      return found ? [{ ms: Math.round(Number(found[1]) * 1000), holds: found[0], file: summary, line: i + 1 }] : []
+    })
+    const told = results.lines(summary).flatMap((line) => {
       const found = /^(?:PASS|FAIL): (\d+) of (\d+) machines went on/.exec(line)
       return found ? [[Number(found[1]), Number(found[2])] as const] : []
     })
     same(id, [fact.value, fact.n], [told.reduce((sum, [kept]) => sum + kept, 0), told.reduce((sum, [, of]) => sum + of, 0)])
     if (fact.commit !== raw.commit) throw new Refused(`${id} is about the commit ${fact.commit}, and the round about ${String(raw.commit)}`)
+    if (silences.length > 0) same(`${series}-silent-s`, [results.fact(`${series}-silent-s`).worst ?? NaN], [Math.max(...silences.map(({ ms }) => ms)) / 1000])
     // Only a write that was confirmed before the crash can be lost by it.
     const writes = `${series}-confirmed-before-on-disk`
     return {
       rounds: results.counted(`${series}-runs`, 'value', 'rounds'), went_on: results.counted(id, 'value', 'machines'), of: results.counted(id, 'n', 'machines'),
       writes: { kept: results.counted(writes, 'value', 'writes'), of: results.counted(writes, 'n', 'writes') },
-      longest: [`${series}-silent-s`],
+      silences,
     }
   }
   const all = results.series(name)
-  const went = all.map((other) => readRound(join(results.root, other)).judged.verdict === 'PASS')
+  const judged = all.map((other) => readRound(join(results.root, other)).judged)
+  const went = judged.map(({ verdict }) => verdict === 'PASS')
   const own = [went.filter(Boolean).length, all.length]
   if (raw.commit === null) {
     // This fact counts the machines that were lost.
@@ -119,7 +136,7 @@ function overall(results: Results, name: string, raw: Raw): Pick<Run, 'rounds' |
     const fact = results.fact(id)
     same(id, [fact.n - fact.value, fact.n], own)
     const of = results.counted(id, 'n', 'rounds')
-    return { rounds: of, went_on: { ...results.counted(id, 'value', 'rounds'), value: fact.n - fact.value }, of, writes: null, longest: [] }
+    return { rounds: of, went_on: { ...results.counted(id, 'value', 'rounds'), value: fact.n - fact.value }, of, writes: null, silences: [] }
   }
   const series = name.split('/')[0]!
   const [id, ...more] = results.ids(`${series}-went-on-`).filter((one) => {
@@ -130,10 +147,13 @@ function overall(results: Results, name: string, raw: Raw): Pick<Run, 'rounds' |
   const fact = results.fact(id)
   same(id, [fact.value, fact.n], own)
   const of = results.counted(id, 'n', 'rounds')
-  return {
-    rounds: of, went_on: results.counted(id, 'value', 'rounds'), of, writes: null,
-    longest: all.map((other) => `${series}-silence-${basename(other)}`),
-  }
+  const silences = judged.flatMap(({ silence_ms: ms, line }, i): Silence[] => {
+    if (ms === null) return []
+    const about = `${series}-silence-${basename(all[i]!)}`
+    same(about, [results.fact(about).value], [ms])
+    return [{ ms, ...results.words(`${all[i]!}/judged/rounds.jsonl`, line, /"silence_ms": ?\d+/) }]
+  })
+  return { rounds: of, went_on: results.counted(id, 'value', 'rounds'), of, writes: null, silences }
 }
 
 // What a run and a control have in common.
@@ -173,15 +193,13 @@ function toRun(id: string, name: string, results: Results, sample: boolean, plai
   if (judged.confirmed !== samples.at(-1)![1]) throw new Refused(`the judges count ${judged.confirmed} confirmed writes, and the last answer is ${samples.at(-1)![1]}`)
   if (judged.on_disk !== judged.confirmed) throw new Refused(`${String(judged.on_disk)} of ${judged.confirmed} confirmed writes are on the disk`)
 
-  const { longest: ids, ...counts } = overall(results, name, raw)
-  const ms = (one: Counted) => (one.unit === 's' ? one.value * 1000 : one.value)
-  const longest = ids
-    .map((fact) => (results.fact(fact).unit === 'seconds' ? results.counted(fact, 'worst', 's') : results.counted(fact, 'value', 'ms')))
-    .reduce((most, one) => (ms(one) > ms(most) ? one : most))
-  // A fact in seconds is rounded to a tenth.
-  if (pause_ms > ms(longest) + (longest.unit === 's' ? 50 : 0)) {
-    throw new Refused(`the longest silence of all is ${longest.value} ${longest.unit}, and the one that is shown is ${pause_ms} ms`)
-  }
+  const { silences: waits, ...counts } = overall(results, name, raw)
+  if (waits.length === 0) throw new Refused('no silence stands in the rows of the series')
+  const { ms, holds, file, line } = waits.reduce((most, one) => (one.ms > most.ms ? one : most))
+  // Some rows have it in ms, and some in seconds, rounded to a tenth. The page has one unit for both.
+  if (pause_ms > ms + 50) throw new Refused(`the longest silence of all is ${ms} ms, and the one that is shown is ${pause_ms} ms`)
+  const { folder: path, kept } = results.at(file)
+  const longest = { text: `${(ms / 1000).toFixed(1)} s`, holds, path, line, to: line, kept }
   return { id, storage: run.servers > 1 ? results.storage() : null, ...results.at(name), ...run, pause_ms, silences, ...counts, longest, plain }
 }
 
@@ -195,7 +213,7 @@ function toControl(name: string, results: Results, sample: boolean): Control {
   if (raw.judged.verdict !== 'FAIL' || !waits || !raw.lost || !raw.again) {
     throw new Refused(`on virtax alone the machine must be lost, but the judges say ${raw.judged.verdict}, and the last answer came at ${last} ms`)
   }
-  const { longest: _, ...counts } = overall(results, name, raw)
+  const { silences: _, ...counts } = overall(results, name, raw)
   if (counts.went_on.value !== 0) throw new Refused(`on virtax alone every machine must be lost, but ${counts.went_on.value} went on`)
   return { role: 'control', ...results.at(name), ...control, ...counts, lost: raw.lost, again: raw.again }
 }

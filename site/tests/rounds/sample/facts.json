@@ -7,7 +7,7 @@
     "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
     "run": "cluster-ours",
     "sample": true,
-    "source_line": "site/tests/rounds/sample/cluster-ours/summary.txt:7"
+    "source_line": "site/tests/rounds/sample/cluster-ours/summary.txt:11"
   },
   "cluster-ours-went-on": {
     "value": 4,
@@ -17,17 +17,17 @@
     "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
     "run": "cluster-ours",
     "sample": true,
-    "source_line": "site/tests/rounds/sample/cluster-ours/summary.txt:8"
+    "source_line": "site/tests/rounds/sample/cluster-ours/summary.txt:12"
   },
   "cluster-ours-silent-s": {
     "value": 1.2,
     "n": 4,
     "unit": "seconds",
-    "worst": 1.2,
+    "worst": 1.4,
     "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
     "run": "cluster-ours",
     "sample": true,
-    "source_line": "site/tests/rounds/sample/cluster-ours/summary.txt:9"
+    "source_line": "site/tests/rounds/sample/cluster-ours/summary.txt:13"
   },
   "cluster-ours-confirmed-before-on-disk": {
     "value": 5358,
@@ -37,7 +37,7 @@
     "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
     "run": "cluster-ours",
     "sample": true,
-    "source_line": "site/tests/rounds/sample/cluster-ours/summary.txt:10"
+    "source_line": "site/tests/rounds/sample/cluster-ours/summary.txt:14"
   },
   "cluster-plain-old-runs": {
     "value": 1,
@@ -47,7 +47,7 @@
     "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
     "run": "cluster-plain-old",
     "sample": true,
-    "source_line": "site/tests/rounds/sample/cluster-plain-old/summary.txt:7"
+    "source_line": "site/tests/rounds/sample/cluster-plain-old/summary.txt:11"
   },
   "cluster-plain-old-went-on": {
     "value": 0,
@@ -57,7 +57,7 @@
     "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
     "run": "cluster-plain-old",
     "sample": true,
-    "source_line": "site/tests/rounds/sample/cluster-plain-old/summary.txt:8"
+    "source_line": "site/tests/rounds/sample/cluster-plain-old/summary.txt:12"
   },
   "cluster-plain-old-confirmed-before-on-disk": {
     "value": 0,
@@ -67,7 +67,7 @@
     "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
     "run": "cluster-plain-old",
     "sample": true,
-    "source_line": "site/tests/rounds/sample/cluster-plain-old/summary.txt:9"
+    "source_line": "site/tests/rounds/sample/cluster-plain-old/summary.txt:13"
   },
   "vx-silence-h-1": {
     "value": 1100,
@@ -80,7 +80,7 @@
     "source_line": "site/tests/rounds/sample/vx/again.txt:7"
   },
   "vx-silence-h-2": {
-    "value": 1100,
+    "value": 1260,
     "n": 1,
     "unit": "ms without an answer",
     "worst": null,

@@ -77,7 +77,9 @@ test('three servers that crash together become one run on the clock of the machi
   expect(run.console.lines.map(({ text }) => text)).toEqual([
     '[   87.002000] Kernel panic - not syncing: sysrq triggered crash', '[    0.000000] Linux version 7.0.0-sample', '[    0.005554] Kernel command line: elfcorehdr=0x100000000',
   ])
-  expect([run.rounds.value, run.went_on.value, run.of.value, run.writes?.kept.value, run.writes?.of.value, run.longest.value]).toEqual([1, 4, 4, 5358, 5358, 1.2])
+  expect([run.rounds.value, run.went_on.value, run.of.value, run.writes?.kept.value, run.writes?.of.value]).toEqual([1, 4, 4, 5358, 5358])
+  // The longest wait of all the machines in all the rounds, and the row that holds it.
+  expect(run.longest).toMatchObject({ text: '1.4 s', holds: 'silent for 1.4 s', path: 'site/tests/rounds/sample/cluster-ours/summary.txt' })
 
   // What these servers need, and what did not crash with them. The sentence stands in the description of the test.
   expect(run.storage).toMatchObject({ text: 'fourth server, with the pool, stays up', path: 'docs/CLUSTER-TEST.md' })
@@ -102,7 +104,9 @@ test('one server that crashes becomes one run, with a round of another form besi
   expect(run.plain.on_server).toBe(null)
   // The second Linux is seen only when somebody can log in. The first answer says earlier that the machine runs.
   expect(run.events.map((e) => [e.step, e.t_ms])).toEqual([['panic', 3003], ['machine_runs', 4100], ['second_linux', 4200], ['full_server', 4380], ['protected', 6900]])
-  expect([run.rounds.value, run.went_on.value, run.of.value, run.longest.value]).toEqual([2, 2, 2, 1100])
+  expect([run.rounds.value, run.went_on.value, run.of.value]).toEqual([2, 2, 2])
+  // The judges have it in ms, and the page has one unit for all.
+  expect(run.longest).toMatchObject({ text: '1.3 s', holds: '"silence_ms":1260', path: 'site/tests/rounds/sample/vx/h-2/judged/rounds.jsonl' })
   expect(run.plain).toMatchObject({ role: 'control', servers: 1, answers: 'caller.jsonl', lost: { t_ms: 9000 }, again: { text: '"count":1', file: 'after.jsonl' } })
   expect([run.plain.went_on.value, run.plain.of.value]).toEqual([0, 2])
   expect(run.plain.console.lines.at(-1)!.text).toBe('[    0.000000] Command line: BOOT_IMAGE=/sample')
@@ -118,7 +122,7 @@ function places(run: Run): { file: string; line: number; to: number; holds: stri
     [round.rounds, round.went_on, round.of, ...(round.writes ? [round.writes.kept, round.writes.of] : [])].map(counted)
       // With one server it was counted how often virtax alone lost the machine: each time.
       .map((one) => (one.holds === '0' && one.to > one.line ? { ...one, holds: 'lost' } : one)),
-  )).concat(counted(run.longest), run.storage ? [{ file: run.storage.path, line: run.storage.line, to: run.storage.line, holds: run.storage.text }] : [])
+  )).concat({ file: run.longest.path, line: run.longest.line, to: run.longest.to, holds: run.longest.holds }, run.storage ? [{ file: run.storage.path, line: run.storage.line, to: run.storage.line, holds: run.storage.text }] : [])
 }
 
 test('every text and every number of a run stands on the line that it names', () => {
@@ -189,7 +193,12 @@ test('a round that cannot be trusted is refused, and nothing is written', () => 
     ['a round of the series that was lost', /2 of 2.*1 of 2|1 of 2.*2 of 2/, (at) => edit(at, 'vx/h-2/judged/rounds.jsonl', (t) => t.replace('"verdict":"PASS","reason":"crash_survived"', '"verdict":"FAIL","reason":"crash_survived"'))],
     ['a round of the series that is missing', /2 of 2.*1 of 1|1 of 1.*2 of 2/, (at) => rmSync(join(at, 'vx/h-2'), { recursive: true })],
     ['a count of another program', /commit/, (at) => edit(at, 'facts.json', (t) => t.replace(/("cluster-ours-went-on".*?"commit": ")[0-9a-f]+/s, `$1${'0123456789'.repeat(4)}`))],
-    ['a longest silence that is shorter than the one that is shown', /longest silence/, (at) => { for (const name of ['facts.json', 'cluster-ours/summary.txt']) edit(at, name, (t) => t.replace(/("cluster-ours-silent-s".*?"worst": ?)1\.2/s, '$11.1')) }],
+    ['a fact about the longest silence that no row has', /1\.1.*1\.4|1\.4.*1\.1/, (at) => { for (const name of ['facts.json', 'cluster-ours/summary.txt']) edit(at, name, (t) => t.replace(/("cluster-ours-silent-s".*?"worst": ?)1\.4/s, '$11.1')) }],
+    ['a silence of one server that the facts have in another way', /vx-silence-h-2.*1261.*1260/, (at) => edit(at, 'facts.json', (t) => t.replace(/("vx-silence-h-2".*?"value": ?)1260/s, '$11261'))],
+    ['a longest silence that is shorter than the one that is shown', /longest silence/, (at) => {
+      for (const name of ['facts.json', 'cluster-ours/summary.txt']) edit(at, name, (t) => t.replace(/("cluster-ours-silent-s".*?"worst": ?)1\.4/s, '$11.1').replace(/silent for 1\.\d s/g, 'silent for 1.1 s'))
+    }],
+    ['rows without a silence', /no silence/, (at) => edit(at, 'cluster-ours/summary.txt', (t) => t.replace(/silent for/g, 'quiet for'))],
     ['a fact that names a line which is not there', /no such line/, (at) => edit(at, 'facts.json', (t) => t.replace(/"source_line": "results\/cluster-ours\/summary.txt:\d+"/, '"source_line": "results/cluster-ours/summary.txt:4000"'))],
   ]
   expect(lost.at(-1)!.t).toBeUndefined()

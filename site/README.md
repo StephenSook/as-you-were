@@ -57,6 +57,8 @@ Only `scripts/rounds.ts` knows how the folders are laid out. It takes three form
 
 It counts the same once more from the folders beside the round, and stops when the two differ.
 
+The longest wait of a caller comes from the rows of the judges themselves: `silent for ... s` in the `summary.txt` of three servers, `silence_ms` in the `rounds.jsonl` of one. The page has seconds with one decimal for both, and links to the row.
+
 No file of a round names the fourth server, which holds the shared storage and does not crash. The page takes that sentence from `docs/CLUSTER-TEST.md` and links to its line. Without the sentence there, three servers are refused.
 
 A link to a raw file leads to the commit that holds the file as it is now, not to the commit of the program that wrote it.

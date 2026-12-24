@@ -6,7 +6,7 @@ import { crashOf, shown } from '../stage/render.ts'
 const link = (href: string, text: string): string => `<a href="${href}">${text}</a>`
 
 export function countsHtml(runs: Run[], repo: string): string {
-  const number = (one: Counted, more = ''): string => link(linesOf(repo, one), shown(one.value) + more)
+  const number = (one: Counted): string => link(linesOf(repo, one), shown(one.value))
   // Two numbers that stand on one line are one link.
   const share = (some: Counted, all: Counted): string =>
     linesOf(repo, some) === linesOf(repo, all) ? link(linesOf(repo, some), `${shown(some.value)} of ${shown(all.value)}`) : `${number(some)} of ${number(all)}`
@@ -24,7 +24,7 @@ ${cells.map((cell, i) => `<td role="cell" class="${/>\d/.test(cell) ? 'num' : 'n
   const rows = runs.flatMap((run) => {
     const { plain } = run
     return [
-      row(`${crashOf(run)}, with my change`, run, number(run.longest, ` ${run.longest.unit}`)),
+      row(`${crashOf(run)}, with my change`, run, link(linesOf(repo, run.longest), run.longest.text)),
       row(`The same on plain virtax ${plain.version.replace('vx ', 'v')}`, plain, link(lineOf(repo, plain, plain.again.file, plain.again.line), 'started again')),
     ]
   })

@@ -164,7 +164,7 @@ test('every link to a file leads to lines that git holds, and they hold what the
     if (!files.has(at)) files.set(at, spawnSync('git', ['show', at], { cwd: site, encoding: 'utf8', maxBuffer: 1 << 28 }).stdout.split('\n'))
     return files.get(at)!
   }
-  let [checked, derived] = [0, 0]
+  let [checked, derived, waits] = [0, 0, 0]
   for (const path of ['/', '/?run=one', '/evidence/']) {
     await page.goto(path)
     if (path !== '/evidence/') await expect(page.locator('.crash')).toBeEnabled()
@@ -178,6 +178,14 @@ test('every link to a file leads to lines that git holds, and they hold what the
       const [, commit, file, from, to] = /\/blob\/([0-9a-f]{40})\/([^#]+)#L(\d+)(?:-L(\d+))?$/.exec(href)!
       const lines = held(commit!, file!).slice(Number(from) - 1, Number(to ?? from)).join('\n')
       // For one server it was counted how often virtax alone lost the machine, and the page says how often it went on.
+      const [, waited] = /^(\d+\.\d) s$/.exec(text) ?? []
+      if (waited) {
+        // The longest wait. The rows have it in seconds or in ms, and the page has seconds for both.
+        const [, s, ms] = /silent for ([\d.]+) s\b|"silence_ms": ?(\d+)/.exec(lines)!
+        expect(s ? Number(s).toFixed(1) : (Number(ms) / 1000).toFixed(1), href).toBe(waited)
+        waits += 1
+        continue
+      }
       const holds = /^0 of \d+$/.test(text) && to ? ['lost', text.split(' ').at(-1)!] : text === 'started again' ? [''] : /^A fourth/.test(text) ? ['fourth server', 'stays up'] : /^[\d,.]+( of [\d,]+| m?s)?$/.test(text) ? text.replaceAll(',', '').match(/[\d.]+/g)! : [text]
       expect(lines.trim(), href).not.toBe('')
       checked += 1
@@ -192,6 +200,7 @@ test('every link to a file leads to lines that git holds, and they hold what the
   }
   await expect(page.locator('figure:has([data-control="one"]) caption')).toContainText('The file has its times in ns. Here they are in ms from the first question on.')
   console.log(`links read from git: ${checked}, files: ${files.size}, times worked out from ns: ${derived}`)
+  expect(waits).toBe(ids.length)
   expect(derived).toBeLessThan(checked / 5)
   expect(checked).toBeGreaterThan(200)
 })

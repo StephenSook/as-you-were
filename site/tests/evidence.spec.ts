@@ -44,7 +44,7 @@ test('the table of all rounds has one row for my change and one for virtax alone
       await expect(row.locator('td')).toHaveText([
         shown(round.rounds.value),
         share(round.went_on, round.of),
-        round === mine ? `${shown(mine.longest.value)} ${mine.longest.unit}` : 'started again',
+        round === mine ? mine.longest.text : 'started again',
         round.writes ? share(round.writes.kept, round.writes.of) : 'not counted',
       ])
       await expect(row).toHaveClass(round === mine ? '' : 'control')
@@ -54,6 +54,8 @@ test('the table of all rounds has one row for my change and one for virtax alone
     await expect(table.locator(`tr[data-round="${mine.plain.folder}"] a`, { hasText: 'started again' }))
       .toHaveAttribute('href', new RegExp(`/${mine.plain.folder}/${again.file}#L${again.line}$`))
   }
+  // One column has one unit.
+  for (const id of ids) expect(run(id).longest.text).toMatch(/^\d+\.\d s$/)
   expect(await page.content()).not.toContain('verdict.json')
   // Virtax is built so that such a write can be lost, and its makers say it. The page lets them.
   const said = page.locator('p', { hasText: 'no fault of virtax' })
