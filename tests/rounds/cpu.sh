@@ -75,7 +75,7 @@ build() { # build <folder>: everything the server gets, made from this tree
   # The second Linux: what goes on with the machine, with its libraries, the drivers of the server's
   # disk and what the machine's network card needs of the kernel.
   cp "$to/cpu-round" "$image/next"
-  cp "$to/virtax-vmm" "$to/virtax-worker" "$to/virtax_host.ko" "$image/cpu/"
+  cp "$to/virtax-vmm" "$to/virtax-worker" "$image/cpu/"
   cp "$(command -v ip)" "$image/bin/ip"
   with_libraries "$image" "$image/next" "$image/cpu/virtax-vmm" "$image/cpu/virtax-worker" "$image/bin/ip"
   modprobe --show-depends --ignore-install --all nvme vhost_net | while read -r kind path _; do
@@ -84,7 +84,8 @@ build() { # build <folder>: everything the server gets, made from this tree
     zstd -q -d -o "$image/cpu/$name" "$path"
     echo "$name" >> "$image/cpu/modules"
   done
-  bash "$repo/raise/image/build.sh" --first "$to/raise-first" --out "$to/second.img" --add "$image" > "$to/image.txt"
+  bash "$repo/raise/image/build.sh" --first "$to/raise-first" --out "$to/second.img" --module "$to/virtax_host.ko" \
+    --add "$image" > "$to/image.txt"
 }
 
 back() { # back <boot id>: wait until another Linux than this one can be logged in to
