@@ -753,7 +753,7 @@ class Growing(unittest.TestCase):
     def test_the_lines_that_begin_a_step_are_those_of_image_sh(self):
         text = (HERE / "image.sh").read_text(encoding="utf-8")
         said = [f"image: {x}" for x in re.findall(r"""say ["'](.*)["']""", text)]
-        said = [x.replace('$(wc -l <<< "$list")', "47") for x in said]
+        said = [x.replace('$(wc -l <<< "$list")', "47").replace("$what", "packages") for x in said]
         for step in try_py.STEPS:
             if step[2] and step[2].startswith("image: "):
                 self.assertEqual(sum(bool(re.match(step[2], x)) for x in said), 1, f"{step[0]}: {step[2]}")
