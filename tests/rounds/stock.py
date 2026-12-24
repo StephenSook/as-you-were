@@ -9,7 +9,7 @@ import select
 import subprocess
 import time
 
-from faults import catalog, schedule
+from faults import catalog, new_seeds, schedule
 from judge import judge, totals
 from run import locked_server, observed, run_trial
 from virtax import Rig, SERVER, recovery, session, startup
@@ -255,7 +255,7 @@ def main():
                 db = Databases(rig, owner)
             save(root / "images.json", IMAGES, "x")
             ok = True
-            for trial in schedule(*catalog(), 1):
+            for trial in schedule(catalog(), new_seeds(1)):
                 if trial["case"] in ("live", "panic"):
                     ok &= exercise(rig, bound, db, root / trial["case"], trial)
             return 0 if ok else 1

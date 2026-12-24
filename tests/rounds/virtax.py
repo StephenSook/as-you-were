@@ -15,13 +15,13 @@ import time
 HERE = Path(__file__).resolve().parent
 SERVER = HERE.parent / "qemu/server.sh"
 if __package__:
-    from .judge import KERNEL, OURS, SCHEMA, VERSION, platform_faults, totals
+    from .judge import KERNEL, SCHEMA, platform_faults, release, totals
     from .witness import BOOT, Witness, inspect, save, tell
     from ..qemu.session import recovery, session, startup
 else:
     sys.path.insert(0, str(SERVER.parent))
     from session import recovery, session, startup
-    from judge import KERNEL, OURS, SCHEMA, VERSION, platform_faults, totals
+    from judge import KERNEL, SCHEMA, platform_faults, release, totals
     from witness import BOOT, Witness, inspect, save, tell
 
 # To reach the guest's serial port at a busy server. The guest repeats its line for longer.
@@ -181,7 +181,7 @@ class Rig:
         port = make("port", "allocate", "ports", "tcp", "--to", machine + ":eth0:8080")
         self.machine = machine
         self.version = self.desk("if test -r ./env; then . ./env; fi; vx version").strip()
-        if not (OURS.fullmatch(self.version) if self.takeover else self.version == VERSION):
+        if not release(self.version, self.takeover):
             raise ValueError("unexpected virtax build")
         self.target = f"{port['address']}:{port['port']}"
         self.inspection()

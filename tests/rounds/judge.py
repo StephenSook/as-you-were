@@ -26,8 +26,9 @@ RECOVERY = w.RECOVERY
 # The test server died of the computer under it, not of a planted crash.
 FAULT = re.compile(r"segfault at .*? error [4-7c-f][0-9a-f]\b|control protection|exitcode=0x0000008b\b")
 SCHEMA = 4  # of a round's files. A round in an older form counts for nothing.
-VERSION = "vx 0.1.18, built from 0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d."
-OURS = re.compile(r"vx 0\.1\.18(?:\+ayw\.[0-9a-f]{8,40})?, built from [0-9a-f]{40}\.")
+# The releases of virtax that count, each with the commit that its `vx` names.
+VIRTAX = {"0.1.18": "0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d",
+          "0.1.19": "bf8e61e60e770c839b10fc7e5bd153cf838e2e04"}
 KERNEL = re.compile(r"6\.18\.66[\w.+-]*")
 FILES = ("events.jsonl", "caller.jsonl", "guest.jsonl", "meta.json", "verdict.json")
 
@@ -65,6 +66,13 @@ def text(path, reason="missing_console"):
     if path.is_symlink() or not path.is_file():
         raise Missing(reason)
     return path.read_text(errors="replace")
+
+
+def release(line, ours=False):
+    """The release of virtax that this line of `vx` names, or None if it does not count. A build of
+    ours names the release it was made from. It may take over and is no control."""
+    m = re.fullmatch(r"vx ([0-9.]+)(\+ayw\.[0-9a-f]{8,40})?, built from ([0-9a-f]{40})\.", line)
+    return m[1] if m and VIRTAX.get(m[1]) == m[3] and (ours or not m[2]) else None
 
 
 def server_record(meta):
@@ -436,12 +444,12 @@ def server(r):
     if not r.crash and r.meta["server_boot_before"] != r.meta["server_boot_after"]:
         raise Violation("server_restarted")
     trial, mark = r.meta["trial"], r.step("boundary", "missing_boundary")
-    cases, seeds = catalog()
-    if (not any(trial in schedule(cases, seeds, len(seeds), trial["takeover"], suite) for suite in SUITES)
+    if (not any(trial in schedule(catalog(), [trial["seed"]], trial["takeover"], suite, trial["round"])
+                for suite in SUITES)
             or (trial["case"], trial["first"]) != (r.case, r.meta["first"]) or r.open["first"] != trial["first"]
             or (mark["case"], mark["seed"], mark["event_id"]) != (r.case, trial["seed"], r.meta["event_id"])):
         raise Missing("missing_trial")
-    if not (OURS.fullmatch(r.meta["virtax"]) if trial["takeover"] else r.meta["virtax"] == VERSION):
+    if not release(r.meta["virtax"], trial["takeover"]):
         raise Missing("other_virtax")
     if r.open["streams"] != 2:
         raise Missing("missing_stream")

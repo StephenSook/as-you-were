@@ -11,12 +11,12 @@ import subprocess
 import tempfile
 
 if __package__:
-    from .judge import OUTCOMES, SAID, read, report
+    from .judge import OUTCOMES, SAID, read, release, report
     from .faults import catalog, schedule
     from .run import observed
     from .witness import SILENT
 else:
-    from judge import OUTCOMES, SAID, read, report
+    from judge import OUTCOMES, SAID, read, release, report
     from faults import catalog, schedule
     from run import observed
     from witness import SILENT
@@ -202,9 +202,9 @@ def controls(root, checker):
     base = root / "witness-checks"
     reports = rows(base / "rounds.jsonl")
     cases = json.loads((base / "cases.json").read_text())
-    if cases != list(schedule(*catalog(), len(cases)//3)) or len(cases) != len(reports):
+    if cases != list(schedule(catalog(), [c["seed"] for c in cases[::3]])) or len(cases) != len(reports):
         raise ValueError("missing attempts")
-    grouped, commits = {}, set()
+    grouped, commits, releases = {}, set(), set()
     with tempfile.TemporaryDirectory() as d:
         for i, (case, row) in enumerate(zip(cases, reports), 1):
             name = f'{case["round"]}-{case["case"]}'
@@ -217,7 +217,9 @@ def controls(root, checker):
                     or row["hits"] != 1 or row["observed"] != case["reason"]
                     and not (case["case"] == "panic" and row["observed"] in SILENT)):
                 raise ValueError("unsupported result " + name)
-            commits.add(json.loads((dest / "meta.json").read_text())["commit"])
+            made, = rows(dest / "meta.json")
+            commits.add(made["commit"])
+            releases.add(release(made["version"]))
             group = grouped.setdefault(case["case"], dict(answers=[], lines=[], confirmed=[], on_disk=[],
                                                           met_by=Counter(), disk_lost_writes=0))
             group["answers"].append(answer)
@@ -232,11 +234,12 @@ def controls(root, checker):
         totals = Counter(answers)
         n = len(answers)
         group.update(n=n, totals={k: totals[k] for k in OUTCOMES}, ci95=interval(totals["PASS"], n))
-    commit, = commits  # Rounds of two programs are not one series.
+    if len(commits) != 1 or len(releases) != 1:
+        raise ValueError("a series has one commit and one virtax")
     plain = grouped["panic"]
     return {"control-plain": dict(value=plain["totals"]["PASS"], unit="rounds continued",
             n=plain["n"], worst=None, must_fail=True, rig="qemu", cases=grouped,
-            console_scan="checked", commit=commit, run="run-plain",
+            console_scan="checked", commit=commits.pop(), virtax=releases.pop(), run="run-plain",
             source_line=f'results/witness-checks/rounds.jsonl:{plain["lines"][0]}')}
 
 

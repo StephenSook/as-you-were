@@ -21,7 +21,7 @@ import traceback
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import cluster_judge
-from faults import boot, catalog, schedule
+from faults import boot, catalog, new_seeds, schedule
 from judge import totals
 from run import counted, locked_server
 from virtax import Rig, session, startup
@@ -236,7 +236,7 @@ def stop_all(rigs, pool):
 
 
 def crash_all(root, args, stack):
-    plan = list(schedule(*catalog(), MACHINES, args.takeover))
+    plan = list(schedule(catalog(), new_seeds(MACHINES), args.takeover))
     live, panics = ([t for t in plan if t["case"] == case] for case in ("live", "panic"))
     save(root / "cases.json", live + panics, "x")
     bounds = {n: stack.enter_context(locked_server(Rig(n))) for n in (*SERVERS, DESK)}

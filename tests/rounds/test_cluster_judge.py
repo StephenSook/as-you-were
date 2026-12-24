@@ -12,6 +12,7 @@ import cluster
 import cluster_judge
 from cluster_judge import CHECKS, expected, judge, main, words
 from conftest import change
+from faults import new_seeds
 from judge import report
 import run
 from stand import Stand
@@ -62,7 +63,7 @@ def play_all(folder, **kind):
             worker = i // 2 % 2
             rig.number, rig.on, rig.machine, rig.boot = str(61 + worker), WORKERS[worker], f"m-{i}", boots[worker]
         Member.crash = Together(root, rigs)
-        plan = list(run.schedule(*run.catalog(), 8, rigs[0].takeover))
+        plan = list(run.schedule(run.catalog(), new_seeds(8), rigs[0].takeover))
         plan = [t for case in ("live", "panic") for t in plan if t["case"] == case]
         save(root / "cases.json", plan, "x")
         with pytest.MonkeyPatch.context() as patch, ThreadPoolExecutor(8) as pool:
