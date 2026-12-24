@@ -20,9 +20,11 @@ fn as_seen(gate: &hold::Gate) -> proto::Standing {
         owner: gate.owner(),
         before: gate.before(),
         waiting: why.waiting,
+        is_refused: gate.refused(),
         refused: why.refused.unwrap_or_default(),
         instant: gate.instant(),
         stands: gate.stands().unwrap_or(0),
+        stood_us: 0,
         lanes: gate
             .lanes()
             .iter()
@@ -126,8 +128,26 @@ impl proto::gate_server::Gate for Orders {
                     "this vmm has a machine already: a gate is closed before the machine is given",
                 ));
             }
-            let gate = hold::Gate::closed(owner);
-            *lock(&shared.gate) = Some(Arc::clone(&gate));
+            if owner == 0 {
+                return Err(Status::invalid_argument(
+                    "an owner number is above 0: with 0 nothing would tell a newer owner from none",
+                ));
+            }
+            // A gate that is closed already is not given to a lower number, and the same number keeps
+            // the gate it has: its instants and its places are not begun anew by an order that came twice.
+            let mut closed = lock(&shared.gate);
+            let gate = match closed.as_ref() {
+                Some(gate) if gate.owner() == owner => Arc::clone(gate),
+                Some(gate) if gate.owner() > owner => {
+                    return Err(Status::failed_precondition(format!(
+                        "the gate is closed under owner {}: owner {owner} does not take it",
+                        gate.owner()
+                    )));
+                }
+                _ => hold::Gate::closed(owner),
+            };
+            *closed = Some(Arc::clone(&gate));
+            drop(closed);
             shared.gated.cancel();
             Ok(Response::new(standing(&gate)))
         })
@@ -147,6 +167,11 @@ impl proto::gate_server::Gate for Orders {
             let Some(gate) = lock(&shared.gate).clone() else {
                 return Err(not_strict());
             };
+            // Whose word this is, is asked before anything else, also of a word that names no queue.
+            if let Err(unopened) = gate.word_of(owner) {
+                stand_still(shared, &gate);
+                return Err(Status::failed_precondition(unopened.to_string()));
+            }
             for upto in upto {
                 let queue = u16::try_from(upto.queue)
                     .map_err(|_| Status::invalid_argument("a net has no such queue"))?;
@@ -169,8 +194,10 @@ impl proto::gate_server::Gate for Orders {
             let Some(gate) = lock(&shared.gate).clone() else {
                 return Err(not_strict());
             };
-            gate.wait(owner, &why)
-                .map_err(|unopened| Status::failed_precondition(unopened.to_string()))?;
+            if let Err(unopened) = gate.wait(owner, &why) {
+                stand_still(shared, &gate);
+                return Err(Status::failed_precondition(unopened.to_string()));
+            }
             Ok(Response::new(standing(&gate)))
         })
         .await
@@ -217,6 +244,7 @@ impl proto::gate_server::Gate for Orders {
                 return Err(super::wrong_phase(held.phase));
             };
             let started = std::time::Instant::now();
+            *lock(&shared.stood_since) = Some(started);
             vm.pause();
             let pause_us = started.elapsed().as_micros();
             // The machine stands: the instant has its number before the first queue stops, so that what
@@ -292,6 +320,7 @@ impl proto::gate_server::Gate for Orders {
                 stand_still(shared, &gate);
                 return Err(Status::failed_precondition(unopened.to_string()));
             }
+            let stood_us;
             {
                 let mut holding = lock(&shared.holding);
                 let Holding::Busy(held) = &mut *holding else {
@@ -329,6 +358,12 @@ impl proto::gate_server::Gate for Orders {
                     shared.publish(&holding);
                     return Err(super::blocks_lost(&lost));
                 }
+                // The processors run again: so long the machine stood, measured here and not by the caller,
+                // whose clock also counts the two orders' ways.
+                let stood = lock(&shared.stood_since).take();
+                stood_us = stood.map_or(0, |since| {
+                    u64::try_from(since.elapsed().as_micros()).unwrap_or(u64::MAX)
+                });
                 held.phase = super::Phase::Running;
                 gate.end_instant(instant);
                 shared
@@ -338,7 +373,10 @@ impl proto::gate_server::Gate for Orders {
                 // order made. If something else said it meanwhile, they now hear that the machine runs.
                 shared.publish(&holding);
             }
-            Ok(Response::new(standing(&gate)))
+            Ok(Response::new(proto::Standing {
+                stood_us,
+                ..standing(&gate)
+            }))
         })
         .await
     }

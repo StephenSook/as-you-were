@@ -108,6 +108,12 @@ message Standing {
   uint64 instant = 6;
   // The instant for which the machine stands now; 0 while it does not.
   uint64 stands = 7;
+  // Whether the gate is refused for good. The reason is in `refused`.
+  bool is_refused = 8;
+  // In the answer of GoOn only: how long the machine stood for the instant
+  // that ended, in microseconds, as this vmm measured it: from the order
+  // to pause its processors until they were let run again.
+  uint64 stood_us = 9;
 }
 
 // One transmit queue. A place counts the frames of this queue since the

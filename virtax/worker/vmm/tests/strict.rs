@@ -6,7 +6,9 @@ use tonic::Code;
 use virtax_machine::proto as machine;
 use virtax_program::testing::{Running, unix};
 use virtax_vmm::proto::gate::gate_client::GateClient;
-use virtax_vmm::proto::gate::{CloseRequest, GoOnRequest, LookRequest, StillRequest};
+use virtax_vmm::proto::gate::{
+    CloseRequest, GoOnRequest, LookRequest, OpenRequest, StillRequest, WaitRequest,
+};
 use virtax_vmm::vmm_client::VmmClient;
 use virtax_vmm::*;
 
@@ -349,6 +351,84 @@ async fn a_strict_machine_takes_no_block_that_is_a_file_of_the_server() {
         .await
         .expect("taken with a file");
     vmm.plug(plug).await.expect("plugged with a file");
+}
+
+#[tokio::test]
+async fn a_closed_gate_is_not_given_to_a_lower_owner_and_every_order_asks_whose_word_it_is() {
+    let directory = tempfile::tempdir().expect("a folder");
+    let orders = directory.path().join("vmm.sock");
+    let blocks = directory.path().join("blocks.sock");
+    let arguments = [
+        "--orders",
+        orders.to_str().expect("a path in words"),
+        "--storage",
+        blocks.to_str().expect("a path in words"),
+    ];
+    let mut running = Running::start(env!("CARGO_BIN_EXE_virtax-vmm"), &arguments);
+    let mut gate = GateClient::new(unix(&mut running, &orders).await);
+
+    let none = refusal(gate.close(CloseRequest { owner: 0 }).await);
+    assert!(none.message().contains("above 0"), "{none:?}");
+    let first = gate.close(CloseRequest { owner: 5 }).await.expect("closed");
+    let first = first.into_inner();
+    assert_eq!((first.owner, first.is_refused), (5, false));
+    // The order comes twice: the gate stays the one it is.
+    let again = gate
+        .close(CloseRequest { owner: 5 })
+        .await
+        .expect("the same");
+    assert_eq!(again.into_inner().instant, first.instant);
+    // A lower number does not take a gate that a higher one closed.
+    let lower = refusal(gate.close(CloseRequest { owner: 4 }).await);
+    assert!(lower.message().contains("under owner 5"), "{lower:?}");
+    let standing = gate
+        .look(LookRequest {})
+        .await
+        .expect("a look")
+        .into_inner();
+    assert_eq!(standing.owner, 5);
+
+    // An opening that names no queue is still somebody's word: an old owner's changes nothing,
+    let old = refusal(
+        gate.open(OpenRequest {
+            owner: 4,
+            instant: 0,
+            upto: Vec::new(),
+        })
+        .await,
+    );
+    assert!(old.message().contains("belongs to owner 5"), "{old:?}");
+    // and a newer owner's refuses the gate, though it names no queue.
+    let newer = refusal(
+        gate.open(OpenRequest {
+            owner: 6,
+            instant: 0,
+            upto: Vec::new(),
+        })
+        .await,
+    );
+    assert!(newer.message().contains("owner 6 was seen"), "{newer:?}");
+    let standing = gate
+        .look(LookRequest {})
+        .await
+        .expect("a look")
+        .into_inner();
+    assert!(
+        standing.is_refused && !standing.refused.is_empty(),
+        "{standing:?}"
+    );
+    // A refused gate is not said to wait.
+    let waits = refusal(
+        gate.wait(WaitRequest {
+            owner: 5,
+            why: "it only waits".into(),
+        })
+        .await,
+    );
+    assert!(
+        waits.message().contains("refused and stays so"),
+        "{waits:?}"
+    );
 }
 
 #[tokio::test]

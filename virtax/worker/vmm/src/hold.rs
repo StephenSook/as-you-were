@@ -533,12 +533,8 @@ impl Gate {
     /// The saver's word why nothing is agreed yet: only words, the gate
     /// stays as it is.
     pub fn wait(&self, owner: u64, why: &str) -> Result<(), Unopened> {
-        if owner != self.owner {
-            return Err(Unopened::NotTheOwner {
-                has: self.owner,
-                asked: owner,
-            });
-        }
+        // As every word: a refused gate takes none, and a higher number refuses it.
+        self.word_of(owner)?;
         why.clone_into(
             &mut self
                 .why
@@ -562,6 +558,12 @@ impl Gate {
         self.refused.store(true, Ordering::Release);
         let mut said = self.why.lock().unwrap_or_else(PoisonError::into_inner);
         if said.refused.is_none() {
+            // A refusal without a reason is a refusal: it must not read as none anywhere.
+            let why = if why.is_empty() {
+                "no reason was given"
+            } else {
+                why
+            };
             said.refused = Some(why.to_owned());
         }
         Ok(())
@@ -1096,6 +1098,32 @@ mod tests {
             "no program is run in it from outside"
         );
         assert!(not_for_a_strict_machine("its console").contains("its console"));
+    }
+
+    #[test]
+    fn a_refused_gate_takes_no_word_of_waiting_and_a_refusal_without_a_reason_is_one() {
+        let gate = Gate::closed(2);
+        gate.wait(2, "the neighbour does not answer")
+            .expect("the owner's word");
+        gate.refuse(2, "").expect("refused");
+        assert!(gate.refused());
+        assert!(
+            gate.why().refused.is_some_and(|why| !why.is_empty()),
+            "a refusal without a reason does not read as none"
+        );
+        assert!(
+            matches!(gate.wait(2, "it only waits"), Err(Unopened::Refused(_))),
+            "a refused gate is not said to wait"
+        );
+        assert_eq!(gate.why().waiting, "the neighbour does not answer");
+
+        // A word of waiting under a higher number refuses the gate, as every word does.
+        let gate = Gate::closed(2);
+        assert!(matches!(
+            gate.wait(3, "it only waits"),
+            Err(Unopened::NewerOwner { has: 2, seen: 3 })
+        ));
+        assert!(gate.refused());
     }
 
     #[test]

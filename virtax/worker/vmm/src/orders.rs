@@ -286,6 +286,9 @@ struct Shared {
     /// The gate of the machine this vmm is given next or has, when that
     /// machine is strict (`crate::hold`): closed before the machine is given.
     gate: Mutex<Option<Arc<crate::hold::Gate>>>,
+    /// When the processors were told to pause for the instant for which the
+    /// machine stands.
+    stood_since: Mutex<Option<std::time::Instant>>,
     /// Told once, when the gate is closed: what was begun for a machine that
     /// is not strict and is a way out of one that is, ends then.
     gated: CancellationToken,
@@ -861,6 +864,7 @@ impl Orders {
                 runs: std::sync::atomic::AtomicU64::new(0),
                 telemetry,
                 gate: Mutex::default(),
+                stood_since: Mutex::default(),
                 gated: CancellationToken::new(),
                 still: std::sync::atomic::AtomicU64::new(0),
                 keeping: Mutex::new(None),
@@ -1320,11 +1324,25 @@ fn until_stopped<T: Send + 'static>(
     answers: impl Stream<Item = Result<T, Status>> + Send + 'static,
     stopping: &CancellationToken,
 ) -> Answers<T> {
-    let stopping = stopping.clone();
+    until_either(answers, stopping, stopping)
+}
+
+/// The answers until one of the two is told, whichever comes first. One
+/// stream that ends at either: two that are put inside each other would end
+/// only when both were told.
+fn until_either<T: Send + 'static>(
+    answers: impl Stream<Item = Result<T, Status>> + Send + 'static,
+    stopping: &CancellationToken,
+    or: &CancellationToken,
+) -> Answers<T> {
+    let (stopping, or) = (stopping.clone(), or.clone());
     let stopped = tokio_stream::once(()).then(move |()| {
-        let stopping = stopping.clone();
+        let (stopping, or) = (stopping.clone(), or.clone());
         async move {
-            stopping.cancelled().await;
+            tokio::select! {
+                () = stopping.cancelled() => {}
+                () = or.cancelled() => {}
+            }
             None
         }
     });
@@ -1910,8 +1928,7 @@ impl vmm_server::Vmm for Orders {
         });
         let stream = BroadcastStream::new(self.console.subscribe())
             .filter_map(|written| written.ok().map(|bytes| Ok(proto::Characters { bytes })));
-        let stream = until_stopped(stream, &self.stopping);
-        Ok(Response::new(until_stopped(stream, &gated)))
+        Ok(Response::new(until_either(stream, &self.stopping, &gated)))
     }
 
     async fn call(
