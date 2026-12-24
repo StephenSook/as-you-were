@@ -776,7 +776,7 @@ impl Held {
 
     fn load(path: &Path, raises: bool) -> anyhow::Result<Self> {
         match raises || path.exists() {
-            true => kept(path, "what this worker holds"),
+            true => Ok(kept(path, "what this worker holds")?.unwrap_or_default()),
             false => Ok(Self::default()),
         }
     }
@@ -786,12 +786,12 @@ impl Held {
 /// file, and an error where there is one that does not read as `what`. For the
 /// files that say which machines must not be started: without one of them this
 /// worker would take such a machine for any other.
-fn kept<T: Default + serde::de::DeserializeOwned>(path: &Path, what: &str) -> anyhow::Result<T> {
+fn kept<T: serde::de::DeserializeOwned>(path: &Path, what: &str) -> anyhow::Result<Option<T>> {
     match std::fs::read(path) {
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(T::default()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         read => read
             .map_err(anyhow::Error::from)
-            .and_then(|read| Ok(serde_json::from_slice(&read)?))
+            .and_then(|read| Ok(Some(serde_json::from_slice(&read)?)))
             .with_context(|| {
                 format!(
                     "{} does not read as {what}: it does not start until a person puts that file right",
@@ -2352,7 +2352,9 @@ fn arriving_path(held: &std::path::Path) -> PathBuf {
 
 /// The machines kept as arriving here, as a restart finds them.
 fn kept_arriving(path: &std::path::Path) -> anyhow::Result<BTreeSet<MachineId>> {
-    let listed: Vec<String> = kept(path, "the machines that came here and did not run yet")?;
+    let listed: Option<Vec<String>> =
+        kept(path, "the machines that came here and did not run yet")?;
+    let listed = listed.unwrap_or_default();
     Ok(listed.iter().map(|id| id.as_str().into()).collect())
 }
 
@@ -3039,10 +3041,13 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         let (arriving, promised, before_this) = match records.is_some() {
             true => (
                 arriving?,
-                Some(kept(
-                    &runs::path(&parts.paths.held),
-                    "the machines this worker said it does not run",
-                )?),
+                Some(
+                    kept(
+                        &runs::path(&parts.paths.held),
+                        "the machines this worker said it does not run",
+                    )?
+                    .unwrap_or_default(),
+                ),
                 again::Before::found(&parts.paths.held)?,
             ),
             false => (arriving.unwrap_or_default(), None, again::Before::default()),
