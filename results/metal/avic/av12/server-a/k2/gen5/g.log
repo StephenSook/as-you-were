@@ -1,3 +1,0 @@
-GT GAP 750.7 ms at up=20.292
-GT line=21 fires=21 late=0.1ms up=21.141 date=1798053773.493 boot=4d831ccb ctr=5068092886 fp=0 ram=553/0 disk=314453/0 tcp=0/0/0 conn=0 sleeps=16031 gaps=5 cpu=15419,16105 ping=288020,288020 ask=90011
-GT line=22 fires=22 late=0.0ms up=22.141 date=1798053774.493 boot=4d831ccb ctr=5254637710 fp=0 ram=587/0 disk=332753/0 tcp=0/0/0 conn=0 sleeps=16978 gaps=5 cpu=16348,17057 ping=309254,309253 ask=95578

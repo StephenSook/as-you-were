@@ -1,0 +1,30 @@
+name: timed
+on:
+  push:
+    branches: ['timed/worker-joined']
+permissions:
+  contents: read
+jobs:
+  timed:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: green, at: ff90bb4aad3406de3eded14507b0fd03bea37f33, tests: "not_back raised protection", all: "yes" }
+          - { name: red-words, at: dfb72f95d29111dede29d5220ac9a59386d4a628, tests: "protection", all: "" }
+          - { name: red-cut, at: 66b77c75588de4d15de9850bb88dd2cf8b8dd1f0, tests: "protection", all: "" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.at }}
+          path: tree
+      - run: bash tests/ci/timed.sh "${{ matrix.tests }}" "${{ matrix.all }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: out

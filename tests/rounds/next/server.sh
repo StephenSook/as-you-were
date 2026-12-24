@@ -5,7 +5,6 @@
 # Everything it makes is a setting of its own beside virtax's units, never a changed file of virtax.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-programs=$here/programs
 
 unit() { # unit <file under /etc/systemd/system>: from standard input
   install -D -m 644 /dev/stdin "/etc/systemd/system/$1"
@@ -13,12 +12,15 @@ unit() { # unit <file under /etc/systemd/system>: from standard input
 
 settings() {
   # The module that keeps memory has to know where the crash path writes before the first machine starts. In a second
-  # Linux the program that started there has told it. It refuses while machines are kept, so when only the worker starts
-  # again: that is no reason for the worker to stay away (the dash).
+  # Linux the program that started there has told it.
   unit virtax-worker.service.d/raise-state.conf << UNIT
 [Service]
-ExecStartPre=-/bin/sh -c '[ -e /proc/vmcore ] || exec $programs/raise-state arm'
+ExecStartPre=/bin/sh -c '[ -e /proc/vmcore ] || exec $here/raise-state arm'
 UNIT
+  # The network of machines and ports changes while the server runs. This program keeps the list of it, and the one that
+  # puts it back after a crash has to be of the same build.
+  install -D -m 755 "$here/raise-net" /usr/lib/raise/raise-net
+  unit raise-net.service < "$here/tree/raise/net/raise-net.service"
   # It is loaded anew at each start: what it needs to know of this Linux is another one then.
   unit raise-arm.service << UNIT
 [Unit]
@@ -29,12 +31,12 @@ ConditionPathExists=$here/second.img
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=$programs/raise arm --image $here/second.img
+ExecStart=$here/raise arm --image $here/second.img
 [Install]
 WantedBy=multi-user.target
 UNIT
   systemctl daemon-reload
-  systemctl enable --quiet raise-arm.service
+  systemctl enable --quiet raise-net.service raise-arm.service
 }
 
 image() {
@@ -42,13 +44,13 @@ image() {
   work=$(mktemp -d)
   # virtax's cards and rules have to be there: the network's part is made of what is in use.
   bash "$here/tree/raise/net/image.sh" --program /usr/lib/raise/raise-net --out "$work/net"
-  "$programs/raise-next" image "$work/next" > "$work/drivers"
+  "$here/raise-next" image "$work/next" > "$work/drivers"
   while read -r driver; do drivers+=(--driver "$driver"); done < "$work/drivers"
-  bash "$here/tree/raise/image/build.sh" --first "$programs/raise-first" --out "$here/second.img" "${drivers[@]}" \
+  bash "$here/tree/raise/image/build.sh" --first "$here/raise-first" --out "$here/second.img" "${drivers[@]}" \
     --add "$work/net" --add "$work/next"
   rm -r -- "$work"
   systemctl restart raise-arm.service
-  "$programs/raise" loaded
+  "$here/raise" loaded
 }
 
 case ${1:-} in
