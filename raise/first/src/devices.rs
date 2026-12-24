@@ -9,6 +9,9 @@ use std::os::unix::fs::FileExt;
 use std::path::{Path, PathBuf};
 
 pub const PCI: &str = "/sys/bus/pci/devices";
+/// The loader's list of cards, for whoever comes after the first program. `/run` goes along into the server's own system,
+/// and the image with its own copy does not.
+pub const CARDS: &str = "/run/raise/cards";
 
 /// Drivers that are part of the second Linux' kernel and have their card before the first program runs. Each of them
 /// ends whatever the card was asked for before, so its card keeps the bus: the driver would not take it a second time.

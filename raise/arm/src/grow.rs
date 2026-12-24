@@ -113,7 +113,7 @@ fn kilobytes(name: &str) -> Result<u64, String> {
 
 /// What may be taken. Everything that is read of the dead Linux is read here, and nothing of it afterwards.
 fn look() -> Result<(Plan, u64), Vec<String>> {
-    let list = fs::read_to_string(crate::CARDS).map_err(|error| vec![format!("{}: {error}", crate::CARDS)])?;
+    let list = fs::read_to_string(devices::CARDS).map_err(|error| vec![format!("{}: {error}", devices::CARDS)])?;
     let cards = devices::forget(Path::new(devices::PCI), &list, driver);
     for card in &cards.said {
         println!("{card}");

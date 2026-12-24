@@ -163,6 +163,12 @@ fn main() {
     sys::restart()
 }
 
+fn hand_on(list: &str) -> std::io::Result<()> {
+    let file = Path::new(devices::CARDS);
+    fs::create_dir_all(file.parent().unwrap_or(file))?;
+    fs::write(file, list)
+}
+
 /// Every check that needs nothing but memory and the bus, the most urgent one first.
 fn begin(wake: &mut Wake, machines: bool) -> Result<(), String> {
     sys::own_root()?;
@@ -193,6 +199,10 @@ fn begin(wake: &mut Wake, machines: bool) -> Result<(), String> {
     wake.quiet = !LEAVE_CARDS && list.is_ok() && quiet.reasons.is_empty();
     wake.cards = quiet.said;
     wake.reasons.extend(quiet.reasons);
+    // Without it `raise grow` takes nothing, and says so.
+    if let Some(error) = list.as_ref().ok().and_then(|list| hand_on(list).err()) {
+        say(&format!("{}: {error}", devices::CARDS));
+    }
     wake.reasons.extend(list.err());
 
     let line = read("/proc/cmdline")?;

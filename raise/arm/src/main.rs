@@ -43,8 +43,6 @@ const AREAS: &str = "/var/lib/raise/areas";
 /// What raise/install/arm.sh and `raise grow` could not do, a file for each part with a line for each reason. The file goes
 /// away as soon as that part is right.
 const UNREADY: [&str; 3] = ["/run/raise/unready/state", "/run/raise/unready/image", grow::WRONG];
-/// The list of cards that this Linux itself woke with, where the first program still sees it.
-const CARDS: &str = "/proc/1/root/raise/cards";
 /// What `judge` found last, for whoever asks more often than that takes. A worker with VIRTAX_PROTECTED reads it.
 const TOLD: &str = "/run/raise/server.json";
 /// Loads a second Linux again when there is none (raise/install/raise-watch.timer).
@@ -195,7 +193,7 @@ fn arm(kernel: &Path, image: &Path, system: System) -> Result<(), Vec<String>> {
 
     let mut list = devices::list(&cards);
     if system == System::Comes {
-        let told = read(CARDS).map_err(one)?;
+        let told = read(devices::CARDS).map_err(one)?;
         list += &devices::told_before(Path::new(devices::PCI), &told, &cards).map_err(one)?;
     }
     let keep = format!("{:#x} {} {}\n", areas.keep.0, areas.keep.1, areas.keep_id);
