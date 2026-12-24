@@ -280,6 +280,27 @@ The names that the caller can write besides those above: `guest_error` `oversize
 `malformed_reply` `original_connection_lost` `reconnected` `reconnect` `extra_reply`
 `shell_challenge` `missing_reply` `missing_boundary` `missing_transcript` `missing_devices`.
 
+## Three servers at once
+
+`three.sh` makes three servers with virtax and a fourth one with the shared pool, starts eight machines
+on two of the three and lets all three crash with one order (`cluster.py`). Each machine has a caller of
+its own. It has a round before the crash (`live`) and one through it (`panic`), with the same files and
+the same judges as any other round. What the rounds have in common lies beside their folders, and
+`cluster_judge.py` decides about it. How to run it is in docs/CLUSTER-TEST.md.
+
+| File | Meaning |
+|---|---|
+| `cases.json` `rounds.jsonl` `totals.json` | The plan of the sixteen rounds, a line for each as above, and how many had which verdict. |
+| `servers.jsonl` | One line for each server just before the crash: whether a second Linux was loaded there, how long its Linux had been running, and after how many hundredths of a second it writes changed files out. |
+| `machines.jsonl` | One line for each machine: its worker, and when virtax said that it was there (`ready_ns`). |
+| `crash.jsonl` | One line for each server: when the order went out, when its panic was seen, how it came back, and the line of the panic. All times are of the computer's clock (CLOCK_MONOTONIC_RAW). |
+| `control.jsonl` | What each of the three control nodes said of members, machines, disks, networks and ports, before the crash and at least 40 s after it, and how many machine processes each worker had. |
+| `times.json` | When the parts were there again, each as it was seen from outside: a leader, the login of each server, its worker or its ingress. |
+| `faults.json` | 0 for each server that did not die by itself, 3 for one that did. |
+
+A folder with several of these runs has a `summary.txt`, written by `cluster_sum.py` from these files
+alone. `cluster_sum.py --check <folder>` reads them again and compares.
+
 ## Tests
 
 `stand.py` plays a server on Linux loopback. The guest's program, both connections and all files are
