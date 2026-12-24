@@ -44,6 +44,33 @@ One server, one kind of processor (AMD EPYC 4245P), one small machine, a server 
 
 ## How it works
 
+The numbers in the picture are those of the list below it.
+
+```mermaid
+flowchart TB
+    subgraph one["First Linux"]
+        virtax["(1) virtax: worker,<br/>monitors,<br/>storage server"]
+        panic["(2) panic: the<br/>kernel module saves<br/>the processors"]
+    end
+    memory["Memory that stays:<br/>the machines<br/>and their state"]
+    subgraph two["Second Linux"]
+        checks["(3) raise-first:<br/>cards stopped,<br/>server checked"]
+        back["(4) raise-next,<br/>raise-net: network,<br/>storage server"]
+        monitors["(5) new monitors:<br/>machines go on"]
+        worker["(6) virtax's worker<br/>takes them back"]
+    end
+    caller["Caller outside"]
+    virtax --> memory
+    panic --> memory
+    panic -->|"jump"| checks
+    checks --> back
+    back --> monitors
+    memory -->|"same memory"| monitors
+    monitors --> worker
+    virtax <--> caller
+    monitors <-->|"same connection"| caller
+```
+
 1. **Before.** The machines' memory lies in a region that this server's Linux does not use for itself. A second Linux is loaded into memory of its own and waits.
 2. **The panic.** Each processor writes down what only it knows of its machine. All but the one that crashed go to sleep in memory that is kept, and that one jumps into the second Linux. No firmware runs and nothing restarts, so what is in memory stays there.
 3. **Silence.** Cards go on writing into memory after their Linux is dead. So before it looks at anything, the second one cuts each card off from memory, or its own kernel has reset the card. That the reset stopped it is checked for three kinds of card and taken on trust for two ([`docs/LIMITS.md`](docs/LIMITS.md)). When one of its checks of the server fails, no machine goes on: it says why and restarts the server as usual. A machine that fails a check of its own is left out, and the others go on.
@@ -148,7 +175,7 @@ Until our build is published, a fork runs the half with virtax alone. The workfl
 
 ## What is new
 
-virtax is its makers' work. New here since 23 December 2026 is everything outside `virtax/`, and every change to `virtax/` after the import commit named in `docs/VIRTAX-IMPORT.md`. How it works is in `docs/DESIGN.md`, and who can read and change what in `docs/SECURITY.md`.
+virtax is its makers' work. New here since 23 December 2026 is everything outside `virtax/`, and every change to `virtax/` after the import commit named in `docs/VIRTAX-IMPORT.md`. How it works is in `docs/DESIGN.md`, and who can read and change what in `docs/SECURITY.md`. What virtax would need so that more of this could live beside it is in [`docs/HOOKS.md`](docs/HOOKS.md).
 
 ## Limits
 
