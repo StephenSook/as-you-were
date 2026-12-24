@@ -63,15 +63,35 @@ def main(address, tcp_port, udp_port, out, remote):
     def named(numbers):
         return [f"u{number:04d}" for number in numbers]
 
-    # 0. While something opens the gate again and again, the machine is reached as any other.
-    for _ in range(600):
+    def stand_ins():
+        # The stand-ins that open the gate while the machine starts: how many live, how many were started, and
+        # what the ones that ended said on their way out.
+        said = on_server(f"pgrep -x {ASKER.rsplit('/', 1)[1]} | wc -l; cat /root/pumps.count; grep -H . /root/pump.*.err | tail -n 5")
+        lines = said.splitlines()
         try:
-            tcp = socket.create_connection((address, int(tcp_port)), timeout=5)
+            return int(lines[0]), int(lines[1]), lines[2:]
+        except (IndexError, ValueError):
+            return 0, -1, lines
+
+    # 0. While something opens the gate again and again, the machine is reached as any other. A stand-in that has
+    #    ended leaves a gate that nothing opens: the round says so and ends, it does not wait for a machine that
+    #    cannot answer.
+    began = time.monotonic()
+    while True:
+        try:
+            tcp = socket.create_connection((address, int(tcp_port)), timeout=2)
             break
         except OSError:
+            alive, started, words = stand_ins()
+            if alive < started or started < 1:
+                note("every stand-in that opens the gate while the machine starts is alive", False,
+                     alive=alive, started=started, their_last_words=words)
+                end()
+            if time.monotonic() - began > 120:
+                note("the machine's program listens within two minutes", False, stand_ins_alive=alive,
+                     gate=on_server(f"for s in /run/virtax/vmm/*.sock; do {ASKER} look $s 2>&1 | cut -c1-300; done").splitlines())
+                end()
             time.sleep(0.1)
-    else:
-        raise SystemExit("the machine's program does not listen")
     unread = b""
 
     def line_within(seconds):
@@ -107,8 +127,16 @@ def main(address, tcp_port, udp_port, out, remote):
     udp.sendto(b"warm", (address, int(udp_port)))
     warm = echoes(1.0)
     monitor = (on_server(f"{ASKER} busy /run/virtax/vmm/*.sock").split() or [""])[0]
+    alive, started, words = stand_ins()
+    note("every stand-in that opens the gate while the machine starts is alive", alive == started and started > 0,
+         alive=alive, started=started, their_last_words=words)
     note("the machine answers over TCP and UDP while the gate is opened again and again", first == "1" and warm == ["warm"],
          tcp=first, udp=warm, monitor_found=bool(monitor))
+    # The gate has a life: its instants have numbers. A gate without one takes no frame and opens for no word.
+    lanes = look()
+    note("the machine's gate has a life, and its instants have numbers", bool(lanes) and all(lane["instant"] > 0 for lane in lanes),
+         instants=[lane["instant"] for lane in lanes],
+         said=on_server(f"{ASKER} look {monitor} 2>&1 >/dev/null").strip()[:300])
 
     # 1. Nothing opens the gate any more.
     name = ASKER.rsplit("/", 1)[1]

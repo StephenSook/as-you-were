@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # One instant of a strict machine again and again (Gate.Still, Gate.GoOn), on a running machine that answers.
 #
-#   still.sh run <n> <folder> <out>    server n of tests/qemu/server.sh with the monitor from <folder> (hold.sh build).
+#   still.sh run <n> <folder> <out> [--paused-first]
+#                                      server n of tests/qemu/server.sh with the monitor from <folder> (hold.sh build).
+#                                      With --paused-first the last step refuses the gate of a machine that an order
+#                                      has paused, whose queues' threads still run then.
 #                                      An asker is the stand-in for the saver: it takes the instant, asks the module's
 #                                      list of written pages, lets the machine go on and opens the gate up to the
 #                                      frames that the state holds. NOTHING IS COPIED ANYWHERE: no save exists yet.
@@ -17,7 +20,7 @@ server() { bash "$here/../qemu/server.sh" "$@"; }
 target=${CARGO_TARGET_DIR:-$here/../../virtax/target}
 
 run() {
-  local n=$1 build=$2 out=$3 address machine tcp udp over sums code=0
+  local n=$1 build=$2 out=$3 mode=${4:-} address machine tcp udp over sums code=0
   mkdir "$out"
   over=$out/over
   mkdir -p "$over/etc/systemd/system/virtax-worker.service.d"
@@ -46,7 +49,14 @@ quiet() { # ends the stand-in that runs, by its own number; it can have left the
 }
 case $1 in
   pump-all) # while the machine starts, the monitor that gets it is not known yet
-    for s in /run/virtax/vmm/*.sock; do nohup ./save-cost pump "$s" 1 1000 < /dev/null > /dev/null 2>&1 & echo $! >> pumps.pid; done ;;
+    for s in /run/virtax/vmm/*.sock; do nohup ./save-cost pump "$s" 1 1000 < /dev/null > /dev/null 2> "pump.$(basename "$s").err" & echo $! >> pumps.pid; done ;;
+  stand-ins) # how many of them live, how many were started, and what the ones that ended said
+    alive=0
+    while read -r pid; do if kill -0 "$pid" 2> /dev/null; then alive=$((alive + 1)); fi; done < pumps.pid
+    echo "$alive"; wc -l < pumps.pid; grep -H . pump.*.err | tail -n 5 || true ;; # ignored: no stand-in said anything
+  pause) # an order pauses the machine: its processors stand, the threads of its devices run
+    found
+    ./save-cost pause "$monitor" ;;
   idle)
     while read -r pid; do kill "$pid" 2> /dev/null || true; done < pumps.pid # ignored: a stand-in may have ended by itself
     found
@@ -97,7 +107,9 @@ ON
     udp=$(vx port allocate ports udp --to "$machine:eth0:8081" --json | jq -r .port)
     echo "$machine $tcp $udp"' < "$here/hold_guest.py")"
   [ -n "$udp" ] || { echo 'the machine or its ports are not there' >&2; exit 2; }
-  python3 -I "$here/still.py" "$address" "$tcp" "$udp" "$out" -- bash "$here/../qemu/server.sh" ssh "$n" | tee "$out/steps.txt" || code=$?
+  # shellcheck disable=SC2086 # no fifth word is no word
+  python3 -I "$here/still.py" "$address" "$tcp" "$udp" "$out" ${mode#--} -- bash "$here/../qemu/server.sh" ssh "$n" | tee "$out/steps.txt" || code=$?
+  server ssh "$n" 'cd /root; grep -H . pump.*.err' > "$out/stand-ins.txt" || true # ignored: no stand-in said anything
   server ssh "$n" 'cat /root/still-load.err 2> /dev/null' > "$out/still-load.err" || true # ignored: a round without errors has no such file
   server ssh "$n" 'cat /root/left-standing.txt 2> /dev/null' > "$out/left-standing.txt" || true # ignored: a round in which nothing was left standing has no such file
   server ssh "$n" "vx machine get $machine --json | jq -c '{phase, cpus, memory}'" > "$out/machine-after.json" || true # ignored: a look for the record, not a step
@@ -112,6 +124,6 @@ ON
 }
 
 case ${1:-}:$# in
-  run:4) shift; run "$@" ;;
+  run:4 | run:5) shift; run "$@" ;;
   *) sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/still.sh" >&2; exit 2 ;;
 esac

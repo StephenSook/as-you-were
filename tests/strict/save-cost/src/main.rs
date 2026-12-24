@@ -725,8 +725,26 @@ async fn main() -> anyhow::Result<()> {
                 None => None,
             };
             let started = Instant::now();
+            let mut unanswered = 0;
             loop {
-                let standing = gate.look(LookRequest {}).await?.into_inner();
+                // A stand-in that is started before its monitor listens waits for it: without that it ended
+                // at its first look, unseen, and the machine that came later had nothing to open its gate.
+                let standing = match gate.look(LookRequest {}).await {
+                    Ok(standing) => {
+                        unanswered = 0;
+                        standing.into_inner()
+                    }
+                    Err(status) => {
+                        unanswered += 1;
+                        anyhow::ensure!(
+                            unanswered < 600,
+                            "the monitor at {socket} has not answered for a minute: {}",
+                            status.message()
+                        );
+                        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                        continue;
+                    }
+                };
                 let waits = standing
                     .lanes
                     .iter()
@@ -754,7 +772,13 @@ async fn main() -> anyhow::Result<()> {
                         .map_err(|missing| anyhow::anyhow!("{missing:?}"))?;
                     pages = runs.iter().map(|run| run.size.0 / PAGE).sum();
                 }
-                gate.go_on(GoOnRequest { owner, instant }).await?;
+                // A word that the gate does not take is no end of a saver. The machine can be built anew
+                // between two of its words, and then the instant is one of a life that is over: the gate
+                // says so by name, and the saver goes on with the next instant.
+                if let Err(refused) = gate.go_on(GoOnRequest { owner, instant }).await {
+                    eprintln!("go on {instant}: {}", refused.message());
+                    continue;
+                }
                 // The copies that the monitor held at the instant: they leave one save later, and nothing that
                 // the machine hands over meanwhile.
                 let frames: u64 = stilled
@@ -764,7 +788,10 @@ async fn main() -> anyhow::Result<()> {
                     .map(|lane| lane.taken_to.saturating_sub(lane.next))
                     .sum();
                 tokio::time::sleep(save).await;
-                gate.open(OpenRequest { owner, instant }).await?;
+                if let Err(refused) = gate.open(OpenRequest { owner, instant }).await {
+                    eprintln!("open {instant}: {}", refused.message());
+                    continue;
+                }
                 if let Some(rounds) = &mut rounds {
                     writeln!(rounds, "{} {frames} {pages}", us(started))?;
                     rounds.flush()?;
@@ -955,6 +982,15 @@ async fn main() -> anyhow::Result<()> {
             }
             return Ok(());
         }
+        // An order pauses the machine: its processors stand, and its devices go on.
+        ["pause", socket] => {
+            let mut orders = VmmClient::new(virtax_program::unix_channel(*socket));
+            match orders.pause(PauseRequest {}).await {
+                Ok(_) => println!("paused"),
+                Err(status) => println!("{}", status.message()),
+            }
+            return Ok(());
+        }
         ["phase", socket] => {
             let mut orders = VmmClient::new(virtax_program::unix_channel(*socket));
             let answer = orders.holding(HoldingRequest::default()).await?;
@@ -983,7 +1019,7 @@ async fn main() -> anyhow::Result<()> {
             (*socket, *region, *size)
         }
         _ => anyhow::bail!(
-            "usage: save-cost regions | busy <vmm socket>... | run <vmm socket> <region> <bytes of the region> [file] | look <vmm socket> | instant <vmm socket> <owner> | open <vmm socket> <owner> [instant] | pump <vmm socket> <owner> <microseconds> [file [<region> <bytes of the region>]] | shown <vmm socket> <region> <bytes of the region> <owner> | still <vmm socket> <owner> <region> <bytes of the region> <saves> <microseconds between> [unlisted] | go-on <vmm socket> <owner> | leave <vmm socket> <owner> | resume <vmm socket> | phase <vmm socket> | close <vmm socket> <owner> [new <folder>] | word <vmm socket> <owner> | gate <vmm socket> | quiet <vmm socket> | rings <vmm socket> <region> <bytes of the region> <owner or -> <file> | blink <vmm socket> <times> <microseconds between> <paused or saved> | stands <vmm socket> <region> <bytes of the region> <owner, - or quiet> <milliseconds>"
+            "usage: save-cost regions | busy <vmm socket>... | run <vmm socket> <region> <bytes of the region> [file] | look <vmm socket> | instant <vmm socket> <owner> | open <vmm socket> <owner> [instant] | pump <vmm socket> <owner> <microseconds> [file [<region> <bytes of the region>]] | shown <vmm socket> <region> <bytes of the region> <owner> | still <vmm socket> <owner> <region> <bytes of the region> <saves> <microseconds between> [unlisted] | go-on <vmm socket> <owner> | leave <vmm socket> <owner> | resume <vmm socket> | pause <vmm socket> | phase <vmm socket> | close <vmm socket> <owner> [new <folder>] | word <vmm socket> <owner> | gate <vmm socket> | quiet <vmm socket> | rings <vmm socket> <region> <bytes of the region> <owner or -> <file> | blink <vmm socket> <times> <microseconds between> <paused or saved> | stands <vmm socket> <region> <bytes of the region> <owner, - or quiet> <milliseconds>"
         ),
     };
     let region = RegionName::try_from(region).context("the region's name")?;

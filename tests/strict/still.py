@@ -14,7 +14,7 @@ import threading
 import time
 
 
-def main(address, tcp_port, udp_port, out, remote):
+def main(address, tcp_port, udp_port, out, remote, paused_first=False):
     bad = []
 
     # What could not be asked at all. A round with such a line is INCOMPLETE, whatever its other lines say: a
@@ -84,14 +84,23 @@ def main(address, tcp_port, udp_port, out, remote):
         except socket.timeout:
             pass
 
-    for _ in range(600):
+    # A stand-in that has ended leaves a gate that nothing opens: the round says so and ends, it does not wait
+    # for a machine that cannot answer.
+    began = time.monotonic()
+    while True:
         try:
-            tcp = socket.create_connection((address, int(tcp_port)), timeout=5)
+            tcp = socket.create_connection((address, int(tcp_port)), timeout=2)
             break
         except OSError:
+            said = on_server("/root/still.sh stand-ins").splitlines()
+            alive, started = (int(said[0]), int(said[1])) if len(said) >= 2 and said[0].isdigit() and said[1].isdigit() else (0, -1)
+            if alive < started or started < 1:
+                print(f"NOT  every stand-in that opens the gate while the machine starts is alive: {alive} of {started}; their last words: {said[2:]}", flush=True)
+                raise SystemExit(1)
+            if time.monotonic() - began > 120:
+                print(f"NOT  the machine's program listens within two minutes; the gate: {on_server('/root/still.sh look 2>&1').strip()[:300]}", flush=True)
+                raise SystemExit(1)
             time.sleep(0.1)
-    else:
-        raise SystemExit("the machine's program does not listen")
     tcp.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
     lines = tcp.makefile("rw")
 
@@ -298,6 +307,12 @@ def main(address, tcp_port, udp_port, out, remote):
     drain()
     back = echoes(50, 200, b"r")
     step(len(back) == 50, f"before the word the machine runs and answers: {len(back)} of 50 echoes")
+    if paused_first:
+        # The machine is paused by an order first: only its processors stand, and the threads of its queues
+        # run. The refusal has to make it quiet all the same.
+        on_server("/root/still.sh pause")
+        before = on_server("/root/still.sh phase").strip()
+        step(before == "PHASE_PAUSED", f"an order pauses the machine before the word comes: {before}")
     said = on_server("/root/still.sh higher").strip()
     try:
         gate = json.loads(on_server("/root/still.sh gate").strip().splitlines()[-1])
@@ -438,4 +453,6 @@ if __name__ == "__main__":
         facts(sys.argv[2].rstrip("/"), sys.argv[3], sys.argv[4])
         raise SystemExit(0)
     cut = sys.argv.index("--")
-    main(*sys.argv[1:cut], sys.argv[cut + 1:])
+    words = sys.argv[1:cut]
+    # "paused-first" as the fifth word: the last step refuses the gate of a machine that an order paused.
+    main(*words[:4], sys.argv[cut + 1:], paused_first=words[4:] == ["paused-first"])
