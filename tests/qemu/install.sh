@@ -613,6 +613,7 @@ on 'bash /usr/lib/raise/arm.sh now' > /dev/null
 on 'chmod 755 /keep'
 out=$(on 'bash /usr/lib/raise/kept.sh check'); rc=$?
 check 'a /keep that others get into is named' '1 1' "$rc $(grep -c '^NOT PROTECTED: others than root get into /keep' <<< "$out")"
+on 'chmod 700 /keep'
 
 echo '== a start that left /boot without its drive'
 # Planted. It was seen once: the name of that drive was gone for a moment, and systemd ended its check and did not mount it.
