@@ -131,7 +131,12 @@ impl Records {
         };
         let why = record.why.clone();
         why.or_else(|| self.last_said(&record.from))
-            .unwrap_or_else(|| String::from("no reason was written down"))
+            .unwrap_or_else(|| {
+                String::from(match record.boot == self.boot {
+                    true => "no reason was written down",
+                    false => "the Linux that was to go on with it ended as well",
+                })
+            })
     }
 
     pub fn from_environment() -> anyhow::Result<Option<Self>> {
@@ -609,6 +614,17 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 }
                 continue;
             }
+            // The host's firmware started this Linux, after the one that was
+            // to bring it back ended as well: nothing is left of the machine
+            // that only a person may give up.
+            if was_reset && !stopping && !self.waits_for_a_person(id, entry) {
+                let why = records.why(entry);
+                tracing::warn!(%id, why, "a machine did not come back, and the Linux that was to bring it back is gone too: it is started from its disks");
+                if let Err(why) = self.is_lost(&records, id, entry, known) {
+                    alone.insert(id.clone(), why);
+                }
+                continue;
+            }
             if free && stopping {
                 self.raised.given_up.insert(id.clone());
             }
@@ -710,6 +726,21 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     ) -> Result<(), String> {
         let known = known?;
         self.not_ended(id, &known)?;
+        self.take_away(records, id, judged, &known)
+    }
+
+    /// Has `id` be one that ended with a Linux before this one, as those
+    /// without a file are, and takes its file away. That it ended is written
+    /// down before.
+    fn is_lost(
+        &mut self,
+        records: &Records,
+        id: &MachineId,
+        judged: &Entry,
+        known: Result<Known, String>,
+    ) -> Result<(), String> {
+        let known = known?;
+        self.did_not_come_back(id, &records.why(judged))?;
         self.take_away(records, id, judged, &known)
     }
 
