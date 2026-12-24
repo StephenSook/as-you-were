@@ -142,6 +142,20 @@ fn look() -> Result<(Plan, u64), Vec<String>> {
     }
 }
 
+/// Why nothing is loaded in a Linux that woke up after a crash.
+pub fn missing() -> Vec<String> {
+    let record = fs::read(RECORD).ok().and_then(|text| serde_json::from_slice::<Grown>(&text).ok());
+    match (record, busy()) {
+        (Some(grown), _) if !grown.reasons.is_empty() => grown.reasons,
+        (None, Some(busy)) => vec![busy],
+        _ => vec![
+            "this Linux is the second one, awake since a crash, and none waits behind it: raise grow makes a place \
+             for one, or says why not"
+                .into(),
+        ],
+    }
+}
+
 /// Why this Linux is not protected yet, while this work runs or when it broke off.
 pub fn busy() -> Option<String> {
     Path::new(BUSY).exists().then(|| "this Linux has not got all of the dead one's memory yet".into())

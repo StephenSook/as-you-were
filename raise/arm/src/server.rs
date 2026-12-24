@@ -19,6 +19,8 @@ const ROLE: &str = "/usr/lib/raise/role.sh";
 /// Keeps the list of this server's network, and says whether it is right.
 const NETWORK: &str = "/usr/lib/raise/raise-net";
 const KNOWN: &str = "/keep/raise/net.json";
+/// Brings back this server's own system in the second Linux, and says whether it can.
+const NEXT: &str = "/usr/lib/raise/raise-next";
 /// Whether the kernel runs other parts' work after a crash before it starts the second Linux.
 const LATE: &str = "/sys/module/kernel/parameters/crash_kexec_post_notifiers";
 /// Whether KVM can encrypt machines, which needs a processor beside the main one that the second Linux does not start.
@@ -35,6 +37,10 @@ const SWITCHES: &str = "/proc/sys/kernel";
 
 /// Where the second Linux finds what was written down for it, and writes down what it did.
 const KEEP: &str = "/keep";
+const WHY: &str = "journalctl -b -u raise-keep.service -u keep.mount";
+/// Nobody but a person decides that, because a damaged one may have the only copy of machines.
+const ANEW: &str =
+    "To give up what is in a damaged one: /usr/lib/raise/keep.sh new && systemctl start multi-user.target";
 
 /// Whether the server's own system runs. Before it does, in a Linux that woke after a crash, nobody can ask systemd.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,9 +70,29 @@ fn network() -> Vec<String> {
     run(Command::new(NETWORK).args(["status", KNOWN]), "raise-net status")
 }
 
-/// Those that systemd has to answer are left out before it runs: `raise loaded` asks them as soon as it does.
-pub fn reasons(keeps: Keeps, system: System) -> Vec<String> {
-    let checks = if system == System::Runs { &CHECKS[..] } else { &CHECKS[..1] };
+/// Why this server's own system would not come back beside the machines. A server without the program has another one in
+/// its image, or none, and then its machines alone would.
+fn system() -> Vec<String> {
+    match Command::new(NEXT).arg("check").output() {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
+        Err(error) => vec![format!("{NEXT}: {error}")],
+        Ok(output) => cannot(output.status.success(), &output.stdout, &output.status.to_string()),
+    }
+}
+
+fn cannot(right: bool, output: &[u8], status: &str) -> Vec<String> {
+    match String::from_utf8_lossy(output).trim() {
+        _ if right => Vec::new(),
+        "" => vec![format!("raise-next: {status}")],
+        why => why.lines().map(str::to_owned).collect(),
+    }
+}
+
+/// `network_too` says whether the second Linux that is loaded puts back the network of machines, so that its list
+/// counts. What systemd or one of its services has to answer is left out before they run: `raise loaded` asks for it as
+/// soon as they do.
+pub fn reasons(keeps: Keeps, network_too: bool, when: System) -> Vec<String> {
+    let checks = if when == System::Runs { &CHECKS[..] } else { &CHECKS[..1] };
     let mut reasons: Vec<String> = checks.iter().flat_map(|check| script(check)).collect();
     match keeps {
         Keeps::Machines => {
@@ -78,10 +104,14 @@ pub fn reasons(keeps: Keeps, system: System) -> Vec<String> {
                 );
             }
         }
-        Keeps::Connections => reasons.extend(network()),
+        Keeps::Connections => {}
     }
+    if when == System::Runs && (network_too || keeps == Keeps::Connections) {
+        reasons.extend(network());
+    }
+    reasons.extend(system());
     if !fs::read_to_string("/proc/self/mounts").is_ok_and(|mounts| kept(&mounts)) {
-        reasons.push(format!("no kept disk is mounted on {KEEP}: journalctl -u raise-keep.service"));
+        reasons.push(format!("no kept disk is mounted on {KEEP}, why is in {WHY}. {ANEW}"));
     }
     match fs::read_to_string(LATE) {
         Ok(text) if text.trim() == "N" => {}
@@ -120,6 +150,19 @@ pub fn notes() -> Vec<String> {
             vec!["kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed".into()]
         }
     }
+}
+
+/// Before the server's own system starts nobody has set these yet. It sets them again, from the installer's file.
+pub fn switch_on() -> Vec<String> {
+    let set = |name: &&str| {
+        let path = format!("{SWITCHES}/{name}");
+        match fs::write(&path, "1") {
+            // A server without the counter that sees a processor hang has no such switch.
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Some(format!("{path}: {error}")),
+            _ => None,
+        }
+    };
+    ["panic_on_oops", "hardlockup_panic"].iter().filter_map(set).collect()
 }
 
 fn read(name: &str) -> Option<String> {
@@ -180,7 +223,7 @@ fn kept(mounts: &str) -> bool {
 }
 
 fn script(check: &str) -> Vec<String> {
-    run(Command::new("bash").args([check, "check"]), check)
+    run(Command::new("bash").args([check, "check"]), &format!("{check} check"))
 }
 
 fn run(program: &mut Command, name: &str) -> Vec<String> {
@@ -212,6 +255,13 @@ mod tests {
         assert!(reason.contains("no single free piece of 512 MiB"), "{reason}");
         assert!(too_small("536870912\n", "KEEP_ID=1\n").is_some());
         assert!(too_small("", "SECOND_MIB=512\n").is_some());
+    }
+
+    #[test]
+    fn a_system_that_would_not_come_back_is_named() {
+        assert_eq!(cannot(true, b"", "exit status: 0"), [] as [&str; 0]);
+        assert_eq!(cannot(false, b"raise-next: md0 is a raid0\n", "exit status: 1"), ["raise-next: md0 is a raid0"]);
+        assert_eq!(cannot(false, b"", "exit status: 2"), ["raise-next: exit status: 2"]);
     }
 
     #[test]

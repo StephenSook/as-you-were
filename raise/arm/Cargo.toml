@@ -17,6 +17,8 @@ control-measure-again = []
 control-crash-at = []
 # And one that takes what devices still use too.
 control-take-used = []
+# Another one: the kernel stops a watchdog before it restarts the server, as most drivers want it.
+control-stop-watchdog = []
 
 [dependencies]
 libc.workspace = true
