@@ -116,6 +116,7 @@ class Machine(Rig):
         super().__init__(WORKERS[self.worker])
         self.point = point
         self.helper, self.crash, self.stopping, self.beside = Rig(DESK), None, False, False
+        self.machine = None  # Until its making is over.
 
     def call(self, action, *args, **limits):
         return self.crash.of(self.number) if action == "crash" else super().call(action, *args, **limits)
@@ -205,14 +206,14 @@ class Machine(Rig):
             self.state(after=True)  # The way to the serial port goes over the leader.
         return super().console(line)
 
-    def stop(self):
-        self.vx("machine", "stop", self.machine, "--force", timeout=10)
+    def stop(self, ident=None):
+        self.vx("machine", "stop", ident or self.machine, "--force", timeout=10)
         self.stopping = True
 
     def remove(self, kind, row, end):
         if kind == "machine" and row["phase"] != "stopped":
             if not self.stopping:
-                self.stop()
+                self.stop(row["id"])  # The journal knows a machine whose making broke off before it had a port.
             # A stop can be over while the command that waits for it still waits.
             while (row := json.loads(self.vx("machine", "get", row["id"], "--json")))["phase"] != "stopped":
                 if time.monotonic() >= end:

@@ -9,6 +9,7 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 
 import pytest
 
@@ -337,3 +338,19 @@ def test_what_a_user_sees_is_kept(tmp_path, monkeypatch, all_went_on):
     rows = [json.loads(line) for line in (tmp_path / "looked-up.jsonl").read_text().splitlines()]
     assert [row["after_s"] for row in rows] == ([0] if all_went_on else [0, .1])
     assert all((row["id"], row["json"], row["text"]) == ("mch_1", "{}", "timeout 5 vx machine get mch_1 2>&1") for row in rows)
+
+
+def test_a_machine_whose_making_broke_off_is_stopped_too(monkeypatch):
+    """It runs, but it never got a port, so the round has no name for it. The journal has."""
+    said, phases = [], iter(["stopping", "stopped"])
+
+    def vx(self, *args, timeout=60):
+        said.append(args)
+        return json.dumps(dict(id="m-1", phase=next(phases))) if args[1] == "get" else ""
+
+    monkeypatch.setattr(cluster.Rig, "vx", vx)
+    monkeypatch.setattr(cluster.Rig, "remove", lambda self, kind, row, end: said.append(("removed", row["phase"])))
+    rig = cluster.Machine(0)
+    assert rig.machine is None
+    rig.remove("machine", dict(id="m-1", phase="running"), time.monotonic() + 9)
+    assert said[0] == ("machine", "stop", "m-1", "--force") and said[-1] == ("removed", "stopped")

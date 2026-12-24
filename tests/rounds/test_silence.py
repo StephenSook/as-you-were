@@ -84,6 +84,24 @@ def test_the_numbers_go_on_until_the_machine_is_back(lingering, replay):
     assert (row["silence_ms"], row["met_by"], row["hits"]) == (said["silence_ms"], said["met_by"], 1)
 
 
+def test_a_slow_answer_of_the_next_linux_is_not_the_crash(lingering, tmp_path, replay):
+    raw = shutil.copytree(lingering, tmp_path / "raw")
+    asked, answers, steps = times(raw)
+    n = next(i for i, m in enumerate(asked) if m["t_ms"] >= steps["kernel_changed"]["t_ms"])
+    sent = asked[n]["t_ms"]
+    assert n < len(answers)
+
+    def later(lines):
+        for row in lines:
+            if row["t_ms"] > sent or row is not lines[0] and row.get("count") == n + 1 and "clock" in row:
+                row["t_ms"] += 15_000
+    for name in ("caller.jsonl", "guest.jsonl", "events.jsonl"):
+        change(raw, name, later)
+    found, before = replay(raw, all=True), replay(lingering, all=True)
+    assert found["verdict"] == "PASS"
+    assert [found[k] for k in ("waited_ms", "silence_ms", "met_by")] == [before[k] for k in ("waited_ms", "silence_ms", "met_by")]
+
+
 def test_what_the_crash_met(lingering, tmp_path, replay):
     """A request of the caller, or a line of the guest while nothing of the caller was under way."""
     raw = shutil.copytree(lingering, tmp_path / "raw")

@@ -289,20 +289,21 @@ def meeting(asked, answered, ordered, seen, back, ended):
     From the order to crash the caller has to ask at once each time, or the stop of the machine can lie
     between two requests. It may pause again after a long wait that lasted past the old Linux' last
     line, `seen`: that Linux ends within a moment of it. Else it has to ask on until the next Linux is
-    there, `back`. `answered` are the times of the answers. A request without one waited until the
-    connections were given up, `ended`."""
+    there, `back`. What it asks after that goes to the next Linux and met nothing. `answered` are the times
+    of the answers. A request without one waited until the connections were given up, `ended`."""
     longest, met = (0, 0, None, None), False
     for n, m in enumerate(asked[1:], 1):
         before, sent, after = answered[n-1], m["t_ms"], answered[n] if n < len(answered) else ended
         if after <= ordered:
             continue
-        if sent - before <= REST:
-            longest = max(longest, (after - sent, after - before, waiting(m), n), key=lambda wait: wait[:2])
-        elif not met:
+        paused = sent - before > REST
+        if paused and not met:
             return None
-        met |= after > seen and after - sent > REST
         if back is not None and sent >= back:
             break
+        if not paused:
+            longest = max(longest, (after - sent, after - before, waiting(m), n), key=lambda wait: wait[:2])
+        met |= after > seen and after - sent > REST
     return longest if longest[0] > REST else None
 
 

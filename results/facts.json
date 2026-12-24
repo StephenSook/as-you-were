@@ -1,133 +1,303 @@
 {
-  "asked-answer-before": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
-    "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:221",
-    "source_sha256": "d15ac2620caeef1e1d160693132cf345533e2c16c5b98daf16fb7d5a0ed28d70",
-    "unit": "ns/answer",
-    "value": 215034.0,
-    "worst": 222348.0
+  "cluster-plain-old-last-panic-s": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 3,
+    "run": "cluster-plain-old",
+    "source_line": "results/cluster-plain-old/summary.txt:64",
+    "source_sha256": "960b73cbcc1bd467511154444454314fc25edc115c2075a3e89a22a46fdc8ccd",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
   },
-  "asked-answer-kept": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
-    "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:220",
-    "source_sha256": "d15ac2620caeef1e1d160693132cf345533e2c16c5b98daf16fb7d5a0ed28d70",
-    "unit": "ns/answer",
-    "value": 174718.0,
-    "worst": 225774.0
+  "cluster-plain-old-leader-s": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 3,
+    "run": "cluster-plain-old",
+    "source_line": "results/cluster-plain-old/summary.txt:65",
+    "source_sha256": "960b73cbcc1bd467511154444454314fc25edc115c2075a3e89a22a46fdc8ccd",
+    "unit": "seconds",
+    "value": 8.2,
+    "worst": 9.3
   },
-  "asked-answer-kernel": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
-    "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:219",
-    "source_sha256": "d15ac2620caeef1e1d160693132cf345533e2c16c5b98daf16fb7d5a0ed28d70",
-    "unit": "ns/answer",
-    "value": 177464.0,
-    "worst": 194296.0
+  "cluster-plain-old-machine-age-s": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 24,
+    "run": "cluster-plain-old",
+    "source_line": "results/cluster-plain-old/summary.txt:66",
+    "source_sha256": "960b73cbcc1bd467511154444454314fc25edc115c2075a3e89a22a46fdc8ccd",
+    "unit": "seconds",
+    "value": 141.3,
+    "worst": 144.3
   },
-  "asked-faults-before": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
-    "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:218",
-    "source_sha256": "d15ac2620caeef1e1d160693132cf345533e2c16c5b98daf16fb7d5a0ed28d70",
-    "unit": "faults/round",
-    "value": 4130.0,
-    "worst": 4130.0
+  "cluster-plain-old-marker-kept": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 24,
+    "run": "cluster-plain-old",
+    "source_line": "results/cluster-plain-old/summary.txt:60",
+    "source_sha256": "960b73cbcc1bd467511154444454314fc25edc115c2075a3e89a22a46fdc8ccd",
+    "unit": "machines",
+    "value": 24,
+    "worst": null
   },
-  "asked-faults-kept": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
-    "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:217",
-    "source_sha256": "d15ac2620caeef1e1d160693132cf345533e2c16c5b98daf16fb7d5a0ed28d70",
-    "unit": "faults/round",
-    "value": 174.0,
-    "worst": 174.0
+  "cluster-plain-old-met-guest-line": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 24,
+    "run": "cluster-plain-old",
+    "source_line": "results/cluster-plain-old/summary.txt:62",
+    "source_sha256": "960b73cbcc1bd467511154444454314fc25edc115c2075a3e89a22a46fdc8ccd",
+    "unit": "machines",
+    "value": 6,
+    "worst": null
   },
-  "asked-faults-kernel": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
-    "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:216",
-    "source_sha256": "d15ac2620caeef1e1d160693132cf345533e2c16c5b98daf16fb7d5a0ed28d70",
-    "unit": "faults/round",
-    "value": 174.0,
-    "worst": 174.0
+  "cluster-plain-old-met-request": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 24,
+    "run": "cluster-plain-old",
+    "source_line": "results/cluster-plain-old/summary.txt:61",
+    "source_sha256": "960b73cbcc1bd467511154444454314fc25edc115c2075a3e89a22a46fdc8ccd",
+    "unit": "machines",
+    "value": 18,
+    "worst": null
   },
-  "asked-for-before": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
-    "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:215",
-    "source_sha256": "d15ac2620caeef1e1d160693132cf345533e2c16c5b98daf16fb7d5a0ed28d70",
-    "unit": "ns/round",
-    "value": 197208556.0,
-    "worst": 206319500.0
+  "cluster-plain-old-runs": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 4,
+    "run": "cluster-plain-old",
+    "source_line": "results/cluster-plain-old/summary.txt:58",
+    "source_sha256": "960b73cbcc1bd467511154444454314fc25edc115c2075a3e89a22a46fdc8ccd",
+    "unit": "runs",
+    "value": 3,
+    "worst": null
   },
-  "asked-for-kept": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
-    "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:214",
-    "source_sha256": "d15ac2620caeef1e1d160693132cf345533e2c16c5b98daf16fb7d5a0ed28d70",
-    "unit": "ns/round",
-    "value": 10556983.0,
-    "worst": 13704201.0
+  "cluster-plain-old-server-up-s": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 9,
+    "run": "cluster-plain-old",
+    "source_line": "results/cluster-plain-old/summary.txt:67",
+    "source_sha256": "960b73cbcc1bd467511154444454314fc25edc115c2075a3e89a22a46fdc8ccd",
+    "unit": "seconds",
+    "value": 159.9,
+    "worst": 161.2
   },
-  "asked-for-kernel": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
-    "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:213",
-    "source_sha256": "d15ac2620caeef1e1d160693132cf345533e2c16c5b98daf16fb7d5a0ed28d70",
-    "unit": "ns/round",
-    "value": 7777406.0,
-    "worst": 10698258.0
+  "cluster-plain-old-started-again-s": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 24,
+    "run": "cluster-plain-old",
+    "source_line": "results/cluster-plain-old/summary.txt:63",
+    "source_sha256": "960b73cbcc1bd467511154444454314fc25edc115c2075a3e89a22a46fdc8ccd",
+    "unit": "seconds",
+    "value": 14.4,
+    "worst": 15.2
   },
-  "asked-not-before": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
-    "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:212",
-    "source_sha256": "d15ac2620caeef1e1d160693132cf345533e2c16c5b98daf16fb7d5a0ed28d70",
-    "unit": "ns/round",
-    "value": 61105.0,
-    "worst": 63018.0
+  "cluster-plain-old-went-on": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 24,
+    "run": "cluster-plain-old",
+    "source_line": "results/cluster-plain-old/summary.txt:59",
+    "source_sha256": "960b73cbcc1bd467511154444454314fc25edc115c2075a3e89a22a46fdc8ccd",
+    "unit": "machines",
+    "value": 0,
+    "worst": 0
   },
-  "asked-not-kept": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
-    "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:211",
-    "source_sha256": "d15ac2620caeef1e1d160693132cf345533e2c16c5b98daf16fb7d5a0ed28d70",
-    "unit": "ns/round",
-    "value": 57398.0,
-    "worst": 63900.0
+  "cluster-plain-young-last-panic-s": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 3,
+    "run": "cluster-plain-young",
+    "source_line": "results/cluster-plain-young/summary.txt:60",
+    "source_sha256": "cad75a2039d2a0d5370d629cf45a36ccf0bfa0be7f5f597d3c391117045c38e9",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
   },
-  "asked-not-kernel": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
-    "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:210",
-    "source_sha256": "d15ac2620caeef1e1d160693132cf345533e2c16c5b98daf16fb7d5a0ed28d70",
-    "unit": "ns/round",
-    "value": 59653.0,
-    "worst": 63058.0
+  "cluster-plain-young-leader-s": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 3,
+    "run": "cluster-plain-young",
+    "source_line": "results/cluster-plain-young/summary.txt:61",
+    "source_sha256": "cad75a2039d2a0d5370d629cf45a36ccf0bfa0be7f5f597d3c391117045c38e9",
+    "unit": "seconds",
+    "value": 8.2,
+    "worst": 9.3
   },
-  "asked-told": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
-    "n": 1000,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:222",
-    "source_sha256": "d15ac2620caeef1e1d160693132cf345533e2c16c5b98daf16fb7d5a0ed28d70",
-    "unit": "pages told by each asking, which the measurement checks",
-    "value": 87,
-    "worst": 87
+  "cluster-plain-young-machine-age-s": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 24,
+    "run": "cluster-plain-young",
+    "source_line": "results/cluster-plain-young/summary.txt:62",
+    "source_sha256": "cad75a2039d2a0d5370d629cf45a36ccf0bfa0be7f5f597d3c391117045c38e9",
+    "unit": "seconds",
+    "value": 20.4,
+    "worst": 23.0
+  },
+  "cluster-plain-young-marker-kept": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 24,
+    "run": "cluster-plain-young",
+    "source_line": "results/cluster-plain-young/summary.txt:56",
+    "source_sha256": "cad75a2039d2a0d5370d629cf45a36ccf0bfa0be7f5f597d3c391117045c38e9",
+    "unit": "machines",
+    "value": 0,
+    "worst": null
+  },
+  "cluster-plain-young-met-guest-line": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 24,
+    "run": "cluster-plain-young",
+    "source_line": "results/cluster-plain-young/summary.txt:58",
+    "source_sha256": "cad75a2039d2a0d5370d629cf45a36ccf0bfa0be7f5f597d3c391117045c38e9",
+    "unit": "machines",
+    "value": 9,
+    "worst": null
+  },
+  "cluster-plain-young-met-request": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 24,
+    "run": "cluster-plain-young",
+    "source_line": "results/cluster-plain-young/summary.txt:57",
+    "source_sha256": "cad75a2039d2a0d5370d629cf45a36ccf0bfa0be7f5f597d3c391117045c38e9",
+    "unit": "machines",
+    "value": 15,
+    "worst": null
+  },
+  "cluster-plain-young-runs": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 3,
+    "run": "cluster-plain-young",
+    "source_line": "results/cluster-plain-young/summary.txt:54",
+    "source_sha256": "cad75a2039d2a0d5370d629cf45a36ccf0bfa0be7f5f597d3c391117045c38e9",
+    "unit": "runs",
+    "value": 3,
+    "worst": null
+  },
+  "cluster-plain-young-server-up-s": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 9,
+    "run": "cluster-plain-young",
+    "source_line": "results/cluster-plain-young/summary.txt:63",
+    "source_sha256": "cad75a2039d2a0d5370d629cf45a36ccf0bfa0be7f5f597d3c391117045c38e9",
+    "unit": "seconds",
+    "value": 159.8,
+    "worst": 161.0
+  },
+  "cluster-plain-young-started-again-s": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 24,
+    "run": "cluster-plain-young",
+    "source_line": "results/cluster-plain-young/summary.txt:59",
+    "source_sha256": "cad75a2039d2a0d5370d629cf45a36ccf0bfa0be7f5f597d3c391117045c38e9",
+    "unit": "seconds",
+    "value": 14.6,
+    "worst": 15.0
+  },
+  "cluster-plain-young-went-on": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 24,
+    "run": "cluster-plain-young",
+    "source_line": "results/cluster-plain-young/summary.txt:55",
+    "source_sha256": "cad75a2039d2a0d5370d629cf45a36ccf0bfa0be7f5f597d3c391117045c38e9",
+    "unit": "machines",
+    "value": 0,
+    "worst": 0
+  },
+  "cluster-plain-young-written-last-panic-s": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 3,
+    "run": "cluster-plain-young-written",
+    "source_line": "results/cluster-plain-young-written/summary.txt:60",
+    "source_sha256": "0eebe2c357c77bddac467142526f130f92e0acb60d7defe2de516e4661a245ad",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
+  },
+  "cluster-plain-young-written-leader-s": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 3,
+    "run": "cluster-plain-young-written",
+    "source_line": "results/cluster-plain-young-written/summary.txt:61",
+    "source_sha256": "0eebe2c357c77bddac467142526f130f92e0acb60d7defe2de516e4661a245ad",
+    "unit": "seconds",
+    "value": 9.3,
+    "worst": 9.9
+  },
+  "cluster-plain-young-written-machine-age-s": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 24,
+    "run": "cluster-plain-young-written",
+    "source_line": "results/cluster-plain-young-written/summary.txt:62",
+    "source_sha256": "0eebe2c357c77bddac467142526f130f92e0acb60d7defe2de516e4661a245ad",
+    "unit": "seconds",
+    "value": 20.8,
+    "worst": 23.7
+  },
+  "cluster-plain-young-written-marker-kept": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 24,
+    "run": "cluster-plain-young-written",
+    "source_line": "results/cluster-plain-young-written/summary.txt:56",
+    "source_sha256": "0eebe2c357c77bddac467142526f130f92e0acb60d7defe2de516e4661a245ad",
+    "unit": "machines",
+    "value": 24,
+    "worst": null
+  },
+  "cluster-plain-young-written-met-guest-line": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 24,
+    "run": "cluster-plain-young-written",
+    "source_line": "results/cluster-plain-young-written/summary.txt:58",
+    "source_sha256": "0eebe2c357c77bddac467142526f130f92e0acb60d7defe2de516e4661a245ad",
+    "unit": "machines",
+    "value": 7,
+    "worst": null
+  },
+  "cluster-plain-young-written-met-request": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 24,
+    "run": "cluster-plain-young-written",
+    "source_line": "results/cluster-plain-young-written/summary.txt:57",
+    "source_sha256": "0eebe2c357c77bddac467142526f130f92e0acb60d7defe2de516e4661a245ad",
+    "unit": "machines",
+    "value": 17,
+    "worst": null
+  },
+  "cluster-plain-young-written-runs": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 3,
+    "run": "cluster-plain-young-written",
+    "source_line": "results/cluster-plain-young-written/summary.txt:54",
+    "source_sha256": "0eebe2c357c77bddac467142526f130f92e0acb60d7defe2de516e4661a245ad",
+    "unit": "runs",
+    "value": 3,
+    "worst": null
+  },
+  "cluster-plain-young-written-server-up-s": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 9,
+    "run": "cluster-plain-young-written",
+    "source_line": "results/cluster-plain-young-written/summary.txt:63",
+    "source_sha256": "0eebe2c357c77bddac467142526f130f92e0acb60d7defe2de516e4661a245ad",
+    "unit": "seconds",
+    "value": 159.9,
+    "worst": 161.9
+  },
+  "cluster-plain-young-written-started-again-s": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 24,
+    "run": "cluster-plain-young-written",
+    "source_line": "results/cluster-plain-young-written/summary.txt:59",
+    "source_sha256": "0eebe2c357c77bddac467142526f130f92e0acb60d7defe2de516e4661a245ad",
+    "unit": "seconds",
+    "value": 14.8,
+    "worst": 16.4
+  },
+  "cluster-plain-young-written-went-on": {
+    "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae",
+    "n": 24,
+    "run": "cluster-plain-young-written",
+    "source_line": "results/cluster-plain-young-written/summary.txt:55",
+    "source_sha256": "0eebe2c357c77bddac467142526f130f92e0acb60d7defe2de516e4661a245ad",
+    "unit": "machines",
+    "value": 0,
+    "worst": 0
   },
   "control-plain": {
     "cases": {
@@ -138,14 +308,14 @@
         ],
         "confirmed": [
           6,
-          7,
+          5,
           6
         ],
         "disk_lost_writes": 0,
         "lines": [
           1,
-          4,
-          8
+          5,
+          7
         ],
         "met_by": {},
         "n": 3,
@@ -167,15 +337,15 @@
           0.707598226
         ],
         "confirmed": [
-          69,
-          18,
-          33
+          62,
+          16,
+          62
         ],
         "disk_lost_writes": 3,
         "lines": [
-          2,
-          6,
-          7
+          3,
+          4,
+          8
         ],
         "met_by": {
           "guest_line": 1,
@@ -206,8 +376,8 @@
         ],
         "disk_lost_writes": 0,
         "lines": [
-          3,
-          5,
+          2,
+          6,
           9
         ],
         "met_by": {},
@@ -225,1397 +395,27 @@
         }
       }
     },
-    "commit": "3014dffa418d4dca43f24a90ea0281ba4df513d4",
+    "commit": "4398be57e26839e6d411ddb831f3e6ded5bad7de",
     "console_scan": "checked",
     "must_fail": true,
     "n": 3,
     "rig": "qemu",
     "run": "run-plain",
-    "source_line": "results/witness-checks/rounds.jsonl:2",
+    "source_line": "results/witness-checks/rounds.jsonl:3",
     "unit": "rounds continued",
     "value": 0,
-    "virtax": "0.1.19",
+    "virtax": "0.1.18",
     "worst": null
   },
-  "copy-up-before-before-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:232",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "ns/page",
-    "value": 1847.4,
-    "worst": 2010.7
-  },
-  "copy-up-before-before-the-crash-ratio": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:233",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "times the kernel's own pages",
-    "value": 0.979,
-    "worst": 1.065
-  },
-  "copy-up-kept-before-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:230",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "ns/page",
-    "value": 2473.6,
-    "worst": 4340.6
-  },
-  "copy-up-kept-before-the-crash-ratio": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:231",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "times the kernel's own pages",
-    "value": 1.311,
-    "worst": 2.3
-  },
-  "copy-up-kernel-before-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:229",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "ns/page",
-    "value": 1887.4,
-    "worst": 1953.5
-  },
-  "dead-card-takes-data-at": {
-    "commit": "none, the programs are in results/metal/rig",
-    "n": 3,
-    "run": "bash results/metal/check.sh",
-    "source_line": "results/metal/check.txt:371",
-    "source_sha256": "03d178d0d8c8fe5f3aae82a05043d81596fe105abc0c7de46a5939fc38d8679b",
-    "unit": "MB/s",
-    "value": 1782.0,
-    "worst": 2804.0
-  },
-  "dead-card-takes-data-for": {
-    "commit": "none, the programs are in results/metal/rig",
-    "n": 3,
-    "run": "bash results/metal/check.sh",
-    "source_line": "results/metal/check.txt:370",
-    "source_sha256": "03d178d0d8c8fe5f3aae82a05043d81596fe105abc0c7de46a5939fc38d8679b",
-    "unit": "s",
-    "value": 12.77,
-    "worst": 12.83
-  },
-  "first-touch-before-before-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:237",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "ns/page",
-    "value": 1057.8,
-    "worst": 1375.2
-  },
-  "first-touch-before-before-the-crash-ratio": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:238",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "times the kernel's own pages",
-    "value": 0.992,
-    "worst": 1.251
-  },
-  "first-touch-by-four-before-before-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:257",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "ns/page",
-    "value": 903.6,
-    "worst": 1443.8
-  },
-  "first-touch-by-four-before-before-the-crash-ratio": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:258",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "times the kernel's own pages",
-    "value": 1.54,
-    "worst": 2.277
-  },
-  "first-touch-by-four-kept-before-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:255",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "ns/page",
-    "value": 901.8,
-    "worst": 1981.4
-  },
-  "first-touch-by-four-kept-before-the-crash-ratio": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:256",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "times the kernel's own pages",
-    "value": 1.537,
-    "worst": 3.859
-  },
-  "first-touch-by-four-kernel-before-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:254",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "ns/page",
-    "value": 586.8,
-    "worst": 778.5
-  },
-  "first-touch-kept-before-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:235",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "ns/page",
-    "value": 1181.4,
-    "worst": 1414.7
-  },
-  "first-touch-kept-before-the-crash-ratio": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:236",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "times the kernel's own pages",
-    "value": 1.108,
-    "worst": 1.287
-  },
-  "first-touch-kernel-before-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:234",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "ns/page",
-    "value": 1066.4,
-    "worst": 1132.8
-  },
-  "found-again-full-1-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
-    "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
-    "source_line": "results/module/sizes.txt:84",
-    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
-    "unit": "ms until one processor had found a machine that has all 248832 pages of the region again, kept region of 1 GiB, module with its test hooks",
-    "value": 10.6,
-    "worst": 10.8
-  },
-  "found-again-full-16-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
-    "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
-    "source_line": "results/module/sizes.txt:88",
-    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
-    "unit": "ms until one processor had found a machine that has all 4111872 pages of the region again, kept region of 16 GiB, module with its test hooks",
-    "value": 221.8,
-    "worst": 285.2
-  },
-  "found-again-full-2-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
-    "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=2048 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
-    "source_line": "results/module/sizes.txt:85",
-    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
-    "unit": "ms until one processor had found a machine that has all 506368 pages of the region again, kept region of 2 GiB, module with its test hooks",
-    "value": 23.1,
-    "worst": 35.1
-  },
-  "found-again-full-4-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
-    "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=4096 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
-    "source_line": "results/module/sizes.txt:86",
-    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
-    "unit": "ms until one processor had found a machine that has all 1021440 pages of the region again, kept region of 4 GiB, module with its test hooks",
-    "value": 49.7,
-    "worst": 85.7
-  },
-  "found-again-full-8-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
-    "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
-    "source_line": "results/module/sizes.txt:87",
-    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
-    "unit": "ms until one processor had found a machine that has all 2051584 pages of the region again, kept region of 8 GiB, module with its test hooks",
-    "value": 139.2,
-    "worst": 187.6
-  },
-  "found-again-largest-region": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
-    "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
-    "source_line": "results/module/sizes.txt:95",
-    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
-    "unit": "GiB, the largest kept region in which the time to find machines again was measured",
-    "value": 16,
-    "worst": 16
-  },
-  "found-again-smallest-region": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
-    "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
-    "source_line": "results/module/sizes.txt:94",
-    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
-    "unit": "GiB, the smallest kept region in which the time to find machines again was measured",
-    "value": 1,
-    "worst": 1
-  },
-  "found-again-unharmed-1-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
-    "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
-    "source_line": "results/module/sizes.txt:89",
-    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
-    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 1 GiB, module with its test hooks",
-    "value": 3.3,
-    "worst": 3.5
-  },
-  "found-again-unharmed-16-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
-    "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
-    "source_line": "results/module/sizes.txt:93",
-    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
-    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 16 GiB, module with its test hooks",
-    "value": 37.7,
-    "worst": 41.0
-  },
-  "found-again-unharmed-2-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
-    "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=2048 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
-    "source_line": "results/module/sizes.txt:90",
-    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
-    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 2 GiB, module with its test hooks",
-    "value": 5.5,
-    "worst": 6.1
-  },
-  "found-again-unharmed-4-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
-    "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=4096 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
-    "source_line": "results/module/sizes.txt:91",
-    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
-    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 4 GiB, module with its test hooks",
-    "value": 10.0,
-    "worst": 10.4
-  },
-  "found-again-unharmed-8-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
-    "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
-    "source_line": "results/module/sizes.txt:92",
-    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
-    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 8 GiB, module with its test hooks",
-    "value": 19.3,
-    "worst": 19.9
-  },
-  "freeze-before-before-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:242",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "ns/page",
-    "value": 52.1,
-    "worst": 57.9
-  },
-  "freeze-before-before-the-crash-ratio": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:243",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "times the kernel's own pages",
-    "value": 0.981,
-    "worst": 1.128
-  },
-  "freeze-kept-before-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:240",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "ns/page",
-    "value": 53.8,
-    "worst": 87.1
-  },
-  "freeze-kept-before-the-crash-ratio": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:241",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "times the kernel's own pages",
-    "value": 1.013,
-    "worst": 1.889
-  },
-  "freeze-kernel-before-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:239",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "ns/page",
-    "value": 53.1,
-    "worst": 56.2
-  },
-  "give-back-before-before-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:247",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "ns/page",
-    "value": 216.6,
-    "worst": 239.5
-  },
-  "give-back-before-before-the-crash-ratio": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:248",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "times the kernel's own pages",
-    "value": 1.059,
-    "worst": 1.171
-  },
-  "give-back-kept-before-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:245",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "ns/page",
-    "value": 132.4,
-    "worst": 149.1
-  },
-  "give-back-kept-before-the-crash-ratio": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:246",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "times the kernel's own pages",
-    "value": 0.647,
-    "worst": 0.747
-  },
-  "give-back-kernel-before-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:244",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "ns/page",
-    "value": 204.5,
-    "worst": 270.8
-  },
-  "guest-copy-before-after-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:287",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "MiB/s",
-    "value": 13238.6,
-    "worst": 12095.1
-  },
-  "guest-copy-before-after-the-crash-ratio": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:288",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "times the kernel's own pages",
-    "value": 0.934,
-    "worst": 0.778
-  },
-  "guest-copy-before-before-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:272",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "MiB/s",
-    "value": 13376.8,
-    "worst": 12916.0
-  },
-  "guest-copy-before-before-the-crash-ratio": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:273",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "times the kernel's own pages",
-    "value": 1.048,
-    "worst": 0.825
-  },
-  "guest-copy-kept-after-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:285",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "MiB/s",
-    "value": 15518.7,
-    "worst": 11525.6
-  },
-  "guest-copy-kept-after-the-crash-ratio": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:286",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "times the kernel's own pages",
-    "value": 1.094,
-    "worst": 0.739
-  },
-  "guest-copy-kept-before-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:270",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "MiB/s",
-    "value": 11742.0,
-    "worst": 9885.1
-  },
-  "guest-copy-kept-before-the-crash-ratio": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:271",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "times the kernel's own pages",
-    "value": 0.92,
-    "worst": 0.827
-  },
-  "guest-copy-kernel-after-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:284",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "MiB/s",
-    "value": 14181.3,
-    "worst": 11501.5
-  },
-  "guest-copy-kernel-before-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:269",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "MiB/s",
-    "value": 12764.8,
-    "worst": 10957.1
-  },
-  "guest-fill-before-after-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:282",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "MiB/s",
-    "value": 18524.4,
-    "worst": 17982.3
-  },
-  "guest-fill-before-after-the-crash-ratio": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:283",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "times the kernel's own pages",
-    "value": 1.03,
-    "worst": 0.994
-  },
-  "guest-fill-before-before-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:267",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "MiB/s",
-    "value": 17329.3,
-    "worst": 16733.5
-  },
-  "guest-fill-before-before-the-crash-ratio": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:268",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "times the kernel's own pages",
-    "value": 1.02,
-    "worst": 0.913
-  },
-  "guest-fill-kept-after-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:280",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "MiB/s",
-    "value": 18693.5,
-    "worst": 15290.7
-  },
-  "guest-fill-kept-after-the-crash-ratio": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:281",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "times the kernel's own pages",
-    "value": 1.039,
-    "worst": 0.85
-  },
-  "guest-fill-kept-before-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:265",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "MiB/s",
-    "value": 18636.2,
-    "worst": 14675.1
-  },
-  "guest-fill-kept-before-the-crash-ratio": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:266",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "times the kernel's own pages",
-    "value": 1.097,
-    "worst": 0.95
-  },
-  "guest-fill-kernel-after-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:279",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "MiB/s",
-    "value": 17990.0,
-    "worst": 17327.7
-  },
-  "guest-fill-kernel-before-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:264",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "MiB/s",
-    "value": 16982.7,
-    "worst": 15385.3
-  },
-  "guest-first-touch-before-after-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:277",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "ns/page",
-    "value": 43196.2,
-    "worst": 43797.5
-  },
-  "guest-first-touch-before-after-the-crash-ratio": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:278",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "times the kernel's own pages",
-    "value": 0.993,
-    "worst": 1.034
-  },
-  "guest-first-touch-before-before-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:262",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "ns/page",
-    "value": 42691.7,
-    "worst": 43476.2
-  },
-  "guest-first-touch-before-before-the-crash-ratio": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:263",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "times the kernel's own pages",
-    "value": 1.021,
-    "worst": 1.058
-  },
-  "guest-first-touch-kept-after-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:275",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "ns/page",
-    "value": 42497.5,
-    "worst": 45160.7
-  },
-  "guest-first-touch-kept-after-the-crash-ratio": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:276",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "times the kernel's own pages",
-    "value": 0.976,
-    "worst": 1.001
-  },
-  "guest-first-touch-kept-before-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:260",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "ns/page",
-    "value": 42038.6,
-    "worst": 44476.2
-  },
-  "guest-first-touch-kept-before-the-crash-ratio": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:261",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "times the kernel's own pages",
-    "value": 1.006,
-    "worst": 1.065
-  },
-  "guest-first-touch-kernel-after-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:274",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "ns/page",
-    "value": 43520.8,
-    "worst": 47429.7
-  },
-  "guest-first-touch-kernel-before-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:259",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "ns/page",
-    "value": 41798.4,
-    "worst": 42533.6
-  },
   "import-files": {
-    "commit": "a006df66d44a2b73fbdb4314fc333fed5eef8790",
-    "n": 2478,
+    "commit": "8ea22b4aefb8b37d4a8b23d7d2342426e95d7624",
+    "n": 2395,
     "run": "bash tests/import.sh",
     "source_line": "results/import.txt:4",
-    "source_sha256": "927f9e1a65a663828a6973fc776c6eed6d027043695b001b7efef9946b9bd0d5",
+    "source_sha256": "3f5c3c08a6bc85e927e08b15d2514a9e756001c06bcd263e514a5c53ce427c58",
     "unit": "files of virtax compared",
-    "value": 2478,
+    "value": 2395,
     "worst": 0
-  },
-  "layers-found-again": {
-    "commit": "949c523a2907739f8810d1ec470bee1e43221f79",
-    "n": 2,
-    "run": "tests/rounds/layers.sh check results/module/layers/layers-1 results/module/layers/layers-3",
-    "source_line": "results/module/layers.txt:17",
-    "source_sha256": "14097b5eb4e48a77ef8bb251fbe6e798094046a0800bbfc7c30e4782ec3d1e94",
-    "unit": "ms until the module had found 10 machines, 22 layers and 238179 pages again",
-    "value": 22.7,
-    "worst": 60.9
-  },
-  "layers-regions-the-same": {
-    "commit": "949c523a2907739f8810d1ec470bee1e43221f79",
-    "n": 20,
-    "run": "tests/rounds/layers.sh check results/module/layers/layers-1 results/module/layers/layers-3",
-    "source_line": "results/module/layers.txt:16",
-    "source_sha256": "14097b5eb4e48a77ef8bb251fbe6e798094046a0800bbfc7c30e4782ec3d1e94",
-    "unit": "of 20 machines with the same names and the same SHA-256 of their memory after the crash, in 2 rounds",
-    "value": 20,
-    "worst": 10
-  },
-  "merge-before-before-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:252",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "ns/page",
-    "value": 144.4,
-    "worst": 147.6
-  },
-  "merge-before-before-the-crash-ratio": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:253",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "times the kernel's own pages",
-    "value": 1.003,
-    "worst": 1.026
-  },
-  "merge-kept-before-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:250",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "ns/page",
-    "value": 136.1,
-    "worst": 147.0
-  },
-  "merge-kept-before-the-crash-ratio": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:251",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "times the kernel's own pages",
-    "value": 0.946,
-    "worst": 1.022
-  },
-  "merge-kernel-before-the-crash": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 5,
-    "run": "bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/costs.txt:249",
-    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
-    "unit": "ns/page",
-    "value": 143.9,
-    "worst": 151.7
-  },
-  "module-crash-busy": {
-    "commit": "5d36c9f14f02c89ee693a351b174f05487cd7985",
-    "n": 1000,
-    "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic busy+1-1000",
-    "source_line": "results/module/crash-busy.txt:1016",
-    "source_sha256": "3d5ad8031137375951739ac9e30e2c5f7c1a98fbcf406bbb216f6498d438cd0e",
-    "unit": "of 1000 crashes at random moments came back as they must",
-    "value": 1000,
-    "worst": 1000
-  },
-  "module-crash-cases": {
-    "commit": "5d36c9f14f02c89ee693a351b174f05487cd7985",
-    "n": 33,
-    "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic CASE...",
-    "source_line": "results/module/crashes.txt:487",
-    "source_sha256": "79e74608b137bd32aac32d392e57f95f7fd6d220d35486889aefd60310362a86",
-    "unit": "of 33 crash cases came back as they must, kept region of 1 GiB",
-    "value": 33,
-    "worst": 33
-  },
-  "module-crash-cases-8-gib": {
-    "commit": "b6fadd4ddb52fa01a71e0f0430c2cc0464a1bcb0",
-    "n": 35,
-    "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic CASE...",
-    "source_line": "results/module/crashes.txt:488",
-    "source_sha256": "79e74608b137bd32aac32d392e57f95f7fd6d220d35486889aefd60310362a86",
-    "unit": "of 35 crash cases came back as they must, kept region of 8 GiB",
-    "value": 35,
-    "worst": 35
-  },
-  "module-crash-merges": {
-    "commit": "5e1aba520975b51b66cc6669e8061c3161160074",
-    "n": 748,
-    "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic merges@N...",
-    "source_line": "results/module/crash-merges.txt:764",
-    "source_sha256": "8e2e4fb04ec0d34b02929ef968ea66a11d8744c5487441bca9756071203423ba",
-    "unit": "of 748 crashes in 80 merges came back as they must",
-    "value": 748,
-    "worst": 748
-  },
-  "module-crash-steps": {
-    "commit": "5d36c9f14f02c89ee693a351b174f05487cd7985",
-    "n": 390,
-    "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic steps@all",
-    "source_line": "results/module/crash-steps.txt:407",
-    "source_sha256": "aba5d9f606cdd1347f14b0c6e15555759a43154cdfcf101a5cc04d717d4358bd",
-    "unit": "of 390 crashes, one at each step, came back as they must",
-    "value": 390,
-    "worst": 390
-  },
-  "module-second-crashes": {
-    "commit": "5d36c9f14f02c89ee693a351b174f05487cd7985",
-    "n": 365,
-    "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic lost-and-crashed-again^all struct-page-lost-and-crashed-again^all steps@250^all",
-    "source_line": "results/module/crashes.txt:489",
-    "source_sha256": "79e74608b137bd32aac32d392e57f95f7fd6d220d35486889aefd60310362a86",
-    "unit": "of 365 second crashes, at each step of finding the machines again, came back as they must",
-    "value": 365,
-    "worst": 365
-  },
-  "module-struct-pages-wrong": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 7556608,
-    "run": "VIRTAX_TRY_FILTER=kept::every_struct VIRTAX_TRY_KEEP_MIB=N virtax/worker/kernel/try/stock 7.0.0-56-generic, N 1024, 4096, 8192, 16384",
-    "source_line": "results/module/struct-pages.txt:163",
-    "source_sha256": "a85d9ed651cf4ea2cf8ef3572a8788061969684541a1f34f8c4bf611c5cc4c25",
-    "unit": "struct pages of the region not as the kernel made them, at 1, 4, 8 and 16 GiB together",
-    "value": 0,
-    "worst": 0
-  },
-  "module-tests-installed-build": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 86,
-    "run": "virtax/worker/kernel/try/gate 7.0.0-56-generic",
-    "source_line": "results/module/suite.txt:237",
-    "source_sha256": "0faf39502b696c12ad5db57f7fabb9d7e990fb12e8e3cf85d034a4e2e92feb48",
-    "unit": "tests passed on the build that is installed",
-    "value": 86,
-    "worst": 0
-  },
-  "module-tests-with-region": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 63,
-    "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/stock 7.0.0-56-generic",
-    "source_line": "results/module/suite.txt:234",
-    "source_sha256": "0faf39502b696c12ad5db57f7fabb9d7e990fb12e8e3cf85d034a4e2e92feb48",
-    "unit": "tests passed with a kept region of 8 GiB",
-    "value": 63,
-    "worst": 0
-  },
-  "module-tests-with-region-left-out": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 39,
-    "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/stock 7.0.0-56-generic",
-    "source_line": "results/module/suite.txt:235",
-    "source_sha256": "0faf39502b696c12ad5db57f7fabb9d7e990fb12e8e3cf85d034a4e2e92feb48",
-    "unit": "tests that need pages put away to a file, or a module that keeps nothing",
-    "value": 39,
-    "worst": 0
-  },
-  "module-tests-without-region": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 94,
-    "run": "virtax/worker/kernel/try/gate 7.0.0-56-generic",
-    "source_line": "results/module/suite.txt:236",
-    "source_sha256": "0faf39502b696c12ad5db57f7fabb9d7e990fb12e8e3cf85d034a4e2e92feb48",
-    "unit": "tests passed without a kept region",
-    "value": 94,
-    "worst": 0
-  },
-  "network-list-idle": {
-    "commit": "2765772e23a978eb2c702f59e0459a4295e9ca15",
-    "n": 1,
-    "run": "tests/rounds/follow.sh 1 20",
-    "source_line": "results/net/follow-3/follow.txt:11",
-    "source_sha256": "b5317e981c95901804013e2fb824ca49beeccdefd5f02b52a7adf3e65b616b6c",
-    "unit": "% of one processor while nothing changes",
-    "value": 0.94,
-    "worst": 0.94
-  },
-  "network-list-new": {
-    "commit": "2765772e23a978eb2c702f59e0459a4295e9ca15",
-    "n": 25,
-    "run": "tests/rounds/follow.sh 1 20",
-    "source_line": "results/net/follow-3/follow.txt:8",
-    "source_sha256": "b5317e981c95901804013e2fb824ca49beeccdefd5f02b52a7adf3e65b616b6c",
-    "unit": "ms until a new port or net is in the list",
-    "value": 203,
-    "worst": 220
-  },
-  "silence-1-resets": {
-    "commit": "867e7b2e2006d673c055b358be13839fec52d261",
-    "n": 13,
-    "run": "bash tests/strict/silence.sh run 1 <out>",
-    "source_line": "results/silence-1/facts.txt:2",
-    "source_sha256": "9a26269cd1b24730c9af4a3cbb27330320b1179547e76bb31f869aa6d06d2ac6",
-    "unit": "resets that a caller saw",
-    "value": 0,
-    "worst": 0
-  },
-  "silence-1-silence": {
-    "commit": "867e7b2e2006d673c055b358be13839fec52d261",
-    "n": 9,
-    "run": "bash tests/strict/silence.sh run 1 <out>",
-    "source_line": "results/silence-1/facts.txt:1",
-    "source_sha256": "9a26269cd1b24730c9af4a3cbb27330320b1179547e76bb31f869aa6d06d2ac6",
-    "unit": "s of silence each time before the caller gave up",
-    "value": 8,
-    "worst": 8
-  },
-  "silence-cluster-1-resets": {
-    "commit": "503d629f484fe625635d975f59d8a93baa09a5e4",
-    "n": 25,
-    "run": "bash tests/strict/silence-cluster.sh run <out>",
-    "source_line": "results/silence-cluster-1/facts.txt:2",
-    "source_sha256": "f828d9a7c0eab1058a6b949c865484c8532f3b2ea6e11d94a3e62e1f247f917f",
-    "unit": "resets that a caller saw",
-    "value": 0,
-    "worst": 0
-  },
-  "silence-cluster-1-silence": {
-    "commit": "503d629f484fe625635d975f59d8a93baa09a5e4",
-    "n": 20,
-    "run": "bash tests/strict/silence-cluster.sh run <out>",
-    "source_line": "results/silence-cluster-1/facts.txt:1",
-    "source_sha256": "f828d9a7c0eab1058a6b949c865484c8532f3b2ea6e11d94a3e62e1f247f917f",
-    "unit": "s of silence each time before the caller gave up",
-    "value": 8,
-    "worst": 8
-  },
-  "still-1-idle-differ": {
-    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
-    "n": 200,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-1/facts.txt:7",
-    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
-    "unit": "queues of which a state and the gate said different places, idle",
-    "value": 0,
-    "worst": 0
-  },
-  "still-1-idle-go_on": {
-    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
-    "n": 200,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-1/facts.txt:5",
-    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
-    "unit": "us to let it go on, idle, middle",
-    "value": 701,
-    "worst": 2572
-  },
-  "still-1-idle-not-whole": {
-    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
-    "n": 200,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-1/facts.txt:6",
-    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
-    "unit": "instants that did not end as they began, idle",
-    "value": 0,
-    "worst": 0
-  },
-  "still-1-idle-pause": {
-    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
-    "n": 200,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-1/facts.txt:2",
-    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
-    "unit": "us until its processors stood, idle, middle",
-    "value": 46,
-    "worst": 86
-  },
-  "still-1-idle-state": {
-    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
-    "n": 200,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-1/facts.txt:3",
-    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
-    "unit": "us to take its state, idle, middle",
-    "value": 426,
-    "worst": 922
-  },
-  "still-1-idle-stood": {
-    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
-    "n": 200,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-1/facts.txt:1",
-    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
-    "unit": "us the machine stood still for one instant, idle, middle",
-    "value": 1653,
-    "worst": 3558
-  },
-  "still-1-idle-written": {
-    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
-    "n": 200,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-1/facts.txt:4",
-    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
-    "unit": "us to ask the list of written pages, idle, middle",
-    "value": 131,
-    "worst": 266
-  },
-  "still-1-load-differ": {
-    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
-    "n": 15003,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-1/facts.txt:14",
-    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
-    "unit": "queues of which a state and the gate said different places, load",
-    "value": 0,
-    "worst": 0
-  },
-  "still-1-load-frames": {
-    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
-    "n": 15003,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-1/facts.txt:16",
-    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
-    "unit": "frames let go, each up to the place its state held",
-    "value": 5264,
-    "worst": 87
-  },
-  "still-1-load-go_on": {
-    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
-    "n": 15003,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-1/facts.txt:12",
-    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
-    "unit": "us to let it go on, load, middle",
-    "value": 641,
-    "worst": 3717
-  },
-  "still-1-load-not-whole": {
-    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
-    "n": 15007,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-1/facts.txt:13",
-    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
-    "unit": "instants that did not end as they began, load",
-    "value": 4,
-    "worst": 4
-  },
-  "still-1-load-pages": {
-    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
-    "n": 15003,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-1/facts.txt:15",
-    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
-    "unit": "pages written between two instants, middle",
-    "value": 95,
-    "worst": 159
-  },
-  "still-1-load-pause": {
-    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
-    "n": 15003,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-1/facts.txt:9",
-    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
-    "unit": "us until its processors stood, load, middle",
-    "value": 44,
-    "worst": 1197
-  },
-  "still-1-load-state": {
-    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
-    "n": 15003,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-1/facts.txt:10",
-    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
-    "unit": "us to take its state, load, middle",
-    "value": 403,
-    "worst": 2063
-  },
-  "still-1-load-stood": {
-    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
-    "n": 15003,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-1/facts.txt:8",
-    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
-    "unit": "us the machine stood still for one instant, load, middle",
-    "value": 1549,
-    "worst": 4715
-  },
-  "still-1-load-written": {
-    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
-    "n": 15003,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-1/facts.txt:11",
-    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
-    "unit": "us to ask the list of written pages, load, middle",
-    "value": 207,
-    "worst": 392
-  },
-  "still-1-pages-not-told": {
-    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
-    "n": 6,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-1/facts.txt:19",
-    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
-    "unit": "changed pages that were not in the list of written pages",
-    "value": 0,
-    "worst": 0
-  },
-  "still-1-pages-while-paused": {
-    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
-    "n": 2,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-1/facts.txt:18",
-    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
-    "unit": "pages that changed while only its processors were paused and frames came in",
-    "value": 80,
-    "worst": 96
-  },
-  "still-1-pages-while-still": {
-    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
-    "n": 3,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-1/facts.txt:17",
-    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
-    "unit": "pages that changed while the machine stood still for a save",
-    "value": 0,
-    "worst": 0
-  },
-  "still-2-clock-moved": {
-    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
-    "n": 12063,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-2/facts.txt:24",
-    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
-    "unit": "ms the machine's clock moved against the host's meanwhile, either way; worst is the way there and back",
-    "value": 3.5,
-    "worst": 11.0
-  },
-  "still-2-echoes-took": {
-    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
-    "n": 5000,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-2/facts.txt:20",
-    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
-    "unit": "s until 5,000 echoes sent at 500 a second were back",
-    "value": 54.65,
-    "worst": 54.65
-  },
-  "still-2-idle-differ": {
-    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
-    "n": 200,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-2/facts.txt:7",
-    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
-    "unit": "queues of which a state and the gate said different places, idle",
-    "value": 0,
-    "worst": 0
-  },
-  "still-2-idle-go_on": {
-    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
-    "n": 200,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-2/facts.txt:5",
-    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
-    "unit": "us to let it go on, idle, middle",
-    "value": 854,
-    "worst": 5559
-  },
-  "still-2-idle-not-whole": {
-    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
-    "n": 200,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-2/facts.txt:6",
-    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
-    "unit": "instants that did not end as they began, idle",
-    "value": 0,
-    "worst": 0
-  },
-  "still-2-idle-pause": {
-    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
-    "n": 200,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-2/facts.txt:2",
-    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
-    "unit": "us until its processors stood, idle, middle",
-    "value": 58,
-    "worst": 335
-  },
-  "still-2-idle-state": {
-    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
-    "n": 200,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-2/facts.txt:3",
-    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
-    "unit": "us to take its state, idle, middle",
-    "value": 613,
-    "worst": 8291
-  },
-  "still-2-idle-stood": {
-    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
-    "n": 200,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-2/facts.txt:1",
-    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
-    "unit": "us the machine stood still for one instant, idle, middle",
-    "value": 2325,
-    "worst": 11533
-  },
-  "still-2-idle-written": {
-    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
-    "n": 200,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-2/facts.txt:4",
-    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
-    "unit": "us to ask the list of written pages, idle, middle",
-    "value": 199,
-    "worst": 869
-  },
-  "still-2-line-with-instants": {
-    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
-    "n": 200,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-2/facts.txt:21",
-    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
-    "unit": "ms for one line and its answer, middle",
-    "value": 44.59,
-    "worst": 131.95
-  },
-  "still-2-line-without-instants": {
-    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
-    "n": 200,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-2/facts.txt:22",
-    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
-    "unit": "ms for one line and its answer, middle",
-    "value": 3.17,
-    "worst": 7.47
-  },
-  "still-2-load-differ": {
-    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
-    "n": 12063,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-2/facts.txt:14",
-    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
-    "unit": "queues of which a state and the gate said different places, load",
-    "value": 0,
-    "worst": 0
-  },
-  "still-2-load-frames": {
-    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
-    "n": 12063,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-2/facts.txt:16",
-    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
-    "unit": "frames let go, each up to the place its state held",
-    "value": 5315,
-    "worst": 189
-  },
-  "still-2-load-go_on": {
-    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
-    "n": 12063,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-2/facts.txt:12",
-    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
-    "unit": "us to let it go on, load, middle",
-    "value": 685,
-    "worst": 10755
-  },
-  "still-2-load-not-whole": {
-    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
-    "n": 12063,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-2/facts.txt:13",
-    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
-    "unit": "instants that did not end as they began, load",
-    "value": 0,
-    "worst": 0
-  },
-  "still-2-load-pages": {
-    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
-    "n": 12063,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-2/facts.txt:15",
-    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
-    "unit": "pages written between two instants, middle",
-    "value": 87,
-    "worst": 559
-  },
-  "still-2-load-pause": {
-    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
-    "n": 12063,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-2/facts.txt:9",
-    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
-    "unit": "us until its processors stood, load, middle",
-    "value": 50,
-    "worst": 7287
-  },
-  "still-2-load-state": {
-    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
-    "n": 12063,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-2/facts.txt:10",
-    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
-    "unit": "us to take its state, load, middle",
-    "value": 459,
-    "worst": 5769
-  },
-  "still-2-load-stood": {
-    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
-    "n": 12063,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-2/facts.txt:8",
-    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
-    "unit": "us the machine stood still for one instant, load, middle",
-    "value": 1699,
-    "worst": 17289
-  },
-  "still-2-load-written": {
-    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
-    "n": 12063,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-2/facts.txt:11",
-    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
-    "unit": "us to ask the list of written pages, load, middle",
-    "value": 221,
-    "worst": 8242
-  },
-  "still-2-pages-not-told": {
-    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
-    "n": 6,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-2/facts.txt:19",
-    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
-    "unit": "changed pages that were not in the list of written pages",
-    "value": 0,
-    "worst": 0
-  },
-  "still-2-pages-while-paused": {
-    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
-    "n": 2,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-2/facts.txt:18",
-    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
-    "unit": "pages that changed while only its processors were paused and frames came in",
-    "value": 88,
-    "worst": 97
-  },
-  "still-2-pages-while-still": {
-    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
-    "n": 3,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-2/facts.txt:17",
-    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
-    "unit": "pages that changed while the machine stood still for a save",
-    "value": 0,
-    "worst": 0
-  },
-  "still-2-stood-in-all": {
-    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
-    "n": 12063,
-    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
-    "source_line": "results/still-2/facts.txt:23",
-    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
-    "unit": "s the machine stood still in all",
-    "value": 22.3,
-    "worst": 22.3
-  },
-  "stopped-card-takes-data-for": {
-    "commit": "none, the programs are in results/metal/rig",
-    "n": 3,
-    "run": "bash results/metal/check.sh",
-    "source_line": "results/metal/check.txt:372",
-    "source_sha256": "03d178d0d8c8fe5f3aae82a05043d81596fe105abc0c7de46a5939fc38d8679b",
-    "unit": "s",
-    "value": 1.34,
-    "worst": 1.35
   },
   "try-from-nothing-1": {
     "commit": "e99f9d93e288aa0129fbc7e07a5989a39bf799f7",

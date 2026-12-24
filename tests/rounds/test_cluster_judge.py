@@ -9,6 +9,7 @@ from uuid import uuid4
 import pytest
 
 import cluster
+from cluster_crash import bound
 import cluster_judge
 from cluster_judge import CHECKS, expected, judge, main, words
 from conftest import change
@@ -37,8 +38,9 @@ class Together(cluster.Crash):
         self.beside.wait(timeout=60)
         with ThreadPoolExecutor(8) as pool:
             said = list(pool.map(lambda rig: Stand.call(rig, "crash"), self.rigs))
+        # A new guest needs its time to start. That is the comeback and not the crash.
+        seen = max(rig.died for rig in self.rigs) + 20_000_000
         time.sleep(.02)
-        seen = clock()
         for n in [n + 59 for n in self.servers]:
             fields = [dict(s.split("=", 1) for s in text.splitlines()) for rig, text in zip(self.rigs, said)
                       if rig.number == str(n) or n == 60]
@@ -62,7 +64,22 @@ class Member(Stand):
         return self.crash.of(self.number) if action == "crash" else super().call(action, *args, timeout=timeout)
 
 
+class Missed(Exception):
+    """On a slow computer a caller can pause just when the servers die, or they do not die together. Such a crash shows
+    nothing and does not count."""
+
+
 def play_all(folder, servers=(1, 2, 3), **kind):
+    for i in range(6):
+        (folder / f"play-{i}").mkdir()
+        try:
+            return play_once(folder / f"play-{i}", servers, **kind)
+        except Missed as exc:
+            missed = exc
+    raise missed
+
+
+def play_once(folder, servers, **kind):
     root, boots, rigs = folder / "run", (str(uuid4()), str(uuid4())), []
     root.mkdir()
     try:
@@ -77,15 +94,21 @@ def play_all(folder, servers=(1, 2, 3), **kind):
         crash = Together(root, dying, servers, 8 - len(dying))
         live, panics = cluster.plan(rigs, rigs[0].takeover)
         save(root / "cases.json", live + panics, "x")
-        bound = folder, dict(qemu_pid=1, start_ticks=1)
+        at = folder, dict(qemu_pid=1, start_ticks=1)
         with pytest.MonkeyPatch.context() as patch, rigs[0].keys(folder / "0") as keys, ThreadPoolExecutor(8) as pool:
-            patch.setattr(run, "target", lambda rig: bound)
+            patch.setattr(run, "target", lambda rig: at)
             patch.setenv("AYW_COMMIT", "0" * 40)
             for half in (live, panics):
                 Member.crash = crash if half is panics else None
                 for row, error in pool.map(lambda rig, trial: run.counted(
-                        rig, bound, trial, root / f"{trial['round']}-{trial['case']}", keys, nullcontext), rigs, half):
-                    assert error is None and row["hits"] == 1
+                        rig, at, trial, root / f"{trial['round']}-{trial['case']}", keys, nullcontext), rigs, half):
+                    assert error is None, row
+                    if row["hits"] != 1:
+                        raise Missed(row)
+        try:
+            bound(crash.rows, servers)
+        except ValueError as exc:
+            raise Missed("the played crashes took more than a second") from exc
     finally:
         for rig in rigs:
             rig.stop()
@@ -249,12 +272,24 @@ def elsewhere(rows):
         one["machine"][3]["on"] = WORKERS[0]
 
 
+def two_silent(rows):
+    for row in rows:
+        row["said"] = {"ctl-1": row["said"]["ctl-1"]}
+
+
+def less(rows):
+    for one in rows[1]["said"].values():
+        del one["port"]
+
+
 def guests(when, **now):
     return "control.jsonl", lambda rows: rows[when]["guests"].update({k.replace("_", "-"): n for k, n in now.items()})
 
 
 WRONG = [
     ("rounds", "3-live/console-scan.log", None, "INCOMPLETE", "not_well_before"),
+    ("rounds", "cases.json", lambda rows: rows[0].__delitem__(slice(8)), "INCOMPLETE", "not_well_before"),
+    ("rounds", "cases.json", lambda rows: rows[0][0].update(round=rows[0][1]["round"]), "INCOMPLETE", "not_well_before"),
     ("rounds", "3-panic/meta.json", lambda m: m[0]["before"].update(id="m-0"), "FAIL", "other_machines"),
     ("rounds", "crash.jsonl", lambda rows: rows[1].update(asked_ns=str(int(rows[1]["asked_ns"]) - 1)),
      "INCOMPLETE", "another_crash"),
@@ -268,6 +303,8 @@ WRONG = [
     ("control_plane", *control("before", leader=None), "INCOMPLETE", "control_plane_before"),
     ("control_plane", *control("after", leader=None), "FAIL", "control_plane_lost"),
     ("control_plane", "control.jsonl", silent, "FAIL", "control_plane_lost"),
+    ("control_plane", "control.jsonl", two_silent, "INCOMPLETE", "not_all_controls_asked"),
+    ("control_plane", "control.jsonl", less, "INCOMPLETE", "not_all_asked"),
     ("control_plane", "control.jsonl", dead, "FAIL", "control_plane_lost"),
     ("control_plane", *control("after", disk=[]), "FAIL", "control_plane_changed"),
     ("control_plane", "control.jsonl", elsewhere, "FAIL", "control_plane_changed"),
@@ -275,8 +312,10 @@ WRONG = [
      "INCOMPLETE", "asked_too_early"),
     ("once", *guests(0, worker_2=5), "INCOMPLETE", "other_guests"),
     ("once", *guests(1, worker_2=5), "FAIL", "started_twice"),
+    ("once", "control.jsonl", lambda rows: rows[1]["guests"].clear(), "INCOMPLETE", "not_all_workers_asked"),
     ("once", *guests(1, worker_3=3), "FAIL", "guest_gone"),
     ("platform", "faults.json", lambda rows: rows[0].update({"4": 2}), "INCOMPLETE", "unchecked_server"),
+    ("platform", "faults.json", lambda rows: rows[0].clear(), "INCOMPLETE", "unchecked_server"),
 ]
 
 
