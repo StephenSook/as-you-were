@@ -1353,6 +1353,42 @@ async fn a_label_that_an_older_view_lacks_stops_the_start_that_began_without_it(
     }
 }
 
+/// The view catches up while the worker looks at its machines: what it read
+/// before that is no older for it. A machine that did not come back keeps its
+/// file, a strict one without a file stands still, and one that came back
+/// runs on.
+#[tokio::test]
+async fn a_view_that_catches_up_meanwhile_makes_nothing_older_true() {
+    for what in OLDER {
+        for case in ["refused", "strict", "back"] {
+            let host = Host::new(&format!("catches-up-{what}-{case}")).await;
+            match case {
+                "refused" => host.write(&host.refused("a page is missing")),
+                "strict" => host.local.label_strict(&host.machine, true),
+                _ => host.write(&host.record()),
+            }
+            if case != "back" {
+                host.lose_the_vmms();
+            }
+            let agreed = host.older(what);
+            host.local.catches_up_when_asked(agreed);
+            let working = host.work_with(Some(host.records(NOW, true)), &host.local);
+            working.passes(10, &host).await;
+            assert_eq!(host.starts(), 1, "{what} {case}");
+            if case == "back" {
+                assert_eq!(host.processes.count(), 1, "{what}: it runs on");
+                soon("the file is gone", || !host.file().exists()).await;
+                assert_eq!(host.told(), "", "{what}");
+            } else {
+                assert_eq!(host.file().exists(), case == "refused", "{what}");
+                assert!(host.told().contains("stop it"), "{what} {case}");
+            }
+            working.end().await;
+            host.end();
+        }
+    }
+}
+
 /// An ordinary machine that ended with the Linux before waits for the view
 /// too, since that it is one shows only there: it says so, and starts once the
 /// view follows. On a host without the folder nothing is asked of the view.

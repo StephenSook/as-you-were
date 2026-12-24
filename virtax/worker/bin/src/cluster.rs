@@ -479,6 +479,9 @@ pub struct Local {
     /// Whether this worker's view is behind what the cluster agreed.
     #[cfg(test)]
     behind: std::sync::atomic::AtomicBool,
+    /// What the view is as soon as it is asked whether it follows.
+    #[cfg(test)]
+    catching_up: Mutex<Option<State>>,
     /// The machines with the label `recovery=strict`.
     #[cfg(test)]
     strict: Arc<Mutex<std::collections::BTreeSet<MachineId>>>,
@@ -515,6 +518,8 @@ impl Local {
             #[cfg(test)]
             behind: std::sync::atomic::AtomicBool::new(false),
             #[cfg(test)]
+            catching_up: Mutex::default(),
+            #[cfg(test)]
             strict: Arc::default(),
         })
     }
@@ -542,6 +547,13 @@ impl Local {
         self.behind
             .store(behind, std::sync::atomic::Ordering::SeqCst);
         self.changed.send_modify(|generation| *generation += 1);
+    }
+
+    /// Has the view, which is behind, be `agreed` and follow the cluster at
+    /// the moment it is next asked whether it does.
+    #[cfg(test)]
+    pub fn catches_up_when_asked(&self, agreed: State) {
+        *self.catching_up.lock().expect("the view is not poisoned") = Some(agreed);
     }
 
     /// Has the cluster drop every machine's transition registered from now
@@ -606,6 +618,8 @@ impl Local {
             #[cfg(test)]
             ninth: std::sync::atomic::AtomicBool::new(false),
             behind: std::sync::atomic::AtomicBool::new(false),
+            #[cfg(test)]
+            catching_up: Mutex::default(),
             strict: self.strict.clone(),
         }
     }
@@ -706,6 +720,15 @@ impl Cluster for Local {
 
     #[cfg(test)]
     fn follows_now(&self) -> bool {
+        let agreed = self
+            .catching_up
+            .lock()
+            .expect("the view is not poisoned")
+            .take();
+        if let Some(agreed) = agreed {
+            *self.state.lock().expect("the state is not poisoned") = agreed;
+            self.behind(false);
+        }
         !self.behind.load(std::sync::atomic::Ordering::SeqCst) && self.held().is_none()
     }
 

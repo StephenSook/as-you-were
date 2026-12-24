@@ -241,15 +241,16 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     /// stand still, each with what it is told. The ones with a file, and those
     /// in `alone`, are spoken for already. That a machine runs here this
     /// worker knows by itself; where it is, how it is labelled and whether a
-    /// person stopped it are judged only from a view that follows the cluster.
+    /// person stopped it are judged only when `state` is from a view that
+    /// `follows` the cluster.
     pub(super) fn ended_before(
         &mut self,
         state: &State,
+        follows: bool,
         files: &BTreeMap<MachineId, Entry>,
         alone: &BTreeMap<MachineId, String>,
     ) -> BTreeMap<MachineId, String> {
         let node = self.shared.node();
-        let follows = self.shared.parts.cluster.follows_now();
         let Some(mut past) = self.before.past.take() else {
             return BTreeMap::new();
         };

@@ -354,9 +354,10 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 self.take_in(socket).await;
             }
         }
+        // Asked before the state is read: that is then no older than this says.
+        let follows = self.shared.parts.cluster.follows_now();
         let state = self.shared.parts.cluster.state();
         let node = self.shared.node();
-        let follows = self.shared.parts.cluster.follows_now();
         let mut back = Vec::new();
         let (mut alone, mut untold) = (BTreeMap::new(), BTreeSet::new());
         let mut elsewhere = BTreeMap::new();
@@ -495,7 +496,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 }
             }
         }
-        let standing = self.ended_before(&state, &all, &alone);
+        let standing = self.ended_before(&state, follows, &all, &alone);
         alone.extend(standing);
         for id in self.raised.alone.keys() {
             if !alone.contains_key(id) {
