@@ -10,7 +10,7 @@
 |---|---|---|---|
 | 60 | 50 | 9 | 1 |
 
-`without-ours/` has, for each start that went wrong, the lines of its console about `/boot`, the check of file systems and emergency mode. In emergency mode nobody can log in over the network, and somebody has to go to the console.
+`without-ours/` has, for each start that went wrong, the lines of its console about `/boot`, the check of file systems and emergency mode. In emergency mode there is no login over the network, and somebody has to go to the console.
 
 `server.txt` counts 3 files whose names look like virtax's or ours. They are Ubuntu's: the manual page `raise(3)` and a file `raises.py` of a Python package with its compiled form.
 
