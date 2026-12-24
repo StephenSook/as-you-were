@@ -317,9 +317,10 @@ def test_unverified_panic(seeded, field):
     assert judge(path) == "FAIL"
 
 
-def test_replay_all_controls():
+@pytest.mark.parametrize("name", ["witness-checks", "witness-packets", "witness-packets-no-right"])
+def test_replay_all_controls(name):
     from run import observed
-    root = RESULTS / "witness-checks"
+    root = RESULTS / name
     trials = json.loads((root / "cases.json").read_text())
     reports = [json.loads(line) for line in (root / "rounds.jsonl").read_text().splitlines()]
     assert trials == list(schedule(catalog(), [t["seed"] for t in trials[::3]]))

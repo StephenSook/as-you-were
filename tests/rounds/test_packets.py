@@ -1,6 +1,7 @@
 """The packets of the two connections. Here they are real ones, of Linux's loopback in a network of its own,
 where a test may read them. The files that lie are made from these."""
 import os
+from pathlib import Path
 import shutil
 import struct
 
@@ -11,6 +12,7 @@ import packets
 import record
 from conftest import change
 
+RESULTS = Path(__file__).resolve().parents[2] / "results"
 GOOD, GAP = ("PASS", "crash_survived"), ("INCOMPLETE", "missing_every_packet")
 
 
@@ -162,6 +164,15 @@ def test_the_packets_alone_show_a_plain_crash(seen, replay):
     assert only["verdict"] == "FAIL" and only["reasons"][0] in ("connection_reset", "connection_closed")
 
 
+def test_a_real_crash_in_the_packets(replay):
+    """Plain virtax on a test server. Whatever the caller's Linux sent again fell into the silence, and nothing came
+    of it: then both connections were reset."""
+    said = replay(RESULTS / "witness-packets/1-panic", all=True)
+    told = {k: said["packets"][k] for k in ("resent", "resent_in_silence", "silent_ms", "lost", "skipped")}
+    assert told == dict(resent=12, resent_in_silence=12, silent_ms=6940, lost=0, skipped=0)
+    assert said["resent"] == 12 and "connection_reset" in said["reasons"]
+
+
 def test_without_the_right_there_is_no_file(seen, replay):
     raw = seen["blind"]
     assert not (raw / "packets.pcap").exists() and stream(raw)["packets"] is None
@@ -182,6 +193,8 @@ def test_a_round_from_before_the_packets_were_kept(seen, tmp_path, replay, lost)
     assert replay(raw) == GAP
     change(raw, "meta.json", lambda rows: rows[0]["provenance"]["source_sha256"].pop("packets.py"))
     assert replay(raw) == ("PASS", "crash_survived")
+    change(raw, "meta.json", lambda rows: rows[0]["provenance"].pop("source_sha256"))
+    assert replay(raw) == GAP
 
 
 def test_damaged_packets_are_counted_and_left_out(seen, replay):

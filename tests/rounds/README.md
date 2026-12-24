@@ -306,6 +306,10 @@ The rounds of 24 December 2026 are of form 5 too and have neither this file nor 
 shown there only by what the caller's Linux counted on each of them. A reader cannot look it up in the packets.
 A round that names `packets.py` among its programs has to have the fields.
 
+`results/witness-packets` has two rounds of each kind with the file, on plain virtax, and
+`results/witness-packets-no-right` one of each by a caller without the right. They are beside the counted ones.
+Any packet viewer shows the crash: `tcpdump -nr results/witness-packets/1-panic/packets.pcap`.
+
 If the caller had the right, both judges read the file (`every_packet`), up to the last question of the
 caller, after which the guest closes. Each connection has one opening and no later one, no reset and no
 closing. The bytes of both sides are there without a hole, as many as TCP counted. The caller's Linux sent
