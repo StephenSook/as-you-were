@@ -166,7 +166,8 @@ write "$hangs" 644 < "$here/watchdog.conf"
 mkdir -p "${last%/*}"
 [ -L "$last" ] || ln -s "$lib/restart.sh" "$last"
 for unit in keep.mount raise-{keep,came-up,watchdog,arm,watch}.service raise-watch.timer; do
-  write "$lib/units/$unit" 644 < <(sed "s/@KEEP_SIZE@/$((KEEP_SIZE))/" "$here/$unit")
+  text=$(sed "s/@KEEP_SIZE@/$((KEEP_SIZE))/" "$here/$unit") || { echo "$unit could not be made, so the old one stays"; exit 1; }
+  write "$lib/units/$unit" 644 <<< "$text"
 done
 write "$lib/units/virtax-storage.conf" 644 < "$storage"
 write "$lib/units/virtax-worker.conf" 644 < "$here/virtax-worker.conf"
@@ -223,6 +224,8 @@ fi
 # From here on packages may change again.
 exec 8>&-
 
+# These words came up, and GRUB may have lost its note of that.
+[ "$good" != "$line" ] || [ -z "$behind" ] || grub-editenv - set raise_state=ok "raise_good=$sum"
 bash "$here/dumps.sh" off
 [ "$keeps" != machines ] || bash "$here/apic.sh" off
 [ "$keeps" = machines ] || echo 'This server keeps connections, no machines.'
@@ -230,8 +233,6 @@ bash "$here/dumps.sh" off
 tried=$(grub-editenv - list | sed -n 's/^raise_state=//p')
 if ! grep -qF -- "$line" /proc/cmdline; then
   if [ "$good" = "$line" ]; then
-    # GRUB may have lost its note.
-    [ -z "$behind" ] || grub-editenv - set raise_state=ok "raise_good=$sum"
     echo 'This start is without kept memory. After a restart it is there again.'
     exit 0
   fi

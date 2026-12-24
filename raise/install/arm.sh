@@ -31,7 +31,8 @@ fail() { # fail <where it is written down> <reason>: a line for each
 
 state() {
   local said
-  ! comeback && [ "$(bash "$lib/role.sh")" = machines ] || return 0
+  # When it does not answer raise loaded says so.
+  ! comeback && [ "$(timeout -k 2 20 bash "$lib/role.sh")" = machines ] || return 0
   # With machines on it the module has the places already, and it does not take others under these.
   if ! grep -q . /sys/module/virtax_host/parameters/crash_kept; then
     said=$("$lib/raise-state" arm 2>&1) || fail state "after a crash no machine could go on: ${said#raise-state: }"

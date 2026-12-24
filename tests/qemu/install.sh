@@ -539,7 +539,7 @@ on 'rm /run/raise/unready/state; modprobe -r kvm_amd; modprobe kvm_amd; echo "it
 check 'and what the module says counts beside it' 1 "$(on 'raise loaded | grep -c "^NOT PROTECTED: after a crash no machine could go on"')"
 # What was loaded is for the KVM that was there before.
 on 'rm /run/raise/unready/*; bash /usr/lib/raise/arm.sh state; raise arm > /dev/null'
-check 'without them all is well' 0 "$(on 'raise loaded; echo $?' | xargs)"
+check 'without them all is well' 0 "$(on 'raise loaded > said; echo $?')"
 # Its clock is 1000 seconds ahead there, and nothing else is.
 check 'when nobody has looked for long, that is one too' '1 1' \
   "$(on 'unshare --time --boottime 1000 --fork raise loaded > said; echo $?; grep -c "^NOT PROTECTED: nobody looks any more whether a second Linux waits, not for 1[0-9] minutes: " said' | xargs)"
@@ -559,7 +559,22 @@ check 'an image that was made and never loaded is named, and then it is loaded' 
 out=$(on 'mkdir broken; printf "#!/bin/sh\\n[ \"\${1#s/@KEEP}\" != \"\$1\" ] || exec %s \"\$@\"\\nexit 1\\n" "$(command -v sed)" > broken/sed; chmod 755 broken/sed
   sums() { sha256sum /usr/lib/raise/units/*; }; before=$(sums); PATH=$PWD/broken:$PATH bash tree/raise/install/install.sh '"$sizes"'; echo "ended with $?"; [ "$before" = "$(sums)" ] && echo same; rm -r broken')
 check 'a unit that could not be made is not installed as an empty one' '1 ended with 1 same' \
-  "$(grep -c '^nothing was made for /usr/lib/raise/units/keep.mount' <<< "$out") $(tail -n 2 <<< "$out" | xargs)"
+  "$(grep -c '^keep.mount could not be made' <<< "$out") $(tail -n 2 <<< "$out" | xargs)"
+# shellcheck disable=SC2016 # it runs over there
+out=$(on 'mkdir broken; printf "#!/bin/sh\n[ \"\${1#s/@KEEP}\" != \"\$1\" ] || exec %s \"\$@\"\necho \"[Unit]\"\nexit 1\n" "$(command -v sed)" > broken/sed; chmod 755 broken/sed
+  sums() { sha256sum /usr/lib/raise/units/*; }; before=$(sums); PATH=$PWD/broken:$PATH bash tree/raise/install/install.sh '"$sizes"' > /dev/null; echo "ended with $?"; [ "$before" = "$(sums)" ] && echo same; rm -r broken')
+check 'nor one of which only the beginning was made' 'ended with 1 same' "$(xargs <<< "$out")"
+out=$(on 'mv /usr/lib/raise/units/raise-watch.timer timer; systemctl daemon-reload; raise loaded > said; echo $?; grep -c "^NOT PROTECTED: /usr/lib/raise/units/raise-watch.timer is not there: call install.sh once more" said
+  mv timer /usr/lib/raise/units/raise-watch.timer; systemctl daemon-reload; raise loaded > /dev/null; echo $?')
+check 'without the timer nothing would look any more, and that is a reason' '1 1 0' "$(xargs <<< "$out")"
+on 'printf "sleep 100\\n" > slow; mount --bind slow /usr/lib/raise/role.sh'
+# shellcheck disable=SC2016 # it runs over there
+check 'when nothing says what this server keeps, that is a reason, and holds up nobody for long' '1 1 yes' \
+  "$(on 'from=$(date +%s); raise loaded > said; echo $?; grep -cx "NOT PROTECTED: /usr/lib/raise/role.sh failed: no answer in 20 s" said; [ $(($(date +%s) - from)) -lt 60 ] && echo yes' | xargs)"
+on 'umount /usr/lib/raise/role.sh; rm slow'
+# shellcheck disable=SC2016 # it runs over there
+out=$(on 'note() { grub-editenv - list | grep ^raise_ | sort | xargs; }; before=$(note); grub-editenv - unset raise_state raise_good; bash tree/raise/install/install.sh '"$sizes"' > /dev/null; echo $?; [ -n "$before" ] && [ "$(note)" = "$before" ] && echo same')
+check 'when GRUB has lost its note of the start that runs, a further installation writes it again' '0 same' "$(xargs <<< "$out")"
 on 'systemctl start raise-watch.timer'
 echo "journal: $(on 'journalctl -b -o cat -u raise-watch.service -u raise-watch.timer | wc -l; cut -d. -f1 /proc/uptime' | xargs) lines and seconds since the start"
 
@@ -568,7 +583,7 @@ on 'rm /usr/lib/raise/units/virtax-storage.conf; systemctl daemon-reload; system
 check 'virtax runs without them, as if we were not there' '. yes' "$(words storage) $(alive)"
 out=$(on 'bash /usr/lib/raise/kept.sh check'); rc=$?
 check 'and the one without its folder is named' '1 1' "$rc $(grep -c '^NOT PROTECTED: virtax-storage.service was started without /keep' <<< "$out")"
-check 'nothing else is' 1 "$(wc -l <<< "$out")"
+check 'and so is the file, and nothing else' '1 2' "$(grep -c '^NOT PROTECTED: .*/virtax-storage.conf is not there' <<< "$out") $(wc -l <<< "$out")"
 out=$(install "$sizes"); rc=$?
 check 'a further installation says so too' '1 1' "$rc $(grep -c '^NOT PROTECTED: virtax-storage.service' <<< "$out")"
 check 'and puts the file back' "$(sha256sum < virtax/worker/storage/systemd/keep.conf)" \

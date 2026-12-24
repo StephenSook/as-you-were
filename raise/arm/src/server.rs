@@ -62,12 +62,12 @@ const REFUSED: &str = "/run/raise/refused";
 
 /// What of this server has to live on. Nothing is loaded when nobody can tell: the wrong half would be kept.
 pub fn keeps() -> Result<Keeps, String> {
-    let said = Command::new("bash").arg(ROLE).output().map_err(|error| format!("{ROLE}: {error}"))?;
+    let said = bounded("bash", &[ROLE]).output().map_err(|error| format!("{ROLE}: {error}"))?;
     if said.status.success() {
         return Keeps::read(&String::from_utf8_lossy(&said.stdout));
     }
     match String::from_utf8_lossy(&said.stderr).trim() {
-        "" => Err(format!("{ROLE} failed: {}", said.status)),
+        "" => Err(format!("{ROLE} failed: {}", ended(said.status))),
         why => Err(why.to_owned()),
     }
 }

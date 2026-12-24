@@ -112,7 +112,8 @@ ends() {
     "$(said none '^raise-first: /next ended: signal: 9 (SIGKILL), after: the storage server is started; the server starts again$')"
   check 'when one goes on, its server stays' '1 1 1 0' \
     "$(said one '^raise-first: /next ended: .*, but there are machines that run again$') $(said one '^raise-first: it went on in a second Linux with 1 of 1 machines; the network did not come back with it$') $(said one '^planted: the own system runs') $(said one 'the server starts again')"
-  check 'also when it was killed before it had written that down' '1 1 0' \
+  # Who answers here is first/next.c. What the real one hears from real monitors is another test's.
+  check 'also when it was killed before it had written that down, and a further call of it names the machine' '1 1 0' \
     "$(said between '^raise-first: it went on in a second Linux with 1 of 1 machines') $(said between '^planted: the own system runs') $(said between 'the server starts again')"
   check 'when nobody can say which machines run, one counts whose monitor listens' '1 1 1' \
     "$(said unasked '^raise-first: the monitors could not be asked which machines run$') $(said unasked '^raise-first: it went on in a second Linux with 1 of 1 machines') $(said unasked '^planted: the own system runs')"
