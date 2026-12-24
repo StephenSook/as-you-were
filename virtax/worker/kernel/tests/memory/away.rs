@@ -1730,7 +1730,10 @@ fn with_the_file_full_the_module_answers_held_at_once_while_a_fault_waits_for_ro
         let mut seen = 0;
         let mut since = Instant::now();
         let deadline = Instant::now() + Duration::from_secs(120);
-        while since.elapsed() < Duration::from_millis(500) && Instant::now() < deadline {
+        // On a busy host the writer also stands still with room left: the module says when there is none.
+        while (since.elapsed() < Duration::from_millis(500) || held(&control).room != Bytes(0))
+            && Instant::now() < deadline
+        {
             std::thread::sleep(Duration::from_millis(50));
             let now = written.load(Ordering::Acquire);
             assert!(
