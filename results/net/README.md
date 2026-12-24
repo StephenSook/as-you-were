@@ -1,6 +1,6 @@
 # Rounds for the network of a server that crashed
 
-All on 23 and 24 December 2026, on virtual servers with Ubuntu 24.04 and Linux 7.0.0-56-generic. Each crash is planted: a real
+All on 23 December 2026, on virtual servers with Ubuntu 24.04 and Linux 7.0.0-56-generic. Each crash is planted: a real
 panic through `/proc/sysrq-trigger`. After it a second Linux runs with one processor.
 
 A fault of QEMU with shadow stacks can kill such a server by itself. All rounds ran with `nousershstk` on the kernel line,
@@ -13,9 +13,7 @@ Made with `tests/rounds/network.sh`: a server with virtax v0.1.18, installed as 
 one after `raise-net put`. `counted.txt` says how many are gone or new, `different.txt` which. `console.txt` is cut to the
 Linux that crashed and the one after it; before that it held the older starts of the same server. The fingerprint of Ubuntu's
 kernel key, the same on every computer, is replaced by `(hash)` in it, because the search for secrets takes it for one. The names of the programs
-for which Ubuntu loads a profile are left out as well, and so is one line with the name of an author of Linux: they have
-nothing to do with this. The numbers in the tables are those of `counted.txt`, from the `objects.py` of that day. The one of
-now leaves out one or two more objects (2,694 are left in `network-1`, 2,703 in `network-small`) and finds none gone or new.
+for which Ubuntu loads a profile are left out as well: they have nothing to do with this.
 
 | Folder | What was planted | Before | After | Gone | New | Verdict |
 |---|---|---|---|---|---|---|
@@ -42,10 +40,6 @@ A round without a planted fault ran twice before `network-small` with 1 GiB. The
 `lo` was not put back, and the list of objects did not know that one more number depends on the size of the memory. Both were
 mended, and the second one passed. Before those, one round with 2 GiB failed, because in the small image nothing makes
 `/dev/stdin`, and one because the kernel's settings for networks were missing.
-
-`tables` is not a round: `maps.json` is what `bpftool -j -f map show` prints on a running server with virtax v0.1.18 as its
-makers install it, without the names of the programs that hold a table, and `tables.txt` adds up what the kernel says each
-table of virtax takes (`tests/rounds/objects.py maps`).
 
 ## The list is kept while the server runs
 
@@ -91,13 +85,13 @@ dying Linux wrote it, 64 bytes for each entry. `second.txt` is what the second L
 ## The same, read out of the dead kernel's memory
 
 The rig is the one from above, but no module and no code of ours runs in the kernel that dies. `raise-net` finds the table in
-the memory of the dead kernel (`raise/dead/src/lib.rs`) and puts the connections back. In each of these rounds a caller of a
+the memory of the dead kernel (`raise/net/src/dead.rs`) and puts the connections back. In each of these rounds a caller of a
 public port sends all the time.
 
 | Folder | What was planted | Put back | Held connections that went on | Opened just before | UDP answers | Resets and ICMP errors after the crash |
 |---|---|---|---|---|---|---|
 | `read-by-second-1` | nothing | 3,572 | 4 of 4 | 400 of 400 | 200 of 200 | 0 |
-| `read-by-second-many` | a table with 173,243 connections beside those of machines | 172,673 | 4 of 4 | 400 of 400 | 143 of 143 | 0 |
+| `read-by-second-many` | 240,000 packets, each of a connection of its own; the table then had room for 173,212 | 172,673 | 4 of 4 | 400 of 400 | 143 of 143 | 0 |
 | `read-by-second-damaged` | four rows of the table are damaged while the kernel dies (`planted.txt`) | 1,797, and 4 rows counted as broken | 4 of 4 | 400 of 400 | 200 of 200 | 0 |
 | `read-by-second-no-table` | the table is not put back | none | 1 of 4 | 1 of 400 | 0 of 200 | 409 |
 
@@ -126,8 +120,8 @@ the second crash, `ends.txt` is what both ends saw. Each number of the table is 
 | `callers-twice-1` | a second crash, 6 s after the network was back | 1,557 / 1,557, then 6,619 / 6,619 | 2 of 2 | 2 of 2 | 1,429 of 1,429 | 508 of 508 |
 | `callers-twice-2` | the same | 4,243 / 4,243, then 8,596 / 8,596 | 2 of 2 | 2 of 2 | 1,160 of 1,160 | 668 of 668 |
 | `callers-wrong-entries` | four entries that cannot be right (`first.txt`) | 1,119 / 1,119; 3 and 1 left out | 2 of 2 | 2 of 2 | 400 of 400 | 128 of 128 |
-| `callers-full` | callers until the maps were full, which have room for 262,144 | 262,038 / 262,049 | 0 of 2, see below | 2 of 2 | 400 of 400 | 400 of 400 |
-| `callers-smaller-map` | the maps of the second Linux have room for 1,000 only (a program built for this round) | 1,000 / 1,000, of which 977 stayed; 2,934 each had no place | 0 of 2 | 2 of 2 | 27 of 400 | 9 of 75 |
+| `callers-full` | 300,000 packets, each of a caller of its own, for maps with room for 262,144 | 262,038 / 262,049 | 0 of 2, see below | 2 of 2 | 400 of 400 | 400 of 400 |
+| `callers-smaller-map` | the maps of the second Linux have room for 1,000 only (a program built for this round) | 1,000 / 1,000; 2,934 each had no place | 0 of 2 | 2 of 2 | 27 of 400 | 9 of 75 |
 | `callers-no-entered` | the ingress node's map `VIRTAX_ENTERED` is not read | 1,426 / none | 0 of 2 | 2 of 2 | 1 of 400 | 0 of 153 |
 | `callers-nothing` | none of these maps is read | none | 0 of 2 | 2 of 2 | 1 of 400 | 0 of 200 |
 
@@ -170,23 +164,6 @@ own image for the ingress node:
 | `network-worker` | a worker with one machine | 1,406 | 1,406 | 0 | 0 | PASS |
 | `network-ingress` | the ingress node | 1,236 | 1,236 | 0 | 0 | PASS |
 
-The same, with a change between the last list of the network and the crash (`LATE`, what it was stands in `late.txt`). The
-crash came about a second after it, but no list was written in between: in these rounds `raise-net take` writes one list, and
-nothing follows. `before.txt` is from after the change, so it is what the server really had at its end. Both servers are of
-the cluster, and the second Linux has Ubuntu's own image. One line is taken out of `late.txt` where `vx` prints the
-machine: the fingerprint of a key of the makers of the machine's image, which the search for secrets takes for a secret.
-
-| Folder | What changed after the list | What was planted | Before | After | Gone | New | Verdict |
-|---|---|---|---|---|---|---|---|
-| `late-port` | a public port went to another machine, and one is new | nothing | 1,242 | 1,242 | 0 | 0 | PASS |
-| `late-port-from-the-list` | the same, and one was given back | none of virtax' tables is found in the dead Linux' memory | 1,242 | 1,242 | 3 | 3 | FAIL, as it has to: the port leads to the wrong machine |
-| `late-gone` | the only machine of a worker was stopped | nothing | 1,273 | 1,273 | 0 | 0 | PASS |
-| `late-gone-from-the-list` | the same | as above | 1,273 | 1,406 | 1 | 134 | FAIL, as it has to: the machine has a tap again |
-| `late-new` | a machine was started on a worker without one | nothing | 1,406 | 1,274 | 133 | 1 | FAIL: this is a limit, and `second.txt` says that this machine has no network |
-
-"From the list" is also what the program did before it read these tables in the dead Linux' memory. The answer of `put` says
-in `keys` how many keys came from which side. To read them took 21 to 85 ms, on a computer with much other work.
-
 The connections, with the rig of the rounds above: no machine goes on, its end is a program on the fourth server, and a program
 carries every packet between it and the machine's tap on server 61. The callers come in by the public address of server 60.
 All servers that crash do so in the same second. "Just before" are the connections that were opened last before the crash, 400
@@ -211,38 +188,6 @@ and more. In the one half the machine speaks before the caller after the crash, 
   4420). The other seven were not looked at. The rounds after it leave the pool out and count none, but the three that
   belong to the lost connection of `cluster-not-kept`.
 
-## Virtax starts beside machines that run already
-
-After a comeback virtax's own programs start and open the network anew, while machines run and callers talk to them. These
-rounds (`tests/rounds/anew.sh`) look at that change alone, on the cluster of above with virtax v0.1.18 as its makers install
-it and a machine made with `vx`. There is no crash in them. virtax and the server's program for its cards are stopped, the
-maps and programs of virtax are taken away and `raise-net put` puts them back. Then the program for the cards starts
-(`cards`), and then virtax (`again`), first on the worker, then on the ingress node. `plain` is an ordinary new start of
-virtax, for comparison. On each of four held ways a number goes to the machine and back every 2 ms: TCP and UDP, begun by
-the caller and by the machine. New connections are opened both ways, up to 50 a second.
-
-All four rounds together:
-
-| Part | Numbers on the held ways | Lost | Sent again | New connections | Failed | A second late | Sent again | Longest silence |
-|---|---|---|---|---|---|---|---|---|
-| nothing happens | 17,853 | 0 | 0 | 1,467 | 0 | 0 | 0 | 95 ms |
-| `plain`, worker | 51,263 | 0 | 0 | 3,886 | 0 | 0 | 0 | 120 ms |
-| `plain`, ingress node | 59,331 | 0 | 1 | 4,941 | 0 | 0 | 0 | 122 ms |
-| `cards`, worker | 14,315 | 0 | 0 | 1,126 | 0 | 0 | 0 | 100 ms |
-| `again`, worker | 51,205 | 0 | 0 | 3,675 | 0 | 0 | 0 | 161 ms |
-| `cards`, ingress node | 17,754 | 0 | 0 | 1,393 | 0 | 0 | 0 | 96 ms |
-| `again`, ingress node | 51,576 | 0 | 0 | 4,198 | 0 | 0 | 1 | 146 ms |
-| `planted`: the machine's tap is down for 0.1 s | 16,331 | 311 | 16 | 1,019 | 0 | 24 | 27 | 336 ms |
-
-- `anew-1`, `anew-3` and `anew-4` pass. `anew-2` fails: in the last part one of 901 new connections sent one piece twice.
-  The cause is not known. No new connection of that part failed or took longer than 133 ms. In all four rounds this
-  happened to 1 of 7,873 new connections beside `again` and to none of 8,827 beside `plain`, too few to tell the two apart.
-  So it stays a FAIL.
-- Other programs worked on the same computer: its load at the end of these rounds was 37 to 54 on 16 processors
-  (`load.txt`). Whether the longest silences come from that was not looked into.
-- The held connections are new ones from after `put`. Without a dead Linux nothing can be read of those before, so they end
-  there. What becomes of connections that were put back is for the rounds with a crash.
-
 ## Runs that do not count
 
 | Time | Case | Why |
@@ -263,8 +208,3 @@ All four rounds together:
 | 23:15:23 | network objects of the ingress node | 42 settings were new: the round itself had loaded the module for connections, which that server does not use. Mended, and repeated as `network-ingress`. |
 | 23:18:58 | worker and ingress node at once | The verdict on the first 400 connections came before all of them had been heard: 399 went on and one was called unknown to the machine. The rig now waits longer. |
 | 23:23:27 | worker and ingress node at once, the worker's maps not read | virtax had not started the machine again, so there was no tap to lead away. Repeated as `cluster-no-flows`. |
-| 00:07:34 to 00:17:44, five runs | virtax starts beside machines | The test was still being written. One had no end. One held on to connections that `put` had ended, one had no new way of UDP after it, and two called what was only late lost: pieces that the other side then had twice, and two new connections that took up to 213 ms. |
-| 00:20:37, 00:30:11 and 00:43:15 | the same | All passed, but the pins of virtax were still there when `put` ran, which it refuses now. In the last one virtax had not opened its network anew in one part, and the test did not see that. It does now. |
-| 00:31:32, 00:31:57, 01:05:22 and 01:06:39 | the same | The machine's program of the run before still held its port. |
-| 00:58:06 | the same | After `put` the machine waited for ever on a connection that nothing knew any more, so the caller got no new one. The program in the machine now gives up after 5 s without a number. |
-| 01:02:20 | the same | The machine could not be asked to begin: the run before had left virtax stopped. The test now starts it again at its end, whatever happened. |

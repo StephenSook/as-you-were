@@ -24,23 +24,18 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 server() { bash "$here/../qemu/server.sh" "$@"; }
 usage() { sed -n '3,/^set -/s/^# \{0,1\}//p' "$here/worker.sh" >&2; exit 2; }
 
-hang_up() { # the caller ends, and its file is whole before it is counted
-  # ignored: one that ended by itself is not there to be ended, and its file shows when it did
-  kill "$caller" 2> /dev/null || true
-  # ignored: a signal ended it, so its code is never 0, and `check` counts what it wrote
-  wait "$caller" || true
-  caller=
-}
-
 end() { # end <n> <folder> <from byte> [stays up]: whatever happened, what was seen is kept, and the server goes down
   local code=$? sums
   trap - EXIT
-  [ -z "${caller:-}" ] || hang_up
+  if [ -n "${caller:-}" ]; then
+    kill "$caller" 2> /dev/null || true
+    wait "$caller" || true # so that its file is whole before it is counted
+  fi
   # Not -b alone: it would ask for the boot id that was laid over the server's own.
   # shellcheck disable=SC2016 # the server has to work it out
   server ssh "$1" 'journalctl -b "$(journalctl -n 1 -o json | jq -r ._BOOT_ID)" -u virtax-worker -o short-monotonic --no-hostname' \
     > "$2/worker.txt" 2> /dev/null || echo "the worker's log could not be read" >> "$2/broke_off.txt"
-  [ -n "${4:-}" ] || server down "$1" --hard || echo "server $1 is up still: it could not be taken down" >&2
+  [ -n "${4:-}" ] || server down "$1" --hard || true
   server faults "$1" --from "$3" > "$2/faults.txt" || echo "the server's faults could not be read" >> "$2/broke_off.txt"
   [ "$code" = 0 ] || echo "the round broke off with $code" >> "$2/broke_off.txt"
   sums=$(cd "$2" && find . -type f -print0 | sort -z | xargs -0 sha256sum --)
@@ -86,7 +81,9 @@ UNIT
   look after-again
   step use   # a point of the one that went on; what a person does with two of the others
   look at-the-end
-  hang_up
+  kill "$caller" 2> /dev/null || true
+  wait "$caller" || true
+  caller=
   jq -n --arg utc "$(date -u +%FT%TZ)" --arg tree "$tree" --arg value "$value" --arg machines "$machines" \
     '{utc: $utc, tree: $tree, value: $value, machines: ($machines | split(","))}' > "$out/meta.json"
 }
@@ -135,7 +132,9 @@ crash() {
   look after-again
   step use use-kept # a point of the one that went on; what a person does with the damaged one
   look at-the-end
-  hang_up
+  kill "$caller" 2> /dev/null || true
+  wait "$caller" || true
+  caller=
   server console "$n" --from "$start" > "$out/console.txt"
   jq -n --arg utc "$(date -u +%FT%TZ)" --arg tree "$tree" --arg value "$value" --arg machines "$machines" --arg load "$(cut -d' ' -f1-3 /proc/loadavg)" \
     '{utc: $utc, tree: $tree, value: $value, load: $load, crash: true, machines: ($machines | split(","))}' > "$out/meta.json"

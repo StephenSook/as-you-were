@@ -3,8 +3,7 @@
 
 plain.py ask <host> <port> <seconds> <file> <value> [--again]
     one TCP connection, one question every 50 ms, every line kept with this computer's own clock. With --again it does not
-    hand the value over, and tries until a connection is answered. SIGTERM ends it before its time, and it says how it stood
-    then. Exit code 1 if there was no answer at all.
+    hand the value over, and tries until a connection is answered. Exit code 1 if there was no answer at all.
 plain.py wait <file> <value> <seconds> [<answers>]
     until so many right answers are in that file (1). Exit code 1 if they do not come.
 plain.py check <folder>...
@@ -14,7 +13,6 @@ import hashlib
 import json
 import pathlib
 import re
-import signal
 import socket
 import sys
 import time
@@ -30,16 +28,8 @@ def right(answer, value):
 
 def ask(host, port, seconds, path, value, again):
     """True if there was an answer."""
-    began, answered, waits = now(), False, None
+    began, answered = now(), False
     end = began + int(seconds * 1e9)
-
-    def enough(*_):
-        nonlocal end
-        end = now()
-        if waits and end - waits > 1e9:
-            raise TimeoutError(SILENT)
-
-    signal.signal(signal.SIGTERM, enough)
     with open(path, "w", buffering=1) as out:
 
         def put(**what):
@@ -59,14 +49,13 @@ def ask(host, port, seconds, path, value, again):
                         if q == 1 and not again:
                             question["keep"] = value
                         put(asked=question)
-                        waits = now()
                         f.write(json.dumps(question) + "\n")
                         f.flush()
                         answer = f.readline()
                         if not answer:
                             raise ConnectionError("closed by the other side")
                         put(answer=json.loads(answer))
-                        answered, waits = True, None
+                        answered = True
                         if again:
                             put(end="answered")
                             return True
@@ -96,10 +85,6 @@ def wait(path, value, seconds, answers=1):
 # The panic is on the console before the other processors stop: for a moment the server still answers, also a new connection.
 # It starts again two seconds after the panic. Only from here on does an answer say that something lived on.
 SETTLED = 2e9
-# So long the old connection has to be without an answer to an open question, after a new one was answered, or its silence
-# counts for nothing. Linux sends such a question again after 120 s at the latest (TCP_RTO_MAX).
-SILENCE = 120e9
-SILENT = "no answer"
 
 BOOT = "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 
@@ -204,18 +189,9 @@ def judge(folder, seen):
 
     end = old[-1]["end"]
     alive = any(x["ns"] > crash + SETTLED for x in old if "answer" in x)
-    waited = (old[-1]["ns"] - max(old[-2]["ns"], new[-2]["ns"])) / 1e9
-    if end == "time is over" and alive:
-        connection = "kept"
-    elif "reset" in str(end).lower():
-        connection = "reset"
-    elif end in (f"TimeoutError: {SILENT}", "TimeoutError: timed out") and "asked" in old[-2] and not alive and waited >= SILENCE / 1e9:
-        connection = "silent"
-    else:
-        connection = ""
-        missing.append(f"the connection ended with {end}, which is no reset, and " + (
-            "it had still answered after the crash" if alive else
-            f"it was without an answer to an open question for {waited if 'asked' in old[-2] else 0:.0f} s after a new one was answered, not {SILENCE / 1e9:.0f}"))
+    connection = "kept" if end == "time is over" and alive else "reset" if "reset" in str(end).lower() else ""
+    if not connection:
+        missing.append(f"the connection ended with {end}, and not with a reset")
     console = (folder / "console-1.txt").read_text(errors="replace")
     panics, ours = (console.count(f"Kernel panic - not syncing{x}") for x in ("", ": sysrq triggered crash"))
     if planted not in (0, 1) or not panics == ours == planted:
@@ -243,16 +219,12 @@ def judge(folder, seen):
     moment = "the crash was asked for" if planted else "the moment at which nothing was planted"
     seconds = (last["ns"] - crash) / 1e9
     shown = {"planted": planted, "connection": connection, "boot": boot, "value": value, "seconds": seconds, "virtax": release[1]}
-    silence = ""
-    if connection == "silent":
-        shown["silent_seconds"] = waited
-        silence = f"; the old connection got no answer for {waited:.0f} s after the new Linux had answered a new connection"
     said = (f"{'CONTROL' if planted else 'CALM'} plain virtax v{release[1]}: connection {connection}, boot id {boot}, value {value}\n"
             f"  {folder.name}: {len(before)} answers before and {len(late)} after {moment}; server's boot id {server}; "
             f"a new connection answered {seconds:.1f} s after it; the machine counts from "
-            f"{answer['count']} (it was at {(before + late)[-1]['count']}){silence}")
+            f"{answer['count']} (it was at {(before + late)[-1]['count']})")
     if planted:
-        lost = connection in ("reset", "silent") and (boot, value, server) == ("different", "gone", "different")
+        lost = (connection, boot, value, server) == ("reset", "different", "gone", "different")
         return (0, "lost everything", said, shown) if lost else (1, "did not", said, shown)
     kept_all = (connection, boot, value, server) == ("kept", "same", "kept", "same")
     return (0, "calm and kept everything", said, shown) if kept_all else (1, "calm and did not", said, shown)
