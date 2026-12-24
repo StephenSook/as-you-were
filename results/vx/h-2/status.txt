@@ -1,8 +1,0 @@
-protected against a crash of this server's Linux: yes
-protected against the loss of the whole server: no
-this server keeps machines: 11 now
-Linux 7.0.0-56-generic started 2026-12-24T05:09:03Z, in the usual way
-since then it was 8.6 s without a second Linux
-no crash is written down
-note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
-note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed

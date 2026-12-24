@@ -1,2 +1,0 @@
-ways: before the crash, 88 87 beats
-ways: after the crash, 104 104 beats

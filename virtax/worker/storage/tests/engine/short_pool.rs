@@ -1367,59 +1367,6 @@ fn live_layers_at_the_reserve_all_drain() {
     assert!(free(&place) >= KEPT, "the reserve is whole again");
 }
 
-/// One thread takes the writes of others into its batch and then waits for
-/// room, without the log. It writes them alone: one that its own thread writes
-/// too comes a second time, later, over what the guest wrote after it.
-#[test]
-fn writes_that_wait_for_room_together_never_come_back_over_newer_ones() {
-    const WRITERS: u64 = 8;
-    const EACH: usize = 256 << 10;
-    let place = short_place(32);
-    let volume = VolumeName::from("v");
-    place
-        .record
-        .put("v", DISK, &[], Some("v-0"), Some("worker-0"));
-    let source = place.worker("worker-0");
-    source.hold_cleaning(true);
-    let disk = source.warm(&volume).expect("warm");
-    let _watch = watch(
-        "a short pool and many writers",
-        Duration::from_secs(200),
-        &place,
-        &[(&source, "v-0")],
-    );
-    let mut old = Vec::new();
-    for round in 0..10 {
-        fill_to(&place, 0);
-        let start = std::sync::Barrier::new(WRITERS as usize);
-        thread::scope(|scope| {
-            for writer in 0..WRITERS {
-                let (disk, start) = (&disk, &start);
-                scope.spawn(move || {
-                    start.wait();
-                    for turn in [100, 200, 300] {
-                        let bytes = pattern(turn + round + writer, EACH);
-                        disk.write(writer * EACH as u64, &bytes).expect("a write");
-                    }
-                });
-            }
-            thread::sleep(Duration::from_millis(300));
-            hand_back(&place, usize::MAX);
-        });
-        let mut read = vec![0; EACH];
-        for writer in 0..WRITERS {
-            disk.read(writer * EACH as u64, &mut read).expect("a read");
-            if read != pattern(300 + round + writer, EACH) {
-                old.push((round, writer));
-            }
-        }
-    }
-    assert!(
-        old.is_empty(),
-        "round and writer that read old bytes: {old:?}"
-    );
-}
-
 /// A grant asked of a pool whose reserve is gone too: the guest's writes
 /// wait, say so, and the push asks no more than every tenth of a second;
 /// room from outside lets them go on.

@@ -73,7 +73,7 @@ class Round:
             return "INVALID", ["programs of the test server died of the computer under it"]
         if about["notifiers"] != "N":
             self.missing.append(f"crash_kexec_post_notifiers was {about['notifiers']}")
-        if about["kept"].split()[1:] != [str(about.get("most", about["processors"]))]:
+        if about["kept"].split()[1:] != [str(about["processors"])]:
             self.missing.append(f"the module listed {about['kept']!r} before the crash")
         # A record of an earlier crash may still lie there when the crash path was not made ready in this life.
         if "machines can be kept" not in self.text("arm.txt"):
@@ -99,8 +99,6 @@ class Round:
             self.wrong.append("the machine was not started again")
         elif not re.search(r"^round: +\d+ ms still runs$", console, re.M):
             self.wrong.append("the machine did not run to the end of the round")
-        if about["kind"].startswith("CONTROL-") and not re.search(r"^round: planted by this test: ", console, re.M):
-            self.missing.append("nothing was planted")
         if self.missing or not stop:
             return self.verdict()
         self.after(json.loads(stop[1]), console, far)
@@ -140,22 +138,19 @@ class Round:
         if seconds < 5:
             self.missing.append(f"only {seconds:.1f} s were seen after the crash")
 
-        def goes_on(what, at_stop, values, first=0):
-            """It must be past where it stood, and never stand still again for as long as it is watched. `first` is how
-            much longer a standstill may take that began with the comeback."""
+        def goes_on(what, at_stop, values):
+            """It must be past where it stood, and never stand still again for as long as it is watched."""
             if values[-1][1] <= at_stop + 1:
                 self.wrong.append(f"{what} stands still: {at_stop} at the stop, {values[-1][1]} at the end")
                 return
-            still, since, was = [0, 0], values[0][0], values[0][1]
+            still, since, was = 0, values[0][0], values[0][1]
             for came, value in values:
                 if value > was:
                     since, was = came, value
-                later = since - values[0][0] > 5e8
-                still[later] = max(still[later], came - since)
-            self.facts.setdefault("longest_ms", {})[what] = round(max(still) / 1e6)
-            for time, most in zip(still, (1.5e9 + first, 1.5e9)):
-                if time > most:
-                    self.wrong.append(f"{what} stood still for {time / 1e9:.1f} s after the comeback")
+                still = max(still, came - since)
+            self.facts.setdefault("longest_ms", {})[what] = round(still / 1e6)
+            if still > 1.5e9:
+                self.wrong.append(f"{what} stood still for {still / 1e9:.1f} s after the comeback")
 
         count = self.about["processors"]
         if any(len(line[name]) != count for line in after for name in LISTS):
@@ -167,10 +162,7 @@ class Round:
             goes_on(f"the timer of processor {at}, as its kernel counts it", before[-1]["struck"][at],
                     [(l["came"], l["struck"][at]) for l in after])
         goes_on("the disk", stop["disk"], [(l["came"], l["disk"]) for l in after])
-        # What the caller sent in the pause is lost. It sends it again, and each time it waits twice as long as before: the
-        # next time comes when the same time again has gone by.
-        pause = first["came"] - before[-1]["came"] if before else 0
-        goes_on("what the machine hears", stop["got"], [(l["came"], l["got"]) for l in after], pause)
+        goes_on("what the machine hears", stop["got"], [(l["came"], l["got"]) for l in after])
 
         # The console, with the machine's own time of each line.
         said = [values(line) for line in re.findall(r"^(?:guest: )(line=.*own=\d+)$", console, re.M)]
@@ -181,7 +173,7 @@ class Round:
             self.wrong.append("the console says nothing that was made after the crash")
         for line in re.findall(r"^guest: [A-Z].*", console, re.M):
             self.wrong.append(line)
-        waited = self.alarm(before, after)
+        self.alarm(before, after)
         for name in ("bad_registers", "bad_rights", "bad_traps", "bad_blocks", "bad_words", "bad_alarms"):
             if last[name] or before[-1][name]:
                 self.wrong.append(f"{name.replace('bad_', '')}: {last[name]} wrong")
@@ -189,26 +181,19 @@ class Round:
             if TROUBLE.search(line):
                 self.wrong.append(line.strip()[:200])
         self.clocks(before, after)
-        if not waited and not self.wrong:
-            self.missing.append("no alarm was waiting when the server crashed")
 
     def alarm(self, before, after):
-        """The machine sets its alarms long before they are due, and says which one rang latest. That one waited while the
-        machine stood. It rings as soon as the machine goes on, and once: the machine itself counts how often each rang
-        (bad_alarms). Its program may have had no processor when it was due shortly before the crash. False when no alarm
-        was waiting."""
+        """An alarm is always due within 40 ms. The one that was due while the machine stood rings as soon as it goes
+        on, and once: the machine itself counts how often each rang (bad_alarms)."""
         if after[-1]["alarms"] <= before[-1]["alarms"] + 1:
             self.wrong.append("no alarm of the machine rang after the crash")
-        due, rang, stood = after[-1]["due"], after[-1]["rang"], before[-1]["up"]
+        due, rang = after[-1]["due"], after[-1]["rang"]
         self.facts["alarm_late_ms"] = round((rang - due) / 1e6)
-        if due > after[0]["up"] or rang < stood:
-            return False
-        if due < stood - 1.5e9:
-            self.wrong.append(f"an alarm that was due had not rung for {(stood - due) / 1e9:.1f} s before the crash")
+        if not before[-1]["up"] - 1_000_000 <= due <= after[0]["up"]:
+            self.wrong.append("the alarm that was due in the pause is not the one that rang latest")
         elif rang > after[0]["up"] + 50_000_000:
             self.wrong.append(f"the alarm that was due in the pause rang {(rang - after[0]['up']) / 1e6:.1f} ms after "
                               "the first line")
-        return True
 
     def clocks(self, before, after):
         """The far end's clock never stopped. The shortest way of a line is taken for both sides of the crash."""

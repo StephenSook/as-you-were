@@ -1,2 +1,0 @@
-PLANTED: put was ended when /run/raise/net-asked.json was there
-raise-net: /run/raise/net-begun is there: the network was begun in this Linux and is not finished. If nobody is at it any more, only a new start of the server makes it whole

@@ -1,7 +1,0 @@
-2026-12-24T08:42:06Z stay-1 crash
-2026-12-24T08:42:12Z crash: exit 0
-2026-12-24T09:24:05Z unmade: exit 0
-2026-12-24T09:24:05Z done, the server is still in its second Linux
-2026-12-24T09:25:02Z systemctl reboot
-2026-12-24T09:26:33Z back after 91 s
-2026-12-24T09:30:34Z measured in the first Linux too

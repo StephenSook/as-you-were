@@ -1,9 +1,0 @@
-# at the leader: its connections to the worker
-ESTAB 0      0      192.168.160.71:38844 192.168.160.72:7402
-	 ts sack cubic wscale:10,10 rto:201 rtt:0.287/0.068 ato:40 mss:1448 pmtu:1500 rcvmss:536 advmss:1448 cwnd:10 bytes_sent:179058 bytes_acked:179059 bytes_received:62064 segs_out:1931 segs_in:967 data_segs_out:1446 data_segs_in:484 send 403623693bps lastsnd:159 lastrcv:158 lastack:158 pacing_rate 807247384bps delivery_rate 369702120bps delivered:1447 app_limited busy:149ms rcv_space:14480 rcv_ssthresh:64088 minrtt:0.052 snd_wnd:391168
-ESTAB 0      0      192.168.160.71:48356 192.168.160.72:7402
-	 ts sack cubic wscale:10,10 rto:201 rtt:0.773/1.119 ato:40 mss:1448 pmtu:1500 rcvmss:536 advmss:1448 cwnd:10 bytes_sent:14642 bytes_retrans:9 bytes_acked:14634 bytes_received:4146 segs_out:129 segs_in:73 data_segs_out:103 data_segs_in:35 send 149857697bps lastsnd:129243 lastrcv:130011 lastack:129243 pacing_rate 299376512bps delivery_rate 373677416bps delivered:104 app_limited busy:18ms retrans:0/1 dsack_dups:1 rcv_space:14480 rcv_ssthresh:64088 minrtt:0.051 snd_wnd:65536
-# at the worker
-ESTAB 0      0      192.168.160.122:7402 192.168.160.71:36174
-ESTAB 0      0      192.168.160.122:7402 192.168.160.71:36160
-ESTAB 0      0       192.168.160.72:7402 192.168.160.71:38844

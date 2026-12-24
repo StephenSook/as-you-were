@@ -65,8 +65,10 @@ def stored(path):
 
 
 def marker():
-    """A random value on the disk since the first start of the machine. A new connection gets it from the disk again."""
-    data = stored("witness.disk")
+    disk = Path("witness.disk")
+    if not disk.exists():
+        store(disk, secrets.token_bytes(32), os.O_EXCL)
+    data = disk.read_bytes()
     if len(data) != 32:
         raise ValueError("disk marker")
     return sha(data)
@@ -166,9 +168,9 @@ def serve(conn, shell, identity, counters, console):
         hello = json.loads(stream.readline(1024))
         session, mode = digest(hello["session"]), hello["mode"]
         hashes, verifier = ask(session, digest(hello["word"]) if mode == "tell" else "-")
-        about = dict(identity, disk=marker(), **hashes, verifier=verifier,
+        about = dict(**identity, **hashes, verifier=verifier,
                      cpus=len(os.sched_getaffinity(0)), starts=starts())
-        if mode in ("tell", "look"):  # Only the first of the two brought a word. Neither writes anything.
+        if mode == "tell":
             send(**about)
             return
         if mode == "inspect":
@@ -211,9 +213,6 @@ def serve(conn, shell, identity, counters, console):
             chain = advance(chain, count, nonce)
             if op != "pulse" and nonces.read(32) != bytes.fromhex(nonce):
                 raise ValueError("reverse request")
-            # What does the disk have of the numbers before this one? It is asked before anything more is written,
-            # or a lost one could be there again when somebody looks.
-            found = stored(numbers)
             # Each number is on the disk before it is confirmed.
             store(numbers, record(chain), os.O_APPEND)
             hashes, _ = ask(chain)
@@ -222,7 +221,7 @@ def serve(conn, shell, identity, counters, console):
                 progress["devices"] = devices(chain, counters, console, numbers)
             reverse.sendall(json.dumps(dict(count=count, chain=chain)).encode() + b"\n")
             send(**identity, **hashes, clock=time.monotonic_ns(),
-                 count=count, chain=chain, op=op, found=[len(found), sha(found)], **progress)
+                 count=count, chain=chain, op=op, **progress)
             if op == "arm":
                 pulse = sha(bytes.fromhex(nonce))
             if op == "finish":
@@ -253,8 +252,6 @@ def main():
         Path("/dev/shm").mkdir(exist_ok=True)
         subprocess.run(["mount", "-t", "tmpfs", "tmpfs", "/dev/shm"], check=True, timeout=5)
     started()
-    if not Path("witness.disk").exists():
-        store("witness.disk", secrets.token_bytes(32), os.O_EXCL)
     with subprocess.Popen(["sh", "-c", source], stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE, text=True) as shell:
         identity = dict(boot=Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
