@@ -27,8 +27,29 @@ def pytest_configure(config):
     """The files of a played round lie in memory. The guest has each number on its disk before it answers, so where
     that is slow each answer is, and these tests are about times."""
     if config.option.basetemp is None and os.access(MEMORY, os.W_OK):
-        config.option.basetemp = tempfile.mkdtemp(prefix="ayw-rounds-", dir=MEMORY)
-        config.add_cleanup(lambda: shutil.rmtree(config.option.basetemp, ignore_errors=True))
+        config.option.basetemp = config.played = tempfile.mkdtemp(prefix="ayw-rounds-", dir=MEMORY)
+
+
+def put_away(played, failed, kept="/var/tmp"):
+    """The files of a run go, and those of one that failed go to the disk: they show why. In memory they would stay
+    until somebody starts this computer again."""
+    if not failed:
+        shutil.rmtree(played, ignore_errors=True)
+        return None
+    kept = tempfile.mkdtemp(prefix="ayw-rounds-", dir=kept)
+    return shutil.move(played, kept)
+
+
+def pytest_unconfigure(config):
+    played = getattr(config, "played", None)
+    if played and os.path.isdir(played):
+        kept = put_away(played, getattr(config, "failed", False))
+        if kept:
+            print("the files of the played rounds are kept in", kept)
+
+
+def pytest_sessionfinish(session, exitstatus):
+    session.config.failed = session.testsfailed > 0
 
 
 collect_ignore_glob = ["*/*_test.py"]  # Programs of other tests, which have a script that runs them.
