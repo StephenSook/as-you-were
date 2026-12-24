@@ -1,0 +1,25 @@
+     two machines on one virtax network, a strict one and one that is not strict; the caller is a program of the server (2 monitors had no machine and got a closed gate; every vmm on processors 0-4,6-10, the caller on 5,11)
+     the fastest question and answer, the caller to the strict machine: 2.61 ms
+     the fastest question and answer, the caller to the plain machine: 0.044 ms
+     the machine that is not strict:
+       3000 of 3000 echoes back in 10.0 s; into the machine -0.064 ms (worst 1 in 100: 0.036), out of it 0.138 ms (0.243); a line and its answer 0.06 ms (0.113); 36215.8 answers a second with 16 questions on the way; 1721.49 MiB a second out of it on one connection (256.0 MiB in 0.149 s); KVM fixed 12 faults
+       one answer of 300,000 bytes: 0.182 ms (worst 1 in 100: 0.538), 20 of 20; with tcp_min_tso_segs=64 in the machine (it was 2): 0.182 ms (0.587)
+     strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy:
+       3000 of 3000 echoes back in 10.0 s; into the machine 1.866 ms (worst 1 in 100: 2.596), out of it 3.565 ms (4.142); a line and its answer 4.797 ms (5.98); 3270.6 answers a second with 16 questions on the way; 209.69 MiB a second out of it on one connection (256.0 MiB in 1.221 s, 740.52 KiB an instant over 354 instants); KVM fixed 635279 faults
+       one answer of 300,000 bytes: 9.551 ms (worst 1 in 100: 32.407), 20 of 20; with tcp_min_tso_segs=64 in the machine (it was 2): 6.151 ms (28.383)
+     strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it:
+       3000 of 3000 echoes back in 10.0 s; into the machine 2.184 ms (worst 1 in 100: 2.964), out of it 3.862 ms (5.53); a line and its answer 5.77 ms (7.098); 2700.2 answers a second with 16 questions on the way; 244.12 MiB a second out of it on one connection (256.0 MiB in 1.049 s, 1106.09 KiB an instant over 237 instants); KVM fixed 515145 faults
+       one answer of 300,000 bytes: 7.126 ms (worst 1 in 100: 37.517), 20 of 20; with tcp_min_tso_segs=64 in the machine (it was 2): 7.17 ms (35.113)
+     strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it:
+       3000 of 3000 echoes back in 10.01 s; into the machine 3.182 ms (worst 1 in 100: 4.577), out of it 7.343 ms (9.785); a line and its answer 8.767 ms (9.938); 1792.2 answers a second with 16 questions on the way; 222.74 MiB a second out of it on one connection (256.0 MiB in 1.149 s, 1702.23 KiB an instant over 154 instants); KVM fixed 336623 faults
+       one answer of 300,000 bytes: 10.108 ms (worst 1 in 100: 60.919), 20 of 20; with tcp_min_tso_segs=64 in the machine (it was 2): 10.115 ms (51.922)
+     strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it:
+       3000 of 3000 echoes back in 10.02 s; into the machine 5.62 ms (worst 1 in 100: 7.005), out of it 12.558 ms (17.284); a line and its answer 13.838 ms (15.07); 1145.8 answers a second with 16 questions on the way; 121.51 MiB a second out of it on one connection (256.0 MiB in 2.107 s, 1648.7 KiB an instant over 159 instants); KVM fixed 224840 faults
+       one answer of 300,000 bytes: 15.12 ms (worst 1 in 100: 111.855), 20 of 20; with tcp_min_tso_segs=64 in the machine (it was 2): 15.098 ms (87.383)
+     strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it:
+       3000 of 3000 echoes back in 10.03 s; into the machine 10.197 ms (worst 1 in 100: 11.624), out of it 23.127 ms (32.815); a line and its answer 23.895 ms (25.308); 647.4 answers a second with 16 questions on the way; 49.29 MiB a second out of it on one connection (256.0 MiB in 5.193 s, 1165.08 KiB an instant over 225 instants); KVM fixed 151097 faults
+       one answer of 300,000 bytes: 25.254 ms (worst 1 in 100: 161.241), 20 of 20; with tcp_min_tso_segs=64 in the machine (it was 2): 25.368 ms (159.921)
+     the machine that is not strict, once more at the end:
+       3000 of 3000 echoes back in 10.0 s; into the machine -0.058 ms (worst 1 in 100: 0.053), out of it 0.134 ms (0.23); a line and its answer 0.048 ms (0.079); 35824.8 answers a second with 16 questions on the way; 1683.72 MiB a second out of it on one connection (256.0 MiB in 0.152 s); KVM fixed 202 faults
+       one answer of 300,000 bytes: 0.184 ms (worst 1 in 100: 0.548), 20 of 20; with tcp_min_tso_segs=64 in the machine (it was 2): 0.186 ms (0.454)
+     one packet that came in while the strict machine stood, 10 times: answered without another packet 10 times

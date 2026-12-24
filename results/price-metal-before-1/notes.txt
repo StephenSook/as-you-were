@@ -1,0 +1,22 @@
+Read with the raw lines of this round:
+- One of four rounds on one rented server (AMD EPYC 4245P, 6 cores and 12 threads, Ubuntu 24.04, Linux 7.0.0-56),
+  on 24 December 2026, in this order: price-metal-before-1, price-metal-buffer-1, price-metal-before-2,
+  price-metal-buffer-2. No crash was planted, and the server was not started again between them.
+- "before" is the way before the buffer: the monitor and the other programs of commit d5c652e82, installed as a
+  release of that commit. "buffer" is the release of commit 7a236530f, which holds each frame as a copy in the
+  monitor. Both have the memory module of their own commit (0.1.19+ayw.e0b8af46bca0). It is an older module than
+  that of the build which is named for the counted crash rounds, and the repairs that came after 7a236530f are not
+  in the monitor. So this is the cost of this lane's build, to be measured again on the build that is handed in.
+- The caller is a program of the server itself and reaches the machines at their inner addresses: no cable and no
+  card of the server is in the way. Every monitor was pinned to the threads 0-4 and 6-10, the caller to 5 and 11.
+- "pump listed N": an instant when output waits, the list of written pages asked at it, the gate opened N
+  microseconds after it (1000 where no number stands). Nothing is copied, nothing leaves the server, nothing is
+  voted on: the wait stands in for a save. So these numbers are what the gate and the list cost at that pace. They
+  are not what a save costs.
+- The scripts were tests/strict/price.sh, price.py, price_server.sh and hold_guest.py of commit 7a236530f.
+- In price_server.sh one line differed for this round: the gate was closed without the word "new" and its folder
+  (./save-cost close "$socket" 1), because the monitor before the buffer knows no new owner number. The asker was
+  the one built for commit d5c652e82.
+- facts.txt was made again on another computer from ways.jsonl, with the same price.py: on the server the round's
+  folder had another name (out-old-1), and a fact's id begins with the folder's name. The values are the same.
+  SHA256SUMS.server is the list that the round wrote on the server, with the facts.txt of that name.

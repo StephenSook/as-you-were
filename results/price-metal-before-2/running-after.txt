@@ -1,0 +1,7 @@
+35c5135db63fc5bd66335144aaae80a3fb7f7dfeff41e5c2abb9417e6fee3d5f  /usr/local/bin/virtax-vmm
+a1256e67b9f07b74a84ae2a836f7e746a99779876b0d53127b454361463ce9d4  /usr/local/bin/virtax-worker
+6a9a2996abb7f64aed843eaf74ad57ec5383725a164d343a367a31d602bf9920  /usr/local/bin/virtax-control
+/sys/module/virtax_host 37AFE92A571AB94A1266F5F 0.1.19+ayw.e0b8af46bca0
+virtax-host/0.1.19+ayw.e0b8af46bca0, 7.0.0-56-generic, x86_64: installed
+vx 0.1.19+ayw.d5c652e82dda, built from d5c652e82ddac68d19d7bd88af455b51342727a6.
+7.0.0-56-generic

@@ -1,0 +1,1 @@
+{"plain": {"id": "mch_0e771c60190441156ca5", "address": "10.64.0.2"}, "strict": {"id": "mch_36ab51c621dd44209e4d", "address": "10.64.0.3"}, "note": "2 monitors had no machine and got a closed gate; every vmm on processors 0-4,6-10, the caller on 5,11"}

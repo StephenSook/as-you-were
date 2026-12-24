@@ -1237,6 +1237,3326 @@
     "value": 537,
     "worst": 537
   },
+  "price-metal-before-1-one-packet-answered": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 10,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:83",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "times one packet that came in while the strict machine stood was answered without another packet",
+    "value": 10,
+    "worst": 0
+  },
+  "price-metal-before-1-plain-nothing-2-answers": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:77",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "answers a second with 16 questions on the way; the machine that is not strict, once more at the end",
+    "value": 35519.8,
+    "worst": 0
+  },
+  "price-metal-before-1-plain-nothing-2-back": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:76",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "echoes that came back; the machine that is not strict, once more at the end",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-before-1-plain-nothing-2-bulk": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 256.0,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:78",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "MiB a second out of the machine on one connection; the machine that is not strict, once more at the end",
+    "value": 1662.26,
+    "worst": 0.154
+  },
+  "price-metal-before-1-plain-nothing-2-echo": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:74",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for an echo there and back, middle; the machine that is not strict, once more at the end",
+    "value": 0.056,
+    "worst": 0.108
+  },
+  "price-metal-before-1-plain-nothing-2-faults": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:81",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; the machine that is not strict, once more at the end",
+    "value": 122,
+    "worst": 10328
+  },
+  "price-metal-before-1-plain-nothing-2-faults-taken": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:82",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; the machine that is not strict, once more at the end",
+    "value": 122,
+    "worst": 122
+  },
+  "price-metal-before-1-plain-nothing-2-into": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:72",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms into the machine, middle; the machine that is not strict, once more at the end",
+    "value": -0.096,
+    "worst": 0.026
+  },
+  "price-metal-before-1-plain-nothing-2-large": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:79",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; the machine that is not strict, once more at the end",
+    "value": 0.181,
+    "worst": 0.531
+  },
+  "price-metal-before-1-plain-nothing-2-large-with-64-segments": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:80",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; the machine that is not strict, once more at the end",
+    "value": 0.184,
+    "worst": 0.452
+  },
+  "price-metal-before-1-plain-nothing-2-line": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:75",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for a line and its answer, middle; the machine that is not strict, once more at the end",
+    "value": 0.067,
+    "worst": 0.108
+  },
+  "price-metal-before-1-plain-nothing-2-out": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:73",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms out of the machine, middle; the machine that is not strict, once more at the end",
+    "value": 0.156,
+    "worst": 0.285
+  },
+  "price-metal-before-1-plain-nothing-answers": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:6",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "answers a second with 16 questions on the way; the machine that is not strict",
+    "value": 35480.0,
+    "worst": 0
+  },
+  "price-metal-before-1-plain-nothing-back": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:5",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "echoes that came back; the machine that is not strict",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-before-1-plain-nothing-bulk": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 256.0,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:7",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "MiB a second out of the machine on one connection; the machine that is not strict",
+    "value": 1639.61,
+    "worst": 0.156
+  },
+  "price-metal-before-1-plain-nothing-echo": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:3",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for an echo there and back, middle; the machine that is not strict",
+    "value": 0.058,
+    "worst": 0.12
+  },
+  "price-metal-before-1-plain-nothing-faults": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:10",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; the machine that is not strict",
+    "value": 6,
+    "worst": 12876
+  },
+  "price-metal-before-1-plain-nothing-faults-taken": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:11",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; the machine that is not strict",
+    "value": 10,
+    "worst": 10
+  },
+  "price-metal-before-1-plain-nothing-into": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:1",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms into the machine, middle; the machine that is not strict",
+    "value": -0.159,
+    "worst": 0.038
+  },
+  "price-metal-before-1-plain-nothing-large": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:8",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; the machine that is not strict",
+    "value": 0.195,
+    "worst": 0.592
+  },
+  "price-metal-before-1-plain-nothing-large-with-64-segments": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:9",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; the machine that is not strict",
+    "value": 0.196,
+    "worst": 0.704
+  },
+  "price-metal-before-1-plain-nothing-line": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:4",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for a line and its answer, middle; the machine that is not strict",
+    "value": 0.06,
+    "worst": 0.119
+  },
+  "price-metal-before-1-plain-nothing-out": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:2",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms out of the machine, middle; the machine that is not strict",
+    "value": 0.219,
+    "worst": 0.403
+  },
+  "price-metal-before-1-strict-pump-listed-10000-answers": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:53",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "answers a second with 16 questions on the way; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 1142.6,
+    "worst": 0
+  },
+  "price-metal-before-1-strict-pump-listed-10000-back": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:52",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "echoes that came back; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-before-1-strict-pump-listed-10000-bulk": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 8.58,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:54",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "MiB a second out of the machine on one connection; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 0.43,
+    "worst": 20.001
+  },
+  "price-metal-before-1-strict-pump-listed-10000-bulk-instant": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 1613,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:55",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "KiB that left with one instant of that transfer, in the mean; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 5.45,
+    "worst": 3223
+  },
+  "price-metal-before-1-strict-pump-listed-10000-echo": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:50",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for an echo there and back, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 18.166,
+    "worst": 24.267
+  },
+  "price-metal-before-1-strict-pump-listed-10000-faults": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:58",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 230041,
+    "worst": 5464501
+  },
+  "price-metal-before-1-strict-pump-listed-10000-faults-taken": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:59",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 230041,
+    "worst": 230041
+  },
+  "price-metal-before-1-strict-pump-listed-10000-into": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:48",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms into the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 5.248,
+    "worst": 6.685
+  },
+  "price-metal-before-1-strict-pump-listed-10000-large": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:56",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 672.833,
+    "worst": 682.67
+  },
+  "price-metal-before-1-strict-pump-listed-10000-large-with-64-segments": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:57",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 30.172,
+    "worst": 100.451
+  },
+  "price-metal-before-1-strict-pump-listed-10000-line": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:51",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for a line and its answer, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 13.851,
+    "worst": 15.153
+  },
+  "price-metal-before-1-strict-pump-listed-10000-out": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:49",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms out of the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 12.977,
+    "worst": 17.739
+  },
+  "price-metal-before-1-strict-pump-listed-2000-answers": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:29",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "answers a second with 16 questions on the way; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 2707.4,
+    "worst": 0
+  },
+  "price-metal-before-1-strict-pump-listed-2000-back": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:28",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "echoes that came back; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-before-1-strict-pump-listed-2000-bulk": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 256.0,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:30",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "MiB a second out of the machine on one connection; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 281.53,
+    "worst": 0.909
+  },
+  "price-metal-before-1-strict-pump-listed-2000-bulk-instant": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 193,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:31",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "KiB that left with one instant of that transfer, in the mean; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 1358.26,
+    "worst": 4369
+  },
+  "price-metal-before-1-strict-pump-listed-2000-echo": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:26",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for an echo there and back, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 6.067,
+    "worst": 8.262
+  },
+  "price-metal-before-1-strict-pump-listed-2000-faults": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:34",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 527188,
+    "worst": 13368943
+  },
+  "price-metal-before-1-strict-pump-listed-2000-faults-taken": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:35",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 527188,
+    "worst": 527188
+  },
+  "price-metal-before-1-strict-pump-listed-2000-into": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:24",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms into the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 1.825,
+    "worst": 2.609
+  },
+  "price-metal-before-1-strict-pump-listed-2000-large": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:32",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 11.522,
+    "worst": 29.354
+  },
+  "price-metal-before-1-strict-pump-listed-2000-large-with-64-segments": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:33",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 12.987,
+    "worst": 36.358
+  },
+  "price-metal-before-1-strict-pump-listed-2000-line": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:27",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for a line and its answer, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 5.843,
+    "worst": 7.02
+  },
+  "price-metal-before-1-strict-pump-listed-2000-out": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:25",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms out of the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 4.193,
+    "worst": 5.859
+  },
+  "price-metal-before-1-strict-pump-listed-20000-answers": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:65",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "answers a second with 16 questions on the way; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 661.8,
+    "worst": 0
+  },
+  "price-metal-before-1-strict-pump-listed-20000-back": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:64",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "echoes that came back; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-before-1-strict-pump-listed-20000-bulk": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 4.64,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:66",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "MiB a second out of the machine on one connection; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 0.23,
+    "worst": 20.009
+  },
+  "price-metal-before-1-strict-pump-listed-20000-bulk-instant": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 874,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:67",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "KiB that left with one instant of that transfer, in the mean; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 5.44,
+    "worst": 1743
+  },
+  "price-metal-before-1-strict-pump-listed-20000-echo": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:62",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for an echo there and back, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 33.286,
+    "worst": 44.403
+  },
+  "price-metal-before-1-strict-pump-listed-20000-faults": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:70",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 158428,
+    "worst": 3526660
+  },
+  "price-metal-before-1-strict-pump-listed-20000-faults-taken": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:71",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 158428,
+    "worst": 158428
+  },
+  "price-metal-before-1-strict-pump-listed-20000-into": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:60",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms into the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 9.999,
+    "worst": 11.499
+  },
+  "price-metal-before-1-strict-pump-listed-20000-large": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:68",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 1240.417,
+    "worst": 1265.283
+  },
+  "price-metal-before-1-strict-pump-listed-20000-large-with-64-segments": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:69",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 50.142,
+    "worst": 160.128
+  },
+  "price-metal-before-1-strict-pump-listed-20000-line": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:63",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for a line and its answer, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 23.905,
+    "worst": 25.382
+  },
+  "price-metal-before-1-strict-pump-listed-20000-out": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:61",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms out of the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 23.327,
+    "worst": 33.046
+  },
+  "price-metal-before-1-strict-pump-listed-5000-answers": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:41",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "answers a second with 16 questions on the way; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 1782.6,
+    "worst": 0
+  },
+  "price-metal-before-1-strict-pump-listed-5000-back": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:40",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "echoes that came back; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-before-1-strict-pump-listed-5000-bulk": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 256.0,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:42",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "MiB a second out of the machine on one connection; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 16.27,
+    "worst": 15.739
+  },
+  "price-metal-before-1-strict-pump-listed-5000-bulk-instant": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 2116,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:43",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "KiB that left with one instant of that transfer, in the mean; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 123.89,
+    "worst": 4203
+  },
+  "price-metal-before-1-strict-pump-listed-5000-echo": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:38",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for an echo there and back, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 10.631,
+    "worst": 14.287
+  },
+  "price-metal-before-1-strict-pump-listed-5000-faults": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:46",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 339979,
+    "worst": 8375652
+  },
+  "price-metal-before-1-strict-pump-listed-5000-faults-taken": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:47",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 339979,
+    "worst": 339979
+  },
+  "price-metal-before-1-strict-pump-listed-5000-into": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:36",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms into the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 2.718,
+    "worst": 4.106
+  },
+  "price-metal-before-1-strict-pump-listed-5000-large": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:44",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 24.997,
+    "worst": 114.494
+  },
+  "price-metal-before-1-strict-pump-listed-5000-large-with-64-segments": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:45",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 19.425,
+    "worst": 52.929
+  },
+  "price-metal-before-1-strict-pump-listed-5000-line": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:39",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for a line and its answer, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 8.814,
+    "worst": 9.936
+  },
+  "price-metal-before-1-strict-pump-listed-5000-out": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:37",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms out of the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 7.88,
+    "worst": 10.382
+  },
+  "price-metal-before-1-strict-pump-listed-answers": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:17",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "answers a second with 16 questions on the way; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 3257.0,
+    "worst": 0
+  },
+  "price-metal-before-1-strict-pump-listed-back": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:16",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "echoes that came back; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-before-1-strict-pump-listed-bulk": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 256.0,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:18",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "MiB a second out of the machine on one connection; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 195.72,
+    "worst": 1.308
+  },
+  "price-metal-before-1-strict-pump-listed-bulk-instant": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 354,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:19",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "KiB that left with one instant of that transfer, in the mean; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 740.52,
+    "worst": 4185
+  },
+  "price-metal-before-1-strict-pump-listed-echo": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:14",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for an echo there and back, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 5.469,
+    "worst": 6.416
+  },
+  "price-metal-before-1-strict-pump-listed-faults": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:22",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 651943,
+    "worst": 16561663
+  },
+  "price-metal-before-1-strict-pump-listed-faults-taken": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:23",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 651968,
+    "worst": 651968
+  },
+  "price-metal-before-1-strict-pump-listed-into": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:12",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms into the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 1.449,
+    "worst": 2.189
+  },
+  "price-metal-before-1-strict-pump-listed-large": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:20",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 9.634,
+    "worst": 25.203
+  },
+  "price-metal-before-1-strict-pump-listed-large-with-64-segments": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:21",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 11.859,
+    "worst": 27.41
+  },
+  "price-metal-before-1-strict-pump-listed-line": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:15",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms for a line and its answer, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 4.832,
+    "worst": 5.995
+  },
+  "price-metal-before-1-strict-pump-listed-out": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-1/facts.txt:13",
+    "source_sha256": "cc570fdf85ab58dcd1f323b69c64d8a886e5fcbca16300d1334dd30fb5cdb84a",
+    "unit": "ms out of the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 4.023,
+    "worst": 4.59
+  },
+  "price-metal-before-2-one-packet-answered": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 10,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:83",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "times one packet that came in while the strict machine stood was answered without another packet",
+    "value": 10,
+    "worst": 0
+  },
+  "price-metal-before-2-plain-nothing-2-answers": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:77",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "answers a second with 16 questions on the way; the machine that is not strict, once more at the end",
+    "value": 35344.6,
+    "worst": 0
+  },
+  "price-metal-before-2-plain-nothing-2-back": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:76",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "echoes that came back; the machine that is not strict, once more at the end",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-before-2-plain-nothing-2-bulk": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 256.0,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:78",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "MiB a second out of the machine on one connection; the machine that is not strict, once more at the end",
+    "value": 1616.32,
+    "worst": 0.158
+  },
+  "price-metal-before-2-plain-nothing-2-echo": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:74",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for an echo there and back, middle; the machine that is not strict, once more at the end",
+    "value": 0.059,
+    "worst": 0.098
+  },
+  "price-metal-before-2-plain-nothing-2-faults": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:81",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; the machine that is not strict, once more at the end",
+    "value": 100,
+    "worst": 5166
+  },
+  "price-metal-before-2-plain-nothing-2-faults-taken": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:82",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; the machine that is not strict, once more at the end",
+    "value": 100,
+    "worst": 100
+  },
+  "price-metal-before-2-plain-nothing-2-into": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:72",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms into the machine, middle; the machine that is not strict, once more at the end",
+    "value": -0.061,
+    "worst": 0.033
+  },
+  "price-metal-before-2-plain-nothing-2-large": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:79",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; the machine that is not strict, once more at the end",
+    "value": 0.189,
+    "worst": 0.597
+  },
+  "price-metal-before-2-plain-nothing-2-large-with-64-segments": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:80",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; the machine that is not strict, once more at the end",
+    "value": 0.184,
+    "worst": 0.408
+  },
+  "price-metal-before-2-plain-nothing-2-line": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:75",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for a line and its answer, middle; the machine that is not strict, once more at the end",
+    "value": 0.048,
+    "worst": 0.09
+  },
+  "price-metal-before-2-plain-nothing-2-out": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:73",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms out of the machine, middle; the machine that is not strict, once more at the end",
+    "value": 0.124,
+    "worst": 0.21
+  },
+  "price-metal-before-2-plain-nothing-answers": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:6",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "answers a second with 16 questions on the way; the machine that is not strict",
+    "value": 35498.2,
+    "worst": 0
+  },
+  "price-metal-before-2-plain-nothing-back": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:5",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "echoes that came back; the machine that is not strict",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-before-2-plain-nothing-bulk": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 256.0,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:7",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "MiB a second out of the machine on one connection; the machine that is not strict",
+    "value": 1643.17,
+    "worst": 0.156
+  },
+  "price-metal-before-2-plain-nothing-echo": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:3",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for an echo there and back, middle; the machine that is not strict",
+    "value": 0.059,
+    "worst": 0.113
+  },
+  "price-metal-before-2-plain-nothing-faults": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:10",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; the machine that is not strict",
+    "value": 12,
+    "worst": 17989
+  },
+  "price-metal-before-2-plain-nothing-faults-taken": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:11",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; the machine that is not strict",
+    "value": 21,
+    "worst": 21
+  },
+  "price-metal-before-2-plain-nothing-into": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:1",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms into the machine, middle; the machine that is not strict",
+    "value": -0.05,
+    "worst": 0.049
+  },
+  "price-metal-before-2-plain-nothing-large": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:8",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; the machine that is not strict",
+    "value": 0.19,
+    "worst": 0.856
+  },
+  "price-metal-before-2-plain-nothing-large-with-64-segments": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:9",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; the machine that is not strict",
+    "value": 0.189,
+    "worst": 0.588
+  },
+  "price-metal-before-2-plain-nothing-line": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:4",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for a line and its answer, middle; the machine that is not strict",
+    "value": 0.062,
+    "worst": 0.116
+  },
+  "price-metal-before-2-plain-nothing-out": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:2",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms out of the machine, middle; the machine that is not strict",
+    "value": 0.122,
+    "worst": 0.212
+  },
+  "price-metal-before-2-strict-pump-listed-10000-answers": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:53",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "answers a second with 16 questions on the way; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 1145.8,
+    "worst": 0
+  },
+  "price-metal-before-2-strict-pump-listed-10000-back": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:52",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "echoes that came back; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-before-2-strict-pump-listed-10000-bulk": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 8.59,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:54",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "MiB a second out of the machine on one connection; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 0.43,
+    "worst": 20.011
+  },
+  "price-metal-before-2-strict-pump-listed-10000-bulk-instant": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 1614,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:55",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "KiB that left with one instant of that transfer, in the mean; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 5.45,
+    "worst": 3226
+  },
+  "price-metal-before-2-strict-pump-listed-10000-echo": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:50",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for an echo there and back, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 18.118,
+    "worst": 24.315
+  },
+  "price-metal-before-2-strict-pump-listed-10000-faults": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:58",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 231335,
+    "worst": 5454727
+  },
+  "price-metal-before-2-strict-pump-listed-10000-faults-taken": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:59",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 231335,
+    "worst": 231335
+  },
+  "price-metal-before-2-strict-pump-listed-10000-into": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:48",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms into the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 5.188,
+    "worst": 6.653
+  },
+  "price-metal-before-2-strict-pump-listed-10000-large": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:56",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 673.275,
+    "worst": 685.659
+  },
+  "price-metal-before-2-strict-pump-listed-10000-large-with-64-segments": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:57",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 29.035,
+    "worst": 88.248
+  },
+  "price-metal-before-2-strict-pump-listed-10000-line": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:51",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for a line and its answer, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 13.873,
+    "worst": 15.091
+  },
+  "price-metal-before-2-strict-pump-listed-10000-out": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:49",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms out of the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 12.977,
+    "worst": 17.748
+  },
+  "price-metal-before-2-strict-pump-listed-2000-answers": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:29",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "answers a second with 16 questions on the way; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 2694.6,
+    "worst": 0
+  },
+  "price-metal-before-2-strict-pump-listed-2000-back": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:28",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "echoes that came back; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-before-2-strict-pump-listed-2000-bulk": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 256.0,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:30",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "MiB a second out of the machine on one connection; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 282.64,
+    "worst": 0.906
+  },
+  "price-metal-before-2-strict-pump-listed-2000-bulk-instant": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 198,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:31",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "KiB that left with one instant of that transfer, in the mean; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 1323.96,
+    "worst": 4456
+  },
+  "price-metal-before-2-strict-pump-listed-2000-echo": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:26",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for an echo there and back, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 6.13,
+    "worst": 8.31
+  },
+  "price-metal-before-2-strict-pump-listed-2000-faults": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:34",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 528116,
+    "worst": 13300803
+  },
+  "price-metal-before-2-strict-pump-listed-2000-faults-taken": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:35",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 528116,
+    "worst": 528116
+  },
+  "price-metal-before-2-strict-pump-listed-2000-into": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:24",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms into the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 2.371,
+    "worst": 3.122
+  },
+  "price-metal-before-2-strict-pump-listed-2000-large": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:32",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 11.536,
+    "worst": 33.272
+  },
+  "price-metal-before-2-strict-pump-listed-2000-large-with-64-segments": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:33",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 13.093,
+    "worst": 36.817
+  },
+  "price-metal-before-2-strict-pump-listed-2000-line": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:27",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for a line and its answer, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 5.881,
+    "worst": 7.019
+  },
+  "price-metal-before-2-strict-pump-listed-2000-out": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:25",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms out of the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 3.74,
+    "worst": 5.359
+  },
+  "price-metal-before-2-strict-pump-listed-20000-answers": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:65",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "answers a second with 16 questions on the way; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 657.2,
+    "worst": 0
+  },
+  "price-metal-before-2-strict-pump-listed-20000-back": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:64",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "echoes that came back; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-before-2-strict-pump-listed-20000-bulk": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 4.64,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:66",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "MiB a second out of the machine on one connection; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 0.23,
+    "worst": 20.011
+  },
+  "price-metal-before-2-strict-pump-listed-20000-bulk-instant": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 874,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:67",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "KiB that left with one instant of that transfer, in the mean; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 5.44,
+    "worst": 1743
+  },
+  "price-metal-before-2-strict-pump-listed-20000-echo": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:62",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for an echo there and back, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 33.276,
+    "worst": 44.419
+  },
+  "price-metal-before-2-strict-pump-listed-20000-faults": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:70",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 160919,
+    "worst": 3530808
+  },
+  "price-metal-before-2-strict-pump-listed-20000-faults-taken": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:71",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 160919,
+    "worst": 160919
+  },
+  "price-metal-before-2-strict-pump-listed-20000-into": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:60",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms into the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 10.181,
+    "worst": 11.725
+  },
+  "price-metal-before-2-strict-pump-listed-20000-large": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:68",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 1240.31,
+    "worst": 1262.131
+  },
+  "price-metal-before-2-strict-pump-listed-20000-large-with-64-segments": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:69",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 50.201,
+    "worst": 187.334
+  },
+  "price-metal-before-2-strict-pump-listed-20000-line": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:63",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for a line and its answer, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 23.926,
+    "worst": 26.116
+  },
+  "price-metal-before-2-strict-pump-listed-20000-out": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:61",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms out of the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 23.14,
+    "worst": 32.771
+  },
+  "price-metal-before-2-strict-pump-listed-5000-answers": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:41",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "answers a second with 16 questions on the way; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 1785.8,
+    "worst": 0
+  },
+  "price-metal-before-2-strict-pump-listed-5000-back": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:40",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "echoes that came back; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-before-2-strict-pump-listed-5000-bulk": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 256.0,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:42",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "MiB a second out of the machine on one connection; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 22.24,
+    "worst": 11.511
+  },
+  "price-metal-before-2-strict-pump-listed-5000-bulk-instant": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 1497,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:43",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "KiB that left with one instant of that transfer, in the mean; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 175.11,
+    "worst": 4201
+  },
+  "price-metal-before-2-strict-pump-listed-5000-echo": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:38",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for an echo there and back, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 10.643,
+    "worst": 14.313
+  },
+  "price-metal-before-2-strict-pump-listed-5000-faults": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:46",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 341027,
+    "worst": 8362163
+  },
+  "price-metal-before-2-strict-pump-listed-5000-faults-taken": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:47",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 341027,
+    "worst": 341027
+  },
+  "price-metal-before-2-strict-pump-listed-5000-into": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:36",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms into the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 2.797,
+    "worst": 4.222
+  },
+  "price-metal-before-2-strict-pump-listed-5000-large": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:44",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 24.854,
+    "worst": 120.914
+  },
+  "price-metal-before-2-strict-pump-listed-5000-large-with-64-segments": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:45",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 18.959,
+    "worst": 54.593
+  },
+  "price-metal-before-2-strict-pump-listed-5000-line": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:39",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for a line and its answer, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 8.822,
+    "worst": 9.943
+  },
+  "price-metal-before-2-strict-pump-listed-5000-out": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:37",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms out of the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 7.78,
+    "worst": 10.219
+  },
+  "price-metal-before-2-strict-pump-listed-answers": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:17",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "answers a second with 16 questions on the way; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 3255.6,
+    "worst": 0
+  },
+  "price-metal-before-2-strict-pump-listed-back": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:16",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "echoes that came back; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-before-2-strict-pump-listed-bulk": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 256.0,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:18",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "MiB a second out of the machine on one connection; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 257.13,
+    "worst": 0.996
+  },
+  "price-metal-before-2-strict-pump-listed-bulk-instant": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 289,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:19",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "KiB that left with one instant of that transfer, in the mean; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 907.07,
+    "worst": 4644
+  },
+  "price-metal-before-2-strict-pump-listed-echo": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:14",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for an echo there and back, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 5.183,
+    "worst": 6.38
+  },
+  "price-metal-before-2-strict-pump-listed-faults": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:22",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 660936,
+    "worst": 16798271
+  },
+  "price-metal-before-2-strict-pump-listed-faults-taken": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:23",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 660942,
+    "worst": 660942
+  },
+  "price-metal-before-2-strict-pump-listed-into": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:12",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms into the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 1.455,
+    "worst": 2.231
+  },
+  "price-metal-before-2-strict-pump-listed-large": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:20",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 9.667,
+    "worst": 28.805
+  },
+  "price-metal-before-2-strict-pump-listed-large-with-64-segments": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:21",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 9.53,
+    "worst": 27.993
+  },
+  "price-metal-before-2-strict-pump-listed-line": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:15",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms for a line and its answer, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 4.805,
+    "worst": 6.075
+  },
+  "price-metal-before-2-strict-pump-listed-out": {
+    "commit": "d5c652e82ddac68d19d7bd88af455b51342727a6",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-before-2/facts.txt:13",
+    "source_sha256": "b1214155819200403d16ad64db37c708f9a15492e8d22c22fecaa6971398e1ec",
+    "unit": "ms out of the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 3.802,
+    "worst": 4.437
+  },
+  "price-metal-buffer-1-one-packet-answered": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 10,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:83",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "times one packet that came in while the strict machine stood was answered without another packet",
+    "value": 10,
+    "worst": 0
+  },
+  "price-metal-buffer-1-plain-nothing-2-answers": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:77",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "answers a second with 16 questions on the way; the machine that is not strict, once more at the end",
+    "value": 35824.8,
+    "worst": 0
+  },
+  "price-metal-buffer-1-plain-nothing-2-back": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:76",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "echoes that came back; the machine that is not strict, once more at the end",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-buffer-1-plain-nothing-2-bulk": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 256.0,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:78",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "MiB a second out of the machine on one connection; the machine that is not strict, once more at the end",
+    "value": 1683.72,
+    "worst": 0.152
+  },
+  "price-metal-buffer-1-plain-nothing-2-echo": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:74",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for an echo there and back, middle; the machine that is not strict, once more at the end",
+    "value": 0.062,
+    "worst": 0.115
+  },
+  "price-metal-buffer-1-plain-nothing-2-faults": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:81",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; the machine that is not strict, once more at the end",
+    "value": 202,
+    "worst": 10328
+  },
+  "price-metal-buffer-1-plain-nothing-2-faults-taken": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:82",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; the machine that is not strict, once more at the end",
+    "value": 202,
+    "worst": 202
+  },
+  "price-metal-buffer-1-plain-nothing-2-into": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:72",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms into the machine, middle; the machine that is not strict, once more at the end",
+    "value": -0.058,
+    "worst": 0.053
+  },
+  "price-metal-buffer-1-plain-nothing-2-large": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:79",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; the machine that is not strict, once more at the end",
+    "value": 0.184,
+    "worst": 0.548
+  },
+  "price-metal-buffer-1-plain-nothing-2-large-with-64-segments": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:80",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; the machine that is not strict, once more at the end",
+    "value": 0.186,
+    "worst": 0.454
+  },
+  "price-metal-buffer-1-plain-nothing-2-line": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:75",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for a line and its answer, middle; the machine that is not strict, once more at the end",
+    "value": 0.048,
+    "worst": 0.079
+  },
+  "price-metal-buffer-1-plain-nothing-2-out": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:73",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms out of the machine, middle; the machine that is not strict, once more at the end",
+    "value": 0.134,
+    "worst": 0.23
+  },
+  "price-metal-buffer-1-plain-nothing-answers": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:6",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "answers a second with 16 questions on the way; the machine that is not strict",
+    "value": 36215.8,
+    "worst": 0
+  },
+  "price-metal-buffer-1-plain-nothing-back": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:5",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "echoes that came back; the machine that is not strict",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-buffer-1-plain-nothing-bulk": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 256.0,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:7",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "MiB a second out of the machine on one connection; the machine that is not strict",
+    "value": 1721.49,
+    "worst": 0.149
+  },
+  "price-metal-buffer-1-plain-nothing-echo": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:3",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for an echo there and back, middle; the machine that is not strict",
+    "value": 0.055,
+    "worst": 0.097
+  },
+  "price-metal-buffer-1-plain-nothing-faults": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:10",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; the machine that is not strict",
+    "value": 12,
+    "worst": 32425
+  },
+  "price-metal-buffer-1-plain-nothing-faults-taken": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:11",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; the machine that is not strict",
+    "value": 21,
+    "worst": 21
+  },
+  "price-metal-buffer-1-plain-nothing-into": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:1",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms into the machine, middle; the machine that is not strict",
+    "value": -0.064,
+    "worst": 0.036
+  },
+  "price-metal-buffer-1-plain-nothing-large": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:8",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; the machine that is not strict",
+    "value": 0.182,
+    "worst": 0.538
+  },
+  "price-metal-buffer-1-plain-nothing-large-with-64-segments": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:9",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; the machine that is not strict",
+    "value": 0.182,
+    "worst": 0.587
+  },
+  "price-metal-buffer-1-plain-nothing-line": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:4",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for a line and its answer, middle; the machine that is not strict",
+    "value": 0.06,
+    "worst": 0.113
+  },
+  "price-metal-buffer-1-plain-nothing-out": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:2",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms out of the machine, middle; the machine that is not strict",
+    "value": 0.138,
+    "worst": 0.243
+  },
+  "price-metal-buffer-1-strict-pump-listed-10000-answers": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:53",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "answers a second with 16 questions on the way; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 1145.8,
+    "worst": 0
+  },
+  "price-metal-buffer-1-strict-pump-listed-10000-back": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:52",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "echoes that came back; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-buffer-1-strict-pump-listed-10000-bulk": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 256.0,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:54",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "MiB a second out of the machine on one connection; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 121.51,
+    "worst": 2.107
+  },
+  "price-metal-buffer-1-strict-pump-listed-10000-bulk-instant": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 159,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:55",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "KiB that left with one instant of that transfer, in the mean; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 1648.7,
+    "worst": 6806
+  },
+  "price-metal-buffer-1-strict-pump-listed-10000-echo": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:50",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for an echo there and back, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 18.129,
+    "worst": 24.212
+  },
+  "price-metal-buffer-1-strict-pump-listed-10000-faults": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:58",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 224840,
+    "worst": 5990091
+  },
+  "price-metal-buffer-1-strict-pump-listed-10000-faults-taken": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:59",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 224840,
+    "worst": 224840
+  },
+  "price-metal-buffer-1-strict-pump-listed-10000-into": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:48",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms into the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 5.62,
+    "worst": 7.005
+  },
+  "price-metal-buffer-1-strict-pump-listed-10000-large": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:56",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 15.12,
+    "worst": 111.855
+  },
+  "price-metal-buffer-1-strict-pump-listed-10000-large-with-64-segments": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:57",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 15.098,
+    "worst": 87.383
+  },
+  "price-metal-buffer-1-strict-pump-listed-10000-line": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:51",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for a line and its answer, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 13.838,
+    "worst": 15.07
+  },
+  "price-metal-buffer-1-strict-pump-listed-10000-out": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:49",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms out of the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 12.558,
+    "worst": 17.284
+  },
+  "price-metal-buffer-1-strict-pump-listed-2000-answers": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:29",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "answers a second with 16 questions on the way; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 2700.2,
+    "worst": 0
+  },
+  "price-metal-buffer-1-strict-pump-listed-2000-back": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:28",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "echoes that came back; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-buffer-1-strict-pump-listed-2000-bulk": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 256.0,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:30",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "MiB a second out of the machine on one connection; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 244.12,
+    "worst": 1.049
+  },
+  "price-metal-buffer-1-strict-pump-listed-2000-bulk-instant": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 237,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:31",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "KiB that left with one instant of that transfer, in the mean; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 1106.09,
+    "worst": 7625
+  },
+  "price-metal-buffer-1-strict-pump-listed-2000-echo": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:26",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for an echo there and back, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 6.067,
+    "worst": 8.285
+  },
+  "price-metal-buffer-1-strict-pump-listed-2000-faults": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:34",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 515145,
+    "worst": 14651579
+  },
+  "price-metal-buffer-1-strict-pump-listed-2000-faults-taken": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:35",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 515191,
+    "worst": 515191
+  },
+  "price-metal-buffer-1-strict-pump-listed-2000-into": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:24",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms into the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 2.184,
+    "worst": 2.964
+  },
+  "price-metal-buffer-1-strict-pump-listed-2000-large": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:32",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 7.126,
+    "worst": 37.517
+  },
+  "price-metal-buffer-1-strict-pump-listed-2000-large-with-64-segments": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:33",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 7.17,
+    "worst": 35.113
+  },
+  "price-metal-buffer-1-strict-pump-listed-2000-line": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:27",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for a line and its answer, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 5.77,
+    "worst": 7.098
+  },
+  "price-metal-buffer-1-strict-pump-listed-2000-out": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:25",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms out of the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 3.862,
+    "worst": 5.53
+  },
+  "price-metal-buffer-1-strict-pump-listed-20000-answers": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:65",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "answers a second with 16 questions on the way; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 647.4,
+    "worst": 0
+  },
+  "price-metal-buffer-1-strict-pump-listed-20000-back": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:64",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "echoes that came back; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-buffer-1-strict-pump-listed-20000-bulk": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 256.0,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:66",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "MiB a second out of the machine on one connection; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 49.29,
+    "worst": 5.193
+  },
+  "price-metal-buffer-1-strict-pump-listed-20000-bulk-instant": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 225,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:67",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "KiB that left with one instant of that transfer, in the mean; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 1165.08,
+    "worst": 7573
+  },
+  "price-metal-buffer-1-strict-pump-listed-20000-echo": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:62",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for an echo there and back, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 33.323,
+    "worst": 44.313
+  },
+  "price-metal-buffer-1-strict-pump-listed-20000-faults": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:70",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 151097,
+    "worst": 3859883
+  },
+  "price-metal-buffer-1-strict-pump-listed-20000-faults-taken": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:71",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 151097,
+    "worst": 151097
+  },
+  "price-metal-buffer-1-strict-pump-listed-20000-into": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:60",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms into the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 10.197,
+    "worst": 11.624
+  },
+  "price-metal-buffer-1-strict-pump-listed-20000-large": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:68",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 25.254,
+    "worst": 161.241
+  },
+  "price-metal-buffer-1-strict-pump-listed-20000-large-with-64-segments": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:69",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 25.368,
+    "worst": 159.921
+  },
+  "price-metal-buffer-1-strict-pump-listed-20000-line": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:63",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for a line and its answer, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 23.895,
+    "worst": 25.308
+  },
+  "price-metal-buffer-1-strict-pump-listed-20000-out": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:61",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms out of the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 23.127,
+    "worst": 32.815
+  },
+  "price-metal-buffer-1-strict-pump-listed-5000-answers": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:41",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "answers a second with 16 questions on the way; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 1792.2,
+    "worst": 0
+  },
+  "price-metal-buffer-1-strict-pump-listed-5000-back": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:40",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "echoes that came back; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-buffer-1-strict-pump-listed-5000-bulk": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 256.0,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:42",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "MiB a second out of the machine on one connection; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 222.74,
+    "worst": 1.149
+  },
+  "price-metal-buffer-1-strict-pump-listed-5000-bulk-instant": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 154,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:43",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "KiB that left with one instant of that transfer, in the mean; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 1702.23,
+    "worst": 7485
+  },
+  "price-metal-buffer-1-strict-pump-listed-5000-echo": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:38",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for an echo there and back, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 10.631,
+    "worst": 14.246
+  },
+  "price-metal-buffer-1-strict-pump-listed-5000-faults": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:46",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 336623,
+    "worst": 9193967
+  },
+  "price-metal-buffer-1-strict-pump-listed-5000-faults-taken": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:47",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 336623,
+    "worst": 336623
+  },
+  "price-metal-buffer-1-strict-pump-listed-5000-into": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:36",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms into the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 3.182,
+    "worst": 4.577
+  },
+  "price-metal-buffer-1-strict-pump-listed-5000-large": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:44",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 10.108,
+    "worst": 60.919
+  },
+  "price-metal-buffer-1-strict-pump-listed-5000-large-with-64-segments": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:45",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 10.115,
+    "worst": 51.922
+  },
+  "price-metal-buffer-1-strict-pump-listed-5000-line": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:39",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for a line and its answer, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 8.767,
+    "worst": 9.938
+  },
+  "price-metal-buffer-1-strict-pump-listed-5000-out": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:37",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms out of the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 7.343,
+    "worst": 9.785
+  },
+  "price-metal-buffer-1-strict-pump-listed-answers": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:17",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "answers a second with 16 questions on the way; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 3270.6,
+    "worst": 0
+  },
+  "price-metal-buffer-1-strict-pump-listed-back": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:16",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "echoes that came back; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-buffer-1-strict-pump-listed-bulk": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 256.0,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:18",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "MiB a second out of the machine on one connection; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 209.69,
+    "worst": 1.221
+  },
+  "price-metal-buffer-1-strict-pump-listed-bulk-instant": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 354,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:19",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "KiB that left with one instant of that transfer, in the mean; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 740.52,
+    "worst": 7689
+  },
+  "price-metal-buffer-1-strict-pump-listed-echo": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:14",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for an echo there and back, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 5.426,
+    "worst": 6.381
+  },
+  "price-metal-buffer-1-strict-pump-listed-faults": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:22",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 635279,
+    "worst": 18219642
+  },
+  "price-metal-buffer-1-strict-pump-listed-faults-taken": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:23",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 635287,
+    "worst": 635287
+  },
+  "price-metal-buffer-1-strict-pump-listed-into": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:12",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms into the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 1.866,
+    "worst": 2.596
+  },
+  "price-metal-buffer-1-strict-pump-listed-large": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:20",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 9.551,
+    "worst": 32.407
+  },
+  "price-metal-buffer-1-strict-pump-listed-large-with-64-segments": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:21",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 6.151,
+    "worst": 28.383
+  },
+  "price-metal-buffer-1-strict-pump-listed-line": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:15",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms for a line and its answer, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 4.797,
+    "worst": 5.98
+  },
+  "price-metal-buffer-1-strict-pump-listed-out": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-1/facts.txt:13",
+    "source_sha256": "21439f9f8cb099507657101259335bcf6b939c4e303beccc1d189b5ed8b5ea81",
+    "unit": "ms out of the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 3.565,
+    "worst": 4.142
+  },
+  "price-metal-buffer-2-one-packet-answered": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 10,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:83",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "times one packet that came in while the strict machine stood was answered without another packet",
+    "value": 10,
+    "worst": 0
+  },
+  "price-metal-buffer-2-plain-nothing-2-answers": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:77",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "answers a second with 16 questions on the way; the machine that is not strict, once more at the end",
+    "value": 35656.8,
+    "worst": 0
+  },
+  "price-metal-buffer-2-plain-nothing-2-back": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:76",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "echoes that came back; the machine that is not strict, once more at the end",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-buffer-2-plain-nothing-2-bulk": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 256.0,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:78",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "MiB a second out of the machine on one connection; the machine that is not strict, once more at the end",
+    "value": 1635.03,
+    "worst": 0.157
+  },
+  "price-metal-buffer-2-plain-nothing-2-echo": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:74",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for an echo there and back, middle; the machine that is not strict, once more at the end",
+    "value": 0.055,
+    "worst": 0.118
+  },
+  "price-metal-buffer-2-plain-nothing-2-faults": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:81",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; the machine that is not strict, once more at the end",
+    "value": 86,
+    "worst": 10328
+  },
+  "price-metal-buffer-2-plain-nothing-2-faults-taken": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:82",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; the machine that is not strict, once more at the end",
+    "value": 86,
+    "worst": 86
+  },
+  "price-metal-buffer-2-plain-nothing-2-into": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:72",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms into the machine, middle; the machine that is not strict, once more at the end",
+    "value": -0.127,
+    "worst": 0.027
+  },
+  "price-metal-buffer-2-plain-nothing-2-large": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:79",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; the machine that is not strict, once more at the end",
+    "value": 0.183,
+    "worst": 0.959
+  },
+  "price-metal-buffer-2-plain-nothing-2-large-with-64-segments": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:80",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; the machine that is not strict, once more at the end",
+    "value": 0.188,
+    "worst": 0.626
+  },
+  "price-metal-buffer-2-plain-nothing-2-line": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:75",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for a line and its answer, middle; the machine that is not strict, once more at the end",
+    "value": 0.061,
+    "worst": 0.099
+  },
+  "price-metal-buffer-2-plain-nothing-2-out": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:73",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms out of the machine, middle; the machine that is not strict, once more at the end",
+    "value": 0.195,
+    "worst": 0.34
+  },
+  "price-metal-buffer-2-plain-nothing-answers": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:6",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "answers a second with 16 questions on the way; the machine that is not strict",
+    "value": 36113.6,
+    "worst": 0
+  },
+  "price-metal-buffer-2-plain-nothing-back": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:5",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "echoes that came back; the machine that is not strict",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-buffer-2-plain-nothing-bulk": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 256.0,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:7",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "MiB a second out of the machine on one connection; the machine that is not strict",
+    "value": 5810.02,
+    "worst": 0.044
+  },
+  "price-metal-buffer-2-plain-nothing-echo": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:3",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for an echo there and back, middle; the machine that is not strict",
+    "value": 0.055,
+    "worst": 0.11
+  },
+  "price-metal-buffer-2-plain-nothing-faults": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:10",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; the machine that is not strict",
+    "value": 6,
+    "worst": 27023
+  },
+  "price-metal-buffer-2-plain-nothing-faults-taken": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:11",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; the machine that is not strict",
+    "value": 10,
+    "worst": 10
+  },
+  "price-metal-buffer-2-plain-nothing-into": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:1",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms into the machine, middle; the machine that is not strict",
+    "value": -0.057,
+    "worst": 0.032
+  },
+  "price-metal-buffer-2-plain-nothing-large": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:8",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; the machine that is not strict",
+    "value": 0.18,
+    "worst": 0.728
+  },
+  "price-metal-buffer-2-plain-nothing-large-with-64-segments": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:9",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; the machine that is not strict",
+    "value": 0.194,
+    "worst": 0.591
+  },
+  "price-metal-buffer-2-plain-nothing-line": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:4",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for a line and its answer, middle; the machine that is not strict",
+    "value": 0.061,
+    "worst": 0.122
+  },
+  "price-metal-buffer-2-plain-nothing-out": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:2",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms out of the machine, middle; the machine that is not strict",
+    "value": 0.117,
+    "worst": 0.281
+  },
+  "price-metal-buffer-2-strict-pump-listed-10000-answers": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:53",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "answers a second with 16 questions on the way; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 1145.8,
+    "worst": 0
+  },
+  "price-metal-buffer-2-strict-pump-listed-10000-back": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:52",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "echoes that came back; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-buffer-2-strict-pump-listed-10000-bulk": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 256.0,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:54",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "MiB a second out of the machine on one connection; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 121.11,
+    "worst": 2.114
+  },
+  "price-metal-buffer-2-strict-pump-listed-10000-bulk-instant": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 159,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:55",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "KiB that left with one instant of that transfer, in the mean; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 1648.7,
+    "worst": 6755
+  },
+  "price-metal-buffer-2-strict-pump-listed-10000-echo": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:50",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for an echo there and back, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 18.115,
+    "worst": 24.224
+  },
+  "price-metal-buffer-2-strict-pump-listed-10000-faults": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:58",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 224364,
+    "worst": 5981324
+  },
+  "price-metal-buffer-2-strict-pump-listed-10000-faults-taken": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:59",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 224364,
+    "worst": 224364
+  },
+  "price-metal-buffer-2-strict-pump-listed-10000-into": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:48",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms into the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 5.466,
+    "worst": 6.812
+  },
+  "price-metal-buffer-2-strict-pump-listed-10000-large": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:56",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 15.101,
+    "worst": 89.034
+  },
+  "price-metal-buffer-2-strict-pump-listed-10000-large-with-64-segments": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:57",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 15.131,
+    "worst": 89.847
+  },
+  "price-metal-buffer-2-strict-pump-listed-10000-line": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:51",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for a line and its answer, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 13.908,
+    "worst": 14.975
+  },
+  "price-metal-buffer-2-strict-pump-listed-10000-out": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:49",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms out of the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it",
+    "value": 12.7,
+    "worst": 17.529
+  },
+  "price-metal-buffer-2-strict-pump-listed-2000-answers": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:29",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "answers a second with 16 questions on the way; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 2694.6,
+    "worst": 0
+  },
+  "price-metal-buffer-2-strict-pump-listed-2000-back": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:28",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "echoes that came back; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-buffer-2-strict-pump-listed-2000-bulk": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 256.0,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:30",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "MiB a second out of the machine on one connection; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 246.13,
+    "worst": 1.04
+  },
+  "price-metal-buffer-2-strict-pump-listed-2000-bulk-instant": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 235,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:31",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "KiB that left with one instant of that transfer, in the mean; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 1115.51,
+    "worst": 7555
+  },
+  "price-metal-buffer-2-strict-pump-listed-2000-echo": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:26",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for an echo there and back, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 6.095,
+    "worst": 8.292
+  },
+  "price-metal-buffer-2-strict-pump-listed-2000-faults": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:34",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 513599,
+    "worst": 14610633
+  },
+  "price-metal-buffer-2-strict-pump-listed-2000-faults-taken": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:35",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 513599,
+    "worst": 513599
+  },
+  "price-metal-buffer-2-strict-pump-listed-2000-into": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:24",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms into the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 2.229,
+    "worst": 3.002
+  },
+  "price-metal-buffer-2-strict-pump-listed-2000-large": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:32",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 7.114,
+    "worst": 33.491
+  },
+  "price-metal-buffer-2-strict-pump-listed-2000-large-with-64-segments": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:33",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 7.095,
+    "worst": 34.547
+  },
+  "price-metal-buffer-2-strict-pump-listed-2000-line": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:27",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for a line and its answer, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 5.822,
+    "worst": 7.038
+  },
+  "price-metal-buffer-2-strict-pump-listed-2000-out": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:25",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms out of the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it",
+    "value": 3.854,
+    "worst": 5.471
+  },
+  "price-metal-buffer-2-strict-pump-listed-20000-answers": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:65",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "answers a second with 16 questions on the way; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 650.0,
+    "worst": 0
+  },
+  "price-metal-buffer-2-strict-pump-listed-20000-back": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:64",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "echoes that came back; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-buffer-2-strict-pump-listed-20000-bulk": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 256.0,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:66",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "MiB a second out of the machine on one connection; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 63.84,
+    "worst": 4.01
+  },
+  "price-metal-buffer-2-strict-pump-listed-20000-bulk-instant": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 173,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:67",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "KiB that left with one instant of that transfer, in the mean; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 1515.28,
+    "worst": 6642
+  },
+  "price-metal-buffer-2-strict-pump-listed-20000-echo": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:62",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for an echo there and back, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 33.14,
+    "worst": 44.237
+  },
+  "price-metal-buffer-2-strict-pump-listed-20000-faults": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:70",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 151475,
+    "worst": 3874307
+  },
+  "price-metal-buffer-2-strict-pump-listed-20000-faults-taken": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:71",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 151475,
+    "worst": 151475
+  },
+  "price-metal-buffer-2-strict-pump-listed-20000-into": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:60",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms into the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 10.527,
+    "worst": 11.845
+  },
+  "price-metal-buffer-2-strict-pump-listed-20000-large": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:68",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 25.237,
+    "worst": 161.803
+  },
+  "price-metal-buffer-2-strict-pump-listed-20000-large-with-64-segments": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:69",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 26.15,
+    "worst": 163.851
+  },
+  "price-metal-buffer-2-strict-pump-listed-20000-line": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:63",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for a line and its answer, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 23.903,
+    "worst": 26.491
+  },
+  "price-metal-buffer-2-strict-pump-listed-20000-out": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:61",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms out of the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it",
+    "value": 22.65,
+    "worst": 32.458
+  },
+  "price-metal-buffer-2-strict-pump-listed-5000-answers": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:41",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "answers a second with 16 questions on the way; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 1789.0,
+    "worst": 0
+  },
+  "price-metal-buffer-2-strict-pump-listed-5000-back": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:40",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "echoes that came back; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-buffer-2-strict-pump-listed-5000-bulk": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 256.0,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:42",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "MiB a second out of the machine on one connection; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 221.53,
+    "worst": 1.156
+  },
+  "price-metal-buffer-2-strict-pump-listed-5000-bulk-instant": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 154,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:43",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "KiB that left with one instant of that transfer, in the mean; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 1702.23,
+    "worst": 7280
+  },
+  "price-metal-buffer-2-strict-pump-listed-5000-echo": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:38",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for an echo there and back, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 10.622,
+    "worst": 14.274
+  },
+  "price-metal-buffer-2-strict-pump-listed-5000-faults": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:46",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 336098,
+    "worst": 9179566
+  },
+  "price-metal-buffer-2-strict-pump-listed-5000-faults-taken": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:47",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 336098,
+    "worst": 336098
+  },
+  "price-metal-buffer-2-strict-pump-listed-5000-into": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:36",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms into the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 3.124,
+    "worst": 4.453
+  },
+  "price-metal-buffer-2-strict-pump-listed-5000-large": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:44",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 10.047,
+    "worst": 53.764
+  },
+  "price-metal-buffer-2-strict-pump-listed-5000-large-with-64-segments": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:45",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 10.144,
+    "worst": 52.847
+  },
+  "price-metal-buffer-2-strict-pump-listed-5000-line": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:39",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for a line and its answer, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 8.801,
+    "worst": 9.924
+  },
+  "price-metal-buffer-2-strict-pump-listed-5000-out": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:37",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms out of the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it",
+    "value": 7.434,
+    "worst": 9.991
+  },
+  "price-metal-buffer-2-strict-pump-listed-answers": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 5,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:17",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "answers a second with 16 questions on the way; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 3252.0,
+    "worst": 0
+  },
+  "price-metal-buffer-2-strict-pump-listed-back": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:16",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "echoes that came back; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 3000,
+    "worst": 0
+  },
+  "price-metal-buffer-2-strict-pump-listed-bulk": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 256.0,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:18",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "MiB a second out of the machine on one connection; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 210.55,
+    "worst": 1.216
+  },
+  "price-metal-buffer-2-strict-pump-listed-bulk-instant": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 355,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:19",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "KiB that left with one instant of that transfer, in the mean; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 738.43,
+    "worst": 7690
+  },
+  "price-metal-buffer-2-strict-pump-listed-echo": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:14",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for an echo there and back, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 5.471,
+    "worst": 6.438
+  },
+  "price-metal-buffer-2-strict-pump-listed-faults": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:22",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "faults that KVM fixed while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 637635,
+    "worst": 18074661
+  },
+  "price-metal-buffer-2-strict-pump-listed-faults-taken": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:23",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "faults that KVM took while 3,000 echoes and 200 lines ran; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 637647,
+    "worst": 637647
+  },
+  "price-metal-buffer-2-strict-pump-listed-into": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:12",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms into the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 1.922,
+    "worst": 2.649
+  },
+  "price-metal-buffer-2-strict-pump-listed-large": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:20",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, as the machine is; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 9.146,
+    "worst": 29.727
+  },
+  "price-metal-buffer-2-strict-pump-listed-large-with-64-segments": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 20,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:21",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for one answer of 300,000 bytes on one connection, middle, with net.ipv4.tcp_min_tso_segs=64 in the machine; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 6.332,
+    "worst": 26.64
+  },
+  "price-metal-buffer-2-strict-pump-listed-line": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 200,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:15",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms for a line and its answer, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 4.79,
+    "worst": 5.952
+  },
+  "price-metal-buffer-2-strict-pump-listed-out": {
+    "commit": "7a236530feb647f8ad1af01abbc42bc153f58396",
+    "n": 3000,
+    "run": "bash tests/strict/price.sh run <out>",
+    "source_line": "results/price-metal-buffer-2/facts.txt:13",
+    "source_sha256": "eb7855709896ed086ca35f60404a481026d232d0cdc8ae9e513b2f94c11ab83d",
+    "unit": "ms out of the machine, middle; strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy",
+    "value": 3.567,
+    "worst": 4.172
+  },
   "silence-1-resets": {
     "commit": "867e7b2e2006d673c055b358be13839fec52d261",
     "n": 13,

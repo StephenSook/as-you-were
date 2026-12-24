@@ -1,0 +1,6 @@
+KVM's trace event kvm_unmap_hva_range: off
+machine mch_0e771c60190441156ca5: gone
+machine mch_36ab51c621dd44209e4d: gone
+network net_25398b01c15c90996070: gone
+virtax-worker: started again; monitors with a gate that were ended: 1; monitors with a gate now: 0
+this round's files in /root: gone
