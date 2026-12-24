@@ -153,9 +153,10 @@ async fn an_older_view_lets_no_paused_machine_run() {
 /// The worker finds a machine that came back and says that it is here, and the
 /// cluster, which has it on another worker, has not refused that yet. Until
 /// then the worker's view shows its own word as if it were agreed. It counts
-/// for nothing: the machine is ended while the word is on its way still, a
-/// paused one is not let run for it, and the storage server is told whose the
-/// disk is.
+/// for nothing: the machine is ended while the word is on its way still, and
+/// the storage server is told whose the disk is. A paused one is not let run
+/// for it: it is kept as it is, as any paused copy of a machine that another
+/// worker has, until that worker says that it runs there.
 #[tokio::test]
 async fn a_workers_own_word_does_not_make_a_machine_its_own() {
     for paused in [false, true] {
@@ -185,18 +186,21 @@ async fn a_workers_own_word_does_not_make_a_machine_its_own() {
             panic!("it knows the disk");
         };
         assert_eq!(answered.volume.unwrap().open.as_deref(), Some("worker-1"));
-        soon("it is ended", || {
-            let is = host.in_its_vmm();
-            let runs = Some(i32::from(machine::Phase::Running));
-            assert!(!paused || is != runs, "the one on the other worker runs");
-            host.processes.count() == 0
-        })
-        .await;
-        soon("the file is gone", || !host.file().exists()).await;
-        working.passes(5, &host).await;
-        host.local.refuses_what_it_said();
-        working.passes(5, &host).await;
-        assert_eq!(host.starts(), 1, "paused: {paused}");
+        if !paused {
+            soon("it is ended", || host.processes.count() == 0).await;
+            soon("the file is gone", || !host.file().exists()).await;
+        }
+        for refused in [false, true] {
+            if refused {
+                host.local.refuses_what_it_said();
+            }
+            working.passes(10, &host).await;
+            let is = (paused, host.in_its_vmm());
+            let still = Some(i32::from(machine::Phase::Paused));
+            assert_eq!(is, (paused, still.filter(|_| paused)), "refused: {refused}");
+            assert_eq!(host.starts(), 1);
+            assert!(!working.is_reached(&host));
+        }
         working.end().await;
         host.end();
     }
