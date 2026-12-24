@@ -47,6 +47,15 @@ impl Went {
         went
     }
 
+    /// These machines run, whatever the steps say of them: the program that wrote those was ended in the middle.
+    pub fn only(&mut self, living: Vec<String>) {
+        for gone in self.machines.iter().filter(|machine| !living.contains(machine)) {
+            self.refused.insert(gone.clone(), "it ran again, and then it ended".into());
+        }
+        self.refused.retain(|machine, _| !living.contains(machine));
+        self.machines = living;
+    }
+
     /// In one line for a person.
     pub fn text(&self) -> String {
         if let Some(why) = &self.ended {
@@ -113,6 +122,17 @@ mod tests {
         ] {
             assert!(Went::read(none).machines.is_empty(), "{none}");
         }
+    }
+
+    #[test]
+    fn what_the_monitors_say_counts_more_than_the_steps() {
+        let mut went = Went::read(STEPS);
+        went.only(vec!["db".into(), "web-2".into(), "web-4".into()]);
+        assert_eq!(went.machines, ["db", "web-2", "web-4"]);
+        assert_eq!(
+            went.refused.into_iter().collect::<Vec<_>>(),
+            [("web-1".into(), "it ran again, and then it ended".into())]
+        );
     }
 
     #[test]

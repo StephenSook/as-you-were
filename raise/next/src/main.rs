@@ -81,6 +81,7 @@ fn main() -> ExitCode {
     }
     let done = match (name.to_str(), &words[1..]) {
         (Some("next"), []) => next(),
+        (Some("next"), ["living"]) => living(),
         (Some("mount"), []) => mount(),
         (_, ["check"]) => describe().map(|_| ()),
         (_, ["image", folder]) => image(Path::new(folder)),
@@ -95,6 +96,7 @@ fn main() -> ExitCode {
             let why = programs::brief(&why, WHY_MOST);
             consoles::say(&format!("raise-next: {why}"));
             if name == "next"
+                && words.len() == 1
                 && let Err(error) = leave(Path::new(WHY), &why)
             {
                 consoles::say(&format!("raise-next: {error}"));
@@ -112,6 +114,15 @@ fn leave(file: &Path, why: &str) -> Result<(), String> {
 
 fn read(path: &str) -> Result<String, String> {
     fs::read_to_string(path).map(|text| text.trim().to_owned()).map_err(|error| format!("{path}: {error}"))
+}
+
+/// Prints the machines that run. The first program asks for them when this one was ended before it had said it itself.
+fn living() -> Result<(), String> {
+    let mut runtime = tokio::runtime::Builder::new_current_thread();
+    let runtime = runtime.enable_all().build().map_err(|error| format!("no runtime: {error}"))?;
+    let living = runtime.block_on(machines::living(Path::new(programs::MONITORS), AT_ONCE))?;
+    living.iter().for_each(|machine| println!("{machine}"));
+    Ok(())
 }
 
 /// Without machines. The server is restarted soon after it, so what it needs for long is left to its next start.

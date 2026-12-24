@@ -103,6 +103,8 @@ One program: cloud-init. The first program has put the network back before the s
 
 `raise status` puts the first three together for the newest crash. Passed checks without the second file are no comeback, and it says that nothing is written down of how it went on. A file that does not read is named.
 
+The answer is only as good as the last look. On an installed server `raise-watch.timer` looks each minute, and `raise` counts it as a reason of its own when no look was over for ten minutes. A check that gives no answer within 20 seconds is a reason too. <!-- not a result: limits in the program -->
+
 Whoever reads `server.json` must take each of these for a reason too: the file is missing or does not read, `boot` is another Linux, `at_ms` is more than five minutes ago or still to come, or `/sys/kernel/kexec_crash_loaded` is not 1. <!-- not a result: a limit for who reads it --> The steps of `raise-next` with their times are in `/run/raise/steps.txt` and in the journal of the second Linux.
 
 ## How long the first program of the second Linux waits
@@ -112,7 +114,8 @@ Whoever reads `server.json` must take each of these for a reason too: the file i
 | it waits for | at most | what happens then |
 |---|---|---|
 | a console that takes no line | not at all; 0.5 s before the server's own system starts or the server starts again | the rest of what it had for that console is lost there <!-- not a result: a limit in the program --> |
-| the end of `raise-next`, which `raise-net put`, the drives and every machine are part of | 180 s, and 0.2 s more for each folder in `/keep/machines` | when a machine goes on already, the server's own system starts beside it and `raise-next` is left where it is. When none does, the server starts again. It is the same when `raise-next` ends badly or is killed <!-- not a result: a limit in the program --> |
+| the end of `raise-next`, which `raise-net put`, the drives and every machine are part of | 180 s, and 0.2 s more for each folder in `/keep/machines` | when a machine goes on already, the server's own system starts beside it and `raise-next` is left where it is. When none does, the server starts again. It is the same when `raise-next` ends badly or is killed. Whether a machine goes on is not read from the steps, because `raise-next` can be killed before it has written one down: a second start of it, `raise-next living`, asks each monitor <!-- not a result: a limit in the program --> |
+| the answers of the monitors to that question | 10 s | each machine counts whose monitor takes a connection, so the server does not start again over a machine that may run <!-- not a result: a limit in the program --> |
 | the server's own drive, for the reason that it leaves there | 10 s until it is mounted, 10 s until the file is written | the server starts again without it, and the worker's texts say only that the server's Linux ended <!-- not a result: a limit in the program --> |
 | every drive, for what is still to be written | 10 s | the server starts again <!-- not a result: a limit in the program --> |
 | a kernel module that it loads, a card that it takes off the bus | no limit of ours: the kernel's | it runs before anything else, so no machine goes on before it is done |

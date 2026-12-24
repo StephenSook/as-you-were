@@ -4297,6 +4297,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             .chain(&held)
             .filter(|id| !here.contains(*id) && !kept.contains(*id) && !copies.contains_key(*id))
             .chain(copies.iter().filter(|(_, ends)| **ends).map(|(id, _)| id))
+            .filter(|id| !self.raised.unsure.contains(*id))
             .cloned()
             .collect();
         let asked: Vec<MachineId> = self
@@ -4466,7 +4467,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 lock(&self.shared.held)
                     .0
                     .iter()
-                    .filter(|(id, _)| self.raised.alone.contains_key(*id))
+                    .filter(|(id, _)| {
+                        self.raised.alone.contains_key(*id) || self.raised.unsure.contains(*id)
+                    })
                     .flat_map(|(_, held)| held.volumes.iter().cloned()),
             )
             .collect()

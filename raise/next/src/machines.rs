@@ -14,12 +14,14 @@ use std::time::Duration;
 use tokio::process::Child;
 use tokio::sync::watch;
 use tokio::task::JoinSet;
-use virtax_vmm::RestoreRequest;
+use virtax_machine::proto::Phase as Now;
+use virtax_vmm::holding_answer::Holding;
 use virtax_vmm::keep::{self, After, load, record};
 use virtax_vmm::proto::kept::keeping_client::KeepingClient;
 use virtax_vmm::proto::kept::{ComeBack, Exit, KeepRequest, Order, Phase};
 use virtax_vmm::proto::saved;
 use virtax_vmm::vmm_client::VmmClient;
+use virtax_vmm::{HoldingRequest, RestoreRequest};
 
 /// The file without which nothing in a machine's folder is a machine (docs/KEPT.md). The folder of one that ended stays,
 /// and so does the one of a machine that was never kept: they are not here to go on, and virtax starts what is to run.
@@ -248,6 +250,54 @@ async fn bring(machine: String, way: Way) -> Result<(), String> {
     Ok(())
 }
 
+/// How long a monitor may take to say what it holds.
+const ANSWER: Duration = Duration::from_secs(2);
+
+/// The machines whose monitors in this folder have them running, or held by an order. One that listens and gives no
+/// answer counts too: nothing says that its machine stands still. A monitor whose machine does not run yet is asked
+/// again for this long, because the last order of a program that was ended can still be under way.
+pub async fn living(folder: &Path, long: Duration) -> Result<Vec<String>, String> {
+    let sockets = match fs::read_dir(folder) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        sockets => sockets.map_err(|error| format!("{}: {error}", folder.display()))?,
+    };
+    let mut asked = JoinSet::new();
+    for socket in sockets.flatten().map(|socket| socket.path()) {
+        let Some(machine) = programs::whose(&socket).map(str::to_owned) else { continue };
+        asked.spawn(async move { runs(&socket, long).await.then_some(machine) });
+    }
+    let mut living: Vec<_> = asked.join_all().await.into_iter().flatten().collect();
+    living.sort();
+    Ok(living)
+}
+
+async fn runs(socket: &Path, long: Duration) -> bool {
+    let until = tokio::time::Instant::now() + long;
+    loop {
+        let mut monitor = VmmClient::new(virtax_program::unix_channel(socket));
+        match tokio::time::timeout(ANSWER, monitor.holding(HoldingRequest::default())).await {
+            Err(_) => return true,
+            Ok(Ok(answer)) => {
+                if let Some(Holding::Busy(busy)) = answer.into_inner().holding
+                    && !busy.prepared
+                    && matches!(busy.phase(), Now::Running | Now::Paused)
+                {
+                    return true;
+                }
+            }
+            // It has ended, or it was started a moment ago and does not listen yet.
+            Ok(Err(_)) if !listens(socket) => {}
+            // It listens and cannot say it.
+            Ok(Err(_)) if tokio::time::Instant::now() >= until => return true,
+            Ok(Err(_)) => {}
+        }
+        if tokio::time::Instant::now() >= until {
+            return false;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -278,6 +328,19 @@ mod tests {
         assert!(listens(&socket));
         drop(listener);
         fs::remove_file(&socket).expect("removed");
+    }
+
+    #[tokio::test]
+    async fn a_monitor_that_does_not_answer_counts_as_one_whose_machine_runs() {
+        let folder = std::env::temp_dir().join(format!("raise-next-living-{}", std::process::id()));
+        let moment = Duration::from_millis(50);
+        assert_eq!(living(&folder, moment).await, Ok(vec![]), "nothing was started");
+        fs::create_dir_all(&folder).expect("a folder");
+        let socket = |name: &str| std::os::unix::net::UnixListener::bind(folder.join(name)).expect("a socket");
+        drop(socket("raised-ended.sock"));
+        let (_silent, _another) = (socket("raised-web-1.sock"), socket("storage.sock"));
+        assert_eq!(living(&folder, moment).await, Ok(vec!["web-1".into()]));
+        fs::remove_dir_all(&folder).expect("removed");
     }
 
     #[test]
