@@ -32,6 +32,9 @@ fi
 login=(-F "$dir/ssh.conf" -o BatchMode=yes -o ConnectTimeout=5 -o ControlPath=none -o StrictHostKeyChecking=yes
   -o UserKnownHostsFile="$dir/known_hosts" -o GlobalKnownHostsFile=/dev/null)
 on() { ssh "${login[@]}" -o LogLevel=ERROR server "$@"; }
+# The dying Linux still takes a login for a moment after its panic is on the console. The program at this end then waits for
+# an answer without an end: its own time limit counts only until the server has said who it is.
+answers() { timeout 10 ssh "${login[@]}" -o LogLevel=ERROR server true 2> /dev/null; }
 now() { python3 -I -c 'import time; print(time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW))'; }
 size() { stat -c %s "$dir/console.txt"; }
 from() { tail -c "+$(($1 + 1))" "$dir/console.txt" | tr -d '\r'; }
@@ -84,7 +87,7 @@ crash() {
 
 wait_for() {
   local end=$((SECONDS + ${WATCHDOG:-600} + 300))
-  until on true 2> /dev/null; do
+  until answers; do
     [ "$SECONDS" -lt "$end" ] || die 'it does not come back'
     sleep 0.2
   done

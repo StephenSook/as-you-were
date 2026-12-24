@@ -18,6 +18,8 @@ cat > "$work/bin/ssh" <<'SSH'
 while [ "$1" != server ]; do shift; done
 shift
 echo "$*" >> "$ROOM/asked"
+# The Linux that took this login is dead.
+if [ -e "$ROOM/dies" ]; then rm "$ROOM/dies"; exec sleep 60; fi
 says() { [ -e "$ROOM/deaf" ] || printf '[   12.000000] %s\r\n' "$1" >> "$AYW_STATE/metal-1/console.txt"; }
 case $* in
   *as-you-were*) says "$(sed "s/.*<1>\(.*\)' .*/\1/" <<< "$*")" ;;
@@ -50,6 +52,11 @@ check 'and it is true' 0 "$(crashed)"
 try wait 1
 check 'a watchdog that runs on is said' '1 its watchdog still runs' "$said"
 rm "$ROOM/dog"
+touch "$ROOM/dies"
+from=$SECONDS
+try wait 1
+check 'a login that never ends is given up' '0 ' "$said"
+check 'and soon' yes "$([ $((SECONDS - from)) -lt 20 ] && echo yes || echo "after $((SECONDS - from)) s")"
 touch "$ROOM/deaf"
 try crash 1 --restart 2
 check 'no crash when the console is not heard' '1 its console is not heard here. NOTHING WAS CRASHED' "$said"
