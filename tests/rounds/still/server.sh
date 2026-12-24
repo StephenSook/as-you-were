@@ -213,6 +213,8 @@ PY
     # A place that was never met ends in a crash too, which does not count as the planted one.
     if [ "$2" = after ]; then echo 'planted by a test: after all of it'; else echo "still: $3 was never met"; fi > /dev/kmsg
     echo "still: raise grow ended with $code" > /dev/kmsg
+    # Its reasons, when it does not call itself protected now.
+    ./raise loaded || true
     sleep 3
     echo c > /proc/sysrq-trigger
     ;;
