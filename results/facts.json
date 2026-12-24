@@ -4015,7 +4015,7 @@
     "n": 1,
     "run": "ways-to-die-ours-hang",
     "source_line": "results/ways-to-die/ours/summary.txt:58",
-    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "source_sha256": "8cf973dfd5c4ac0472fb1919d05725ad78de0bec207d3979686dbd81abca7997",
     "unit": "runs",
     "value": 1,
     "worst": null
@@ -4025,7 +4025,7 @@
     "n": 4,
     "run": "ways-to-die-ours-hang",
     "source_line": "results/ways-to-die/ours/summary.txt:63",
-    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "source_sha256": "8cf973dfd5c4ac0472fb1919d05725ad78de0bec207d3979686dbd81abca7997",
     "unit": "seconds",
     "value": 0.3,
     "worst": 0.3
@@ -4035,7 +4035,7 @@
     "n": 4,
     "run": "ways-to-die-ours-hang",
     "source_line": "results/ways-to-die/ours/summary.txt:61",
-    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "source_sha256": "8cf973dfd5c4ac0472fb1919d05725ad78de0bec207d3979686dbd81abca7997",
     "unit": "machines",
     "value": 4,
     "worst": null
@@ -4045,7 +4045,7 @@
     "n": 1,
     "run": "ways-to-die-ours-hang",
     "source_line": "results/ways-to-die/ours/summary.txt:64",
-    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "source_sha256": "8cf973dfd5c4ac0472fb1919d05725ad78de0bec207d3979686dbd81abca7997",
     "unit": "seconds",
     "value": 33.4,
     "worst": 33.4
@@ -4055,7 +4055,7 @@
     "n": 4,
     "run": "ways-to-die-ours-hang",
     "source_line": "results/ways-to-die/ours/summary.txt:60",
-    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "source_sha256": "8cf973dfd5c4ac0472fb1919d05725ad78de0bec207d3979686dbd81abca7997",
     "unit": "machines",
     "value": 4,
     "worst": null
@@ -4065,7 +4065,7 @@
     "n": 4,
     "run": "ways-to-die-ours-hang",
     "source_line": "results/ways-to-die/ours/summary.txt:62",
-    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "source_sha256": "8cf973dfd5c4ac0472fb1919d05725ad78de0bec207d3979686dbd81abca7997",
     "unit": "seconds",
     "value": 30.9,
     "worst": 31.0
@@ -4075,7 +4075,7 @@
     "n": 4,
     "run": "ways-to-die-ours-hang",
     "source_line": "results/ways-to-die/ours/summary.txt:59",
-    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "source_sha256": "8cf973dfd5c4ac0472fb1919d05725ad78de0bec207d3979686dbd81abca7997",
     "unit": "machines",
     "value": 4,
     "worst": 4
@@ -4085,7 +4085,7 @@
     "n": 1,
     "run": "ways-to-die-ours-hang",
     "source_line": "results/ways-to-die/ours/summary.txt:65",
-    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "source_sha256": "8cf973dfd5c4ac0472fb1919d05725ad78de0bec207d3979686dbd81abca7997",
     "unit": "seconds",
     "value": 34.2,
     "worst": 34.2
@@ -4095,7 +4095,7 @@
     "n": 1,
     "run": "ways-to-die-ours-off",
     "source_line": "results/ways-to-die/ours/summary.txt:66",
-    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "source_sha256": "8cf973dfd5c4ac0472fb1919d05725ad78de0bec207d3979686dbd81abca7997",
     "unit": "runs",
     "value": 1,
     "worst": null
@@ -4105,7 +4105,7 @@
     "n": 4,
     "run": "ways-to-die-ours-off",
     "source_line": "results/ways-to-die/ours/summary.txt:71",
-    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "source_sha256": "8cf973dfd5c4ac0472fb1919d05725ad78de0bec207d3979686dbd81abca7997",
     "unit": "seconds",
     "value": 0.3,
     "worst": 0.3
@@ -4115,7 +4115,7 @@
     "n": 4,
     "run": "ways-to-die-ours-off",
     "source_line": "results/ways-to-die/ours/summary.txt:69",
-    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "source_sha256": "8cf973dfd5c4ac0472fb1919d05725ad78de0bec207d3979686dbd81abca7997",
     "unit": "machines",
     "value": 4,
     "worst": null
@@ -4125,7 +4125,7 @@
     "n": 1,
     "run": "ways-to-die-ours-off",
     "source_line": "results/ways-to-die/ours/summary.txt:72",
-    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "source_sha256": "8cf973dfd5c4ac0472fb1919d05725ad78de0bec207d3979686dbd81abca7997",
     "unit": "seconds",
     "value": 53.7,
     "worst": 53.7
@@ -4135,7 +4135,7 @@
     "n": 4,
     "run": "ways-to-die-ours-off",
     "source_line": "results/ways-to-die/ours/summary.txt:68",
-    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "source_sha256": "8cf973dfd5c4ac0472fb1919d05725ad78de0bec207d3979686dbd81abca7997",
     "unit": "machines",
     "value": 4,
     "worst": null
@@ -4145,7 +4145,7 @@
     "n": 4,
     "run": "ways-to-die-ours-off",
     "source_line": "results/ways-to-die/ours/summary.txt:70",
-    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "source_sha256": "8cf973dfd5c4ac0472fb1919d05725ad78de0bec207d3979686dbd81abca7997",
     "unit": "seconds",
     "value": 61.4,
     "worst": 61.5
@@ -4155,7 +4155,7 @@
     "n": 4,
     "run": "ways-to-die-ours-off",
     "source_line": "results/ways-to-die/ours/summary.txt:67",
-    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "source_sha256": "8cf973dfd5c4ac0472fb1919d05725ad78de0bec207d3979686dbd81abca7997",
     "unit": "machines",
     "value": 0,
     "worst": 0
@@ -4165,7 +4165,7 @@
     "n": 1,
     "run": "ways-to-die-ours-off",
     "source_line": "results/ways-to-die/ours/summary.txt:73",
-    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "source_sha256": "8cf973dfd5c4ac0472fb1919d05725ad78de0bec207d3979686dbd81abca7997",
     "unit": "seconds",
     "value": 54.0,
     "worst": 54.0
@@ -4175,7 +4175,7 @@
     "n": 1,
     "run": "ways-to-die-ours-reset",
     "source_line": "results/ways-to-die/ours/summary.txt:74",
-    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "source_sha256": "8cf973dfd5c4ac0472fb1919d05725ad78de0bec207d3979686dbd81abca7997",
     "unit": "runs",
     "value": 1,
     "worst": null
@@ -4185,7 +4185,7 @@
     "n": 4,
     "run": "ways-to-die-ours-reset",
     "source_line": "results/ways-to-die/ours/summary.txt:79",
-    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "source_sha256": "8cf973dfd5c4ac0472fb1919d05725ad78de0bec207d3979686dbd81abca7997",
     "unit": "seconds",
     "value": 0.3,
     "worst": 0.3
@@ -4195,7 +4195,7 @@
     "n": 4,
     "run": "ways-to-die-ours-reset",
     "source_line": "results/ways-to-die/ours/summary.txt:77",
-    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "source_sha256": "8cf973dfd5c4ac0472fb1919d05725ad78de0bec207d3979686dbd81abca7997",
     "unit": "machines",
     "value": 4,
     "worst": null
@@ -4205,7 +4205,7 @@
     "n": 1,
     "run": "ways-to-die-ours-reset",
     "source_line": "results/ways-to-die/ours/summary.txt:80",
-    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "source_sha256": "8cf973dfd5c4ac0472fb1919d05725ad78de0bec207d3979686dbd81abca7997",
     "unit": "seconds",
     "value": 7.4,
     "worst": 7.4
@@ -4215,7 +4215,7 @@
     "n": 4,
     "run": "ways-to-die-ours-reset",
     "source_line": "results/ways-to-die/ours/summary.txt:76",
-    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "source_sha256": "8cf973dfd5c4ac0472fb1919d05725ad78de0bec207d3979686dbd81abca7997",
     "unit": "machines",
     "value": 4,
     "worst": null
@@ -4225,7 +4225,7 @@
     "n": 4,
     "run": "ways-to-die-ours-reset",
     "source_line": "results/ways-to-die/ours/summary.txt:78",
-    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "source_sha256": "8cf973dfd5c4ac0472fb1919d05725ad78de0bec207d3979686dbd81abca7997",
     "unit": "seconds",
     "value": 13.8,
     "worst": 14.1
@@ -4235,7 +4235,7 @@
     "n": 4,
     "run": "ways-to-die-ours-reset",
     "source_line": "results/ways-to-die/ours/summary.txt:75",
-    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "source_sha256": "8cf973dfd5c4ac0472fb1919d05725ad78de0bec207d3979686dbd81abca7997",
     "unit": "machines",
     "value": 0,
     "worst": 0
@@ -4245,7 +4245,7 @@
     "n": 1,
     "run": "ways-to-die-ours-reset",
     "source_line": "results/ways-to-die/ours/summary.txt:81",
-    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "source_sha256": "8cf973dfd5c4ac0472fb1919d05725ad78de0bec207d3979686dbd81abca7997",
     "unit": "seconds",
     "value": 7.6,
     "worst": 7.6
