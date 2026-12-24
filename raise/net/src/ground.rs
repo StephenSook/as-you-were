@@ -23,6 +23,9 @@ const PINS: &CStr = c"/sys/fs/bpf";
 /// Milliseconds between two questions for a hardware address, how many there are before the packets for it are given up,
 /// and how many bytes of them wait. All machines have one router, and the oldest packets go when there is no room. But
 /// each address has this room, and a machine can send to many that do not answer. The kernel's own are 1000, 3 and 212992.
+///
+/// Only with the kept address of vx-ing, see results/metal/shut-way: the first answers leave earlier so, before udev looks at
+/// that device, and without the kept address the ingress node goes on sending to the one that udev takes away.
 const ASKS: [(&str, &str); 3] = [("retrans_time_ms", "50"), ("mcast_solicit", "100"), ("unres_qlen_bytes", "1048576")];
 /// What these were before, until the server's own system runs. `/run` goes on into it.
 const ASKED: &str = "/run/raise/net-asked.json";
