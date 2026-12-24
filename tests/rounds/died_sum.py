@@ -19,7 +19,7 @@ import tarfile
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "qemu")]
 import cluster_sum
-from cluster_sum import name_of, plain, runs, spread
+from cluster_sum import name_of, plain, runs, spread, with_numbers
 import died
 import ordered
 
@@ -149,7 +149,7 @@ def summary(folder):
         names = [name for name, one in found.items() if one["way"] == way and order[name][1]["tests"] == tests]
         lines.append(f"The numbers of {way} are those of {', '.join(names)}, with the newest tests of it")
         facts += numbers(f"{name_of(folder)}-{way}", [found[name] for name in names], tests)
-    return "\n".join([*lines, "", *facts]) + "\n"
+    return with_numbers([*lines, ""], facts)
 
 
 def pack(source, target):
