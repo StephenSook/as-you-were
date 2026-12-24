@@ -57,9 +57,8 @@ const UNWATCHED: u64 = 10 * 60_000;
 /// How long another program may take to say whether its part is right. None of them has much to do.
 const PATIENCE: &str = "20";
 const WHY: &str = "journalctl -b -u raise-keep.service -u keep.mount";
-/// Nobody but a person decides that, because a damaged one may have the only copy of machines.
-const ANEW: &str =
-    "To give up what is in a damaged one: /usr/lib/raise/keep.sh new && systemctl start multi-user.target";
+/// Why raise/install/keep.sh did not mount the kept disk, and what a person can do. Ordinary memory is there then.
+const REFUSED: &str = "/run/raise/refused";
 
 /// What of this server has to live on. Nothing is loaded when nobody can tell: the wrong half would be kept.
 pub fn keeps() -> Result<Keeps, String> {
@@ -144,7 +143,10 @@ pub fn reasons(keeps: Keeps, network_too: bool) -> Vec<String> {
     }
     reasons.extend(system());
     if !fs::read_to_string("/proc/self/mounts").is_ok_and(|mounts| kept(&mounts)) {
-        reasons.push(format!("no kept disk is mounted on {KEEP}, why is in {WHY}. {ANEW}"));
+        reasons.push(fs::read_to_string(REFUSED).map_or_else(
+            |_| format!("no kept disk is mounted on {KEEP}, why is in {WHY}"),
+            |why| why.trim().to_owned(),
+        ));
     }
     match fs::read_to_string(LATE) {
         Ok(text) if text.trim() == "N" => {}

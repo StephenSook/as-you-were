@@ -41,9 +41,12 @@ Where GRUB cannot write, as with `/boot` on RAID or LVM, it cannot note that a s
 
 `/keep` is a file system in the kept memory. It is made at the start after the installation, and made anew after a loss of power, because then that memory is empty.
 
-- **What is somebody else's there is never made anew.** When the server finds a file system or a partition table in this memory that is not ours, it says what it is and how to give it up. Until then virtax does not start any machine, and the server is not protected.
-- **One of ours that is damaged beyond a simple repair** stays too, because it may hold the only copy of machines. To throw it away: `/usr/lib/raise/keep.sh new`, then `systemctl start multi-user.target`.
+- **What is somebody else's there is never made anew.** When the server finds a file system or a partition table in this memory that is not ours, it says what it is and how to give it up. It is never made anew by itself, also when it lies over an old one of ours.
+- **One of ours that is damaged beyond a simple repair** stays too, because it says which machines are not to be started again without a person. All of it is checked at every start. To throw it away: `/usr/lib/raise/keep.sh new`, then restart the server.
+- **An empty one is made anew only where the memory is this server's own.** The line of the running Linux has to have our word for that place, and the firmware has to call it usual memory.
 - **In the second Linux nothing is ever made anew,** whoever asks.
+
+When the kept disk is refused, virtax starts all the same. `/keep` is ordinary memory then, as large as the kept disk at most. Machines run, each of them says that it is not protected, and one with the label `recovery=strict` is not started. No second Linux is loaded, so a crash is what it was before the installation. `raise status` says why the disk was refused and what to type. After that the next start has it again.
 
 ## Is there always a place for the second Linux?
 

@@ -67,6 +67,10 @@ armed() {
 }
 # shellcheck disable=SC2016 # it runs over there
 image() { on 'sha256sum < /usr/lib/raise/second-$(uname -r).img'; }
+# What lies on /keep in a start without the kept disk.
+# shellcheck disable=SC2016 # it runs over there
+ordinary() { on 'echo $(findmnt -bno TARGET,SOURCE,FSTYPE,SIZE /keep) $(stat -c "%U %a" /keep) $(findmnt -no OPTIONS /keep | tr , "\n" | grep -xE "nosuid|nodev|noexec" | sort | xargs)'; }
+tight='root 700 nodev noexec nosuid'
 tried() { on 'grub-editenv - list | sed -n s/^raise_state=//p'; }
 # Whether the kernel has set so much aside: at times 256 MiB more, below 4 GiB for old devices. It does not say it while a
 # second Linux is being loaded.
@@ -647,7 +651,11 @@ on 'grub-editenv - unset next_entry'
 check 'it has the line from before' "$usual_line" "$(line_now)"
 out=$(on 'bash /usr/lib/raise/came-up.sh check'); rc=$?
 check 'the check says what to do' '1 1' "$rc $(grep -c '^NOT PROTECTED: .* restart the server' <<< "$out")"
-check 'no part of virtax runs that could start a machine twice' 'inactive inactive' "$(on 'systemctl is-active virtax-storage virtax-worker' | xargs)"
+check 'virtax runs all the same, with ordinary memory in the place of the kept disk' "yes /keep ordinary-memory tmpfs $((1 << 30)) $tight" \
+  "$(alive) $(ordinary)"
+check 'raise status says why, and what to do' '1 1' \
+  "$(on 'raise status > said; echo $?; grep -c "^NOT PROTECTED: the kept disk was refused because this start has no kept memory at .*: systemctl reboot$" said' | xargs)"
+check 'and no second Linux is loaded' 0 "$(on 'cat /sys/kernel/kexec_crash_loaded')"
 covers() { # whether usual memory of the Linux that runs begins no later than there and ends no earlier
   on 'cat /proc/iomem' | sed -n 's/^\([0-9a-f]*\)-\([0-9a-f]*\) : System RAM$/0x\1 0x\2/p' | while read -r first last; do
     [ $((first)) -gt $(($1)) ] || [ $((last + 1)) -lt $(($1 + (1 << 30))) ] || echo yes
@@ -677,14 +685,28 @@ out=$(on 'sudo /usr/lib/raise/keep.sh 2>&1'); rc=$?
 check 'a file system with another id is refused' 1 $rc
 check 'the refusal names it' 1 "$(grep -c '11111111-2222-3333-4444-555555555555' <<< "$out")"
 check 'and it is untouched' "$other" "$(on 'sudo sha256sum /dev/pmem0')"
+# As the bytes of a table of partitions over an older kept disk of ours, whose copies further in are still there.
+on "sudo wipefs -qa /dev/pmem0; mke2fs -q -F -t ext4 -b 4096 -L keep -U $id /dev/pmem0; dd if=/dev/zero of=/dev/pmem0 bs=1M count=1 conv=notrunc status=none; echo 'label: gpt' | sfdisk -q /dev/pmem0; udevadm settle"
+other=$(on 'sudo sha256sum /dev/pmem0')
+out=$(on 'sudo /usr/lib/raise/keep.sh 2>&1'); rc=$?
+check 'a table of partitions over an old kept disk is refused too, and untouched' "1 1 $other" "$rc $(grep -c 'not ours is on it: .*gpt' <<< "$out") $(on 'sudo sha256sum /dev/pmem0')"
 on 'sudo wipefs -qa /dev/pmem0; echo swap | sudo mkswap -q /dev/pmem0 > /dev/null 2>&1 || sudo mkswap /dev/pmem0 > /dev/null'
 out=$(on 'sudo /usr/lib/raise/keep.sh 2>&1'); rc=$?
-check 'a device with any other content is refused' '1 1' "$rc $(grep -c 'not ours: swap' <<< "$out")"
+check 'a device with any other content is refused' '1 1' "$rc $(grep -c 'not ours is on it: swap' <<< "$out")"
 on 'sudo wipefs -qa /dev/pmem0; echo "label: gpt" | sfdisk -q /dev/pmem0; udevadm settle'
 other=$(on 'sudo sha256sum /dev/pmem0')
 out=$(on 'sudo /usr/lib/raise/keep.sh 2>&1'); rc=$?
-check 'so is one that is divided, and it is untouched' "1 1 $other" "$rc $(grep -c 'not ours: .*gpt' <<< "$out") $(on 'sudo sha256sum /dev/pmem0')"
+check 'so is one that is divided, and it is untouched' "1 1 $other" "$rc $(grep -c 'not ours is on it: .*gpt' <<< "$out") $(on 'sudo sha256sum /dev/pmem0')"
 on 'sudo dd if=/dev/zero of=/dev/pmem0 bs=1M count=1024 status=none'
+# Nobody can say what a disk is that cannot be read, or whose memory the firmware does not call this server's own.
+# shellcheck disable=SC2016 # it runs over there
+out=$(on 'rm /var/lib/raise/used; mkdir broken; printf "#!/bin/sh\\ncase \"\$*\" in *skip=1023*) echo planted >&2; exit 1 ;; esac\\nexec /usr/bin/dd \"\$@\"\\n" > broken/dd; chmod 755 broken/dd
+  PATH=$PWD/broken:$PATH bash /usr/lib/raise/keep.sh; echo "read $?"; rm -r broken
+  for part in /sys/firmware/memmap/*; do [ $(($(cat $part/start))) != $((0x100000000)) ] || last=$part; done; echo Reserved > planted
+  unshare -m sh -c "mount --bind planted $last/type; exec bash /usr/lib/raise/keep.sh"; echo "place $?"; rm planted; : > /var/lib/raise/used')
+echo "$out"
+check 'one that cannot be read is refused by name' '1 1' "$(grep -c '^the kept disk /dev/pmem0 was refused because it cannot be read' <<< "$out") $(grep -cx 'read 1' <<< "$out")"
+check 'and one in memory that the firmware does not call the own of this server' '1 1' "$(grep -c 'the firmware does not call it usual memory of this server' <<< "$out") $(grep -cx 'place 1' <<< "$out")"
 other=$(on 'sudo sha256sum /dev/pmem0')
 # shellcheck disable=SC2016 # it runs over there
 out=$(on 'sed "s/$/ raise.boot=x/" /proc/cmdline > second.line; second() { unshare -m sh -c "mount --bind second.line /proc/cmdline; exec \"\$@\"" - "$@"; echo "$?"; }
@@ -698,7 +720,7 @@ check 'a device of another size is refused' 1 $rc
 check 'the refusal names the size that is there' 1 "$(grep -c 'pmem0 at .* 1073741824 bytes' <<< "$out")"
 on "sudo sed -i 's/^KEEP_SIZE=.*/KEEP_SIZE=0x40000000/; s/^KEEP_AT=.*/KEEP_AT=0x7000000000/' /var/lib/raise/areas"
 out=$(on 'sudo /usr/lib/raise/keep.sh 2>&1'); rc=$?
-check 'a device in another place is refused' '1 1' "$rc $(grep -c 'no kept disk at 0x7000000000' <<< "$out")"
+check 'a device in another place is refused' '1 1' "$rc $(grep -cE '(there is none|no kept memory) at 0x7000000000' <<< "$out")"
 on 'rm /var/lib/raise/used'
 check 'the empty device was not touched' "$empty" "$(on 'sudo sha256sum /dev/pmem0')"
 on "sudo sed -i 's/^KEEP_AT=.*/KEEP_AT=$keep/' /var/lib/raise/areas"
@@ -718,7 +740,7 @@ on 'sudo dd if=/dev/urandom of=/dev/pmem0 bs=4096 seek=1 count=20000 conv=notrun
 on 'sudo cp --sparse=always /dev/pmem0 /var/tmp/before'
 out=$(on 'sudo /usr/lib/raise/keep.sh 2>&1'); rc=$?
 check 'it is refused, with the reason and the way out' '1 1 1' \
-  "$rc $(grep -c 'our kept disk and it is damaged: e2fsck ended with' <<< "$out") $(grep -c 'keep.sh new' <<< "$out")"
+  "$rc $(grep -c 'was refused because it is damaged: e2fsck ended with' <<< "$out") $(grep -c 'keep.sh new' <<< "$out")"
 # The check of the file system writes into its own record that it found damage: in page 0 and its copies, which lie in
 # the first two pages of a group of 32768.
 # shellcheck disable=SC2016 # awk's words
@@ -736,14 +758,23 @@ bad=$(sums)
 out=$(on 'sudo /usr/lib/raise/keep.sh 2>&1'); rc=$?
 check 'nor one that has lost the first copy of its record too' "1 1 $bad" "$rc $(grep -c 'damaged: its start is gone' <<< "$out") $(sums)"
 restart
-check 'the server starts all the same, without /keep' '0 1' "$(on 'mountpoint -q /keep && echo 1 || echo 0; systemctl is-failed --quiet raise-keep && echo 1' | xargs)"
-check 'and it is still untouched' "$bad" "$(sums)"
-# It may say which machines must not be started again.
-check 'no part of virtax runs that could start a machine, and it says why' 'inactive inactive yes' \
-  "$(on 'systemctl is-active virtax-storage virtax-worker; journalctl -b -o cat -u raise-keep | grep -qx "No machine starts on this server while /keep is not there." && echo yes' | xargs)"
-on 'sudo bash /usr/lib/raise/keep.sh new && sudo systemctl start multi-user.target' > /dev/null
-check 'a person may throw it away' "/keep ext4 $id" "$(on 'findmnt -no TARGET,FSTYPE,UUID /keep' | tr -s ' ')"
-check 'then virtax runs' yes "$(alive)"
+check 'virtax runs all the same, with ordinary memory in the place of the kept disk' "yes /keep ordinary-memory tmpfs $((1 << 30)) $tight" \
+  "$(alive) $(ordinary)"
+check 'and the disk is still untouched' "$bad" "$(sums)"
+check 'raise status says why, and the way out' '1 1' \
+  "$(on 'raise status > said; echo $?; grep -c "^NOT PROTECTED: the kept disk /dev/pmem0 was refused because it is damaged: its start is gone.* keep.sh new" said' | xargs)"
+wake=$(on 'bash /usr/lib/raise/arm.sh now > /dev/null; echo $?; cat /sys/kernel/kexec_crash_loaded /proc/sys/kernel/random/boot_id' | xargs)
+check 'no second Linux can be loaded, so none finds what lies on that disk from before' '1 0' "${wake% *}"
+on '(sleep 1; echo c > /proc/sysrq-trigger) > /dev/null 2>&1 &'
+reach "${wake##* }"
+check 'a crash ends in a usual start' '0 yes' "$(on 'grep -c raise.boot= /proc/cmdline') $(alive)"
+check 'and the disk is untouched after it as well' "$bad" "$(sums)"
+check 'a person may throw it away, also while virtax runs' '0 1' \
+  "$(on 'bash /usr/lib/raise/keep.sh new > said; echo $?; raise status | grep -c "^NOT PROTECTED: the kept disk was refused at this start and is in order now.*systemctl reboot"' | xargs)"
+restart
+check 'the next start has it, without another step' "/keep ext4 $id" "$(on 'findmnt -no TARGET,FSTYPE,UUID /keep' | tr -s ' ')"
+check 'with it virtax runs' yes "$(alive)"
+check 'and a second Linux waits' '0 1' "$(armed)"
 check 'and the list is kept' "active root 600 $newer" "$(listed)"
 out=$(on 'sudo bash /usr/lib/raise/keep.sh new 2>&1'); rc=$?
 check 'but not while it is in use' '1 1' "$rc $(grep -c 'systemctl stop keep.mount first' <<< "$out")"

@@ -65,7 +65,8 @@ case ${1:-} in
       echo 'this Linux woke up after a crash, and that says nothing about a usual start'
       exit 1
     fi
-    if ! has "$line" || ! mountpoint -q /keep; then
+    # Without the kept disk ordinary memory is there in its place.
+    if ! has "$line" || ! findmnt -n -t ext4 --mountpoint /keep > /dev/null; then
       echo 'this start does not have the words of the last installation, or no kept disk, so nothing is changed'
       [ "$1" = look ]
       exit

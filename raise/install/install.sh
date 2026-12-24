@@ -164,7 +164,7 @@ write "$hangs" 644 < "$here/watchdog.conf"
 mkdir -p "${last%/*}"
 [ -L "$last" ] || ln -s "$lib/restart.sh" "$last"
 for unit in keep.mount raise-{keep,came-up,watchdog,arm,watch}.service raise-watch.timer; do
-  write "$lib/units/$unit" 644 < <(sed "s/@KEEP_ID@/$KEEP_ID/" "$here/$unit")
+  write "$lib/units/$unit" 644 < <(sed "s/@KEEP_SIZE@/$((KEEP_SIZE))/" "$here/$unit")
 done
 write "$lib/units/virtax-storage.conf" 644 < "$storage"
 write "$lib/units/virtax-worker.conf" 644 < "$here/virtax-worker.conf"
@@ -252,7 +252,7 @@ if ! grep -qF -- "$line" /proc/cmdline; then
   if [ -z "$good" ]; then echo "$again. The kept disk is made then."
   else echo "$again: the words for the next start are others, with $SECOND_MIB MiB for the second Linux, and this server is not protected before that."; fi
   [ -n "$console" ] || echo "If that start does not come up, press reset once: the start after it is $after."
-elif mountpoint -q /keep; then
+elif findmnt -n -t ext4 --mountpoint /keep > /dev/null; then
   echo 'The kept areas are in force and /keep is mounted.'
   if [ ! -e "$lib/raise" ]; then
     echo 'NOT PROTECTED: no second Linux is loaded, because this installer was never called with the programs (--programs)'
@@ -265,6 +265,7 @@ elif mountpoint -q /keep; then
     "$lib/raise" status
   fi
 else
-  echo 'The kept areas are in force, but /keep is not mounted: journalctl -u raise-keep.service -u keep.mount'
+  echo 'The kept areas are in force, but the kept disk is not mounted, so a crash ends every machine here:'
+  cat /run/raise/refused 2> /dev/null || echo 'journalctl -b -u raise-keep.service -u keep.mount'
   exit 1
 fi
