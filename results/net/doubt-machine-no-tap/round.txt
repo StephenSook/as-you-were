@@ -1,1 +1,0 @@
-server 192.168.93.12, machines mch_4bf955db4f2ab701c84c mch_4e9b1547a4a23391f8ca, port 30738 is in the list, and PLANTED: port 30203 is not, and neither is its machine

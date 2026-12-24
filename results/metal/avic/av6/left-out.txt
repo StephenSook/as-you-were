@@ -1,5 +1,0 @@
-server-a/g.log 1435502
-server-a/k2/last 16
-server-a/k2/pair.bin 4096
-server-a/k2/pair.bin.console 112883
-server-a/k2/state.bin 671744

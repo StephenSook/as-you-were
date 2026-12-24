@@ -305,9 +305,6 @@ async fn layers_kept_for_a_machine_placed_here_go_with_its_own_region_when_it_ha
             served: Default::default(),
             let_go: Vec::new(),
             had: Vec::new(),
-            strict_start: false,
-            over: None,
-            vmm: None,
         },
     );
     alone.worker.shared.sweep_left_over();
@@ -455,9 +452,6 @@ async fn a_machine_kept_for_that_runs_here_and_stops_leaves_nothing_held() {
             served: Default::default(),
             let_go: Vec::new(),
             had: Vec::new(),
-            strict_start: false,
-            over: None,
-            vmm: None,
         },
     );
     alone.worker.shared.sweep_left_over();
@@ -1029,43 +1023,15 @@ async fn a_disk_not_served_gone_from_the_view_waits_for_the_worker_to_follow() {
     alone
         .local
         .hold(Some("started again, not following the cluster yet"));
-    alone.worker.drop_removed_not_served();
+    alone.worker.drop_removed_not_served(&alone.local.state());
     assert!(
         !removal_ordered(),
         "nothing is let go on a view that may lack the volume"
     );
     alone.local.hold(None);
-    alone.worker.drop_removed_not_served();
+    alone.worker.drop_removed_not_served(&alone.local.state());
     assert!(
         removal_ordered(),
         "once it follows, the removed disk is let go"
     );
-}
-
-/// The worker comes to follow the cluster in the middle of a pass: a volume
-/// that its view has from then on is not let go as removed, though the view
-/// lacked it when the pass began.
-#[tokio::test]
-async fn a_disk_that_the_view_has_once_it_follows_is_not_let_go() {
-    let alone = Alone::start();
-    let heard = &alone.worker.shared.parts.link.heard;
-    let volume = VolumeName::from("dsk-late");
-    crate::link::not_served_for_test(heard, volume.clone(), LayerName::from("dsk-late-live"));
-    let mut agreed = (*alone.local.state()).clone();
-    let known = crate::state::Volume {
-        size: MIB,
-        frozen: Vec::new(),
-        live: Some("dsk-late-live".into()),
-        open: None,
-        held: None,
-        left: None,
-    };
-    agreed.volumes.insert(volume.clone(), known);
-    alone.local.behind(true);
-    alone.local.catches_up_when_asked(agreed);
-    alone.worker.drop_removed_not_served();
-    assert!(alone.local.state().volumes.contains_key(&volume));
-    let ordered =
-        heard.unanswered(&|order| matches!(order, Order::Drop { volume: of, .. } if *of == volume));
-    assert!(ordered.is_empty(), "{ordered:?}");
 }

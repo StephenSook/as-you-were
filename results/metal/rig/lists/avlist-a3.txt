@@ -1,6 +1,0 @@
-AVIC=1 IPI=1 KIT=own RUN=16 one av5 server-a 2 'avicpanic 0x401 1 3'
-AVIC=1 IPI=1 KIT=own RUN=16 GX2='g.nmi=1' one av6 server-a 2 'avicpanic 0x401 0 2'
-AVIC=1 IPI=1 KIT=own RUN=16 GX2='g.nmi=1' OMIT=avic one av7 server-a 2 'avicpanic 0x401 0 2'
-AVIC=1 IPI=0 KIT=own RUN=16 RX=--pit GX2='lapic=notscdeadline' one av4 server-a 1 'avicpanic 0x402 0x380 50'
-AVIC=1 IPI=0 KIT=own RUN=16 RX=--pit GX2='lapic=notscdeadline' OMIT=avic one av9 server-a 1 'avicpanic 0x402 0x380 50'
-AVIC=1 IPI=1 KIT=chain CHAIN=10 DWELL=2 KINDS=sysrq,irqpanic_2,oops,irqpanic_3,sysrq,irqpanic_2,oops,irqpanic_3,sysrq RUN=12 one av8 server-a 2 'irqpanic 2'

@@ -1,0 +1,29 @@
+name: timed
+on:
+  push:
+    branches: ['timed/worker-regions-2']
+permissions:
+  contents: read
+jobs:
+  timed:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: all, at: 54c1294bc9a5fcdea98dcd874589414e5292ba37, tests: "work::tests::names_anew work::tests::raised work::tests::elsewhere work::tests::last work::tests::switch work::tests::known", all: "yes" }
+          - { name: rules, at: 7382b3ae323762de21d0abbef49fffd3cc0956b5, tests: "work::tests::names_anew work::tests::elsewhere work::tests::known work::tests::last::a_machine_that_comes_here work::tests::switch::a_move_reads work::tests::raised::nothing_asks work::tests::raised::a_file_of work::tests::raised::a_reset_alone work::tests::raised::a_machine_whose", all: "steps:atway,beforecoming,beforeuse,dropafter,arrived,person,restarted,startdrop,namedanew+takeup+startdrop+removeof+hadwent+beforeuse+gone+beforecoming" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.at }}
+          path: tree
+      - run: bash tests/ci/timed.sh "${{ matrix.tests }}" "${{ matrix.all }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: out

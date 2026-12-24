@@ -1,5 +1,0 @@
-GT GAP 850.0 ms at up=42.494
-GT line=42 fires=43 late=219.0ms up=43.349 date=1798054971.295 boot=80ccb546 ctr=8992561669 fp=0 ram=1202/0 disk=661508/0 tcp=0/0/0 conn=0 sleeps=34450 gaps=8 cpu=32785,34622 ping=693063,693063 ask=194886
-GT line=43 fires=44 late=0.0ms up=44.130 date=1798054972.076 boot=80ccb546 ctr=9371695720 fp=0 ram=1226/0 disk=675215/0 tcp=0/0/0 conn=0 sleeps=35187 gaps=8 cpu=33432,35362 ping=707565,707565 ask=198776
-GT line=44 fires=45 late=0.0ms up=45.130 date=1798054973.076 boot=80ccb546 ctr=9561236476 fp=0 ram=1260/0 disk=692939/0 tcp=0/0/0 conn=0 sleeps=36139 gaps=8 cpu=34366,36318 ping=728522,728522 ask=204467
-GT line=45 fires=46 late=0.0ms up=46.130 date=1798054974.076 boot=80ccb546 ctr=9746171198 fp=0 ram=1294/0 disk=711036/0 tcp=0/0/0 conn=0 sleeps=37092 gaps=8 cpu=35300,37273 ping=749102,749102 ask=210059

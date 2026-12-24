@@ -1,5 +1,0 @@
-second Linux: 0, requests 1023
-large-reads-of-the-new-file 6390 a second 6701 MB/s 99 of 100 under 1909 us
-large-reads-again 6460 a second 6774 MB/s 99 of 100 under 1892 us
-small-writes 368428 a second 1509 MB/s 9
-large-reads-after-the-writes 3743 a second 3924 MB/s 99 of 100 under 3654 us

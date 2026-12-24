@@ -1,7 +1,6 @@
 """Run the outside controls through a dedicated QEMU server's SSH interface."""
 import argparse
 from contextlib import contextmanager
-import ipaddress
 import json
 import os
 from pathlib import Path
@@ -23,23 +22,15 @@ DRIVERS = {"qemu": SERVER, "metal": HERE.parent / "metal/server.sh"}
 if __package__:
     from .judge import KERNEL, SCHEMA, platform_faults, release, totals
     from .witness import BOOT, Witness, inspect, save, tell
-    from ..qemu.session import ROUND as VIRTUAL, recovery, session, startup
+    from ..qemu.session import recovery, session, startup
 else:
     sys.path.insert(0, str(SERVER.parent))
-    from session import ROUND as VIRTUAL, recovery, session, startup
+    from session import recovery, session, startup
     from judge import KERNEL, SCHEMA, platform_faults, release, totals
     from witness import BOOT, Witness, inspect, save, tell
 
 # To reach the guest's serial port at a busy server. The guest repeats its line for longer.
 ATTACH = 20  # seconds
-# For so long a server is asked again when it gives no answer. One that has just crashed is busy, and a lost answer
-# says nothing about its machine. An answer is taken as it is.
-ASK = 60  # seconds
-# How long a crashed server may take to come back. Its driver gives up by itself before this: 180 s for the login and
-# 120 s for virtax, and with a real one, which can need its watchdog and its firmware, 300 s more than the watchdog has.
-WAIT = {"qemu": 330, "metal": int(os.getenv("WATCHDOG", "600")) + 330}
-# A whole round, with the crash, one reply that takes the whole recovery time, and what is asked again.
-ROUND = {"qemu": VIRTUAL, "metal": WAIT["metal"] + VIRTUAL - WAIT["qemu"]}
 
 
 def our_build():
@@ -94,60 +85,7 @@ class NoImage(RuntimeError):
     """There is no disk to start the guest from. The text says what to do and holds no address."""
 
 
-# The programs that lie on the server and that run there, by their hash. `release` is the list of what was made together,
-# and `second` what the kernel holds for a crash, as it was written down when it was loaded. The module is known by what it
-# was made from, if the one that runs is the one on the drive. `node` is the name that virtax has for this server. Its file
-# holds keys too, and nothing else is taken from it.
-PROGRAMS = """
-import glob, hashlib, json, os, subprocess, tomllib
-root = os.environ.get("AYW_ROOT", "")
-known = {}
-def digest(path):
-    there = os.stat(path)
-    if (there.st_dev, there.st_ino) not in known:
-        with open(path, "rb") as f:
-            known[there.st_dev, there.st_ino] = hashlib.file_digest(f, "sha256").hexdigest()
-    return known[there.st_dev, there.st_ino]
-def read(path):
-    try:
-        with open(root + path) as f:
-            return f.read().strip()
-    except FileNotFoundError:
-        return None
-load = json.loads(read("/run/raise/load.json") or "null")
-places = ["/usr/local/bin/virtax-*", "/usr/lib/raise/*", "/usr/lib/raise/units/*",
-          "/root/raise/server.sh", "/root/raise/programs/*"]
-found = [p for place in places for p in glob.glob(root + place)]
-if load:
-    found.append(root + load["initramfs"]["path"])
-running = {}
-for exe in glob.glob(root + "/proc/[0-9]*/exe"):
-    try:
-        name = os.path.basename(os.readlink(exe).removesuffix(" (deleted)"))
-        if name.startswith("virtax-"):
-            running.setdefault(name, set()).add(digest(exe))
-    except OSError:
-        pass  # A thread of the kernel, or one that has just ended.
-def of(what):
-    said = subprocess.run(["modinfo", "-F", what, "virtax_host"], capture_output=True, text=True)
-    return said.stdout.strip()
-loaded = read("/sys/module/virtax_host/srcversion")
-if loaded and of("srcversion") == loaded and of("virtax_source"):
-    running["virtax_host"] = {of("virtax_source")}
-release = read("/usr/lib/raise/release")
-own = read("/etc/virtax/worker.toml")
-print(json.dumps(dict(
-    node=own and tomllib.loads(own)["own"]["name"],
-    programs={p[len(root):]: digest(p) for p in found if os.path.isfile(p)},
-    running={name: sorted(all) for name, all in running.items()},
-    release=release and {name: value for value, name in map(str.split, release.splitlines())},
-    second=load and dict(boot=load["boot"], kernel=load["kernel"]["sha256"], image=load["initramfs"]["path"],
-                         loaded=load["initramfs"]["sha256"]))))
-"""
-
-
 class Rig:
-    patience = ASK
     image = ("docker.io/library/python:3.12-alpine@sha256:"
              "3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc")
 
@@ -155,13 +93,12 @@ class Rig:
         """`kind`: a virtual server on this computer, or a real one that this computer listens to."""
         if type(number) is not int or number < 1:
             raise ValueError("server number")
-        self.number, self.kind, self.wait = str(number), kind, WAIT[kind]
+        self.number, self.kind = str(number), kind
         self.script = str(script or DRIVERS[kind])
         self.build = our_build()
         self.salt = secrets.token_hex(16)  # Never written down: see run.target.
         self.cpus = 2
         self.takeover = False  # Does this server hold a second Linux of ours?
-        self.orders = Path(os.getenv("AYW_ORDERS", "results/orders.jsonl"))  # Each order to crash that it was given.
         self.word = secrets.token_hex(16)
         self.session = None  # The newest one: a later look asks for its numbers.
         self.deadline = None
@@ -178,27 +115,6 @@ class Rig:
             raise RuntimeError(f"{action} failed ({result.returncode})")
         return result.stdout.decode(errors="replace" if action == "console" else "strict")
 
-    def again(self, ask, *args, **kind):
-        """Ask until there is an answer, for ASK seconds."""
-        end = time.monotonic() + self.patience
-        while True:
-            try:
-                return ask(*args, **kind)
-            except (RuntimeError, OSError, subprocess.SubprocessError):
-                if self.deadline or time.monotonic() >= end:
-                    raise
-            time.sleep(0.5)
-
-    def programs(self):
-        said = json.loads(self.call("ssh", shlex.join(["python3", "-I", "-c", PROGRAMS]), timeout=30))
-        value, _ = self.desk('sha256sum "$AYW_ROOT/usr/local/bin/vx"', timeout=10).split()
-        said["programs"]["/usr/local/bin/vx"] = value
-        return said
-
-    def desk(self, command, timeout=120):
-        """Runs this where vx is. In a cluster that is another server than the one with the machine."""
-        return self.call("ssh", command, timeout=timeout)
-
     def key_files(self, folder):
         """The private keys of this server that this computer holds."""
         if self.kind == "qemu":
@@ -212,14 +128,14 @@ class Rig:
         with tempfile.TemporaryDirectory(dir=folder) as d:
             own = Path(d) / "api"
             own.touch(0o600)
-            own.write_text(self.desk("cat /root/cluster/.virtax-state/api-key", timeout=10))
+            own.write_text(self.call("ssh", "cat /root/cluster/.virtax-state/api-key", timeout=10))
             yield [*self.key_files(folder), own]
 
     def scan(self, path, offset):
         path.mkdir(parents=True, exist_ok=True)
         try:
-            console = self.again(self.call, "console", "--from", str(offset), timeout=10)
-            end = int(self.again(self.call, "console", "--size", timeout=5))
+            console = self.call("console", "--from", str(offset), timeout=10)
+            end = int(self.call("console", "--size", timeout=5))
             if offset < 0 or end < offset or (end > offset and not console):
                 raise ValueError("console changed during scan")
             hits = platform_faults(console)
@@ -238,7 +154,8 @@ class Rig:
     def vx(self, *args, timeout=60):
         cmd = shlex.join(["timeout", str(timeout), "vx", *args])
         try:
-            return self.desk("set -e; if test -r ./env; then . ./env; fi; " + cmd, timeout=timeout + 5)
+            return self.call("ssh", "set -e; if test -r ./env; then . ./env; fi; " + cmd,
+                             timeout=timeout + 5)
         except RuntimeError as exc:
             raise RuntimeError("vx " + " ".join(args[:2])) from exc
 
@@ -265,12 +182,11 @@ class Rig:
     def disk(self, owner):
         """A copy of the disk that was prepared on the server, or a new one from the image. A server
         without a network needs the prepared one: ~/python.disk holds the ID of a disk that virtax
-        made of exactly this image. The hash in its name says so, from whatever place it was fetched."""
-        base = self.desk('if test -s "$HOME/python.disk"; then cat "$HOME/python.disk"; fi').strip()
+        made of exactly this image, which its name says by hash."""
+        base = self.call("ssh", 'if test -s "$HOME/python.disk"; then cat "$HOME/python.disk"; fi').strip()
         if base:
             row = json.loads(self.vx("disk", "get", base, "--json"))
-            same = str(row["says"]["image"]).endswith("@" + self.image.split("@")[1])
-            if not same or row["ready"] is not True:
+            if row["says"]["image"] != self.image or row["ready"] is not True:
                 raise NoImage("the disk that ~/python.disk names is not a ready one of " + self.image)
             disk = self.make(owner, "disk", "copy", base)["id"]
         else:
@@ -285,35 +201,19 @@ class Rig:
                           + self.image) from exc
         return disk
 
-    def callers(self):
-        """Who may reach the guest's port. A real server stands in the open internet, and virtax takes a
-        public port off the network card before the server's own filter sees the packet. So there only the
-        computer that asks is let in, which is the one that listens. A virtual one has a network of its own."""
-        if self.kind == "qemu":
-            return []
-        info = dict(line.split("=", 1) for line in self.call("show", timeout=30).splitlines())
-        address = ipaddress.ip_address(info["listener_address"].strip())
-        if address.is_unspecified:
-            raise ValueError("listener address")
-        return [str(ipaddress.ip_network(address))]
-
     def create(self, owner):
         def make(kind, *args, command=()):
             return self.make(owner, kind, *args, command=command)
 
-        callers = self.callers()
         disk = self.disk(owner)
         net = make("network", "create")["id"]
         machine = make(
             "machine", "create", disk, "--name", owner.run, "--cpus", str(self.cpus), "--memory", "512M",
             "--net", "eth0=" + net, "--wait", command=("--", "python", "-I", "-c",
             (HERE / "work.py").read_text(), "8080", (HERE / "guest.sh").read_text(), "/dev/console"))["id"]
-        port = make("port", "allocate", "ports", "tcp", "--to", machine + ":eth0:8080",
-                    *(word for block in callers for word in ("--from", block)))
-        if callers and port.get("from") != callers:
-            raise ValueError("the port is open to others")
+        port = make("port", "allocate", "ports", "tcp", "--to", machine + ":eth0:8080")
         self.machine = machine
-        self.version = self.desk("if test -r ./env; then . ./env; fi; vx version").strip()
+        self.version = self.call("ssh", "if test -r ./env; then . ./env; fi; vx version").strip()
         self.right_release()
         self.target = f"{port['address']}:{port['port']}"
         self.inspection()
@@ -343,7 +243,7 @@ class Rig:
                     return True
             # Before the guest gets the blame: is the machine there for virtax, and was somebody
             # listening for one more second?
-            there = self.phase()["phase"] == "running"
+            there = self.state(after=True)["phase"] == "running"
             if ear.hears(line, 1):
                 return True
             return False if there and ear.child.poll() is None else None
@@ -369,15 +269,11 @@ class Rig:
             raise ValueError("unexpected guest kernel")
         return w
 
-    def guests(self):
-        """The processes on this server that run a guest now. virtax keeps some more, for the next ones."""
-        return self.call("ssh", "for d in /proc/[0-9]*; do test \"$(cat $d/comm 2> /dev/null)\" = virtax-vmm "
-                         "&& ls -l $d/fd | grep -q kvm-vcpu && echo ${d#/proc/}; done; true", timeout=10).split()
-
     def stop_guest(self):
         """All processors of the guest stand still, from outside: the process that runs it is stopped.
         There is one process with processors of a guest on this server, or none is touched."""
-        found = self.guests()
+        found = self.call("ssh", "for d in /proc/[0-9]*; do test \"$(cat $d/comm 2> /dev/null)\" = virtax-vmm "
+                          "&& ls -l $d/fd | grep -q kvm-vcpu && echo ${d#/proc/}; done; true", timeout=10).split()
         if len(found) != 1 or not found[0].isdecimal():
             raise ValueError("the machine's process")
         self.call("ssh", halt(found[0]), timeout=15)
@@ -397,33 +293,21 @@ class Rig:
             raise ValueError("server boot ID")
         return dict(release=release, build=build, boot=start, up_ms=int(float(up.split()[0]) * 1000))
 
-    def phase(self):
-        """What virtax says of the machine at this moment."""
-        row = json.loads(self.vx("machine", "get", self.machine, "--json"))
+    def state(self, after=False):
+        """A guest that is down after a crash is a result. Before one it stops the run."""
+        try:
+            row = json.loads(self.vx("machine", "get", self.machine, "--json"))
+        except RuntimeError:
+            if not after:
+                raise
+            return {"id": self.machine, "phase": "unknown"}
         if row["id"] != self.machine:
             raise ValueError("wrong machine")
         if row["phase"] != "running" or not re.fullmatch(r"[\w-]+", row["on"]):
-            return {k: row[k] for k in ("id", "phase")}
-        return dict({k: row[k] for k in ("id", "phase", "on", "made")}, cpus=row["shape"]["cpus"])
-
-    def state(self, after=False):
-        """A guest that is down after a crash is a result. Before one it stops the run. After it virtax can need a
-        moment itself: it is asked until it says that the machine runs, and in the end its last word counts."""
-        end = time.monotonic() + self.patience
-        while True:
-            try:
-                said = self.phase()
-            except (RuntimeError, subprocess.TimeoutExpired):
-                if not after:
-                    raise
-                said = {"id": self.machine, "phase": "unknown"}
-            if "on" in said:
-                return said
             if not after:
                 raise ValueError("machine not running")
-            if self.deadline or time.monotonic() >= end:
-                return said
-            time.sleep(0.5)
+            return {k: row[k] for k in ("id", "phase")}
+        return dict({k: row[k] for k in ("id", "phase", "on", "made")}, cpus=row["shape"]["cpus"])
 
     def revive(self):
         """A guest that was lost in one round has to run again for the next."""
