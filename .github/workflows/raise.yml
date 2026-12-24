@@ -56,20 +56,37 @@ jobs:
             bash tests/qemu/server.sh ssh 1 "bash -s $1 $2 $3" < tests/qemu/nest.sh 2>&1
             echo "outside after: $(sudo bash -c "$(declare -f outer); outer")"
           }
+          again() { # the server starts once more, in the usual way
+            local was
+            was=$(bash tests/qemu/server.sh ssh 1 'cat /proc/sys/kernel/random/boot_id' < /dev/null)
+            bash tests/qemu/server.sh ssh 1 'systemctl reboot' < /dev/null || true
+            for _ in $(seq 150); do
+              sleep 2
+              now=$(bash tests/qemu/server.sh ssh 1 'cat /proc/sys/kernel/random/boot_id' < /dev/null 2> /dev/null) || continue
+              [ "$now" = "$was" ] || break
+            done
+            bash tests/qemu/server.sh wait 1
+            echo "restarted: $now"
+          }
           bash tests/qemu/server.sh up 1 --fresh "${list[@]}"
           {
             bash tests/qemu/server.sh ssh 1 'uname -r; cat /sys/devices/system/clocksource/clocksource0/current_clocksource; dmesg | grep -i "tsc\|clocksource"; grep . /sys/module/kvm_amd/parameters/* /sys/module/kvm/parameters/*' < /dev/null
-            one ordinary 768 400
-            bash tests/qemu/server.sh ssh 1 'echo never > /sys/kernel/mm/transparent_hugepage/enabled; echo never > /sys/kernel/mm/transparent_hugepage/shmem_enabled' < /dev/null
-            one ordinary-small-pages 768 400
+            one ordinary 256 300
+            one ordinary 256 300
+            again
+            one ordinary-restarted 256 300
+            one ordinary-restarted 256 300
           } | tee -a "$out"
           bash tests/qemu/place/restarts.sh 1 1 | tail -n 3
           {
-            bash tests/qemu/server.sh ssh 1 'uname -r; cat /sys/devices/system/clocksource/clocksource0/current_clocksource; dmesg | grep -i "tsc\|clocksource"; grep . /sys/module/kvm_amd/parameters/* /sys/module/kvm/parameters/* ' < /dev/null
-            one kept 768 400
-            one kept 256 400
-            bash tests/qemu/server.sh ssh 1 'systemctl stop raise-watch.timer; raise disarm' < /dev/null
-            one kept-disarmed 768 400
+            bash tests/qemu/server.sh ssh 1 'uname -r; cat /proc/cmdline; grep . /sys/module/kvm_amd/parameters/* /sys/module/virtax_host/parameters/keep_state' < /dev/null
+            one kept 256 300
+            one kept 256 300
+            bash tests/qemu/server.sh ssh 1 'mv /etc/modprobe.d/raise.conf /root/; systemctl disable --now raise-watch.timer' < /dev/null
+            again
+            bash tests/qemu/server.sh ssh 1 'grep . /sys/module/virtax_host/parameters/keep_state' < /dev/null
+            one installed-not-kept 256 300
+            one installed-not-kept 256 300
           } | tee -a "$out"
           bash tests/qemu/server.sh ssh 1 'journalctl -b -u virtax-worker --no-pager | tail -n 200; dmesg | tail -n 40' > "$RUNNER_TEMP/raw/logs.txt" 2>&1 < /dev/null
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
