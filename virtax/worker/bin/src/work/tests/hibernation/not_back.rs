@@ -126,8 +126,11 @@ impl Staged {
         self.processes.starts.asked.load(Ordering::SeqCst)
     }
 
+    /// How many vmms have a machine: a spare one has none.
     fn vmms(&self) -> usize {
-        self.processes.running.lock().unwrap().len()
+        let running = self.processes.running.lock().unwrap();
+        let has = |vmm: &FakeVmm| vmm.0.lock().unwrap().holding.is_some();
+        running.values().filter(|(_, vmm)| has(vmm)).count()
     }
 
     /// A machine that ran as its server's Linux ended and was refused in the
@@ -142,8 +145,8 @@ impl Staged {
         assert_eq!(before.waiting, None, "nothing holds it back while it runs");
         self.stop_worker().await;
         self.stop_storage().await;
+        assert_eq!((self.starts(), self.vmms()), (1, 1));
         let ended = std::mem::take(&mut *self.processes.running.lock().unwrap());
-        assert_eq!((ended.len(), self.starts()), (1, 1));
         for (socket, (stop, _)) in ended {
             stop.cancel();
             let _ = std::fs::remove_file(socket);
@@ -240,9 +243,20 @@ fn stop_of(machine: &str, by: &str, (incarnation, sequence): (u64, u64)) -> clus
     }
 }
 
-fn is_noted(outcome: &virtax_cluster::apply::Outcome) -> bool {
-    matches!(outcome, virtax_cluster::apply::Outcome::Done(answer)
-        if answer.type_name == "virtax.cluster.Noted")
+/// Whether the cluster took a stop: its answer is then the machine, and a bare
+/// note where it passed over the report.
+fn is_taken(outcome: &virtax_cluster::apply::Outcome) -> bool {
+    match outcome {
+        virtax_cluster::apply::Outcome::Done(answer) => {
+            assert!(
+                ["virtax.cluster.Noted", "virtax.cluster.Placed"]
+                    .contains(&answer.type_name.as_str()),
+                "{answer:?}"
+            );
+            answer.type_name == "virtax.cluster.Placed"
+        }
+        virtax_cluster::apply::Outcome::Refused(refusal) => panic!("{refusal:?}"),
+    }
 }
 
 /// A step of giving a machine up at which its worker is ended.
@@ -494,7 +508,7 @@ async fn a_stop_that_was_sent_and_lost_is_sent_again_and_passed_over_when_it_arr
     given_up(&staged, machine).await;
     assert!(staged.reported().0 > incarnation, "another worker spoke");
     let outcome = staged.arrives(machine, (incarnation, sequence + 1)).await;
-    assert!(is_noted(&outcome), "{outcome:?}");
+    assert!(!is_taken(&outcome), "{outcome:?}");
     tokio::time::sleep(Duration::from_secs(1)).await;
     let placed = staged.placed(machine).unwrap();
     assert_eq!(placed.phase(), model::Phase::Running, "it runs on");
@@ -574,7 +588,7 @@ async fn a_stop_that_arrives_late_leaves_nothing_of_a_machine_that_was_started_e
     };
     stands(&staged, "before the stop arrives").await;
     let outcome = staged.arrives(machine, (incarnation, sequence + 1)).await;
-    assert!(is_noted(&outcome), "{outcome:?}");
+    assert!(is_taken(&outcome), "{outcome:?}");
     let placed = staged.placed(machine).unwrap();
     assert_eq!((placed.phase(), placed.on), (model::Phase::Stopped, None));
     stands(&staged, "once it arrived").await;
@@ -634,7 +648,7 @@ fn a_late_stop_changes_nothing_that_was_ordered_since() {
 
     // In time it is taken.
     let mut state = of("worker-0");
-    assert!(is_noted(&stop(&mut state, "worker-0", (1, 7))));
+    assert!(is_taken(&stop(&mut state, "worker-0", (1, 7))));
     let stopped = one(&state);
     assert_eq!(
         (stopped.phase(), stopped.wanted(), &stopped.on),
@@ -655,9 +669,9 @@ fn a_late_stop_changes_nothing_that_was_ordered_since() {
         sequence: 1,
         made_of: None,
     }));
-    assert!(is_noted(&apply_to(&mut state, other)));
+    assert!(matches!(apply_to(&mut state, other), Outcome::Done(_)));
     for told in [(1, 7), (1, u64::MAX), (2, 1)] {
-        assert!(is_noted(&stop(&mut state, "worker-0", told)), "{told:?}");
+        assert!(!is_taken(&stop(&mut state, "worker-0", told)), "{told:?}");
         assert_eq!(one(&state), placed("worker-0"), "{told:?}");
     }
 
@@ -681,7 +695,7 @@ fn a_late_stop_changes_nothing_that_was_ordered_since() {
             ..placed("worker-0")
         },
     );
-    stop(&mut state, "worker-0", (1, 8));
+    assert!(is_taken(&stop(&mut state, "worker-0", (1, 8))));
     let again = one(&state);
     assert_eq!(
         (again.phase(), again.wanted(), again.on.as_deref()),

@@ -794,9 +794,10 @@ impl Cluster for Local {
     }
 
     #[cfg(test)]
-    fn tells(&self, _: &MachineId, _: &str) -> bool {
+    fn tells(&self, machine: &MachineId, why: &str) -> bool {
         let agreed = self.agreed.lock().expect("the state is not poisoned");
-        agreed.is_none()
+        let told = crate::waiting::told(machine).pop().flatten();
+        agreed.is_none() && told.is_some_and(|told| told.contains(why))
     }
 
     #[cfg(test)]

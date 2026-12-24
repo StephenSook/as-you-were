@@ -517,6 +517,7 @@ async fn a_machine_that_may_run_yet_is_not_said_to_be_stopped() {
         ("may-come", ["no reason was written down", "stop it"]),
         ("on-its-way", ["a page is missing", "stop it"]),
         ("to-sleep", ["a page is missing", "stop it"]),
+        ("paused", ["a page is missing", "stop it"]),
     ] {
         let host = Host::new(&format!("not-stopped-{case}")).await;
         let refused = host.refused("a page is missing");
@@ -538,20 +539,146 @@ async fn a_machine_that_may_run_yet_is_not_said_to_be_stopped() {
                 })
                 .unwrap(),
             "to-sleep" => host.wants(Phase::Hibernated).await,
+            "paused" => host
+                .local
+                .change(|state| {
+                    let machine = state.machines.get_mut(&host.machine).unwrap();
+                    (machine.wanted, machine.phase) = (Phase::Paused, Phase::Paused);
+                })
+                .unwrap(),
             _ => {}
         }
+        let was = host.phase();
         let working = host.work(NOW);
         host.is_told(&words).await;
         working.passes(10, &host).await;
-        assert_eq!((host.phase(), host.starts()), (Phase::Running, 1), "{case}");
+        assert_eq!((host.phase(), host.starts()), (was, 1), "{case}");
         assert!(host.file().exists(), "{case}");
-        assert!(
-            host.here.lock().unwrap().dropped.is_empty(),
-            "{case}: its disks stay"
-        );
+        assert_eq!(host.let_go(), [""; 0], "{case}: its disks stay");
+        if case == "paused" {
+            // Resumed, it is one that is to run and did not come back.
+            host.wants(Phase::Running).await;
+            host.is_told(&words).await;
+            working.passes(10, &host).await;
+            assert_eq!(host.starts(), 1, "a resume is no start from its disks");
+        }
         working.end().await;
         host.end();
     }
+}
+
+/// What this worker says of the machine is no more than a request until the
+/// cluster agreed to it: its file, what the record says of it, its memory and
+/// its disk stay as they are. Where the request is lost with the worker that
+/// made it, the next one makes it again.
+#[tokio::test]
+async fn nothing_is_given_up_before_the_cluster_agreed_to_the_stop() {
+    for lost in [false, true] {
+        let host = Host::new(&format!("asked-for-{lost}")).await;
+        host.write(&host.refused("a page is missing"));
+        host.lose_the_vmms();
+        host.local.agrees_late(true);
+        let stays = async |working: &Working| {
+            soon("it is said to be stopped", || {
+                host.phase() == Phase::Stopped
+            })
+            .await;
+            working.passes(10, &host).await;
+            let past = std::fs::read_to_string(host.directory.path().join("ended.json"));
+            let past: serde_json::Value = serde_json::from_str(&past.unwrap()).unwrap();
+            assert_eq!(past["ended"][&host.machine.0]["said"], true, "{lost}");
+            assert!(host.file().exists(), "{lost}");
+            let held = lock(&working.shared.held).0.get(&host.machine).cloned();
+            let held = held.expect("the record has it");
+            assert!(!held.volumes.is_empty() && !held.regions.is_empty());
+            assert_eq!(host.let_go(), [""; 0], "{lost}");
+            assert_eq!((host.starts(), host.processes.count()), (1, 0), "{lost}");
+        };
+        let mut working = host.work(NOW);
+        stays(&working).await;
+        if lost {
+            working.end().await;
+            host.local.loses_reports();
+            assert_eq!(host.phase(), Phase::Running);
+            crate::waiting::forget(&host.machine);
+            working = host.work(NOW);
+            stays(&working).await;
+        }
+        host.local.agrees_late(false);
+        host.is_lost(&["a page is missing"]).await;
+        soon("nothing is kept of it", || {
+            !host.file().exists() && !lock(&working.shared.held).0.contains_key(&host.machine)
+        })
+        .await;
+        let let_go: BTreeSet<String> = host.let_go().into_iter().collect();
+        assert_eq!(let_go, [host.volume()].into(), "{lost}");
+        assert_eq!(host.starts(), 1, "{lost}");
+        working.end().await;
+        host.end();
+    }
+}
+
+/// Has the file of a machine written anew as the worker writes down that it
+/// says the machine is stopped.
+struct Noting {
+    file: PathBuf,
+    anew: Mutex<Option<Vec<u8>>>,
+}
+
+impl durable::Steps for Noting {
+    fn write(&self, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+        durable::Disk.write(path, bytes)
+    }
+
+    fn sync(&self, path: &Path) -> std::io::Result<()> {
+        durable::Disk.sync(path)
+    }
+
+    fn rename(&self, from: &Path, to: &Path) -> std::io::Result<()> {
+        let says = |text: String| text.contains("\"said\":true");
+        if to.ends_with("ended.json")
+            && std::fs::read_to_string(from).is_ok_and(says)
+            && let Some(anew) = self.anew.lock().unwrap().take()
+        {
+            std::fs::write(&self.file, anew)?;
+        }
+        durable::Disk.rename(from, to)
+    }
+
+    fn remove(&self, path: &Path) -> std::io::Result<()> {
+        durable::Disk.remove(path)
+    }
+}
+
+/// Whoever writes the files may refuse the machine for more while this worker
+/// writes down what it is about to say: then it does not say it.
+#[tokio::test]
+async fn a_refusal_that_is_written_anew_before_the_stop_is_said_stands() {
+    let mut host = Host::new("anew-before-said").await;
+    host.write(&host.refused("a page is missing"));
+    host.lose_the_vmms();
+    let anew = Record {
+        until: Until::Reset,
+        ..host.refused("processor 3 did not stop")
+    };
+    host.steps = Some(Arc::new(Noting {
+        file: host.file(),
+        anew: Mutex::new(Some(serde_json::to_vec(&anew).unwrap())),
+    }));
+    let working = host.work(NOW);
+    host.is_told(&["processor 3 did not stop", "through its firmware"])
+        .await;
+    working.passes(10, &host).await;
+    assert_eq!((host.phase(), host.starts()), (Phase::Running, 1));
+    assert!(host.file().exists());
+    assert_eq!(host.let_go(), [""; 0], "its disks stay");
+    assert_eq!(
+        crate::work::runs::answer(&working.runs, &host.machine, None, true),
+        crate::work::runs::Answer::CannotTell,
+        "whether it runs here cannot be told"
+    );
+    working.end().await;
+    host.end();
 }
 
 /// What the machine says of itself while it runs again without what it had.
