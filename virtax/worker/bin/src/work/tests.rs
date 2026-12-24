@@ -532,7 +532,7 @@ struct Module {
     /// How the module answers what its regions are.
     listing: Listing,
     /// The regions it says it could not bring back, each with the reason.
-    refused: Vec<(RegionName, String)>,
+    refused: Vec<(Option<RegionName>, String)>,
     /// Layers `held` fails for, as an ask that fails does, whether or not the
     /// module has them.
     held_fails: BTreeSet<MemoryLayerName>,
@@ -893,7 +893,7 @@ impl Memory for FakeMemory {
         ))
     }
 
-    fn refused(&self) -> anyhow::Result<Vec<(RegionName, String)>> {
+    fn refused(&self) -> anyhow::Result<Vec<(Option<RegionName>, String)>> {
         Ok(self.0.lock().unwrap().refused.clone())
     }
 
