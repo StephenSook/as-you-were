@@ -29,6 +29,13 @@ const block = 4096
 // The caller asks again within some ms. A crash with the start of another Linux takes far longer.
 const rest = 500 // ms
 
+// virtax' releases that count, each with the commit that its vx names. A build of ours has the same
+// and a mark of its own: it may take over, and it is no control.
+var releases = map[string]string{
+	"0.1.18": "0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d",
+	"0.1.19": "bf8e61e60e770c839b10fc7e5bd153cf838e2e04",
+}
+
 func violate(bad bool, name string) {
 	if bad {
 		panic(violation(name))
@@ -747,11 +754,8 @@ func server(r *round) {
 	need(trial["case"] == r.kind && trial["first"] == m["first"] && r.open["first"] == trial["first"] &&
 		mark["case"] == r.kind && mark["seed"] != nil && mark["seed"] == trial["seed"] && mark["event_id"] == id,
 		"missing_trial")
-	if trial["takeover"].(bool) {
-		need(regexp.MustCompile(`^vx 0\.1\.18(\+ayw\.[0-9a-f]{8,40})?, built from [0-9a-f]{40}\.$`).MatchString(virtax), "other_virtax")
-	} else {
-		need(virtax == "vx 0.1.18, built from 0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d.", "other_virtax")
-	}
+	made := regexp.MustCompile(`^vx ([0-9.]+)(\+ayw\.[0-9a-f]{8,40})?, built from ([0-9a-f]{40})\.$`).FindStringSubmatch(virtax)
+	need(made != nil && releases[made[1]] == made[3] && (made[2] == "" || trial["takeover"].(bool)), "other_virtax")
 	need(number(r.open["streams"]) == 2, "missing_stream")
 }
 

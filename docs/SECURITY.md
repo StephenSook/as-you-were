@@ -68,7 +68,7 @@ It takes away the second Linux that was loaded before, loads none and prints `NO
 - a watchdog that runs and whose driver we do not know (`raise/first/src/watchdogs.rs::drivers`);
 - no kept disk, or one that others than root can enter, storage server or worker started without it, a dump tool that would take the crash for itself, other code of the kernel that runs before the second Linux, an error that Linux would survive broken, too little room, interrupts that reach a machine past KVM, old-style DMA, or encrypted machines switched on (`raise/arm/src/server.rs::reasons`).
 
-After the load it reads kernel, image and line back out of the kernel and compares them with what it gave (`raise/arm/src/load.rs::held`). `raise loaded` asks all this again later (`raise/arm/src/load.rs::check`). Nothing asks by itself between two calls, and the installer sets up no service that arms or asks. **Open 6.** Whether the network's list is kept up to date it does not ask: `raise-net status` does.
+After the load it reads kernel, image and line back out of the kernel and compares them with what it gave (`raise/arm/src/load.rs::held`). `raise loaded` asks all this again later (`raise/arm/src/load.rs::check`). Nothing asks by itself between two calls, and the installer sets up no service that arms or asks. **Open 6.** Whether the network's list is kept up to date it asks only on a server that keeps connections and no machines (`raise/arm/src/server.rs::network`); elsewhere `raise-net status` says it.
 
 ## What it costs in security
 

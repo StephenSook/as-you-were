@@ -4,7 +4,7 @@
 # after one that had it: then the files that say which machines must not be started again are missed. When the very first
 # start with it does not come up, the next one is as if we were not there.
 lib=/usr/lib/raise
-[ -e "$lib/came-up" ] || grep -qF -- "$(cut -d' ' -f1,2 "$lib/line")" /proc/cmdline || exit 0
+[ -e "$lib/came-up" ] || grep -qF -- "$(sed 's/ crashkernel=.*//' "$lib/line")" /proc/cmdline || exit 0
 cd "$1" || exit 1
 mkdir -p multi-user.target.wants virtax-storage.service.d virtax-worker.service.d
 for unit in keep.mount raise-keep.service raise-came-up.service; do ln -s "$lib/units/$unit" "$unit"; done

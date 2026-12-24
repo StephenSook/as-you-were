@@ -151,6 +151,43 @@ The same with raise's own small image, in which `raise-net put` runs before anyt
 - Reading took 27 to 128 ms and putting back up to 117 ms with up to 8,596 connections; with the full maps 738 ms, and then
   262 ms (worker) and 173 ms (ingress) at the same time. The computer had much other work.
 
+## Servers of a cluster
+
+Three virtual servers with virtax v0.1.18 as a cluster, as its makers install it: server 60 is the ingress node, 61 and 62
+are workers, and each of them is a control node too. A fourth server has the program `vx`, the callers and the storage pool.
+
+The network objects of one server each, with raise's own small image as the second Linux for the worker, and with Ubuntu's
+own image for the ingress node:
+
+| Folder | Server | Before | After | Gone | New | Verdict |
+|---|---|---|---|---|---|---|
+| `network-worker` | a worker with one machine | 1,406 | 1,406 | 0 | 0 | PASS |
+| `network-ingress` | the ingress node | 1,236 | 1,236 | 0 | 0 | PASS |
+
+The connections, with the rig of the rounds above: no machine goes on, its end is a program on the fourth server, and a program
+carries every packet between it and the machine's tap on server 61. The callers come in by the public address of server 60.
+All servers that crash do so in the same second. "Just before" are the connections that were opened last before the crash, 400
+and more. In the one half the machine speaks before the caller after the crash, in the other half the caller.
+
+| Folder | Crashed | What was planted | Put back, worker / ingress | Held, machine first | Held, caller first | Just before, machine first | Just before, caller first | UDP, machine first |
+|---|---|---|---|---|---|---|---|---|
+| `cluster-ingress-1` | ingress node | nothing | - / 633 | 2 of 2 | 2 of 2 | 400 of 400 | 400 of 400 | 61 of 61 |
+| `cluster-ingress-2` | ingress node | nothing | - / 966 | 2 of 2 | 2 of 2 | 400 of 400 | 232 of 232 | 76 of 76 |
+| `cluster-worker` | worker | nothing | 1,204 / - | 2 of 2 | 2 of 2 | 400 of 400 | 400 of 400 | 114 of 114 |
+| `cluster-both-1` | both | nothing | 913 / 913 | 2 of 2 | 2 of 2 | 400 of 400 | none | 75 of 75 |
+| `cluster-no-entered` | both | the ingress node's map `VIRTAX_ENTERED` is not read | 3,597 / none | 0 of 2 | 2 of 2 | 1 of 400 | 400 of 400 | 0 of 200 |
+| `cluster-no-flows` | both | the worker's maps are not read | none / 771 | 0 of 2 | 2 of 2 | 0 of 400 | none | 0 of 67 |
+| `cluster-not-kept` | worker | `put` is told that only another machine goes on | none, 769 entries left out and said so / - | 0 of 2 | 2 of 2 | 0 of 400 | 400 of 400 | 0 of 77 |
+| `cluster-ended` | worker | after `put`, `raise-net end` is told that the machine did not go on | 1,053, then 1,114 entries taken away / - | 0 of 2 | 2 of 2 | 1 of 400 | 360 of 360 | 0 of 90 |
+
+- Numbers ran in one connection both ways through the crash, and none is missing or twice, in all of them but
+  `cluster-not-kept`, where that connection was lost, as it has to be.
+- The longest silence was 13.5 to 14.2 s when one server crashed and 28.9 s when both did at once. That is the time this
+  rig's second Linux needs to start with everything of Ubuntu in it, on a computer with much other work.
+- Resets: `cluster-ingress-1` counts 12 from server 61. The five that `ends.txt` names went to the storage pool (port
+  4420). The other seven were not looked at. The rounds after it leave the pool out and count none, but the three that
+  belong to the lost connection of `cluster-not-kept`.
+
 ## Runs that do not count
 
 | Time | Case | Why |
@@ -167,3 +204,7 @@ The same with raise's own small image, in which `raise-net put` runs before anyt
 | 20:35:53 | callers, 200,000 entries | The program with both ends did not write down the last TCP connections. |
 | 20:39:30 | callers, full maps | New connections were opened until the crash, so it cannot be told which ones virtax itself had dropped. Repeated as `callers-full`. |
 | 20:57:37 | callers, smaller map | Only 947 connections were there, and all of them had a place. |
+| 23:14:28 | network objects of a worker | One line differed: the kernel lists the module `tls` among those of TCP once a program has asked for it, and virtax's worker had. `objects.py` now knows that. Repeated as `network-worker`. |
+| 23:15:23 | network objects of the ingress node | 42 settings were new: the round itself had loaded the module for connections, which that server does not use. Mended, and repeated as `network-ingress`. |
+| 23:18:58 | worker and ingress node at once | The verdict on the first 400 connections came before all of them had been heard: 399 went on and one was called unknown to the machine. The rig now waits longer. |
+| 23:23:27 | worker and ingress node at once, the worker's maps not read | virtax had not started the machine again, so there was no tap to lead away. Repeated as `cluster-no-flows`. |

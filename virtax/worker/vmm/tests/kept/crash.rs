@@ -35,11 +35,33 @@ pub struct Left {
     pub exits: Vec<Exit>,
 }
 
+/// A vmm with threads that this test holds. It ends with this: one whose
+/// threads are held yet cannot be waited for, and a test that fails would
+/// stand still instead of saying why.
+pub struct Traced {
+    pub process: libc::pid_t,
+    pub threads: Vec<libc::pid_t>,
+}
+
+impl Drop for Traced {
+    fn drop(&mut self) {
+        // SAFETY: the vmm is this test's own child, and nobody waited for it.
+        unsafe { libc::kill(self.process, libc::SIGKILL) };
+        // Its first thread is left to whoever started it.
+        let others = self.threads.iter().filter(|it| **it != self.process);
+        for thread in others {
+            let mut status = 0;
+            // SAFETY: `status` is a valid place for the answer.
+            while unsafe { libc::waitpid(*thread, &raw mut status, libc::__WALL) } == *thread
+                && libc::WIFSTOPPED(status)
+            {}
+        }
+    }
+}
+
 pub struct Frozen {
-    process: libc::pid_t,
-    threads: Vec<libc::pid_t>,
-    /// The thread that makes the calls.
-    hand: libc::pid_t,
+    /// The vmm, whose first thread makes the calls.
+    of: Traced,
     registers: libc::user_regs_struct,
     memory: File,
     scratch: u64,
@@ -90,10 +112,19 @@ pub fn named(page: &[u8]) -> Exit {
 /// and whether the processor is inside KVM_RUN.
 fn held(process: libc::pid_t) -> BTreeMap<u32, [u32; 5]> {
     let script = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../tests/rounds/open.bt");
-    let said = Command::new("bpftrace")
+    // SAFETY: it only says who runs this.
+    let root = unsafe { libc::geteuid() } == 0;
+    let mut bpftrace = match root {
+        true => Command::new("bpftrace"),
+        false => Command::new("sudo"),
+    };
+    if !root {
+        bpftrace.args(["-n", "bpftrace"]);
+    }
+    let said = bpftrace
         .args([script, &process.to_string()])
         .output()
-        .expect("bpftrace runs");
+        .expect("bpftrace runs, by sudo where this is not root");
     let text = String::from_utf8_lossy(&said.stdout);
     let held: BTreeMap<_, _> = text
         .lines()
@@ -171,27 +202,31 @@ pub fn threads(process: libc::pid_t) -> Vec<libc::pid_t> {
 impl Frozen {
     /// Stops every thread of the vmm where it is.
     pub fn new(process: u32) -> Self {
-        Self::with(libc::pid_t::try_from(process).unwrap(), Vec::new())
+        Self::with(Traced {
+            process: libc::pid_t::try_from(process).unwrap(),
+            threads: Vec::new(),
+        })
     }
 
-    /// The same, where some of them are `stopped` already.
-    pub fn with(process: libc::pid_t, mut stopped: Vec<libc::pid_t>) -> Self {
+    /// The same, where some of them are stopped already.
+    pub fn with(mut of: Traced) -> Self {
+        let process = of.process;
         loop {
             let new: Vec<_> = threads(process)
                 .into_iter()
-                .filter(|thread| !stopped.contains(thread))
+                .filter(|thread| !of.threads.contains(thread))
                 .collect();
             if new.is_empty() {
                 break;
             }
             for thread in &new {
                 traced(libc::PTRACE_SEIZE, *thread, 0, 0);
+                of.threads.push(*thread);
                 traced(libc::PTRACE_INTERRUPT, *thread, 0, 0);
             }
             for thread in &new {
                 waited(*thread);
             }
-            stopped.extend(new);
         }
         let memory = File::options()
             .read(true)
@@ -199,13 +234,10 @@ impl Frozen {
             .open(format!("/proc/{process}/mem"))
             .unwrap();
         // The process's own first thread runs no processor.
-        let hand = process;
-        let mut registers = registers_of(hand);
+        let mut registers = registers_of(process);
         registers.rip = syscall_in(process, &memory);
         let mut frozen = Self {
-            process,
-            threads: stopped,
-            hand,
+            of,
             registers,
             memory,
             scratch: 0,
@@ -241,19 +273,15 @@ impl Frozen {
             registers.r8,
             registers.r9,
         ] = arguments;
-        traced(
-            libc::PTRACE_SETREGS,
-            self.hand,
-            0,
-            (&raw mut registers).addr(),
-        );
+        let hand = self.of.process;
+        traced(libc::PTRACE_SETREGS, hand, 0, (&raw mut registers).addr());
         loop {
-            traced(libc::PTRACE_SINGLESTEP, self.hand, 0, 0);
-            if libc::WSTOPSIG(waited(self.hand)) == libc::SIGTRAP {
+            traced(libc::PTRACE_SINGLESTEP, hand, 0, 0);
+            if libc::WSTOPSIG(waited(hand)) == libc::SIGTRAP {
                 break;
             }
         }
-        registers_of(self.hand).rax.cast_signed()
+        registers_of(hand).rax.cast_signed()
     }
 
     fn ioctl(&self, of: u64, number: u64, argument: u64) -> i64 {
@@ -287,7 +315,7 @@ impl Frozen {
     /// How the processor left KVM last, and whether KVM still waits.
     fn exit(&self, id: u32, registers: &[u8], held: [u32; 5]) -> Exit {
         let [port, memory, part, parts, inside] = held;
-        let mut exit = named(&self.read(page_of(self.process, id), 0x2000));
+        let mut exit = named(&self.read(page_of(self.of.process, id), 0x2000));
         exit.processor = id;
         let at = std::mem::offset_of!(kvm_regs, rip);
         exit.instruction = u64::from_le_bytes(registers[at..at + 8].try_into().unwrap());
@@ -356,7 +384,7 @@ impl Frozen {
     pub fn end(self, msrs: &[u32]) -> Left {
         let mut vm = None;
         let mut vcpus = BTreeMap::new();
-        for entry in std::fs::read_dir(format!("/proc/{}/fd", self.process)).unwrap() {
+        for entry in std::fs::read_dir(format!("/proc/{}/fd", self.of.process)).unwrap() {
             let entry = entry.unwrap();
             let fd: u64 = entry.file_name().to_str().unwrap().parse().unwrap();
             let Ok(is) = std::fs::read_link(entry.path()) else {
@@ -384,26 +412,12 @@ impl Frozen {
             .values()
             .map(|vcpu| self.processor(*vcpu, msrs))
             .collect();
-        let held = held(self.process);
+        let held = held(self.of.process);
         let exits = vcpus
             .keys()
             .zip(&processors)
             .map(|(id, processor)| self.exit(*id, &processor.regs, held[id]))
             .collect();
-        // SAFETY: the vmm is this test's own child.
-        unsafe { libc::kill(self.process, libc::SIGKILL) };
-        // Its first thread is left to whoever started it.
-        for thread in self
-            .threads
-            .iter()
-            .filter(|thread| **thread != self.process)
-        {
-            let mut status = 0;
-            // SAFETY: `status` is a valid place for the answer.
-            while unsafe { libc::waitpid(*thread, &raw mut status, libc::__WALL) } == *thread
-                && libc::WIFSTOPPED(status)
-            {}
-        }
         Left {
             processors,
             chips,

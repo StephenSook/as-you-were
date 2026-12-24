@@ -12,7 +12,7 @@ menu=/etc/default/grub.d/zz-raise.cfg grub=/boot/grub/grub.cfg
 
 refuse() { echo "$1 Nothing was changed."; exit 1; }
 # Its machines use the memory of the dead Linux, and its storage server may be the one that was started before it.
-! grep -q 'raise\.still=' /proc/cmdline || refuse 'This Linux woke up after a crash. Restart the server first.'
+! grep -q 'raise\.boot=' /proc/cmdline || refuse 'This Linux woke up after a crash. Restart the server first.'
 # Without us virtax would start these from their disks.
 # ignored: where that folder is not there, nobody waits.
 waiting=$(find /keep/worker -name '*.json' -printf '%f ' 2> /dev/null) || true

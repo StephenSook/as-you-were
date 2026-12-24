@@ -21,5 +21,8 @@ raise-dead.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
+[dev-dependencies]
+raise-dead = { workspace = true, features = ["made-up"] }
+
 [lints]
 workspace = true
