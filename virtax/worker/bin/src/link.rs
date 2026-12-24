@@ -929,6 +929,7 @@ impl Hearing {
         let node = &cluster.node().0;
         if !self.as_agreed.load(std::sync::atomic::Ordering::Acquire)
             || volume.open.as_ref() != Some(node)
+            || crate::work::known::open("diskword")
         {
             return answered;
         }

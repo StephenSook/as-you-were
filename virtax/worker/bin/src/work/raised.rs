@@ -157,7 +157,8 @@ impl Records {
             if record.why.is_none()
                 && record.boot == self.boot
                 && self.last_said(&record.from).is_none())
-            && !std::fs::read_to_string(self.came(id)).is_ok_and(|boot| boot == self.boot)
+            && (super::known::open("came")
+                || !std::fs::read_to_string(self.came(id)).is_ok_and(|boot| boot == self.boot))
     }
 
     fn came(&self, id: &MachineId) -> PathBuf {
@@ -572,7 +573,10 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 untold.insert(id.clone());
                 continue;
             }
-            if !self.raised.came.contains(id) && records.may_come(id, entry) {
+            if (!self.raised.came.contains(id) || super::known::open("came"))
+                && records.may_come(id, entry)
+                && !super::known::open("comes")
+            {
                 alone.insert(id.clone(), String::from(COMES));
                 untold.insert(id.clone());
                 continue;
@@ -814,6 +818,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             // without the machine's file.
             let _ = std::fs::remove_file(records.came(id));
             return match std::fs::symlink_metadata(&file) {
+                _ if super::known::open("lastlook") => Ok(()),
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
                 _ => Err(written_anew(&file)),
             };

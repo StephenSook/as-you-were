@@ -197,7 +197,7 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
                 held.over = Some(why.clone());
             });
             drop(over);
-            if here.is_some() {
+            if here.is_some() && !super::known::open("word") {
                 self.keep_held(durable::Keeping::Synced);
             }
         }
