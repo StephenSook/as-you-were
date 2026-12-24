@@ -219,6 +219,32 @@ fn a_device_comes_back_with_everything_it_had() {
     assert_eq!(read.state.devices, [net]);
 }
 
+/// A refused gate is written down before the refusal is answered, and the
+/// vmm that takes the machine up reads it: also when the vmm that refused it
+/// ended at once after.
+#[test]
+fn a_refused_gate_is_known_to_the_vmm_that_takes_the_machine_up() {
+    let directory = tempfile::tempdir().unwrap();
+    let keep = running(directory.path());
+    assert_eq!(keep.gate_was_refused(), None);
+    keep.order(|order| order.set_phase(kept::Phase::Paused));
+    keep.gate_refused("owner 4 was seen");
+    drop(keep);
+
+    let read = super::order(directory.path()).unwrap();
+    assert_eq!(read.gate_refused, "owner 4 was seen", "it is in the file");
+    let keep = Keep::take_up(directory.path(), Vec::new()).unwrap();
+    assert_eq!(keep.gate_was_refused().as_deref(), Some("owner 4 was seen"));
+    keep.end();
+
+    // A refusal without a reason is a refusal all the same.
+    let directory = tempfile::tempdir().unwrap();
+    let keep = running(directory.path());
+    keep.gate_refused("");
+    assert!(keep.gate_was_refused().is_some());
+    keep.end();
+}
+
 /// What its nets have sent is had again by the vmm that takes the machine
 /// up, and a machine with more nets or queues than are kept says so.
 #[test]

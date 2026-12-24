@@ -112,6 +112,12 @@ message Order {
   // it is not protected, in milliseconds since 1970; 0 while it is not so.
   uint64 started = 9;
   uint64 since = 10;
+  // Why the gate of a strict machine was refused (src/hold.rs); empty while
+  // it was not. A refused gate never opens again and its machine is not set
+  // going by any order: a vmm that takes the machine up has to know that
+  // before it lets anything run, so it is written here before the refusal is
+  // answered.
+  string gate_refused = 11;
 }
 
 enum Phase {

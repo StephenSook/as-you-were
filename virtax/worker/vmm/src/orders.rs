@@ -207,6 +207,14 @@ impl Held {
         Ok(Some(keep))
     }
 
+    /// Writes down, in what is kept of the machine, that its gate is refused
+    /// and why. A machine that is not kept has no vmm after this one to tell.
+    fn gate_refused(&self, why: &str) {
+        if let Some(keep) = self.kept.as_ref().and_then(|kept| kept.keep.as_ref()) {
+            keep.gate_refused(why);
+        }
+    }
+
     /// Writes down what the machine is to be started with again, as it is.
     fn write_order(&self) {
         self.write_order_with(&self.machine, &self.fittings);
@@ -1030,6 +1038,16 @@ impl Shared {
             Some(None) => held.begin_keeping(&self.assets)?,
             Some(Some(exits)) => held.take_up(exits)?,
         };
+        // A machine whose gate was refused under the vmm before stays refused under this one, before
+        // anything of it is built: no order sets it going. Without a gate here nothing would hold it.
+        if let Some(why) = keep.as_ref().and_then(|keep| keep.gate_was_refused()) {
+            match lock(&self.gate).as_ref() {
+                Some(gate) => drop(gate.refuse(gate.owner(), &why)),
+                None => anyhow::bail!(
+                    "the machine's gate was refused under the vmm before ({why}), and this vmm was given no gate for it: it is not taken up"
+                ),
+            }
+        }
         let memory = memory(held, keep.as_deref());
         let setup = Setup {
             machine: &held.machine,

@@ -512,6 +512,7 @@ impl Keep {
             written: 0,
             started: 0,
             since: 0,
+            gate_refused: String::new(),
         };
         let mut ordered = Ordered {
             record: Record::create(&directory.join(ORDER), LARGE)?,
@@ -598,6 +599,21 @@ impl Keep {
 
     pub fn comes_back(&self) -> bool {
         self.back.is_some()
+    }
+
+    /// Writes down that the gate of this strict machine is refused, and why:
+    /// for the vmm that takes the machine up after this one.
+    pub fn gate_refused(&self, why: &str) {
+        // An empty word would read as "not refused".
+        let why = if why.is_empty() { "refused" } else { why };
+        self.order(|order| why.clone_into(&mut order.gate_refused));
+    }
+
+    /// Why the gate of this machine was refused, if it was: by this vmm or
+    /// by one before it.
+    pub fn gate_was_refused(&self) -> Option<String> {
+        let refused = lock(&self.order).order.gate_refused.clone();
+        Some(refused).filter(|why| !why.is_empty())
     }
 
     pub fn numbers(&self) -> &Arc<Numbers> {

@@ -61,22 +61,29 @@ fn standing(gate: &hold::Gate) -> proto::Standing {
     as_seen(gate)
 }
 
-/// Pauses the machine of a gate that is refused, at once, and keeps it as it
-/// stood: nothing is taken down. A gate that only waits changes nothing here.
+/// What follows a refusal, before the refusal is answered: the reason is
+/// written into what is kept of the machine, so that a vmm that takes the
+/// machine up after this one does not set it going, and a machine that runs
+/// is paused at once and kept as it stood: nothing is taken down. A gate
+/// that only waits changes nothing here.
 fn stand_still(shared: &Arc<super::Shared>, gate: &hold::Gate) {
     if !gate.refused() {
         return;
     }
+    let why = gate.why().refused.unwrap_or_default();
     let mut holding = lock(&shared.holding);
-    if let Holding::Busy(held) = &mut *holding
-        && let (super::Phase::Running, Some(vm)) = (held.phase, &held.vm)
-    {
+    let Holding::Busy(held) = &mut *holding else {
+        return;
+    };
+    held.gate_refused(&why);
+    if let (super::Phase::Running, Some(vm)) = (held.phase, &held.vm) {
         vm.pause();
         held.phase = super::Phase::Paused;
         tracing::error!(
-            why = gate.why().refused.unwrap_or_default(),
+            why,
             "the machine's gate is refused: the machine is paused and kept as it stood"
         );
+        held.write_order();
         shared.publish(&holding);
     }
 }
