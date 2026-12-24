@@ -88,27 +88,35 @@ async fn lacks(socket: &Path) -> Result<Vec<String>, String> {
     }
 }
 
-/// Waits until the machine at `socket` has lacked nothing for `steady`, or
-/// `until`: then why it is not so.
-async fn protected(socket: &Path, steady: Duration, until: Instant) -> Result<(), String> {
-    let mut since = None;
-    loop {
-        match lacks(socket).await {
-            Ok(lacks) if lacks.is_empty() => {
-                let since: &Instant = since.get_or_insert_with(Instant::now);
-                if since.elapsed() >= steady {
-                    return Ok(());
+/// Waits until the machine at `socket` has lacked nothing for `steady`, and
+/// no longer than `until`: then why it is not so.
+pub(super) async fn protected(
+    socket: &Path,
+    steady: Duration,
+    until: Instant,
+) -> Result<(), String> {
+    let mut last = String::from("its vmm does not say in time");
+    let looks = async {
+        let mut since = None;
+        loop {
+            last = match lacks(socket).await {
+                Ok(lacks) if lacks.is_empty() => {
+                    let since: &Instant = since.get_or_insert_with(Instant::now);
+                    if since.elapsed() >= steady {
+                        return;
+                    }
+                    format!("it was not seen protected for {steady:?} in the time its start has")
                 }
-            }
-            lacks => {
-                since = None;
-                if Instant::now() >= until {
-                    return Err(lacks.map_or_else(|why| why, |lacks| lacks.join("; ")));
+                lacks => {
+                    since = None;
+                    lacks.map_or_else(|why| why, |lacks| lacks.join("; "))
                 }
-            }
+            };
+            tokio::time::sleep(Duration::from_millis(100)).await;
         }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
+    };
+    let looked = tokio::time::timeout_at(until.into(), looks).await;
+    looked.map_err(|_| last)
 }
 
 impl<C: Cluster, P: Processes> Hand<C, P> {
@@ -242,10 +250,12 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
     /// Lets the machine `id`, started held in the vmm at `socket`, run as it
     /// is wanted once it is protected. One that carries on from what it was,
     /// `carried_on`, is not looked at once it runs: ended then, it would lose
-    /// that.
+    /// that. One that is ended after it began to run is not tried again by
+    /// itself.
     pub(super) async fn run_protected(
         &self,
         keeps: &Keeps,
+        id: &MachineId,
         wanted: &Machine,
         carried_on: bool,
         socket: &Path,
@@ -257,19 +267,25 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         if wanted.wanted == Phase::Paused {
             return Ok(None);
         }
-        let busy = orders
-            .resume(vmm::ResumeRequest {})
-            .await
-            .map_err(refused("run the machine"))?
-            .into_inner();
-        if phase(busy.phase)? != Phase::Running {
-            bail!("the vmm does not run the machine");
-        }
-        if !carried_on {
-            let looked = protected(socket, keeps.steady, until).await;
-            looked.map_err(|why| not_started(&why))?;
-        }
-        Ok(Some(busy))
+        let resumed = orders.resume(vmm::ResumeRequest {});
+        let ran = match tokio::time::timeout_at(until.into(), resumed).await {
+            Ok(resumed) => {
+                let busy = resumed.map_err(refused("run the machine"))?.into_inner();
+                if phase(busy.phase)? != Phase::Running {
+                    bail!("the vmm does not run the machine");
+                }
+                match carried_on {
+                    true => return Ok(Some(busy)),
+                    false => protected(socket, keeps.steady, until).await.map(|()| busy),
+                }
+            }
+            Err(_) => Err(String::from("its vmm does not say in time that it runs")),
+        };
+        // What it did while it ran is not to be done again by itself.
+        ran.map(Some).map_err(|why| {
+            let why = format!("{}. It had begun to run and was ended", not_started(&why));
+            anyhow::anyhow!("{}", self.shared.stands_for_good(id, why))
+        })
     }
 }
 

@@ -118,7 +118,10 @@ async fn a_strict_machine_that_lacks_something_is_ended_at_its_start() {
         let working = host.work(BEFORE);
         host.wants(Phase::Running).await;
         if strict {
-            soon("it says why", || refused(&host).contains(word)).await;
+            soon("it says why", || {
+                refused(&host).contains(word) || host.told().contains(word)
+            })
+            .await;
             let more = if late { 1 } else { 0 };
             assert_eq!(ran(&host), 1 + more, "{name}");
             soon("its vmm is ended", || host.processes.count() == 0).await;
@@ -127,6 +130,7 @@ async fn a_strict_machine_that_lacks_something_is_ended_at_its_start() {
             host.keeping(|keeping| *keeping = FakeKeeping::default());
             host.wants(Phase::Stopped).await;
             want(&host.local, phase_of(&name, Phase::Stopped)).await;
+            soon("the stop is seen", || host.told().is_empty()).await;
             host.wants(Phase::Running).await;
             want(&host.local, phase_of(&name, Phase::Running)).await;
             soon("it says nothing more", || refused(&host).is_empty()).await;
@@ -141,6 +145,81 @@ async fn a_strict_machine_that_lacks_something_is_ended_at_its_start() {
         working.end().await;
         host.end();
     }
+}
+
+/// A strict machine that is ended after it began to run is started once for
+/// each start that a person asks for, also by the worker after this one: what
+/// it did meanwhile would be done again. That its vmm does not say in time
+/// whether it runs counts as that it ran.
+#[tokio::test]
+async fn a_strict_machine_that_ran_and_was_ended_is_not_tried_again_by_itself() {
+    for silent in [false, true] {
+        let name = format!("ran-and-ended-{silent}");
+        let host = stopped(&name, true).await;
+        host.keeping(|keeping| match silent {
+            true => keeping.silent_resume = true,
+            false => keeping.lacks_once_it_ran = vec!["disk root has no table".into()],
+        });
+        let working = host.work(BEFORE);
+        host.wants(Phase::Running).await;
+        let word = match silent {
+            true => "does not say in time that it runs",
+            false => "disk root has no table",
+        };
+        host.is_told(&["recovery=strict", word, "had begun to run", "stop it"])
+            .await;
+        soon("its vmm is ended", || host.processes.count() == 0).await;
+        // Longer than the wait after each failure before the next try.
+        for _ in 0..4 {
+            tokio::time::sleep(Duration::from_millis(250)).await;
+            working.passes(3, &host).await;
+        }
+        assert_eq!((host.starts(), ran(&host)), (2, 2), "{name}");
+        working.end().await;
+        crate::waiting::forget(&host.machine);
+        for boot in [BEFORE, NOW] {
+            let working = host.work(boot);
+            host.is_told(&[word, "stop it"]).await;
+            working.passes(10, &host).await;
+            assert_eq!((host.starts(), ran(&host)), (2, 2), "{name} in {boot}");
+            working.end().await;
+        }
+
+        host.keeping(|keeping| {
+            (keeping.silent_resume, keeping.lacks_once_it_ran) = Default::default();
+        });
+        let working = host.work(NOW);
+        host.wants(Phase::Stopped).await;
+        want(&host.local, phase_of(&name, Phase::Stopped)).await;
+        soon("it is told nothing more", || {
+            host.wake();
+            host.told().is_empty()
+        })
+        .await;
+        host.wants(Phase::Running).await;
+        want(&host.local, phase_of(&name, Phase::Running)).await;
+        assert_eq!((host.starts(), ran(&host)), (3, 3), "{name}");
+        working.end().await;
+        host.end();
+    }
+}
+
+/// The time a start has ends the look at the running machine too, however
+/// well it goes until then.
+#[tokio::test]
+async fn a_start_takes_no_longer_than_it_has() {
+    let host = Host::new("no-longer").await;
+    let (long, short) = (Duration::from_secs(3600), Duration::from_millis(300));
+    let socket = host.socket();
+    let looked = crate::work::protection::protected(&socket, long, Instant::now() + short);
+    let looked = tokio::time::timeout(Duration::from_secs(10), looked).await;
+    assert!(
+        looked
+            .expect("it ends")
+            .unwrap_err()
+            .contains("its start has")
+    );
+    host.end();
 }
 
 /// What a strict machine lacks at first and not for long does not keep it

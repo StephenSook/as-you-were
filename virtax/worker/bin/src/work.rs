@@ -9382,7 +9382,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             let busy = match &strictly {
                 Some(keeps) => {
                     let at = socket.socket();
-                    let runs = self.run_protected(keeps, wanted, carried_on, at, &mut orders);
+                    let runs = self.run_protected(keeps, id, wanted, carried_on, at, &mut orders);
                     runs.await?.unwrap_or(busy)
                 }
                 None => busy,

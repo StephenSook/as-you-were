@@ -1193,6 +1193,8 @@ struct FakeKeeping {
     old: bool,
     /// Why every vmm ends a machine that runs in it.
     ended: Option<String>,
+    /// No vmm answers that it let its machine run.
+    silent_resume: bool,
     /// What the worker asked for, in order.
     asked: Vec<kept::KeepRequest>,
     /// How many times a vmm was asked whether its machine is protected.
@@ -1628,6 +1630,9 @@ impl Vmm for FakeVmm {
         }
         self.it_runs();
         let resumed = self.to(machine::Phase::Running);
+        if self.6.keeping.lock().unwrap().silent_resume {
+            std::future::pending::<()>().await;
+        }
         let lost = self
             .0
             .lock()
