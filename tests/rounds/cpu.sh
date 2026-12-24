@@ -282,7 +282,7 @@ run() {
   say 'a new server'
   setup
   if [ -n "${UNMADE:-}" ]; then
-    unmade "$out/unmade"
+    unmade "$out/unmade" || say "the control without a module ended with $?"
     from=$(on cat /proc/sys/kernel/random/boot_id)
     on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
     back "$from"
@@ -295,7 +295,7 @@ run() {
       round "$kind" "$number"
     done
   done
-  [ -z "${UNMADE:-}" ] || unmade "$out/unmade2"
+  [ -z "${UNMADE:-}" ] || unmade "$out/unmade2" || say "the second one ended with $?"
   finish
   check "$out"
 }
