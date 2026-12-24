@@ -19,8 +19,9 @@ use raise_first::order::Order;
 use raise_state::room::Room;
 use std::collections::BTreeMap;
 use std::fs::{self, File};
+use std::os::fd::AsRawFd;
 use std::os::unix::fs::{PermissionsExt, symlink};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitCode};
 use std::sync::Arc;
 use std::time::Duration;
@@ -124,7 +125,7 @@ fn next() -> Result<(), String> {
 fn without_machines(steps: &Steps) -> Result<(), String> {
     let list = Path::new(NET_FILE).exists();
     steps.done(nothing_kept(list));
-    let network = list.then(network);
+    let network = list.then(|| network(&[]));
     let waking = go_over(steps)?;
     if let Some(network) = network {
         // Without its network the server's own system makes a new one, as after any start.
@@ -190,18 +191,23 @@ async fn before_machines<N, S>(far: bool, network: impl Future<Output = N>, stor
 }
 
 fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Steps) -> Result<(), String> {
-    let network = network();
+    let taps_of = |machine: &String| (machine.clone(), machines::taps_of(&Path::new(MACHINES).join(machine)));
+    let taps: BTreeMap<_, _> = kept.iter().map(taps_of).collect();
+    // Its name leads to nothing any more once this program has gone over to the server's own drive.
+    let program = File::open(NET).map_err(|error| format!("{NET}: {error}"));
+    let network = network(&taps.values().flatten().cloned().collect::<Vec<_>>());
     let waking = go_over(steps)?;
     let far = programs::pool_is_far(fs::read_to_string(programs::CONFIG).as_deref().unwrap_or_default());
     // No machine waits for the reading of another one.
     let mut runtime = tokio::runtime::Builder::new_multi_thread();
     let runtime = runtime.worker_threads(4).enable_all().build().map_err(|error| format!("no runtime: {error}"))?;
-    let refused = runtime.block_on(async {
+    let (back, refused) = runtime.block_on(async {
         let network = async {
             let network = tokio::task::spawn_blocking(move || network.and_then(wait)).await;
             let network = network.unwrap_or_else(|error| Err(error.to_string()));
             // A machine without a network goes on all the same. The monitor refuses one whose way is not there.
             steps.done(network.as_ref().map_or_else(|why| &**why, |()| NETWORK));
+            network.is_ok()
         };
         let storage = || {
             let storage = programs::storage();
@@ -210,9 +216,9 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
         };
         let (over, heard) = watch::channel(false);
         let before = async {
-            let ((), storage) = before_machines(far, network, storage).await;
+            let done = before_machines(far, network, storage).await;
             over.send_replace(true);
-            storage
+            done
         };
         let way = Way {
             room: Arc::new(Room::open(room)?.to_vec()),
@@ -230,16 +236,25 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
             }
         };
         let machines = machines::each(kept, |machine| machines::go_on(machine, way.clone()), said);
-        let (mut storage, refused) = tokio::join!(before, machines);
+        let ((back, mut storage), refused) = tokio::join!(before, machines);
         if let Ok(server) = &mut storage
             && let Ok(Some(status)) = server.try_wait()
         {
             steps.done(&format!("the storage server ended: {status}"));
         }
-        Ok::<_, String>(refused)
+        Ok::<_, String>((back, refused))
     })?;
     awake(waking, steps);
-    if refused.len() == kept.len() { Err(none(&refused)) } else { Ok(()) }
+    if refused.len() == kept.len() {
+        return Err(none(&refused));
+    }
+    // Their connections came back with the network, and nobody would answer in them.
+    let left: Vec<_> = refused.keys().filter_map(|machine| taps.get(machine)).flatten().cloned().collect();
+    if back && !left.is_empty() {
+        let done = program.and_then(|program| end(&program, &left));
+        steps.done(&done.map_or_else(|why| why, |()| format!("the connections over {} are ended", left.join(", "))));
+    }
+    Ok(())
 }
 
 /// Why the server starts again although machines were kept.
@@ -249,12 +264,27 @@ fn none(refused: &BTreeMap<String, String>) -> String {
 }
 
 /// Starts to bring the network back. It has to be there before the first machine: a packet for one whose way is not
-/// there yet is answered with an error.
-fn network() -> Result<Child, String> {
+/// there yet is answered with an error. Only what goes over `taps` gets its connections back, or everything when there
+/// are none.
+fn network(taps: &[String]) -> Result<Child, String> {
+    net(Path::new(NET), "put", taps)
+}
+
+/// Takes the connections of machines away that did not go on after all, so that their far ends do not wait for ever.
+fn end(program: &File, taps: &[String]) -> Result<(), String> {
+    net(&opened(program), "end", taps).and_then(wait)
+}
+
+fn net(program: &Path, word: &str, taps: &[String]) -> Result<Child, String> {
     let failed = |error: std::io::Error| format!("{NET}: {error}");
-    let log = File::create(NET_LOG).map_err(failed)?;
+    let log = File::options().create(true).append(true).open(NET_LOG).map_err(failed)?;
     let errors = log.try_clone().map_err(failed)?;
-    Command::new(NET).args(["put", NET_FILE]).stdout(log).stderr(errors).spawn().map_err(failed)
+    Command::new(program).args([word, NET_FILE]).args(taps).stdout(log).stderr(errors).spawn().map_err(failed)
+}
+
+/// Where an opened program can be started, whatever became of its name.
+fn opened(program: &File) -> PathBuf {
+    format!("/proc/self/fd/{}", program.as_raw_fd()).into()
 }
 
 fn wait(mut program: Child) -> Result<(), String> {
@@ -262,7 +292,7 @@ fn wait(mut program: Child) -> Result<(), String> {
         Ok(status) if status.success() => Ok(()),
         Ok(status) => {
             let said = fs::read_to_string(NET_LOG).unwrap_or_default();
-            Err(format!("the network does not come back, {status}: {}", said.lines().last().unwrap_or_default()))
+            Err(format!("{NET} failed, {status}: {}", said.lines().last().unwrap_or_default()))
         }
         Err(error) => Err(format!("{NET}: {error}")),
     }
@@ -280,6 +310,16 @@ mod tests {
             none(&refused),
             "no machine goes on: one: its tap is not there; two: the machine was still being started"
         );
+    }
+
+    #[test]
+    fn a_program_that_was_opened_can_be_started_when_its_name_leads_to_nothing() {
+        let name = std::env::temp_dir().join(format!("raise-next-opened-{}", std::process::id()));
+        symlink("/bin/true", &name).expect("a name");
+        let program = File::open(&name).expect("a program");
+        fs::remove_file(&name).expect("removed");
+        assert!(Command::new(&name).status().is_err());
+        assert!(Command::new(opened(&program)).status().expect("started").success());
     }
 
     /// What happened in which order, when the network takes a while.

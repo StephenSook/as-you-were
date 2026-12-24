@@ -14,9 +14,9 @@ use tokio::process::Child;
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 use virtax_vmm::RestoreRequest;
-use virtax_vmm::keep::{After, load};
+use virtax_vmm::keep::{After, load, record};
 use virtax_vmm::proto::kept::keeping_client::KeepingClient;
-use virtax_vmm::proto::kept::{ComeBack, Exit, KeepRequest};
+use virtax_vmm::proto::kept::{ComeBack, Exit, KeepRequest, Order, Phase};
 use virtax_vmm::proto::saved;
 use virtax_vmm::vmm_client::VmmClient;
 
@@ -43,6 +43,18 @@ pub fn kept(folder: &Path) -> Result<Vec<String>, String> {
     }
     names.sort();
     Ok(names)
+}
+
+/// The taps of a machine's network, or none when its monitor had written down that it cannot go on. The network does not
+/// wait for the rest of a machine to be read, and what that shows is not known here.
+pub fn taps_of(directory: &Path) -> Vec<String> {
+    let order = record::newest(&directory.join(ORDER)).ok().flatten();
+    let order = order.and_then(|(_, order)| Order::decode(&order[..]).ok()).unwrap_or_default();
+    if !matches!(order.phase(), Phase::Running | Phase::Paused) || !order.unprotected.is_empty() {
+        return Vec::new();
+    }
+    let fittings = order.prepare.and_then(|prepare| prepare.fittings).unwrap_or_default();
+    fittings.taps.into_iter().map(|tap| tap.tap).collect()
 }
 
 /// Has each machine go on by `go_on`, all at the same time. `said` hears of each one as soon as it is over, and the
@@ -222,6 +234,33 @@ mod tests {
         assert_eq!(kept(&folder), Ok(vec![]));
     }
 
+    #[test]
+    fn only_a_machine_that_can_go_on_has_its_taps_named() {
+        use virtax_vmm::proto::kept::Unprotected;
+        use virtax_vmm::{Fittings, PrepareRequest, Tap};
+        let folder = std::env::temp_dir().join(format!("raise-next-taps-of-{}", std::process::id()));
+        fs::create_dir_all(&folder).expect("a folder");
+        assert!(taps_of(&folder).is_empty(), "nothing is there");
+        let taps = [("eth0", "tap7"), ("eth1", "tap9")];
+        let taps = taps.map(|(net, tap)| Tap { net: net.into(), tap: tap.into(), ..Default::default() }).into();
+        let prepare = PrepareRequest { fittings: Some(Fittings { taps, ..Default::default() }), ..Default::default() };
+        let mut kept = record::Record::create(&folder.join(ORDER), 4096).expect("a record");
+        let mut named = |phase: Phase, unprotected: &[&str]| {
+            let unprotected =
+                unprotected.iter().map(|why| Unprotected { why: (*why).into(), by_panic: true }).collect();
+            let order =
+                Order { prepare: Some(prepare.clone()), phase: phase.into(), unprotected, ..Default::default() };
+            assert!(kept.put(&order.encode_to_vec()));
+            taps_of(&folder)
+        };
+        assert_eq!(named(Phase::Running, &[]), ["tap7", "tap9"]);
+        assert_eq!(named(Phase::Paused, &[]), ["tap7", "tap9"]);
+        assert!(named(Phase::Starting, &[]).is_empty());
+        assert!(named(Phase::HandedOut, &[]).is_empty());
+        assert!(named(Phase::Running, &["it has a shadow stack"]).is_empty());
+        fs::remove_dir_all(&folder).expect("removed");
+    }
+
     #[tokio::test]
     async fn one_machine_that_cannot_go_on_holds_up_no_other() {
         let machines = ["bad", "good", "late", "wrong"].map(String::from);
@@ -236,7 +275,8 @@ mod tests {
             }
         };
         let said = |machine: &str, result: &Result<(), String>| heard.push((machine.to_owned(), result.is_ok()));
-        let refused = each(&machines, go_on, said).await;
+        let all = tokio::time::timeout(Duration::from_secs(5), each(&machines, go_on, said));
+        let refused = all.await.expect("a machine that takes for ever is given up");
         assert_eq!(refused.keys().collect::<Vec<_>>(), ["bad", "late", "wrong"]);
         assert_eq!(refused["bad"], "its tap is not there");
         assert_eq!(refused["late"], "it was not back after 50 ms");
