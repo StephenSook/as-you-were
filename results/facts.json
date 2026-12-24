@@ -1,4 +1,121 @@
 {
+  "asked-answer-before": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:221",
+    "unit": "ns/answer",
+    "value": 215034.0,
+    "worst": 222348.0
+  },
+  "asked-answer-kept": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:220",
+    "unit": "ns/answer",
+    "value": 174718.0,
+    "worst": 225774.0
+  },
+  "asked-answer-kernel": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:219",
+    "unit": "ns/answer",
+    "value": 177464.0,
+    "worst": 194296.0
+  },
+  "asked-faults-before": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:218",
+    "unit": "faults/round",
+    "value": 4130.0,
+    "worst": 4130.0
+  },
+  "asked-faults-kept": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:217",
+    "unit": "faults/round",
+    "value": 174.0,
+    "worst": 174.0
+  },
+  "asked-faults-kernel": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:216",
+    "unit": "faults/round",
+    "value": 174.0,
+    "worst": 174.0
+  },
+  "asked-for-before": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:215",
+    "unit": "ns/round",
+    "value": 197208556.0,
+    "worst": 206319500.0
+  },
+  "asked-for-kept": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:214",
+    "unit": "ns/round",
+    "value": 10556983.0,
+    "worst": 13704201.0
+  },
+  "asked-for-kernel": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:213",
+    "unit": "ns/round",
+    "value": 7777406.0,
+    "worst": 10698258.0
+  },
+  "asked-not-before": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:212",
+    "unit": "ns/round",
+    "value": 61105.0,
+    "worst": 63018.0
+  },
+  "asked-not-kept": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:211",
+    "unit": "ns/round",
+    "value": 57398.0,
+    "worst": 63900.0
+  },
+  "asked-not-kernel": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:210",
+    "unit": "ns/round",
+    "value": 59653.0,
+    "worst": 63058.0
+  },
+  "asked-told": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 1000,
+    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:222",
+    "unit": "pages told by each asking, which the measurement checks",
+    "value": 87,
+    "worst": 87
+  },
   "control-plain": {
     "cases": {
       "live": {
@@ -774,6 +891,15 @@
     "unit": "ns/page",
     "value": 143.9,
     "worst": 151.7
+  },
+  "module-crash-busy": {
+    "commit": "5d36c9f14f02c89ee693a351b174f05487cd7985",
+    "n": 1000,
+    "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic busy+1-1000",
+    "source_line": "results/module/crash-busy.txt:1016",
+    "unit": "of 1000 crashes at random moments came back as they must",
+    "value": 1000,
+    "worst": 1000
   },
   "module-crash-cases": {
     "commit": "5d36c9f14f02c89ee693a351b174f05487cd7985",
