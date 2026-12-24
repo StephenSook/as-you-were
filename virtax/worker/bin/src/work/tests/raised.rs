@@ -862,7 +862,7 @@ async fn a_machine_that_came_back_runs_on_while_no_worker_starts() {
     for name in ["held.json", "arriving.json", "said-not.json", "ended.json"] {
         let host = Host::new(&format!("no-worker-{name}")).await;
         host.write(&host.record());
-        for broken in [Some(""), Some("{\"m"), Some("7"), None] {
+        for broken in [Some(""), Some("{\"m"), Some("7"), Some("null"), None] {
             let why = host.unread(name, broken);
             assert!(why.is_some(), "a worker starts with {broken:?} as {name}");
         }
@@ -887,8 +887,10 @@ async fn one_that_is_over_for_good_is_not_started_for_a_file_that_does_not_read(
     let host = Host::new("over-torn").await;
     host.over_for_good("its vmm ended it");
     host.lose_the_vmms();
-    let why = host.unread("ended.json", Some("{\"boot\":"));
-    assert!(why.is_some(), "a worker starts and does not know of it");
+    for broken in ["{\"boot\":", "null"] {
+        let why = host.unread("ended.json", Some(broken));
+        assert!(why.is_some(), "a worker starts and does not know of it");
+    }
     let working = host.work(BEFORE);
     host.is_told(&["its vmm ended it", "stop it"]).await;
     working.passes(10, &host).await;

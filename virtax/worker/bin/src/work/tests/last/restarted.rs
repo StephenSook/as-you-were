@@ -413,7 +413,7 @@ async fn no_worker_starts_while_what_it_said_not_to_run_does_not_read() {
                     Worker::taking_back(stopped.raised.clone(), parts(stopped, link)).map(drop)
                 };
                 let whole = format!("{{\"m\":{{\"at\":{}}}}}", stopped.local.position());
-                for broken in ["", &whole[..5], "[]", "7"] {
+                for broken in ["", &whole[..5], "[]", "7", "null"] {
                     std::fs::write(&file, broken).unwrap();
                     let why = starts().err().map(|error| format!("{error:#}"));
                     assert_eq!(why.is_some(), raises, "{broken:?}: {why:?}");
