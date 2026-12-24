@@ -685,6 +685,8 @@ impl<'a> Processor<'a> {
                 (left_over, error, if handed { (0, 0) } else { (left_over, error) }, payload)
             }
         };
+        // Once a thread has left KVM_RUN all is in KVM's fields, and the monitor may have changed them.
+        trap = trap.filter(|_| self.at_work());
         let mut exception = None;
         if matches!(self.phase, Phase::Inside | Phase::Leaving) {
             // KVM's fields still say what was on its way before the guest ran.
@@ -709,7 +711,7 @@ impl<'a> Processor<'a> {
                 });
             }
             // KVM was taking back what it had handed over: from there it goes to its fields, which are empty meanwhile.
-            if self.entry.back_in == self.entry.entries && back.0 & EVENT_IS != 0 {
+            if self.at_work() && self.entry.back_in == self.entry.entries && back.0 & EVENT_IS != 0 {
                 let (event, error) = back;
                 let before = (out.interrupt.injected, out.nmi.injected, exception.is_some());
                 let mut back = kvm::kvm_vcpu_events::default();
@@ -1281,6 +1283,42 @@ mod tests {
         made.entry(offset_of!(record::Processor, taken), 51);
         assert_eq!(made.service(), [51]);
     }
+
+    #[test]
+    fn what_the_last_exit_left_counts_only_while_the_thread_is_at_work() {
+        let events = |made: &Made| made.whole().expect("a whole machine").state.processors[0].events.clone();
+        let interrupt = offset_of!(kvm::kvm_vcpu_events, interrupt.injected);
+        let exception = offset_of!(kvm::kvm_vcpu_events, exception.injected);
+        let trapped = |made: &Made| {
+            let events = events(made);
+            events[exception] | events[offset_of!(kvm::kvm_vcpu_events, exception.pending)]
+        };
+        // KVM is on its way from the control block, where it had handed the timer over, to its own fields.
+        let mut of_amd = Made::new();
+        of_amd.set(record::VMCB, VMCB_LEFT_OVER, EVENT_IS | TIMER);
+        let mut of_intel = Made::intel();
+        of_intel.set(record::SVM, VMX_EXIT, 1);
+        of_intel.field(field::HANDED, 0x8000_0000 | TIMER);
+        for mut made in [of_amd, of_intel] {
+            made.entry(offset_of!(record::Processor, back_in), 5);
+            assert_eq!((events(&made)[interrupt], events(&made)[interrupt + 1]), (1, TIMER as u8));
+            // The thread has left KVM_RUN, and an order may have taken the interrupt away.
+            made.set(record::FPSTATE, FPSTATE_IN_USE, 0);
+            assert_eq!(events(&made)[interrupt], 0);
+        }
+        // The same for a trap of which KVM has not written anything down.
+        let mut of_amd = Made::new();
+        of_amd.set(record::VMCB, VMCB_EXIT, EXIT_DEBUG);
+        let mut of_intel = Made::intel();
+        of_intel.set(record::SVM, VMX_EXIT, 0);
+        of_intel.field(field::EXIT_EVENT, 0x8000_0301);
+        for mut made in [of_amd, of_intel] {
+            assert_eq!(trapped(&made), 1);
+            made.set(record::FPSTATE, FPSTATE_IN_USE, 0);
+            assert_eq!(trapped(&made), 0);
+        }
+    }
+
     #[test]
     fn how_far_it_had_come_is_told_by_its_notes() {
         const KICKED: u32 = 2;
