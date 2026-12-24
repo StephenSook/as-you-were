@@ -11,6 +11,7 @@ mod processors;
 mod programs;
 mod raid;
 mod steps;
+mod whole;
 
 use drive::{REAL, SETTING, Setting};
 use files::Files;
