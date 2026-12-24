@@ -26,6 +26,8 @@
 #                                     forced from outside. A loaded second Linux takes over; else it restarts or stays dead.
 #       --by sysrq|nmi                through its own /proc/sysrq-trigger, or by an interrupt from outside, without a login
 #       --restart <seconds>           set kernel.panic to this before (Linux' own default is 0: stay dead). Needs a login
+#       --boot <id>                   its boot id, read by the caller. Then no login comes right before the order, which needs
+#                                     the processors that the server's machines need. Not together with --restart
 #   server.sh wait <n>                wait until it can be logged in to and, if virtax is on it, both nodes are alive
 #   server.sh console <n>             the serial console from the start on; every Linux that ran on it is in there
 #       --size                        only how many bytes there are now
@@ -634,19 +636,21 @@ up() {
 }
 
 crash() {
-  local by=sysrq restart='' from boot at look yet end line planted order=''
+  local by=sysrq restart='' from boot='' at look yet end line planted order=''
   while [ $# -gt 0 ]; do
     [ $# -ge 2 ] || usage
     case $1 in
       --by) by=$2 ;;
       --restart) restart=$2 ;;
+      --boot) boot=$2 ;;
       *) usage ;;
     esac
     shift 2
   done
+  [ -z "$boot" ] || [ -z "$restart" ] || usage
   running || die 'it does not run'
   # The interrupt needs no login: a server that hangs has none. Then only its boot id is not known.
-  boot=$(login 5 "${restart:+sysctl -qw kernel.panic=$restart;} cat /proc/sys/kernel/random/boot_id") ||
+  [ -n "$boot" ] || boot=$(login 5 "${restart:+sysctl -qw kernel.panic=$restart;} cat /proc/sys/kernel/random/boot_id") ||
     { [ "$by$restart" = nmi ] && boot=unknown; } || die 'no login, so it cannot be told what to do'
   from=$(stat -c %s "$dir/console.txt")
   at=$(now)
