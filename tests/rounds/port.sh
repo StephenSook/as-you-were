@@ -22,6 +22,18 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 if [ -n "${WAYS_DRIVER:-}" ]; then
   # run.py takes this program for the server's driver, so that both ends of the connections know of the crash.
   [ "$1" = crash ] || exec bash "$WAYS_DRIVER" "$@"
+  # A dying Linux writes its last words to the console first. That takes tens of milliseconds, in which the processor that
+  # crashed does nothing else and the others still work. Whatever waits for that one opens no connection any more. So the
+  # crash happens on a processor that is drawn for it, and the machines and the card's packets are on the others.
+  # shellcheck disable=SC2016 # for the server's own shell
+  bash "$WAYS_DRIVER" ssh "$2" 'set -e
+    processors=$(nproc) crash=$((RANDOM % $(nproc)))
+    others=$(seq 0 $((processors - 1)) | grep -vx $crash | paste -sd,)
+    card=$(readlink -f "/sys/class/net/$(ip -j route show default | jq -r ".[0].dev")/device/..")
+    for interrupt in "$card"/msi_irqs/*; do echo $others > /proc/irq/${interrupt##*/}/smp_affinity_list; done
+    systemctl set-property --runtime system.slice AllowedCPUs=$others
+    systemctl set-property --runtime user.slice AllowedCPUs=$crash
+    echo "the crash happens on processor $crash, everything else is on $others"' < /dev/null > "$WAYS_ORDER.processors"
   echo hurry > "$WAYS_ORDER"
   sleep 1
   if [ -n "$WAYS_CHANGE" ]; then
@@ -69,7 +81,8 @@ echo "server $address, machine $machine, public ports $tcp/tcp and $udp/udp"
 caller=''
 # The machine and its disk go away again, so that the next round on this server has the room.
 tidy() {
-  [ -z "$caller" ] || kill "$caller" 2> /dev/null || true # it may have ended
+  [ ! -e "$out/order.processors" ] || mv "$out/order.processors" "$out/processors.txt"
+  [ -z "$caller" ] || kill "$caller" 2> /dev/null || true # ignored: it may have ended by itself
   rm -f "$out/order"
   on "disk=\$(vx machine get $machine --json | jq -r '.shape.devices[].disk // empty')
     vx machine stop $machine --wait; vx machine remove $machine; vx disk remove \$disk" > /dev/null 2>&1 < /dev/null || true # ignored: the round counts
@@ -100,9 +113,9 @@ caller=''
 
 for file in steps net; do on "cat /run/raise/$file.txt" > "$out/$file.txt" < /dev/null; done
 on "vx machine logs $machine" > "$out/machine.txt" 2>&1 < /dev/null
-echo "raise-net: $(python3 -I "$here/objects.py" answer "$out/net.txt" || true)"
+echo "raise-net: $(python3 -I "$here/objects.py" answer "$out/net.txt" || true)" # ignored: it says what is wrong, and the round counts
 for way in in out; do
-  python3 -I "$here/ways.py" judge "$way" "$out/told.json" "$out/machine.txt" > "$out/verdict-$way.txt" || true # read below
+  python3 -I "$here/ways.py" judge "$way" "$out/told.json" "$out/machine.txt" > "$out/verdict-$way.txt" || true # ignored: the last line of it is read below
 done
 cat "$out/verdict-$kind.txt"
 verdict=$(sed -n '$s/ .*//p' "$out/verdict-$kind.txt")
