@@ -752,6 +752,27 @@ fn a_processors_last_access_is_found_in_any_devices_record() {
     assert!(matches!(again(exit(0x3f8)), Again::Refuse(_)));
 }
 
+/// What stays free is more than the largest thing a machine takes there is
+/// not: a machine that takes the last of it is refused too.
+#[test]
+fn a_machine_leaves_the_room_that_a_comeback_needs() {
+    let all = |left, takes| [is_room(left, takes), is_room(left - 1, takes)];
+    assert_eq!(all(STAYS_FREE, 0), [true, false]);
+    assert_eq!(all(STAYS_FREE + 5, 5), [true, false]);
+    assert!(!is_room(5, 6) && !is_room(u64::MAX, u64::MAX));
+
+    let machines = tempfile::tempdir().unwrap();
+    let directory = machines.path().join("one");
+    let owned = own(&directory).unwrap();
+    // No file can be as large as this: a vmm that did not look would write
+    // nothing either.
+    let much = Some(i64::MAX.unsigned_abs());
+    let error = Keep::begin(&directory, owned, prepare(), much).unwrap_err();
+    let why = "no room in what is kept for its records: ";
+    assert!(format!("{error:#}").starts_with(why), "{error:#}");
+    assert_eq!(std::fs::read_dir(&directory).unwrap().count(), 0);
+}
+
 #[test]
 fn a_machine_whose_assets_are_not_there_is_not_protected() {
     let machines = tempfile::tempdir().unwrap();
@@ -760,7 +781,7 @@ fn a_machine_whose_assets_are_not_there_is_not_protected() {
     let keep = running(&directory);
     let from = machines.path().join("kernel");
     std::fs::write(&from, b"kernel").unwrap();
-    let asset = assets::keep(&directory, &from, None).unwrap();
+    let asset = assets::keep(&directory, &from, None, "its kernel").unwrap();
     keep.assets(prepare(), vec![asset.clone()], None);
     assert_eq!(
         load(&directory, After::Vmm).unwrap().assets,
@@ -915,7 +936,7 @@ fn a_machine_that_no_vmm_has_is_taken_away_whole() {
     let kernel = machines.path().join("kernel");
     std::fs::write(&kernel, "a kernel").unwrap();
     let keep = running(&directory);
-    let asset = assets::keep(&directory, &kernel, None).unwrap();
+    let asset = assets::keep(&directory, &kernel, None, "its kernel").unwrap();
     keep.assets(prepare(), vec![asset.clone()], None);
     // It is this vmm's, or another one's.
     for other in [false, true] {

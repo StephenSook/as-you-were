@@ -101,7 +101,8 @@ async fn a_state_read_before_the_view_followed_changes_no_machine() {
     }
 }
 
-fn catches_up(local: &Local, nth: usize, agreed: State) {
+/// The view follows, and is `agreed`, as it is asked for the `nth` time.
+pub(super) fn catches_up(local: &Local, nth: usize, agreed: State) {
     match nth {
         1 => local.catches_up_when_asked(agreed),
         _ => local.when_asked(move |local| catches_up(local, nth - 1, agreed)),
