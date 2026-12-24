@@ -410,6 +410,14 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     }
                     continue;
                 }
+                // The worker before did not come to end it: its next work here
+                // does.
+                if follows
+                    && self.phase_of(id) != Some(Phase::Stopped)
+                    && self.shared.over_for_good(id).is_some()
+                {
+                    continue;
+                }
                 let judged = self.socket_of(id).map(|socket| (entry.clone(), socket));
                 let known = judged.is_some() && self.raised.taken_back.get(id) == judged.as_ref();
                 let one = match known {
@@ -509,7 +517,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 untold.insert(id.clone());
             }
         }
-        let standing = self.ended_before(&state, follows, &all, &alone);
+        let standing = self.ended_before(&state, follows, &all, &alone, &mut elsewhere);
         alone.extend(standing);
         for id in self.raised.alone.keys() {
             if !alone.contains_key(id) {

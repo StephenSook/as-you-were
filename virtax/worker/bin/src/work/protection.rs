@@ -15,7 +15,9 @@ use tokio_util::sync::CancellationToken;
 use virtax_vmm::proto::kept;
 use virtax_vmm::proto::kept::keeping_client::KeepingClient;
 
-use super::{ASKING, Cluster, Hand, Orders, Processes, Shared, Worker, phase, refused, vmm};
+use super::{
+    ASKING, Cluster, Hand, Leaving, Orders, Processes, Shared, Worker, phase, refused, vmm,
+};
 use crate::names::MachineId;
 use crate::state::{Machine, Phase, State};
 use crate::waiting;
@@ -152,15 +154,25 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
 
     /// An error for a machine that is to run here and that its vmm ended for
     /// good: what it had in its memory is lost, so it is not started from its
-    /// disks before a person stopped it.
+    /// disks before a person stopped it. One that is over for good and runs
+    /// still, since the worker before did not come to end it, is ended.
     pub(super) async fn ended_for_good(
-        &self,
+        &mut self,
         id: &MachineId,
         wanted: &Machine,
     ) -> anyhow::Result<()> {
-        let ended = |running: &super::Running| running.phase == Phase::Stopped;
-        if wanted.wanted == Phase::Stopped || !self.running.as_ref().is_some_and(ended) {
-            return Ok(());
+        let phase = match &self.running {
+            Some(running) if wanted.wanted != Phase::Stopped => running.phase,
+            _ => return Ok(()),
+        };
+        if phase != Phase::Stopped {
+            let over = self.shared.over_for_good(id);
+            let Some(why) = over.filter(|_| wanted.arriving.is_none()) else {
+                return Ok(());
+            };
+            tracing::error!(%id, "its vmm runs it still and is ended: {why}");
+            self.give_up_machine(id, Leaving::Stays).await?;
+            bail!("{}", self.shared.stands_still(id).unwrap_or(why));
         }
         match self.ended().await {
             Ok(None) => Ok(()),
