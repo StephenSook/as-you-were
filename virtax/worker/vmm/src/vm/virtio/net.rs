@@ -309,13 +309,13 @@ impl Backend for Net {
                 Ok(())
             });
             self.idle.push(pair.vhost);
+            // The transmit thread is stopped whatever became of the receive ring: nothing of this pair
+            // sends after this, also when the pair cannot be made quiet.
+            let queue = held.map(Held::end);
             stopped?;
-            if let Some(held) = held {
-                held.stop.set();
-                let queue = held
-                    .thread
-                    .join()
-                    .map_err(|_| anyhow::anyhow!("the net's held transmit thread panicked"))?;
+            if let Some(queue) = queue {
+                let queue = queue
+                    .ok_or_else(|| anyhow::anyhow!("the net's held transmit thread panicked"))?;
                 if let Some(position) = positions.get_mut(pair.first + 1) {
                     *position = Some(Position::of(&queue));
                 }
@@ -394,9 +394,8 @@ impl Backend for Net {
                 let _ = pair.vhost.set_backend(index, None);
             }
             self.idle.push(pair.vhost);
-            if let Some(held) = pair.held {
-                held.stop.set();
-                ending.join(held.thread);
+            if let Some(thread) = pair.held.and_then(Held::ending) {
+                ending.join(thread);
             }
         }
         if let Some(control) = self.control.take() {

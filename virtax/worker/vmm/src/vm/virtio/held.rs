@@ -32,9 +32,45 @@ const HEADER: usize = 12;
 /// sizes TCP is cut into, and the Ethernet header.
 const LARGEST: usize = HEADER + 65_535 + 14;
 
+/// The thread of one held transmit queue. It cannot be let go of while it
+/// runs: whoever drops this stops the thread and waits for its end, on every
+/// way out, also that of an error. A thread that nothing can stop would go on
+/// sending for a queue that the machine has set up again.
 pub struct Held {
-    pub stop: Stop,
-    pub thread: JoinHandle<Queue>,
+    stop: Stop,
+    thread: Option<JoinHandle<Queue>>,
+}
+
+impl Held {
+    #[cfg(test)]
+    pub(super) fn of(stop: Stop, thread: JoinHandle<Queue>) -> Self {
+        Self {
+            stop,
+            thread: Some(thread),
+        }
+    }
+
+    /// Stops the thread and gives back its queue as it stands, after a last
+    /// look and the copy of what waits. None for a thread that panicked.
+    pub fn end(mut self) -> Option<Queue> {
+        self.stop.set();
+        self.thread.take().and_then(|thread| thread.join().ok())
+    }
+
+    /// Tells the thread to stop, and gives it to whoever waits for its end.
+    pub fn ending(mut self) -> Option<JoinHandle<Queue>> {
+        self.stop.set();
+        self.thread.take()
+    }
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        self.stop.set();
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
 }
 
 pub fn start(
@@ -53,7 +89,10 @@ pub fn start(
             let sent = sent.as_ref();
             serve(&memory, active, &watching, &lane, &*way, sent, stands)
         })?;
-    Ok(Held { stop, thread })
+    Ok(Held {
+        stop,
+        thread: Some(thread),
+    })
 }
 
 fn serve(

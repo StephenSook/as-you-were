@@ -6,7 +6,7 @@ use virtio_queue::desc::split::Descriptor as Split;
 use virtio_queue::mock::MockSplitQueue;
 use vm_memory::{Bytes, GuestAddress, GuestMemoryMmap};
 
-use super::{HEADER, begin, copy, pass};
+use super::{HEADER, Held, begin, copy, pass};
 use crate::hold::{Gate, Way};
 use crate::keep::sent::{All, Sent};
 use crate::vm::virtio::ring::Stop;
@@ -741,4 +741,38 @@ fn the_copy_of_a_full_ring_of_large_frames_is_timed() {
         took.as_micros(),
         took.as_micros() as f64 / megabytes
     );
+}
+
+#[test]
+fn a_queue_s_thread_ends_when_what_holds_it_is_dropped() {
+    let stop = Stop::new().expect("a stop");
+    let watching = stop.clone();
+    let (told, ended) = std::sync::mpsc::channel();
+    // A thread as that of a queue: it runs until it is told to stop, and then gives its queue back.
+    let thread = std::thread::spawn(move || {
+        let mut polled = libc::pollfd {
+            fd: watching.fd(),
+            events: libc::POLLIN,
+            revents: 0,
+        };
+        // SAFETY: polled is one valid pollfd that outlives the call.
+        while unsafe { libc::poll(&mut polled, 1, -1) } < 0 {}
+        let _ = told.send(());
+        virtio_queue::Queue::new(SIZE).expect("a queue")
+    });
+    let held = Held::of(stop, thread);
+    assert!(
+        ended
+            .recv_timeout(std::time::Duration::from_millis(200))
+            .is_err(),
+        "it runs while it is held"
+    );
+
+    // As when a later queue of the net cannot be started, or one cannot be made quiet: the way out is an
+    // error, and what was started is only dropped.
+    drop(held);
+
+    ended
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("the thread was told to stop and has ended: nothing sends for this queue any more");
 }
