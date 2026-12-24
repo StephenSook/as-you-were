@@ -341,7 +341,7 @@ async fn second() -> Result<(), String> {
     let _server = storage::start(programs, Path::new(STORAGE), sockets, &setting.disk, true).await?;
     steps.done("storage");
     let mut monitor = Monitor::start(programs, sockets, Path::new(ASSETS), "").await?;
-    monitor.keep(directory, Some(exits)).await?;
+    monitor.keep(directory, Some(kept::ComeBack { exits, run: kept.run })).await?;
     monitor.orders.prepare(kept.prepare).await.map_err(|status| said(&status))?;
     steps.done("prepared");
     let restore = RestoreRequest { state: virtax_vmm::saved::encode(&state), paused: Some(kept.paused) };
