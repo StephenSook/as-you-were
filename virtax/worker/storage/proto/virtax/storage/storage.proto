@@ -640,8 +640,13 @@ message OrderResume {
 // TellDropped.
 message OrderGiveUp {
   string volume = 1;
-  // By the cluster's record the volume is not at this worker any more, though
-  // its live layer takes writes here still: it is given up all the same.
+  // The volume takes writes here, and is another worker's by the cluster's
+  // record, as after a crash of this worker's server: its live layer is let go
+  // all the same. What is on its way to the pool is waited for; nothing of the
+  // layer is frozen, pushed or given back, and what the pool lacks of it is
+  // gone. Answered with TellFailed when a write does not end in time: the
+  // volume stays held, to be given up again. A storage server of a build
+  // before ignores it and refuses a volume that takes writes here.
   bool elsewhere = 2;
 }
 
