@@ -109,7 +109,9 @@ case $1 in
     last=$(tail -n 1 "$file")
     case $last in '{'*) ;; *) last="\"$last\"" ;; esac # a line that is not JSON is given as words
     broken=$(grep -c '"broken":"' "$file" || true) # ignored: grep ends with 1 when it counts 0
-    printf '{"lines": %s, "lines_with_broken": %s, "last": %s}\n' "$(wc -l < "$file")" "$broken" "${last:-null}" ;;
+    # The stand-in that opens the gate writes one line for each opening: microseconds, frames, pages.
+    frames=$(awk 'NF == 3 && $2 ~ /^[0-9]+$/ { sum += $2 } END { print sum + 0 }' "$file")
+    printf '{"lines": %s, "frames": %s, "lines_with_broken": %s, "last": %s}\n' "$(wc -l < "$file")" "$frames" "$broken" "${last:-null}" ;;
   counted)
     trace=/sys/kernel/tracing
     faults() { cat /sys/kernel/debug/kvm/*/pf_fixed 2> /dev/null | awk '{ sum += $1 } END { print sum + 0 }'; }
