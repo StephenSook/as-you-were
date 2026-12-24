@@ -126,6 +126,11 @@ def once(root, n, kind, m, owner):
         raise RuntimeError("it does not follow another leader either")
 
 
+def in_turn(crash, held):
+    """A computer that gets busier then does not hit one kind alone."""
+    return [kind for i in range(max(crash, held)) for kind, n in (("crash", crash), ("held", held)) if i < n]
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("folder", type=Path)
@@ -133,8 +138,7 @@ def main():
     p.add_argument("--held", type=int, default=3)
     args = p.parse_args()
     args.folder.mkdir(mode=0o700)
-    # In turn, so that a server that gets busier does not hit one kind alone.
-    plan = [kind for i in range(max(args.crash, args.held)) for kind in ("crash", "held") if i < getattr(args, kind)]
+    plan = in_turn(args.crash, args.held)
     with ExitStack() as stack:
         for number in (*SERVERS, DESK):
             stack.enter_context(locked_server(Rig(number)))
