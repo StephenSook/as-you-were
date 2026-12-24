@@ -25,10 +25,6 @@ SIZE=0x40000000
 
 build() { # build <folder>: everything the server gets, made from this tree
   local to=$1 cargo=${CARGO:-cargo}
-  if [ -n "${BUILT:-}" ]; then
-    cp -R "$BUILT/." "$to/"
-    return
-  fi
   if [ -n "${HOST_MODULE:-}" ]; then
     cp "$HOST_MODULE" "$to/virtax_host.ko"
   else
@@ -68,13 +64,13 @@ run() {
   server down "$n"
   server up "$n" --fresh --virtax none --mem 6144 --cpus 4 --append "nousershstk memmap=$((SIZE >> 30))G\$$AT"
   tar -C "$work" -c virtax_host.ko against_virtax raise-state | on 'mkdir -p /root/state && tar -x -C /root/state'
-  on "insmod /root/state/virtax_host.ko keep_at=$AT keep_size=$SIZE && if grep -q GenuineIntel /proc/cpuinfo; then modprobe -r kvm_intel; modprobe kvm_intel enable_apicv=0; else modprobe kvm_amd; fi && { grep -H . /sys/module/kvm_*/parameters/* || true; } && /root/state/raise-state arm" \
+  on "insmod /root/state/virtax_host.ko keep_at=$AT keep_size=$SIZE && modprobe kvm_amd && /root/state/raise-state arm" \
     > "$out/arm.txt"
   from=$(server console "$n" --size)
   seed=$((RANDOM * 32768 + RANDOM))
   say "$machines machines, seed $seed"
-  on "/root/state/against_virtax $machines $seed; echo \"exit code \$?\"" > "$out/compared.txt" 2>&1 || true
-  on "/root/state/against_virtax 3 $seed --spoil; echo \"exit code \$?\"" > "$out/CONTROL.txt" 2>&1 || true
+  on "/root/state/against_virtax $machines $seed; echo \"exit code \$?\"" > "$out/compared.txt" 2>&1 || true  # ignored: check takes the result from the file, and says INCOMPLETE where it is not whole
+  on "/root/state/against_virtax 3 $seed --spoil; echo \"exit code \$?\"" > "$out/CONTROL.txt" 2>&1 || true  # ignored: check takes the result from the file, and says INCOMPLETE where it is not whole
   server console "$n" --from "$from" | tr -d '\r' > "$out/console.txt"
   tree=$(git -C "$repo" rev-parse 'HEAD^{tree}')
   [ -z "$(git -C "$repo" status --porcelain)" ] || tree="$tree with changes"
@@ -122,7 +118,6 @@ check() {
 }
 
 case ${1:-} in
-  build) mkdir "$2"; build "$2" ;;
   run) shift; run "$@" ;;
   check) [ $# = 2 ] || usage; check "$2" ;;
   *) usage ;;

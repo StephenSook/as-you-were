@@ -15,6 +15,7 @@ pub const NOT_RUN: u32 = 0x5658_5254;
 pub const LOADED: u64 = 1 << 62;
 pub const HAS_PKRU: u32 = 1;
 pub const SPEC_CTRL: u32 = 1;
+pub const LEFT_OUT: u32 = 1 << 31;
 pub const OFFER_TAKEN: u32 = 2;
 pub const OFFER_LOST: u32 = 3;
 
@@ -404,6 +405,7 @@ pub(crate) mod tests {
             format!("VIRTAX_CRASH_LOADED (1ULL << {})", LOADED.trailing_zeros()),
             format!("VIRTAX_CRASH_HAS_PKRU {HAS_PKRU}\n"),
             format!("VIRTAX_CRASH_SPEC_CTRL {SPEC_CTRL}\n"),
+            format!("VIRTAX_CRASH_LEFT_OUT (1U << {})", LEFT_OUT.trailing_zeros()),
             format!("VIRTAX_CRASH_OFFER_TAKEN {OFFER_TAKEN}\n"),
             format!("VIRTAX_CRASH_OFFER_LOST {OFFER_LOST}\n"),
             "VIRTAX_CRASH_NOBODY (~0U)".into(),

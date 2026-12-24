@@ -22,7 +22,7 @@ use netlink_packet_route::link::{
 use virtax_network_maps::{self as maps, Address, names};
 
 use crate::netlink::{Change, Netlink};
-use crate::network::{TAPS, table};
+use crate::network::{Hook, Order, Program, TAPS, attach, table};
 use crate::{
     Action, Block, CardName, DEVICE, Egress, Error, HostKind, HostRoute, NetRoute, Network,
     NetworkId, Outside, Place, Ports, Position, Protocol, ReplyRoute, Routes, Rule, Scope,
@@ -1413,6 +1413,99 @@ fn a_reopened_network_puts_its_own_program_on_a_running_machines_tap_dropping_no
         assert_eq!(
             across.answered, across.sent,
             "every question across the change is answered: {}",
+            across.unanswered
+        );
+    });
+}
+
+/// Without the pins nothing holds the program any more, as when the host's
+/// Linux ended.
+#[test]
+#[ignore = "needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo"]
+fn a_running_machines_tap_that_was_never_set_up_is_set_up_and_answers() {
+    isolated("retake-bare", |settings| {
+        let across = across_the_restart(
+            &settings,
+            "vx-bare",
+            |settings| std::fs::remove_dir_all(&settings.pins).expect("the pins removed"),
+            |network| {
+                assert!(!network.is_tapped(&tap("vx-bare")), "nobody set it up yet");
+                network.take_the_taps(&[]);
+                let index = system::index("vx-bare").expect("the tap");
+                let none: [String; 0] = [];
+                assert_eq!(attached(index, TcAttachType::Ingress), none);
+                network.take_the_taps(&[crate::FoundTap {
+                    tap: tap("vx-gone"),
+                    scope: crate::Scope::Cluster,
+                    address: Ipv4Addr::new(10, 1, 2, 4),
+                }]);
+                assert_eq!(system::index("vx-gone"), None, "no device is made");
+            },
+        );
+        assert!(settings.pins.join(TAPS).join("vx-bare").exists());
+        assert!(
+            across.sent - across.answered <= across.during,
+            "what is asked once the tap is set up is answered: {}",
+            across.unanswered
+        );
+    });
+}
+
+/// Another program stands for the one that drops everything.
+#[test]
+#[ignore = "needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo"]
+fn a_running_machines_tap_keeps_its_door_until_everything_of_the_worker_is_there() {
+    isolated("retake-door", |settings| {
+        let (name, setting) = ("vx-door", "/proc/sys/net/ipv4/conf/vx-door/rp_filter");
+        let door = settings.pins.join(maps::DOORS).join(name);
+        let asked = || std::fs::read_to_string(setting).expect("the check of a packet's way back");
+        let across = across_the_restart(
+            &settings,
+            name,
+            |settings| std::fs::remove_dir_all(&settings.pins).expect("the pins removed"),
+            |network| {
+                std::fs::write(setting, "1").expect("the check is on");
+                let index = system::index(name).expect("the tap");
+                let hook = Hook::new(index, TcAttachType::Ingress, Order::First);
+                attach(&mut network.ebpf, Program::FromOtherHosts, hook, &door)
+                    .expect("a program that stands for the door");
+                let pin = settings.pins.join(TAPS).join(name);
+                std::fs::create_dir(&pin).expect("something else where the link is pinned");
+                network.take_the_taps(&[crate::FoundTap {
+                    tap: tap(name),
+                    scope: crate::Scope::Cluster,
+                    address: Ipv4Addr::new(10, 1, 2, 3),
+                }]);
+                assert!(!network.is_tapped(&tap(name)), "its program was refused");
+                assert_eq!(asked(), "1\n", "the host still asks for the way back");
+                assert_eq!(
+                    attached(index, TcAttachType::Ingress),
+                    [kernel_name("from_other_hosts")]
+                );
+                assert!(door.exists(), "the door stays");
+                std::fs::remove_dir(&pin).expect("the place is free again");
+
+                // Up is what a monitor waits for before it opens a tap.
+                std::fs::create_dir(settings.pins.join(TAPS).join("vx-new")).expect("the same");
+                let new = Ipv4Addr::new(10, 1, 2, 5);
+                assert!(
+                    network
+                        .tap(&tap("vx-new"), crate::Scope::Cluster, new)
+                        .is_err()
+                );
+                let new = system::index("vx-new").expect("the tap");
+                let new = network.netlink.link(new).expect("its link");
+                assert!(
+                    !new.header.flags.contains(LinkFlags::Up),
+                    "it has no program"
+                );
+            },
+        );
+        assert!(!door.exists(), "the door is gone");
+        assert_eq!(asked(), "0\n");
+        assert!(
+            across.sent - across.answered <= across.during,
+            "what is asked once the tap is set up is answered: {}",
             across.unanswered
         );
     });

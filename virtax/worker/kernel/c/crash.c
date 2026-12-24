@@ -492,6 +492,12 @@ void notrace virtax_crash_save(unsigned int cpu, struct pt_regs *regs)
 		virtax_crash_registers(host);
 	if (regs)
 		host->address = regs->ip;
+	/* The one that crashed reads the control structures, and has to find them in memory. */
+	if (intel && regs && READ_ONCE(head->state) == VIRTAX_CRASH_BEGUN) {
+		hash_for_each_rcu(virtax_crash_processors, bucket, kept, node)
+			virtax_crash_vmx_gives(kept->own, cpu);
+		virtax_crash_vmx_has_given(cpu);
+	}
 	smp_wmb();
 	WRITE_ONCE(host->written, 1);
 }
@@ -649,10 +655,11 @@ static void virtax_crash_times(struct virtax_crash_head *into)
 }
 
 /*
- * cpu_emergency_disable_virtualization(), which each processor calls as it
- * stops, and the one that crashed once all others have, or have not answered
- * for a second. The memory stands still then, so one processor copies
- * everything.
+ * cpu_emergency_disable_virtualization(), which the processor that crashed
+ * calls once all others have stopped, or have not answered for a second. The
+ * memory stands still then, so one processor copies everything. The others do
+ * the same as they stop, but the compiler has put it into the function that
+ * calls it there, and nothing can be hooked.
  */
 static void notrace virtax_crash_all(unsigned long ip, unsigned long parent, struct ftrace_ops *ops,
 				     struct ftrace_regs *regs)
@@ -661,16 +668,8 @@ static void notrace virtax_crash_all(unsigned long ip, unsigned long parent, str
 	unsigned int cpu = raw_smp_processor_id();
 	int bucket;
 
-	if (READ_ONCE(head->state) != VIRTAX_CRASH_BEGUN)
+	if (READ_ONCE(head->state) != VIRTAX_CRASH_BEGUN || head->crashed != cpu)
 		return;
-	if (head->crashed != cpu) {
-		if (!intel)
-			return;
-		hash_for_each_rcu(virtax_crash_processors, bucket, kept, node)
-			virtax_crash_vmx_gives(kept->own, cpu);
-		virtax_crash_vmx_has_given(cpu);
-		return;
-	}
 	virtax_crash_times(head);
 	hash_for_each_rcu(virtax_crash_processors, bucket, kept, node) {
 		kept->entry->host = VIRTAX_CRASH_NOBODY;
@@ -852,6 +851,8 @@ static bool virtax_crash_parts(struct virtax_crash_head *into)
 	/* AMX's are larger than all others together. A guest has them only if its monitor asks for them. */
 	into->parts = (xgetbv(XCR_XFEATURE_ENABLED_MASK) & ~(u64)XFEATURE_MASK_XTILE) | into->supervisor_parts;
 	for (part = 2; part < ARRAY_SIZE(into->part_size); part++) {
+		if (xgetbv(XCR_XFEATURE_ENABLED_MASK) & ~into->parts & BIT_ULL(part))
+			into->part_flags[part] = VIRTAX_CRASH_LEFT_OUT;
 		if (!(into->parts & BIT_ULL(part)))
 			continue;
 		cpuid_count(VIRTAX_CRASH_STATE_LEAF, part, &into->part_size[part], &into->part_at[part], &into->part_flags[part],

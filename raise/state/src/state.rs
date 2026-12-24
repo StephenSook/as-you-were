@@ -227,6 +227,8 @@ mod apic {
     pub const PRIORITY: usize = 0x80;
     pub const SERVICE: usize = 0x100;
     pub const WAITING: usize = 0x200;
+    pub const COMMAND: usize = 0x300;
+    pub const TO: usize = 0x310;
     pub const TIMER: usize = 0x320;
     pub const COUNT: usize = 0x380;
     pub const LEFT: usize = 0x390;
@@ -822,10 +824,17 @@ impl<'a> Processor<'a> {
         self.taken(events)?;
         self.ended()?;
         self.timer();
-        if sregs.apic_base & 1 << 10 != 0 && self.machine.kvm.get(KVM_X2APIC_FORMAT) == 0 {
-            // KVM shows the number where the older form of the controller has it.
-            let number = self.register(apic::ID);
-            self.set_register(apic::ID, number << 24);
+        if sregs.apic_base & 1 << 10 != 0 {
+            // KVM shows both where the older form of the controller has them.
+            if self.machine.kvm.get(KVM_X2APIC_FORMAT) == 0 {
+                let number = self.register(apic::ID);
+                self.set_register(apic::ID, number << 24);
+            }
+            // On AMD each half lies there already.
+            if self.vmx.is_some() {
+                let to = self.register(apic::COMMAND + 4);
+                self.set_register(apic::TO, to);
+            }
         }
         Ok(())
     }
@@ -1525,6 +1534,35 @@ mod tests {
             let counter = whole.state.processors[0].msrs.iter().find(|msr| msr.index == 0x10);
             assert_eq!(counter.map(|msr| msr.data), Some(5007), "{own:?}");
         }
+    }
+
+    /// KVM keeps the command of the newer controller in one piece there, and shows it in the older one's two registers.
+    #[test]
+    fn who_was_sent_an_interrupt_stands_where_kvm_shows_it() {
+        for (made, shown) in [(Made::intel as fn() -> Made, 3), (Made::new, 7)] {
+            for (newer, shown) in [(true, shown), (false, 7)] {
+                let mut made = made();
+                made.set(record::SVM, VCPU_APIC_BASE, if newer { 0xc00 } else { 0x800 });
+                for (at, value) in [(0x300, 0xfb), (0x304, 3), (0x310, 7)] {
+                    made.word(made.processor[record::APIC] + at, value);
+                }
+                let whole = made.whole().expect("it can be told");
+                let there = word(&whole.state.processors[0].lapic, 0x310);
+                assert_eq!(there, shown, "{:?}, newer: {newer}", made.names.build.maker);
+            }
+        }
+    }
+
+    /// The parts of AMX: no guest of virtax may use them, and the record says only that the server has them.
+    #[test]
+    fn linux_says_beside_the_registers_which_parts_the_server_has() {
+        let mut made = Made::intel();
+        let says = |made: &Made| long(&made.whole().expect("it can be told").state.processors[0].xsave, 464);
+        assert_eq!(says(&made), 0x207);
+        for part in [17, 18] {
+            made.word(offset_of!(Head, part_flags) + 4 * part, 1 << 31);
+        }
+        assert_eq!(says(&made), 0x6_0207);
     }
 
     #[test]

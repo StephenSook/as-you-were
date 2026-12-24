@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# What it costs that a machine's monitor keeps the machine: how long a processor waits for an access to a device, with
-# a machine that is kept, with one that is not, and in virtax's monitor as it was; and how often what is kept is
-# written while a machine starts, in ten seconds of its disk and its connection, and in ten more while someone types.
+# What it costs that a machine's monitor keeps the machine: how long a processor waits for an access to a device, and
+# how long a machine takes to start, with a machine that is kept, with one that is not, and in virtax's monitor as it
+# was; and how often what is kept is written while a machine starts, in ten seconds of its disk and its connection, and
+# in ten more while someone types.
 #
 #   cost.sh                   measures
 #   cost.sh facts <folder>    the numbers in <folder>, as lines for tests/facts.py
@@ -42,6 +43,17 @@ for line in (folder / 'accesses.txt').read_text().splitlines():
     seen += 1
 if seen != 12:
     sys.exit(f'{seen} of 12 kinds of access were timed')
+START = re.compile(r"kept: (kept|not kept|before): a start, (\d+) times: (\d+) us in the middle, (\d+) us 99 of 100, "
+                   r"(\d+) us at worst")
+started = set()
+for line in (folder / 'starts.txt').read_text().splitlines():
+    build, times, middle, most, worst = START.fullmatch(line).groups()
+    name = f"machine-start-{build.replace(' ', '-')}"
+    fact(name, int(middle), 'us, the middle one', int(times), int(worst))
+    fact(name + '-99', int(most), 'us, 99 of 100 are no longer', int(times), int(worst))
+    started.add(build)
+if len(started) != 3:
+    sys.exit(f'only the starts of {sorted(started)} were timed')
 
 COST = re.compile(r'cost (.*?): (\d+) accesses, (\d+) disk requests, (.*), records (\d+) in (\d+) ns, '
                   r'the longest until then (\d+) ns')
@@ -88,11 +100,14 @@ kept --no-run > "$out/build.log" 2>&1 || { tail -20 "$out/build.log" >&2; exit 1
 kept -- --ignored --nocapture --exact an_access_takes_so_long > "$out/accesses.log" 2>&1 ||
   { tail -20 "$out/accesses.log" >&2; exit 1; }
 grep -aoE "kept: (kept|not kept|before): a .*" "$out/accesses.log" > "$out/accesses.txt"
+kept -- --ignored --nocapture --exact a_start_takes_so_long > "$out/starts.log" 2>&1 ||
+  { tail -20 "$out/starts.log" >&2; exit 1; }
+grep -aoE "kept: (kept|not kept|before): a start.*" "$out/starts.log" > "$out/starts.txt"
 OUT=$work/rounds ONLY=what_keeping_costs bash "$here/monitor.sh" 1 1 1 > "$out/rounds.log" 2>&1 ||
   { tail -40 "$work/rounds/rounds.log" >&2; exit 1; }
 cp "$work/rounds/results.txt" "$out/rounds.txt"
 cp "$work/rounds/SHA256SUMS" "$out/programs"
 echo "ended $(date -u +%FT%TZ), load $(cat /proc/loadavg)" >> "$out/meta"
 facts "$out" > "$out/facts.txt"
-(cd "$out" && sha256sum meta programs accesses.txt rounds.txt facts.txt > SHA256SUMS)
+(cd "$out" && sha256sum meta programs accesses.txt starts.txt rounds.txt facts.txt > SHA256SUMS)
 cat "$out/facts.txt"

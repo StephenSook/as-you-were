@@ -1,7 +1,7 @@
 //! The guest's vector and other extended registers, in the form KVM_GET_XSAVE has them in.
 
 use crate::names::*;
-use crate::record::{LOADED, Object, long, word};
+use crate::record::{LEFT_OUT, LOADED, Object, long, word};
 use crate::state::Processor;
 
 const AREA: usize = 4096;
@@ -85,8 +85,10 @@ pub fn area(processor: &mut Processor<'_>) -> Result<Vectors, String> {
     if has & SSE != 0 {
         area[REGISTERS..REGISTERS + 256].copy_from_slice(&from[REGISTERS..REGISTERS + 256]);
     }
-    // Linux says here which parts it lets programs use.
-    area[SOFTWARE..SOFTWARE + 8].copy_from_slice(&(head.parts & !head.supervisor_parts).to_le_bytes());
+    // Linux says here which parts it lets programs use, also those that no guest here may have.
+    let left_out =
+        (0..32).filter(|part| head.part_flags[*part] & LEFT_OUT != 0).fold(0, |all, part| all | 1u64 << part);
+    area[SOFTWARE..SOFTWARE + 8].copy_from_slice(&((head.parts | left_out) & !head.supervisor_parts).to_le_bytes());
     let mut supervisor = Supervisor::default();
     let mut next = PARTS;
     for part in 2..32 {

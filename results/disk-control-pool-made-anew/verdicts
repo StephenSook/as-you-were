@@ -1,0 +1,4 @@
+1 no-pool: blocks=20000 lost=0 unanswered=0 twice=0: SERVED, and must not be
+2 short-pool: blocks=20000 lost=0 unanswered=0 twice=0: SERVED, and must not be
+3 other-pool: blocks=20000 lost=0 unanswered=0 twice=0: SERVED, and must not be
+a control, broken by pool-made-anew: something went wrong in 3 of 3 rounds

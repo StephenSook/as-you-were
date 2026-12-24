@@ -1,0 +1,2 @@
+the second Linux has 2499805184 bytes
+starts without room for the second Linux: 0

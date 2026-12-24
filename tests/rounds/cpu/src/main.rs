@@ -8,6 +8,8 @@ mod network;
 mod numbers;
 mod room;
 mod storage;
+#[path = "../../../../raise/next/src/whole.rs"]
+mod whole;
 
 use monitor::{Monitor, said};
 use network::{Network, TAP};
@@ -114,8 +116,8 @@ fn kept_memory() -> Result<String, String> {
         .map(|all| all.join(" "))
 }
 
-const USAGE: &str = "cpu-round start <machine's address> <port> <disk> <processors> <MiB> <busy: 0 or 1> \
-                     <seconds after> <- or a fault, or plain> [<word for its kernel>]";
+const USAGE: &str = "cpu-round start <machine's address> <port> <disk> <processors, as 2 or 2of4> <MiB> \
+                     <busy: 0 or 1> <seconds after> <- or a fault, or plain> [<word for its kernel>]";
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -126,7 +128,9 @@ async fn main() -> ExitCode {
         [] if next => second().await,
         ["start", address, port, disk, processors, memory, busy, seconds, plant, ref words @ ..] => {
             let plant = (Plant::named(plant).map(Some)).or((plant == "plain").then_some(None));
-            match (processors.parse(), memory.parse::<u64>(), seconds.parse(), plant) {
+            let (on, most) = processors.split_once("of").unwrap_or((processors, processors));
+            let processors = on.parse().and_then(|on| most.parse().map(|most| (on, most)));
+            match (processors, memory.parse::<u64>(), seconds.parse(), plant) {
                 (Ok(processors), Ok(memory), Ok(seconds), Some(plant)) => {
                     let after = plant.map(|plant| (seconds, plant));
                     let words = format!("{} -- {port} {busy}", words.join(" "));
@@ -158,7 +162,7 @@ async fn start(
     address: &str,
     words: &str,
     disk: &str,
-    processors: u32,
+    (processors, most): (u32, u32),
     memory: u64,
     after: Option<(u64, Plant)>,
 ) -> Result<(), String> {
@@ -195,7 +199,7 @@ async fn start(
             id: "one".into(),
             cpus: processors,
             memory,
-            most: Some(machine::Most { cpus: processors, memory }),
+            most: Some(machine::Most { cpus: most, memory }),
             blocks: vec![machine::Block { name: storage::DISK.into(), volume: storage::DISK.into() }],
             boot: Some(machine::Boot { by: machine::boot::By::Kernel.into(), block: storage::DISK.into() }),
             nets: vec![machine::Net { name: "eth0".into(), address: address.into() }],
@@ -215,7 +219,7 @@ async fn start(
     monitor.orders.start(StartRequest::default()).await.map_err(|status| said(&status))?;
 
     match keeps {
-        true => protected(&mut monitor, processors).await?,
+        true => protected(&mut monitor, most).await?,
         false => println!("round: a plain machine, nothing of it is kept"),
     }
     loop {
@@ -302,11 +306,13 @@ async fn second() -> Result<(), String> {
 
     let line = fs::read_to_string("/proc/cmdline").map_err(|error| error.to_string())?;
     let order = Order::read(&line)?;
-    // The first program has done both already.
-    if !Path::new(ROOM).exists() {
-        return Err("the first program copied no record of the crash".into());
+    room::copy(order.at, Path::new(ROOM))?;
+    module("virtax_host.ko", &setting.module)?;
+    // A record that is still there now would be taken for that of the next crash.
+    match room::copy(order.at, Path::new("/run/cpu/late")) {
+        Err(why) => println!("round: after the module has loaded: {why}"),
+        Ok(()) => return Err("virtax's module left the record of the crash where it was".into()),
     }
-    fs::copy(ROOM, "/keep/cpu-room").map_err(|error| error.to_string())?;
     steps.done("module");
     let room = Room::open(Path::new(ROOM))?;
     let record = Record::read(&room, order.number)?;
@@ -324,11 +330,7 @@ async fn second() -> Result<(), String> {
     // The reader has virtax's messages from the same file.
     let mut state = kept.state;
     let read = saved::State::decode(&left.state.encode_to_vec()[..]).map_err(|error| error.to_string())?;
-    if read.present != state.present {
-        return Err(format!("the crash has processors {:?}, and the monitor {:?}", read.present, state.present));
-    }
-    state.processors = read.processors;
-    state.chips = read.chips;
+    whole::complete(&mut state, read)?;
     setting.plant.change(&mut state);
     let exits: Vec<_> = left.exits.into_iter().map(exit).collect();
     let short = exits.iter().map(|exit| [exit.reason, exit.open.into(), exit.inside.into()]).collect::<Vec<_>>();
@@ -336,11 +338,10 @@ async fn second() -> Result<(), String> {
 
     let (programs, sockets) = (Path::new("/cpu"), Path::new(SOCKETS));
     there(&setting.disk)?;
-    raise_first::disks::give_leave(&Path::new(STORAGE).join("tables"), &sockets.join("raised"), &order.boot)?;
     let _server = storage::start(programs, Path::new(STORAGE), sockets, &setting.disk, true).await?;
     steps.done("storage");
     let mut monitor = Monitor::start(programs, sockets, Path::new(ASSETS), "").await?;
-    monitor.keep(directory, Some(exits)).await?;
+    monitor.keep(directory, Some(kept::ComeBack { exits, run: kept.run })).await?;
     monitor.orders.prepare(kept.prepare).await.map_err(|status| said(&status))?;
     steps.done("prepared");
     let restore = RestoreRequest { state: virtax_vmm::saved::encode(&state), paused: Some(kept.paused) };

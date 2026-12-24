@@ -167,13 +167,14 @@ fn chunk_writer_with(
 ) -> ChunkWriter {
     let (keeping, queue) = Keeping::new(most);
     let droppable = super::shared::Droppable::default();
+    let mut threads = Vec::new();
     for _ in 0..keepers {
         let (queue, tight, said) = (
             Arc::clone(&queue),
             Arc::clone(&tight),
             Arc::clone(&droppable),
         );
-        std::thread::Builder::new()
+        let started = std::thread::Builder::new()
             .name("virtax-chunks".to_owned())
             .spawn(move || {
                 while let Some(batch) = queue.batch(KEEP_BATCH) {
@@ -189,12 +190,13 @@ fn chunk_writer_with(
                     }
                 }
             })
-            .map_err(|error| tracing::error!(%error, "a chunk keeper did not start"))
-            .ok();
+            .map_err(|error| tracing::error!(%error, "a chunk keeper did not start"));
+        threads.extend(started);
     }
     ChunkWriter {
         chunks: keeping,
         droppable,
+        threads,
     }
 }
 
@@ -284,6 +286,29 @@ impl Keeping {
         waiting.0.push_back(stored);
         queue.more.notify_one();
         Ok(())
+    }
+
+    /// Ends the keepers, each once a write or a sync that it has begun is done.
+    /// All else, waiting, in hand or still on its way from the pool, is a copy
+    /// of what the pool has, and is not kept.
+    pub fn stop(&self) {
+        let queue = &self.handle.queue;
+        let left = {
+            let mut waiting = queue.waiting.lock().unwrap_or_else(PoisonError::into_inner);
+            waiting.1 = true;
+            std::mem::take(&mut waiting.0)
+        };
+        queue.more.notify_all();
+        for stored in left {
+            queue.went(stored.store.chunk);
+            stored.store.fetch_ended(stored.fetch.chunk);
+        }
+    }
+
+    fn stopped(&self) -> bool {
+        let queue = &self.handle.queue;
+        let waiting = queue.waiting.lock().unwrap_or_else(PoisonError::into_inner);
+        waiting.1
     }
 
     /// The memory fetched chunks hold while they wait to be kept, now and at
@@ -390,6 +415,7 @@ impl KeepQueue {
 pub struct ChunkWriter {
     pub chunks: Keeping,
     pub droppable: super::shared::Droppable,
+    pub threads: Vec<std::thread::JoinHandle<()>>,
 }
 
 struct Filling {
@@ -1483,6 +1509,9 @@ impl LayerStore {
         let written: Vec<Option<u32>> = fetches
             .iter()
             .map(|fetch| {
+                if self.writer.stopped() {
+                    return None;
+                }
                 self.write_chunk(fetch)
                     .map_err(|error| tracing::warn!(layer = self.name, chunk = fetch.chunk, %error, "a fetched chunk was not kept"))
                     .ok()
@@ -1491,6 +1520,7 @@ impl LayerStore {
         let ordinals: std::collections::BTreeSet<u32> = written.iter().flatten().copied().collect();
         let synced: std::collections::BTreeSet<u32> = ordinals
             .into_iter()
+            .take_while(|_| !self.writer.stopped())
             .filter(|ordinal| {
                 self.sync(*ordinal)
                     .map_err(|error| tracing::warn!(layer = self.name, ordinal, %error, "fetched chunks were not kept: their segment did not sync"))
@@ -2371,6 +2401,33 @@ mod tests {
         reopened.read_local(0, &mut local).expect("a local read");
         assert_eq!(local, bytes, "the kept bytes are the pool's");
         drop(pool);
+    }
+
+    /// The engine's stop waits for a keeper, and a machine can wait for that.
+    #[test]
+    fn at_the_stop_a_keeper_begins_no_write_of_what_it_has_in_hand() {
+        let root = tempfile::tempdir().expect("a temporary directory");
+        let bytes = layer_bytes();
+        let (kept, _queue) = Keeping::new(u64::MAX);
+        let (store, _pool) = pooled_store(root.path(), kept.clone(), &bytes);
+        let mut read = vec![0; bytes.len()];
+        store
+            .read(0, &mut read)
+            .expect("a read of the whole segment");
+        let in_hand: Vec<Stored> = (0..2)
+            .map(|_| {
+                kept.next(Duration::from_secs(5))
+                    .expect("a chunk waits to be kept")
+            })
+            .collect();
+        kept.stop();
+        assert!(!keep_all(&in_hand), "none is kept");
+        assert!(!store.dir().join("0").exists(), "none is written");
+        assert!(store.fetching.lock().unwrap().is_empty(), "none is awaited");
+        assert_eq!(kept.held().0, 0, "none is held in memory");
+        read.fill(0);
+        store.read(0, &mut read).expect("a read of the pool");
+        assert_eq!(read, bytes, "the pool's bytes");
     }
 
     /// Past the bound on the memory waiting to be kept, a fetched chunk is

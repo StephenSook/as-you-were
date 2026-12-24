@@ -1,0 +1,4 @@
+{"kind": "ask", "silent_from": 1798089729.742, "seconds": 2.109, "guest_clock": 2.093, "next_number": 125}
+{"kind": "tell", "silent_from": 1798089729.785, "seconds": 2.074, "guest_clock": 2.012, "next_number": 126}
+{"kind": "tell", "boots": ["b528ca7f-48ef-4894-8fd1-7050b8d09744"], "answered": 557, "out_of_order": 0, "ended": null, "last": 1798089753.639}
+{"kind": "ask", "boots": ["b528ca7f-48ef-4894-8fd1-7050b8d09744"], "answered": 562, "out_of_order": 0, "ended": null, "last": 1798089751.632, "asked": 562}

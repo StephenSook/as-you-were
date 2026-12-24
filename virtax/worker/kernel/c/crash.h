@@ -84,6 +84,8 @@ struct virtax_crash_head {
 };
 
 #define VIRTAX_CRASH_SPEC_CTRL 1
+/* In part_flags, where the processor uses only the lowest bits: the server has this part, and the record does not. */
+#define VIRTAX_CRASH_LEFT_OUT (1U << 31)
 
 /* One for each processor of the server: what dies with it. Written by itself as it stops. */
 struct virtax_crash_host {
