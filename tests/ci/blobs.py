@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# blobs.py <empty folder>: run at the root of a repository. The scan of the commits reads lines of text,
+# blobs.py <empty folder> [revisions, else --all]: run at the root of a repository. The scan of the commits reads lines of text,
 # so it does not see a key in a file that holds NUL bytes: a binary file, or text in UTF-16 or UTF-32.
 # This writes every such file of any commit into the folder, without the NUL bytes, under the id that git
 # gives the file, and prints "<id> <path>" for each. A file that is compressed is not opened.
@@ -14,7 +14,7 @@ def git(*words, data=None):
 
 
 objects = {}
-for line in git('rev-list', '--all', '--objects').decode('utf-8', 'replace').splitlines():
+for line in git('rev-list', *(sys.argv[2:] or ['--all']), '--objects').decode('utf-8', 'replace').splitlines():
     name, _, path = line.partition(' ')
     objects[name] = path
 kinds = git('cat-file', '--batch-check=%(objectname) %(objecttype)',

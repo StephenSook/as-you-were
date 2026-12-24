@@ -103,6 +103,7 @@ history_group() {
 }
 
 secrets_group() {
+  unset GITHUB_REF # a run of GitHub names a branch here, and each case below says its own
   fresh clean
   want 0 - 'secrets: clean tree' bash "$repo/tests/ci/secrets.sh" "$repo"
 
@@ -162,6 +163,22 @@ secrets_group() {
   git -C "$repo" rm -q docs/key.txt
   git -C "$repo" commit -qm 'Gone'
   want 1 'secret' 'secrets: a key in a UTF-16 file that was deleted again' bash "$repo/tests/ci/secrets.sh" "$repo"
+
+  # A run of a branch reads that branch's history only; the run on main, and a run by hand, read all.
+  fresh other-branch
+  git -C "$repo" checkout -qb side
+  printf '%s\n' "$key" > "$repo/docs/key.md"
+  printf '\000%s\n' "$key" > "$repo/docs/key.bin"
+  git -C "$repo" add docs/key.md docs/key.bin
+  git -C "$repo" commit -qm 'Key on another branch'
+  git -C "$repo" checkout -q main
+  scan() { env "$@" bash "$repo/tests/ci/secrets.sh" "$repo"; }
+  want 0 'read the history of this commit' 'secrets: a key on another branch is that branch'"'"'s own run'"'"'s' \
+    scan GITHUB_REF=refs/heads/lane/x
+  want 1 'secret' 'secrets: the run on main reads every branch' scan GITHUB_REF=refs/heads/main
+  want 1 'secret' 'secrets: a run by hand reads every branch' scan AYW_BY_HAND=1
+  git -C "$repo" checkout -q side
+  want 1 'secret' 'secrets: the branch'"'"'s own run finds its key' scan GITHUB_REF=refs/heads/lane/x
 
   # A gitleaks that is content, but looked at nothing.
   mkdir "$repo/../blind"
@@ -1481,7 +1498,7 @@ case $group in
     history_group
     ;;
   secrets)
-    planned=8
+    planned=12
     secrets_group
     ;;
   *)
