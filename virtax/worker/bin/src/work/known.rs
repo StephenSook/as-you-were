@@ -49,8 +49,9 @@ pub(super) struct View {
     /// worker has it.
     pub(super) state: Arc<State>,
     pub(super) followed: Option<Followed>,
-    /// What the cluster agreed, without what this worker said itself since.
-    agreed: Arc<State>,
+    /// What the cluster agreed, without what this worker said itself since:
+    /// that may be refused, or never come there.
+    pub(super) agreed: Arc<State>,
 }
 
 impl View {

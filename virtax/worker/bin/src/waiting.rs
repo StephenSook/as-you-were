@@ -67,7 +67,7 @@ pub enum Source {
 
 const BETWEEN: &str = "; ";
 
-type Report = Box<dyn Fn(&MachineId, Option<String>) + Send + Sync>;
+pub type Report = Box<dyn Fn(&MachineId, Option<String>) + Send + Sync>;
 
 #[derive(Default)]
 struct Reasons(BTreeMap<MachineId, BTreeMap<Source, String>>);
@@ -135,9 +135,32 @@ fn tell(waiting: &Waiting, machine: &MachineId, now: Option<String>) {
     TOLD.lock()
         .unwrap_or_else(PoisonError::into_inner)
         .push((machine.clone(), now.clone()));
+    #[cfg(test)]
+    if let Some(report) = ALSO
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(machine)
+    {
+        report(machine, now.clone());
+    }
     if let Some(report) = waiting.report.get() {
         report(machine, now);
     }
+}
+
+#[cfg(test)]
+static ALSO: Mutex<BTreeMap<MachineId, Report>> = Mutex::new(BTreeMap::new());
+
+/// Has what is told of `machine` told to `report` as well, at the moment it is
+/// told, as a worker's own program has it with `report_with`; to it no more
+/// once that is none.
+#[cfg(test)]
+pub fn tell_also(machine: &MachineId, report: Option<Report>) {
+    let mut also = ALSO.lock().unwrap_or_else(PoisonError::into_inner);
+    match report {
+        Some(report) => also.insert(machine.clone(), report),
+        None => also.remove(machine),
+    };
 }
 
 /// Every `waiting` told, in order, whatever reports it.

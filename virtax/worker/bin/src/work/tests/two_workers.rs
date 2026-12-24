@@ -1410,6 +1410,10 @@ mod slowed {
             self.0.kept_strictly(machine)
         }
 
+        fn tells(&self, machine: &MachineId, why: &str) -> bool {
+            self.0.tells(machine, why)
+        }
+
         fn follows_now(&self) -> bool {
             self.0.follows_now()
         }

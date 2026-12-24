@@ -6,9 +6,10 @@
 //! its socket. This worker takes the file away in three cases only: it finds
 //! the machine running, it is the one the file means and the cluster has
 //! agreed that it runs here; the cluster has the machine on another worker,
-//! and the vmm here is ended; or a person gave up what the machine had in its
-//! memory by stopping it. Without [`FOLDER`] in its environment a worker does
-//! none of this.
+//! and the vmm here is ended; or the cluster has the machine stopped. That is
+//! so once a person stopped it, who gave up what it had in its memory, or once
+//! this worker said that it ended ([`super::not_back`]). Without [`FOLDER`] in
+//! its environment a worker does none of this.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -18,11 +19,12 @@ use anyhow::Context;
 use serde::{Deserialize, Serialize};
 
 use super::known::{Known, MayEnd, View, silent};
+use super::not_back::Next;
 use super::{Cluster, Held, HeldMachine, HeldRegion, Listed, Processes, Shared, Whose, Worker};
 use super::{durable, holding, lock, runs, whose};
 use crate::memory::Memory;
 use crate::names::{MachineId, MemoryLayerName, NodeName, RegionName};
-use crate::state::Phase;
+use crate::state::{Machine, Phase};
 use crate::waiting;
 
 /// The environment variable that names the folder of the files.
@@ -303,9 +305,9 @@ pub(super) struct Raised {
     pub(super) unsure: BTreeSet<MachineId>,
     /// Those whose file means a vmm that this worker saw here.
     came: BTreeSet<MachineId>,
-    /// Those a person stopped: a start asked for before the stop was seen to
-    /// be over does not take that back.
-    given_up: BTreeSet<MachineId>,
+    /// When something was last asked of the cluster for each that did not come
+    /// back.
+    pub(super) asked: BTreeMap<MachineId, Instant>,
     /// Those that are this worker's again while its view does not follow the
     /// cluster yet, each with the file and the vmm it was judged by: their
     /// files stay until it does.
@@ -672,30 +674,26 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 }
                 continue;
             }
-            if free && stopping {
-                self.raised.given_up.insert(id.clone());
-            }
-            let over = here(id).is_none_or(|machine| machine.phase == Phase::Stopped);
-            if !free || !(stopping || (over && self.raised.given_up.contains(id))) {
-                alone.insert(id.clone(), refusal(&not_back, free, from));
-                if !free {
+            let stands = refusal(&not_back, free, from);
+            let next = match free {
+                true => self.next_for((&records, id, entry), &view, &known, &not_back, stands),
+                false => Next::MayRun(stands),
+            };
+            match next {
+                Next::Stops => {}
+                Next::Stands(why) => {
+                    alone.insert(id.clone(), why);
+                }
+                Next::MayRun(why) => {
+                    alone.insert(id.clone(), why);
                     untold.insert(id.clone());
                 }
-                continue;
-            }
-            if over {
-                tracing::warn!(%id, why = not_back, "a machine that did not come back was stopped: what it had in its memory is given up, and it may be started from its disks");
-                match self.give_up_the_file(&records, id, entry, known) {
-                    Ok(()) => {
-                        self.raised.given_up.remove(id);
-                    }
-                    Err(why) => {
+                Next::Free => {
+                    tracing::warn!(%id, why = not_back, "a machine that did not come back is stopped: what it had in its memory is given up, and it may be started from its disks");
+                    if let Err(why) = self.give_up(&records, id, entry, known) {
                         alone.insert(id.clone(), why);
                     }
                 }
-            } else if let Err(why) = Self::says_still(&records, id, entry) {
-                alone.insert(id.clone(), why);
-                untold.insert(id.clone());
             }
         }
         let standing = self.ended_before(&view, &all, &alone, &mut elsewhere).await;
@@ -712,9 +710,19 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             if waiting::reason(id, waiting::Source::Worker).as_ref() == Some(why) {
                 waiting::over(id, waiting::Source::Worker);
             }
-            // Of one that is on another worker, that one speaks.
+            // Of one that is on another worker, that one speaks. One that this
+            // worker said to be stopped is on none.
             let runs = |slot: &super::Slot| slot.running.is_some();
-            if here(id).is_some() || self.slots.get(id).is_some_and(runs) {
+            let on_none = |machine: &Machine| machine.on.is_none();
+            let said = self.noted(id).said;
+            if !follows && said {
+                // The cluster may have it stopped and the last word on it.
+                continue;
+            }
+            if here(id).is_some()
+                || self.slots.get(id).is_some_and(runs)
+                || (state.machines.get(id).is_some_and(on_none) && said)
+            {
                 waiting::says(id, waiting::Source::Raised, why.clone());
             }
         }
@@ -877,12 +885,15 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             .collect()
     }
 
-    /// An error unless the file of `id` is still as it was `judged`, or gone.
-    /// Whoever writes these files may have refused the machine since.
-    fn says_still(records: &Records, id: &MachineId, judged: &Entry) -> Result<(), String> {
+    /// An error unless the file of `id` is still as it was `judged`. Whoever
+    /// writes these files may have refused the machine since.
+    pub(super) fn says_still(
+        records: &Records,
+        id: &MachineId,
+        judged: &Entry,
+    ) -> Result<(), String> {
         match records.entry(id) {
             Ok(entry) if entry == *judged => Ok(()),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
             _ => Err(written_anew(&records.file(id))),
         }
     }
@@ -890,7 +901,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     /// Takes the file of `id` away if it is still as it was `judged`. It is
     /// read under a name that is written to no more, so that what goes is what
     /// was read. One that was written meanwhile speaks for the machine.
-    fn take_away(
+    pub(super) fn take_away(
         &self,
         records: &Records,
         id: &MachineId,
