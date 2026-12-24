@@ -90,6 +90,7 @@ virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	a_module_that_keeps
 virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	a_page_given_out_while_a_pipe_holds_it_changes_in_the_pipe	not run	needs root and the host module loaded with a kept region, built with the test hooks
 virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	a_page_that_a_pipe_still_holds_is_given_out_only_once_the_pipe_lets_go	not run	needs root and the host module loaded with a kept region
 virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	every_struct_page_of_the_region_is_as_the_kernel_made_it	not run	needs root and the host module loaded with a kept region, built with the test hooks
+virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	only_root_reads_what_the_module_says_of_the_region	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	points_are_merged_without_end	not run	needs root, the host module loaded and a kept region
 virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	putting_pages_away_is_refused_while_they_are_kept	not run	needs root and the host module loaded with a kept region
 virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	what_a_pipe_still_holds_does_not_count_as_free	not run	needs root and the host module loaded with a kept region

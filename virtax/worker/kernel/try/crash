@@ -160,7 +160,9 @@ one() {
         echo "virtax-try: $1: FAILED, a kernel did not crash where it was to, see $log"
         return 1
     elif grep -q "virtax-try: found: done" "$log" && ! grep -q "a failure" "$log" && grep -q "^virtax-crash: $case: found" "$log"; then
-        echo "virtax-try: $1: $(sed -n "s/^virtax-crash: $case: //p" "$log" | tail -n 1)"
+        # How long the last kernel's module took to find what it says.
+        echo "virtax-try: $1: $(sed -n "s/^virtax-crash: $case: //p" "$log" | tail -n 1)$(
+            sed -n 's/.*of the kernel that crashed again \(in [0-9]* us\);.*/, \1/p' "$log" | tail -n 1)"
     else
         echo "virtax-try: $1: FAILED, see $log"
         return 1
