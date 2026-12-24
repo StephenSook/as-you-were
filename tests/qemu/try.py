@@ -36,6 +36,18 @@ import termios
 import threading
 import time
 
+
+
+def unexpected(kind, error, trace):
+    """Python ends with 1 when nobody expected an error. Here that would mean that the control failed, and nothing was found."""
+    sys.__excepthook__(kind, error, trace)
+    print("./try broke off, and that says nothing about virtax.", file=sys.stderr)
+    sys.exit(2)
+
+
+if __name__ == "__main__":
+    sys.excepthook = unexpected
+
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
@@ -48,6 +60,7 @@ ARMS = HERE.parent / "rounds" / "arms.py"
 SERVER = HERE / "server.sh"
 MEMORY = 4096
 VIRTAX = re.search(r"(?m)^version (\S+)$", (HERE / "virtax.txt").read_text())[1]
+MAKING = 4096  # what image.sh gives to the virtual computer that makes the disk
 
 
 def place(name, standard, below):
@@ -475,6 +488,7 @@ def look(memory, server):
     # Estimates, rounded up from the size of the files after a run: the most that is there at once was not measured.
     there, broken = server.there()
     disk = [(0 if "base" in there else 5e9) + (0 if "virtax" in there else 1e9), 1e9 if "installed" in there else 2e9]
+    memory = max(memory, 0 if "base" in there else MAKING)
     report = doctor.look([CACHE, STATE], disk, (memory + 512) * 2**20)
     if broken and not report.missing:  # else it may be for want of what is named already
         report.lacks(f"what is here from the last time could not be looked at: {broken}", by_hand=True)

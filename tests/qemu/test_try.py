@@ -3,6 +3,7 @@
 
 Everything that is said to be missing really is missing in them. The whole round is not in here: that is ./try itself.
 """
+import contextlib
 import fcntl
 import importlib
 import json
@@ -210,6 +211,30 @@ class Doctor(unittest.TestCase):
         run = subprocess.run([TRY], env={**os.environ, "PATH": f"{self.folder}:{os.environ['PATH']}"}, stdin=subprocess.DEVNULL, capture_output=True, text=True)
         self.assertEqual((run.returncode, run.stdout), (2, ""), run.stderr)
         self.assertIn("python3 here is Python 3.9.2", run.stderr)
+
+    def test_an_error_that_nobody_expected_is_no_result(self):
+        """Two of them: a person without a home, before the first line is said, and one that is planted here."""
+        planted = "import doctor; doctor.show = lambda report: 1 / 0"
+        for name, before, environment in (("RuntimeError", "import pathlib; pathlib.Path.home = lambda: (_ for _ in ()).throw(RuntimeError('no home'))", {}),
+                                          ("ZeroDivisionError", planted, {"AYW_STATE": str(self.folder / "state"), "AYW_CACHE": str(self.folder)})):
+            run = subprocess.run(["python3", "-I", "-c", f"import runpy, sys; sys.path.insert(0, {str(HERE)!r}); sys.argv = ['try', 'doctor']; {before}; "
+                                  f"runpy.run_path({str(HERE / 'try.py')!r}, run_name='__main__')"],
+                                 env={"PATH": os.environ["PATH"], **environment}, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+            self.assertIn(name, run.stderr)
+            self.assertEqual(run.returncode, 2, run.stderr)
+            self.assertIn("that says nothing about virtax", run.stderr)
+
+    def test_the_memory_that_making_the_disk_needs(self):
+        """The virtual computer that makes the disk has its own size, whatever size the server gets."""
+        class Here:
+            def __init__(self, *there):
+                self.there = lambda: (there, "")
+
+        def needed(memory, *there):
+            report = try_py.look(memory, Here(*there))
+            return [x for x in report.fine + report.missing if "of memory are needed" in x][0].split(" of ")[0]
+        self.assertEqual((needed(2048), needed(2048, "base"), needed(8192), needed(8192, "base")), ("4.8 GB", "2.7 GB", "9.1 GB", "9.1 GB"))
+        self.assertIn(f" -m {try_py.MAKING} ", (HERE / "image.sh").read_text())
 
     def test_no_memory_is_no_size(self):
         run = subprocess.run([TRY, "--mem", "0"], env=self.path_without("jq"), stdin=subprocess.DEVNULL, capture_output=True, text=True)
@@ -936,11 +961,33 @@ class Round(unittest.TestCase):
         self.assertIn(run.returncode, (0, 1), run.stderr)
         return run.stdout.split()
 
+    def nothing_runs_on(self, run):
+        """However the test ended. All that ./try started has the folder of this test in its command line."""
+        if run.poll() is None:
+            run.send_signal(signal.SIGINT)
+            try:
+                run.wait(60)
+            except subprocess.TimeoutExpired:
+                run.kill()
+                run.wait()
+        for sign in (signal.SIGTERM, signal.SIGKILL):
+            for number in range(100):
+                left = [int(x) for x in subprocess.run(["pgrep", "-f", str(self.state)], capture_output=True, text=True).stdout.split()]
+                if not left:
+                    break
+                for pid in left if number == 0 else ():
+                    with contextlib.suppress(ProcessLookupError):
+                        os.kill(pid, sign)
+                time.sleep(0.2)
+        forget = subprocess.run([TRY, "forget"], env=self.environment, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        self.assertEqual((forget.returncode, self.processes(), os.path.exists(f"/sys/class/net/{NAME}")), (0, [], False), forget.stdout + forget.stderr)
+
     def started(self):
         """./try, at the moment when it installs virtax on its server, and that server."""
         log = self.state / "said.txt"
         with open(log, "w") as out:
             run = subprocess.Popen([TRY], env=self.environment, stdin=subprocess.DEVNULL, stdout=out, stderr=out)
+        self.addCleanup(self.nothing_runs_on, run)
         for _ in range(400):
             if re.search(r"now +installing virtax", log.read_text()):
                 break
