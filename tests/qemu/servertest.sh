@@ -221,6 +221,7 @@ says 'it is still there' "$pid" field pid
 wait $!
 server down "$n" --hard
 put $((byte ^ 1))
+# shellcheck disable=SC2154 # checks.sh sets it
 so_far=$missed
 takes 'one byte changed in the installed disk, with --fresh: it is made again' server up "$n" "${with[@]}" --fresh
 if [ "$missed" = "$so_far" ]; then
