@@ -16,6 +16,7 @@
 # SEED         of the round, a new one if not given
 # LEAVE_OUT    what the second Linux is not to put back, for a round that has to fail: `entered`, which callers came in
 #              through the ingress, or `outside`, the kernel's table of the connections that machines opened
+# LOAD         how many programs that do nothing but count run beside the round, on the processors that it may use (0)
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
@@ -78,11 +79,12 @@ read -r tcp udp <<< "$(on "for what in tcp:8082 udp:8081; do
 echo "server $address, machine $machine, public ports $tcp/tcp and $udp/udp"
 [ -z "$change" ] || echo "PLANTED: the second Linux is not told of this table: $LEAVE_OUT" | tee "$out/planted.txt"
 
-caller=''
+caller='' load=()
 # The machine and its disk go away again, so that the next round on this server has the room.
 tidy() {
   [ ! -e "$out/order.processors" ] || mv "$out/order.processors" "$out/processors.txt"
   [ -z "$caller" ] || kill "$caller" 2> /dev/null || true # ignored: it may have ended by itself
+  [ ${#load[@]} = 0 ] || kill "${load[@]}" 2> /dev/null || true # ignored: their time may be over
   rm -f "$out/order"
   on "disk=\$(vx machine get $machine --json | jq -r '.shape.devices[].disk // empty')
     vx machine stop $machine --wait; vx machine remove $machine; vx disk remove \$disk" > /dev/null 2>&1 < /dev/null || true # ignored: the round counts
@@ -101,7 +103,11 @@ done
 # The list of virtax' network has to know this machine: raise-net writes it when something has changed.
 # shellcheck disable=SC2016 # for the server's own shell
 on 'for i in $(seq 40); do /usr/lib/raise/raise-net status /keep/raise/net.json && exit; sleep 0.25; done; exit 1' > "$out/status.txt" < /dev/null
-uptime > "$out/load.txt"
+for _ in $(seq "${LOAD:-0}"); do
+  timeout 600 python3 -I -c 'import itertools; sum(itertools.repeat(1))' &
+  load+=($!)
+done
+echo "$(uptime), and ${LOAD:-0} programs that count begin now, on processors $(sed -n 's/^Cpus_allowed_list:\t//p' /proc/self/status)" > "$out/load.txt"
 
 commit=$(git -C "$rounds" rev-parse HEAD)
 seed=${SEED:-$((RANDOM * 32768 + RANDOM + 1))}
@@ -119,5 +125,9 @@ for way in in out; do
 done
 cat "$out/verdict-$kind.txt"
 verdict=$(sed -n '$s/ .*//p' "$out/verdict-$kind.txt")
+[ "$kind" = in ] && other=out || other=in
+other=$(tail -n 1 "$out/verdict-$other.txt")
+echo "the connections of the other way: $other"
+[ "${other%% *}" != FAIL ] || verdict=FAIL
 [ "$verdict" != INCOMPLETE ] || exit 2
 [ "$verdict $judged" = 'PASS 0' ]
