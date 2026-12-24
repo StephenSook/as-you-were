@@ -3,50 +3,106 @@
 # each machine. One command from nothing to the verdict, on Linux with KVM, as root:
 #
 #   three.sh plain <new folder> [options]    virtax as its makers publish it. Every machine is lost: the control
+#   three.sh ours <new folder> <our release> [options]   our build with a second Linux on each server. All goes on
 #   three.sh behind <new folder> [options]   one worker crashes again and again: when does it follow the cluster again?
 #
 # The options are those of: cluster.py run, and behind.py. What the files in the folder mean is in README.md.
 #
-# It takes 14 GiB of memory and 8 processors. The servers and the caller have a network of their own, without a way to
+# <our release> is the unpacked archive with the programs that tests/qemu/release.sh made.
+#
+# It takes 14 GiB of memory, 23 with our release, and 8 processors. The servers and the caller have a network of their own, without a way to
 # this computer's network. Only when they are made, which happens once, they load packages and the machines' image.
 # AYW_STATE and AYW_CACHE   as for tests/qemu/server.sh, for these servers alone. They stay, so that the next run is short
 # AYW_NET                   the number of their network (160)
 # THEN                      a program to run at the end, while the servers are still there
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-cluster=$here/../qemu/cluster.sh
+cluster=$here/../qemu/cluster.sh server=$here/../qemu/server.sh
 export AYW_NET=${AYW_NET:-160}
 export AYW_STATE=${AYW_STATE:-$HOME/.local/state/as-you-were-three}
 usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/three.sh" >&2; exit 2; }
 
-round() { # in a network without anything
+# With our release each worker has 3 GiB for the memory of its machines, 1 GiB for the kept disk and 1.5 GiB for the
+# second Linux more, and server 1, without a worker, 2 GiB more.
+up() {
+  if [ -n "${OURS:-}" ]; then
+    "$cluster" up 3 --virtax "$OURS" --worker-mem 8704 --control-mem 4096
+  else
+    "$cluster" up 3
+  fi
+}
+
+# A build that says that it is finished may have built nothing, and a server may still have the programs of the last one.
+right_programs() { # right_programs <file to write them to>
+  local n sum name want
+  for n in 60 61 62; do
+    "$server" ssh "$n" 'cd /usr/local/bin && sha256sum -- virtax-control virtax-worker virtax-vmm virtax-ingress 2> /dev/null; true' |
+      while read -r sum name; do
+        want=$(jq -r --arg name "$name" '.files[$name].sha256' "$OURS/manifest.json")
+        [ "$sum" = "$want" ] || { echo "server $((n - 59)) has another $name than $OURS" >&2; exit 1; }
+        echo "server $((n - 59)) $name $sum"
+      done
+  done > "$1"
+  [ "$(cut -d' ' -f3 "$1" | sort | uniq -c | xargs)" = '3 virtax-control 1 virtax-ingress 2 virtax-vmm 2 virtax-worker' ] ||
+    { echo "not every server has its programs: $1" >&2; exit 1; }
+}
+
+round() { # round <folder> <program> <its words...>: in a network without anything
+  local folder=$1 said=0 n
+  shift
   mount -t sysfs -o ro,nosuid,nodev,noexec sysfs /sys
   [ "$(ls /sys/class/net)" = lo ] || { echo 'this is not a network of its own' >&2; exit 2; }
   ip link set lo up
   trap '"$cluster" down' EXIT
-  "$cluster" up 3
-  local said=0
+  up
+  if [ -n "${OURS:-}" ]; then
+    right_programs "$AYW_STATE/programs.txt"
+    for n in 60 61 62; do
+      # shellcheck disable=SC2016 # read by the server
+      "$server" ssh "$n" 'for i in $(seq 60); do ! /root/raise/raise loaded > /dev/null || exit 0; sleep 2; done; /root/raise/raise loaded; systemctl status --no-pager raise-arm.service; exit 1' ||
+        { echo "server $((n - 59)) has no second Linux" >&2; exit 1; }
+    done
+  fi
   python3 -I "$here/$1" "${@:2}" || said=$?
+  [ -z "${OURS:-}" ] || cp "$AYW_STATE/programs.txt" "$folder/" || said=1
   if [ -n "${THEN:-}" ]; then "$THEN"; fi
   return "$said"
 }
 
 case ${1:-} in
-  plain | behind)
-    if [ "$1" = plain ]; then program=(cluster.py run); else program=(behind.py); fi
-    shift
-    [ $# -ge 1 ] && [ ! -e "$1" ] || usage
+  plain | ours | behind)
+    kind=$1 folder=${2:-}
+    [ -n "$folder" ] && [ ! -e "$folder" ] || usage
+    shift 2
+    OURS=''
+    case $kind in
+      plain) program=(cluster.py run) ;;
+      behind) program=(behind.py) ;;
+      ours)
+        program=(cluster.py run)
+        [ -s "${1:-}/manifest.json" ] || usage
+        OURS=$(cd "$1" && pwd)
+        set -- --takeover "${@:2}" ;;
+    esac
     [ "$(id -u)" = 0 ] || { echo 'this needs root: it makes a network of its own' >&2; exit 2; }
+    export OURS
     made=$AYW_STATE/cluster-$AYW_NET/prepared
+    release=$([ -z "${OURS:-}" ] || sha256sum < "$OURS/manifest.json")
     if [ ! -e "$made" ]; then
       (
         trap '"$cluster" down' EXIT
-        "$cluster" up 3
+        up
         python3 -I "$here/cluster.py" prepare
+        if [ -n "${OURS:-}" ]; then
+          for n in 60 61 62; do SERVER=$server TOOLS=$OURS/raise/bin REGION=3 bash "$here/next.sh" more "$n"; done
+        fi
       )
-      touch "$made"
+      echo "$release" > "$made"
+    elif [ "$(cat "$made")" != "$release" ]; then
+      echo "the servers in $AYW_STATE were made with another virtax: name another AYW_STATE" >&2
+      exit 2
     fi
-    exec unshare --net --mount --propagation private bash "$here/three.sh" round "${program[@]}" "$@" ;;
+    exec unshare --net --mount --propagation private bash "$here/three.sh" round "$folder" "${program[@]}" "$folder" "$@" ;;
   round) shift; round "$@" ;;
   *) usage ;;
 esac
