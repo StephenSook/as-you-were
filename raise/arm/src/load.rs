@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::archive;
+use crate::gap;
 use crate::kernel::{Memory, Types, address};
 use crate::release::Release;
 
@@ -184,7 +185,8 @@ pub fn unload() -> Result<(), String> {
         Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(format!("{RECORD}: {error}")),
         _ => {}
     }
-    call(-1, -1, &CString::default(), UNLOAD | ON_CRASH).map_err(|error| format!("cannot unload: {error}"))
+    call(-1, -1, &CString::default(), UNLOAD | ON_CRASH).map_err(|error| format!("cannot unload: {error}"))?;
+    gap::begun()
 }
 
 /// What to load, and what to write down about the Linux that it stands in for.
@@ -206,8 +208,23 @@ pub struct Plan<'a> {
     pub watchdogs: Vec<String>,
 }
 
-/// Loads it and writes the record, but only when the kernel then really holds what the files have.
-pub fn load(plan: Plan) -> Result<Record, String> {
+/// Loads it and writes the record, but only when the kernel then really holds what the files have. Whatever was loaded
+/// before stays until everything that can be looked at has been: also one that is out of date is better than none,
+/// because its first program looks for itself whether it may go on.
+pub fn load(plan: Plan) -> Result<Record, Vec<String>> {
+    let new = read(plan).map_err(|reason| vec![reason])?;
+    unload().map_err(|reason| vec![reason])?;
+    put(new).map_err(|reason| [Some(reason), unload().err()].into_iter().flatten().collect())
+}
+
+/// The bytes that the kernel gets, and the record of them, which knows no ranges yet.
+struct New {
+    kernel: Vec<u8>,
+    initramfs: Vec<u8>,
+    record: Record,
+}
+
+fn read(plan: Plan) -> Result<New, String> {
     let Plan { keeps, kernel, image, front, line, kvm, module, build, release, switches, cards, reach, watchdogs } =
         plan;
     let read = |path: &Path| fs::read(path).map_err(|error| format!("{}: {error}", path.display()));
@@ -229,27 +246,6 @@ pub fn load(plan: Plan) -> Result<Record, String> {
     if !strangers.is_empty() {
         return Err(strangers.join("; "));
     }
-    let failed = |what: &'static str| move |error: io::Error| format!("{what}: {error}");
-
-    // From memory, so that what is hashed here is what the kernel gets, whatever happens to the files meanwhile.
-    let kernel_file = in_memory(&kernel_bytes).map_err(failed("the kernel's copy"))?;
-    let initramfs_file = in_memory(&initramfs_bytes).map_err(failed("the image's copy"))?;
-    let words = CString::new(line).map_err(|error| error.to_string())?;
-    call(kernel_file.as_raw_fd(), initramfs_file.as_raw_fd(), &words, ON_CRASH)
-        .map_err(failed("the kernel does not take the second Linux"))?;
-
-    let held = held()?;
-    for (what, bytes) in
-        [("kernel", payload(&kernel_bytes)?), ("image", &initramfs_bytes), ("command line", line.as_bytes())]
-    {
-        let there = held.iter().any(|(_, content)| match what {
-            "command line" => content.windows(bytes.len()).any(|part| part == bytes),
-            _ => content == bytes,
-        });
-        if !there {
-            return Err(format!("the kernel holds a second Linux without the {what} that was given to it"));
-        }
-    }
     let source =
         |path: &Path, bytes: &[u8]| Source { path: path.to_owned(), sha256: sha256(bytes), bytes: bytes.len() as u64 };
     let record = Record {
@@ -257,7 +253,7 @@ pub fn load(plan: Plan) -> Result<Record, String> {
         kernel: source(kernel, &kernel_bytes),
         initramfs: source(image, &initramfs_bytes),
         line: line.to_owned(),
-        ranges: held.into_iter().map(|(range, _)| range).collect(),
+        ranges: Vec::new(),
         kvm,
         module,
         switches,
@@ -267,7 +263,34 @@ pub fn load(plan: Plan) -> Result<Record, String> {
         network,
         boot: boot()?,
     };
-    write(&record).map_err(|error| format!("{RECORD}: {error}"))?;
+    Ok(New { kernel: kernel_bytes, initramfs: initramfs_bytes, record })
+}
+
+fn put(New { kernel, initramfs, mut record }: New) -> Result<Record, String> {
+    let failed = |what: &'static str| move |error: io::Error| format!("{what}: {error}");
+    // From memory, so that what is hashed here is what the kernel gets, whatever happens to the files meanwhile.
+    let kernel_file = in_memory(&kernel).map_err(failed("the kernel's copy"))?;
+    let initramfs_file = in_memory(&initramfs).map_err(failed("the image's copy"))?;
+    let words = CString::new(record.line.as_str()).map_err(|error| error.to_string())?;
+    call(kernel_file.as_raw_fd(), initramfs_file.as_raw_fd(), &words, ON_CRASH)
+        .map_err(failed("the kernel does not take the second Linux"))?;
+
+    let held = held()?;
+    for (what, bytes) in
+        [("kernel", payload(&kernel)?), ("image", &initramfs), ("command line", record.line.as_bytes())]
+    {
+        let there = held.iter().any(|(_, content)| match what {
+            "command line" => content.windows(bytes.len()).any(|part| part == bytes),
+            _ => content == bytes,
+        });
+        if !there {
+            return Err(format!("the kernel holds a second Linux without the {what} that was given to it"));
+        }
+    }
+    record.ranges = held.into_iter().map(|(range, _)| range).collect();
+    let text = serde_json::to_vec_pretty(&record).map_err(|error| error.to_string())?;
+    write(Path::new(RECORD), &text).map_err(|error| format!("{RECORD}: {error}"))?;
+    gap::ended()?;
     Ok(record)
 }
 
@@ -289,21 +312,21 @@ fn in_memory(bytes: &[u8]) -> io::Result<File> {
     Ok(file)
 }
 
-fn write(record: &Record) -> io::Result<()> {
-    let path = Path::new(RECORD);
+/// A file under /run/raise, for root alone.
+pub fn write(path: &Path, text: &[u8]) -> io::Result<()> {
     if let Some(folder) = path.parent() {
         DirBuilder::new().recursive(true).mode(0o700).create(folder)?;
     }
     let new = path.with_extension("new");
     // A file that is there from a call that was stopped keeps its mode, and it was made here too.
     let mut file = OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&new)?;
-    file.write_all(&serde_json::to_vec_pretty(record)?)?;
+    file.write_all(text)?;
     fs::rename(&new, path)
 }
 
 pub fn record() -> Result<Record, String> {
     let text = fs::read_to_string(RECORD).map_err(|error| match error.kind() {
-        io::ErrorKind::NotFound => "no second Linux was loaded since this server started".into(),
+        io::ErrorKind::NotFound => "no second Linux is loaded: raise arm".into(),
         _ => format!("{RECORD}: {error}"),
     })?;
     serde_json::from_str(&text).map_err(|error| format!("{RECORD}: {error}"))

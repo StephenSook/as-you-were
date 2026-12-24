@@ -14,6 +14,7 @@ In work. What this does not do, and what it costs.
 - No crash dump is saved any more: only one second Linux can be loaded, and a dump tool (kdump-tools, kdump) would load its own or restart the server after ours. `raise/install/dumps.sh off` switches these tools off.
 - A server with Secure Boot or a locked kernel is refused.
 - A watchdog of a kind that is not on our list, and any that `ipmi_watchdog` drives, makes a server not protected while it runs. For `hpwdt` and `sp5100_tco` we only read their source, there was no such hardware to try. One that the firmware started and that shows as inactive in `/sys/class/watchdog` is not seen.
+- `raise status` looks at one server. Whether a machine of it would come back, or has a copy in another server, it does not say.
 - The security processor of AMD (encrypted machines, `sev`) is not started in the second Linux. A server where `kvm_amd` has `sev=Y` is not protected until the module is loaded with `sev=0`.
 - A machine is refused when it is larger than what the kept region has free at that moment. Several machines together may still be promised more than there is: the page fault of the one that then touches a page too many fails, which ends it, and the others go on.
 - While memory is kept, virtax's putting away of untouched pages to a file is off, and the module refuses to switch it on. A worker whose settings have `[own] put_away` does not start then ("the host module does not put memory away").
