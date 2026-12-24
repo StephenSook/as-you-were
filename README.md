@@ -10,17 +10,17 @@ When a virtax server crashes, the machines on it should carry on where they were
 
 | When the server's Linux crashes           | with virtax v0.1.19 alone | with As You Were        |
 |-------------------------------------------|---------------------------|-------------------------|
-| The open connection is                    | not recorded yet          | not in this release yet |
-| The machine                               | not recorded yet          | not in this release yet |
-| A value that was only in its memory is    | not recorded yet          | not in this release yet |
-| Seconds until it answers a new connection | not recorded yet          | not in this release yet |
-| Rounds counted                            | not recorded yet          | not in this release yet |
+| The open connection is                    | reset                     | not in this release yet |
+| The machine                               | starts anew               | not in this release yet |
+| A value that was only in its memory is    | gone                      | not in this release yet |
+| Seconds until it answers a new connection | 12.7 to 13.5              | not in this release yet |
+| Rounds counted                            | 3                         | not in this release yet |
 
 With virtax v0.1.18, which came before and is not counted above: connection reset, machine starts anew, value gone; seconds until it answers a new connection: 19.6 to 25.0; rounds counted: 5.
 
 <!-- end of what arms.py made -->
 
-Every round has its raw files in `results/plain-*` and `results/try-*`, and `./try check` counts them again, also on a Mac or on Windows. The round `results/plain-calm`, without a crash, kept all three: so it is the crash that takes them.
+Every round has its raw files in `results/plain-*` and `results/try-*`, and `./try check` counts them again, also on a Mac or on Windows. The round `results/plain-0.1.19-calm`, without a crash, kept all three: so it is the crash that takes them.
 
 ## Try it
 
