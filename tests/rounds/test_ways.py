@@ -2,7 +2,10 @@
 
 import copy
 import pathlib
+import socket
+import subprocess
 import sys
+import types
 
 import pytest
 
@@ -79,6 +82,34 @@ def test_each_thing_that_is_missing_or_wrong_stops_the_round(kind):
         spoil(round_)
         _, wrong, lacks = ways.judge(kind, round_, PRINTED)
         assert bool(wrong) == (sort == "wrong") and (wrong or lacks), what
+
+
+def test_nothing_is_said_on_a_connection_before_its_name():
+    ours, theirs = socket.socketpair()
+    theirs.setblocking(False)
+    end = types.SimpleNamespace(connection=ours, opened=None, said=0, wrong=None)
+    side = types.SimpleNamespace(ends={"in-1-caller": end}, quiet=False, me="caller")
+    ways.Side.say(side, 0)
+    with pytest.raises(BlockingIOError):
+        theirs.recv(9)
+    end.opened = 1.0
+    ways.Side.say(side, 0)
+    assert theirs.recv(9) == b"1\n"
+
+
+DYING = """
+import sys, threading, types
+sys.path.insert(0, sys.argv[1])
+import ways
+ways.Machine = lambda far: types.SimpleNamespace(start=threading.Thread(target=int, args=("no number",)).start)
+ways.main(["machine", "nowhere"])
+"""
+
+
+def test_a_side_ends_when_one_of_its_threads_dies():
+    here = pathlib.Path(ways.__file__).parent
+    ended = subprocess.run([sys.executable, "-c", DYING, here], capture_output=True, timeout=15, check=False)
+    assert ended.returncode == 1 and b"no number" in ended.stderr
 
 
 def test_a_console_without_a_word_is_not_measured():

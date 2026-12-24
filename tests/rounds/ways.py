@@ -166,15 +166,19 @@ class Side:
     def speak(self):
         for tick in itertools.count():
             time.sleep(0.01)
-            for name, end in list(self.ends.items()):
-                due = tick % 10 == 0 or "-held-" in name
-                if self.quiet or not end.opened or not name.endswith(self.me) or not due:
-                    continue
-                try:
-                    end.connection.sendall(b"%d\n" % (end.said + 1))
-                    end.said += 1
-                except OSError as error:
-                    end.wrong = end.wrong or f"while it spoke: {error}"
+            self.say(tick)
+
+    def say(self, tick):
+        for name, end in list(self.ends.items()):
+            due = tick % 10 == 0 or "-held-" in name
+            # One that is not open yet has not said its name, and that has to come first.
+            if self.quiet or not end.opened or not name.endswith(self.me) or not due:
+                continue
+            try:
+                end.connection.sendall(b"%d\n" % (end.said + 1))
+                end.said += 1
+            except OSError as error:
+                end.wrong = end.wrong or f"while it spoke: {error}"
 
     def hear(self):
         while True:
@@ -430,6 +434,12 @@ def caller(address, tcp, udp):
     )
 
 
+def give_up(died):
+    """A side of which one thread died hears or says less than there is, and that would look like the server's fault."""
+    threading.__excepthook__(died)
+    os._exit(1)
+
+
 def judge(kind, told, printed):
     """Says how many of which connections went on, and gives the reasons against a pass and those against a verdict."""
     ends = {side: told[side]["connections"] for side in ("caller", "machine")}
@@ -505,6 +515,7 @@ def judge(kind, told, printed):
 
 
 def main(words):
+    threading.excepthook = give_up
     match words:
         case ["machine", far]:
             Machine(far).start()
