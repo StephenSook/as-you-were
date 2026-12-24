@@ -15,6 +15,8 @@ const FIELDS: usize = 96;
 pub const NOWHERE: u32 = NOBODY;
 pub const SPEC_CTRL: u32 = 1;
 pub const IBRS: u32 = 2;
+/// The stop broke off the handling of a trap.
+const NESTED: u32 = 4;
 
 #[derive(Debug, Clone, Copy, FromBytes, IntoBytes, KnownLayout, Immutable)]
 #[repr(C)]
@@ -265,6 +267,9 @@ impl<'a> Vmx<'a> {
             }
             if vmx.noted.ip == 0 {
                 return Err("the server crashed on its processor, between KVM and the guest".into());
+            }
+            if vmx.noted.flags & NESTED != 0 {
+                return Err("whether the guest had run already cannot be told".into());
             }
             let vmexit = vmx.get(field::HOST_RIP);
             let reached = reached(&vmx.noted, vmexit, r#where);
@@ -590,6 +595,7 @@ pub(crate) mod tests {
             "VIRTAX_CRASH_VMX_NOWHERE (~0U)".into(),
             format!("VIRTAX_CRASH_VMX_SPEC_CTRL {SPEC_CTRL}\n"),
             format!("VIRTAX_CRASH_VMX_IBRS {IBRS}\n"),
+            format!("VIRTAX_CRASH_VMX_NESTED {NESTED}\n"),
         ] {
             assert!(HEADER.contains(&line), "{line:?}");
         }
@@ -802,6 +808,8 @@ pub(crate) mod tests {
         assert!(refused(&marked, |noted| noted.noted = 0).contains("did not write them down"));
         assert!(refused(&marked, |noted| noted.ip = 0).contains("between KVM and the guest"));
         assert!(refused(&marked, |noted| noted.ip = VMEXIT - 0x15).contains("did not take it"));
+        // Somewhere else, but on a stack of the processor's own: what lies below that may be between KVM and the guest.
+        assert!(refused(&marked, |noted| (noted.ip, noted.flags) = (0x1000, NESTED)).contains("cannot be told"));
         assert!(refused(&marked, |noted| noted.count = 1000).contains("1000 fields"));
         for (name, value, why) in [
             (VMX_FAIL, 1, "did not take it"),
