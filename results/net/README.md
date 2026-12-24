@@ -419,6 +419,20 @@ one. After the next crash the new machine went on, and callers got its answers a
 But virtax' worker did not take it back: "its memory region region-1 is machine mch_e64546da3c6ea7a00af7's in this worker's
 record" (`journal.txt`), and `vx machine exec` said "no such machine".
 
+`lost-before-1` and `lost-before-2` play this on purpose, at 09:24 and 09:28 UTC with the programs of commit 00354d0e3:
+`tests/rounds/late.sh` with `LATE=left`. There the first machine is lost in a simpler way: files of it are missing at its
+crash, so it does not go on, and virtax still has it after the ordinary restart. `left.txt` says that the memory of both
+machines has the same name. The round ends with FAIL in both, for two reasons:
+
+- virtax does not have the machine that went on. Callers get its answers all the same.
+- The machine that was lost cannot be stopped, though virtax asks a person to do that: `vx machine stop` had not ended after
+  60 s (`stop.txt`), and the worker wrote "its memory on this worker is still in use" (`journal.txt`). The try did not harm
+  the machine that went on: 10 s later it answered at both ports, as the same start of itself (`callers-after-stop.txt`).
+  Only when that one was stopped too, both were free.
+
+Before these two, a round of the same kind passed because the memory of its machines had different names. Since then the
+round starts the server again first, and says INCOMPLETE when the names differ.
+
 ## Servers of a cluster
 
 Three virtual servers with virtax v0.1.18 as a cluster, as its makers install it: server 60 is the ingress node, 61 and 62
@@ -573,3 +587,4 @@ After the counted rounds, trials all of them. The ones that are kept are in the 
 | 08:21:04, 08:23:12 | the same, at the tap and at the way to the ingress node, with the `raise-net` that makes the silence first | PASS, PASS | Trials like `ended-tap` and `ended-host`, to see that nothing else changed. |
 | 08:53 | `port.sh`, `raise-net put` ended when all was there | no verdict | The computer's disk was full. `ended-ways-all` is the same case. |
 | 09:01:55, 09:03:36, 09:05:29 | `raise-net put` ended at the tap, at the card's name and at the way to the ingress node | PASS each, 12.41, 11.53 and 16.36 s | Trials of the faster `unfinished.c`: the same verdicts as `ended-tap`, `ended-card-1` and `ended-host`. |
+| 09:11, 09:14:10 | `late.sh` with `LATE=left` while it was being made | no verdict, PASS | In the one the first machine was started again from its disks, because nothing protected it at the restart. In the other the memory of the machines had different names, so it was green for nothing. |
