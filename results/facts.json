@@ -108,5 +108,23 @@
     "unit": "files of virtax compared",
     "value": 2395,
     "worst": 0
+  },
+  "try-from-nothing-1": {
+    "commit": "e99f9d93e288aa0129fbc7e07a5989a39bf799f7",
+    "n": 1,
+    "run": "./try --yes",
+    "source_line": "results/try-boxd/time.txt:2",
+    "unit": "s, all steps of ./try from nothing",
+    "value": 274,
+    "worst": 274
+  },
+  "try-from-nothing-2": {
+    "commit": "7d29672550174f2d9062c302ff391a4777c80469",
+    "n": 1,
+    "run": "./try --yes",
+    "source_line": "results/try-boxd-2/time.txt:2",
+    "unit": "s, all steps of ./try from nothing",
+    "value": 533,
+    "worst": 533
   }
 }
