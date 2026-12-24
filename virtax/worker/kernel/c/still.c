@@ -2,6 +2,7 @@
 #include <linux/cpuhotplug.h>
 #include <linux/crash_dump.h>
 #include <linux/ftrace.h>
+#include <linux/kprobes.h>
 #include <linux/kvm_para.h>
 #include <linux/module.h>
 #include <linux/objtool.h>
@@ -323,11 +324,43 @@ static void notrace virtax_still_stop(unsigned long ip, unsigned long parent, st
 static struct ftrace_ops asking = { .func = virtax_still_ask, .flags = FTRACE_OPS_FL_PERMANENT };
 static struct ftrace_ops stopping = { .func = virtax_still_stop, .flags = FTRACE_OPS_FL_PERMANENT };
 
-static int virtax_still_hook(struct ftrace_ops *ops, const char *function)
+/*
+ * Where these functions begin. One of a module has that module's name before a
+ * colon. ftrace takes names too, but then it looks up the name of everything
+ * that it can follow, and for each function of a module the kernel goes through
+ * that module's whole table: beside a large graphics driver one name took more
+ * than a second (ftrace_match_record in kernel/trace/ftrace.c). A probe that is
+ * never set is the kernel's own way from a name to an address.
+ */
+int virtax_find_functions(const char *const *names, unsigned long *at, unsigned int count)
 {
-	char name[40];
-	int length = strscpy(name, function, sizeof(name));
-	int error = ftrace_set_filter(ops, name, length, 1);
+	struct kprobe **list = kcalloc(count, sizeof(*list), GFP_KERNEL);
+	struct kprobe *probes = kcalloc(count, sizeof(*probes), GFP_KERNEL);
+	unsigned int number;
+	int error = -ENOMEM;
+
+	if (!list || !probes)
+		goto free;
+	for (number = 0; number < count; number++) {
+		probes[number].symbol_name = names[number];
+		probes[number].flags = KPROBE_FLAG_DISABLED;
+		list[number] = probes + number;
+	}
+	error = register_kprobes(list, count);
+	if (error)
+		goto free;
+	for (number = 0; number < count; number++)
+		at[number] = (unsigned long)probes[number].addr;
+	unregister_kprobes(list, count);
+free:
+	kfree(probes);
+	kfree(list);
+	return error;
+}
+
+static int virtax_still_hook(struct ftrace_ops *ops, unsigned long function)
+{
+	int error = ftrace_set_filter_ip(ops, function, 0, 1);
 
 	return error ?: register_ftrace_function(ops);
 }
@@ -388,6 +421,8 @@ static void virtax_still_forget(void)
  */
 void virtax_still_start(void)
 {
+	static const char *const names[] = { "kdump_nmi_callback", "kdump_nmi_shootdown_cpus" };
+	unsigned long at[ARRAY_SIZE(names)];
 	const char *what;
 	u64 size;
 	void *room = virtax_keep_room(&size);
@@ -427,12 +462,16 @@ void virtax_still_start(void)
 	error = hotplug;
 	if (error < 0)
 		goto forget;
+	what = "find the crash path";
+	error = virtax_find_functions(names, at, ARRAY_SIZE(names));
+	if (error)
+		goto uncount;
 	what = "follow the stop of the others";
-	error = virtax_still_hook(&stopping, "kdump_nmi_callback");
+	error = virtax_still_hook(&stopping, at[0]);
 	if (error)
 		goto uncount;
 	what = "follow the crash path";
-	error = virtax_still_hook(&asking, "kdump_nmi_shootdown_cpus");
+	error = virtax_still_hook(&asking, at[1]);
 	if (error)
 		goto unhook;
 	smp_ops.stop_this_cpu = virtax_stand;
