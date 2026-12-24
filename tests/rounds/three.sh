@@ -13,22 +13,54 @@
 # second Linux, --moved: one of the machines was moved between the workers before, --point: one was made from a point of
 # another one), died.py and behind.py. What the files in the folder mean is in README.md.
 #
-# <our release> is the unpacked archive with the programs that tests/qemu/release.sh made. The release.txt that it wrote
-# lies beside this folder, or AYW_BUILD names it: a round counts only with a build of the commit in that list.
+# <our release> is the word "release", for our published build that tests/qemu/release.txt names (it is loaded once), or
+# the unpacked archive with the programs that tests/qemu/release.sh made. The release.txt that it wrote lies beside this
+# folder then, or AYW_BUILD names it: a round counts only with a build of the commit in that list.
 #
 # It takes 14 GiB of memory, 24 with our release, and 8 processors. The servers and the caller have a network of their
 # own, without a way to this computer's network. Only when they are made, which happens once, they load packages and the
 # machines' image.
-# AYW_STATE and AYW_CACHE   as for tests/qemu/server.sh, for these servers alone. They stay, so that the next run is short
+# AYW_STATE and AYW_CACHE   as for tests/qemu/server.sh, for these servers alone. They stay, so that the next run is short.
+#                           The ones with our release have a folder of their own
 # AYW_NET                   the number of their network (160)
+# AYW_RIG=metal             the same on four rented servers, see tests/metal/cluster.sh. They have a network already
 # THEN                      a program to run at the end, while the servers are still there. It is told how the run ended:
 #                           0 is as planned
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-cluster=$here/../qemu/cluster.sh server=$here/../qemu/server.sh
+rig=${AYW_RIG:-qemu}
+cluster=$here/../qemu/cluster.sh server=$here/../$rig/server.sh
 export AYW_NET=${AYW_NET:-160}
-export AYW_STATE=${AYW_STATE:-$HOME/.local/state/as-you-were-three}
 usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/three.sh" >&2; exit 2; }
+
+our_release() { # our_release <"release", or a folder>
+  if [ "$1" = release ]; then
+    OURS=$("$here/../qemu/image.sh" ours)
+    AYW_BUILD=${AYW_BUILD:-$here/../qemu/release.txt}
+  else
+    [ -s "$1/manifest.json" ] || usage
+    OURS=$(cd "$1" && pwd)
+  fi
+}
+
+# Each round writes down of which commit its programs are. The judges call it incomplete when that is not known, or when files
+# were changed since. Whoever starts it hears that now, and not when the servers have crashed.
+of_a_commit() {
+  python3 -I - "$here" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import run
+try:
+    clean = run.origin()[1]
+except ValueError:
+    clean = None
+if clean is None:
+    print("these files are no git checkout, and no round would count: take them with git clone", file=sys.stderr)
+    sys.exit(2)
+if not clean:
+    print("files here are not as the commit has them: the judges will call each round incomplete (changed_tree)", file=sys.stderr)
+PY
+}
 
 # With our release each worker has 3 GiB for the memory of its machines, 1 GiB for the kept disk and 2 GiB for the second
 # Linux, and server 1, which has no machines, the last two. What is left is for the Linux that runs.
@@ -55,12 +87,30 @@ right_programs() { # right_programs <file to write them to>
     { echo "not every server has its programs: $1" >&2; exit 1; }
 }
 
-round() { # round <folder> <program> <its words...>: in a network without anything
+second_linux() { # on each of the three servers
+  local n begun=()
+  for n in 60 61 62; do
+    if [ "$rig" = qemu ]; then
+      # Linux puts itself at a random address at each start. On servers this small it can lie in the middle of the only
+      # stretch that is long enough for the second one, and then there is no place for that.
+      # shellcheck disable=SC2016 # read by the server
+      "$server" ssh "$n" "echo 'GRUB_CMDLINE_LINUX=\"\$GRUB_CMDLINE_LINUX nokaslr\"' > /etc/default/grub.d/90-one-address.cfg"
+    fi
+    SERVER=$server REGION=${REGION:-3} bash "$here/next.sh" more "$n" "$OURS" &
+    begun+=($!)
+    [ "$rig" != qemu ] || wait "$!" # Rented ones restart all at once: the firmware of each takes minutes.
+  done
+  [ "$rig" = qemu ] || for n in "${begun[@]}"; do wait "$n"; done
+}
+
+round() { # round <folder> <program> <its words...>: in a network without anything, or on rented servers
   local folder=$1 said=0 n
   shift
-  mount -t sysfs -o ro,nosuid,nodev,noexec sysfs /sys
-  [ "$(ls /sys/class/net)" = lo ] || { echo 'this is not a network of its own' >&2; exit 2; }
-  ip link set lo up
+  if [ "$rig" = qemu ]; then
+    mount -t sysfs -o ro,nosuid,nodev,noexec sysfs /sys
+    [ "$(ls /sys/class/net)" = lo ] || { echo 'this is not a network of its own' >&2; exit 2; }
+    ip link set lo up
+  fi
   trap '"$cluster" down' EXIT
   up
   if [ -n "${OURS:-}" ]; then
@@ -82,20 +132,19 @@ case ${1:-} in
     kind=$1 folder=${2:-}
     [ -n "$folder" ] && [ ! -e "$folder" ] || usage
     shift 2
+    of_a_commit
     OURS=''
     case $kind in
       plain) program=(cluster.py run) ;;
       behind) program=(behind.py) ;;
       ours)
         program=(cluster.py run)
-        [ -s "${1:-}/manifest.json" ] || usage
-        OURS=$(cd "$1" && pwd)
+        our_release "${1:-}"
         set -- --takeover "${@:2}" ;;
       elsewhere)
         program=(elsewhere.py run)
         if [ $# -gt 0 ] && [ "${1#--}" = "$1" ]; then
-          [ -s "$1/manifest.json" ] || usage
-          OURS=$(cd "$1" && pwd)
+          our_release "$1"
           set -- --from 61 --to 62 --either "${@:2}"
         else
           set -- --from 61 --to 62 --either --plain "$@"
@@ -105,8 +154,7 @@ case ${1:-} in
         program=(died.py "$1")
         shift
         if [ $# -gt 0 ]; then
-          [ -s "$1/manifest.json" ] || usage
-          OURS=$(cd "$1" && pwd)
+          our_release "$1"
           set -- --takeover "${@:2}"
         fi ;;
     esac
@@ -115,7 +163,7 @@ case ${1:-} in
       [ -s "$AYW_BUILD" ] || { echo "no list of this release: $AYW_BUILD" >&2; exit 2; }
     fi
     [ "$(id -u)" = 0 ] || { echo 'this needs root: it makes a network of its own' >&2; exit 2; }
-    export OURS
+    export OURS AYW_STATE=${AYW_STATE:-$HOME/.local/state/as-you-were-three${OURS:+-ours}}
     made=$AYW_STATE/cluster-$AYW_NET/prepared
     release=$([ -z "${OURS:-}" ] || sha256sum < "$OURS/manifest.json")
     if [ ! -e "$made" ]; then
@@ -123,22 +171,16 @@ case ${1:-} in
         trap '"$cluster" down' EXIT
         up
         python3 -I "$here/cluster.py" prepare
-        if [ -n "${OURS:-}" ]; then
-          for n in 60 61 62; do
-            # Linux puts itself at a random address at each start. On servers this small it can lie in the middle of the
-            # only stretch that is long enough for the second one, and then there is no place for that.
-            # shellcheck disable=SC2016 # read by the server
-            "$server" ssh "$n" "echo 'GRUB_CMDLINE_LINUX=\"\$GRUB_CMDLINE_LINUX nokaslr\"' > /etc/default/grub.d/90-one-address.cfg"
-            SERVER=$server REGION=3 bash "$here/next.sh" more "$n" "$OURS"
-          done
-        fi
+        if [ -n "${OURS:-}" ]; then second_linux; fi
       )
       echo "$release" > "$made"
     elif [ "$(cat "$made")" != "$release" ]; then
       echo "the servers in $AYW_STATE were made with another virtax: name another AYW_STATE" >&2
       exit 2
     fi
-    exec unshare --net --mount --propagation private bash "$here/three.sh" round "$folder" "${program[@]}" "$folder" "$@" ;;
+    apart=(unshare --net --mount --propagation private)
+    [ "$rig" = qemu ] || apart=()
+    exec "${apart[@]}" bash "$here/three.sh" round "$folder" "${program[@]}" "$folder" "$@" ;;
   round) shift; round "$@" ;;
   *) usage ;;
 esac

@@ -9,6 +9,11 @@
 #                               programs come from the folder TOOLS, or are built here.
 #   next.sh placed <n>          before each round: starts server n again until its Linux has found room for the second one,
 #                               waits until that one is loaded, and says how many starts had no room
+#   next.sh play <run> -- <command>
+#                               one round: the command that calls run.py with that name for --run. When it ends with 75 and
+#                               says NOT STARTED or NOT A RESULT, the computer under the server had no memory left. That is
+#                               neither for nor against, and it is written into the list of the orders. The round is not
+#                               played again by itself: it needs a new order with another name.
 #   next.sh more <n> <build>    server n, which runs with this build already, as each server of a cluster does. One
 #                               without a worker keeps only the connections of callers, and has no region.
 #   next.sh left <n> <folder>   one crash of server n, which is ready: what whoever has a connection to a machine is told
@@ -51,7 +56,8 @@ for said in map(json.loads, sys.stdin):
 
 restarted() { # restarted <boot id>: wait until another Linux than this one can be logged in to
   local id
-  for _ in $(seq 240); do
+  local end=$((SECONDS + 1200))
+  while [ "$SECONDS" -lt "$end" ]; do
     id=$(on cat /proc/sys/kernel/random/boot_id 2> /dev/null || true) # ignored: no answer is asked again, up to the end of the loop
     [ -z "$id" ] || [ "$id" = "$1" ] || return 0
     sleep 0.5
@@ -114,6 +120,8 @@ prepare() { # prepare <build>
   on "bash /root/raise/tree/raise/install/install.sh $sizes ${SECOND:+--second $SECOND} --programs /root/raise/programs" >&2
   [ -n "$itself" ] || on 'bash /root/raise/server.sh settings'
   boot=$(on cat /proc/sys/kernel/random/boot_id)
+  # A rented one that hangs as it goes down starts by itself. The watchdog runs until the wait below stops it.
+  [ "${AYW_RIG:-qemu}" = qemu ] || on 'python3 -I - restart 900' < "$here/../metal/watchdog.py" >&2
   on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
   restarted "$boot"
   server wait "$n"
@@ -170,10 +178,29 @@ left() { # left <n> <folder>
   python3 -I "$here/next/left.py" "$out"
 }
 
+play() {
+  local run=$1 orders=${AYW_ORDERS:-results/orders.jsonl} code=0 began said
+  shift 2
+  # again.py takes no list in which another name stands.
+  [[ $run =~ ^[a-z0-9][a-z0-9-]{0,39}$ ]] || { printf '%q is no name of a run\n' "$run" >&2; exit 2; }
+  if [ -f "$orders" ] && grep -qF "\"run\": \"$run\"" "$orders"; then
+    echo "$run was ordered already. Give the new round another name" >&2
+    exit 2
+  fi
+  began=$(date -u +%FT%T+00:00)
+  said=$(mktemp)
+  "$@" 2>&1 | tee "$said" || code=${PIPESTATUS[0]}
+  # ignored: it has said why the round stays in the number
+  [ "$code" != 75 ] || python3 "$here/again.py" --ended "$orders" "$run" "$said" "$began" "results/$run" || true
+  rm -- "$said"
+  exit "$code"
+}
+
 case ${1:-} in
   ready) [ $# = 3 ] && [ -d "$3" ] || usage; ready "$2" "$3" ;;
   placed) [ $# = 2 ] || usage; n=$2; placed; loaded ;;
   left) [ $# = 3 ] && [ ! -e "$3" ] || usage; left "$2" "$3" ;;
+  play) [ $# -ge 4 ] && [ "$3" = -- ] || usage; shift; play "$@" ;;
   more) [ $# = 3 ] && [ -d "$3" ] || usage; n=$2; prepare "$3" ;;
   *) usage ;;
 esac
