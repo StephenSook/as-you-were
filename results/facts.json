@@ -2220,6 +2220,46 @@
     "value": 1066.4,
     "worst": 1132.8
   },
+  "forgets-blocks-confirmed": {
+    "commit": "e7b5a6224d359cf0240afa9ef36a9860dd50ca9f",
+    "n": 60,
+    "run": "bash tests/rounds/disk.sh with the orders of results/disk-forgets/orders.txt",
+    "source_line": "results/disk-forgets/count.txt:11",
+    "source_sha256": "aaa354b97c40a38a4d565682fac6ae0918248486188687876e0abdb99abf8089",
+    "unit": "confirmed blocks",
+    "value": 308190,
+    "worst": null
+  },
+  "forgets-blocks-lost": {
+    "commit": "e7b5a6224d359cf0240afa9ef36a9860dd50ca9f",
+    "n": 60,
+    "run": "bash tests/rounds/disk.sh with the orders of results/disk-forgets/orders.txt",
+    "source_line": "results/disk-forgets/count.txt:10",
+    "source_sha256": "aaa354b97c40a38a4d565682fac6ae0918248486188687876e0abdb99abf8089",
+    "unit": "confirmed blocks lost",
+    "value": 0,
+    "worst": 0
+  },
+  "forgets-cuts-with-unflushed": {
+    "commit": "e7b5a6224d359cf0240afa9ef36a9860dd50ca9f",
+    "n": 60,
+    "run": "bash tests/rounds/disk.sh with the orders of results/disk-forgets/orders.txt",
+    "source_line": "results/disk-forgets/count.txt:12",
+    "source_sha256": "aaa354b97c40a38a4d565682fac6ae0918248486188687876e0abdb99abf8089",
+    "unit": "cuts that found writes not flushed",
+    "value": 59,
+    "worst": null
+  },
+  "forgets-no-flush-that-lost": {
+    "commit": "e7b5a6224d359cf0240afa9ef36a9860dd50ca9f",
+    "n": 10,
+    "run": "bash tests/rounds/disk.sh with the orders of results/disk-forgets/orders.txt",
+    "source_line": "results/disk-forgets/count.txt:13",
+    "source_sha256": "aaa354b97c40a38a4d565682fac6ae0918248486188687876e0abdb99abf8089",
+    "unit": "cuts that lost confirmed blocks",
+    "value": 10,
+    "worst": null
+  },
   "found-again-full-1-gib": {
     "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 5,

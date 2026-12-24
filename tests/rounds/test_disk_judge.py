@@ -234,6 +234,8 @@ def test_a_run_of_nothing_shows_nothing(tmp_path):
 RECORDED = sorted(path.parent for path in (HERE.parents[1] / 'results').glob('disk-*/**/verdicts'))
 # One round of each gave no result: its test program had no answer in time, or asked too early.
 INCOMPLETE = ('not-kept-1-to-3', 'unchanged-1-to-2', 'disk-control-unprotected-cached')
+# What is broken there cannot be seen on a drive that loses nothing. That is what the run was for.
+BLIND = ('no-flush-old-drive',)
 
 
 def test_there_are_recorded_runs():
@@ -244,7 +246,7 @@ def test_there_are_recorded_runs():
 def test_a_recorded_run_is_judged_as_it_was(folder):
     lines, holds = disk_judge.run(folder)
     assert lines == (folder / 'verdicts').read_text().splitlines()
-    assert holds == (folder.name not in INCOMPLETE)
+    assert holds == (folder.name not in INCOMPLETE + BLIND)
 
 
 def test_the_power_cuts_are_counted_from_what_the_servers_wrote():
