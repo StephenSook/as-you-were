@@ -2338,13 +2338,25 @@ fn arriving_path(held: &std::path::Path) -> PathBuf {
 
 /// The machines kept as arriving here, as a restart finds them.
 fn kept_arriving(path: &std::path::Path) -> BTreeSet<MachineId> {
-    std::fs::read(path)
-        .ok()
-        .and_then(|bytes| serde_json::from_slice::<Vec<String>>(&bytes).ok())
-        .unwrap_or_default()
-        .into_iter()
-        .map(|id| MachineId::from(id.as_str()))
-        .collect()
+    listed_arriving(path).unwrap_or_default()
+}
+
+/// The same, and an error where there is a list that does not read: a machine
+/// on it would be taken for one that never came.
+fn listed_arriving(path: &std::path::Path) -> anyhow::Result<BTreeSet<MachineId>> {
+    let listed = match std::fs::read(path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(BTreeSet::new()),
+        read => read
+            .map_err(anyhow::Error::from)
+            .and_then(|read| Ok(serde_json::from_slice::<Vec<String>>(&read)?)),
+    };
+    let listed = listed.with_context(|| {
+        format!(
+            "{} does not read as the machines that came here and did not run yet: this worker does not start until a person puts that file right",
+            path.display()
+        )
+    })?;
+    Ok(listed.iter().map(|id| id.as_str().into()).collect())
 }
 
 impl<C: Cluster, P: Processes> Shared<C, P> {
@@ -3026,6 +3038,11 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         let held_path = parts.paths.held.clone();
         let kept_deleting = deleting::kept(&deleting::path(&parts.paths.held));
         let mut held = Held::load(&parts.paths.held)?;
+        let arriving = arriving_path(&parts.paths.held);
+        let arriving = match records.is_some() {
+            true => listed_arriving(&arriving)?,
+            false => kept_arriving(&arriving),
+        };
         let mut raised = raised::Raised::of(&held);
         let before = held.0.clone();
         let took_up = held.take_up(parts.memory.as_ref());
@@ -3038,7 +3055,6 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         parts.link.heard.keep_left(held.left());
         let rests = kept_rests(&rests_path(&parts.paths.held), STILL_AT_MOST_KEPT);
         let left = left_over::load(&left_over::path(&parts.paths.held));
-        let arriving = kept_arriving(&arriving_path(&parts.paths.held));
         let (wake, woken) = tokio::sync::mpsc::unbounded_channel();
         let (to_forget, network_again, taps_here) = match &parts.network {
             Some(network) => {
@@ -5018,6 +5034,12 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         let Some(network) = self.shared.parts.network.clone() else {
             return;
         };
+        // The ways outlive the worker, and after a crash the network came back
+        // with them. An older view can lack a machine that came here since, or
+        // have it where it was before.
+        if !followed {
+            return;
+        }
         // The look's full apply never runs while a move holds a machine to or
         // from this worker: an arriving machine is never kept waiting on the
         // network's lock for it. It is taken by the first pass after.
@@ -5033,13 +5055,6 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 .as_ref()
                 .is_some_and(|again| again.load(Ordering::SeqCst)),
         ) {
-            // These routes are in, and until the next look at the host none
-            // are put in again. No tap may go by them yet when the view caught
-            // up in the middle of the pass that put them in.
-            let mut routes_in = lock(&self.shared.routes_in);
-            if routes_in.is_none() {
-                *routes_in = found::routed(&Ok(()), &routes, followed);
-            }
             return;
         }
         let applied = {
@@ -5049,7 +5064,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             }
             network.apply(&routes)
         };
-        *lock(&self.shared.routes_in) = found::routed(&applied, &routes, followed);
+        *lock(&self.shared.routes_in) = found::routed(&applied, &routes);
         // A failed apply is tried again at the next pass, though its routes
         // are the same: what was last applied is not these.
         if applied.is_err() {
@@ -7249,11 +7264,16 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
             lock(&self.last_parts).remove(&(id.clone(), attempt.clone()));
         }
         let written = started.elapsed();
+        // The lock of this machine alone while its mark is written: what comes
+        // of another one does not wait for that. A move that is called off
+        // takes this lock too, so its machine is not marked afterwards.
+        let machine = self.receive_lock(&id);
+        let _receiving = machine.lock().await;
+        if self.receiving.lock().await.contains_key(&id) {
+            self.marks_as_arriving(&id)?;
+        }
         match self.receiving.lock().await.get_mut(&id) {
-            Some(receiving) => {
-                self.marks_as_arriving(&id)?;
-                receiving.state = Some(state);
-            }
+            Some(receiving) => receiving.state = Some(state),
             None => bail!("the move of machine {id} was called off while its last came"),
         }
         lock(&self.landing).insert(id.clone());
@@ -7989,21 +8009,24 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         Ok(())
     }
 
+    /// A machine the cluster has switched here stays arriving: what was
+    /// sent of it is forgotten, never that it moved here and did not run
+    /// here, so it is never started here from its disks. Whether it is one
+    /// shows only in a view that follows.
+    fn switched_here(&self, id: &MachineId) -> bool {
+        let view = self.shared.view();
+        view.followed.is_none()
+            || view.state.machines.get(id).is_some_and(|machine| {
+                machine.on.as_ref() == Some(&self.node()) && machine.moving.is_none()
+            })
+    }
+
     async fn forget_coming(&mut self, id: &MachineId, from: &NodeName) {
         if let Some(window) = self.window_of(id) {
             window.end();
         }
         lock(&self.landing).remove(id);
-        // A machine the cluster has switched here stays arriving: what was
-        // sent of it is forgotten, never that it moved here and did not run
-        // here, so it is never started here from its disks. Whether it is one
-        // shows only in a view that follows.
-        let view = self.shared.view();
-        let switched_here = view.followed.is_none()
-            || view.state.machines.get(id).is_some_and(|machine| {
-                machine.on.as_ref() == Some(&self.node()) && machine.moving.is_none()
-            });
-        if !switched_here {
+        if !self.switched_here(id) {
             self.arriving(id, false);
             self.unannounce(id);
         }
@@ -8049,6 +8072,10 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             tracing::warn!(socket = %vmm.socket().display(), "the vmm held for a machine that is not coming does not end: {error:#}");
         }
         self.shared.stop_receiving(id).await;
+        // A last that was under way may have marked it since. None does now.
+        if !self.switched_here(id) {
+            self.arriving(id, false);
+        }
         self.forget_attempts();
         let Some(expected) = removed else {
             return;

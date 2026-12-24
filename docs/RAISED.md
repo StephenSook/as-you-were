@@ -28,7 +28,7 @@ This is `docs/raised/mch_comes_back.json`, and `docs/raised/mch_refused.json` is
 ## Who writes it, and when
 
 1. For every machine that was kept, before the first one is restored and before anything can refuse: the file with `why` empty. Written beside its place under another ending than `.json`, synced, renamed, and the folder synced.
-2. A machine that is refused: the same file with `why`, and with `until` set to `reset` when a processor of the Linux that ended did not stop.
+2. A machine that is refused: the same file with `why`, and with `until` set to `reset` when a processor of the Linux that ended did not stop. The worker reads `reset`, but nothing in this build writes it: when a processor did not stop, the second Linux goes on with no machine and restarts the server (`raise/first`), so `raise-next` writes `stop` in every file. Here the worker comes to `reset` only through a file that does not read.
 3. Only the worker takes a file away. It gives the file the ending `.taking` first, reads it once more and then removes it, so a refusal that is written at that moment stays. A `.taking` file that a worker left behind counts as the machine's file again, unless there is a newer one.
 
 ## What the worker does with it
@@ -111,7 +111,7 @@ One program: cloud-init. The first program has put the network back before the s
 | `/var/lib/virtax/raised/last.json` | the same program, before the server starts again | see above |
 | `/run/raise/server.json` | `raise` at each `loaded`, `status`, `arm` and `disarm`, and so once a minute | `boot`, the Linux of now; `at_ms`, when that was, in milliseconds since its start; `lacks`, a line for each reason why a crash now would end what the server keeps. Empty means that none is known |
 
-The kept disk is made anew at a start before which its memory was lost: after a power cut, or where the firmware clears it. So `arm.sh remember` copies the first two to `/var/lib/raise` when the server's own system starts in the second Linux, and `arm.sh watch` at each later look. Lines that are there stay. `raise status` reads both places.
+The kept disk is made anew at a start before which its memory was lost: after a power cut, or where the firmware clears it. So `arm.sh remember` copies the first two to `/var/lib/raise` when the server's own system starts in the second Linux, and `arm.sh watch` at each later look. The first is a unit of its own, `raise-remember.service`: it is ended after 60 seconds when the drive hangs, <!-- not a result: a limit in the unit --> and the watchdog for a restart that hangs does not wait for it. Lines that are there stay. `raise status` reads both places.
 
 `raise status` puts the first three together for the newest crash. Passed checks without the second file are no comeback, and it says that nothing is written down of how it went on. A file that does not read is named.
 

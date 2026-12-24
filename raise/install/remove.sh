@@ -22,6 +22,10 @@ flock -w 60 7 || refuse 'The installer runs, or another removal.'
 # ignored: where that folder is not there, nobody waits.
 waiting=$(find /keep/worker -name '*.json' -printf '%f ' 2> /dev/null) || true
 [ -z "$waiting" ] || refuse "Machines that did not come back after a crash wait for a person: ${waiting//.json/}. Stop each of them (vx machine stop), then the worker takes its file away."
+# The boot menu lies there. When /boot has lost its drive update-grub fails, and by then our units would be gone while the menu
+# still takes the memory.
+said=$(bash "$here/boot.sh") || refuse "${said:-/boot could not be looked at}."
+[ -z "$said" ] || echo "$said"
 # shellcheck source=/dev/null
 . "$here/packages.sh"
 # Only arm.sh loads a second Linux by itself, and it waits for this lock. So nothing has to be stopped before the one that

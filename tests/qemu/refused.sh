@@ -11,7 +11,8 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 [[ $# -ge 1 && $1 =~ ^[1-9]$ ]] || { sed -n '6s/^# *//p' "$0" >&2; exit 2; }
 n=$1 out=${2:-$(mktemp -d)} passed=0 bad=0
 mkdir -p "$out"
-on() { bash "${SERVER:-$here/server.sh}" ssh "$n" "$1" < /dev/null; }
+# A quarter of an hour is longer than all that is asked here takes. Without it one call that never comes back holds the test.
+on() { timeout 900 bash "${SERVER:-$here/server.sh}" ssh "$n" "$1" < /dev/null; }
 check() { # check <what> <wanted> <got>: two empty answers are no agreement
   if [ -n "$2" ] && [ "$2" = "$3" ]; then echo "ok    $1"; passed=$((passed + 1)); else echo "FAIL  $1: wanted $2, got $3"; bad=$((bad + 1)); fi
 }
@@ -63,6 +64,14 @@ check 'planted: what is kept of one is gone, and raise status names it' '0 yes, 
   "$(status gone) $(says gone "^NOT PROTECTED: the machine $usual: .*no machine is kept in ")"
 on "mv /keep/aside /keep/machines/$usual"
 check 'with it back all is well' '0 yes' "$(status back)"
+# Without the worker, which would begin such a machine anew. The new name is on the same file system, or it would be a new file.
+on 'systemctl stop virtax-worker; mkdir /run/aside; mv /run/virtax/vmm/*.sock /run/aside'
+unheard=$(status unheard)
+check 'planted: the monitors have lost their sockets, and raise status names their processes' "0 yes, except $(on 'pgrep -cx virtax-vmm') machines" "$unheard"
+check 'each of them' "$(on 'pgrep -x virtax-vmm' | xargs)" \
+  "$(sed -n 's/^NOT PROTECTED: the machine of process \([0-9]*\): its monitor has no socket any more.*/\1/p' "$out/unheard.txt" | xargs)"
+on 'mv /run/aside/* /run/virtax/vmm; rmdir /run/aside; systemctl start virtax-worker'
+check 'with them back all is well' '0 yes' "$(status heard)"
 
 echo '== PLANTED: the start of the kept disk is lost'
 zeros='dd if=/dev/zero of=/dev/pmem0 bs=4096 count=1 conv=notrunc,fsync status=none'

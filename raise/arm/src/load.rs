@@ -461,6 +461,7 @@ pub fn check(record: &Record) -> Vec<String> {
         Ok(now) => reasons.extend(new_cards(&record.cards, &now)),
         Err(error) => reasons.push(error),
     }
+    reasons.extend(gone_cards(&record.cards, Path::new(devices::PCI)));
     let (now, strikes) = watchdogs::drivers(Path::new(watchdogs::SYS));
     reasons.extend(strikes);
     reasons.extend(new_watchdogs(&record.watchdogs, &now));
@@ -476,6 +477,19 @@ fn new_cards(then: &[String], now: &[Card]) -> Vec<String> {
                 let Card { at, id, .. } = card;
                 (!told(card)).then(|| format!("card {at} ({id}) may write only since the second Linux was loaded"))
             })
+        })
+        .collect()
+}
+
+/// It stops each card of its list, and does not go on when one of them is not there: nobody can say then that it is quiet.
+fn gone_cards(then: &[String], pci: &Path) -> Vec<String> {
+    then.iter()
+        .filter_map(|line| {
+            let mut words = line.split(' ');
+            let (at, id) = (words.next()?, words.next()?);
+            let there = pci.join(at).join("config").exists();
+            (!there)
+                .then(|| format!("card {at} ({id}) was there when the second Linux was loaded, and is not any more"))
         })
         .collect()
 }
@@ -549,6 +563,19 @@ mod tests {
             new_watchdogs(&told, &["hpwdt", "iTCO_wdt"]),
             ["the watchdog of hpwdt came only after the second Linux was loaded"]
         );
+    }
+
+    #[test]
+    fn a_card_of_the_list_that_is_gone_is_named() -> std::io::Result<()> {
+        let pci = std::env::temp_dir().join(format!("raise-gone-{}", std::process::id()));
+        fs::create_dir_all(pci.join("0000:00:1f.2"))?;
+        fs::write(pci.join("0000:00:1f.2/config"), [])?;
+        let told = ["0000:00:1f.2 8086:2922 ahci free".to_owned(), "0000:01:00.0 1af4:1041 virtio-pci held".to_owned()];
+        assert_eq!(
+            gone_cards(&told, &pci),
+            ["card 0000:01:00.0 (1af4:1041) was there when the second Linux was loaded, and is not any more"]
+        );
+        fs::remove_dir_all(&pci)
     }
 
     #[test]

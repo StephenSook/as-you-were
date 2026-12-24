@@ -78,7 +78,7 @@ known_kernel() { [[ $release =~ ^7\.0\.0-[0-9]+-generic$ ]]; }
 need kernel "$release (wanted: 7.0.0-*-generic of Ubuntu)" known_kernel
 
 missing=
-for option in KEXEC_FILE CRASH_HOTPLUG FUNCTION_TRACER X86_PMEM_LEGACY FS_DAX PROC_KCORE DEVMEM FIRMWARE_MEMMAP; do
+for option in KEXEC_FILE CRASH_HOTPLUG FUNCTION_TRACER KPROBES X86_PMEM_LEGACY FS_DAX PROC_KCORE DEVMEM FIRMWARE_MEMMAP; do
   grep -q "^CONFIG_$option=y" "/boot/config-$release" 2> /dev/null || missing+=" $option"
 done
 for module in nd_pmem nd_btt; do modinfo -k "$release" "$module" > /dev/null 2>&1 || missing+=" $module"; done
@@ -122,19 +122,26 @@ version=$(head -n 1 "/var/lib/virtax/installed-server-version-$role" 2> /dev/nul
 wanted=0.1.19 # as in tests/qemu/virtax.txt: tests/qemu/test_preflight.py compares them
 fits() { [[ $version =~ ^"$wanted"(\+ayw\.[0-9a-f]{12})?$ ]]; }
 need virtax "${version:-not installed} (wanted: $wanted, or our build of it)" fits
-# Beside another build of virtax than the one that they were made with our programs load nothing.
+# Beside another build of virtax than the one that they were made with our programs load nothing, and neither without a
+# program that this server needs. raise loaded asks the same.
 strangers() {
   local sum name file
   while read -r sum name; do
+    [[ $name == virtax-* ]] || continue
     file=${SEEN:-}/usr/local/bin/$name
-    [[ $name != virtax-* ]] || [ ! -f "$file" ] || [ "$(sha256sum < "$file")" = "$sum  -" ] || echo "$name"
+    if [ -e "$file" ]; then
+      [ "$(sha256sum < "$file")" = "$sum  -" ] || echo "$name: of another build than these programs"
+    else
+      # Not every server has all programs of a release.
+      case "$keeps $name" in 'machines virtax-vmm' | 'machines virtax-worker' | 'connections virtax-ingress') echo "$name: not there" ;; esac
+    fi
   done < "$programs/release"
 }
 if [ -f "$programs/release" ]; then
-  other=$(strangers | xargs)
+  other=$(strangers | paste -sd ,)
   if [ -z "$other" ]; then need 'one build' 'virtax and these programs were made together' true
-  elif [ -f /var/lib/raise/areas ] && [ "$install" = 0 ]; then need 'one build' "$other: of another build than these programs, so nothing is loaded" false
-  else printf 'note  %-13s %s\n' 'one build' "$other: of another build than these programs. Nothing is loaded before the virtax of this release is installed"; fi
+  elif [ -f /var/lib/raise/areas ] && [ "$install" = 0 ]; then need 'one build' "${other//,/, }, so nothing is loaded" false
+  else printf 'note  %-13s %s\n' 'one build' "${other//,/, }. Nothing is loaded before the virtax of this release is installed"; fi
 fi
 
 # One that we do not know the installer leaves alone.

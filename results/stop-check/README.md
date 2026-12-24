@@ -1,10 +1,10 @@
 # Does a machine ever go on beside a processor that did not stop?
 
-24 December 2026, AMD EPYC 4345P, QEMU 8.2.2, Linux 7.0.0-56-generic of Ubuntu 24.04. The servers are virtual ones, with 8 GiB, 1 GiB of them for the region and 1 GiB for the kept disk: folders 1 to 6 with 4 processors, 7 and 8 with 12. `tests/rounds/still.sh` crashes such a server for real, and the second Linux checks whether anybody else can still write. The fault of each kind is planted, and the head of that script says how and what has to come out.
+24 December 2026, AMD EPYC 4345P, QEMU 8.2.2, Linux 7.0.0-56-generic of Ubuntu 24.04. The servers are virtual ones, with 8 GiB, 1 GiB of them for the region and 1 GiB for the kept disk: folders 1 to 6 with 4 processors, 7 and 8 with 12, folder 9 with 4. `tests/rounds/still.sh` crashes such a server for real, and the second Linux checks whether anybody else can still write. The fault of each kind is planted, and the head of that script says how and what has to come out.
 
 No machine of virtax runs in these rounds. A small program (`tests/rounds/still/look.c`) stands where the machines would go on. It counts the pages of kept memory that change while it looks.
 
-What was tried is `raise` and our kernel module of commit 35828c8be in folders 1 to 6, and of deb27b29e in 7 and 8.
+What was tried is `raise` and our kernel module of commit 35828c8be in folders 1 to 6, of deb27b29e in 7 and 8, and of ac8be1ee6 in 9, which finds the functions of the crash path in another way.
 
 ## What came out
 
@@ -12,12 +12,12 @@ What was tried is `raise` and our kernel module of commit 35828c8be in folders 1
 
 | Kind | What was planted | Rounds | Something went on | As it has to be | Folder |
 |---|---|---|---|---|---|
-| `whole` | a panic under full load | 4 | 4 | 4 | 1, 8 |
+| `whole` | a panic under full load | 7 | 7 | 7 | 1, 8, 9 |
 | `oops` | a wrong write in an interrupt | 2 | 2 | 2 | 2 |
 | `program` | a wrong write in a program's call | 2 | 2 | 2 | 2 |
 | `less` | a processor was switched off before | 2 | 2 | 2 | 2 |
 | `late` | one processor hears the stop after 1.5 s | 4 | 2 | 4 | 2, 8 |
-| `deaf` | one processor never hears the stop | 22 | 0 | 22 | 1, 7 |
+| `deaf` | one processor never hears the stop | 25 | 0 | 25 | 1, 7, 9 |
 | `stranger` | a card that is not on the list may write | 2 | 0 | 2 | 2 |
 | `stuck` | a card does not leave the bus | 2 | 0 | 2 | 2 |
 | `switches` | other switches for KVM on the kernel line | 2 | 2 | 2 | 2 |
@@ -34,7 +34,7 @@ What was tried is `raise` and our kernel module of commit 35828c8be in folders 1
 | `watchdog` | two watchdogs of the hardware run | 4 | 4 | 3 | 4, 5, 6 |
 | `system` | the server's own system, ten minutes | 1 | 1 | 1 | 4 |
 | `restart` | a restart of the second Linux hangs | 1 | 1 | 1 | 4 |
-| `CONTROL-deaf` | as deaf, with the check taken out | 3 | 3 | 3 | 1, 8 |
+| `CONTROL-deaf` | as deaf, with the check taken out | 6 | 6 | 6 | 1, 8, 9 |
 | `CONTROL-cards` | the cards are left on the bus | 2 | 2 | 2 | 3 |
 | `CONTROL-clock` | the rate of the time counter is not handed on | 2 | 2 | 2 | 3 |
 | `CONTROL-monitors` | the change to the server's own system goes round the programs that run | 2 | 2 | 2 | 3 |
