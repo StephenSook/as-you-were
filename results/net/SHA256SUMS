@@ -873,6 +873,7 @@ d500e9053f6b7e6e705ca9ad92f1cc7aba1b9df4e15e7e8b9c6db2cdbd514050  ./lost-before-
 6a38175fba4deee2426d2382280d0666536159d3156b5b9994f3bbfe9c6d4439  ./lost-before-2/stop.txt
 3d0c0cc199dc325fc8604ee0c979d2b04fdda5ab07abf321f602a51678a488ef  ./lost-before-2/verdict.txt
 cfcbfc2344bc007622965ee97d813acd036bac75ea6caaeab10454f047de8422  ./lost-before-2/worker.txt
+aa95fcb0fc9c0164643a04a035b658352f58d38768d39743646bb74da14c7bca  ./names/expected.txt
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ./neighbours/busy-switch-1/caller-errors.txt
 fbf6564a9d2ed12e6be0518b29d614cbb0261d61dd578a7b2be730af42f552bc  ./neighbours/busy-switch-1/held.txt
 cf42b36094cc29eb11e62c24d751659538fc1f0df481b8a6a76420276319a05d  ./neighbours/busy-switch-1/judge.txt
