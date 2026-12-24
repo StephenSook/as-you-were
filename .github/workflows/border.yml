@@ -2,7 +2,9 @@ name: border
 
 # Only on this branch: the first series of border.txt. Both halves of ./try on public computers, where the machine of either
 # half gets 900 s and not 300, so that the time of a slow one is known as well. The build is the one of run 51659962909.
-# Every job counts, also those of the runs before this one: 1 to 16 did not give 8 computers and 2 of each processor.
+# Every job counts, also those of the runs before this one: 1 to 28 did not give 2 of each processor with both numbers.
+# From 29 on ./try has two repairs of 24 December behind that build (TRIED): what it takes for a machine that was alive at the
+# crash, and no login right before it. Neither touches U or K.
 # The servers run in a virtual machine themselves, so no time from here is a measurement of our build.
 on:
   push:
@@ -15,6 +17,7 @@ permissions:
 env:
   BUILT: 9f075e0ac7ffd765628d4a9860c14946d06af507
   BUILT_BY: '51659962909'
+  TRIED: 5473e9f309a0cf95119baf2995693bb3dab5a453
   AYW_UP_SECONDS: '900'
 
 defaults:
@@ -29,7 +32,7 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        try: [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]
+        try: [29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48]
     steps:
       - name: This computer
         run: |
@@ -46,7 +49,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ env.BUILT }}
+          ref: ${{ env.TRIED }}
       - if: env.SKIP == ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
