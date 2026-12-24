@@ -106,7 +106,8 @@ grep -aoE "kept: (kept|not kept|before): a start.*" "$out/starts.log" > "$out/st
 OUT=$work/rounds ONLY=what_keeping_costs bash "$here/monitor.sh" 1 1 1 > "$out/rounds.log" 2>&1 ||
   { tail -40 "$work/rounds/rounds.log" >&2; exit 1; }
 cp "$work/rounds/results.txt" "$out/rounds.txt"
-cp "$work/rounds/SHA256SUMS" "$out/programs"
+# The programs by their names: the folders are this computer's.
+sed 's,  .*/,  ,' "$work/rounds/SHA256SUMS" > "$out/programs"
 echo "ended $(date -u +%FT%TZ), load $(cat /proc/loadavg)" >> "$out/meta"
 facts "$out" > "$out/facts.txt"
 (cd "$out" && sha256sum meta programs accesses.txt starts.txt rounds.txt facts.txt > SHA256SUMS)
