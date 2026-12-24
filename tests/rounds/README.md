@@ -193,6 +193,8 @@ of them does not say it:
 - It did not say on which server the machine ran, only that virtax named one. In form 6 that has to be the server
   that the round is about, or it is INCOMPLETE `other_server`: with three servers the machine could run on one of
   the other two.
+- Their cases.json is only the line of the round itself, taken out of its meta.json when it was packed. In form 6 it is
+  the plan of the whole run, from before its first round, and the round has to be in it.
 - The number of the round said who speaks first, not its seed. Of rounds that were each played by a call of
   their own, all with number 1, all have the same order.
 
@@ -373,7 +375,7 @@ One line about the server and the plan. In a run folder it is `server.json`.
 |---|---|
 | `schema` | The form of these files, 6 or 5, see "Two forms". |
 | `case` `first` | As in the plan. |
-| `trial` | One line of the plan. It follows from cases.json, the number of the round and its seed, and `judge.py` works it out again. Each round gets a new seed, `run.py --seed` plays given ones again. The caller speaks first when the seed is odd, and a series has odd and even ones in turn. |
+| `trial` | One line of the plan. It follows from cases.json, the number of the round and its seed, and `judge.py` works it out again. The run writes the lines of all its rounds into a cases.json of its own before the first one. That file is packed with each round of form 6, and `recheck.go` wants this line in it, once. Each round gets a new seed, `run.py --seed` plays given ones again. The caller speaks first when the seed is odd, and a series has odd and even ones in turn. |
 | `trial.case` `trial.round` `trial.seed` `trial.first` `trial.delay_ms` | What happens, the number of the round, its seed, who speaks next after the event, and the pause before it. |
 | `trial.expected` `trial.reason` | What has to come out. |
 | `trial.takeover` | The server holds a second Linux of ours. Then a crash has to be survived, and the version of virtax may be ours. |

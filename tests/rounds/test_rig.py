@@ -201,11 +201,8 @@ def test_the_packed_round_says_which_kind(metal, played, tmp_path, checker):
 
 
 def test_two_kinds_are_not_one_number(played, tmp_path, checker):
-    from conftest import SEEDS
-    from witness import save
     root = tmp_path / "results"
     checks = shutil.copytree(played, root / "witness-checks")
-    save(checks / "cases.json", list(record.schedule(record.catalog(), SEEDS)), "x")
     assert record.controls(root, checker)["control-plain"]["rig"] == "qemu"
     ids = dict(server_id_before="1" * 64, server_id_after="1" * 64, listener_id_before="2" * 64,
                listener_id_after="2" * 64, listener_boot_before=OTHER, listener_boot_after=OTHER)

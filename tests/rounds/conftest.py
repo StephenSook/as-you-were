@@ -98,6 +98,12 @@ def change(path, name, mutate):
     file.write_text("".join(json.dumps(r) + "\n" for r in rows))
 
 
+def apart(source, folder):
+    """A copy of one round, to be changed and packed. The plan of its run lies beside it, as in the run."""
+    shutil.copy(source.parent / "cases.json", folder)
+    return shutil.copytree(source, folder / "raw")
+
+
 def recount(path):
     """The counters of TCP as they have to be for what the files of this round say now. For tests that
     change what was asked and answered on purpose, and for rounds that were recorded without counters."""
@@ -151,6 +157,7 @@ def play(folder, count, *cases, recovery=None, suite="A", prepare=None, one_serv
     root.mkdir()
     trials = [t for t in run.schedule(run.catalog(), SEEDS[:count], kind.get("takeover", False), suite)
               if t["case"] in cases]
+    witness.save(root / "cases.json", trials, "x")
     parts = [[]]
     for trial in trials:
         parts[-1].append(trial)

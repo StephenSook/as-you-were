@@ -862,7 +862,15 @@ func server(r *round) {
 	need(trial["first"] == []string{"guest", "caller"}[odd%2], "missing_trial")
 	dec := json.NewDecoder(bytes.NewReader(plan))
 	dec.UseNumber()
-	need(reflect.DeepEqual(value(dec), []any{trial}), "missing_trial")
+	// The plan of the whole run, from before its first round. Up to form 5 it was only the line of this one.
+	rows, found := value(dec).([]any), 0
+	for _, x := range rows {
+		if x := x.(row); x["round"] == trial["round"] && x["case"] == trial["case"] {
+			need(reflect.DeepEqual(x, trial), "missing_trial")
+			found++
+		}
+	}
+	need(found == 1 && (len(rows) == 1 || r.form() > 5), "missing_trial")
 	need(trial["case"] == r.kind && trial["first"] == m["first"] && r.open["first"] == trial["first"] &&
 		mark["case"] == r.kind && mark["seed"] != nil && mark["seed"] == trial["seed"] && mark["event_id"] == id,
 		"missing_trial")

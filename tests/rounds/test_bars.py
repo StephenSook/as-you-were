@@ -10,7 +10,7 @@ import sys
 import pytest
 
 import bars
-from conftest import change
+from conftest import apart, change
 from faults import catalog, schedule
 import judge
 from record import rows
@@ -64,7 +64,7 @@ def silent(raw, waited):
     ("connections", 3, "live", ("PASS", "no_crash_continuous"), ("INCOMPLETE", "missing_stream"))])
 def test_both_judges_read_each_limit(played, recovered, tmp_path, name, value, case, before, after):
     """One that stood in the program too would not move with the file."""
-    raw = shutil.copytree(recovered / "1-panic" if case == "panic" else played / "1-live", tmp_path / "raw")
+    raw = apart(recovered / "1-panic" if case == "panic" else played / "1-live", tmp_path)
     if case == "silent":
         silent(raw, 115_000)
     tree = tmp_path / "tree"

@@ -80,6 +80,17 @@ def samples(answers, end):
     return [(100*i, buckets.get(i)) for i in range(end // 100 + 1)]
 
 
+def plan(source, meta):
+    """What the run was to do, as it was written before its first round. Up to form 5 a round was packed with only its own
+    line, taken out of what it says itself."""
+    if form_of(meta) <= 5:
+        return line([meta["trial"]])
+    written = source.parent / "cases.json"
+    if not written.is_file():
+        raise ValueError("the plan of its run, cases.json, has to lie beside the folder of a round")
+    return line(json.loads(written.read_text()))
+
+
 def derived(path):
     meta, = rows(path / "server.json")
     events = rows(path / "witness.jsonl")
@@ -110,8 +121,8 @@ def derived(path):
                             count=current[-1]["count"] if current else None, text=text,
                             kind="planted crash" if step == "panic" else "recorded",
                             file=file, line=number))
-    return {"events.jsonl": b"".join(map(line, visible)), "count.csv": csv.encode(),
-            "cases.json": line([meta["trial"]])}
+    return {"events.jsonl": b"".join(map(line, visible)), "count.csv": csv.encode()} | (
+        {"cases.json": plan(path, meta)} if form_of(meta) <= 5 else {})
 
 
 def fits(row, said):
@@ -183,7 +194,7 @@ def pack(source, path, checker):
         seed=trial["seed"], expected=trial["expected"], observed=report(source)["verdict"],
         **{k: meta[k] for k in ("stage", "by_hand")},
         server_slot=meta["server"], version=meta["virtax"], nested=not real)))
-    for name, data in derived(path).items():
+    for name, data in ({"cases.json": plan(source, meta)} | derived(path)).items():
         put(path / name, data)
     seal(path)
     python, other = replays(path, checker)
