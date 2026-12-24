@@ -761,6 +761,22 @@ impl Round {
         Ok(())
     }
 
+    /// What a machine that is silent wrote last to its console.
+    fn silent(&self, what: &str) -> String {
+        let said = self.said();
+        let last: Vec<_> = said.lines().rev().take(40).collect();
+        let last: Vec<_> = last.into_iter().rev().collect();
+        println!("{what}; its console ends with: {last:#?}");
+        let fault = ["BUG:", "Oops", "Kernel panic", "dev vda", "guest: DISK"];
+        let first = said
+            .lines()
+            .find(|line| fault.iter().any(|word| line.contains(word)));
+        match first {
+            Some(line) => format!("{what}; it says: {line}"),
+            None => what.to_owned(),
+        }
+    }
+
     /// Has the machine read all it has again, and works out what it says.
     async fn check(&self) -> Result<(), String> {
         self.seen.ask();
@@ -948,6 +964,10 @@ async fn the_checks_find_a_machine_that_goes_on_from_less() {
             assert!(tries < 20 + 10 * rounds, "{control:?}: the index was right");
             let mut round = Round::start(2).await;
             let went = go(&mut round, 1, control, Duration::ZERO).await;
+            let went = went.map_err(|why| match control.explains(&why) {
+                true => why,
+                false => round.silent(&why),
+            });
             let less = control != Control::IndexAlone || round.differs;
             match went {
                 Ok(_) if !less => continue,
