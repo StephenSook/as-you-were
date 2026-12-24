@@ -11,12 +11,18 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <ftw.h>
+#include <linux/bpf.h>
+#include <linux/filter.h>
+#include <linux/seccomp.h>
 #include <signal.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/prctl.h>
 #include <sys/ptrace.h>
+#include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -45,10 +51,37 @@ static int is_there(void)
 	return access(AT, F_OK) == 0;
 }
 
+/*
+ * Only the calls that can make AT stop the program: a device comes with a message to the kernel, a pin with one command of
+ * bpf, a file with one of the others. With a stop at more of them, such as those that put thousands of connections back,
+ * raise-next ends it all before AT is there, because it takes too long.
+ */
+static void stop_at_makers(void)
+{
+#define AT_CALL(call, what) BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, call, 0, 1), BPF_STMT(BPF_RET | BPF_K, what)
+#define MAKER(call) AT_CALL(call, SECCOMP_RET_TRACE)
+	const unsigned int message = strncmp(AT, "/sys/class/net/", 15) ? SECCOMP_RET_ALLOW : SECCOMP_RET_TRACE;
+	struct sock_filter which[] = {
+		BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),
+		AT_CALL(SYS_sendto, message), AT_CALL(SYS_sendmsg, message), AT_CALL(SYS_sendmmsg, message),
+		MAKER(SYS_open), MAKER(SYS_openat), MAKER(SYS_creat), MAKER(SYS_mkdir), MAKER(SYS_mkdirat),
+		MAKER(SYS_rename), MAKER(SYS_renameat), MAKER(SYS_renameat2),
+		BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_bpf, 0, 2),
+		BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, args[0])),
+		MAKER(BPF_OBJ_PIN),
+		BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
+	};
+	struct sock_fprog filter = { sizeof(which) / sizeof(*which), which };
+
+	if (prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &filter))
+		fail("the choice of calls");
+}
+
 /* 1 if it was ended at AT, 0 if it came to its end before. */
 static int put_until_there(char **words)
 {
-	const long all = PTRACE_O_EXITKILL | PTRACE_O_TRACECLONE | PTRACE_O_TRACEFORK | PTRACE_O_TRACEVFORK;
+	const long all = PTRACE_O_EXITKILL | PTRACE_O_TRACECLONE | PTRACE_O_TRACEFORK | PTRACE_O_TRACEVFORK |
+			 PTRACE_O_TRACESECCOMP | PTRACE_O_TRACESYSGOOD;
 	pid_t child = fork(), who;
 	int status;
 
@@ -58,15 +91,16 @@ static int put_until_there(char **words)
 		setpgid(0, 0);
 		if (ptrace(PTRACE_TRACEME, 0, 0, 0) || raise(SIGSTOP))
 			fail("ptrace");
+		stop_at_makers();
 		run_real(words);
 	}
 	if (waitpid(child, &status, 0) != child || !WIFSTOPPED(status))
 		fail("the real program is not there");
-	if (ptrace(PTRACE_SETOPTIONS, child, 0, all) || ptrace(PTRACE_SYSCALL, child, 0, 0))
+	if (ptrace(PTRACE_SETOPTIONS, child, 0, all) || ptrace(PTRACE_CONT, child, 0, 0))
 		fail("ptrace");
-	/* Each thread and each program that it starts stops here before and after every call into the kernel. */
+	/* Each thread and each program that it starts stops here before and after every such call. */
 	while ((who = waitpid(-1, &status, __WALL)) > 0) {
-		int signal;
+		int signal, before;
 
 		if (!WIFSTOPPED(status))
 			continue;
@@ -76,11 +110,12 @@ static int put_until_there(char **words)
 				;
 			return 1;
 		}
+		before = status >> 8 == (SIGTRAP | PTRACE_EVENT_SECCOMP << 8);
 		signal = WSTOPSIG(status);
-		if (signal == SIGTRAP || signal == SIGSTOP)
+		if ((signal & ~0x80) == SIGTRAP || signal == SIGSTOP) /* 0x80 marks the stop after a call */
 			signal = 0;
 		/* One that has just been ended is told of by the next wait. */
-		ptrace(PTRACE_SYSCALL, who, 0, signal);
+		ptrace(before ? PTRACE_SYSCALL : PTRACE_CONT, who, 0, signal);
 	}
 	return 0;
 }
