@@ -972,8 +972,8 @@ impl Keep {
     /// How many batches of `layer` were written before a machine was told so.
     /// None when nothing has to say so: the worker gave its disk to another
     /// server since, or no answer that can be read has the layer and it has no
-    /// mark.
-    pub fn answered(&self, layer: &LayerName) -> Result<Option<u64>, EngineError> {
+    /// mark. One that is `whole` in the pool can have lost its mark by that.
+    pub fn answered(&self, layer: &LayerName, whole: bool) -> Result<Option<u64>, EngineError> {
         let any = AnyLayer::Disk(layer.clone());
         let (mut kept, mut ours) = (false, false);
         for held in self.records().held.values() {
@@ -991,7 +991,7 @@ impl Keep {
         let path = self.mark_of(layer);
         match Mark::read(&path) {
             // It was put there before the answer that names the layer.
-            Ok(None) if ours => Err(unsure("its mark is missing")),
+            Ok(None) if ours && !whole => Err(unsure("its mark is missing")),
             Ok(batches) => Ok(batches),
             Err(error) if error.kind() == io::ErrorKind::InvalidData => {
                 Err(unsure("its mark is damaged"))

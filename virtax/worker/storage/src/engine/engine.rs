@@ -1746,7 +1746,7 @@ impl Engine {
             return Ok(layer);
         }
         found.refuse_overwritten(&any)?;
-        let answered = self.answered(name)?;
+        let answered = self.answered(name, false)?;
         if answered.is_some_and(|batches| batches > 0)
             && LayerStore::exists(&self.shared.layers_root, name.as_str())
         {
@@ -2187,6 +2187,7 @@ impl Engine {
                 return Ok(None);
             }
         };
+        refuse_short(name, header.next_seq, self.answered(name, true)?)?;
         let readable = match map.body {
             Some(read) => read,
             None => {
@@ -2290,7 +2291,7 @@ impl Engine {
             layer_tag,
         );
         let replayed = replay(&store, layer_tag, newest.as_ref())?;
-        if self.kept().is_some() && self.answered(name)?.is_none() {
+        if self.kept().is_some() && self.answered(name, false)?.is_none() {
             self.refuse_two_ends(name, &store, found, &replayed)?;
         }
         // What the log goes on behind must be on the drive before it: a server
@@ -2537,7 +2538,7 @@ impl Engine {
                 layer: name.clone(),
             });
         }
-        let answered = self.answered(name)?;
+        let answered = self.answered(name, false)?;
         let fits = match recorded {
             true => self.local_store_fits(name, &found, true),
             false => Err("it has no record".to_owned()),
@@ -2618,8 +2619,9 @@ impl Engine {
     }
 
     /// See [`crate::keep::Keep::answered`].
-    fn answered(&self, layer: &LayerName) -> Result<Option<u64>, EngineError> {
-        self.kept().map_or(Ok(None), |keep| keep.answered(layer))
+    fn answered(&self, layer: &LayerName, whole: bool) -> Result<Option<u64>, EngineError> {
+        self.kept()
+            .map_or(Ok(None), |keep| keep.answered(layer, whole))
     }
 
     pub(super) fn fresh_layer(&self, name: &LayerName) -> Result<Arc<Layer>, EngineError> {

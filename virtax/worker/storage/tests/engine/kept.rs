@@ -591,3 +591,44 @@ fn a_disk_whose_log_ends_before_what_was_answered_is_refused() {
         second.ends();
     }
 }
+
+/// While this storage server did not run, another server had the disk, without
+/// what this one had not yet brought to the pool, and made the layer whole.
+#[test]
+fn a_disk_with_a_layer_made_whole_before_all_that_was_answered_is_refused() {
+    let place = Place::small();
+    let volume = VolumeName::from("v");
+    opened_by(&place, Some(HERE));
+    let first = Server::boots(&place, "a", None);
+    let disk = first.engine.warm(&volume).expect("a volume warms");
+    for block in 0..8 {
+        if block == 3 {
+            assert!(first.engine.settle(Duration::from_secs(60)));
+            place.set_broken(true);
+        }
+        let block = block * 4096;
+        disk.write(block, &pattern(1, 4096)).expect("a write");
+    }
+    disk.flush().expect("a flush");
+    first.ends();
+    place.set_broken(false);
+
+    opened_by(&place, Some("worker-1"));
+    let other = place.worker("worker-1");
+    other.warm(&volume).expect("the other server has it");
+    let frozen = other.freeze(&volume, LayerName::from("v-1"));
+    frozen.expect("a snapshot");
+    assert!(other.settle(Duration::from_secs(60)));
+    assert!(other.stop());
+
+    let before = &["v-0"][..];
+    place.record.put("v", SIZE, before, Some("v-1"), Some(HERE));
+    let second = Server::boots(&place, "a", None);
+    let why = second.engine.warm(&volume).map(|_| "served").unwrap_err();
+    let why = why.to_string();
+    assert!(
+        why.contains("after 3 batches, and 8 were answered"),
+        "{why}"
+    );
+    second.ends();
+}

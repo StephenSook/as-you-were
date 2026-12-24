@@ -601,12 +601,14 @@ fn a_move_that_does_not_happen_is_no_word_on_the_places_of_a_disk_served_since_a
         let second = server.boots("b", Some("a"));
         opens_as_kept(&second);
         second.worker_is_back().unwrap();
-        let case = format!("{froze} {frozen:?} {live} {places:?}");
-        let asked = asking(&second, Worker::with(volume(frozen, live), places));
-        assert_eq!(asked.volume(&name()).is_ok(), agrees, "{case}");
-        assert_eq!(second.waits_for_word(&"l1".into()), !agrees, "{case}");
-        assert_eq!(second.unsure(&name()), !agrees, "{case}");
-        assert!(second.still_ours(&name()).is_ok(), "{case}");
+        second.released(&name()).unwrap();
+        let agrees = !places.is_empty();
+        let kept = asking(&second, Worker::with(volume(&[], "l1"), places));
+        kept.volume(&name()).unwrap();
+        second.resumed(&name()).unwrap();
+        assert!(second.waits_for_word(&"l1".into()) && second.unsure(&name()));
+        assert_eq!(kept.volume(&name()).is_ok(), agrees);
+        assert_eq!(second.waits_for_word(&"l1".into()), !agrees);
     }
 }
 
@@ -1263,7 +1265,7 @@ fn how_far_a_log_was_answered_is_known_after_a_crash_or_the_disk_is_refused() {
     mark.reached(7);
     let second = server.boots("b", Some("a"));
     let answered = |layer: &str| {
-        let answered = second.answered(&layer.into());
+        let answered = second.answered(&layer.into(), false);
         answered.map_err(|refused| refused.to_string())
     };
     assert_eq!(answered("l1"), Ok(Some(7)));
@@ -1310,7 +1312,11 @@ fn the_mark_of_a_disk_whose_answer_is_damaged_counts_until_the_disk_was_another_
             asking(&second, elsewhere(on)).volume(&name()).unwrap();
         }
         let counts = (answer != Some("there")).then_some(7);
-        assert_eq!(second.answered(&"l1".into()).unwrap(), counts, "{answer:?}");
+        assert_eq!(
+            second.answered(&"l1".into(), false).unwrap(),
+            counts,
+            "{answer:?}"
+        );
     }
 }
 
@@ -1325,7 +1331,7 @@ fn the_marks_of_a_disk_that_was_another_server_s_do_not_count_after_a_restart_ei
     first.closed(&name());
     asking(&first, elsewhere("there")).volume(&name()).unwrap();
     let again = server.boots("a", None);
-    assert_eq!(again.answered(&"l1".into()).unwrap(), None);
+    assert_eq!(again.answered(&"l1".into(), false).unwrap(), None);
 }
 
 /// The other server can have gone on from what the pool had.
@@ -1339,7 +1345,7 @@ fn a_disk_that_was_another_server_s_since_is_not_held_against_its_marks() {
     second.worker_is_back().unwrap();
     let kept = asking(&second, elsewhere("there"));
     kept.volume(&name()).unwrap();
-    assert_eq!(second.answered(&"l1".into()).unwrap(), None);
+    assert_eq!(second.answered(&"l1".into(), false).unwrap(), None);
 }
 
 #[test]
