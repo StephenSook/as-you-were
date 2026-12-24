@@ -15,6 +15,7 @@ This page is a plan. It says nothing about how the rounds end. `order.txt` has t
 3. No machine is there, both nodes are alive, the two drives are equal and not being compared.
 4. The clone on `server-b` is the commit of `what.txt`, without a change.
 5. The firewall has its usual rules, and nothing of an earlier trial is left.
+6. The kept region has at least 5 GiB free, ten times the memory of the one machine of a round. A round whose machine could not have fitted would be INCOMPLETE. `before.txt` has the module's own count.
 
 **Between two rounds.** The second Linux is restarted with `systemctl reboot`, as a person would do it. The server then comes up in its usual way. Nothing is installed or repaired in between.
 
