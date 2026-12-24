@@ -4,6 +4,7 @@
 //! it. As `/mount` it only mounts that system, for a server on which no machine goes on.
 
 mod bare;
+mod door;
 mod drive;
 mod files;
 mod machines;
@@ -375,10 +376,10 @@ where
     }
 }
 
-/// Why the network's program made no tap of this name, in its own words.
+/// Why the network's program made no tap of this name, in its own words. It names each one that its list has.
 fn left_out<'log>(log: &'log str, tap: &str) -> &'log str {
     let line = log.lines().rfind(|line| line.split([' ', '(', ')']).any(|word| word == tap));
-    line.map_or("raise-net did not say why", |line| line.trim_start_matches("LEFT OUT: "))
+    line.map_or("it is not in the list of the network", |line| line.trim_start_matches("LEFT OUT: "))
 }
 
 /// Where an opened program can be started, whatever became of its name.
@@ -507,7 +508,7 @@ mod tests {
         let taps = ["tap7".to_owned()];
         // One that is back can have left a machine out.
         let made = or_bare(run("exit 0"), AT_ONCE * 5, &taps, |names| vec![(names.join(" "), Ok(()))]);
-        assert_eq!(made, Ok(vec!["tap tap7 leads nowhere yet: raise-net did not say why".to_owned()]));
+        assert_eq!(made, Ok(vec!["tap tap7 leads nowhere yet: it is not in the list of the network".to_owned()]));
         assert_eq!(or_bare(run("exit 0"), AT_ONCE * 5, &taps, |_| vec![]), Ok(vec![]));
         let log = "LEFT OUT: machine 10.64.0.3 (tap7) has no network: why\nLEFT OUT: machine 10.64.0.2 (tap70)\n{}\n";
         assert_eq!(left_out(log, "tap7"), "machine 10.64.0.3 (tap7) has no network: why");
