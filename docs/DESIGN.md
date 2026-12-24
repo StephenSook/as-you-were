@@ -4,12 +4,16 @@ When the Linux of a server crashes, its memory stays as it is, and the machines 
 
 Seen so far:
 
-- **The whole product: not shown yet.** Crashes of a virtual server with virtax, our parts and machines made by `vx` are recorded in a form that the two judges take no more, so both say INCOMPLETE. They are set aside, `results/superseded/README.md` says why, and nothing here rests on them. <!-- the judged crashes of results/vx/again.txt go here -->
+- **The whole product, on virtual servers.** In the five counted crashes of a virtual server with virtax, our parts and machines made by `vx`, the judged machine went on, as both judges say (`results/vx/h-1` to `h-5`). The other machines beside it ran on too, by a check read by hand (`check.json` of each round). <!-- fact: vx-went-on-qemu-00354d0e-00354d0e -->
+- **What those rounds do not show.** Each was the first crash of a new installation. The second Linux was made and loaded by the test rig's own script, not by the installed service. <!-- not a result: limits of those rounds -->
+- **A cluster.** Three virtual servers run one virtax cluster and crash with one order, and a fourth with the shared pool stays up ([CLUSTER-TEST.md](CLUSTER-TEST.md)). <!-- not a result: the set-up of the test -->
+  With our build 24 of 24 machines went on (`results/cluster-ours`). With virtax alone, in the kind of run in which it keeps most, 0 of 24 did. <!-- fact: cluster-ours-went-on, cluster-plain-old-went-on -->
+- An earlier try, with too little memory for the second Linux, lost two machines (`results/superseded/README.md`). The installer now reckons the size. Rounds recorded before the present form of the judges are set aside there too, and nothing here rests on them.
 - One machine went on without its disk (`results/vx/first`), and after the crashes tried before it none could be reached; their files are not kept (`results/vx/README.txt`).
 - In our own rig a machine with two busy processors went on after each of six crashes. After one its test program missed 48 traps of a hardware breakpoint; in three other rounds some were missed before the crash. We do not know the cause. `results/crash-controls-1`, `results/crash-busy-1` <!-- fact: counted-busy-went-on -->
 
-All these crashes are of one kind: a QEMU server on an AMD EPYC 4345P, Linux 7.0.0-56-generic, ended by `echo c > /proc/sysrq-trigger`, with at most 2 processors in a machine. <!-- not a result: the setting of those rounds -->
-Our parts were on virtax v0.1.18 then. This tree is on v0.1.19. With that, a machine made by `vx` gave new callers the boot ID from before after each of three planted crashes of a virtual server (`results/net/late-wait-1` and two more). Neither judge was asked, and old connections were not looked at. No comeback is recorded of a real server with our parts (with throwaway programs a small test machine went on there, `results/metal`), with a pool on other servers, or with a machine that sleeps. <!-- fact: counted-late-wait-boot -->
+All the crashes above are planted panics of virtual servers on an AMD processor: no loss of power, and no real server. The rounds of one server are on an AMD EPYC 4345P with Linux 7.0.0-56-generic, ended by `echo c > /proc/sysrq-trigger`, with at most 2 processors in a machine. <!-- not a result: the setting of those rounds -->
+The rounds of our own rig were on virtax v0.1.18; the counted rounds and the cluster test are on v0.1.19. There too, a machine made by `vx` gave new callers the boot ID from before after each of three planted crashes of a virtual server (`results/net/late-wait-1` and two more). Neither judge was asked there, and old connections were not looked at. No comeback is recorded of a real server with our parts (with throwaway programs a small test machine went on there, `results/metal`), or of a machine that sleeps in the moment of the crash. <!-- fact: counted-late-wait-boot -->
 
 Kept memory is one copy: a server that loses power loses it. More limits are in [LIMITS.md](LIMITS.md), what we believe in [ASSUMPTIONS.md](ASSUMPTIONS.md), who can read and change what in [SECURITY.md](SECURITY.md).
 
@@ -36,7 +40,7 @@ Machine, monitor (`virtax-vmm`), worker, storage server and layer are virtax's w
 ## What must hold
 
 `tests/rounds/judge.py` asks these ten points of a round. `tests/rounds/recheck.go` asks them again, and `tests/rounds/again.py` lets both ask about all crashes kept here. <!-- not a result: what the programs do -->
-Points 2 and 10 are about the measurement. **There is no crash yet, of a virtual server or a real one, for which both say PASS today.** "Also" names results of narrower tests.
+Points 2 and 10 are about the measurement. **Both say PASS for the five counted crashes of a virtual server (`results/vx/h-1` to `h-5`), and no round of a real server is recorded.** <!-- fact: vx-went-on-qemu-00354d0e-00354d0e --> "Also" names results of narrower tests.
 
 **1. The server crashed, and another Linux took over.**
 - Code: `raise/arm/src/load.rs::load` puts the second Linux in place, `raise/first/src/main.rs::begin` is what it does first.
