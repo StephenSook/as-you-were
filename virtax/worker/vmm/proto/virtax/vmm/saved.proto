@@ -140,6 +140,10 @@ message Held {
   // The owner before that one; 0 when there was none.
   uint64 before = 2;
   repeated HeldQueue queues = 3;
+  // The number of the gate's last instant when the state was taken. The gate
+  // that goes on from the state begins a life above it, so that no word for
+  // an instant of this gate names one of that gate's.
+  uint64 instant = 4;
 }
 
 message HeldQueue {

@@ -336,6 +336,7 @@ impl Backend for Net {
             device.held = Some(saved::Held {
                 owner: kept.owner,
                 before: kept.before,
+                instant: kept.instant,
                 queues: kept
                     .queues
                     .iter()
@@ -364,6 +365,7 @@ impl Backend for Net {
                 let kept = Kept {
                     owner: held.owner,
                     before: held.before,
+                    instant: held.instant,
                     queues: held
                         .queues
                         .iter()

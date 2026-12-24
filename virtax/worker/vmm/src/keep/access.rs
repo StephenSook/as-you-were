@@ -42,6 +42,9 @@ pub enum Word {
     VsockPort = 2,
     /// How the machine ended itself: 0 while it runs.
     Ended = 3,
+    /// The life of the gate of a strict machine (`crate::hold`): one more
+    /// with each vmm that takes the machine up; 0 for a machine without one.
+    GateLife = 4,
 }
 
 /// Set in the number of an access that is carried out again when it is a

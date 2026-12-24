@@ -197,6 +197,7 @@ fn a_device_comes_back_with_everything_it_had() {
         held: Some(saved::Held {
             owner: 7,
             before: 6,
+            instant: 11,
             queues: vec![saved::HeldQueue {
                 next: 5,
                 skip: 2,
@@ -761,4 +762,43 @@ fn a_directory_whose_vmm_lives_is_refused_to_another() {
     let first = Keep::take_up(directory.path(), Vec::new()).unwrap();
     let second = Keep::begin(directory.path(), prepare(), None).unwrap();
     drop((first, second));
+}
+
+/// The life of a strict machine's gate is written down with the machine: the
+/// gate of the vmm that takes the machine up begins above it, whatever that
+/// vmm's clock says.
+#[test]
+fn the_life_of_a_gate_is_kept_with_the_machine_and_the_gate_after_begins_above_it() {
+    use super::access::Word;
+    use crate::hold::Gate;
+    let directory = tempfile::tempdir().unwrap();
+    let keep = running(directory.path());
+    assert_eq!(
+        keep.word(Word::GateLife).get(),
+        0,
+        "a machine without a gate"
+    );
+    let first = Gate::closed(1);
+    keep.gate_lives(&first).unwrap();
+    let by_the_clock = first.life();
+    assert_eq!(keep.word(Word::GateLife).get(), by_the_clock);
+    let last = (0..3).map(|_| first.begin_instant()).next_back().unwrap();
+    // The clock of that vmm was far ahead of the one that comes after it.
+    keep.word(Word::GateLife).set(by_the_clock + 1000);
+    let last = last + (1000 << 40);
+    drop(keep);
+
+    let after = Keep::take_up(directory.path(), Vec::new()).unwrap();
+    let gate = Gate::closed(1);
+    after.gate_lives(&gate).unwrap();
+    assert_eq!(gate.life(), by_the_clock + 1001);
+    assert_eq!(after.word(Word::GateLife).get(), by_the_clock + 1001);
+    assert!(gate.instant() > last, "{} and {last}", gate.instant());
+
+    // A gate that has taken an instant in a life that is not above the written one is refused.
+    after.word(Word::GateLife).set(by_the_clock + 5000);
+    gate.begin_instant();
+    let why = format!("{:#}", after.gate_lives(&gate).unwrap_err());
+    assert!(why.contains("cannot be set above"), "{why}");
+    assert_eq!(after.word(Word::GateLife).get(), by_the_clock + 5000);
 }
