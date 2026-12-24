@@ -1,0 +1,30 @@
+7.0.0-56-generic
+AMD EPYC 4345P 8-Core Processor
+a hypervisor below this server: 1
+/sys/module/kvm_amd/parameters/avic:N
+/sys/module/kvm_amd/parameters/ciphertext_hiding_asids:0
+/sys/module/kvm_amd/parameters/dump_invalid_vmcb:N
+/sys/module/kvm_amd/parameters/enable_device_posted_irqs:N
+/sys/module/kvm_amd/parameters/enable_ipiv:N
+/sys/module/kvm_amd/parameters/enable_mediated_pmu:N
+/sys/module/kvm_amd/parameters/force_avic:N
+/sys/module/kvm_amd/parameters/intercept_smi:Y
+/sys/module/kvm_amd/parameters/lbrv:1
+/sys/module/kvm_amd/parameters/nested:1
+/sys/module/kvm_amd/parameters/npt:Y
+/sys/module/kvm_amd/parameters/nrips:1
+/sys/module/kvm_amd/parameters/pause_filter_count:3000
+/sys/module/kvm_amd/parameters/pause_filter_count_grow:2
+/sys/module/kvm_amd/parameters/pause_filter_count_max:65535
+/sys/module/kvm_amd/parameters/pause_filter_count_shrink:0
+/sys/module/kvm_amd/parameters/pause_filter_thresh:128
+/sys/module/kvm_amd/parameters/sev:N
+/sys/module/kvm_amd/parameters/sev_es:N
+/sys/module/kvm_amd/parameters/sev_snp:N
+/sys/module/kvm_amd/parameters/tsc_scaling:1
+/sys/module/kvm_amd/parameters/vgif:1
+/sys/module/kvm_amd/parameters/vls:1
+/sys/module/kvm_amd/parameters/vnmi:Y
+virtax_host F9133B62E23CB7D41798D72
+7d3b92882231261730cff37e96af700e3be7fab6483a6e970ed51b455cbbda2f  /usr/local/bin/virtax-worker
+2884fcf6856043e3f606868767f51a608d64ad0e737c2ea0ccd3aa2897eb6b74  /usr/local/bin/virtax-vmm

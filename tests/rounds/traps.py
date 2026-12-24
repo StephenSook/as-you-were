@@ -118,16 +118,25 @@ def read(text):
     return found
 
 
-def chance(ours, others):
-    """In what part of all ways to deal these numbers out to the two sides the first would have as much or more."""
-    every = ours + others
+def dealt(ours, others):
+    """The ways to deal all runs out to the two sides anew: what the first side has then, and how many of its own are in it."""
+    every = [(one, 1) for one in ours] + [(one, 0) for one in others]
     # All of them for up to ten runs on a side. Beyond that there are too many, and so many of them say it as well.
     deals = combinations(every, len(ours))
     if comb(len(every), len(ours)) > 200_000:
         dealer = random.Random(1)
         deals = (dealer.sample(every, len(ours)) for _ in range(200_000))
-    ways = [sum(dealt) >= sum(ours) - 1e-9 for dealt in deals]
-    return sum(ways) / len(ways)
+    return [tuple(map(sum, zip(*deal))) for deal in deals]
+
+
+def compared(ours, others):
+    """In what part of the ways the first would have as much or more, if both were alike. And between which differences of
+    the two the true one lies, by the same ways: all those that would not have been called a difference, at 5 of 100."""
+    ways, own = dealt(ours, others), sum(ours)
+    chance = sum(has >= own - 1e-9 for has, _ in ways) / len(ways)
+    # With this difference taken from all of ours, that way of dealing would come out even with what was seen.
+    even = sorted((own - has) / (len(ours) - kept) for has, kept in ways if kept < len(ours))
+    return chance, even[int(0.025 * len(even))], even[-1 - int(0.025 * len(even))]
 
 
 def total(ours, others):
@@ -149,12 +158,12 @@ def total(ours, others):
         for what, name in (("with_loss", "with a loss"), ("bursts", "that lost more than a tenth")):
             # Of 1,000 turns, as the runs need not be of one length.
             own, other = ([1000 * run[kind][what] / run[kind]["turns"] for run in side] for side in sides)
-            by_chance = chance(own, other)
+            by_chance, least, most = compared(own, other)
             often = by_chance <= CHANCE
             more |= often
             print(f"{kind} turns {name}: {'MORE OFTEN' if often else 'not more often'}, of 1,000 "
                   f"{', '.join(f'{one:.1f}' for one in own)} against {', '.join(f'{one:.1f}' for one in other)}, "
-                  f"by chance in {100 * by_chance:.1f} of 100")
+                  f"by chance in {100 * by_chance:.1f} of 100. Ours has {least:+.1f} to {most:+.1f} more of 1,000 (95 of 100)")
     return int(more)
 
 

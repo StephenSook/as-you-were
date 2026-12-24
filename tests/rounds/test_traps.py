@@ -48,15 +48,25 @@ def test_what_is_not_whole_is_refused(text, why):
 
 def test_the_chance_of_a_difference():
     # The largest two of four are dealt to the first side in 1 of 6 ways.
-    assert traps.chance([3, 4], [1, 2]) == pytest.approx(1 / 6)
-    assert traps.chance([1, 2], [3, 4]) == 1
-    assert traps.chance([0, 0], [0, 0]) == 1
+    assert traps.compared([3, 4], [1, 2])[0] == pytest.approx(1 / 6)
+    assert traps.compared([1, 2], [3, 4])[0] == traps.compared([0, 0], [0, 0])[0] == 1
+
+
+def test_between_what_the_difference_lies():
+    ours, others = [21, 22, 23, 24, 25, 26], [1, 2, 3, 4, 5, 6]
+    _, least, most = traps.compared(ours, others)
+    assert 15 < least < 20 < most < 25
+    # A difference inside is not called one once it is taken away, at 2.5 of 100 on either side, and one outside is.
+    for away, called in ((least + 0.1, False), (most - 0.1, False), (least - 0.1, True), (most + 0.1, True)):
+        left = [one - away for one in ours]
+        assert (min(traps.compared(left, others)[0], traps.compared(others, left)[0]) <= 0.026) == called, away
 
 
 def test_many_runs_are_dealt_by_chance():
     alike = [1.0, 2.0] * 10
-    assert traps.chance(alike, alike) == pytest.approx(0.6, abs=0.05)
-    assert traps.chance([number + 20 for number in range(20)], list(range(20))) < 0.001
+    by_chance, least, most = traps.compared(alike, alike)
+    assert by_chance == pytest.approx(0.6, abs=0.05) and -0.5 < least < 0 < most < 0.5
+    assert traps.compared([number + 20 for number in range(20)], list(range(20)))[0] < 0.001
 
 
 def losing(turns):
