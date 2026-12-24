@@ -1382,8 +1382,6 @@ struct Slot {
     /// as busy, and what was wanted of it meanwhile would wait for the tick.
     done: Arc<AtomicBool>,
     quiet: Option<u64>,
-    /// The socket of the vmm that the task in `busy` was given.
-    given: Option<PathBuf>,
     trying: Option<Box<Asked>>,
     failing: Option<Failing>,
     stopping: CancellationToken,
@@ -3925,15 +3923,6 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     tracing::error!(%id, "the work for the machine ended without handing its vmm back: {error}");
                     slot.running = found_again(&self.shared, id).await;
                     slot.quiet = None;
-                    // A vmm that the work had may still have the machine.
-                    if self.shared.raised.is_some() && slot.running.is_none() {
-                        let sockets = &self.shared.parts.sockets;
-                        let sockets = sockets.read().expect("the sockets are not poisoned");
-                        let had = slot.given.take().into_iter();
-                        let had = had.chain(sockets.get(id).cloned());
-                        self.unanswered
-                            .extend(had.filter(|socket| crate::vmm::listened(socket)));
-                    }
                 }
             }
             slot.seen = slot.running.as_ref().map(|running| Seen {
@@ -4140,8 +4129,6 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         slot.stopping = CancellationToken::new();
         let done = Arc::new(AtomicBool::new(false));
         slot.done = Arc::clone(&done);
-        let running = slot.running.as_ref();
-        slot.given = running.map(|running| running.socket.clone());
         let mut hand = Hand {
             shared: Arc::clone(&self.shared),
             running: slot.running.take(),
@@ -4618,10 +4605,6 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     }
 
     fn drop_idle_volumes(&self, state: &State) {
-        // A vmm that has not said which machine it has may have any of them.
-        if self.shared.raised.is_some() && !self.unanswered.is_empty() {
-            return;
-        }
         let in_use = self.in_use(state);
         let used: BTreeSet<&VolumeName> = in_use.iter().collect();
         let idle = self
