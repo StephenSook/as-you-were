@@ -61,7 +61,7 @@ end() { # end <n> <folder> <from byte> [stays up]: whatever happened, what was s
 }
 
 run() {
-  local n=$1 out=$2 build=$3 files start address value machines at port tree
+  local n=$1 out=$2 build=$3 files start address value machines port tree
   mkdir "$out"
   # What this server has beyond virtax's own settings. It stays with the output.
   files=$out/laid-over
@@ -83,8 +83,7 @@ UNIT
 
   server ssh "$n" 'cat > /run/plain_guest.py' < "$here/plain_guest.py"
   machines=$(inside make)
-  read -r at port <<< "$(server ssh "$n" "vx port allocate ports tcp --to '${machines%%,*}:eth0:8080' --json | jq -r '\"\(.address) \(.port)\"'")"
-  [ "$at" = "$address" ] || { echo 'the public port is at another address than the server' >&2; exit 2; }
+  port=$(port_of "${machines%%,*}")
   value=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
   python3 -I "$here/plain.py" ask "$address" "$port" 30 "$out/start.jsonl" "$value" --again
   python3 -I "$here/plain.py" ask "$address" "$port" 900 "$out/caller.jsonl" "$value" &
@@ -112,10 +111,33 @@ step() { # step <name> [<part of worker.py>]: its output, and when it began and 
   echo "$1 $began $(now)" >> "$out/steps.txt"
 }
 
+# The machines ask nobody for a password. A real server stands in the open internet, and virtax takes a public port off the
+# network card before the server's own filter sees the packet. So virtax lets in only the computer that asks, which is the
+# one that listens to the console, or no port is made. A virtual server has a network of its own and names no listener.
 port_of() { # port_of <machine>: a public port that leads to it
-  local at port
-  read -r at port <<< "$(server ssh "$n" "vx port allocate ports tcp --to '$1:eth0:8080' --json | jq -r '\"\(.address) \(.port)\"'")"
-  [ "$at" = "$address" ] || { echo 'the public port is at another address than the server' >&2; exit 2; }
+  local shown caller made port
+  # It runs inside $( ), where a command that fails does not end the script by itself.
+  shown=$(server show "$n") || exit 2
+  caller=$(python3 -I - "$address" "$(sed -n 's/^listener_address=//p' <<< "$shown")" << 'PY'
+import ipaddress, sys
+server, caller = sys.argv[1:]
+if caller:
+    caller = ipaddress.ip_address(caller)
+    if caller.is_unspecified:
+        sys.exit("the one who asks has no address")
+    print(ipaddress.ip_network(caller))
+elif ipaddress.ip_address(server).is_global:
+    sys.exit("the server stands in the open internet, and nothing says who asks")
+PY
+  ) || exit 2
+  made=$(server ssh "$n" "vx port allocate ports tcp --to '$1:eth0:8080' ${caller:+--from $caller }--json") || exit 2
+  port=$(jq -r --arg at "$address" --arg from "$caller" \
+    'select(.address == $at and (.from // []) == ($from | if . == "" then [] else [.] end)) | .port' <<< "$made")
+  if [ -z "$port" ]; then
+    server ssh "$n" "vx port release $(jq -r '.id | @sh' <<< "$made")" > /dev/null
+    echo 'the public port is open to others or at another address than the server, and was given back' >&2
+    exit 2
+  fi
   echo "$port"
 }
 
