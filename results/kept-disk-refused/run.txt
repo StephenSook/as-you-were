@@ -25,8 +25,6 @@ the kernel gets: 'crashkernel=1824M'
 start 1: 2080 MiB at 6f000000-7effffff 20d000000-27effffff, raise loaded ends with 0, a second Linux waits after 9778 ms, the worker runs since 6402 ms
 from the worker's start to the second Linux: middle 3376 ms, most 3376 ms
 1 starts: 0 without a place, 0 with a smaller one, 0 without a second Linux that waits
-FACT {"id": "restarts-unprotected", "value": 0, "unit": "starts of an installed server of 7 GiB after which no second Linux waited", "n": 1, "worst": 0, "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec", "run": "bash tests/qemu/place/restarts.sh <server> 1"}
-FACT {"id": "restarts-alone", "value": 3376, "unit": "ms from the start of virtax's worker until a second Linux waited, middle", "n": 1, "worst": 3376, "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec", "run": "bash tests/qemu/place/restarts.sh <server> 1"}
 │ Creating machine mch_1a5c56a4dfa47f711f57
 │ Creating machine mch_8b385fee61abce74a4c1
 ok    both machines are kept, and no other word is there of them
