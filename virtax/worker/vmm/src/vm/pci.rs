@@ -45,6 +45,16 @@ pub trait Function: Send {
     /// starts from now on waits for [`Function::start_due`], so that it is
     /// written down before anything serves it.
     fn keep(&mut self, _beside: u64) {}
+    /// The function will be kept, on the file system `beside`, from before the
+    /// machine runs on; until then nothing of it is written down. What it goes
+    /// on from is chosen for that already now, as a state starts its queues.
+    fn will_keep(&mut self, _beside: u64) {}
+    /// Has what serves the function take what it goes on from, if it runs as
+    /// soon as it is set as `was`. This is before any function goes on from a
+    /// state.
+    fn hand_over(&mut self, _was: &saved::Device) -> anyhow::Result<()> {
+        Ok(())
+    }
     /// What is kept of a disk beside [`Function::describe`].
     fn disk(&self) -> Option<kept::Disk> {
         None
@@ -85,6 +95,9 @@ pub trait Function: Send {
     }
     /// Starts what the driver started since.
     fn start_due(&mut self) {}
+    /// What the driver started was put off too often: it is not started, and
+    /// the driver is told so.
+    fn give_up(&mut self) {}
     fn restore(&mut self, device: &saved::Device) -> anyhow::Result<()>;
     /// The function is put in `slot`, which may not be the one it was made
     /// in: what it is known by there (its messages' device) follows it.
@@ -273,6 +286,12 @@ impl Root {
         }
     }
 
+    /// Before a state is set in a machine that is to be kept `beside`.
+    pub fn will_keep(&mut self, beside: u64) {
+        self.functions()
+            .for_each(|function| function.will_keep(beside));
+    }
+
     /// Writes what the functions are to `answers`, and each change of them
     /// from now on before the machine sees it; the names of the functions
     /// that cannot be told so.
@@ -434,10 +453,12 @@ impl Root {
     }
 
     /// Has the function in `slot` start what stands still. When it is not
-    /// started because what it would go on from is new, it is tried once
-    /// more with that written down.
+    /// started because what it would go on from is new, it is tried again
+    /// with that written down. It can be new twice: that a disk has no table
+    /// of its requests, as its storage server gave none, and then the next
+    /// one's.
     fn start_again(&mut self, slot: usize, start: fn(&mut dyn Function)) {
-        for _ in 0..2 {
+        for _ in 0..3 {
             let Some(Some(function)) = self.functions.get_mut(slot) else {
                 return;
             };
@@ -448,6 +469,10 @@ impl Root {
                 return;
             }
         }
+        if let Some(Some(function)) = self.functions.get_mut(slot) {
+            function.give_up();
+        }
+        self.mirror(slot);
     }
 
     /// Writes the function in `slot` down after the machine wrote to it, and
@@ -842,6 +867,16 @@ impl Root {
             "the state has {} devices where the machine has {count}",
             devices.len()
         );
+        // A queue that runs carries out what the machine left in it, and that
+        // is not taken back when the next device cannot go on.
+        for function in self.functions() {
+            let label = function.label();
+            let is =
+                |device: &&saved::Device| device.kind() == label.kind && device.name == label.name;
+            if let Some(device) = devices.iter().find(is) {
+                function.hand_over(device)?;
+            }
+        }
         if devices.iter().all(|device| device.slot == 0) {
             return self
                 .functions()

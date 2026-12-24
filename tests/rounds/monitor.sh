@@ -84,7 +84,7 @@ for control in BeforeFeatures BeforeStart IndexAlone; do
   counted "control $control, its own failure:" "^control $control [0-9]+ wrong: " "$controls"
   counted "control $control, all:" "^control $control " "$controls"
 done
-grep -E '^(held back|kept is|elsewhere|reset|restart|size|called|cost|sent)' "$out/results.txt" || [ $? = 1 ]
+grep -E '^(held back|kept is|elsewhere|reset|restart|size|arrived|called|cost|sent)' "$out/results.txt" || [ $? = 1 ]
 grep -E '^test result|panicked' "$out/rounds.log" || [ $? = 1 ]
 grep -qE '^test result: ok\. [1-9][0-9]* passed; 0 failed; 0 ignored' "$out/rounds.log" ||
   { echo "monitor.sh: no test ran to its end${ONLY:+ that has $ONLY in its name}" >&2; code=1; }
