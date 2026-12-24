@@ -643,6 +643,16 @@ check 'and so for programs' '1 false 2' \
   "$(on 'raise status --json > said; echo $?; jq ".protected, (.why | length)" said' | xargs)"
 on 'rmdir /keep/raise/wakes.jsonl; bash /usr/lib/raise/arm.sh now > /dev/null; systemctl start raise-watch.timer'
 
+echo '== a comeback that only the drive still knows'
+# Planted: no crash was here. The lines are as the first program of the second Linux writes them.
+planted='{"boot":"planted","utc":1700000000,"keeps":"machines","asleep":null,"went_on":true,"reasons":[]}'
+went='{"boot":"planted","ended":null,"machines":["web"],"refused":{},"network":true}'
+on "systemctl stop raise-watch.timer; echo '$planted' > /keep/raise/wakes.jsonl; echo '$went' > /keep/raise/went.json
+  systemctl start raise-watch.service; systemctl start raise-watch.service; rm /keep/raise/wakes.jsonl /keep/raise/went.json"
+check 'raise status knows it when /keep does not any more, and counts it as one' '1 it went on in a second Linux with 1 of 1 machines' \
+  "$(on 'raise status --json' | python3 -I -c 'import json, sys; s = json.load(sys.stdin); print(s["crashes"], (s["last_crash"] or {}).get("text"))')"
+on 'rm /var/lib/raise/wakes.jsonl /var/lib/raise/went.json; systemctl start raise-watch.timer'
+
 echo '== a place that is smaller than asked'
 # Nobody can make it smaller while something is loaded.
 on 'systemctl stop raise-watch.timer; raise disarm'

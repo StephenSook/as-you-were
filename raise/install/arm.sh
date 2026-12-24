@@ -125,10 +125,23 @@ theirs() { [ -e /etc/systemd/system/raise-arm.service ]; }
 # Milliseconds since this Linux started. raise asks how old that is.
 watched() { awk '{ printf "%d\n", $1 * 1000 }' /proc/uptime > /run/raise/watched; }
 
+# What a comeback leaves in /keep is gone when that is made anew, as at each start behind which the memory was lost. So it
+# is on the server's own drive as well, and raise status reads both.
+remember() {
+  local file=wakes.jsonl from=/keep/raise to=/var/lib/raise
+  [ -f "$from/$file" ] || return 0
+  { [ ! -f "$to/$file" ] || cat "$to/$file"; cat "$from/$file"; } | awk '!there[$0]++' > "$to/$file.new" || return 1
+  if cmp -s "$to/$file.new" "$to/$file"; then rm "$to/$file.new"; else sync "$to/$file.new" && mv "$to/$file.new" "$to/$file" || return 1; fi
+  file=went.json
+  [ -f "$from/$file" ] && ! cmp -s "$from/$file" "$to/$file" || return 0
+  cp "$from/$file" "$to/$file.new" && sync "$to/$file.new" && mv "$to/$file.new" "$to/$file"
+}
+
 watch() {
   local said rc=0
   # First: with this look somebody looks again, and what comes later can take minutes.
   watched
+  remember || echo 'note: what is known of earlier crashes could not be written to /var/lib/raise'
   said=$("$lib/raise" loaded) || rc=$?
   if ! comeback && ! theirs && due "$rc" "$said"; then
     # ignored: the next line asks again, and has its reasons too.

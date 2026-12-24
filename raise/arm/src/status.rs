@@ -16,6 +16,9 @@ use crate::server::Region;
 use crate::{gap, load, server};
 
 const WAKES: &str = "/keep/raise/wakes.jsonl";
+/// The same, and went::FILE, on the server's own drive (raise/install/arm.sh). /keep can be made anew at any start.
+const OLDER_WAKES: &str = "/var/lib/raise/wakes.jsonl";
+const OLDER_WENT: &str = "/var/lib/raise/went.json";
 /// Ends a restart that hangs (raise/install/restart.sh).
 const WATCHDOG: &str = "/dev/watchdog0";
 /// Where virtax's monitors keep what a machine is made of, a folder each. That of one that ended stays, without the file.
@@ -48,7 +51,7 @@ pub struct Status {
     comeback: bool,
     /// How long there was no second Linux since this one started, in milliseconds. Null when that is not known.
     without_ms: Option<u64>,
-    /// How often a second Linux woke up since the kept disk was made.
+    /// How often a second Linux woke up since the installation.
     crashes: usize,
     last_crash: Option<Crash>,
     notes: Vec<String>,
@@ -90,7 +93,9 @@ struct Last {
 pub fn status(why: Vec<String>, mut notes: Vec<String>, comeback: bool) -> Result<Status, String> {
     let read = |path: &str| fs::read_to_string(path).map_err(|error| format!("{path}: {error}"));
     let since = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs());
-    let (crashes, last_crash, asleep, torn) = crashes(&optional(WAKES)?, &optional(went::FILE)?, &optional(LAST)?);
+    let (wakes, went) =
+        remembered([&optional(WAKES)?, &optional(went::FILE)?], [&optional(OLDER_WAKES)?, &optional(OLDER_WENT)?]);
+    let (crashes, last_crash, asleep, torn) = crashes(&wakes, &went, &optional(LAST)?);
     notes.extend(torn);
     if comeback && let Some(apic) = asleep {
         notes.push(left_out(load::running()?, load::processors(PRESENT)?, apic));
@@ -167,6 +172,15 @@ fn optional(path: &str) -> Result<String, String> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(String::new()),
         read => read.map_err(|error| format!("{path}: {error}")),
     }
+}
+
+/// The lines about each crash and how the newest went on: from /keep, and from the drive what /keep does not have any more.
+fn remembered(now: [&str; 2], older: [&str; 2]) -> (String, String) {
+    let ([wakes, went], [older_wakes, older_went]) = (now, older);
+    let gone = older_wakes.lines().filter(|line| !wakes.lines().any(|other| other == *line));
+    let all = gone.chain(wakes.lines()).map(|line| format!("{line}\n")).collect();
+    // Of another crash than the last line it does not count, whichever it is (`crashes`).
+    (all, if went.trim().is_empty() { older_went } else { went }.to_owned())
 }
 
 /// How often a second Linux woke up, the last crash that is known, the processor that sleeps since then, and a note for
@@ -277,7 +291,7 @@ pub fn print(status: &Status) {
     }
     match &status.last_crash {
         Some(Crash { utc, text }) => {
-            println!("comebacks written down in /keep: {}; the last crash {}: {text}", status.crashes, date(*utc))
+            println!("comebacks written down: {}; the last crash {}: {text}", status.crashes, date(*utc))
         }
         None => println!("no crash is written down"),
     }
@@ -322,6 +336,27 @@ mod tests {
         assert_eq!(told(&format!("{ON}\n"), WENT, r#"{"boot":"z","utc":50,"why":"z"}"#).1, Some(on));
         // Lost power took /keep, and the drive still knows it.
         assert_eq!(told("", "", r#"{"boot":"a","utc":50,"why":"z"}"#).1.map(|crash| crash.utc), Some(50));
+    }
+
+    #[test]
+    fn a_comeback_is_known_after_the_kept_disk_was_made_anew() {
+        let line = format!("{ON}\n");
+        let told = |now, older, last: &str| {
+            let (wakes, went) = remembered(now, older);
+            let (count, crash, ..) = crashes(&wakes, &went, last);
+            (count, crash.map(|crash| crash.text).unwrap_or_default())
+        };
+        let on = "it went on in a second Linux with 1 of 2 machines; db did not go on: it is torn";
+        // An older crash that nothing outlived is not the last one.
+        let failed = r#"{"boot":"z","utc":50,"why":"z"}"#;
+        assert_eq!(told(["", ""], [&line, WENT], failed), (1, on.into()));
+        assert_eq!(told([&line, WENT], [&line, WENT], failed), (1, on.into()));
+        // The copy is made a moment after the crash, and until then /keep alone has the newest.
+        let newer = r#"{"boot":"c","utc":300,"went_on":true,"asleep":null,"reasons":[]}"#;
+        let went = WENT.replace(r#""boot":"a""#, r#""boot":"c""#);
+        assert_eq!(told([newer, &went], [&line, WENT], failed), (2, on.into()));
+        let unknown = "every check passed, and nothing is written down of how it went on";
+        assert_eq!(told([newer, ""], [&line, WENT], failed), (2, unknown.into()));
     }
 
     #[test]
