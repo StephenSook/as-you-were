@@ -1,0 +1,3 @@
+machines can be kept on Linux 7.0.0-56-generic
+loaded: Linux 7.0.0-56-generic and /root/cpu/second.img, 6 cards that can write
+line: memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0 nousershstk maxcpus=1 kho=off reset_devices quiet oops=panic panic=-1 raise.still=485ed06e01422155@0x101000000 raise.boot=9fc4641c-fb70-488c-bfd9-7fa71191065d

@@ -8,3 +8,10 @@ SPDX-PackageSupplier = "Stephen Sookra"
 path = "**"
 SPDX-FileCopyrightText = "2026 Stephen Sookra"
 SPDX-License-Identifier = "Apache-2.0"
+
+# These print a machine's own program back, with the first line of its source in the middle of a line.
+[[annotations]]
+path = ["results/vx/**/exec*.txt", "results/late-monitor/**/exec*.txt", "results/superseded/vx-*/exec.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Stephen Sookra"
+SPDX-License-Identifier = "Apache-2.0"

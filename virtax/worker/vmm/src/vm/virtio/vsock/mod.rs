@@ -607,6 +607,12 @@ pub struct Connector {
 }
 
 impl Connector {
+    /// Writes the next port a connection to the machine goes from to `word`
+    /// ([`Connections::keep`]).
+    pub fn keep(&self, word: crate::keep::KeptWord, back: bool) {
+        lock(&self.shared.connections).keep(word, back);
+    }
+
     /// Connects to `port` in the machine. While the machine has never
     /// listened, as when it is still coming up, a refused connection is tried
     /// again the moment the machine gives a sign, at the latest after

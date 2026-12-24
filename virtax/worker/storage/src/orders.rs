@@ -86,6 +86,7 @@ enum Job {
     Release(VolumeName),
     Resume(VolumeName),
     GiveUp(VolumeName),
+    GiveUpElsewhere(VolumeName),
     LetGo {
         volume: VolumeName,
         layers: Vec<LayerName>,
@@ -127,6 +128,7 @@ impl Job {
             | Self::Release(volume)
             | Self::Resume(volume)
             | Self::GiveUp(volume)
+            | Self::GiveUpElsewhere(volume)
             | Self::LetGo { volume, .. }
             | Self::Follow { volume, .. }
             | Self::TakeOver { volume, .. }
@@ -207,7 +209,14 @@ impl Job {
                 }),
                 Self::GiveUp(volume) => crate::ordered::Order::GiveUp(crate::OrderGiveUp {
                     volume: volume.as_str().to_owned(),
+                    elsewhere: false,
                 }),
+                Self::GiveUpElsewhere(volume) => {
+                    crate::ordered::Order::GiveUp(crate::OrderGiveUp {
+                        volume: volume.as_str().to_owned(),
+                        elsewhere: true,
+                    })
+                }
                 Self::Follow {
                     volume,
                     through: None,
@@ -273,7 +282,7 @@ impl Job {
             Self::Local | Self::KnownStore { .. } => None,
             Self::Release(_) => Some("release"),
             Self::Resume(_) => Some("resume"),
-            Self::GiveUp(_) => Some("give up"),
+            Self::GiveUp(_) | Self::GiveUpElsewhere(_) => Some("give up"),
             Self::LetGo { .. } => Some("let go"),
             Self::Follow { through: None, .. } => Some("follow"),
             Self::Follow {
@@ -342,6 +351,76 @@ impl Orders {
         self.queues.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// A worker opened the link. It is asked about each disk kept through a
+    /// crash, again until its word is final and kept in its turn, and one that
+    /// is not this server's by now is served here no longer.
+    pub fn worker_is_back(self: &Arc<Self>) {
+        let Some(keep) = self.engine.kept() else {
+            return;
+        };
+        let error = match keep.worker_is_back() {
+            Ok(volumes) => return self.ask_whose(volumes),
+            Err(error) => error,
+        };
+        tracing::error!(%error, "what allows the kept answers cannot be removed: disks are still served from them, and it is tried again");
+        let (keep, orders) = (Arc::clone(keep), Arc::downgrade(self));
+        let again = std::thread::Builder::new()
+            .name("virtax-back".into())
+            .spawn(move || {
+                loop {
+                    std::thread::sleep(crate::keep::AGAIN);
+                    let Some(orders) = orders.upgrade() else {
+                        return;
+                    };
+                    if let Ok(volumes) = keep.worker_is_back() {
+                        return orders.ask_whose(volumes);
+                    }
+                }
+            });
+        if let Err(error) = again {
+            tracing::error!(%error, "it is tried again only when a worker opens the link again");
+        }
+    }
+
+    fn ask_whose(&self, volumes: Vec<VolumeName>) {
+        for volume in volumes {
+            let (engine, blocks) = (Arc::clone(&self.engine), Arc::clone(&self.blocks));
+            let asked = volume.clone();
+            let asking = std::thread::Builder::new()
+                .name("virtax-agree".into())
+                .spawn(move || {
+                    let mut said = String::new();
+                    loop {
+                        let word = engine.agree(&asked);
+                        if engine.still_ours(&asked).is_err() {
+                            blocks.let_go(&asked, crate::blocks::LetGo::Elsewhere);
+                        }
+                        let why = match word {
+                            Ok(true) => {
+                                tracing::info!(volume = %asked, "the worker gave its word on a disk kept through a crash");
+                                return;
+                            }
+                            Err(error @ EngineError::Refused { .. }) => {
+                                tracing::error!(volume = %asked, %error, "a disk served since a crash is not this server's any more");
+                                return;
+                            }
+                            Err(EngineError::Stopped | EngineError::NoSuchVolume(_)) => return,
+                            Ok(false) => "the cluster has it open nowhere".to_owned(),
+                            Err(error) => error.to_string(),
+                        };
+                        if said != why {
+                            tracing::error!(volume = %asked, %why, "no word yet on a disk kept through a crash: nothing of it goes to the pool, and the worker is asked again");
+                            said = why;
+                        }
+                        std::thread::sleep(crate::keep::AGAIN);
+                    }
+                });
+            if let Err(error) = asking {
+                tracing::error!(%volume, %error, "the worker cannot be asked about a disk opened without it after a crash");
+            }
+        }
+    }
+
     pub fn order(self: &Arc<Self>, order: Order) {
         self.order_with_trace(order, None);
     }
@@ -388,6 +467,7 @@ impl Orders {
             Order::Release(volume) => vec![Job::Release(volume)],
             Order::Resume(volume) => vec![Job::Resume(volume)],
             Order::GiveUp(volume) => vec![Job::GiveUp(volume)],
+            Order::GiveUpElsewhere(volume) => vec![Job::GiveUpElsewhere(volume)],
             Order::LetGo { volume, layers } => vec![Job::LetGo { volume, layers }],
             Order::Follow(volume) => vec![Job::Follow {
                 volume,
@@ -543,6 +623,16 @@ impl Orders {
         }
     }
 
+    /// Before the worker has `volume` opened: what a crash left here of it is
+    /// not what it means when another worker had it since.
+    fn forget_if_old(&self, volume: &VolumeName) -> Result<(), EngineError> {
+        if self.engine.agree_or_old(volume)? {
+            self.blocks.let_go(volume, crate::blocks::LetGo::Elsewhere);
+            self.engine.forget_old(volume, LETTING_GO)?;
+        }
+        Ok(())
+    }
+
     fn forget_followed(&self, volume: &VolumeName) {
         self.followed_at
             .lock()
@@ -558,6 +648,7 @@ impl Orders {
                 volume,
                 until_resumed,
             } => {
+                self.forget_if_old(volume)?;
                 let disk = match until_resumed {
                     true => self.engine.warm_until_resumed(volume)?,
                     false => self.engine.warm(volume)?,
@@ -640,6 +731,11 @@ impl Orders {
                 self.blocks.let_go(volume, crate::blocks::LetGo::GivenUp);
                 self.engine.give_up_volume(volume)?;
             }
+            Job::GiveUpElsewhere(volume) => {
+                self.engine.mark_elsewhere(volume);
+                self.blocks.let_go(volume, crate::blocks::LetGo::Elsewhere);
+                self.engine.give_up_elsewhere(volume, LETTING_GO)?;
+            }
             Job::Follow {
                 volume,
                 through,
@@ -678,6 +774,7 @@ impl Orders {
                 tail,
                 until_resumed,
             } => {
+                self.forget_if_old(volume)?;
                 self.forget_followed(volume);
                 let disk = self.engine.take_over(volume, tail, *until_resumed)?;
                 self.link.tell(Told::Warm {

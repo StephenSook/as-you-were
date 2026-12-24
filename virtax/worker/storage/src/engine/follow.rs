@@ -8,7 +8,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use super::super::EngineError;
-use super::super::cluster::{AnyLayer, LayerName, NodeName, PoolName, Segment, Use, VolumeName};
+use super::super::cluster::{
+    AnyLayer, LayerName, NodeName, PoolName, Segment, Use, Volume, VolumeName,
+};
 use super::super::disk::{Chain, Disk};
 use super::super::extents::ExtentMap;
 use super::super::format::{BLOCK_U64, tag};
@@ -169,7 +171,7 @@ const READ_AHEAD: u64 = 4 << 20;
 
 /// The places of the pool a live layer's log is in, read straight from the
 /// pool and kept only for one read on: another worker is still writing them.
-struct Pooled<'a> {
+pub(super) struct Pooled<'a> {
     places: &'a BTreeMap<u32, PoolPlace>,
     segment: u64,
     /// Where the pool has the log up to: what lies before it is written and
@@ -181,7 +183,11 @@ struct Pooled<'a> {
 }
 
 impl<'a> Pooled<'a> {
-    fn new(places: &'a BTreeMap<u32, PoolPlace>, segment: u64, through: Option<u64>) -> Self {
+    pub(super) fn new(
+        places: &'a BTreeMap<u32, PoolPlace>,
+        segment: u64,
+        through: Option<u64>,
+    ) -> Self {
         Self {
             places,
             segment,
@@ -319,7 +325,7 @@ impl Engine {
             return Err(EngineError::Stopped);
         }
         let started = Instant::now();
-        let ((record, segments), opening) = self.volume_then_opening(volume)?;
+        let ((record, segments), _, opening) = self.volume_then_opening(volume, false)?;
         if record.open.as_ref() == Some(&self.shared.pools.node) {
             return Err(EngineError::Invalid(format!(
                 "volume {volume} is open here already, and is not followed"
@@ -500,7 +506,7 @@ impl Engine {
             return Err(EngineError::Stopped);
         }
         let started = Instant::now();
-        let ((record, segments), _opening) = self.volume_then_opening(volume)?;
+        let ((record, segments), by, _opening) = self.volume_then_opening(volume, false)?;
         let slot = self.slot(volume)?;
         let mut slot = slot.lock().map_err(|_| EngineError::Stopped)?;
         if let Some(disk) = slot.as_ref() {
@@ -510,6 +516,7 @@ impl Engine {
                 .as_ref()
                 .is_some_and(|live| live.name == tail.live)
             {
+                self.still_ours(volume)?;
                 return Ok(Arc::clone(disk));
             }
             return Err(EngineError::Invalid(format!(
@@ -608,6 +615,16 @@ impl Engine {
             following.size,
             Chain::new(Some(live), frozen),
         ));
+        if let Some(keep) = self.kept() {
+            let found = Volume {
+                size: following.size,
+                ..record
+            };
+            if let Err(refused) = keep.opened(&found, by, until_resumed) {
+                self.put_down(volume, &disk);
+                return Err(refused);
+            }
+        }
         drop(guard);
         self.followers().remove(volume);
         *slot = Some(Arc::clone(&disk));
@@ -651,6 +668,15 @@ impl Engine {
                 within.as_millis()
             ))
         })?;
+        if let Some(keep) = self.kept()
+            && let Err(error) = keep.released(volume)
+        {
+            live.resume();
+            return Err(error);
+        }
+        // Strays the worker's word is giving back this moment are told of
+        // before the next writer has the layer.
+        drop(self.held_strays.lock());
         tracing::info!(%volume, live = %live.name, end, seq, unpushed, ?newest, took = ?started.elapsed(), "a volume's live layer is let go for a switch, still live and all of it in the pool");
         // Another worker writes it from here: what this worker keeps of its
         // places is let go of, so that if the layer comes back it reads them
@@ -681,6 +707,9 @@ impl Engine {
             tracing::info!(%volume, "a volume not open here is taken back: nothing of it was let go here");
             return Ok(());
         };
+        if let Some(keep) = self.kept() {
+            keep.resumed(volume)?;
+        }
         if let Some(live) = disk.chain().live.clone() {
             // Taken back by the worker it came from, with no one having
             // written it since: what lies past its end is no one's.
@@ -697,13 +726,20 @@ impl Engine {
     /// it holds are that worker's now.
     /// A volume not warm here is given up already: that is told at once.
     pub fn give_up_volume(&self, volume: &VolumeName) -> Result<(), EngineError> {
+        self.put_away_released(volume)?;
+        // As a drop: told only once none of its layers' give-backs is kept
+        // for a put on its way (see `Engine::tell_dropped`).
+        self.tell_dropped(volume)
+    }
+
+    /// As [`Self::give_up_volume`], without a word to the worker.
+    pub(super) fn put_away_released(&self, volume: &VolumeName) -> Result<(), EngineError> {
         let opening = self.forgetting.read().map_err(|_| EngineError::Stopped)?;
         let Some(disk) = self.disk(volume) else {
             drop(opening);
             tracing::info!(%volume, "a volume to be given up is not warm here: it is given up already");
             self.forget_empty_slot(volume);
             self.forget_held_strays_of(volume);
-            self.tell_dropped(volume)?;
             return Ok(());
         };
         self.forget_held_strays_of(volume);
@@ -713,6 +749,7 @@ impl Engine {
         {
             return Err(EngineError::TakesWrites(volume.clone()));
         }
+        self.closing(volume);
         let slot = self
             .volumes
             .lock()
@@ -735,9 +772,6 @@ impl Engine {
         self.give_up_unused(&frozen)?;
         self.whole_again_before_letting_go(volume, &frozen);
         tracing::info!(%volume, "a volume another worker has now is let go here, its live layer still live");
-        // As a drop: told only once none of its layers' give-backs is kept
-        // for a put on its way (see `Engine::tell_dropped`).
-        self.tell_dropped(volume)?;
         Ok(())
     }
 
@@ -1008,6 +1042,7 @@ impl Engine {
                 self.shared.writer()?,
             )?
             .ok_or(EngineError::Stopped)?;
+            self.write_through_if_kept(&store);
             for (ordinal, place) in &following.log {
                 store.set_place(*ordinal, place.clone());
             }
@@ -1034,6 +1069,7 @@ impl Engine {
         if until_resumed {
             layer.hold_released();
         }
+        self.keeps_answers_of(&layer)?;
         self.remember(&layer);
         // Told as a push would tell it, so that what this worker tells of the
         // layer is where it is, not where it was when it last wrote it.

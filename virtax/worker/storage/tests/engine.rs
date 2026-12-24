@@ -5105,6 +5105,11 @@ mod bound;
 
 #[path = "engine/reused.rs"]
 mod reused;
+
+#[path = "engine/elsewhere.rs"]
+mod elsewhere;
+#[path = "engine/kept.rs"]
+mod kept;
 struct CrashingAtFrozen {
     inner: Arc<View>,
     armed: Arc<AtomicBool>,

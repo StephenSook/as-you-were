@@ -1,0 +1,14 @@
+--- a/virtax/worker/storage/src/lib.rs
++++ b/virtax/worker/storage/src/lib.rs
+@@ -434,9 +434,9 @@
+     }
+     let known = keep.as_ref().map(|keep| keep.pools()).transpose();
+     let (pools, known) = match known.map_err(Error::Keep)? {
+-        Some((known, after)) => {
++        Some((known, _)) => {
+             let opened = before.and_then(|ready| ready.pools_of(&known));
+-            let pools = pools::open_kept(&config.pools, &known, after, opened)?;
++            let pools = pools::open_kept(&config.pools, &known, pools::After::Nothing, opened)?;
+             (pools, Some(known))
+         }
+         None => (pools::open(&config.pools)?, None),

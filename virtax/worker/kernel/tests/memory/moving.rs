@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use virtax_host_module::{Control, Memory, PAGE};
 use virtax_machine::Bytes;
 
-use crate::common::{mapped, memory, removed};
+use crate::common::{kept, mapped, memory, removed};
 use crate::mapping::Address;
 
 const MIB: u64 = 1 << 20;
@@ -32,6 +32,13 @@ fn the_pages_written_since_last_asked_are_told_fast_for_large_regions() {
     let run = std::process::id();
     let control = crate::common::open().unwrap();
     for gib in [1u64, 4, 16] {
+        if let Some(status) = kept(&control).filter(|status| status.free.0 < gib * GIB) {
+            println!(
+                "virtax-try: {gib} GiB region: not asked, the kept region has {} MiB free",
+                status.free.0 >> 20
+            );
+            continue;
+        }
         for per_mille in [1u64, 10, 100] {
             let pages = gib * GIB / PAGE;
             let dirty = pages * per_mille / 1000;

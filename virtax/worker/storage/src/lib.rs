@@ -1,9 +1,14 @@
+mod alone;
 mod blocks;
 pub use virtax_bucket as bucket;
 pub mod config;
 pub mod engine;
 pub mod identity;
+/// What outlives a crash of the server, for the engine's tests.
+#[doc(hidden)]
+pub mod keep;
 mod link;
+mod mark;
 pub mod memory;
 mod metered;
 mod orders;
@@ -46,8 +51,35 @@ pub struct Sockets {
     pub link: PathBuf,
 }
 
+/// The volume name never becomes a path component.
+pub fn kept_disk(root: &Path, volume: &str) -> PathBuf {
+    use sha2::{Digest, Sha256};
+    use std::fmt::Write as _;
+    let mut name = String::with_capacity(64);
+    for byte in Sha256::digest(volume.as_bytes()) {
+        write!(&mut name, "{byte:02x}").expect("writing a string");
+    }
+    root.join(name)
+}
+
 pub fn vhost_socket(blocks: &Path, volume: &virtax_machine::VolumeName) -> PathBuf {
     blocks::socket(&vhost_directory(blocks), volume)
+}
+
+/// The file that allows, by the boot id in it, what was kept when that Linux
+/// crashed to be used: written by the Linux the crash started before it
+/// starts the storage server whose link is at `link`, and removed by the
+/// storage server once a worker opens the link.
+pub fn raised_file(link: &Path) -> PathBuf {
+    link.with_file_name("raised")
+}
+
+/// The file by which this server's system says, by the boot id of the Linux
+/// that runs, that a crash of it takes what is kept: then a tmpfs is taken for
+/// the folder too. Written before the storage server whose link is at `link`
+/// starts.
+pub fn unprotected_file(link: &Path) -> PathBuf {
+    link.with_file_name("unprotected")
 }
 
 fn vhost_directory(blocks: &Path) -> PathBuf {
@@ -86,6 +118,10 @@ pub enum Error {
     Room(#[source] std::io::Error),
     #[error("cannot read or name the local store: {0}")]
     Store(#[source] std::io::Error),
+    #[error("cannot keep what a crash of this server's Linux must not lose: {0}")]
+    Keep(#[source] std::io::Error),
+    #[error("cannot have the local store alone: {0}")]
+    Taken(#[source] std::io::Error),
 }
 
 type Pools = std::collections::HashMap<engine::PoolName, Arc<dyn engine::PoolIo>>;
@@ -207,6 +243,7 @@ const SIZES: std::time::Duration = std::time::Duration::from_secs(60);
 /// made larger is larger here without a restart.
 async fn sizes(
     pools: std::collections::HashMap<engine::PoolName, Arc<dyn engine::PoolIo>>,
+    known: Option<pools::Known>,
     link: Arc<link::Link>,
     stop: CancellationToken,
 ) {
@@ -222,8 +259,15 @@ async fn sizes(
             })
             .collect();
         if told.as_ref() != Some(&now) {
-            link.sizes(now.clone());
-            told = Some(now);
+            match known.as_ref().map_or(Ok(()), |known| known.grew(&now)) {
+                Ok(()) => {
+                    link.sizes(now.clone());
+                    told = Some(now);
+                }
+                Err(error) => {
+                    tracing::error!(%error, "the pool volumes' new sizes cannot be kept: they are not used yet")
+                }
+            }
         }
         tokio::select! {
             () = stop.cancelled() => return,
@@ -280,13 +324,98 @@ async fn tell_disk(engine: Arc<engine::Engine>, link: Arc<link::Link>, stop: Can
     }
 }
 
+/// After a crash the local store is there already, or its disk is not mounted.
+fn has_store(local: &std::path::Path) -> Result<(), Error> {
+    if local.join("store").exists() {
+        return Ok(());
+    }
+    Err(Error::Keep(std::io::Error::new(
+        std::io::ErrorKind::NotFound,
+        format!(
+            "after a crash of this server's Linux its local store is not at {}: mount its disk and start again",
+            local.display()
+        ),
+    )))
+}
+
+/// What a storage server has looked at and opened while another still has the
+/// store: all it needs that the other one does not write.
+struct Ready {
+    known: pools::Known,
+    pools: pools::Pools,
+}
+
+impl Ready {
+    fn look(config: &Config, root: &std::path::Path, sockets: &Sockets) -> Result<Self, Error> {
+        let raised = keep::permission(&raised_file(&sockets.link)).map_err(Error::Keep)?;
+        if raised.is_some() {
+            has_store(&config.local)?;
+        }
+        keep::is_of_this_build(root).map_err(Error::Keep)?;
+        let known = keep::pools(root).map_err(Error::Keep)?;
+        // Only read: one that is not named yet is the other's to name.
+        let store = match config.local.join("store").exists() {
+            true => identity::Identity::open(&config.local)
+                .map_err(Error::Store)?
+                .0
+                .id(),
+            false => String::new(),
+        };
+        keep::serves_the_same(root, raised.as_deref(), &config.node, &store)
+            .map_err(Error::Keep)?;
+        let after = keep::after(root, raised.is_some(), &store).map_err(Error::Keep)?;
+        let pools = pools::look(&config.pools, &known, after)?;
+        Ok(Self { known, pools })
+    }
+
+    /// The pools, unless the other one saw one of them grow meanwhile.
+    fn pools_of(self, known: &pools::Known) -> Option<pools::Pools> {
+        (self.known == *known).then_some(self.pools)
+    }
+}
+
 pub async fn serve(
     config: Config,
     module: Arc<dyn memory::Module>,
     sockets: &Sockets,
     stop: CancellationToken,
 ) -> Result<(), Error> {
+    // Before anything of the store is read: until then it is another's. Had
+    // until this process has ended: a thread that still writes can outlast
+    // this function.
+    let mut before = None;
+    if let Some(root) = &config.keep {
+        keep::fit(root, &unprotected_file(&sockets.link)).map_err(Error::Keep)?;
+        let (store, alone) = alone::open(&config.local).map_err(Error::Taken)?;
+        if !alone {
+            if !config.takes_over {
+                return Err(Error::Taken(alone::taken(&config.local)));
+            }
+            // The other one serves the disks until this one can.
+            before = Some(Ready::look(&config, root, sockets)?);
+            let within = config.stopping_at_most();
+            let taking = alone::take_over(&store, &config.local, &sockets.blocks, within, &stop);
+            if !taking.await.map_err(Error::Taken)? {
+                return Ok(());
+            }
+        }
+        std::mem::forget(store);
+    } else {
+        std::mem::forget(alone::share(&config.local).map_err(Error::Taken)?);
+    }
     let link = link::Link::new();
+    let keep = config
+        .keep
+        .as_ref()
+        .map(|root| {
+            let now = keep::boot_id()?;
+            keep::Keep::open(root, &raised_file(&sockets.link), &config.node, &now).map(Arc::new)
+        })
+        .transpose()
+        .map_err(Error::Keep)?;
+    if keep.as_ref().is_some_and(|keep| keep.raised()) {
+        has_store(&config.local)?;
+    }
     let (identity, came) = identity::Identity::open(&config.local).map_err(Error::Store)?;
     let identity = Arc::new(identity);
     match came {
@@ -310,8 +439,20 @@ pub async fn serve(
         ),
     }
     link.keep_identity(identity.clone());
-    let pools = pools::open(&config.pools)?;
-    tokio::spawn(sizes(pools.clone(), link.clone(), stop.clone()));
+    if let Some(keep) = &keep {
+        keep.with_store(identity.id(), &config.local)
+            .map_err(Error::Keep)?;
+    }
+    let known = keep.as_ref().map(|keep| keep.pools()).transpose();
+    let (pools, known) = match known.map_err(Error::Keep)? {
+        Some((known, after)) => {
+            let opened = before.and_then(|ready| ready.pools_of(&known));
+            let pools = pools::open_kept(&config.pools, &known, after, opened)?;
+            (pools, Some(known))
+        }
+        None => (pools::open(&config.pools)?, None),
+    };
+    tokio::spawn(sizes(pools.clone(), known, link.clone(), stop.clone()));
     let counted_pools = pools.clone();
     let engine = engine::Engine::new(engine::EngineConfig {
         node: engine::NodeName::from(config.node.as_str()),
@@ -319,10 +460,19 @@ pub async fn serve(
         pools,
         chunk: config.chunk,
         segment: engine::SEGMENT,
-        cluster: link.clone(),
+        cluster: match &keep {
+            Some(keep) => Arc::new(keep::Kept {
+                keep: keep.clone(),
+                link: link.clone(),
+            }),
+            None => link.clone(),
+        },
         pieces: engine::PIECES,
     })?;
     engine.keep_identity(identity);
+    if let Some(keep) = keep {
+        engine.keep_through_crash(keep);
+    }
     let watcher = vhost::Watcher::start(
         Arc::new(vhost::FileSystem(config.local.clone())),
         vhost::BUDGET,
@@ -343,6 +493,9 @@ pub async fn serve(
         vhost_directory(&sockets.blocks),
         config.queues.get(),
     ));
+    if engine.kept().is_some_and(|keep| keep.raised()) {
+        engine.warm_kept();
+    }
     let storage_meter = opentelemetry::global::meter("virtax-storage");
     let _bucket_counters = bucket_counters(&storage_meter, &counted_pools);
     let _open_volumes = {
@@ -476,7 +629,11 @@ pub async fn serve(
     }
     link.stop();
     let stopping = blocks.clone();
-    let left = push_before_stop.saturating_sub(signalled.get_or_init(Instant::now).elapsed());
+    // After a crash nothing is pushed before a worker came.
+    let left = match engine.kept().is_some_and(|keep| keep.raised()) {
+        true => Duration::ZERO,
+        false => push_before_stop.saturating_sub(signalled.get_or_init(Instant::now).elapsed()),
+    };
     let _ = tokio::task::spawn_blocking(move || {
         stopping.stop();
         match marked.get() {
