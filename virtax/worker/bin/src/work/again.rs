@@ -124,18 +124,19 @@ impl Records {
         if boot.is_empty() {
             return String::from(NOT_KNOWN);
         }
-        let said = self.ended.as_ref().and_then(|file| {
-            let last: Last = serde_json::from_slice(&std::fs::read(file).ok()?).ok()?;
-            (last.boot == boot).then_some(last.why)
-        });
-        let said = said.iter().flat_map(|said| said.lines()).next();
-        match said.map(str::trim).filter(|said| !said.is_empty()) {
-            Some(said) => format!(
-                "{NOT_BACK}: {}",
-                said.chars().take(LONGEST).collect::<String>()
-            ),
+        match self.last_said(boot) {
+            Some(said) => format!("{NOT_BACK}: {said}"),
             None => String::from(NOT_BACK),
         }
+    }
+
+    /// What whoever gave up on the machines of the Linux `boot` left, as one
+    /// line.
+    pub(super) fn last_said(&self, boot: &str) -> Option<String> {
+        let file = self.ended.as_ref()?;
+        let last: Last = serde_json::from_slice(&std::fs::read(file).ok()?).ok()?;
+        let said = last.why.lines().next()?.trim();
+        (last.boot == boot && !said.is_empty()).then(|| said.chars().take(LONGEST).collect())
     }
 }
 
@@ -417,9 +418,11 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             }
             let busy = self.slots.get(&id).is_some_and(|slot| slot.busy.is_some());
             let file = files.get(&id);
+            let records = self.shared.raised.as_ref();
             let why = file
                 .filter(|_| !ended.for_good)
-                .map(|entry| format!("{NOT_BACK}: {}", entry.why()));
+                .zip(records)
+                .map(|(entry, records)| format!("{NOT_BACK}: {}", records.why(entry)));
             if let Some(why) = why.filter(|why| *why != ended.why) {
                 ended.why = why;
                 changed = true;

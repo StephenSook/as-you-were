@@ -784,6 +784,35 @@ async fn the_last_step_of_a_start_reads_the_file_again() {
     host.end();
 }
 
+/// Whoever brings the machines back gave up before it had come to this one:
+/// its file has no reason, and the one that was left for all of them is told.
+/// One that was left for another Linux is not.
+#[tokio::test]
+async fn a_file_without_a_reason_has_the_one_that_was_left_for_all() {
+    let host = Host::new("reason-of-all").await;
+    let ended = host.directory.path().join("last.json");
+    host.write(&host.record());
+    host.lose_the_vmms();
+    for (of, told) in [
+        (BEFORE, "the second Linux took too long"),
+        (LATER, "no reason was written down"),
+    ] {
+        let last = serde_json::json!({
+            "boot": of, "utc": 1, "why": "the second Linux took too long\nmore of it"
+        });
+        std::fs::write(&ended, last.to_string()).unwrap();
+        let records = host.records(NOW, false).with_ended(Some(ended.clone()));
+        let working = host.work_with(Some(records), &host.local);
+        host.is_told(&["did not come back", told]).await;
+        assert!(!host.told().contains("more of it"));
+        working.passes(5, &host).await;
+        assert_eq!(host.starts(), 1);
+        working.end().await;
+        crate::waiting::forget(&host.machine);
+    }
+    host.end();
+}
+
 /// Neither is it hibernated, which would take it from an older state.
 #[tokio::test]
 async fn a_machine_that_did_not_come_back_is_not_hibernated() {
