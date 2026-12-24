@@ -156,14 +156,18 @@ fn switches(maker: Maker) -> &'static [(&'static str, &'static str)] {
     match maker {
         Maker::Amd => &[("npt", "Y"), ("enable_mediated_pmu", "N")],
         // The last one: under a hypervisor of its maker KVM may use a page of memory in place of what a processor keeps.
-        Maker::Intel => {
-            &[("ept", "Y"), ("unrestricted_guest", "Y"), ("enable_mediated_pmu", "N"), ("enlightened_vmcs", "N")]
-        }
+        Maker::Intel => &[
+            ("ept", "Y"),
+            ("unrestricted_guest", "Y"),
+            ("vnmi", "Y"),
+            ("enable_mediated_pmu", "N"),
+            ("enlightened_vmcs", "N"),
+        ],
     }
 }
 
 /// Whose processors KVM runs machines on here.
-fn maker() -> Option<Maker> {
+pub(crate) fn maker() -> Option<Maker> {
     [Maker::Amd, Maker::Intel].into_iter().find(|maker| Path::new("/sys/module").join(maker.module()).exists())
 }
 
@@ -181,7 +185,7 @@ pub fn places() -> Result<Places, String> {
     }
     let kvm = File::open("/dev/kvm").map_err(|error| format!("/dev/kvm: {error}"))?;
     let list = msrs(&kvm).map_err(|error| format!("KVM does not list its registers: {error}"))?;
-    msrs::check(&list)?;
+    msrs::check(maker, &list)?;
     let folder = Path::new("/sys/kernel/btf");
     let vmlinux = Btf::read(file(&folder.join("vmlinux"))?, None)?;
     let of_kvm = Btf::read(file(&folder.join("kvm"))?, Some(&vmlinux))?;

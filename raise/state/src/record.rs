@@ -323,15 +323,15 @@ pub(crate) mod tests {
 
     const HEADER: &str = include_str!("../../../virtax/worker/kernel/c/crash.h");
 
-    /// The members of a struct in the header with their places, as a C compiler lays them out.
-    fn members(name: &str) -> (Vec<(String, usize)>, usize) {
+    /// The members of a struct in a header with their places, as a C compiler lays them out.
+    pub(crate) fn members(header: &str, name: &str) -> (Vec<(String, usize)>, usize) {
         let constant = |text: &str| -> usize {
             text.parse().unwrap_or_else(|_| {
                 let line = |line: &&str| line.split_whitespace().nth(1) == Some(text);
-                match HEADER.lines().filter(|line| line.starts_with("#define")).find(line) {
+                match header.lines().filter(|line| line.starts_with("#define")).find(line) {
                     Some(line) => line.split_whitespace().nth(2).and_then(|value| value.parse().ok()),
                     // An enumeration's last name is the count of those before it.
-                    None => HEADER.split("enum ").find_map(|part| {
+                    None => header.split("enum ").find_map(|part| {
                         let names = part.split_once('{')?.1.split_once('}')?.0;
                         names
                             .lines()
@@ -343,18 +343,22 @@ pub(crate) mod tests {
             })
         };
         let body =
-            HEADER.split(&format!("struct {name} {{\n")).nth(1).expect(name).split("\n};").next().expect("its end");
+            header.split(&format!("struct {name} {{\n")).nth(1).expect(name).split("\n};").next().expect("its end");
         let (mut at, mut widest) = (0usize, 1);
         let mut members = Vec::new();
         for line in body.lines().map(str::trim).filter(|line| line.ends_with(';')) {
-            let (kind, rest) = line.split_once(' ').expect("a member");
+            let (mut kind, mut rest) = line.split_once(' ').expect("a member");
             let size = match kind {
+                "struct" => {
+                    (kind, rest) = rest.split_once(' ').expect("its struct");
+                    self::members(header, kind).1
+                }
                 "u64" => 8,
                 "u32" | "s32" => 4,
                 "u8" | "char" => 1,
                 other => panic!("{other}"),
             };
-            let border = if line.contains("__aligned(64)") { 64 } else { size };
+            let border = if line.contains("__aligned(64)") { 64 } else { size.min(8) };
             let member = rest.split([';', '[', ' ']).next().expect("its name");
             let count =
                 rest.split_once('[').map_or(1, |(_, count)| constant(count.split(']').next().expect("a number")));
@@ -367,13 +371,15 @@ pub(crate) mod tests {
     }
 
     macro_rules! same {
-        ($name:literal, $kind:ty, $($member:ident)*) => {
-            let (members, size) = members($name);
+        ($name:literal, $kind:ty, $($member:ident)*) => { same!(HEADER, $name, $kind, $($member)*) };
+        ($header:expr, $name:literal, $kind:ty, $($member:ident)*) => {
+            let (members, size) = $crate::record::tests::members($header, $name);
             let ours = vec![$((stringify!($member).trim_start_matches("r#").to_owned(), offset_of!($kind, $member))),*];
             assert_eq!(members, ours, $name);
             assert_eq!(size, size_of::<$kind>(), $name);
         };
     }
+    pub(crate) use same;
 
     #[test]
     fn the_layout_is_the_modules() {

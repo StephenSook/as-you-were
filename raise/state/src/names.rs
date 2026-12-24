@@ -319,12 +319,10 @@ names! {
     VMX_NESTED "vcpu_vmx.nested.vmxon" 1
     VMX_ABILITIES "vcpu_vmx.nested.msrs" 0
     VMX_LOADED "vcpu_vmx.loaded_vmcs" 8
-    VMX_OWN "vcpu_vmx.vmcs01" 0
     LOADED "loaded_vmcs" 0
     LOADED_VMCS "loaded_vmcs.vmcs" 8
     LOADED_ON "loaded_vmcs.cpu" 4
     LOADED_MSRS "loaded_vmcs.msr_bitmap" 8
-    LOADED_NMI_MASKED "loaded_vmcs.soft_vnmi_blocked" 4
     SHARED "vmx_uret_msr" 0
     SHARED_VALUE "vmx_uret_msr.data" 8
     ABILITIES "nested_vmx_msrs" 0

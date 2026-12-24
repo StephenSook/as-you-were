@@ -9,6 +9,7 @@ pub mod names;
 pub mod record;
 pub mod room;
 pub mod state;
+pub mod vmx;
 mod xsave;
 
 /// virtax's own messages for a saved machine.

@@ -4,9 +4,12 @@
 //! KVM keeps a processor's state in three places in turn: in its fields while it is at work, in the control block and
 //! the processor while the guest runs. A stop may fall between any two instructions, so each value is taken from the
 //! place that had it last. Where that cannot be told, the machine is refused with the reason.
+//!
+//! What follows was made for AMD's processors, and vmx.rs has what is different on Intel's.
 
 use crate::names::*;
 use crate::record::{self, Host, Object, Record, long, word};
+use crate::vmx::{Vmx, field};
 use crate::{msrs, saved, xsave};
 use kvm_bindings as kvm;
 use std::fmt;
@@ -235,6 +238,7 @@ mod apic {
 }
 
 /// Exits of the guest that this has to know, from the processor's manual.
+const SHADOW_STACKS: &str = "it uses shadow stacks, and virtax's state has no place for their pointer";
 const EXIT_DEBUG: u32 = 0x41;
 const EXIT_SHUTDOWN: u32 = 0x7f;
 /// Bits of KVM that its type information does not have: hflags, apic_attention, pending_events (asm/kvm_host.h, lapic.h).
@@ -258,9 +262,13 @@ pub struct Processor<'a> {
     entry: record::Processor,
     pub host: Option<Host>,
     phase: Phase,
+    /// The struct of the maker's module. Its members on AMD have no place on an Intel processor, nor have those of
+    /// the control block: whoever reads one there has the machine refused (`Places::all_found`).
     pub svm: Object<'a>,
     pub vcpu: Object<'a>,
     pub vmcb: Object<'a>,
+    /// Only on an Intel processor.
+    pub vmx: Option<Vmx<'a>>,
     lapic: Object<'a>,
     pub fpstate: Object<'a>,
     pub hyperv: Option<Object<'a>>,
@@ -279,11 +287,24 @@ impl<'a> Processor<'a> {
         entry: record::Processor,
     ) -> Result<Self, String> {
         let piece = |piece, whole| record.of_processor(at, &entry, piece, whole);
-        let svm = piece(record::SVM, SVM)?;
-        let vcpu = svm.inner(SVM_VCPU);
-        let vmcb = piece(record::VMCB, VMCB)?;
-        let exit = vmcb.get(VMCB_EXIT) as u32;
-        let not_run = exit == record::NOT_RUN;
+        let host = record.host(entry.host).filter(|host| host.processor == at);
+        let (svm, vcpu, vmcb, vmx) = match record.names.build.maker {
+            Maker::Amd => {
+                let svm = piece(record::SVM, SVM)?;
+                (svm, svm.inner(SVM_VCPU), piece(record::VMCB, VMCB)?, None)
+            }
+            Maker::Intel => {
+                let own = piece(record::SVM, VMX)?;
+                let place = host.as_ref().map_or("".into(), |host| String::from_utf8_lossy(&host.r#where));
+                let place = place.trim_end_matches('\0');
+                let vmx = Vmx::find(own, record.bytes(at, &entry, record::VMCB)?, place, entry.inside != 0)?;
+                (own, own.inner(VMX_VCPU), Object { names: &record.names, bytes: &[] }, Some(vmx))
+            }
+        };
+        let not_run = match &vmx {
+            Some(vmx) => vmx.not_run(),
+            None => vmcb.get(VMCB_EXIT) as u32 == record::NOT_RUN,
+        };
         // KVM's own word for it says "leaving" as soon as something waits for the processor. What it writes down last of
         // an exit is the time of it.
         let phase = match (entry.inside != 0, not_run) {
@@ -323,7 +344,6 @@ impl<'a> Processor<'a> {
         {
             return Err("its vector registers are not where they are looked for".into());
         }
-        let host = record.host(entry.host).filter(|host| host.processor == at);
         let hyperv = if vcpu.get(VCPU_HYPERV) == 0 {
             None
         } else {
@@ -337,6 +357,7 @@ impl<'a> Processor<'a> {
             svm,
             vcpu,
             vmcb,
+            vmx,
             lapic: piece(record::LAPIC, LAPIC)?,
             fpstate,
             hyperv,
@@ -351,18 +372,27 @@ impl<'a> Processor<'a> {
 
     /// What nothing here can carry over.
     fn refuse(&self) -> Result<(), String> {
-        let exit = self.vmcb.get(VMCB_EXIT) as u32;
-        let own = self.svm.get(SVM_VMCB) == self.svm.get(SVM_VMCB_OWN);
+        let (own, down, shadow) = match &self.vmx {
+            Some(vmx) => {
+                vmx.refuse()?;
+                // The guest changes that bit without KVM, and may use another half of what it stands for.
+                (true, false, false)
+            }
+            None => (
+                self.svm.get(SVM_VMCB) == self.svm.get(SVM_VMCB_OWN),
+                self.vmcb.get(VMCB_EXIT) as u32 == EXIT_SHUTDOWN,
+                self.vcpu.get(VCPU_CR4) >> 23 & 1 != 0,
+            ),
+        };
         let old = self.entry.old_in == self.entry.entries && self.phase == Phase::Away;
-        let shadow = self.vcpu.get(VCPU_CR4) >> 23 & 1 != 0;
         let starting = self.lapic.get(LAPIC_EVENTS) & (INIT_WAITS | START_WAITS) == INIT_WAITS | START_WAITS;
         for (is, why) in [
             (!own, "it was running a machine of its own"),
             (self.vcpu.get(VCPU_EFER) & MACHINES != 0, "it can run machines of its own, which are not in the record"),
             (self.vcpu.get(VCPU_ENCRYPTED) != 0, "its state is encrypted"),
-            (exit == EXIT_SHUTDOWN, "it was shutting down"),
+            (down, "it was shutting down"),
             (old, "an interrupt of the old controller was on its way to it"),
-            (shadow, "it uses shadow stacks, and virtax's state has no place for their pointer"),
+            (shadow, SHADOW_STACKS),
             (starting, "another processor was starting it"),
         ] {
             if is {
@@ -399,6 +429,13 @@ impl<'a> Processor<'a> {
         xcrs.xcrs[0].value = self.vcpu.get(VCPU_XCR0);
         let vectors = xsave::area(self)?;
         let deadline = self.deadline();
+        let msrs = msrs::all(self, &vectors.supervisor, deadline)?;
+        if let Some(vmx) = &self.vmx {
+            if vmx.shadow_stacks(sregs.cr4, vectors.supervisor.user_cet) {
+                return Err(SHADOW_STACKS.into());
+            }
+            vmx.all_read()?;
+        }
         Ok(saved::Processor {
             cpuid: self.cpuid.iter().map(bytes).collect(),
             mp_state: bytes(&kvm::kvm_mp_state { mp_state }),
@@ -408,7 +445,7 @@ impl<'a> Processor<'a> {
             xcrs: bytes(&xcrs),
             debug_regs: bytes(&debug_regs),
             lapic: self.apic.clone(),
-            msrs: msrs::all(self, &vectors.supervisor, deadline)?,
+            msrs,
             events: bytes(&events),
             tsc_khz: self.vcpu.get(VCPU_TSC_KHZ) as u32,
             registers: Vec::new(),
@@ -449,9 +486,16 @@ impl<'a> Processor<'a> {
 
     /// KVM has stored them before anything can stop its processor after an exit.
     fn regs(&self) -> kvm::kvm_regs {
-        let reg = |name| self.vcpu.long(VCPU_REGS, self.record.names.value(name) as usize);
-        let mut rflags = self.vmcb.get(VMCB_RFLAGS);
-        if self.svm.get(SVM_STEPPING) != 0 {
+        let kept = |name| self.vcpu.long(VCPU_REGS, self.record.names.value(name) as usize);
+        let reg = |name| match &self.vmx {
+            Some(vmx) => vmx.register(&self.vcpu, name).unwrap_or_else(|| kept(name)),
+            None => kept(name),
+        };
+        let mut rflags = match &self.vmx {
+            Some(vmx) => vmx.get(field::RFLAGS),
+            None => self.vmcb.get(VMCB_RFLAGS),
+        };
+        if self.vmx.is_none() && self.svm.get(SVM_STEPPING) != 0 {
             // KVM steps over an instruction of the guest by itself: what it needs for that is not the guest's.
             const STEP: u64 = 1 << 8 | 1 << 16;
             rflags &= !STEP | self.svm.get(SVM_STEPPING_FLAGS);
@@ -514,6 +558,13 @@ impl<'a> Processor<'a> {
     }
 
     fn sregs(&self) -> kvm::kvm_sregs {
+        if let Some(vmx) = &self.vmx {
+            return kvm::kvm_sregs {
+                efer: self.vcpu.get(VCPU_EFER),
+                apic_base: self.vcpu.get(VCPU_APIC_BASE),
+                ..vmx.sregs(&self.vcpu)
+            };
+        }
         let table = |name| {
             let table = self.vmcb.inner(name);
             kvm::kvm_dtable {
@@ -565,8 +616,13 @@ impl<'a> Processor<'a> {
         };
         // On the first way in KVM has them in its fields. When it goes back in at once they stay in the control block.
         if self.phase != Phase::Entering || self.vcpu.get(VCPU_LEFT) == self.entry.left {
-            out.dr6 = self.vmcb.get(VMCB_DR6);
-            out.dr7 = self.vmcb.get(VMCB_DR7);
+            (out.dr6, out.dr7) = match &self.vmx {
+                Some(vmx) => {
+                    let left = (self.phase == Phase::Leaving).then_some(self.entry.entries);
+                    (vmx.dr6(left)?, vmx.get(field::DR7))
+                }
+                None => (self.vmcb.get(VMCB_DR6), self.vmcb.get(VMCB_DR7)),
+            };
         }
         self.notes.push("the guest had the debug registers for itself".into());
         Ok(out)
@@ -611,16 +667,26 @@ impl<'a> Processor<'a> {
         out.exception.nr = self.vcpu.get(VCPU_EXCEPTION_VECTOR) as u8;
         out.exception.has_error_code = u8::from(self.vcpu.get(VCPU_EXCEPTION_HAS_ERROR) != 0);
         out.exception.error_code = self.vcpu.get(VCPU_EXCEPTION_ERROR) as u32;
-        let left_over = self.vmcb.get(VMCB_LEFT_OVER) as u32;
-        let left_over_error = self.vmcb.get(VMCB_LEFT_OVER_ERROR) as u32;
-        let handed = self.vmcb.get(VMCB_HANDED) as u32 & EVENT_IS != 0;
-        let mut trap = self.vmcb.get(VMCB_EXIT) as u32 == EXIT_DEBUG && self.entry.stepping == 0;
+        let (left_over, left_over_error, back, mut trap) = match &self.vmx {
+            Some(vmx) => {
+                let (left_over, error) = vmx.event(false);
+                (left_over, error, vmx.event(true), vmx.trap())
+            }
+            None => {
+                let (left_over, error) =
+                    (self.vmcb.get(VMCB_LEFT_OVER) as u32, self.vmcb.get(VMCB_LEFT_OVER_ERROR) as u32);
+                let handed = self.vmcb.get(VMCB_HANDED) as u32 & EVENT_IS != 0;
+                let trap = self.vmcb.get(VMCB_EXIT) as u32 == EXIT_DEBUG && self.entry.stepping == 0;
+                let payload = trap.then(|| u64::from(self.vmcb.get(VMCB_DR6) as u32 ^ DR6_QUIET as u32));
+                (left_over, error, if handed { (0, 0) } else { (left_over, error) }, payload)
+            }
+        };
         let mut exception = None;
         if matches!(self.phase, Phase::Inside | Phase::Leaving) {
             // KVM's fields still say what was on its way before the guest ran.
             if left_over & EVENT_IS != 0 {
                 self.event(&mut out, left_over, left_over_error);
-                trap = false;
+                trap = None;
             }
         } else {
             let is = |name| self.vcpu.get(name) != 0;
@@ -629,7 +695,7 @@ impl<'a> Processor<'a> {
             }
             out.nmi.injected = u8::from(is(VCPU_NMI_INJECTED));
             if is(VCPU_EXCEPTION_INJECTED) || is(VCPU_EXCEPTION_PENDING) {
-                trap = false;
+                trap = None;
                 exception = Some(Exception {
                     injected: is(VCPU_EXCEPTION_INJECTED),
                     pending: is(VCPU_EXCEPTION_PENDING),
@@ -639,11 +705,12 @@ impl<'a> Processor<'a> {
                 });
             }
             // KVM was taking back what it had handed over: from there it goes to its fields, which are empty meanwhile.
-            if self.entry.back_in == self.entry.entries && !handed && left_over & EVENT_IS != 0 {
+            if self.entry.back_in == self.entry.entries && back.0 & EVENT_IS != 0 {
+                let (event, error) = back;
                 let before = (out.interrupt.injected, out.nmi.injected, exception.is_some());
                 let mut back = kvm::kvm_vcpu_events::default();
-                self.event(&mut back, left_over, left_over_error);
-                trap = false;
+                self.event(&mut back, event, error);
+                trap = None;
                 if back.exception.injected != 0 && !before.2 {
                     out.exception = back.exception;
                 }
@@ -658,16 +725,10 @@ impl<'a> Processor<'a> {
                 }
             }
         }
-        if trap {
+        if let Some(payload) = trap {
             // It comes after its instruction, so it does not come again. KVM writes it down only as it handles the exit.
-            let payload = self.vmcb.get(VMCB_DR6) as u32 ^ DR6_QUIET as u32;
-            exception = Some(Exception {
-                injected: false,
-                pending: true,
-                vector: 1,
-                error: None,
-                payload: Some(payload.into()),
-            });
+            exception =
+                Some(Exception { injected: false, pending: true, vector: 1, error: None, payload: Some(payload) });
             self.notes.push(format!("a debug trap was not written down yet ({payload:#x})"));
         }
         if let Some(exception) = exception {
@@ -679,14 +740,16 @@ impl<'a> Processor<'a> {
         out.smi.smm_inside_nmi = u8::from(flags & IN_SMM_IN_NMI != 0);
         out.smi.pending = self.vcpu.get(VCPU_SMI_PENDING) as u8;
         out.smi.latched_init = u8::from(self.lapic.get(LAPIC_EVENTS) & INIT_WAITS != 0);
-        if self.vmcb.get(VMCB_INT_STATE) & 1 != 0 {
+        if let Some(vmx) = &self.vmx {
+            out.interrupt.shadow = vmx.shadow();
+        } else if self.vmcb.get(VMCB_INT_STATE) & 1 != 0 {
             out.interrupt.shadow = (kvm::KVM_X86_SHADOW_INT_STI | kvm::KVM_X86_SHADOW_INT_MOV_SS) as u8;
         }
         out
     }
 
     fn nmis(&mut self, out: &mut kvm::kvm_vcpu_events) {
-        let control = self.vmcb.get(VMCB_INT_CTL);
+        let control = if self.vmx.is_some() { 0 } else { self.vmcb.get(VMCB_INT_CTL) };
         // Newer processors keep the one that waits and the mask themselves.
         let itself = control >> 26 & 1 != 0;
         let waits = self.vcpu.get(VCPU_NMIS_PENDING) + self.vcpu.get(VCPU_NMIS_QUEUED);
@@ -697,7 +760,11 @@ impl<'a> Processor<'a> {
             out.nmi.injected = 1;
             self.notes.push("an NMI was between waiting and on its way".into());
         }
-        out.nmi.masked = if itself { (control >> 12 & 1) as u8 } else { self.svm.get(SVM_NMI_MASKED) as u8 };
+        out.nmi.masked = match &self.vmx {
+            Some(vmx) => vmx.nmi_masked(self.at_work(), matches!(self.phase, Phase::Inside | Phase::Leaving)).into(),
+            None if itself => (control >> 12 & 1) as u8,
+            None => self.svm.get(SVM_NMI_MASKED) as u8,
+        };
         let waits = waits + if itself { control >> 11 & 1 } else { 0 };
         let most = if out.nmi.masked != 0 || out.nmi.injected != 0 { 1 } else { 2 };
         out.nmi.pending = waits.min(most) as u8;
@@ -705,7 +772,7 @@ impl<'a> Processor<'a> {
 
     /// Whether its thread was in a KVM_RUN. What was noted there says nothing any more once the thread is out of it:
     /// everything is in KVM's fields then, and an order may have changed them since.
-    fn at_work(&self) -> bool {
+    pub fn at_work(&self) -> bool {
         self.fpstate.get(FPSTATE_IN_USE) != 0
     }
 
@@ -734,7 +801,11 @@ impl<'a> Processor<'a> {
 
     /// The local interrupt controller, and an interrupt that was between it and the processor.
     fn local(&mut self, sregs: &mut kvm::kvm_sregs, events: &mut kvm::kvm_vcpu_events) -> Result<(), String> {
-        if matches!(self.phase, Phase::Inside | Phase::Leaving) && !self.intercepts(INTERCEPT_CR8_WRITE) {
+        // An Intel processor changes it in the controller's own page.
+        if self.vmx.is_none()
+            && matches!(self.phase, Phase::Inside | Phase::Leaving)
+            && !self.intercepts(INTERCEPT_CR8_WRITE)
+        {
             // The guest changes its priority in the control block, which has only the upper half of it.
             let (priority, newer) = (self.register(apic::PRIORITY), self.vmcb.get(VMCB_INT_CTL) as u32 & 15);
             if priority >> 4 & 15 != newer {
@@ -868,7 +939,8 @@ impl<'a> Processor<'a> {
     /// The guest's time counter at the stop.
     pub fn counter(&self) -> u64 {
         let ratio = self.vcpu.get(VCPU_TSC_RATIO);
-        let count = ((u128::from(self.record.head.counter) * u128::from(ratio)) >> 32) as u64;
+        let point = if self.vmx.is_some() { 48 } else { 32 };
+        let count = ((u128::from(self.record.head.counter) * u128::from(ratio)) >> point) as u64;
         count.wrapping_add(self.vcpu.get(VCPU_TSC_OFFSET))
     }
 
@@ -922,8 +994,10 @@ impl Exception {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::names::{ALL, Name, Places, tests::made_up};
+    use crate::names::{ALL, Name, Places, tests::made_up_for};
+    use crate::vmx::{self, Noted, Value};
     use record::{Head, NOBODY, NOT_RUN, OFFER_TAKEN};
+    use zerocopy::FromZeros;
 
     const STANDS: u32 = 1;
     const TIMER: u32 = 236;
@@ -944,22 +1018,59 @@ mod tests {
 
         /// With some of the places changed.
         fn with(change: impl FnOnce(&mut Places)) -> Self {
-            let mut names = made_up();
+            Self::of(Maker::Amd, change)
+        }
+
+        /// On an Intel processor, of whose control structure every field was read, and is 0.
+        fn intel() -> Self {
+            let mut made = Self::of(Maker::Intel, |_| {});
+            let noted = Noted {
+                read: 1,
+                count: vmx::tests::ALL_FIELDS.len() as u32,
+                noted: 1,
+                fields: std::array::from_fn(|at| match vmx::tests::ALL_FIELDS.get(at) {
+                    Some(field) => Value { field: *field, wrong: 0, value: 0 },
+                    None => Value { field: 0, wrong: 0, value: 0 },
+                }),
+                ..Noted::new_zeroed()
+            };
+            let at = made.processor[record::VMCB];
+            made.raw[at..at + size_of::<Noted>()].copy_from_slice(noted.as_bytes());
+            made
+        }
+
+        fn field(&mut self, field: u32, value: u32) {
+            let at = vmx::tests::ALL_FIELDS.iter().position(|known| *known == field).expect("a known field");
+            let place = offset_of!(Noted, fields) + at * size_of::<Value>() + offset_of!(Value, value);
+            self.word(self.processor[record::VMCB] + place, value);
+        }
+
+        fn noted(&mut self, member: usize, value: u32) {
+            self.word(self.processor[record::VMCB] + member, value);
+        }
+
+        fn of(maker: Maker, change: impl FnOnce(&mut Places)) -> Self {
+            let mut names = made_up_for(maker);
             // Two structs of the kernel lie in others, or end in what is copied behind them.
-            let (inner, outer) = (names.at(VCPU).size, names.at(SVM).size);
-            names.put(SVM_VCPU, outer, inner);
+            let (own, own_vcpu) = match maker {
+                Maker::Amd => (SVM, SVM_VCPU),
+                Maker::Intel => (VMX, VMX_VCPU),
+            };
+            let (inner, outer) = (names.at(VCPU).size, names.at(own).size);
+            names.put(own_vcpu, outer, inner);
             let end = names.at(FPSTATE).size;
             names.put(FPSTATE_REGS, end, 1024);
             names.put(FPSTATE_LOADED, end + xsave::PACKED_AS as u32, 8);
-            for (name, at, size) in
-                [(SEGMENT_SELECTOR, 0, 2), (SEGMENT_ATTRIBUTES, 2, 2), (SEGMENT_LIMIT, 4, 4), (SEGMENT_BASE, 8, 8)]
-            {
+            let segment =
+                [(SEGMENT_SELECTOR, 0, 2), (SEGMENT_ATTRIBUTES, 2, 2), (SEGMENT_LIMIT, 4, 4), (SEGMENT_BASE, 8, 8)];
+            for (name, at, size) in segment.into_iter().filter(|_| maker == Maker::Amd) {
                 names.put(name, at, size);
             }
             change(&mut names);
             let text = names.text();
             let machine = [KVM, IOAPIC, PIC].map(|name| names.at(name).size as usize);
-            let [svm, vmcb, lapic, fpstate] = [SVM, VMCB, LAPIC, FPSTATE].map(|name| names.at(name).size as usize);
+            let [svm, vmcb, lapic, fpstate] = [own, VMCB, LAPIC, FPSTATE].map(|name| names.at(name).size as usize);
+            let vmcb = if maker == Maker::Intel { size_of::<Noted>() } else { vmcb };
             let processor = [svm, vmcb, lapic, 1024, fpstate, 0, 4096, 8, 0];
             let from = |first: usize, sizes: &[usize]| {
                 let mut at = first;
@@ -1051,13 +1162,24 @@ mod tests {
 
         /// A member of one of the kernel's structs that belong to the processor.
         fn set(&mut self, piece: usize, name: Name, value: u32) {
-            let inner = if ALL[name.index()].0.starts_with("kvm_vcpu.") { self.names.at(SVM_VCPU).at } else { 0 };
+            let own_vcpu = if self.names.build.maker == Maker::Intel { VMX_VCPU } else { SVM_VCPU };
+            let inner = if ALL[name.index()].0.starts_with("kvm_vcpu.") { self.names.at(own_vcpu).at } else { 0 };
             self.word(self.processor[piece] + (inner + self.names.at(name).at) as usize, value);
         }
 
         fn in_service(&mut self, vector: u32) {
             let (at, bit) = apic::bit(apic::SERVICE, vector);
             self.word(self.processor[record::APIC] + at, bit);
+        }
+
+        /// What a restore gets: the registers, those of the system, the debug registers and what was on its way.
+        fn restored(&self) -> (kvm::kvm_regs, kvm::kvm_sregs, kvm::kvm_debugregs, kvm::kvm_vcpu_events) {
+            let whole = self.whole().expect("it can be told");
+            let processor = &whole.state.processors[0];
+            fn read<T: zerocopy::FromBytes>(bytes: &[u8]) -> T {
+                T::read_from_bytes(bytes).expect("a whole struct")
+            }
+            (read(&processor.regs), read(&processor.sregs), read(&processor.debug_regs), read(&processor.events))
         }
 
         /// How far KVM and the guest had come.
@@ -1212,8 +1334,13 @@ mod tests {
             assert!(refused(made).contains("interrupt 5000"));
         }
 
-        // Any number in it may be any other. The seed is fixed, so what fails here fails again.
-        let whole = Made::new();
+        for whole in [Made::new(), Made::intel()] {
+            anything_else(&whole);
+        }
+    }
+
+    /// Any number in it may be any other. The seed is fixed, so what fails here fails again.
+    fn anything_else(whole: &Made) {
         let mut random = 0x9e37_79b9_7f4a_7c15u64;
         let mut next = |below: usize| {
             random ^= random << 13;
@@ -1238,5 +1365,135 @@ mod tests {
             // ignored: whatever it says, it comes to an end
             let _ = Record::any(&raw).map(|record| machine(&record, 0));
         }
+    }
+
+    /// The thread's last exit was a HLT, and KVM sleeps for it: as nearly every processor of an idle machine is found.
+    #[test]
+    fn an_idle_machine_on_an_intel_processor_goes_on() {
+        let mut made = Made::intel();
+        made.set(record::SVM, VMX_EXIT, 12);
+        made.set(record::SVM, VCPU_MP_STATE, kvm::KVM_MP_STATE_HALTED);
+        made.field(field::RIP, 0x1234);
+        made.field(field::RSP, 0x5678);
+        made.field(field::RFLAGS, 0x246);
+        let (regs, ..) = made.restored();
+        assert_eq!((regs.rip, regs.rsp, regs.rflags), (0x1234, 0x5678, 0x246));
+        assert_eq!(made.phase(), Phase::Away);
+        // What KVM has changed since is in its field.
+        let newer = 1 << made.names.value(RIP);
+        made.set(record::SVM, VCPU_REGS_DIRTY, newer);
+        assert_eq!(made.restored().0.rip, 0);
+    }
+
+    #[test]
+    fn how_far_an_intel_processor_had_come_is_told_by_its_mark_and_the_stop() {
+        const VMEXIT: u32 = 0x7000_0000;
+        let mut made = Made::intel();
+        made.field(field::HOST_RIP, VMEXIT);
+        made.set(record::SVM, VMX_EXIT, NOT_RUN);
+        assert_eq!(made.phase(), Phase::Entering);
+        made.entry(offset_of!(record::Processor, inside), 1);
+        for (ip, phase) in [(VMEXIT - 0x10, Phase::Entering), (VMEXIT, Phase::Inside), (0x1000, Phase::Entering)] {
+            made.noted(offset_of!(Noted, ip), ip);
+            assert_eq!(made.phase(), phase, "{ip:#x}");
+        }
+        made.set(record::SVM, VMX_EXIT, 1);
+        assert_eq!(made.phase(), Phase::Inside);
+        // It crashed the server itself, and nothing says how far it was.
+        made.set(record::SVM, VMX_EXIT, NOT_RUN);
+        made.noted(offset_of!(Noted, ip), 0);
+        assert!(made.whole().is_err_and(|why| why.contains("between KVM and the guest")));
+    }
+
+    #[test]
+    fn what_an_intel_processor_could_not_deliver_comes_again() {
+        const TIMER_IS: u32 = 0x8000_00ec;
+        let mut made = Made::intel();
+        made.entry(offset_of!(record::Processor, inside), 1);
+        made.set(record::SVM, VMX_EXIT, 48);
+        made.field(field::LEFT_OVER, TIMER_IS);
+        // What KVM's fields say is older than the guest's last stretch.
+        made.set(record::SVM, VCPU_NMI_INJECTED, 1);
+        let (.., events) = made.restored();
+        assert_eq!((events.interrupt.injected, events.interrupt.nr, events.nmi.injected), (1, 0xec, 0));
+
+        // KVM takes back what it had handed over: its field is empty, and the control structure still has it.
+        let mut made = Made::intel();
+        made.set(record::SVM, VMX_EXIT, 1);
+        made.field(field::HANDED, TIMER_IS);
+        assert_eq!(made.restored().3.interrupt.injected, 0);
+        made.entry(offset_of!(record::Processor, back_in), 5);
+        assert_eq!((made.restored().3.interrupt.injected, made.restored().3.interrupt.nr), (1, 0xec));
+
+        // One that waits for the next instruction, by STI or by a change of the stack: each stays what it is.
+        for (state, shadow) in [(1, kvm::KVM_X86_SHADOW_INT_STI), (2, kvm::KVM_X86_SHADOW_INT_MOV_SS), (4, 0)] {
+            made.field(field::INTERRUPTIBILITY, state);
+            assert_eq!(u32::from(made.restored().3.interrupt.shadow), shadow);
+        }
+    }
+
+    #[test]
+    fn a_debug_trap_of_an_intel_processor_is_not_lost() {
+        let mut made = Made::intel();
+        made.entry(offset_of!(record::Processor, inside), 1);
+        made.set(record::SVM, VMX_EXIT, 0);
+        made.field(field::EXIT_EVENT, 0x8000_0301);
+        made.field(field::EXIT_QUALIFICATION, 0x4001);
+        let (_, _, debug, events) = made.restored();
+        assert_eq!((events.exception.injected, events.exception.nr), (1, 1));
+        assert_eq!(debug.dr6, DR6_QUIET | 0x4001);
+        // Another exception is KVM's to work out again: the guest runs the same instruction again.
+        made.field(field::EXIT_EVENT, 0x8000_0b0e);
+        assert_eq!(made.restored().3.exception.injected, 0);
+    }
+
+    #[test]
+    fn debug_registers_that_the_guest_had_for_itself_are_its_own() {
+        let mut made = Made::intel();
+        made.set(record::SVM, VMX_EXIT, 1);
+        let its_own = made.names.value(DEBUG_WONT_EXIT);
+        made.set(record::SVM, VCPU_DEBUG, its_own);
+        made.set(record::SVM, VCPU_DR6, 0x11);
+        made.field(field::DR7, 0x401);
+        assert_eq!(made.restored().2.dr6, 0x11);
+        let left = offset_of!(record::Processor, left);
+        made.set(record::SVM, VCPU_LEFT, 700);
+        made.entry(left, 700);
+        assert!(made.whole().is_err_and(|why| why.contains("not noted as it left")));
+        made.entry(offset_of!(record::Processor, debug_in), 5);
+        made.entry(offset_of!(record::Processor, debug), 0x1000);
+        assert!(made.whole().is_err_and(|why| why.contains("not noted as it left")));
+        made.noted(offset_of!(Noted, left_dr6_in), 5);
+        made.noted(offset_of!(Noted, left_dr6), 0x4002);
+        let (_, _, debug, _) = made.restored();
+        assert_eq!((debug.db[0], debug.dr6, debug.dr7), (0x1000, 0x4002, 0x401));
+    }
+
+    /// 48 bits of the ratio are behind the point, and not 32.
+    #[test]
+    fn the_time_counter_goes_on_with_the_ratio_of_its_processor() {
+        for (mut made, high) in [(Made::intel(), 1 << 16), (Made::new(), 1)] {
+            made.word(offset_of!(Head, counter), 5000);
+            let ratio = made.names.at(VCPU_TSC_RATIO).at + 4;
+            let own = made.names.build.maker;
+            let vcpu = made.names.at(if own == Maker::Intel { VMX_VCPU } else { SVM_VCPU }).at;
+            made.word(made.processor[record::SVM] + (vcpu + ratio) as usize, high);
+            made.set(record::SVM, VCPU_TSC_OFFSET, 7);
+            let whole = made.whole().expect("it can be told");
+            let counter = whole.state.processors[0].msrs.iter().find(|msr| msr.index == 0x10);
+            assert_eq!(counter.map(|msr| msr.data), Some(5007), "{own:?}");
+        }
+    }
+
+    #[test]
+    fn shadow_stacks_are_refused_and_checked_jumps_are_not() {
+        let mut made = Made::intel();
+        made.set(record::SVM, VMX_EXIT, 1);
+        made.set(record::SVM, VCPU_CR4_OWNED, 1 << 23);
+        made.field(field::CR4, 1 << 23);
+        made.field(field::S_CET, 4);
+        assert_eq!(made.restored().1.cr4, 1 << 23);
+        made.field(field::S_CET, 1);
+        assert!(made.whole().is_err_and(|why| why.contains("shadow stacks")));
     }
 }
