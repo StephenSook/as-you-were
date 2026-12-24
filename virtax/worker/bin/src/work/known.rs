@@ -363,7 +363,9 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         let node = self.node();
         let has = |machine: &Machine| machine.disks.iter().any(|disk| disk.volume == *volume);
         let mut machines = agreed.machines.values();
-        if machines.any(|it| it.on.as_ref().is_some_and(|on| *on != node) && has(it)) {
+        if !open("placed")
+            && machines.any(|it| it.on.as_ref().is_some_and(|on| *on != node) && has(it))
+        {
             return Ok(true);
         }
         // The record has it here only once the cluster took this worker's word

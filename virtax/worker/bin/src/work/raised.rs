@@ -590,7 +590,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             if let Some(vmm) = MayEnd::named(&view, &node, id, entry) {
                 self.end_silent(&records, entry, id, &vmm).await;
             }
-            match follows && free && stopping {
+            match follows && free && (stopping || super::known::open("impatient")) {
                 true => self.end_awaited(&records, entry, id).await,
                 false => drop(self.raised.in_vain.remove(id)),
             }
@@ -622,7 +622,11 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             // The host's firmware started this Linux, after the one that was
             // to bring it back ended as well: nothing is left of the machine
             // that only a person may give up.
-            if was_reset && !stopping && !self.waits_for_a_person(id, entry) {
+            if was_reset
+                && !stopping
+                && (super::known::open("person") || !self.waits_for_a_person(id, entry))
+                && !super::known::open("restarted")
+            {
                 let why = records.why(entry);
                 tracing::warn!(%id, why, "a machine did not come back, and the Linux that was to bring it back is gone too: it is started from its disks");
                 if let Err(why) = self.is_lost(&records, id, entry, known) {
@@ -1016,7 +1020,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             return;
         };
         let since = self.raised.in_vain.entry(id.clone());
-        if since.or_insert_with(Instant::now).elapsed() < records.waits {
+        if since.or_insert_with(Instant::now).elapsed() < records.waits
+            || super::known::open("invain")
+        {
             return;
         }
         let holds = holding(&mut crate::vmm::orders(&at)).await;
