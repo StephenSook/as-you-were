@@ -239,8 +239,12 @@ import sys
 note, image = bytes.fromhex(sys.argv[1]), open("second.img", "rb").read()
 assert image.count(note) == 1
 open("/root/other.img", "wb").write(image.replace(note, note[:-1] + bytes([note[-1] ^ 1])))
+# The same with another name for the program that goes on after the checks.
+assert b"next\0" in image
+open("/root/ends.img", "wb").write(image.replace(b"next\0", b"nexx\0"))
 PY
 refuses 'an image with another build of our kernel module' 'does not have the build of virtax_host' --image /root/other.img
+refuses 'an image that has nothing to go on with' 'has no next, so nothing would go on after the checks' --image /root/ends.img
 bash server.sh stranger
 refuses 'a card that nothing knows may write' '1234:11e8'
 calm

@@ -32,6 +32,8 @@ const KEPT: &str = "/sys/module/virtax_host/parameters/keep_state";
 
 /// What of the image puts the network back.
 const NETWORK: &str = "bin/raise-net";
+/// What of the image goes on after the checks.
+const NEXT: &str = "next";
 
 const UNLOAD: libc::c_ulong = 1;
 const ON_CRASH: libc::c_ulong = 2;
@@ -238,6 +240,9 @@ fn read(plan: Plan) -> Result<New, String> {
     }
     if build.is_some_and(|build| !has_build(&initramfs_bytes, &build)) {
         return Err(format!("{} does not have the build of {} that runs here", image.display(), host::NAME));
+    }
+    if archive::find(&initramfs_bytes, NEXT).is_none() {
+        return Err(format!("{} has no {NEXT}, so nothing would go on after the checks", image.display()));
     }
     let network = archive::find(&initramfs_bytes, NETWORK).is_some();
     if keeps == Keeps::Connections && !network {

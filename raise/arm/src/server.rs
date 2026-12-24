@@ -75,7 +75,7 @@ fn network() -> Vec<String> {
 }
 
 /// Why this server's own system would not come back beside the machines. A server without the program has another one in
-/// its image, or none, and then its machines alone would.
+/// its image, which nobody can ask here, or none, and then `load` refuses the image.
 fn system() -> Vec<String> {
     match Command::new(NEXT).arg("check").output() {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
