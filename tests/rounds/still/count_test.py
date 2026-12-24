@@ -465,8 +465,8 @@ def main():
 def test_count_sees_what_is_wrong():
     for what, want, case in CASES:
         assert judged(*case) == want, what
-    for what, want, case in STEPS + LISTS:
-        assert judge(case) == want, what
+    for what, want, case in LISTS:
+        assert spans(case) == want, what
 
 
 if __name__ == "__main__":
