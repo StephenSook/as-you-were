@@ -227,6 +227,54 @@ def test_kept_crashes_that_nobody_asked_about(two):
     assert said.returncode == 1 and "results/vx has crashes and no again.txt" in said.stderr
 
 
+def listed(root, judged, **other):
+    """What run.py puts into its list before it gives this order to crash."""
+    trial, = [t for t in json.loads((judged / "cases.json").read_text()) if t["case"] == "panic"]
+    steps = [json.loads(line) for line in (crash(judged) / "events.jsonl").read_text().splitlines()]
+    meta = json.loads((crash(judged) / "meta.json").read_text())
+    line = dict(run=judged.parent.name, round=trial["round"], event_id=steps[1]["data"]["event_id"], rig="qemu",
+                virtax=meta["virtax"], build=None, commit=COMMIT) | other
+    with (root / "orders.jsonl").open("a") as f:
+        f.write(json.dumps(line) + "\n")
+
+
+def test_an_order_whose_files_are_not_here_counts(two, checker):
+    """The list says it. A crash that nobody wants to show cannot fall out of the number any more."""
+    listed(two, two / "e-2/judged")
+    before = again.again(two, checker)
+    listed(two, two / "e-2/judged", run="e-7", event_id="7" * 32)
+    listed(two, two / "e-2/judged", run="e-8", event_id="8" * 32, commit="b" * 40)
+    text = again.again(two, checker)
+    assert row(text, "e-7")[1:4] == ["-", "-", "no"] and row(text, "e-7")[-1] == "its_files_are_not_here"
+    assert counts(before) == {WENT_ON: (1, 2)}
+    assert counts(text) == {WENT_ON: (1, 3), "vx-went-on-qemu-plain-bbbbbbbb": (0, 1)}
+
+
+def test_one_name_for_two_numbers(two, checker):
+    """Two versions of virtax with one commit of ours. Neither number may stand for the other."""
+    listed(two, two / "e-2/judged", run="e-7", event_id="7" * 32, virtax="vx 0.9.9, built from it.")
+    with pytest.raises(ValueError, match="two numbers"):
+        again.again(two, checker)
+
+
+def test_the_order_of_a_crash_that_was_set_aside(two, checker):
+    """It is known by the name of the round, not by that of the folder."""
+    listed(two, two.parent / "superseded/vx-a-2/judged", run="any")
+    assert counts(again.again(two, checker)) == {WENT_ON: (1, 2)}
+
+
+def test_a_crash_that_is_not_in_the_list(two, checker):
+    """run.py puts each one there, so somebody took it out, or the list of another computer is missing."""
+    change(crash(two / "e-2/judged"), "meta.json", lambda rows: rows[0].update(schema=6))
+    with pytest.raises(ValueError, match="orders.jsonl"):
+        again.again(two, checker)
+    listed(two, two / "e-2/judged")
+    again.again(two, checker)
+    listed(two, two / "e-2/judged")
+    with pytest.raises(ValueError, match="twice"):
+        again.again(two, checker)
+
+
 def test_a_folder_without_a_crash(tmp_path, checker):
     with pytest.raises(ValueError, match="no crash"):
         again.again(tmp_path, checker)

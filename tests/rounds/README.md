@@ -26,8 +26,12 @@ back or the caller broke off, the machine did not go on. It went on only if both
 counted the round (`hits`, both searches of its files), and it went without help by hand. Crashes that were set aside
 count too, unless their files are of an older form and show no failure. One number is of one kind of server, one
 virtax, one build of ours and one commit, and has their beginnings in its name. The same crash in two folders is
-an error, and so is a folder that its run's plan does not know. A run that was never put into the folder cannot
-be seen there.
+an error, and so is a folder that its run's plan does not know.
+
+`run.py` writes each order to crash into a list before it gives it: `results/orders.jsonl`, or the file that
+`AYW_ORDERS` names. The lists of all computers that gave such orders belong into the folder of the series, as its
+`orders.jsonl`. An order whose files are not there counts as a machine that did not go on, and from form 6 on a crash
+that is not in the list is an error. Of rounds of form 5 there is no list, so a run that was not put here is not seen.
 
 A caller outside the test server opens two TCP connections to a guest and numbers its requests. (The
 guest opens the second one itself, so it has to be able to reach the caller: one behind a home router gets

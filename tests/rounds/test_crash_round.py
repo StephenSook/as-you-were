@@ -28,7 +28,7 @@ def crash(rig, path, first="caller"):
     prior = rig.boot
     w = rig.witness(path, first)
     w.mark("boundary", dict(case="panic", event_id="1" * 32, seed=1))
-    look = faults.random_panic(rig, w, prior, "1" * 32)
+    look = faults.random_panic(rig, w, prior, "1" * 32, {})
     result = w.check(diagnostic=look or rig.inspection, recovery=True)
     return result, {e["step"]: e["data"] for e in rows(path / "events.jsonl")}
 
@@ -340,6 +340,42 @@ def test_no_order_to_crash_without_a_second_linux(tmp_path):
     assert (bad["verdict"], bad["observed"], bad["hits"]) == ("INCOMPLETE", "ValueError", 0)
     said = [e["step"] for e in rows(tmp_path / "rounds/2-panic/events.jsonl")]
     assert "boundary" in said and "dispatch" not in said
+
+
+def test_each_order_to_crash_is_in_the_list(recovered):
+    """Beside the folders, so that one without its folder is missed."""
+    lines = rows(recovered.parent / "orders.jsonl")
+    kept = [rows(recovered / f"{n}-panic/meta.json")[0] for n in (1, 2)]
+    assert [line["event_id"] for line in lines] == [meta["event_id"] for meta in kept]
+    for line, meta in zip(lines, kept):
+        made = meta["provenance"]
+        assert line == dict(run="rounds", round=meta["trial"]["round"], case="panic", seed=meta["trial"]["seed"],
+                            event_id=meta["event_id"], rig="qemu", virtax=meta["virtax"], build=made["build"],
+                            commit=made["commit"])
+
+
+@pytest.mark.parametrize("broken", [False, True], ids=["ends at the order", "no room for the list"])
+def test_the_list_comes_before_the_order(tmp_path, broken):
+    asked = []
+
+    def ends(rig):
+        call = rig.call
+
+        def crash(action, *args, timeout=120):
+            if action == "crash":
+                assert not broken
+                asked.append(rows(tmp_path / "orders.jsonl"))
+                raise KeyboardInterrupt
+            return call(action, *args, timeout=timeout)
+        rig.call = crash
+        if broken:
+            (tmp_path / "orders.jsonl").mkdir()
+    with pytest.raises(OSError if broken else KeyboardInterrupt):
+        play(tmp_path, 1, "panic", away=1, takeover=True, prepare=ends)
+    said = {e["step"]: e["data"] for e in rows(tmp_path / "rounds/1-panic/events.jsonl")}
+    if not broken:
+        (line,), = asked
+        assert line["event_id"] == said["dispatch"]["event_id"]
 
 
 def test_a_plain_server_needs_none(played):

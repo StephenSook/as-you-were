@@ -186,7 +186,7 @@ def test_a_console_that_is_not_that_of_the_server(stand, tmp_path, monkeypatch):
     monkeypatch.setattr(faults, "HEARD", 0.5)
     w = rig.witness(tmp_path / "raw", "caller")
     with pytest.raises(RuntimeError, match="console"):
-        faults.random_panic(rig, w, faults.boot(rig), "0" * 32)
+        faults.random_panic(rig, w, faults.boot(rig), "0" * 32, {})
     w.close()
     assert rig.call("console", "--size") == str(len(rig.text)) and "panic" not in rig.text
     assert not [e for e in w.steps if e["step"] == "dispatch"]

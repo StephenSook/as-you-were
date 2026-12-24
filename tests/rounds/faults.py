@@ -183,13 +183,23 @@ def ready(rig):
         raise ValueError("no second Linux is loaded on this server, so it is not crashed. Restart it in the usual way")
 
 
-def random_panic(rig, w, prior, ident):
+def listed(rig, order):
+    """Beside the folders of all runs there is a line for each order to crash, so that one without its files is missed."""
+    rig.orders.parent.mkdir(parents=True, exist_ok=True)
+    with rig.orders.open("a") as f:
+        f.write(json.dumps(order) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def random_panic(rig, w, prior, ident, order):
     """Crash the server while numbered requests run. Returns the look that showed a new start."""
     ready(rig)
     print(f"planted crash on server {rig.number}, {rig.kind}", flush=True)
     offset = int(rig.call("console", "--size", timeout=5))
     say(rig, offset, ident)
     w.mark("dispatch", dict(event_id=ident, offset=offset, server=int(rig.number)))
+    listed(rig, order)
     at = clock()
     # The control connection is another one. No unanswered message is sent again and no
     # connection of the witness is replaced.

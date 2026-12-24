@@ -160,6 +160,7 @@ def play(folder, count, *cases, recovery=None, suite="A", prepare=None, one_serv
         place = folder / f"server-{part[0]['round']}-{part[0]['case']}"
         place.mkdir(0o700)
         rig = Stand(place, **kind)
+        rig.orders = folder / "orders.jsonl"
         if prepare:
             prepare(rig)
         bound = run.target(rig) if rig.kind == "metal" else (place, dict(qemu_pid=1, start_ticks=1))

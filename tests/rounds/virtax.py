@@ -158,6 +158,7 @@ class Rig:
         self.salt = secrets.token_hex(16)  # Never written down: see run.target.
         self.cpus = 2
         self.takeover = False  # Does this server hold a second Linux of ours?
+        self.orders = Path(os.getenv("AYW_ORDERS", "results/orders.jsonl"))  # Each order to crash that it was given.
         self.word = secrets.token_hex(16)
         self.session = None  # The newest one: a later look asks for its numbers.
         self.deadline = None

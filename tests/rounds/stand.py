@@ -87,6 +87,7 @@ class Stand(Rig):
         has to have read the last answer and sent the request that meets the crash."""
         super().__init__(7, kind=kind)
         self.folder, self.cpus = folder, cpus
+        self.orders = folder / "orders.jsonl"
         self.away, self.slow, self.new, self.reset = away, slow, new, reset
         self.lost, self.known = lost, True
         self.takeover, self.forgets, self.idle = takeover, forgets, idle
