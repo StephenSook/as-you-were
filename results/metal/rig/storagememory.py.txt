@@ -19,19 +19,21 @@ looks = [dict(x.split("=", 1) for x in line.split()) for line in text("looks.txt
 start = when(looks[0]["at"])
 own = [((when(x["at"]) - start) / 60, int(x["storage-server.anon_kb"])) for x in looks]
 print(f"{len(looks)} looks, {looks[0]['at']} to {looks[-1]['at']}. The storage server's own memory:")
-for minute in range(0, int(own[-1][0]) + 1, 10):
+for minute in (0, 10, 20, 30, 40, 50, 60, 70, 90, 120, 150, 180, 210):
     m, kb = min(own, key=lambda p: abs(p[0] - minute))
     print(f"  after {m:5.0f} min {kb:7} KiB")
 print(f"  last, after {own[-1][0]:.0f} min {own[-1][1]} KiB")
 fact("first", round(own[0][1] / 1024), "MiB", 1)
+fact("after-70", round(min(own, key=lambda p: abs(p[0] - 70))[1] / 1024), "MiB", 1)
 fact("last", round(own[-1][1] / 1024), "MiB", 1)
-fact("minutes", round(own[-1][0]), "minutes between the first look and the last", len(own))
+fact("hours", round(own[-1][0] / 60, 1), "hours between the first look and the last", len(own))
 
 for f in sorted(D.glob("heaps-*.txt")):
     t = f.read_text(encoding="utf-8")
     sizes = [int(kb) for kb, place in re.findall(r"^(\d+) ([0-9a-f]+)-[0-9a-f]+ *$", t, re.M) if int(place, 16) % (64 << 20) == 0]
     print(f"{t.split()[0]}: {re.search(r'threads (\d+)', t)[1]} threads, {len(sizes)} heaps, of these with 900 KiB or more: {sum(s >= 900 for s in sizes)}")
 fact("heaps", len(sizes), "heaps", 1)
+fact("heaps-that-keep", sum(s >= 900 for s in sizes), "heaps with 900 KiB or more", 1)
 
 t = text("inside-the-heaps.txt")
 used, middle, end = map(int, re.search(r"in use (\d+) free in the middle (\d+) free at the end (\d+)", t).groups())

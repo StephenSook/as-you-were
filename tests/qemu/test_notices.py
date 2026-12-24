@@ -116,3 +116,18 @@ def test_only_a_program_with_ubuntus_c_library_in_it_names_it(tmp_path, monkeypa
     more = {"readelf -lW": "", **{f"gcc -print-file-name={file}": file for file in ("libc.a", "libgcc_eh.a")}}
     said = made(tmp_path, monkeypatch, "MIT", "Copyright Somebody", program, **more)
     assert ("in one\n    Its source is beside this package: as-you-were-<commit>-glibc-2.39-0ubuntu8.14-source.tar\n" in said) == has_it == ("libc6-dev" in said)
+
+
+@pytest.mark.parametrize("own", [True, False])
+def test_gos_text_is_found_in_its_own_folder_or_with_ubuntus_package(tmp_path, monkeypatch, own):
+    go, says = tmp_path / "go", tmp_path / "copyright"
+    go.mkdir()
+    says.write_text("as Ubuntu has it")
+    if own:
+        (go / "LICENSE").write_text("as go.dev has it")
+    answers = {"list": "", "GOROOT": f"{go}\n", "GOVERSION": "go1.22.2\n"}
+    monkeypatch.setattr(notices, "run", lambda folder, *command, **more: answers[command[1 if command[1] == "list" else 2]])
+    monkeypatch.setattr(notices, "debian", lambda path: {go / "bin/go": ("golang-1.22-go", "1", "1", says)}[path])
+    linked = notices.Linked()
+    linked.modules(tmp_path, ["one"])
+    assert list(linked.all["go", "1.22.2"]["texts"].values()) == ["as go.dev has it" if own else "as Ubuntu has it"]
