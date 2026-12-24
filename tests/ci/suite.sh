@@ -34,6 +34,10 @@ left=$PWD/tests/ci/left-out.txt
 [ -f "$no_tests" ] && [ -f "$skips" ] && [ -f "$left" ] || stop 'a list beside virtax-ignored.txt is missing'
 alone=$PWD/tests/ci/alone.txt
 [ -f "$alone" ] || stop 'a list beside virtax-ignored.txt is missing'
+# Tests for root that do not run beside the others of their program either: the same three columns.
+alone_root=$PWD/tests/ci/alone-root.txt
+[ -f "$alone_root" ] || stop 'a list beside virtax-ignored.txt is missing'
+alone_root_rows() { grep -v -e '^#' -e '^$' "$alone_root" || true; }
 left_rows() { grep -v -e '^#' -e '^$' "$left" || true; }
 # The number of tests left out stands in a file of its own, so that the list cannot grow or shrink unseen.
 allowed=$(cat "$PWD/tests/ci/left-out-count.txt") || stop 'tests/ci/left-out-count.txt is missing'
@@ -51,7 +55,7 @@ apart() { # apart <package> <cargo test words>
 
 # Each name in left-out.txt and alone.txt is still one test of its crate, and begins no other: --skip
 # would drop both.
-if [ -n "$(left_rows; alone_rows)" ]; then
+if [ -n "$(left_rows; alone_rows; alone_root_rows)" ]; then
   folders=$(cd virtax && cargo metadata --no-deps --format-version 1 | "$python" -c '
 import json, os, sys
 for p in json.load(sys.stdin)["packages"]:
@@ -61,7 +65,7 @@ for p in json.load(sys.stdin)["packages"]:
     [ -n "$folder" ] || stop "left-out.txt or alone.txt: no crate of virtax is called $package"
     found=$({ grep -rhE "fn ${test##*::}[A-Za-z0-9_]*[(<]" --include='*.rs' "$folder" || true; } | wc -l)
     [ "$found" = 1 ] || stop "left-out.txt or alone.txt: $test of $package is not the name of one test ($found functions)"
-  done <<< "$(left_rows; alone_rows)"
+  done <<< "$(left_rows; alone_rows; alone_root_rows)"
 fi
 
 if [ "$part" = left-out ]; then
@@ -315,6 +319,7 @@ programs() { # programs <cargo test words...>: the test programs that these word
 # virtax's own check runs these with sudo, one row per place; the same rows here.
 root_rows() { # root_rows <package>
   local package=$1 worker
+  rooted_package=$package
   case $package in
     virtax-network) as_root "$(programs --package "$package")" ;;
     virtax-worker) as_root "$(programs --package "$package" --bin virtax-worker)" as_root ;;
@@ -340,10 +345,30 @@ as_root() { # as_root <programs, one a line> [filter] [NAME=value...]
   [ -n "$found" ] || stop "suite $part: no test program for a root row"
   local sudo
   read -r -a sudo <<< "${AYW_SUDO:-sudo -n}"
+  local alone test out skip=() programs=()
+  alone=$(alone_root_rows | awk -F '\t' -v p="$rooted_package" '$1 == p { print $3 }')
+  for test in $alone; do skip+=(--skip "$test"); done
   while read -r program; do
+    programs+=("$program")
     # sudo drops the variables of this run, so the file of skipped tests is named again.
-    ran "${sudo[@]}" env "VIRTAX_CHECK_SKIPPED=$skipped" "AYW_TALLY=$AYW_TALLY" "$@" bash "$lib/run-one.sh" "$program" --ignored ${filter:+"$filter"}
+    ran "${sudo[@]}" env "VIRTAX_CHECK_SKIPPED=$skipped" "AYW_TALLY=$AYW_TALLY" "$@" bash "$lib/run-one.sh" "$program" --ignored ${filter:+"$filter"} "${skip[@]}"
   done <<< "$found"
+  out=$(mktemp)
+  for test in $alone; do
+    local passed=0
+    for program in "${programs[@]}"; do
+      # A program without this test runs none and says so: the test has to pass in one of them.
+      ran "${sudo[@]}" env "VIRTAX_CHECK_SKIPPED=$skipped" "AYW_TALLY=$AYW_TALLY" "$@" bash "$lib/run-one.sh" "$program" --ignored --exact "$test" > "$out"
+      cat "$out"
+      if grep -q '^test result: ok\. 1 passed' "$out"; then passed=1; fi
+    done
+    if [ "$passed" = 1 ]; then
+      echo "suite $part: run alone as root: $rooted_package $test: ok"
+    else
+      echo "suite $part: run alone as root: $rooted_package $test: FAILED"
+      broke=1
+    fi
+  done
 }
 
 kvm_rows() { # kvm_rows <package>
