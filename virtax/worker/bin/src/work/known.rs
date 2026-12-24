@@ -358,6 +358,14 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         if let Some(holder) = found.held.as_ref().or(found.open.as_ref()) {
             return Ok(*holder != self.node());
         }
+        // A machine that starts on another worker has its disks open there
+        // only once that worker has said that it runs.
+        let node = self.node();
+        let has = |machine: &Machine| machine.disks.iter().any(|disk| disk.volume == *volume);
+        let mut machines = agreed.machines.values();
+        if machines.any(|it| it.on.as_ref().is_some_and(|on| *on != node) && has(it)) {
+            return Ok(true);
+        }
         // The record has it here only once the cluster took this worker's word
         // that its machine runs. Whoever had it since and let it go froze the
         // layer that is live here, and the record has a new one.

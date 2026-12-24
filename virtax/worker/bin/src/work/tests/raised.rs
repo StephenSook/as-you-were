@@ -701,6 +701,61 @@ async fn what_the_next_linux_did_not_bring_back_starts_only_when_nothing_keeps_i
     }
 }
 
+/// The Linux that was to bring the machine back ended as well, and the host's
+/// firmware started it again; the file is there still. Nothing is left of the
+/// machine then: an ordinary one is started from its disks and says why, one
+/// that was kept strictly waits for a person. Without the firmware's start, as
+/// in the Linux that the file was written in, it stays as it is.
+#[tokio::test]
+async fn a_file_of_a_comeback_that_ended_in_a_restart_keeps_no_ordinary_machine_down() {
+    const ENDED_TOO: &str = "the Linux that was to go on with it ended as well";
+    for (name, why, mode, label) in [
+        ("whole-refused", Some("a page is missing"), "keep", false),
+        ("whole-unsaid", None, "keep", false),
+        ("whole-label", Some("a page is missing"), "keep", true),
+        ("whole-mode", Some("a page is missing"), "strict", false),
+    ] {
+        let host = Host::new(name).await;
+        host.local.label_strict(&host.machine, label);
+        host.lose_the_vmms();
+        host.write(&Record {
+            mode: mode.into(),
+            why: why.map(String::from),
+            ..host.record()
+        });
+        let said = why.unwrap_or(ENDED_TOO);
+        let working = host.work(LATER);
+        host.is_told(&["did not come back", said]).await;
+        working.passes(5, &host).await;
+        assert_eq!(host.starts(), 1, "{name}: not by the firmware");
+        working.end().await;
+
+        crate::waiting::forget(&host.machine);
+        let working = host.work_with(Some(host.records(LATER, true)), &host.local);
+        if label || mode == "strict" {
+            host.is_told(&["did not come back", said, "stop it"]).await;
+            working.passes(10, &host).await;
+            assert_eq!(host.starts(), 1, "{name}");
+            assert!(host.file().exists());
+            host.stop().await;
+            host.wants(Phase::Running).await;
+            soon("a person's start is an ordinary one", || host.starts() == 2).await;
+        } else {
+            soon("it is started from its disks", || host.starts() == 2).await;
+            soon("it says so, and why", || {
+                let says = again(&host);
+                says.contains("started again from its disks") && says.contains(said)
+            })
+            .await;
+            assert!(!host.file().exists());
+        }
+        working.passes(5, &host).await;
+        assert_eq!((host.starts(), host.told()), (2, String::new()), "{name}");
+        working.end().await;
+        host.end();
+    }
+}
+
 /// While the host's Linux goes on, a strict machine is started, stopped,
 /// started and found again by its worker as any other; and one that came back
 /// says nothing of a start, nor does one after a worker's restart.
@@ -1757,6 +1812,53 @@ async fn a_vmm_that_waits_for_its_machines_state_is_left_alone_while_the_file_is
         assert_eq!(working.sockets.read().unwrap()[&host.machine], socket);
         assert_eq!((host.starts(), host.processes.count()), (1, 1));
         assert_eq!(host.told(), "");
+        working.end().await;
+        host.end();
+    }
+}
+
+/// Whoever brings the machines back ended before this one's state came: its
+/// vmm waits for ever, whether it was told of the machine or not. It is left
+/// alone while the machine is to run. A stop ends it after a while, and the
+/// machine is free: the next start is an ordinary one.
+#[tokio::test]
+async fn a_stop_ends_a_vmm_that_waits_for_its_machines_state_in_vain() {
+    let waits = Duration::from_millis(300);
+    for (name, told) in [("in-vain", true), ("in-vain-untold", false)] {
+        let host = Host::new(name).await;
+        let machine = built_there(&host);
+        host.lose_the_vmms();
+        let socket = host.directory.path().join("vmm").join("brought-back.sock");
+        host.processes.spawn(&socket).unwrap();
+        soon("the vmm listens", || crate::vmm::listened(&socket)).await;
+        if told {
+            let asked = vmm::PrepareRequest {
+                machine: Some(machine),
+                ..vmm::PrepareRequest::default()
+            };
+            crate::vmm::orders(&socket).prepare(asked).await.unwrap();
+        }
+        host.write(&Record {
+            socket: Some(socket.clone()),
+            ..host.record()
+        });
+        let records = || Some(host.records(NOW, false).waiting_for(waits));
+        let working = host.work_with(records(), &host.local);
+        host.is_told(&["being brought back", "a stop gives the machine up"])
+            .await;
+        tokio::time::sleep(waits * 2).await;
+        working.passes(5, &host).await;
+        assert_eq!((host.starts(), host.processes.count()), (1, 1));
+        assert!(host.file().exists());
+
+        host.stop().await;
+        assert_eq!(host.processes.count(), 0, "{name}");
+        soon("the file is gone", || !host.file().exists()).await;
+        host.wants(Phase::Running).await;
+        soon("it is started from its disks", || host.starts() == 2).await;
+        working.passes(5, &host).await;
+        let is = (host.starts(), host.processes.count(), host.told());
+        assert_eq!(is, (2, 1, String::new()), "{name}");
         working.end().await;
         host.end();
     }
