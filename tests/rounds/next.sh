@@ -12,7 +12,8 @@
 #                               without a worker keeps only the connections of callers, and has no region.
 #
 # REGION is the size of the kept region for machines in GiB (1), MACHINES how many the server may have at most. SECOND is
-# what is set aside for the second Linux in MiB: without it as much as raise/install/install.sh asks for by itself.
+# what is set aside for the second Linux in MiB: without it as much as raise/install/install.sh asks for by itself. MEM is
+# all memory of the server in MiB, for one that is to be larger than these need.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -130,7 +131,7 @@ ready() {
   say 'a new server'
   # Linux puts itself somewhere else at each start. The second one needs a place in one piece, so there is room for it
   # on either side of the first, above the 2 GiB below 4 GiB and beside both kept areas.
-  server up "$n" --fresh --virtax "$2" --mem $((3328 + ${REGION:-1} * 1024 + 2 * ${SECOND:-2048})) --cpus 4
+  server up "$n" --fresh --virtax "$2" --mem "${MEM:-$((3328 + ${REGION:-1} * 1024 + 2 * ${SECOND:-2048}))}" --cpus 4
   prepare "$2"
 }
 
