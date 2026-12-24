@@ -35,7 +35,7 @@ if [ -x "$lib/raise" ] && [ -e /run/raise/load.json ] && [ "$(cat /sys/kernel/ke
     refuse "The second Linux that is loaded stays loaded: ${said#NOT PROTECTED: }."
   }
 fi
-# shellcheck source=raise/install/packages.sh
+# shellcheck source=/dev/null
 . "$here/packages.sh"
 
 [ "$(readlink "$command")" != "$lib/raise" ] || rm "$command"

@@ -107,7 +107,7 @@ fi
 line="memmap=$((KEEP_SIZE >> 20))M!$KEEP_AT $SECOND_WORDS panic=10 kho=off"
 [ "$keeps" != machines ] || line="memmap=$((REGION_SIZE >> 20))M\$$REGION_AT $line"
 
-# shellcheck source=raise/install/packages.sh
+# shellcheck source=/dev/null
 . "$here/packages.sh"
 mkdir -p "$state" "$lib/units"
 install -d -o root -m 0700 /keep
