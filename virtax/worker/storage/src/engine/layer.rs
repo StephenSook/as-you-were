@@ -87,6 +87,7 @@ pub struct Layer {
     /// The layer's volume is gone from the record: nothing of it is written
     /// to the pool any more, and its push ends where it stands.
     removed: std::sync::atomic::AtomicBool,
+    doubted: std::sync::atomic::AtomicBool,
     /// How many push threads of the layer have not returned.
     pushes: std::sync::atomic::AtomicUsize,
     /// Whether the last segment the push asked for was refused: the
@@ -660,6 +661,7 @@ impl Layer {
             throttled: std::sync::atomic::AtomicBool::new(false),
             starved: std::sync::atomic::AtomicBool::new(false),
             removed: std::sync::atomic::AtomicBool::new(false),
+            doubted: std::sync::atomic::AtomicBool::new(false),
             pushes: std::sync::atomic::AtomicUsize::new(0),
             short: std::sync::atomic::AtomicBool::new(false),
             pool_short: std::sync::atomic::AtomicBool::new(false),
@@ -2219,12 +2221,38 @@ impl Layer {
         self.removed.load(std::sync::atomic::Ordering::Acquire)
     }
 
+    /// Whether it is in doubt whose the layer is, this worker's or another's:
+    /// while it is, its push begins nothing in the pool.
+    pub fn doubt(&self, doubted: bool) {
+        let log = self.log();
+        self.doubted
+            .store(doubted, std::sync::atomic::Ordering::Release);
+        drop(log);
+        self.changed.notify_all();
+    }
+
+    pub fn is_doubted(&self) -> bool {
+        self.doubted.load(std::sync::atomic::Ordering::Acquire)
+    }
+
     /// Asked right before each write to the pool (see [`super::place::May`]):
     /// since the push began, it may have waited long for a place or a pool.
-    fn still_written_here(&self) -> Result<(), EngineError> {
-        match self.is_removed() {
-            true => Err(EngineError::Stopped),
-            false => Ok(()),
+    /// Answers once it is known, or the engine stops: only the push waits.
+    fn still_written_here(&self, shared: &Shared) -> Result<(), EngineError> {
+        loop {
+            if self.is_removed() {
+                return Err(EngineError::Stopped);
+            }
+            if !self.is_doubted() {
+                return Ok(());
+            }
+            if shared.is_stopped() {
+                return Err(EngineError::Stopped);
+            }
+            let log = self.log();
+            if self.is_doubted() {
+                let _ = self.changed.wait_timeout(log, Duration::from_secs(1));
+            }
         }
     }
 
@@ -3119,7 +3147,7 @@ fn write_checkpoint(
         layer.checkpoints().places[usize::from(other)].insert(0, place);
     }
     let places = layer.checkpoints().places[usize::from(slot)].clone();
-    let may = || layer.still_written_here();
+    let may = || layer.still_written_here(shared);
     layout.write(&places, 0, &stream, SegmentKind::Checkpoint, &may)?;
     let all: Vec<&PoolPlace> = places.values().collect();
     flush_all(&all, mark)?;
@@ -3440,7 +3468,7 @@ fn taken(
     let (on, at) = (segment.on.clone(), segment.at);
     let begun = std::cell::Cell::new(false);
     let may = || {
-        layer.still_written_here()?;
+        layer.still_written_here(shared)?;
         begun.set(true);
         Ok(())
     };
@@ -4460,7 +4488,7 @@ fn push_range(
         .map_err(|error| EngineError::Invalid(error.to_string()))?;
     let (sender, receiver) = std::sync::mpsc::channel();
     let base = place.at + from % shared.segment;
-    let may = || layer.still_written_here();
+    let may = || layer.still_written_here(shared);
     let (mut begun, mut ended) = (0, Ok(()));
     for (index, piece) in data.chunks(super::format::PIECE as usize).enumerate() {
         let at = base + (index as u64) * super::format::PIECE;
@@ -4524,7 +4552,7 @@ fn finish(shared: &Arc<Shared>, layer: &Arc<Layer>) -> Result<(), EngineError> {
             layer.set_map_places(places.clone());
         }
     }
-    let may = || layer.still_written_here();
+    let may = || layer.still_written_here(shared);
     layout.write(&places, 0, &stream, SegmentKind::Map, &may)?;
     let all: Vec<&PoolPlace> = places.values().collect();
     flush_all(&all, mark)?;

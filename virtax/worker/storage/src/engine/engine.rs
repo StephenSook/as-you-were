@@ -3157,7 +3157,7 @@ impl Engine {
     /// engine's opening lock held for writing: no warm or follow opens a
     /// layer meanwhile, so none finds a layer of its own half removed from
     /// this worker's disk, or keeps one given up from under it.
-    fn give_up_unused(&self, layers: &[Arc<Layer>]) -> Result<(), EngineError> {
+    pub(super) fn give_up_unused(&self, layers: &[Arc<Layer>]) -> Result<(), EngineError> {
         for layer in layers {
             self.settle_to_give_up(layer)?;
         }

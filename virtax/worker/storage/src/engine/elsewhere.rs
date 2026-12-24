@@ -14,6 +14,8 @@ impl Engine {
     /// with another worker though it takes writes here: that worker writes
     /// its live layer, in the same places. Before its blocks are let go of,
     /// so that nothing is begun in the pool after. What is on its way lands.
+    /// One frozen here can be that live layer too: it waits, until
+    /// [`Self::give_up_elsewhere`] has asked.
     pub fn mark_elsewhere(&self, volume: &VolumeName) {
         if let Some(disk) = self.disk(volume) {
             disk.hold();
@@ -21,6 +23,24 @@ impl Engine {
                 live.removed();
             }
         }
+        for layer in self.frozen_here(volume) {
+            layer.doubt(true);
+        }
+    }
+
+    /// The layers of `volume` that were frozen here and are not whole yet: of
+    /// one whose opening failed as well, which leaves them to their pushes.
+    pub(super) fn frozen_here(&self, volume: &VolumeName) -> Vec<Arc<Layer>> {
+        let mut layers = match self.disk(volume) {
+            Some(disk) => disk.chain().frozen.clone(),
+            None => {
+                let kept = self.kept().map(|keep| keep.layers_of(volume));
+                let known = kept.iter().flatten().filter_map(|name| self.known(name));
+                known.collect()
+            }
+        };
+        layers.retain(|layer| !matches!(layer.phase(), Phase::Live | Phase::Whole));
+        layers
     }
 
     /// Gives up `volume`, which the cluster's record has with another worker
@@ -37,22 +57,25 @@ impl Engine {
         self.give_up_volume(volume)
     }
 
-    fn end_pushes_elsewhere(
+    pub(super) fn end_pushes_elsewhere(
         &self,
         volume: &VolumeName,
         within: Duration,
     ) -> Result<(), EngineError> {
-        let Some(disk) = self.disk(volume) else {
-            return Ok(());
-        };
         let until = Instant::now() + within;
         self.mark_elsewhere(volume);
-        let chain = disk.chain();
-        let mut theirs: Vec<Arc<Layer>> = chain.live.iter().cloned().collect();
-        for layer in self.frozen_by_another(volume, &chain.frozen)? {
+        let disk = self.disk(volume);
+        let live = disk.as_ref().and_then(|disk| disk.chain().live.clone());
+        let frozen = self.frozen_here(volume);
+        // Not answered, they go on waiting: this is ordered again.
+        let theirs_too = self.frozen_by_another(volume, &frozen)?;
+        for layer in &theirs_too {
             layer.removed();
-            theirs.push(layer);
         }
+        for layer in &frozen {
+            layer.doubt(false);
+        }
+        let theirs: Vec<Arc<Layer>> = live.iter().chain(&theirs_too).cloned().collect();
         for layer in &theirs {
             while !layer.pushes_ended() {
                 if Instant::now() >= until {
@@ -71,20 +94,26 @@ impl Engine {
         // Till here one may still be tried again. Only a bucket keeps any: a
         // pool on a file or a drive lets go at once.
         self.shared.forget_give_backs(&names);
-        if let Some(live) = &chain.live {
+        if disk.is_none() && !theirs_too.is_empty() {
+            self.give_up_unused(&theirs_too)?;
+        }
+        if let Some(live) = &live {
             tracing::warn!(%volume, live = %live.name, unpushed = live.unpushed(), "a volume that takes writes here is another worker's: its live layer is let go as it is, and what the pool lacks of it goes with it");
         }
         Ok(())
     }
 
-    /// Those of the `frozen` layers, not whole here, whose places are not
-    /// this worker's to write: the record has them live yet, or whole, or
-    /// another worker holds a place of them.
+    /// Those of the `frozen` layers whose places are not this worker's to
+    /// write: the record has them live yet, or whole, or another worker holds
+    /// a place of them.
     fn frozen_by_another(
         &self,
         volume: &VolumeName,
         frozen: &[Arc<Layer>],
     ) -> Result<Vec<Arc<Layer>>, EngineError> {
+        if frozen.is_empty() {
+            return Ok(Vec::new());
+        }
         let (record, segments) = match self.shared.cluster.volume(volume) {
             Ok(found) => found,
             Err(Asking::No(_)) => return Ok(Vec::new()),
@@ -102,7 +131,7 @@ impl Engine {
         };
         Ok(frozen
             .iter()
-            .filter(|layer| layer.phase() != Phase::Whole && !ours(layer))
+            .filter(|layer| !ours(layer))
             .cloned()
             .collect())
     }

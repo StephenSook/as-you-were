@@ -37,6 +37,9 @@ struct State {
     /// go, as a worker slow to answer would.
     grants_held: bool,
     segment_asks: u64,
+    /// Set by a test: a volume asked for is not answered, as by a worker that
+    /// is not there.
+    unanswered: bool,
     /// Set by a test: how many loans are lent before one waits, as a worker
     /// slow to answer would leave a push to place what a copy began; none,
     /// every loan is answered at once.
@@ -107,6 +110,7 @@ impl Record {
                 kept: 0,
                 grants_held: false,
                 segment_asks: 0,
+                unanswered: false,
                 lends_before_held: None,
             })),
         }
@@ -233,6 +237,9 @@ impl Cluster for View {
     fn volume(&self, volume: &VolumeName) -> Result<(Volume, Vec<Segment>), Asking<NoSuchVolume>> {
         let mut state = self.record.state.lock().expect("record");
         state.volume_asks += 1;
+        if state.unanswered {
+            return Err(Asking::Unanswered(String::from("no worker is there")));
+        }
         let found = state
             .volumes
             .get(volume)

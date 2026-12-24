@@ -726,6 +726,12 @@ impl Engine {
     /// it holds are that worker's now.
     /// A volume not warm here is given up already: that is told at once.
     pub fn give_up_volume(&self, volume: &VolumeName) -> Result<(), EngineError> {
+        // Marked as another worker's, and not answered then: asked again, as
+        // what is frozen of it gets into the pool, or never does, only after.
+        let frozen = self.frozen_here(volume);
+        if frozen.iter().any(|layer| layer.is_doubted()) {
+            self.end_pushes_elsewhere(volume, super::ELSEWHERE)?;
+        }
         self.put_away_released(volume)?;
         // As a drop: told only once none of its layers' give-backs is kept
         // for a put on its way (see `Engine::tell_dropped`).
