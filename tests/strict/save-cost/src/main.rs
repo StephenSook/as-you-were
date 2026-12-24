@@ -35,6 +35,8 @@
 //!                                         the rings lie is taken from one state of the machine and kept in the file
 //!                                         (for that one time the machine stands: with an owner by Gate.Still, with -
 //!                                         by Vmm.Pause and Vmm.Save).
+//!   save-cost close <vmm socket> <owner>  closes the gate of a vmm that has no machine yet: the machine it is given
+//!                                         next is strict. For choosing which machines of a server are strict
 //!   save-cost word <vmm socket> <owner>   a word under this owner number: an order to go on that names no instant.
 //!                                         Under a higher number than the gate's it refuses the gate
 //!   save-cost gate <vmm socket>           the gate itself: owner, whether it is refused and why, the instant
@@ -69,7 +71,9 @@ use anyhow::Context;
 use virtax_host_module::{Control, PAGE, RegionName};
 use virtax_machine::Bytes;
 use virtax_vmm::proto::gate::gate_client::GateClient;
-use virtax_vmm::proto::gate::{GoOnRequest, LookRequest, OpenRequest, StillRequest, Upto};
+use virtax_vmm::proto::gate::{
+    CloseRequest, GoOnRequest, LookRequest, OpenRequest, StillRequest, Upto,
+};
 use virtax_vmm::proto::holding_answer::Holding;
 use virtax_vmm::proto::vmm_client::VmmClient;
 use virtax_vmm::proto::{
@@ -777,6 +781,15 @@ async fn main() -> anyhow::Result<()> {
             };
             return rings(socket, region, size.parse()?, owner, file).await;
         }
+        ["close", socket, owner] => {
+            let mut gate = GateClient::new(virtax_program::unix_channel(*socket));
+            let owner = owner.parse()?;
+            match gate.close(CloseRequest { owner }).await {
+                Ok(_) => println!("closed"),
+                Err(status) => println!("{}", status.message()),
+            }
+            return Ok(());
+        }
         ["word", socket, owner] => {
             let mut gate = GateClient::new(virtax_program::unix_channel(*socket));
             let owner = owner.parse()?;
@@ -892,7 +905,7 @@ async fn main() -> anyhow::Result<()> {
             (*socket, *region, *size)
         }
         _ => anyhow::bail!(
-            "usage: save-cost regions | busy <vmm socket>... | run <vmm socket> <region> <bytes of the region> [file] | look <vmm socket> | open <vmm socket> <owner> <net> <queue> <place> | pump <vmm socket> <owner> <microseconds> [file [<region> <bytes of the region>]] | shown <vmm socket> <region> <bytes of the region> <owner> | still <vmm socket> <owner> <region> <bytes of the region> <saves> <microseconds between> [unlisted] | go-on <vmm socket> <owner> | leave <vmm socket> <owner> | resume <vmm socket> | phase <vmm socket> | word <vmm socket> <owner> | gate <vmm socket> | quiet <vmm socket> | rings <vmm socket> <region> <bytes of the region> <owner or -> <file> | blink <vmm socket> <times> <microseconds between> <paused or saved> | stands <vmm socket> <region> <bytes of the region> <owner, - or quiet> <milliseconds>"
+            "usage: save-cost regions | busy <vmm socket>... | run <vmm socket> <region> <bytes of the region> [file] | look <vmm socket> | open <vmm socket> <owner> <net> <queue> <place> | pump <vmm socket> <owner> <microseconds> [file [<region> <bytes of the region>]] | shown <vmm socket> <region> <bytes of the region> <owner> | still <vmm socket> <owner> <region> <bytes of the region> <saves> <microseconds between> [unlisted] | go-on <vmm socket> <owner> | leave <vmm socket> <owner> | resume <vmm socket> | phase <vmm socket> | close <vmm socket> <owner> | word <vmm socket> <owner> | gate <vmm socket> | quiet <vmm socket> | rings <vmm socket> <region> <bytes of the region> <owner or -> <file> | blink <vmm socket> <times> <microseconds between> <paused or saved> | stands <vmm socket> <region> <bytes of the region> <owner, - or quiet> <milliseconds>"
         ),
     };
     let region = RegionName::try_from(region).context("the region's name")?;

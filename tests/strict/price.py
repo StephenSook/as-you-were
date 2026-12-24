@@ -1,0 +1,318 @@
+# What a strict machine costs on the server it runs on: how long a packet takes into it and out of it, how long a line
+# and its answer, and how many answers a second it gives, beside a machine of the same server that is not strict.
+#
+# Nothing of the server is reached from outside. The caller is a program of the server itself, which reaches the
+# two machines at their inner addresses: so no port is opened anywhere.
+#
+#   price.py <folder> -- <command that runs its last word as a shell line on the server>
+#                                         the round. /root/price.sh has to be there (price.sh puts it)
+#   price.py caller <step> ...            what the caller does, on the server; each step prints one line of JSON
+#   price.py facts <folder of a round> <commit> <the command that made it>      writes facts.txt there
+import json
+import socket
+import subprocess
+import sys
+import threading
+import time
+
+TCP, UDP = 8080, 8081
+
+
+def middle(numbers):
+    return round(sorted(numbers)[len(numbers) // 2], 3) if numbers else None
+
+
+def worst(numbers):
+    return round(sorted(numbers)[(len(numbers) * 99) // 100], 3) if numbers else None
+
+
+# ---- the caller, on the server ----
+
+
+def clock(address):
+    # The other machine's clock beside this one's, from the fastest of many questions.
+    udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    best = None
+    for _ in range(300):
+        udp.settimeout(1)
+        sent = time.monotonic_ns()
+        udp.sendto(b"Tclock", (address, UDP))
+        try:
+            data = udp.recv(2048)
+        except socket.timeout:
+            continue
+        back = time.monotonic_ns()
+        if data.startswith(b"Tclock ") and (best is None or back - sent < best[0]):
+            best = (back - sent, int(data.split()[1]) - (sent + back) // 2)
+        time.sleep(0.002)
+    if best is None:
+        return {"broken": "the machine does not answer at all"}
+    return {"fastest_there_and_back_ms": round(best[0] / 1e6, 3), "ahead_ns": best[1]}
+
+
+def measure(address, count, per_second, ahead):
+    # Echoes at a pace that the machine can keep when nothing holds it, each with the machine's own clock in it,
+    # and then lines on one connection, one after the other.
+    udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    udp.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 8 << 20)
+    seen, sent = {}, {}
+
+    def listen():
+        udp.settimeout(3)
+        try:
+            while len(seen) < count:
+                data = udp.recv(2048)
+                back = time.monotonic_ns()
+                if data.startswith(b"Tm"):
+                    number, inside = data[2:].split()
+                    seen[int(number)] = (int(inside) - ahead, back)
+        except socket.timeout:
+            pass
+
+    listener = threading.Thread(target=listen)
+    listener.start()
+    started = time.monotonic()
+    for number in range(count):
+        sent[number] = time.monotonic_ns()
+        udp.sendto(b"Tm%06d" % number, (address, UDP))
+        ahead_of = started + (number + 1) / per_second - time.monotonic()
+        if ahead_of > 0:
+            time.sleep(ahead_of)
+    listener.join()
+    took = time.monotonic() - started
+    into = [(seen[n][0] - sent[n]) / 1e6 for n in seen]
+    out_of = [(seen[n][1] - seen[n][0]) / 1e6 for n in seen]
+    there_and_back = [(seen[n][1] - sent[n]) / 1e6 for n in seen]
+    waits, unanswered = [], 0
+    try:
+        tcp = socket.create_connection((address, TCP), timeout=30)
+        tcp.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        lines = tcp.makefile("rw")
+        for number in range(200):
+            asked = time.monotonic()
+            try:
+                lines.write(f"line {number}\n")
+                lines.flush()
+                lines.readline()
+            except OSError:
+                unanswered = 200 - number
+                break
+            waits.append((time.monotonic() - asked) * 1000)
+    except OSError:
+        unanswered = 200
+    return {"sent": count, "back": len(seen), "took_s": round(took, 2),
+            "into_ms_middle": middle(into), "into_ms_worst_1_in_100": worst(into),
+            "out_ms_middle": middle(out_of), "out_ms_worst_1_in_100": worst(out_of),
+            "echo_ms_middle": middle(there_and_back), "echo_ms_worst_1_in_100": worst(there_and_back),
+            "lines_answered": len(waits), "lines_not_answered_in_30_s": unanswered,
+            "line_ms_middle": middle(waits), "line_ms_worst_1_in_100": worst(waits)}
+
+
+def rate(address, seconds, window):
+    # As many answers a second as the machine gives: never more than `window` questions are without their answer.
+    udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    udp.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 8 << 20)
+    udp.settimeout(0.5)
+    asked = got = on_the_way = quiet = 0
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        while on_the_way < window:
+            udp.sendto(b"r%08d" % asked, (address, UDP))
+            asked += 1
+            on_the_way += 1
+        try:
+            udp.recv(2048)
+            got += 1
+            on_the_way -= 1
+        except socket.timeout:
+            # Nothing for half a second: what is on the way counts as gone, and the window is filled again.
+            quiet += 1
+            on_the_way = 0
+    return {"seconds": seconds, "window": window, "asked": asked, "answers": got,
+            "answers_a_second": round(got / seconds, 1), "half_seconds_without_any": quiet}
+
+
+def one(address, number, listen_s):
+    # One datagram now, and then only listening: when does its answer come?
+    udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sent = time.monotonic()
+    udp.sendto(b"Tone%02d" % number, (address, UDP))
+    udp.settimeout(listen_s)
+    try:
+        udp.recv(2048)
+        return {"number": number, "answered_ms_after_it_was_sent": round((time.monotonic() - sent) * 1000, 1)}
+    except socket.timeout:
+        return {"number": number, "answered_ms_after_it_was_sent": None}
+
+
+def caller(step, words):
+    if step == "clock":
+        print(json.dumps(clock(words[0])))
+    elif step == "measure":
+        print(json.dumps(measure(words[0], int(words[1]), int(words[2]), int(words[3]))))
+    elif step == "rate":
+        print(json.dumps(rate(words[0], float(words[1]), int(words[2]))))
+    elif step == "one":
+        print(json.dumps(one(words[0], int(words[1]), float(words[2]))))
+    else:
+        raise SystemExit("what is " + step)
+
+
+# ---- the round ----
+
+
+def main(out, remote):
+    bad, missing = [], []
+
+    def on_server(line, timeout=900):
+        done = subprocess.run(remote + [line], capture_output=True, text=True, timeout=timeout)
+        if done.returncode != 0:
+            missing.append(line)
+            print(f"INCOMPLETE  the command on the server ended with {done.returncode}: {line} ({done.stderr.strip()[-200:]})", flush=True)
+        return done.stdout
+
+    def told(line, timeout=900):
+        # A line of JSON from the server, or what it said in place of it.
+        text = on_server(line, timeout).strip()
+        try:
+            return json.loads(text.splitlines()[-1])
+        except (ValueError, IndexError):
+            missing.append(line)
+            print(f"INCOMPLETE  no answer that can be read from: {line} ({text[-200:]!r})", flush=True)
+            return {"broken": text[-200:]}
+
+    def keep(name, rows):
+        with open(f"{out}/{name}", "a", encoding="utf-8") as f:
+            for row in rows:
+                f.write(json.dumps(row) + "\n")
+
+    with open(f"{out}/running-before.txt", "w", encoding="utf-8") as f:
+        f.write(on_server("/root/price.sh running"))
+    made = told("/root/price.sh make")
+    keep("machines.json", [made])
+    if "strict" not in made:
+        raise SystemExit(3)
+    strict, plain = made["strict"]["address"], made["plain"]["address"]
+    print(f"     two machines on one virtax network, a strict one and one that is not strict; the caller is a program of the server ({made.get('note', '')})", flush=True)
+
+    clocks = {}
+    on_server("/root/price.sh mode pump")
+    time.sleep(1)
+    for name, address in (("strict", strict), ("plain", plain)):
+        clocks[name] = told(f"/root/price.sh caller clock {address}")
+        print(f"     the fastest question and answer, the caller to the {name} machine: {clocks[name].get('fastest_there_and_back_ms')} ms", flush=True)
+    keep("clocks.json", [clocks])
+    if any("ahead_ns" not in clock for clock in clocks.values()):
+        on_server("/root/price.sh undo")
+        raise SystemExit(3)
+
+    def way(target, address, mode, what):
+        if target == "strict":
+            on_server("/root/price.sh mode " + mode)
+            time.sleep(1)
+        on_server("/root/price.sh counted begin")
+        row = told(f"/root/price.sh caller measure {address} 3000 300 {clocks[target]['ahead_ns']}")
+        row["kvm"] = told("/root/price.sh counted end")
+        row["answers"] = told(f"/root/price.sh caller rate {address} 5 16")
+        row.update({"machine": target, "mode": mode, "what": what})
+        if target == "strict":
+            row["stopping_and_starting"] = told("/root/price.sh went " + mode)
+        keep("ways.jsonl", [row])
+        print(f"     {what}:\n       {row.get('back')} of {row.get('sent')} echoes back in {row.get('took_s')} s; into the machine {row.get('into_ms_middle')} ms (worst 1 in 100: {row.get('into_ms_worst_1_in_100')}), out of it {row.get('out_ms_middle')} ms ({row.get('out_ms_worst_1_in_100')}); a line and its answer {row.get('line_ms_middle')} ms ({row.get('line_ms_worst_1_in_100')}); {row['answers'].get('answers_a_second')} answers a second with 16 questions on the way; KVM fixed {row['kvm'].get('faults_fixed')} faults", flush=True)
+        return row
+
+    rows = [way("plain", plain, "nothing", "the machine that is not strict")]
+    for mode, what in (
+        ("pump", "strict: an instant when output waits, and the gate opened 1,000 us after it; the list of written pages is not asked"),
+        ("pump listed", "strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy"),
+        ("still 2000 unlisted", "strict: an instant every 2,000 us by a clock, the list not asked"),
+        ("still 2000", "strict: an instant every 2,000 us by a clock, the list asked"),
+        ("still 20000", "strict: an instant every 20,000 us by a clock, the list asked"),
+    ):
+        rows.append(way("strict", strict, mode, what))
+    rows.append(way("plain", plain, "nothing", "the machine that is not strict, once more at the end"))
+
+    # One packet that comes in while the strict machine stands.
+    on_server("/root/price.sh mode pump")
+    time.sleep(1)
+    ones = []
+    for number in range(10):
+        on_server("/root/price.sh stand")
+        answer = {}
+
+        def ask(number=number, answer=answer):
+            answer.update(told(f"/root/price.sh caller one {strict} {number} 4"))
+
+        asking = threading.Thread(target=ask)
+        began = time.monotonic()
+        asking.start()
+        time.sleep(1.5)
+        on_server("/root/price.sh go")
+        went = (time.monotonic() - began) * 1000
+        asking.join()
+        answer["order_to_go_on_returned_about_ms_after_the_caller_was_asked"] = round(went)
+        ones.append(answer)
+    keep("one-packet.jsonl", ones)
+    came = [row for row in ones if row.get("answered_ms_after_it_was_sent") is not None]
+    print(f"     one packet that came in while the strict machine stood, 10 times: answered without another packet {len(came)} times", flush=True)
+
+    with open(f"{out}/running-after.txt", "w", encoding="utf-8") as f:
+        f.write(on_server("/root/price.sh running"))
+    with open(f"{out}/undone.txt", "w", encoding="utf-8") as f:
+        f.write(on_server("/root/price.sh undo"))
+    if rows[0].get("back") != rows[0].get("sent"):
+        bad.append("echoes are lost on the machine that is not strict")
+        print("NOT  each echo comes back from the machine that is not strict")
+    if missing:
+        print(f"INCOMPLETE  {len(missing)} things could not be asked: the round proves nothing where they are missing")
+    raise SystemExit(1 if bad else 3 if missing else 0)
+
+
+def facts(folder, commit, run):
+    import os
+
+    name = os.path.basename(folder)
+    made = []
+
+    def fact(which, value, unit, n, worst_of):
+        made.append({"id": f"{name}-{which}", "value": value, "unit": unit, "n": n, "worst": worst_of, "commit": commit, "run": run})
+
+    seen = {}
+    with open(f"{folder}/ways.jsonl", encoding="utf-8") as f:
+        for line in f:
+            row = json.loads(line)
+            key = f"{row['machine']}-{row['mode'].replace(' ', '-')}"
+            seen[key] = seen.get(key, 0) + 1
+            if seen[key] > 1:
+                key += f"-{seen[key]}"
+            what = row["what"]
+            fact(f"{key}-into", row["into_ms_middle"], f"ms into the machine, middle; {what}", row["back"], row["into_ms_worst_1_in_100"])
+            fact(f"{key}-out", row["out_ms_middle"], f"ms out of the machine, middle; {what}", row["back"], row["out_ms_worst_1_in_100"])
+            fact(f"{key}-echo", row["echo_ms_middle"], f"ms for an echo there and back, middle; {what}", row["back"], row["echo_ms_worst_1_in_100"])
+            fact(f"{key}-line", row["line_ms_middle"], f"ms for a line and its answer, middle; {what}", row["lines_answered"], row["line_ms_worst_1_in_100"])
+            fact(f"{key}-back", row["back"], f"echoes that came back; {what}", row["sent"], row["sent"] - row["back"])
+            if "answers_a_second" in row.get("answers", {}):
+                fact(f"{key}-answers", row["answers"]["answers_a_second"], f"answers a second with 16 questions on the way; {what}", int(row["answers"]["seconds"]), row["answers"]["half_seconds_without_any"])
+            if "faults_fixed" in row.get("kvm", {}):
+                fact(f"{key}-faults", row["kvm"]["faults_fixed"], f"faults that KVM fixed while 3,000 echoes and 200 lines ran; {what}", row["sent"], row["kvm"]["pages_in_them"])
+    try:
+        with open(f"{folder}/one-packet.jsonl", encoding="utf-8") as f:
+            ones = [json.loads(line) for line in f if line.strip()]
+        came = [row for row in ones if row.get("answered_ms_after_it_was_sent") is not None]
+        fact("one-packet-answered", len(came), "times one packet that came in while the strict machine stood was answered without another packet", len(ones), len(ones) - len(came))
+    except FileNotFoundError:
+        pass
+    with open(f"{folder}/facts.txt", "w", encoding="utf-8", newline="\n") as f:
+        for one_fact in made:
+            f.write("FACT " + json.dumps(one_fact) + "\n")
+    print(f"{len(made)} facts")
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "caller":
+        caller(sys.argv[2], sys.argv[3:])
+    elif sys.argv[1] == "facts":
+        facts(sys.argv[2].rstrip("/"), sys.argv[3], sys.argv[4])
+    else:
+        cut = sys.argv.index("--")
+        main(sys.argv[1], sys.argv[cut + 1:])
