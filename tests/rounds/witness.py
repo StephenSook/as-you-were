@@ -12,15 +12,19 @@ import threading
 import time
 
 if __package__:
+    from .bars import limit
     from .work import BLOCK, advance, record, sha
 else:
+    from bars import limit
     from work import BLOCK, advance, record, sha
 
 # What a request gets that is on its way when the server dies: the whole time for a comeback.
-RECOVERY = 120  # seconds
+RECOVERY = limit("recovery_ms") // 1000  # seconds
 # The caller sends its next number within some ms. A server that crashes and is replaced by another
 # Linux needs far more than this, so a crash does not fit between an answer and the next request.
-REST = 500  # ms
+REST = limit("rest_ms")
+TIMER = limit("timer_ms") * 1_000_000  # ns
+CONNECTIONS = limit("connections")
 IDENTITY = {"boot", "pid", "start_ticks", "build", "disk", "shell_hash", "ram_hash"}
 DIGEST = re.compile("[0-9a-f]{64}")
 BOOT = re.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
@@ -142,7 +146,7 @@ def processors(devices, previous=None, cpus=None):
     if (not isinstance(timers, dict) or timers.keys() != counts.keys()
             or any(not isinstance(t, list) or [type(n) for n in t] != [int, int] for t in timers.values())):
         raise Missing("missing_timers")
-    if any(fired - start < 10_000_000 or previous and start <= previous["timers"][k][1]
+    if any(fired - start < TIMER or previous and start <= previous["timers"][k][1]
            for k, (start, fired) in timers.items()):
         raise Violation("timer_stalled")
 
@@ -332,7 +336,7 @@ class Witness:
                 self.reverse, _ = listener.accept()
                 self.peer = self.reverse
             self.mark("open", dict(**self.identity, session=self.session, first=first,
-                                   streams=2, **about))
+                                   streams=CONNECTIONS, **about))
             self.count_tcp()
             self.exchange("work")
             self.exchange("arm" if first == "guest" else "work")

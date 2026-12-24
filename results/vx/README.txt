@@ -12,10 +12,12 @@ exec.txt     from c-1 on: `vx machine exec` in that second machine after the cra
 programs.txt from d-1 on: the SHA-256 of every program of ours and of virtax's on that server, before the crash
 wire.txt     from f-1 on: what tests/rounds/next/wire.py read out of a capture of all packets at the caller
 
+The rounds b-2 to g-2 of this table lie in results/superseded now, as vx-b-2 to vx-g-2. They were recorded before form 5 of
+a round, so the judges of today say INCOMPLETE recorded_before_form_5 for each, and no number of ours stands on them. What
+follows is what the judges of that day said.
+
         judges' word for the crash             confirmed writes  on the disk after it  longest silence
 first   not judged, see its README.txt         -                 -                     3264 ms
-a-2     INCOMPLETE missing_crash_record        23                23                    4289 ms
-b-1     PASS crash_survived                    20                20                    402 ms, see below
 b-2     PASS crash_survived                    36                36                    4680 ms
 b-3     PASS crash_survived                    20                20                    4502 ms
 c-1     PASS crash_survived                    22                22                    3847 ms
@@ -29,11 +31,7 @@ g-1     PASS crash_survived                    119               119            
 g-2     PASS crash_survived                    1710              1710                  1811 ms
 
 first   The machine's disk did not go on.
-a-2     Everything of the machine went on. The second Linux had not named itself on the server's console, and without that
-        the judges do not know that it was one.
-b-1     The caller had stopped asking just before the server was dead, so no request was on its way in the crash. The
-        judge of that day let it pass. The one that judged d-1 and e-1 to e-3 says INCOMPLETE no_request_met_the_crash.
-        Its silence is not the pause: the machine went on after 4124 ms.
+a-2, b-1  Set aside in results/superseded, with the reason: the judges say INCOMPLETE.
 c-1, d-1  raise-next was an older build, which takes the empty folder of a removed machine for a machine. There was none.
 e-1 to e-3 are one server, one after another, with an ordinary restart between them, and all programs of the three are the
         same (programs.txt). In each a request was on its way when the server crashed.

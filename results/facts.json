@@ -257,6 +257,114 @@
     "value": 1066.4,
     "worst": 1132.8
   },
+  "found-again-full-1-gib": {
+    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "n": 5,
+    "run": "VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:84",
+    "unit": "ms until one processor had found a machine that has all 248832 pages of the region again, kept region of 1 GiB, module with its test hooks",
+    "value": 10.6,
+    "worst": 10.8
+  },
+  "found-again-full-16-gib": {
+    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "n": 5,
+    "run": "VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:88",
+    "unit": "ms until one processor had found a machine that has all 4111872 pages of the region again, kept region of 16 GiB, module with its test hooks",
+    "value": 221.8,
+    "worst": 285.2
+  },
+  "found-again-full-2-gib": {
+    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "n": 5,
+    "run": "VIRTAX_TRY_KEEP_MIB=2048 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:85",
+    "unit": "ms until one processor had found a machine that has all 506368 pages of the region again, kept region of 2 GiB, module with its test hooks",
+    "value": 23.1,
+    "worst": 35.1
+  },
+  "found-again-full-4-gib": {
+    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "n": 5,
+    "run": "VIRTAX_TRY_KEEP_MIB=4096 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:86",
+    "unit": "ms until one processor had found a machine that has all 1021440 pages of the region again, kept region of 4 GiB, module with its test hooks",
+    "value": 49.7,
+    "worst": 85.7
+  },
+  "found-again-full-8-gib": {
+    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "n": 5,
+    "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:87",
+    "unit": "ms until one processor had found a machine that has all 2051584 pages of the region again, kept region of 8 GiB, module with its test hooks",
+    "value": 139.2,
+    "worst": 187.6
+  },
+  "found-again-largest-region": {
+    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "n": 5,
+    "run": "VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:95",
+    "unit": "GiB, the largest kept region in which the time to find machines again was measured",
+    "value": 16,
+    "worst": 16
+  },
+  "found-again-smallest-region": {
+    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "n": 5,
+    "run": "VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:94",
+    "unit": "GiB, the smallest kept region in which the time to find machines again was measured",
+    "value": 1,
+    "worst": 1
+  },
+  "found-again-unharmed-1-gib": {
+    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "n": 5,
+    "run": "VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:89",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 1 GiB, module with its test hooks",
+    "value": 3.3,
+    "worst": 3.5
+  },
+  "found-again-unharmed-16-gib": {
+    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "n": 5,
+    "run": "VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:93",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 16 GiB, module with its test hooks",
+    "value": 37.7,
+    "worst": 41.0
+  },
+  "found-again-unharmed-2-gib": {
+    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "n": 5,
+    "run": "VIRTAX_TRY_KEEP_MIB=2048 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:90",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 2 GiB, module with its test hooks",
+    "value": 5.5,
+    "worst": 6.1
+  },
+  "found-again-unharmed-4-gib": {
+    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "n": 5,
+    "run": "VIRTAX_TRY_KEEP_MIB=4096 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:91",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 4 GiB, module with its test hooks",
+    "value": 10.0,
+    "worst": 10.4
+  },
+  "found-again-unharmed-8-gib": {
+    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "n": 5,
+    "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:92",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 8 GiB, module with its test hooks",
+    "value": 19.3,
+    "worst": 19.9
+  },
   "freeze-before-before-the-crash": {
     "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
     "n": 5,
@@ -737,6 +845,51 @@
     "value": 143.9,
     "worst": 151.7
   },
+  "module-crash-cases": {
+    "commit": "5d36c9f14f02c89ee693a351b174f05487cd7985",
+    "n": 33,
+    "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic CASE...",
+    "source_line": "results/module/crashes.txt:487",
+    "unit": "of 33 crash cases came back as they must, kept region of 1 GiB",
+    "value": 33,
+    "worst": 33
+  },
+  "module-crash-cases-8-gib": {
+    "commit": "b6fadd4ddb52fa01a71e0f0430c2cc0464a1bcb0",
+    "n": 35,
+    "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic CASE...",
+    "source_line": "results/module/crashes.txt:488",
+    "unit": "of 35 crash cases came back as they must, kept region of 8 GiB",
+    "value": 35,
+    "worst": 35
+  },
+  "module-crash-merges": {
+    "commit": "5e1aba520975b51b66cc6669e8061c3161160074",
+    "n": 748,
+    "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic merges@N...",
+    "source_line": "results/module/crash-merges.txt:764",
+    "unit": "of 748 crashes in 80 merges came back as they must",
+    "value": 748,
+    "worst": 748
+  },
+  "module-crash-steps": {
+    "commit": "5d36c9f14f02c89ee693a351b174f05487cd7985",
+    "n": 390,
+    "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic steps@all",
+    "source_line": "results/module/crash-steps.txt:407",
+    "unit": "of 390 crashes, one at each step, came back as they must",
+    "value": 390,
+    "worst": 390
+  },
+  "module-second-crashes": {
+    "commit": "5d36c9f14f02c89ee693a351b174f05487cd7985",
+    "n": 365,
+    "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic lost-and-crashed-again^all struct-page-lost-and-crashed-again^all steps@250^all",
+    "source_line": "results/module/crashes.txt:489",
+    "unit": "of 365 second crashes, at each step of finding the machines again, came back as they must",
+    "value": 365,
+    "worst": 365
+  },
   "module-struct-pages-wrong": {
     "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
     "n": 7556608,
@@ -806,6 +959,476 @@
     "unit": "ms until a new port or net is in the list",
     "value": 203,
     "worst": 220
+  },
+  "silence-1-resets": {
+    "commit": "867e7b2e2006d673c055b358be13839fec52d261",
+    "n": 13,
+    "run": "bash tests/strict/silence.sh run 1 <out>",
+    "source_line": "results/silence-1/facts.txt:2",
+    "source_sha256": "9a26269cd1b24730c9af4a3cbb27330320b1179547e76bb31f869aa6d06d2ac6",
+    "unit": "resets that a caller saw",
+    "value": 0,
+    "worst": 0
+  },
+  "silence-1-silence": {
+    "commit": "867e7b2e2006d673c055b358be13839fec52d261",
+    "n": 9,
+    "run": "bash tests/strict/silence.sh run 1 <out>",
+    "source_line": "results/silence-1/facts.txt:1",
+    "source_sha256": "9a26269cd1b24730c9af4a3cbb27330320b1179547e76bb31f869aa6d06d2ac6",
+    "unit": "s of silence each time before the caller gave up",
+    "value": 8,
+    "worst": 8
+  },
+  "silence-cluster-1-resets": {
+    "commit": "503d629f484fe625635d975f59d8a93baa09a5e4",
+    "n": 25,
+    "run": "bash tests/strict/silence-cluster.sh run <out>",
+    "source_line": "results/silence-cluster-1/facts.txt:2",
+    "source_sha256": "f828d9a7c0eab1058a6b949c865484c8532f3b2ea6e11d94a3e62e1f247f917f",
+    "unit": "resets that a caller saw",
+    "value": 0,
+    "worst": 0
+  },
+  "silence-cluster-1-silence": {
+    "commit": "503d629f484fe625635d975f59d8a93baa09a5e4",
+    "n": 20,
+    "run": "bash tests/strict/silence-cluster.sh run <out>",
+    "source_line": "results/silence-cluster-1/facts.txt:1",
+    "source_sha256": "f828d9a7c0eab1058a6b949c865484c8532f3b2ea6e11d94a3e62e1f247f917f",
+    "unit": "s of silence each time before the caller gave up",
+    "value": 8,
+    "worst": 8
+  },
+  "still-1-idle-differ": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:7",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "queues of which a state and the gate said different places, idle",
+    "value": 0,
+    "worst": 0
+  },
+  "still-1-idle-go_on": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:5",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us to let it go on, idle, middle",
+    "value": 701,
+    "worst": 2572
+  },
+  "still-1-idle-not-whole": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:6",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "instants that did not end as they began, idle",
+    "value": 0,
+    "worst": 0
+  },
+  "still-1-idle-pause": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:2",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us until its processors stood, idle, middle",
+    "value": 46,
+    "worst": 86
+  },
+  "still-1-idle-state": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:3",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us to take its state, idle, middle",
+    "value": 426,
+    "worst": 922
+  },
+  "still-1-idle-stood": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:1",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us the machine stood still for one instant, idle, middle",
+    "value": 1653,
+    "worst": 3558
+  },
+  "still-1-idle-written": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:4",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us to ask the list of written pages, idle, middle",
+    "value": 131,
+    "worst": 266
+  },
+  "still-1-load-differ": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 15003,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:14",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "queues of which a state and the gate said different places, load",
+    "value": 0,
+    "worst": 0
+  },
+  "still-1-load-frames": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 15003,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:16",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "frames let go, each up to the place its state held",
+    "value": 5264,
+    "worst": 87
+  },
+  "still-1-load-go_on": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 15003,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:12",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us to let it go on, load, middle",
+    "value": 641,
+    "worst": 3717
+  },
+  "still-1-load-not-whole": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 15007,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:13",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "instants that did not end as they began, load",
+    "value": 4,
+    "worst": 4
+  },
+  "still-1-load-pages": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 15003,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:15",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "pages written between two instants, middle",
+    "value": 95,
+    "worst": 159
+  },
+  "still-1-load-pause": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 15003,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:9",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us until its processors stood, load, middle",
+    "value": 44,
+    "worst": 1197
+  },
+  "still-1-load-state": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 15003,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:10",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us to take its state, load, middle",
+    "value": 403,
+    "worst": 2063
+  },
+  "still-1-load-stood": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 15003,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:8",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us the machine stood still for one instant, load, middle",
+    "value": 1549,
+    "worst": 4715
+  },
+  "still-1-load-written": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 15003,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:11",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us to ask the list of written pages, load, middle",
+    "value": 207,
+    "worst": 392
+  },
+  "still-1-pages-not-told": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 6,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:19",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "changed pages that were not in the list of written pages",
+    "value": 0,
+    "worst": 0
+  },
+  "still-1-pages-while-paused": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 2,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:18",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "pages that changed while only its processors were paused and frames came in",
+    "value": 80,
+    "worst": 96
+  },
+  "still-1-pages-while-still": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 3,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:17",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "pages that changed while the machine stood still for a save",
+    "value": 0,
+    "worst": 0
+  },
+  "still-2-clock-moved": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:24",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "ms the machine's clock moved against the host's meanwhile, either way; worst is the way there and back",
+    "value": 3.5,
+    "worst": 11.0
+  },
+  "still-2-echoes-took": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 5000,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:20",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "s until 5,000 echoes sent at 500 a second were back",
+    "value": 54.65,
+    "worst": 54.65
+  },
+  "still-2-idle-differ": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:7",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "queues of which a state and the gate said different places, idle",
+    "value": 0,
+    "worst": 0
+  },
+  "still-2-idle-go_on": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:5",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us to let it go on, idle, middle",
+    "value": 854,
+    "worst": 5559
+  },
+  "still-2-idle-not-whole": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:6",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "instants that did not end as they began, idle",
+    "value": 0,
+    "worst": 0
+  },
+  "still-2-idle-pause": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:2",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us until its processors stood, idle, middle",
+    "value": 58,
+    "worst": 335
+  },
+  "still-2-idle-state": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:3",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us to take its state, idle, middle",
+    "value": 613,
+    "worst": 8291
+  },
+  "still-2-idle-stood": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:1",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us the machine stood still for one instant, idle, middle",
+    "value": 2325,
+    "worst": 11533
+  },
+  "still-2-idle-written": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:4",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us to ask the list of written pages, idle, middle",
+    "value": 199,
+    "worst": 869
+  },
+  "still-2-line-with-instants": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:21",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "ms for one line and its answer, middle",
+    "value": 44.59,
+    "worst": 131.95
+  },
+  "still-2-line-without-instants": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:22",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "ms for one line and its answer, middle",
+    "value": 3.17,
+    "worst": 7.47
+  },
+  "still-2-load-differ": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:14",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "queues of which a state and the gate said different places, load",
+    "value": 0,
+    "worst": 0
+  },
+  "still-2-load-frames": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:16",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "frames let go, each up to the place its state held",
+    "value": 5315,
+    "worst": 189
+  },
+  "still-2-load-go_on": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:12",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us to let it go on, load, middle",
+    "value": 685,
+    "worst": 10755
+  },
+  "still-2-load-not-whole": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:13",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "instants that did not end as they began, load",
+    "value": 0,
+    "worst": 0
+  },
+  "still-2-load-pages": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:15",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "pages written between two instants, middle",
+    "value": 87,
+    "worst": 559
+  },
+  "still-2-load-pause": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:9",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us until its processors stood, load, middle",
+    "value": 50,
+    "worst": 7287
+  },
+  "still-2-load-state": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:10",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us to take its state, load, middle",
+    "value": 459,
+    "worst": 5769
+  },
+  "still-2-load-stood": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:8",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us the machine stood still for one instant, load, middle",
+    "value": 1699,
+    "worst": 17289
+  },
+  "still-2-load-written": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:11",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us to ask the list of written pages, load, middle",
+    "value": 221,
+    "worst": 8242
+  },
+  "still-2-pages-not-told": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 6,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:19",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "changed pages that were not in the list of written pages",
+    "value": 0,
+    "worst": 0
+  },
+  "still-2-pages-while-paused": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 2,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:18",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "pages that changed while only its processors were paused and frames came in",
+    "value": 88,
+    "worst": 97
+  },
+  "still-2-pages-while-still": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 3,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:17",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "pages that changed while the machine stood still for a save",
+    "value": 0,
+    "worst": 0
+  },
+  "still-2-stood-in-all": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:23",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "s the machine stood still in all",
+    "value": 22.3,
+    "worst": 22.3
   },
   "try-from-nothing-1": {
     "commit": "e99f9d93e288aa0129fbc7e07a5989a39bf799f7",

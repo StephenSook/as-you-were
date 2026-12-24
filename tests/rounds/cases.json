@@ -1,14 +1,6 @@
 {
-  "cases": [
-    {"name":"live","expected":"PASS","reason":"no_crash_continuous"},
-    {"name":"restart","expected":"FAIL","reason":"guest_restarted"},
-    {"name":"panic","expected":"FAIL","reason":"guest_restarted",
-     "takeover":{"expected":"PASS","reason":"crash_survived"}}
-  ],
-  "silent": [
-    {"name":"stopped","expected":"FAIL","reason":"guest_silent"},
-    {"name":"cut","expected":"FAIL","reason":"connection_silent"}
-  ],
+  "cases": ["live", "restart", "panic"],
+  "silent": ["stopped", "cut"],
   "barriers": [
     {"name":"before_page_placement","owner":"A6","state":"planned"},
     {"name":"after_page_placement","owner":"A6","state":"planned"},

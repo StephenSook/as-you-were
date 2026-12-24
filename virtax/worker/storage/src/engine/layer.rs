@@ -81,7 +81,8 @@ pub struct Layer {
     written: std::sync::atomic::AtomicU64,
     spent: [std::sync::atomic::AtomicU64; 4],
     throttled: std::sync::atomic::AtomicBool,
-    /// Whether the push waits for the pool to grant the log a segment.
+    /// Whether the push waits for the pool to grant the log a segment, or for
+    /// the worker to say whose the disk is after a crash.
     starved: std::sync::atomic::AtomicBool,
     /// The layer's volume is gone from the record: nothing of it is written
     /// to the pool any more, and its push ends where it stands.
@@ -611,8 +612,12 @@ pub struct Replayed {
 
 impl Layer {
     pub fn new(name: LayerName, store: Arc<LayerStore>, mut map: ExtentMap, log: Log) -> Arc<Self> {
-        if log.phase == Phase::Live && store.writes_through() {
-            store.prime();
+        if store.writes_through() {
+            match log.phase {
+                Phase::Live => store.prime(),
+                // A server that was killed at a freeze can have left it.
+                _ => store.retire_spare(),
+            }
         }
         map.count_in(store.segment_size());
         Arc::new(Self {
@@ -3091,6 +3096,7 @@ pub fn push(shared: &Arc<Shared>, layer: &Arc<Layer>) {
     let segment = shared.segment;
     let mut told_at = Instant::now();
     let mut wait = Duration::from_millis(50);
+    let mut unagreed = false;
     loop {
         let mut crossed = false;
         let range = {
@@ -3099,7 +3105,19 @@ pub fn push(shared: &Arc<Shared>, layer: &Arc<Layer>) {
                 if shared.is_stopped() || layer.is_removed() {
                     return;
                 }
-                if log.held || shared.waits_for_word(&layer.name) {
+                if unagreed != shared.waits_for_word(&layer.name) {
+                    // As with a pool that grants no segment, the machine's
+                    // writes do not wait for a push that may not go on.
+                    unagreed = !unagreed;
+                    layer
+                        .starved
+                        .store(unagreed, std::sync::atomic::Ordering::Release);
+                    drop(log);
+                    layer.judge();
+                    log = layer.log();
+                    continue;
+                }
+                if log.held || unagreed {
                     // Its places are another server's by now, or can be.
                     if log.dropped {
                         return;
