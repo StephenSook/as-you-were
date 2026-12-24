@@ -257,6 +257,12 @@ check 'no service failed' 0 "$(on 'systemctl --failed --no-legend' | wc -l)"
 # systemd leaves out one part of a circle, and not always the same one. So the circle counts, not what was left out.
 check 'no unit waits for itself in a circle' '0 1' \
   "$(on 'sudo journalctl -b -o cat | grep -c "ordering cycle"; sudo journalctl -b -o cat | grep -c "Finished raise-keep"' | xargs)"
+# The generator with the line of a second Linux, and with that of this one.
+# shellcheck disable=SC2016 # it runs over there
+check 'only the second Linux waits for any card, and not for long' '1 0 0' "$(on 'cd /run; mkdir gen-second gen-now; sed "s/$/ raise.boot=x/" /proc/cmdline > second.line
+  unshare -m sh -c "mount --bind second.line /proc/cmdline; /usr/lib/systemd/system-generators/raise /run/gen-second"; /usr/lib/systemd/system-generators/raise /run/gen-now
+  for made in gen-second gen-now; do grep -hc -- "--any .*--timeout=15" $made/systemd-networkd-wait-online.service.d/raise.conf 2> /dev/null || echo 0; done
+  ls gen-now/systemd-networkd-wait-online.service.d 2> /dev/null | wc -l; rm -r gen-second gen-now second.line' | xargs)"
 check "virtax's storage server has its folder there" 'VIRTAX_KEEP_STORAGE=/keep/storage VIRTAX_STORAGE_TAKES_OVER=1 .' "$(words storage)"
 check 'and so has its worker, which hands them on to each monitor' \
   'VIRTAX_KEEP_MACHINES=/keep/machines VIRTAX_PROTECTED=/run/raise/server.json VIRTAX_RAISED_ENDED=/var/lib/virtax/raised/last.json VIRTAX_RAISED_MACHINES=/keep/worker .' "$(words worker)"

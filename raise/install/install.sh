@@ -152,6 +152,7 @@ for unit in keep.mount raise-{keep,came-up,watchdog,arm,watch}.service raise-wat
 done
 write "$lib/units/virtax-storage.conf" 644 < "$storage"
 write "$lib/units/virtax-worker.conf" 644 < "$here/virtax-worker.conf"
+write "$lib/units/any-card.conf" 644 < "$here/any-card.conf"
 mkdir -p "${generator%/*}"
 write "$generator" 755 < "$here/generator.sh"
 write "$lib/build.sh" 755 < "$here/../image/build.sh"

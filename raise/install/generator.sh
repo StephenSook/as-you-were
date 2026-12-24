@@ -24,6 +24,9 @@ fi
 if grep -q 'raise\.boot=' /proc/cmdline; then
   ln -s "$lib/units/raise-watchdog.service" raise-watchdog.service
   ln -s ../raise-watchdog.service multi-user.target.wants/
+  # Behind the one of netplan, which has another name for the same.
+  mkdir -p systemd-networkd-wait-online.service.d
+  ln -s "$lib/units/any-card.conf" systemd-networkd-wait-online.service.d/raise.conf
 fi
 ln -s "$lib/units/virtax-storage.conf" virtax-storage.service.d/keep.conf
 ln -s "$lib/units/virtax-worker.conf" virtax-worker.service.d/raise.conf

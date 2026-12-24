@@ -69,7 +69,7 @@ Right after a crash the worker's view of the cluster may be older than what the 
 
 ## What of the server's own system does not run in the second Linux
 
-One program: cloud-init. The first program has put the network back before the server's own system starts, and cloud-init would set it up anew by asking the provider, and take the routes away on the way. `raise arm` puts `cloud-init=disabled` on the kernel line of the second Linux, and there alone. The other programs of the server start as after a restart.
+One program: cloud-init. The first program has put the network back before the server's own system starts, and cloud-init would set it up anew by asking the provider, and take the routes away on the way. `raise arm` puts `cloud-init=disabled` on the kernel line of the second Linux, and there alone. The other programs of the server start as after a restart. One of them waits for less: `systemd-networkd-wait-online` is content with any card that has an address, and gives up after 15 seconds, because the names it would wait for can be gone (`raise/install/any-card.conf`). <!-- not a result: a setting of the installer -->
 
 ## What is written down of a crash, and of what would be lost in one
 
