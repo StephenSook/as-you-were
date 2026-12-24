@@ -149,7 +149,13 @@ pub fn rescue_number(rules: u32) -> bool {
 
 /// A raise can also name an older rule in a historical log.
 pub(crate) fn known_number(rules: u32) -> bool {
-    can(Some(Applies { from: 0, ..crate::APPLIES }), rules)
+    can(
+        Some(Applies {
+            from: 0,
+            ..crate::APPLIES
+        }),
+        rules,
+    )
 }
 
 /// Whether a node whose build said `applies` can apply `rules`: one that

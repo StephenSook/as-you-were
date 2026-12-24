@@ -307,7 +307,10 @@ fn a_build_of_the_next_rules_joins_with_the_flag_and_can_raise_once_all_have_it(
     for (other, all) in [(flag(9), false), (flag(10), true)] {
         let mut s = cluster(next, vec![member("w1", Some((5, other)), true)]);
         s.set_rules(flag(9));
-        let build = Some(Applies { from: 5, to: next.1 });
+        let build = Some(Applies {
+            from: 5,
+            to: next.1,
+        });
         assert!(can(build, crate::rules_of(&s)), "it cannot join");
         assert_eq!(all_can(&s, flag(10)), all);
         let waits = raise(&s, &["ctl-0".into()]).map(|r| (r.to, r.waits_for[0].node.clone()));
@@ -324,7 +327,10 @@ fn virtax_without_the_flag_meets_this_build() {
     // How v0.1.19 itself judges what a node can apply.
     let judged_by_virtax = |a: Applies, rules: u32| a.from <= rules && rules <= a.to;
     assert!(!judged_by_virtax(virtax, crate::APPLIES.to) && !can(Some(virtax), RESCUE));
-    let mut s = cluster((5, crate::APPLIES.to), vec![member("w1", Some((5, 10)), true)]);
+    let mut s = cluster(
+        (5, crate::APPLIES.to),
+        vec![member("w1", Some((5, 10)), true)],
+    );
     s.set_rules(9);
     assert_eq!(raisable(&s, &["ctl-0".into()]), None);
     // As the leader it would raise to 10, and this build cannot follow.

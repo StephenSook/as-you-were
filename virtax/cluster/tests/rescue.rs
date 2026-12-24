@@ -1238,7 +1238,11 @@ fn a_label_from_before_the_raise_makes_a_machine_strict_once_it_is_stopped() {
     assert!(placed(&s).recovery.is_none());
     done(&mut s, stop());
     done(&mut s, transition("home", 11, 9, Phase::Stopped));
-    refused_for(&mut s, label("strict"), "recovery mode is fixed at creation");
+    refused_for(
+        &mut s,
+        label("strict"),
+        "recovery mode is fixed at creation",
+    );
 }
 
 /// What the Linux before the crash, the one after it and the neighbour are told.
@@ -1249,7 +1253,8 @@ fn told(s: &State) -> [Whose; 3] {
         .get(&"vm".into())
         .and_then(|m| m.recovery.as_ref())
         .map_or(0, |r| r.epoch);
-    [("home", 11), ("home", 22), ("peer", 22)].map(|(node, linux)| whose(s, "vm", node, linux, epoch))
+    [("home", 11), ("home", 22), ("peer", 22)]
+        .map(|(node, linux)| whose(s, "vm", node, linux, epoch))
 }
 
 fn not_decided(w: &Whose, why: &str) -> bool {
@@ -1262,7 +1267,10 @@ fn a_strict_machine_belongs_to_the_linux_that_the_record_names_and_to_no_other()
     let s = running(true);
     let [old, next, peer] = told(&s);
     assert_eq!((old, peer), (Whose::Ours, at("home")));
-    assert!(not_decided(&next, "no vote gave it to this one"), "{next:?}");
+    assert!(
+        not_decided(&next, "no vote gave it to this one"),
+        "{next:?}"
+    );
     let mut unknown = running(true);
     let Some(Ok(())) = unknown.update::<Machines, _>(&"vm".into(), |m| {
         m.recovery.as_mut().expect("strict").boot = 0;
@@ -1290,7 +1298,10 @@ fn a_strict_machine_belongs_to_the_linux_that_the_record_names_and_to_no_other()
         done(&mut s, Change::TakeOverMachine(taken));
         let mine = usize::from(door == "peer") + 1;
         let before = told(&s);
-        assert!(not_decided(&before[mine], "opened its disks"), "{door}: {before:?}");
+        assert!(
+            not_decided(&before[mine], "opened its disks"),
+            "{door}: {before:?}"
+        );
         done(
             &mut s,
             Change::FinishRescue(p::FinishRescue {
@@ -1392,7 +1403,10 @@ fn an_over_limit_update_that_is_refused_adopts_nothing() {
         }),
     });
     assert!(matches!(apply(&mut s, over), Outcome::Refused(_)));
-    assert!(placed(&s).recovery.is_none(), "a refused update made it strict");
+    assert!(
+        placed(&s).recovery.is_none(),
+        "a refused update made it strict"
+    );
     assert!(s.encode() == before, "a refused update changed the state");
 }
 
@@ -1407,8 +1421,14 @@ fn the_help_to_adopt_a_running_machine_quotes_its_labels() {
         panic!("missing machine")
     };
     let why = said(&must_refuse(&mut s, label("strict")));
-    assert!(why.contains("a'\\''b"), "the quote in a label value is not escaped: {why}");
-    assert!(!why.contains("a'b; rm"), "a label value went into the command unquoted: {why}");
+    assert!(
+        why.contains("a'\\''b"),
+        "the quote in a label value is not escaped: {why}"
+    );
+    assert!(
+        !why.contains("a'b; rm"),
+        "a label value went into the command unquoted: {why}"
+    );
     // A value with a character a terminal acts on: the labels are left out, and the command stays printable.
     let mut s = labelled_before_the_raise();
     let Some(Ok(())) = s.update::<Machines, _>(&"vm".into(), |m| {
