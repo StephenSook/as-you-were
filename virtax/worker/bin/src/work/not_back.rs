@@ -26,8 +26,6 @@ const ASKED_AGAIN: Duration = Duration::from_secs(5);
 pub(super) enum Next {
     /// Nothing, and it is told this.
     Stands(String),
-    /// Nothing, and whether it runs here cannot be told either.
-    MayRun(String),
     /// A person stops it: that is done as of any machine.
     Stops,
     /// The cluster has it stopped, or as a person or another worker wants it
@@ -88,11 +86,11 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 tracing::error!(%id, "a person stopped it, and that is not written down: {why}");
             }
             if let Err(unknown) = known {
-                return Next::MayRun(format!("{stands}. {unknown}"));
+                return Next::Stands(format!("{stands}. {unknown}"));
             }
             return match Self::says_still(records, id, entry) {
                 Ok(()) => Next::Stops,
-                Err(why) => Next::MayRun(why),
+                Err(why) => Next::Stands(why),
             };
         }
         // Only a person's start has a machine that was stopped wanted again.
@@ -105,7 +103,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             return Next::Free;
         }
         if let Err(unknown) = known {
-            return Next::MayRun(format!("{stands}. {unknown}"));
+            return Next::Stands(format!("{stands}. {unknown}"));
         }
         if at_rest(machine) != (Phase::Running, Phase::Running)
             || machine.arriving.is_some()
@@ -129,7 +127,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         }
         // Whoever writes the files may have refused it for more since.
         if let Err(why) = Self::says_still(records, id, entry) {
-            return Next::MayRun(why);
+            return Next::Stands(why);
         }
         tracing::warn!(%id, why, "a machine that did not come back is said to be stopped");
         // In this order: what frees a machine that stands is not told of one

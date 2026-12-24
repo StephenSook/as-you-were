@@ -294,9 +294,10 @@ pub(super) struct Raised {
     in_vain: BTreeMap<MachineId, Instant>,
     /// The machines nothing is done for, each with the reason it is told.
     pub(super) alone: BTreeMap<MachineId, String>,
-    /// Those that may run here all the same, and those that run here and are
-    /// not known to be this worker's: whoever asks this worker whether it runs
-    /// them is told that it cannot tell.
+    /// Those that may run here all the same or ran here when the Linux before
+    /// ended, and those that run here and are not known to be this worker's:
+    /// whoever asks this worker whether it runs them is told that it cannot
+    /// tell.
     pub(super) untold: BTreeSet<MachineId>,
     /// Those this worker's record or a vmm here has and its view does not have
     /// here, so that nothing of them is given up yet: a view that does not
@@ -656,9 +657,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     false => refusal(&not_back, free, from),
                 };
                 alone.insert(id.clone(), why);
-                if !free {
-                    untold.insert(id.clone());
-                }
+                untold.insert(id.clone());
                 continue;
             }
             // The host's firmware started this Linux, after the one that was
@@ -677,14 +676,14 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             let stands = refusal(&not_back, free, from);
             let next = match free {
                 true => self.next_for((&records, id, entry), &view, &known, &not_back, stands),
-                false => Next::MayRun(stands),
+                false => Next::Stands(stands),
             };
             match next {
                 Next::Stops => {}
+                // Its guest ran when that Linux ended. On a move here, whoever
+                // sent it may not know so yet, and would let its older copy
+                // run on if this worker said that it did not.
                 Next::Stands(why) => {
-                    alone.insert(id.clone(), why);
-                }
-                Next::MayRun(why) => {
                     alone.insert(id.clone(), why);
                     untold.insert(id.clone());
                 }
