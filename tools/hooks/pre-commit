@@ -6,7 +6,8 @@ gitleaks git --staged --no-banner --no-color --redact . > /dev/null 2>&1 || rc=$
 [ "$rc" = 0 ] || { echo 'commit refused: a secret is in it, or gitleaks is missing'; exit 1; }
 # ignored: grep also fails when the commit adds no line.
 added=$(git diff --cached -U0 --no-color -- . ':!virtax' ':!LICENSES' | grep -aE '^\+' || true)
-if LC_ALL=C.UTF-8 grep -anP '[\x{2013}\x{2014}\x{2018}\x{2019}\x{201C}\x{201D}]' <<< "$added"; then
+# Through a pipe: Git Bash on Windows hangs for ever on a here-string of 65,536 to about 65,600 bytes.
+if printf '%s\n' "$added" | LC_ALL=C.UTF-8 grep -anP '[\x{2013}\x{2014}\x{2018}\x{2019}\x{201C}\x{201D}]'; then
   echo 'commit refused: a dash or a quote that is not plain ASCII'
   exit 1
 fi

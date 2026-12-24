@@ -172,5 +172,24 @@ third=$(brought 'About plumbob' 'three')
 named "$second" "$third"
 want 1 'private word' 'a private word in the message of a listed commit' push main:refs/heads/fresh2
 
-echo "hooks: $ran of 27 checks of the hooks ran, $bad wrong"
-[ "$ran" = 27 ] && [ "$bad" = 0 ]
+# Git Bash on Windows: a here-string of 65,536 to about 65,600 bytes never comes back, since bash writes it
+# into a pipe that holds a little less. So these two can be red only there. The text that the hook reads is
+# the line "+++ b/big.md" and the added lines, 65,547 bytes. The output goes to a file: a hook that hangs
+# keeps a pipe open for ever.
+big() { # big <bytes of "a" in the first line> <second line or nothing>: a new file, committed within 60 s
+  { head -c "$1" /dev/zero | tr '\0' a; printf '\n%s' "$2"; } > big.md
+  git add big.md
+  local rc=0
+  timeout -k 5 60 git commit -qm 'Big' > "$work/big.out" 2>&1 || rc=$?
+  cat "$work/big.out"
+  echo "commit ended with $rc"
+  return "$rc"
+}
+git reset -q --hard HEAD
+want 0 - 'a commit that adds 65,547 bytes' big 65532 ''
+git reset -q --hard HEAD~1
+want 1 'not plain ASCII' 'the same with a long dash in its last line' big 65525 $'x\xe2\x80\x94y\n'
+git reset -q --hard HEAD
+
+echo "hooks: $ran of 29 checks of the hooks ran, $bad wrong"
+[ "$ran" = 29 ] && [ "$bad" = 0 ]
