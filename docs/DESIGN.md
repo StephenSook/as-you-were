@@ -51,6 +51,15 @@ If any of the steps 1 to 7 finds something wrong, no machine goes on. The reason
 
 ### The next crash
 
-The second Linux runs in the place that was set aside for it, so there is none for another. To be protected again it has to make a new one out of the dead Linux' memory. That place has to look like the one the kernel sets aside at a start: memory that is online, with pages that are reserved. Memory that was added but is offline does not do: `/proc/kcore` shows only zeros of it, so there would be no way to check whether the kernel really holds what it was given.
+The second Linux runs in the place that was set aside for it, so it is small, and there is no place for another. Once the machines go on and before the server's own system starts, `raise grow` changes both, in this order:
+
+1. See which of the dead Linux' memory may be taken. Not the kept region and the kept disk, and nothing that a device may still use: the old IOMMU's table of devices, its rings and page tables, whose addresses are read from the IOMMU itself. A card that has no driver now is taken off the bus. If one of these cannot be told, nothing is taken.
+2. Write down that the dead Linux' memory is no longer what it was, so that no program reads it any more.
+3. Make the place for the next second Linux. It comes first, because later all memory is in use.
+4. Take as much memory as loading needs, and load the next second Linux.
+5. Take the rest, block by block.
+6. Compare what the kernel holds with what was loaded, and see that its list names all of the memory.
+
+Only then the server says that it is protected. The place has to look like the one the kernel sets aside at a start: memory that is online, with pages that are reserved. Memory that was added but is offline does not do: `/proc/kcore` shows only zeros of it, so there would be no way to check whether the kernel really holds what it was given.
 
 One processor may be missing then. The one that a server starts with cannot be started a second time by another processor. When the crash was on another one, it stays asleep for good, over every later crash too. That is why it does not sleep in the code of the dead Linux, as it would without us: a sleeping processor still wakes for the stop of the next crash, for a machine check or for an interrupt of the firmware, and it would then run whatever is in that memory by then.

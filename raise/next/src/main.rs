@@ -45,6 +45,8 @@ const ALONG: [&str; 5] = ["/dev", "/proc", "/sys", "/run", "/keep"];
 /// The first program's word for what this server is kept for, and the one for a server that has no worker.
 const KEEPS: &str = "RAISE_KEEPS";
 const CONNECTIONS: &str = "connections";
+/// Gives this Linux the dead one's memory and loads the next second one (raise/arm). It lies on the server's own drive.
+const GROW: &str = "/usr/lib/raise/raise";
 /// How long one step of a machine may take.
 const PATIENCE: Duration = Duration::from_secs(30);
 
@@ -190,6 +192,11 @@ fn later(rest: Rest, steps: &Steps) {
     let (run, asleep) = rest.waking.join().unwrap_or_else(|_| (1, vec!["waking the processors broke off".into()]));
     asleep.iter().for_each(|why| steps.done(why));
     steps.done(&format!("{run} processors run"));
+    // Before the server's own system, which needs more memory than this Linux has.
+    match Command::new(GROW).args(["grow", "--early"]).output() {
+        Ok(done) => String::from_utf8_lossy(&done.stdout).lines().for_each(|line| steps.done(line)),
+        Err(error) => steps.done(&format!("NOT PROTECTED: this Linux stays as small as it is: {GROW}: {error}")),
+    }
 }
 
 /// Who waits for whom. A machine goes on only after both, so this ends when both are there or did not come. The storage
