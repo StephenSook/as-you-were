@@ -250,6 +250,12 @@ def with_second(edit):
     return alter
 
 
+def still(path):
+    """The guest's clock stood still between the last two answers."""
+    clock = record.rows(path / "guest.jsonl")[-2]["clock"]
+    answer(lambda a: a.update(clock=clock), "finish")(path)
+
+
 def other_first(first):
     return "guest" if first == "caller" else "caller"
 
@@ -398,6 +404,12 @@ CASES = {
                                          "INCOMPLETE", "missing_trial"),
     "a caller that let the other side begin": (0, "server", step("open", lambda d: d.update(first=other_first(d["first"]))),
                                                "INCOMPLETE", "missing_trial"),
+    "a server that had more to do in its panic": (0, "server", meta(lambda m: m.update(post_notifiers=True)),
+                                                  "INCOMPLETE", "missing_server"),
+    "a server without a number": (0, "server", meta(lambda m: m.update(server=0)), "INCOMPLETE", "missing_server"),
+    "a server with a number that none has": (0, "server", meta(lambda m: m.update(server=100)), "INCOMPLETE", "missing_server"),
+    "a server without a release of virtax": (0, "server", meta(lambda m: m.update(virtax=119)), "INCOMPLETE", "missing_server"),
+    "a round without a name": (0, "server", meta(lambda m: m.update(event_id="1")), "INCOMPLETE", "missing_server"),
     "an order to crash of another round": (1, "crash", step("dispatch", lambda d: d.update(event_id="0" * 32)),
                                            "INCOMPLETE", "missing_crash"),
     "a crash of another server": (1, "crash", step("panic", lambda d: d.update(server=8)), "INCOMPLETE", "missing_crash"),
@@ -422,6 +434,7 @@ CASES = {
         session=one_more(m["session"]))), "FAIL", "chain_or_challenge"),
     "the other connection counts otherwise": (3, "replies", answer(lambda a: a.update(reverse=one_more(a["reverse"])), "arm"),
                                               "FAIL", "reverse_sequence"),
+    "a clock that stands still": (3, "replies", still, "FAIL", "clock_not_advancing"),
     "a signature that the caller refused": (3, "proofs", answer(lambda a: a.update(proof_ok=False), "arm"),
                                             "FAIL", "chain_or_challenge"),
     "a signature that the caller did not look at": (3, "proofs", answer(lambda a: a.update(proof_ok=None), "arm"),
