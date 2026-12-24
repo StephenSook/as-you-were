@@ -248,6 +248,12 @@ impl Record {
     }
 }
 
+/// Whether the file `path` was made whole: its first bytes are written last.
+pub fn begun(path: &Path) -> std::io::Result<bool> {
+    let bytes = std::fs::read(path)?;
+    Ok(bytes.iter().take(MAGIC.len()).any(|byte| *byte != 0))
+}
+
 /// The newest whole record of `path` and its number, if there is one.
 pub fn newest(path: &Path) -> Result<Option<(u64, Vec<u8>)>, Unreadable> {
     let bytes = std::fs::read(path)?;

@@ -909,7 +909,8 @@ fn a_directory_whose_vmm_lives_is_refused_to_another() {
 fn a_machine_that_no_vmm_has_is_taken_away_whole() {
     let machines = tempfile::tempdir().unwrap();
     let directory = machines.path().join("one");
-    assert!(remove(&directory).unwrap());
+    let unasked = |of: Option<&Whose>| panic!("asked of {of:?}");
+    assert!(remove(&directory, unasked).unwrap());
     std::fs::create_dir(&directory).unwrap();
     let kernel = machines.path().join("kernel");
     std::fs::write(&kernel, "a kernel").unwrap();
@@ -921,12 +922,32 @@ fn a_machine_that_no_vmm_has_is_taken_away_whole() {
         if other {
             held::forget(&directory);
         }
-        assert!(!remove(&directory).unwrap());
+        assert!(!remove(&directory, unasked).unwrap());
         let left = load(&directory, After::Vmm).unwrap();
         assert_eq!(left.assets, std::slice::from_ref(&asset));
     }
+    let started = keep.protection().started;
     drop(keep);
-    assert!(remove(&directory).unwrap());
+    let kept = Some(Whose {
+        machine: String::from("kept"),
+        started,
+    });
+    assert!(started > 0);
+    // No other vmm can have it while its caller looks whether it is over, and when
+    // it is not, all of it is there and another one can.
+    let not_over = |of: Option<&Whose>| {
+        assert_eq!(of, kept.as_ref());
+        let held = held::free(&directory);
+        assert!(matches!(held, Err(NotHeld::ByAnother)), "{held:?}");
+        false
+    };
+    assert!(!remove(&directory, not_over).unwrap());
+    drop(held::free(&directory).unwrap());
+    let left = load(&directory, After::Vmm).unwrap();
+    assert_eq!(left.assets, std::slice::from_ref(&asset));
+
+    let over = |of: Option<&Whose>| of == kept.as_ref();
+    assert!(remove(&directory, over).unwrap());
     assert!(!directory.exists());
     let shared = machines.path().join(".assets");
     assert_eq!(std::fs::read_dir(shared).unwrap().count(), 0);
@@ -935,13 +956,52 @@ fn a_machine_that_no_vmm_has_is_taken_away_whole() {
     std::fs::create_dir(&directory).unwrap();
     drop(running(&directory));
     std::fs::write(directory.join("a letter"), "").unwrap();
-    let why = remove(&directory).unwrap_err().to_string();
+    let why = remove(&directory, |_| true).unwrap_err().to_string();
     assert!(why.contains("a letter"), "{why}");
     assert!(matches!(
         load(&directory, After::Vmm),
         Err(Refused::Nothing(_))
     ));
     assert_eq!(std::fs::read_dir(&directory).unwrap().count(), 1);
+}
+
+/// A machine whose order is gone, or was never written, is none: what is left
+/// of it goes when the caller says so. An order that is there and cannot be
+/// read is told, and nothing is touched.
+#[test]
+fn what_is_left_of_a_machine_is_taken_away_as_of_none() {
+    let machines = tempfile::tempdir().unwrap();
+    let directory = machines.path().join("one");
+    let order = directory.join(ORDER);
+    let files = || std::fs::read_dir(&directory).unwrap().count();
+    let of_none = |of: Option<&Whose>| {
+        assert_eq!(of, None);
+        true
+    };
+    let ways: [&dyn Fn(); 4] = [
+        &|| std::fs::remove_file(&order).unwrap(),
+        &|| std::fs::write(&order, "").unwrap(),
+        &|| std::fs::write(&order, [0; 3 * 4096]).unwrap(),
+        &|| drop(Record::create(&order, LARGE).unwrap()),
+    ];
+    for left in ways {
+        std::fs::create_dir(&directory).unwrap();
+        drop(running(&directory));
+        left();
+        let before = files();
+        assert!(!remove(&directory, |of| !of_none(of)).unwrap());
+        assert_eq!(files(), before);
+        assert!(remove(&directory, of_none).unwrap());
+        assert!(!directory.exists());
+    }
+
+    std::fs::create_dir(&directory).unwrap();
+    drop(running(&directory));
+    std::fs::write(&order, "another program's").unwrap();
+    let before = files();
+    let why = remove(&directory, |of| panic!("asked of {of:?}")).unwrap_err();
+    assert!(why.to_string().contains("order cannot be read"), "{why}");
+    assert_eq!(files(), before);
 }
 
 /// Who reads a machine and starts a vmm for it does so before that vmm holds

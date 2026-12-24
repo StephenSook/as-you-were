@@ -1194,10 +1194,53 @@ fn answered(part: Part, body: &[u8]) -> anyhow::Result<Vec<kept::Access>> {
     })
 }
 
-/// Takes away what is kept in `directory` of a machine that is over. False
-/// when a vmm that lives has the machine: nothing is touched then. The caller
-/// knows that it is not to come back.
-pub fn remove(directory: &Path) -> std::io::Result<bool> {
+/// What is kept in a directory, as its order says it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Whose {
+    /// The machine's id.
+    pub machine: String,
+    /// As in [`kept::Protection`]: 0 of a machine whose start was not done.
+    pub started: u64,
+}
+
+/// Of which machine something is kept in `directory`; none when it has no
+/// order, or one that its vmm never got to write.
+fn whose(directory: &Path) -> std::io::Result<Option<Whose>> {
+    let path = directory.join(ORDER);
+    let unread = |why: String| std::io::Error::other(format!("{ORDER} cannot be read: {why}"));
+    let body = match record::newest(&path) {
+        Ok(Some((_, body))) => body,
+        Ok(None) => return Ok(None),
+        Err(Unreadable::Io(error)) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(None);
+        }
+        Err(Unreadable::Foreign) if !record::begun(&path)? => return Ok(None),
+        Err(error) => return Err(unread(error.to_string())),
+    };
+    let order = kept::Order::decode(&body[..]).map_err(|error| unread(error.to_string()))?;
+    let machine = order.prepare.and_then(|prepare| prepare.machine);
+    let machine = machine.ok_or_else(|| unread(String::from("it names no machine")))?;
+    Ok(Some(Whose {
+        machine: machine.id,
+        started: order.started,
+    }))
+}
+
+/// Takes away what is kept in `directory` of a machine that is over. Whether
+/// it is, `over` says: it is asked once at most, while the directory is held,
+/// so that no vmm goes on with the machine meanwhile. It is told whose that
+/// is, and `None` when there is no whole machine.
+///
+/// True when nothing is there any more. False when all of it still is, as a
+/// vmm that lives has the machine or `over` said no.
+///
+/// The order goes first. Who is killed after that leaves a directory without
+/// one: it is no machine, and the next call asks `over` with `None` and takes
+/// the rest away.
+pub fn remove(
+    directory: &Path,
+    over: impl FnOnce(Option<&Whose>) -> bool,
+) -> std::io::Result<bool> {
     let owned = loop {
         match held::free(directory) {
             Ok(owned) => break owned,
@@ -1209,6 +1252,9 @@ pub fn remove(directory: &Path) -> std::io::Result<bool> {
             },
         }
     };
+    if !over(whose(directory)?.as_ref()) {
+        return Ok(false);
+    }
     clear(directory)?;
     drop(owned);
     Ok(true)
