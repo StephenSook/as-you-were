@@ -26,6 +26,10 @@ jobs:
         with:
           persist-credentials: false
       - run: cd virtax && rustup toolchain install && rustup show active-toolchain
+      # Each test program of the crate is in exactly one part below.
+      - run: |
+          diff <(ls virtax/cluster/tests/*.rs | sed 's#.*/##; s/[.]rs$//' | sort) \
+            <(grep -o -- '--test [a-z_]*' .github/workflows/door2.yml | cut -d' ' -f2 | grep . | sort)
       - run: cd virtax && cargo fmt -p virtax-cluster -- --check
       - run: cd virtax && cargo clippy --locked -p virtax-cluster --all-targets -- -D warnings
 
@@ -40,20 +44,28 @@ jobs:
             words: "--lib -- raft::"
           - name: the other parts of the library
             words: "--lib -- --skip raft::"
-          - name: the test programs
+          - name: "the same state"
+            words: "--test same_state"
+          - name: "rules seven"
+            words: "--test seventh_rules --test agreeing"
+          - name: "volumes"
+            words: "--test volumes_looked --test large --test traced --test quiet_copies"
+          - name: "virtax's timing"
+            words: "--test answering"
+          - name: "rules six and nine"
+            words: "--test sixth_rules --test proposing --test ninth_replay"
+          - name: "the other programs"
+            words: "--test base_bytes --test quiet_hint --test quiet_trap --test rescue --test rules_four --test scaling --test segments_same --test shapes --test telemetry --test two_architectures --test written"
+          - name: the examples in the text
+            words: "--doc"
     name: tests, ${{ matrix.name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: cd virtax && rustup toolchain install && rustup show active-toolchain
-      - if: matrix.name != 'the test programs'
-        run: cd virtax && cargo test --locked $FAST -p virtax-cluster ${{ matrix.words }}
-      - if: matrix.name == 'the test programs'
-        run: |
-          cd virtax
-          cargo test --locked $FAST -p virtax-cluster --no-fail-fast --test '*'
-          cargo test --locked $FAST -p virtax-cluster --doc
+      # One test asks cargo for the whole tree without the network.
+      - run: cd virtax && rustup toolchain install && cargo fetch --locked
+      - run: cd virtax && cargo test --locked $FAST -p virtax-cluster --no-fail-fast ${{ matrix.words }}
 
   faults:
     runs-on: ubuntu-24.04

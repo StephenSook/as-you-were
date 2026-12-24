@@ -20,6 +20,7 @@ AGAIN = "rescue:a_claim_of_a_server_ends_when_the_server_starts_another_linux"
 RESTARTED = "rescue:restarted_destination_can_be_replaced_at_either_boundary"
 NEXT = "rescue:the_linux_after_one_that_said_nothing_may_claim"
 LOCKED_OUT = "another Linux since the claim"
+IN_A_MOVE = "rescue:a_machine_in_a_move_is_not_claimed"
 WRONG = "rescue:wrong_disk"
 STILL = "if now != grant.boot && now != r.said {"
 BEFORE = "if now != grant.boot && now != grant.previous_boot {"
@@ -32,12 +33,14 @@ WAYS = """|| matches!(
                 c,
                 Change::MoveMachine(_) | Change::Switch(_) | Change::BringBack(_)
             )"""
-MOVES = "        || m.moving.is_some()\n        || m.arriving.is_some()\n        || m.from.is_some()\n"
 ACCEPTED = "accepted, and not refused for|instead of"
 CHANGED = "assertion failed: matches!(apply(state, change), Outcome::Refused(_))"
 FIRST = [
     ("claim of another place", "if m.on.as_deref() != Some(from)\n", "if false\n", PLACE, ACCEPTED),
     ("claim during a stop", "        || m.phase != m.wanted\n", "", PLACE, ACCEPTED),
+    ("claim while it leaves", "        || m.moving.is_some()\n", "", IN_A_MOVE, ACCEPTED),
+    ("claim while it arrives", "        || m.arriving.is_some()\n", "", IN_A_MOVE, ACCEPTED),
+    ("claim before it is let go", "        || m.from.is_some()\n", "", IN_A_MOVE, ACCEPTED),
     ("server that takes no machine", "if !place::takes_machines(member) {", "if false {", PLACE, ACCEPTED),
     ("full server", "place::check(state, to, place::Need::of_machine(state, m))?;", "", PLACE, CHANGED),
     ("name used twice", ".is_some_and(|last| last.operation == c.operation)", ".is_some_and(|_| false)", PLACE,
@@ -115,10 +118,7 @@ FIRST = [
     ("report of another Linux", "(r.boot != 0 && Some(r.boot) != linux)", "false", RESTART, CHANGED),
     ("stopped under the old number", "(r.epoch.checked_add(1), 0)", "(Some(r.epoch), 0)", STOPPED, "left: (1, 22)"),
 ]
-SECOND = [
-    ("claim during a move", MOVES, "", "moved like any other",
-     "A move, a switch and a way back are refused for every strict machine, so none of the three is ever set."),
-]
+SECOND = []
 
 
 def main():
