@@ -75,6 +75,23 @@ def again(raw, told):
         linux(raw, "after", 2)
 
 
+def confirmed(raw, sent, said=0):
+    """One more packet in the silence, in which that side confirms more than the other one sent. With `said` it did send
+    those bytes, and only TCP does not know of them."""
+    found, rows, at = records(raw), packets.read(raw / "packets.pcap"), pause(raw)
+    name = judge.TCP[0]
+    whole = record.rows(raw / "tcp.jsonl")[-1][name]["received" if sent else "acked"]
+    ports = next(row[2] for row in rows if row[1])
+    begin = next(row[4] for row in rows if row[2] == ports and row[1] != sent and row[3] & packets.SYN)
+    more = []
+    for side, field, number in ((not sent, 4, whole), (sent, 8, whole + 10)):
+        packet = bytearray(next(p[1] for p, row in zip(found[at::-1], rows[at::-1]) if row[1] == side and row[2] == ports))
+        struct.pack_into(">I", packet, 20 + field, begin + 1 + number & 0xFFFFFFFF)
+        more.append([found[at][0] + 10**6 * len(more) + 10**6, packet, len(packet) + (said if side != sent else 0)])
+    found[at + 1 : at + 1] = more if said else more[1:]
+    put(raw, found)
+
+
 def linux(raw, when, more):
     def count(rows):
         for row in rows:
@@ -116,6 +133,10 @@ LIES = {
     "sent again, and TCP says no": (lambda raw: again(raw, told=False), GAP),
     "sent again": (lambda raw: again(raw, told=True), GOOD),
     "Linux sent less again than TCP did": (lambda raw: (again(raw, told=True), linux(raw, "after", -2)), GAP),
+    "the server confirmed what was not sent": (lambda raw: confirmed(raw, sent=False), GAP),
+    "the caller confirmed what was not sent": (lambda raw: confirmed(raw, sent=True), GAP),
+    "bytes of the server that TCP did not count": (lambda raw: confirmed(raw, sent=True, said=10), GAP),
+    "bytes of the caller that TCP did not count": (lambda raw: confirmed(raw, sent=False, said=10), GAP),
     "counters that went back": (lambda raw: linux(raw, "before", 1), GAP),
     "too fast for the writer": (lost, GOOD),
     "a reset of the server": (lambda raw: flagged(raw, packets.RST), ("FAIL", "connection_reset")),
