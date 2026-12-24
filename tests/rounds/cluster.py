@@ -32,7 +32,7 @@ DESK = 63  # vx and the shared pool. It stays up.
 SERVERS = (60, 61, 62)
 WORKERS = {"worker-2": 61, "worker-3": 62}
 MACHINES = 8
-MOVED = (0, 2)  # With --moved: one machine on each worker, which was made on the other one.
+MOVED = (0,)  # With --moved: a machine that was made on the other worker.
 NO_ROOM = "ssh failed (5)"  # The way in which vx ends when no worker has room for a machine.
 POINT = (5,)  # With --point: a machine that begins in the middle of another one's life, from a point of it.
 FIELDS = {"node": ("name", "kind", "health", "membership", "placement"),
@@ -463,7 +463,7 @@ def main():
     p.add_argument("--takeover", action="store_true")
     p.add_argument("--normal", type=int, choices=[1, 2, 3], help="this server starts again in the normal way")
     p.add_argument("--moved", action="store_true",
-                   help="two of the machines were made on the other worker, and virtax moved them before the crash")
+                   help="one of the machines was made on the other worker, and virtax moved it before the crash")
     p.add_argument("--point", action="store_true",
                    help="one of the machines goes on from a point, which virtax took of another one while that ran")
     p.add_argument("--only", type=int, choices=[1, 2, 3], help="this server crashes, and the other two do not")

@@ -7,8 +7,9 @@
 #   three.sh ways <new folder> <way> [our release]   server 3 dies by a reset, a hang or without power (ways.py)
 #   three.sh behind <new folder> [options]   one worker crashes again and again: when does it follow the cluster again?
 #
-# The options are those of: cluster.py run (--only N: that server alone crashes), ways.py and behind.py. What the files in
-# the folder mean is in README.md.
+# The options are those of: cluster.py run (--only N: that server alone crashes, --normal N: server N comes back without a
+# second Linux, --moved: one of the machines was moved between the workers before, --point: one was made from a point of
+# another one), ways.py and behind.py. What the files in the folder mean is in README.md.
 #
 # <our release> is the unpacked archive with the programs that tests/qemu/release.sh made. The release.txt that it wrote
 # lies beside this folder, or AYW_BUILD names it: a round counts only with a build of the commit in that list.
@@ -18,7 +19,8 @@
 # machines' image.
 # AYW_STATE and AYW_CACHE   as for tests/qemu/server.sh, for these servers alone. They stay, so that the next run is short
 # AYW_NET                   the number of their network (160)
-# THEN                      a program to run at the end, while the servers are still there
+# THEN                      a program to run at the end, while the servers are still there. It is told how the run ended:
+#                           0 is as planned
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 cluster=$here/../qemu/cluster.sh server=$here/../qemu/server.sh
@@ -69,7 +71,7 @@ round() { # round <folder> <program> <its words...>: in a network without anythi
   fi
   python3 -I "$here/$1" "${@:2}" || said=$?
   [ -z "${OURS:-}" ] || cp "$AYW_STATE/programs.txt" "$folder/" || said=1
-  if [ -n "${THEN:-}" ]; then "$THEN"; fi
+  if [ -n "${THEN:-}" ]; then "$THEN" "$said"; fi
   return "$said"
 }
 
