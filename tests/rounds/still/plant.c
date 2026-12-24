@@ -22,7 +22,7 @@
 
 static unsigned long long at;
 module_param(at, ullong, 0400);
-MODULE_PARM_DESC(at, "the physical address of PLANT_SIZE bytes of kept memory that nobody uses");
+MODULE_PARM_DESC(at, "the physical address of PLANT_SIZE bytes of kept memory that nobody uses; 0 where there is none");
 static int deaf = -1;
 module_param(deaf, int, 0400);
 MODULE_PARM_DESC(deaf, "the processor that no longer hears the stop signal");
@@ -99,12 +99,13 @@ static int __init plant_init(void)
 	void *area;
 	int number;
 
-	if (!at || region_intersects(at, PLANT_SIZE, IORESOURCE_SYSTEM_RAM, IORES_DESC_NONE) != REGION_DISJOINT)
+	if (at && region_intersects(at, PLANT_SIZE, IORESOURCE_SYSTEM_RAM, IORES_DESC_NONE) != REGION_DISJOINT)
 		return -EINVAL;
 	/* This runs on one processor only (taskset), so it is known here which one will crash. */
 	if (deaf >= 0 && (!cpu_online(deaf) || deaf == raw_smp_processor_id()))
 		return -EINVAL;
-	head = memremap(at, PLANT_SIZE, MEMREMAP_WB);
+	/* Without kept memory all of it is in this Linux' own, in one piece. The program finds the head by its magic. */
+	head = at ? memremap(at, PLANT_SIZE, MEMREMAP_WB) : (void *)__get_free_pages(GFP_KERNEL, get_order(PLANT_SIZE));
 	if (!head)
 		return -ENOMEM;
 	lists = (u64 *)head + 512;
@@ -136,6 +137,11 @@ static int __init plant_init(void)
 		number = register_nmi_handler(NMI_LOCAL, plant_deafen, NMI_FLAG_FIRST, "plant");
 		if (number)
 			return number;
+		/*
+		 * From here to the crash nobody else gets this processor: another program could want an
+		 * answer of the deaf one, and would wait for it for ever.
+		 */
+		preempt_disable();
 		__apic_send_IPI_mask(cpumask_of(deaf), NMI_VECTOR);
 		while (!READ_ONCE(heard))
 			cpu_relax();

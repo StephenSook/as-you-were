@@ -6,9 +6,11 @@
 # The same input gives the same bytes. --add lays a folder over the image; the last one counts. --driver is for one that
 # a program of such a folder loads, for a drive that no driver built into the kernel knows. Without --module the
 # image gets the virtax_host that this release would load. It has to be the build that runs when the image is loaded.
+# On a server that keeps no machines (../install/role.sh) there is no such module, and the image has none for machines.
 set -euo pipefail
 
 usage() { sed -n '4,8s/^# //p' "$0" >&2; exit 2; }
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 first='' out='' release=$(uname -r) host='' add=() drivers=()
 while [ $# -gt 0 ]; do
@@ -26,9 +28,14 @@ while [ $# -gt 0 ]; do
 done
 if [ -z "$first" ] || [ -z "$out" ]; then usage; fi
 
+# Who names virtax's module has machines to keep.
+keeps=machines
+[ -n "$host" ] || keeps=$(bash "$here/../install/role.sh")
+
 tree=$(mktemp -d)
 trap 'rm -r -- "$tree"' EXIT
 install -D -m 755 "$first" "$tree/init"
+echo "$keeps" > "$tree/keeps"
 if grep -q INTERP <<< "$(readelf -l "$tree/init")"; then
   echo "$first needs libraries, and there are none in the image" >&2
   exit 1
@@ -56,8 +63,6 @@ pack() { # pack <driver> [<module that has to be there before it>...]
   [ -s "$list" ] || { echo "Linux $release has no module $1" >&2; exit 1; }
 }
 pack nd_pmem
-pack kvm_amd
-pack kvm_intel
 pack hpwdt
 pack i6300esb
 pack iTCO_wdt lpc_ich
@@ -65,24 +70,28 @@ pack sp5100_tco
 for driver in "${drivers[@]}"; do
   [ -e "$tree/modules/$driver" ] || pack "$driver"
 done
-if [ -n "$host" ]; then
-  made_for=$(modinfo -F vermagic "$host")
-  [ "${made_for%% *}" = "$release" ] || { echo "$host is built for Linux ${made_for%% *}, not for $release" >&2; exit 1; }
-  [ -z "$(modinfo -F depends "$host")" ] || { echo "$host needs other modules, and this script does not know them" >&2; exit 1; }
-  cp "$host" "$tree/modules/virtax_host.ko"
-  echo virtax_host.ko > "$tree/modules/virtax_host"
-else
-  pack virtax_host
+if [ "$keeps" = machines ]; then
+  pack kvm_amd
+  pack kvm_intel
+  if [ -n "$host" ]; then
+    made_for=$(modinfo -F vermagic "$host")
+    [ "${made_for%% *}" = "$release" ] || { echo "$host is built for Linux ${made_for%% *}, not for $release" >&2; exit 1; }
+    [ -z "$(modinfo -F depends "$host")" ] || { echo "$host needs other modules, and this script does not know them" >&2; exit 1; }
+    cp "$host" "$tree/modules/virtax_host.ko"
+    echo virtax_host.ko > "$tree/modules/virtax_host"
+  else
+    pack virtax_host
+  fi
+  # Every device that machines need is in the kernel or in the image.
+  while read -r device module; do
+    [ "$device" != '#' ] || continue
+    grep -q "/${module//_/[-_]}\.ko$" "/lib/modules/$release/modules.builtin" || [ -e "$tree/modules/$module" ] || pack "$module"
+  done < "$here/devices"
 fi
-# Every device that machines need is in the kernel or in the image.
-while read -r device module; do
-  [ "$device" != '#' ] || continue
-  grep -q "/${module//_/[-_]}\.ko$" "/lib/modules/$release/modules.builtin" || [ -e "$tree/modules/$module" ] || pack "$module"
-done < "$(dirname "${BASH_SOURCE[0]}")/devices"
 
 for folder in "${add[@]}"; do cp -a -- "$folder/." "$tree/"; done
 find "$tree" -exec touch -h -d @0 {} +
 (cd "$tree" && find . -mindepth 1 -printf '%P\0' | LC_ALL=C sort -z |
   cpio -o -0 -H newc --quiet --owner 0:0 --reproducible) > "$out.new"
 mv -- "$out.new" "$out"
-echo "$out: $(stat -c %s "$out") bytes for Linux $release, sha256 $(sha256sum < "$out" | cut -c1-64)"
+echo "$out: $(stat -c %s "$out") bytes for Linux $release and a server that keeps $keeps, sha256 $(sha256sum < "$out" | cut -c1-64)"

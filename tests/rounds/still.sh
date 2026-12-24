@@ -53,6 +53,11 @@
 #   CONTROL-system  as system, but the dump tool is switched on again: it restarts the server
 # A control has to go wrong. If it does not, the test cannot see what it is there for.
 #
+# With KEEPS=connections the server is only an ingress node, which keeps no machines and has no module of virtax. There the
+# dead kernel's own count says whether every processor stopped, and the kinds are: whole oops less deaf late stranger
+# CONTROL-deaf. RAISE_NET names the built program that keeps the list of the network, and CONTROL the number of a second
+# server, for virtax's control node (the one after n).
+#
 # No real machine runs in these rounds: a small program (still/look.c) stands where they would go on.
 # Exit code: 0 all as it has to be, 1 it is not, 2 a round is not complete or not valid.
 # HOST_MODULE names a virtax_host.ko that is built already, for the kernel of the test server; without it zig has to be
@@ -66,6 +71,8 @@ repo=$(cd "$here/../.." && pwd)
 kinds=(whole oops program less deaf late stranger stuck switches other layout unused device disks watchdog system twice monitors CONTROL-deaf CONTROL-cards CONTROL-clock CONTROL-watchdog CONTROL-system
   CONTROL-monitors)
 [ "${IOMMU:-}" != amd-iommu ] || kinds+=(old)
+keeps=${KEEPS:-machines}
+[ "$keeps" = machines ] || kinds=(whole oops less deaf late stranger CONTROL-deaf)
 server() { bash "${SERVER:-$here/../qemu/server.sh}" "$@"; }
 usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/still.sh" >&2; exit 2; }
 say() { printf '%s %s\n' "$(date -u +%T)" "$*" >&2; }
@@ -78,9 +85,14 @@ build() { # build <folder>: what the server gets, made from this tree. What is m
   ln -s next "$to/image/mount"
   "${CC:-cc}" -O2 -Wall -Wextra -Werror -static -o "$to/plant/stuck-first" "$to/plant/stuck-first.c"
   cp "$repo/raise/image/devices" "$to/image/look.devices"
-  (cd "$repo" && cp -R --parents raise/install virtax/worker/storage/systemd "$to/tree/")
+  (cd "$repo" && cp -R --parents raise/install raise/image virtax/worker/storage/systemd "$to/tree/")
 
-  if [ -n "${HOST_MODULE:-}" ]; then
+  if [ "$keeps" != machines ]; then
+    mkdir "$to/image/bin"
+    cp "${RAISE_NET:?names the program that keeps the list of the network}" "$to/raise-net"
+    cp "$to/raise-net" "$to/image/bin/"
+    cp "$repo/raise/net/raise-net.service" "$to/"
+  elif [ -n "${HOST_MODULE:-}" ]; then
     cp "$HOST_MODULE" "$to/kernel/virtax_host.ko"
   else
     cp -R "$repo/virtax/worker/kernel/." "$to/kernel/"
@@ -119,24 +131,34 @@ back() { # back <boot id>: wait until another Linux than this one can be logged 
 }
 
 setup() { # a new server with our areas in force, the test's files in /root/still and virtax's own services switched off
-  local more boot
+  local more boot sizes=(--keep 1 --second 976) own=()
   truncate -s 1G "$work/drive.img"
   # A network card whose driver is not in the second Linux, a drive, and a card that nothing knows (edu).
   more="${IOMMU:+-device $IOMMU }-netdev user,id=side,net=192.168.76.0/24,hostfwd=udp:127.0.0.1:$port-192.168.76.15:9 -device e1000e,netdev=side"
   more+=" -drive file=$work/drive.img,if=none,id=drive,format=raw -device nvme,serial=1,drive=drive -device edu"
   # Two watchdogs that really restart the server: one on a card, and the one in the chipset.
   more+=" -device i6300esb -global ICH9-LPC.noreboot=false -action watchdog=reset"
-  server down "$n"
-  server up "$n" --fresh --virtax release --mem $((5120 + region * 1024)) --cpus "$cpus" --qemu "$more"
+  if [ "$keeps" = machines ]; then
+    sizes+=(--region "$region")
+    server down "$n"
+    server up "$n" --fresh --virtax release --mem $((5120 + region * 1024)) --cpus "$cpus" --qemu "$more"
+  else
+    own=(raise-net raise-net.service)
+    bash "$here/../qemu/ingress.sh" "$n" "${CONTROL:-$((n + 1))}" --mem 6144 --cpus "$cpus" --qemu "$more"
+  fi
   cp "$here/still/server.sh" "$here/still/loads.sh" "$work/"
   tar -C "$work" -c tree server.sh loads.sh build.sh devices kernel plant image raise raise-first first-go-on-anyway \
-    first-leave-cards first-move-root raise-measure-again | on 'mkdir -p /root/still && tar -x -C /root/still'
+    first-leave-cards first-move-root raise-measure-again "${own[@]}" | on 'mkdir -p /root/still && tar -x -C /root/still'
   on 'bash /root/still/server.sh build' > "$out/build.txt" 2>&1 || { tail -5 "$out/build.txt" >&2; exit 2; }
   on 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q kdump-tools' > "$work/apt.txt" 2>&1 ||
     { tail -5 "$work/apt.txt" >&2; exit 2; }
-  on "bash /root/still/tree/raise/install/install.sh --region $region --keep 1 --second 976" > "$out/install.txt"
-  # What this test loads has to be the only thing that uses the module and the kept memory.
-  on 'bash /root/still/server.sh alone'
+  on "bash /root/still/tree/raise/install/install.sh ${sizes[*]}" > "$out/install.txt"
+  if [ "$keeps" = machines ]; then
+    # What this test loads has to be the only thing that uses the module and the kept memory.
+    on 'bash /root/still/server.sh alone'
+  else
+    on 'bash /root/still/server.sh network'
+  fi
   boot=$(on cat /proc/sys/kernel/random/boot_id)
   on 'systemctl reboot' || true
   back "$boot"
@@ -186,10 +208,11 @@ round() { # round <kind> <number>
     # on the one that a server starts with.
     crash=$((number % (cpus - 1)))
     on 'bash /root/still/server.sh further' > "$to/further.txt"
-  else
+  elif [ "$keeps" = machines ]; then
     on 'bash /root/still/server.sh module'
   fi
-  on "/root/still/image/next region && bash /root/still/server.sh image $first $over"
+  [ "$keeps" != machines ] || on '/root/still/image/next region'
+  on "bash /root/still/server.sh image $first $over"
   on "/root/still/$raise arm --image /root/still/second.img" > "$to/arm.txt"
   khz=$(sed -n 's/^line: .* tsc_early_khz=\([0-9]*\) .*/\1/p' "$to/arm.txt")
   # What this Linux has measured, from its own log: only a server that does not get the rate from the computer below.
@@ -233,8 +256,8 @@ round() { # round <kind> <number>
   on 'cat /var/lib/virtax/raised/last.json' > "$to/last.json" 2> /dev/null || true
   # What the dead Linux could still write to its disk about programs that died before the crash.
   on "journalctl -k -o cat _BOOT_ID=${boot//-/} | grep segfault" > "$to/segfaults.txt" || true
-  printf '{"kind":"%s","processors":%s,"crash":%s,"deaf":%s,"boot":"%s","khz":%s,"utc":"%s"}\n' \
-    "$kind" "$running" "$crash" "$deaf" "$boot" "${khz:-null}" "$(date -u +%FT%TZ)" > "$to/round.json"
+  printf '{"kind":"%s","keeps":"%s","processors":%s,"crash":%s,"deaf":%s,"boot":"%s","khz":%s,"utc":"%s"}\n' \
+    "$kind" "$keeps" "$running" "$crash" "$deaf" "$boot" "${khz:-null}" "$(date -u +%FT%TZ)" > "$to/round.json"
   python3 -I "$here/still/count.py" "$to" || true
   case $kind in
     disks | old) on 'bash /root/still/server.sh kept' ;;
@@ -310,8 +333,9 @@ finish() { # what ran, and the hashes of everything that is kept
   local tree
   tree=$(git -C "$repo" rev-parse 'HEAD^{tree}')
   [ -z "$(git -C "$repo" status --porcelain)" ] || tree="$tree with changes"
-  { on 'uname -r; sed -n "s/^model name.*: //p" /proc/cpuinfo | head -1'; echo "tree $tree, a kept region of $region GiB, IOMMU: ${IOMMU:-none}"; } > "$out/where.txt"
+  { on 'uname -r; sed -n "s/^model name.*: //p" /proc/cpuinfo | head -1'; echo "tree $tree, for $keeps, a kept region of $region GiB, IOMMU: ${IOMMU:-none}"; } > "$out/where.txt"
   server down "$n"
+  [ "$keeps" = machines ] || server down "${CONTROL:-$((n + 1))}"
   (cd "$out" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$work/sums"
   mv "$work/sums" "$out/SHA256SUMS"
 }
