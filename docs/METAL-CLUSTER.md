@@ -16,7 +16,8 @@ All with Ubuntu and the kernel that `raise/state/src/kernels.rs` knows, without 
 
 Ask the provider before the hour begins:
 
-- May a server use a second address on the private network? virtax wants one address for a control node and one for the worker, and here both are on one server. Many private networks let only the address through that the provider gave out.
+- May a server use a second address on the private network? virtax wants one address for a control node and one for the worker, and here both are on one server. Many private networks let only the address through that the provider gave out. Two servers answer this by themselves, before anything is installed: `tests/metal/pair.py` gives each a second address for a few minutes, asks all four pairs in both directions, with small packets, full ones and those of virtax's tunnel, and takes it all back.
+- How many bytes does a packet have at most on the private network? virtax gives a machine 1,450 and needs 50 more on the way between two servers. <!-- not a result: constants of virtax --> With less than 1,500 Linux sends such a packet in two parts, and the network has to let parts through. `pair.py` asks that too.
 - Is there a console of the serial port, or a screen in the browser? It is the way in when the network is gone.
 - Is there a button that restarts a server that hangs, and how long does it take?
 
