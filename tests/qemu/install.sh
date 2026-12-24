@@ -401,7 +401,8 @@ in_menu() { # in_menu <MiB>: whether the boot menu asks for so much, in one piec
   [ $(($(grep -oE '[0-9]+M' <<< "$words" | tr -d M | paste -sd+))) = "$1" ] && on "sed -n '/raise_now}\" = 1 /,/^fi/p' /boot/grub/grub.cfg | grep -c 'set raise=.* $words '"
 }
 check 'these machines are few enough' '. 0' "$(on 'bash /usr/lib/raise/size.sh check'). $?"
-on 'mkdir /keep/machines/many-{1..20} /keep/machines/.none; touch /keep/machines/.none/order'
+# The worker takes away what is kept of machines that it does not know.
+on 'systemctl stop virtax-worker; mkdir /keep/machines/many-{1..20} /keep/machines/.none; touch /keep/machines/.none/order'
 check 'folders of machines that ended do not count' '. 0' "$(on 'bash /usr/lib/raise/size.sh check'). $?"
 on 'touch /keep/machines/many-{1..20}/order'
 out=$(on 'bash /usr/lib/raise/size.sh check'); rc=$?
@@ -410,7 +411,7 @@ check 'with twenty more the reason is said, with the sum' '1 1' \
   "$rc $(grep -c "^NOT PROTECTED: the second Linux has $second MiB, and with 2[0-9] machines it needs [0-9]* MiB: 576 for" <<< "$out")"
 check 'a small one is better than none, so it is loaded all the same, and raise status says what that means' '0 1 1 1' \
   "$(on 'raise arm > /dev/null; echo $?; cat /sys/kernel/kexec_crash_loaded; raise status > said; echo $?; grep -c "^NOT PROTECTED: .*some of these machines may end because it runs out of memory$" said' | xargs)"
-on 'rm -r /keep/machines/many-{1..20} /keep/machines/.none'
+on 'rm -r /keep/machines/many-{1..20} /keep/machines/.none; systemctl start virtax-worker'
 more=$(bash raise/install/size.sh 1 1 24 4)
 more=${more%% *}
 out=$(install "$sizes --machines 24"); rc=$?
