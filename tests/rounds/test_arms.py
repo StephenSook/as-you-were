@@ -190,6 +190,43 @@ def test_the_writes_of_virtax_alone_are_of_the_release_in_the_table(tmp_path):
     assert [*cells([row], 2), *cells([row], 3)] == ["not recorded yet", "188 of 188 <!-- fact: vx-confirmed-before-on-disk-qemu-00354d0e-00354d0e -->"]
 
 
+def stock(root, build="00354d0e3820", release="0.1.19", ours=(3, 3)):
+    """What stock_judge.py writes. This is a test of arms.py and no result."""
+    (root / "results/stock").mkdir()
+    unit = "crashes of a virtual server after which the open sessions of psql, redis-cli and curl went on (vx {})"
+    lines = [dict(id="stock-went-on-ours", value=ours[0], n=ours[1], unit=unit.format(f"{release}+ayw.{build}")),
+             dict(id="stock-went-on-plain", value=0, n=3, unit=unit.format(release))]
+    (root / "results/stock/again.txt").write_text("a line\n" + "".join(f"FACT {json.dumps(line)}\n" for line in lines))
+    return root
+
+
+def test_the_sessions_of_psql_redis_cli_and_curl_have_a_row(tmp_path):
+    root = stock(judged(copy(tmp_path, "0.1.19")), ours=(2, 3))
+    assert arms(root, "readme").returncode == 0
+    text = (root / "README.md").read_text(encoding="utf-8").split("made by")[1].split("end of what")[0]
+    row, = [line for line in text.splitlines() if "psql" in line]
+    assert [" ".join(cell.split()) for cell in row.split("|")[2:4]] == [
+        "0 of 3", "2 of 3 <!-- fact: stock-went-on-plain, stock-went-on-ours -->"]
+    lines = [line for line in text.splitlines() if line.startswith("| ")]
+    assert [line.count("|") for line in lines] == [4] * len(lines) and lines.index(row) == len(lines) - 4
+    assert "Writes confirmed" in lines[4] and "confirmed-before-on-disk" in lines[4]
+
+
+def test_the_sessions_with_another_build_are_a_line_below(tmp_path):
+    root = stock(judged(copy(tmp_path, "0.1.19")), build="aaaaaaaaaaaa")
+    assert arms(root, "readme").returncode == 0
+    text = (root / "README.md").read_text(encoding="utf-8").split("made by")[1].split("end of what")[0]
+    line, = [line for line in text.splitlines() if "psql" in line]
+    assert line.startswith("With our build aaaaaaaaaaaa, which is not the one in the table, ") and "after 3 of 3 crashes" in line
+    assert "after 0 of 3. <!-- fact: stock-went-on-plain, stock-went-on-ours -->" in line
+
+
+def test_the_sessions_with_another_virtax_make_no_row(tmp_path):
+    root = stock(judged(copy(tmp_path, "0.1.19")), release="0.1.18")
+    run = arms(root, "readme")
+    assert run.returncode == 1 and "does not have crashes of virtax v0.1.19 alone" in run.stderr
+
+
 def test_a_disk_that_was_not_read_is_named_in_the_table(tmp_path):
     root = judged(copy(tmp_path, "0.1.19"), facts=lambda text: text.replace('"value": 188, "unit": "writes"', '"value": 139, "unit": "writes, the disk was read after 4 of 5 crashes"').replace(
         '"n": 188', '"n": 139'))
@@ -235,11 +272,12 @@ def test_a_real_server_has_a_column_of_its_own(tmp_path):
         return "\n".join(kept + ["FACT " + json.dumps(dict(id=f"vx-{what}-{rig}-00354d0e-00354d0e", value=n, n=n, unit="writes")) for rig, n in (("qemu", 4), ("metal", 1))
                                  for what in ("went-on", "confirmed-before-on-disk")])
 
-    root = judged(copy(tmp_path, "0.1.19"), there, facts)
+    root = stock(judged(copy(tmp_path, "0.1.19"), there, facts))
     run = arms(root, "readme")
     assert run.returncode == 0, run.stderr
     said = (root / "README.md").read_text(encoding="utf-8")
     assert "| with As You Were, build 00354d0e3820, on a real server |" in said and re.search(r"(?m)^\| Rounds counted .*\| 4 +\| 1 +\|$", said), said
+    assert re.search(r"(?m)^\| Crashes after which .*\| 0 of 3 +\| 3 of 3 +\| - +<!-- fact", said), "psql and the others were on virtual servers"
 
 
 def test_a_folder_of_judged_crashes_is_counted_again_too(tmp_path):

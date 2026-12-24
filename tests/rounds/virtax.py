@@ -25,7 +25,7 @@ if __package__:
     from .witness import BOOT, Witness, inspect, save, tell
     from ..qemu.session import ROUND as VIRTUAL, recovery, session, startup
 else:
-    sys.path.insert(0, str(SERVER.parent))
+    sys.path.append(str(SERVER.parent))  # Last: both folders have a record.py, and here the one beside this file is meant.
     from session import ROUND as VIRTUAL, recovery, session, startup
     from judge import KERNEL, SCHEMA, platform_faults, release, totals
     from witness import BOOT, Witness, inspect, save, tell
