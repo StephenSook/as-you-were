@@ -229,6 +229,9 @@ def main(out, remote):
         print(f"     the fastest question and answer, the caller to the {name} machine: {clocks[name].get('fastest_there_and_back_ms')} ms", flush=True)
     keep("clocks.json", [clocks])
     if any("ahead_ns" not in clock for clock in clocks.values()):
+        # Kept before the machines are taken down: without it nothing says afterwards why they were silent.
+        with open(f"{out}/evidence.txt", "w", encoding="utf-8") as f:
+            f.write(on_server("/root/price.sh evidence"))
         on_server("/root/price.sh undo")
         raise SystemExit(3)
 
@@ -274,6 +277,10 @@ def main(out, remote):
     for mode, what in (
         ("pump", "strict: an instant when output waits, and the gate opened 1,000 us after it; the list of written pages is not asked"),
         ("pump listed", "strict: an instant when output waits, the list of written pages asked at it, the gate opened 1,000 us after it: what a saver does, without the copy"),
+        ("pump listed 2000", "strict: an instant when output waits, the list of written pages asked at it, the gate opened 2,000 us after it"),
+        ("pump listed 5000", "strict: an instant when output waits, the list of written pages asked at it, the gate opened 5,000 us after it"),
+        ("pump listed 10000", "strict: an instant when output waits, the list of written pages asked at it, the gate opened 10,000 us after it"),
+        ("pump listed 20000", "strict: an instant when output waits, the list of written pages asked at it, the gate opened 20,000 us after it"),
         ("still 2000 unlisted", "strict: an instant every 2,000 us by a clock, the list not asked"),
         ("still 2000", "strict: an instant every 2,000 us by a clock, the list asked"),
         ("still 20000", "strict: an instant every 20,000 us by a clock, the list asked"),

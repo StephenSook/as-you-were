@@ -15,6 +15,12 @@ ended() { # ends the stand-ins that run, each by its own number; a machine left 
   fi
 }
 case $1 in
+  evidence) # for a round whose machines do not answer: what a person would look at first
+    vx machine list 2>&1 | head -n 20
+    systemctl is-active virtax-worker virtax-storage virtax-control 2>&1 | tr '\n' ' '; echo
+    ip -br addr 2>&1 | head -n 30
+    ip route 2>&1 | head -n 30
+    journalctl -u virtax-worker --no-pager -n 80 2>&1 | cut -c1-400 ;;
   running) # what runs here: the programs' hashes, the module, the release
     for program in virtax-vmm virtax-worker virtax-control; do
       path=$(command -v "$program" || true) # ignored: a program that is not found is said in the next line
@@ -93,7 +99,8 @@ case $1 in
     case $2 in
       pump)
         if [ "${3:-}" = listed ]; then
-          nohup ./save-cost pump "$monitor" 1 1000 price.mode-pump-listed.jsonl "$region" "$size" < /dev/null > /dev/null 2>&1 &
+          # The fourth word is the time of the stand-in's save in microseconds: the pace of the instants.
+          nohup ./save-cost pump "$monitor" 1 "${4:-1000}" "price.mode-pump-listed${4:-}.jsonl" "$region" "$size" < /dev/null > /dev/null 2>&1 &
         else
           nohup ./save-cost pump "$monitor" 1 1000 price.mode-pump-.jsonl < /dev/null > /dev/null 2>&1 &
         fi
