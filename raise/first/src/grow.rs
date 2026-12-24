@@ -149,8 +149,9 @@ fn place(whole: &BTreeSet<u64>, size: u64, second: u64) -> (Result<Span, String>
         let place = row(place, below, nothing)?;
         Some((place, row(low, BELOW_4G, place)?))
     };
-    // The larger one holds the kernel and its image, so it is never the smaller half.
-    let lows = || (LOW..=second / 2).step_by(usize::try_from(size).unwrap_or(usize::MAX));
+    // The larger one holds the kernel and its image, so it is never the smaller half. Both are whole blocks.
+    let half = second.next_multiple_of(size) / 2;
+    let lows = || (LOW.next_multiple_of(size)..=half).step_by(usize::try_from(size).unwrap_or(usize::MAX));
     let found = [SMALL_BLOCKS, u64::MAX]
         .into_iter()
         .find_map(|below| two(second, LOW, below).or_else(|| lows().find_map(|low| two(second - low, low, below))));
@@ -477,6 +478,26 @@ mod tests {
         assert_eq!(plan.low, Some(span(6 * SIZE, 2 * SIZE)));
         server.dead[2] = span(64 * 1024 * MIB, 2 * 1024 * MIB);
         assert_eq!(server.plan().place, Ok(span(66 * 1024 * MIB - 9 * SIZE, 9 * SIZE)));
+    }
+
+    #[test]
+    fn two_pieces_have_to_be_as_large_together_as_the_place_in_whole_blocks() {
+        let gib = 1024 * MIB;
+        let whole = |pieces: &[Span], size: u64| {
+            pieces.iter().flat_map(|piece| (piece.at..piece.end()).step_by(usize::try_from(size).expect("small"))).collect()
+        };
+        // 2016 MiB are 16 blocks, so each piece takes half of it.
+        let mut pieces = vec![span(gib, gib), span(4 * gib, gib)];
+        let found = (Ok(span(4 * gib, gib)), Some(span(gib, gib)));
+        assert_eq!(place(&whole(&pieces, SIZE), SIZE, 2016 * MIB), found);
+        pieces.push(span(65 * gib, 4 * gib));
+        assert_eq!(place(&whole(&pieces, SIZE), SIZE, 2016 * MIB), found);
+        // Two blocks of 2 GiB that do not touch are enough for a place that is a little larger than one.
+        let pieces = [span(2 * gib, 2 * gib), span(6 * gib, 2 * gib)];
+        let found = (Ok(span(6 * gib, 2 * gib)), Some(span(2 * gib, 2 * gib)));
+        for second in [2100, 4096] {
+            assert_eq!(place(&whole(&pieces, 2 * gib), 2 * gib, second * MIB), found, "{second}");
+        }
     }
 
     #[test]
