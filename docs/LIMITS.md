@@ -18,6 +18,7 @@ In work. What this does not do, and what it costs.
 - No crash dump is saved any more: only one second Linux can be loaded, and a dump tool (kdump-tools, kdump) would load its own or restart the server after ours. `raise/install/dumps.sh off` switches these tools off.
 - A server with Secure Boot or a locked kernel is refused.
 - A watchdog of a kind that is not on our list, and any that `ipmi_watchdog` drives, makes a server not protected while it runs. For `hpwdt` and `sp5100_tco` we only read their source, there was no such hardware to try. One that the firmware started and that shows as inactive in `/sys/class/watchdog` is not seen.
+- `raise status` looks at one server. Whether a machine of it would come back, or has a copy in another server, it does not say.
 - The security processor of AMD (encrypted machines, `sev`) is not started in the second Linux. A server where `kvm_amd` has `sev=Y` is not protected until the module is loaded with `sev=0`.
 - A machine is refused when it is larger than what the kept region has free at that moment. Several machines together may still be promised more than there is: the page fault of the one that then touches a page too many fails, which ends it, and the others go on.
 - While memory is kept, virtax's putting away of untouched pages to a file is off, and the module refuses to switch it on. A worker whose settings have `[own] put_away` does not start then ("the host module does not put memory away").
@@ -129,17 +130,30 @@ Network after a crash:
   connect again.
 - IPv6 addresses of the card come back with the server's own network service, not before. virtax' packets are IPv4 alone.
 - Until the network is back the server sends no reset and no "unreachable" for ports that can be a machine's. If putting it
-  back fails, this stays so.
+  back fails, this stays so. It also stays so for a public port that had to wait for virtax, when it is given back later
+  and leads nowhere: its callers hear nothing until the server starts anew. On an ingress node of a cluster with a damaged
+  table of public ports that is every TCP port from 1024 on that no program has.
 - Of the connections that machines opened to the outside only TCP, UDP and ping over IPv4 are put back. A put-back
   connection is not ended when the server's own address changes later, as the kernel does for others.
 - Where the dead kernel's table of connections is damaged, the connections behind that place in the same row are lost and
-  counted (`broken` in the answer of `raise-net put`). An entry whose answers went to an address that this server does not
-  have is left out and counted (`unfit`). Other damage inside of an entry is not seen. If the table cannot be read at all, because the server encrypts its
-  memory or does not tell its kernel's addresses, the machines go on without those connections.
-- A machine that got its tap after the last list of the network has no network after a crash: the tap's name is not in
-  virtax' tables. `raise-net put` says so with the machine's address. Public ports and machines that went away after the
-  last list are right, because these tables are read out of the dead Linux' memory. Where that cannot be read, they are as
-  the list has them, also when they had changed since. In the running server a new one was in the list 220 ms after
+  counted (`broken` in the answer of `raise-net put`). An entry is left out and counted too (`unfit`) unless both its
+  directions stand in the row to which the kernel's own hash leads for their addresses and ports, its answers go to an
+  address of the outside card and a port that virtax takes for machines, and no other entry has the same. A connection
+  that was being made in the very moment of the crash can be in the table with one direction only and is left out as well.
+  Damage in the rest of an entry (its state, its time) is not seen. If the table cannot be read at all, because the server
+  encrypts its memory, does not tell its kernel's addresses or was changing the table's size, the machines go on without
+  those connections.
+- The kernel's table says which address opened a connection, not which machine. virtax leaves such an entry there when a
+  machine goes away, so another machine that gets the address soon after can receive packets of the old one's connection.
+  That is so with and without a crash.
+- What changed after the last list of the network is not there after a crash until virtax itself writes it again: a new
+  machine or public port, and one that leads elsewhere now. The same goes for every machine and public port whose entry in
+  the dead Linux' memory is damaged, and for all of them if that memory cannot be read at all. `raise-net put` says so with
+  the machine's address or the port. Callers of such a port hear nothing meanwhile. How long that takes is not measured
+  yet. If `put` is told which machines go on, one that is not in the list is not among them and loses its connections:
+  another machine could have its address by the time that somebody answers in them. If a row of virtax' table of servers
+  cannot be read, a server that was added after the last list is missing in it, and machines may open connections to that
+  one until virtax writes the table. In the running server a new one was in the list 220 ms after
   `vx` was done at the latest (`tests/rounds/follow.sh` with 20 ports and 5 nets on a test server; a little later in one of
   the rounds before, `results/net`). While it is not,
   `raise-net status` says `NOT PROTECTED` with its name. It looks twice and tells what is missing both times.
@@ -148,13 +162,14 @@ Network after a crash:
 - Where virtax' maps are full, virtax itself drops the connections that were silent for the longest time, with or without
   a crash. If the second Linux runs a virtax whose maps are smaller, those that have no place are left out and counted
   (`no_room`), and which ones they are is chance.
-- virtax' packet programs have tables of 537 MB together, and the second Linux needs them as well. One with 1 GiB had <!-- not a result: a setting of the test -->
-  185 MB left after `raise-net put`, with nothing else in it. They are that large however few machines there are, because
+- virtax' packet programs have tables of 537 MB together on a server that is worker and ingress node, and the second
+  Linux needs them as well. 1 GiB was enough for `raise-net put` with nothing else in it (`results/net/network-small`). <!-- not a result: a setting of the test -->
+  They are that large however few machines there are, because
   the kernel takes the memory of such a table when it is made, for as many entries as it may ever have: 1,048,576 for the
   connections of nodes (92 MB), and 262,144 each for the nets (25 MB), for three kinds of connections (23 MB each) and for
   when a machine was last heard (21 MB). The worker has these and the ingress node has them once more, because each has a
-  network of its own; the ingress node also has a fourth kind of connections (23 MB). Smaller tables would not do: when
-  virtax starts, it takes over only tables of its own size, and makes the others anew without what was in them.
+  network of its own; the ingress node also has a fourth kind of connections (23 MB). The other 55
+  tables are smaller (`results/net/tables`). Smaller ones would not do in place of all these: when virtax starts, it takes over only tables of its own size, and makes the others anew without what was in them.
 - The programs, modules and settings in the image are those of the moment when it was made. After an update of virtax, of
   the kernel or of the server's cards the image has to be made again.
 - The dead Linux' memory has to be read before the second one takes any of it for itself. After that `raise-net put` still
