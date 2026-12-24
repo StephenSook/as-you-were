@@ -23,12 +23,18 @@
 #                                        thing on this server, the crash comes to the machines of that round.
 #   worker.sh check <folder>...          what the raw output of these rounds shows, counted again from the files
 #
+# AYW_RIG=metal   restarts and crash on a real server, ordered from the one that hears its console, see tests/metal/server.sh.
+#                 NOT TRIED YET: no round of this kind has run there. `run` is not for it, since it needs a new disk.
+#
 # Exit code: 0 all is as it has to be, 1 it is not, 2 a round is not complete, 3 the server died of the computer under it.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-server() { bash "$here/../qemu/server.sh" "$@"; }
+rig=${AYW_RIG:-qemu}
+server() { bash "$here/../$rig/server.sh" "$@"; }
 usage() { sed -n '3,/^set -/s/^# \{0,1\}//p' "$here/worker.sh" >&2; exit 2; }
+
+case $rig:${1:-} in qemu:* | metal:restarts | metal:crash | metal:check) ;; *) usage ;; esac
 
 callers=()
 hang_up() { # the callers end, and their files are whole before they are counted
@@ -200,7 +206,14 @@ crash() {
   callers=($!)
   look before
   inside damage "$machines" > "$out/damage.json"
-  server crash "$n" > "$out/crash.txt"
+  if [ "$rig" = metal ]; then
+    # Its driver starts the hardware watchdog, which `wait` stops. Left alone it would start the server anew later on.
+    # After a panic without a second Linux the server starts anew by itself.
+    server crash "$n" --restart 10 > "$out/crash.txt"
+    server wait "$n"
+  else
+    server crash "$n" > "$out/crash.txt"
+  fi
   boot=$(sed -n 's/^boot_before=//p' "$out/crash.txt")
   for _ in $(seq 240); do
     [ "$(server ssh "$n" cat /proc/sys/kernel/random/boot_id 2> /dev/null || echo "$boot")" = "$boot" ] || break
