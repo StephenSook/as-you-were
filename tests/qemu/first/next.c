@@ -4,9 +4,11 @@
  * server's own system. For tests/qemu/first.sh. With /why it ends badly and says
  * why, with /killed something else ends it, and without both it never ends.
  * Asked for the machines that run it says what is in /living. Without that file
- * it cannot say it, and then somebody listens where the monitor of web-1 would.
+ * it cannot say it, and then somebody listens where the monitor of web-1 would,
+ * who takes no more callers with /deaf.
  * With /blind there is no folder that shows it.
  */
+#include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
 #include <stdio.h>
@@ -42,12 +44,16 @@ static int copy(const char *from, const char *to)
 	return 1;
 }
 
-static void listens(void)
+static void listens(int deaf)
 {
 	struct sockaddr_un at = { AF_UNIX, "/run/virtax/vmm/raised-web-1.sock" };
 	int monitor = socket(AF_UNIX, SOCK_STREAM, 0);
 
-	must(bind(monitor, (struct sockaddr *)&at, sizeof(at)) || listen(monitor, 8), at.sun_path);
+	must(bind(monitor, (struct sockaddr *)&at, sizeof(at)) || listen(monitor, deaf ? 0 : 8), at.sun_path);
+	/* Until the line of callers is full. */
+	while (deaf && !connect(socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK, 0), (struct sockaddr *)&at, sizeof(at)))
+		;
+	must(deaf && errno != EAGAIN, "a full line");
 	/* It outlives this program. */
 	if (!fork())
 		for (;;)
@@ -83,7 +89,7 @@ int main(int count, char **words)
 	if (!access("/blind", F_OK))
 		must(rmdir("/run/virtax/vmm") || !copy("/blind", "/run/virtax/vmm"), "/run/virtax/vmm");
 	else if (access("/living", F_OK))
-		listens();
+		listens(!access("/deaf", F_OK));
 	left = fopen("/run/next", "w");
 	must(!left, "/run/next");
 	fprintf(left, "%d\n", getpid());

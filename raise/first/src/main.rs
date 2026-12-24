@@ -428,7 +428,7 @@ fn living() -> Option<Vec<String>> {
         Ok(None) => say("the monitors could not be asked which machines run"),
         Err(error) => say(&format!("the monitors could not be asked which machines run: {error}")),
     }
-    match monitors::listening(Path::new(MONITORS)) {
+    match monitors::listening(Path::new(MONITORS), PATIENCE) {
         Ok(machines) => Some(machines),
         Err(error) => {
             say(&format!("{MONITORS}: {error}, so every machine that went on counts"));
