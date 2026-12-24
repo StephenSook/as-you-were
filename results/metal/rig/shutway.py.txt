@@ -39,8 +39,22 @@ def show(folder):
         print(f"the server asked for the ingress node, and so told it the second address: {asks[0]:.3f} s")
         print(f"the next packet of a caller that got through: {next(at for at, way in callers if way == 'in' and at > asks[0]):.3f} s")
     waits = sorted(longest.values())
+    silent(asked)
     print(f"the longest wait of each connection: {waits[0] / 1000:.2f} to {waits[-1] / 1000:.2f} s, by whole seconds "
           f"{dict(sorted(Counter(int(ms // 1000) for ms in waits).items()))}")
+
+
+def silent(asked):
+    """Some callers say nothing for a while after the first late answer, and then ask again. Their rows count those questions."""
+    first = {}
+    for connection, _, _, when, ms, _, _, *after in asked:
+        if after == [0]:
+            first[connection] = when + ms / 1000
+    again = [(when - first[connection], ms) for connection, _, _, when, ms, _, _, *after in asked if after == [1]]
+    if again:
+        waits = [ms for _, ms in again]
+        print(f"after that answer nothing was said for {min(pause for pause, _ in again):.1f} s, and then the answer took "
+              f"{min(waits) / 1000:.3f} to {max(waits) / 1000:.3f} s, more than 0.5 s for {sum(ms > 500 for ms in waits)} of {len(waits)} connections")
 
 
 for one in sorted(path.parent for path in Path(sys.argv[1]).glob("*/passed.txt")):
