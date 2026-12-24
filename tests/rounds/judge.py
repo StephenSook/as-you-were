@@ -8,12 +8,13 @@ from pathlib import Path
 from typing import Literal
 
 if __package__:
-    from . import witness as w
+    from . import packets, witness as w
     from .bars import BARS
     from .faults import SUITES, catalog, lives, planted_line, schedule
     from .witness import BOOT, DIGEST, IDENTITY, Missing, Violation, fresh_pulse, meeting, unique_fields, waiting
     from .work import BLOCK, advance, record, sha
 else:
+    import packets
     import witness as w
     from bars import BARS
     from faults import SUITES, catalog, lives, planted_line, schedule
@@ -654,8 +655,105 @@ def closing(r):
         raise Missing("event_not_observed")
 
 
+def on_the_wire(r):
+    """The packets of each connection, from its opening up to the last number of all. None if the caller could not
+    keep them: that needs a right, and a writer that is quick enough."""
+    said = r.steps["stream"].get("packets")
+    if not said or said["lost"]:
+        return None
+    rows = packets.read(r.path / "packets.pcap")
+    if len(rows) != said["kept"]:
+        raise Missing("")
+    wire = {}
+    for name in TCP:
+        ends = [row[2] for row in rows if row[3] & (packets.SYN | packets.ACK) == packets.SYN
+                and row[1] == (name == "from_caller")][0]
+        mine = [row for row in rows if row[2] == ends]
+        if r.asked[-1]["op"] == "finish":  # The guest closes its side after it, so this looks up to the question.
+            words = [row for row in mine if row[1] and row[6]]
+            last = max(words, key=lambda row: (row[4] - words[0][4]) % 2**32)
+            mine = mine[:mine.index(last)]
+        wire[name] = mine
+    return wire
+
+
+def side(rows, ours, until):
+    """What one side sent on a connection: how far its bytes go without a hole, how far the other side had confirmed
+    them `until` then, and when it sent something once more."""
+    begin = [row for row in rows if row[1] == ours][0]
+    if not begin[3] & packets.SYN:
+        raise Missing("")
+    parts, top, confirmed, again = [], 0, [0], []
+    for at, sent, _, flags, number, confirms, length in rows:
+        place = ((number if sent == ours else confirms) - begin[4] - 1) % 2**32
+        if sent == ours and length:
+            if place < top:
+                again.append(at)
+            top = max(top, place + length)
+            parts.append((place, place + length))
+        elif sent != ours and flags & packets.ACK and at < until:
+            confirmed.append(place)
+    whole = 0
+    for start, end in sorted(parts):
+        if start > whole:
+            break
+        whole = max(whole, end)
+    return whole, max(confirmed), again
+
+
+def told(r, wire):
+    """The longest time in which nothing came from the server on both, and what the caller's Linux sent once more."""
+    opened, end = r.stamps["open"] * 10**6, r.tcp[-1]["t_ms"] * 10**6
+    heard = sorted([opened, end] + [row[0] for rows in wire.values() for row in rows
+                                    if not row[1] and opened < row[0] < end])
+    silent, start = max((later - sooner, sooner) for sooner, later in zip(heard, heard[1:]))
+    again = [at for rows in wire.values() for at in side(rows, True, end)[2]]
+    return dict(kept=sum(map(len, wire.values())), silent_ms=silent // 10**6, silent_from_ms=start // 10**6,
+                resent=len(again), resent_in_silence=sum(start < at < start + silent for at in again))
+
+
+def every_packet(r):
+    """What was on the wire says the same as what TCP counted: one opening of each connection, no end of it, and every
+    byte of both sides. `linux` has what the caller's Linux counted on all its connections."""
+    first, last = r.tcp[0], r.tcp[-1]
+    until = last["t_ms"] * 10**6 - packets.INEXACT
+
+    def flags():
+        for rows in wire.values():
+            begin, spoke = {}, set()
+            for _, sent, _, has, number, *_ in rows:
+                if has & packets.RST:
+                    raise Violation("connection_reset")
+                if has & packets.FIN:
+                    raise Violation("connection_closed")
+                if not has & packets.SYN:
+                    spoke.add(sent)
+                elif sent in spoke or number != begin.setdefault(sent, number):
+                    raise Violation("other_connection")
+
+    def bytes_of(item):
+        name, ours = item
+        whole, confirmed, again = side(wire[name], ours, until)
+        count = "acked" if ours else "received"
+        if (not last[name][count] - first[name][count] <= whole or confirmed > min(whole, last[name][count])
+                or ours and sum(at < until for at in again) > last[name]["resent"]):
+            raise Missing("")
+
+    def linux():
+        said = r.steps["stream"].get("linux")
+        if said:
+            more = {k: said["after"][k] - n for k, n in said["before"].items()}
+            if min(more.values()) < 0 or more["RetransSegs"] < sum(
+                    last[name]["resent"] - first[name]["resent"] for name in TCP):
+                raise Missing("")
+
+    wire = on_the_wire(r)
+    each(linux, *([] if wire is None else [
+        flags, lambda: every([(name, ours) for name in TCP for ours in (True, False)], bytes_of)]))
+
+
 CHECKS = (files, events, same_guest, new_connection, numbers, replies, proofs, word, stream, one_connection,
-          processors, starts, disk, console, carried, spoke, server, crash, taken_over, requests, questions,
+          every_packet, processors, starts, disk, console, carried, spoke, server, crash, taken_over, requests, questions,
           order, closing)
 
 
@@ -668,6 +766,11 @@ def report(path, checks=None):
     found = dict(confirmed=len(r.answers), on_disk=on_disk(r), waited_ms=r.waited, silence_ms=r.silence,
                  met_by=r.met_by, next_wait_ms=r.next[0], next_wait_at_ms=r.next[1], next_wait_by=r.next[2],
                  resent=r.resent, rig=kind_of(r.meta))
+    try:
+        if (wire := on_the_wire(r)) is not None:
+            found["packets"] = told(r, wire)
+    except (Missing, KeyError, TypeError, ValueError, IndexError, AttributeError, OSError):
+        pass  # The check names it.
     try:
         for log in path.glob("*.log"):
             if platform_faults(text(log)):

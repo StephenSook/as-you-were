@@ -103,6 +103,7 @@ In work. What this does not do, and what it costs.
 - After a reset, a loss of power or a restart of the server through its firmware, what the machines had in their memory is gone. An ordinary machine starts from its disks again and says so. A machine with the label `recovery=strict` stands still until a person stops and starts it. That is so after a planned restart of the server too: stop such a machine or move it away first.
 - A machine that moves to another server no longer says there that it was once started again from its disks.
 - A crash counts only if a request of the caller was sent after the order to crash and before the crash was seen. Else it met a silent connection and the round is INCOMPLETE.
+- packets.pcap is there only if the caller may read packets (CAP_NET_RAW). Without it a round counts all the same, by what TCP counted on each connection. The file holds only the heads, with other addresses: it shows that a connection went on, and what was said on it is in the other files.
 - No run of the stock database clients is recorded in the present form yet, the old ones are under results/superseded. Stock runs record the parent commit and per-file source hashes. The earlier attempt stopped during a PostgreSQL read. The next attempt checks table existence separately. A fresh read cannot restore an earlier connection.
 
 Network after a crash:

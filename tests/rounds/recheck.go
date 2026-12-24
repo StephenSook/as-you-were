@@ -5,6 +5,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	_ "embed"
 	"encoding/binary"
@@ -1105,6 +1106,196 @@ func oneConnection(r *round) {
 	}, func() { need(len(r.tcp) > answered && number(r.tcp[0]["count"]) == 0, "") })
 }
 
+// packet is the head of one: when, whether the caller sent it, the two ports with the caller's first.
+type packet struct {
+	at               int64
+	sent             bool
+	ends             [2]uint16
+	flags            byte
+	number, confirms uint32
+	carried          int64
+}
+
+const fin, syn, rst, ack = 1, 2, 4, 16
+
+// packets reads the file: pcap with times in ns, where each packet begins with the head of IP.
+func packets(path string) (found []packet) {
+	b, ok := load(path)
+	begin := append(binary.LittleEndian.AppendUint32(nil, 0xa1b23c4d), 2, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 120, 0, 0, 0, 101, 0, 0, 0)
+	need(ok && bytes.HasPrefix(b, begin), "")
+	caller, server := []byte{192, 0, 2, 1}, []byte{192, 0, 2, 2}
+	for b = b[len(begin):]; len(b) > 0; {
+		field := func(i int) int64 { return int64(binary.LittleEndian.Uint32(b[4*i:])) }
+		p := packet{at: field(0)*1e9 + field(1)}
+		head, length := b[16:16+field(2)], field(3)
+		b = b[16+len(head):]
+		from, to := head[12:16], head[16:20]
+		p.sent = bytes.Equal(from, caller)
+		need(p.sent && bytes.Equal(to, server) || bytes.Equal(from, server) && bytes.Equal(to, caller), "")
+		size := int(head[0]&15) * 4
+		tcp := head[size : size+14]
+		p.ends = [2]uint16{binary.BigEndian.Uint16(tcp), binary.BigEndian.Uint16(tcp[2:])}
+		if !p.sent {
+			p.ends[0], p.ends[1] = p.ends[1], p.ends[0]
+		}
+		p.number, p.confirms = binary.BigEndian.Uint32(tcp[4:]), binary.BigEndian.Uint32(tcp[8:])
+		p.flags, p.carried = tcp[13], length-int64(size)-int64(tcp[12]>>4)*4
+		found = append(found, p)
+	}
+	return
+}
+
+// onTheWire has the packets of each connection up to the last number of all, or nothing if they were not kept.
+func (r *round) onTheWire() map[string][]packet {
+	said, _ := r.steps["stream"]["packets"].(row)
+	if said == nil || number(said["lost"]) != 0 {
+		return nil
+	}
+	all := packets(filepath.Join(r.dir, "packets.pcap"))
+	need(int64(len(all)) == number(said["kept"]), "")
+	wire := map[string][]packet{}
+	for _, name := range connections {
+		first := slices.IndexFunc(all, func(p packet) bool {
+			return p.flags&(syn|ack) == syn && p.sent == (name == "from_caller")
+		})
+		for _, p := range all {
+			if p.ends == all[first].ends {
+				wire[name] = append(wire[name], p)
+			}
+		}
+		// The guest closes its side after the last question, so this looks up to there.
+		if mine := wire[name]; r.asked[len(r.asked)-1]["op"].(string) == "finish" {
+			begin := mine[slices.IndexFunc(mine, func(p packet) bool { return p.sent })].number
+			last, far := 0, int64(-1)
+			for i, p := range mine {
+				if place := int64(p.number - begin); p.sent && p.carried > 0 && place > far {
+					last, far = i, place
+				}
+			}
+			wire[name] = mine[:last]
+		}
+	}
+	return wire
+}
+
+// side: how far the bytes go that one side sent, how far the other one confirmed them, what was sent once more.
+func side(wire []packet, ours bool, until int64) (whole, confirmed int64, again []int64) {
+	begin := wire[slices.IndexFunc(wire, func(p packet) bool { return p.sent == ours })]
+	need(begin.flags&syn != 0, "")
+	var parts [][2]int64
+	var top int64
+	for _, p := range wire {
+		if p.sent == ours && p.carried > 0 {
+			start := int64(p.number - begin.number - 1)
+			if start < top {
+				again = append(again, p.at)
+			}
+			top = max(top, start+p.carried)
+			parts = append(parts, [2]int64{start, start + p.carried})
+		} else if p.sent != ours && p.flags&ack != 0 && p.at < until {
+			confirmed = max(confirmed, int64(p.confirms-begin.number-1))
+		}
+	}
+	slices.SortFunc(parts, func(a, b [2]int64) int { return cmp.Compare(a[0], b[0]) })
+	for _, part := range parts {
+		if part[0] > whole {
+			break
+		}
+		whole = max(whole, part[1])
+	}
+	return
+}
+
+// told is what a judge says of the packets besides the verdict.
+type told struct {
+	Kept     int   `json:"kept"`
+	Silent   int64 `json:"silent_ms"`
+	From     int64 `json:"silent_from_ms"`
+	Resent   int   `json:"resent"`
+	InSilent int   `json:"resent_in_silence"`
+}
+
+func (r *round) tell(wire map[string][]packet) *told {
+	opened, end := number(r.stamps["open"])*1e6, number(r.tcp[len(r.tcp)-1]["t_ms"])*1e6
+	heard, again, t := []int64{opened, end}, []int64{}, &told{}
+	for _, all := range wire {
+		t.Kept += len(all)
+		for _, p := range all {
+			if !p.sent && opened < p.at && p.at < end {
+				heard = append(heard, p.at)
+			}
+		}
+		_, _, more := side(all, true, end)
+		again = append(again, more...)
+	}
+	slices.Sort(heard)
+	var silent, from int64 = -1, 0
+	for i := range heard[1:] {
+		if gap := heard[i+1] - heard[i]; gap >= silent {
+			silent, from = gap, heard[i]
+		}
+	}
+	t.Silent, t.From, t.Resent = silent/1e6, from/1e6, len(again)
+	for _, at := range again {
+		if from < at && at < from+silent {
+			t.InSilent++
+		}
+	}
+	return t
+}
+
+func everyPacket(r *round) {
+	first, last := r.tcp[0], r.tcp[len(r.tcp)-1]
+	end := number(last["t_ms"])*1e6 - 5e6 // The times in the file are nearer than that to the caller's.
+	wire := r.onTheWire()
+	each(func() {
+		linux, _ := r.steps["stream"]["linux"].(row)
+		if linux == nil {
+			return
+		}
+		before, after := linux["before"].(row), linux["after"].(row)
+		for k := range before {
+			need(number(after[k]) >= number(before[k]), "")
+		}
+		var ours int64
+		for _, name := range connections {
+			ours += number(last[name].(row)["resent"]) - number(first[name].(row)["resent"])
+		}
+		need(number(after["RetransSegs"])-number(before["RetransSegs"]) >= ours, "")
+	}, func() {
+		for _, name := range connections {
+			begin, spoke := map[bool]uint32{}, map[bool]bool{}
+			for _, p := range wire[name] {
+				violate(p.flags&rst != 0, "connection_reset")
+				violate(p.flags&fin != 0, "connection_closed")
+				if p.flags&syn == 0 {
+					spoke[p.sent] = true
+					continue
+				}
+				if _, had := begin[p.sent]; !had {
+					begin[p.sent] = p.number
+				}
+				violate(spoke[p.sent] || p.number != begin[p.sent], "other_connection")
+			}
+		}
+	}, func() {
+		if wire == nil {
+			return
+		}
+		every(4, func(i int) {
+			name, ours, count := connections[i/2], i%2 == 0, "received"
+			if ours {
+				count = "acked"
+			}
+			whole, confirmed, again := side(wire[name], ours, end)
+			now, was := last[name].(row), first[name].(row)
+			need(number(now[count])-number(was[count]) <= whole && confirmed <= min(whole, number(now[count])), "")
+			before := slices.DeleteFunc(again, func(at int64) bool { return at >= end })
+			need(!ours || int64(len(before)) <= number(now["resent"]), "")
+		})
+	})
+}
+
 var checks = []struct {
 	name  string
 	check func(*round)
@@ -1119,6 +1310,7 @@ var checks = []struct {
 	{"word", word},
 	{"stream", stream},
 	{"one_connection", oneConnection},
+	{"every_packet", everyPacket},
 	{"processors", processors},
 	{"starts", starts},
 	{"disk", disk},
@@ -1149,6 +1341,7 @@ type answer struct {
 	NextBy    *string  `json:"next_wait_by"`
 	Resent    *int64   `json:"resent"`
 	Rig       *string  `json:"rig"`
+	Packets   *told    `json:"packets,omitempty"`
 }
 
 func judge(dir string) (a answer) {
@@ -1176,6 +1369,11 @@ func judge(dir string) (a answer) {
 			sum += number(r.tcp[len(r.tcp)-1][name].(row)["resent"])
 		}
 		a.Resent = &sum
+	})
+	attempt(func() {
+		if wire := r.onTheWire(); wire != nil {
+			a.Packets = r.tell(wire)
+		}
 	})
 	if _, err := os.Lstat(filepath.Join(dir, "SHA256SUMS")); os.IsNotExist(err) {
 		return say("INCOMPLETE", "not_packed")

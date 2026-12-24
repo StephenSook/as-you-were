@@ -15,9 +15,11 @@ import time
 
 if __package__:
     from .bars import limit
+    from .packets import Capture, counted, way
     from .work import BLOCK, advance, record, sha
 else:
     from bars import limit
+    from packets import Capture, counted, way
     from work import BLOCK, advance, record, sha
 
 # What a request gets that is on its way when the server dies: the whole time for a comeback.
@@ -329,9 +331,9 @@ class Witness:
         self.wait = 200
         self.lock = threading.Lock()
         self.enough, self.over = threading.Event(), threading.Event()
-        self.sock = connect(target, min(timeout, 5))
-        self.original = self.sock
-        self.reverse = self.peer = None
+        here, there = way(target)
+        self.sock = self.original = socket.socket()
+        self.reverse = self.peer = self.wire = self.linux = self.kept = None
         self.console, self.word = console, word and sha(word.encode())
         self.written = []  # What was confirmed to us, worked out from what we asked.
         self.probes = []
@@ -339,7 +341,13 @@ class Witness:
         self.records = []
         self.steps = []
         try:
-            with socket.create_server((self.sock.getsockname()[0], 0)) as listener:
+            with socket.create_server((here, 0)) as listener:
+                self.sock.bind((here, 0))
+                self.linux = counted()
+                self.wire = Capture(self.path / "packets.pcap", self.start, here,
+                                    [sock.getsockname()[1] for sock in (self.sock, listener)])
+                self.sock.settimeout(min(timeout, 5))
+                self.sock.connect(there)
                 end = time.monotonic() + timeout
                 self.identity, self.verifier = handshake(
                     self.sock, "open", self.session, end, self.word, listener.getsockname()[1])
@@ -581,6 +589,9 @@ class Witness:
             with (self.path / name).open("rb") as f:
                 os.fsync(f.fileno())
         self.noted = set()
+        if self.wire:  # Before the connections end, so the file has no end that is only ours.
+            self.kept, self.wire = self.wire.stop(), None
+            self.linux = dict(before=self.linux, after=counted())
         self.original.close()
         if self.peer is not None:
             self.peer.close()
@@ -628,7 +639,8 @@ class Witness:
             result = dict(verdict="INCOMPLETE", reason="missing_transcript")
         # Both connections are closed, so the verifier opens nothing any more. With it anybody can
         # work out each proof again.
-        stream = {"result": result["reason"], "count": self.count, "verifier": verifier}
+        stream = {"result": result["reason"], "count": self.count, "verifier": verifier,
+                  "packets": self.kept, "linux": self.linux}
         silent = False
         if result["reason"] == "missing_reply":
             stream["waited_ms"] = self.waited

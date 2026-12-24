@@ -27,10 +27,11 @@ HERE = Path(__file__).resolve().parent
 NEWER = {"waited_ms", "met_by", "next_wait_ms", "next_wait_at_ms", "next_wait_by", "resent", "rig"}
 RAW = {"events.jsonl": "witness.jsonl", "meta.json": "server.json",
        "verdict.json": "close.json", "guest.jsonl": "guest.jsonl", "caller.jsonl": "caller.jsonl",
-       "tcp.jsonl": "tcp.jsonl"}
+       "tcp.jsonl": "tcp.jsonl", "packets.pcap": "packets.pcap"}
 
 
-NEEDED = RAW.keys() - {"tcp.jsonl"}  # A round of an older form can be packed too, and the judges say so.
+# A round of an older form can be packed too, and the judges say so. The packets need a right.
+NEEDED = RAW.keys() - {"tcp.jsonl", "packets.pcap"}
 
 
 def rows(path):

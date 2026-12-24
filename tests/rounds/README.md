@@ -48,7 +48,7 @@ one and looks whether both judges follow.
 | --- | --- | --- | --- | --- |
 | 1 | The planted crash is on this server's console. A second kernel started after it with the record of the crash, and the server has another boot ID. It is known which kernel that was, and it runs for less time than has passed since the order to crash. Just before it this server said the random name of the round on the same console. | `crash` `taken_over` | `server_crashed_again` `same_kernel` `started_before_the_crash` | `missing_crash` `missing_planted_line` `missing_crash_record` `missing_second_linux` `missing_uptime` |
 | 2 | When the server stopped, a request of the caller was on its way, or a line that the guest had been asked for, and it came through when the machine went on. `met_by` says which of the two. The caller asked without a pause from the order to crash until another Linux was there. | `requests` |  | `no_request_met_the_crash` `answer_read_late` `missing_crash_times` |
-| 3 | The old connections carry replies to what was asked when another Linux was there. No number is missing, doubled or wrong. Each reply is signed with a secret that lies only in the guest's memory. For the caller's own Linux it was one and the same connection all the time, each of the two: open, between the same ends, and with every byte counted once. | `numbers` `replies` `proofs` `word` `stream` `carried` `one_connection` | `out_of_order` `chain_or_challenge` `reverse_sequence` `clock_not_advancing` `times_disagree` `guest_fields` `wrong_word` `guest_silent` `connection_silent` `connection_reset` `connection_closed` `other_connection` `counters_went_back` `bytes_unaccounted` `guest_error` `oversized_reply` `extra_reply` `reconnected` `reconnect` `shell_challenge` `malformed_reply` `original_connection_lost` | `missing_tcp` `missing_one_connection` `missing_numbers` `missing_replies` `missing_proofs` `missing_verifier` `missing_word` `missing_stream` `no_reply_after_crash` |
+| 3 | The old connections carry replies to what was asked when another Linux was there. No number is missing, doubled or wrong. Each reply is signed with a secret that lies only in the guest's memory. For the caller's own Linux it was one and the same connection all the time, each of the two: open, between the same ends, and with every byte counted once. Where the caller may read packets, what was on the wire says the same: one opening, no reset, no closing, and every byte. | `numbers` `replies` `proofs` `word` `stream` `carried` `one_connection` `every_packet` | `out_of_order` `chain_or_challenge` `reverse_sequence` `clock_not_advancing` `times_disagree` `guest_fields` `wrong_word` `guest_silent` `connection_silent` `connection_reset` `connection_closed` `other_connection` `counters_went_back` `bytes_unaccounted` `guest_error` `oversized_reply` `extra_reply` `reconnected` `reconnect` `shell_challenge` `malformed_reply` `original_connection_lost` | `missing_tcp` `missing_one_connection` `missing_every_packet` `missing_numbers` `missing_replies` `missing_proofs` `missing_verifier` `missing_word` `missing_stream` `no_reply_after_crash` |
 | 4 | The guest spoke by itself on the old connection, with a line made when another Linux was there. | `spoke` | `wrong_pulse` | `unproven_pulse` |
 | 5 | It is the same life of the guest: same boot ID, same secret, same count of starts. virtax has the same record of the machine. | `same_guest` `starts` | `guest_restarted` `identity_changed` `machine_started_again` `machine_changed` | `missing_same_guest` `missing_starts` `missing_machine` |
 | 6 | A new connection finds the same guest, and the checks of 5, 7, 8 and 9 find it well there too. | `new_connection` | `guest_restarted` `identity_changed` | `missing_inspection` `missing_new_connection` |
@@ -204,6 +204,13 @@ One line for each step, in the order in which they happened. In a run folder it 
 | `stream.count` | The last number that was answered. |
 | `stream.verifier` | What everybody needs to work out all proofs again. It is written after both connections are closed and holds for this session only. |
 | `stream.waited_ms` | Only with `missing_reply`: how long the open request had waited. |
+| `stream.packets` | The caller kept the packets of both connections, see packets.pcap. Null: it has no right to read them, or its file is not whole. |
+| `stream.packets.kept` `stream.packets.lost` | How many are in the file, and how many came too fast for the program that writes it. With one lost the file proves nothing, and the round is judged without it. |
+| `stream.linux` | What the caller's Linux counted on all connections of its network namespace, those of ssh too (/proc/net/snmp and /proc/net/netstat). |
+| `stream.linux.before` `stream.linux.after` | Just before both connections were opened, and just before they were closed. |
+| `stream.linux.before.ActiveOpens` `stream.linux.after.ActiveOpens` `stream.linux.before.PassiveOpens` `stream.linux.after.PassiveOpens` | Connections opened by this computer and by others. |
+| `stream.linux.before.EstabResets` `stream.linux.after.EstabResets` `stream.linux.before.OutRsts` `stream.linux.after.OutRsts` | Open connections that were reset, and resets sent. |
+| `stream.linux.before.RetransSegs` `stream.linux.after.RetransSegs` `stream.linux.before.TCPSynRetrans` `stream.linux.after.TCPSynRetrans` `stream.linux.before.TCPTimeouts` `stream.linux.after.TCPTimeouts` | Segments sent again, those among them that open a connection, and how often a time for an answer ran out. |
 | `inspection` | What a new connection found after the event. Only in `restart` and `panic`. |
 | `inspection.boot` `inspection.pid` `inspection.start_ticks` `inspection.build` `inspection.disk` `inspection.shell_hash` `inspection.ram_hash` | As in `open`. |
 | `inspection.cpus` `inspection.starts` `inspection.word_ok` | As in `open`. |
@@ -279,6 +286,28 @@ answer but the last, and after a failure one or two more.
 | `from_caller.resent` `from_guest.resent` | Segments that were sent again. |
 | `from_caller.unread_ms` `from_guest.unread_ms` | How long ago the last bytes came in on this connection. So a caller that slept cannot take its own sleep for a wait. |
 | `from_caller.segs_out` `from_guest.segs_out` `from_caller.segs_in` `from_guest.segs_in` | All segments that went out and came in. |
+
+## packets.pcap
+
+The head of every packet of the two connections, as the caller's Linux gave it to its network card or got
+it from there. Any packet viewer opens it. The file is there only if the caller may read packets
+(CAP_NET_RAW, so root has it). A program of its own writes it, so no question waits for it. Nothing in it
+needs a secret, and nothing in it is one: the two addresses are replaced by 192.0.2.1 for the caller and
+192.0.2.2 for the server, which are kept free for examples, and what the packets carried is left out. The
+times are those of the other files: 0 is the beginning of the round.
+
+If `stream.packets` says that the file is whole, both judges read it (`every_packet`), up to the last
+question of the caller, after which the guest closes. Each connection has one opening and no later one, no
+reset and no closing. The bytes of both sides are there without a hole, as many as TCP counted. The
+caller's Linux sent nothing more often than TCP says. It can be less: while the server is gone its card
+address gets lost, and then Linux counts a segment that it cannot send. The judges say of the file, and
+of nothing else, under `packets`:
+
+- `kept`: how many packets of the two connections.
+- `silent_ms` and `silent_from_ms`: the longest time without a packet of the server on both, and when it began.
+- `resent` and `resent_in_silence`: what the caller's Linux sent once more, and how much of it in that time.
+
+These are only measured. A network can lose a packet without any crash.
 
 ## meta.json
 

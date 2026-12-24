@@ -193,3 +193,29 @@ def stand(tmp_path):
     finally:
         for rig in rigs:
             rig.stop()
+
+
+SURVIVED = dict(cases=["panic"], away=1, takeover=True, lingers=0.1, boots=2)
+SEEN = dict(calm=dict(cases=["live"]), survived=SURVIVED, blind=SURVIVED, plain=dict(cases=["panic"], new=True))
+
+
+@pytest.fixture(scope="session")
+def seen(tmp_path_factory):
+    """Rounds of run.py in which the caller may read packets. In `blind` it may not."""
+    folder = tmp_path_factory.mktemp("seen")
+    alone = ["unshare", "-rn"]
+    if subprocess.run([*alone, "true"], capture_output=True).returncode:
+        alone = ["sudo", "-n", "unshare", "-n"]
+    script = 'ip link set lo up; "$@" calm survived plain && exec setpriv --bounding-set=-net_raw "$@" blind'
+    subprocess.run([*alone, "sh", "-ec", script, "sh", sys.executable, "-B", __file__, folder], check=True, timeout=170)
+    if "sudo" in alone:
+        subprocess.run(["sudo", "-n", "chown", "-R", f"{os.getuid()}:{os.getgid()}", folder], check=True)
+    return {name: folder / name / "rounds" / f"1-{kind['cases'][0]}" for name, kind in SEEN.items()}
+
+
+if __name__ == "__main__":
+    for name in sys.argv[2:]:
+        kind = dict(SEEN[name])
+        where = Path(sys.argv[1]) / name
+        where.mkdir()
+        play(where, 1, *kind.pop("cases"), **kind)
