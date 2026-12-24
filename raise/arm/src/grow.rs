@@ -15,7 +15,7 @@ use raise_first::grow::{self, Block, Door, Known, Online, Plan, Span, Use};
 use raise_first::{devices, iommu};
 use serde::{Deserialize, Serialize};
 
-use crate::kernel::address;
+use crate::kernel::{Memory, Types, address};
 use crate::line::Areas;
 use crate::{AREAS, load};
 
@@ -130,6 +130,11 @@ fn look() -> Result<(Plan, u64), Vec<String>> {
         })?;
         // The list of areas is only right when nobody wrote there meanwhile.
         dead.is_untouched()?;
+        let end = plan.blocks.iter().map(|block| block.at + plan.size).max().unwrap_or(0);
+        let narrow = devices::narrow(Path::new(devices::PCI), end)?;
+        if !narrow.is_empty() && !copies()? {
+            return Err(format!("{}, and this kernel copies nothing for it from above that", narrow.join(", ")));
+        }
         Ok((plan, memory.iter().map(|span| span.bytes).sum()))
     };
     match plan() {
@@ -140,6 +145,12 @@ fn look() -> Result<(Plan, u64), Vec<String>> {
             Err(reasons)
         }
     }
+}
+
+/// Whether the kernel has memory low enough to copy the data of a card there that reaches no further.
+fn copies() -> Result<bool, String> {
+    let slabs = Types::open()?.offset("io_tlb_mem", "nslabs")? as u64;
+    Ok(Memory::open()?.long(address("io_tlb_default_mem")? + slabs)? != 0)
 }
 
 /// Why nothing is loaded in a Linux that woke up after a crash.

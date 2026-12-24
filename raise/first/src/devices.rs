@@ -243,6 +243,24 @@ pub fn without_driver(pci: &Path) -> Quiet {
     done
 }
 
+/// Before a Linux gets memory up to `end`: each card whose driver can name no memory there, in words for a person. What
+/// lies above its reach has to be copied for it, or go through the tables of an IOMMU. A driver may have decided this
+/// when it saw how little memory a second Linux has, so it is asked after that.
+pub fn narrow(pci: &Path, end: u64) -> Result<Vec<String>, String> {
+    let mut found = Vec::new();
+    for card in all(pci)?.iter().filter(|card| !card.held) {
+        let Some(driver) = &card.driver else { continue };
+        let path = card.folder.join("dma_mask_bits");
+        let text = fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+        let bits: u32 = text.trim().parse().map_err(|error| format!("{}: {error}", path.display()))?;
+        if 1_u64.checked_shl(bits).is_some_and(|reach| reach < end) {
+            let Card { at, id, .. } = card;
+            found.push(format!("card {at} ({id}, {driver}) reaches only memory whose address has {bits} bits"));
+        }
+    }
+    Ok(found)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -312,6 +330,32 @@ mod tests {
              0000:04:00.0 8086:159b virtio-pci free\n"
         );
         assert_eq!(cards.iter().find_map(Card::unknown), None);
+    }
+
+    #[test]
+    fn a_card_that_does_not_reach_new_memory_is_named() {
+        let bus = Bus::new();
+        for (at, driver, bits) in [
+            ("0000:01:00.0", Some("e1000"), "32\n"),
+            ("0000:02:00.0", Some("nvme"), "64\n"),
+            ("0000:03:00.0", None, "32\n"),
+            ("0000:04:00.0", Some("virtio-pci"), "44\n"),
+        ] {
+            fs::write(bus.card(at, "0x020000", driver, 7).join("dma_mask_bits"), bits).expect("bits");
+        }
+        // A bridge moves nothing of its own.
+        bus.card("0000:00:02.1", "0x060400", Some("pcieport"), 7);
+        let named = |end| narrow(&bus.0, end).expect("cards");
+        assert_eq!(named(1 << 32), [""; 0]);
+        let e1000 = "card 0000:01:00.0 (8086:159b, e1000) reaches only memory whose address has 32 bits";
+        assert_eq!(named((1 << 32) + 1), [e1000]);
+        assert_eq!(named((1 << 44) + 1).len(), 2);
+        let group = bus.0.join("0000:01:00.0/iommu_group");
+        fs::create_dir(&group).expect("group");
+        fs::write(group.join("type"), "DMA-FQ\n").expect("type");
+        assert_eq!(named((1 << 32) + 1), [""; 0]);
+        fs::remove_file(bus.0.join("0000:02:00.0/dma_mask_bits")).expect("gone");
+        assert!(narrow(&bus.0, 1).is_err());
     }
 
     #[test]
