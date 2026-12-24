@@ -127,9 +127,9 @@ watched() { awk '{ printf "%d\n", $1 * 1000 }' /proc/uptime > /run/raise/watched
 
 watch() {
   local said rc=0
-  said=$("$lib/raise" loaded) || rc=$?
-  # Not later: what comes now can take minutes, and raise says that itself.
+  # First: with this look somebody looks again, and what comes later can take minutes.
   watched
+  said=$("$lib/raise" loaded) || rc=$?
   if ! comeback && ! theirs && due "$rc" "$said"; then
     # ignored: the next line asks again, and has its reasons too.
     bash "$lib/arm.sh" now || true
@@ -148,8 +148,8 @@ watch() {
 case ${1:-} in
   state | watch) "$1" ;;
   now)
-    # ignored: these are the reasons that watch compares its own with.
-    trap '"$lib/raise" loaded > "$tried" || true' EXIT
+    # ignored: these are the reasons that watch compares its own with, and this was a look as well.
+    trap 'watched; "$lib/raise" loaded > "$tried" || true' EXIT
     (now)
     ;;
   *) sed -n '3s/^# //p' "$0" >&2; exit 2 ;;
