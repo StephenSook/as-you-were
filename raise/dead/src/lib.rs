@@ -283,6 +283,11 @@ impl Vmcore {
         Ok((Self { file, parts, mapped: RefCell::default() }, told))
     }
 
+    /// What was memory for the dead Linux: address and bytes of each piece.
+    pub fn memory(&self) -> impl Iterator<Item = (u64, u64)> {
+        self.parts.iter().map(|part| (part.physical, part.length))
+    }
+
     /// Whether this Linux still keeps out of the dead one's memory. Once some of it was given away it may hold anything,
     /// so all of it has to be read before, and this has to be asked again after.
     ///

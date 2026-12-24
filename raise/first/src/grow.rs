@@ -1,0 +1,486 @@
+//! The memory of the Linux that died, for the one that came after it: which of it may be taken, and the place for the
+//! next second Linux in it. A page is taken only when the dead kernel had it as memory, nothing in this Linux has a
+//! name for its block, and no area of [`crate::iommu`] is on it. Whatever nobody can say anything about stays away.
+
+use std::collections::BTreeSet;
+use std::fs::{self, File, OpenOptions};
+use std::io;
+use std::os::fd::AsRawFd;
+use std::path::{Path, PathBuf};
+
+use crate::iommu::Area;
+
+/// The module's door (virtax/worker/kernel/c/next.h), which is there only in a Linux that woke after a crash.
+pub const DOOR: &str = "/dev/virtax-next";
+/// The blocks in which the kernel takes memory, and those that it has.
+pub const BLOCKS: &str = "/sys/devices/system/memory";
+const PAGE: u64 = 4096;
+const BELOW_4G: u64 = 1 << 32;
+/// What a second Linux that runs above 4 GiB needs below: as much as the kernel sets aside at a start
+/// (DEFAULT_CRASH_KERNEL_LOW_SIZE), for devices that reach no further.
+const LOW: u64 = 256 << 20;
+/// To describe a block the kernel needs a 64th of it. One that has less than this is no gain.
+const LEAST: u64 = 16;
+
+/// A piece of memory: its address and its bytes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Span {
+    pub at: u64,
+    pub bytes: u64,
+}
+
+impl Span {
+    pub fn end(&self) -> u64 {
+        self.at.saturating_add(self.bytes)
+    }
+
+    fn touches(&self, other: &Span) -> bool {
+        self.at < other.end() && other.at < self.end()
+    }
+}
+
+/// Memory of the dead Linux that this one does not get, in whole blocks, and why.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Left {
+    pub at: u64,
+    /// What the dead one had there.
+    pub bytes: u64,
+    pub why: String,
+}
+
+/// A block, and the pages in it that nobody gets.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Block {
+    pub at: u64,
+    pub holes: Vec<Span>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Plan {
+    /// The size of every block.
+    pub size: u64,
+    /// The place for the next second Linux, or why there is none.
+    pub place: Result<Span, String>,
+    /// Its part below 4 GiB, when it lies above.
+    pub low: Option<Span>,
+    pub blocks: Vec<Block>,
+    pub left: Vec<Left>,
+}
+
+/// What is known when the plan is made.
+pub struct Known<'a> {
+    /// The size of a block, and the numbers of those that this Linux has already.
+    pub size: u64,
+    pub own: &'a BTreeSet<u64>,
+    /// What was memory for the dead Linux.
+    pub dead: &'a [Span],
+    /// Everything that this Linux has a name for (/proc/iomem).
+    pub named: &'a [(Span, String)],
+    /// The kept region and the kept disk, as the installer wrote them down.
+    pub kept: &'a [Span],
+    /// What devices still use.
+    pub used: &'a [Area],
+    /// How many bytes the next second Linux needs.
+    pub second: u64,
+}
+
+pub fn plan(known: &Known) -> Result<Plan, String> {
+    let size = known.size;
+    if !size.is_power_of_two() || size < PAGE {
+        return Err(format!("the kernel takes memory in blocks of {size} bytes, which cannot be"));
+    }
+    let dead = join(known.dead.to_vec());
+    let numbers: BTreeSet<u64> = dead.iter().flat_map(|span| span.at / size..span.end().div_ceil(size)).collect();
+    let used = join(known.used.iter().map(|area| Span { at: area.at, bytes: area.bytes }).collect());
+    let (mut blocks, mut left) = (Vec::new(), Vec::new());
+    for number in numbers {
+        let block = Span { at: number * size, bytes: size };
+        let holes = holes(block, &dead, &used);
+        let missing: u64 = holes.iter().map(|hole| hole.bytes).sum();
+        let had = size - self::holes(block, &dead, &[]).iter().map(|hole| hole.bytes).sum::<u64>();
+        let name = || known.named.iter().find(|(span, _)| span.touches(&block)).map(|(_, name)| name);
+        let why = if known.kept.iter().any(|kept| kept.touches(&block)) {
+            Some("it touches kept memory".into())
+        } else if known.own.contains(&number) {
+            Some("this Linux woke in a part of it".into())
+        } else if let Some(name) = name() {
+            Some(format!("{name} is in it"))
+        } else if size - missing < size / LEAST {
+            Some("hardly any of it was memory".into())
+        } else {
+            None
+        };
+        match why {
+            Some(why) => left.push(Left { at: block.at, bytes: had, why }),
+            None => blocks.push(Block { at: block.at, holes }),
+        }
+    }
+    let whole: BTreeSet<u64> = blocks.iter().filter(|block| block.holes.is_empty()).map(|block| block.at).collect();
+    let (place, low) = place(&whole, size, known.second);
+    let taken: Vec<Span> = place.iter().chain(&low).copied().collect();
+    blocks.retain(|block| !taken.iter().any(|span| (span.at..span.end()).contains(&block.at)));
+    Ok(Plan { size, place, low, blocks, left })
+}
+
+/// A row of whole blocks for the next second Linux: below 4 GiB, or above with a small one below. The highest one each
+/// time, because what is lowest is what old devices need.
+fn place(whole: &BTreeSet<u64>, size: u64, second: u64) -> (Result<Span, String>, Option<Span>) {
+    let row = |bytes: u64, below: bool| {
+        let bytes = bytes.next_multiple_of(size);
+        let fits = |at: &u64| {
+            (!below || at + bytes <= BELOW_4G) && (0..bytes / size).all(|number| whole.contains(&(at + number * size)))
+        };
+        whole.iter().rev().copied().find(fits).map(|at| Span { at, bytes })
+    };
+    if second == 0 {
+        return (Err("nobody says how large the next second Linux has to be".into()), None);
+    }
+    if let Some(place) = row(second, true) {
+        return (Ok(place), None);
+    }
+    match (row(second, false), row(LOW, true)) {
+        (Some(place), Some(low)) => (Ok(place), Some(low)),
+        (None, _) => {
+            (Err(format!("nowhere are {} MiB free in one piece for the next second Linux", second >> 20)), None)
+        }
+        (_, None) => (Err(format!("below 4 GiB no {} MiB are free for the next second Linux", LOW >> 20)), None),
+    }
+}
+
+/// The pages of a block that were no memory of the dead Linux, and those that somebody still uses.
+fn holes(block: Span, dead: &[Span], used: &[Span]) -> Vec<Span> {
+    let (mut holes, mut from) = (Vec::new(), block.at);
+    for span in dead.iter().filter(|span| span.touches(&block)) {
+        // A page that was memory only in part was none.
+        let (at, end) = (span.at.next_multiple_of(PAGE), span.end() / PAGE * PAGE);
+        if at > from {
+            holes.push(Span { at: from, bytes: at.min(block.end()) - from });
+        }
+        from = from.max(end);
+    }
+    if from < block.end() {
+        holes.push(Span { at: from, bytes: block.end() - from });
+    }
+    for span in used.iter().filter(|span| span.touches(&block)) {
+        let (at, end) = ((span.at / PAGE * PAGE).max(block.at), span.end().next_multiple_of(PAGE).min(block.end()));
+        holes.push(Span { at, bytes: end - at });
+    }
+    join(holes)
+}
+
+/// In order, and one for all that touch.
+fn join(mut spans: Vec<Span>) -> Vec<Span> {
+    spans.retain(|span| span.bytes > 0);
+    spans.sort();
+    let mut all: Vec<Span> = Vec::new();
+    for span in spans {
+        match all.last_mut() {
+            Some(last) if last.end() >= span.at => last.bytes = last.end().max(span.end()) - last.at,
+            _ => all.push(span),
+        }
+    }
+    all
+}
+
+/// The size of a block, and the numbers of all that this Linux has.
+pub fn blocks(folder: &Path) -> Result<(u64, BTreeSet<u64>), String> {
+    let failed = |path: &Path, error: &dyn std::fmt::Display| format!("{}: {error}", path.display());
+    let path = folder.join("block_size_bytes");
+    let text = fs::read_to_string(&path).map_err(|error| failed(&path, &error))?;
+    let size = u64::from_str_radix(text.trim(), 16).map_err(|error| failed(&path, &error))?;
+    let mut own = BTreeSet::new();
+    for entry in fs::read_dir(folder).map_err(|error| failed(folder, &error))? {
+        let name = entry.map_err(|error| failed(folder, &error))?.file_name();
+        if let Some(number) = name.to_str().and_then(|name| name.strip_prefix("memory")?.parse().ok()) {
+            own.insert(number);
+        }
+    }
+    if own.is_empty() { Err(format!("{} names no block of memory", folder.display())) } else { Ok((size, own)) }
+}
+
+/// Everything that has a name in the list of all memory. What lies inside of something else is in that already.
+pub fn named(text: &str) -> Result<Vec<(Span, String)>, String> {
+    let mut all = Vec::new();
+    for line in text.lines().filter(|line| !line.starts_with(' ')) {
+        let read = || {
+            let (span, name) = line.split_once(" : ")?;
+            let (first, last) = span.split_once('-')?;
+            let [first, last] = [first, last].map(|text| u64::from_str_radix(text, 16).ok());
+            Some((Span { at: first?, bytes: (last? - first?).checked_add(1)? }, name.to_owned()))
+        };
+        all.push(read().ok_or(format!("the list of all memory has a line that is none: {line}"))?);
+    }
+    // To a program that may not know them the kernel shows zeros.
+    if all.iter().all(|(span, _)| span.at == 0) {
+        Err("the list of all memory has no addresses".into())
+    } else {
+        Ok(all)
+    }
+}
+
+/// What the module calls a hole and a piece (next.h).
+#[repr(C)]
+struct Hole {
+    at: u64,
+    size: u64,
+}
+
+#[repr(C)]
+struct Give {
+    at: u64,
+    size: u64,
+    holes: u64,
+    holes_count: u32,
+    what: u32,
+    resource: u64,
+    given: u64,
+    refused: [u8; 128],
+}
+
+/// What a piece is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Use {
+    Memory,
+    /// With the address of the kernel's own entry for it.
+    Place(u64),
+    Low(u64),
+}
+
+/// `_IOWR('x', 96, struct virtax_next_give)`
+const GIVE: libc::Ioctl = 0xc0b0_7860_u32 as libc::Ioctl;
+const _: () = assert!(size_of::<Give>() == 0xb0);
+
+/// Gives memory of the dead Linux to this one. Whoever calls it has said so before ([`raise_dead::give_away`]).
+pub struct Door(File);
+
+impl Door {
+    pub fn open(path: &Path) -> Result<Door, String> {
+        let door = OpenOptions::new().read(true).write(true).open(path);
+        door.map(Door).map_err(|error| format!("{}: {error}", path.display()))
+    }
+
+    /// The bytes that this Linux has got. An error says what is left out; some of it may have been taken all the same.
+    pub fn give(&self, piece: Span, holes: &[Span], what: Use) -> Result<u64, String> {
+        let holes: Vec<Hole> = holes.iter().map(|hole| Hole { at: hole.at, size: hole.bytes }).collect();
+        let (what, resource) = match what {
+            Use::Memory => (0, 0),
+            Use::Place(resource) => (1, resource),
+            Use::Low(resource) => (2, resource),
+        };
+        let mut give = Give {
+            at: piece.at,
+            size: piece.bytes,
+            holes: holes.as_ptr() as u64,
+            holes_count: u32::try_from(holes.len()).map_err(|error| error.to_string())?,
+            what,
+            resource,
+            given: 0,
+            refused: [0; 128],
+        };
+        // SAFETY: the module reads and writes this one struct, reads the list that it names, and keeps neither.
+        let done = unsafe { libc::ioctl(self.0.as_raw_fd(), GIVE, &raw mut give) };
+        if done == 0 {
+            return Ok(give.given);
+        }
+        let error = io::Error::last_os_error();
+        let words = give.refused.split(|byte| *byte == 0).next().unwrap_or_default();
+        Err(format!("the memory at {:#x}: {} ({error})", piece.at, String::from_utf8_lossy(words)))
+    }
+}
+
+/// While it lives, memory that is added comes online at once, as the module needs it.
+pub struct Online(PathBuf, String);
+
+impl Online {
+    pub fn set(folder: &Path) -> Result<Online, String> {
+        let path = folder.join("auto_online_blocks");
+        let failed = |error: io::Error| format!("{}: {error}", path.display());
+        let before = fs::read_to_string(&path).map_err(failed)?;
+        fs::write(&path, "online").map_err(failed)?;
+        Ok(Online(path, before.trim().into()))
+    }
+}
+
+impl Drop for Online {
+    fn drop(&mut self) {
+        // ignored: it was written a moment ago, and what this Linux does with later memory is nobody's loss
+        let _ = fs::write(&self.0, &self.1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MIB: u64 = 1 << 20;
+    const SIZE: u64 = 128 * MIB;
+
+    fn span(at: u64, bytes: u64) -> Span {
+        Span { at, bytes }
+    }
+
+    fn area(at: u64, bytes: u64) -> Area {
+        Area { at, bytes, what: "table of devices".into() }
+    }
+
+    /// A server with 1 GiB below 4 GiB and 1 GiB above. This Linux woke at 512 MiB, in 200 MiB.
+    struct Server {
+        own: BTreeSet<u64>,
+        dead: Vec<Span>,
+        named: Vec<(Span, String)>,
+        kept: Vec<Span>,
+        used: Vec<Area>,
+        second: u64,
+    }
+
+    impl Server {
+        fn new() -> Server {
+            let own = span(512 * MIB, 200 * MIB);
+            Server {
+                own: [0, 4, 5].into(),
+                dead: vec![span(MIB, 511 * MIB), span(own.end(), 1024 * MIB - own.end()), span(BELOW_4G, 1024 * MIB)],
+                named: vec![(own, "System RAM".into())],
+                kept: Vec::new(),
+                used: Vec::new(),
+                second: 200 * MIB,
+            }
+        }
+
+        fn plan(&self) -> Plan {
+            let Server { own, dead, named, kept, used, second } = self;
+            plan(&Known { size: SIZE, own, dead, named, kept, used, second: *second }).expect("a plan")
+        }
+    }
+
+    fn numbers(plan: &Plan) -> Vec<u64> {
+        plan.blocks.iter().map(|block| block.at / SIZE).collect()
+    }
+
+    fn left(plan: &Plan) -> Vec<(u64, u64, &str)> {
+        plan.left.iter().map(|left| (left.at / SIZE, left.bytes / MIB, left.why.as_str())).collect()
+    }
+
+    #[test]
+    fn all_but_what_this_linux_woke_in_is_taken() {
+        let plan = Server::new().plan();
+        // The two highest whole blocks below 4 GiB.
+        assert_eq!(plan.place, Ok(span(6 * SIZE, 2 * SIZE)));
+        assert_eq!(plan.low, None);
+        assert_eq!(numbers(&plan), [1, 2, 3, 32, 33, 34, 35, 36, 37, 38, 39]);
+        assert!(plan.blocks.iter().all(|block| block.holes.is_empty()));
+        let woke = "this Linux woke in a part of it";
+        assert_eq!(left(&plan), [(0, 127, woke), (5, 56, woke)]);
+    }
+
+    #[test]
+    fn what_devices_still_use_is_a_hole_in_whole_pages() {
+        let mut server = Server::new();
+        // Two that touch, one across the border of two blocks, one that begins and ends within a page.
+        let border = BELOW_4G + SIZE;
+        server.used = vec![
+            area(BELOW_4G + 8 * PAGE, 2 * PAGE),
+            area(BELOW_4G + 10 * PAGE, PAGE),
+            area(border - PAGE, 3 * PAGE),
+            area(border + 9 * PAGE + 2048, 4096),
+        ];
+        let plan = server.plan();
+        let of = |number| &plan.blocks.iter().find(|block| block.at == number * SIZE).expect("a block").holes;
+        assert_eq!(*of(32), [span(BELOW_4G + 8 * PAGE, 3 * PAGE), span(border - PAGE, PAGE)]);
+        assert_eq!(*of(33), [span(border, 2 * PAGE), span(border + 9 * PAGE, 2 * PAGE)]);
+        assert!(of(34).is_empty());
+    }
+
+    #[test]
+    fn no_place_for_the_next_one_has_a_hole() {
+        let mut server = Server::new();
+        server.used = vec![area(7 * SIZE, PAGE)];
+        let plan = server.plan();
+        assert_eq!(plan.place, Ok(span(2 * SIZE, 2 * SIZE)));
+        assert_eq!(numbers(&plan)[..3], [1, 6, 7]);
+        server.used.push(area(2 * SIZE, PAGE));
+        // Only single blocks are whole below 4 GiB now: the place goes above, and a small one stays below.
+        assert!(server.plan().place.is_err_and(|why| why.contains("below 4 GiB no 256 MiB")));
+        server.used.pop();
+        server.used.push(area(3 * SIZE, PAGE));
+        server.used.remove(0);
+        server.second = 300 * MIB;
+        let plan = server.plan();
+        assert_eq!(plan.place, Ok(span(37 * SIZE, 3 * SIZE)));
+        assert_eq!(plan.low, Some(span(6 * SIZE, 2 * SIZE)));
+        assert_eq!(numbers(&plan), [1, 2, 3, 32, 33, 34, 35, 36]);
+        server.second = 2048 * MIB;
+        assert!(server.plan().place.is_err_and(|why| why.contains("nowhere are 2048 MiB")));
+        // The memory comes back all the same.
+        assert_eq!(numbers(&server.plan()).len(), 13);
+        server.second = 0;
+        assert!(server.plan().place.is_err());
+    }
+
+    #[test]
+    fn a_block_with_anything_that_has_a_name_stays() {
+        let mut server = Server::new();
+        server.named.push((span(2 * SIZE + 5 * PAGE, PAGE), "ACPI Tables".into()));
+        server.kept = vec![span(33 * SIZE, SIZE)];
+        let plan = server.plan();
+        assert_eq!(numbers(&plan), [1, 3, 32, 34, 35, 36, 37, 38, 39]);
+        assert!(left(&plan).contains(&(2, 128, "ACPI Tables is in it")));
+        assert!(left(&plan).contains(&(33, 128, "it touches kept memory")));
+    }
+
+    #[test]
+    fn what_was_no_memory_of_the_dead_linux_is_a_hole() {
+        let mut server = Server::new();
+        // The list of its memory that the Linux before the dead one left has no name for anybody: 3 pages and a half.
+        let gap = 34 * SIZE + 100 * PAGE;
+        let end = server.dead[2].end();
+        server.dead[2] = span(BELOW_4G, gap - BELOW_4G);
+        server.dead.push(span(gap + 3 * PAGE + 2048, end - gap - 3 * PAGE - 2048 - 120 * MIB));
+        let plan = server.plan();
+        let block = plan.blocks.iter().find(|block| block.at == 34 * SIZE).expect("a block");
+        assert_eq!(block.holes, [span(gap, 4 * PAGE)]);
+        // The last one has only 8 MiB left, which is just enough.
+        let block = plan.blocks.last().expect("a block");
+        assert_eq!((block.at, &*block.holes), (39 * SIZE, &[span(39 * SIZE + 8 * MIB, 120 * MIB)][..]));
+        server.dead[3].bytes -= MIB;
+        assert_eq!(left(&server.plan()).last(), Some(&(39, 7, "hardly any of it was memory")));
+    }
+
+    #[test]
+    fn every_page_is_counted_once() {
+        let mut server = Server::new();
+        server.used = vec![area(BELOW_4G, 5 * PAGE), area(BELOW_4G + PAGE, PAGE), area(6 * SIZE, 2 * SIZE + PAGE)];
+        let plan = server.plan();
+        let holes = |block: &Block| block.holes.iter().map(|hole| hole.bytes).sum::<u64>();
+        let taken: u64 = plan.blocks.iter().map(|block| SIZE - holes(block)).sum();
+        let left: u64 = plan.left.iter().map(|left| left.bytes).sum();
+        let had: u64 = server.dead.iter().map(|span| span.bytes).sum();
+        // The place, and what was held back: 5 pages above, and one of the blocks below was a hole as a whole.
+        assert_eq!(taken + left + plan.place.expect("a place").bytes + 5 * PAGE, had);
+    }
+
+    #[test]
+    fn the_lists_of_the_kernel_are_read() {
+        let text = "00000000-00000fff : Reserved\n00001000-0009fbff : System RAM\n  00001000-00001fff : x\n\
+                    100000000-13fffffff : Persistent Memory (legacy)\n";
+        let all = named(text).expect("a list");
+        assert_eq!(all.len(), 3);
+        assert_eq!(all[2], (span(BELOW_4G, 1024 * MIB), "Persistent Memory (legacy)".into()));
+        assert!(named("00000000-00000000 : Reserved\n00000000-00000000 : System RAM\n").is_err());
+        assert!(named("nothing\n").is_err());
+
+        let folder = std::env::temp_dir().join(format!("raise-grow-{}", std::process::id()));
+        for name in ["memory0", "memory17", "power"] {
+            fs::create_dir_all(folder.join(name)).expect("a folder");
+        }
+        assert!(blocks(&folder).is_err());
+        fs::write(folder.join("block_size_bytes"), "8000000\n").expect("a file");
+        assert_eq!(blocks(&folder), Ok((SIZE, [0, 17].into())));
+        fs::write(folder.join("auto_online_blocks"), "offline\n").expect("a file");
+        let said = || fs::read_to_string(folder.join("auto_online_blocks")).expect("a file");
+        let online = Online::set(&folder).expect("set");
+        assert_eq!(said(), "online");
+        drop(online);
+        assert_eq!(said(), "offline");
+        fs::remove_dir_all(folder).expect("removed");
+    }
+}
