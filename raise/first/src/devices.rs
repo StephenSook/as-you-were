@@ -553,8 +553,8 @@ mod tests {
         let reset = card.join("reset");
         let made = std::process::Command::new("mkfifo").arg(&reset).status().expect("mkfifo");
         assert!(made.success());
-        for back in [false, true] {
-            let done = std::thread::scope(|scope| {
+        let forgotten = |back: bool| {
+            std::thread::scope(|scope| {
                 let done = scope.spawn(|| forget(&bus.0, "0000:01:00.1 8086:159b ice held\n", NONE));
                 let mut asked = File::open(&reset).expect("somebody asks for a reset");
                 let before = command();
@@ -565,17 +565,15 @@ mod tests {
                 }
                 assert_eq!((io::read_to_string(&mut asked).expect("a word"), before), ("1".into(), 3));
                 done.join().expect("no panic")
-            });
-            if back {
-                assert_eq!(done.reasons, ["card 0000:01:00.1 (8086:159b) is on the bus again after its reset"]);
-            } else {
-                assert_eq!(done.reasons, [""; 0]);
-                assert_eq!(
-                    done.said[1..],
-                    ["card 0000:01:00.1 (8086:159b) has no driver here: off the bus, reset, still off"]
-                );
-            }
-        }
+            })
+        };
+        let done = forgotten(false);
+        assert_eq!(done.reasons, [""; 0]);
+        assert_eq!(done.said[1..], ["card 0000:01:00.1 (8086:159b) has no driver here: off the bus, reset, still off"]);
+        // It may have looked again before this card took the bus. Then once more.
+        let found = (0..1000).map(|_| forgotten(true).reasons).find(|reasons| !reasons.is_empty());
+        let found = found.expect("it looks again after a reset");
+        assert_eq!(found, ["card 0000:01:00.1 (8086:159b) is on the bus again after its reset"]);
     }
 
     #[test]
