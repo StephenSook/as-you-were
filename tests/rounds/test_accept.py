@@ -37,9 +37,17 @@ def drop(name):
 
 
 def answer(edit, op="challenge"):
-    """Edit the last answer to such a question."""
-    return lambda path: change(path, "guest.jsonl", lambda rows: edit(
-        [r for r in rows if r["op"] == op][-1]))
+    """Edit the last answer to such a question. The bytes that came in are then those of the new answer."""
+    def alter(path):
+        rows = record.rows(path / "guest.jsonl")
+        n = max(n for n, row in enumerate(rows) if row["op"] == op)
+        before = judge.answered_with(rows[n])
+        edit(rows[n])
+        more = judge.answered_with(rows[n]) - before
+        change(path, "guest.jsonl", lambda old: old.__setitem__(n, rows[n]))
+        change(path, "tcp.jsonl", lambda counted: [row["from_caller"].update(
+            {k: row["from_caller"][k] + more for k in ("read", "received")}) for row in counted[n+1:]])
+    return alter
 
 
 def devices(edit, op="challenge"):
@@ -99,6 +107,7 @@ def other_pulse(path):
     chain, chains = data["open"]["session"], []
     [m for m in asked if m["op"] == "pulse"][-1]["nonce"] = "7" * 64
     for m, a in zip(asked, said):
+        a["found"] = [len(chains) * BLOCK, sha(b"".join(map(block, chains)))]
         chain = advance(chain, m["count"], m["nonce"])
         chains.append(chain)
         proof = sha((data["stream"]["verifier"] + chain).encode())
@@ -128,6 +137,35 @@ def no_one_to_ask(path):
     meta(lambda m: m.update(after=dict(phase="unknown")))(path)
 
 
+def later(path, longest=120_001):
+    """The last answer but one came after the longest wait that counts, and all that happened after it is later too."""
+    rows = record.rows(path / "caller.jsonl")
+    n = max(n for n, m in enumerate(rows) if m["op"] == "challenge")
+
+    def moved(rows, first):
+        for i, row in enumerate(rows):
+            if row["t_ms"] > asked or i >= first:
+                row["t_ms"] += longest
+    asked = rows[n]["t_ms"]
+    # The times of tcp.jsonl begin with a line from before the first question.
+    for file, first in (("events.jsonl", 10**6), ("caller.jsonl", n + 1), ("guest.jsonl", n), ("tcp.jsonl", n + 1)):
+        change(path, file, lambda rows, first=first: moved(rows, first))
+
+
+def before_it_was_asked(path):
+    asked = record.rows(path / "caller.jsonl")
+    n = max(n for n, m in enumerate(asked) if m["op"] == "challenge")
+    change(path, "guest.jsonl", lambda rows: rows[n].update(t_ms=asked[n]["t_ms"] - 1))
+
+
+def as_before(*fields):
+    """The last look brings what the first answer of the round said of the processors."""
+    def alter(path):
+        first = record.rows(path / "guest.jsonl")[0]["devices"]
+        step("inspection", lambda d: d["devices"].update({k: first[k] for k in fields}))(path)
+    return alter
+
+
 def one_more(digit):
     return ("0" if digit[0] != "0" else "1") + digit[1:]
 
@@ -137,7 +175,26 @@ def shorter(d):
 
 
 # The number of the rule in README.md, the check that holds it, what happened, the answer.
+# With 0 it is about the files themselves.
 CASES = {
+    "the mark of a round with another seed": (0, "server", step("boundary", lambda d: d.update(seed=d["seed"] + 1)),
+                                              "INCOMPLETE", "missing_trial"),
+    "the mark of a round with another name": (0, "server", step("boundary", lambda d: d.update(event_id="0" * 32)),
+                                              "INCOMPLETE", "missing_trial"),
+    "only one connection": (0, "server", step("open", lambda d: d.update(streams=1)), "INCOMPLETE", "missing_stream"),
+    "a crash that was not planted": (1, "crash", step("panic", lambda d: d.update(planted="hung")),
+                                     "INCOMPLETE", "missing_crash"),
+    "two crashes at once": (1, "crash", step("panic", lambda d: d.update(hits=2)), "INCOMPLETE", "missing_crash"),
+    "another Linux before the crash than at the start": (1, "crash", step(
+        "kernel_changed", lambda d: d.update(before=one_more(d["before"]))), "INCOMPLETE", "missing_crash"),
+    "a second Linux that does not say what it is": (1, "taken_over", step("second_linux", lambda d: d.update(build="")),
+                                                    "INCOMPLETE", "missing_second_linux"),
+    "at the end another Linux than the second one": (1, "taken_over", step(
+        "second_linux", lambda d: d.update(boot=one_more(d["boot"]))), "INCOMPLETE", "missing_second_linux"),
+    "a last line from before the order": (2, "requests", step("panic", lambda d: d.update(seen_ms=d["asked_ms"] - 1)),
+                                          "INCOMPLETE", "missing_crash_times"),
+    "an answer from before its question": (3, "replies", before_it_was_asked, "FAIL", "times_disagree"),
+    "an answer after the longest wait": (3, "replies", later, "FAIL", "guest_silent"),
     "more crashes than planted": (1, "crash", console(lambda s: s + ["[    9.0] Kernel panic - not syncing: hung"]),
                                   "FAIL", "server_crashed_again"),
     "a lockup of the second Linux": (1, "crash", console(lambda s: s + [
@@ -164,17 +221,33 @@ CASES = {
     "a line from before the crash": (4, "spoke", buffered, "INCOMPLETE", "unproven_pulse"),
     "one start more on the disk": (5, "starts", devices(lambda d: d.update(starts=d["starts"] + 1)),
                                    "FAIL", "machine_started_again"),
+    "one start more by the word of a new connection": (5, "starts", step("inspection", lambda d: d.update(starts=d["starts"] + 1)),
+                                                       "FAIL", "machine_started_again"),
+    "a new connection without a count of starts": (5, "starts", step("inspection", lambda d: d.pop("starts")),
+                                                   "INCOMPLETE", "missing_starts"),
     "no count of starts": (5, "starts", devices(lambda d: d.pop("starts")), "INCOMPLETE", "missing_starts"),
     "virtax started it again": (5, "starts", meta(lambda m: m["after"].update(made="later")),
                                 "FAIL", "machine_changed"),
     "a whole server without virtax": (5, "starts", no_one_to_ask, "INCOMPLETE", "missing_machine"),
+    "a second Linux without virtax": (5, "starts", meta(lambda m: m.update(after=dict(id="m-played", phase="unknown"))),
+                                      "INCOMPLETE", "missing_machine"),
     "a new guest": (6, "new_connection", step("inspection", lambda d: d.update(boot=one_more(d["boot"]))),
                     "FAIL", "guest_restarted"),
     "a second guest with the same boot ID": (6, "new_connection", step(
         "inspection", lambda d: d.update(ram_hash=one_more(d["ram_hash"]))), "FAIL", "identity_changed"),
+    "another disk under the same guest": (6, "new_connection", step(
+        "inspection", lambda d: d.update(disk=one_more(d["disk"]))), "FAIL", "identity_changed"),
+    "another guest on a new connection beside the old ones": (6, "new_connection", step(
+        "new_connection", lambda d: d.update(boot=one_more(d["boot"]))), "FAIL", "guest_restarted"),
+    "a new connection to one without the word": (6, "new_connection", step(
+        "new_connection", lambda d: d.update(word_ok=False)), "FAIL", "wrong_word"),
     "no second look": (6, "new_connection", drop("inspection"), "INCOMPLETE", "missing_inspection"),
     "a processor that stands still": (7, "processors", lambda p: devices(lambda d: d["cpus"].update(
         {"1": record.rows(p / "guest.jsonl")[0]["devices"]["cpus"]["1"]}))(p), "FAIL", "processor_stalled"),
+    "a last look with the processors of before": (7, "processors", as_before("cpus", "timers"), "FAIL", "processor_stalled"),
+    "a last look with the timers of before": (7, "processors", as_before("timers"), "FAIL", "timer_stalled"),
+    "a last look with the counts of the question before it": (7, "processors", lambda p: step("inspection", lambda d: d["devices"].update(
+        cpus=record.rows(p / "guest.jsonl")[-2]["devices"]["cpus"]))(p), "FAIL", "processor_stalled"),
     "a timer that never fires": (7, "processors", devices(lambda d: d["timers"].update(
         {"1": [d["timers"]["1"][0]] * 2})), "FAIL", "timer_stalled"),
     "one processor less": (7, "processors", devices(lambda d: [d[k].pop("1") for k in ("cpus", "timers")]),
@@ -184,6 +257,14 @@ CASES = {
     "no timer of one processor": (7, "processors", devices(lambda d: d["timers"].pop("1")),
                                   "INCOMPLETE", "missing_timers"),
     "a confirmed number is gone": (8, "disk", lambda p: answer(shorter)(p), "FAIL", "disk_lost_writes"),
+    "numbers that were gone at the first look": (8, "disk", answer(lambda a: a.update(found=[0, sha(b"")]), "arm"),
+                                                 "FAIL", "disk_lost_writes"),
+    "something else at the first look": (8, "disk", answer(lambda a: a.update(found=[a["found"][0], "0" * 64]), "arm"),
+                                         "FAIL", "disk_lost_writes"),
+    "an answer without a look at the disk before it": (8, "disk", answer(lambda a: a.pop("found"), "arm"),
+                                                       "INCOMPLETE", "missing_disk"),
+    "an answer with a look that says nothing": (8, "disk", answer(lambda a: a.update(found=[0]), "arm"),
+                                                "INCOMPLETE", "missing_disk"),
     "a new write reads as the old one": (8, "disk", lambda p: devices(lambda d: d.update(
         readback=record.rows(p / "guest.jsonl")[0]["devices"]["readback"]))(p), "FAIL", "disk_readback"),
     "no look at the disk": (8, "disk", devices(lambda d: d.pop("kept")), "INCOMPLETE", "missing_disk"),
@@ -330,10 +411,33 @@ def test_the_memory_does_not_vouch_for_the_disk(tmp_path, replay, monkeypatch):
     """The disk lost a confirmed number. The guest lives on with its memory, where the file is whole."""
     root = play(tmp_path, 1, "panic", away=1, takeover=True, forgets=True)
     assert replay(root / "1-panic") == ("FAIL", "disk_lost_writes")
-    ledger, = [p.read_bytes() for p in tmp_path.glob("witness.numbers-*")]
-    lost = int((tmp_path / "lost-block").read_text())
+    server, = tmp_path.glob("server-*")
+    ledger, = [p.read_bytes() for p in server.glob("witness.numbers-*")]
+    lost = int((server / "lost-block").read_text())
     chains = judge.Round(root / "1-panic").chains
     assert ledger[lost*BLOCK:][:BLOCK] == block(chains[lost])
+
+
+def test_a_lost_number_that_was_written_again(tmp_path, replay):
+    """The disk lost a confirmed number, and the guest put it back before anybody asked. All later looks find it. It can
+    be on its way with one write when the server stops, so that the look before it is from before the crash."""
+    root = play(tmp_path, 2, "panic", away=1, takeover=True, forgets=2)
+    for name in ("1-panic", "2-panic"):
+        assert replay(root / name) == ("FAIL", "disk_lost_writes")
+        assert not judge.report(root / name)["on_disk"]
+
+
+def test_a_number_counts_only_if_every_look_found_it(recovered, tmp_path, replay):
+    raw = shutil.copytree(recovered / "1-panic", tmp_path / "raw")
+    before = replay(raw, all=True)
+    asked = [m["op"] for m in record.rows(raw / "caller.jsonl")].index("challenge") + 1
+    assert before["on_disk"] == before["confirmed"] == asked + 1
+    # Nothing is there after the crash. In the end all of it is.
+    devices(lambda d: d.update(kept=[0, sha(b"")]))(raw)
+    said = replay(raw, all=True)
+    assert (said["verdict"], said["on_disk"]) == ("FAIL", 1) and "disk_lost_writes" in said["reasons"]
+    devices(lambda d: d.update(kept=[BLOCK, "0" * 64]))(raw)
+    assert replay(raw, all=True)["on_disk"] is None
 
 
 @pytest.fixture
