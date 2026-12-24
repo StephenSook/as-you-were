@@ -65,9 +65,9 @@
   ],
   "files": {
     "shown": "The files themselves are whole, of this form, from one server and one planned round, and in order.",
-    "checks": ["files", "events", "server", "questions", "order", "closing"],
+    "checks": ["files", "events", "server", "provenance", "questions", "order", "closing"],
     "FAIL": ["step_twice", "server_replaced", "server_restarted"],
-    "INCOMPLETE": ["missing_meta", "missing_server", "missing_listener", "missing_trial", "missing_boundary", "missing_questions", "unexpected_step", "other_virtax", "event_not_observed"]
+    "INCOMPLETE": ["missing_meta", "missing_server", "missing_listener", "missing_trial", "missing_boundary", "missing_questions", "unexpected_step", "other_virtax", "missing_provenance", "changed_tree", "other_programs", "event_not_observed"]
   },
   "planted": [
     {"case": "live", "done": "Nothing happens to the server. A judge that finds a crash here is wrong.",
