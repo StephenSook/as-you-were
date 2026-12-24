@@ -392,6 +392,13 @@ def test_it_starts_as_a_program():
         assert done.returncode == code and "redis-cli" in done.stdout + done.stderr
 
 
+def test_the_measurements_start_too():
+    """bench.py loads run.py before stock.py, and tests/qemu has a record.py of its own."""
+    done = subprocess.run([sys.executable, stock_judge.record.HERE / "bench.py", "--check", "--run", "bench-paired"],
+                          cwd=stock_judge.record.HERE.parent.parent, capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
 def archive(path, *members):
     with tarfile.open(path, "w:xz") as tar:
         for name, text in members:

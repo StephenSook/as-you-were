@@ -20,11 +20,11 @@ import threading
 import time
 import traceback
 
-import stock_judge  # Before `run`, which lets the programs of tests/qemu in: one of them is called `record` too.
 from faults import catalog, new_seeds, schedule
 from judge import totals
 from run import key_scan, locked_server, run_trial
 from session import ROUND
+import stock_judge
 from virtax import Rig, recovery, session, startup
 from witness import RECOVERY, clock, save
 
