@@ -622,6 +622,9 @@ func (r *round) meeting() (waited, silence int64, by string, ok bool) {
 			}
 			paused := sent-last > rest
 			need(met || !paused, "")
+			if back := r.stamps["kernel_changed"]; back != nil && sent >= number(back) {
+				break
+			}
 			if wait := got - sent; !paused && (wait > waited || wait == waited && got-last > silence) {
 				waited, silence, by = wait, got-last, "request"
 				if r.asked[i]["op"] == "pulse" {
@@ -629,9 +632,6 @@ func (r *round) meeting() (waited, silence int64, by string, ok bool) {
 				}
 			}
 			met = met || got > line && got-sent > rest
-			if back := r.stamps["kernel_changed"]; back != nil && sent >= number(back) {
-				break
-			}
 		}
 	})
 	return waited, silence, by, hidden == nil && waited > rest
