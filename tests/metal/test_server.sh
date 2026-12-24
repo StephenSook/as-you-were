@@ -92,6 +92,9 @@ check 'the console holds no stranger and no half of a line' '6f6e650a5b20322e305
 printf ' <TASK>\r\n\376[    0.000000] Linux version 7\r\nM\303\274hle\n\376[ 3.0] [UFW BLOCK] SRC=192.0.2.7\n' | python3 -I "$here/hear.py" "$work/torn"
 check 'a new Linux begins a line, also behind a torn sign' '1' "$(grep -c '^\[    0\.000000\] Linux version 7' "$work/torn")"
 check 'other letters stay, and the stranger does not' 4dc3bc686c650a "$(tail -n 1 "$work/torn" | od -An -tx1 | tr -d ' ')"
+# A round searches the console for a line of its own, and what Linux says stands right behind the prompt for a login.
+printf 'server login: [   84.2] a round\r\nserver login: [   84.3] [UFW BLOCK] SRC=192.0.2.7\r\nask at login: here\r\n' | python3 -I "$here/hear.py" "$work/at-once"
+check 'a prompt for a login ends a line, and nothing else that looks a bit like one' 'server login: |[   84.2] a round|ask at login: here|' "$(tr -d '\r' < "$work/at-once" | tr '\n' '|')"
 # A server that is asked to knock at the callers' door. The first one does it from here, the second one gets no way through.
 printf '60 127.0.0.1 127.0.0.2\n' > "$work/cluster.txt"
 cat > "$work/bin/knocks" <<'KNOCKS'
