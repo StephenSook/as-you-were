@@ -74,7 +74,7 @@ one and looks whether both judges follow.
 | 8 | Every write that was confirmed before is on the disk. A new one was taken, confirmed and read back. | `disk` | `disk_lost_writes` `disk_readback` `confirmed_twice` | `missing_disk` |
 | 9 | The host's end of the guest's serial port showed a new line after the crash. | `console` | `console_stalled` | `missing_console` |
 | 10 | The server did not die by itself, see docs/ASSUMPTIONS.md. This is asked before all others, and a round in which it did is INVALID. |  | `server_fault` | `unchecked_server` |
-|  | The files themselves are whole, of this form, from one server and one planned round, and in order. | `files` `events` `server` `provenance` `questions` `order` `closing` | `step_twice` `server_replaced` `server_restarted` | `missing_meta` `missing_server` `missing_listener` `missing_trial` `missing_boundary` `missing_questions` `unexpected_step` `other_virtax` `missing_provenance` `changed_tree` `other_programs` `event_not_observed` |
+|  | The files themselves are whole, of this form, from one server and one planned round, and in order. | `files` `events` `server` `provenance` `questions` `order` `closing` | `step_twice` `server_replaced` `server_restarted` | `missing_meta` `missing_server` `missing_listener` `missing_trial` `missing_boundary` `missing_stream` `missing_questions` `unexpected_step` `other_virtax` `missing_provenance` `other_server` `changed_tree` `other_programs` `event_not_observed` |
 
 | Limit |  | What it means |
 | --- | --- | --- |
@@ -190,6 +190,9 @@ of them does not say it:
   commit without a change (`changed_tree`), and with a second Linux each program of the release has to be the one of
   its list, on the drive and in what runs (`other_programs`). The hashes come from the round itself. They show what
   it says it used, and an honest mistake is found by them, not a forged round.
+- It did not say on which server the machine ran, only that virtax named one. In form 6 that has to be the server
+  that the round is about, or it is INCOMPLETE `other_server`: with three servers the machine could run on one of
+  the other two.
 - The number of the round said who speaks first, not its seed. Of rounds that were each played by a call of
   their own, all with number 1, all have the same order.
 
@@ -396,6 +399,7 @@ One line about the server and the plan. In a run folder it is `server.json`.
 | `provenance.source_sha256` `provenance.driver` | The hash of each script here and of those that drive a server, and that of the driver that this round used. |
 | `provenance.programs` | The hash of each program of virtax and of ours that lay on the server, and of the second Linux' image, by its path. |
 | `provenance.running` | By name, the hash of each program of virtax that ran, and what the kernel's module `virtax_host` was made from. |
+| `provenance.node` | The name that virtax has for this server, from its own file there. `before.on` has to be the same. |
 | `provenance.release` | The list of what was made together, as it was installed. Null: no program of ours is there. |
 | `provenance.second` | What the kernel held for a crash, as `raise arm` wrote it down. Null: nothing. |
 | `provenance.second.boot` `provenance.second.kernel` `provenance.second.image` `provenance.second.loaded` | The boot ID of the Linux that loaded it, the hash of the second Linux' kernel, where its image lies, and the hash of what was loaded: a small archive for this very server, and the image after it. |

@@ -565,7 +565,8 @@ OURS = {"raise", "raise-first", "raise-net", "raise-next", "raise-state"}
 
 
 def provenance(r):
-    """Our scripts are those of a commit. Of each program on the server there is the hash, and with a second Linux
+    """Our scripts are those of a commit. The machine ran on the server that the round is about: where there are several,
+    another one can crash beside it. Of each program on the server there is the hash, and with a second Linux
     all that belongs to it is of one release, on the drive and in what runs."""
     if form_of(r.meta) <= 5:
         return
@@ -590,8 +591,10 @@ def provenance(r):
     named = [(path.rsplit("/", 1)[1], value) for path, value in programs.items()]
     there(VIRTAXS | (OURS if takeover else set()), [name for name, _ in named])
     there(RUN | ({"virtax_host"} if takeover else set()), running)
-    if type(ran["clean"]) is not bool:
+    if type(ran["clean"]) is not bool or not ran["node"]:
         raise Missing("missing_provenance")
+    if ran["node"] != r.meta["before"]["on"]:
+        raise Missing("other_server")
     if not ran["clean"]:
         raise Missing("changed_tree")
     if not takeover:

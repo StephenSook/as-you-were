@@ -96,9 +96,10 @@ class NoImage(RuntimeError):
 
 # The programs that lie on the server and that run there, by their hash. `release` is the list of what was made together,
 # and `second` what the kernel holds for a crash, as it was written down when it was loaded. The module is known by what it
-# was made from, if the one that runs is the one on the drive.
+# was made from, if the one that runs is the one on the drive. `node` is the name that virtax has for this server. Its file
+# holds keys too, and nothing else is taken from it.
 PROGRAMS = """
-import glob, hashlib, json, os, subprocess
+import glob, hashlib, json, os, subprocess, tomllib
 root = os.environ.get("AYW_ROOT", "")
 known = {}
 def digest(path):
@@ -134,7 +135,9 @@ loaded = read("/sys/module/virtax_host/srcversion")
 if loaded and of("srcversion") == loaded and of("virtax_source"):
     running["virtax_host"] = {of("virtax_source")}
 release = read("/usr/lib/raise/release")
+own = read("/etc/virtax/worker.toml")
 print(json.dumps(dict(
+    node=own and tomllib.loads(own)["own"]["name"],
     programs={p[len(root):]: digest(p) for p in found if os.path.isfile(p)},
     running={name: sorted(all) for name, all in running.items()},
     release=release and {name: value for value, name in map(str.split, release.splitlines())},

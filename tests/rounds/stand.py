@@ -120,7 +120,7 @@ class Stand(Rig):
         image = "/usr/lib/raise/second-6.8.0-played.img"
         if self.takeover:
             there[image] = sha256(b"image").hexdigest()
-        return dict(programs=there, running={name: [made[name]] for name in made if name not in ours},
+        return dict(node=self.on, programs=there, running={name: [made[name]] for name in made if name not in ours},
                     release=made if self.takeover else None,
                     second=dict(boot=self.boot, kernel="1" * 64, image=image, loaded="2" * 64) if self.loaded else None)
 

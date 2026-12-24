@@ -49,6 +49,8 @@ HOLES = {
     "a program without a hash": (program("virtax-worker", "none"), True, "missing_provenance"),
     "no worker runs": (ran(lambda p: p["running"].pop("virtax-worker")), True, "missing_provenance"),
     "a monitor that cannot be read": (ran(lambda p: p["running"].update({"virtax-vmm": []})), True, "missing_provenance"),
+    "the machine ran on another server": (ran(lambda p: p.update(node="another")), True, "other_server"),
+    "a server that does not say its name": (ran(lambda p: p.update(node=None)), True, "missing_provenance"),
     "a program of ours is not there": (program("raise-next", None), False, "missing_provenance"),
     "a program of ours of another build": (program("raise-net", OTHER), False, "other_programs"),
     "a monitor of another build on the drive": (program("virtax-vmm", OTHER), False, "other_programs"),
@@ -203,5 +205,9 @@ def test_what_the_server_says_of_its_programs(tmp_path):
     said = rig.programs()
     assert said["second"] == dict(boot="b", kernel="k", image="/root/raise/second.img", loaded="i")
     assert said["programs"]["/root/raise/second.img"] == image
+    assert said["node"] is None
+    put("etc/virtax/worker.toml", '[common]\nnode_key = "a secret"\n\n[own]\nname = "worker-7"\nat = "127.0.0.1"\n')
+    said = rig.programs()
+    assert said["node"] == "worker-7" and "a secret" not in json.dumps(said)
     (tmp_path / "usr/lib/raise/release").unlink()
     assert rig.programs()["release"] is None

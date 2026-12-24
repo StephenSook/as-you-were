@@ -886,7 +886,8 @@ var (
 	ourTools = []string{"raise", "raise-first", "raise-net", "raise-next", "raise-state"}
 )
 
-// Our scripts are those of a commit. Of each program on the server there is the hash, and with a second
+// Our scripts are those of a commit. The machine ran on the server that the round is about: where there are
+// several, another one can crash beside it. Of each program on the server there is the hash, and with a second
 // Linux all that belongs to it is of one release, on the drive and in what runs.
 func provenance(r *round) {
 	if r.form() == 5 {
@@ -938,6 +939,9 @@ func provenance(r *round) {
 	}
 	clean, said := ran["clean"].(bool)
 	need(said, gone)
+	node, _ := ran["node"].(string)
+	need(node != "", gone)
+	need(r.meta["before"].(row)["on"] == node, "other_server")
 	need(clean, "changed_tree")
 	if !takeover {
 		return
