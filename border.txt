@@ -1,0 +1,20 @@
+How the border of "this computer is too slow for the second half" is chosen
+written 2026-12-24 18:42 UTC, before anything was measured for it
+
+What is asked   A computer that is a virtual one itself: will the machine of our build run within the 300 s that a start gets?
+                ./try wants to know it after its first half and before it installs anything of ours. The 300 s stay.
+The number U    The seconds that the machine of the FIRST half took, with virtax alone: from the order (vx machine create) until
+                it answers, as that half's times.json says. No other number is looked at for it, whatever fits better later.
+The number K    The same seconds in the second half. For the measurement alone that wait is 900 s, so that K is known above 300.
+First series    ./try with both halves on public computers with processors by AMD, one of our builds, at least 8 computers and
+                at least 2 of each processor that we are given. All of them count. A computer that broke off for another reason
+                is named with that reason. The computers that were looked at until now, with other machines, do not count.
+The border B    The smallest U among those with K above 300 s. If none is above, there is no border and ./try decides nothing.
+Is it any good  Of the computers with K up to 300 s, those with U of B or more would be sent away for nothing. If that is more
+                than one in four of them, U does not tell the two kinds apart: then there is no border either, and ./try only
+                says beforehand that it may take too long.
+Second series   At least 6 OTHER computers, in a later run, with B written in ./try. Counted are: sent away though K is up to
+                300 s (the wait is 900 s here too, and the second half is made all the same), and not sent away though K is
+                above. One of the second kind, and B is wrong. It is not moved until it fits: it is dropped.
+What it may     A computer that is no virtual one itself is never sent away. On one below the border a machine that does not
+never do        start stays a failure, with exit code 2. "Too slow" is said with both numbers, U and B, and has its own code.
