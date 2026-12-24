@@ -116,7 +116,7 @@ def recount(path):
             break
         question = {k: m[k] for k in ("op", "count", "nonce", "wait_ms") if k in m}
         sent = [0, 0] if m["op"] == "pulse" else [len(json.dumps(question)) + 1, 32]
-        read = [600, len(json.dumps(dict(count=n, chain=r.chains[n-1]))) + 1]
+        read = [judge.answered_with(a), len(json.dumps(dict(count=n, chain=r.chains[n-1]))) + 1]
         for name, out, back in zip(judge.TCP, sent, read):
             now[name] = dict(now[name], **{k: now[name][k] + more for k, more in dict(
                 sent=out, acked=out, read=back, received=back, segs_out=1, segs_in=1).items()})

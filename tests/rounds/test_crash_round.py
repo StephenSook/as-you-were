@@ -92,7 +92,7 @@ def test_an_answer_that_the_caller_read_late(tmp_path, replay):
         ask, slept = witness.packet, []
 
         def late(sock, end, over=None, buf=None):
-            if rig.after_crash and not slept:
+            if rig.after_crash and over and not slept:  # Not the new connection, which asks beside the old ones.
                 slept.append(1)
                 time.sleep(3)
             return ask(sock, end, over, buf)

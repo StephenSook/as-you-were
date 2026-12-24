@@ -9,6 +9,7 @@ import sys
 import pytest
 
 from conftest import change, form_5, recount
+from test_accept import devices
 from test_lies import signed
 from judge import judge
 from virtax import Rig
@@ -215,7 +216,7 @@ def test_one_stalled_device(good, field):
 
 @pytest.mark.parametrize("field", ["cpus", "timers", "readback", "console", "kernel"])
 def test_missing_device(good, field):
-    change(good, "guest.jsonl", lambda rows: rows[-2]["devices"].pop(field))
+    devices(lambda d: d.pop(field))(good)
     assert judge(good) == "INCOMPLETE"
 
 
