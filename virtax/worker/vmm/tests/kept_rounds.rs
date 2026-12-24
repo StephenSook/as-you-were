@@ -102,13 +102,13 @@ enum Control {
     /// The storage server's table marks no request: what is open is what the
     /// used ring's index says.
     IndexAlone,
-    /// The devices as they were before the disk's driver took its features.
+    /// The disk as it was before its driver took its features.
     BeforeFeatures,
-    /// The devices as they were before the disk's driver started it.
+    /// The disk as it was before its driver started it.
     BeforeStart,
 }
 
-const SILENT: &str = "the machine says no more";
+const STANDS: &str = "the disk answers no more, and for its vmm no driver started it";
 
 impl Control {
     /// Whether a machine that goes on from this fails as `why` says, and not
@@ -116,9 +116,7 @@ impl Control {
     fn explains(self, why: &str) -> bool {
         match self {
             Self::None => false,
-            Self::BeforeFeatures | Self::BeforeStart => {
-                why.starts_with(SILENT) && why.contains("it runs, and no driver has its Block")
-            }
+            Self::BeforeFeatures | Self::BeforeStart => why == STANDS,
             Self::IndexAlone => ["guest: DISK", "disk_errors is", "bad_blocks is", "dev vda"]
                 .iter()
                 .any(|said| why.contains(said)),
@@ -152,16 +150,17 @@ impl Before {
         Self { each }
     }
 
-    /// The last of them in which the disk was not yet as far as `status`.
-    fn last_without(&self, status: u32) -> kept::Devices {
+    /// The disk in the last of them in which it was not yet as far as
+    /// `status`.
+    fn last_without(&self, status: u32) -> saved::Device {
         let each = self.each.lock().unwrap();
-        let without = |devices: &&kept::Devices| {
-            disk(&devices.devices)
-                .and_then(|disk| disk.transport.as_ref())
+        let without = |disk: &&saved::Device| {
+            let transport = disk.transport.as_ref();
+            transport
                 .is_some_and(|transport| transport.status & status == 0 && transport.status != 0)
         };
-        let found = each.iter().rev().find(without);
-        found.expect("the disk was seen on its way").clone()
+        let mut disks = each.iter().rev().filter_map(|all| disk(&all.devices));
+        disks.find(without).expect("it was seen on its way").clone()
     }
 }
 
@@ -265,6 +264,9 @@ struct Round {
     ends: u64,
     /// How often the machine started again in its vmm.
     restarts: u64,
+    /// The calls that virtax gave up: it pings the machine, which here does
+    /// not answer, and ends a call that stands for some ten seconds.
+    given_up: u64,
     /// Whether the storage server ends first every time, with a request in
     /// its hands.
     storage_first: bool,
@@ -429,6 +431,7 @@ impl Round {
             typed: 0,
             ends: 0,
             restarts: 0,
+            given_up: 0,
             storage_first: false,
             differs: false,
             let_go: false,
@@ -563,7 +566,7 @@ impl Round {
         ));
         let old = self.before.take();
         let instead = |status| old.as_ref().map(|old| old.last_without(status));
-        let devices = match control {
+        let earlier = match control {
             Control::BeforeFeatures => instead(FEATURES_OK),
             Control::BeforeStart => instead(DRIVER_OK),
             Control::IndexAlone => {
@@ -572,8 +575,14 @@ impl Round {
             }
             Control::None => None,
         };
-        if let Some(devices) = devices {
-            let (mut record, _) = Record::open(&self.keep.join("devices")).unwrap();
+        if let Some(earlier) = earlier {
+            let (mut record, body) = Record::open(&self.keep.join("devices")).unwrap();
+            let mut devices = kept::Devices::decode(&body.unwrap()[..]).unwrap();
+            let disk = devices
+                .devices
+                .iter_mut()
+                .find(|now| now.kind() == earlier.kind());
+            *disk.unwrap() = earlier;
             assert!(record.put(&devices.encode_to_vec()));
         }
         Ended {
@@ -610,7 +619,7 @@ impl Round {
             async move { until(PATIENCE, || seen.says().number("at_us") > at).await }
         };
         if !after(before).await {
-            return Err(self.silent().await);
+            return Err("the machine says no more".to_owned());
         }
         let word = ended.elapsed();
         // The word may be from before the end, the next one is not. What
@@ -629,7 +638,13 @@ impl Round {
             done(&seen.says())
         };
         if !until(held + PATIENCE, || done(&seen.says()) > enough).await {
-            return Err("the disk answers no more".to_owned());
+            let (_, body) = newest(&self.keep.join("devices")).unwrap().unwrap();
+            let devices = kept::Devices::decode(&body[..]).unwrap().devices;
+            let transport = disk(&devices).unwrap().transport.as_ref().unwrap();
+            return Err(match transport.status & DRIVER_OK {
+                0 => STANDS.to_owned(),
+                _ => "the disk answers no more".to_owned(),
+            });
         }
         let answer = ended.elapsed();
         self.storage = Some(next.await.unwrap());
@@ -643,27 +658,6 @@ impl Round {
         self.typed = given;
         self.call();
         Ok(Went { word, answer })
-    }
-
-    /// What there is to say of a machine that is not heard of any more.
-    async fn silent(&mut self) -> String {
-        let busy = self.vmm.as_mut().unwrap().busy().await;
-        let runs = match busy.phase() {
-            machine::Phase::Running => "it runs",
-            _ => "it does not run",
-        };
-        let (_, body) = newest(&self.keep.join("devices")).unwrap().unwrap();
-        let devices = kept::Devices::decode(&body[..]).unwrap().devices;
-        let idle = devices.iter().filter(|device| {
-            let transport = device.transport.as_ref();
-            transport.is_none_or(|transport| transport.status & DRIVER_OK == 0)
-        });
-        let mut idle: Vec<_> = idle.map(|device| format!("{:?}", device.kind())).collect();
-        idle.sort();
-        format!(
-            "{SILENT}: {runs}, and no driver has its {}",
-            idle.join(", ")
-        )
     }
 
     /// Has a new vmm go on with the machine.
@@ -744,7 +738,7 @@ impl Round {
             ("calls", if strict { 0 } else { self.ends + 1 }.to_string()),
             (
                 "calls_ended",
-                if strict { 0 } else { self.ends }.to_string(),
+                if strict { 0 } else { self.ends + self.given_up }.to_string(),
             ),
         ]
         .into_iter()
@@ -1348,6 +1342,7 @@ async fn what_keeping_costs() {
         worked.report(&started, "of disk and net");
         round.work(busy).await;
         cost(&round).report(&worked, "of typing too");
+        round.given_up = 1;
         let checked = round.check().await;
         checked.unwrap_or_else(|why| panic!("{why}:\n{}", round.said()));
     }
