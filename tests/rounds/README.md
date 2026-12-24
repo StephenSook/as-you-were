@@ -606,6 +606,10 @@ crashes, three times one after the other. Each machine has to be the same start 
 virtax's worker has to have it again. The worker's record of their memory is read before and after each crash, and a piece
 that it gives to two machines is a failure, also when this crash did no harm: the next one can end both. No caller
 asks anything here, so how long the machines stood still, their connections and their disks are not looked at.
+Right before each crash `region-<time>.json` gets what the kept region has and the memory of each machine. The region has
+to have twice as much as the machines together, as for `stock.py`. Else no crash is ordered, and the call ends with 2:
+make the server with `REGION=2`. A round of which nothing says what the region had is INCOMPLETE, unless something was
+wrong in it.
 
 ## The network alone
 

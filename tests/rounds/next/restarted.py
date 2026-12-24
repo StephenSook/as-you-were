@@ -3,12 +3,29 @@
 
     restarted.py <folder>   for each restart with a crash after it: did all machines start again, does the worker's record
                             give each one memory of its own, and did each go on in the crash and get back to the worker
+    restarted.py fits <file>   whether a crash may be ordered, by what region.py said right before it
 
-A piece of memory that the record gives to two machines is wrong, whether this crash hit them or not."""
+A piece of memory that the record gives to two machines is wrong, whether this crash hit them or not. The kept region has
+to have TIMES as much as the machines together, else the round is about a full region and is INCOMPLETE. So is one of which
+nothing says what the region had. What was wrong after a crash stays WRONG in both cases: this rule takes no failure away."""
 from collections import Counter
 import json
 from pathlib import Path
 import sys
+
+TIMES = 2  # As in stock.json: a point of a machine can hold a page that the machine has again.
+
+
+def unfit(file):
+    """Why the machines may not have had room in the kept region, and whether that is known. None when they had it."""
+    try:
+        said = json.loads(file.read_text())
+        need, pages = TIMES * sum(said["machines"]), said["pages"]
+        if said["keeps"] and said["machines"]:
+            return (f"{TIMES} times the memory of the machines is {need >> 20} MiB, and the kept region has {pages >> 20} MiB for it", True) if need > pages else None
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return "nothing says how much the kept region had", False
 
 
 def wrong(before, after, machines):
@@ -42,7 +59,7 @@ def main(folder):
     if times < 1 or count < 1 or len(set(machines)) != count:
         print(f"WRONG: {len(set(machines))} machines instead of {count}, {times} times")
         return 1
-    bad, starts = 0, set()
+    bad, open_, starts = 0, 0, set()
     for time in range(1, times + 1):
         try:
             before, after = (json.loads((folder / f"{what}-{time}.json").read_text()) for what in ("before", "after"))
@@ -54,12 +71,19 @@ def main(folder):
             found += [f"{len(again)} machines were not started anew by the restart"] if again else []
             starts |= set(before["starts"].values())
         bad += bool(found)
-        print(f"{time}: {'WRONG, ' + '; '.join(found) if found else f'{count} machines went on, and the worker has them'}")
-    print(f"{times - bad} of {times} as it has to be")
-    return 1 if bad else 0
+        short = None if found else unfit(folder / f"region-{time}.json")
+        open_ += bool(short)
+        print(f"{time}: " + (f"WRONG, {'; '.join(found)}" if found else f"INCOMPLETE, {short[0]}" if short
+                             else f"{count} machines went on, and the worker has them"))
+    print(f"{times - bad - open_} of {times} as it has to be")
+    return 1 if bad else 2 if open_ else 0
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "fits":
+        short = unfit(Path(sys.argv[2]))
+        print(short[0] if short else "the machines fit in the kept region", file=sys.stderr)
+        sys.exit(1 if short and short[1] else 0)
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     sys.exit(main(Path(sys.argv[1])))

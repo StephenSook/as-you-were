@@ -7,7 +7,8 @@
 #                                                    and without a word there are 3 machines, made once
 #
 # Machines start side by side, in another order each time. So the worker's record of their memory is judged too: a wrong one
-# may do no harm in this crash and end two machines in the next (next/restarted.py).
+# may do no harm in this crash and end two machines in the next (next/restarted.py). What the kept region has is read before
+# each crash. No crash is ordered when the machines do not fit in there twice: a full region is another question.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -72,6 +73,8 @@ for time in $(seq "$times"); do
   boot=$(on cat /proc/sys/kernel/random/boot_id)
   # shellcheck disable=SC2016 # jq reads this
   settled "$out/before-$time.json" '.loaded == "0" and all(.starts[]; . != "")'
+  on 'python3 -I -' < "$here/next/region.py" > "$out/region-$time.json"
+  python3 -I "$here/next/restarted.py" fits "$out/region-$time.json" || { echo 'NOT A RESULT: no crash was ordered' >&2; exit 2; }
   say "crash $time"
   server crash "$n" > "$out/crash-$time.txt"
   boot=$(other "$boot")
