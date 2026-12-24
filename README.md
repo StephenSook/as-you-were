@@ -172,6 +172,8 @@ Until our build is published, a fork runs the half with virtax alone. The workfl
 
 virtax is its makers' work. New here since 23 December 2026 is everything outside `virtax/`, and every change to `virtax/` after the import commit named in `docs/VIRTAX-IMPORT.md`. How it works is in `docs/DESIGN.md`, and who can read and change what in `docs/SECURITY.md`. What virtax would need so that more of this could live beside it is in [`docs/HOOKS.md`](docs/HOOKS.md).
 
+While building this we found that an older write of a disk could land on top of a newer one that was answered already, and [reported it](https://github.com/boxd-sh/virtax/issues/2024). virtax [confirmed it](https://github.com/boxd-sh/virtax/issues/2024#issuecomment-8049487522) and repaired it in [#2035](https://github.com/boxd-sh/virtax/pull/2035). This tree has a repair of its own.
+
 ## Limits
 
 `./try` was run on Ubuntu 24.04 with processors by AMD and Intel, not on another Linux. Our build keeps machines only on processors by AMD so far: on a computer with one by Intel, `./try` runs the half with virtax alone and says so. The machines carry on only when the server passes the checks of the second Linux, and their connections only when it can put the network back. Connections through virtax's own channel (`vx run`, `vx ssh`) and through `vx host` always end. The servers of `./try` are virtual computers: `docs/LIMITS.md` says what that leaves out, and gets a line with each part that comes in.
