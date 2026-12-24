@@ -2219,8 +2219,8 @@ impl Layer {
         self.removed.load(std::sync::atomic::Ordering::Acquire)
     }
 
-    /// Asked again right before each thing the push writes to the pool: since
-    /// it began, it may have waited long for a place or for the pool.
+    /// Asked right before each write to the pool (see [`super::place::May`]):
+    /// since the push began, it may have waited long for a place or a pool.
     fn still_written_here(&self) -> Result<(), EngineError> {
         match self.is_removed() {
             true => Err(EngineError::Stopped),
@@ -3119,9 +3119,8 @@ fn write_checkpoint(
         layer.checkpoints().places[usize::from(other)].insert(0, place);
     }
     let places = layer.checkpoints().places[usize::from(slot)].clone();
-    // Another worker writes this slot by now: it is not written over.
-    layer.still_written_here()?;
-    layout.write(&places, 0, &stream, SegmentKind::Checkpoint)?;
+    let may = || layer.still_written_here();
+    layout.write(&places, 0, &stream, SegmentKind::Checkpoint, &may)?;
     let all: Vec<&PoolPlace> = places.values().collect();
     flush_all(&all, mark)?;
     let path = local_slot(layer.store.dir(), slot);
@@ -3428,8 +3427,8 @@ fn segment_for(
 /// its header written. A grant whose header is not written is given back at
 /// once, so that it is never sealed for the layer while holding another's.
 /// So is one of a layer that is not written here any more: the worker that has
-/// it now begins a segment of the same number. Not once the header is written:
-/// that worker takes a place that has it.
+/// it now begins a segment of the same number. Not once a write of the header
+/// was begun: that worker takes a place that has it.
 fn taken(
     shared: &Shared,
     layer: &Layer,
@@ -3439,10 +3438,18 @@ fn taken(
 ) -> Result<PoolPlace, EngineError> {
     let any = AnyLayer::Disk(layer.name.clone());
     let (on, at) = (segment.on.clone(), segment.at);
-    let made = layer
-        .still_written_here()
-        .and_then(|()| shared.take(segment, kind, ordinal, &any));
+    let begun = std::cell::Cell::new(false);
+    let may = || {
+        layer.still_written_here()?;
+        begun.set(true);
+        Ok(())
+    };
+    let made = shared.take(segment, kind, ordinal, &any, &may);
     if let Err(error) = &made {
+        if begun.get() && layer.is_removed() {
+            tracing::warn!(layer = %layer.name, %on, at, %error, "the layer is not written here any more: a place granted to it is left as it is");
+            return made;
+        }
         tracing::warn!(layer = %layer.name, %on, at, %error, "a place granted to the layer was not made its own; it is given back");
         shared.tell(Told::GivenBack {
             layer: any,
@@ -4452,32 +4459,22 @@ fn push_range(
         .read_local(from, &mut data)
         .map_err(|error| EngineError::Invalid(error.to_string()))?;
     let (sender, receiver) = std::sync::mpsc::channel();
-    let pieces = data.chunks(super::format::PIECE as usize).count();
     let base = place.at + from % shared.segment;
-    let mut begun = 0;
+    let may = || layer.still_written_here();
+    let (mut begun, mut ended) = (0, Ok(()));
     for (index, piece) in data.chunks(super::format::PIECE as usize).enumerate() {
-        // Another worker writes the layer by now: no more is begun, and what
-        // is on its way is waited for.
-        if layer.is_removed() {
+        let at = base + (index as u64) * super::format::PIECE;
+        ended = super::place::begin(&place, at, piece, &may, &sender);
+        if ended.is_err() {
             break;
         }
         begun += 1;
-        let sender = sender.clone();
-        place.pool.write_then(
-            base + (index as u64) * super::format::PIECE,
-            Arc::from(piece),
-            Box::new(move |written| {
-                let _ = sender.send(written);
-            }),
-        );
     }
     drop(sender);
     super::place::every_answer(&receiver, begun)?;
+    ended?;
     flush_all(&[&place], mark)?;
-    match begun == pieces {
-        true => Ok(()),
-        false => Err(EngineError::Stopped),
-    }
+    Ok(())
 }
 
 /// Every place a frozen layer this storage server wrote from its first is
@@ -4527,9 +4524,13 @@ fn finish(shared: &Arc<Shared>, layer: &Arc<Layer>) -> Result<(), EngineError> {
             layer.set_map_places(places.clone());
         }
     }
-    layout.write(&places, 0, &stream, SegmentKind::Map)?;
+    let may = || layer.still_written_here();
+    layout.write(&places, 0, &stream, SegmentKind::Map, &may)?;
     let all: Vec<&PoolPlace> = places.values().collect();
     flush_all(&all, mark)?;
+    // Another worker writes it by now: its places are not given back here, nor
+    // is it said to be whole.
+    may()?;
     give_back_unreached(shared, layer);
     let of = layer
         .knows_all
@@ -4542,6 +4543,7 @@ fn finish(shared: &Arc<Shared>, layer: &Arc<Layer>) -> Result<(), EngineError> {
     // let-go and a drop wait: past the bound, the layer is finished again at
     // its next look.
     shared.kept_gone_before(&any, "whole")?;
+    may()?;
     tracing::info!(layer = %layer.name, extents = extents.len(), end, places = of.as_ref().map(Vec::len), "a frozen layer is whole in the pool");
     shared.tell(Told::Whole { layer: any, of });
     layer.log().phase = Phase::Whole;

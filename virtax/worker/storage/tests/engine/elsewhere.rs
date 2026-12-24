@@ -4,7 +4,7 @@
 use super::follow::{held_stray, left_at, switched};
 use super::kept::{HERE, SIZE, Server, opened_by};
 use super::*;
-use virtax_storage::engine::{SegmentHeader, SegmentKind};
+use virtax_storage::engine::{LetGo, SegmentHeader, SegmentKind};
 
 const THERE: &str = "worker-1";
 const IN_TIME: Duration = Duration::from_secs(30);
@@ -275,83 +275,228 @@ fn a_place_asked_for_before_the_disk_went_is_not_begun_after() {
     assert!(last.stop());
 }
 
-/// A pool that gives the disk to another worker while the next header of a
-/// segment of `kind` is written, and keeps where it is written after that.
-struct GoesAtAHeader {
+/// When a disk goes to another worker: while the pool is written or asked.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum At {
+    /// The header of a segment of this kind.
+    Header(SegmentKind),
+    /// As before, and the pool fails that write.
+    FailedHeader(SegmentKind),
+    /// What comes into such a segment behind its header.
+    Behind(SegmentKind),
+    /// The first piece of a write that has several.
+    Piece(SegmentKind),
+    GivingBack,
+}
+
+/// A pool that gives the disk to another worker once, and keeps where it is
+/// written after that.
+struct GoesAt {
     pool: Arc<dyn PoolIo>,
-    kind: SegmentKind,
+    segment: u64,
+    when: At,
+    kinds: Mutex<HashMap<u64, SegmentKind>>,
     goes: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    went_at: Mutex<Option<u64>>,
     after: Mutex<Option<Vec<u64>>>,
 }
 
-impl GoesAtAHeader {
-    fn written(&self, at: u64) {
+impl GoesAt {
+    fn new(place: &Place, when: At) -> Arc<Self> {
+        Arc::new(Self {
+            pool: place.base(),
+            segment: place.segment,
+            when,
+            kinds: Mutex::new(HashMap::new()),
+            goes: Mutex::new(None),
+            went_at: Mutex::new(None),
+            after: Mutex::new(None),
+        })
+    }
+
+    fn goes_by(&self, goes: impl FnOnce() + Send + 'static) {
+        *self.goes.lock().expect("goes") = Some(Box::new(goes));
+    }
+
+    fn is_gone(&self) -> bool {
+        self.after.lock().expect("after").is_some()
+    }
+
+    fn goes(&self, at: u64) -> bool {
+        let goes = self.goes.lock().expect("goes").take();
+        let Some(goes) = goes else {
+            return false;
+        };
+        goes();
+        *self.went_at.lock().expect("went at") = Some(at);
+        *self.after.lock().expect("after") = Some(Vec::new());
+        true
+    }
+
+    fn writes(&self, at: u64, data: &[u8]) -> Result<(), PoolFailure> {
         if let Some(after) = self.after.lock().expect("after").as_mut() {
             after.push(at);
+            return Ok(());
         }
+        let first = at / self.segment * self.segment;
+        let kind = {
+            let mut kinds = self.kinds.lock().expect("kinds");
+            if at == first
+                && let Ok(header) = SegmentHeader::decode(data)
+            {
+                kinds.insert(at, header.kind);
+            }
+            kinds.get(&first).copied()
+        };
+        let now = match self.when {
+            At::Header(wanted) | At::FailedHeader(wanted) => at == first && kind == Some(wanted),
+            At::Behind(wanted) => at > first && kind == Some(wanted),
+            At::Piece(wanted) => at > first && kind == Some(wanted) && data.len() as u64 == MIB,
+            At::GivingBack => false,
+        };
+        if now && self.goes(at) && matches!(self.when, At::FailedHeader(_)) {
+            return Err(PoolFailure(String::from("the pool fails this write")));
+        }
+        Ok(())
+    }
+
+    /// Asserts that nothing was begun after the disk went, and that `told`
+    /// has nothing of the place where it went.
+    fn wrote_nothing_after(&self, told: &[Told]) {
+        let after = self.after.lock().expect("after").take();
+        assert_eq!(after, Some(Vec::new()), "written after {:?}", self.when);
+        let went_at = self.went_at.lock().expect("went at").expect("it went");
+        let place = went_at / self.segment * self.segment;
+        let given_back = |told: &Told| match told {
+            Told::GivenBack { segments, .. } => segments.iter().any(|(_, at)| *at == place),
+            _ => false,
+        };
+        assert!(
+            self.when == At::GivingBack || !told.iter().any(given_back),
+            "the other worker's by now, and given back after {:?}: {place}",
+            self.when
+        );
     }
 }
 
-impl Through for GoesAtAHeader {
+impl Through for GoesAt {
     fn inner(&self) -> &dyn PoolIo {
         &*self.pool
     }
 
     fn write(&self, at: u64, data: &[u8]) -> Result<(), PoolFailure> {
-        self.written(at);
-        let is_it = SegmentHeader::decode(data).is_ok_and(|header| header.kind == self.kind);
-        let goes = is_it.then(|| self.goes.lock().expect("goes").take());
-        if let Some(goes) = goes.flatten() {
-            goes();
-            *self.after.lock().expect("after") = Some(Vec::new());
-        }
+        self.writes(at, data)?;
         self.pool.write(at, data)
     }
 
     fn write_zeroes(&self, at: u64, len: u64) -> Result<(), PoolFailure> {
-        self.written(at);
+        self.writes(at, &[])?;
         self.pool.write_zeroes(at, len)
     }
 
     fn write_then(&self, at: u64, data: Arc<[u8]>, done: WriteDone) {
-        self.written(at);
-        self.pool.write_then(at, data, done);
+        match self.writes(at, &data) {
+            Ok(()) => self.pool.write_then(at, data, done),
+            Err(failure) => done(Err(failure)),
+        }
+    }
+
+    fn give_back(&self, at: u64, len: u64) -> Result<LetGo, PoolFailure> {
+        if self.when == At::GivingBack {
+            self.goes(at);
+        }
+        self.pool.give_back(at, len)
     }
 }
 
-through!(GoesAtAHeader);
+through!(GoesAt);
 
-/// The disk goes while the push writes the header of a place, for the log or
-/// for a checkpoint. It writes nothing more to the pool, though it has the
-/// place: the other worker writes the same ones.
+/// The disk goes while the push writes to the pool. It writes nothing more
+/// there, though it has the place: the other worker writes the same ones. Nor
+/// is that place given back: the other worker takes one that has a header.
 #[test]
 fn a_push_writes_nothing_more_once_the_disk_is_another_workers() {
-    for kind in [SegmentKind::Log, SegmentKind::Checkpoint] {
+    for when in [
+        At::Header(SegmentKind::Log),
+        At::FailedHeader(SegmentKind::Log),
+        At::Piece(SegmentKind::Log),
+        At::Header(SegmentKind::Checkpoint),
+        At::FailedHeader(SegmentKind::Checkpoint),
+    ] {
         let place = Place::small();
-        let pool = Arc::new(GoesAtAHeader {
-            pool: place.base(),
-            kind,
-            goes: Mutex::new(None),
-            after: Mutex::new(None),
-        });
+        let pool = GoesAt::new(&place, when);
         let (second, disk) = back(&place, &pool, &mut Model::new(SIZE));
         let engine = second.engine.clone();
-        *pool.goes.lock().expect("goes") = Some(Box::new(move || engine.mark_elsewhere(&v())));
+        pool.goes_by(move || engine.mark_elsewhere(&v()));
         // More than a segment, till the disk goes.
         for at in 0..6 {
             let _ = disk.write((8 + at) * MIB, &pattern(50 + at, MIB as usize));
         }
         drop(disk);
-        until("the disk goes", || {
-            pool.after.lock().expect("after").is_some()
-        });
+        until("the disk goes", || pool.is_gone());
         second
             .engine
             .give_up_elsewhere(&v(), IN_TIME)
             .expect("given up");
         second.ends();
-        let after = pool.after.lock().expect("after").take();
-        assert_eq!(after, Some(Vec::new()), "written after a {kind:?} header");
+        pool.wrote_nothing_after(&place.record.told());
+    }
+}
+
+/// A layer frozen here goes while its map is brought to the pool: by the
+/// cluster's record the other worker writes it yet. Nothing more of the map is
+/// written, and this server does not say that the layer is whole, nor gives a
+/// place of it back: the cluster would take them from the other worker.
+#[test]
+fn a_frozen_layer_is_not_whole_here_once_it_is_another_workers() {
+    for when in [
+        At::Header(SegmentKind::Map),
+        At::FailedHeader(SegmentKind::Map),
+        At::Behind(SegmentKind::Map),
+        At::GivingBack,
+    ] {
+        let place = Place::small();
+        let pool = GoesAt::new(&place, when);
+        let (second, disk) = back(&place, &pool, &mut Model::new(SIZE));
+        // Written twice, for places that its map does not reach. They are due
+        // for the next server that opens it.
+        second.engine.hold_give_back(true);
+        for seed in [50, 90] {
+            more_than_a_segment(&mut Model::new(SIZE), &disk, seed);
+        }
+        settle(&second.engine);
+        drop(disk);
+        second.ends();
+        let third = Server::boots_on(&place, pool.clone(), "c", Some("b"));
+        third.engine.hold_give_back(true);
+        drop(third.engine.warm(&v()).expect("served as it was kept"));
+        third.keep.worker_is_back().expect("the worker is back");
+        assert!(third.engine.agree(&v()).expect("a word"));
+
+        let layers = ["v-0", "v-1"].map(LayerName::from);
+        let (engine, frozen) = (third.engine.clone(), layers[..1].to_vec());
+        pool.goes_by(move || engine.mark_removed(&frozen));
+        let before = place.record.told().len();
+        third
+            .engine
+            .freeze(&v(), layers[1].clone())
+            .expect("a freeze");
+        until("the layer goes", || pool.is_gone());
+        // Waits for the push of the layer to end.
+        third
+            .engine
+            .let_go_removed(&v(), &layers, IN_TIME)
+            .expect("let go");
+        third.ends();
+        let told = place.record.told().split_off(before);
+        pool.wrote_nothing_after(&told);
+        let said = |told: &&Told| match told {
+            Told::Whole { .. } => true,
+            Told::GivenBack { .. } => when != At::GivingBack,
+            _ => false,
+        };
+        let said: Vec<&Told> = told.iter().filter(said).collect();
+        assert!(said.is_empty(), "said after {when:?}: {said:?}");
     }
 }
 

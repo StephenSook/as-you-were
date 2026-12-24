@@ -68,6 +68,8 @@ impl Engine {
             .iter()
             .map(|layer| AnyLayer::Disk(layer.name.clone()))
             .collect();
+        // Till here one may still be tried again. Only a bucket keeps any: a
+        // pool on a file or a drive lets go at once.
         self.shared.forget_give_backs(&names);
         if let Some(live) = &chain.live {
             tracing::warn!(%volume, live = %live.name, unpushed = live.unpushed(), "a volume that takes writes here is another worker's: its live layer is let go as it is, and what the pool lacks of it goes with it");
