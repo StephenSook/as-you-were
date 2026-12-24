@@ -1,5 +1,6 @@
 //! virtax's own programs, started from the server's own drive as its units start them, before there are any units.
 
+use std::ffi::CStr;
 use std::fs::{self, File};
 use std::io;
 use std::os::fd::AsRawFd;
@@ -15,6 +16,11 @@ pub const CONFIG: &str = "/etc/virtax/storage.toml";
 const KEPT: &str = "/keep/storage";
 pub const MACHINES: &str = "/keep/machines";
 const STORAGE_LOG: &str = "/run/raise/storage.txt";
+/// Whom the kernel ends when memory runs out: the highest number first, and most programs have 0. What a machine has in
+/// its memory is gone with its monitor, so that goes last. At -1000 the whole server would go instead.
+const LAST: &CStr = c"-999";
+/// Machines wait for a storage server, and its unit starts another one.
+const BEFORE_LAST: &CStr = c"-900";
 
 /// A program in the group of a unit. Whatever is in no group when the server's own system starts is taken along by
 /// systemd; what is in a unit's group stays there when that unit starts.
@@ -24,6 +30,8 @@ struct Program<'a> {
     environment: &'a [(&'a str, &'a str)],
     unit: &'a str,
     log: &'a Path,
+    /// Its place in the order in which the kernel ends programs when memory runs out.
+    spared: &'static CStr,
 }
 
 impl Program<'_> {
@@ -43,12 +51,16 @@ impl Program<'_> {
             .stdin(Stdio::null())
             .stdout(log.try_clone().map_err(|error| failed(self.log, error))?)
             .stderr(log);
+        let spared = self.spared;
         let ready = move || {
             let done = |result: libc::c_int| if result < 0 { Err(io::Error::last_os_error()) } else { Ok(()) };
             // SAFETY: calls that may be made between fork and exec, with values that live until they are over.
             unsafe {
                 done(libc::write(into.as_raw_fd(), c"0".as_ptr().cast(), 1) as libc::c_int)?;
                 done(libc::setsid())?;
+                let score = libc::open(c"/proc/self/oom_score_adj".as_ptr(), libc::O_WRONLY | libc::O_CLOEXEC);
+                // ignored: a machine that is ended too early when memory runs out is better than one that does not go on
+                let _ = libc::write(score, spared.as_ptr().cast(), spared.count_bytes());
                 // As virtax-worker.service has them.
                 let all = libc::rlimit { rlim_cur: libc::RLIM_INFINITY, rlim_max: libc::RLIM_INFINITY };
                 done(libc::setrlimit(libc::RLIMIT_MEMLOCK, &raw const all))?;
@@ -72,6 +84,7 @@ pub fn storage() -> Result<Child, String> {
         environment: &[("VIRTAX_KEEP_STORAGE", KEPT)],
         unit: "virtax-storage.service",
         log: Path::new(STORAGE_LOG),
+        spared: BEFORE_LAST,
     }
     .start()
 }
@@ -99,6 +112,7 @@ pub fn monitor(socket: &Path) -> Result<Child, String> {
         environment: &[("VIRTAX_KEEP_MACHINES", MACHINES)],
         unit: "virtax-worker.service",
         log: &socket.with_extension("log"),
+        spared: LAST,
     }
     .start()
 }
