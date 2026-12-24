@@ -207,6 +207,95 @@ async fn a_strict_machine_that_ran_and_was_ended_is_not_tried_again_by_itself() 
     }
 }
 
+/// A disk on which the record of the machines that ended is written once and
+/// then no more, as for a worker that is killed before it comes to it. With
+/// `full`, nor is the one of what the worker holds, once a start stands in it.
+struct Cut {
+    full: bool,
+    cut: Mutex<BTreeSet<&'static str>>,
+}
+
+impl durable::Steps for Cut {
+    fn write(&self, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+        let name = path.file_name().unwrap().to_str().unwrap();
+        let text = String::from_utf8_lossy(bytes);
+        for (file, last) in [
+            ("ended.json", true),
+            ("held.json", self.full && text.contains("strict_start")),
+        ] {
+            if name.starts_with(file) {
+                let mut cut = self.cut.lock().unwrap();
+                if cut.contains(file) {
+                    return Err(std::io::Error::other("the worker is gone"));
+                }
+                if last {
+                    cut.insert(file);
+                }
+            }
+        }
+        durable::Disk.write(path, bytes)
+    }
+
+    fn sync(&self, path: &Path) -> std::io::Result<()> {
+        durable::Disk.sync(path)
+    }
+
+    fn rename(&self, from: &Path, to: &Path) -> std::io::Result<()> {
+        durable::Disk.rename(from, to)
+    }
+
+    fn remove(&self, path: &Path) -> std::io::Result<()> {
+        durable::Disk.remove(path)
+    }
+}
+
+/// A worker that is killed as it ends a strict machine that had begun to run:
+/// whatever it came to write down, the worker after it does not start the
+/// machine by itself.
+#[tokio::test]
+async fn a_worker_killed_as_it_ends_a_start_leaves_word_of_it() {
+    for full in [false, true] {
+        let name = format!("killed-at-the-end-{full}");
+        let mut host = stopped(&name, true).await;
+        host.keeping(|keeping| keeping.lacks_once_it_ran = vec!["root has no table".into()]);
+        host.steps = Some(Arc::new(Cut {
+            full,
+            cut: Mutex::default(),
+        }));
+        let working = host.work(BEFORE);
+        host.wants(Phase::Running).await;
+        host.is_told(&["had begun to run"]).await;
+        soon("its vmm is ended", || host.processes.count() == 0).await;
+        working.passes(5, &host).await;
+        working.end().await;
+        crate::waiting::forget(&host.machine);
+        assert_eq!((host.starts(), ran(&host)), (2, 2), "{name}");
+
+        host.steps = None;
+        host.keeping(|keeping| keeping.lacks_once_it_ran.clear());
+        for boot in [BEFORE, BEFORE, NOW] {
+            let working = host.work(boot);
+            host.is_told(&["had begun to run", "stop it"]).await;
+            working.passes(10, &host).await;
+            assert_eq!((host.starts(), ran(&host)), (2, 2), "{name} in {boot}");
+            working.end().await;
+            crate::waiting::forget(&host.machine);
+        }
+        // A person's stop frees it, for every worker after that too.
+        let working = host.work(NOW);
+        host.stop().await;
+        working.end().await;
+        let working = host.work(NOW);
+        host.wants(Phase::Running).await;
+        want(&host.local, phase_of(&name, Phase::Running)).await;
+        working.passes(5, &host).await;
+        assert_eq!((host.starts(), ran(&host)), (3, 3), "{name}");
+        assert_eq!(host.told(), "", "{name}");
+        working.end().await;
+        host.end();
+    }
+}
+
 /// A strict machine that its vmm refuses to let run did not run, and says so
 /// itself: its start is tried again as that of any other.
 #[tokio::test]

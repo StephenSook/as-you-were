@@ -24,7 +24,7 @@ pub(super) struct Host {
     pub(super) here: Arc<Mutex<Here>>,
     pub(super) serving: CancellationToken,
     /// How its workers write to the disk, where a test says it.
-    steps: Option<Arc<dyn durable::Steps>>,
+    pub(super) steps: Option<Arc<dyn durable::Steps>>,
     /// How long a strict machine has at its start.
     pub(super) within: Duration,
     /// Whether the host's Linux is the one that a crash started.
