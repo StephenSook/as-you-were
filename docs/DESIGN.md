@@ -4,8 +4,8 @@ When the Linux of a server crashes, its memory stays as it is, and the machines 
 
 What has been seen so far:
 
-- **The whole product, on one kind of server.** We crashed a virtual server with virtax, our parts and machines made by `vx` 13 times, and asked two programs about each crash. Eleven are PASS: the machine went on with its connections, its processors, its console and every confirmed write. Two are INCOMPLETE: the measurement had a gap. `results/vx` <!-- not a result: counted from results/vx -->
-- In these eleven the caller heard nothing for 1,362 to 4,680 ms; in the last seven for 2,006, 2,486, 1,928, 2,490, 2,347, 1,362 and 1,811 ms. A second pause of 495 to 952 ms comes seconds later, when the server's own system starts the storage server anew. `results/vx/README.txt` <!-- not a result: read from results/vx -->
+- **The whole product, on one kind of server.** We crashed a virtual server with virtax, our parts and machines made by `vx` 13 times, and asked two programs about each crash. Eleven are PASS: the machine went on with its connections, its processors, its console and every confirmed write. Two are INCOMPLETE: the measurement had a gap. `results/vx`
+- In these eleven the caller heard nothing for 1,362 to 4,680 ms; in the last seven for 2,006, 2,486, 1,928, 2,490, 2,347, 1,362 and 1,811 ms. A second pause comes seconds later, when the server's own system starts the storage server anew: 493 to 1,803 ms in the five rounds that show it. `results/vx/again.txt`
 - Before them one machine went on without its disk (`results/vx/first`), and after two crashes, whose files are not kept, none could be reached.
 - In our own rig a machine with two busy processors went on, but its test program missed 48 traps of a hardware breakpoint. Another one missed one before the crash. We do not know the cause. `results/crash-controls-1` <!-- not a result: counted from the rounds -->
 
@@ -35,7 +35,7 @@ Machine, monitor (`virtax-vmm`), worker, storage server and layer are virtax's w
 
 ## What must hold
 
-`tests/rounds/judge.py` asks these ten points of a round. `tests/rounds/recheck.go` asks them again in another language, and `tests/rounds/record.py` lets both ask about any folder here. **Both say PASS for eleven crashes of one kind of virtual server, and of no real one.** The result for each point is their word on `results/vx/e-1`. "Also" names narrower tests.
+`tests/rounds/judge.py` asks these ten points of a round. `tests/rounds/recheck.go` asks them again in another language, and `tests/rounds/again.py` lets both ask about all crashes kept here. **Both say PASS for eleven crashes of one kind of virtual server, and of no real one.** The result for each point is their word on `results/vx/e-1`. "Also" names narrower tests.
 
 **1. The server crashed, and another Linux took over.**
 - Code: `raise/arm/src/load.rs::load` puts the second Linux in place, `raise/first/src/main.rs::begin` is what it does first.
