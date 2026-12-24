@@ -8,7 +8,7 @@
 #   cpu.sh check <folder>                            what the raw output shows, counted again from the files
 #
 # The kinds are <processors>-quiet and <processors>-busy: in a busy one every processor of the machine always has work
-# and its disk is never idle. With -kvmclock behind it, the machine takes its date from KVM's clock.
+# and its disk is never idle. 2of4 are the processors of a machine that has 2, and may get 4. With -kvmclock behind it, the machine takes its date from KVM's clock.
 # With -moved, the interrupts of the server's own network cards are moved away from the processor that crashes. cpu/count.py says what has to go on, and measures each processor by itself. Three controls
 # have to go wrong, each for its own reason: CONTROL-timer, CONTROL-registers and CONTROL-clock. In them the second Linux
 # changes one thing of what it has read (Plant in cpu/src/main.rs). cpu/cpu_count_test.py tests the judge alone.
@@ -161,8 +161,8 @@ round() { # round <kind> <number>
     sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/; /operation=.profile_load./d" > "$to/console.txt"
   server faults "$n" --from "$from" > "$to/faults.txt" || faults=$?
   on "grep -F '$boot' /keep/raise/wakes.jsonl" > "$to/wake.jsonl" || true
-  printf '{"kind":"%s","processors":%s,"crash":%s,"boot":"%s","notifiers":"%s","kept":"%s","faults":%s,"utc":"%s"}\n' \
-    "$kind" "$processors" "$crash" "$boot" "$notifiers" "$kept" "$faults" "$(date -u +%FT%TZ)" > "$to/round.json"
+  printf '{"kind":"%s","processors":%s,"most":%s,"crash":%s,"boot":"%s","notifiers":"%s","kept":"%s","faults":%s,"utc":"%s"}\n' \
+    "$kind" "${processors%of*}" "${processors#*of}" "$crash" "$boot" "$notifiers" "$kept" "$faults" "$(date -u +%FT%TZ)" > "$to/round.json"
   python3 -I "$here/cpu/count.py" "$to" || true
 }
 
