@@ -18,6 +18,9 @@ fn refused(host: &Host) -> String {
     crate::waiting::reason(&host.machine, Source::Worker).unwrap_or_default()
 }
 
+/// What the file of what a worker holds says of a machine at a strict start.
+const AT_START: &str = "\"strict_start\": true";
+
 /// How many guests ran, each once in its vmm.
 fn ran(host: &Host) -> usize {
     host.processes.starts.keeping.lock().unwrap().ran
@@ -207,31 +210,25 @@ async fn a_strict_machine_that_ran_and_was_ended_is_not_tried_again_by_itself() 
     }
 }
 
-/// A disk on which the record of the machines that ended is written once and
-/// then no more, as for a worker that is killed before it comes to it. With
-/// `full`, nor is the one of what the worker holds, once a start stands in it.
-struct Cut {
-    full: bool,
-    cut: Mutex<BTreeSet<&'static str>>,
+/// Whether a write is refused: asked with the name of the file and what is
+/// written.
+type Refuses = dyn FnMut(&str, &str) -> bool + Send;
+
+/// A disk that refuses some writes.
+struct Refusing(Mutex<Box<Refuses>>);
+
+impl Refusing {
+    fn when(refuses: impl FnMut(&str, &str) -> bool + Send + 'static) -> Arc<dyn durable::Steps> {
+        Arc::new(Self(Mutex::new(Box::new(refuses))))
+    }
 }
 
-impl durable::Steps for Cut {
+impl durable::Steps for Refusing {
     fn write(&self, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
         let name = path.file_name().unwrap().to_str().unwrap();
         let text = String::from_utf8_lossy(bytes);
-        for (file, last) in [
-            ("ended.json", true),
-            ("held.json", self.full && text.contains("strict_start")),
-        ] {
-            if name.starts_with(file) {
-                let mut cut = self.cut.lock().unwrap();
-                if cut.contains(file) {
-                    return Err(std::io::Error::other("the worker is gone"));
-                }
-                if last {
-                    cut.insert(file);
-                }
-            }
+        if (self.0.lock().unwrap())(name.trim_end_matches(".new"), &text) {
+            return Err(std::io::Error::other("no room on the disk"));
         }
         durable::Disk.write(path, bytes)
     }
@@ -249,18 +246,25 @@ impl durable::Steps for Cut {
     }
 }
 
-/// A worker that is killed as it ends a strict machine that had begun to run:
-/// whatever it came to write down, the worker after it does not start the
-/// machine by itself.
+/// A worker that is killed as it ends a strict machine that had begun to run,
+/// before it wrote the record of the machines that ended again: the worker
+/// after it does not start the machine by itself, not even with `full`, when
+/// what the worker holds was not written either since the start stood in it.
 #[tokio::test]
 async fn a_worker_killed_as_it_ends_a_start_leaves_word_of_it() {
     for full in [false, true] {
         let name = format!("killed-at-the-end-{full}");
         let mut host = stopped(&name, true).await;
         host.keeping(|keeping| keeping.lacks_once_it_ran = vec!["root has no table".into()]);
-        host.steps = Some(Arc::new(Cut {
-            full,
-            cut: Mutex::default(),
+        let (mut ended, mut begun) = (0, 0);
+        host.steps = Some(Refusing::when(move |name, text| {
+            ended += usize::from(name == "ended.json");
+            begun += usize::from(begun > 0 || text.contains(AT_START));
+            match name {
+                "ended.json" => ended > 1,
+                "held.json" => full && begun > 1,
+                _ => false,
+            }
         }));
         let working = host.work(BEFORE);
         host.wants(Phase::Running).await;
@@ -294,6 +298,70 @@ async fn a_worker_killed_as_it_ends_a_start_leaves_word_of_it() {
         working.end().await;
         host.end();
     }
+}
+
+/// That a strict start is over is not written at first: it is written once
+/// there is room again, though nothing of the machine changes. The next worker
+/// does not end the machine for what it lacks by then.
+#[tokio::test]
+async fn a_start_that_is_over_is_written_down_in_the_end() {
+    let mut host = stopped("over-unsaid", true).await;
+    let room = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let (has_room, mut begun) = (Arc::clone(&room), false);
+    host.steps = Some(Refusing::when(move |name, text| {
+        let had = begun;
+        begun |= text.contains(AT_START);
+        name == "held.json" && had && !has_room.load(std::sync::atomic::Ordering::SeqCst)
+    }));
+    let held = host.directory.path().join("held.json");
+    let at_start = || std::fs::read_to_string(&held).unwrap().contains(AT_START);
+    let working = host.work(BEFORE);
+    host.wants(Phase::Running).await;
+    want(&host.local, phase_of("over-unsaid", Phase::Running)).await;
+    working.passes(5, &host).await;
+    assert!(at_start(), "it is not written yet");
+    room.store(true, std::sync::atomic::Ordering::SeqCst);
+    soon("it is written", || {
+        host.wake();
+        !at_start()
+    })
+    .await;
+    working.end().await;
+    host.steps = None;
+    host.keeping(|keeping| keeping.lacks = vec!["the module is gone".into()]);
+    let working = host.work(BEFORE);
+    soon("it says so", || shows(&host).contains("the module is gone")).await;
+    working.passes(10, &host).await;
+    assert_eq!((host.phase(), host.processes.count()), (Phase::Running, 1));
+    assert_eq!((host.starts(), ran(&host)), (2, 2));
+    working.end().await;
+    host.end();
+}
+
+/// A strict start that cannot be written down does not begin: a worker after
+/// this one would not go on with it.
+#[tokio::test]
+async fn a_start_that_cannot_be_written_down_does_not_begin() {
+    let mut host = stopped("start-unsaid", true).await;
+    host.steps = Some(Refusing::when(|name, text| {
+        name == "held.json" && text.contains(AT_START)
+    }));
+    let working = host.work(BEFORE);
+    host.wants(Phase::Running).await;
+    soon("it says why", || {
+        let why = refused(&host);
+        why.contains("recovery=strict") && why.contains("held.json does not say it")
+    })
+    .await;
+    working.passes(10, &host).await;
+    assert_eq!((host.starts(), ran(&host)), (1, 1));
+    working.end().await;
+    host.steps = None;
+    let working = host.work(BEFORE);
+    want(&host.local, phase_of("start-unsaid", Phase::Running)).await;
+    assert_eq!((host.starts(), ran(&host)), (2, 2));
+    working.end().await;
+    host.end();
 }
 
 /// A strict machine that its vmm refuses to let run did not run, and says so
