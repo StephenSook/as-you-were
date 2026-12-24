@@ -301,15 +301,24 @@ def counted(rig, bound, trial, out, keys, limit=recovery):
             _, stream = run_trial(rig, bound, trial, out)
     except (Exception, KeyboardInterrupt) as e:
         error = e
-    scan = rig.scan(out, offset)
-    found = report(out)
+    scan = secret = "unchecked"
+    found = dict.fromkeys(SAID) | dict(verdict="INCOMPLETE", reasons=["not_judged"])
+    try:
+        scan = rig.scan(out, offset)
+        found = report(out)
+    except (Exception, KeyboardInterrupt) as e:
+        error = error or e
+    # Whatever went wrong until here, these files are searched before somebody else can get them.
+    try:
+        secret = key_scan(keys, out)
+    except (Exception, KeyboardInterrupt) as e:
+        error = error or e
     verdict, reason = found["verdict"], found["reasons"][0]
     if scan == "INVALID":
         verdict, reason = "INVALID", "server_fault"
     elif error and verdict != "INVALID":
         reason = type(error).__name__
         verdict = "INCOMPLETE" if verdict == "PASS" else verdict
-    secret = key_scan(keys, out)
     hit = not error and scan == secret == "checked" and observed(out, trial)
     rows, _ = read(out / "meta.json")
     beside = {k: rows[0].get(k) if rows else None for k in ("stage", "by_hand")}

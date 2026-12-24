@@ -245,5 +245,25 @@ def test_a_round_that_holds_a_key(stand, tmp_path, monkeypatch, leak, kind):
     assert not [p for p in rig.folder.iterdir() if p.name.startswith("tmp")]
 
 
+@pytest.mark.parametrize("ends", [OSError("no space left"), KeyboardInterrupt()], ids=["a full disk", "Ctrl+C"])
+@pytest.mark.parametrize("at", ["scan", "report"])
+def test_a_round_is_searched_whatever_ends_it(stand, tmp_path, monkeypatch, at, ends):
+    """What came after a round could end the run before its files were searched, and it had no line then."""
+    rig = stand(takeover=True, away=1, boots=1)
+    monkeypatch.setattr(run, "target", lambda rig: (rig.folder, dict(qemu_pid=1, start_ticks=1)))
+    monkeypatch.setattr(run, "origin", lambda: ("0" * 40, True))
+    rig.extra = f"[    9.000000] Linux version {rig.played['login']}\n"
+    trials = [t for t in run.schedule(run.catalog(), [5, 6], True) if t["case"] == "panic"]
+
+    def stop(*_):
+        raise ends
+    monkeypatch.setattr(*((rig, "scan") if at == "scan" else (run, "report")), stop)
+    (tmp_path / "rounds").mkdir()
+    with pytest.raises(type(ends)):
+        run.rounds(rig, run.target(rig), trials, tmp_path / "rounds")
+    row, = record.rows(tmp_path / "rounds/rounds.jsonl")
+    assert (row["key_scan"], row["hits"], row["verdict"], row["observed"]) == ("FOUND", 0, "INCOMPLETE", type(ends).__name__)
+
+
 def test_kinds():
     assert judge.RIGS.keys() == {"qemu", "metal"}
