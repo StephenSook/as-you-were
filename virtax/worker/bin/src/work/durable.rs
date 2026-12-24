@@ -427,6 +427,9 @@ pub mod recording {
     pub struct Recording {
         steps: Mutex<Vec<(Step, String)>>,
         watch: Mutex<Option<Watch>>,
+        /// A sync of this file is not over while its name stands here, or for 20
+        /// seconds: a test that failed has to end too.
+        pub slow: Mutex<Option<PathBuf>>,
     }
 
     impl Recording {
@@ -580,6 +583,12 @@ pub mod recording {
 
         fn sync(&self, path: &Path) -> std::io::Result<()> {
             self.record(Step::Sync(path.to_owned()));
+            let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+            while self.slow.lock().unwrap().as_deref() == Some(path)
+                && std::time::Instant::now() < until
+            {
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
             Disk.sync(path)
         }
 
