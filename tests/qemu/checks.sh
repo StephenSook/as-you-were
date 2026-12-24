@@ -1,6 +1,8 @@
 # shellcheck shell=bash
 # Counting for the tests of these scripts. Read in by them, not run by itself. They set dir, their own folder.
 : "${dir:=}"
+# shellcheck source=/dev/null
+. "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 bad=0 count=0
 ok() { count=$((count + 1)); echo "PASS  $1"; }
@@ -29,5 +31,5 @@ says() { # says <what> <expected> <command...>: it has to print exactly this, an
 }
 finish() { # finish <name> <how many there have to be at least>
   echo "$1: $((count - bad)) of $count"
-  [ "$bad" = 0 ] && [ "$count" -ge "$2" ]
+  [ "$bad" = 0 ] && [ "$count" -ge "$2" ] || exit 1
 }

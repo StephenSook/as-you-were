@@ -1,7 +1,14 @@
 # shellcheck shell=bash
-# Words that image.sh and server.sh share. Read in by them, not run by itself.
+# Words that the scripts in here and tests/rounds/plain.sh share. Read in by them, not run by itself.
 # Else a command that fails inside $(...) is passed over there, and what comes after it is taken for its result.
 shopt -s inherit_errexit
+
+# A script that ends by a command of which that was not expected says which one. Such an end must never read like a result.
+stopped() { # stopped <line> <command> <its code>
+  echo "STOPPED at ${BASH_SOURCE[1]##*/}:$1: ${2%%$'\n'*} (ended with $3)" >&2 || true # ignored: whoever reads this may be gone
+}
+set -E
+trap 'stopped "$LINENO" "$BASH_COMMAND" $?' ERR
 
 die() { say "$*"; exit 1; }
 of_virtax() { # of_virtax version|megabytes|sums: what virtax.txt says of the release that all of this goes by

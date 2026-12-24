@@ -58,6 +58,19 @@ class Report:
         return [["sudo", *command] for command in commands] if os.getuid() else commands
 
 
+def leaves(packages, member):
+    """The commands that take back what repair() did, for a person to read and to run. Whatever the note about it says, only
+    what repair() can have done is named, and only what is still there."""
+    commands = []
+    there = sorted({package for tool, package in TOOLS.items() if package in packages and shutil.which(tool)})
+    if there:
+        commands.append(["apt-get", "remove", "--auto-remove", *there])
+    me = pwd.getpwuid(os.getuid()).pw_name
+    if member == me and any(group.gr_name == GROUP and me in group.gr_mem for group in grp.getgrall()):
+        commands.append(["gpasswd", "--delete", me, GROUP])
+    return [["sudo", *command] for command in commands] if os.getuid() else commands
+
+
 def tools(report, wanted=None):
     lost = {tool: package for tool, package in (wanted or TOOLS).items() if not shutil.which(tool)}
     for tool, package in lost.items():

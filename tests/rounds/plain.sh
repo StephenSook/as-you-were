@@ -13,17 +13,18 @@
 # complete, 3 a round is invalid: the server died of the computer under it (server.sh faults), which says nothing about
 # virtax. The highest one of all rounds is given. The last lines count them, those with each release of virtax by themselves.
 set -euo pipefail
-shopt -s inherit_errexit
 
 # How long a machine may take until it runs, and its program until it answers. Usually both are there after 10 seconds. On
 # a computer that is a virtual one itself each can take a minute, with a server in it and a machine in that.
 up=${AYW_UP_SECONDS:-300}
 why=                      # why a round broke off, where that is known
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=/dev/null
+. "$here/../qemu/common.sh"
 server() { bash "$here/../qemu/server.sh" "$@"; }
 # Whoever started this may be gone before it ends. Then nobody reads these lines, and the server is taken down all the same.
 trap '' PIPE
-say() { printf 'round: %s\n' "$*" >&2 || true; } # try.py goes by the beginning of these lines
+say() { printf 'round: %s\n' "$*" >&2 || true; } # ignored: whoever reads this may be gone. try.py goes by the beginning of these lines
 # Whoever shows a round to others goes on by a key: AYW_STEP is the number of a pipe, and each line that comes out is one part.
 # When the pipe ends, so does the round.
 next() { [ -z "${AYW_STEP:-}" ] || { say "next: $1"; read -r _ <&"$AYW_STEP"; }; }
@@ -41,11 +42,11 @@ console() { # console <n> <from byte> <file>
 early() { # early <n> <folder> <from byte>: a round that broke off is kept and counted too
   local code=0
   # First of all the server, or a full disk would leave it running.
-  [ -z "${caller:-}" ] || kill "$caller" 2> /dev/null || true
-  server down "$1" --hard || true
+  [ -z "${caller:-}" ] || kill "$caller" 2> /dev/null || true # ignored: it may have ended by itself
+  server down "$1" --hard || true # ignored: what was seen has to be kept all the same
   if server console "$1" --size > /dev/null 2>&1; then
-    console "$1" "$3" "$2/console-1.txt" || true
-    server faults "$1" --from "$3" > "$2/faults.txt" || true
+    console "$1" "$3" "$2/console-1.txt" || true # ignored: the round counts for nothing already, and what there is is kept
+    server faults "$1" --from "$3" > "$2/faults.txt" || true # ignored: the round counts for nothing already, and what there is is kept
   else # it never ran, and what was said before this says why
     : > "$2/console-1.txt"
     : > "$2/faults.txt"
@@ -130,7 +131,7 @@ run() {
     kill -0 "$caller" 2> /dev/null || break
     sleep 1
   done
-  kill "$caller" 2> /dev/null || true
+  kill "$caller" 2> /dev/null || true # ignored: it may have ended by itself
   wait "$caller"
   say 'the old connection has ended'
   server wait "$n"
@@ -152,16 +153,16 @@ run() {
   server down "$n"
   trap - EXIT
   next 'What became of the connection, of the machine and of the value'
-  check "$out"
+  check "$out" || exit
 }
 
-check() {
+check() { # its code is what came out, and no failure of this script
   python3 -I "$here/plain.py" check "$@"
 }
 
 case ${1:-}:$# in
   run:3 | run:4) shift; run "$@" ;;
   check:1) usage ;;
-  check:*) shift; check "$@" ;;
+  check:*) shift; check "$@" || exit ;;
   *) usage ;;
 esac

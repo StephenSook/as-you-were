@@ -28,9 +28,16 @@ def right(answer, value):
     return answer["proof"] == hashlib.sha256(f"{value} {answer['q']}".encode()).hexdigest()
 
 
+def unconfirmed(connection):
+    """How many bytes that were sent the other side has not confirmed. Only these does Linux ever send again."""
+    import fcntl  # not there on every computer on which a round is looked at
+    import termios
+    return int.from_bytes(fcntl.ioctl(connection, termios.TIOCOUTQ, bytes(4)), sys.byteorder)
+
+
 def ask(host, port, seconds, path, value, again):
     """True if there was an answer."""
-    began, answered, waits = now(), False, None
+    began, answered, waits, open_yet = now(), False, None, {}
     end = began + int(seconds * 1e9)
 
     def enough(*_):
@@ -62,7 +69,11 @@ def ask(host, port, seconds, path, value, again):
                         waits = now()
                         f.write(json.dumps(question) + "\n")
                         f.flush()
-                        answer = f.readline()
+                        try:
+                            answer = f.readline()
+                        except TimeoutError:
+                            open_yet = {"unconfirmed": unconfirmed(s)}
+                            raise
                         if not answer:
                             raise ConnectionError("closed by the other side")
                         put(answer=json.loads(answer))
@@ -74,7 +85,7 @@ def ask(host, port, seconds, path, value, again):
                 put(end="time is over")
                 return answered
             except OSError as error:
-                put(end=f"{type(error).__name__}: {error.strerror or error}")
+                put(end=f"{type(error).__name__}: {error.strerror or error}", **({} if again else open_yet))
                 if not again or now() > end:
                     return answered
                 time.sleep(0.2)
@@ -97,7 +108,8 @@ def wait(path, value, seconds, answers=1):
 # It starts again two seconds after the panic. Only from here on does an answer say that something lived on.
 SETTLED = 2e9
 # So long the old connection has to be without an answer to an open question, after a new one was answered, or its silence
-# counts for nothing. Linux sends such a question again after 120 s at the latest (TCP_RTO_MAX).
+# counts for nothing. Linux sends a question that was not confirmed again after 120 s at the latest (TCP_RTO_MAX), and the
+# new Linux answers it with a reset. One that was confirmed before the crash is never sent again: that caller waits for good.
 SILENCE = 120e9
 SILENT = "no answer"
 
@@ -127,13 +139,13 @@ def unlike(said, value=None):
         elif what == ["answer"] and waits:
             waits, answered = False, True
             fits = not last and x["answer"]["q"] == number
-        elif what == ["end"] and value:
+        elif value and (what == ["end"] or what == ["end", "unconfirmed"] and type(x["unconfirmed"]) is int):
             fits = last
         elif what == ["end"]:
             waits, fits = False, last == answered == (x["end"] == "answered")
         if not fits:
             return f"line {place} of {len(said)} is not what has to come there: {json.dumps(x)[:80]}"
-    return "" if said and what == ["end"] else "nothing is in it"
+    return "" if said and what[0] == "end" else "nothing is in it"
 
 
 def judge(folder, seen):
@@ -247,6 +259,8 @@ def judge(folder, seen):
     if connection == "silent":
         shown["silent_seconds"] = waited
         silence = f"; the old connection got no answer for {waited:.0f} s after the new Linux had answered a new connection"
+        if old[-1].get("unconfirmed") == 0:
+            silence += ". Its last question had arrived before the crash, so it is not sent again, and the caller learns nothing"
     said = (f"{'CONTROL' if planted else 'CALM'} plain virtax v{release[1]}: connection {connection}, boot id {boot}, value {value}\n"
             f"  {folder.name}: {len(before)} answers before and {len(late)} after {moment}; server's boot id {server}; "
             f"a new connection answered {seconds:.1f} s after it; the machine counts from "

@@ -16,7 +16,7 @@ When a virtax server crashes, the machines on it should carry on where they were
 | Seconds until it answers a new connection | 12.7 to 13.5              | not in this release yet |
 | Rounds counted                            | 3                         | not in this release yet |
 
-With virtax v0.1.18, which came before and is not counted above: connection reset, silent, machine starts anew, value gone; seconds until it answers a new connection: 19.6 to 185.3; rounds counted: 15.
+With virtax v0.1.18, which came before and is not counted above: connection reset, silent, machine starts anew, value gone; seconds until it answers a new connection: 19.6 to 185.3; rounds counted: 16.
 
 <!-- end of what arms.py made -->
 
@@ -37,7 +37,20 @@ git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./
 3. It starts a machine there, and a caller outside talks to it over one connection.
 4. It makes the server's Linux panic, waits until it is up again, and shows what became of the machine.
 
-It asks for 5 GB of free memory and 8 GB of disk, which are estimates, rounded up. In one run the computer received 1.1 GB meanwhile (`results/try-boxd-2/loaded.txt`). On a boxd machine its steps took 274 seconds together, and in a later version 533 seconds, in which making the server's disk took three times as long: `time.txt` in `results/try-boxd` and `results/try-boxd-2` says of which commit each is, `screen.txt` shows each step. Most of that is making the server, which is done once; after that a round takes about a minute. `./try forget` takes the server away again. On a computer that cannot do it, `./try` prints how to rent one that can.
+It asks for 5 GB of free memory and 8 GB of disk. <!-- not a result: estimates, rounded up, see docs/LIMITS.md -->
+On a boxd machine its steps took 393 seconds together, from nothing. <!-- fact: try-from-nothing-3 -->
+Most of that is making the server, which is done once; after that a round takes about a minute. `time.txt` in `results/try-boxd-3` says of which commit that is, `screen.txt` shows each step.
+
+`./try forget` takes the server away again. It leaves the packages that it installed, your membership in the group `kvm` and the files that it loaded: it says where those are, and which two commands take the others back. On a computer that cannot do it, `./try` prints how to rent one that can.
+
+### Without a computer of your own
+
+1. Fork this repository on GitHub, and allow its workflows under **Actions**.
+2. Choose **try** on the left, then **Run workflow**.
+3. The page of the run ends with one line that says what came out: "./try ended with 0, the control ran", or why there is no result.
+
+Ten such jobs took between 4.2 and 13.3 minutes. <!-- fact: try-public-shortest, try-public-longest -->
+All ten ended with a round that counts: `results/ten-github-2.txt`. They ran in this repository. The workflow needs no secret and no right but to read, so it should run in a fork as well, which was not tried.
 
 ## What is new
 

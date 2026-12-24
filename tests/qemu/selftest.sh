@@ -202,6 +202,14 @@ says 'and is no control' 'CALM plain virtax v0.1.18: connection kept, boot id sa
 says 'a round after which nobody says a word to the old caller ends with 0' 0 ends "$results/try-github-6"
 says 'and says so' 'CONTROL plain virtax v0.1.18: connection silent, boot id different, value gone' \
   bash -c "bash '$rounds/plain.sh' check '$results/try-github-6' | head -1"
+# A caller whose last question had arrived never finds out. One whose question had not is another case, and nothing is said of it.
+for left in 0 10; do
+  copy_of try-github-6 "arrived-$left"
+  sed -i "s/\"end\": \"TimeoutError: timed out\"/&, \"unconfirmed\": $left/" "$dir/arrived-$left/caller.jsonl"
+  again "arrived-$left"
+  says "a silence with $left bytes that were not confirmed" "$((left == 0))" \
+    bash -c "bash '$rounds/plain.sh' check '$dir/arrived-$left' | grep -c 'new connection. Its last question had arrived before the crash' || [ \$? = 1 ]"
+done
 copy_of plain-1 changed
 change "$dir/changed/caller.jsonl"
 says 'a round with one byte changed ends with 2' 2 ends "$dir/changed"
@@ -351,4 +359,18 @@ numbers=$(grep -nE '[0-9]+\.[0-9]+\.[0-9]+' "$here"/{image,server,release,common
 if [ -z "$numbers" ]; then ok 'no script names the release of virtax'; else no "a script names the release of virtax: $(head -1 <<< "$numbers")"; fi
 says 'the page names this release' "virtax v$virtax" bash -c "sed '/made by tests/,/end of what/d' '$here/../../README.md' | grep -oE 'virtax v[0-9.]*[0-9]' | sort -u"
 
-finish selftest 102
+# A command that fails where nobody expected it: each script says where it broke off. The same line is planted into all of
+# them, right behind the one by which they get their common words.
+cp -R "$here/.." "$dir/planted"
+for script in qemu/image qemu/server qemu/release qemu/servertest rounds/plain; do
+  file=$dir/planted/$script.sh
+  sed -i '/^\. ".*\/\(common\|checks\)\.sh"$/a planted() { ls -d /not/there; }\nplanted' "$file"
+  line=$(grep -n '^planted()' "$file" | cut -d: -f1)
+  stops "$script.sh breaks off" "^STOPPED at ${file##*/}:$line: ls -d /not/there (ended with 2)" bash "$file" show 1
+done
+# What is looked at by the script itself is no such end.
+# shellcheck disable=SC2016 # the script puts these in
+printf '. "%s"\nplanted() { ls -d /not/there; }\nif planted; then exit 3; fi\n[ -z "$(planted || true)" ]\necho through\n' "$here/common.sh" > "$dir/calm.sh"
+says 'a failure that a script looks at itself does not count as one' 'through' bash -c "bash -euo pipefail '$dir/calm.sh' 2> '$dir/calm.txt'; grep STOPPED '$dir/calm.txt' || [ \$? = 1 ]"
+
+finish selftest 110
