@@ -55,7 +55,7 @@ This is `docs/raised/mch_comes_back.json`, and `docs/raised/mch_refused.json` is
 
 "The one of the file" means: the mode is one of the two, `boot` is this Linux, `from` is another one, `owner` and `why` are `null`, `socket` is `null` or the one of the monitor that has it, and each memory region that the worker's own record had for the machine is in the host module under its name with the layer it had, and is no other machine's.
 
-In every row but the first two, and but for a machine that is started from its disks, the reason is the machine's `waiting` text, together with what a person can do. Where the worker does not tell the cluster that the machine is stopped, it stays `running` for the cluster, on this server, with its disks held here. So no other server starts it.
+In every row but the first two, and but for a machine that is started from its disks, the reason is the machine's `waiting` text, together with what a person can do. Where the worker does not tell the cluster that the machine is stopped, it stays `running` for the cluster, on this server, with its disks held here. So no other server starts it. For as long as the file is there and the worker has not taken the machine back, it says that it cannot tell to whoever asks whether the machine runs here or ran here: the machine may have been on a move to this server and have run for a moment that the other one did not hear of.
 
 To have the cluster stop a machine that did not come back, the worker does this (`virtax/worker/bin/src/work/not_back.rs`):
 

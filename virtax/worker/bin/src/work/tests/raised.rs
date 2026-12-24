@@ -3273,6 +3273,8 @@ async fn a_machine_that_moves_here_is_not_held_for_what_ended_here() {
 /// A machine was on its way here when the host's Linux ended, and its file says
 /// that it did not come back. The server that it comes from may still have its
 /// memory, and a stop would have that one give it up: no text asks for a stop.
+/// Nor does this worker say that the machine did not run here: the other server
+/// would let its older copy run on.
 /// After a restart by the firmware the file is of the past, and what is sent
 /// here is judged as any machine that arrives.
 #[tokio::test]
@@ -3301,6 +3303,13 @@ async fn nothing_asks_for_a_stop_of_a_machine_that_was_on_its_way_here() {
         working.passes(5, &host).await;
         for told in [host.told(), host.is_not_done()] {
             assert!(!told.contains("stop it: after"), "{told}");
+        }
+        // It may have run here for a moment that worker-1 has not heard of.
+        for keep in [false, true] {
+            assert_eq!(
+                crate::work::runs::answer(&working.runs, &host.machine, None, keep),
+                crate::work::runs::Answer::CannotTell
+            );
         }
         assert_eq!(host.starts(), 1);
         assert!(host.file().exists());
