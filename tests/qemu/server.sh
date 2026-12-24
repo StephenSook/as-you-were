@@ -527,7 +527,7 @@ there() {
 }
 
 up() {
-  local virtax=release append='' add='' fresh='' base from=none id=none below made kind=added folders=() options="$*${AYW_MEM:+ (AYW_MEM=$AYW_MEM)}"
+  local virtax=release append='' add='' fresh='' base from=none id=none below made why kind=added folders=() options="$*${AYW_MEM:+ (AYW_MEM=$AYW_MEM)}"
   mem=${AYW_MEM:-6144} cpus=4 cpu=host,+invtsc more_qemu='' shadow=nousershstk
   while [ $# -gt 0 ]; do
     [[ $1 = --fresh || $1 = --shadow-stacks ]] || [ $# -ge 2 ] || usage
@@ -596,8 +596,14 @@ up() {
   fi
   if [ -n "$fresh" ] && [ -f "$dir/disk.qcow2" ]; then rm -- "$dir/disk.qcow2"; fi
   if [ "$below" != "$base" ] && [ -f "$below" ] && ! as_made "$below"; then
-    [ -n "$fresh" ] || die "the disk with virtax is not as it was made, so nothing on this server can be trusted: say --fresh to make it again"
-    say 'the disk with virtax is not as it was made, so it is made again'
+    # Two different things for whoever reads it: one is no fault of the disk.
+    if [ -f "$below.sha256" ]; then
+      why='the disk with virtax is not as it was made, so nothing on this server can be trusted'
+    else
+      why='the disk with virtax has no checksum beside it, as when an older version of these scripts made it, so it cannot be checked'
+    fi
+    [ -n "$fresh" ] || die "$why: say --fresh to make it again"
+    say "$why: it is made again"
     rm -- "$below"
   fi
   # Written down at the end only: a start that broke off is not one that can be used.
