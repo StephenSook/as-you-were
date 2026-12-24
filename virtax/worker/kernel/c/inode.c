@@ -30,21 +30,6 @@ void virtax_zap(struct inode *inode, u64 first, u64 count)
 	unmap_mapping_range(inode->i_mapping, (loff_t)first << PAGE_SHIFT, (loff_t)count << PAGE_SHIFT, 1);
 }
 
-#ifdef VIRTAX_TEST_HOOKS
-/* KVM drops its guest's mapping of every page that a call covers, also of those that nothing changes for. */
-static atomic64_t virtax_protect_pages, virtax_protect_calls;
-
-static int virtax_protected_get(char *buffer, const struct kernel_param *parameter)
-{
-	return sysfs_emit(buffer, "%lld %lld\n", atomic64_read(&virtax_protect_pages),
-			  atomic64_read(&virtax_protect_calls));
-}
-
-static const struct kernel_param_ops virtax_protected_ops = { .get = virtax_protected_get };
-module_param_cb(protected, &virtax_protected_ops, NULL, 0400);
-MODULE_PARM_DESC(protected, "for tests: how many pages were covered as pages were write-protected, and by how many calls");
-#endif
-
 /* Pages one call of clean_record_shared_mapping_range covers: its bitmap's bits. */
 #define VIRTAX_CLEANED_AT_ONCE (PAGE_SIZE * BITS_PER_BYTE)
 
@@ -62,10 +47,6 @@ void virtax_protect(struct inode *inode, u64 first, u64 count)
 	unsigned long *bitmap;
 	u64 done;
 
-#ifdef VIRTAX_TEST_HOOKS
-	atomic64_add(count, &virtax_protect_pages);
-	atomic64_inc(&virtax_protect_calls);
-#endif
 	wp_shared_mapping_range(mapping, first, count);
 	bitmap = kmalloc(PAGE_SIZE, GFP_KERNEL);
 	if (!bitmap) {

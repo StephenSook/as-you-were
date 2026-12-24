@@ -181,29 +181,8 @@ pub struct Layer {
 /// them with its own, in one batch.
 struct Queued {
     writes: Vec<Owned>,
-    /// Another thread has them in its batch, and says how that went.
-    taken: std::sync::atomic::AtomicBool,
     outcome: Mutex<Option<Outcome>>,
     ready: Condvar,
-}
-
-impl Queued {
-    /// Waits for the thread that has taken them.
-    fn answered(&self) -> Result<(), AppendError> {
-        let mut outcome = self
-            .outcome
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        loop {
-            if let Some(outcome) = outcome.take() {
-                return outcome.result();
-            }
-            outcome = self
-                .ready
-                .wait(outcome)
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
-        }
-    }
 }
 
 enum Owned {
@@ -1629,7 +1608,6 @@ impl Layer {
             let queued = mine.get_or_insert_with(|| {
                 let queued = Arc::new(Queued {
                     writes: writes.iter().map(Owned::of).collect(),
-                    taken: false.into(),
                     outcome: Mutex::new(None),
                     ready: Condvar::new(),
                 });
@@ -1655,18 +1633,12 @@ impl Layer {
 
     /// Takes every write that waits to be appended by whoever holds the log.
     fn drained(&self) -> Vec<Arc<Queued>> {
-        let drained = std::mem::take(
+        std::mem::take(
             &mut *self
                 .queued
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner()),
-        );
-        for queued in &drained {
-            queued
-                .taken
-                .store(true, std::sync::atomic::Ordering::Release);
-        }
-        drained
+        )
     }
 
     /// Tells each write taken from the queue how its append went, while the
@@ -1721,14 +1693,6 @@ impl Layer {
                 .take()
         {
             return outcome.result();
-        }
-        // Another has it in its batch and waits for room, without the log. It
-        // is written there alone: a second time would be over newer writes.
-        if let Some(mine) = &mine
-            && mine.taken.load(std::sync::atomic::Ordering::Acquire)
-        {
-            drop(log);
-            return mine.answered();
         }
         let drained = self.drained();
         let mut all: Vec<Write<'_>> = Vec::new();

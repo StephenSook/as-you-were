@@ -1,7 +1,0 @@
-a trial, not one of the rounds that are counted
-the order to crash: 2026-12-24T06:46:57Z
-As You Were: commit 00354d0e3, installed from its package, on virtax 0.1.19; server-a, Ubuntu 24.04, Linux 7.0.0-56-generic
-machine: 1, with 2 processors. It answers each question and says nothing by itself
-callers: 20 connections from a computer at home, whose own line to the internet broke off for 3 to 4 seconds now and then. Each asks again 500 ms after an answer
-changed for this round: as in u1, and a file for udev that tells it to leave vx-ing and virtax-net-tun alone (MACAddressPolicy=none)
-panic=[  230.320468] Kernel panic - not syncing: sysrq triggered crash

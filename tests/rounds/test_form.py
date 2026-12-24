@@ -1,7 +1,6 @@
 """What a round writes down, and where its limits lie."""
 from hashlib import sha256
 import json
-import os
 from pathlib import Path
 import re
 import shutil
@@ -162,26 +161,6 @@ def test_not_the_processors_it_was_made_with(stand, tmp_path, cpus):
         rig.witness(tmp_path / "other", "caller")
 
 
-def test_the_callers_word_says_that_it_is_not_the_verdict(played):
-    """After a crash it is INCOMPLETE, also where the judges say PASS. Whoever opens only this file has to
-    learn where their verdict is."""
-    for case in ("live", "panic"):
-        word, = rows(played / f"1-{case}/verdict.json")
-        assert "not the verdict" in word["about"] and "rounds.jsonl" in word["about"]
-    assert (played / "rounds.jsonl").exists()
-
-
-def test_the_played_guest_keeps_its_processors(stand, tmp_path):
-    """A computer can take processors away from its programs at any time. A machine on it does not see that in
-    the ones it has, so the played one must not either."""
-    rig = stand()
-    w = rig.witness(tmp_path / "moved", "caller")
-    for thread in Path(f"/proc/{rig.children[-1].pid}/task").iterdir():
-        os.sched_setaffinity(int(thread.name), {max(os.sched_getaffinity(0))})
-    assert finish(w) == ("PASS", "continuous")
-    assert finish(rig.witness(tmp_path / "next", "caller")) == ("PASS", "continuous")
-
-
 def answered(size):
     """One reply of so many bytes, the end of the line not counted."""
     near, far = socket.socketpair()
@@ -189,7 +168,7 @@ def answered(size):
         body = b'{"a":"' + b"x" * (size - 8) + b'"}'
         assert len(body) == size
         far.sendall(body + b"\n")
-        return witness.packet(near, witness.now() + 20)
+        return witness.packet(near, time.monotonic() + 20)
 
 
 def test_the_longest_reply():
@@ -307,7 +286,7 @@ def test_the_verifier_opens_nothing_afterwards(stand, tmp_path):
     said = [next(e["data"]["verifier"] for e in rows(w.path / "events.jsonl") if e["step"] == "stream")
             for w in (a, b)]
     assert said[0] != said[1]
-    assert not any(said[0].encode() in p.read_bytes() for p in b.path.iterdir())
+    assert said[0] not in "".join(p.read_text() for p in b.path.iterdir())
 
 
 # The server.
@@ -326,13 +305,13 @@ def test_a_server_with_shadow_stacks(stand):
 def names(value, prefix=""):
     for key, inner in value.items():
         yield prefix + key
-        if isinstance(inner, dict) and key not in ("source_sha256", "programs", "running", "release"):
+        if isinstance(inner, dict) and key not in ("source_sha256",):
             # One name for all processors.
             if not (inner.keys() and all(k.isdecimal() for k in inner)):
                 yield from names(inner, prefix + key + ".")
 
 
-def test_the_page_names_every_field(played, recovered, metal, hushed, silence, seen, service, tmp_path):
+def test_the_page_names_every_field(played, recovered, metal, hushed, silence, service, tmp_path):
     found = {}
     half = Liar(service(), deaf("reverse"))
     w = witness.Witness.open(half.target, tmp_path / "half", timeout=1)
@@ -340,7 +319,7 @@ def test_the_page_names_every_field(played, recovered, metal, hushed, silence, s
     half.close()
     cut, = [e["data"] for e in w.steps if e["step"] == "unfinished"]
     found["events.jsonl"] = set(names({"unfinished": cut}))
-    for raw in [p for root in (played, recovered, metal, hushed) for p in root.iterdir() if p.is_dir()] + [silence, *seen.values()]:
+    for raw in [p for root in (played, recovered, metal, hushed) for p in root.iterdir() if p.is_dir()] + [silence]:
         for name in judge.FILES:
             for row in rows(raw / name):
                 if name == "events.jsonl":

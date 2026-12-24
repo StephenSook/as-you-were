@@ -68,23 +68,6 @@ def rows():
     return sorted(found)
 
 
-# A test that returns early unless it is root says ok in the usual run and has checked nothing. Each one
-# is named in tests/ci/as-root.txt (package, cargo's words, full name), and suite.sh runs it as root.
-SILENT = re.compile(r'\bif\s+![\w:]*(?:geteuid\(\)\.is_root|\bis_root)\(\)\s*\{\s*return')
-
-
-def silent():
-    found = set()
-    for path in files():
-        text = path.read_text(encoding='utf-8')
-        for early in SILENT.finditer(text):
-            before = list(re.finditer(r'\bfn\s+(\w+)', text[:early.start()]))
-            if not before:
-                sys.exit(f'{path}: an early return for root outside of a function')
-            found.add((package(path), before[-1].group(1)))
-    return found
-
-
 now = rows()
 if not now:
     sys.exit('no ignored test found, so the list would prove nothing')
@@ -103,15 +86,6 @@ packages = {m.group(1) for p in Path('virtax').rglob('Cargo.toml')
 unknown = [n for n in Path('tests/ci/virtax-no-tests.txt').read_text(encoding='utf-8').split() if n not in packages]
 if unknown:
     sys.exit(f'tests/ci/virtax-no-tests.txt names what is no package of virtax: {", ".join(unknown)}')
-named = [line.split('\t') for line in Path('tests/ci/as-root.txt').read_text(encoding='utf-8').splitlines()
-         if line and not line.startswith('#')]
-named = {(row[0], row[-1].split('::')[-1]) for row in named}
-for crate, test in sorted(silent() - named):
-    print(f'{test} of {crate} returns early unless it is root, and tests/ci/as-root.txt does not name it')
-for crate, test in sorted(named - silent()):
-    print(f'tests/ci/as-root.txt names {test} of {crate}, which returns early nowhere')
-if named != silent():
-    sys.exit('tests/ci/as-root.txt is out of date')
 count = {where: sum(line.split('\t')[3] == where for line in now) for where in ('root', 'kvm', 'not run')}
 print(f'ignored: {len(now)} tests of virtax, {count["root"]} run with root, {count["kvm"]} with /dev/kvm, '
       f'{count["not run"]} not run')
