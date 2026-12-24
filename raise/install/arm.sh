@@ -48,6 +48,9 @@ now() {
   flock 9
   since=$(cut -d. -f1 /proc/uptime)
   doing() { echo "$since $1" > "$making"; echo "$1"; }
+  # The kernel to load is there. A start was seen that left it without its drive: systemd ended its own check of that one.
+  # ignored: a server without such a drive has no such unit, and what is missing is named below.
+  timeout -k 2 60 systemctl start boot.mount 2> /dev/null || true
   doing 'virtax is asked where this KVM keeps a machine'
   # ignored: it says why itself, and connections go on without it.
   bash "$lib/arm.sh" state || true

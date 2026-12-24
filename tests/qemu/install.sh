@@ -614,6 +614,17 @@ on 'chmod 755 /keep'
 out=$(on 'bash /usr/lib/raise/kept.sh check'); rc=$?
 check 'a /keep that others get into is named' '1 1' "$rc $(grep -c '^NOT PROTECTED: others than root get into /keep' <<< "$out")"
 
+echo '== a start that left /boot without its drive'
+# Planted. It was seen once: the name of that drive was gone for a moment, and systemd ended its check and did not mount it.
+left() { on 'systemctl stop raise-watch.timer; umount -R /boot; ls /boot | wc -l'; }
+check 'planted: nothing is in /boot' 0 "$(left)"
+check 'that this start came up can be written down all the same' '0 ok' \
+  "$(on 'bash /usr/lib/raise/came-up.sh done' > /dev/null; echo $?) $(tried)"
+left > /dev/null
+on 'raise disarm; bash /usr/lib/raise/arm.sh now' > /dev/null
+check 'and a second Linux is loaded, whose kernel comes from there' '0 1' "$(armed)"
+on 'systemctl start raise-watch.timer'
+
 echo '== a place that is smaller than asked'
 # Nobody can make it smaller while something is loaded.
 on 'systemctl stop raise-watch.timer; raise disarm'
