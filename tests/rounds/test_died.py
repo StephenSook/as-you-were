@@ -53,6 +53,22 @@ def test_a_server_that_stays_away_gets_a_reset_by_hand(monkeypatch, answers, res
     assert (there, len(pressed), by_hand is not None) == (answers[-1], resets, bool(resets))
 
 
+def test_the_alarm_is_the_one_of_this_hang(monkeypatch, tmp_path):
+    """An earlier Linux on the same console can have had one too."""
+    console, looks = tmp_path / "console.txt", []
+    earlier = b"[  124.8] watchdog: CPU1: Watchdog detected hard LOCKUP on cpu 1\r\n"
+    console.write_bytes(earlier + b"login: ")
+    monkeypatch.setattr(died, "folder_of_the_server", lambda: tmp_path)
+
+    def wait(probe, end):
+        looks.append(probe())
+        console.write_bytes(console.read_bytes() + earlier)
+        return (7, True) if probe() else (None, None)
+    assert died.alarm(len(earlier), wait) == 7 and looks == [False]
+    assert "came up after Linux' alarm at 29.6 s, login" in died.words(found("hang", alarm_s=29.6))
+    assert "alarm" not in died.words(found("off", alarm_s=None))
+
+
 def test_the_reset_by_hand_comes_before_a_machine_ends_its_connections():
     """One round showed machines beside the crash as lost. They had only waited too long for the next question."""
     assert died.PATIENCE + 45 < work.IDLE
