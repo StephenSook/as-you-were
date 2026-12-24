@@ -1577,6 +1577,18 @@ suite_group() {
   want 1 'ended without its summary' 'suite: a test program that ends with 0 before its summary' \
     bash "$suite" part rest-3 "$repo"
 
+  suite_base ownmain
+  mkdir -p "$repo/virtax/newplace/tests"
+  printf '\n[[test]]\nname = "own_main"\nharness = false\n' >> "$repo/virtax/newplace/Cargo.toml"
+  printf 'fn main() {\n    println!("test one ... ok");\n    println!("test two ... ok");\n}\n' \
+    > "$repo/virtax/newplace/tests/own_main.rs"
+  want 1 'ended without its summary' 'suite: a test program with a main of its own that no list names' \
+    bash "$suite" part rest-3 "$repo"
+  printf 'own_main\t2\n' > "$repo/tests/ci/virtax-own-main.txt"
+  want 0 ' 3 tests in this part' 'suite: its tests are counted from what it says' bash "$suite" part rest-3 "$repo"
+  printf 'own_main\t3\n' > "$repo/tests/ci/virtax-own-main.txt"
+  want 1 'said ok for 2 of its 3 tests' 'suite: it says less than the list wants' bash "$suite" part rest-3 "$repo"
+
   suite_base elsewhere
   printf '#[test]\nfn broken() { panic!("planted"); }\n' >> "$repo/virtax/newplace/src/lib.rs"
   want 1 'planted' 'suite: a changed crate in no known place is still tested' bash "$suite" part rest-3 "$repo"
@@ -1798,7 +1810,7 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=79
+    planned=82
     suite_group
     ;;
   workflow)

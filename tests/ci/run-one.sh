@@ -13,6 +13,20 @@ case $program in *rustdoctest*) exec "$@" ;; esac
 out=$(mktemp)
 "$@" | tee "$out"
 rc=${PIPESTATUS[0]}
+# A program with a main of its own has no summary. It counts when it says ok for as many tests as the list says.
+own=$(awk -F '\t' -v p="$(basename -- "$program")" '{ n = p; sub(/-[0-9a-f]+$/, "", n) } $1 == n { print $2 }' \
+  "$(dirname -- "${BASH_SOURCE[0]}")/virtax-own-main.txt")
+if [ -n "$own" ]; then
+  said=$(grep -a -c -E '^test [^ ]+ \.\.\. ok$' "$out")
+  rm -f -- "$out"
+  if [ "$rc" = 0 ] && [ "$said" = "$own" ]; then
+    printf '%s 0 0\n' "$own" >> "$AYW_TALLY" || rc=1
+  else
+    echo "run-one: $program said ok for $said of its $own tests, and ended with $rc"
+    [ "$rc" != 0 ] || rc=1
+  fi
+  exit "$rc"
+fi
 started=$(grep -a -m 1 -E '^running [0-9]+ tests?$' "$out" | awk '{ print $2 }')
 sum=$(grep -a -E '^test result: ' "$out" | tail -n 1 |
   sed -n 's/^test result: [a-zA-Z]*\. \([0-9]*\) passed; \([0-9]*\) failed; \([0-9]*\) ignored; \([0-9]*\) measured.*/\1 \2 \3 \4/p')
