@@ -38,7 +38,7 @@ Ask the provider before the hour begins:
 
 ## The hour
 
-On server 4, as root, in a copy of this repository. `$AYW_STATE` is a new folder that only root may read.
+On server 4, as root, in a `git clone` of this repository without a change: the judges count no round of other files. `$AYW_STATE` is a new folder that only root may read.
 
 1. **Ways in.** Make the folders `$AYW_STATE/metal-60` to `metal-63`, one for a server, with `ssh.conf`, `known_hosts` and `lock` (the head of `tests/metal/server.sh` says what is in them), and the file `cluster.txt` with the addresses (the head of `tests/metal/cluster.sh`). Try each: `tests/metal/server.sh show 60`.
 2. **Ears.** Start what hears the console of servers 1 to 3, one program each. It writes to `$AYW_STATE/metal-<n>/console.txt`.
@@ -55,4 +55,4 @@ On server 4, as root, in a copy of this repository. `$AYW_STATE` is a new folder
 
 ## Tried without them
 
-`tests/metal/practice.sh <new folder> [our release]` does steps 1, 2, 4 on four virtual servers. From the moment they run they are reached only as rented ones are: by a login and by a file with their console. Two things in it are played: the watchdog, which virtual servers do not have, and the ear, which reads the file that the virtual server's console is written to. A round of it does not count for any number.
+`tests/metal/practice.sh <new folder> [our release]` does steps 1, 2, 4 on four virtual servers. From the moment they run they are reached only as rented ones are: by a login and by a file with their console. The callers have a network of their own with one cable to the servers, as if they were on another computer. Two things in it are played: the watchdog, which virtual servers do not have, and the ear, which reads the file that the virtual server's console is written to. A round of it does not count for any number.

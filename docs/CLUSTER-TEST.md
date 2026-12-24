@@ -164,7 +164,7 @@ Nothing that a machine confirmed in that time was on its disk afterwards, in all
 
 ## Run it
 
-On Ubuntu with KVM that allows virtual servers inside virtual servers, as root. The four servers take 14 GiB of memory, 24 with our release, and 8 processors. <!-- not a result: what tests/rounds/three.sh gives them -->
+On Ubuntu with KVM that allows virtual servers inside virtual servers, as root, in a `git clone` of this repository. An unpacked archive is refused, because the judges want to know which commit a round is from. The four servers take 14 GiB of memory, 24 with our release, and 8 processors. <!-- not a result: what tests/rounds/three.sh gives them -->
 
 ```bash
 apt-get install qemu-system-x86 qemu-utils jq curl xz-utils
