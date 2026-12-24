@@ -51,6 +51,12 @@ pub(crate) fn all() -> Vec<Case> {
             found: crate::full::found,
         },
         Case {
+            name: "full-scattered",
+            made: crate::full::made_scattered,
+            before: || {},
+            found: crate::full::found,
+        },
+        Case {
             name: "busy",
             made: crate::busy::made,
             before: || {
@@ -102,6 +108,7 @@ pub(crate) fn all() -> Vec<Case> {
             found: crate::steps::found,
         },
     ];
+    all.extend(crate::batch::cases());
     all.extend(crate::harm::cases());
     all
 }
