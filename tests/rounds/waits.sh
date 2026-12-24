@@ -6,7 +6,8 @@
 #                                                 round. Without a word there are 3 machines
 #
 # Each machine writes down when it stood still (next/stood.py), and a caller of each asks it every 5 ms on one old
-# connection (next/often.py). What both saw is in the folder, which is made here, and next/waits.py makes the sums.
+# connection (next/often.py). What both saw is in the folder, which is made here, and next/waits.py makes the sums. The
+# limits stand there too. They were set before the first run, and fewer than five rounds decide nothing: it ends with 1.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

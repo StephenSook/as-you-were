@@ -13,9 +13,10 @@ GREW = "2485 ms 845 ms: checked\nloaded ends with 0\n"
 STAYED = "900 ms NOT PROTECTED: /usr/lib/raise/raise: No such file or directory\nloaded ends with 127\n"
 
 
-def crash(folder, kind="grows", round=1, machine=30.0, caller=25.0, more=(), **last):
+def crash(folder, kind="grows", round=1, machine=30.0, caller=25.0, more=(), first=2500.0, **last):
     """One crash of 2.4 s at second 100 of the machines' clocks and 1000 of the caller's, and one later wait of each.
-    `more` is what stood still besides that, in seconds after the crash was asked for, and for how many ms."""
+    `more` is what stood still besides that, in seconds after the crash was asked for, and for how many ms. `first` is how
+    long the first answer after the crash took."""
     one = folder / f"{kind}-{round}"
     one.mkdir()
     # The two clocks of this computer, and when it asked for the crash.
@@ -26,7 +27,7 @@ def crash(folder, kind="grows", round=1, machine=30.0, caller=25.0, more=(), **l
         stood["0"] += [(100 + at, late) for at, late in more]
         (one / f"stood-{number}.json").write_text(json.dumps(dict(told_at=1030.0, now=130.0, stood=stood)))
         # The numbers that were sent in the crash waited too, each one less long: they belong to it.
-        rows = [dict(sent=1000.1, took_ms=2500.0), dict(sent=1001.1, took_ms=1500.0), dict(sent=1003.0, took_ms=caller)]
+        rows = [dict(sent=1000.1, took_ms=first), dict(sent=1001.1, took_ms=1500.0), dict(sent=1003.0, took_ms=caller)]
         rows += [dict(sent=1000 + at, took_ms=late) for at, late in more]
         rows.append(dict(asked=6000, answered=6000, boots=["one"], wrong=[], broke=None) | last)
         (one / f"asked-{number}.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
@@ -48,11 +49,41 @@ def sums(folder):
     return done.returncode, done.stdout
 
 
+def rounds(run, count=5, grows=lambda number: {}, stays=lambda number: {}):
+    """That many rounds of both kinds, and what the two functions say of each."""
+    (run / "rounds").write_text(f"{count}\n")
+    for number in range(1, count + 1):
+        crash(run, "grows", number, **grows(number))
+        crash(run, "CONTROL-stays", number, **stays(number))
+    return sums(run)
+
+
+def test_the_limits_are_kept(run):
+    code, said = rounds(run, grows=lambda _: dict(first=2600.0, caller=500.0), stays=lambda _: dict(caller=900.0))
+    assert code == 0 and "MISSED" not in said, said
+    assert "KEPT: first answer after the crash: median 2600 ms of 10 with raise grow, 2500 ms of 10 without it, 100 ms later, at most 100" in said
+    assert "KEPT: longest answer after that with raise grow: 500.0 ms, at most 500" in said
+
+
+def test_the_first_answer_comes_later_with_raise_grow(run):
+    code, said = rounds(run, grows=lambda number: dict(first=2700.0 if number > 2 else 2500.0))
+    assert code == 1 and "MISSED: first answer" in said and "KEPT: longest" in said, said
+
+
+def test_one_answer_of_one_round_takes_too_long(run):
+    code, said = rounds(run, grows=lambda number: dict(caller=500.1 if number == 4 else 25.0))
+    assert code == 1 and "MISSED: longest" in said and "KEPT: first answer" in said, said
+
+
+def test_too_few_rounds_decide_nothing(run):
+    code, said = rounds(run, 4)
+    assert code == 1 and "NOT DECIDED: 4 rounds" in said and "KEPT" not in said, said
+
+
 def test_the_longest_wait_after_the_crash_of_each_kind(run):
     crash(run, "grows", machine=30.0, caller=25.0)
     crash(run, "CONTROL-stays", machine=6.5, caller=12.0)
     code, said = sums(run)
-    assert code == 0, said
     assert "grows-1: machines: the crash 2400 ms, then at most 30.0 ms; callers: the crash 2500 ms, then at most 25.0 ms" in said
     assert "CONTROL-stays, longest wait of a machine after the crash: median 6.5 ms, longest 6.5 ms of 1 crashes" in said
 

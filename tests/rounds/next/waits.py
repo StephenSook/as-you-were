@@ -23,6 +23,9 @@ PROCESSORS = 2
 SOON, LONG = 2, 500
 # The two clocks of a machine and of this computer are put together with the time that one question takes.
 CLOCKS = 0.1
+# What was decided before any run: with raise grow the median of the first answers after a crash is at most so many ms later
+# than without it, and afterwards no answer takes longer than so many ms. Fewer rounds of each kind decide nothing.
+LATER, LONGEST, ROUNDS = 100, 500, 5
 
 
 def clocks():
@@ -90,10 +93,24 @@ def crash(folder, kind, machines):
     return seen
 
 
+def decided(first, longest, rounds):
+    """What is said about the limits, a line each, and whether all of them are kept."""
+    if rounds < ROUNDS:
+        return [f"NOT DECIDED: {rounds} rounds of each kind, and it takes {ROUNDS}"], False
+    with_it, without = (statistics.median(first[kind]) for kind in KINDS)
+    kept = with_it - without <= LATER, longest <= LONGEST
+    lines = [
+        f"first answer after the crash: median {with_it:.0f} ms of {len(first[KINDS[0]])} with raise grow, "
+        f"{without:.0f} ms of {len(first[KINDS[1]])} without it, {with_it - without:.0f} ms later, at most {LATER}",
+        f"longest answer after that with raise grow: {longest:.1f} ms, at most {LONGEST}",
+    ]
+    return [f"{'KEPT' if one else 'MISSED'}: {line}" for one, line in zip(kept, lines)], all(kept)
+
+
 def main(folder):
     machines = len((folder / "machines").read_text().splitlines())
     rounds = int((folder / "rounds").read_text())
-    after, wrong = {}, 0
+    after, first, wrong = {}, {}, 0
     for name, kind in ((f"{kind}-{number}", kind) for number in range(1, rounds + 1) for kind in KINDS):
         try:
             seen = crash(folder / name, kind, machines)
@@ -101,6 +118,7 @@ def main(folder):
             print(f"{name}: WRONG, {error}")
             wrong += 1
             continue
+        first.setdefault(kind, []).extend(crash for crash, _ in seen["caller"])
         said = []
         for who, waits in seen.items():
             longest = max(late for _, late in waits)
@@ -110,7 +128,12 @@ def main(folder):
     for (kind, who), longest in sorted(after.items()):
         print(f"{kind}, longest wait of a {who} after the crash: median {statistics.median(longest):.1f} ms, "
               f"longest {max(longest):.1f} ms of {len(longest)} crashes")
-    return 1 if wrong or not after else 0
+    if wrong:
+        print(f"NOT DECIDED: {wrong} crashes are no numbers")
+        return 1
+    lines, kept = decided(first, max(after[KINDS[0], "caller"]), rounds)
+    print("\n".join(lines))
+    return 0 if kept else 1
 
 
 if __name__ == "__main__":
