@@ -2476,8 +2476,13 @@ mod tests {
             .collect();
         kept.stop();
         assert!(!keep_all(&in_hand), "none is kept");
+        // The reader has its bytes a moment before the last chunk is offered.
+        let began = Instant::now();
+        while !store.fetching.lock().unwrap().is_empty() {
+            assert!(began.elapsed() < Duration::from_secs(30), "one is awaited");
+            std::thread::sleep(Duration::from_millis(1));
+        }
         assert!(!store.dir().join("0").exists(), "none is written");
-        assert!(store.fetching.lock().unwrap().is_empty(), "none is awaited");
         assert_eq!(kept.held().0, 0, "none is held in memory");
         read.fill(0);
         store.read(0, &mut read).expect("a read of the pool");
