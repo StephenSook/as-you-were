@@ -244,7 +244,7 @@ impl Host {
         let mut past: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
         past["ended"][&self.machine.0] = serde_json::json!({
-            "why": why, "strict": false, "stopped": false, "for_good": true
+            "why": why, "strict": false, "stopped": false, "for_good": true, "arriving": false
         });
         std::fs::write(file, past.to_string()).unwrap();
     }
@@ -1581,6 +1581,7 @@ impl Host {
                 match what {
                     "elsewhere" => machine.on = Some("worker-1".into()),
                     "stopped" => (machine.wanted, machine.phase) = (Phase::Stopped, Phase::Stopped),
+                    "here-before" => machine.arriving = None,
                     _ => {
                         state.machines.remove(&self.machine);
                     }
@@ -2047,6 +2048,45 @@ async fn a_machine_that_is_over_while_it_arrives_is_not_started_again() {
         host.is_told(&[why, "stop it"]).await;
         working.passes(20, &host).await;
         assert_eq!(host.starts(), 1, "{strict}: also by the next worker");
+        working.end().await;
+        host.end();
+    }
+}
+
+/// So it is when the view of the worker that finds it is older than the
+/// machine's move here, and has it here from the time before it went away:
+/// once it has caught up, the machine arrives, and it is the one that is over
+/// for all that.
+#[tokio::test]
+async fn a_move_here_that_the_view_shows_later_does_not_undo_that_it_is_over() {
+    for (strict, next) in [(true, false), (false, false), (true, true), (false, true)] {
+        let host = Host::new(&format!("over-unseen-{strict}-{next}")).await;
+        host.local.label_strict(&host.machine, strict);
+        host.local.drop_transitions(true);
+        host.local
+            .change(|state| {
+                let machine = state.machines.get_mut(&host.machine).unwrap();
+                machine.arriving = Some("worker-1".into());
+            })
+            .unwrap();
+        let agreed = host.older("here-before");
+        host.keeping(|keeping| keeping.ended = Some("volume root is not here".into()));
+        let mut working = host.work(BEFORE);
+        let ended = host.directory.path().join("ended.json");
+        soon("it is written down", || {
+            std::fs::read_to_string(&ended).is_ok_and(|text| text.contains("root is not here"))
+        })
+        .await;
+        host.lose_the_vmms();
+        if next {
+            working.end().await;
+            working = host.work(BEFORE);
+            working.passes(3, &host).await;
+        }
+        host.follows(agreed);
+        host.is_told(&["volume root is not here", "stop it"]).await;
+        working.passes(20, &host).await;
+        assert_eq!(host.starts(), 1, "{strict} {next}");
         working.end().await;
         host.end();
     }
