@@ -1,3 +1,4 @@
-[  305.590296] Kernel panic - not syncing: sysrq triggered crash
+[   67.202414] as-you-were round adf4b17b2c2749b686a0f852d891b763
+[   67.651841] Kernel panic - not syncing: sysrq triggered crash
 [    0.000000] Linux version 7.0.0-56-generic
-[    0.008882] Kernel command line: 
+[    0.009368] Kernel command line: 

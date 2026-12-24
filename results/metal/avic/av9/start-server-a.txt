@@ -1,0 +1,5 @@
+OWN memory at physical address 0x400000000, 274 MiB, number of this run 0xd76306e4ef774ba7
+PIT made: only for the start of a guest that measures its processor's timer
+RVMM running, tsc 3892659 kHz, a reader may connect
+SOFAR last 0, values 0, again 0, wrong 0
+GT line=3 fires=3 late=0.0ms up=3.392 date=1798051850.836 boot=0582e2d8 ctr=693311872 fp=0 ram=40/0 disk=33071/0 tcp=0/0/0 conn=0 sleeps=2830 gaps=0 cpu=2832

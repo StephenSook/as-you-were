@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# The refusals of server.sh and what it prints, on a stand-in for the server: "ssh" is a program of this test. The real
+# thing needs a rented server.
+set -euo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+work=$(mktemp -d)
+trap 'rm -r -- "$work"' EXIT
+export AYW_STATE=$work PATH=$work/bin:$PATH ROOM=$work/room
+dir=$work/metal-1
+mkdir -m 700 "$dir" "$work/bin" "$ROOM"
+: > "$dir/console.txt"; : > "$dir/lock"; : > "$dir/ssh.conf"
+echo 'server.example ssh-ed25519 AAAAserver' > "$dir/known_hosts"
+# What the server does with each command. deaf: nothing comes to the console. dog: how the watchdog's step ends.
+cat > "$work/bin/ssh" <<'SSH'
+#!/usr/bin/env bash
+[ "$1" != -G ] || { echo "identityfile $AYW_STATE/key"; exit; }
+while [ "$1" != server ]; do shift; done
+shift
+echo "$*" >> "$ROOM/asked"
+says() { [ -e "$ROOM/deaf" ] || printf '[   12.000000] %s\r\n' "$1" >> "$AYW_STATE/metal-1/console.txt"; }
+case $* in
+  *as-you-were*) says "$(sed "s/.*<1>\(.*\)' .*/\1/" <<< "$*")" ;;
+  *'- crash '* | *'- off'*) cat > /dev/null; [ ! -e "$ROOM/dog" ] ;;
+  *sysrq-trigger*) says "Kernel panic - not syncing: $(cat "$ROOM/reason" 2> /dev/null || echo 'sysrq triggered crash')" ;;
+  *kernel.panic*) echo 11111111-2222-3333-4444-555555555555 ;;
+  *SSH_CONNECTION*) echo '192.0.2.1 5000 192.0.2.2 22' ;;
+esac
+SSH
+chmod 755 "$work/bin/ssh"
+failed=0
+check() { # check <what> <text that has to be in it> <text>
+  if [[ $3 == *"$2"* ]]; then echo "ok    $1"; else failed=$((failed + 1)); printf 'FAIL  %s\n  wanted: %s\n  got:    %s\n' "$1" "$2" "$3"; fi
+}
+try() { : > "$ROOM/asked"; said=$(bash "$here/server.sh" "$@" 2>&1) && code=0 || code=$?; said="$code $said"; }
+crashed() { grep -c sysrq-trigger "$ROOM/asked" || true; }
+
+try crash 1 --restart 2
+check 'a crash' '0 planted=sysrq' "$said"
+check 'a crash has the line of the panic' 'panic=[   12.000000] Kernel panic - not syncing: sysrq triggered crash' "$said"
+check 'the watchdog comes before the crash' 'python3 -I - crash 600 sysctl' "$(grep -v 'as-you-were\|trigger' "$ROOM/asked" | cut -d' ' -f1-5 | xargs)"
+touch "$ROOM/dog"
+try crash 1 --restart 2
+check 'no crash without a watchdog' '1 no watchdog runs there. NOTHING WAS CRASHED' "$said"
+check 'and it is true' 0 "$(crashed)"
+try wait 1
+check 'a watchdog that runs on is said' '1 its watchdog still runs' "$said"
+rm "$ROOM/dog"
+touch "$ROOM/deaf"
+try crash 1 --restart 2
+check 'no crash when the console is not heard' '1 its console is not heard here. NOTHING WAS CRASHED' "$said"
+check 'and that is true' 0 "$(crashed)"
+rm "$ROOM/deaf"
+echo 'Fatal exception' > "$ROOM/reason"
+try crash 1 --restart 2
+check 'another panic is not the planted one' '1 it panicked by itself' "$said"
+try show 1
+check 'the server' 'address=192.0.2.2' "$said"
+check 'its key' 'host_key=ssh-ed25519 AAAAserver' "$said"
+check 'the key that must not get into a file' "login_file=$work/key" "$said"
+check 'who listens' 'listener_address=192.0.2.1' "$said"
+chmod 755 "$dir"
+try show 1
+check 'a folder that others can read' '1 '"$dir"' is not a folder' "$said"
+printf 'one\n[ 1.0] [UFW BLOCK] SRC=192.0.2.7\r\n[ 2.0] two\r\npart' | python3 -I "$here/hear.py" "$work/heard"
+check 'the console holds no stranger and no half of a line' '6f6e650a5b20322e305d2074776f0d0a.' "$(od -An -v -tx1 "$work/heard" | tr -d ' \n')."
+echo "$failed failed"
+[ "$failed" = 0 ]

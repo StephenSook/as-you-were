@@ -2,7 +2,9 @@
 
 When a virtax server crashes, the machines on it should carry on where they were: same memory, same open connections, same confirmed writes. This repository builds that on virtax v0.1.19.
 
-**State: in work since 23 December 2026.** What runs so far is the other half of the proof: a real virtax server that crashes for real, and a caller outside who sees what is lost today. That a machine goes on after the crash does not run yet. Results appear on this page only when a file in `results/` shows them.
+**State: in work since 23 December 2026.** The parts are here. A second Linux waits in the same server and starts at the crash. A memory module finds the machines' memory again, the crash path writes their processors down, and the network, the storage server and the monitors go on from what was kept. Whether a whole machine goes on after a crash of its server is being judged anew: the two judges of a crash round now ask for more than the crashes recorded so far have in their files. Those are set aside, `results/superseded/README.md` says why, and no sentence here rests on them. <!-- the judged crashes of results/vx/again.txt go here -->
+
+Not shown yet: a machine of virtax that goes on after a crash of its server, a virtual or a real one. `./try` shows only what is lost today, so the right column below is still empty. Results appear on this page only when a file in `results/` shows them.
 
 ## What a crash does
 
@@ -55,7 +57,7 @@ All ten ended with a round that counts: `results/ten-github-2.txt`. They ran in 
 
 ## What is new
 
-virtax is its makers' work. New here since 23 December 2026 is everything outside `virtax/`, and every change to `virtax/` after the import commit named in `docs/VIRTAX-IMPORT.md`.
+virtax is its makers' work. New here since 23 December 2026 is everything outside `virtax/`, and every change to `virtax/` after the import commit named in `docs/VIRTAX-IMPORT.md`. How it works is in `docs/DESIGN.md`, and who can read and change what in `docs/SECURITY.md`.
 
 ## Limits
 

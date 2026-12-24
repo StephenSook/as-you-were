@@ -1,0 +1,14 @@
+import glob,os,re,sys
+R=[]
+for p in glob.glob('rounds/*/server-?/k2/panic.txt')+glob.glob('rounds/*/server-?/k2/gen1/panic.txt'):
+    n=p.replace('\\','/').split('/')[1]; rt='rounds/%s/round.txt'%n; t=open(rt,errors='replace').read() if os.path.exists(rt) else ''
+    if 'gen1' not in p and os.path.isdir(os.path.join(os.path.dirname(p),'gen1')): continue
+    L=[(float(m[1]),l) for l in open(p,errors='replace').read().replace('\r','').split('\n') for m in [re.match(r'\[ *(\d+\.\d+)\]',l)] if m]
+    i=next((k for k,(a,l) in enumerate(L) if re.search(r'Kernel panic|BUG: |sysrq: Trigger a crash|NMI watchdog|watchdog: .*LOCKUP|Oops',l)),None)
+    if i is None: continue
+    S=L[i:]; q=re.search(r'quiet=(\d)',t); pn=re.search(r'post_notifiers=(\d)',t); kind=re.search(r'kind=(.*?) control',t)
+    b=sum(len(l)+2 for _,l in S); pi=next((k for k,(a,l) in enumerate(S) if 'Kernel panic' in l),None); R.append((q and q[1],pn and pn[1],kind[1] if kind else '?',(S[-1][0]-S[0][0])*1000,b,len(S),n,(S[-1][0]-S[pi][0])*1000 if pi is not None else -1,sum(len(l)+2 for _,l in S[pi:]) if pi is not None else 0))
+T={}
+for r in R: T.setdefault((r[0],r[1],r[2].split()[0]),[]).append(r)
+m=lambda v: sorted(v)[len(v)//2]
+for k in sorted(T,key=str): v=T[k]; print('quiet=%s notifiers=%s %-10s %2d rounds | first crash line to last line: min %.0f middle %.0f max %.0f ms, middle %d bytes in %d lines = %.0f bytes/ms | from the panic line on: %.0f ms, %d bytes | e.g. %s'%(*k,len(v),min(x[3] for x in v),m([x[3] for x in v]),max(x[3] for x in v),m([x[4] for x in v]),m([x[5] for x in v]),m([x[4] for x in v])/max(.001,m([x[3] for x in v])),m([x[7] for x in v]),m([x[8] for x in v]),v[0][6]))
