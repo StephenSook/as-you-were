@@ -146,14 +146,14 @@ fn image(folder: &Path) -> Result<(), String> {
 
 fn next() -> Result<(), String> {
     if std::env::var(KEEPS).is_ok_and(|keeps| keeps == CONNECTIONS) {
-        return without_machines(&Steps::since_start(Path::new(steps::FILE))?);
+        return without_machines(&Steps::since_start(Path::new(steps::FILE))?, None);
     }
     let order = Order::read(&read("/proc/cmdline")?)?;
     let room = Path::new(host::ROOM);
     let steps = Steps::begin(room, order.number, Path::new(steps::FILE))?;
     let kept = machines::kept(Path::new(MACHINES))?;
     if kept.is_empty() {
-        return without_machines(&steps);
+        return without_machines(&steps, Some((&order, room)));
     }
     let boot = read("/proc/sys/kernel/random/boot_id")?;
     let files = Files { folder: files::FOLDER.into(), from: order.boot.clone(), boot };
@@ -163,7 +163,7 @@ fn next() -> Result<(), String> {
         files.write(machine, Some(why), None)?;
     }
     if kept.is_empty() {
-        return without_machines(&steps);
+        return without_machines(&steps, Some((&order, room)));
     }
     // Before anything can go wrong with one of them, and without it none may go on.
     kept.iter().try_for_each(|machine| files.write(machine, None, Some(&programs::socket(machine))))?;
@@ -189,8 +189,10 @@ fn apart(kept: Vec<String>, stayed_down: impl Fn(&str) -> Option<String>) -> (Ve
 }
 
 /// An ingress node, a control server, or a worker on which no machine ran. The callers' connections that go through it
-/// need its network, and its own system does the rest.
-fn without_machines(steps: &Steps) -> Result<(), String> {
+/// need its network, and its own system does the rest. `crash` is what the crash path left, on a server that has one.
+fn without_machines(steps: &Steps, crash: Option<(&Order, &Path)>) -> Result<(), String> {
+    // Its name leads to nothing any more once this program has gone over to the server's own drive.
+    let cause = crash.map(|(order, room)| Cause::read(&Room::open(room)?, order.number, &order.boot));
     let list = Path::new(NET_FILE).exists();
     steps.done(nothing_kept(list));
     // Its own machines' connections stay away. Those that go through to machines of other servers come back.
@@ -200,6 +202,11 @@ fn without_machines(steps: &Steps) -> Result<(), String> {
         // Without its network the server's own system makes a new one, as after any start.
         let network = network.and_then(|network| wait(network, patience(0)));
         steps.done(network.as_ref().map_or_else(|why| &**why, |()| NETWORK));
+    }
+    match cause {
+        Some(Ok(cause)) => cause.over().1.iter().for_each(|line| steps.done(line)),
+        Some(Err(why)) => steps.done(&format!("this crash is not written down: {why}")),
+        None => {}
     }
     after_one_more(ready::anew(), steps);
     later(rest, steps);
