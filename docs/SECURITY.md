@@ -91,6 +91,11 @@ After the load it reads kernel, image and line back out of the kernel and compar
 
 **Firewall.** virtax's own rules are put back. The rules of the server's owner come back with the server's own system, some time after the card is up. What is reachable in between we have not looked at. **Open 7.** They never close virtax's public ports, also without a crash: virtax takes those packets before Linux' firewall sees them ([LIMITS.md](LIMITS.md)).
 
+**A machine that came back without its network.** That is one that `raise-net` left out, or each one when the whole network did not come back. It can reach this server's own Linux in two ways that it does not have otherwise. **Open 8.**
+
+- Until virtax's worker has started, nothing of virtax stands at its tap (`raise/next/src/bare.rs::DEAF`). Linux tells the machine no hardware address of the server, and takes no packet for one receiver that was sent to all. It also asks where a packet comes from, and drops it when no way back leads over this tap. Two things pass all that and reach a program of the server that listens for them: a packet from 0.0.0.0 to 255.255.255.255, and any packet to everybody or to a group once the server's own settings are in force, because Ubuntu's (`net.ipv4.conf.all.rp_filter=2`) make that last check a loose one.
+- When virtax's worker gives the tap its program, it takes that check away and gives the tap the gateway's address first, and attaches the program after that (`virtax/worker/network/src/network.rs::tap`). In between the machine talks to this server's Linux as if both were on one cable, and only the server's firewall is there. When the program cannot be attached it stays so until the machine is stopped, although the worker's log says that the machine has no network.
+
 If putting the network back fails half way, the silence stays. That is safe and not friendly: callers wait instead of getting an error.
 
 ## Open
@@ -104,3 +109,4 @@ If putting the network back fails half way, the silence stays. That is safe and 
 | 5 | The crash record and the network's list have no checksum. | One over each, written last. |
 | 6 | Nothing asks again by itself whether the second Linux would start. | A service that runs `raise loaded` and arms again. The test servers have one that arms (`tests/rounds/next/server.sh`). |
 | 7 | The server's own firewall comes after the card is up. | Put its rules back before the card is raised, or let only the machines' ports through until its system runs. |
+| 8 | A machine that came back without its network can reach this server's own Linux. | Take the tap down before anything of it is changed, and up only with its program. Until then, drop all that comes from it. |

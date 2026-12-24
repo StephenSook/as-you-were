@@ -3,15 +3,19 @@
 late.py probe <address> <listed port> <late port>
     opens a new connection to each port every 50 ms, also while others still wait, and prints for each when it began,
     how long it took and what it heard. Ends 5 s after both ports answered again, or with 1 after 5 minutes.
-late.py judge <what probe printed> <when the crash was> <listed port> <late port>
+late.py judge <how many machines> <what probe printed> <when the crash was> <listed port> <late port>
+late.py die <tap of a machine> <tap of another one>
+    on the server, as root: the entry of the first machine's net leads to the second one's tap, and the server crashes
 late.py fact <commit> <result folder>...
     the number for results/facts.json, out of rounds that passed
 """
 
+import ctypes
 import json
 import re
 import socket
 import statistics
+import struct
 import sys
 import threading
 import time
@@ -61,17 +65,48 @@ def probe(address, *ports):
     sys.exit(1)
 
 
-def judge(lines, crash, listed, late):
+def die(whose, other):
+    numbers = [int(Path(f"/sys/class/net/{tap}/ifindex").read_text()) for tap in (whose, other)]
+    libc = ctypes.CDLL(None, use_errno=True)
+
+    def bpf(command, *words, form="IxxxxQQQ"):
+        attributes = ctypes.create_string_buffer(struct.pack(form, *words))
+        done = libc.syscall(321, command, attributes, len(attributes) - 1)
+        if done < 0:
+            raise OSError(ctypes.get_errno(), f"bpf {command}")
+        return done
+
+    path = ctypes.create_string_buffer(b"/sys/fs/bpf/virtax-net/VIRTAX_NETS")
+    table = bpf(7, ctypes.addressof(path), 0, 0, form="QII")
+    sizes = dict(line.split(":\t") for line in Path(f"/proc/self/fdinfo/{table}").read_text().splitlines())
+    key, value = (ctypes.create_string_buffer(int(sizes[size])) for size in ("key_size", "value_size"))
+    at, after = 0, ctypes.addressof(key)
+    while True:
+        bpf(4, table, at, after, 0)  # The next key. Behind the last one there is none, and that is an error.
+        at = after
+        bpf(1, table, at, ctypes.addressof(value), 0)
+        # The number of the tap, and that the machine is on this server.
+        if struct.unpack_from("IB", value, 16) == (numbers[0], 1):
+            break
+    struct.pack_into("I", value, 16, numbers[1])
+    with open("/proc/sysrq-trigger", "w") as crash:
+        bpf(2, table, at, ctypes.addressof(value), 0)
+        crash.write("c")
+
+
+def judge(lines, crash, listed, late, machines=1):
     """The reasons against a pass, and for each port the seconds from the crash until its first answer after it."""
     asked = {port: [] for port in (listed, late)}
     for line in lines:
         port, at, took, heard = line.split()
         asked[port].append((float(at), float(took), heard))
     wrong, answered = [], {}
-    boots = {heard for all_of in asked.values() for _, _, heard in all_of if len(heard) == 36}
-    if len(boots) != 1:
-        wrong.append(f"{len(boots)} starts of the machine answered, and it had to be one")
+    boots = {port: {heard for _, _, heard in all_of if len(heard) == 36} for port, all_of in asked.items()}
+    if len(boots[listed] | boots[late]) != machines:
+        wrong.append(f"{len(boots[listed] | boots[late])} starts of machines answered, and it had to be {machines}")
     for port, name in ((listed, "listed"), (late, "late")):
+        if len(boots[port]) != 1:
+            wrong.append(f"{name}: {len(boots[port])} starts of machines answered at this port")
         answers = [at + took for at, took, heard in asked[port] if len(heard) == 36]
         silent = [at for at, _, heard in asked[port] if len(heard) != 36 and at > crash]
         if not any(at < crash for at in answers) or not silent or max(answers, default=0) < max(silent):
@@ -108,13 +143,15 @@ def main(words):
     match words:
         case ["probe", address, listed, late]:
             probe(address, listed, late)
-        case ["judge", heard, crash, listed, late]:
+        case ["die", whose, other]:
+            die(whose, other)
+        case ["judge", machines, heard, crash, listed, late]:
             crash = float(Path(crash).read_text().split()[1])
-            wrong, answered = judge(Path(heard).read_text().splitlines(), crash, listed, late)
+            wrong, answered = judge(Path(heard).read_text().splitlines(), crash, listed, late, int(machines))
             for name, after in answered.items():
                 print(f"{name}: the first new caller was answered {after:.2f} s after the crash")
             if len(answered) == 2:
-                print(f"the port that was not in the list waited {answered['late'] - answered['listed']:.2f} s longer")
+                print(f"what was not in the list waited {answered['late'] - answered['listed']:.2f} s longer")
             print(*(f"  {reason}" for reason in wrong), "FAIL" if wrong else "PASS", sep="\n")
             sys.exit(bool(wrong))
         case ["fact", commit, *folders] if folders:

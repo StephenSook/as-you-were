@@ -2771,8 +2771,21 @@ mod tests {
             block.keep(beside);
             let kept = block.disk().unwrap();
             assert_eq!(kept.lack.is_empty(), gives, "{kept:?}");
-            let inode = kept.table.map(|table| table.inode);
+            let inode = kept.table.as_ref().map(|table| table.inode);
             assert_eq!(inode, at.metadata().ok().map(|is| is.ino()));
+            // What the storage server marks in its table from now on is what
+            // a vmm after this one finds by that note.
+            if let Some(table) = &kept.table {
+                let theirs = std::fs::File::options().write(true).open(&at).unwrap();
+                theirs.write_all_at(&[1], REGION_HEAD as u64).unwrap();
+                let found = Region::found(table, false).expect("the table");
+                let mut marked = [0];
+                found
+                    .file
+                    .read_exact_at(&mut marked, REGION_HEAD as u64)
+                    .unwrap();
+                assert_eq!(marked, [1]);
+            }
             let asked = closed(&mut block, &asked, serving);
             let asks = asked.iter().filter(|(asked, _)| *asked == GET_INFLIGHT_FD);
             // The running queues would have nothing to do with a second one.
