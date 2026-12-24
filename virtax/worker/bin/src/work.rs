@@ -579,7 +579,51 @@ pub(crate) fn nets_with_scopes(
         .collect()
 }
 
+/// Whether a region whose own layer is `own` is another machine's than `id`.
+/// This worker names the layers each machine writes for it ([`fresh`]); of one
+/// named otherwise nothing is known.
+fn is_anothers(own: &MemoryLayerName, id: &MachineId) -> bool {
+    own.0.rsplit_once('.').is_some_and(|(of, since)| {
+        of != id.0 && !since.is_empty() && since.bytes().all(|it| it.is_ascii_hexdigit())
+    })
+}
+
+impl HeldMachine {
+    /// Drops the regions that are another machine's by now, as the host module
+    /// has them `listed`: a module that began anew names its regions from the
+    /// beginning again. What `id` had under that name went with the module
+    /// before. Says whether any was dropped.
+    fn drop_anothers(
+        &mut self,
+        id: &MachineId,
+        listed: &BTreeMap<RegionName, MemoryLayerName>,
+    ) -> bool {
+        let before = self.regions.len();
+        self.regions.retain(|region| {
+            let now = listed.get(&region.name).filter(|own| is_anothers(own, id));
+            if let Some(now) = now {
+                tracing::warn!(%id, region = %region.name, recorded = %region.own, %now, "the host module has another machine's memory under the name of a region held here, as after it began anew: the region is dropped from this machine's record");
+            }
+            now.is_none()
+        });
+        self.regions.len() != before
+    }
+}
+
 impl Held {
+    /// Drops `region` from the record of every machine but `id`, for which the
+    /// host module has just made it: it names no two alike, so whatever had
+    /// that name went with a module before.
+    fn named_anew(&mut self, region: &RegionName, id: &MachineId) {
+        for (other, machine) in self.0.iter_mut().filter(|(other, _)| *other != id) {
+            let before = machine.regions.len();
+            machine.regions.retain(|held| held.name != *region);
+            if machine.regions.len() != before {
+                tracing::warn!(id = %other, %region, made_for = %id, "the host module gave the name of a region held here to a new one, as after it began anew: the region is dropped from this machine's record");
+            }
+        }
+    }
+
     /// The machines that are over for good by this record, each with why.
     fn over(&self) -> BTreeMap<MachineId, String> {
         let over = |(id, held): (&MachineId, &HeldMachine)| Some((id.clone(), held.over.clone()?));
@@ -635,6 +679,7 @@ impl Held {
         };
         let mut changed = false;
         for (id, machine) in &mut self.0 {
+            changed |= machine.drop_anothers(id, &listed);
             for region in &mut machine.regions {
                 let Some(own) = listed.get(&region.name) else {
                     // The listing goes page by page and may miss a region made
@@ -6569,6 +6614,7 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
                 .parts
                 .memory
                 .create(region.size, &under(region), &own)?;
+            lock(&self.held).named_anew(&region_made.name, id);
             self.parts
                 .memory
                 .map(&region_made.name, &memory, region.at)?;
@@ -6872,7 +6918,7 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
             );
             match blocking(move || {
                 shared.add_kept(&machine, &under, "its region is being removed");
-                shared.remove_counted(&name)
+                shared.remove_counted(&machine, &name)
             })
             .await
             {
@@ -9412,8 +9458,8 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
     /// otherwise read their layers, which are gone with them. A module that
     /// cannot list its regions leaves the record as it is.
     fn drop_regions_gone(&self, id: &MachineId) {
-        let listed: BTreeSet<RegionName> = match self.parts.memory.regions() {
-            Ok(Some(listed)) => listed.into_iter().map(|(name, _)| name).collect(),
+        let listed: BTreeMap<_, _> = match self.parts.memory.regions() {
+            Ok(Some(listed)) => listed.into_iter().collect(),
             Ok(None) => return,
             Err(error) => {
                 tracing::warn!(%id, "the host module does not list its regions: the regions held for the machine stay recorded: {error:#}");
@@ -9424,8 +9470,9 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         let Some(machine) = held.0.get_mut(id) else {
             return;
         };
+        machine.drop_anothers(id, &listed);
         machine.regions.retain(|region| {
-            let there = listed.contains(&region.name);
+            let there = listed.contains_key(&region.name);
             if !there {
                 tracing::warn!(%id, region = %region.name, "a region held for the machine is no longer the host module's, as after the host started again: it is dropped from the record");
             }
@@ -9453,12 +9500,11 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                 .parts
                 .memory
                 .create(region.size, &region.layers, &own)?;
-            lock(&self.held)
-                .0
-                .entry(id.clone())
-                .or_default()
-                .regions
-                .push(HeldRegion {
+            {
+                let mut held = lock(&self.held);
+                held.named_anew(&made.name, id);
+                let machine = held.0.entry(id.clone()).or_default();
+                machine.regions.push(HeldRegion {
                     name: made.name.clone(),
                     at: region.at,
                     size: region.size,
@@ -9466,6 +9512,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                     own: made.own,
                     unsure: false,
                 });
+            }
             self.parts.memory.map(&made.name, &memory, region.at)?;
         }
         for net in &wanted.shape.nets {
@@ -11474,13 +11521,13 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         };
         for region in &held.regions {
             let since = Instant::now();
-            let mut outcome = self.remove_region(&region.name).await?;
+            let mut outcome = self.remove_region(id, &region.name).await?;
             while outcome == Outcome::InUse && since.elapsed() < LETTING_GO {
                 tokio::time::sleep(Duration::from_millis(50)).await;
-                outcome = self.remove_region(&region.name).await?;
+                outcome = self.remove_region(id, &region.name).await?;
             }
             if outcome == Outcome::InUse && self.end_forgotten(id, &known).await > 0 {
-                outcome = self.remove_region(&region.name).await?;
+                outcome = self.remove_region(id, &region.name).await?;
             }
             if outcome == Outcome::InUse {
                 bail!("its memory on this worker is still in use");
@@ -11733,9 +11780,9 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
 
     /// Removes region `name` from the host module on a blocking thread: the
     /// removal frees its own layer's pages.
-    async fn remove_region(&self, name: &RegionName) -> anyhow::Result<Outcome> {
-        let name = name.clone();
-        self.off_the_runtime(move |shared| shared.remove_counted(&name))
+    async fn remove_region(&self, id: &MachineId, name: &RegionName) -> anyhow::Result<Outcome> {
+        let (id, name) = (id.clone(), name.clone());
+        self.off_the_runtime(move |shared| shared.remove_counted(&id, &name))
             .await
     }
 
