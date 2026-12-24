@@ -162,6 +162,15 @@ def test_not_the_processors_it_was_made_with(stand, tmp_path, cpus):
         rig.witness(tmp_path / "other", "caller")
 
 
+def test_the_callers_word_says_that_it_is_not_the_verdict(played):
+    """After a crash it is INCOMPLETE, also where the judges say PASS. Whoever opens only this file has to
+    learn where their verdict is."""
+    for case in ("live", "panic"):
+        word, = rows(played / f"1-{case}/verdict.json")
+        assert "not the verdict" in word["about"] and "rounds.jsonl" in word["about"]
+    assert (played / "rounds.jsonl").exists()
+
+
 def test_the_played_guest_keeps_its_processors(stand, tmp_path):
     """A computer can take processors away from its programs at any time. A machine on it does not see that in
     the ones it has, so the played one must not either."""

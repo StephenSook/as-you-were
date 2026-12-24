@@ -224,7 +224,7 @@ One line for each step, in the order in which they happened. In a run folder it 
 | `no_inspection` | No new connection came through. |
 | `no_inspection.reason` | The kind of error. |
 | `close` | The same as verdict.json. |
-| `close.verdict` `close.reason` `close.first_count` `close.last_count` `close.chain` `close.console` | As there. |
+| `close.about` `close.verdict` `close.reason` `close.first_count` `close.last_count` `close.chain` `close.console` | As there. |
 | `close.boot` `close.pid` `close.start_ticks` `close.build` `close.disk` `close.shell_hash` `close.ram_hash` | As there. |
 
 Two more steps are read and not yet written: `confirmed` (`txid`) and `read_back` (`txids`), for a
@@ -368,6 +368,7 @@ there holds what the two judges say, see below.
 
 | Field | Meaning |
 |---|---|
+| `about` | A sentence for whoever opens only this file: it is not the verdict of the round, that is in rounds.jsonl. The first rounds of form 5 lack it. |
 | `verdict` `reason` | A crash round is INCOMPLETE with `recovery_checks_pending` here: the caller does not know the server. |
 | `first_count` `last_count` | The numbers after the event. |
 | `chain` | The chain at the end. |

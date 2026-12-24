@@ -28,6 +28,8 @@ RECOVERY = limit("recovery_ms") // 1000  # seconds
 # Linux needs far more than this, so a crash does not fit between an answer and the next request.
 REST = limit("rest_ms")
 TIMER = limit("timer_ms") * 1_000_000  # ns
+ABOUT = ("This is what the caller alone could say, not the verdict of the round. Two judges read all files "
+         "and give that. It is in rounds.jsonl beside the folder of the round, or in verdict.json of a packed one.")
 CONNECTIONS = limit("connections")
 IDENTITY = {"boot", "pid", "start_ticks", "build", "disk", "shell_hash", "ram_hash"}
 DIGEST = re.compile("[0-9a-f]{64}")
@@ -682,6 +684,7 @@ class Witness:
                 [m for m, _ in self.records], [a["t_ms"] for _, a in self.records], asked, seen, back, None)
             result.update(verdict="INCOMPLETE", reason="recovery_checks_pending" if met
                           else "no_request_met_the_crash")
-        self.mark("close", result)
-        save(self.path / "verdict.json", result, "x")
+        close = dict(result, about=ABOUT)
+        self.mark("close", close)
+        save(self.path / "verdict.json", close, "x")
         return result
