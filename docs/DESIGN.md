@@ -117,7 +117,7 @@ If no machine goes on, the reason goes to the console and, once nothing of the d
 
 ## The bad moments
 
-"A pause": the next answer comes later, on the same connection. "The end": the connection is lost, as it is without us. The module's own crash tests (`virtax/worker/kernel/try/crash`) ask for memory, not for running machines: `results/module/crashes.txt`. Their results named on this page are of a build from before the module gave pages back in batches. The cases for that are `virtax/worker/kernel/tests/crash/batch.rs`: 410 of 410 second crashes in and between the batches came back as they must. <!-- fact: module-batch-crashes --> `tests/rounds/still.sh` has no result here.
+"A pause": the next answer comes later, on the same connection. "The end": the connection is lost, as it is without us. The module's own crash tests (`virtax/worker/kernel/try/crash`) ask for memory, not for running machines: `results/module/crashes.txt`. Their results named on this page are of a build from before the module gave pages back in batches. The cases for that are `virtax/worker/kernel/tests/crash/batch.rs`: a second crash in or between the batches came back as it must in 410 of 410 cases. <!-- fact: module-batch-crashes --> `tests/rounds/still.sh` has no result here.
 
 | Moment | What happens | The caller sees | Test |
 |---|---|---|---|
