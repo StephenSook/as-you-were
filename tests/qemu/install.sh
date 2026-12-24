@@ -295,6 +295,12 @@ check 'one where nobody can log in would not count as good' '1 1' "$(grep -A 1 '
 check 'nor one whose login has a socket and no service behind it' 1 "$(grep -A 1 '^ssh.service does not start: ' <<< "$out" | grep -cx '1 again')"
 check 'nor one that woke up after a crash' 1 "$(grep -A 1 '^this Linux woke up after a crash' <<< "$out" | grep -cx '1 again')"
 check 'the one that is here does' '0 ok same' "$(tail -n 2 <<< "$out" | xargs)"
+# shellcheck disable=SC2016 # it runs over there
+out=$(on 'mv /usr/lib/raise/came-up good; grub-editenv - set raise_state=again; grub-editenv - unset raise_good
+  mkdir broken; printf "#!/bin/sh\\necho planted >&2; exit 1\\n" > broken/systemctl; chmod 755 broken/systemctl
+  PATH=$PWD/broken:$PATH bash /usr/lib/raise/came-up.sh look; echo "$? $(grub-editenv - list | sed -n s/^raise_state=//p)"
+  rm -r broken; mv good /usr/lib/raise/came-up; bash /usr/lib/raise/came-up.sh look; echo "$? $(grub-editenv - list | sed -n s/^raise_state=//p)"')
+check 'one where systemd does not answer is not called good' '1 again 0 ok' "$(grep -x '[01] .*' <<< "$out" | xargs)"
 # The installer changes the words while a start is being called a good one: the sum of its words is asked for in between.
 # shellcheck disable=SC2016 # it runs over there
 out=$(on 'mkdir between; cp /usr/lib/raise/line now; sed "s/crashkernel=/crashkernel=1/" now > next
@@ -595,9 +601,15 @@ out=$(on 'sudo bash /usr/lib/raise/dumps.sh check'); rc=$?
 check 'and the check agrees' '0 0' "$rc ${#out}"
 on 'printf "[Service]\\nExecStart=cp /proc/vmcore /var/tmp\\n" > /etc/systemd/system/planted-dumps.service; systemctl daemon-reload'
 check 'one that nobody here knows is named by raise status' 1 "$(on 'raise status | grep -c "^NOT PROTECTED: planted-dumps.service reads /proc/vmcore"')"
+# The installer ends before it switches anything off, so the part that does it is called alone too.
 install "$sizes" > /dev/null
-check 'and no installation switches it off' static "$(on 'systemctl is-enabled planted-dumps.service')"
+on 'bash /usr/lib/raise/dumps.sh off' > /dev/null
+check 'and nothing of ours switches it off' static "$(on 'systemctl is-enabled planted-dumps.service')"
 on 'rm /etc/systemd/system/planted-dumps.service; systemctl daemon-reload'
+# shellcheck disable=SC2016 # it runs over there
+check 'a search for such units that does not end well is a reason of its own' '1 1' \
+  "$(on 'mkdir broken; printf "#!/bin/sh\\necho planted >&2; exit 2\\n" > broken/grep; chmod 755 broken/grep; PATH=$PWD/broken:$PATH bash /usr/lib/raise/dumps.sh check > said; echo $?
+    grep -c "^NOT PROTECTED: not every file under" said; rm -r broken said' | xargs)"
 on 'sudo systemctl unmask --quiet kdump-tools.service'
 out=$(on 'sudo bash /usr/lib/raise/dumps.sh check'); rc=$?
 check 'one that is switched on again is named' '1 NOT PROTECTED: kdump-tools.service' "$rc $(cut -d' ' -f1-3 <<< "$out")"

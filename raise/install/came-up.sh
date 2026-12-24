@@ -31,18 +31,31 @@ state() { grub-editenv - list | sed -n 's/^raise_state=//p'; }
 # What does not work now and did when the installer came. A server without ssh, or with a card that never has a cable,
 # is as it was.
 before() { grep -qxF "$1" /var/lib/raise/before/failed 2> /dev/null; }
+# A question that gets no answer is a line here too: it does not say that all is well.
+ask() { timeout -k 2 20 systemctl show --property "$2" --value "$1" 2> /dev/null; }
 worse() {
-  local unit
-  for unit in $(systemctl show -p Wants --value network-online.target); do
-    ! systemctl -q is-failed "$unit" || before "$unit" || echo "$unit failed"
+  local units unit enabled active
+  units=$(ask network-online.target Wants) || echo 'systemd does not say what the network waits for'
+  for unit in $units; do
+    active=$(ask "$unit" ActiveState)
+    case $active in
+      '') echo "systemd does not say how $unit is" ;;
+      failed) before "$unit" || echo "$unit failed" ;;
+    esac
   done
   for unit in ssh.socket ssh.service; do
-    if systemctl -q is-enabled "$unit" 2> /dev/null && ! systemctl -q is-active "$unit"; then echo "$unit does not run"; fi
+    # One that is not there is enabled in no way.
+    if ! enabled=$(ask "$unit" UnitFileState) || ! active=$(ask "$unit" ActiveState) || [ -z "$active" ]; then
+      echo "systemd does not say how $unit is"
+      continue
+    fi
+    case $enabled in '' | disabled | masked*) ;; *) [ "$active" = active ] || echo "$unit does not run" ;; esac
+    # The socket stands also when no service can come up behind it. That starts with the first login, so it is started
+    # here.
+    if [ "$unit $active" = 'ssh.socket active' ] && ! before ssh.service; then
+      timeout -k 2 90 systemctl start ssh.service 2> /dev/null || echo 'ssh.service does not start'
+    fi
   done
-  # The socket stands also when no service can come up behind it. That starts with the first login, so it is started here.
-  if systemctl -q is-active ssh.socket && ! before ssh.service; then
-    systemctl start ssh.service 2> /dev/null || echo 'ssh.service does not start'
-  fi
 }
 
 case ${1:-} in
