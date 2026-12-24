@@ -73,7 +73,7 @@ A server of a cluster has one half of this list. `raise-net take` prints which k
 | `ingress node of a cluster` | in `/sys/fs/bpf/virtax-net`, with `VIRTAX_PUBLIC`; its edge is the server's own card | `ingress` | `alone`, `worker` and `connections` are null, `taps` is empty |
 
 Part 2 then does not exist, and part 4 is in the host's own namespace. The nets and the nodes of the whole cluster are in
-the tables of each server, so every one of them has a route over `virtax-net0` for each machine, wherever it runs.
+the tables of each server, so every one of them has a route over `virtax-net0` for each machine, wherever it runs. <!-- not a result: what virtax itself does -->
 
 "Settings" means that the object follows from files that outlive the crash. "Crash" means that its content is lost with the
 Linux and has to come from the kept memory.
