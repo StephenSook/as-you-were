@@ -73,7 +73,7 @@ on 'cd /run/virtax/vmm; set -- /run/aside/*; : > "${1##*/}"
 unknown='yes, but whether each machine is protected is not known'
 of() { sed -n "s/^NOT KNOWN: whether virtax's monitor with the process \([0-9]*\) has a machine that a crash would end: $2.*/\1/p" "$out/$1.txt" | sort | xargs; }
 check 'planted: nobody listens where the monitors should, and that is no plain yes' "0 $unknown" "$(status unheard)"
-check 'each of them is named by its process' "$(on 'pgrep -x virtax-vmm' | sort | xargs)" "$(of unheard 'it does not listen at ')"
+check 'each of them is named by its process' "$(on 'pgrep -x virtax-vmm' | sort | xargs)" "$(of unheard 'it cannot be asked at ')"
 check 'and none is called a machine' 0 "$(says unheard 'the machine ')"
 on 'mv /run/aside/* /run/virtax/vmm; rmdir /run/aside; systemctl start virtax-worker'
 check 'with them back all is well' '0 yes' "$(status heard)"
@@ -83,6 +83,19 @@ check 'a monitor in another folder is asked as well' '0 yes' "$(status other)"
 on "kill -STOP $other"
 check 'planted: that one gives no answer, and is named' "0 $unknown $other" "$(status mute) $(of mute 'it gives no answer in ')"
 on "kill -CONT $other; systemctl stop other; rm -r /run/other"
+# Any user can give a program the name and the words of a monitor, and listen there.
+# shellcheck disable=SC2016 # it runs over there
+on 'install -d -o nobody /var/tmp/theirs; cp /usr/bin/python3 /var/tmp/theirs/virtax-vmm
+  for how in mute nonsense; do systemd-run --quiet --uid nobody --unit "$how" /var/tmp/theirs/virtax-vmm -I -c "import socket, sys, time
+here = socket.socket(socket.AF_UNIX)
+here.bind(sys.argv[2])
+here.listen()
+while True:
+  other, _ = here.accept()
+  other.sendall(b\"\\x1b[2Jnonsense\") if sys.argv[3] == \"nonsense\" else time.sleep(1000)" --orders "/var/tmp/theirs/$how.sock" "$how"; done; sleep 1'
+check 'planted: two programs of another user look like monitors' 2 "$(on 'pgrep -u nobody -cx virtax-vmm')"
+check 'and nobody hears of them' '0 yes 0' "$(status theirs) $(says theirs '^NOT ')"
+on 'systemctl stop mute nonsense; rm -r /var/tmp/theirs'
 
 echo '== PLANTED: the start of the kept disk is lost'
 zeros='dd if=/dev/zero of=/dev/pmem0 bs=4096 count=1 conv=notrunc,fsync status=none'

@@ -143,9 +143,9 @@ fn living() -> Result<(), String> {
 fn unprotected() -> Result<(), String> {
     let mut runtime = tokio::runtime::Builder::new_current_thread();
     let runtime = runtime.enable_all().build().map_err(|error| format!("no runtime: {error}"))?;
-    let folders = [PROCESSES, programs::MONITORS, MACHINES].map(Path::new);
-    let told = runtime.block_on(machines::unprotected(folders[0], folders[1], folders[2]))?;
-    let line = |who: &str, why: &str| println!("{who}\t{}", why.replace(['\n', '\t'], " "));
+    let told = runtime.block_on(machines::unprotected(Path::new(PROCESSES), Path::new(MACHINES)))?;
+    // It goes to a terminal, and a line is one of them.
+    let line = |who: &str, why: &str| println!("{who}\t{}", why.replace(char::is_control, " "));
     told.without.iter().for_each(|(machine, why)| line(machine, why));
     told.silent.iter().for_each(|(process, why)| line(&format!("monitor {process}"), why));
     Ok(())
