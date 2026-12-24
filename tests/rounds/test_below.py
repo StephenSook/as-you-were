@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """What below.py makes of the raw output."""
 import io
+import json
 import tarfile
 
 import pytest
@@ -40,6 +41,27 @@ def test_a_round_that_did_not_go_on_is_refused(tmp_path):
     file = packed(tmp_path, "loose-1.tar.xz", [line(1, 0, 0), line(2, 0, 1)])
     with pytest.raises(ValueError, match="nothing after its crash"):
         below.crashed(file)
+
+
+def test_the_facts_are_what_was_counted(tmp_path, capsys):
+    for how, missed in (("free", 3), ("apart", 0), ("mixed", 5)):
+        lines = ["begin " + json.dumps({"processors": 1, "turns": 9})]
+        lines += ["lost " + json.dumps({"processor": 0, "kind": "busy", "turn": turn, "lost": 1, "of": 91}) for turn in range(missed)]
+        lines += ["end " + json.dumps({"processor": 0, "kind": kind, "turns": 9, "with_loss": missed if kind == "busy" else 0})
+                  for kind in ("busy", "quiet")]
+        (tmp_path / f"{how}-1-2").mkdir()
+        (tmp_path / f"{how}-1-2" / "traps.txt").write_text("\n".join(lines))
+    after = tmp_path / "after-a-crash"
+    after.mkdir()
+    for how, missed in (("apart", 0), ("loose", 1)):
+        packed(after, f"{how}-1.tar.xz", [line(1, 0, 0), line(2, 0, 1), line(3, 0, 900_000_000), line(4, missed, 1_150_000_000)])
+        (after / f"{how}.txt").write_text(f"tree {how} of a build\n")
+    below.count(tmp_path)
+    facts = [json.loads(said[5:]) for said in capsys.readouterr().out.splitlines() if said.startswith("FACT ")]
+    assert {fact["id"]: (fact["value"], fact["n"]) for fact in facts} == {
+        "traps-below-loose": (3, 9), "traps-below-mixed": (5, 9), "traps-apart-after-a-crash": (1, 1),
+        "traps-loose-after-a-crash": (1, 1), "traps-loose-after-a-crash-latest": (250, 1)}
+    assert {fact["commit"] for fact in facts} == {"none, virtax 0.1.19 as published", "tree apart", "tree loose"}
 
 
 def test_a_folder_without_runs_is_refused(tmp_path):
