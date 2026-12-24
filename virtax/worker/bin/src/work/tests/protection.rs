@@ -100,6 +100,21 @@ async fn a_strict_machine_is_not_started_when_it_cannot_be_kept() {
     host.end();
 }
 
+/// Nor does a vmm whose gate is another owner's.
+#[tokio::test]
+async fn a_strict_machine_is_not_given_to_a_vmm_whose_gate_is_another_owners() {
+    let host = stopped("gate-other", true).await;
+    host.local.owns(&host.machine, 3);
+    host.keeping(|keeping| keeping.gate_is = Some(4));
+    let working = host.work(BEFORE);
+    host.wants(Phase::Running).await;
+    soon("it says why", || refused(&host).contains("owner 4's")).await;
+    working.passes(20, &host).await;
+    assert_eq!(ran(&host), 1, "only before this start");
+    working.end().await;
+    host.end();
+}
+
 /// The gate of the vmm is closed for a strict machine after it is told to
 /// keep it and before it has it, under the number that the cluster gives.
 /// Without a number, and for an ordinary machine, no gate is closed.

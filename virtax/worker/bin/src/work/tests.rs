@@ -1200,6 +1200,8 @@ struct FakeKeeping {
     steps: Vec<String>,
     /// How the vmms refuse to close their gate.
     gate_refuses: Option<Status>,
+    /// Whose gate the vmms say it is, instead of the one who closed it.
+    gate_is: Option<u64>,
     /// How many times a vmm was asked whether its machine is protected.
     questions: usize,
     /// How many guests ran, each once in its vmm.
@@ -1333,7 +1335,7 @@ impl VmmGate for FakeVmm {
         }
         keeping.steps.push(format!("close {owner}"));
         Ok(Response::new(gate::Standing {
-            owner,
+            owner: keeping.gate_is.unwrap_or(owner),
             ..Default::default()
         }))
     }
