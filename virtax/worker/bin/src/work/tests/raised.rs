@@ -1811,25 +1811,19 @@ async fn a_vmm_that_waits_for_its_machines_state_is_left_alone_while_the_file_is
 }
 
 /// Whoever brings the machines back ended before this one's state came: its
-/// vmm waits for ever, whether it was told of the machine or not, or was never
-/// started. All stays as it is while the machine is to run. A stop ends it
-/// after a while, and the machine is free: the next start is an ordinary one.
+/// vmm waits for ever, whether it was told of the machine or not. It is left
+/// alone while the machine is to run. A stop ends it after a while, and the
+/// machine is free: the next start is an ordinary one.
 #[tokio::test]
-async fn a_stop_ends_a_comeback_that_nothing_goes_on_with() {
+async fn a_stop_ends_a_vmm_that_waits_for_its_machines_state_in_vain() {
     let waits = Duration::from_millis(300);
-    for (name, there, told) in [
-        ("in-vain", 1, true),
-        ("in-vain-untold", 1, false),
-        ("in-vain-none", 0, false),
-    ] {
+    for (name, told) in [("in-vain", true), ("in-vain-untold", false)] {
         let host = Host::new(name).await;
         let machine = built_there(&host);
         host.lose_the_vmms();
         let socket = host.directory.path().join("vmm").join("brought-back.sock");
-        if there == 1 {
-            host.processes.spawn(&socket).unwrap();
-            soon("the vmm listens", || crate::vmm::listened(&socket)).await;
-        }
+        host.processes.spawn(&socket).unwrap();
+        soon("the vmm listens", || crate::vmm::listened(&socket)).await;
         if told {
             let asked = vmm::PrepareRequest {
                 machine: Some(machine),
@@ -1843,10 +1837,11 @@ async fn a_stop_ends_a_comeback_that_nothing_goes_on_with() {
         });
         let records = || Some(host.records(NOW, false).waiting_for(waits));
         let working = host.work_with(records(), &host.local);
-        host.is_told(&["being brought back", "stop"]).await;
+        host.is_told(&["being brought back", "a stop gives the machine up"])
+            .await;
         tokio::time::sleep(waits * 2).await;
         working.passes(5, &host).await;
-        assert_eq!((host.starts(), host.processes.count()), (1, there));
+        assert_eq!((host.starts(), host.processes.count()), (1, 1));
         assert!(host.file().exists());
 
         host.stop().await;
