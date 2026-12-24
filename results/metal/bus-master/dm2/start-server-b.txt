@@ -1,1 +1,0 @@
-GT line=9 fires=9 late=0.0ms up=9.135 date=1798060987.380 boot=f1150857 ctr=21793620172 fp=0 ram=208/0 disk=109769/0 tcp=0/0/0 conn=0 sleeps=8397 gaps=0 cpu=8323,8463 ping=112398,112397 ask=47559

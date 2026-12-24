@@ -1,1 +1,0 @@
-DRIVES under load for 60.0 s: read 4245 MB/s from both, errors 0 | written and read back 759 MB/s, errors 0, WRONG DATA 0

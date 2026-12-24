@@ -1,6 +1,0 @@
-# Ubuntu's source of the C library that release.sh links into the programs of the second Linux. Its licence, the LGPL, asks
-# for it beside them, so each release hands it out as it is. <SHA-256> <length> <place in Ubuntu's archive>
-94247f84ef4e06270320dfffbc608d7fefa5f3afa5426a1699e87ca9aedbe28b 9391 pool/main/g/glibc/glibc_2.39-0ubuntu8.13.dsc
-f77bd47cf8170c57365ae7bf86696c118adb3b120d3259c64c502d3dc1e2d926 18520988 pool/main/g/glibc/glibc_2.39.orig.tar.xz
-2cce427ef7933c17379f5514e4f0ccf8dffae5bf8c72f0f7e0bf8b8401f34be5 833 pool/main/g/glibc/glibc_2.39.orig.tar.xz.asc
-55f770650ed35a69b68cb8cf4d3bbc7e6e14d98855c6ff25540a37682c334be8 518964 pool/main/g/glibc/glibc_2.39-0ubuntu8.13.debian.tar.xz

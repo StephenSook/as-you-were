@@ -14,7 +14,7 @@ use aya::programs::tc::{SchedClassifier, SchedClassifierLink, TcAttach, TcAttach
 use aya::{Ebpf, EbpfError, EbpfLoader, Pod};
 use tracing::{debug, error, info, warn};
 use virtax_network_maps::{
-    self as maps, Address, DOORS, GENEVE_PORT, MOST_BLOCKS, MOST_NAME_SERVERS, VXLAN_PORT, names,
+    self as maps, Address, GENEVE_PORT, MOST_BLOCKS, MOST_NAME_SERVERS, VXLAN_PORT, names,
 };
 
 use crate::entries::{self, Located};
@@ -223,8 +223,6 @@ pub struct Network {
     /// device it was set up on and the address its net carries. A tap asked
     /// for again as it was set up is left as it is.
     tapped: HashMap<TapName, Tapped>,
-    /// The pinned taps that no machine has, as far as it was said.
-    strange: HashSet<String>,
     /// The names of `tapped`, shared with the worker so that it tells which
     /// taps are made without taking the network's lock.
     taps_here: Arc<Mutex<BTreeSet<TapName>>>,
@@ -378,7 +376,7 @@ impl Network {
         )?;
         netlink.add_address(device, settings.gateway)?;
 
-        for directory in [TAPS, NAMES, DOORS] {
+        for directory in [TAPS, NAMES] {
             let path = settings.pins.join(directory);
             std::fs::create_dir_all(&path).map_err(|source| Error::File {
                 action: "making",
@@ -439,7 +437,6 @@ impl Network {
             may_sweep: false,
             shut: crate::shut::Shut::default(),
             tapped: HashMap::new(),
-            strange: HashSet::new(),
             taps_here: Arc::default(),
             again: Arc::default(),
             connected_applied: None,
@@ -489,22 +486,13 @@ impl Network {
     /// this network set up itself has its program already. A pinned tap that
     /// no machine found has, or whose entry or link cannot be written, keeps
     /// the program it had, said as an error: a running machine's tap is
-    /// never left without one. A found machine's tap that has no pin was
-    /// never set up, as when its host's Linux ended and whoever brought the
-    /// machine back had no network for it: it is set up as a new one is.
-    ///
-    /// The answer is every tap of `found` that this did not come to its end
-    /// with, and why. It is asked for again until there is none.
-    pub fn take_the_taps(&mut self, found: &[FoundTap]) -> Vec<(TapName, String)> {
-        let mut left = Vec::new();
+    /// never left without one.
+    pub fn take_the_taps(&mut self, found: &[FoundTap]) {
         let pinned = match pinned_in(&self.settings.pins.join(TAPS)) {
             Ok(pinned) => pinned,
             Err(error) => {
-                let why = format!("the taps' pins cannot be read: {error}");
-                return found
-                    .iter()
-                    .map(|tap| (tap.tap.clone(), why.clone()))
-                    .collect();
+                error!(error = %error, "the taps' pins cannot be read: every running machine keeps the program it had");
+                return;
             }
         };
         for pin in pinned {
@@ -517,28 +505,23 @@ impl Network {
             let Some(index) = system::index(name) else {
                 continue;
             };
-            // Whoever made it did not come to its end: it is set up below.
-            if self.has_a_door(name) {
-                continue;
-            }
             let Some(tap) = found.iter().find(|tap| tap.tap.as_str() == name) else {
-                if self.strange.insert(name.to_owned()) {
-                    error!(
-                        tap = name,
-                        index, "no machine found running has this tap: it keeps the program it had"
-                    );
-                }
+                error!(
+                    tap = name,
+                    index, "no machine found running has this tap: it keeps the program it had"
+                );
                 continue;
             };
             if matches!(tap.scope, Scope::Evpn(_)) && !self.connected {
-                let why = "it carries a net of a connected network, whose program the kernel refused: it keeps the program it had";
-                left.push((tap.tap.clone(), why.to_owned()));
+                error!(
+                    tap = name,
+                    index,
+                    "the tap carries a net of a connected network, whose program the kernel refused: it keeps the program it had"
+                );
                 continue;
             }
             if let Err(error) = self.enter_tap(index, tap.scope, tap.address) {
-                let why =
-                    format!("its entry cannot be written, it keeps the program it had: {error}");
-                left.push((tap.tap.clone(), why));
+                error!(tap = name, index, error = %error, "the tap's entry cannot be written: it keeps the program it had");
                 continue;
             }
             let program = Program::at_the_tap(tap.scope);
@@ -564,32 +547,11 @@ impl Network {
                     );
                 }
                 Err(error) => {
-                    let why = format!(
-                        "its link cannot take this worker's program, it keeps the program it had: {error}"
-                    );
-                    left.push((tap.tap.clone(), why));
+                    error!(tap = name, index, error = %error, "the tap's link cannot take this worker's program: it keeps the program it had");
                 }
             }
         }
-        for tap in found {
-            let name = tap.tap.as_str();
-            // Its pin led to it above, and to an end.
-            if self.tapped.contains_key(&tap.tap) || left.iter().any(|(told, _)| *told == tap.tap) {
-                continue;
-            }
-            // A new device in its place would carry nothing to the machine.
-            if system::index(name).is_none() {
-                let why = "it is gone: its machine has no network on it";
-                left.push((tap.tap.clone(), why.to_owned()));
-                continue;
-            }
-            if let Err(error) = self.tap(&tap.tap, tap.scope, tap.address) {
-                let why = format!("it cannot be set up, its machine has no network on it: {error}");
-                left.push((tap.tap.clone(), why));
-            }
-        }
         self.share_taps();
-        left
     }
 
     /// Puts `program` in the link pinned at `pin`, in place: the link is
@@ -626,13 +588,6 @@ impl Network {
         // The pin holds the link: this handle on it is let go, not detached.
         drop(classifier.take_link(id).map_err(failed)?);
         Ok(())
-    }
-
-    /// Whether what a machine sends to this tap is dropped, because somebody
-    /// else made it and could not give it a program.
-    fn has_a_door(&self, name: &str) -> bool {
-        let door = self.settings.pins.join(DOORS).join(name);
-        door.try_exists().unwrap_or(false)
     }
 
     /// Writes the entry of the tap at `index` for its net's `scope` and
@@ -975,19 +930,8 @@ impl Network {
             system::make_tap(name)?;
         }
         let index = system::index(name.as_str()).ok_or_else(|| Error::NoTap(name.clone()))?;
-        let made = started.elapsed();
-        // Before the host takes anything of a machine that may already run on
-        // it: what is refused leaves the tap as it was.
-        self.enter_tap(index, scope, address)?;
-        let pin = self.settings.pins.join(TAPS).join(name.as_str());
-        attach(
-            &mut self.ebpf,
-            Program::at_the_tap(scope),
-            Hook::new(index, TcAttachType::Ingress, Order::Last),
-            &pin,
-        )?;
-        let attached = started.elapsed();
         system::unchecked(name.as_str());
+        let made = started.elapsed();
         self.netlink.set(
             index,
             Change::Hardware(maps::hardware(self.settings.gateway.octets())),
@@ -995,8 +939,15 @@ impl Network {
         self.netlink.set(index, Change::Mtu(self.settings.mtu))?;
         quiet(&mut self.netlink, index);
         self.netlink.set(index, Change::Up)?;
-        unpin(&self.settings.pins.join(DOORS).join(name.as_str()))?;
         let set = started.elapsed();
+        let pin = self.settings.pins.join(TAPS).join(name.as_str());
+        attach(
+            &mut self.ebpf,
+            Program::at_the_tap(scope),
+            Hook::new(index, TcAttachType::Ingress, Order::Last),
+            &pin,
+        )?;
+        self.enter_tap(index, scope, address)?;
         self.tapped.insert(
             name.clone(),
             Tapped {
@@ -1010,6 +961,7 @@ impl Network {
         // A pass with the same routes applies nothing: this one must, so that
         // whatever else was written for the tap's old index is written anew.
         self.again.store(true, std::sync::atomic::Ordering::SeqCst);
+        let attached = started.elapsed();
         info!(
             tap = %name,
             index,
@@ -1017,8 +969,8 @@ impl Network {
             %address,
             made = there.is_none(),
             made_us = made.as_micros(),
-            attach_us = attached.saturating_sub(made).as_micros(),
-            netlink_us = set.saturating_sub(attached).as_micros(),
+            netlink_us = set.saturating_sub(made).as_micros(),
+            attach_us = attached.saturating_sub(set).as_micros(),
             "the tap carries its net"
         );
         // The device for names of a routed network comes with the first tap
@@ -1299,7 +1251,6 @@ impl Network {
             self.netlink.remove(index)?;
         }
         unpin(&self.settings.pins.join(TAPS).join(name.as_str()))?;
-        unpin(&self.settings.pins.join(DOORS).join(name.as_str()))?;
         info!(tap = %name, "the tap is gone");
         Ok(())
     }
@@ -2147,11 +2098,7 @@ impl Network {
                 unpin(&self.settings.pins.join(name))?;
             }
         }
-        let doors = self.settings.pins.join(DOORS);
-        for pin in pinned_in(&doors)? {
-            unpin(&pin)?;
-        }
-        for directory in [&taps, &names_pins, &doors, &self.settings.pins] {
+        for directory in [&taps, &names_pins, &self.settings.pins] {
             std::fs::remove_dir(directory).map_err(|source| Error::File {
                 action: "removing",
                 path: directory.clone(),

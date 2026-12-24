@@ -1,0 +1,31 @@
+name: timed
+on:
+  push:
+    branches: ['timed/worker-silent-3']
+permissions:
+  contents: read
+jobs:
+  timed:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: both, at: a7a3226092d200d4b2cbed4dc86f87478d53bd69, tests: "work::tests::two_workers::late work::tests::raised:: work::tests::let_go", all: "yes" }
+          - { name: older, at: 7e669dc75f07ec39400b01160cb911ac038eb366, tests: "work::tests::let_go", all: "" }
+          - { name: third, at: 747ce52d8315262682f1a7d76403ba1805b70ef4, tests: "work::tests::two_workers::late work::tests::raised:: work::tests::let_go work::tests::hibernation work::tests::protection", all: "yes" }
+          - { name: stop, at: 598bb220db289f6ed517295eab5ad18ca56c04d7, tests: "work::tests::two_workers::late work::tests::raised:: work::tests::let_go work::tests::hibernation work::tests::protection", all: "yes" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.at }}
+          path: tree
+      - run: bash tests/ci/timed.sh "${{ matrix.tests }}" "${{ matrix.all }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: out
