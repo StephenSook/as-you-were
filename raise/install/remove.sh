@@ -43,7 +43,8 @@ done
 
 [ "$(readlink "$command")" != "$lib/raise" ] || rm "$command"
 hangs=/etc/systemd/system.conf.d/90-raise.conf
-rm -f "$generator" /etc/modprobe.d/raise.conf /etc/sysctl.d/90-raise.conf "$hangs" /usr/lib/systemd/system-shutdown/raise.shutdown
+rm -f "$generator" /etc/modprobe.d/raise.conf /etc/sysctl.d/90-raise.conf "$hangs" /usr/lib/systemd/system-shutdown/raise.shutdown \
+  /etc/udev/rules.d/61-raise-names.rules
 [ ! -d "${hangs%/*}" ] || rmdir --ignore-fail-on-non-empty "${hangs%/*}"
 [ ! -f "$state/panics" ] || sysctl -q -p "$state/panics"
 bash "$here/apic.sh" on

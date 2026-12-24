@@ -647,6 +647,23 @@ check 'and a second Linux is loaded from it' '0 1' "$(armed)"
 check 'when /boot has its drive nothing is said or done' '0 0' "$(on 'bash /usr/lib/raise/boot.sh > said; echo $?; wc -l < said' | xargs)"
 on 'systemctl start raise-watch.timer'
 
+echo '== a drive that udev cannot read for a moment'
+# So it is after a crash, while the check of that file system still writes. Planted by the switch with which udev leaves out
+# this read.
+unread() { # unread: how many names the drive of /boot has then, of its label and its UUID, and whether /boot is still there
+  # shellcheck disable=SC2016 # it runs over there
+  on 'drive=$(findmnt -n -o SOURCE /boot); mkdir -p /run/udev/rules.d
+    label=$(e2label "$drive") uuid=$(blkid -s UUID -o value "$drive")
+    echo "KERNEL==\"${drive##*/}\", ENV{UDEV_DISABLE_PERSISTENT_STORAGE_BLKID_FLAG}=\"1\"" > /run/udev/rules.d/59-planted.rules
+    udevadm control --reload; udevadm trigger --action=change "$drive"; udevadm settle; sleep 1
+    rm /run/udev/rules.d/59-planted.rules; udevadm control --reload
+    ls "/dev/disk/by-label/$label" "/dev/disk/by-uuid/$uuid" 2> /dev/null | wc -l; findmnt -n /boot | wc -l' | xargs
+}
+on 'mv /etc/udev/rules.d/61-raise-names.rules /root/'
+check 'planted: without our rules its names are gone, and /boot with them' '0 0' "$(unread)"
+on 'mv /root/61-raise-names.rules /etc/udev/rules.d/; udevadm control --reload; bash /usr/lib/raise/boot.sh' > /dev/null
+check 'with them it keeps both, and /boot stays' '2 1' "$(unread)"
+
 echo '== nobody reads, and an answer that is not whole'
 on 'systemctl stop raise-watch.timer'
 check 'raise arm comes to its end when the one who read has gone' '0 1 0' \
