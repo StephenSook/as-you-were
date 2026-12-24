@@ -66,3 +66,8 @@ results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:13
 results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:14
 results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:15
 results/one-of-three/plain/1/looked-up.jsonl:generic-api-key:16
+# apic.sh file-hash in stock-round meta.json provenance; the rule reads "api" in the script name, not a key
+results/stock/1-ours/1-live/meta.json:generic-api-key:1
+results/stock/1-ours/1-panic/meta.json:generic-api-key:1
+results/stock/1-plain/1-live/meta.json:generic-api-key:1
+results/stock/1-plain/1-panic/meta.json:generic-api-key:1
