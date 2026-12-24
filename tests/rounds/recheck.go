@@ -869,6 +869,7 @@ func server(r *round) {
 const prefix = `^(?:<\d+>)?(?:\[\s*\d+(?:\.\d+)?\]\s*)?`
 
 var (
+	lineBreak = regexp.MustCompile(`[\r\n]|\x1b\[[0-?]*[ -/]*[@-~]|\x1b[@-Z\\-_]`) // A real port has the firmware's screens too.
 	markLine  = regexp.MustCompile(prefix + `as-you-were round ([0-9a-f]{32})$`)
 	panicLine = regexp.MustCompile(prefix + `Kernel panic`)
 	planted   = regexp.MustCompile(prefix + `Kernel panic - not syncing: sysrq triggered crash$`)
@@ -888,7 +889,7 @@ type life struct {
 
 func lives(log string) []*life {
 	ran := []*life{{}}
-	for _, s := range strings.Split(strings.ReplaceAll(log, "\r", ""), "\n") {
+	for _, s := range lineBreak.Split(log, -1) {
 		now := ran[len(ran)-1]
 		if m := startLine.FindStringSubmatch(s); m != nil {
 			ran = append(ran, &life{release: m[1]})

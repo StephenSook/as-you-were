@@ -82,6 +82,8 @@ def boot(rig):
     return started(rig)[0]
 
 
+# On a real serial port the firmware draws its screens too. What moves the cursor begins a new line.
+BREAK = re.compile(r"[\r\n]|\x1b\[[0-?]*[ -/]*[@-~]|\x1b[@-Z\\-_]")
 PREFIX = r"^(?:<\d+>)?(?:\[\s*\d+(?:\.\d+)?\]\s*)?"
 MARK = re.compile(PREFIX + r"as-you-were round ([0-9a-f]{32})$")
 PANIC = re.compile(PREFIX + r"Kernel panic - not syncing: sysrq triggered crash$")
@@ -108,7 +110,7 @@ class Life:
 def lives(console):
     """One for each Linux that ran since the order to crash. The first one is the one that had to die."""
     found = [Life()]
-    for s in console.replace("\r", "").splitlines():
+    for s in BREAK.split(console):
         life = found[-1]
         if m := START.match(s):
             found.append(Life(m[0], m[1]))
