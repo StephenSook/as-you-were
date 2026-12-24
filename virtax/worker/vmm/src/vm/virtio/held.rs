@@ -343,10 +343,17 @@ fn take(
             break;
         };
         let head = chain.head_index();
+        // A frame that is not taken stays the next one of the ring: the queue ends at it, and whatever
+        // serves this ring later, after a pause or in another monitor, finds it there first. Left behind
+        // as taken, it would never be marked used while the frames after it were.
+        let put_back = |queue: &mut Queue, why: &str| {
+            queue.set_next_avail(queue.next_avail().wrapping_sub(1));
+            ring::wrong(queue, why);
+        };
         let frame = match read(chain, queue.size(), memory, lane) {
             Ok(frame) => frame,
             Err(why) => {
-                ring::wrong(queue, why);
+                put_back(queue, why);
                 break;
             }
         };
@@ -359,7 +366,7 @@ fn take(
             );
         }
         if queue.add_used(memory, head, 0).is_err() {
-            ring::wrong(queue, "the used ring lies outside the machine's memory");
+            put_back(queue, "the used ring lies outside the machine's memory");
             break;
         }
         // Only now can an opening find it.

@@ -210,6 +210,11 @@ fn ends_the_queue(parts: &[RawDescriptor]) {
     assert!(!queue.ready(), "the queue takes nothing more");
     assert_eq!(used(&mock), 0);
     assert_eq!(lane.taken_to(), 0, "nothing of it is in the buffer");
+    assert_eq!(
+        (queue.next_avail(), queue.next_used()),
+        (0, 0),
+        "the frame stays the next one of the ring: both indexes stand before it"
+    );
     let now = instant(&gate, &mut queue, &memory, &lane);
     gate.open(1, now).expect("opened");
     assert!(!pass(&mut queue, &memory, &stop, &lane, &way, None));
@@ -1087,6 +1092,45 @@ fn a_queue_is_served_from_before_its_thread_is_made_until_the_thread_has_ended()
     // Only let go of.
     drop(start());
     assert!(gate.served().is_empty());
+}
+
+/// A frame that cannot be taken, and a good one behind it. The queue ends at
+/// the bad one, and so does whatever serves this ring later from the
+/// positions that a state holds: the good frame is not marked used while
+/// the one before it is not. A queue that had counted the bad frame as taken
+/// would, set going again, mark the frame behind it used and leave the bad
+/// one unmarked for ever.
+#[test]
+fn a_frame_that_cannot_be_taken_stays_the_next_one_also_for_who_serves_the_ring_later() {
+    let memory = memory();
+    let mock = MockSplitQueue::create(&memory, GuestAddress(0), SIZE);
+    // The first frame has a part to be written to; the second is as it should be.
+    let bad = RawDescriptor::from(Split::new(BUFFER, 60, WRITE, 0));
+    mock.add_desc_chains(&[bad, frame(&memory, 1, &[1; 60])], 0)
+        .expect("two frames");
+    let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+    let gate = Gate::alive(1);
+    let lane = gate.lane("eth0", 0).expect("a lane");
+    let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
+
+    assert!(!pass(&mut queue, &memory, &stop, &lane, &way, None));
+    assert!(!queue.ready());
+    let stood = (queue.next_avail(), queue.next_used());
+    assert_eq!(stood, (0, 0), "what a state says of the queue");
+    assert_eq!((used(&mock), lane.taken_to()), (0, 0));
+
+    // After a pause, or in the monitor that goes on from the state: a queue made anew at these positions.
+    let mut later = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+    later.set_next_avail(stood.0);
+    later.set_next_used(stood.1);
+    assert!(later.ready());
+    assert!(!pass(&mut later, &memory, &stop, &lane, &way, None));
+    assert!(!later.ready(), "it ends at the same frame");
+    assert_eq!(
+        (used(&mock), lane.taken_to()),
+        (0, 0),
+        "and the frame behind it is not marked used"
+    );
 }
 
 #[test]
