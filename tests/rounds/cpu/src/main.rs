@@ -6,14 +6,12 @@
 mod monitor;
 mod network;
 mod numbers;
+mod room;
 mod storage;
-#[path = "../../../../raise/next/src/whole.rs"]
-mod whole;
 
 use monitor::{Monitor, said};
 use network::{Network, TAP};
 use prost::Message;
-use raise_first::host;
 use raise_first::order::Order;
 use raise_state::record::Record;
 use raise_state::room::Room;
@@ -36,13 +34,16 @@ pub const BLOCKS: &str = "blocks.sock";
 
 /// All of this outlives the server's Linux.
 const MACHINE: &str = "/keep/machines/one";
-/// Not where virtax's own storage server keeps its disks, for which raise-first gives leave by itself.
+/// Not where virtax's own storage server keeps its disks: there raise/first asks which boot kept them, and this tree's
+/// server does not write that down yet.
 const STORAGE: &str = "/keep/disks";
 const ORDER: &str = "/keep/cpu.json";
 /// Where the monitor and the storage server listen.
 const SOCKETS: &str = "/run/cpu";
 /// Where the monitor puts what a machine starts from. Nothing of it outlives the server's Linux.
 const ASSETS: &str = "/run/cpu/assets";
+/// What the crash path wrote, before virtax's module writes over it. It has the registers of all machines in it.
+const ROOM: &str = "/run/raise/room";
 /// What virtax's module says a crash would write down now.
 const KEPT: &str = "/sys/module/virtax_host/parameters/crash_kept";
 
@@ -52,6 +53,8 @@ struct Setting {
     network: Network,
     /// The disk of the server that the machine's disk lies on.
     disk: PathBuf,
+    /// The words with which virtax's module was loaded, for the second Linux to load it with the same.
+    module: String,
     /// For how long the second Linux runs the machine.
     seconds: u64,
     /// What the second Linux does wrong on purpose.
@@ -97,8 +100,22 @@ impl Plant {
     }
 }
 
-const USAGE: &str = "cpu-round start <machine's address> <port> <disk> <processors, as 2 or 2of4> <MiB> \
-                     <busy: 0 or 1> <seconds after> <- or a fault, or plain> [<word for its kernel>]";
+/// Where the kept memory is and how it is laid out, as the module that runs says it.
+fn kept_memory() -> Result<String, String> {
+    let word = |name: &str| {
+        let path = format!("/sys/module/virtax_host/parameters/{name}");
+        let value = fs::read_to_string(&path).map_err(|error| format!("{path}: {error}"))?;
+        Ok(format!("{name}={}", value.trim()))
+    };
+    ["keep_at", "keep_size", "keep_room"]
+        .map(word)
+        .into_iter()
+        .collect::<Result<Vec<_>, String>>()
+        .map(|all| all.join(" "))
+}
+
+const USAGE: &str = "cpu-round start <machine's address> <port> <disk> <processors> <MiB> <busy: 0 or 1> \
+                     <seconds after> <- or a fault, or plain> [<word for its kernel>]";
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -109,9 +126,7 @@ async fn main() -> ExitCode {
         [] if next => second().await,
         ["start", address, port, disk, processors, memory, busy, seconds, plant, ref words @ ..] => {
             let plant = (Plant::named(plant).map(Some)).or((plant == "plain").then_some(None));
-            let (on, most) = processors.split_once("of").unwrap_or((processors, processors));
-            let processors = on.parse().and_then(|on| most.parse().map(|most| (on, most)));
-            match (processors, memory.parse::<u64>(), seconds.parse(), plant) {
+            match (processors.parse(), memory.parse::<u64>(), seconds.parse(), plant) {
                 (Ok(processors), Ok(memory), Ok(seconds), Some(plant)) => {
                     let after = plant.map(|plant| (seconds, plant));
                     let words = format!("{} -- {port} {busy}", words.join(" "));
@@ -143,7 +158,7 @@ async fn start(
     address: &str,
     words: &str,
     disk: &str,
-    (processors, most): (u32, u32),
+    processors: u32,
     memory: u64,
     after: Option<(u64, Plant)>,
 ) -> Result<(), String> {
@@ -152,11 +167,11 @@ async fn start(
     let network = Network::find(address)?;
     network.up()?;
     let sockets = Path::new(SOCKETS);
-    let mut server = storage::start(&programs, Path::new(STORAGE), sockets, Path::new(disk), None).await?;
+    let mut server = storage::start(&programs, Path::new(STORAGE), sockets, Path::new(disk), false).await?;
     let mut monitor = Monitor::start(&programs, sockets, Path::new(ASSETS), "").await?;
     let keeps = after.is_some();
     if let Some((seconds, plant)) = after {
-        let setting = Setting { network, disk: disk.into(), seconds, plant };
+        let setting = Setting { network, disk: disk.into(), module: kept_memory()?, seconds, plant };
         write(ORDER, serde_json::to_vec(&setting).expect("plain values"))?;
         monitor.keep(Path::new(MACHINE), None).await?;
     }
@@ -180,7 +195,7 @@ async fn start(
             id: "one".into(),
             cpus: processors,
             memory,
-            most: Some(machine::Most { cpus: most, memory }),
+            most: Some(machine::Most { cpus: processors, memory }),
             blocks: vec![machine::Block { name: storage::DISK.into(), volume: storage::DISK.into() }],
             boot: Some(machine::Boot { by: machine::boot::By::Kernel.into(), block: storage::DISK.into() }),
             nets: vec![machine::Net { name: "eth0".into(), address: address.into() }],
@@ -200,7 +215,7 @@ async fn start(
     monitor.orders.start(StartRequest::default()).await.map_err(|status| said(&status))?;
 
     match keeps {
-        true => protected(&mut monitor, most).await?,
+        true => protected(&mut monitor, processors).await?,
         false => println!("round: a plain machine, nothing of it is kept"),
     }
     loop {
@@ -287,8 +302,15 @@ async fn second() -> Result<(), String> {
 
     let line = fs::read_to_string("/proc/cmdline").map_err(|error| error.to_string())?;
     let order = Order::read(&line)?;
-    // raise-first has loaded virtax's module, which writes over the crash path's room, and has copied that before.
-    let room = Room::open(Path::new(host::ROOM))?;
+    room::copy(order.at, Path::new(ROOM))?;
+    module("virtax_host.ko", &setting.module)?;
+    // A record that is still there now would be taken for that of the next crash.
+    match room::copy(order.at, Path::new("/run/cpu/late")) {
+        Err(why) => println!("round: after the module has loaded: {why}"),
+        Ok(()) => return Err("virtax's module left the record of the crash where it was".into()),
+    }
+    steps.done("module");
+    let room = Room::open(Path::new(ROOM))?;
     let record = Record::read(&room, order.number)?;
     let directory = Path::new(MACHINE);
     let kept = load(directory, After::Panic).map_err(|why| format!("refused: {why}"))?;
@@ -304,7 +326,11 @@ async fn second() -> Result<(), String> {
     // The reader has virtax's messages from the same file.
     let mut state = kept.state;
     let read = saved::State::decode(&left.state.encode_to_vec()[..]).map_err(|error| error.to_string())?;
-    whole::complete(&mut state, read)?;
+    if read.present != state.present {
+        return Err(format!("the crash has processors {:?}, and the monitor {:?}", read.present, state.present));
+    }
+    state.processors = read.processors;
+    state.chips = read.chips;
     setting.plant.change(&mut state);
     let exits: Vec<_> = left.exits.into_iter().map(exit).collect();
     let short = exits.iter().map(|exit| [exit.reason, exit.open.into(), exit.inside.into()]).collect::<Vec<_>>();
@@ -312,10 +338,10 @@ async fn second() -> Result<(), String> {
 
     let (programs, sockets) = (Path::new("/cpu"), Path::new(SOCKETS));
     there(&setting.disk)?;
-    let _server = storage::start(programs, Path::new(STORAGE), sockets, &setting.disk, Some(&order.boot)).await?;
+    let _server = storage::start(programs, Path::new(STORAGE), sockets, &setting.disk, true).await?;
     steps.done("storage");
     let mut monitor = Monitor::start(programs, sockets, Path::new(ASSETS), "").await?;
-    monitor.keep(directory, Some(kept::ComeBack { exits, run: kept.run })).await?;
+    monitor.keep(directory, Some(exits)).await?;
     monitor.orders.prepare(kept.prepare).await.map_err(|status| said(&status))?;
     steps.done("prepared");
     let restore = RestoreRequest { state: virtax_vmm::saved::encode(&state), paused: Some(kept.paused) };

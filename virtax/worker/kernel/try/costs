@@ -13,7 +13,6 @@ set -euo pipefail
 # makes the table of them. VIRTAX_TRY_BEFORE is a module of another build to
 # hold against this one, twice in each turn (ways "before" and "again"): what
 # differs between those two is chance. VIRTAX_TRY_KEXEC is the kexec program.
-# VIRTAX_TRY_ONLY measures only what has this in its name before the crash.
 #
 # usage: worker/kernel/try/costs [SERIES such as 7.0 | RELEASE such as 7.0.0-56-generic]
 here=$(cd "$(dirname "$0")" && pwd)
@@ -68,7 +67,6 @@ done
 cat >"$root/settings" <<SETTINGS
 ways="$ways"
 turns=$turns
-some="${VIRTAX_TRY_ONLY:-}"
 region="memmap=${keep}M\\\$0x100000000"
 parameters="keep_at=0x100000000 keep_size=$((keep << 20))"
 SETTINGS
@@ -79,11 +77,10 @@ export PATH=/bin
 mount -t proc proc /proc
 mount -t sysfs sys /sys
 mount -t devtmpfs dev /dev
-mount -t debugfs debug /sys/kernel/debug
 . /settings
 for module in /modules/*.ko; do insmod "$module" || echo "virtax-try: $module does not load"; done
 where=before-the-crash
-only=$some
+only=""
 if grep -q after_the_crash /proc/cmdline; then
     where=after-the-crash
     only=guest

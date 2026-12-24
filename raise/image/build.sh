@@ -30,13 +30,8 @@ if [ -z "$first" ] || [ -z "$out" ]; then usage; fi
 
 # Who names virtax's module has machines to keep.
 keeps=machines
-role=$here/../install/role.sh
-# Installed, all of it lies in one folder.
-[ -f "$role" ] || role=$here/role.sh
-[ -n "$host" ] || keeps=$(bash "$role")
+[ -n "$host" ] || keeps=$(bash "$here/../install/role.sh")
 
-# Who calls it makes no difference in the bytes.
-umask 022
 tree=$(mktemp -d)
 trap 'rm -r -- "$tree"' EXIT
 install -D -m 755 "$first" "$tree/init"

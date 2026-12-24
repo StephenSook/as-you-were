@@ -313,7 +313,7 @@ impl Plugged {
         lock(&self.blocks).save()
     }
 
-    /// The machine reset the device.
+    /// The driver starts the device anew.
     fn anew(&self) {
         if let Some(kept) = &mut *lock(&self.kept) {
             kept.anew();
@@ -364,15 +364,6 @@ impl Mem {
             worker: None,
         }
     }
-
-    fn stop(&mut self) -> Ending {
-        let mut ending = Ending::default();
-        if let Some(worker) = self.worker.take() {
-            worker.stop.set();
-            ending.join(worker.thread);
-        }
-        ending
-    }
 }
 
 impl Backend for Mem {
@@ -408,9 +399,7 @@ impl Backend for Mem {
     }
 
     fn activate(&mut self, activation: Activation) -> anyhow::Result<()> {
-        self.stop().end();
-        // The vmm before may have ended after the reset and before this was
-        // written.
+        self.reset().end();
         if activation.activated == Activated::ByDriver {
             self.plugged.anew();
         }
@@ -447,9 +436,11 @@ impl Backend for Mem {
     }
 
     fn reset(&mut self) -> Ending {
-        // What its queue still had is answered first.
-        let (mut ending, plugged) = (self.stop(), self.plugged.clone());
-        ending.then(move || plugged.anew());
+        let mut ending = Ending::default();
+        if let Some(worker) = self.worker.take() {
+            worker.stop.set();
+            ending.join(worker.thread);
+        }
         ending
     }
 
@@ -467,7 +458,7 @@ impl Backend for Mem {
 
 impl Drop for Mem {
     fn drop(&mut self) {
-        self.stop().end();
+        self.reset().end();
     }
 }
 
@@ -685,39 +676,6 @@ mod tests {
                 );
             }
         }
-    }
-
-    /// The queue of a device that was reset begins at place 0 again: the
-    /// answer to a request that was there before is none for the next one.
-    #[test]
-    fn a_reset_takes_the_last_answer_with_it() {
-        let directory = tempfile::tempdir().unwrap();
-        let path = directory.path().join("plugged");
-        let first = Arc::new(grower(4, 4 * BLOCK));
-        let record = crate::keep::record::Record::create(&path, 4096).unwrap();
-        first.keep(Kept::new(record, None), false);
-        let request = asks(PLUG, 4 << 30, 2);
-        assert_eq!(first.answer(&request, 0, 0), Response::Ack.bytes());
-        let blocks = first.save();
-        let read = || {
-            let (record, body) = crate::keep::record::Record::open(&path).unwrap();
-            let read = <kept::PluggedMemory as prost::Message>::decode(&body.unwrap()[..]);
-            (record, read.unwrap())
-        };
-        assert!(read().1.last.is_some());
-        let mut device = Mem::new(first);
-        drop(device.stop());
-        assert!(read().1.last.is_some(), "a stop is no reset");
-        device.reset().end();
-        let (record, kept) = read();
-        assert_eq!(
-            (kept.last.clone(), kept.plugged.as_ref()),
-            (None, Some(&blocks))
-        );
-        let second = grower(4, 4 * BLOCK);
-        second.restore(&blocks).unwrap();
-        second.keep(Kept::new(record, Some(kept)), true);
-        assert_eq!(second.answer(&request, 0, 0), Response::Error.bytes());
     }
 
     /// A machine comes back where its queue stands. At the place of the last

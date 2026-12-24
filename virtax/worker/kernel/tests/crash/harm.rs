@@ -341,7 +341,7 @@ fn over_a_file_found() -> String {
     "the machine over a file's layer refused, and the other one whole".to_owned()
 }
 
-pub(crate) fn told_of_refused(control: &Control) -> Vec<String> {
+fn told_of_refused(control: &Control) -> Vec<String> {
     let text = |name: Option<String>| name.unwrap_or_else(|| "-".to_owned());
     let mut told: Vec<String> = control
         .refused()
@@ -593,43 +593,10 @@ impl Kept {
         assert_eq!(from, said.len());
     }
 
-    pub(crate) fn note(&self, index: u64, changed: impl Fn(u64) -> u64) {
+    fn note(&self, index: u64, changed: impl Fn(u64) -> u64) {
         let at = self.part(NOTES) + self.noted(index) * 8;
         // SAFETY: a word of the live mapping.
         unsafe { self.word(at).write_volatile(changed(self.read(at))) };
-    }
-
-    /// Makes the first page that no layer has one more page `index` of the
-    /// layer that has one, with these bytes: as it is when a page was to take
-    /// another's place, and the kernel crashed before the other one was gone.
-    pub(crate) fn twin(&self, index: u64, bytes: &[u8]) {
-        let (notes, structs) = (self.part(NOTES), self.part(STRUCTS));
-        let size = usize::try_from(self.read(PAGE_STRUCT - 4) >> 32).expect("a size");
-        let had = self.noted(index);
-        let free = (self.part(PAGES_AT) / PAGE as usize..had)
-            .find(|page| self.read(notes + page * 8) == 0)
-            .expect("a page before it is free");
-        for word in (0..size).step_by(8) {
-            // SAFETY: a word of the live mapping.
-            unsafe {
-                self.word(structs + free * size + word)
-                    .write_volatile(self.read(structs + had * size + word))
-            };
-        }
-        assert_eq!(bytes.len(), PAGE as usize);
-        // SAFETY: a page inside the live mapping, which nothing else uses while the module is not loaded.
-        unsafe {
-            std::ptr::copy_nonoverlapping(
-                bytes.as_ptr(),
-                self.at.add(free * PAGE as usize),
-                bytes.len(),
-            )
-        };
-        // SAFETY: a word of the live mapping.
-        unsafe {
-            self.word(notes + free * 8)
-                .write_volatile(self.read(notes + had * 8))
-        };
     }
 
     fn layer_of(&self, index: u64) -> u64 {

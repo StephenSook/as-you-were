@@ -1,0 +1,30 @@
+name: timed
+on:
+  push:
+    branches: ['timed/worker-silent-2']
+permissions:
+  contents: read
+jobs:
+  timed:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: both, at: cbec03709a83f0d2a8b6f5e4e7534ca1280f5541, tests: "work::tests::two_workers::late work::tests::raised:: work::tests::let_go", all: "yes" }
+          - { name: older, at: a23cc9c277d808e36aa1e2fd0c3f031d5a4d60ec, tests: "work::tests::let_go", all: "" }
+          - { name: third, at: b3219126ddfa9cb124971041df51169f8f2c7d45, tests: "work::tests::two_workers::late work::tests::raised:: work::tests::let_go work::tests::hibernation work::tests::protection", all: "yes" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.at }}
+          path: tree
+      - run: bash tests/ci/timed.sh "${{ matrix.tests }}" "${{ matrix.all }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: out

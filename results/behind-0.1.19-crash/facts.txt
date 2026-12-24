@@ -1,2 +1,0 @@
-FACT {"id": "behind-0.1.19-crash-crash-followed", "value": 10, "unit": "times", "n": 10, "worst": null, "commit": "d3a343f3f64bf59aec59ebd4e3cbd57fa416f07a", "run": "behind-0.1.19-crash"}
-FACT {"id": "behind-0.1.19-crash-crash-follows-s", "value": 2.6, "unit": "seconds", "n": 10, "worst": 3.8, "commit": "d3a343f3f64bf59aec59ebd4e3cbd57fa416f07a", "run": "behind-0.1.19-crash"}
