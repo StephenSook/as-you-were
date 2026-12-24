@@ -6,7 +6,8 @@
 #   practice.sh <new folder> [our release]     as root on Linux with KVM: 14 GiB of memory, 24 with our release
 #
 # What it does not show: the watchdog of the hardware, which virtual servers do not have and which a program that only says
-# yes stands in for; the firmware's minutes at each start; the provider's console and network. No round of it counts.
+# yes stands in for; the firmware's minutes at each start; the provider's console and private network; a real network card
+# and a real drive; machines that are not nested in another virtual server. No round of it counts.
 # AYW_STATE, AYW_CACHE and AYW_NET are those of tests/rounds/three.sh. It takes the same server numbers, 60 to 63. The
 # callers get a network of their own with one cable to the servers, as if they were on another computer. So nothing here has to
 # let the servers in.
