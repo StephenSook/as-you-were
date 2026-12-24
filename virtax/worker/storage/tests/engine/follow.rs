@@ -2533,6 +2533,11 @@ fn follow_under_writes(keeping: bool, small: bool) -> UnderWrites {
 /// checkpoint, at every round and at the hand-over, inside the switch.
 #[test]
 fn a_follower_under_steady_writes_reads_again_from_the_checkpoint_when_nothing_keeps_its_log() {
+    if !in_a_process_of_its_own(
+        "follow::a_follower_under_steady_writes_reads_again_from_the_checkpoint_when_nothing_keeps_its_log",
+    ) {
+        return;
+    }
     let plain = follow_under_writes(false, false);
     eprintln!("hand-over read, nothing kept: {:?}", plain.hand_over);
     assert!(plain.given_back > 0, "{plain:?}");
@@ -2548,6 +2553,11 @@ fn a_follower_under_steady_writes_reads_again_from_the_checkpoint_when_nothing_k
 /// granted to the layer again for a later segment between two follows.
 #[test]
 fn a_follower_whose_log_its_writer_keeps_never_reads_again_from_the_checkpoint() {
+    if !in_a_process_of_its_own(
+        "follow::a_follower_whose_log_its_writer_keeps_never_reads_again_from_the_checkpoint",
+    ) {
+        return;
+    }
     let kept = follow_under_writes(true, false);
     eprintln!("hand-over read, the log kept: {:?}", kept.hand_over);
     assert!(
@@ -2569,6 +2579,11 @@ fn a_follower_whose_log_its_writer_keeps_never_reads_again_from_the_checkpoint()
 /// take-over.
 #[test]
 fn a_follower_reading_ahead_reads_again_from_the_checkpoint_when_its_log_is_given_back() {
+    if !in_a_process_of_its_own(
+        "follow::a_follower_reading_ahead_reads_again_from_the_checkpoint_when_its_log_is_given_back",
+    ) {
+        return;
+    }
     let plain = follow_under_writes(false, true);
     eprintln!("read ahead, nothing kept: {plain:?}");
     assert!(plain.given_back > 0, "{plain:?}");
@@ -2586,6 +2601,11 @@ fn a_follower_reading_ahead_reads_again_from_the_checkpoint_when_its_log_is_give
 /// the disk's bytes are exact after the take-over.
 #[test]
 fn a_follower_reading_ahead_reads_places_granted_again_for_their_segment() {
+    if !in_a_process_of_its_own(
+        "follow::a_follower_reading_ahead_reads_places_granted_again_for_their_segment",
+    ) {
+        return;
+    }
     let kept = follow_under_writes(true, true);
     eprintln!("read ahead, the log kept: {kept:?}");
     assert!(

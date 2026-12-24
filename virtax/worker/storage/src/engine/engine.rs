@@ -214,6 +214,12 @@ pub struct Engine {
     pub(super) copies: super::copies::Copies,
     /// [`ASKED_AGAIN_MOST`], but for a test.
     asked_again_most: Mutex<Duration>,
+    /// Marked as another worker's (see [`Self::mark_elsewhere`]) and not let
+    /// go here yet.
+    given_away: Mutex<BTreeSet<VolumeName>>,
+    /// The frozen layers that each volume was opened with here last. An
+    /// opening that fails leaves them to their pushes, in no disk.
+    opened_with: Mutex<HashMap<VolumeName, Vec<LayerName>>>,
 }
 
 impl From<StoreError> for EngineError {
@@ -297,6 +303,8 @@ impl Engine {
             pins: Arc::default(),
             copies: super::copies::Copies::default(),
             asked_again_most: Mutex::new(ASKED_AGAIN_MOST),
+            given_away: Mutex::default(),
+            opened_with: Mutex::default(),
         });
         for (name, pool) in engine.shared.pools.each() {
             let (engine, name) = (Arc::downgrade(&engine), name.clone());
@@ -604,6 +612,7 @@ impl Engine {
     /// An error once the worker, back after a crash, said that `volume`,
     /// served here since, is not this server's any more.
     pub fn still_ours(&self, volume: &VolumeName) -> Result<(), EngineError> {
+        self.not_given_away(volume)?;
         self.kept().map_or(Ok(()), |keep| keep.still_ours(volume))
     }
 
@@ -950,6 +959,9 @@ impl Engine {
         let ((record, segments), by, opening) = self.volume_then_opening(volume, kept_alone)?;
         let slot = self.slot(volume)?;
         let mut slot = slot.lock().map_err(|_| EngineError::Stopped)?;
+        // With the slot locked: who marks it marks the volume first, and looks
+        // at the slot then.
+        self.not_given_away(volume)?;
         if let Some(disk) = slot.as_ref() {
             self.still_ours(volume)?;
             return Ok(Arc::clone(disk));
@@ -981,6 +993,7 @@ impl Engine {
             chain.frozen.push(live.clone());
             chain.live = Some(fresh);
         }
+        self.opens_with(volume, &chain.frozen);
         let mut frozen = Vec::with_capacity(chain.frozen.len());
         for together in chain.frozen.chunks(READ_AHEAD) {
             let mut read = self.read_ahead_of_opening(together, &segments);
@@ -2831,6 +2844,7 @@ impl Engine {
             DropFor::Stop => self.refuse_while_strict(volume, "let go")?,
             DropFor::Removal => self.end_strict(volume)?,
         }
+        self.end_what_is_gone(volume, ELSEWHERE)?;
         if self.disk(volume).is_none() && self.is_followed(volume) {
             tracing::info!(%volume, "a volume this worker only follows is let go as it is: it is not opened here and nothing of it is frozen here; its follow is left to the worker");
             self.tell_dropped(volume)?;
@@ -2966,7 +2980,7 @@ impl Engine {
         self.forget_held_strays_of(volume);
         if let Some(live) = &disk.chain().live {
             // First: the push of a layer only dropped brings the pool its rest.
-            live.removed();
+            live.given_away();
             live.dropped();
             live.store.fetches_ended();
             if let Ok(mut layers) = self.layers.lock() {
@@ -3035,6 +3049,7 @@ impl Engine {
         );
         self.kept_handed_back(volume, &layers, Instant::now() + within)?;
         self.shared.tell(Told::Dropped(volume.clone()));
+        self.has_gone(volume);
         Ok(())
     }
 
@@ -3094,6 +3109,7 @@ impl Engine {
             if self.forgot.load(std::sync::atomic::Ordering::SeqCst) == seen {
                 if by == By::Worker {
                     self.refuse_outdated(&answer.0)?;
+                    self.answered_for(volume, &answer)?;
                 }
                 return Ok((answer, by, opening));
             }
@@ -3173,6 +3189,7 @@ impl Engine {
     /// engine's opening lock held for writing: no warm or follow opens a
     /// layer meanwhile, so none finds a layer of its own half removed from
     /// this worker's disk, or keeps one given up from under it.
+    /// One in doubt is left to the disk that is given away: it goes with it.
     fn give_up_unused(&self, layers: &[Arc<Layer>]) -> Result<(), EngineError> {
         for layer in layers {
             self.settle_to_give_up(layer)?;
@@ -3197,12 +3214,17 @@ impl Engine {
                     .is_some_and(|keep| keep.has_no_disk(&layer.name))
     }
 
-    fn settle_to_give_up(&self, layer: &Arc<Layer>) -> Result<(), EngineError> {
+    /// Answers whether `layer` can go: not while it is in doubt whose it is,
+    /// which ends by an order about another disk.
+    fn settle_to_give_up(&self, layer: &Arc<Layer>) -> Result<bool, EngineError> {
         let started = Instant::now();
         while !self.never_settles(layer) && !layer.settled(Instant::now() + Duration::from_secs(1))
         {
             if self.shared.is_stopped() {
                 return Err(EngineError::Stopped);
+            }
+            if layer.is_doubted() {
+                return Ok(false);
             }
             if started.elapsed() > Duration::from_secs(10)
                 && let Some(failure) = layer.failure()
@@ -3210,12 +3232,15 @@ impl Engine {
                 tracing::warn!(layer = %layer.name, %failure, "a dropped volume's layer is not in the pool yet");
             }
         }
-        Ok(())
+        Ok(true)
     }
 
     fn give_up(&self, layer: &Arc<Layer>) -> Result<(), EngineError> {
         let started = Instant::now();
-        self.settle_to_give_up(layer)?;
+        if !self.settle_to_give_up(layer)? {
+            tracing::warn!(layer = %layer.name, "a layer of a disk that is let go here is of another too, which is given away: it stays until that one goes");
+            return Ok(());
+        }
         layer.dropped();
         layer.store.fetches_ended();
         if let Ok(mut layers) = self.layers.lock() {

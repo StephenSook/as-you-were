@@ -4,7 +4,7 @@
 use super::follow::{held_stray, left_at, switched};
 use super::kept::{HERE, SIZE, Server, opened_by};
 use super::*;
-use virtax_storage::engine::{LetGo, SegmentHeader, SegmentKind};
+use virtax_storage::engine::{LetGo, SegmentHeader, SegmentKind, Tail};
 
 const THERE: &str = "worker-1";
 const IN_TIME: Duration = Duration::from_secs(30);
@@ -43,6 +43,15 @@ fn until(what: &str, is: impl Fn() -> bool) {
         );
         thread::sleep(Duration::from_millis(1));
     }
+}
+
+/// What `run` answers. Some of what is waited for here ends only by a word of
+/// the cluster: one that is not heard is a fault, and not a slow computer.
+fn ends<T: Send + 'static>(what: &str, run: impl FnOnce() -> T + Send + 'static) -> T {
+    let (tell, told) = std::sync::mpsc::channel();
+    thread::spawn(move || tell.send(run()));
+    let answer = told.recv_timeout(IN_TIME + Duration::from_secs(5));
+    answer.unwrap_or_else(|_| panic!("waits for ever: {what}"))
 }
 
 /// Whether `held` has a batch of layer `layer` for the pool.
@@ -282,6 +291,8 @@ enum At {
     Header(SegmentKind),
     /// As before, and the pool fails that write.
     FailedHeader(SegmentKind),
+    /// The last of the tries to write such a header, which the pool all fails.
+    LastFailedHeader(SegmentKind),
     /// What comes into such a segment behind its header.
     Behind(SegmentKind),
     /// The first piece of a write that has several.
@@ -295,6 +306,7 @@ struct GoesAt {
     pool: Arc<dyn PoolIo>,
     segment: u64,
     when: At,
+    tries: AtomicU64,
     kinds: Mutex<HashMap<u64, SegmentKind>>,
     goes: Mutex<Option<Box<dyn FnOnce() + Send>>>,
     went_at: Mutex<Option<u64>>,
@@ -307,6 +319,7 @@ impl GoesAt {
             pool: place.base(),
             segment: place.segment,
             when,
+            tries: AtomicU64::new(0),
             kinds: Mutex::new(HashMap::new()),
             goes: Mutex::new(None),
             went_at: Mutex::new(None),
@@ -349,15 +362,32 @@ impl GoesAt {
             kinds.get(&first).copied()
         };
         let now = match self.when {
-            At::Header(wanted) | At::FailedHeader(wanted) => at == first && kind == Some(wanted),
+            At::Header(wanted) | At::FailedHeader(wanted) | At::LastFailedHeader(wanted) => {
+                at == first && kind == Some(wanted)
+            }
             At::Behind(wanted) => at > first && kind == Some(wanted),
             At::Piece(wanted) => at > first && kind == Some(wanted) && data.len() as u64 == MIB,
             At::GivingBack => false,
         };
-        if now && self.goes(at) && matches!(self.when, At::FailedHeader(_)) {
-            return Err(PoolFailure(String::from("the pool fails this write")));
+        let is_near = self.goes.lock().expect("goes").is_some();
+        let fails = match self.when {
+            At::LastFailedHeader(_) if now && is_near => {
+                if self.tries.fetch_add(1, Ordering::SeqCst) == 3 {
+                    self.goes(at);
+                }
+                true
+            }
+            _ => now && self.goes(at) && matches!(self.when, At::FailedHeader(_)),
+        };
+        match fails {
+            true => Err(PoolFailure(String::from("the pool fails this write"))),
+            false => Ok(()),
         }
-        Ok(())
+    }
+
+    fn wrote_nothing_yet(&self, case: &str) {
+        let after = self.after.lock().expect("after").clone();
+        assert_eq!(after, Some(Vec::new()), "{case}");
     }
 
     /// Asserts that nothing was begun after the disk went, and that `told`
@@ -410,6 +440,61 @@ impl Through for GoesAt {
 }
 
 through!(GoesAt);
+
+/// The pool is short, and the push is lent several places at once. The disk goes
+/// as the first one cannot be begun. The others go back: nothing was begun in
+/// them, and no one else would free them as long as there is the disk.
+#[test]
+fn the_rest_of_a_loan_goes_back_once_the_disk_is_another_workers() {
+    let place = Place::small();
+    let held = Arc::new(WritesHeld::new(place.base()));
+    held.let_go();
+    let mut pool = GoesAt::new(&place, At::LastFailedHeader(SegmentKind::Log));
+    Arc::get_mut(&mut pool).expect("its only user").pool = held.clone();
+    let (second, disk) = back(&place, &pool, &mut Model::new(SIZE));
+    // The pool takes nothing for a while, so that no write waits for it. What
+    // is written over pays for the loan.
+    second.engine.hold_give_back(true);
+    held.fail();
+    for seed in [10, 50, 90] {
+        for at in 0..8 {
+            let written = disk.write(at * MIB, &pattern(seed + at, MIB as usize));
+            written.expect("a write");
+        }
+    }
+    drop(disk);
+    // It has places for the first of them, and is lent those for the last.
+    let record = || place.record.state.lock().expect("record");
+    let kept = record().free() - 5;
+    record().kept = kept;
+    record().lends_before_held = Some(0);
+    held.failing.store(false, Ordering::SeqCst);
+    held.let_go();
+    until("the pool is short", || record().free() == kept);
+    let its = AnyLayer::Disk(LayerName::from("v-0"));
+    let before = place.record.places_of(&its).len();
+    thread::sleep(Duration::from_millis(300));
+
+    let engine = second.engine.clone();
+    let lent = Arc::new(AtomicU64::new(0));
+    let (state, seen) = (place.record.state.clone(), lent.clone());
+    pool.goes_by(move || {
+        let left = state.lock().expect("record").free();
+        seen.store((kept - left) as u64, Ordering::SeqCst);
+        engine.mark_elsewhere(&v());
+    });
+    record().lends_before_held = None;
+    until("the disk goes", || pool.is_gone());
+    second
+        .engine
+        .give_up_elsewhere(&v(), IN_TIME)
+        .expect("given up");
+    second.ends();
+    let lent = lent.load(Ordering::SeqCst);
+    assert!(lent > 1, "{lent} places were lent");
+    let after = place.record.places_of(&its).len();
+    assert_eq!(after, before + 1, "but for the place it began");
+}
 
 /// The disk goes while the push writes to the pool. It writes nothing more
 /// there, though it has the place: the other worker writes the same ones. Nor
@@ -497,6 +582,700 @@ fn a_frozen_layer_is_not_whole_here_once_it_is_another_workers() {
         };
         let said: Vec<&Told> = told.iter().filter(said).collect();
         assert!(said.is_empty(), "said after {when:?}: {said:?}");
+    }
+}
+
+/// Sees to it that the next one asked about a volume gets an answer, or not.
+fn answers(place: &Place, answers: bool) {
+    place.record.state.lock().expect("record").unanswered = !answers;
+}
+
+/// Whether this server said that `layer` is whole in the pool.
+fn told_whole(place: &Place, layer: &str) -> bool {
+    let layer = AnyLayer::Disk(LayerName::from(layer));
+    let told = place.record.told();
+    told.iter()
+        .any(|told| matches!(told, Told::Whole { layer: whole, .. } if *whole == layer))
+}
+
+/// The order to let the disk go comes while the map of a layer frozen here is
+/// brought to the pool. Whose that layer is, the cluster's record says, and
+/// it is asked only later, or does not answer: till then nothing more of the
+/// layer is written. It is made whole after that, or never.
+#[test]
+fn a_layer_frozen_here_waits_until_it_is_known_whose_it_is() {
+    for when in [
+        At::Header(SegmentKind::Map),
+        At::FailedHeader(SegmentKind::Map),
+        At::LastFailedHeader(SegmentKind::Map),
+        At::Behind(SegmentKind::Map),
+    ] {
+        for ours in [false, true] {
+            let case = format!("{when:?}, ours: {ours}");
+            let place = Place::small();
+            let pool = GoesAt::new(&place, when);
+            let mut model = Model::new(SIZE);
+            let (second, disk) = back(&place, &pool, &mut model);
+            drop(disk);
+            let engine = second.engine.clone();
+            pool.goes_by(move || engine.mark_elsewhere(&v()));
+            let next = LayerName::from("v-1");
+            second.engine.freeze(&v(), next).expect("a freeze");
+            until("the disk goes", || pool.is_gone());
+            match ours {
+                // The cluster never heard of the freeze.
+                false => opened_by(&place, Some(THERE)),
+                true => place
+                    .record
+                    .put("v", SIZE, &["v-0"], Some("v-1"), Some(THERE)),
+            }
+
+            thread::sleep(Duration::from_millis(300));
+            answers(&place, false);
+            let asked = second.engine.give_up_elsewhere(&v(), IN_TIME);
+            assert!(asked.is_err(), "no answer, {case}");
+            let asked = second.engine.give_up_volume(&v());
+            assert!(asked.is_err(), "no answer, {case}");
+            thread::sleep(Duration::from_millis(300));
+            assert!(!told_whole(&place, "v-0"), "whole too early, {case}");
+            pool.wrote_nothing_yet(&case);
+
+            answers(&place, true);
+            let engine = second.engine.clone();
+            // The second is an order that came in between.
+            ends(&case, move || match when {
+                At::Header(_) => engine.give_up_elsewhere(&v(), IN_TIME),
+                _ => engine.give_up_volume(&v()),
+            })
+            .expect("given up");
+            second.ends();
+            assert_eq!(told_whole(&place, "v-0"), ours, "{case}");
+            match ours {
+                false => pool.wrote_nothing_after(&place.record.told()),
+                true => {
+                    let there = place.worker(THERE);
+                    model.check(&there.warm(&v()).expect("open there"));
+                    assert!(there.stop());
+                }
+            }
+        }
+    }
+}
+
+/// The cluster did not say whose the layer frozen here is when the disk was to
+/// go, and has the disk at `now` by the time it answers again: the layer waits.
+/// Just before the disk was to go, `meanwhile` was done.
+fn in_doubt(
+    place: &Place,
+    now: Option<&str>,
+    model: &mut Model,
+    meanwhile: impl FnOnce(&Engine),
+) -> Server {
+    let pool = GoesAt::new(place, At::Header(SegmentKind::Map));
+    let (second, disk) = back(place, &pool, model);
+    drop(disk);
+    let (reached, go_on) = waits(&pool);
+    let next = LayerName::from("v-1");
+    second.engine.freeze(&v(), next).expect("a freeze");
+    reached.recv_timeout(IN_TIME).expect("its map is written");
+    meanwhile(&second.engine);
+    second.engine.mark_elsewhere(&v());
+    go_on.send(()).expect("the push goes on");
+    until("the disk goes", || pool.is_gone());
+    place
+        .record
+        .put("v", SIZE, &["v-0"], Some("v-1"), Some(THERE));
+    answers(place, false);
+    let asked = second.engine.give_up_elsewhere(&v(), IN_TIME);
+    assert!(asked.is_err(), "no answer");
+    place.record.put("v", SIZE, &["v-0"], Some("v-1"), now);
+    second
+}
+
+/// The next order after a give-up that got no answer is to drop the disk, as
+/// its machine has stopped at the other server: the drop asks, and ends.
+#[test]
+fn a_drop_after_a_give_up_without_an_answer_ends() {
+    let place = Place::small();
+    let mut model = Model::new(SIZE);
+    let second = in_doubt(&place, None, &mut model, |_| ());
+    let engine = second.engine.clone();
+    let asked = ends("a drop without an answer", move || engine.drop_volume(&v()));
+    assert!(asked.is_err(), "no answer");
+    assert!(!dropped(&place));
+
+    answers(&place, true);
+    let engine = second.engine.clone();
+    ends("a drop", move || engine.drop_volume(&v())).expect("dropped");
+    assert!(dropped(&place));
+    assert!(told_whole(&place, "v-0"), "it is this server's");
+    second.ends();
+    let there = place.worker(THERE);
+    model.check(&there.warm(&v()).expect("open there"));
+    assert!(there.stop());
+}
+
+/// The next order after a give-up that got no answer is to open the disk, as
+/// its machine comes back from the other server. What is here of it takes no
+/// write any more: it is not served as it is, but let go and opened anew.
+#[test]
+fn an_opening_after_a_give_up_without_an_answer_is_a_new_one() {
+    let place = Place::small();
+    let mut model = Model::new(SIZE);
+    let second = in_doubt(&place, Some(HERE), &mut model, |_| ());
+    answers(&place, true);
+    let served = second.engine.warm(&v()).map(|_| "served").unwrap_err();
+    assert!(
+        matches!(served, EngineError::Refused { .. }),
+        "a machine that comes before the order: {served}"
+    );
+    // Nor is it let go for a move, or taken back from one.
+    let left = second.engine.release(&v(), Duration::from_millis(100));
+    let taken_back = second.engine.resume(&v());
+    for word in [left.err(), taken_back.err()] {
+        let refused = matches!(word, Some(EngineError::Refused { .. }));
+        assert!(refused, "{word:?}");
+    }
+    let here = second.engine.disk(&v()).expect("held here");
+    assert!(here.write(0, &pattern(9, 4096)).is_err());
+    drop(here);
+
+    let engine = second.engine.clone();
+    let disk = ends("an order to open it", move || {
+        if engine.agree_or_old(&v()).expect("a word") {
+            engine.forget_old(&v(), IN_TIME).expect("forgotten");
+        }
+        engine.warm(&v()).expect("open here again")
+    });
+    model.write(&disk, 8192, &pattern(6, 4096));
+    model.check(&disk);
+    drop(disk);
+    settle(&second.engine);
+    assert!(told_whole(&place, "v-0"), "it is this server's");
+    second.ends();
+    place
+        .record
+        .put("v", SIZE, &["v-0"], Some("v-1"), Some(THERE));
+    let there = place.worker(THERE);
+    model.check(&there.warm(&v()).expect("open there"));
+    assert!(there.stop());
+}
+
+fn w() -> VolumeName {
+    VolumeName::from("w")
+}
+
+/// Another disk on the layer that is frozen here, open on `node`.
+fn other_disk(place: &Place, node: &str) {
+    place
+        .record
+        .put("w", SIZE, &["v-0"], Some("w-0"), Some(node));
+}
+
+/// Another disk here stands on the layer that waits. Its own drop asks as
+/// well, and does not wait for an order about the first one.
+#[test]
+fn a_drop_of_another_disk_on_the_layer_in_doubt_ends() {
+    let place = Place::small();
+    let second = in_doubt(&place, Some(THERE), &mut Model::new(SIZE), |engine| {
+        other_disk(&place, HERE);
+        drop(engine.warm(&w()).expect("the other disk opens"));
+    });
+    answers(&place, true);
+    assert!(!told_whole(&place, "v-0"), "it waits");
+
+    let engine = second.engine.clone();
+    ends("a drop of the other disk", move || engine.drop_volume(&w())).expect("dropped");
+    assert!(told_whole(&place, "v-0"), "it is this server's");
+    second.ends();
+}
+
+/// Nor does a give-up of that other disk take its own newest layer, which goes
+/// on here: only the first disk is another worker's.
+#[test]
+fn another_disk_on_the_layer_in_doubt_goes_on() {
+    let place = Place::small();
+    let mut model = Model::new(SIZE);
+    let second = in_doubt(&place, Some(THERE), &mut model, |engine| {
+        other_disk(&place, HERE);
+        drop(engine.warm(&w()).expect("the other disk opens"));
+    });
+    answers(&place, true);
+    let disk = second.engine.disk(&w()).expect("open here");
+    model.write(&disk, 4096, &pattern(6, 4096));
+    let given_up = second.engine.give_up_volume(&w());
+    assert!(
+        matches!(given_up, Err(EngineError::TakesWrites(_))),
+        "{given_up:?}"
+    );
+    model.write(&disk, 8192, &pattern(8, 4096));
+    model.check(&disk);
+    drop(disk);
+    second.engine.drop_volume(&w()).expect("dropped");
+    assert!(told_whole(&place, "w-0"), "its newest layer is whole");
+    second
+        .engine
+        .give_up_elsewhere(&v(), IN_TIME)
+        .expect("given up");
+    second.ends();
+    let (frozen, live) = (["v-0", "w-0"], Some("w-1"));
+    place.record.put("w", SIZE, &frozen, live, Some(THERE));
+    let there = place.worker(THERE);
+    model.check(&there.warm(&w()).expect("open there"));
+    assert!(there.stop());
+}
+
+/// A disk that is only followed here stands on the layer that waits. It is
+/// not followed any more: that waits for no word about the first disk, and
+/// the layer stays for its own.
+#[test]
+fn a_follow_of_a_disk_on_the_layer_in_doubt_ends() {
+    let place = Place::small();
+    let mut model = Model::new(SIZE);
+    let second = in_doubt(&place, Some(THERE), &mut model, |engine| {
+        other_disk(&place, THERE);
+        let _ = engine.follow(&w(), None).expect("a follow");
+    });
+    answers(&place, true);
+    let engine = second.engine.clone();
+    ends("an unfollow", move || engine.unfollow(&w()));
+    assert!(!told_whole(&place, "v-0"), "it waits");
+    second
+        .engine
+        .give_up_elsewhere(&v(), IN_TIME)
+        .expect("given up");
+    assert!(told_whole(&place, "v-0"), "it is this server's");
+    second.ends();
+    let there = place.worker(THERE);
+    model.check(&there.warm(&v()).expect("open there"));
+    assert!(there.stop());
+}
+
+/// Another disk is to be opened here on the layer that waits. The cluster's
+/// answer about that one says whose the layer is too. If another worker writes
+/// it, what is here of it is not what that one has there: it is not served.
+#[test]
+fn another_disk_is_opened_on_the_layer_in_doubt_only_if_it_is_this_servers() {
+    for ours in [true, false] {
+        let place = Place::small();
+        let second = in_doubt(&place, Some(THERE), &mut Model::new(SIZE), |_| ());
+        other_disk(&place, HERE);
+        if !ours {
+            let mut record = place.record.state.lock().expect("record");
+            let its = AnyLayer::Disk(LayerName::from("v-0"));
+            for segment in &mut record.segments {
+                if let Use::Held { by, layer } = &mut segment.usage
+                    && *layer == its
+                {
+                    *by = NodeName::from(THERE);
+                }
+            }
+        }
+        answers(&place, true);
+        let opened = second.engine.warm(&w()).map(|_| "opened");
+        assert_eq!(opened.is_ok(), ours, "{opened:?}");
+        match ours {
+            true => until("v-0 is whole", || told_whole(&place, "v-0")),
+            false => assert!(!told_whole(&place, "v-0")),
+        }
+        second.ends();
+    }
+}
+
+/// The cluster has no record of a disk any more: its answer about that one says
+/// nothing of the layer, whose places it can give to any other if no disk is
+/// on it. The layer goes on for another disk here, and for no other reason.
+#[test]
+fn a_layer_in_doubt_of_a_deleted_disk_goes_on_only_for_another_disk() {
+    #[derive(Debug, PartialEq)]
+    enum Case {
+        FirstDeleted,
+        FirstDeletedAndOtherDropped,
+        OtherDeletedAndDropped,
+    }
+    for (case, whole) in [
+        (Case::FirstDeleted, true),
+        (Case::FirstDeletedAndOtherDropped, false),
+        (Case::OtherDeletedAndDropped, true),
+    ] {
+        let place = Place::small();
+        let second = in_doubt(&place, Some(THERE), &mut Model::new(SIZE), |engine| {
+            other_disk(&place, HERE);
+            drop(engine.warm(&w()).expect("the other disk opens"));
+        });
+        answers(&place, true);
+        let deleted = |volume: VolumeName| {
+            let mut record = place.record.state.lock().expect("record");
+            record.volumes.remove(&volume).expect("a record");
+        };
+        match case {
+            Case::FirstDeleted => deleted(v()),
+            Case::FirstDeletedAndOtherDropped => {
+                deleted(w());
+                second.engine.drop_volume(&w()).expect("dropped");
+                deleted(v());
+            }
+            Case::OtherDeletedAndDropped => {
+                deleted(w());
+                second.engine.drop_volume(&w()).expect("dropped");
+            }
+        }
+        thread::sleep(Duration::from_millis(300));
+        let early = told_whole(&place, "v-0");
+        assert!(!early, "whole too early: {case:?}");
+        let engine = second.engine.clone();
+        ends("a give-up", move || engine.give_up_elsewhere(&v(), IN_TIME)).expect("given up");
+        assert_eq!(told_whole(&place, "v-0"), whole, "{case:?}");
+        second.ends();
+    }
+}
+
+/// The disk was not opened here after the crash, as its newest layer could
+/// not be, and is given to another worker. The layer frozen before that one
+/// was opened, and goes to the pool: it ends as that of an open disk does. If
+/// it is this server's, it is made whole, also when the cluster gave no answer
+/// first and the next order is to drop the disk.
+#[test]
+fn a_layer_of_a_disk_that_was_not_opened_ends_as_well() {
+    for (when, ours) in [
+        (At::Header(SegmentKind::Map), false),
+        (At::Behind(SegmentKind::Map), false),
+        (At::Header(SegmentKind::Map), true),
+    ] {
+        let place = Place::small();
+        let held = Arc::new(WritesHeld::new(place.base()));
+        held.let_go();
+        let (second, disk) = back(&place, &held, &mut Model::new(SIZE));
+        held.hold();
+        disk.write(4096, &pattern(2, 4096)).expect("a write");
+        let next = LayerName::from("v-1");
+        second.engine.freeze(&v(), next.clone()).expect("a freeze");
+        disk.write(8192, &pattern(4, 4096)).expect("a write");
+        disk.flush().expect("a flush");
+        drop(disk);
+        held.fail();
+        held.let_go();
+        second.ends();
+
+        let marks = place.dir.path().join("kept").join("marks");
+        std::fs::remove_file(virtax_storage::kept_disk(&marks, next.as_str())).expect("a mark");
+        let pool = GoesAt::new(&place, when);
+        let third = Server::boots_on(&place, HERE, "c", Some("b"), pool.clone());
+        let refused = third.engine.warm(&v()).map(|_| "opened");
+        assert!(refused.is_err(), "its newest layer has no mark");
+        let engine = third.engine.clone();
+        pool.goes_by(move || engine.mark_elsewhere(&v()));
+        third.keep.worker_is_back().expect("the worker is back");
+        third.engine.agree(&v()).expect("a word");
+        until("the disk goes", || pool.is_gone());
+        if ours {
+            let chain = (&["v-0"][..], Some("v-1"));
+            place.record.put("v", SIZE, chain.0, chain.1, Some(THERE));
+            answers(&place, false);
+            let asked = third.engine.give_up_elsewhere(&v(), IN_TIME);
+            assert!(asked.is_err(), "no answer");
+            answers(&place, true);
+            place.record.put("v", SIZE, chain.0, chain.1, None);
+            let engine = third.engine.clone();
+            ends("a drop", move || engine.drop_volume(&v())).expect("dropped");
+            until("v-0 is whole", || told_whole(&place, "v-0"));
+            third.ends();
+            continue;
+        }
+        opened_by(&place, Some(THERE));
+        thread::sleep(Duration::from_millis(300));
+        third
+            .engine
+            .give_up_elsewhere(&v(), IN_TIME)
+            .expect("given up");
+        assert!(!told_whole(&place, "v-0"), "{when:?}");
+        pool.wrote_nothing_after(&place.record.told());
+        assert!(
+            third.engine.log_stats(&LayerName::from("v-0")).is_none(),
+            "a layer of it is open here"
+        );
+        third.ends();
+    }
+}
+
+/// A pool of which a write waits until the test has done something.
+fn waits(pool: &GoesAt) -> (std::sync::mpsc::Receiver<()>, std::sync::mpsc::Sender<()>) {
+    let (tell, reached) = std::sync::mpsc::channel();
+    let (go_on, gone_on) = std::sync::mpsc::channel();
+    pool.goes_by(move || {
+        tell.send(()).expect("the test waits");
+        let _ = gone_on.recv_timeout(IN_TIME);
+    });
+    (reached, go_on)
+}
+
+/// A disk that was to be opened here and was not: its first layer was frozen
+/// here, and the push of that one is about to write its map. By whose word it
+/// was to be opened, the test says.
+fn left_behind(
+    place: &Place,
+    pool: &Arc<GoesAt>,
+    by_worker: bool,
+) -> (Server, std::sync::mpsc::Sender<()>) {
+    let held = Arc::new(WritesHeld::new(place.base()));
+    held.let_go();
+    let (second, disk) = back(place, &held, &mut Model::new(SIZE));
+    held.hold();
+    disk.write(4096, &pattern(2, 4096)).expect("a write");
+    let next = LayerName::from("v-1");
+    second.engine.freeze(&v(), next.clone()).expect("a freeze");
+    drop(disk);
+    held.fail();
+    held.let_go();
+    second.ends();
+
+    let marks = place.dir.path().join("kept").join("marks");
+    std::fs::remove_file(virtax_storage::kept_disk(&marks, next.as_str())).expect("a mark");
+    let (reached, go_on) = waits(pool);
+    let third = Server::boots_on(place, HERE, "c", Some("b"), pool.clone());
+    if by_worker {
+        // Its second frozen layer is not in the pool.
+        let on = Some(HERE);
+        place
+            .record
+            .put("v", SIZE, &["v-0", "v-1"], Some("v-2"), on);
+        third.keep.worker_is_back().expect("the worker is back");
+    }
+    let refused = third.engine.warm(&v()).map(|_| "opened");
+    assert!(refused.is_err());
+    if !by_worker {
+        third.keep.worker_is_back().expect("the worker is back");
+        third.engine.agree(&v()).expect("a word");
+    }
+    let written = reached.recv_timeout(IN_TIME);
+    assert!(written.is_ok(), "its map is not written, {by_worker}");
+    (third, go_on)
+}
+
+/// The drop of a disk that was not opened gets no answer, and the next order
+/// is to open it here: the cluster's word for that ends the waiting too.
+#[test]
+fn an_opening_after_a_drop_without_an_answer_ends_the_doubt() {
+    let place = Place::small();
+    let pool = GoesAt::new(&place, At::Header(SegmentKind::Map));
+    let (third, go_on) = left_behind(&place, &pool, false);
+    answers(&place, false);
+    assert!(third.engine.drop_volume(&v()).is_err(), "no answer");
+    go_on.send(()).expect("the push goes on");
+    thread::sleep(Duration::from_millis(300));
+    pool.wrote_nothing_yet("no answer");
+
+    answers(&place, true);
+    let on = Some(HERE);
+    place.record.put("v", SIZE, &["v-0"], Some("v-2"), on);
+    let disk = third.engine.warm(&v()).expect("open here");
+    until("v-0 is whole", || told_whole(&place, "v-0"));
+    disk.write(0, &pattern(9, 4096)).expect("a write");
+    drop(disk);
+    third.ends();
+}
+
+/// The same with the order that names another worker. Till one has let the disk
+/// go it is not opened, also not for a machine that comes before the order.
+#[test]
+fn a_disk_given_away_is_opened_only_once_an_order_let_it_go() {
+    let place = Place::small();
+    let pool = GoesAt::new(&place, At::Header(SegmentKind::Map));
+    let (third, go_on) = left_behind(&place, &pool, false);
+    answers(&place, false);
+    let asked = third.engine.give_up_elsewhere(&v(), IN_TIME);
+    assert!(asked.is_err(), "no answer");
+    go_on.send(()).expect("the push goes on");
+    answers(&place, true);
+    let on = Some(HERE);
+    place.record.put("v", SIZE, &["v-0"], Some("v-2"), on);
+
+    let tail = Tail {
+        live: LayerName::from("v-2"),
+        end: 0,
+        seq: 0,
+        newest: None,
+    };
+    let opened = third.engine.warm(&v()).map(|_| "opened");
+    let taken = third.engine.take_over(&v(), &tail, false);
+    for word in [opened.err(), taken.err()] {
+        let refused = matches!(word, Some(EngineError::Refused { .. }));
+        assert!(refused, "{word:?}");
+    }
+    assert!(third.engine.disk(&v()).is_none(), "it is open here");
+
+    assert!(third.engine.agree_or_old(&v()).expect("a word"));
+    third.engine.forget_old(&v(), IN_TIME).expect("forgotten");
+    drop(third.engine.warm(&v()).expect("open here"));
+    until("v-0 is whole", || told_whole(&place, "v-0"));
+    third.ends();
+}
+
+/// Another disk is let go while the layer it stands on waits for the word about
+/// a disk that was not opened. No disk open here has the layer then, and it
+/// stays all the same: what it holds is nowhere else.
+#[test]
+fn a_layer_in_doubt_stays_though_no_disk_open_here_has_it() {
+    let place = Place::small();
+    let pool = GoesAt::new(&place, At::Header(SegmentKind::Map));
+    let (third, go_on) = left_behind(&place, &pool, false);
+    other_disk(&place, HERE);
+    drop(third.engine.warm(&w()).expect("the other disk opens"));
+    answers(&place, false);
+    let asked = third.engine.give_up_elsewhere(&v(), IN_TIME);
+    assert!(asked.is_err(), "no answer");
+    go_on.send(()).expect("the push goes on");
+    answers(&place, true);
+    let mut record = place.record.state.lock().expect("record");
+    record.volumes.remove(&w()).expect("a record");
+    drop(record);
+    third.engine.drop_volume(&w()).expect("dropped");
+    let here = third.engine.log_stats(&LayerName::from("v-0"));
+    assert!(here.is_some(), "the layer is gone");
+
+    let on = Some(THERE);
+    place.record.put("v", SIZE, &["v-0"], Some("v-2"), on);
+    third
+        .engine
+        .give_up_elsewhere(&v(), IN_TIME)
+        .expect("given up");
+    until("v-0 is whole", || told_whole(&place, "v-0"));
+    third.ends();
+}
+
+/// The drop of a disk that was not opened gets no answer. Another worker has the
+/// disk after that, writes the layer that waits here, and the machine comes back
+/// from there: the disk is served as that one left it, or not at all.
+#[test]
+fn a_disk_that_comes_back_is_not_opened_on_what_was_left_of_it() {
+    let place = Place::small();
+    let pool = GoesAt::new(&place, At::FailedHeader(SegmentKind::Map));
+    let (third, go_on) = left_behind(&place, &pool, false);
+    answers(&place, false);
+    assert!(third.engine.drop_volume(&v()).is_err(), "no answer");
+    go_on.send(()).expect("the push goes on");
+    until("the write fails", || pool.is_gone());
+
+    answers(&place, true);
+    opened_by(&place, Some(THERE));
+    let there = place.worker(THERE);
+    let theirs = there.warm(&v()).expect("open there");
+    let mut model = Model::new(SIZE);
+    model.write(&theirs, 0, &pattern(20, MIB as usize));
+    let next = LayerName::from("v-9");
+    there.freeze(&v(), next).expect("a freeze");
+    settle(&there);
+    drop(theirs);
+    assert!(there.stop());
+    let on = Some(HERE);
+    place.record.put("v", SIZE, &["v-0"], Some("v-9"), on);
+
+    let served = third.engine.warm(&v()).map(|_| "served");
+    assert!(served.is_err(), "its layer here is an old one");
+    assert!(!third.engine.agree_or_old(&v()).expect("a word"));
+    let disk = third.engine.warm(&v()).expect("open here");
+    let differ = differ(&model, &disk);
+    assert!(differ.is_empty(), "{differ:?}");
+    drop(disk);
+    third.ends();
+}
+
+/// As above, but the order says nothing of another worker: it is to drop the
+/// disk, or to give it up. By whose word it was to be opened makes no
+/// difference. The cluster's record says whose the layer left behind is.
+#[test]
+fn a_layer_of_a_disk_that_was_not_opened_ends_by_a_plain_order_as_well() {
+    let cases = [
+        // By the worker's word, a drop, now open at.
+        (false, true, Some(THERE)),
+        (false, false, Some(THERE)),
+        (true, true, Some(THERE)),
+        (true, false, Some(THERE)),
+        (false, true, None),
+        (true, false, None),
+    ];
+    for (by_worker, dropped, now) in cases {
+        let case = format!("by the worker: {by_worker}, a drop: {dropped}, now {now:?}");
+        let place = Place::small();
+        let pool = GoesAt::new(&place, At::Header(SegmentKind::Map));
+        let (third, go_on) = left_behind(&place, &pool, by_worker);
+        opened_by(&place, now);
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                thread::sleep(Duration::from_millis(500));
+                go_on.send(()).expect("the push goes on");
+            });
+            let engine = third.engine.clone();
+            ends(&case, move || match dropped {
+                true => engine.drop_volume(&v()),
+                false => engine.give_up_volume(&v()),
+            })
+            .expect("let go");
+        });
+        match now {
+            Some(_) => {
+                pool.wrote_nothing_after(&place.record.told());
+                assert!(!told_whole(&place, "v-0"), "{case}");
+                let left = third.engine.log_stats(&LayerName::from("v-0"));
+                assert!(left.is_none(), "a layer of it is open here, {case}");
+            }
+            // It was nowhere else: the cluster did not hear of the freeze.
+            None => until("v-0 is whole", || told_whole(&place, "v-0")),
+        }
+        third.ends();
+    }
+}
+
+/// A place given back while a write of it was on its way goes back once that
+/// has landed. Not if another worker has the disk by then, nor while it can
+/// have it: the place is that worker's.
+#[test]
+fn a_place_kept_for_a_write_on_its_way_does_not_go_back_from_a_disk_given_away() {
+    for in_doubt in [false, true] {
+        let place = Place::small();
+        let held = Arc::new(WritesHeld::new(place.base()));
+        held.let_go();
+        let (second, disk) = back(&place, &held, &mut Model::new(SIZE));
+        held.hold_give_backs(true);
+        let began = Instant::now();
+        let mut seed = 50;
+        while second.engine.kept_back() == 0 {
+            assert!(began.elapsed() < IN_TIME, "nothing is given back");
+            more_than_a_segment(&mut Model::new(SIZE), &disk, seed);
+            seed = 50 + (seed + 10) % 100;
+            thread::sleep(Duration::from_millis(50));
+        }
+        held.hold_give_backs(false);
+        drop(disk);
+        let kept = held.held_give_backs.lock().expect("held").clone();
+        assert!(!kept.is_empty());
+        if in_doubt {
+            held.fail();
+            let next = LayerName::from("v-1");
+            second.engine.freeze(&v(), next).expect("a freeze");
+        }
+        second.engine.mark_elsewhere(&v());
+        let before = place.record.told().len();
+        held.let_held_give_backs_go();
+        // As anything that is told, or asked for, does it.
+        for _ in 0..3 {
+            second.engine.give_back_kept();
+            thread::sleep(Duration::from_millis(100));
+        }
+        let gives_back = |told: &Told| match told {
+            Told::GivenBack { segments, .. } => segments.iter().any(|(_, at)| kept.contains(at)),
+            _ => false,
+        };
+        let told = place.record.told().split_off(before);
+        assert!(!told.iter().any(gives_back), "{in_doubt}: {told:?}");
+        opened_by(&place, Some(THERE));
+        second
+            .engine
+            .give_up_elsewhere(&v(), IN_TIME)
+            .expect("given up");
+        second.ends();
+        let told = place.record.told().split_off(before);
+        assert!(!told.iter().any(gives_back), "{in_doubt}: {told:?}");
     }
 }
 

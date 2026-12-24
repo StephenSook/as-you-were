@@ -85,9 +85,10 @@ pub struct Layer {
     /// Whether the push waits for the pool to grant the log a segment, or for
     /// the worker to say whose the disk is after a crash.
     starved: std::sync::atomic::AtomicBool,
-    /// The layer's volume is gone from the record: nothing of it is written
-    /// to the pool any more, and its push ends where it stands.
-    removed: std::sync::atomic::AtomicBool,
+    /// Whether its volume is this worker's to write: once it is gone from the
+    /// record, nothing of the layer is written to the pool any more, and its
+    /// push ends where it stands.
+    whose: super::whose::Whose,
     /// How many push threads of the layer have not returned.
     pushes: std::sync::atomic::AtomicUsize,
     /// Whether the last segment the push asked for was refused: the
@@ -672,7 +673,7 @@ impl Layer {
             spent: Default::default(),
             throttled: std::sync::atomic::AtomicBool::new(false),
             starved: std::sync::atomic::AtomicBool::new(false),
-            removed: std::sync::atomic::AtomicBool::new(false),
+            whose: super::whose::Whose::default(),
             pushes: std::sync::atomic::AtomicUsize::new(0),
             short: std::sync::atomic::AtomicBool::new(false),
             pool_short: std::sync::atomic::AtomicBool::new(false),
@@ -2406,22 +2407,55 @@ impl Layer {
     /// cleaner end as for a drop, and its push ends before it writes anything
     /// more to the pool.
     pub fn removed(&self) {
-        self.removed
-            .store(true, std::sync::atomic::Ordering::Release);
+        self.whose.ends();
         self.log().dropped = true;
         self.changed.notify_all();
     }
 
+    /// As [`Self::removed`], of a layer that another worker writes now: none
+    /// of its places is given back any more either.
+    pub fn given_away(&self) {
+        self.whose.goes_to_another();
+        self.removed();
+    }
+
+    pub fn is_given_away(&self) -> bool {
+        self.whose.is_anothers()
+    }
+
     pub fn is_removed(&self) -> bool {
-        self.removed.load(std::sync::atomic::Ordering::Acquire)
+        self.whose.is_gone()
+    }
+
+    /// Whether it is in doubt whose the layer is, this worker's or another's:
+    /// while it is, its push begins nothing in the pool. One that is removed
+    /// stays so.
+    pub fn doubt(&self, doubted: bool) {
+        let log = self.log();
+        self.whose.doubt(doubted);
+        drop(log);
+        self.changed.notify_all();
+    }
+
+    pub fn is_doubted(&self) -> bool {
+        self.whose.is_in_doubt()
     }
 
     /// Asked right before each write to the pool (see [`super::place::May`]):
     /// since the push began, it may have waited long for a place or a pool.
-    fn still_written_here(&self) -> Result<(), EngineError> {
-        match self.is_removed() {
-            true => Err(EngineError::Stopped),
-            false => Ok(()),
+    /// Answers once it is known, or the engine stops: only the push waits.
+    fn still_written_here(&self, shared: &Shared) -> Result<(), EngineError> {
+        loop {
+            if self.whose.is_ours() {
+                return Ok(());
+            }
+            if self.is_removed() || shared.is_stopped() {
+                return Err(EngineError::Stopped);
+            }
+            let log = self.log();
+            if self.is_doubted() {
+                let _ = self.changed.wait_timeout(log, Duration::from_secs(1));
+            }
         }
     }
 
@@ -3322,7 +3356,7 @@ fn write_checkpoint(
         layer.checkpoints().places[usize::from(other)].insert(0, place);
     }
     let places = layer.checkpoints().places[usize::from(slot)].clone();
-    let may = || layer.still_written_here();
+    let may = || layer.still_written_here(shared);
     layout.write(&places, 0, &stream, SegmentKind::Checkpoint, &may)?;
     let all: Vec<&PoolPlace> = places.values().collect();
     flush_all(&all, mark)?;
@@ -3667,21 +3701,25 @@ fn taken(
     let (on, at) = (segment.on.clone(), segment.at);
     let begun = std::cell::Cell::new(false);
     let may = || {
-        layer.still_written_here()?;
+        layer.still_written_here(shared)?;
         begun.set(true);
         Ok(())
     };
     let made = shared.take(segment, kind, ordinal, &any, &may);
     if let Err(error) = &made {
-        if begun.get() && layer.is_removed() {
+        let begun = begun.get();
+        if begun && layer.still_written_here(shared).is_err() {
             tracing::warn!(layer = %layer.name, %on, at, %error, "the layer is not written here any more: a place granted to it is left as it is");
             return made;
         }
         tracing::warn!(layer = %layer.name, %on, at, %error, "a place granted to the layer was not made its own; it is given back");
-        shared.tell(Told::GivenBack {
-            layer: any,
-            segments: vec![(on, at)],
-        });
+        match begun {
+            true => shared.give_back_of(&any, &layer.whose, vec![((on, at), None)]),
+            false => shared.tell(Told::GivenBack {
+                layer: any,
+                segments: vec![(on, at)],
+            }),
+        }
     }
     made
 }
@@ -4139,7 +4177,7 @@ fn give_back(shared: &Arc<Shared>, layer: &Arc<Layer>) {
     tracing::info!(layer = %layer.name, segments = segments.len(), "segments of the log nothing reads any more are given back");
     layer.trace(|| format!("given back {} segments: {given:?}", segments.len()));
     repaid(layer, segments.len());
-    shared.give_back_log(&AnyLayer::Disk(layer.name.clone()), segments);
+    shared.give_back_log(&AnyLayer::Disk(layer.name.clone()), &layer.whose, segments);
     // What the layer gave back is in the pool once told: a write that waits for
     // room asks for it at once (`room_for_waiting`, next in the push's
     // step), not after the backoff that the pool's refusals ran up.
@@ -4213,7 +4251,7 @@ fn give_back_unreached(shared: &Shared, layer: &Layer) {
     }
     tracing::info!(layer = %layer.name, segments = segments.len(), "a layer made whole gives back what its map no longer reaches, repaying what it was lent");
     repaid(layer, segments.len());
-    shared.give_back_log(&AnyLayer::Disk(layer.name.clone()), segments);
+    shared.give_back_log(&AnyLayer::Disk(layer.name.clone()), &layer.whose, segments);
 }
 
 /// A place for segment `ordinal` of the log, which the push has reached: a
@@ -4554,9 +4592,22 @@ fn borrow(shared: &Shared, layer: &Layer, ordinal: u32) -> Result<Option<PoolPla
         }
         return Ok(None);
     }
-    for (at, segment) in wanted.iter().zip(lent) {
-        let place = taken(shared, layer, segment, SegmentKind::Log, *at)?;
-        layer.store.set_place(*at, place);
+    let mut lent = wanted.iter().zip(lent);
+    while let Some((at, segment)) = lent.next() {
+        match taken(shared, layer, segment, SegmentKind::Log, *at) {
+            Ok(place) => layer.store.set_place(*at, place),
+            Err(error) => {
+                // Nothing was begun in the places after it.
+                let segments: Vec<_> = lent.map(|(_, rest)| (rest.on, rest.at)).collect();
+                if !segments.is_empty() {
+                    shared.tell(Told::GivenBack {
+                        layer: any,
+                        segments,
+                    });
+                }
+                return Err(error);
+            }
+        }
     }
     layer
         .owed
@@ -4705,7 +4756,7 @@ fn push_range(
         .map_err(|error| EngineError::Invalid(error.to_string()))?;
     let (sender, receiver) = std::sync::mpsc::channel();
     let base = place.at + from % shared.segment;
-    let may = || layer.still_written_here();
+    let may = || layer.still_written_here(shared);
     let (mut begun, mut ended) = (0, Ok(()));
     for (index, piece) in data.chunks(super::format::PIECE as usize).enumerate() {
         let at = base + (index as u64) * super::format::PIECE;
@@ -4769,7 +4820,7 @@ fn finish(shared: &Arc<Shared>, layer: &Arc<Layer>) -> Result<(), EngineError> {
             layer.set_map_places(places.clone());
         }
     }
-    let may = || layer.still_written_here();
+    let may = || layer.still_written_here(shared);
     layout.write(&places, 0, &stream, SegmentKind::Map, &may)?;
     let all: Vec<&PoolPlace> = places.values().collect();
     flush_all(&all, mark)?;
