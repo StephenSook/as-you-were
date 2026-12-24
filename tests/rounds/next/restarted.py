@@ -13,7 +13,7 @@ import json
 from pathlib import Path
 import sys
 
-TIMES = 2  # As in stock.json: a point of a machine can hold a page that the machine has again.
+TIMES = json.loads((Path(__file__).parents[1] / "stock.json").read_text())["region"]["value"]  # stock.json says why.
 
 
 def unfit(file):
