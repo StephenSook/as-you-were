@@ -165,16 +165,11 @@ enum Removal {
 }
 
 impl<C: Cluster, P: Processes> Shared<C, P> {
-    /// Removes `region` of machine `id` from the host module, counting it when
-    /// it goes: what the module refused to forget may be allowed now. The
-    /// module is told the name alone, so one that it has for another machine by
-    /// now is missing: `id`'s went with the module before. While nothing maps
-    /// that one yet, the module would let it go.
-    pub(super) fn remove_counted(
-        &self,
-        id: &MachineId,
-        region: &RegionName,
-    ) -> anyhow::Result<Outcome> {
+    /// Removes `region` of machine `id` from the host module, unless the module
+    /// has it for another machine by now: the module is told the name alone, and
+    /// `id`'s went with the module before. While nothing maps that other one yet,
+    /// the module would let it go.
+    pub(super) fn remove_of(&self, id: &MachineId, region: &RegionName) -> anyhow::Result<Outcome> {
         let listed = match self.parts.memory.regions() {
             Err(error) if self.raised.is_some() => {
                 return Err(error.context(format!(
@@ -191,6 +186,12 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
             tracing::warn!(%id, %region, %now, "a region to give up is another machine's by now, as after the host module began anew: it is left");
             return Ok(Outcome::Missing);
         }
+        self.remove_counted(region)
+    }
+
+    /// Removes `region` from the host module, counting it when it goes: what
+    /// the module refused to forget may be allowed now.
+    pub(super) fn remove_counted(&self, region: &RegionName) -> anyhow::Result<Outcome> {
         let outcome = self.parts.memory.remove(region)?;
         if outcome == Outcome::Done {
             self.regions_removed
@@ -507,7 +508,7 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
     /// kept for the machine (`give_up_or_keep`) before its entry goes.
     fn remove_one(&self, id: &MachineId, left: &LeftOver) -> Removal {
         let bytes = self.parts.memory.held(&left.own).ok();
-        match self.remove_counted(id, &left.region) {
+        match self.remove_of(id, &left.region) {
             Ok(Outcome::InUse) => Removal::StillMapped,
             Ok(Outcome::Done) => {
                 tracing::info!(%id, region = %left.region, own = %left.own, bytes = ?bytes, "a region left over from an earlier attempt's pages is removed");

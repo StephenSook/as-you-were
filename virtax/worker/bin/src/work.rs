@@ -6918,7 +6918,7 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
             );
             match blocking(move || {
                 shared.add_kept(&machine, &under, "its region is being removed");
-                shared.remove_counted(&machine, &name)
+                shared.remove_of(&machine, &name)
             })
             .await
             {
@@ -11782,7 +11782,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
     /// removal frees its own layer's pages.
     async fn remove_region(&self, id: &MachineId, name: &RegionName) -> anyhow::Result<Outcome> {
         let (id, name) = (id.clone(), name.clone());
-        self.off_the_runtime(move |shared| shared.remove_counted(&id, &name))
+        self.off_the_runtime(move |shared| shared.remove_of(&id, &name))
             .await
     }
 

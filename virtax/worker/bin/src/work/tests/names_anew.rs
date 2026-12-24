@@ -54,7 +54,7 @@ async fn a_region_that_got_the_name_of_another_machines_is_that_ones_alone() {
         let host = Host::new(&first).await;
         let had = {
             let bytes = std::fs::read(host.directory.path().join("held.json")).unwrap();
-            let held: Held = serde_json::from_slice(&bytes).unwrap();
+            let held: crate::work::Held = serde_json::from_slice(&bytes).unwrap();
             held.0[&host.machine].regions.clone()
         };
         host.local.label_strict(&host.machine, true);
