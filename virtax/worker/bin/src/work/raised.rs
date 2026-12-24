@@ -320,6 +320,20 @@ fn refusal(why: &str, free: bool) -> String {
 }
 
 impl<C: Cluster, P: Processes> Shared<C, P> {
+    /// Why the vmm at `socket`, which cannot be asked, is not known to have
+    /// ended: a program listens there still, though the file is gone. Looked
+    /// at only where machines come back.
+    pub(super) fn without_file(&self, socket: &Path) -> Option<String> {
+        self.raised.as_ref()?;
+        match without_socket(&self.parts.paths.vmms) {
+            Ok(living) => living
+                .into_iter()
+                .find(|(at, _)| at == socket)
+                .map(|(at, process)| not_reached(&at, process)),
+            Err(why) => Some(format!("whether a vmm still runs it is not known: {why}")),
+        }
+    }
+
     /// Why `id` is not to be started here from its disks, as its file and its
     /// label say now.
     pub(super) fn not_from_disks(&self, id: &MachineId) -> Option<String> {
@@ -702,7 +716,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         let Some(running) = &slot.running else {
             return false;
         };
-        if crate::vmm::listened(&running.socket) {
+        if crate::vmm::listened(&running.socket)
+            || self.shared.without_file(&running.socket).is_some()
+        {
             return true;
         }
         slot.running = None;
@@ -794,19 +810,8 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 .find(|(at, _)| {
                     socket.map_or_else(|| !known.contains(at.as_path()), |socket| socket == at)
                 })
-                .map(|(at, process)| {
-                    let process = process.map_or_else(
-                        || String::from("a process that is not known"),
-                        |process| format!("process {process}"),
-                    );
-                    format!(
-                        "it may run in a vmm this worker cannot reach: {process} listens on {}, whose file is gone. It is neither ended nor started a second time; once that process has ended it can be stopped",
-                        at.display()
-                    )
-                }),
-            Err(why) => Some(format!(
-                "whether a vmm still runs it is not known: {why}"
-            )),
+                .map(|(at, process)| not_reached(&at, process)),
+            Err(why) => Some(format!("whether a vmm still runs it is not known: {why}")),
         }
     }
 }
@@ -876,6 +881,18 @@ fn same_memory(
         }
     }
     Ok(())
+}
+
+/// What is told of a machine whose vmm may be the one that `process` is.
+fn not_reached(at: &Path, process: Option<u32>) -> String {
+    let process = process.map_or_else(
+        || String::from("a process that is not known"),
+        |process| format!("process {process}"),
+    );
+    format!(
+        "it may run in a vmm this worker cannot reach: {process} listens on {}, whose file is gone. It is neither ended nor started a second time; once that process has ended it can be stopped",
+        at.display()
+    )
 }
 
 /// The sockets in `folder` that a program listens on though their files are

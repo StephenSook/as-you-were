@@ -938,6 +938,42 @@ async fn a_machine_whose_vmm_lost_its_socket_is_never_run_twice() {
     host.end();
 }
 
+/// The same for a machine that this worker has and that has no file: what its
+/// vmm does not answer once its socket's file is gone does not mean that it
+/// ended. Once the vmm has ended the machine is stopped, as ever.
+#[tokio::test]
+async fn a_machine_whose_vmm_lost_its_socket_while_it_runs_is_not_said_to_be_stopped() {
+    let host = Host::new("lost-while-it-runs").await;
+    let working = host.work(BEFORE);
+    working.passes(3, &host).await;
+    let says = || crate::waiting::reason(&host.machine, Source::Worker).unwrap_or_default();
+    std::fs::remove_file(host.socket()).unwrap();
+    let failing = &host.processes.starts.holding_fails;
+    failing.store(1, std::sync::atomic::Ordering::SeqCst);
+    let process = format!("process {}", std::process::id());
+    soon("it says why", || {
+        host.wake();
+        says().contains("whose file is gone") && says().contains(&process)
+    })
+    .await;
+    let is = || (host.phase(), host.starts(), host.processes.count());
+    assert_eq!(is(), (Phase::Running, 1, 1));
+    soon("it says nothing more", || {
+        host.wake();
+        says().is_empty()
+    })
+    .await;
+    assert_eq!(is(), (Phase::Running, 1, 1), "its vmm answers again");
+    host.lose_the_vmms();
+    soon("it is reported stopped", || {
+        host.wake();
+        host.phase() == Phase::Stopped
+    })
+    .await;
+    working.end().await;
+    host.end();
+}
+
 /// The machine of a file that the cluster no longer has: the file goes.
 #[tokio::test]
 async fn the_file_of_a_removed_machine_goes() {

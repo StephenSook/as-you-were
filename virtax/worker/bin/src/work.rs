@@ -7262,6 +7262,9 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                 );
             }
             Err(error) => {
+                if let Some(why) = self.shared.without_file(&running.socket) {
+                    bail!("{why} ({error:#})");
+                }
                 tracing::warn!(%id, "the machine's vmm is gone: nothing listens on its socket ({error:#})");
                 running.phase = Phase::Stopped;
             }
