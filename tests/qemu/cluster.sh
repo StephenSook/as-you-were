@@ -263,9 +263,11 @@ for i in 1 2 3; do
   done
   echo "control $i applied $id"
 done
+# A node that was never heard counts as alive for 30 s and as dead from then on (found in control/bin/src/health.rs). Only its own
+# report brings the build it runs.
 end=$((SECONDS+120))
 until timeout 5 vx node list --json > nodes && jq -e '
-  [.members[] | select(.health=="alive" and .membership=="serving") | .name] |
+  [.members[] | select(.health=="alive" and .membership=="serving" and (.build // "") != "") | .name] |
   sort == ["ingress-1","worker-2","worker-3"]' nodes >/dev/null; do
   (( SECONDS < end )) || { cat nodes; exit 1; }
   sleep 1
