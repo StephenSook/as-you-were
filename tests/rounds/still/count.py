@@ -171,6 +171,9 @@ def judge(folder):
         seen += f", still there {max(stayed, default=0)} s later"
     worked = WORKED.findall(console)
     if kind == "counters":
+        # A processor can give its virtual machines no counters. Then the round has nothing that could strike.
+        if COUNTS not in (folder / "counters.txt").read_text():
+            return False, False, seen + ", and no counters ran before the crash"
         seen += "".join(f", {number} processors worked for {seconds} s" for number, seconds in worked) or ", IT DIED BEFORE ITS WORK WAS DONE"
     switched = 0
     if kind == "switches":
@@ -289,9 +292,7 @@ def judge(folder):
         "oops": lambda: whole,
         "program": lambda: whole,
         "words": lambda: whole,
-        "counters": lambda: whole
-        and COUNTS in (folder / "counters.txt").read_text()
-        and worked == [(str(meta["processors"] - (wake["asleep"] is not None)), "40")],
+        "counters": lambda: whole and worked == [(str(meta["processors"] - (wake["asleep"] is not None)), "40")],
         "twice": lambda: whole and OWN in console,
         "again": lambda: whole,
         "less": lambda: whole and wake["processors"] == 3,
