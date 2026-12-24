@@ -1,4 +1,4 @@
-cluster-plain-old: 3 crashes, vx 0.1.18, built from 0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d. Tests at 5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae: 3 FAIL
+cluster-plain-old: 4 runs, vx 0.1.18, built from 0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d. Tests at 5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae: 3 FAIL, 1 INCOMPLETE
 
 run 1, as planned
 machine 1 on worker-2, 142.9 s old: FAIL guest_restarted, wrong_word, original_connection_lost, machine_started_again, disk_lost_writes; confirmed 76, on its disk 0; marker True; started again after 13.7 s
@@ -16,6 +16,10 @@ last panic 0.3 s, leader 9.31 s, server 1 login 7.78 s, server 1 virtax 7.98 s, 
 the crash met 5 requests and 3 lines of a guest
 leader: ctl-3 before, ctl-3 after
 FAIL: 0 of 8 machines went on; guest_restarted; wrong_word; machine_started_again; disk_lost_writes; original_connection_lost
+
+run 2, NOT as planned
+It broke off at 1-live TimeoutError, 2-live TimeoutError, 5-live TimeoutError, 6-live TimeoutError. It is in no number below.
+INCOMPLETE: not shown: not_well_before, not_one_crash, missing_comeback, missing_control_plane, missing_once
 
 run 3, as planned
 machine 1 on worker-2, 144.3 s old: FAIL guest_restarted, wrong_word, original_connection_lost, machine_started_again, disk_lost_writes; confirmed 79, on its disk 0; marker True; started again after 13.4 s
@@ -51,7 +55,7 @@ the crash met 6 requests and 2 lines of a guest
 leader: ctl-3 before, ctl-3 after
 FAIL: 0 of 8 machines went on; guest_restarted; wrong_word; machine_started_again; disk_lost_writes; original_connection_lost
 
-FACT {"id": "cluster-plain-old-runs", "value": 3, "unit": "runs", "n": 3, "worst": null, "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae", "run": "cluster-plain-old"}
+FACT {"id": "cluster-plain-old-runs", "value": 3, "unit": "runs", "n": 4, "worst": null, "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae", "run": "cluster-plain-old"}
 FACT {"id": "cluster-plain-old-went-on", "value": 0, "unit": "machines", "n": 24, "worst": 0, "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae", "run": "cluster-plain-old"}
 FACT {"id": "cluster-plain-old-marker-kept", "value": 24, "unit": "machines", "n": 24, "worst": null, "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae", "run": "cluster-plain-old"}
 FACT {"id": "cluster-plain-old-met-request", "value": 18, "unit": "machines", "n": 24, "worst": null, "commit": "5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae", "run": "cluster-plain-old"}

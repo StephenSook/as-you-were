@@ -1,4 +1,4 @@
-cluster-plain-young: 3 crashes, vx 0.1.18, built from 0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d. Tests at 5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae: 3 FAIL
+cluster-plain-young: 3 runs, vx 0.1.18, built from 0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d. Tests at 5a1a5ac6b3609e8f3c5076159f976bd1f1e5beae: 3 FAIL
 
 run 1, as planned
 machine 1 on worker-2, 22.6 s old: FAIL guest_restarted, wrong_word, original_connection_lost, disk_lost_writes; confirmed 67, on its disk 0; marker False; started again after 14.5 s

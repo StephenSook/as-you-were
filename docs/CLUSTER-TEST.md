@@ -37,7 +37,9 @@ The ages are middle values. No machine went on. Its memory was gone with the ser
 
 The last of the three panics came 0.3 s after the first order each time. A request of the caller was on its way to 50 of the 72 machines when their server died, and to the other 22 a line that the machine itself had to send. <!-- not a result: added up from the three summaries: 18 + 15 + 17 and 6 + 9 + 7 -->
 
-One more run of the first kind ended before its crash and is in no number here. After two minutes of rest the four machines of one worker took a connection and gave no answer for some seconds. Its cause is not known yet. It has nothing to do with a crash: no server had crashed.
+Ten runs were started for this table, and nine of them came to their crash. Run 2 of the first kind broke off before it: after two minutes of rest the four machines of one worker took a connection and gave no answer for some seconds. The cause is not known yet. No server had crashed. The run is packed beside the others and is in no number. <!-- not a result: the runs in the three folders -->
+
+Seven runs before these ten were set aside, all of them, with one reason: the program of a test server had used up the files that it may open, and in two of the seven an order to it got lost. That was a defect of the test and is repaired. The five that came to their crash say the same as the table. They are in [results/superseded/cluster-files-full](../results/superseded/cluster-files-full). Runs made while the test was being written are not kept. <!-- not a result: the runs in that folder -->
 
 The files: [old](../results/cluster-plain-old/summary.txt), [young](../results/cluster-plain-young/summary.txt), [young, written out early](../results/cluster-plain-young-written/summary.txt). Each `summary.txt` is made from the packed runs beside it, and `python3 tests/rounds/cluster_sum.py --check <folder>` makes it again and compares.
 
