@@ -31,6 +31,15 @@ def said(*command):
     return done.returncode, done.stdout + done.stderr
 
 
+def ways():
+    """Each drive's queues and how many requests one takes at a time, and the queues in which each card sends."""
+    drives = {disk.name: [len(list((disk / "mq").iterdir())), int((disk / "queue/nr_requests").read_text())]
+              for disk in Path("/sys/block").iterdir() if (disk / "device").exists() and (disk / "mq").is_dir()}
+    cards = {card.name: [len(list(card.glob("queues/tx-*")))]
+             for card in Path("/sys/class/net").iterdir() if (card / "device").exists()}
+    return drives | cards
+
+
 def look():
     iomem = Path("/proc/iomem").read_text()
     pieces = {name: [[int(first, 16), int(last, 16) + 1] for first, last in re.findall(rf"^ *(\w+)-(\w+) : {name}$", iomem, re.M)]
@@ -48,6 +57,7 @@ def look():
         grown=json.loads(RECORD.read_text()) if RECORD.exists() else None,
         loaded=said("/usr/lib/raise/raise", "loaded"),
         worker=dict(cpus=workers[0]["cpus"], memory=workers[0]["memoryTotal"]) if len(workers) == 1 else None,
+        ways=ways(),
     )))
 
 
@@ -135,7 +145,10 @@ def judge(folder, crashes):
         print(f"crash {number}: {'WRONG, ' + '; '.join(found) if found else 'whole again'}; "
               + (f"{away:.0f} MiB less than at the start, {100 * share(first, linux):.1f} % are there, {linux['processors']} processors"
                  if away is not None else "nothing is known")
-              + "".join(f"; {mib:.0f} MiB: {why}" for why, mib in names.items()))
+              + "".join(f"; {mib:.0f} MiB: {why}" for why, mib in names.items())
+              # Its driver decided that when this Linux started, and nothing can give it back while it runs.
+              + "".join(f"; {name} had {had} and has {linux['ways'].get(name)}"
+                        for name, had in sorted(first.get("ways", {}).items()) if linux["ways"].get(name) != had))
     if not others or len(others) != crashes:
         print(f"NOTHING SHOWN: {len(others)} crashes in a row, and there were {crashes}")
         return 1

@@ -51,6 +51,13 @@ def test_three_crashes_in_a_row(tmp_path):
     assert "whole again after 3 of 3 crashes in a row" in said
 
 
+def test_a_drive_that_takes_less_at_a_time_is_named_and_no_fault(tmp_path):
+    code, said = judge(tmp_path, linux(0, ways=dict(vda=[4, 256], eth0=[4])), linux(1, ways=dict(vda=[4, 64], eth0=[4])))
+    assert code == 0, said
+    assert "vda had [4, 256] and has [4, 64]" in said
+    assert "eth0" not in said
+
+
 @pytest.mark.parametrize("other, why", [
     (dict(grown=None), "it did not take the dead Linux' memory"),
     (dict(grown=dict(reasons=["no place"], left=[left(0, "woke"), left(99, "Reserved")])), "no place"),
