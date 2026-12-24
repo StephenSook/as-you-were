@@ -1,4 +1,0 @@
-1 cut-5-10000-plain: blocks=112 lost=112 unanswered=0 twice=0: LOST
-2 cut-20-10000-plain: blocks=392 lost=392 unanswered=0 twice=0: LOST
-3 cut-45-10000-plain: blocks=0 lost=0 unanswered=0 twice=0: NOT SHOWN: life 1, worker: LIFE failed
-a control: something went wrong in 2 of 3 rounds

@@ -20,15 +20,6 @@ const FORWARDING: &str = "ipv4/ip_forward";
 /// Room for connections is made in the order that the kernel wants.
 const ELSEWHERE: [&str; 2] = ["nf_conntrack_max", "nf_conntrack_buckets"];
 const PINS: &CStr = c"/sys/fs/bpf";
-/// Milliseconds between two questions for a hardware address, how many there are before the packets for it are given up,
-/// and how many bytes of them wait. All machines have one router, and the oldest packets go when there is no room. But
-/// each address has this room, and a machine can send to many that do not answer. The kernel's own are 1000, 3 and 212992.
-///
-/// Only with the kept address of vx-ing, see results/metal/shut-way: the first answers leave earlier so, before udev looks at
-/// that device, and without the kept address the ingress node goes on sending to the one that udev takes away.
-const ASKS: [(&str, &str); 3] = [("retrans_time_ms", "50"), ("mcast_solicit", "100"), ("unres_qlen_bytes", "1048576")];
-/// What these were before, until the server's own system runs. `/run` goes on into it.
-const ASKED: &str = "/run/raise/net-asked.json";
 /// A driver finds its card in a thread of its own, some of them only after they have waited for it.
 const CARD_COMES: Duration = Duration::from_secs(10);
 
@@ -123,13 +114,9 @@ pub fn settings<'a>(cards: impl Iterator<Item = &'a str>) -> Result<Vec<(String,
 
 /// Gives this kernel those settings that it has otherwise. What it refuses is told and no reason to stop.
 pub fn set(settings: &[(String, String)]) -> Vec<String> {
-    set_in(Path::new(SETTINGS), settings)
-}
-
-fn set_in(root: &Path, settings: &[(String, String)]) -> Vec<String> {
     let mut refused = Vec::new();
     for (place, value) in settings {
-        let path = root.join(place);
+        let path = Path::new(SETTINGS).join(place);
         let now = fs::read_to_string(&path);
         if now.is_ok_and(|now| now.trim() == value) {
             continue;
@@ -139,54 +126,6 @@ fn set_in(root: &Path, settings: &[(String, String)]) -> Vec<String> {
         }
     }
     refused
-}
-
-/// Lets these cards ask often for the hardware address of whoever they have a packet for. A switch passes nothing in the
-/// first moment after a card came up, so the first question is lost, and the kernel would ask again only after a second.
-/// Packets wait in Linux until the answer is there. An address from before the crash would not be better: with it they
-/// do not wait, and those of that moment are lost.
-///
-/// Says what was refused. That costs a second at most.
-pub fn ask_often<'a>(cards: impl Iterator<Item = &'a str>) -> Vec<String> {
-    ask_often_in(Path::new(SETTINGS), Path::new(ASKED), cards)
-}
-
-fn ask_often_in<'a>(root: &Path, before: &Path, cards: impl Iterator<Item = &'a str>) -> Vec<String> {
-    let (mut was, mut often, mut refused) = (Vec::new(), Vec::new(), Vec::new());
-    for (card, (name, value)) in cards.flat_map(|card| ASKS.map(|ask| (card, ask))) {
-        let place = format!("ipv4/neigh/{card}/{name}");
-        match fs::read_to_string(root.join(&place)) {
-            Ok(now) => {
-                was.push((place.clone(), now.trim().to_owned()));
-                often.push((place, value.to_owned()));
-            }
-            Err(error) => refused.push(format!("{place}: {error}")),
-        }
-    }
-    // First what puts it back.
-    let kept = serde_json::to_string(&was).map_err(io::Error::from).and_then(|text| fs::write(before, text));
-    match kept {
-        Ok(()) => refused.extend(set_in(root, &often)),
-        Err(error) => refused.push(format!("{}: {error}", before.display())),
-    }
-    refused
-}
-
-/// For the time when the switch passes everything. Without a crash before it there is nothing to do.
-pub fn ask_as_before() -> Result<Vec<String>, String> {
-    ask_as_before_in(Path::new(SETTINGS), Path::new(ASKED))
-}
-
-fn ask_as_before_in(root: &Path, before: &Path) -> Result<Vec<String>, String> {
-    let failed = |why: String| format!("{}: {why}", before.display());
-    let text = match fs::read_to_string(before) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        text => text.map_err(|error| failed(error.to_string()))?,
-    };
-    let was: Vec<(String, String)> = serde_json::from_str(&text).map_err(|error| failed(error.to_string()))?;
-    let refused = set_in(root, &was);
-    fs::remove_file(before).map_err(|error| failed(error.to_string()))?;
-    Ok(refused)
 }
 
 /// Until it is there, or the time for a card is over.
@@ -231,39 +170,5 @@ mod tests {
         assert_eq!(asked, 3);
         assert_eq!(wait_for(Duration::ZERO, || Ok(false)), Ok(()));
         assert_eq!(wait(|| Err("no".to_owned())), Err("no".to_owned()));
-    }
-
-    #[test]
-    fn a_card_asks_often_until_the_server_is_whole_again() {
-        let folder = std::env::temp_dir().join(format!("raise-net-asks-{}", std::process::id()));
-        let of = |card: &str| folder.join("ipv4/neigh").join(card);
-        for (card, wait) in [("one", "1000"), ("two", "700")] {
-            fs::create_dir_all(of(card)).expect("a folder");
-            fs::write(of(card).join("retrans_time_ms"), format!("{wait}\n")).expect("a setting");
-            fs::write(of(card).join("mcast_solicit"), "3\n").expect("a setting");
-            fs::write(of(card).join("unres_qlen_bytes"), "212992\n").expect("a setting");
-        }
-        let asks = |card: &str| {
-            let read = |name: &str| fs::read_to_string(of(card).join(name)).expect("a setting").trim().to_owned();
-            ["retrans_time_ms", "mcast_solicit", "unres_qlen_bytes"].map(read).join(" ")
-        };
-        let before = folder.join("before.json");
-        // Nobody would put it back, so it stays as it is.
-        let refused = ask_often_in(&folder, &folder.join("no/before.json"), ["one"].into_iter());
-        assert!(refused.len() == 1 && refused[0].contains("before.json: No such file"), "{refused:?}");
-        assert_eq!(asks("one"), "1000 3 212992");
-
-        let refused = ask_often_in(&folder, &before, ["one", "gone", "two"].into_iter());
-        assert_eq!([asks("one"), asks("two")], ["50 100 1048576"; 2]);
-        assert!(
-            refused.len() == ASKS.len() && refused.iter().all(|why| why.contains("ipv4/neigh/gone/")),
-            "{refused:?}"
-        );
-        for _ in 0..2 {
-            assert_eq!(ask_as_before_in(&folder, &before), Ok(vec![]));
-            assert_eq!([asks("one"), asks("two")], ["1000 3 212992", "700 3 212992"]);
-            assert!(!before.exists());
-        }
-        fs::remove_dir_all(&folder).expect("removed");
     }
 }

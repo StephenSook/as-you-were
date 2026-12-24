@@ -1,1 +1,0 @@
-server 192.168.93.12, machines mch_4702eac36d425ab8a448 mch_d320f2faddb3b0efd291, port 31849 is in the list, and PLANTED: port 31881 is too, but the network is ended when /sys/fs/bpf/virtax-net/taps/virtax-x856bb47 is there, and asked for once more

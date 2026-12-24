@@ -1,2 +1,0 @@
-FAIL the machine that was lost before cannot be stopped
-FAIL virtax does not have the machine that went on

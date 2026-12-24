@@ -1,8 +1,0 @@
-OLDHOOK=1 IPI=1 KIT=own RUN=12 one in1 server-a 2 'inside 0'
-OLDHOOK=1 KIT=own RUN=12 one in2 server-a 1 'inside 0'
-KIT=chain IPI=1 CHAIN=6 DWELL=4 KINDS=inside_0,inside_0,inside_0,inside_0,inside_0 RUN=12 one in3 server-a 2 'inside 0'
-OMIT=openio IPI=1 KIT=own RUN=12 one op1 server-a 2 'outpanic 3000'
-OMIT=openio KIT=own RUN=12 one op2 server-a 1 'outpanic 700'
-KIT=chain IPI=1 CHAIN=6 DWELL=4 KINDS=outpanic_2000,outpanic_1,outpanic_5555,outpanic_40,outpanic_999 RUN=12 one op3 server-a 2 'outpanic 3000'
-AVIC=1 IPI=2 KIT=chain CHAIN=10 DWELL=4 KINDS=oops,irqpanic_2,sysrq,irqpanic_3,oops,irqpanic_2,sysrq,irqpanic_3,oops RUN=12 RX=--nopvipi one av18 server-a 2 'irqpanic 3'
-AVIC=1 IPI=1 KIT=chain CHAIN=10 DWELL=4 KINDS=irqpanic_2,oops,irqpanic_3,sysrq,irqpanic_2,oops,irqpanic_3,sysrq,irqpanic_2 RUN=12 one av19 server-a 2 sysrq

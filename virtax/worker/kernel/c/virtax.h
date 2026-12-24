@@ -13,9 +13,6 @@
 #define VIRTAX_CAN_ORDER_FOLIOS (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 11, 0))
 
 int virtax_host_ready(void);
-/* The registers that switch a processor's performance counters on (still.h): how many are in `list` now. */
-struct virtax_counters_said;
-u32 virtax_counters(const struct virtax_counters_said *said, u32 *list);
 int virtax_control_ioctl(unsigned int command, void *argument);
 void *virtax_memory_take(const char *name, u64 *size, void **inode, bool open);
 void virtax_memory_give(void *memory, bool open);
@@ -115,7 +112,6 @@ void virtax_store_own(struct xarray *store, u64 *named);
 struct page *virtax_store_get(struct xarray *store, u64 index);
 u64 virtax_store_slot(struct xarray *store, u64 index);
 bool virtax_store_absent(struct xarray *store, u64 index);
-u64 virtax_store_again(struct xarray *store, u64 first, const u8 *at, struct page **pages, u64 count, int *failed);
 struct page *virtax_store_offer(struct xarray *store, u64 index, struct page *page, int *failed);
 int virtax_store_lay(struct xarray *store, u64 first, u64 count, struct page **pages, bool *fresh, u64 offset,
 		     u64 bytes, u64 *laid);

@@ -74,14 +74,6 @@ pub fn raised_file(link: &Path) -> PathBuf {
     link.with_file_name("raised")
 }
 
-/// The file by which this server's system says, by the boot id of the Linux
-/// that runs, that a crash of it takes what is kept: then a tmpfs is taken for
-/// the folder too. Written before the storage server whose link is at `link`
-/// starts.
-pub fn unprotected_file(link: &Path) -> PathBuf {
-    link.with_file_name("unprotected")
-}
-
 fn vhost_directory(blocks: &Path) -> PathBuf {
     blocks
         .parent()
@@ -361,8 +353,6 @@ impl Ready {
                 .id(),
             false => String::new(),
         };
-        keep::serves_the_same(root, raised.as_deref(), &config.node, &store)
-            .map_err(Error::Keep)?;
         let after = keep::after(root, raised.is_some(), &store).map_err(Error::Keep)?;
         let pools = pools::look(&config.pools, &known, after)?;
         Ok(Self { known, pools })
@@ -385,7 +375,7 @@ pub async fn serve(
     // this function.
     let mut before = None;
     if let Some(root) = &config.keep {
-        keep::fit(root, &unprotected_file(&sockets.link)).map_err(Error::Keep)?;
+        keep::fit(root).map_err(Error::Keep)?;
         let (store, alone) = alone::open(&config.local).map_err(Error::Taken)?;
         if !alone {
             if !config.takes_over {
@@ -440,8 +430,7 @@ pub async fn serve(
     }
     link.keep_identity(identity.clone());
     if let Some(keep) = &keep {
-        keep.with_store(identity.id(), &config.local)
-            .map_err(Error::Keep)?;
+        keep.with_store(identity.id(), &config.local);
     }
     let known = keep.as_ref().map(|keep| keep.pools()).transpose();
     let (pools, known) = match known.map_err(Error::Keep)? {

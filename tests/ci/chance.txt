@@ -1,9 +1,0 @@
-# Tests of virtax that are red by chance on unchanged virtax, or are suspected to be. chance.yml runs each
-# ten times on ours and ten times on unchanged virtax, in turns, on one runner. Tab separated: package,
-# cargo's words for the test program or -, full test name, user or root.
-virtax-worker	--bin virtax-worker	work::tests::two_workers::a_disk_moved_while_its_destination_decides_from_before_each_switch_keeps_the_record_whole	user
-virtax-worker	--bin virtax-worker	work::tests::two_workers::a_disk_written_all_along_moves_six_times_and_the_record_holds_what_it_writes	user
-virtax-worker	--bin virtax-worker	work::tests::two_workers::a_move_undone_takes_the_machine_back_and_its_writes_go_on_with_their_places_held	user
-virtax-worker	--bin virtax-worker	work::tests::last::a_move_called_off_after_a_last_with_no_pages_before_it_ends_its_window	user
-virtax-worker	--bin virtax-worker	work::tests::two_workers::a_disk_written_all_along_moves_through_a_raise_of_the_rules_and_the_record_holds_what_it_writes	user
-virtax-install	-	endpoint_host_tests::as_root_a_link_whose_card_is_missing_holds_nothing_up_and_comes_up_when_it_appears	root
