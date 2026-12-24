@@ -35,6 +35,7 @@ case $1 in
     ;;
   module) # our kernel module in the place of virtax's own, with the words that the installer wrote for it
     echo "memory: $(sed -n 's/^MemTotal: *//p' /proc/meminfo), processors $(nproc)"
+    python3 -I plant/grown.py lists
     [ ! -d /sys/module/virtax_host ] || rmmod virtax_host
     # shellcheck disable=SC2046 # the line is a list of words
     insmod virtax_host.ko $(sed -n 's/^options virtax_host //p' /etc/modprobe.d/raise.conf)

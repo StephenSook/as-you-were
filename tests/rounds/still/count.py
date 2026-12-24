@@ -129,10 +129,15 @@ HELD = re.compile(r"^held: (.+): pages (\d+), changed (\d+), written over (\d+),
 IN_USE = "table of devices", "ring of commands", "log of events", "kept keep"
 
 
-# What stays away does not grow with the server, so on a small one it is more than 5 %. In MiB: the block at address 0, the
-# two at the ends of the place that the second Linux woke in, 256 below 4 GiB that go with a place above them, and what the
-# next place takes to be in whole blocks.
+# The most that may stay away, whatever the size of the server. In MiB: the block at address 0, the two at the ends of the
+# place that the second Linux woke in, 256 below 4 GiB that go with a place above them, and what the next place takes to be
+# in whole blocks. It is right for blocks of 128 MiB, where the firmware has nothing in any further one of them. On a server
+# of 15 GiB it is 5 %, and on a smaller one more.
 LOST = 128 + 2 * 128 + 256 + 128
+# What Linux sets aside for itself, and counts to neither its memory nor the place, is not the same in both of them. In MiB.
+OWN_NEEDS = 64
+LISTS = re.compile(r"^lists: memory (\d+) kB, place (\d+) kB$", re.M)
+LEFT = re.compile(r"^(\d+) MiB at 0x[0-9a-f]+ stay away: .", re.M)
 
 
 def grown_wrong(text, first):
@@ -142,7 +147,8 @@ def grown_wrong(text, first):
     memory = re.search(r"^memory: before (\d+) kB, after (\d+) kB$", text, re.M)
     end = re.search(r"^processors (\d+), the next place:.* : Crash kernel$", text, re.M)
     had = re.search(r"^memory: (\d+) kB, processors (\d+)$", first, re.M)
-    if not (came and memory and end and had and "kept region" in held):
+    then, now = LISTS.search(first), LISTS.search(text)
+    if not (came and memory and end and had and then and now and "kept region" in held):
         return ["it did not get to its end"], ""
     blocks, got, written = map(int, came.groups())
     grew = int(memory[2]) - int(memory[1])
@@ -155,8 +161,14 @@ def grown_wrong(text, first):
     if "\nonce more: it was done already since this Linux started:\n" not in text:
         wrong.append("a second raise grow does not say that it was done already")
     lost = int(had[1]) - int(memory[2]) >> 10
-    if part < 0.95 and lost > LOST:
-        wrong.append("less than 95 % of the memory of the first Linux")
+    if lost > LOST:
+        wrong.append(f"more than {LOST} MiB stay away")
+    # However small the server is, each MiB of it has to be somewhere: in a block that `raise grow` names, or in the place.
+    away, larger = int(then[1]) - int(now[1]) >> 10, int(now[2]) - int(then[2]) >> 10
+    if lost > away + larger + OWN_NEEDS:
+        wrong.append(f"{lost - away - larger} MiB are missing, and no list of the kernel shows where they are")
+    if away > sum(map(int, LEFT.findall(text))) + 8:
+        wrong.append(f"{away} MiB stay away, and raise grow does not say why")
     if int(end[1]) < int(had[2]) - 1:
         wrong.append(f"{end[1]} processors, and the first Linux had {had[2]}")
     # The kernel's count of its memory and its flags of each new page are two sources, and a page has 4 KiB.

@@ -4,6 +4,7 @@
 
   grown.py before <file>   what nobody may get, with a hash of each page; standard input is what `raise old` says
   grown.py after <file>    the same pages again, once all free memory was written over
+  grown.py lists           how much memory the server has, and how much of it the next second Linux
 """
 
 import hashlib
@@ -91,6 +92,14 @@ def memory():
     return int(re.search(r"^MemTotal: *(\d+)", Path("/proc/meminfo").read_text(), re.M)[1])
 
 
+def lists():
+    """The kernel keeps the place of the next second Linux inside its own memory, or beside it when it came later."""
+    ram, places = named("System RAM"), named("Crash kernel")
+    beside = [place for place in places if not any(first <= place[0] <= last for first, last in ram)]
+    whole, place = (sum(last + 1 - first for first, last in pieces) >> 10 for pieces in (ram + beside, places))
+    print(f"lists: memory {whole} kB, place {place} kB")
+
+
 def after(file):
     known = json.loads(Path(file).read_text())
     size, now = blocks()
@@ -133,6 +142,7 @@ def after(file):
         print(f"held: {what}: {numbers}")
     print(f"came: {len(new)} blocks of {size >> 20} MiB, pages {came['pages']}, written over {came['written over']}")
     print(f"memory: before {known['memory']} kB, after {memory()} kB")
+    lists()
 
 
-{"before": before, "after": after}[sys.argv[1]](sys.argv[2])
+{"before": before, "after": after, "lists": lists}[sys.argv[1]](*sys.argv[2:])

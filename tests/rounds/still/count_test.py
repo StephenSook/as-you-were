@@ -112,10 +112,11 @@ LOOK3 = (
 LEFT = "1 of 4 processors did not answer the stop"
 
 
-FIRST = "memory: 6000000 kB, processors 4\ndoor: module loaded True, device not there\n"
+FIRST = "memory: 6000000 kB, processors 4\nlists: memory 7200000 kB, place 1048576 kB\ndoor: module loaded True, device not there\n"
 FURTHER = """door: ok: owner, group and mode: 0 0 600
 door: 0 wrong
 once more: it was done already since this Linux started:
+127 MiB at 0x0 stay away: this Linux woke in a part of it
 held: table of devices: pages 512, changed 3, written over 0, given 0
 held: page tables: pages 9, changed 0, written over 0, given 0
 held: kept region: pages 262144, changed 0, written over 0, given 0
@@ -123,10 +124,21 @@ held: kept keep: pages 262144, changed 40, written over 0, given 0
 held: no memory of the dead Linux: pages 1, changed 0, written over 0, given 0
 came: 30 blocks of 128 MiB, pages 1250000, written over 1200000
 memory: before 900000 kB, after 5900000 kB
+lists: memory 7070000 kB, place 1048576 kB
 processors 3, the next place: 40000000-7fffffff : Crash kernel
 """
 NOTHING = FURTHER.replace("came: 30 blocks of 128 MiB, pages 1250000, written over 1200000", "came: 0 blocks of 128 MiB, pages 0, written over 0").replace("after 5900000", "after 900000")
 TAKEN_TOO = FURTHER.replace("page tables: pages 9, changed 0, written over 0, given 0", "page tables: pages 9, changed 9, written over 9, given 9")
+
+
+def sizes(first, after, away, place=1024, named=None):
+    """The two texts of a server with so many kB before the crash and so many after `raise grow`. In MiB: what did not come
+    back in whole blocks, how large the next place is, and what `raise grow` gave a reason for."""
+    pages = (after - 900000) // 4
+    grew = FURTHER.replace("pages 1250000, written over 1200000", f"pages {pages}, written over {pages}")
+    grew = grew.replace("after 5900000", f"after {after}").replace("127 MiB at 0x0", f"{away if named is None else named} MiB at 0x0")
+    grew = grew.replace("memory 7070000 kB, place 1048576", f"memory {first + 1200000 - away * 1024} kB, place {place * 1024}")
+    return grew, FIRST.replace("6000000", str(first)).replace("7200000", str(first + 1200000))
 
 
 def reason(wake, boot="b1"):
@@ -356,13 +368,20 @@ CASES += [("two monitors", "as it has to be", beside())] + [
     ]
 ] + [
     ("memory that came back", "as it has to be", grown()),
-    ("memory that came back only in part", "WRONG", grown(FURTHER.replace("after 5900000", "after 5000000"))),
+    ("memory that came back only in part", "WRONG", grown(*sizes(6000000, 5000000, 900))),
     ("a page table that was given out", "WRONG", grown(TAKEN_TOO)),
     ("the same where it has to be so", "as it has to be", grown(TAKEN_TOO, kind="CONTROL-grow")),
     ("nothing given out where it has to be so", "WRONG", grown(kind="CONTROL-grow")),
     ("a change in the kept region", "WRONG", grown(FURTHER.replace("262144, changed 0", "262144, changed 1"))),
     ("a page that is somebody else's", "WRONG", grown(FURTHER.replace("pages 1, changed 0, written over 0, given 0", "pages 1, changed 0, written over 0, given 1"))),
     ("new memory that was not written over", "WRONG", grown(FURTHER.replace("over 1200000", "over 400"))),
+    # The lists of the kernel show where the memory is that did not come back.
+    ("a small server, of which three blocks are a large part", "as it has to be", grown(*sizes(3005216, 2632204, 174, 1280))),
+    ("683 MiB less, and no list shows where they are", "WRONG", grown(*sizes(6000000, 5300000, 127))),
+    ("the same with a place that shows it", "as it has to be", grown(*sizes(6000000, 5300000, 127, 1600))),
+    ("blocks that stay away without a reason", "WRONG", grown(*sizes(6000000, 5600000, 384, named=127))),
+    ("more than what may stay away on any server", "WRONG", grown(*sizes(33554432, 32374784, 1152))),
+    ("no list of the memory", "WRONG", grown(first=FIRST.replace("lists: ", "list: "))),
     ("a server that got nothing", "WRONG", grown(NOTHING, first=FIRST.replace("6000000", "900000"))),
     ("new pages, and no new memory", "WRONG", grown(FURTHER.replace("before 900000", "before 5900000"))),
     ("two processors less", "WRONG", grown(FURTHER.replace("processors 3", "processors 2"))),
