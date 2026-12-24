@@ -1429,9 +1429,8 @@ impl Vmm for FakeVmm {
         request: Request<vmm::TakeRequest>,
     ) -> Result<Response<vmm::Busy>, Status> {
         let request = request.into_inner();
-        let mut keeping = self.6.keeping.lock().unwrap();
-        keeping.steps.push("take".into());
-        drop(keeping);
+        let took = "take".into();
+        self.6.keeping.lock().unwrap().steps.push(took);
         {
             let mut held = self.0.lock().unwrap();
             if held.holding.is_some() {
