@@ -228,6 +228,19 @@ def metal(tmp_path_factory):
                 boots=2, kind="metal")
 
 
+def with_new_worker(finds=0.3):
+    def prepare(rig):
+        rig.new_worker, rig.finds = True, finds
+    return prepare
+
+
+@pytest.fixture(scope="session")
+def restarted(tmp_path_factory):
+    """PLAYED: the same crashes as `recovered`, met by a machine that is older than virtax's worker."""
+    return play(tmp_path_factory.mktemp("restarted"), 2, "live", "panic", away=1, takeover=True, lingers=0.1, boots=2,
+                prepare=with_new_worker())
+
+
 @pytest.fixture
 def stand(tmp_path):
     rigs = []

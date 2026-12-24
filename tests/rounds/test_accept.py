@@ -125,6 +125,23 @@ def other_pulse(path):
         a["devices"]["console"] + "\n" for a in said if "devices" in a))
 
 
+def new_worker(edit):
+    """virtax's worker was started again just before the crash, and something is wrong with that."""
+    def alter(path):
+        second = record.rows(path / "guest.jsonl")[1]["t_ms"]
+
+        def more(rows):
+            at = next(n for n, row in enumerate(rows) if row["step"] == "boundary")
+            new = dict(rows[at], step="worker_restarted", text="worker_restarted",
+                       data=dict(before="a" * 32, after="b" * 32))
+            edit(new, second)
+            rows.insert(at, new)
+            for n, row in enumerate(rows, 1):
+                row["line"] = n
+        change(path, "events.jsonl", more)
+    return alter
+
+
 def full_server(path):
     """The server went on from its second Linux to a whole one of its own."""
     boot = "0" * 8 + "-0000-0000-0000-" + "0" * 12
@@ -203,6 +220,12 @@ CASES = {
     "the same Linux after it": (1, "crash", lambda p: [
         step("kernel_changed", lambda d: d.update(after=d["before"]))(p),
         meta(lambda m: m.update(server_boot_after=m["server_boot_before"]))(p)], "FAIL", "same_kernel"),
+    "the worker that ran all the time": (1, "worker", new_worker(lambda row, _: row["data"].update(after="a" * 32)),
+                                         "INCOMPLETE", "missing_worker_restart"),
+    "a new worker without a name": (1, "worker", new_worker(lambda row, _: row["data"].pop("after")),
+                                    "INCOMPLETE", "missing_worker"),
+    "a new worker before the old connections": (1, "worker", new_worker(lambda row, second: row.update(t_ms=second - 1)),
+                                                "FAIL", "times_disagree"),
     "no record of the crash": (1, "taken_over", console(lambda s: [r.split(" elfcorehdr")[0] for r in s]),
                                "INCOMPLETE", "missing_crash_record"),
     "an unknown second Linux": (1, "taken_over", drop("second_linux"),

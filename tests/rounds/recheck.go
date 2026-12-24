@@ -1163,6 +1163,20 @@ func crash(r *round) {
 	need(slices.Contains(ran[0].marks, id), "missing_planted_line") // Beside it there can be those of other callers.
 }
 
+// worker: where virtax's worker was started again before the crash, it is another start of it, and later than the opening
+// of the old connections.
+func worker(r *round) {
+	said, had := r.steps["worker_restarted"]
+	if !had {
+		return
+	}
+	start := regexp.MustCompile("^[0-9a-f]{32}$")
+	before, after := said["before"].(string), said["after"].(string)
+	need(start.MatchString(before) && start.MatchString(after) && before != after && r.crash, "missing_worker_restart")
+	at := number(r.stamps["worker_restarted"])
+	violate(at < number(r.answers[1]["t_ms"]) || at > number(r.stamps["boundary"]), "times_disagree")
+}
+
 func takenOver(r *round) {
 	if !r.crash {
 		return
@@ -1571,6 +1585,7 @@ var checks = []struct {
 	{"server", server},
 	{"provenance", provenance},
 	{"crash", crash},
+	{"worker", worker},
 	{"taken_over", takenOver},
 	{"requests", requests},
 	{"questions", questions},
@@ -1595,6 +1610,7 @@ type answer struct {
 	Resent    *int64   `json:"resent"`
 	Rig       *string  `json:"rig"`
 	Packets   *told    `json:"packets,omitempty"`
+	Worker    *int64   `json:"worker_restarted_ms,omitempty"`
 }
 
 func judge(dir string) (a answer) {
@@ -1623,6 +1639,12 @@ func judge(dir string) (a answer) {
 			sum += number(r.tcp[len(r.tcp)-1][name].(row)["resent"])
 		}
 		a.Resent = &sum
+	})
+	attempt(func() {
+		if at, had := r.stamps["worker_restarted"]; had {
+			before := number(r.steps["panic"]["asked_ms"]) - number(at)
+			a.Worker = &before
+		}
 	})
 	attempt(func() {
 		if wire := r.onTheWire(); wire != nil {

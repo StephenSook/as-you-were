@@ -13,10 +13,10 @@
   "server_fault": "segfault at .*? error [4-7c-f][0-9a-f]\\b|control protection|exitcode=0x0000008b\\b",
   "points": [
     {"point": 1,
-     "shown": "The planted crash is on this server's console. A second kernel started after it with the record of the crash, and the server has another boot ID. It is known which kernel that was, and it runs for less time than has passed since the order to crash. Just before it this server said the random name of the round on the same console.",
-     "checks": ["crash", "taken_over"],
-     "FAIL": ["server_crashed_again", "same_kernel", "started_before_the_crash"],
-     "INCOMPLETE": ["missing_crash", "missing_planted_line", "missing_crash_record", "missing_second_linux", "missing_uptime"]},
+     "shown": "The planted crash is on this server's console. A second kernel started after it with the record of the crash, and the server has another boot ID. It is known which kernel that was, and it runs for less time than has passed since the order to crash. Just before it this server said the random name of the round on the same console. Where virtax's worker was started again before the crash, it was another start of it, after the old connections were open.",
+     "checks": ["crash", "worker", "taken_over"],
+     "FAIL": ["server_crashed_again", "same_kernel", "started_before_the_crash", "times_disagree"],
+     "INCOMPLETE": ["missing_crash", "missing_planted_line", "missing_crash_record", "missing_second_linux", "missing_uptime", "missing_worker", "missing_worker_restart"]},
     {"point": 2,
      "shown": "When the server stopped, a request of the caller was on its way, or a line that the guest had been asked for, and it came through when the machine went on. `met_by` says which of the two. The caller asked without a pause from the order to crash until another Linux was there.",
      "checks": ["requests"],
@@ -94,6 +94,7 @@
     "new_connection_ms": "How long after the order to crash a new connection had its first answer from the guest, or from a new start of it. The next try begins up to 0.4 s after the last one, so it can be that much too long.",
     "resent": "How many segments the caller's Linux sent once more.",
     "confirmed": "How many numbers the guest had confirmed.",
-    "on_disk": "How many of those every later look at the disk found. That one is missing is judged by point 8. This says how many."
+    "on_disk": "How many of those every later look at the disk found. That one is missing is judged by point 8. This says how many.",
+    "worker_restarted_ms": "How long before the order to crash virtax's worker was started again and had found the machine. Only in a round of `--new-worker`."
   }
 }

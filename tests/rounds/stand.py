@@ -108,6 +108,8 @@ class Stand(Rig):
         self.listener = ["tail", "-n", "0", "-F", str(folder / "witness.console")]
         self.children = []
         self.deaf = False  # Does the console show nothing of what the server says?
+        self.worker, self.found = uuid4().hex, 0  # This start of virtax's worker, and when it had found the machine.
+        self.finds = 0.3  # So many seconds after its start it has.
         self.began = clock() - 100 * 10**9  # Since when does this Linux run?
         self.played = {name: 2 * uuid4().hex for name in ("login", "host", "api")}  # Its keys.
         for name, file in (("login", "key"), ("host", "ssh_host_ed25519_key")):
@@ -172,6 +174,12 @@ class Stand(Rig):
                 if not self.deaf:
                     self.text += "[   11.000000] " + args[0].split("<1>")[1].split("'")[0] + "\n"
                 return ""
+            if "systemctl restart virtax-worker" in args[0]:
+                old, self.worker, self.found = self.worker, uuid4().hex, clock() + self.finds * 10**9
+                return f"{old}\n{self.worker}\n"
+            if "journalctl" in args[0]:
+                assert f"_SYSTEMD_INVOCATION_ID={self.worker} " in args[0]
+                return f"found a machine running id={self.machine}\n" if clock() >= self.found else ""
             if "/usr/local/bin/vx" in args[0]:
                 return f"{sha256(b'vx').hexdigest()}  /usr/local/bin/vx\n"
             if "/run/raise/load.json" in args[0]:
