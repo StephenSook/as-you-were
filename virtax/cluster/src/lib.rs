@@ -26,6 +26,7 @@ pub mod raft;
 pub mod replica;
 pub mod repository;
 pub mod rules;
+pub mod second_linux;
 mod sizes;
 pub mod state;
 pub mod told;
@@ -115,6 +116,7 @@ pub struct Cluster {
     said: Said,
     has_heard: proposer::HasHeard,
     fabric: Arc<fabric::Fabric>,
+    second_linuxes: Arc<second_linux::SecondLinuxes>,
     heard: Arc<heard::Heard>,
     /// Where a state sent to this node row by row is written; none on a node
     /// that keeps no copy.
@@ -232,6 +234,7 @@ impl Cluster {
             said: Said::default(),
             has_heard: proposer::HasHeard::default(),
             fabric: Arc::default(),
+            second_linuxes: Arc::default(),
             heard,
             receiving: None,
             leader: None,
@@ -313,6 +316,7 @@ impl Cluster {
             said: Said::default(),
             has_heard: proposer::HasHeard::default(),
             fabric: Arc::default(),
+            second_linuxes: Arc::default(),
             heard,
             receiving: Some(raft::receiving_place(keep)),
             leader: Some(leader),
@@ -461,7 +465,7 @@ impl Cluster {
                     fabric::alive_worker(&agreed, worker)
                 });
         }
-        match self.leader_seen().await {
+        match self.leader_seen().await.map(fabric::read) {
             Ok(figures) => {
                 self.fabric.told(figures.clone());
                 figures
@@ -473,9 +477,29 @@ impl Cluster {
         }
     }
 
-    async fn leader_seen(
-        &self,
-    ) -> Result<std::collections::BTreeMap<String, fabric::Figures>, tonic::Status> {
+    /// What each worker last said of its host's second Linux: this node's own
+    /// when it leads, else the leader's, asked now; nothing when it cannot be
+    /// asked. Never agreed.
+    pub async fn protections_seen(&self) -> Vec<proto::ProtectionSeen> {
+        if let Some(raft) = self.raft.as_ref().filter(|raft| raft.is_leader()) {
+            let term = raft.metrics().borrow_watched().current_term;
+            let agreed = self.repository.agreed().1;
+            return self
+                .second_linuxes
+                .seen(term, std::time::SystemTime::now(), |worker| {
+                    fabric::alive_worker(&agreed, worker)
+                });
+        }
+        match self.leader_seen().await {
+            Ok(answer) => answer.protections,
+            Err(error) => {
+                tracing::debug!(%error, "the leader is not asked what the workers said of their second Linux");
+                Vec::new()
+            }
+        }
+    }
+
+    async fn leader_seen(&self) -> Result<proto::SeenAnswer, tonic::Status> {
         let leader = self
             .leader()
             .ok_or_else(|| tonic::Status::unavailable("no control node leads"))?;
@@ -488,9 +512,8 @@ impl Cluster {
             nodes.seen(proto::SeenRequest {}),
         )
         .await
-        .map_err(|_| tonic::Status::deadline_exceeded("the leader does not answer"))??
-        .into_inner();
-        Ok(fabric::read(answer))
+        .map_err(|_| tonic::Status::deadline_exceeded("the leader does not answer"))??;
+        Ok(answer.into_inner())
     }
 
     /// What `node`'s build applies, as it last said to this control node,

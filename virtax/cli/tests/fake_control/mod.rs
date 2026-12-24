@@ -293,6 +293,13 @@ impl Cluster for Answers {
             found.disk_unpushed = Some(12 << 30);
             found.disk_cached = Some(150 << 30);
             found.held = Some("its own disk has no room for the cluster's changes".to_owned());
+            found.protection = Some(virtax_cluster_proto::Protection {
+                protected: false,
+                why: vec![
+                    "/keep is damaged".to_owned(),
+                    "no second Linux is loaded".to_owned(),
+                ],
+            });
             found.overcommit = Some(Overcommit {
                 most: Some(overcommit::Most::Times(1.5)),
             });
@@ -320,6 +327,10 @@ impl Cluster for Answers {
             });
         }
         if name == "w-3" {
+            found.protection = Some(virtax_cluster_proto::Protection {
+                protected: true,
+                why: Vec::new(),
+            });
             found.overcommit = Some(Overcommit {
                 most: Some(overcommit::Most::Disabled(true)),
             });

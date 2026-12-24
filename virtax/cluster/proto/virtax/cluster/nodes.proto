@@ -23,9 +23,9 @@ service Nodes {
   // by a control node that does not lead, to say it in its version answer.
   rpc RaiseDue(RaiseDueRequest) returns (RaiseDueAnswer);
   rpc UsageReports(UsageReportsRequest) returns (UsageReportsAnswer);
-  // What the workers last said of each connected network, as the leader
-  // heard it since it began to lead: asked by a control node that does not
-  // lead, to answer with. Never agreed.
+  // What the workers last said of each connected network and of their
+  // host's second Linux, as the leader heard it since it began to lead:
+  // asked by a control node that does not lead, to answer with. Never agreed.
   rpc Seen(SeenRequest) returns (SeenAnswer);
 }
 
@@ -33,6 +33,13 @@ message SeenRequest {}
 
 message SeenAnswer {
   repeated NetworkFigures networks = 1;
+  // From 100 on the numbers are ours, so that virtax's next ones stay free.
+  repeated ProtectionSeen protections = 100;
+}
+
+message ProtectionSeen {
+  string node = 1;
+  Protection protection = 2;
 }
 
 message NetworkFigures {
@@ -137,6 +144,9 @@ message Usage {
   // How far each layer that was ordered pinned is on the worker's own disk,
   // as its storage server told it. A leader of rules 9 keeps it.
   repeated PinnedHere pinned = 21;
+  // Whether a second Linux takes over when the worker's host crashes; not
+  // there on a host that has none.
+  optional Protection protection = 100;
 }
 
 message PinnedHere {

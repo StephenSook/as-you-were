@@ -146,6 +146,7 @@ pub fn answer(figures: &BTreeMap<String, Figures>) -> proto::SeenAnswer {
                 }),
             })
             .collect(),
+        protections: Vec::new(),
     }
 }
 
