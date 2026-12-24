@@ -12,13 +12,14 @@
 # complete, 3 a round is invalid: the server died of the computer under it (server.sh faults), which says nothing about
 # virtax. The highest one of all rounds is given, and the last line counts them all.
 set -euo pipefail
-shopt -s inherit_errexit
 
 # How long a machine may take until it runs, and its program until it answers. Usually both are there after 10 seconds. On
 # a computer that is a virtual one itself each can take a minute, with a server in it and a machine in that.
 up=${AYW_UP_SECONDS:-300}
 why=                      # why a round broke off, where that is known
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=/dev/null
+. "$here/../qemu/common.sh"
 server() { bash "$here/../qemu/server.sh" "$@"; }
 # Whoever started this may be gone before it ends. Then nobody reads these lines, and the server is taken down all the same.
 trap '' PIPE
@@ -151,16 +152,16 @@ run() {
   server down "$n"
   trap - EXIT
   next 'What became of the connection, of the machine and of the value'
-  check "$out"
+  check "$out" || exit
 }
 
-check() {
+check() { # its code is what came out, and no failure of this script
   python3 -I "$here/plain.py" check "$@"
 }
 
 case ${1:-}:$# in
   run:3 | run:4) shift; run "$@" ;;
   check:1) usage ;;
-  check:*) shift; check "$@" ;;
+  check:*) shift; check "$@" || exit ;;
   *) usage ;;
 esac

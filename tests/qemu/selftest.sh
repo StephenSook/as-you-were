@@ -335,4 +335,18 @@ says 'a round on a server that died of the computer ends with 3' 3 ends "$dir/si
 says 'and all of them are counted' '4 rounds: 1 lost everything, 0 did not, 1 calm and kept everything, 1 incomplete, 1 invalid' \
   bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$results/plain-calm' '$dir/changed' '$dir/sick' 2> /dev/null | tail -1"
 
-finish selftest 98
+# A command that fails where nobody expected it: each script says where it broke off. The same line is planted into all of
+# them, right behind the one by which they get their common words.
+cp -R "$here/.." "$dir/planted"
+for script in qemu/image qemu/server qemu/release qemu/servertest rounds/plain; do
+  file=$dir/planted/$script.sh
+  sed -i '/^\. ".*\/\(common\|checks\)\.sh"$/a planted() { ls -d /not/there; }\nplanted' "$file"
+  line=$(grep -n '^planted()' "$file" | cut -d: -f1)
+  stops "$script.sh breaks off" "^STOPPED at ${file##*/}:$line: ls -d /not/there (ended with 2)" bash "$file" show 1
+done
+# What is looked at by the script itself is no such end.
+# shellcheck disable=SC2016 # the script puts these in
+printf '. "%s"\nplanted() { ls -d /not/there; }\nif planted; then exit 3; fi\n[ -z "$(planted || true)" ]\necho through\n' "$here/common.sh" > "$dir/calm.sh"
+says 'a failure that a script looks at itself does not count as one' 'through' bash -c "bash -euo pipefail '$dir/calm.sh' 2> '$dir/calm.txt'; grep STOPPED '$dir/calm.txt' || [ \$? = 1 ]"
+
+finish selftest 104
