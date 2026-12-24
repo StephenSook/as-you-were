@@ -1,5 +1,6 @@
 """What behind.py reads from a server, without one."""
 from contextlib import nullcontext
+import json
 
 import behind
 
@@ -52,3 +53,16 @@ def test_no_round_has_the_time_limit_of_an_earlier_one(monkeypatch, tmp_path):
     monkeypatch.setattr("sys.argv", ["behind.py", str(tmp_path / "new"), "--crash", "2", "--held", "1"])
     behind.main()
     assert seen == [None] * 3
+
+
+def test_the_numbers_of_a_run(tmp_path):
+    """A time that never came is counted as one that did not follow, and is in no middle value."""
+    folder = tmp_path / "chain"
+    folder.mkdir()
+    rows = [("crash", 2.5), ("held", None), ("crash", 3.5), ("held", 4.25), ("held", None)]
+    (folder / "behind.jsonl").write_text("".join(json.dumps(dict(kind=k, follows_s=t)) + "\n" for k, t in rows))
+    behind.facts(folder, "c" * 40)
+    found = [json.loads(line.removeprefix("FACT ")) for line in (folder / "facts.txt").read_text().splitlines()]
+    assert {f["id"]: (f["value"], f["n"], f["worst"]) for f in found} == {
+        "chain-crash-followed": (2, 2, None), "chain-crash-follows-s": (3.0, 2, 3.5),
+        "chain-held-followed": (1, 3, None), "chain-held-follows-s": (4.2, 1, 4.2)}

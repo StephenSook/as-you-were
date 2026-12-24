@@ -8,9 +8,11 @@ and only server 3 with its worker crashes, again and again:
             just before. This is what a crash can meet by chance, made to happen every time
 
   behind.py <new folder> [--crash 3] [--held 3]
+  behind.py <folder of a run> --facts <commit>   writes facts.txt there: the numbers that a text may name (tests/facts.py)
 
 One line for each time in the folder's behind.jsonl. `follows_s` is the time from the worker's start until a machine runs
-there that was asked for after it; null if none did within two minutes. Then the leading control node is started again,
+there that was asked for after it; null if none did within two minutes. `down_s` is the time from the order to crash until
+the worker's start. Then the leading control node is started again,
 and `follows_after_leader_s` says how long it took from there. The folder of each time has the journals and the
 connections that the log goes by, as the Linux at each end shows them; they name addresses."""
 import argparse
@@ -18,6 +20,7 @@ from contextlib import ExitStack
 import json
 import os
 from pathlib import Path
+import statistics
 import subprocess
 import sys
 import time
@@ -96,6 +99,7 @@ def once(root, n, kind, m, owner):
         HIT.call("ssh", "kill -STOP $(systemctl show virtax-worker -P MainPID)", timeout=6)
         m.make(owner, "network", "create")
         time.sleep(.3)
+    ordered = time.monotonic()
     HIT.call("crash", "--restart", "1", timeout=60)
     now = until(lambda: (w := worker())["active"] and w["boot"] != before["boot"] and w, 90)
     if now is None:
@@ -114,8 +118,8 @@ def once(root, n, kind, m, owner):
     asked_s = round(time.monotonic() - started, 2)
     follows = until(runs, WAIT)
     took, after = round(time.monotonic() - started, 2), None
-    row = dict(n=n, kind=kind, leader=led, leader_then=leader(), asked_s=asked_s, follows_s=took if follows else None,
-               load=os.getloadavg()[0])
+    row = dict(n=n, kind=kind, leader=led, leader_then=leader(), down_s=round(started - ordered, 2), asked_s=asked_s,
+               follows_s=took if follows else None, load=os.getloadavg()[0])
     evidence(root / f"{n}-{kind}", led)
     if not follows:
         again = time.monotonic()
@@ -135,12 +139,29 @@ def in_turn(crash, held):
     return [kind for i in range(max(crash, held)) for kind, n in (("crash", crash), ("held", held)) if i < n]
 
 
+def facts(folder, commit):
+    rows, name = [json.loads(line) for line in (folder / "behind.jsonl").read_text().splitlines()], folder.resolve().name
+    with (folder / "facts.txt").open("w", encoding="utf-8", newline="\n") as f:
+        for kind in sorted({row["kind"] for row in rows}):
+            took = [row["follows_s"] for row in rows if row["kind"] == kind]
+            some = [t for t in took if t is not None]
+            found = [dict(id=f"{name}-{kind}-followed", value=len(some), unit="times", n=len(took), worst=None)]
+            if some:
+                found.append(dict(id=f"{name}-{kind}-follows-s", value=round(statistics.median(some), 1), unit="seconds",
+                                  n=len(some), worst=round(max(some), 1)))
+            for fact in found:
+                f.write("FACT " + json.dumps(dict(fact, commit=commit, run=name)) + "\n")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("folder", type=Path)
     p.add_argument("--crash", type=int, default=3)
     p.add_argument("--held", type=int, default=3)
+    p.add_argument("--facts", metavar="COMMIT")
     args = p.parse_args()
+    if args.facts:
+        return facts(args.folder, args.facts)
     args.folder.mkdir(mode=0o700)
     plan = in_turn(args.crash, args.held)
     with ExitStack() as stack:
