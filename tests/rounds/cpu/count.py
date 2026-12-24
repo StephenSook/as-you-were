@@ -32,6 +32,10 @@ LISTS = ("work", "tick", "late", "struck", "ran")
 NEIGHBOUR = "02:00:00:00:00:91"
 # So long may something of the machine stand still, in ns. On a slow computer a program does so without a crash too.
 STANDS = 1.5e9
+# A program may stand still longer where it stood long before the crash too, but only up to this. Above it the round
+# was too load-perturbed to judge the programs, so it is INCOMPLETE, not ever more lenient. Chosen after 1.98 s had
+# been seen on a nested runner; use it only for rounds played after that, and leave older verdicts as they are.
+CAP = 3e9
 
 
 def values(line):
@@ -77,6 +81,8 @@ class Round:
         self.wrong, self.missing, self.facts = [], [], {}
         # The longest standstill of a program before the crash, and in the first and the last piece of that length after it.
         self.pieces = None
+        # A program stood still so long before the crash that this round cannot be judged, or None.
+        self.too_perturbed = None
         self.about = json.loads((self.folder / "round.json").read_text())
         # Where a processor of the machine stood still at the crash (cpu/places).
         self.at = self.about["kind"].partition("-at-")[2]
@@ -206,11 +212,15 @@ class Round:
             old = [(l["came"], l["work"][at]) for l in before if l["work"][at]]
             old = [point for point in old if point[0] >= old[-1][0] - (new[-1][0] - new[0][0])]
             known = longest(old) if len(before) >= 50 and old else None
-            limit = max(STANDS, known or 0)
-            goes_on(what, stop["work"][at], new, limit=limit, cause=", cause open")
+            too_long = known is not None and known > CAP
+            if too_long:
+                self.too_perturbed = f"{what} stood still for {known / 1e9:.1f} s before the crash, too long to judge"
+            else:
+                limit = max(STANDS, known or 0)
+                goes_on(what, stop["work"][at], new, limit=limit, cause=", cause open")
             self.facts.setdefault("standstill", {})[what] = {
                 "before_ms": None if known is None else round(known / 1e6), "after_ms": round(longest(new) / 1e6),
-                "limit_ms": round(limit / 1e6)}
+                "limit_ms": None if too_long else round(limit / 1e6)}
             if known is not None and again is None:
                 same = min(old[-1][0] - old[0][0], new[-1][0] - new[0][0])
                 piece = (longest([point for point in old if point[0] >= old[-1][0] - same]),
@@ -319,7 +329,12 @@ class Round:
     def verdict(self):
         if self.missing:
             return "INCOMPLETE", self.missing + self.wrong
-        return ("WRONG" if self.wrong else "RIGHT"), self.wrong
+        if self.wrong:
+            return "WRONG", self.wrong
+        # A round too perturbed to judge, but only once nothing else in it is wrong: a real fault still makes it WRONG.
+        if self.too_perturbed:
+            return "INCOMPLETE", [self.too_perturbed]
+        return "RIGHT", []
 
 
 def main():

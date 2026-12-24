@@ -8,6 +8,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 STOP, PAUSE = 100, 2000  # The number of the last line before the crash, and the pause in ms.
+STEP = 25  # Ms between two lines; a case widens it to reach a standstill of some seconds before the crash.
 DATE = 1_798_000_000_000_000_000
 PANIC = (
     "[   27.8] sysrq: Trigger a crash\n"
@@ -22,7 +23,7 @@ LISTS = ("work", "tick", "late", "struck", "ran")
 
 def line(number, processors):
     """What the machine says at its line of this number; there are 25 ms between two of them, and once the pause."""
-    up = 25 * number + (PAUSE if number > STOP else 0)
+    up = STEP * number + (PAUSE if number > STOP else 0)
     said = {
         "me": "2ba4", "clock": "tsc", "used": 2500 * number, "stat": number // 4, "disk": number, "got": number - 1,
         "bad_registers": 0, "bad_rights": 0, "bad_traps": 0, "bad_blocks": 0, "bad_words": 0, "bad_alarms": 0,
@@ -58,12 +59,21 @@ class Case:
         self.after = ""
         self.never = None  # What the judge must not say.
         self.stopped = 1250  # So many ms before the second Linux says so. It goes on with the machine 677 ms after that.
+        self.step = STEP  # A case widens this to make a standstill of some seconds before the crash.
         self.stop = {"me": "2ba4", "sent": STOP, "got": STOP - 1, "lines": STOP // 10, "disk": STOP,
                      "work": [STOP] * processors, "tick": [5 * STOP] * processors, "holds": [0] * processors}
         self.heard = lambda said, number: said
         self.shown = lambda said, number: said
 
     def judged(self, folder):
+        global STEP
+        STEP = self.step
+        try:
+            return self._judged(folder)
+        finally:
+            STEP = 25
+
+    def _judged(self, folder):
         far, before, after = ["1 called"], [], []
         for number in range(1, 501):
             came = line(number, self.processors)["date"] + 1_000_000
@@ -434,6 +444,40 @@ def _(this):
     this.files["tap.txt"] = "02:00:00:00:00:92\n"
     this.second.append("round: planted by this test: Address")
     this.heard = lambda said, number: said if number <= STOP + 1 else None
+
+
+# The cap on how long a program may have stood still before the crash: 3.0 s (count.py CAP). A case widens STEP so the
+# standstill before the crash can reach some seconds within the 100 lines before it.
+def long_step(this):
+    this.step = 40  # 100 lines before the crash span 4.0 s.
+
+
+@case("a program that stood for more than the cap before the crash", 2,
+      "the program of processor 0 stood still for 3.2 s before the crash, too long to judge")
+def _(this):
+    long_step(this)
+    this.heard = stalled("work", 0, (20, 81))  # lines 20..100 frozen: about 3.2 s before the crash
+
+
+@case("a program just under the cap, and after the crash no longer than before", 0,
+      '"the program of processor 0": {"before_ms": 2840, "after_ms": 0, "limit_ms": 2840}')
+def _(this):
+    long_step(this)
+    this.heard = stalled("work", 0, (30, 71))  # lines 30..100 frozen: about 2.8 s, under the cap
+
+
+@case("a program just under the cap, and after the crash longer than before", 1,
+      "the program of processor 0 stood still for 3.2 s after the comeback, cause open")
+def _(this):
+    long_step(this)
+    this.heard = stalled("work", 0, (30, 71), (110, 81))  # 2.8 s before, about 3.2 s after
+
+
+@case("a program over the cap, and a wrong register besides", 1, "registers: 1 wrong")
+def _(this):
+    long_step(this)
+    this.never = "too long to judge"  # a real fault is named, the round is not excused
+    this.heard = lambda said, number: put("bad_registers", 1)(stalled("work", 0, (20, 81))(said, number), number)
 
 
 @case("a control in which nothing was planted", 2, "nothing was planted", 2)
