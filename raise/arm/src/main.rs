@@ -130,6 +130,7 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
     };
     let told = told.map_err(one)?;
     let running = read("/proc/cmdline").map_err(one)?;
+    let running = line::on_known_buses(&running, &read("/proc/cpuinfo").map_err(one)?, Path::new("/sys/devices"));
     // Once: an upgrade can put another file there at any time, and what is loaded has to be what was looked at.
     let kernel_bytes = fs::read(&kernel).map_err(|error| one(format!("{}: {error}", kernel.display())))?;
     same_build(&kernel, &kernel_bytes, &read("/proc/sys/kernel/version").map_err(one)?, &release).map_err(one)?;

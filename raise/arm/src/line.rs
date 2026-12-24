@@ -1,6 +1,7 @@
 //! The command line of the second Linux. It is made here and nowhere else.
 
 use raise_first::order::{self, Order};
+use std::{fs, path::Path};
 
 /// Longer ones are cut off by the kernel, which puts one more word in front.
 const LONGEST: usize = 2000;
@@ -79,6 +80,41 @@ pub const RATE: &str = "tsc_early_khz=";
 const RATE_KNOWN: &str = "tsc_known_freq";
 /// The kernel reads no more of one word than this.
 const LONGEST_WORD: usize = 127;
+
+/// Linux asks each place of up to 255 buses for a card, to find a bus that the firmware does not name. On a real server
+/// that takes a few milliseconds. On a virtual one each question stops the processor, and all of them take as long as a
+/// third of the way to the first program. With this word it goes by what the firmware names.
+const ONLY_NAMED: &str = "pci=lastbus=0";
+
+/// The running line with that word, where the running Linux is on a virtual server and found no other bus. One that a
+/// person has set stays.
+pub fn on_known_buses(running: &str, cpuinfo: &str, devices: &Path) -> String {
+    let set = running.split_whitespace().any(|word| word.starts_with("pci=") && word.contains("lastbus="));
+    let is_virtual = cpuinfo
+        .lines()
+        .any(|line| line.starts_with("flags") && line.split_whitespace().any(|flag| flag == "hypervisor"));
+    if !set && is_virtual && all_named(devices) {
+        format!("{} {ONLY_NAMED}", running.trim_end())
+    } else {
+        running.into()
+    }
+}
+
+/// Whether the firmware has named each first bus that is there. False when that cannot be seen.
+fn all_named(devices: &Path) -> bool {
+    let Ok(entries) = fs::read_dir(devices) else { return false };
+    let mut some = false;
+    for entry in entries {
+        let Ok(entry) = entry else { return false };
+        if entry.file_name().as_encoded_bytes().starts_with(b"pci") {
+            some = true;
+            if !entry.path().join("firmware_node").exists() {
+                return false;
+            }
+        }
+    }
+    some
+}
 
 /// The areas as the installer wrote them down (/var/lib/raise/areas). A server without machines has no region for them.
 #[derive(Debug, PartialEq, Eq)]
@@ -253,6 +289,29 @@ mod tests {
             let words: Vec<&str> = made.split(' ').filter(|word| word.starts_with("cloud-init")).collect();
             assert_eq!(words, ["cloud-init=disabled"], "beside{word}");
         }
+    }
+
+    #[test]
+    fn only_a_virtual_server_whose_buses_are_all_named_goes_by_the_names() {
+        let devices = std::env::temp_dir().join(format!("raise-buses-{}", std::process::id()));
+        let named = |bus: &str| fs::create_dir_all(devices.join(bus).join("firmware_node")).expect("a folder");
+        let of = |running: &str, flags: &str| on_known_buses(running, &format!("flags\t\t: fpu {flags}\n"), &devices);
+        assert_eq!(of("ro quiet\n", "hypervisor"), "ro quiet\n", "nothing says which buses there are");
+        named("pci0000:00");
+        fs::create_dir_all(devices.join("system")).expect("a folder");
+        assert_eq!(of("ro quiet\n", "hypervisor"), "ro quiet pci=lastbus=0");
+        assert_eq!(of("ro pci=noaer", "hypervisor"), "ro pci=noaer pci=lastbus=0");
+        assert_eq!(of("ro quiet", "svm"), "ro quiet", "a real server");
+        for set in ["ro pci=lastbus=0 quiet", "ro pci=noaer,lastbus=0x40"] {
+            assert_eq!(of(set, "hypervisor"), set);
+        }
+        fs::create_dir_all(devices.join("pci0000:80")).expect("a folder");
+        assert_eq!(of("ro quiet", "hypervisor"), "ro quiet", "one is not named");
+        fs::remove_dir_all(&devices).expect("take it away");
+
+        let running = format!("{RUNNING} {ONLY_NAMED}");
+        let second = line(&running, &areas(), &order(), KHZ).expect("a line");
+        assert_eq!(second.matches(ONLY_NAMED).count(), 1, "{second}");
     }
 
     #[test]
