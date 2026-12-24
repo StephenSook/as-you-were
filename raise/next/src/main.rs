@@ -22,6 +22,7 @@ use raise_first::order::Order;
 use raise_first::{consoles, host};
 use raise_state::record::Record;
 use raise_state::room::Room;
+use raise_state::state;
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::os::fd::AsRawFd;
@@ -46,9 +47,15 @@ const NET: &str = "/bin/raise-net";
 const NET_FILE: &str = "/keep/raise/net.json";
 const NET_LOG: &str = "/run/raise/net.txt";
 const NETWORK: &str = "the network is there";
+/// One line for each time a second Linux woke up. The first program has written this one down before it starts this program.
+const WAKES: &str = "/keep/raise/wakes.jsonl";
 /// Why this program did not bring back what this server is kept for. The first program takes it into its own reason, as
 /// that is what stays when the server starts again.
 const WHY: &str = "/run/raise/why";
+/// How many bytes such a reason may have, and how much of the end of the network's log is read: it has a line for each
+/// machine that was left out.
+const WHY_MOST: usize = 4000;
+const NET_END: u64 = 256 << 10;
 /// What the server's own system shares with this one. The first program takes the same along when it goes over there.
 const ALONG: [&str; 5] = ["/dev", "/proc", "/sys", "/run", "/keep"];
 /// The first program's word for what this server is kept for, and the one for a server that has no worker.
@@ -85,6 +92,7 @@ fn main() -> ExitCode {
     match done {
         Ok(()) => ExitCode::SUCCESS,
         Err(why) => {
+            let why = programs::brief(&why, WHY_MOST);
             consoles::say(&format!("raise-next: {why}"));
             if name == "next"
                 && let Err(error) = leave(Path::new(WHY), &why)
@@ -154,7 +162,7 @@ fn next() -> Result<(), String> {
     kept.iter().try_for_each(|machine| files.write(machine, None, Some(&programs::socket(machine))))?;
     steps.done(&format!("the worker is told of {} machines", kept.len()));
 
-    let done = go_on(&order, room, &kept, &files, &steps);
+    let done = go_on(&order, room, &kept, &files, &steps).map_err(|why| programs::brief(&why, WHY_MOST));
     if let Err(why) = &done {
         for machine in &kept {
             if let Err(error) = files.write(machine, Some(why), None) {
@@ -222,7 +230,11 @@ fn later(rest: Rest, steps: &Steps) {
     }
     let (run, asleep) = rest.waking.join().unwrap_or_else(|_| (1, vec!["waking the processors broke off".into()]));
     asleep.iter().for_each(|why| steps.done(why));
-    steps.done(&format!("{run} processors run"));
+    let left_out = read(WAKES).and_then(|wakes| processors::left_out(&wakes)).unwrap_or_else(|error| {
+        steps.done(&format!("whether Linux left a processor out is not known: {error}"));
+        None
+    });
+    steps.done(&processors::count(run, asleep.len(), left_out));
 }
 
 /// Who waits for whom. A machine goes on only after both, so this ends when both are there or did not come. The storage
@@ -249,7 +261,7 @@ async fn before_machines<N, S>(far: bool, network: impl Future<Output = N>, stor
 fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Steps) -> Result<(), String> {
     let room = Arc::new(Room::open(room)?);
     let record = Record::read(&room, order.number);
-    let written = |number| record.as_ref().is_ok_and(|record| record.machines().any(|(_, it)| it.machine == number));
+    let written = |number| record.as_ref().is_ok_and(|record| state::only(record, number).is_ok());
     let taps_of = |machine: &String| (machine.clone(), machines::taps_of(&Path::new(MACHINES).join(machine), written));
     let taps: BTreeMap<_, _> = kept.iter().map(taps_of).collect();
     // Its name leads to nothing any more once this program has gone over to the server's own drive.
@@ -261,28 +273,28 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
     // No machine waits for the reading of another one.
     let mut runtime = tokio::runtime::Builder::new_multi_thread();
     let runtime = runtime.worker_threads(4).enable_all().build().map_err(|error| format!("no runtime: {error}"))?;
-    let (back, refused) = runtime.block_on(async {
+    let (back, refused, storage) = runtime.block_on(async {
         let network = async {
             let most = patience(all.len());
             let network = tokio::task::spawn_blocking(move || or_bare(network, most, &all, bare::taps)).await;
-            let network = network.unwrap_or_else(|error| Err(vec![error.to_string()]));
+            let (network, closed) = network.unwrap_or_else(|error| (Err(vec![error.to_string()]), BTreeMap::new()));
             if network.is_ok() {
                 steps.done(NETWORK);
             }
             let (Ok(said) | Err(said)) = &network;
             said.iter().for_each(|said| steps.done(said));
-            network.is_ok()
+            (network.is_ok(), closed)
         };
         let storage = || {
             let storage = programs::storage();
             steps.done(storage.as_ref().map_or_else(|why| &**why, |_| "the storage server is started"));
             storage
         };
-        let (over, heard) = watch::channel(false);
+        let (over, heard) = watch::channel(None);
         let before = async {
-            let done = before_machines(far, network, storage).await;
-            over.send_replace(true);
-            done
+            let ((back, closed), storage) = before_machines(far, network, storage).await;
+            over.send_replace(Some(Arc::new(closed)));
+            (back, storage)
         };
         let way = Way {
             room: room.clone(),
@@ -301,14 +313,15 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
             }
         };
         let machines = machines::each(kept, |machine| machines::go_on(machine, way.clone()), said);
-        let ((back, mut storage), refused) = tokio::join!(before, machines);
-        if let Ok(server) = &mut storage
-            && let Ok(Some(status)) = server.try_wait()
-        {
+        let ((back, storage), refused) = tokio::join!(before, machines);
+        let storage = storage.map_or_else(Some, |mut server| {
+            let status = server.try_wait().ok()??;
             let ended = format!("the storage server ended: {status}");
-            steps.done(&programs::with_last_words(ended, Path::new(programs::STORAGE_LOG)));
-        }
-        Ok::<_, String>((back, refused))
+            let why = programs::with_last_words(&ended, Path::new(programs::STORAGE_LOG));
+            steps.done(&why);
+            Some(why)
+        });
+        Ok::<_, String>((back, refused, storage))
     })?;
     let all_refused = refused.len() == kept.len();
     // Their connections came back with the network, and nobody would answer in them.
@@ -318,7 +331,7 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
         steps.done(&done.map_or_else(|why| why, |()| format!("the connections over {} are ended", left.join(", "))));
     }
     later(rest, steps);
-    if all_refused { Err(none(&refused)) } else { Ok(()) }
+    if all_refused { Err(none(&refused, storage)) } else { Ok(()) }
 }
 
 /// raise-first and `raise status` read these words, with `NETWORK` and the ones of `nothing_kept`.
@@ -329,10 +342,21 @@ fn told(machine: &str, result: &Result<(), String>) -> String {
     }
 }
 
-/// Why the server starts again although machines were kept.
-fn none(refused: &BTreeMap<String, String>) -> String {
-    let each: Vec<_> = refused.iter().map(|(machine, why)| format!("{machine}: {why}")).collect();
-    format!("no machine goes on: {}", each.join("; "))
+/// Why the server starts again although machines were kept: what became of the storage server, when it did not stay, and
+/// of as many machines as have room.
+fn none(refused: &BTreeMap<String, String>, storage: Option<String>) -> String {
+    let mut said = String::from("no machine goes on");
+    let machines = refused.iter().map(|(machine, why)| format!("{machine}: {why}"));
+    let storage = storage.map(|why| programs::brief(&why, WHY_MOST / 2));
+    for (at, why) in storage.into_iter().chain(machines).enumerate() {
+        if said.len() + why.len() > WHY_MOST - 100 {
+            let machines = refused.len();
+            return format!("{said}; and more, {machines} machines in all ({} has each one)", steps::FILE);
+        }
+        said += if at == 0 { ": " } else { "; " };
+        said += &why;
+    }
+    said
 }
 
 /// Starts to bring the network back. It has to be there before the first machine: a packet for one whose way is not
@@ -370,8 +394,13 @@ type Said = Vec<String>;
 /// Waits for the network. Without it the machines go on all the same, each with taps that lead nowhere: what they have
 /// in their memory and on their disks lives, and what they send is lost until virtax has made its network anew. So does
 /// a machine that a network that is back leaves out, as that makes no tap for one that it is not sure of. The answer is
-/// what to write down.
-fn or_bare<B>(network: Result<Child, String>, most: Duration, taps: &[String], bare: B) -> Result<Said, Said>
+/// what to write down, and why a tap could not be made: its machine does not go on.
+fn or_bare<B>(
+    network: Result<Child, String>,
+    most: Duration,
+    taps: &[String],
+    bare: B,
+) -> (Result<Said, Said>, BTreeMap<String, String>)
 where
     B: FnOnce(&[String]) -> Vec<bare::Made> + Send + 'static,
 {
@@ -381,17 +410,24 @@ where
     let names = taps.to_vec();
     // ignored: nobody hears an answer that came too late
     std::thread::spawn(move || done.send(bare(&names)));
-    let (mut made, mut failed) = (Vec::new(), Vec::new());
+    let (mut made, mut closed) = (Vec::new(), BTreeMap::new());
+    let mut late = None;
     match heard.recv_timeout(AT_ONCE) {
         Ok(taps) => taps.into_iter().for_each(|(tap, done)| match done {
             Ok(()) => made.push(tap),
-            Err(why) => failed.push(why),
+            Err(why) => drop(closed.insert(tap, why)),
         }),
-        Err(_) => failed.push(format!("their taps were not there after {} ms", AT_ONCE.as_millis())),
+        // One that the network made is up all the same, and its machine asks for that.
+        Err(_) => {
+            let why = format!("it was not there after {} ms", AT_ONCE.as_millis());
+            closed.extend(taps.iter().map(|tap| (tap.clone(), why.clone())));
+            late = Some(format!("their taps were not there after {} ms", AT_ONCE.as_millis()));
+        }
     }
-    match network {
+    let failed = late.map_or_else(|| closed.values().cloned().collect(), |late| vec![late]);
+    let said = match network {
         Ok(()) => {
-            let log = fs::read_to_string(NET_LOG).unwrap_or_default();
+            let log = programs::end_of(Path::new(NET_LOG), NET_END).unwrap_or_default();
             let left = made.iter().map(|tap| format!("tap {tap} leads nowhere yet: {}", left_out(&log, tap)));
             Ok(left.chain(failed).collect())
         }
@@ -399,7 +435,8 @@ where
             let without = "the machines go on without their network until virtax makes it anew";
             Err([vec![why, without.to_owned()], failed].concat())
         }
-    }
+    };
+    (said, closed)
 }
 
 /// Why the network's program made no tap of this name, in its own words. It names each one that its list has.
@@ -418,8 +455,9 @@ fn wait(mut program: Child, most: Duration) -> Result<(), String> {
     match ended(&mut program, most)? {
         Some(status) if status.success() => Ok(()),
         Some(status) => {
-            let said = fs::read_to_string(NET_LOG).unwrap_or_default();
-            Err(format!("{NET} failed, {status}: {}", said.lines().last().unwrap_or_default()))
+            let said = programs::end_of(Path::new(NET_LOG), programs::END).unwrap_or_default();
+            let last = programs::brief(said.lines().last().unwrap_or_default(), programs::LAST_WORDS);
+            Err(format!("{NET} failed, {status}: {last}"))
         }
         None => {
             // SAFETY: a call without memory. The group has this program's number, which stays its own until it is waited for.
@@ -471,9 +509,20 @@ mod tests {
         let refused = [("one", "its tap is not there"), ("two", "the machine was still being started")];
         let refused = refused.map(|(machine, why)| (machine.into(), why.into())).into();
         assert_eq!(
-            none(&refused),
+            none(&refused, None),
             "no machine goes on: one: its tap is not there; two: the machine was still being started"
         );
+        // The machines' own reasons do not say what the storage server said.
+        let storage = Some("the storage server ended: exit status: 1".to_owned());
+        assert_eq!(
+            none(&refused, storage),
+            "no machine goes on: the storage server ended: exit status: 1; one: its tap is not there; two: the machine was \
+             still being started"
+        );
+        let many = (0..200).map(|at| (format!("m{at:03}"), "x".repeat(600))).collect();
+        let said = none(&many, None);
+        assert!(said.len() <= WHY_MOST && said.contains("m005: x") && !said.contains("m006"), "{}", said.len());
+        assert!(said.ends_with("x; and more, 200 machines in all (/run/raise/steps.txt has each one)"));
     }
 
     #[test]
@@ -508,18 +557,19 @@ mod tests {
         let network = stuck(&file);
         let started = fs::read_to_string(&file).expect("a number");
         fs::remove_file(&file).expect("removed");
-        let (over, heard) = watch::channel(false);
+        let (over, heard) = watch::channel(None);
         let taps = ["tap7".to_owned()];
         let bare = |names: &[String]| vec![(names.join(" "), Err(format!("asked for {}", names.join(" "))))];
         let network = tokio::task::spawn_blocking(move || or_bare(Ok(network), AT_ONCE / 20, &taps, bare));
         let before = async {
             let (network, ()) = before_machines(true, network, || ()).await;
-            over.send_replace(true);
-            network.expect("it did not break off")
+            let (network, closed) = network.expect("it did not break off");
+            over.send_replace(Some(Arc::new(closed)));
+            network
         };
         let go_on = |_| {
             let mut heard = heard.clone();
-            async move { heard.wait_for(|over| *over).await.map(drop).map_err(|error| error.to_string()) }
+            async move { heard.wait_for(Option::is_some).await.map(drop).map_err(|error| error.to_string()) }
         };
         let machines = ["one", "two"].map(String::from);
         let machines = machines::each(&machines, go_on, |_, _| ());
@@ -552,20 +602,26 @@ mod tests {
         let taps = ["tap7".to_owned()];
         // One that is back can have left a machine out.
         let made = or_bare(run("exit 0"), AT_ONCE * 5, &taps, |names| vec![(names.join(" "), Ok(()))]);
-        assert_eq!(made, Ok(vec!["tap tap7 leads nowhere yet: it is not in the list of the network".to_owned()]));
-        assert_eq!(or_bare(run("exit 0"), AT_ONCE * 5, &taps, |_| vec![]), Ok(vec![]));
+        let left = "tap tap7 leads nowhere yet: it is not in the list of the network".to_owned();
+        assert_eq!(made, (Ok(vec![left]), BTreeMap::new()));
+        assert_eq!(or_bare(run("exit 0"), AT_ONCE * 5, &taps, |_| vec![]), (Ok(vec![]), BTreeMap::new()));
+        // One at which no door could be put: its machine hears why.
+        let shut = |names: &[String]| vec![(names.join(" "), Err("no door".to_owned()))];
+        let (said, closed) = or_bare(run("exit 0"), AT_ONCE * 5, &taps, shut);
+        assert_eq!((said, &*closed["tap7"]), (Ok(vec!["no door".to_owned()]), "no door"));
         let log = "LEFT OUT: machine 10.64.0.3 (tap7) has no network: why\nLEFT OUT: machine 10.64.0.2 (tap70)\n{}\n";
         assert_eq!(left_out(log, "tap7"), "machine 10.64.0.3 (tap7) has no network: why");
         let log = "LEFT OUT: tap7 is not in the list, so its machine has no network\n";
         assert_eq!(left_out(log, "tap7"), "tap7 is not in the list, so its machine has no network");
-        let said = or_bare(run("exit 3"), AT_ONCE * 5, &taps, |_| vec![]).expect_err("it failed");
+        let said = or_bare(run("exit 3"), AT_ONCE * 5, &taps, |_| vec![]).0.expect_err("it failed");
         assert!(said.len() == 2 && said[0].starts_with("/bin/raise-net failed, exit status: 3"), "{said:?}");
         let said = or_bare(Err("not started".into()), AT_ONCE, &taps, |_| {
             std::thread::sleep(AT_ONCE * 2);
             vec![]
         });
-        let said = said.expect_err("it was not started");
+        let (said, closed) = (said.0.expect_err("it was not started"), said.1);
         assert_eq!((&*said[0], &*said[2]), ("not started", "their taps were not there after 1000 ms"));
+        assert_eq!(closed["tap7"], "it was not there after 1000 ms");
     }
 
     /// What happened in which order, when the network takes a while.
