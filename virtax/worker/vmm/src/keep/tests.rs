@@ -27,7 +27,7 @@ fn block(name: &str) -> virtax_machine::proto::Block {
     }
 }
 
-fn prepare() -> proto::PrepareRequest {
+pub fn prepare() -> proto::PrepareRequest {
     proto::PrepareRequest {
         machine: Some(virtax_machine::proto::Machine {
             id: String::from("kept"),
@@ -52,13 +52,20 @@ fn prepare() -> proto::PrepareRequest {
 }
 
 /// A machine that runs, kept in `directory` as its devices write it.
-fn running(directory: &Path) -> Keep {
+pub fn running(directory: &Path) -> Keep {
     running_on(directory, None, Ok("armed\n".into()))
 }
 
 /// The same on the memory `memory`, where the host module says `region`.
 fn running_on(directory: &Path, memory: Option<u64>, region: std::io::Result<String>) -> Keep {
-    let keep = Keep::begin_told(directory, prepare(), memory, region).unwrap();
+    let keep = Keep::begin_told(
+        directory,
+        own(directory).unwrap(),
+        prepare(),
+        memory,
+        region,
+    )
+    .unwrap();
     let mut devices = keep.answers(Part::Devices).unwrap();
     devices.changed(
         &kept::Devices {
@@ -367,7 +374,9 @@ fn memory_that_ends_with_the_kernel_is_no_protection() {
     assert_eq!(lacks(Some(4096), Ok("off\n".into())), Vec::<String>::new());
     // A new vmm on the same kernel finds the memory all the same.
     let directory = tempfile::tempdir().unwrap();
-    let keep = Keep::begin_told(directory.path(), prepare(), None, Ok("off\n".into())).unwrap();
+    let owned = own(directory.path()).unwrap();
+    let region = Ok("off\n".into());
+    let keep = Keep::begin_told(directory.path(), owned, prepare(), None, region).unwrap();
     let order = &keep.order.lock().unwrap().order;
     assert!(order.unprotected.iter().all(|lack| lack.by_panic));
 }
@@ -677,15 +686,15 @@ fn a_directory_whose_vmm_lives_is_refused_to_another() {
     let before = read();
     // From here on this is another vmm.
     held::forget(directory.path());
-    let begun = Keep::begin(directory.path(), prepare(), None);
-    let why = format!("{:#}", begun.unwrap_err());
-    assert!(why.contains("another vmm that lives keeps"), "{why}");
+    let owned = own(directory.path());
+    assert!(matches!(owned, Err(NotHeld::ByAnother)), "{owned:?}");
     let taken = Keep::take_up(directory.path(), Vec::new());
     assert!(matches!(taken, Err(Refused::Held(..))), "{taken:?}");
     assert_eq!(read(), before);
     drop(keep);
     // Its own next start is not another vmm's.
     let first = Keep::take_up(directory.path(), Vec::new()).unwrap();
-    let second = Keep::begin(directory.path(), prepare(), None).unwrap();
+    let owned = own(directory.path()).unwrap();
+    let second = Keep::begin(directory.path(), owned, prepare(), None).unwrap();
     drop((first, second));
 }

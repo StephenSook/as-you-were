@@ -39,7 +39,9 @@ pub mod access;
 pub mod assets;
 pub mod crash;
 mod held;
-pub use held::NotHeld;
+#[cfg(test)]
+pub use held::forget;
+pub use held::{NotHeld, own};
 pub mod plugged;
 pub mod record;
 pub mod sent;
@@ -443,16 +445,7 @@ pub struct Keep {
     sent: Mutex<Option<sent::All>>,
     had: OnceLock<Had>,
     /// No other vmm keeps a machine in the directory meanwhile.
-    _held: Arc<File>,
-}
-
-/// Has another vmm that lives keep its machine in `directory`, until what is
-/// given here is dropped.
-#[cfg(test)]
-pub fn held_by_another(directory: &Path) -> Arc<File> {
-    let held = held::hold(directory).unwrap();
-    held::forget(directory);
-    held
+    owned: Arc<File>,
 }
 
 impl std::fmt::Debug for Keep {
@@ -486,37 +479,35 @@ fn memory_ends(region: std::io::Result<String>) -> Option<String> {
 pub const NOT_WRITTEN: &str = "nothing writes its processors down as the host's kernel ends";
 
 impl Keep {
-    /// Begins to keep a new machine in `directory`, in the place of what was
-    /// there: `prepare` is what it is started with. With `memory` its memory
-    /// is a file of that many bytes there.
+    /// Begins to keep a new machine in `directory`, which is `owned`, in the
+    /// place of what was there: `prepare` is what it is started with. With
+    /// `memory` its memory is a file of that many bytes there.
     pub fn begin(
         directory: &Path,
+        owned: Arc<File>,
         prepare: proto::PrepareRequest,
         memory: Option<u64>,
     ) -> anyhow::Result<Self> {
-        Self::begin_told(directory, prepare, memory, std::fs::read_to_string(REGION))
+        let region = std::fs::read_to_string(REGION);
+        Self::begin_told(directory, owned, prepare, memory, region)
     }
 
     /// [`Keep::begin`], with what the host module says at [`REGION`].
     fn begin_told(
         directory: &Path,
+        owned: Arc<File>,
         prepare: proto::PrepareRequest,
         memory: Option<u64>,
         region: std::io::Result<String>,
     ) -> anyhow::Result<Self> {
-        let made = std::fs::create_dir_all(directory).map_err(NotHeld::Failed);
-        let held = made.and_then(|()| held::hold(directory));
-        let begun = held.map_err(anyhow::Error::new).and_then(|held| {
-            // What is half made would take the room there is.
-            Self::begin_in(directory, held, prepare, memory, region)
-                .inspect_err(|_| drop(discard(directory)))
-        });
-        begun.with_context(|| format!("cannot keep the machine in {}", directory.display()))
+        // What is half made would take the room there is.
+        Self::begin_in(directory, owned, prepare, memory, region)
+            .inspect_err(|_| drop(discard(directory)))
     }
 
     fn begin_in(
         directory: &Path,
-        held: Arc<File>,
+        owned: Arc<File>,
         prepare: proto::PrepareRequest,
         memory: Option<u64>,
         region: std::io::Result<String>,
@@ -573,7 +564,7 @@ impl Keep {
             crash: Mutex::new(None),
             sent: Mutex::new(None),
             had: OnceLock::new(),
-            _held: held,
+            owned,
         })
     }
 
@@ -581,7 +572,7 @@ impl Keep {
     /// come back on it; `exits` is how its processors left KVM last.
     pub fn take_up(directory: &Path, exits: Vec<Exit>) -> Result<Self, Refused> {
         order(directory)?;
-        let held = held::hold(directory)
+        let owned = held::hold(directory)
             .map_err(|error| Refused::Held(directory.to_owned(), error.to_string()))?;
         // Read again, now that nobody else writes it.
         let mut order = order(directory)?;
@@ -610,12 +601,17 @@ impl Keep {
             crash: Mutex::new(None),
             sent: Mutex::new(None),
             had: OnceLock::new(),
-            _held: held,
+            owned,
         })
     }
 
     pub fn directory(&self) -> &Path {
         &self.directory
+    }
+
+    /// What holds the directory for this vmm.
+    pub fn owned(&self) -> Arc<File> {
+        self.owned.clone()
     }
 
     /// The machine's memory, when it is a file of the kept directory.
@@ -951,4 +947,4 @@ fn discard(directory: &Path) -> std::io::Result<()> {
 }
 
 #[cfg(test)]
-mod tests;
+pub mod tests;

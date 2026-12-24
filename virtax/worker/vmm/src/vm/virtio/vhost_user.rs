@@ -2198,7 +2198,8 @@ mod tests {
             )])
             .unwrap();
             let kept = directory.path().join("kept");
-            let keep = Arc::new(Keep::begin(&kept, Default::default(), None).unwrap());
+            let owned = crate::keep::own(&kept).unwrap();
+            let keep = Arc::new(Keep::begin(&kept, owned, Default::default(), None).unwrap());
             let mut block = disk();
             let (ours, theirs) = UnixStream::pair().unwrap();
             let asked = Asked::default();
