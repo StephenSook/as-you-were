@@ -171,6 +171,12 @@ def test_what_was_sent_again_is_only_counted(recovered, tmp_path, replay):
     before = replay(raw, all=True)
     assert before["resent"] == sum(record.rows(raw / "tcp.jsonl")[-1][name]["resent"] for name in BOTH)
     change(raw, "tcp.jsonl", later("from_caller", resent=5))
+
+    def linux(rows):  # It has counted them too, or the two do not fit.
+        for row in rows:
+            if row["step"] == "stream":
+                row["data"]["linux"]["after"]["RetransSegs"] += 5
+    change(raw, "events.jsonl", linux)
     after = replay(raw, all=True)
     assert after == dict(before, resent=before["resent"] + 5) and after["verdict"] == "PASS"
 
