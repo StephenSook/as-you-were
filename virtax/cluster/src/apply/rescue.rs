@@ -124,6 +124,47 @@ fn eligible(state: &State, m: &proto::Placed, from: &str, to: &str) -> Result<()
     Ok(())
 }
 
+/// Whether the Linux that has this number runs on, as far as the cluster knows.
+fn lives(state: &State, node: &str, boot: u64) -> bool {
+    worker_at(state, node).is_ok_and(|w| w.health() == proto::Health::Alive)
+        && state.table::<Linuxes>().now(node) == Some(boot)
+}
+
+/// A stop ends a rescue that did not come to its end. The machine is stopped
+/// under a new owner number, so nothing of the rescue can go on, and it starts
+/// from its disks. That is right only if it runs nowhere.
+pub(super) fn give_up(state: &mut State, id: &str) -> Option<Applied> {
+    let m = machine_of(state, id)?;
+    let r = m.recovery.as_ref().filter(|r| r.restore_required)?;
+    let grant = r.reservation.as_ref()?;
+    if lives(state, &grant.from, grant.previous_boot) {
+        return Some(Err(refused(id, "the server that had the machine is alive")));
+    }
+    if r.takeover_digest.is_some() && lives(state, &grant.to, grant.boot) {
+        return Some(Err(refused(
+            id,
+            "the server that takes the machine over is alive and may run it",
+        )));
+    }
+    let Some(epoch) = r.epoch.checked_add(1) else {
+        return Some(Err(refused(id, "owner number exhausted")));
+    };
+    let ended = change_machine(state, id, |m| {
+        m.set_wanted(Phase::Stopped);
+        if let Some(r) = &mut m.recovery {
+            (r.epoch, r.boot) = (epoch, 0);
+            (r.reservation, r.takeover_digest) = (None, None);
+            r.restore_required = false;
+        }
+    });
+    let stopped = proto::Transition {
+        machine: id.into(),
+        on: String::new(),
+        to: Phase::Stopped as i32,
+    };
+    Some(ended.and_then(|()| super::transitioned(state, stopped)))
+}
+
 // Claim (Back as well): compare with the latest reservation, even if its
 // writer stopped before Start. Replacing it invalidates both later commands.
 pub(super) fn reserve(state: &mut State, c: proto::ReserveRescue) -> Applied {
@@ -149,6 +190,9 @@ pub(super) fn reserve(state: &mut State, c: proto::ReserveRescue) -> Applied {
     }
     eligible(state, m, &c.from, &c.to)?;
     destination_boot(state, &c)?;
+    if c.from != c.to && lives(state, &c.from, r.boot) {
+        return Err(refused(&m.id, "the server that has the machine is alive"));
+    }
     let epoch = r
         .epoch
         .checked_add(1)
@@ -292,7 +336,7 @@ pub(super) fn competing(state: &State, c: &Change) -> Result<(), Refusal> {
         _ => return Ok(()),
     };
     if let Some(r) = machine_of(state, id).and_then(|m| m.recovery.as_ref())
-        && (r.restore_required
+        && (r.restore_required && !matches!(c, Change::StopMachine(_))
             || matches!(
                 c,
                 Change::MoveMachine(_) | Change::Switch(_) | Change::BringBack(_)
@@ -314,6 +358,7 @@ fn check_owner(
         let linux = state.table::<Linuxes>().under(&v.by, v.incarnation);
         linux.is_none()
             || m.on.as_ref().is_some_and(|on| *on != v.by)
+            || (m.on.is_none() && matches!(&v.reported, Some(Reported::Transition(t)) if t.to() != Phase::Stopped))
             || (r.boot != 0 && Some(r.boot) != linux)
             || matches!(&v.reported, Some(Reported::Transition(t)) if !t.on.is_empty() && t.on != v.by)
             || matches!(&v.reported, Some(Reported::Moved(_) | Reported::Stayed(_)))

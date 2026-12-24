@@ -883,6 +883,9 @@ fn applied(state: &mut State, change: Change) -> Applied {
         Change::RemoveMachine(change) => remove_machine(state, change),
         Change::StartMachine(change) => start(state, change),
         Change::StopMachine(change) => {
+            if let Some(ended) = rescue::give_up(state, &change.machine) {
+                return ended;
+            }
             let before = machine_at(state, &change.machine)?;
             let stopping = (before.wanted() == Phase::Stopped && before.phase() != Phase::Stopped)
                 .then_some(before.gently);

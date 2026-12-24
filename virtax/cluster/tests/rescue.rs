@@ -245,7 +245,7 @@ async fn strict_needs_a_node_key_before_proposal() {
 
 #[test]
 fn stale_destination_boot() {
-    let mut s = running(true);
+    let mut s = lost();
     let mut stale = claim("peer");
     stale.boot -= 1;
     refused(&mut s, Change::ReserveRescue(stale));
@@ -321,7 +321,7 @@ fn finish() -> Change {
 #[test]
 fn owner_number_does_not_wrap() {
     for current in [u64::MAX - 1, u64::MAX] {
-        let mut s = running(true);
+        let mut s = lost();
         let Some(Ok(())) = s.update::<Machines, _>(&"vm".into(), |m| {
             m.recovery.as_mut().expect("strict").epoch = current;
         }) else {
@@ -344,23 +344,16 @@ fn owner_number_does_not_wrap() {
 #[test]
 fn race_both_doors() {
     for (a, b) in [("home", "peer"), ("peer", "home")] {
-        let mut s = running(true);
+        let mut s = if a == "peer" { lost() } else { running(true) };
         done(&mut s, Change::ReserveRescue(claim(a)));
         refused(&mut s, Change::ReserveRescue(claim(b)));
         assert_eq!(placed(&s).recovery.as_ref().expect("fixture").epoch, 2);
-        refused(
-            &mut s,
-            Change::StopMachine(p::StopMachine {
-                machine: "vm".into(),
-                ..Default::default()
-            }),
-        );
     }
 }
 
 #[test]
 fn stale_report() {
-    let mut s = running(true);
+    let mut s = lost();
     let mut wrong = claim("home");
     wrong.previous_boot += 1;
     refused(&mut s, Change::ReserveRescue(wrong));
@@ -378,7 +371,7 @@ fn stale_report() {
 
 #[test]
 fn wrong_disk() {
-    let mut s = running(true);
+    let mut s = lost();
     done(&mut s, Change::ReserveRescue(claim("peer")));
     refused(&mut s, finish());
     for flaw in 0..7 {
@@ -420,7 +413,7 @@ fn wrong_disk() {
 
 #[test]
 fn duplicate_after_reload() {
-    let mut s = running(true);
+    let mut s = lost();
     for c in [
         Change::ReserveRescue(claim("peer")),
         Change::TakeOverMachine(take()),
@@ -445,6 +438,8 @@ fn duplicate_after_reload() {
     next.previous_boot = 22;
     next.boot = 33;
     announce(&mut s, "home", 33);
+    done(&mut s, found("home", p::Found::Alive));
+    done(&mut s, found("peer", p::Found::Dead));
     done(&mut s, Change::ReserveRescue(next));
     assert_eq!(placed(&s).recovery.as_ref().expect("fixture").epoch, 3);
     refused(&mut s, finish());
@@ -492,12 +487,16 @@ fn ordinary_commands_and_mode() {
 #[test]
 fn refused_owner_can_pass_an_unfinished_reservation() {
     for carried in [false, true] {
-        let mut s = running(true);
+        let mut s = lost();
         done(&mut s, Change::ReserveRescue(claim("peer")));
         if carried {
             done(&mut s, Change::TakeOverMachine(take()));
         }
         let mut s = State::decode(&s.encode()).expect("restart");
+        done(&mut s, found("home", p::Found::Alive));
+        if carried {
+            done(&mut s, found("peer", p::Found::Dead));
+        }
         let mut back = claim("home");
         back.operation = "back".into();
         back.boot = 11;
@@ -537,11 +536,22 @@ fn refused_owner_can_pass_an_unfinished_reservation() {
 
 const TAGGED: u32 = (1 << 31) | 9;
 
-fn health(found: p::Found) -> Change {
+fn found(node: &str, found: p::Found) -> Change {
     Change::Health(p::FoundHealth {
-        node: "peer".into(),
+        node: node.into(),
         found: found as i32,
     })
+}
+
+fn health(how: p::Found) -> Change {
+    found("peer", how)
+}
+
+/// A machine whose server is gone.
+fn lost() -> State {
+    let mut s = running(true);
+    done(&mut s, found("home", p::Found::Dead));
+    s
 }
 
 fn strict_changes() -> [Change; 6] {
@@ -657,8 +667,10 @@ fn rescue_rules_ordinary_replay_and_upgrade_from_snapshot() {
 
 #[test]
 fn rescue_rules_raise_during_a_rescue() {
-    let mut s = running(true);
+    let mut s = lost();
     done(&mut s, Change::ReserveRescue(claim("peer")));
+    // A member that is away holds each raise back.
+    done(&mut s, found("home", p::Found::Alive));
     // A pre-gate build could have kept an in-flight reservation at nine.
     let mut below = snapshot_at(&s, 9);
     refused(&mut below, Change::TakeOverMachine(take()));
@@ -678,7 +690,7 @@ fn rescue_rules_raise_during_a_rescue() {
 #[test]
 fn restarted_destination_can_be_replaced_at_either_boundary() {
     for carried in [false, true] {
-        let mut s = running(true);
+        let mut s = lost();
         done(&mut s, Change::ReserveRescue(claim("peer")));
         if carried {
             done(&mut s, Change::TakeOverMachine(take()));
@@ -838,7 +850,7 @@ fn the_next_linux_of_a_server_claims_its_machine_unless_it_was_given_away() {
     assert_eq!(owner(&s), (2, 22));
 
     // It was away for long, and the peer has the machine: with the number that it knows, and with the current one.
-    let mut s = running(true);
+    let mut s = lost();
     done(&mut s, Change::ReserveRescue(claim("peer")));
     done(&mut s, Change::TakeOverMachine(take()));
     done(&mut s, finish());
@@ -880,7 +892,7 @@ fn drain(node: &str) -> Change {
 
 /// The machine goes on with the peer, from save 7 and under owner number 2.
 fn rescued() -> State {
-    let mut s = running(true);
+    let mut s = lost();
     done(&mut s, Change::ReserveRescue(claim("peer")));
     done(&mut s, Change::TakeOverMachine(take()));
     done(&mut s, finish());
@@ -910,7 +922,7 @@ fn a_claim_names_the_place_of_the_machine_and_a_server_that_can_take_it() {
         "destination does not take machines",
     );
 
-    let mut s = running(true);
+    let mut s = lost();
     done(
         &mut s,
         Change::Capacity(p::Capacity {
@@ -921,6 +933,7 @@ fn a_claim_names_the_place_of_the_machine_and_a_server_that_can_take_it() {
         }),
     );
     refused(&mut s, Change::ReserveRescue(claim("peer")));
+    done(&mut s, found("home", p::Found::Alive));
     done(&mut s, Change::ReserveRescue(claim("home")));
 
     // A second claim cannot go by the name of the one before it.
@@ -935,7 +948,7 @@ fn a_claim_names_the_place_of_the_machine_and_a_server_that_can_take_it() {
 #[test]
 fn what_changed_after_the_claim_stops_the_take_over() {
     let claimed = || {
-        let mut s = running(true);
+        let mut s = lost();
         done(&mut s, Change::ReserveRescue(claim("peer")));
         s
     };
@@ -981,6 +994,8 @@ fn a_rescue_ends_only_after_a_take_over_and_never_goes_to_an_older_save() {
     let mut next = claim("home");
     next.from = "peer".into();
     (next.expected_epoch, next.previous_boot, next.boot) = (2, 22, 33);
+    done(&mut s, found("home", p::Found::Alive));
+    done(&mut s, found("peer", p::Found::Dead));
     done(&mut s, Change::ReserveRescue(next));
     let mut t = take();
     t.operation = "home".into();
@@ -1087,9 +1102,90 @@ fn a_strict_machine_is_not_moved_and_its_disk_stays_as_it_is_during_a_rescue() {
     };
     let mut s = running(true);
     done(&mut s, grow(2 << 30));
+    done(&mut s, found("home", p::Found::Dead));
     done(&mut s, Change::ReserveRescue(claim("peer")));
     refused_for(&mut s, grow(3 << 30), "not from the active owner");
     done(&mut s, Change::TakeOverMachine(take()));
     done(&mut s, finish());
     done(&mut s, grow(3 << 30));
+}
+
+#[test]
+fn a_machine_is_not_claimed_from_a_server_that_runs_it() {
+    let alive = "the server that has the machine is alive";
+    let mut s = running(true);
+    refused_for(&mut s, Change::ReserveRescue(claim("peer")), alive);
+    // The server is there again with another Linux, or it crashed and only its memory counts.
+    for change in [
+        runs_on("home", 12, 12),
+        found("home", p::Found::Crashed),
+        found("home", p::Found::Dead),
+    ] {
+        let mut s = running(true);
+        done(&mut s, change);
+        done(&mut s, Change::ReserveRescue(claim("peer")));
+    }
+}
+
+#[test]
+fn a_stop_ends_a_rescue_that_cannot_end_and_only_while_the_machine_runs_nowhere() {
+    for carried in [false, true] {
+        let mut s = lost();
+        done(&mut s, Change::ReserveRescue(claim("peer")));
+        if carried {
+            done(&mut s, Change::TakeOverMachine(take()));
+            refused_for(
+                &mut s,
+                stop(),
+                "the server that takes the machine over is alive and may run it",
+            );
+            announce(&mut s, "peer", 23);
+        }
+        done(&mut s, found("home", p::Found::Alive));
+        refused_for(&mut s, stop(), "the server that had the machine is alive");
+        done(&mut s, found("home", p::Found::Dead));
+
+        done(&mut s, stop());
+        assert_eq!(placed(&s).phase(), Phase::Stopped);
+        assert_eq!(placed(&s).on, None);
+        assert_eq!(owner(&s), (3, 0));
+        for late in [
+            Change::ReserveRescue(claim("peer")),
+            Change::TakeOverMachine(take()),
+            finish(),
+        ] {
+            refused(&mut s, late);
+        }
+        for by in ["home", "peer"] {
+            let boot = if by == "home" { 11 } else { 22 };
+            let late = apply(&mut s, transition(by, boot, 9, Phase::Running));
+            assert!(matches!(late, Outcome::Refused(_)), "{late:?}");
+        }
+        let mut s = State::decode(&s.encode()).unwrap();
+        done(
+            &mut s,
+            Change::RemoveMachine(p::RemoveMachine {
+                machine: "vm".into(),
+            }),
+        );
+    }
+}
+
+#[test]
+fn a_machine_starts_again_after_a_rescue_was_given_up() {
+    let mut s = lost();
+    done(&mut s, Change::ReserveRescue(claim("peer")));
+    done(&mut s, stop());
+    // The server that had it may still write its disks, so another one waits until they are let go.
+    done(&mut s, start("peer"));
+    assert_eq!(placed(&s).on, None);
+    refused(&mut s, transition("peer", 22, 2, Phase::Running));
+    done(&mut s, found("home", p::Found::Alive));
+    let let_go = Reported::Dropped(p::reported::Dropped {
+        node: "home".into(),
+        volumes: vec!["boot".into(), "data".into()],
+    });
+    done(&mut s, report("home", 11, 9, let_go));
+    done(&mut s, transition("peer", 22, 2, Phase::Running));
+    assert_eq!(owner(&s), (3, 22));
 }

@@ -13,6 +13,7 @@ DISKS = "rescue:only_the_owner_speaks_for_the_disks"
 MOVED = "rescue:a_strict_machine_is_not_moved_and_its_disk_stays_as_it_is_during_a_rescue"
 RESTART = "rescue:a_worker_restart_keeps_the_linux_owners_grant_stop_and_start"
 STOPPED = "rescue:a_stopped_machine_lets_its_disks_go_and_starts_anywhere_under_a_new_number"
+GIVEN_UP = "rescue:a_stop_ends_a_rescue_that_cannot_end_and_only_while_the_machine_runs_nowhere"
 WRONG = "rescue:wrong_disk"
 ELIGIBLE = "    eligible(state, m, &grant.from, &grant.to)?;\n    destination_boot(state, grant)?;\n    let carry"
 FINISHED = "    destination_boot(state, grant)?;\n    change_machine(state, &c.machine"
@@ -55,6 +56,17 @@ FIRST = [
     ("grown during a rescue", "return check_disk(state, &x.disk, None),", "return Ok(()),", MOVED, ACCEPTED),
     ("program for its Linux", "let linux = state.table::<Linuxes>().under(&v.by, v.incarnation);",
      "let linux = Some(v.incarnation);", RESTART, "not from the active owner"),
+    ("claim from a living server", "if c.from != c.to && lives(state, &c.from, r.boot) {", "if false {",
+     "rescue:a_machine_is_not_claimed_from_a_server_that_runs_it", ACCEPTED),
+    ("the server lives with another Linux", "\n        && state.table::<Linuxes>().now(node) == Some(boot)", "",
+     "rescue:a_machine_is_not_claimed_from_a_server_that_runs_it", "the server that has the machine is alive"),
+    ("given up while it runs", "if lives(state, &grant.from, grant.previous_boot) {", "if false {", GIVEN_UP, ACCEPTED),
+    ("given up while it may start", "if r.takeover_digest.is_some() && lives(state, &grant.to, grant.boot) {",
+     "if false {", GIVEN_UP, ACCEPTED),
+    ("word of a run that was given up",
+     "|| (m.on.is_none() && matches!(&v.reported, Some(Reported::Transition(t)) if t.to() != Phase::Stopped))", "",
+     GIVEN_UP, "Done("),
+    ("given up under the old number", "(r.epoch, r.boot) = (epoch, 0);", "r.boot = 0;", GIVEN_UP, "left: (2, 0)"),
     ("word of an older program", "known.incarnation < said.incarnation", "true",
      "rescue:a_program_that_ended_does_not_speak_for_the_linux_after_it", CHANGED),
     ("program that did not say its Linux", "linux.is_none()\n            || ", "", RESTART, CHANGED),
