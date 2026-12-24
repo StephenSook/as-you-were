@@ -174,6 +174,7 @@ test('every link to a file leads to lines that git holds, and they hold what the
     return files.get(at)!
   }
   let [checked, derived, waits] = [0, 0, 0]
+  const whole: string[] = []
   for (const path of ['/', '/?run=one', '/evidence/']) {
     await page.goto(path)
     if (path !== '/evidence/') await expect(page.locator('.crash')).toBeEnabled()
@@ -184,7 +185,13 @@ test('every link to a file leads to lines that git holds, and they hold what the
     })))
     expect(links.length).toBeGreaterThan(2)
     for (const { href, text } of links) {
-      const [, commit, file, from, to] = /\/blob\/([0-9a-f]{40})\/([^#]+)#L(\d+)(?:-L(\d+))?$/.exec(href)!
+      const [, commit, file, from, to] = /\/blob\/([0-9a-f]{40})\/([^#]+)(?:#L(\d+)(?:-L(\d+))?)?$/.exec(href)!
+      // The page of limits names a whole file, and no line of it.
+      if (!from) {
+        expect(held(commit!, file!).join('').trim(), href).not.toBe('')
+        whole.push(file!)
+        continue
+      }
       const lines = held(commit!, file!).slice(Number(from) - 1, Number(to ?? from)).join('\n')
       // For one server it was counted how often virtax alone lost the machine, and the page says how often it went on.
       const [, waited] = /^(\d+\.\d) s$/.exec(text) ?? []
@@ -209,6 +216,7 @@ test('every link to a file leads to lines that git holds, and they hold what the
   }
   await expect(page.locator('figure:has([data-control="one"]) caption')).toContainText('The file has its times in ns. Here they are in ms from the first question on.')
   console.log(`links read from git: ${checked}, files: ${files.size}, times worked out from ns: ${derived}`)
+  expect(whole).toEqual(['results/metal/long-stay/README.md'])
   expect(waits).toBe(3)
   expect(derived).toBeLessThan(checked / 5)
   expect(checked).toBeGreaterThan(200)

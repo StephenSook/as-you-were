@@ -79,9 +79,12 @@ test('the limits are read as words, not as marks', () => {
     '</ul>',
   ])
   expect(plainHtml('[a](javascript:b)')).toBe('<p>[a](javascript:b)</p>')
+  // A link from docs/ to another file of the repository. On this page the same words would lead nowhere.
+  const at = (path: string) => `https://example.org/at/${path}`
+  expect(plainHtml('In [results/a](../results/a/README.md).', at)).toBe('<p>In <a href="https://example.org/at/../results/a/README.md">results/a</a>.</p>')
 
   // The file of the repository has no form that this small reader does not know.
-  const limits = plainHtml(readFileSync(new URL('../../docs/LIMITS.md', import.meta.url), 'utf8'))
+  const limits = plainHtml(readFileSync(new URL('../../docs/LIMITS.md', import.meta.url), 'utf8'), at)
   expect(limits).not.toMatch(/`|\]\(|&lt;!--|\*\*/)
   expect(limits.match(/<li>/g)!.length).toBeGreaterThan(5)
 })

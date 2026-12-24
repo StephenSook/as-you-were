@@ -5,14 +5,18 @@ import { crashOf, fourth, label } from '../stage/render.ts'
 import { roundHtml } from './round.ts'
 import { countsHtml } from './table.ts'
 
-// The words of a line: a link to a page, a piece of code and strong words keep what they are.
-const words = (text: string): string =>
+// Where a link from docs/ to another file of the repository leads.
+type FileLink = (path: string) => string
+
+// The words of a line: a link to a page or a file, a piece of code and strong words keep what they are.
+const words = (text: string, file?: FileLink): string =>
   escape(text).split(/(`[^`]+`)/).map((piece) => piece.length > 2 && piece.startsWith('`')
     ? `<code>${piece.slice(1, -1)}</code>`
-    : piece.replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, '<a href="$2">$1</a>').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')).join('')
+    : piece.replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+|[^\s():]+)\)/g, (all, said: string, to: string) =>
+        to.startsWith('https://') ? `<a href="${to}">${said}</a>` : file ? `<a href="${file(to)}">${said}</a>` : all).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')).join('')
 
 // A small part of Markdown, enough for the page of limits: headings, lists and paragraphs. A comment is for who writes the file.
-export function plainHtml(markdown: string): string {
+export function plainHtml(markdown: string, file?: FileLink): string {
   const out: string[] = []
   let list = false
   for (const block of markdown.replace(/ *<!--[^]*?-->/g, '').split(/\n{2,}/)) {
@@ -22,11 +26,11 @@ export function plainHtml(markdown: string): string {
     if (!items && list) out.push('</ul>')
     if (items && !list) out.push('<ul>')
     list = items
-    if (items) out.push(...lines.map((line) => `<li>${words(line.slice(2))}</li>`))
+    if (items) out.push(...lines.map((line) => `<li>${words(line.slice(2), file)}</li>`))
     // The page has its own heading above this text.
     else if (lines[0]!.startsWith('# ')) continue
-    else if (lines[0]!.startsWith('#')) out.push(`<h3>${words(lines[0]!.replace(/^#+ /, ''))}</h3>`)
-    else out.push(`<p>${words(lines.join(' '))}</p>`)
+    else if (lines[0]!.startsWith('#')) out.push(`<h3>${words(lines[0]!.replace(/^#+ /, ''), file)}</h3>`)
+    else out.push(`<p>${words(lines.join(' '), file)}</p>`)
   }
   if (list) out.push('</ul>')
   return out.join('\n')
@@ -35,8 +39,9 @@ export function plainHtml(markdown: string): string {
 export type Evidence = {
   series: (Run | Tally)[]
   repo: string
-  // docs/LIMITS.md as it is in the repository.
+  // docs/LIMITS.md as it is in the repository, and where its links to other files lead.
   limits: string
+  file: FileLink
   // The files of virtax that differ from the import.
   changed: string[]
   // The command for a visitor's own computer, when it exists.
@@ -96,7 +101,7 @@ ${e.series.filter(isRun).map((run) => crash(run, e.repo)).join('\n\n')}
 <p>What this does not do, and what it costs. The list is the one of the repository.</p>
 <details>
 <summary>All limits</summary>
-${plainHtml(e.limits)}
+${plainHtml(e.limits, e.file)}
 </details>
 </section>
 
