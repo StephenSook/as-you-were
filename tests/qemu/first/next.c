@@ -5,6 +5,7 @@
  * why, with /killed something else ends it, and without both it never ends.
  * Asked for the machines that run it says what is in /living. Without that file
  * it cannot say it, and then somebody listens where the monitor of web-1 would.
+ * With /blind there is no folder that shows it.
  */
 #include <fcntl.h>
 #include <signal.h>
@@ -79,7 +80,9 @@ int main(int count, char **words)
 		must(mkdir(inside[i], 0755), inside[i]);
 	must(!copy("/next", "/real/sbin/init"), "/next");
 	copy("/steps", "/run/raise/steps.txt");
-	if (access("/living", F_OK))
+	if (!access("/blind", F_OK))
+		must(rmdir("/run/virtax/vmm") || !copy("/blind", "/run/virtax/vmm"), "/run/virtax/vmm");
+	else if (access("/living", F_OK))
 		listens();
 	left = fopen("/run/next", "w");
 	must(!left, "/run/next");

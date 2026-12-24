@@ -99,15 +99,15 @@ with_next() { # with_next <kind>...: a start for each folder of these names, all
 }
 
 ends() {
-  mkdir "$work"/{why,none,one,between,gone,unasked}
+  mkdir "$work"/{why,none,one,between,gone,unasked,blind}
   echo 'no machine goes on: web-1: it is torn' > "$work/why/why"
   echo '   812 ms the storage server is started' | tee "$work"/{none,between,unasked}/steps > /dev/null
-  echo "$one_goes_on" | tee "$work"/{one,gone}/steps > /dev/null
-  touch "$work"/{none,one,between,gone,unasked}/killed "$work"/{why,none,gone}/living
+  echo "$one_goes_on" | tee "$work"/{one,gone,blind}/steps "$work/blind/blind" > /dev/null
+  touch "$work"/{none,one,between,gone,unasked,blind}/killed "$work"/{why,none,gone}/living
   echo web-1 | tee "$work"/{one,between}/living > /dev/null
   with_next why none one
-  with_next between gone unasked
-  check 'its own words are the reason' 1 "$(said why '^raise-first: no machine goes on: web-1: it is torn; the server starts again$')"
+  with_next between gone unasked blind
+  check 'its own words are the reason' 1 "$(said why '^raise-first: no machine goes on: web-1: it is torn (/next ended: exit status: 1); the server starts again$')"
   check 'when it was killed, it is what it did last' 1 \
     "$(said none '^raise-first: /next ended: signal: 9 (SIGKILL), after: the storage server is started; the server starts again$')"
   check 'when one goes on, its server stays' '1 1 1 0' \
@@ -116,6 +116,8 @@ ends() {
     "$(said between '^raise-first: it went on in a second Linux with 1 of 1 machines') $(said between '^planted: the own system runs') $(said between 'the server starts again')"
   check 'when nobody can say which machines run, one counts whose monitor listens' '1 1 1' \
     "$(said unasked '^raise-first: the monitors could not be asked which machines run$') $(said unasked '^raise-first: it went on in a second Linux with 1 of 1 machines') $(said unasked '^planted: the own system runs')"
+  check 'and when that cannot be seen either, the server stays, because one may run' '1 1 0' \
+    "$(said blind '^raise-first: /run/virtax/vmm: .*, so every machine that went on counts$') $(said blind '^planted: the own system runs') $(said blind 'the server starts again')"
   check 'a machine that has ended since its line was written keeps no server' '1 0' "$(said gone '; the server starts again$') $(said gone 'own system')"
 }
 
