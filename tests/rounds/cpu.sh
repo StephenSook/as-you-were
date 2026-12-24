@@ -187,6 +187,7 @@ round() { # round <kind> <number>
   from=$(server console "$n" --size)
   if [ "$kind" != "${kind%-at-*}" ]; then
     stand "${kind##*-at-}" "$crash" "$to/stand.txt"
+    ! grep -q 'could not insert' "$to/stand.txt" || { echo "nothing can stand at ${kind##*-at-}: $(tail -n 1 "$to/stand.txt")" >&2; exit 2; }
   elif [ "$kind" != "${kind%-nmi}" ]; then
     server crash "$n" --by nmi > /dev/null
   else
