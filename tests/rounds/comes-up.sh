@@ -12,6 +12,7 @@ mkdir -p "$out"
 end() {
   local code=$?
   server console "$n" > "$out/console.txt" 2> /dev/null || true
+  server ssh "$n" 'systemctl status --no-pager -l virtax-worker virtax-storage raise-arm raise-net; systemctl cat virtax-worker; journalctl -b --no-pager -u virtax-worker -u virtax-storage -u virtax-control | tail -200; dmesg | tail -60; vx machine list; lsmod | grep kvm; grep -r . /sys/module/kvm_intel/parameters; ls -la /keep /keep/machines /keep/worker; cat /proc/cmdline; lscpu' > "$out/end.txt" 2>&1 || true
   say "ended with $code"
   server down "$n" --hard || true
 }
@@ -26,7 +27,7 @@ made=$(server ssh "$n" '
   set -e -o pipefail
   program=$(cat)
   net=$(timeout 30 vx network create --name plain --json | jq -r .id)
-  machine=$(timeout 600 vx machine create "$(cat /root/python.disk)" --name plain --cpus 2 --memory 512M --net "eth0=$net" --wait --json \
+  machine=$(timeout 180 vx machine create "$(cat /root/python.disk)" --name plain --cpus 2 --memory 512M --net "eth0=$net" --wait --json \
     -- python -I -c "$program" | jq -r .id)
   timeout 30 vx port allocate ports tcp --to "$machine:eth0:8080" --json | jq -r "\"$machine \(.address) \(.port)\""' < "$here/plain_guest.py")
 read -r machine at port <<< "$made"
