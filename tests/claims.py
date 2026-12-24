@@ -108,7 +108,8 @@ def unit_of(word):
 
 
 def digits(value):
-    return str(value).replace(',', '')
+    """One spelling for a number: "2,804", "2804" and the 2804.0 of a fact."""
+    return str(value).replace(',', '').removesuffix('.0')
 
 
 def counts(fact):
@@ -134,8 +135,9 @@ def check_numbers(where, text, facts):
     found = [(m.group(1), m.group(2), None) for m in MEASURED.finditer(text)
              if not (m.start(1) in of and unit_of(m.group(2)) in COUNTS)]
     found += [(m.group(1), None, m.group(2)) for m in OF.finditer(text)]
-    named = NAMES_FACTS.search(text)
-    names = [n.strip() for n in named.group(1).split(',')] if named else []
+    # A line may carry a mark behind each number.
+    named = NAMES_FACTS.findall(text)
+    names = [n.strip() for mark in named for n in mark.split(',')]
     bad.extend(f'{where}: there is no fact {n} in results/facts.json' for n in names if n not in facts)
     check_words(where, text, names, facts)
     # A number of tries that did not all go well is said as "value of n" and in no other way.

@@ -560,7 +560,7 @@ claims_group() {
   # A rate is one unit: "2804 MB/s" is not 2804 MB.
   rate_base() { # rate_base <name> <line for the README>
     claims_base "$1"
-    printf 'FACT {"id": "rate", "value": 2804, "unit": "MB/s", "n": 3, "worst": 1782, "commit": "c", "run": "r"}\n' \
+    printf 'FACT {"id": "rate", "value": 1782.0, "unit": "MB/s", "n": 3, "worst": 2804.0, "commit": "c", "run": "r"}\n' \
       > "$repo/results/rate.txt"
     (cd "$repo" && "$python" tests/facts.py)
     printf '%s\n' "$2" >> "$repo/README.md"
@@ -571,6 +571,9 @@ claims_group() {
   want 1 'the number 2804 MB is not in the fact rate' 'claims: a size for a fact that is a rate' "${claims[@]}" "$repo" "$python"
   rate_base rate-other 'It took 2804 MiB/s. <!-- fact: rate -->'
   want 1 'the number 2804 MiB/s is not in the fact rate' 'claims: another rate than measured' "${claims[@]}" "$repo" "$python"
+
+  rate_base two-marks 'It took 2804 MB/s <!-- fact: rate -->, and the pause was 1.5 s. <!-- fact: pause -->'
+  want 0 '1 PROVEN' 'claims: two marks on one line' "${claims[@]}" "$repo" "$python"
 
   claims_base no-such
   printf 'The pause is 1.5 s. <!-- fact: paws -->\n' >> "$repo/README.md"
@@ -1787,7 +1790,7 @@ case $group in
     merge_group
     ;;
   claims)
-    planned=62
+    planned=63
     claims_group
     ;;
   suite)
