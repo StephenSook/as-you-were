@@ -2,13 +2,13 @@
 
 When the Linux of a server crashes, its memory stays as it is, and the machines are still in it. So a second Linux waits in the same server, starts at the crash, finds the machines and lets them go on.
 
-What has been seen so far:
+Seen so far:
 
 - **The whole product: not shown yet.** Crashes of a virtual server with virtax, our parts and machines made by `vx` are recorded in a form that the two judges take no more, so both say INCOMPLETE. They are set aside, `results/superseded/README.md` says why, and nothing here rests on them. <!-- the judged crashes of results/vx/again.txt go here -->
 - One machine went on without its disk (`results/vx/first`), and after two crashes, without kept files, none could be reached.
 - In our own rig a machine with two busy processors went on after each of six crashes. After one its test program missed 48 traps of a hardware breakpoint; in three other rounds some were missed before the crash. We do not know the cause. `results/crash-controls-1`, `results/crash-busy-1`
 
-All these crashes are of one kind: a QEMU server on an AMD EPYC 4345P, Linux 7.0.0-56-generic, ended by `echo c > /proc/sysrq-trigger`, with at most 2 processors in a machine. <!-- not a result: the setting --> Our parts were on virtax v0.1.18 then. This tree is on v0.1.19, and no comeback with that is recorded. Nor is one of a real server with our parts (with throwaway programs a small test machine went on there, `results/metal`), with a pool on other servers, or with a machine that sleeps.
+All these crashes are of one kind: a QEMU server on an AMD EPYC 4345P, Linux 7.0.0-56-generic, ended by `echo c > /proc/sysrq-trigger`, with at most 2 processors in a machine. <!-- not a result: the setting --> Our parts were on virtax v0.1.18 then. This tree is on v0.1.19. With that, a machine made by `vx` gave new callers the boot ID from before after each of three planted crashes of a virtual server (`results/net/late-wait-1` and two more). Neither judge was asked, and old connections were not looked at. No comeback is recorded of a real server with our parts (with throwaway programs a small test machine went on there, `results/metal`), with a pool on other servers, or with a machine that sleeps.
 
 Kept memory is one copy: a server that loses power loses it. More limits are in [LIMITS.md](LIMITS.md), what we believe in [ASSUMPTIONS.md](ASSUMPTIONS.md), who can read and change what in [SECURITY.md](SECURITY.md).
 
@@ -34,13 +34,13 @@ Machine, monitor (`virtax-vmm`), worker, storage server and layer are virtax's w
 
 ## What must hold
 
-`tests/rounds/judge.py` asks these ten points of a round. `tests/rounds/recheck.go` asks them again in another language, and `tests/rounds/again.py` lets both ask about all crashes kept here. **There is no crash yet, of a virtual server or a real one, for which both say PASS today.** "Also" names results of narrower tests.
+`tests/rounds/judge.py` asks these ten points of a round. `tests/rounds/recheck.go` asks them again, and `tests/rounds/again.py` lets both ask about all crashes kept here. Points 2 and 10 are about the measurement. **There is no crash yet, of a virtual server or a real one, for which both say PASS today.** "Also" names results of narrower tests.
 
 **1. The server crashed, and another Linux took over.**
 - Code: `raise/arm/src/load.rs::load` puts the second Linux in place, `raise/first/src/main.rs::begin` is what it does first.
 - Red without it: `tests/rounds/test_accept.py::test_a_plain_restart_is_no_takeover`, `tests/rounds/still.sh::whole`
 
-**2. A request of the caller was under way.** This is about the measurement, not the product.
+**2. A request of the caller was under way.**
 - Code: `tests/rounds/judge.py::requests`
 - Red without it: `tests/rounds/test_rounds.py::test_crash_on_a_silent_connection`
 
@@ -62,7 +62,7 @@ Machine, monitor (`virtax-vmm`), worker, storage server and layer are virtax's w
 **6. A new connection reaches the same guest.**
 - Code: `raise/net/src/taps.rs::put`
 - Red without it: `tests/rounds/network.sh`, which compares every object of the network
-- Also: `results/net/network-1`
+- Also: `results/net/network-1`, with a machine `results/net/late-wait-1`
 
 **7. Every processor and its timer go on.**
 - Code: `raise/state/src/state.rs::state`, `raise/state/src/state.rs::taken`, `virtax/worker/vmm/src/vm/arch/x86_64/crashed.rs::count_on`
@@ -72,22 +72,22 @@ Machine, monitor (`virtax-vmm`), worker, storage server and layer are virtax's w
 **8. Every confirmed write is on the disk.**
 - Code: `virtax/worker/storage/src/keep.rs::saved`, `virtax/worker/storage/src/vhost/inflight.rs::recover`, `virtax/worker/storage/src/engine/engine.rs::refuse_short`
 - Red without it: `virtax/worker/storage/src/vhost/ordering.rs::replay_cannot_overwrite_an_answered_b`, `virtax/worker/storage/tests/engine/kept.rs::a_disk_whose_log_ends_before_what_was_answered_is_refused`, `tests/rounds/disk.sh::written`
-- Also: `results/disk-list-thrown-away` and `results/disk-list-thrown-away-2`, without the list of open requests: some stay unanswered in most of these rounds, but not in each
+- Also: `results/disk-list-thrown-away` and `results/disk-list-thrown-away-2`, without the list of open requests: in most of these rounds some stay unanswered
 
 **9. The guest's console goes on.**
 - Code: `virtax/worker/vmm/src/keep/access.rs::numbered`
 - Red without it: `virtax/worker/vmm/tests/kept.rs::a_byte_is_sent_once_where_kvm_would_send_it_again`, and for the judge `tests/rounds/test_rounds.py::test_stale_console`
 - Also: `results/stops`
 
-**10. The server did not die by itself.** This too is about the measurement.
+**10. The server did not die by itself.**
 - Code: `tests/rounds/judge.py::platform_faults`
 - Red without it: `tests/rounds/test_invalid.py::test_invalid`
 
 ## How a comeback goes
 
-1. **Before the crash** `raise arm` loads the second Linux and reads it back from the kernel's memory (`raise/arm/src/load.rs::held`). If anything is missing it says `NOT PROTECTED` and why. `raise-net` keeps a list of the network up to date on every kind of node (`raise/net/src/follow.rs::follow`).
-2. **In the crash path** each processor writes down what only its own registers hold of a machine (`virtax/worker/kernel/c/crash.c::virtax_crash_save`). All but the one that crashed then go to a place in kept memory with its own code and page tables, answer from there and sleep (`virtax/worker/kernel/c/still.c::virtax_stand`). So one that answers needs nothing of the dead Linux any more. The one that crashed copies the rest from KVM's structs (`virtax/worker/kernel/c/crash.c::virtax_crash_all`) and jumps.
-3. **Silence.** The second Linux takes the bus from the cards (`raise/first/src/devices.rs::quiet`) and counts the answers (`raise/first/src/still.rs::judge`). Cards come first because a network card goes on writing into the dead Linux' memory until then (`results/metal/bus-master`). The strongest case is RDMA, which `raise arm` refuses: another server went on writing into the memory of a dead one for up to 12.83 s <!-- fact: dead-card-takes-data-for -->, at up to 2804 MB/s <!-- fact: dead-card-takes-data-at -->, until the bus was taken. With the bus taken at once that ended after 1.35 s <!-- fact: stopped-card-takes-data-for --> at most (`results/metal/orders-under-way`). That taking the bus protects against a drive is NOT PROVEN: the drives did the same with it and without it. These rounds ran on two rented servers of one kind, with throwaway programs and not with ours.
+1. **Before the crash** `raise arm` loads the second Linux and reads it back from the kernel's memory (`raise/arm/src/load.rs::held`). If anything is missing it says `NOT PROTECTED` and why. Where the installer got our programs, a service calls it at each start and a timer asks again each minute (`raise/install/arm.sh::watch`). `raise-net` keeps a list of the network up to date on every kind of node (`raise/net/src/follow.rs::follow`).
+2. **In the crash path** each processor writes down what only its own registers hold of a machine (`virtax/worker/kernel/c/crash.c::virtax_crash_save`). All but the one that crashed then go to a place in kept memory with its own code and page tables, answer from there and sleep (`virtax/worker/kernel/c/still.c::virtax_stand`). The one that crashed copies the rest from KVM's structs (`virtax/worker/kernel/c/crash.c::virtax_crash_all`) and jumps.
+3. **Silence.** The second Linux takes the bus from the cards (`raise/first/src/devices.rs::quiet`) and counts the answers (`raise/first/src/still.rs::judge`). Cards come first because a network card goes on writing into the dead Linux' memory until then (`results/metal/bus-master`). The strongest case is RDMA, which `raise arm` refuses: another server went on writing into the memory of a dead one for up to 12.83 s, until the bus was taken. With the bus taken at once that ended after 1.35 s at most (`results/metal/orders-under-way`). That taking the bus protects against a drive is NOT PROVEN: the drives did the same with it and without it. This was on two rented servers of one kind, with throwaway programs. <!-- fact: dead-card-takes-data-for, stopped-card-takes-data-for -->
 4. **More checks:** watchdogs, the kept disk, the same processor and settings of KVM, and the devices that machines need. With a single reason against it, no machine goes on.
 5. **The module** is loaded last. It finds the kept region again or says why not (`virtax/worker/kernel/c/keep.c::virtax_keep_after_crash`).
 6. **The machines.** `raise/next` writes a file for each one: do not start this from its disks. Then, side by side, the network comes back, the storage server starts, the other processors are woken (`raise/next/src/processors.rs::wake`), and each machine gets a new monitor. A machine runs once the network and the storage server are there or have failed (`raise/next/src/main.rs::before_machines`, `raise/next/src/machines.rs::go_on`).
@@ -97,7 +97,7 @@ If no machine goes on, the reason goes to the console and, once nothing of the d
 
 ## The bad moments
 
-"A pause": the next answer comes later, on the same connection. "The end": the connection is lost, as it is without us. The module's own crash tests (`virtax/worker/kernel/try/crash`) ask for memory, not for running machines: `results/module/crashes.txt`. Their results named on this page are of a build from before the module gave pages back in batches. The cases for that (`virtax/worker/kernel/tests/crash/batch.rs`) have no result here. No result of `tests/rounds/still.sh` is kept here.
+"A pause": the next answer comes later, on the same connection. "The end": the connection is lost, as it is without us. The module's own crash tests (`virtax/worker/kernel/try/crash`) ask for memory, not for running machines: `results/module/crashes.txt`. Their results named on this page are of a build from before the module gave pages back in batches. The cases for that (`virtax/worker/kernel/tests/crash/batch.rs`) have no result here, and neither has `tests/rounds/still.sh`.
 
 | Moment | What happens | The caller sees | Test |
 |---|---|---|---|
@@ -118,31 +118,31 @@ If no machine goes on, the reason goes to the console and, once nothing of the d
 | The kept region is full | A machine larger than the free part is not made. A running one that touches a page too many ends. The others go on. | the end, for that machine | `virtax/worker/kernel/tests/memory/kept.rs::a_fault_on_a_full_region_fails_and_harms_no_other`, `results/module/suite.txt` |
 | `/keep` is full | The machine runs on and is called not protected. | nothing | `virtax/worker/vmm/tests/kept.rs::a_full_disk_costs_a_machine_its_protection_and_nothing_else` |
 | Another build of the kernel or of the module | `raise arm` refuses to load it. The module asks again after the crash. | nothing; at a crash, the end | `raise/arm/src/load.rs::the_module_in_the_image_is_the_one_that_runs` |
-| Another build of our own programs | `raise arm` compares what runs, the drive and the image with the list of the release (`raise/arm/src/release.rs`), but only when called. | nothing; at a crash, the end | `raise/arm/src/release.rs::another_build_is_named`, `raise/arm/src/release.rs::the_image_is_looked_into` |
+| Another build of our own programs | `raise arm` compares what runs, the drive and the image with the list of the release (`raise/arm/src/release.rs`). | nothing; at a crash, a pause or the end | `raise/arm/src/release.rs::another_build_is_named`, `raise/arm/src/release.rs::the_image_is_looked_into` |
 | The first start with kept memory does not come up | The start after it is as before the installation (`raise/install/menu.sh`). | the end | `tests/qemu/install.sh` |
-| The network does not come back | If that fails half way, the server still sends no reset (`raise/net/src/taps.rs::silence`). A machine without its tap is refused. | silence | `results/net/opened-gives-up`, without a machine |
+| The network does not come back | The server sends no reset if that fails half way (`raise/net/src/taps.rs::silence`). The machines go on, with taps that lead nowhere until virtax makes its network anew (`raise/next/src/bare.rs::taps`). | silence, then the end | `raise/next/src/main.rs::a_network_that_never_comes_back_holds_up_no_machine`; without a machine `results/net/opened-gives-up` |
 | One machine cannot go on | It holds up no other. | the end, for that machine | `raise/next/src/machines.rs::one_machine_that_cannot_go_on_holds_up_no_other` |
 
 ## How it is built
 
-Lines are counted with the tests and rounded to hundreds. For `virtax/` it is what we added to v0.1.19 (`tests/ours.sh`).
+Lines count the tests and are rounded to hundreds. For `virtax/` it is what we added to v0.1.19 (`tests/ours.sh`).
 
 | Part | Work | Language, and why | Lines | Touches in virtax |
 |---|---|---|---|---|
-| `raise/arm`, `raise/first` | load, check, decide | Rust, one file: the second Linux has no libraries yet | 4,600 | the module's parameters |
+| `raise/arm`, `raise/first` | load, check, decide | Rust, one file: the second Linux has no libraries yet | 5,400 | the module's parameters |
 | `raise/dead`, `raise/state` | read the dead kernel's memory, make virtax's saved state of what KVM held | Rust: each length and address of a dead kernel is checked | 5,100 | the format of a saved machine |
-| `raise/net` | the network, from a list and the dead kernel's memory | Rust, to use virtax's own network library | 4,500 | taps, packet programs, maps |
-| `raise/next` | bring all machines back | Rust, to use virtax's monitor as a library | 1,800 | the orders to a monitor |
-| `raise/install`, `raise/image` | set the areas aside, make the image | shell: it only calls the server's tools | 1,000 | files beside its units |
+| `raise/net` | the network, from a list and the dead kernel's memory | Rust, to use virtax's own network library | 6,200 | taps, packet programs, maps |
+| `raise/next` | bring all machines back | Rust, to use virtax's monitor as a library | 2,300 | the orders to a monitor |
+| `raise/install`, `raise/image` | set the areas aside, make the image | shell: it only calls the server's tools | 1,400 | files beside its units |
 | `virtax/worker/kernel` | kept region, crash path | C for the kernel's side, Zig for the module's rules: it had both | 10,400 | page store, faults, freeze, merge |
-| `virtax/worker/vmm` | kept state, comeback, the gate of [HOLD.md](HOLD.md) | Rust, as the monitor | 15,200 | processors, buses, serial port, disks |
-| `virtax/worker/storage` | open requests, disks after a crash | Rust, as the storage server | 8,500 | vhost, opening of disks |
-| `virtax/worker/bin` | what came back is not started again | Rust, as the worker | 5,400 | the start of machines |
+| `virtax/worker/vmm` | kept state, comeback, the gate of [HOLD.md](HOLD.md) | Rust, as the monitor | 17,100 | processors, buses, serial port, disks |
+| `virtax/worker/storage` | open requests, disks after a crash | Rust, as the storage server | 8,900 | vhost, opening of disks |
+| `virtax/worker/bin` | what came back is not started again | Rust, as the worker | 6,200 | the start of machines |
 | `tests/rounds/judge.py`, `tests/rounds/recheck.go` | the ten points | Python and Go: no mistake is made twice | 1,900 | nothing |
 
 ## What it rests on
 
-We take these as given, unchecked.
+Taken as given, unchecked:
 
 - Memory keeps its bytes while one kernel jumps into the other: no reset, and no cache is thrown away.
 - The dying Linux did not write into a machine's memory. Notes and entries can show such damage, the machines' own pages have no checksum.
@@ -155,21 +155,21 @@ On other processors than AMD's the module takes no machine into the crash record
 
 ## What N of N shows
 
-If N rounds in a row go well, the true failure rate can still be as high as `1 - 0.05^(1/N)`, with 95% confidence; from about 30 rounds on that is close to 3/N. That holds only for rounds that are alike and independent, so it says little about another server, load or fault, and nothing shows that a failure cannot happen. <!-- not a result: a rule of statistics -->
+If N rounds in a row go well, the true failure rate can still be as high as `1 - 0.05^(1/N)`, with 95% confidence. That holds only for rounds that are alike and independent, so it says little about another server, load or fault. <!-- not a result: a rule of statistics -->
 
 | What went well | Folder | Rounds | May still fail in up to |
 |---|---|---|---|
-| a quiet machine with one processor goes on, in our own rig | `results/crash-1` | 5 of 5 | 45% <!-- not a result: counted --> |
-| every network object is there again | `results/net/network-1` and two more | 3 of 3 | 63% <!-- not a result: counted --> |
-| callers' connections go on, without a machine | `results/net/callers-1` and two more | 3 of 3 | 63% <!-- not a result: counted --> |
-| an access is made once although its monitor was stopped | `results/stops` | 200 of 200, in ten cells of 20 | 1.5%, for one cell 14% <!-- not a result: counted --> |
-| the module finds memory again after a crash at each of its steps | `results/module/crash-steps.txt` | 390 of 390 | not said: each step was tried once <!-- not a result: counted --> |
-| the same after a crash at a random moment, with 16 threads that write | `results/module/crash-busy.txt` | 1000 of 1000 | 0.3% <!-- not a result: counted --> |
-| our reading of a machine is virtax's own save, but for timers that fired in between | `results/state-4`, `results/state-1`, `results/state-2` | 330 of 330 | 0.9% <!-- not a result: counted --> |
-| virtax v0.1.19 without our parts loses the machine (control) | `results/plain-0.1.19-1` and two more | 3 of 3 | 63% <!-- not a result: counted --> |
+| a quiet machine with one processor goes on, in our own rig | `results/crash-1` | 5 of 5 | 45% <!-- not a result: counted from files --> |
+| every network object is there again | `results/net/network-1` and two more | 3 of 3 | 63% <!-- not a result: counted from files --> |
+| callers' connections go on, without a machine | `results/net/callers-1` and two more | 3 of 3 | 63% <!-- not a result: counted from files --> |
+| an access is made once although its monitor was stopped | `results/stops` | 200 of 200, in ten cells of 20 | 1.5%, for one cell 14% <!-- not a result: counted from files --> |
+| the module finds memory again after a crash at each of its steps | `results/module/crash-steps.txt` | 390 of 390 | not said: each step was tried once <!-- not a result: counted from files --> |
+| the same after a crash at a random moment, with 16 threads that write | `results/module/crash-busy.txt` | 1000 of 1000 | 0.3% <!-- not a result: counted from files --> |
+| our reading of a machine is virtax's own save, but for timers that fired in between | `results/state-4`, `results/state-1`, `results/state-2` | 330 of 330 | 0.9% <!-- not a result: counted from files --> |
+| virtax v0.1.19 without our parts loses the machine (control) | `results/plain-0.1.19-1` and two more | 3 of 3 | 63% <!-- not a result: counted from files --> |
 
-Most of this page is about the order of writes. No model checks it: those in [MODELS.md](MODELS.md) are about a takeover by another server, which is not in this tree.
+No model checks the order of writes: those in [MODELS.md](MODELS.md) are about a takeover by another server, which is not in this tree.
 
 ## Why not virtax's saved points
 
-We do not build on virtax's own points for this. A point is a machine at one instant (v0.1.19, `README.md` line 67), and it is only taken while the machine is held still (`worker/bin/src/work.rs` line 9626, `worker/vmm/src/orders.rs` line 1405). A machine that starts again from its last point has lost all that it answered since, unless it was held still before every answer.
+A point is a machine at one instant (v0.1.19, `README.md` line 67), and it is only taken while the machine is held still (`worker/bin/src/work.rs` line 9626, `worker/vmm/src/orders.rs` line 1405). A machine that starts again from its last point has lost all that it answered since, unless it was held still before every answer.
