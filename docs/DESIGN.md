@@ -23,7 +23,7 @@ Kept memory is one copy: a server that loses power loses it. More limits are in 
 |---|---|---|
 | Memory module: finds its layers, regions and pages again | QEMU servers, no machine running on them: 390 of 390 and 1000 of 1000 crashes (`results/module`) | a running machine after the crash <!-- fact: module-crash-steps, module-crash-busy --> |
 | Monitor: a machine goes on | the five counted crashes, 5 of 5 (`results/vx`); 200 of 200 stops made each access once (`results/stops`) | a machine that sleeps at the crash <!-- fact: vx-went-on-qemu-00354d0e-00354d0e, counted-stops --> |
-| Storage: confirmed writes stay | the cluster runs, shared pool: 2,897 of 2,897 writes (`results/cluster-ours`) | lost power, a lying drive, a crash of the pool <!-- fact: cluster-ours-confirmed-on-disk --> |
+| Storage: confirmed writes stay | the cluster runs, shared pool: 1,431 of 1,431 writes confirmed before the crash (`results/cluster-ours`) | lost power, a lying drive, a crash of the pool <!-- fact: cluster-ours-confirmed-before-on-disk --> |
 | Network: objects and connections are back | virtual servers: callers without a machine 3 of 3, objects 3 of 3 (`results/net`) | real network cards <!-- fact: counted-callers, counted-network-objects --> |
 | Second Linux: starts at the crash and takes over | the five counted crashes, 5 of 5 (`results/vx`), AMD processor | the installed service loading it (the rig did); a real server <!-- fact: vx-went-on-qemu-00354d0e-00354d0e --> |
 | Worker: what came back is not started again | no file of its own; seen only inside whole rounds (`results/vx`) | its own behaviour, apart from those rounds |
@@ -117,7 +117,7 @@ If no machine goes on, the reason goes to the console and, once nothing of the d
 
 ## The bad moments
 
-"A pause": the next answer comes later, on the same connection. "The end": the connection is lost, as it is without us. The module's own crash tests (`virtax/worker/kernel/try/crash`) ask for memory, not for running machines: `results/module/crashes.txt`. Their results named on this page are of a build from before the module gave pages back in batches. The cases for that (`virtax/worker/kernel/tests/crash/batch.rs`) have no result here, and neither has `tests/rounds/still.sh`.
+"A pause": the next answer comes later, on the same connection. "The end": the connection is lost, as it is without us. The module's own crash tests (`virtax/worker/kernel/try/crash`) ask for memory, not for running machines: `results/module/crashes.txt`. Their results named on this page are of a build from before the module gave pages back in batches. The cases for that are `virtax/worker/kernel/tests/crash/batch.rs`: 410 of 410 second crashes in and between the batches came back as they must. <!-- fact: module-batch-crashes --> `tests/rounds/still.sh` has no result here.
 
 | Moment | What happens | The caller sees | Test |
 |---|---|---|---|
