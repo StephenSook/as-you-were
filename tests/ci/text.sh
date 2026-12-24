@@ -37,7 +37,8 @@ mapfile -t scripts < <(printf '%s\n' "${files[@]}" | while read -r f; do
   [ -f "$f" ] || continue
   line=''
   IFS= read -r -n 64 line < <(tr -d '\0' < "$f") || true
-  if [[ $line =~ ^#!.*(/|[[:space:]])(ba)?sh([[:space:]]|$) ]]; then echo "$f"; fi
+  # A script that others read in has no "#!". Its first line names the shell for shellcheck instead.
+  if [[ $line =~ ^#!.*(/|[[:space:]])(ba)?sh([[:space:]]|$) || $line =~ ^#\ shellcheck\ shell=(ba)?sh$ ]]; then echo "$f"; fi
 done)
 [ "${#scripts[@]}" -ge 3 ] || { echo "only ${#scripts[@]} shell scripts seen"; exit 1; }
 # Another version finds other faults, so only the pinned one may say "clean".

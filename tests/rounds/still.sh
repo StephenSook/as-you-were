@@ -35,6 +35,8 @@
 #   unused          the kept memory says that nothing is in it
 #   device          the image has nothing for /dev/vhost-net: nothing goes on, the device is named
 #   disks           what lies in /keep for the disks of machines is of another boot: nothing goes on, both are named
+#   words           what goes on with the machines ends badly and has written down why, far too long: the server's own
+#                   system finds the beginning of that as the reason, in one line
 #   watchdog        two watchdogs of the hardware strike in 60 s: the server is still up five minutes later
 #   system          the server's own system starts in the second Linux: it is still up ten minutes later, although
 #                   a dump tool is installed on this server
@@ -85,7 +87,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-kinds=(whole oops program memory less deaf late stranger stuck switches other layout unused device disks watchdog system restart twice monitors CONTROL-deaf CONTROL-cards CONTROL-clock CONTROL-watchdog CONTROL-system
+kinds=(whole oops program memory less deaf late stranger stuck switches other layout unused device disks words watchdog system restart twice monitors CONTROL-deaf CONTROL-cards CONTROL-clock CONTROL-watchdog CONTROL-system
   CONTROL-monitors CONTROL-restart)
 [ "${IOMMU:-}" != amd-iommu ] || kinds+=(old CONTROL-grow)
 keeps=${KEEPS:-machines}
@@ -235,6 +237,7 @@ round() { # round <kind> <number>
     oops) way='oops=1' ;;
     program) way='oops=2' ;;
     memory) way='oops=3' over="look.how 'real /dev/vda1'" ;;
+    words) over="look.how say" ;;
     watchdog) over="look.how 'stay 300'" ;;
     CONTROL-watchdog) over="look.how 'stay 300' raise/watchdogs ''" ;;
     CONTROL-restart) [ $((number % 2)) = 0 ] || raise='raise-stop-watchdog' ;;&

@@ -40,6 +40,7 @@ nocut() {
 }
 
 say "# broken versions that are NOT caught (TLC jar $JAR_SHA256)"
+loose Doors doors-two read-first 'OneOwner SafeAnswer Once AtMostTwice NoLateEffect Whole Kept NoReset PoolAgreed NotRefused' 'the winning state is read before the receivers refuse the old owner'
 loose OneWay2 log-turns anyone-cuts 'Safe CutKeeps' 'a writer that does not lead cuts its lane too'
 loose OneWay2 log-turns cut-keeps-old-vote 'Safe CutKeeps' 'the head of a cut keeps the old vote'
 loose OneWay2 log-turns own-memory-not-read 'Safe CutKeeps' 'a server does not take a newer log out of its own memory'

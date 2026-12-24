@@ -13,6 +13,14 @@ LOOK = re.compile(
 FOREIGN = re.compile(r"segfault at .* error 4[46]\b|exitcode=0x0000008b")
 FAULT = re.compile(r"Oops: .*\[#\d+\]")
 STAYED = re.compile(r"look: still here after (\d+) s")
+# What look.c writes down, as far as it is handed on, and how it ended behind it.
+SAID = ("no machine goes on: web-1: its state is torn; planted: " + 4000 * "x")[:4000] + " (/next ended: exit status: 1)"
+# The list that the image and look.c go by too.
+DEVICES = sum(
+    1
+    for line in (Path(__file__).resolve().parents[3] / "raise/image/devices").read_text().splitlines()
+    if line and not line.startswith("#")
+)
 OWN = "raise-first: the server's own system starts beside the machines"
 # The dump tool of the server's own system, in the second Linux.
 DUMPED = re.compile(r"kdump-tools\[\d+\]: .*saved vmcore in ")
@@ -20,10 +28,6 @@ DUMPED = re.compile(r"kdump-tools\[\d+\]: .*saved vmcore in ")
 BROKEN = "[Hardware Error]: "
 DIED_OF_IT = "NOT PROTECTED: the dead Linux died of a machine check, and which memory is broken is not known here\n"
 MARKS = re.compile(r"look: marked pages whole: kept (\d+), of the dead Linux (\d+)")
-
-# As many as the list has that the image is built from.
-LIST = Path(__file__).resolve().parents[3] / "raise/image/devices"
-DEVICES = sum(1 for line in LIST.read_text().splitlines() if line and not line.startswith("#"))
 
 
 def old_memory(text):
@@ -329,7 +333,7 @@ def judge(folder):
     told = [json.loads(line) for line in (folder / "last.json").read_text().splitlines()]
     told = [last for last in told if last["boot"] == meta["boot"]]
     unsafe = wake["processors"] is None or kind in ("stranger", "stuck", "CONTROL-cards", "CONTROL-watchdog")
-    why = "; ".join(wake["reasons"]) or "/next did not mount the server's own system on /real"
+    why = "; ".join(wake["reasons"]) or (SAID if kind == "words" else "/next did not mount the server's own system on /real")
     right_told = told == ([] if OWN in console or unsafe else [{"boot": meta["boot"], "utc": wake["utc"], "why": why}])
     seen += f", {'the reason is on' if told else 'no reason on'} its own drive" + ("" if right_told else " and should not be so")
 
@@ -391,6 +395,7 @@ def judge(folder):
         "oops": lambda: whole,
         "program": lambda: whole,
         "memory": lambda: whole and OWN in console and not missing,
+        "words": lambda: whole,
         "twice": lambda: whole and OWN in console,
         "again": lambda: whole and not missing,
         "less": lambda: whole and wake["processors"] == 3,
