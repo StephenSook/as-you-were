@@ -20,7 +20,7 @@ pub enum After { Vmm, Panic }
 pub struct Kept { pub prepare: PrepareRequest, pub state: saved::State, pub paused: bool, pub backing: kept::Backing, pub crash: u64, pub run: u64, pub assets: Vec<kept::Asset> }
 ```
 
-`Kept::prepare` goes into `Vmm.Prepare` as it is. In `Kept::state` two things are missing, because no monitor can write them: `processors` and `chips`. The caller fills them in. `processors[i]` is the processor with the number `present[i]`. Then `Vmm.Restore{state: virtax_vmm::saved::encode(&state), paused: Some(kept.paused)}`.
+`Kept::prepare` goes into `Vmm.Prepare` as it is. In `Kept::state` two things are missing, because no monitor can write them: `processors` and `chips`. The caller fills them in. `processors[i]` is the processor with the number `present[i]`. KVM has all `possible` processors of the machine, also those that are off, and the record of a crash too: those that are off are left out here, and the new monitor makes them anew. Among the exits below they are not left out. Then `Vmm.Restore{state: virtax_vmm::saved::encode(&state), paused: Some(kept.paused)}`.
 
 `Kept::run` names the run of the machine that `exits` belongs to, and goes with them into `ComeBack`. It is `started` of `order`, which a machine gets each time its processors were handed over. Between `load` and the lock on the directory another monitor may have gone on with the same machine. So the monitor that takes it up asks everything again that `load` asked, now that no other one can change it, and refuses exits of a run that is over (`RanOn`).
 
