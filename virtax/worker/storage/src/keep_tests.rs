@@ -130,7 +130,7 @@ impl Server {
             fs::write(&raised, format!("{}\n", boot(crashed))).unwrap();
         }
         let keep = Keep::open(&self.root(), &raised, node, &boot(now)).unwrap();
-        keep.with_store(store.into(), &self.local());
+        keep.with_store(store.into(), &self.local()).unwrap();
         Arc::new(keep)
     }
 
@@ -218,6 +218,37 @@ fn a_whole_layer_keeps_the_places_it_is_made_of_alone() {
         after.saved(&name()).expect("raised").unwrap().1,
         [held(2, "l0"), held(3, "l1")]
     );
+}
+
+/// The answer is one file, written again with each place that is granted: less
+/// than a page for a new disk, and hundreds of them for one with 1 TiB in the
+/// pool.
+#[test]
+fn an_answer_of_any_size_is_kept_whole() {
+    for (count, bytes) in [
+        (1, 0..4096),
+        (16 << 10, 200 * 4096..crate::keep::RESERVE / 2),
+    ] {
+        let server = Server::new();
+        let first = server.boots("a", None);
+        let live = "3f1c9a52-7d0e-4c1b-9a53-0a6f2f6f7a11";
+        let places = (1000..1000 + count)
+            .map(|at| held(at, live))
+            .collect::<Vec<_>>();
+        let kept = opens(&first, Worker::with(volume(&[], live), places.clone()));
+        let before = std::time::Instant::now();
+        let granted = kept.segment(disk(live)).unwrap();
+        println!(
+            "{count} places: one more was kept in {:?}",
+            before.elapsed()
+        );
+        drop(first);
+        let size = fs::metadata(server.answer()).unwrap().len();
+        assert!(bytes.contains(&size), "{count} places are {size} bytes");
+        let after = server.boots("b", Some("a"));
+        let (_, found) = after.saved(&name()).expect("raised").unwrap();
+        assert_eq!(found, [vec![granted], places].concat());
+    }
 }
 
 /// The answer was written down before the grant, and comes after it.
@@ -1204,6 +1235,56 @@ fn how_far_a_log_was_answered_is_known_after_a_crash_or_the_disk_is_refused() {
         fs::write(&path, damaged).unwrap();
         assert!(answered("l1").unwrap_err().contains("its mark is damaged"));
     }
+}
+
+/// Without the answers nothing would say that its marks count.
+#[test]
+fn a_server_that_cannot_read_what_it_kept_does_not_start() {
+    let server = Server::new();
+    let first = server.boots("a", None);
+    opens(&first, Worker::with(volume(&[], "l1"), Vec::new()));
+    fs::remove_file(server.answer()).unwrap();
+    fs::create_dir(server.answer()).unwrap();
+    let raised = server.dir.path().join("raised");
+    let again = Keep::open(&server.root(), &raised, "here", &boot("a")).unwrap();
+    let why = again.with_store("store".into(), &server.local());
+    let why = why.unwrap_err().to_string();
+    assert!(why.contains("answer cannot be read"), "{why}");
+}
+
+/// A damaged answer names no disk, and the marks of its layers are all that
+/// says what was answered.
+#[test]
+fn the_mark_of_a_disk_whose_answer_is_damaged_counts_until_the_disk_was_another_server_s() {
+    for answer in [Some("here"), Some("there"), None] {
+        let server = Server::new();
+        let first = server.boots("a", None);
+        first.mark(&"l1".into(), 7).unwrap();
+        opens(&first, Worker::with(volume(&["l0"], "l1"), Vec::new()));
+        fs::write(server.answer(), b"ayw-ans1 torn").unwrap();
+        let second = server.boots("b", Some("a"));
+        assert_eq!(why(second.saved(&name()).unwrap()), Refusal::Damaged);
+        second.worker_is_back().unwrap();
+        if let Some(on) = answer {
+            asking(&second, elsewhere(on)).volume(&name()).unwrap();
+        }
+        let counts = (answer != Some("there")).then_some(7);
+        assert_eq!(second.answered(&"l1".into()).unwrap(), counts, "{answer:?}");
+    }
+}
+
+/// It is written down, but the server that reads it next has it as no disk of
+/// its own.
+#[test]
+fn the_marks_of_a_disk_that_was_another_server_s_do_not_count_after_a_restart_either() {
+    let server = Server::new();
+    let first = server.boots("a", None);
+    first.mark(&"l1".into(), 7).unwrap();
+    opens(&first, Worker::with(volume(&["l0"], "l1"), Vec::new()));
+    first.closed(&name());
+    asking(&first, elsewhere("there")).volume(&name()).unwrap();
+    let again = server.boots("a", None);
+    assert_eq!(again.answered(&"l1".into()).unwrap(), None);
 }
 
 /// The other server can have gone on from what the pool had.
