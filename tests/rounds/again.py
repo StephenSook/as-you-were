@@ -9,6 +9,10 @@ One number is of one kind of server, one virtax, one build and one commit.
 
 A crash that was set aside as results/superseded/vx-... is asked about too. Without those the count would only have what
 went well. One whose files are of an older form is named, but no number is made from it: the judges cannot decide it.
+
+run.py writes each order to crash into a list before it gives it (results/orders.jsonl on the computer that gives it).
+Those lists belong into this folder as orders.jsonl, one after the other. An order without its files counts as a machine
+that did not go on, and from form 6 on a crash that is not in the list is an error.
 """
 from collections import namedtuple
 import json
@@ -18,11 +22,11 @@ import tempfile
 
 if __package__:
     from . import record
-    from .judge import SCHEMA, read
+    from .judge import OLDEST, read
     from .run import observed
 else:
     import record
-    from judge import SCHEMA, read
+    from judge import OLDEST, read
     from run import observed
 
 # The server's own system starts the storage server anew four to six seconds after the crash. Only a caller that asked
@@ -73,6 +77,22 @@ def crashes(name, run):
     return found
 
 
+def listed(root):
+    """Each order to crash that run.py gave, by the name of the round's own."""
+    path = root / "orders.jsonl"
+    lines = record.rows(path) if path.exists() else []
+    orders = {line["event_id"]: line for line in lines}
+    if len(orders) != len(lines):
+        raise ValueError(f"{path}: one order is there twice")
+    return orders
+
+
+def form(crash):
+    """None where the files do not say it, because the round broke off."""
+    path = crash.folder / "meta.json"
+    return json.loads(path.read_text()).get("schema") if path.exists() else None
+
+
 def ran(run, crash):
     """What this crash was made with. One that broke off does not say it, but the other rounds of its run do."""
     folders = [f for f in (crash.folder, *sorted(run.glob("*-*"))) if (f / "meta.json").exists()]
@@ -103,10 +123,14 @@ def again(root, checker):
     events = [crash.event for _, crash in kept if crash.event]
     if len(set(events)) != len(events):
         raise ValueError(f"{root}: one crash is kept twice")
+    orders = listed(root)
+    strange = [crash.name for _, crash in kept if crash.ordered and crash.event not in orders and (form(crash) or 0) > 5]
+    if strange:
+        raise ValueError(f"{root}/orders.jsonl does not have the order to crash of {', '.join(strange)}")
     command = f"python3 tests/rounds/again.py {root.as_posix()}"
     lines = [f"What both judges say of these crashes today: {command}", "",
              "round  judge.py    recheck.go  went on  confirmed  on the disk  silence_ms  longest wait after it_ms  reasons"]
-    facts, series, unknown, older, early = [], {}, [], [], []
+    facts, series, writes, unknown, older, early = [], {}, {}, [], [], []
 
     def fact(name, value, unit, n, commit):
         facts.append("FACT " + json.dumps(dict(id=f"{root.name}-{name}", value=value, unit=unit, n=n, worst=None,
@@ -130,7 +154,7 @@ def again(root, checker):
             words = python["verdict"], other["verdict"]
             numbers, reasons = (python["confirmed"], python["on_disk"]), list(python["reasons"])
             # Only when nothing else is wrong. A round of an older form that shows a failure is a failure.
-            if reasons == [f"recorded_before_form_{SCHEMA}"]:
+            if reasons == [f"recorded_before_form_{OLDEST}"]:
                 older.append(plain)
                 tell(name, *words, None, *numbers, None, None, *reasons)
                 continue
@@ -141,6 +165,7 @@ def again(root, checker):
         made = ran(run, crash)
         if made:
             series.setdefault(made, []).append(good)
+            writes.setdefault(made, []).append(numbers[0] and record.before_the_crash(crash.folder, numbers[1]))
         else:
             unknown.append(plain)
         if good:
@@ -150,7 +175,14 @@ def again(root, checker):
             fact(f"silence-{name}", silence, "ms without an answer", 1, made[-1])
             if longest is not None:
                 fact(f"later-{name}", longest, "ms, the longest wait for work after the comeback", 1, made[-1])
+            if python["new_connection_ms"] is not None:
+                fact(f"new-{name}", python["new_connection_ms"], "ms from the order to crash to an answer on a new connection",
+                     1, made[-1])
         tell(name, *words, "yes" if good else "no", *numbers, silence, longest, " ".join(reasons))
+    for event, order in orders.items():
+        if event not in events:
+            series.setdefault((order["rig"], order["virtax"], order["build"], order["commit"]), []).append(False)
+            tell(order["run"], None, None, "no", *[None] * 4, "its_files_are_not_here")
     if any(crash.name.endswith("*") for _, crash in kept):
         lines.append("* was set aside: results/superseded/README.md")
     for names, why in ((older, "Not counted, because the judges ask for more than their files have"),
@@ -159,12 +191,19 @@ def again(root, checker):
                                  "made with")):
         if names:
             lines.append(f"{why}: {', '.join(names)}")
-    lines.append("A run whose files were not put here is not seen by this.")
+    lines.append("A run of before form 6 whose files were not put here is not seen by this." if orders else
+                 "A run whose files were not put here is not seen by this.")
     for (rig, virtax, build, commit), goods in sorted(series.items(), key=str):
         goods += [False] * len(unknown)
+        if sum((rig, build, commit) == (other[0], *other[2:]) for other in series) > 1:
+            raise ValueError(f"{root}: two numbers have one name, because {commit} ran with two versions of virtax")
         fact(f"went-on-{rig}-{(build or 'plain')[:8]}-{commit[:8]}", sum(goods),
              f"crashes of {KINDS[rig]} after which the machine went on, as both judges say ({virtax.split(',')[0]})",
              len(goods), commit)
+        disk = record.on_the_disk(writes[rig, virtax, build, commit])
+        if disk["n"]:
+            fact(f"confirmed-before-on-disk-{rig}-{(build or 'plain')[:8]}-{commit[:8]}", disk["value"], disk["unit"],
+                 disk["n"], commit)
     return "\n".join([*lines, *([""] if facts else []), *facts]) + "\n"
 
 

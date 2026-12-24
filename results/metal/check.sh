@@ -39,3 +39,5 @@ fact('dead-card-takes-data-for', [row[0] for row in left], max(row[0] for row in
 fact('dead-card-takes-data-at', [row[2] for row in left], max(row[2] for row in left), 'MB/s')
 fact('stopped-card-takes-data-for', [row[0] for row in taken], max(row[0] for row in taken), 's')
 PY
+echo '== shut-way: where the packets of the callers went'
+"$python" "$room/shutway.py" shut-way

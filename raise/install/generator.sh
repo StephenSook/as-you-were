@@ -9,8 +9,8 @@ words=$(sed 's/ crashkernel=.*//' "$lib/line")
 [ -e "$lib/came-up" ] || { [ -n "$words" ] && grep -qF -- "$words" /proc/cmdline; } || exit 0
 cd "$1" || exit 1
 mkdir -p multi-user.target.wants virtax-storage.service.d virtax-worker.service.d
-for unit in keep.mount raise-keep.service raise-came-up.service; do ln -s "$lib/units/$unit" "$unit"; done
-ln -s ../keep.mount ../raise-came-up.service multi-user.target.wants/
+for unit in keep.mount raise-keep.service; do ln -s "$lib/units/$unit" "$unit"; done
+ln -s ../keep.mount multi-user.target.wants/
 if [ -e "$lib/raise-net" ]; then
   ln -s "$lib/units/raise-net.service" raise-net.service
   ln -s ../raise-net.service multi-user.target.wants/
@@ -27,6 +27,10 @@ if grep -q 'raise\.boot=' /proc/cmdline; then
   # Behind the one of netplan, which has another name for the same.
   mkdir -p systemd-networkd-wait-online.service.d
   ln -s "$lib/units/any-card.conf" systemd-networkd-wait-online.service.d/raise.conf
+else
+  # That a second Linux came up says nothing about a usual start.
+  ln -s "$lib/units/raise-came-up.service" raise-came-up.service
+  ln -s ../raise-came-up.service multi-user.target.wants/
 fi
 ln -s "$lib/units/virtax-storage.conf" virtax-storage.service.d/keep.conf
 ln -s "$lib/units/virtax-worker.conf" virtax-worker.service.d/raise.conf

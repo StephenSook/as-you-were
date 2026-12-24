@@ -115,7 +115,7 @@ def test_no_address_and_no_key_in_any_file(metal, stand):
     assert len(secret) == 4
     for p in metal.rglob("*"):
         if p.is_file():
-            assert not any(s in p.read_text() for s in secret), p
+            assert not any(s.encode() in p.read_bytes() for s in secret), p
 
 
 @pytest.mark.parametrize("line", ["listener_address=server.example", "listener_key=ssh-ed25519 AAAAserver",
@@ -186,7 +186,7 @@ def test_a_console_that_is_not_that_of_the_server(stand, tmp_path, monkeypatch):
     monkeypatch.setattr(faults, "HEARD", 0.5)
     w = rig.witness(tmp_path / "raw", "caller")
     with pytest.raises(RuntimeError, match="console"):
-        faults.random_panic(rig, w, faults.boot(rig), "0" * 32)
+        faults.random_panic(rig, w, faults.boot(rig), "0" * 32, {})
     w.close()
     assert rig.call("console", "--size") == str(len(rig.text)) and "panic" not in rig.text
     assert not [e for e in w.steps if e["step"] == "dispatch"]
@@ -201,11 +201,8 @@ def test_the_packed_round_says_which_kind(metal, played, tmp_path, checker):
 
 
 def test_two_kinds_are_not_one_number(played, tmp_path, checker):
-    from conftest import SEEDS
-    from witness import save
     root = tmp_path / "results"
     checks = shutil.copytree(played, root / "witness-checks")
-    save(checks / "cases.json", list(record.schedule(record.catalog(), SEEDS)), "x")
     assert record.controls(root, checker)["control-plain"]["rig"] == "qemu"
     ids = dict(server_id_before="1" * 64, server_id_after="1" * 64, listener_id_before="2" * 64,
                listener_id_after="2" * 64, listener_boot_before=OTHER, listener_boot_after=OTHER)
@@ -235,7 +232,7 @@ def test_a_round_that_holds_a_key(stand, tmp_path, monkeypatch, leak, kind):
     rig = stand(takeover=True, away=1, boots=1, kind=kind)
     bound = run.target(rig) if kind == "metal" else (rig.folder, dict(qemu_pid=1, start_ticks=1))
     monkeypatch.setattr(run, "target", lambda rig: bound)
-    monkeypatch.setenv("AYW_COMMIT", "0" * 40)
+    monkeypatch.setattr(run, "origin", lambda: ("0" * 40, True))
     if leak:
         rig.extra = f"[    9.000000] Linux version {rig.played[leak]}\n"
     else:

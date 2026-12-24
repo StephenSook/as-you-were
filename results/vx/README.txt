@@ -103,7 +103,8 @@ wait of the table above.
 What these rounds do not show
   who loads  In h-1 to h-5 the image of the second Linux is made and loaded by tests/rounds/next/server.sh, out of the same
   it         parts as the installer's own service (raise/install/arm.sh) and with the same `raise arm`, but not by that
-             service. So they do not show a server that was left alone after the installation.
+             service. So they do not show a server that was left alone after the installation. The service's own image
+             was made afterwards on the server of h-5, restarted: it is the same one, byte for byte (images.txt).
   a server   Each of h-1 to h-5 is the first crash of a new installation. A crash of a server that had one before is not
   with a     among them. e-1 to e-3 and b-1 to b-3 are such ones, of older programs.
   crash

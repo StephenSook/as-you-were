@@ -9,12 +9,13 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
 
 use serde::{Deserialize, Serialize};
 
 use super::protection::UNPROTECTED;
 use super::raised::{Entry, Records, WAITS_FOR_VIEW};
-use super::{Cluster, Held, Processes, Shared, WARMING, Worker, durable, lock};
+use super::{Cluster, Held, HeldMachine, Processes, Shared, WARMING, Worker, durable, lock};
 use crate::names::{MachineId, NodeName};
 use crate::state::{Machine, Phase, State};
 use crate::waiting;
@@ -24,6 +25,9 @@ const NOT_BACK: &str = "this server's Linux ended and the machine was not brough
 /// What is told of one that had memory here and does not run, when this
 /// worker's file of the Linux before is missing or does not read.
 const NOT_KNOWN: &str = "the machine does not run, and whether this server's Linux ended meanwhile is not known: the worker's record of it is missing or does not read";
+/// What is told of one whose start a worker began and none saw through, and
+/// whose vmm is gone.
+const BEGUN: &str = "the machine does not run, and it may have been ended after it had begun to run: the worker that started it ended before the machine was seen protected";
 /// The most that is told of a reason somebody else wrote down.
 const LONGEST: usize = 400;
 
@@ -56,9 +60,10 @@ pub(super) struct Ended {
     #[serde(default)]
     for_good: bool,
     /// The cluster had it arriving here when that was found, and has since: it
-    /// is not one that went elsewhere and comes here again.
+    /// is not one that went elsewhere and comes here again. Not known until a
+    /// view follows the cluster: an older one may not show it arriving yet.
     #[serde(default)]
-    arriving: bool,
+    arriving: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -89,6 +94,23 @@ fn path(held: &Path) -> PathBuf {
     held.with_file_name("ended.json")
 }
 
+/// Why `file` does not say on disk what is asked with `whether`. A write that
+/// failed was logged only, and so was a sync.
+pub(super) fn says(file: &Path, whether: impl Fn(&[u8]) -> bool) -> Option<String> {
+    let synced = std::fs::File::open(file).and_then(|file| file.sync_all());
+    match synced.and_then(|()| std::fs::read(file)) {
+        Ok(bytes) if whether(&bytes) => None,
+        Ok(_) => Some(format!("{} does not say it", file.display())),
+        Err(error) => Some(format!("{} does not read: {error}", file.display())),
+    }
+}
+
+/// Whether what a worker holds, as `bytes` has it, has `id` so that `is` holds.
+pub(super) fn held_as(bytes: &[u8], id: &MachineId, is: impl Fn(&HeldMachine) -> bool) -> bool {
+    let held = serde_json::from_slice::<Held>(bytes);
+    held.is_ok_and(|held| held.0.get(id).is_some_and(is))
+}
+
 fn now() -> String {
     let mut now = prost_types::Timestamp::from(std::time::SystemTime::now());
     now.nanos = 0;
@@ -102,18 +124,19 @@ impl Records {
         if boot.is_empty() {
             return String::from(NOT_KNOWN);
         }
-        let said = self.ended.as_ref().and_then(|file| {
-            let last: Last = serde_json::from_slice(&std::fs::read(file).ok()?).ok()?;
-            (last.boot == boot).then_some(last.why)
-        });
-        let said = said.iter().flat_map(|said| said.lines()).next();
-        match said.map(str::trim).filter(|said| !said.is_empty()) {
-            Some(said) => format!(
-                "{NOT_BACK}: {}",
-                said.chars().take(LONGEST).collect::<String>()
-            ),
+        match self.last_said(boot) {
+            Some(said) => format!("{NOT_BACK}: {said}"),
             None => String::from(NOT_BACK),
         }
+    }
+
+    /// What whoever gave up on the machines of the Linux `boot` left, as one
+    /// line.
+    pub(super) fn last_said(&self, boot: &str) -> Option<String> {
+        let file = self.ended.as_ref()?;
+        let last: Last = serde_json::from_slice(&std::fs::read(file).ok()?).ok()?;
+        let said = last.why.lines().next()?.trim();
+        (last.boot == boot && !said.is_empty()).then(|| said.chars().take(LONGEST).collect())
     }
 }
 
@@ -146,12 +169,35 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
     }
 
     /// Has `id` stand still until a person stops it, whatever becomes of its
-    /// vmm and of this worker, and answers what it is told.
+    /// vmm and of this worker, and answers what it is told. It is written down
+    /// before this returns: the vmm is ended after it.
     pub(super) fn stands_for_good(&self, id: &MachineId, why: String) -> String {
         if self.raised.is_some() {
-            lock(&self.over).insert(id.clone(), why.clone());
+            let mut over = lock(&self.over);
+            over.insert(id.clone(), why.clone());
+            let here = lock(&self.held).0.get_mut(id).map(|held| {
+                held.over = Some(why.clone());
+            });
+            drop(over);
+            if here.is_some() {
+                self.keep_held(durable::Keeping::Synced);
+            }
         }
         self.stands_still(id).unwrap_or(why)
+    }
+
+    /// The record of the machines that ended is written: what it says of one
+    /// that is over for good need not be kept beside its memory any more.
+    fn over_is_kept(&self) {
+        let over = lock(&self.over);
+        let mut changed = false;
+        for (id, held) in &mut lock(&self.held).0 {
+            changed |= !over.contains_key(id) && held.over.take().is_some();
+        }
+        drop(over);
+        if changed {
+            self.keep_held(durable::Keeping::Synced);
+        }
     }
 
     /// Why `id` is over for good, if it is.
@@ -169,28 +215,11 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
     pub(super) fn would_not_be_known(&self, id: &MachineId) -> Option<String> {
         let records = self.raised.as_ref()?;
         let held = &self.parts.paths.held;
-        let past = path(held);
-        // A write that failed was logged only, and so was a sync.
-        let read = |file: &Path| -> std::io::Result<Vec<u8>> {
-            std::fs::File::open(file)?.sync_all()?;
-            std::fs::read(file)
-        };
-        let says = |file: &Path, says: &dyn Fn(&[u8]) -> bool| match read(file) {
-            Ok(bytes) if says(&bytes) => None,
-            Ok(_) => Some(format!("{} does not say it", file.display())),
-            Err(error) => Some(format!("{} does not read: {error}", file.display())),
-        };
-        let has_memory = |bytes: &[u8]| {
-            serde_json::from_slice::<Held>(bytes).is_ok_and(|held| {
-                let machine = held.0.get(id);
-                machine.is_some_and(|machine| !machine.regions.is_empty())
-            })
-        };
         let is_of_this_boot = |bytes: &[u8]| {
             serde_json::from_slice::<Past>(bytes).is_ok_and(|past| past.boot == records.boot())
         };
-        says(held, &has_memory)
-            .or_else(|| says(&past, &is_of_this_boot))
+        says(held, |bytes| held_as(bytes, id, |held| !held.regions.is_empty()))
+            .or_else(|| says(&path(held), is_of_this_boot))
             .map(|why| {
                 format!("after the end of this server's Linux it would not be known that the machine ran here: {why}")
             })
@@ -258,6 +287,12 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 }
                 records.boot().clone_into(&mut past.boot);
             }
+            let over = lock(&self.shared.over).clone();
+            for (id, why) in self.begun_and_gone() {
+                if !past.ended.contains_key(&id) && !over.contains_key(&id) {
+                    lock(&self.shared.over).insert(id, why);
+                }
+            }
             self.before.past = Some(past);
             self.before.unwritten = true;
         }
@@ -266,6 +301,26 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         {
             tracing::error!("{why}");
         }
+        if !self.before.unwritten {
+            self.shared.over_is_kept();
+        }
+        if self.shared.start_unsaid.load(Ordering::Relaxed) {
+            self.shared.write_starts();
+        }
+    }
+
+    /// The machines here whose start no worker saw through and whose vmm is
+    /// gone, each with what is told of it. The worker before may have ended
+    /// them after they began to run, and may not have come to write that down.
+    fn begun_and_gone(&mut self) -> BTreeMap<MachineId, String> {
+        let begun: Vec<MachineId> = lock(&self.shared.held)
+            .0
+            .iter()
+            .filter(|(_, held)| held.strict_start && !held.regions.is_empty())
+            .map(|(id, _)| id.clone())
+            .collect();
+        let gone = begun.into_iter().filter(|id| !self.runs_still(id));
+        gone.map(|id| (id, String::from(BEGUN))).collect()
     }
 
     fn keep_past(&mut self) -> Result<(), String> {
@@ -350,18 +405,24 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             for (id, why) in std::mem::take(&mut *over) {
                 let ended = past.ended.entry(id.clone()).or_default();
                 (ended.why, ended.for_good, ended.stopped) = (why, true, false);
-                ended.arriving = state.machines.get(&id).is_some_and(arrives);
+                ended.arriving = None;
                 shared.insert(id, ended.clone());
                 changed = true;
             }
         }
         for (id, mut ended) in std::mem::take(&mut past.ended) {
             let machine = state.machines.get(&id);
+            if follows && ended.arriving.is_none() {
+                ended.arriving = Some(ended.for_good && machine.is_some_and(arrives));
+                changed = true;
+            }
             let busy = self.slots.get(&id).is_some_and(|slot| slot.busy.is_some());
             let file = files.get(&id);
+            let records = self.shared.raised.as_ref();
             let why = file
                 .filter(|_| !ended.for_good)
-                .map(|entry| format!("{NOT_BACK}: {}", entry.why()));
+                .zip(records)
+                .map(|(entry, records)| format!("{NOT_BACK}: {}", records.why(entry)));
             if let Some(why) = why.filter(|why| *why != ended.why) {
                 ended.why = why;
                 changed = true;
@@ -415,14 +476,19 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                         elsewhere.insert(id.clone(), on);
                         past.ended.insert(id, ended);
                     }
+                    // It may run in a vmm that has not said which machine it
+                    // has.
+                    _ if !there && !self.unanswered.is_empty() => {
+                        past.ended.insert(id, ended);
+                    }
                     _ => changed = true,
                 }
                 continue;
             };
             let strict = ended.strict || self.shared.parts.cluster.kept_strictly(&id);
-            let arriving = ended.arriving && arrives(here);
-            changed |= arriving != ended.arriving;
-            ended.arriving = arriving;
+            let arriving = ended.arriving == Some(true) && arrives(here);
+            changed |= ended.arriving != Some(arriving);
+            ended.arriving = Some(arriving);
             if arrives(here) && !arriving {
                 // It comes here with its memory. The last step of its start
                 // refuses a strict one that comes without.

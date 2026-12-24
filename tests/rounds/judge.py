@@ -2,18 +2,20 @@
 
 Each check below looks at one thing and names what it finds. README.md says which file and field each
 one reads. recheck.go holds the same checks under the same names, written a second time."""
+from hashlib import sha256
 import json
 import re
 from pathlib import Path
 from typing import Literal
 
 if __package__:
-    from . import witness as w
+    from . import packets, witness as w
     from .bars import BARS
     from .faults import SUITES, catalog, lives, planted_line, schedule
     from .witness import BOOT, DIGEST, IDENTITY, Missing, Violation, fresh_pulse, meeting, unique_fields, waiting
     from .work import BLOCK, advance, record, sha
 else:
+    import packets
     import witness as w
     from bars import BARS
     from faults import SUITES, catalog, lives, planted_line, schedule
@@ -24,11 +26,13 @@ Verdict = Literal["PASS", "FAIL", "INCOMPLETE", "INVALID"]
 OUTCOMES = ("PASS", "FAIL", "INCOMPLETE", "INVALID")
 # What a judge says besides the verdict. It goes into the line of the round.
 SAID = ("reasons", "confirmed", "on_disk", "waited_ms", "silence_ms", "met_by", "next_wait_ms", "next_wait_at_ms",
-        "next_wait_by", "resent", "rig")
+        "next_wait_by", "new_connection_ms", "resent", "rig")
 RECOVERY = w.RECOVERY
 # The test server died of the computer under it, not of a planted crash.
 FAULT = re.compile(BARS["server_fault"])
-SCHEMA = 5  # of a round's files. A round in an older form counts for nothing.
+# The forms of a round's files that count, and the one that is written today. A round in an older form counts for
+# nothing. What form 5 did not say yet is asked of form 6 only (README.md, "Two forms").
+OLDEST, SCHEMA = 5, 6
 # The releases of virtax that count, each with the commit that its `vx` names.
 VIRTAX = BARS["releases"]
 # What shows that it is one and the same server all the time. A virtual one is a process of the computer
@@ -97,8 +101,13 @@ def kind_of(meta):
     return kind if all(right(k, meta[k]) for k in RIGS[kind]) else None
 
 
+def form_of(meta):
+    form = meta.get("schema")
+    return form if type(form) is int else 0
+
+
 def server_record(meta):
-    return (meta.get("schema") == SCHEMA and isinstance(meta.get("virtax"), str)
+    return (form_of(meta) in range(OLDEST, SCHEMA + 1) and isinstance(meta.get("virtax"), str)
             and meta.get("post_notifiers") is False and kind_of(meta)
             and all(type(meta.get(k)) is int and meta[k] > 0 for k in ("server", "start_ns"))
             and meta["server"] <= 99
@@ -133,6 +142,8 @@ class Round:
                 self.chains.append(chain)
         except (KeyError, TypeError, ValueError):
             pass
+        # What the guest's file has to be, as its length and hash, with none of them in it, with the first one, and so on.
+        self.files = files_with(self.chains)
         self.waited = self.silence = self.met_by = self.met = None
         self.next = (None, None, None)
         try:
@@ -144,6 +155,11 @@ class Round:
                 self.next = next_wait(self.pairs, panic["asked_ms"], self.met)
         except (KeyError, TypeError, IndexError):
             pass  # Nothing shows that a request met the crash.
+        self.newcomer = None
+        try:
+            self.newcomer = newcomer(self.steps["new_connection"], self.steps["panic"])
+        except (KeyError, TypeError):
+            pass  # Nobody new had an answer, or it is a round of an older form.
         self.resent = None
         try:
             self.resent = sum(self.tcp[-1][name]["resent"] for name in TCP)
@@ -159,12 +175,28 @@ class Round:
         return self.steps[name]
 
 
+def files_with(chains):
+    whole = sha256()
+    made = [[0, whole.hexdigest()]]
+    for n, chain in enumerate(chains, 1):
+        whole.update(record(chain))
+        made.append([n * BLOCK, whole.hexdigest()])
+    return made
+
+
 def next_wait(pairs, ordered, met):
     """The longest wait after the order to crash beside the one that met it, when it began, counted from
     that order, and what waited. Only told, never judged: it shows whether the server was whole again."""
     waits = [(a["t_ms"] - m["t_ms"], m["t_ms"] - ordered, waiting(m)) for n, (m, a) in enumerate(pairs)
              if n != met and a["t_ms"] > ordered]
     return max(waits, key=lambda wait: wait[0], default=(None, None, None))
+
+
+def newcomer(new, panic):
+    """How long after the order to crash a new connection had an answer of the guest. Only told, never judged. One that
+    began while the old Linux could still answer says nothing."""
+    gone = panic["seen_ms"] + w.REST <= new["began_ms"] <= new["answered_ms"]
+    return new["answered_ms"] - panic["asked_ms"] if gone else None
 
 
 def every(items, check):
@@ -266,12 +298,14 @@ def replies(r):
     def check(item):
         n, (m, a) = item
         fields = {k: v for k, v in a.items()
-                  if k not in ("t_ms", "proof_ok", "word_ok", "reverse", "devices")}
+                  if k not in ("t_ms", "proof_ok", "word_ok", "reverse", "devices", "found")}
         if IDENTITY | {"clock", "count", "op", "chain", "proof"} <= fields.keys():
             w.validate(fields, {"clock", "count", "op", "chain"})
         if not before["t_ms"] <= m["t_ms"] <= a["t_ms"]:
             raise Violation("times_disagree")
         before["t_ms"] = a["t_ms"]
+        if a["t_ms"] - m["t_ms"] > RECOVERY * 1000:
+            raise Violation("guest_silent")  # As if it had never come, though this caller had the patience.
         if (a["chain"] != r.chains[n] or m["op"] != a["op"] or m["session"] != r.open["session"]
                 or m["sender"] != ("guest" if m["op"] == "pulse" else "caller") or m["nonce"] in nonces):
             raise Violation("chain_or_challenge")
@@ -333,6 +367,13 @@ def stream(r):
     raise Missing(result)
 
 
+def answered_with(a):
+    """How many bytes the guest sent on the caller's connection for this answer. Only its word is not in the files,
+    and that is always as long as a hash."""
+    line = {k: v for k, v in a.items() if k not in ("t_ms", "proof_ok", "word_ok", "reverse")}
+    return len(json.dumps(dict(line, word="0" * 64))) + 1
+
+
 def one_connection(r):
     """The caller's own Linux saw the same two connections from the first number to the last: open all
     the time, between the same two ends, and with the bytes that were said on them, none twice."""
@@ -368,17 +409,21 @@ def one_connection(r):
         question = {k: m[k] for k in ("op", "count", "nonce", "wait_ms") if k in m}
         asked = m["op"] != "pulse"
         sent = dict(from_caller=asked * (len(json.dumps(question)) + 1), from_guest=asked * 32)
+        read = dict(from_guest=len(json.dumps(dict(count=n, chain=r.chains[n-1]))) + 1)
+        if form_of(r.meta) > 5:
+            read["from_caller"] = answered_with(r.answers[n-1])
         for name in TCP:
             now, last, start = row[name], r.tcp[n-1][name], r.tcp[0][name]
             if (now["sent"] - last["sent"] != sent[name] or now["acked"] - now["sent"] != start["acked"] - start["sent"]
                     or now["received"] - now["read"] < start["received"] - start["read"]
-                    or name == "from_guest" and now["read"] - last["read"]
-                    != len(json.dumps(dict(count=n, chain=r.chains[n-1]))) + 1):
+                    or name in read and now["read"] - last["read"] != read[name]):
                 raise Violation("bytes_unaccounted")
 
     def whole():
         if len(r.tcp) <= answered or r.tcp[0]["count"] != 0:
             raise Missing("")
+        if form_of(r.meta) > 5 and any(first["from_caller"][k] == first["from_guest"][k] for k in ("socket", "ends")):
+            raise Missing("")  # That is one connection, told twice.
     each(lambda: every(r.tcp, seen), lambda: every(list(enumerate(r.tcp))[1:answered+1], said), whole)
 
 
@@ -403,7 +448,9 @@ def processors(r):
             previous = devices
 
     def new(row):
-        w.processors(row["devices"], None, r.open["cpus"])
+        # In the same life of the guest they went on from what they were at its last answer. Another start counts anew.
+        lived = form_of(r.meta) > 5 and row["boot"] == r.open["boot"] and r.probes
+        w.processors(row["devices"], r.probes[-1][1] if lived else None, r.open["cpus"])
         kernel(row["devices"])
 
     def made():
@@ -426,37 +473,52 @@ def starts(r):
         if before["phase"] != "running" or not all(before[k] for k in ("id", "on", "made", "cpus")):
             raise Missing("missing_machine")
         if after["phase"] == "unknown":
-            # Without virtax there is no record to ask. A server that is whole again has one.
-            if r.meta["stage"] != "second_linux":
+            # Without virtax there is no record to ask. Form 5 took that from a second Linux, where virtax may be missing.
+            if r.meta["stage"] != "second_linux" or form_of(r.meta) > 5:
                 raise Missing("missing_machine")
         elif before != after:
             raise Violation("machine_changed")
-    each(lambda: every([d for _, d in r.probes] + [n["devices"] for n in r.looked], again),
+    # A new connection says it twice: with the first word, and after the look at the devices.
+    first_word = r.looked if form_of(r.meta) > 5 else []
+    each(lambda: every([d for _, d in r.probes] + [n["devices"] for n in r.looked] + first_word, again),
          record_of_virtax, lambda: twice(r, "missing_starts"))
 
 
-def on_disk(r):
+def last_look(r):
     """How many of the caller's numbers a new connection found on the guest's disk after the event.
     None: there was no second look, or what is there is not the beginning of them."""
     try:
-        size, digest = r.looked[0]["devices"]["kept"]
-        n, rest = divmod(size, BLOCK)
         chains, last = r.chains, r.asked[-1]
         if last["op"] == "arm" and len(r.answers) < len(r.asked):
             # The guest got this one and spoke by itself after it, and no word of that came through.
             chains = chains + [advance(chains[-1], len(chains) + 1, sha(bytes.fromhex(last["nonce"])))]
-        if not rest and n <= len(chains) and digest == sha(b"".join(map(record, chains[:n]))):
-            return n
+        return files_with(chains).index(r.looked[0]["devices"]["kept"])
     except (IndexError, KeyError, TypeError, ValueError):
-        pass
-    return None
+        return None
+
+
+def on_disk(r):
+    """How many of them the disk kept. From form 6 on the guest looks before each number too, and one counts only if every
+    look after it found it: a number that was gone and is there in the end was written again.
+    None: as above, or one of those looks says nothing or found something else."""
+    n, gone = last_look(r), set()
+    if n is None or form_of(r.meta) <= 5:
+        return n
+    try:
+        for before, a in enumerate(r.answers):
+            looks = [(a["found"], before)] + ([(a["devices"]["kept"], before + 1)] if "devices" in a else [])
+            for found, had in looks:
+                gone.update(range(r.files.index(found, 0, had + 1) + 1, had + 1))
+    except (KeyError, TypeError, ValueError):
+        return None
+    return n - len(gone.intersection(range(1, n + 1)))
 
 
 def disk(r):
     def new(row):
         w.disk(row["devices"], row["challenge"])
         # A number may have been on its way: it is there or not. What is there has to be whole.
-        n = on_disk(r)
+        n = last_look(r)
         if n is None or n < len(r.answers):
             raise Violation("disk_lost_writes")
 
@@ -474,7 +536,9 @@ def disk(r):
                     raise Violation("disk_lost_writes")
         if back is None:
             raise Missing("missing_disk")
+    looked = r.answers if form_of(r.meta) > 5 else []
     each(lambda: every(r.probes, lambda p: w.disk(p[1], r.chains[p[0]-1], r.chains[:p[0]])),
+         lambda: every(enumerate(looked), lambda item: w.there(item[1].get("found"), r.files[item[0]])),
          lambda: every(r.looked, new), of_a_database, lambda: twice(r, "missing_disk"))
 
 
@@ -537,8 +601,8 @@ def server(r):
                 or other == r.meta["server_id_before"] or start in boots):
             raise Missing("missing_listener")
     trial, mark = r.meta["trial"], r.step("boundary", "missing_boundary")
-    if (not any(trial in schedule(catalog(), [trial["seed"]], trial["takeover"], suite, trial["round"])
-                for suite in SUITES)
+    if (not any(trial in schedule(catalog(), [trial["seed"]], trial["takeover"], suite, trial["round"],
+                                  by_seed=form_of(r.meta) > 5) for suite in SUITES)
             or (trial["case"], trial["first"]) != (r.case, r.meta["first"]) or r.open["first"] != trial["first"]
             or (mark["case"], mark["seed"], mark["event_id"]) != (r.case, trial["seed"], r.meta["event_id"])):
         raise Missing("missing_trial")
@@ -547,6 +611,61 @@ def server(r):
         raise Missing("other_virtax")
     if r.open["streams"] != w.CONNECTIONS:
         raise Missing("missing_stream")
+
+
+# Without these no round can be made or judged. The driver of a server lies beside this folder.
+SCRIPTS = {"run.py", "faults.py", "virtax.py", "witness.py", "work.py", "judge.py", "recheck.go", "bars.json"}
+# What has to be on a server, and what of it has to run. A module says what it was made from.
+VIRTAXS, RUN = {"vx", "virtax-vmm", "virtax-worker"}, {"virtax-vmm", "virtax-worker"}
+OURS = {"raise", "raise-first", "raise-net", "raise-next", "raise-state"}
+
+
+def provenance(r):
+    """Our scripts are those of a commit. The machine ran on the server that the round is about: where there are several,
+    another one can crash beside it. Of each program on the server there is the hash, and with a second Linux
+    all that belongs to it is of one release, on the drive and in what runs."""
+    if form_of(r.meta) <= 5:
+        return
+    ran, takeover = r.meta["provenance"], r.meta["trial"]["takeover"]
+
+    def known(*values):
+        if not values or not all(isinstance(v, str) and DIGEST.fullmatch(v) for v in values):
+            raise Missing("missing_provenance")
+
+    def there(needed, names):
+        if not needed <= set(names):
+            raise Missing("missing_provenance")
+
+    ours, programs, running = ran["source_sha256"], ran["programs"], ran["running"]
+    if not re.fullmatch("[0-9a-f]{40}", ran["commit"]):
+        raise Missing("missing_provenance")
+    known(ran["driver"], *ours.values(), *programs.values())
+    for values in running.values():
+        known(*values)
+    there(SCRIPTS | {f"../{r.meta['rig']}/server.sh"}, ours)
+    there({ran["driver"]}, ours.values())
+    named = [(path.rsplit("/", 1)[1], value) for path, value in programs.items()]
+    there(VIRTAXS | (OURS if takeover else set()), [name for name, _ in named])
+    there(RUN | ({"virtax_host"} if takeover else set()), running)
+    if type(ran["clean"]) is not bool or not ran["node"]:
+        raise Missing("missing_provenance")
+    if ran["node"] != r.meta["before"]["on"]:
+        raise Missing("other_server")
+    if not ran["clean"]:
+        raise Missing("changed_tree")
+    if not takeover:
+        return
+    release, second = ran["release"], ran["second"]
+    known(*release.values())
+    there(OURS | RUN | {"virtax_host"}, release)
+    if r.crash:
+        # What the kernel holds was loaded by this very Linux, or it is not known what came up after the crash.
+        known(second["kernel"], second["loaded"], programs[second["image"]])
+        if second["boot"] != r.meta["server_boot_before"]:
+            raise Missing("missing_provenance")
+    found = named + [(name, value) for name, values in running.items() for value in values]
+    if any(release.get(name, value) != value for name, value in found):
+        raise Missing("other_programs")
 
 
 def anew(r, name):
@@ -654,8 +773,108 @@ def closing(r):
         raise Missing("event_not_observed")
 
 
+def on_the_wire(r):
+    """The packets of each connection, from its opening up to the last number of all. None only if the caller had no
+    right to read them."""
+    said = r.steps["stream"].get("packets")
+    if said is None:
+        return None
+    rows = packets.read(r.path / "packets.pcap")
+    if len(rows) != said["kept"]:
+        raise Missing("")
+    wire = {}
+    for name in TCP:
+        ends = [row[2] for row in rows if row[3] & (packets.SYN | packets.ACK) == packets.SYN
+                and row[1] == (name == "from_caller")][0]
+        mine = [row for row in rows if row[2] == ends]
+        if r.asked[-1]["op"] == "finish":  # The guest closes its side after it, so this looks up to the question.
+            words = [row for row in mine if row[1] and row[6]]
+            last = max(words, key=lambda row: (row[4] - words[0][4]) % 2**32)
+            mine = mine[:mine.index(last)]
+        wire[name] = mine
+    return wire
+
+
+def side(rows, ours, until):
+    """What one side sent on a connection: how far its bytes go without a hole, how far the other side had confirmed
+    them `until` then, and when it sent something once more."""
+    begin = [row for row in rows if row[1] == ours][0]
+    if not begin[3] & packets.SYN:
+        raise Missing("")
+    parts, top, confirmed, again = [], 0, [0], []
+    for at, sent, _, flags, number, confirms, length in rows:
+        place = ((number if sent == ours else confirms) - begin[4] - 1) % 2**32
+        if sent == ours and length:
+            if place < top:
+                again.append(at)
+            top = max(top, place + length)
+            parts.append((place, place + length))
+        elif sent != ours and flags & packets.ACK and at < until:
+            confirmed.append(place)
+    whole = 0
+    for start, end in sorted(parts):
+        if start > whole:
+            break
+        whole = max(whole, end)
+    return whole, max(confirmed), again
+
+
+def told(r, wire):
+    """The longest time in which nothing came from the server on both, and what the caller's Linux sent once more."""
+    opened, end = r.stamps["open"] * 10**6, r.tcp[-1]["t_ms"] * 10**6
+    heard = sorted([opened, end] + [row[0] for rows in wire.values() for row in rows
+                                    if not row[1] and opened < row[0] < end])
+    silent, start = max((later - sooner, sooner) for sooner, later in zip(heard, heard[1:]))
+    again = [at for rows in wire.values() for at in side(rows, True, end)[2]]
+    said = {k: r.steps["stream"]["packets"][k] for k in ("lost", "skipped")}
+    return dict(said, kept=sum(map(len, wire.values())), silent_ms=silent // 10**6, silent_from_ms=start // 10**6,
+                resent=len(again), resent_in_silence=sum(start < at < start + silent for at in again))
+
+
+def every_packet(r):
+    """What was on the wire says the same as what TCP counted: one opening of each connection, no end of it, and every
+    byte of both sides. `linux` has what the caller's Linux counted on all its connections."""
+    first, last = r.tcp[0], r.tcp[-1]
+    until = last["t_ms"] * 10**6 - packets.INEXACT
+    if not {"packets", "linux"} <= r.steps["stream"].keys() and form_of(r.meta) > 5:
+        raise Missing("")
+
+    def flags():
+        for rows in wire.values():
+            begin, spoke = {}, set()
+            for _, sent, _, has, number, *_ in rows:
+                if has & packets.RST:
+                    raise Violation("connection_reset")
+                if has & packets.FIN:
+                    raise Violation("connection_closed")
+                if not has & packets.SYN:
+                    spoke.add(sent)
+                elif sent in spoke or number != begin.setdefault(sent, number):
+                    raise Violation("other_connection")
+
+    def bytes_of(item):
+        name, ours = item
+        whole, confirmed, again = side(wire[name], ours, until)
+        count = "acked" if ours else "received"
+        if (not last[name][count] - first[name][count] <= whole or confirmed > min(whole, last[name][count])
+                or ours and sum(at < until for at in again) > last[name]["resent"]):
+            raise Missing("")
+
+    def linux():
+        said = r.steps["stream"].get("linux")
+        if said:
+            more = {k: said["after"][k] - n for k, n in said["before"].items()}
+            if min(more.values()) < 0 or more["RetransSegs"] < sum(
+                    last[name]["resent"] - first[name]["resent"] for name in TCP):
+                raise Missing("")
+
+    wire = on_the_wire(r)
+    each(linux, *([] if wire is None else [
+        flags, lambda: every([(name, ours) for name in TCP for ours in (True, False)], bytes_of)]))
+
+
 CHECKS = (files, events, same_guest, new_connection, numbers, replies, proofs, word, stream, one_connection,
-          processors, starts, disk, console, carried, spoke, server, crash, taken_over, requests, questions,
+          every_packet, processors, starts, disk, console, carried, spoke, server, provenance, crash, taken_over, requests, questions,
           order, closing)
 
 
@@ -667,7 +886,12 @@ def report(path, checks=None):
     r = Round(path)
     found = dict(confirmed=len(r.answers), on_disk=on_disk(r), waited_ms=r.waited, silence_ms=r.silence,
                  met_by=r.met_by, next_wait_ms=r.next[0], next_wait_at_ms=r.next[1], next_wait_by=r.next[2],
-                 resent=r.resent, rig=kind_of(r.meta))
+                 new_connection_ms=r.newcomer, resent=r.resent, rig=kind_of(r.meta))
+    try:
+        if (wire := on_the_wire(r)) is not None:
+            found["packets"] = told(r, wire)
+    except (Missing, KeyError, TypeError, ValueError, IndexError, AttributeError, OSError):
+        pass  # The check names it.
     try:
         for log in path.glob("*.log"):
             if platform_faults(text(log)):
@@ -676,9 +900,7 @@ def report(path, checks=None):
             return dict(found, verdict="INCOMPLETE", reasons=["unchecked_server"])
     except (Missing, OSError):
         return dict(found, verdict="INCOMPLETE", reasons=["unchecked_server"])
-    form = r.meta.get("schema")
-    older = type(form) is int and 0 < form < SCHEMA
-    wrong, gap = [], f"recorded_before_form_{SCHEMA}" if older else None
+    wrong, gap = [], f"recorded_before_form_{OLDEST}" if 0 < form_of(r.meta) < OLDEST else None
     for check in checks or CHECKS:
         try:
             check(r)

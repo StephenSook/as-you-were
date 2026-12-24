@@ -1503,6 +1503,7 @@ dependencies = [
  "toml",
  "tonic",
  "vhost",
+ "virtax-machine",
  "virtax-network-maps",
  "virtax-program",
  "virtax-vmm",

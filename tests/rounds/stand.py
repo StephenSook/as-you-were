@@ -1,6 +1,7 @@
 """A stand-in for the server, for tests only. It plays the server's console, its boot IDs and the
 machine list. The guest's program, both connections, the clock and the record are the real ones."""
 import json
+from hashlib import sha256
 import os
 from pathlib import Path
 import signal
@@ -19,12 +20,23 @@ LINE = "[   12.000000] Kernel panic - not syncing: sysrq triggered crash"
 KERNEL = "6.18.66-played"
 ARGUMENTS = "console=ttyS0 nousershstk"
 SECOND = "7.0.0-played-second"
-# These tests may be allowed any part of a computer. A guest has all of its own and counts them from 0.
+# These tests may be allowed any part of a computer, and another part a moment later. A guest has all of its own,
+# counts them from 0, and does not see where the computer lets them run.
 PROCESSORS = """
-import os
-mine, allowed, bind = sorted(os.sched_getaffinity(0)), os.sched_getaffinity, os.sched_setaffinity
-os.sched_getaffinity = lambda pid: {mine.index(cpu) for cpu in allowed(pid)}
-os.sched_setaffinity = lambda pid, cpus: bind(pid, {mine[cpu] for cpu in cpus})
+import os, threading
+mine, bind, its = sorted(os.sched_getaffinity(0)), os.sched_setaffinity, threading.local()
+of_all = set(range(len(mine)))
+def set_processors(pid, cpus):
+    global of_all
+    its.cpus = set(cpus)
+    if threading.current_thread() is threading.main_thread():
+        of_all = its.cpus  # The other threads begin with those of the first one.
+    try:
+        bind(pid, {mine[cpu] for cpu in cpus})
+    except OSError:
+        pass  # Taken from these tests in the meantime. The thread runs on another one.
+os.sched_getaffinity = lambda pid: set(getattr(its, "cpus", of_all))
+os.sched_setaffinity = set_processors
 """
 # One Linux runs every guest here, so each start gets a boot ID and a kernel name of its own.
 GUEST = PROCESSORS + """
@@ -42,10 +54,18 @@ def nap(seconds):
         sleep(0.05)
     sleep(seconds)
 time.sleep = nap
+# A processor that Linux no longer has.
+all_of_them = os.sched_getaffinity
+os.sched_getaffinity = lambda pid: all_of_them(pid) - ({1} if pathlib.Path("processor-1-gone").exists() else set())
 # A disk that lost one block. Linux still has it in its memory and shows it to an ordinary read.
 opened = os.open
 def lossy(path, flags, *a, **k):
-    lost = pathlib.Path("lost-block")
+    lost, again = pathlib.Path("lost-block"), pathlib.Path("written-again")
+    if flags & os.O_APPEND and again.exists():  # So many numbers later the program puts the lost one back.
+        again.write_text(str(left := int(again.read_text()) - 1))
+        if not left:
+            lost.unlink()
+            again.unlink()
     if flags & os.O_DIRECT and str(path).startswith("witness.numbers-") and lost.exists():
         data, at = bytearray(read_bytes(path)), int(lost.read_text()) * 4096
         data[at:at+4096] = bytes(4096)
@@ -62,20 +82,25 @@ exec(compile(source.replace("IDLE = 150 ", f"IDLE = {idle} "), work, "exec"),
 
 
 class Stand(Rig):
+    patience = 2
+
     def __init__(self, folder, *, cpus=2, away=None, slow=0.5, new=False, reset=False,
                  lost=False, takeover=False, forgets=False, idle=150, lingers=0, boots=0.3, kind="qemu"):
         """A crash freezes the guest: for good, or for `away` seconds. With `new` another start
         of it answers at the same address, with `reset` the connections end at once. With `lost`
         the server knows no such machine when it is back. With `takeover` a second Linux starts
-        with the record of the crash, and with `forgets` the disk lost a confirmed number. The old Linux
+        with the record of the crash, and with `forgets` the disk lost a confirmed number: for good, or until
+        the guest has written so many more. The old Linux
         `lingers` for so many seconds after its last line, or longer until the caller has had an answer in
         them, and the next one can be asked after `boots` seconds. No server is back at once: the caller
         has to have read the last answer and sent the request that meets the crash."""
         super().__init__(7, kind=kind)
         self.folder, self.cpus = folder, cpus
+        self.orders = folder / "orders.jsonl"
         self.away, self.slow, self.new, self.reset = away, slow, new, reset
         self.lost, self.known = lost, True
         self.takeover, self.forgets, self.idle = takeover, forgets, idle
+        self.loaded = takeover  # Is a second Linux ready for the next crash?
         self.lingers, self.boots = lingers, boots
         self.dying = None
         self.arguments, self.second_boot = ARGUMENTS, None
@@ -94,6 +119,19 @@ class Stand(Rig):
         self.machine, self.version, self.on = "m-played", VERSION, "played"
         self.boot, self.text = str(uuid4()), "a line of an earlier boot\n"
         self.start()
+
+    def holds(self):
+        """Its programs. Each has a hash of its own, and with a second Linux they are all of one release."""
+        ours = ["raise", "raise-first", "raise-net", "raise-next", "raise-state"] if self.takeover else []
+        made = {name: sha256(name.encode()).hexdigest() for name in ("virtax-vmm", "virtax-worker", "virtax_host", *ours)}
+        there = {("/usr/lib/raise/" if name in ours else "/usr/local/bin/") + name: value
+                 for name, value in made.items() if name != "virtax_host"}
+        image = "/usr/lib/raise/second-6.8.0-played.img"
+        if self.takeover:
+            there[image] = sha256(b"image").hexdigest()
+        return dict(node=self.on, programs=there, running={name: [made[name]] for name in made if name not in ours},
+                    release=made if self.takeover else None,
+                    second=dict(boot=self.boot, kernel="1" * 64, image=image, loaded="2" * 64) if self.loaded else None)
 
     def start(self):
         self.log = self.folder / f"guest-{len(self.children)}.log"
@@ -134,6 +172,10 @@ class Stand(Rig):
                 if not self.deaf:
                     self.text += "[   11.000000] " + args[0].split("<1>")[1].split("'")[0] + "\n"
                 return ""
+            if "/usr/local/bin/vx" in args[0]:
+                return f"{sha256(b'vx').hexdigest()}  /usr/local/bin/vx\n"
+            if "/run/raise/load.json" in args[0]:
+                return json.dumps(self.holds())
             if "api-key" in args[0]:
                 return self.played["api"] + "\n"
             if "/proc/cpuinfo" in args[0]:
@@ -143,6 +185,8 @@ class Stand(Rig):
             if "/proc/vmcore" in args[0]:
                 there = self.second_boot == self.boot
                 return f"{SECOND}\n#1 SMP played\n{self.boot}\n{up}\n" if there else ""
+            if "kexec_crash_loaded" in args[0]:
+                return f"{int(self.loaded)}\n"
             if "virtax-vmm" in args[0]:
                 return f"{self.children[-1].pid}\n"
             if args[0].startswith("kill -"):
@@ -161,7 +205,7 @@ class Stand(Rig):
                 self.later(1.5, self.children[-2].kill)
             return ""
         assert action == "crash"
-        before, start = self.boot, len(self.text)
+        before, start, self.loaded = self.boot, len(self.text), False
         time.sleep(self.slow)
         asked = self.order()
         child = self.children[-1]
@@ -170,6 +214,8 @@ class Stand(Rig):
         else:
             self.end(child)
         if self.forgets:
+            if self.forgets is not True:
+                (self.folder / "written-again").write_text(str(self.forgets))
             # The last number can still be on its way. The one before it was confirmed.
             (self.folder / "lost-block").write_text(str(self.numbers() - 2))
         self.text += LINE + "\n"

@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::fs::File;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -114,6 +114,10 @@ fn sends(process: libc::pid_t, thread: libc::pid_t, memory: &File, edge: Edge) -
 /// Each frame that a machine's tap took from its vmm, and how often.
 pub struct Tap {
     each: Arc<Mutex<HashMap<Vec<u8>, u64>>>,
+    /// How many frames were read here, those that go to the machine too.
+    read: Arc<AtomicU64>,
+    /// How many the kernel had for this to read, and how many it left out.
+    shown: Mutex<(u64, u64)>,
     socket: Arc<OwnedFd>,
     ends: Arc<AtomicBool>,
 }
@@ -144,9 +148,10 @@ impl Tap {
             Arc::new(socket)
         };
         let each: Arc<Mutex<HashMap<Vec<u8>, u64>>> = Arc::default();
-        let ends = Arc::new(AtomicBool::new(false));
+        let (read, ends) = (Arc::<AtomicU64>::default(), Arc::<AtomicBool>::default());
         std::thread::spawn({
-            let (socket, each, ends) = (socket.clone(), each.clone(), ends.clone());
+            let (socket, each) = (socket.clone(), each.clone());
+            let (read, ends) = (read.clone(), ends.clone());
             move || {
                 let mut frame = vec![0; LARGEST];
                 while !ends.load(Ordering::Relaxed) {
@@ -172,10 +177,29 @@ impl Tap {
                         let frame = frame[..length].to_vec();
                         *each.lock().unwrap().entry(frame).or_default() += 1;
                     }
+                    read.fetch_add(1, Ordering::Release);
                 }
             }
         });
-        Self { each, socket, ends }
+        let shown = Mutex::default();
+        Self {
+            each,
+            read,
+            shown,
+            socket,
+            ends,
+        }
+    }
+
+    /// Waits until every frame that passed the tap before this was asked is
+    /// counted: on a busy computer they are read a good while later.
+    pub fn catch_up(&self) {
+        let (shown, _) = self.shown();
+        let since = Instant::now();
+        while self.read.load(Ordering::Acquire) < shown {
+            assert!(since.elapsed() < PATIENCE, "the tap's frames are not read");
+            std::thread::sleep(Duration::from_millis(1));
+        }
     }
 
     /// How often the tap took this very frame.
@@ -198,8 +222,14 @@ impl Tap {
             .count()
     }
 
-    /// How many frames the kernel did not show since this was asked last.
-    pub fn missed(&self) -> u32 {
+    /// How many frames passed that nothing here could read.
+    pub fn missed(&self) -> u64 {
+        self.shown().1
+    }
+
+    /// The kernel counts them anew each time it is asked.
+    fn shown(&self) -> (u64, u64) {
+        let mut shown = self.shown.lock().unwrap();
         // SAFETY: a tpacket_stats is plain numbers, and its length is said.
         unsafe {
             let mut counts: libc::tpacket_stats = std::mem::zeroed();
@@ -212,8 +242,10 @@ impl Tap {
                 &raw mut size,
             );
             assert_eq!(asked, 0, "{}", std::io::Error::last_os_error());
-            counts.tp_drops
+            shown.0 += u64::from(counts.tp_packets - counts.tp_drops);
+            shown.1 += u64::from(counts.tp_drops);
         }
+        *shown
     }
 }
 

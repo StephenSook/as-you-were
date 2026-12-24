@@ -1,7 +1,8 @@
-//! The taps of machines whose server's network did not come back, or came back without them. A monitor takes only a tap
-//! that is there and up, so without them no machine would go on. Nothing is behind such a tap: what a machine sends is
-//! lost at its door until virtax's worker comes, which takes a tap that it finds and sets it up as one of its own. A tap
-//! that `raise-net` made needs no door: it goes up as the last step, when virtax's program is there.
+//! The taps of machines whose server's network did not come back, or came back without them. A machine goes on only when
+//! its taps are up, so without them none would. Nothing is behind such a tap: what a machine sends is lost at its door
+//! until virtax's worker comes, which takes a tap that it finds and sets it up as one of its own. A tap at which no door
+//! can be put stays down, and its machine does not go on. A tap that `raise-net` made needs no door: it goes up as the
+//! last step, when virtax's program is there.
 
 use crate::door;
 use std::ffi::CString;
@@ -11,15 +12,6 @@ use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::path::Path;
 
 const TUN: &str = "/dev/net/tun";
-/// For the case that no door can be put at the tap, and this server's own Linux hears what the machine sends. It takes
-/// little of it: no source has its way back over this tap, and nothing that was sent to everybody is taken as sent to
-/// this server. The worker sets the first two itself; the others change nothing for a tap that has its program.
-const DEAF: [(&str, &str, &str); 4] = [
-    ("ipv6", "disable_ipv6", "1"),
-    ("ipv4", "rp_filter", "1"),
-    ("ipv4", "arp_ignore", "8"),
-    ("ipv4", "drop_unicast_in_l2_multicast", "1"),
-];
 
 fn asked(name: &str) -> Result<libc::ifreq, String> {
     // SAFETY: it is plain data, and all zeroes is a value of it.
@@ -65,22 +57,20 @@ fn make(any: &OwnedFd, name: &str) -> Result<(), String> {
     }
     let path = CString::new(name).map_err(|error| error.to_string())?;
     // SAFETY: the name ends with a zero and lives through the call.
-    let door = match unsafe { libc::if_nametoindex(path.as_ptr()) } {
-        0 => Err(failed("finding")),
-        device => door::shut(name, device),
-    };
-    for (family, setting, value) in DEAF {
-        let path = format!("/proc/sys/net/{family}/conf/{name}/{setting}");
-        // A Linux without IPv6 has no such setting and hears nothing of it.
-        if Path::new(&path).exists() || family == "ipv4" {
-            fs::write(&path, value).map_err(|error| format!("{path}: {error}"))?;
-        }
+    match unsafe { libc::if_nametoindex(path.as_ptr()) } {
+        0 => return Err(failed("finding")),
+        device => door::shut(name, device)?,
+    }
+    // Otherwise this Linux sends the machine something of its own as soon as the tap is up. Without IPv6 there is no such
+    // setting.
+    let quiet = format!("/proc/sys/net/ipv6/conf/{name}/disable_ipv6");
+    if Path::new(&quiet).exists() {
+        fs::write(&quiet, "1").map_err(|error| format!("{quiet}: {error}"))?;
     }
     request.ifr_ifru.ifru_flags = libc::IFF_UP as libc::c_short;
     // SAFETY: it reads the request, which lives across the call.
     match unsafe { libc::ioctl(any.as_raw_fd(), libc::SIOCSIFFLAGS, &raw const request) } {
-        // The machine goes on also without a door, and it is said that there is none.
-        0.. => door,
+        0.. => Ok(()),
         _ => Err(failed("setting up")),
     }
 }
@@ -143,13 +133,11 @@ mod tests {
             assert!(there && said.contains(",UP") && said.contains("persist on"), "{said}");
             virtax_vmm::vm::virtio::tap::Queues::open(name, 1).expect("a monitor takes it");
         }
-        let setting = |name: &str, setting: &str| {
-            let path = format!("/proc/sys/net/ipv4/conf/{name}/{setting}");
+        let quiet = |name: &str| {
+            let path = format!("/proc/sys/net/ipv6/conf/{name}/disable_ipv6");
             fs::read_to_string(&path).unwrap_or_else(|error| format!("{path}: {error}"))
         };
-        assert_eq!(setting("new", "arp_ignore"), "8\n");
-        assert_eq!(setting("down", "arp_ignore"), "8\n");
-        assert_eq!(setting("ready", "arp_ignore"), "0\n");
+        assert_eq!(["new", "down", "ready"].map(quiet), ["1\n", "1\n", "0\n"]);
         assert!(taps(&["no/name".into()])[0].1.is_err());
     }
 }

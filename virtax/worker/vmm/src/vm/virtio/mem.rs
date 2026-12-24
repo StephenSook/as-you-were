@@ -246,6 +246,10 @@ impl Plugged {
         lock(&self.blocks).plugged_size()
     }
 
+    pub fn requested(&self) -> u64 {
+        lock(&self.blocks).requested
+    }
+
     pub fn request(&self, size: u64) {
         let mut blocks = lock(&self.blocks);
         blocks.requested = size;
@@ -459,9 +463,16 @@ impl Backend for Mem {
 
     fn restore_more(&mut self, device: &saved::Device) -> anyhow::Result<()> {
         match &device.plugged {
-            Some(plugged) => self.plugged.restore(plugged),
+            Some(plugged) => self.plugged.restore(plugged)?,
             None => anyhow::bail!("the state of the memory device has no blocks"),
         }
+        // The vmm before may have ended after a reset and before the last
+        // answer went with it. The next queue begins at place 0 again, and
+        // it has to be gone before a vmm finds that one started.
+        if !super::started(device) {
+            self.plugged.anew();
+        }
+        Ok(())
     }
 }
 
@@ -718,6 +729,43 @@ mod tests {
         second.restore(&blocks).unwrap();
         second.keep(Kept::new(record, Some(kept)), true);
         assert_eq!(second.answer(&request, 0, 0), Response::Error.bytes());
+    }
+
+    /// The vmm ends after the machine reset the device and before the last
+    /// answer went with it. It goes as the next one finds the device not
+    /// started: a third one would find a new queue there, and give the answer
+    /// to its first request.
+    #[test]
+    fn an_answer_of_before_a_reset_is_gone_before_the_next_queue_is_there() {
+        for status in [0, super::super::DRIVER_OK] {
+            let directory = tempfile::tempdir().unwrap();
+            let path = directory.path().join("plugged");
+            let first = grower(4, 4 * BLOCK);
+            let record = crate::keep::record::Record::create(&path, 4096).unwrap();
+            first.keep(Kept::new(record, None), false);
+            let request = asks(PLUG, 4 << 30, 2);
+            assert_eq!(first.answer(&request, 0, 0), Response::Ack.bytes());
+            let read = || {
+                let (record, body) = crate::keep::record::Record::open(&path).unwrap();
+                let read = <kept::PluggedMemory as prost::Message>::decode(&body.unwrap()[..]);
+                (record, read.unwrap())
+            };
+            let (record, kept) = read();
+            let second = Arc::new(grower(4, 4 * BLOCK));
+            second.keep(Kept::new(record, Some(kept)), true);
+            let state = saved::Device {
+                plugged: Some(first.save()),
+                transport: Some(saved::Transport {
+                    status: status.into(),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            };
+            Mem::new(second).restore_more(&state).unwrap();
+            let (_, left) = read();
+            assert_eq!(left.last.is_some(), status != 0, "status {status}");
+            assert_eq!(left.plugged, state.plugged);
+        }
     }
 
     /// A machine comes back where its queue stands. At the place of the last

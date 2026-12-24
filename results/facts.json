@@ -1077,6 +1077,19 @@
     "virtax": "0.1.19",
     "worst": null
   },
+  "control-plain-confirmed-before-on-disk": {
+    "commit": "3014dffa418d4dca43f24a90ea0281ba4df513d4",
+    "console_scan": "checked",
+    "must_fail": true,
+    "n": 117,
+    "rig": "qemu",
+    "run": "run-plain",
+    "source_line": "results/witness-checks/rounds.jsonl:2",
+    "unit": "writes",
+    "value": 0,
+    "virtax": "0.1.19",
+    "worst": null
+  },
   "copy-up-before-before-the-crash": {
     "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
     "n": 5,
@@ -1292,7 +1305,7 @@
     "n": 3,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:371",
-    "source_sha256": "03d178d0d8c8fe5f3aae82a05043d81596fe105abc0c7de46a5939fc38d8679b",
+    "source_sha256": "cea528cadbc8612f4e81659a10e6765e166230777e590684d41a9d70c403bd94",
     "unit": "MB/s",
     "value": 1782.0,
     "worst": 2804.0
@@ -1302,7 +1315,7 @@
     "n": 3,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:370",
-    "source_sha256": "03d178d0d8c8fe5f3aae82a05043d81596fe105abc0c7de46a5939fc38d8679b",
+    "source_sha256": "cea528cadbc8612f4e81659a10e6765e166230777e590684d41a9d70c403bd94",
     "unit": "s",
     "value": 12.77,
     "worst": 12.83
@@ -2117,6 +2130,56 @@
     "value": 2478,
     "worst": 0
   },
+  "late-monitor-confirmed-before-on-disk-qemu-00354d0e-00354d0e": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 22,
+    "run": "python3 tests/rounds/again.py results/late-monitor",
+    "source_line": "results/late-monitor/again.txt:11",
+    "source_sha256": "04b2f37ed13adc5daf68b0e4db0adca77aa3a8c46bf36df6cc6b2bf3fcb51faa",
+    "unit": "writes",
+    "value": 22,
+    "worst": null
+  },
+  "late-monitor-later-new": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/late-monitor",
+    "source_line": "results/late-monitor/again.txt:9",
+    "source_sha256": "04b2f37ed13adc5daf68b0e4db0adca77aa3a8c46bf36df6cc6b2bf3fcb51faa",
+    "unit": "ms, the longest wait for work after the comeback",
+    "value": 371,
+    "worst": null
+  },
+  "late-monitor-silence-new": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/late-monitor",
+    "source_line": "results/late-monitor/again.txt:8",
+    "source_sha256": "04b2f37ed13adc5daf68b0e4db0adca77aa3a8c46bf36df6cc6b2bf3fcb51faa",
+    "unit": "ms without an answer",
+    "value": 7731,
+    "worst": null
+  },
+  "late-monitor-went-on-qemu-00354d0e-00354d0e": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/late-monitor",
+    "source_line": "results/late-monitor/again.txt:10",
+    "source_sha256": "04b2f37ed13adc5daf68b0e4db0adca77aa3a8c46bf36df6cc6b2bf3fcb51faa",
+    "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.00354d0e3820)",
+    "value": 1,
+    "worst": null
+  },
+  "late-monitor-went-on-qemu-22907e04-00354d0e": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/late-monitor",
+    "source_line": "results/late-monitor/again.txt:12",
+    "source_sha256": "04b2f37ed13adc5daf68b0e4db0adca77aa3a8c46bf36df6cc6b2bf3fcb51faa",
+    "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.22907e04d5c9)",
+    "value": 0,
+    "worst": null
+  },
   "layers-found-again": {
     "commit": "949c523a2907739f8810d1ec470bee1e43221f79",
     "n": 2,
@@ -2406,6 +2469,136 @@
     "unit": "MB of tables of virtax' packet programs",
     "value": 537,
     "worst": 537
+  },
+  "network-ways-in": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 269,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/ways-facts.txt:2",
+    "source_sha256": "6f4c2230d5fef15a4442dc71061455938e0842828d3b84d8b60748b17794da6e",
+    "unit": "connections that callers opened through a public port before the crash and that went on with every number",
+    "value": 269,
+    "worst": null
+  },
+  "network-ways-in-late": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 25,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/ways-facts.txt:3",
+    "source_sha256": "6f4c2230d5fef15a4442dc71061455938e0842828d3b84d8b60748b17794da6e",
+    "unit": "connections that callers opened through a public port in the last 5 ms before the crash and that went on",
+    "value": 25,
+    "worst": null
+  },
+  "network-ways-in-udp": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 176,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/ways-facts.txt:4",
+    "source_sha256": "6f4c2230d5fef15a4442dc71061455938e0842828d3b84d8b60748b17794da6e",
+    "unit": "questions on UDP ways that callers opened through a public port before the crash, answered after it",
+    "value": 176,
+    "worst": null
+  },
+  "network-ways-no-entered-in": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 59,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/ways-facts.txt:10",
+    "source_sha256": "6f4c2230d5fef15a4442dc71061455938e0842828d3b84d8b60748b17794da6e",
+    "unit": "connections that callers opened through a public port before the crash and that went on with every number",
+    "value": 30,
+    "worst": null
+  },
+  "network-ways-no-entered-out": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 52,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/ways-facts.txt:11",
+    "source_sha256": "6f4c2230d5fef15a4442dc71061455938e0842828d3b84d8b60748b17794da6e",
+    "unit": "connections that the machine opened to the outside before the crash and that went on with every number",
+    "value": 52,
+    "worst": null
+  },
+  "network-ways-no-outside-in": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 61,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/ways-facts.txt:12",
+    "source_sha256": "6f4c2230d5fef15a4442dc71061455938e0842828d3b84d8b60748b17794da6e",
+    "unit": "connections that callers opened through a public port before the crash and that went on with every number",
+    "value": 61,
+    "worst": null
+  },
+  "network-ways-no-outside-out": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 56,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/ways-facts.txt:13",
+    "source_sha256": "6f4c2230d5fef15a4442dc71061455938e0842828d3b84d8b60748b17794da6e",
+    "unit": "connections that the machine opened to the outside before the crash and that went on with every number",
+    "value": 31,
+    "worst": null
+  },
+  "network-ways-out": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 259,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/ways-facts.txt:5",
+    "source_sha256": "6f4c2230d5fef15a4442dc71061455938e0842828d3b84d8b60748b17794da6e",
+    "unit": "connections that the machine opened to the outside before the crash and that went on with every number",
+    "value": 259,
+    "worst": null
+  },
+  "network-ways-out-late": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 14,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/ways-facts.txt:6",
+    "source_sha256": "6f4c2230d5fef15a4442dc71061455938e0842828d3b84d8b60748b17794da6e",
+    "unit": "connections that the machine opened to the outside in the last 5 ms before the crash and that went on",
+    "value": 14,
+    "worst": null
+  },
+  "network-ways-out-udp": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 177,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/ways-facts.txt:7",
+    "source_sha256": "6f4c2230d5fef15a4442dc71061455938e0842828d3b84d8b60748b17794da6e",
+    "unit": "questions on UDP ways that the machine opened to the outside before the crash, answered after it",
+    "value": 177,
+    "worst": null
+  },
+  "network-ways-rounds": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 5,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/ways-facts.txt:1",
+    "source_sha256": "6f4c2230d5fef15a4442dc71061455938e0842828d3b84d8b60748b17794da6e",
+    "unit": "crashes after which every connection went on, both ways",
+    "value": 5,
+    "worst": null
+  },
+  "network-ways-silence": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 5,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/ways-facts.txt:8",
+    "source_sha256": "6f4c2230d5fef15a4442dc71061455938e0842828d3b84d8b60748b17794da6e",
+    "unit": "s in which the caller heard nothing",
+    "value": 1.998,
+    "worst": 2.948
+  },
+  "network-ways-silence-shortest": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 5,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/ways-facts.txt:9",
+    "source_sha256": "6f4c2230d5fef15a4442dc71061455938e0842828d3b84d8b60748b17794da6e",
+    "unit": "s in which the caller heard nothing",
+    "value": 1.901,
+    "worst": null
   },
   "one-of-three-ours-beside-answered": {
     "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb",
@@ -2826,6 +3019,66 @@
     "unit": "seconds",
     "value": 2.0,
     "worst": 2.2
+  },
+  "place-one-less": {
+    "commit": "75e1748a992fca7186878dba65ad3740014041e6",
+    "n": 120,
+    "run": "bash tests/qemu/place/starts.sh 20 <folder>",
+    "source_line": "results/place/facts.txt:2",
+    "source_sha256": "dcd3ee72f100b026663c37d6f597498bda13bfc817bbd1360a9b6f58efa07579",
+    "unit": "starts with a smaller place than asked for, with one piece",
+    "value": 0,
+    "worst": 0
+  },
+  "place-one-none": {
+    "commit": "75e1748a992fca7186878dba65ad3740014041e6",
+    "n": 120,
+    "run": "bash tests/qemu/place/starts.sh 20 <folder>",
+    "source_line": "results/place/facts.txt:1",
+    "source_sha256": "dcd3ee72f100b026663c37d6f597498bda13bfc817bbd1360a9b6f58efa07579",
+    "unit": "starts without a place for the second Linux, with one piece",
+    "value": 34,
+    "worst": 34
+  },
+  "place-placed-less": {
+    "commit": "75e1748a992fca7186878dba65ad3740014041e6",
+    "n": 120,
+    "run": "bash tests/qemu/place/starts.sh 20 <folder>",
+    "source_line": "results/place/facts.txt:4",
+    "source_sha256": "dcd3ee72f100b026663c37d6f597498bda13bfc817bbd1360a9b6f58efa07579",
+    "unit": "starts with a smaller place than asked for, with the words of place.sh",
+    "value": 0,
+    "worst": 0
+  },
+  "place-placed-none": {
+    "commit": "75e1748a992fca7186878dba65ad3740014041e6",
+    "n": 120,
+    "run": "bash tests/qemu/place/starts.sh 20 <folder>",
+    "source_line": "results/place/facts.txt:3",
+    "source_sha256": "dcd3ee72f100b026663c37d6f597498bda13bfc817bbd1360a9b6f58efa07579",
+    "unit": "starts without a place for the second Linux, with the words of place.sh",
+    "value": 0,
+    "worst": 0
+  },
+  "restarts-alone": {
+    "commit": "75e1748a992fca7186878dba65ad3740014041e6",
+    "n": 20,
+    "run": "bash tests/qemu/place/restarts.sh <server> 20",
+    "source_line": "results/place/restarts.txt:49",
+    "source_sha256": "668c46d81369d29e5ca2d636c8e7116a90861e955c4654ebd64a8f850313945c",
+    "unit": "ms from the start of virtax's worker until a second Linux waited, middle",
+    "value": 5544,
+    "worst": 8118
+  },
+  "restarts-unprotected": {
+    "commit": "75e1748a992fca7186878dba65ad3740014041e6",
+    "n": 20,
+    "run": "bash tests/qemu/place/restarts.sh <server> 20",
+    "source_line": "results/place/restarts.txt:48",
+    "source_sha256": "668c46d81369d29e5ca2d636c8e7116a90861e955c4654ebd64a8f850313945c",
+    "unit": "starts of an installed server of 7 GiB after which no second Linux waited",
+    "value": 0,
+    "worst": 0
   },
   "silence-1-resets": {
     "commit": "867e7b2e2006d673c055b358be13839fec52d261",
@@ -3312,7 +3565,7 @@
     "n": 3,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:372",
-    "source_sha256": "03d178d0d8c8fe5f3aae82a05043d81596fe105abc0c7de46a5939fc38d8679b",
+    "source_sha256": "cea528cadbc8612f4e81659a10e6765e166230777e590684d41a9d70c403bd94",
     "unit": "s",
     "value": 1.34,
     "worst": 1.35
@@ -3377,12 +3630,22 @@
     "value": 4.2,
     "worst": 4.2
   },
+  "vx-confirmed-before-on-disk-qemu-00354d0e-00354d0e": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 188,
+    "run": "python3 tests/rounds/again.py results/vx",
+    "source_line": "results/vx/again.txt:33",
+    "source_sha256": "a11377410a358c6942a2c4f048dac597f0c05731612ab01b3d1d08aac59d52ba",
+    "unit": "writes",
+    "value": 188,
+    "worst": null
+  },
   "vx-silence-h-1": {
     "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
     "n": 1,
     "run": "python3 tests/rounds/again.py results/vx",
     "source_line": "results/vx/again.txt:27",
-    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
+    "source_sha256": "a11377410a358c6942a2c4f048dac597f0c05731612ab01b3d1d08aac59d52ba",
     "unit": "ms without an answer",
     "value": 1927,
     "worst": null
@@ -3392,7 +3655,7 @@
     "n": 1,
     "run": "python3 tests/rounds/again.py results/vx",
     "source_line": "results/vx/again.txt:28",
-    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
+    "source_sha256": "a11377410a358c6942a2c4f048dac597f0c05731612ab01b3d1d08aac59d52ba",
     "unit": "ms without an answer",
     "value": 2190,
     "worst": null
@@ -3402,7 +3665,7 @@
     "n": 1,
     "run": "python3 tests/rounds/again.py results/vx",
     "source_line": "results/vx/again.txt:29",
-    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
+    "source_sha256": "a11377410a358c6942a2c4f048dac597f0c05731612ab01b3d1d08aac59d52ba",
     "unit": "ms without an answer",
     "value": 2640,
     "worst": null
@@ -3412,7 +3675,7 @@
     "n": 1,
     "run": "python3 tests/rounds/again.py results/vx",
     "source_line": "results/vx/again.txt:30",
-    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
+    "source_sha256": "a11377410a358c6942a2c4f048dac597f0c05731612ab01b3d1d08aac59d52ba",
     "unit": "ms without an answer",
     "value": 2513,
     "worst": null
@@ -3422,7 +3685,7 @@
     "n": 1,
     "run": "python3 tests/rounds/again.py results/vx",
     "source_line": "results/vx/again.txt:31",
-    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
+    "source_sha256": "a11377410a358c6942a2c4f048dac597f0c05731612ab01b3d1d08aac59d52ba",
     "unit": "ms without an answer",
     "value": 2485,
     "worst": null
@@ -3432,7 +3695,7 @@
     "n": 5,
     "run": "python3 tests/rounds/again.py results/vx",
     "source_line": "results/vx/again.txt:32",
-    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
+    "source_sha256": "a11377410a358c6942a2c4f048dac597f0c05731612ab01b3d1d08aac59d52ba",
     "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.00354d0e3820)",
     "value": 5,
     "worst": null
@@ -3441,8 +3704,8 @@
     "commit": "0eb31375537c95d6dc4893db21b837eb4e6b495a",
     "n": 1,
     "run": "python3 tests/rounds/again.py results/vx",
-    "source_line": "results/vx/again.txt:33",
-    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
+    "source_line": "results/vx/again.txt:34",
+    "source_sha256": "a11377410a358c6942a2c4f048dac597f0c05731612ab01b3d1d08aac59d52ba",
     "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.ea1f77ab61c0)",
     "value": 0,
     "worst": null

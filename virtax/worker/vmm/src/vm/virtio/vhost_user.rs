@@ -20,7 +20,7 @@ use vm_memory::{Bytes, GuestAddress, GuestMemoryBackend, GuestMemoryMmap};
 
 use super::{
     Activated, Activation, Backend, Changes, Position, Positions, RING_EVENT_IDX,
-    RING_INDIRECT_DESC, VERSION_1,
+    RING_INDIRECT_DESC, VERSION_1, started,
 };
 use crate::proto::{kept, saved};
 use crate::storage::{Lease, Refused};
@@ -53,16 +53,68 @@ const BLOCK_FEATURES: u64 = (1 << 1)
     | (1 << 13)
     | (1 << 14);
 
-fn connect(socket: &Path) -> anyhow::Result<UnixStream> {
+const LATE: &str = "the storage server did not answer in the time it has";
+
+/// What is left until `until`.
+fn left(until: Instant) -> Duration {
+    until.saturating_duration_since(Instant::now())
+}
+
+/// Has `ask` ask the storage server at the far end of `watched` and wait for
+/// its answers, until `until` if there is such a time: the socket is shut
+/// down then, as one that is stuck answers nothing. What cannot be ended so
+/// is not begun.
+fn within<T>(
+    watched: &UnixStream,
+    until: Option<Instant>,
+    ask: impl FnOnce() -> anyhow::Result<T>,
+) -> anyhow::Result<T> {
+    let Some(until) = until else {
+        return ask();
+    };
+    anyhow::ensure!(!left(until).is_zero(), LATE);
+    let watched = watched.try_clone()?;
+    let (answered, answer) = mpsc::channel::<()>();
+    std::thread::scope(|scope| {
+        let ends = std::thread::Builder::new().spawn_scoped(scope, move || {
+            let waited = answer.recv_timeout(left(until));
+            let ends = waited == Err(mpsc::RecvTimeoutError::Timeout);
+            if ends {
+                let _ = watched.shutdown(Shutdown::Both);
+            }
+            ends
+        })?;
+        let given = ask();
+        drop(answered);
+        // An answer that came as it ended is of no use on this socket.
+        match (ends.join(), given) {
+            (Ok(false), given) => given,
+            (_, Ok(_)) => Err(anyhow::anyhow!(LATE)),
+            (_, Err(error)) => Err(error.context(LATE)),
+        }
+    })
+}
+
+/// Connects to `socket`, waiting for the storage server to listen there, and
+/// at `storage` until `until` if there is such a time.
+fn connect(
+    socket: &Path,
+    until: Option<(&crate::storage::Storage, Instant)>,
+) -> anyhow::Result<UnixStream> {
+    use std::io::ErrorKind::{ConnectionRefused, NotFound, WouldBlock};
+
     let started = Instant::now();
     loop {
-        match UnixStream::connect(socket) {
+        let (connected, waits) = match until {
+            Some((storage, until)) => (storage.connect_now(socket), Instant::now() < until),
+            None => (UnixStream::connect(socket), true),
+        };
+        match connected {
             Ok(stream) => return Ok(stream),
             Err(error)
-                if matches!(
-                    error.kind(),
-                    std::io::ErrorKind::NotFound | std::io::ErrorKind::ConnectionRefused
-                ) && started.elapsed() < PATIENCE =>
+                if matches!(error.kind(), NotFound | ConnectionRefused | WouldBlock)
+                    && waits
+                    && started.elapsed() < PATIENCE =>
             {
                 std::thread::sleep(RETRY);
             }
@@ -243,6 +295,8 @@ struct Link {
     inflight: bool,
     /// Whether the storage server says when it refuses what it is told.
     answers: bool,
+    /// Whether it said on this link that it takes the table that counts.
+    taken: bool,
 }
 
 /// The region a storage server keeps a block's requests in flight in,
@@ -404,27 +458,42 @@ impl Link {
             .set_inflight_fd(&region.description, region.file.as_raw_fd())
     }
 
-    /// Asks for a table like `wanted`. The storage server answers with
-    /// nothing when it refuses one, and the machine may be waiting: the link
-    /// is broken off when `most` is over.
-    fn table(
+    /// Has the storage server take the table of a kept machine's disk, once.
+    fn hand(&mut self, region: &Region) -> anyhow::Result<()> {
+        if self.taken {
+            return Ok(());
+        }
+        let volume = self.volume.clone();
+        anyhow::ensure!(
+            self.takes_table(true),
+            "the storage server does not take the table of what {volume} has in flight"
+        );
+        self.frontend.set_hdr_flags(VhostUserHeaderFlag::NEED_REPLY);
+        self.give(region).with_context(|| {
+            format!("the storage server refuses the table of requests in flight of {volume}")
+        })?;
+        self.taken = true;
+        Ok(())
+    }
+
+    /// [`within`] of this link, which is broken off when the time is over.
+    fn within<T>(
         &mut self,
-        wanted: &VhostUserInflight,
-        most: Option<Duration>,
-    ) -> vhost::Result<(VhostUserInflight, std::fs::File)> {
-        let Some(most) = most else {
-            return self.frontend.get_inflight_fd(wanted);
-        };
-        let (watched, (answered, answer)) = (&self.watched, mpsc::channel::<()>());
-        std::thread::scope(|scope| {
-            scope.spawn(move || {
-                if answer.recv_timeout(most) == Err(mpsc::RecvTimeoutError::Timeout) {
-                    let _ = watched.shutdown(Shutdown::Both);
-                }
-            });
-            let given = self.frontend.get_inflight_fd(wanted);
-            drop(answered);
-            given
+        until: Option<Instant>,
+        ask: impl FnOnce(&mut Self) -> anyhow::Result<T>,
+    ) -> anyhow::Result<T> {
+        let watched = self.watched.try_clone()?;
+        within(&watched, until, || ask(self))
+    }
+
+    /// Connects to what `lease` is of and opens the link, until `until` if
+    /// there is such a time.
+    fn reach(lease: &Lease, cpus: u16, until: Option<Instant>) -> anyhow::Result<Self> {
+        let ends = until.map(|until| (lease.storage(), until));
+        let stream = connect(lease.socket(), ends)?;
+        let watched = stream.try_clone()?;
+        within(&watched, until, || {
+            Self::open(stream, lease.volume().clone(), cpus)
         })
     }
 
@@ -482,6 +551,7 @@ impl Link {
             watching: false,
             inflight,
             answers: wanted.contains(VhostUserProtocolFeatures::REPLY_ACK),
+            taken: false,
         })
     }
 
@@ -571,6 +641,10 @@ pub struct Join {
     block: virtax_machine::BlockName,
     cpus: u16,
     queues: u16,
+    /// Whether the machine is kept: it does not wait without end for a storage
+    /// server that is stuck. This is so from the first link on, and in each
+    /// copy.
+    kept: bool,
     /// The disk of a kept machine while it has no link.
     was: Arc<Mutex<Option<Was>>>,
     /// Why the storage server, asked last, does not serve it here any more.
@@ -591,16 +665,32 @@ pub struct OtherQueues {
 
 impl Join {
     /// Asks the storage server for the volume and opens a new link to it,
-    /// served with the queues the block was made with.
-    fn open(&self) -> anyhow::Result<(Link, Lease)> {
-        let lease = self.storage.attach(&self.volume, &self.block);
+    /// served with the queues the block was made with. A kept machine's is
+    /// open by `until`, or not at all.
+    fn open(&self, until: Instant) -> anyhow::Result<(Link, Lease)> {
+        let until = self.limit(until);
+        let lease = attach(&self.storage, &self.volume, &self.block, until);
         *self.refused.lock().unwrap_or_else(PoisonError::into_inner) = match &lease {
             Err(refused @ Refused::NotServed { .. }) => Some(refused.to_string()),
             _ => None,
         };
         let lease = lease?;
-        let stream = connect(lease.socket())?;
-        let link = Link::open(stream, self.volume.clone(), self.cpus)?;
+        match self.link(&lease, until) {
+            Ok(link) => Ok((link, lease)),
+            Err(error) => {
+                let_go(lease, until);
+                Err(error)
+            }
+        }
+    }
+
+    /// `until`, if it counts for this machine.
+    fn limit(&self, until: Instant) -> Option<Instant> {
+        self.kept.then_some(until)
+    }
+
+    fn link(&self, lease: &Lease, until: Option<Instant>) -> anyhow::Result<Link> {
+        let link = Link::reach(lease, self.cpus, until)?;
         if link.queues != self.queues {
             return Err(OtherQueues {
                 volume: self.volume.clone(),
@@ -612,7 +702,7 @@ impl Join {
         if let Some(was) = self.was() {
             was.is(&link)?;
         }
-        Ok((link, lease))
+        Ok(link)
     }
 
     fn was(&self) -> Option<Was> {
@@ -627,12 +717,36 @@ impl Join {
     }
 }
 
+/// Asks the storage server for `volume`, until `until` if there is such a time.
+pub fn attach(
+    storage: &crate::storage::Storage,
+    volume: &VolumeName,
+    block: &virtax_machine::BlockName,
+    until: Option<Instant>,
+) -> Result<Lease, Refused> {
+    match until {
+        Some(until) => storage.attach_within(volume, block, left(until)),
+        None => storage.attach(volume, block),
+    }
+}
+
+/// Lets the volume go, and waits for the answer until `until` if there is such
+/// a time.
+fn let_go(lease: Lease, until: Option<Instant>) {
+    match until {
+        Some(until) => lease.let_go_within(left(until)),
+        None => drop(lease),
+    }
+}
+
 /// A link opened off the PCI root's lock for a block whose link broke,
 /// waiting for the block to start on it.
 type Ready = Arc<Mutex<Option<(Link, Lease)>>>;
 
-/// How long a stopped ring's requests still in flight are waited for.
-const IN_FLIGHT: Duration = if cfg!(test) {
+/// How long a stopped ring's requests still in flight are waited for, and how
+/// long the start of a kept disk may take, with each time it is joined again,
+/// and its first link.
+pub const IN_FLIGHT: Duration = if cfg!(test) {
     Duration::from_secs(1)
 } else {
     Duration::from_secs(30)
@@ -697,6 +811,12 @@ pub struct VhostUserBlock {
     /// Whether what [`Backend::disk`] says of the region changed since it was
     /// written down: no queue of a kept machine runs before it is.
     unwritten: bool,
+    /// What was written down last, if anything was: a crash before that leaves
+    /// no machine that could go on.
+    recorded: Option<kept::Disk>,
+    /// The queues that ran in a start that was put off. The next one is told
+    /// to begin them anew, and has them go on behind what was answered.
+    ran: Vec<usize>,
     /// Set when a stop was given up on: refused again until a new session.
     in_flight: Option<InFlight>,
     /// A stop given up on after a reset, off the PCI root's lock: taken up
@@ -710,16 +830,33 @@ pub struct VhostUserBlock {
     ready: Ready,
     /// The file system the machine is kept on, if it is kept.
     beside: Option<u64>,
-    /// Whether the storage server was asked for the region.
+    /// Whether the storage server has said that it gives the region, or that
+    /// it has none. Until the machine resets the block or the block is joined
+    /// again, that is what counts.
     asked: bool,
     /// Whether the block came back and has had no link since.
     away: bool,
+    /// Until when the start of a kept block that is under way may take: its
+    /// machine waits for it.
+    until: Option<Instant>,
 }
 
 impl VhostUserBlock {
-    pub fn new(lease: Lease, block: virtax_machine::BlockName, cpus: u16) -> anyhow::Result<Self> {
-        let stream = connect(lease.socket())?;
-        let link = Link::open(stream, lease.volume().clone(), cpus)?;
+    /// The block that `lease` is of. That of a kept machine has its link by
+    /// `until`, or not at all.
+    pub fn new(
+        lease: Lease,
+        block: virtax_machine::BlockName,
+        cpus: u16,
+        until: Option<Instant>,
+    ) -> anyhow::Result<Self> {
+        let link = match Link::reach(&lease, cpus, until) {
+            Ok(link) => link,
+            Err(error) => {
+                let_go(lease, until);
+                return Err(error);
+            }
+        };
         Ok(Self {
             join: Join {
                 storage: lease.storage().clone(),
@@ -727,6 +864,7 @@ impl VhostUserBlock {
                 block,
                 cpus,
                 queues: link.queues,
+                kept: until.is_some(),
                 was: Arc::default(),
                 refused: Arc::default(),
             },
@@ -734,6 +872,8 @@ impl VhostUserBlock {
             region: None,
             spent: false,
             unwritten: false,
+            recorded: None,
+            ran: Vec::new(),
             in_flight: None,
             given_up: Arc::default(),
             started: Vec::new(),
@@ -744,7 +884,14 @@ impl VhostUserBlock {
             beside: None,
             asked: false,
             away: false,
+            until: None,
         })
+    }
+
+    /// The same block, of a machine that is `kept` or not.
+    pub fn of_kept(mut self, kept: bool) -> Self {
+        self.join.kept = kept;
+        self
     }
 
     /// The block as the machine has it now. If it is one that the machine had
@@ -770,6 +917,8 @@ impl VhostUserBlock {
             region: None,
             spent: false,
             unwritten: false,
+            recorded: None,
+            ran: Vec::new(),
             in_flight: None,
             given_up: Arc::default(),
             started: Vec::new(),
@@ -781,6 +930,7 @@ impl VhostUserBlock {
                 block,
                 cpus,
                 queues,
+                kept: false,
                 was: Arc::default(),
                 refused: Arc::default(),
             },
@@ -789,6 +939,7 @@ impl VhostUserBlock {
             beside: None,
             asked: false,
             away: false,
+            until: None,
         }
     }
 
@@ -799,18 +950,34 @@ impl VhostUserBlock {
     /// A lease of a storage server of the build before is numbered 0, and a
     /// detach of the earlier one would let it go: it is not taken.
     fn connect(&mut self) -> anyhow::Result<()> {
+        let until = self.by(IN_FLIGHT);
         self.started.clear();
         let ready = self
             .ready
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .take()
-            .filter(|(_, lease)| lease.attachment() != 0);
+            .take();
         self.unlink();
         let started = Instant::now();
         let (mut link, lease) = match ready {
-            Some(ready) => ready,
-            None => self.join.open()?,
+            Some((link, lease)) if lease.attachment() != 0 => {
+                // It was opened while the machine still had the link before.
+                if let Some(was) = self.join.was()
+                    && let Err(error) = was.is(&link)
+                {
+                    drop(link);
+                    let_go(lease, self.join.limit(until));
+                    return Err(error);
+                }
+                (link, lease)
+            }
+            ready => {
+                if let Some((link, lease)) = ready {
+                    drop(link);
+                    let_go(lease, self.join.limit(until));
+                }
+                self.join.open(until)?
+            }
         };
         if let Some(changes) = &self.changes
             && let Err(error) = link.watch(changes.clone())
@@ -828,6 +995,7 @@ impl VhostUserBlock {
         }
         self.join.set_was(None);
         self.away = false;
+        self.asked = self.region.is_some();
         tracing::info!(volume = %self.join.volume, took_us = started.elapsed().as_micros(), "a block is joined to the storage server");
         self.link = Some(link);
         self.lease = Some(lease);
@@ -846,7 +1014,16 @@ impl VhostUserBlock {
                 shown: link.shown.clone(),
             }));
         }
-        drop(self.lease.take());
+        if let Some(lease) = self.lease.take() {
+            let_go(lease, self.join.limit(self.by(IN_FLIGHT)));
+        }
+    }
+
+    /// The time by which something that may take `most` is to be done: no
+    /// later than the start that is under way.
+    fn by(&self, most: Duration) -> Instant {
+        let latest = Instant::now() + most;
+        self.until.map_or(latest, |until| until.min(latest))
     }
 
     /// Asks the storage server for the table of the block's requests in
@@ -856,23 +1033,26 @@ impl VhostUserBlock {
         if self.beside.is_none() {
             return self.have_table(size);
         }
-        let before = self.disk();
         let answered = self.have_table(size);
-        self.unwritten |= self.disk() != before;
+        if answered {
+            // A new link that gives the answer of the last one says nothing new.
+            self.unwritten = self.recorded.is_some() && self.recorded != self.disk();
+        }
         answered
     }
 
     fn have_table(&mut self, size: u16) -> bool {
+        let until = self.beside.map(|_| self.by(TABLE_MOST));
         let Some(link) = &mut self.link else {
             return false;
         };
-        self.asked = true;
         let kept = self.beside.is_some();
-        if self.region.is_some() && !self.spent {
+        let has = self.region.is_some() || kept && self.asked;
+        if has && !self.spent {
             return true;
         }
         if !link.takes_table(kept) {
-            (self.region, self.spent) = (None, false);
+            (self.region, self.spent, self.asked) = (None, false, true);
             return true;
         }
         if let Some(spent) = &self.region {
@@ -882,7 +1062,7 @@ impl VhostUserBlock {
             let back = spent
                 .clear()
                 .map_err(anyhow::Error::from)
-                .and_then(|()| Ok(link.give(spent)?));
+                .and_then(|()| link.within(until, |link| Ok(link.give(spent)?)));
             if let Err(error) = back {
                 tracing::warn!(volume = %self.volume, error = format!("{error:#}"), "the storage server does not take back the table of requests the block had before its reset");
             }
@@ -890,31 +1070,57 @@ impl VhostUserBlock {
         // Of one shape for a kept machine, whatever its driver sets.
         let size = if kept { QUEUE_SIZE } else { size };
         let wanted = VhostUserInflight::new(0, 0, link.queues, size);
-        let region = match link.table(&wanted, kept.then_some(TABLE_MOST)) {
-            Ok((description, file)) => Some(Region::given(description, file, self.beside)),
-            Err(error) if kept && unanswered(&error) => {
+        let given = link.within(until, |link| Ok(link.frontend.get_inflight_fd(&wanted)));
+        let region = match given {
+            Ok(Ok((description, file))) => Some(Region::given(description, file, self.beside)),
+            Err(error) => {
+                tracing::error!(volume = %self.volume, error = format!("{error:#}"), "the storage server does not answer with a table for the block's requests in flight");
+                return false;
+            }
+            Ok(Err(error)) if kept && unanswered(&error) => {
                 tracing::error!(volume = %self.volume, %error, "the storage server does not answer with a table for the block's requests in flight");
                 return false;
             }
-            Err(error) => {
+            Ok(Err(error)) => {
                 tracing::error!(volume = %self.volume, %error, "the storage server gives no region for the block's requests in flight; the block goes on without one, and a session that ends without a save takes up its rings from the used index alone");
                 None
             }
         };
         self.region = region;
-        self.spent = false;
+        (self.spent, self.asked) = (false, true);
+        link.taken = false;
         true
+    }
+
+    /// Asks for the table that the next start goes on with, on a new link when
+    /// this one gives no answer.
+    fn prepare(&mut self, largest: u16) {
+        self.taken_up();
+        if (self.in_flight.is_some() || !self.ask_for_table(largest)) && self.connect().is_ok() {
+            self.ask_for_table(largest);
+        }
+    }
+
+    /// Asks for the table that the disk of a kept machine goes on with, and
+    /// has the storage server take it, if that one keeps one.
+    fn hand_table(&mut self) -> anyhow::Result<()> {
+        let answered = self.ask_for_table(QUEUE_SIZE);
+        let (until, volume) = (self.by(TABLE_MOST), &self.volume);
+        anyhow::ensure!(
+            answered,
+            "the storage server gives no table for what {volume} has in flight"
+        );
+        match (&mut self.link, &self.region) {
+            (Some(link), Some(region)) => link.within(Some(until), |link| link.hand(region)),
+            _ => Ok(()),
+        }
     }
 
     /// Starts the queues of `activation` on the block's link.
     fn start(&mut self, activation: &Activation) -> anyhow::Result<()> {
         self.stop()?;
         let kept = self.beside.is_some();
-        let begun = activation.activated != Activated::ByDriver && !self.spent;
-        if kept && self.region.is_none() && begun {
-            nothing_open(activation)
-                .with_context(|| format!("no table says what {} has in flight", self.volume))?;
-        }
+        let until = kept.then(|| self.by(IN_FLIGHT));
         let queues = activation.queues.iter().flatten();
         let largest = queues.map(|active| active.queue.size()).max();
         let answered = self.ask_for_table(largest.unwrap_or(0));
@@ -931,29 +1137,34 @@ impl VhostUserBlock {
             .link
             .as_mut()
             .with_context(|| format!("the block {volume} is not joined to the storage server"))?;
-        let memory = &activation.memory;
-        anyhow::ensure!(
-            !kept || self.region.is_none() || link.takes_table(kept),
-            "the storage server does not take the table of what {volume} has in flight"
-        );
-        if link.inflight {
-            // A kept machine's disk has the table, or it has nothing: without
-            // it a request could be carried out twice after a comeback.
-            if kept && link.answers {
+        let (region, started) = (self.region.as_ref(), &mut self.started);
+        link.within(until, |link| {
+            Self::set_up(link, region, activation, kept, started)
+        })
+    }
+
+    /// Gives the storage server `region` and the queues, and says in `started`
+    /// which may run.
+    fn set_up(
+        link: &mut Link,
+        region: Option<&Region>,
+        activation: &Activation,
+        kept: bool,
+        started: &mut Vec<Started>,
+    ) -> anyhow::Result<()> {
+        let (memory, volume) = (&activation.memory, link.volume.clone());
+        if kept {
+            if link.inflight && link.answers {
                 link.frontend.set_hdr_flags(VhostUserHeaderFlag::NEED_REPLY);
             }
-            if let Some(region) = &self.region
-                && let Err(error) = link.give(region)
-            {
-                if kept {
-                    return Err(error).with_context(|| {
-                        format!(
-                            "the storage server refuses the table of requests in flight of {volume}"
-                        )
-                    });
-                }
-                tracing::error!(%volume, %error, "the storage server refuses the block's region of requests in flight; this session goes on without it, and a session that ends without a save takes up its rings from the used index alone");
-            }
+            // A kept machine's disk has the table, or it has nothing: without
+            // it a request could be carried out twice after a comeback.
+            region.map_or(Ok(()), |region| link.hand(region))?;
+        } else if link.inflight
+            && let Some(region) = region
+            && let Err(error) = link.give(region)
+        {
+            tracing::error!(%volume, %error, "the storage server refuses the block's region of requests in flight; this session goes on without it, and a session that ends without a save takes up its rings from the used index alone");
         }
         link.frontend
             .set_features(activation.features | PROTOCOL_FEATURES)?;
@@ -970,12 +1181,13 @@ impl VhostUserBlock {
                 link.frontend.set_vring_call(index, event)?;
             }
             link.frontend.set_vring_kick(index, &active.kick)?;
-            link.frontend.set_vring_enable(index, true)?;
-            self.started.push(Started {
+            // Before it runs: on a link that breaks now it may run or not.
+            started.push(Started {
                 index,
                 used: GuestAddress(queue.used_ring()),
                 memory: memory.clone(),
             });
+            link.frontend.set_vring_enable(index, true)?;
             active.kick.write(1)?;
         }
         Ok(())
@@ -1050,20 +1262,19 @@ impl VhostUserBlock {
     }
 }
 
-/// Whether every request in the queues of `activation` was answered.
-pub(crate) fn nothing_open(activation: &Activation) -> anyhow::Result<()> {
-    for active in activation.queues.iter().flatten() {
-        let asked = active
-            .queue
-            .avail_idx(&activation.memory, Ordering::Acquire)?;
-        let answered = active
-            .queue
-            .used_idx(&activation.memory, Ordering::Acquire)?;
-        anyhow::ensure!(
-            asked == answered,
-            "{} requests of one queue are not answered",
-            (asked - answered).0
-        );
+/// Has each queue that may have run on a link that is gone, as those at `ran`
+/// may, go on from the last request that the machine was answered there.
+fn go_on_behind_answers(activation: &mut Activation, ran: &[usize]) -> anyhow::Result<()> {
+    let begun = activation.activated != Activated::ByDriver;
+    for (index, active) in activation.queues.iter_mut().enumerate() {
+        if let Some(active) = active
+            && (begun || ran.contains(&index))
+        {
+            let queue = &mut active.queue;
+            let answered = queue.used_idx(&activation.memory, Ordering::Acquire)?.0;
+            queue.set_next_avail(answered);
+            queue.set_next_used(answered);
+        }
     }
     Ok(())
 }
@@ -1216,13 +1427,6 @@ impl Backend for VhostUserBlock {
 
     fn keep(&mut self, beside: u64) {
         self.beside = Some(beside);
-        // A machine that goes on from a state is kept only once its queues
-        // run: where their table is was looked at before that.
-        if let Some(region) = &mut self.region
-            && region.place.is_err()
-        {
-            region.place = place(&region.description, &region.file, self.beside);
-        }
         // Queues that run already would have nothing to do with a new one.
         if self.link.is_some() && self.started.is_empty() {
             self.ask_for_table(QUEUE_SIZE);
@@ -1251,6 +1455,11 @@ impl Backend for VhostUserBlock {
     }
 
     fn recall(&mut self, was: &saved::Device, disk: &kept::Disk) -> anyhow::Result<()> {
+        anyhow::ensure!(
+            disk.table.is_some() || disk.spent || !started(was),
+            "no table says what {} has in flight",
+            self.volume
+        );
         let found = |table| Region::found(table, disk.spent);
         self.region = match disk.table.as_ref().map(found).transpose() {
             Err(error) if disk.spent => {
@@ -1282,22 +1491,39 @@ impl Backend for VhostUserBlock {
         if self.away {
             return;
         }
-        self.taken_up();
-        if (self.in_flight.is_some() || !self.ask_for_table(largest)) && self.connect().is_ok() {
-            self.ask_for_table(largest);
-        }
+        self.until = Some(Instant::now() + IN_FLIGHT);
+        self.prepare(largest);
     }
 
     fn before_repair(&mut self) -> bool {
-        let due = self.beside.is_some() && self.spent;
+        let due = self.beside.is_some() && (self.spent || !self.asked);
+        self.until = due.then(|| Instant::now() + IN_FLIGHT);
         if due && (self.link.is_some() || self.connect().is_ok()) {
-            self.before_start(QUEUE_SIZE);
+            self.prepare(QUEUE_SIZE);
         }
         due
     }
 
+    fn hand_over(&mut self) -> anyhow::Result<()> {
+        if self.beside.is_none() || self.away {
+            return Ok(());
+        }
+        self.until = Some(Instant::now() + IN_FLIGHT);
+        let mut handed = self.hand_table();
+        if let Err(first) = handed {
+            tracing::warn!(volume = %self.volume, error = format!("{first:#}"), "the block is joined to the storage server again for its table of requests");
+            let again = self.connect().and_then(|()| self.hand_table());
+            handed = again.with_context(|| {
+                let volume = &self.volume;
+                format!("the block of {volume} cannot go on ({first:#})")
+            });
+        }
+        self.until = None;
+        handed
+    }
+
     fn written(&mut self) {
-        self.unwritten = false;
+        (self.unwritten, self.recorded) = (false, self.disk());
     }
 
     fn unwritten(&self) -> bool {
@@ -1308,23 +1534,42 @@ impl Backend for VhostUserBlock {
         self.away
     }
 
-    fn activate(&mut self, activation: Activation) -> anyhow::Result<()> {
+    fn activate(&mut self, mut activation: Activation) -> anyhow::Result<()> {
+        let until = self.by(IN_FLIGHT);
+        // The other half is to join the block again and start it there.
+        self.until = Some(Instant::now() + left(until) / 2);
         self.taken_up();
-        let Err(first) = self.start(&activation) else {
+        let mut ran = std::mem::take(&mut self.ran);
+        if !ran.is_empty() {
+            go_on_behind_answers(&mut activation, &ran)?;
+        }
+        let first = self.start(&activation);
+        self.until = Some(until);
+        let Err(first) = first else {
+            self.until = None;
             return Ok(());
         };
         if self.unwritten {
+            self.ran = ran;
             return Err(first);
         }
         tracing::warn!(volume = %self.volume, error = format!("{first:#}"), "the block's link is down; the block is joined to the storage server again");
-        self.connect()
-            .and_then(|()| self.start(&activation))
-            .with_context(|| {
-                format!(
-                    "the block {} on {} cannot be joined again ({first:#})",
-                    self.join.block, self.volume
-                )
-            })
+        ran.extend(self.started.iter().map(|started| started.index));
+        let again = self
+            .connect()
+            .and_then(|()| go_on_behind_answers(&mut activation, &ran))
+            .and_then(|()| self.start(&activation));
+        if self.unwritten {
+            self.ran = ran;
+        } else {
+            self.until = None;
+        }
+        again.with_context(|| {
+            format!(
+                "the block {} on {} cannot be joined again ({first:#})",
+                self.join.block, self.volume
+            )
+        })
     }
 
     fn quiesce(&mut self) -> anyhow::Result<Positions> {
@@ -1351,6 +1596,8 @@ impl Backend for VhostUserBlock {
     /// storage server is asked to stop, and what it still
     /// had is waited for, once the PCI root's lock is let go.
     fn reset(&mut self) -> super::Ending {
+        self.until = None;
+        self.ran.clear();
         self.taken_up();
         let mut ending = super::Ending::default();
         match self.asking() {
@@ -1408,14 +1655,18 @@ impl Backend for VhostUserBlock {
             {
                 return Ok(());
             }
-            let mut opened = Some(join.open().map_err(super::Unjoined::Failed)?);
+            let until = Instant::now() + IN_FLIGHT;
+            let mut opened = Some(join.open(until).map_err(super::Unjoined::Failed)?);
             if keep(&mut || {
                 *ready.lock().unwrap_or_else(PoisonError::into_inner) = opened.take();
             }) {
                 return Ok(());
             }
             tracing::info!(volume = %join.volume, "the block was joined again as its machine came to be held: what was opened is let go, and the block is joined at the resume");
-            drop(opened);
+            if let Some((link, lease)) = opened {
+                drop(link);
+                let_go(lease, join.limit(until));
+            }
             Err(super::Unjoined::Held)
         }))
     }
@@ -1432,6 +1683,8 @@ mod tests {
     use crate::vm::virtio::{Activated, Active, Interrupt};
 
     use super::*;
+
+    mod served;
 
     const GET_FEATURES: u32 = 1;
     const GET_PROTOCOL_FEATURES: u32 = 15;
@@ -1801,11 +2054,14 @@ mod tests {
     const SET_FEATURES: u32 = 2;
     const SET_MEM_TABLE: u32 = 5;
     const SET_VRING_NUM: u32 = 8;
+    const SET_VRING_BASE: u32 = 10;
+    const GET_QUEUE_NUM: u32 = 17;
     const GET_INFLIGHT_FD: u32 = 31;
     const SET_INFLIGHT_FD: u32 = 32;
 
     /// What a stub storage server was asked in one session, in order: each
-    /// request, and for SET_INFLIGHT_FD the inode of the region it was given.
+    /// request, for SET_INFLIGHT_FD the inode of the region it was given, and
+    /// for SET_VRING_BASE the place.
     type Asked = Arc<Mutex<Vec<(u32, Option<u64>)>>>;
 
     /// A storage server's backend that keeps its requests in flight in a
@@ -1875,10 +2131,12 @@ mod tests {
             if !watch(request) {
                 return;
             }
-            asked.lock().unwrap().push((request, inode));
+            let base = (request == SET_VRING_BASE).then(|| u64::from(word(&body, 4)));
+            asked.lock().unwrap().push((request, inode.or(base)));
             match request {
                 GET_FEATURES => reply(&mut stream, request, &offered.to_le_bytes()),
                 GET_PROTOCOL_FEATURES => reply(&mut stream, request, &protocol.to_le_bytes()),
+                GET_QUEUE_NUM => reply(&mut stream, request, &2u64.to_le_bytes()),
                 GET_CONFIG => {
                     let mut config = body[..12].to_vec();
                     let mut space = [0u8; CONFIG_SIZE];
@@ -2254,6 +2512,8 @@ mod tests {
         keep: Arc<crate::keep::Keep>,
         /// Whether they give tables.
         gives: bool,
+        /// Whether they refuse those they are given.
+        refuses: bool,
         runtime: tokio::runtime::Runtime,
         /// What was written down as a queue was set up.
         said: mpsc::Receiver<kept::Devices>,
@@ -2275,6 +2535,7 @@ mod tests {
                 directory,
                 keep: Arc::new(keep.unwrap()),
                 gives,
+                refuses: false,
                 runtime: tokio::runtime::Builder::new_multi_thread()
                     .worker_threads(1)
                     .enable_all()
@@ -2297,13 +2558,15 @@ mod tests {
             let (ours, theirs) = UnixStream::pair().unwrap();
             let (keep, saying) = (self.keep.clone(), self.saying.clone());
             let (ready, next) = (block.ready.clone(), std::cell::Cell::new(next));
-            let (storage, gives) = (self.storage(), self.gives);
+            let (storage, gives, refuses) = (self.storage(), self.gives, self.refuses);
             let table = self.directory.path().join("table");
             self.serving.push(std::thread::spawn(move || {
                 let tables = std::cell::Cell::new(0);
                 let watch = |request| {
-                    if request == SET_VRING_NUM {
-                        saying.send(keep.devices().unwrap()).unwrap();
+                    if request == SET_VRING_NUM
+                        && let Ok(devices) = keep.devices()
+                    {
+                        saying.send(devices).unwrap();
                     }
                     tables.set(tables.get() + u32::from(request == GET_INFLIGHT_FD));
                     let goes_on = request != GET_INFLIGHT_FD || ends != Some(tables.get());
@@ -2315,37 +2578,57 @@ mod tests {
                 };
                 let gives = (|| gives.then(|| anew(&table)), watch);
                 let asked = Asked::default();
-                serve_offering(offered(), theirs, asked, false, Duration::ZERO, gives);
+                serve_offering(offered(), theirs, asked, refuses, Duration::ZERO, gives);
             }));
             Link::open(ours, VolumeName::from("kept"), 1).unwrap()
         }
 
         /// The bus of a kept machine with `block` alone on it.
         fn root(&self, block: VhostUserBlock) -> Arc<Mutex<crate::vm::pci::Root>> {
+            self.root_with(Box::new(block), &machine().0)
+        }
+
+        fn root_with(
+            &self,
+            device: Box<dyn Backend>,
+            memory: &GuestMemoryMmap,
+        ) -> Arc<Mutex<crate::vm::pci::Root>> {
+            let mut root = Self::bus_with(device, memory);
+            self.keeps(&mut root);
+            Arc::new(Mutex::new(root))
+        }
+
+        fn keeps(&self, root: &mut crate::vm::pci::Root) {
             use crate::keep::{Part, access::Word};
+            let untold = root.keep(
+                self.keep.answers(Part::Devices).unwrap(),
+                self.keep.word(Word::PciAddress),
+                self.keep.file_system().unwrap(),
+            );
+            assert_eq!(untold, [""; 0]);
+        }
+
+        /// The bus of a machine that is not kept yet.
+        fn bus(block: VhostUserBlock) -> crate::vm::pci::Root {
+            Self::bus_with(Box::new(block), &machine().0)
+        }
+
+        fn bus_with(device: Box<dyn Backend>, memory: &GuestMemoryMmap) -> crate::vm::pci::Root {
             use crate::vm::pci::Function as _;
             let vm = crate::vm::arch::machine_for_tests();
             let routes = Arc::new(
                 crate::vm::interrupts::Routes::new(Arc::new(vm), Default::default())
                     .expect("routes"),
             );
-            let backing = vmm_sys_util::tempfile::TempFile::new().unwrap().into_file();
-            backing.set_len(0x10000).unwrap();
-            let memory = GuestMemoryMmap::from_ranges_with_files([(
-                GuestAddress(0),
-                0x10000,
-                Some(vm_memory::FileOffset::new(backing, 0)),
-            )])
-            .unwrap();
             let mut device = super::super::Transport::new(
                 super::super::Label {
                     kind: crate::proto::saved::Kind::Block,
                     name: String::from("root"),
                 },
-                Box::new(block),
+                device,
                 routes,
                 Arc::new(super::super::Windows(vec![(BASE, 0x1000_0000)])),
-                memory,
+                memory.clone(),
                 BASE,
                 0,
             )
@@ -2356,13 +2639,7 @@ mod tests {
             );
             let mut root = crate::vm::pci::Root::new();
             assert!(root.place(1, Box::new(device)));
-            let untold = root.keep(
-                self.keep.answers(Part::Devices).unwrap(),
-                self.keep.word(Word::PciAddress),
-                self.keep.file_system().unwrap(),
-            );
-            assert_eq!(untold, [""; 0]);
-            Arc::new(Mutex::new(root))
+            root
         }
 
         /// What was written down as the disk's queue was set up: that was all
@@ -2385,16 +2662,32 @@ mod tests {
 
     /// The driver sets the disk's one queue up and starts it.
     fn driver_starts(window: &mut crate::vm::pci::Window) {
+        driver_starts_with(window, 1);
+    }
+
+    /// The same with `queues` queues, whose rings are where [`activation`] has
+    /// them.
+    fn driver_starts_with(window: &mut crate::vm::pci::Window, queues: u16) {
         use crate::vm::bus::Device as _;
         window.write(BASE + 0x14, &[1 | 2]);
         window.write(BASE + 0x14, &[1 | 2 | 8]);
-        window.write(BASE + 0x16, &0u16.to_le_bytes());
-        window.write(BASE + 0x18, &16u16.to_le_bytes());
-        for (register, address) in [(0x20, 0x1000), (0x28, 0x2000), (0x30, 0x3000)] {
-            window.write(BASE + register, &u32::to_le_bytes(address));
+        for queue in 0..queues {
+            window.write(BASE + 0x16, &queue.to_le_bytes());
+            window.write(BASE + 0x18, &16u16.to_le_bytes());
+            let rings = u32::from(queue) * 0x4000;
+            for (register, address) in [(0x20, 0x1000), (0x28, 0x2000), (0x30, 0x3000)] {
+                window.write(BASE + register, &u32::to_le_bytes(rings + address));
+            }
+            window.write(BASE + 0x1c, &1u16.to_le_bytes());
         }
-        window.write(BASE + 0x1c, &1u16.to_le_bytes());
         window.write(BASE + 0x14, &[1 | 2 | 8 | 4]);
+    }
+
+    fn needs_reset(window: &mut crate::vm::pci::Window) -> bool {
+        use crate::vm::bus::Device as _;
+        let mut status = [0];
+        window.read(BASE + 0x14, &mut status);
+        status[0] & super::super::NEEDS_RESET != 0
     }
 
     /// Before the storage server is given a queue of a kept disk, it is
@@ -2445,9 +2738,16 @@ mod tests {
     #[test]
     #[ignore = "needs /dev/kvm"]
     fn a_repaired_disk_s_new_table_is_written_down_before_a_queue_starts() {
-        for ends in [0, 1, 2] {
+        // The last ones had no table yet as all ended.
+        for (had, ends) in [(true, 0), (true, 1), (true, 2), (false, 0), (false, 1)] {
             let mut sessions = Sessions::of(true);
-            let (written, ..) = let_go(sessions.directory.path());
+            let written = match had {
+                true => let_go(sessions.directory.path()).0,
+                false => kept::Disk {
+                    features: VERSION_1,
+                    ..Default::default()
+                },
+            };
             let mut block = disk();
             block.recall(&known(), &written).unwrap();
             let mut link = sessions.link(&block, None, None);
@@ -2480,7 +2780,7 @@ mod tests {
         file
     }
 
-    /// A disk of one queue whose link is yet to come.
+    /// A disk of a kept machine, of one queue, whose link is yet to come.
     fn disk() -> VhostUserBlock {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .build()
@@ -2495,6 +2795,7 @@ mod tests {
             1,
             1,
         )
+        .of_kept(true)
     }
 
     /// A table of requests as a storage server that keeps it by name gives
@@ -2692,6 +2993,48 @@ mod tests {
     }
 
     #[test]
+    fn nothing_is_asked_when_the_time_for_it_is_over() {
+        let (ours, _theirs) = UnixStream::pair().unwrap();
+        let over = Some(Instant::now());
+        let refused = within(&ours, over, || -> anyhow::Result<()> { panic!("asked") });
+        assert_eq!(refused.unwrap_err().to_string(), LATE);
+    }
+
+    /// Nor by one that is stuck while it is given the queues.
+    #[test]
+    #[ignore = "needs /dev/kvm"]
+    fn a_storage_server_that_is_stuck_as_a_disk_starts_is_not_waited_for() {
+        let machine = machine();
+        let (ours, theirs) = UnixStream::pair().unwrap();
+        let (ends, stuck) = mpsc::channel::<()>();
+        let serving = std::thread::spawn(move || {
+            let ends = || stuck.recv_timeout(3 * IN_FLIGHT).is_ok();
+            let watch = |request| request != SET_MEM_TABLE || ends();
+            let region = || Some(vmm_sys_util::tempfile::TempFile::new().unwrap().into_file());
+            let gives = (region, watch);
+            serve_offering(
+                offered(),
+                theirs,
+                Asked::default(),
+                false,
+                Duration::ZERO,
+                gives,
+            );
+        });
+        let mut block = disk();
+        block.link = Some(Link::open(ours, VolumeName::from("kept"), 1).unwrap());
+        block.keep(0);
+        block.written();
+        let began = Instant::now();
+        let started = block.start(&activation(&machine, Activated::ByDriver, 1));
+        let why = format!("{:#}", started.unwrap_err());
+        assert!(why.contains(LATE), "{why}");
+        assert!(began.elapsed() < IN_FLIGHT * 3 / 2);
+        drop(ends);
+        serving.join().unwrap();
+    }
+
+    #[test]
     fn a_kept_disk_says_what_it_lacks() {
         let directory = tempfile::tempdir().unwrap();
         let (description, file, beside) = table(directory.path());
@@ -2718,78 +3061,59 @@ mod tests {
     }
 
     /// A machine that goes on from a point, that was moved here or that was
-    /// hibernated has its disk's queues running before it is kept.
+    /// hibernated has its disk's queues running before anything of it is
+    /// written down. A storage server that refuses the table then is not taken
+    /// for one that has it, and one that has none makes the machine one that
+    /// is not protected.
     #[test]
     #[ignore = "needs /dev/kvm"]
-    fn a_disk_that_runs_before_its_machine_is_kept_has_its_table_written_down() {
-        let vm = crate::vm::arch::machine_for_tests();
-        let routes = Arc::new(
-            crate::vm::interrupts::Routes::new(Arc::new(vm), Default::default()).expect("routes"),
-        );
-        let msix = Arc::new(crate::vm::interrupts::Msix::new(routes, 2, 0).expect("MSI-X"));
-        let backing = vmm_sys_util::tempfile::TempFile::new().unwrap().into_file();
-        backing.set_len(0x10000).unwrap();
-        let memory = GuestMemoryMmap::from_ranges_with_files([(
-            GuestAddress(0),
-            0x10000,
-            Some(vm_memory::FileOffset::new(backing, 0)),
-        )])
-        .unwrap();
-        for gives in [true, false] {
-            let directory = tempfile::tempdir().unwrap();
-            let at = directory.path().join("table");
-            let beside = directory.path().metadata().unwrap().dev();
-            let (ours, theirs) = UnixStream::pair().unwrap();
-            let asked = Asked::default();
-            let serving = std::thread::spawn({
-                let (asked, at) = (asked.clone(), at.clone());
-                let region = move || gives.then(|| anew(&at));
-                move || serve_inflight_from(theirs, asked, false, Duration::ZERO, region, |_| {})
-            });
+    fn a_disk_from_a_state_is_kept_from_before_its_queues_run() {
+        let mut sessions = Sessions::of(true);
+        let mut block = disk();
+        block.link = Some(sessions.link(&block, None, None));
+        let root = sessions.root(block);
+        let mut window = crate::vm::pci::Window {
+            root: root.clone(),
+            base: 0,
+        };
+        driver_starts(&mut window);
+        sessions.started();
+        let saved = crate::vm::bus::lock(&root).save().unwrap();
+        drop((window, root));
+        sessions.end();
+        for (gives, refuses) in [(true, false), (false, false), (true, true)] {
+            let mut sessions = Sessions::of(gives);
+            sessions.refuses = refuses;
             let mut block = disk();
-            block.link = Some(Link::open(ours, VolumeName::from("kept"), 1).unwrap());
-            let mut queue = Queue::new(256).unwrap();
-            queue.set_size(16);
-            queue.set_desc_table_address(Some(0x1000), Some(0));
-            queue.set_avail_ring_address(Some(0x2000), Some(0));
-            queue.set_used_ring_address(Some(0x3000), Some(0));
-            queue.set_ready(true);
-            let activation = Activation {
-                activated: Activated::FromState,
-                memory: memory.clone(),
-                features: VERSION_1,
-                queues: vec![Some(Active {
-                    queue,
-                    kick: EventFd::new(0).unwrap(),
-                    interrupt: Interrupt {
-                        msix: msix.clone(),
-                        vector: 0,
-                    },
-                })],
-            };
-            block.start(&activation).expect("a start from a state");
-            block.keep(beside);
-            let kept = block.disk().unwrap();
-            assert_eq!(kept.lack.is_empty(), gives, "{kept:?}");
-            let inode = kept.table.as_ref().map(|table| table.inode);
-            assert_eq!(inode, at.metadata().ok().map(|is| is.ino()));
-            // What the storage server marks in its table from now on is what
-            // a vmm after this one finds by that note.
-            if let Some(table) = &kept.table {
-                let theirs = std::fs::File::options().write(true).open(&at).unwrap();
-                theirs.write_all_at(&[1], REGION_HEAD as u64).unwrap();
-                let found = Region::found(table, false).expect("the table");
-                let mut marked = [0];
-                found
-                    .file
-                    .read_exact_at(&mut marked, REGION_HEAD as u64)
-                    .unwrap();
-                assert_eq!(marked, [1]);
+            let next = sessions.link(&block, None, None);
+            let lease = Lease::for_tests(sessions.storage(), "kept".into());
+            let ready = block.ready.clone();
+            *ready.lock().unwrap() = Some((next, lease));
+            block.link = Some(sessions.link(&block, None, None));
+            let mut root = Sessions::bus(block);
+            root.will_keep(sessions.keep.file_system().unwrap());
+            let set = root.restore_owing(&saved, &[]);
+            assert_eq!(set.is_err(), refuses, "{set:?}");
+            if !refuses {
+                sessions.keeps(&mut root);
+                let disk = sessions.keep.devices().unwrap().disks[0].clone();
+                assert_eq!(disk.table.is_some(), gives, "{disk:?}");
+                assert_eq!(disk.lack.is_empty(), gives, "{disk:?}");
+                // What the storage server marks in its table from now on is
+                // what a vmm after this one finds by that note.
+                if let Some(table) = &disk.table {
+                    let at = sessions.directory.path().join("table");
+                    let theirs = std::fs::File::options().write(true).open(at).unwrap();
+                    theirs.write_all_at(&[1], REGION_HEAD as u64).unwrap();
+                    let found = Region::found(table, false).expect("the table");
+                    let mut marked = [0];
+                    let file = &found.file;
+                    file.read_exact_at(&mut marked, REGION_HEAD as u64).unwrap();
+                    assert_eq!(marked, [1]);
+                }
             }
-            let asked = closed(&mut block, &asked, serving);
-            let asks = asked.iter().filter(|(asked, _)| *asked == GET_INFLIGHT_FD);
-            // The running queues would have nothing to do with a second one.
-            assert_eq!(asks.count(), 1, "{asked:?}");
+            drop((root, ready.lock().unwrap().take()));
+            sessions.end();
         }
     }
 
@@ -2825,13 +3149,77 @@ mod tests {
                 .is_err(),
             "a disk without a feature it had"
         );
+        // Also on a link that was opened while the machine had the last one.
+        let sessions = Sessions::of(true);
+        for (sectors, fits) in [(4096, true), (2047, false)] {
+            let mut block = disk();
+            block.keep(0);
+            block.link = Some(link(2048));
+            let lease = Lease::for_tests(sessions.storage(), "kept".into());
+            *block.ready.lock().unwrap() = Some((link(sectors), lease));
+            assert_eq!(block.connect().is_ok(), fits, "{sectors}");
+        }
     }
 
-    /// A kept disk's queue is started with the table it had, once the storage
-    /// server has said that it takes it, and with nothing else.
-    #[test]
-    #[ignore = "needs /dev/kvm"]
-    fn a_kept_disk_s_queue_starts_with_its_table_or_not_at_all() {
+    const SET_VRING_ENABLE: u32 = 18;
+    /// The kind of a request that writes (VIRTIO_BLK_T_OUT).
+    const WRITE: u32 = 1;
+
+    /// Where a queue of 16 places has its descriptors, and what the machine
+    /// and the storage server write in it.
+    #[derive(Clone, Copy)]
+    struct Rings {
+        descriptors: u64,
+        asked: u64,
+        answered: u64,
+    }
+
+    impl Rings {
+        /// The machine writes each of `sectors`, and waits for no answer.
+        fn write(&self, memory: &GuestMemoryMmap, sectors: &[u64]) {
+            for (at, sector) in (0u64..).zip(sectors) {
+                let request = self.descriptors + 0x800 + 16 * at;
+                let put = |value: u64, at| memory.write_obj(value, GuestAddress(at)).unwrap();
+                put(u64::from(WRITE), request);
+                put(*sector, request + 8);
+                put(request, self.descriptors + 16 * at);
+                let place = GuestAddress(self.asked + 4 + 2 * at);
+                memory.write_obj(at as u16, place).unwrap();
+            }
+            let all = GuestAddress(self.asked + 2);
+            memory.write_obj(sectors.len() as u16, all).unwrap();
+        }
+
+        /// Carries out and answers what the machine asked from the place
+        /// `from` on, as a storage server does once the queue runs: the
+        /// sectors that were written.
+        fn carry_out(&self, memory: &GuestMemoryMmap, from: u16) -> Vec<u64> {
+            let half = |at| memory.read_obj::<u16>(GuestAddress(at)).unwrap();
+            let long = |at| memory.read_obj::<u64>(GuestAddress(at)).unwrap();
+            let to = half(self.asked + 2);
+            let places = (0..to.wrapping_sub(from)).map(|next| from.wrapping_add(next));
+            let written = places.map(|place| {
+                let head = half(self.asked + 4 + 2 * u64::from(place % 16));
+                let request = long(self.descriptors + 16 * u64::from(head));
+                assert_eq!(long(request), u64::from(WRITE));
+                long(request + 8)
+            });
+            let written = written.collect();
+            let answered = GuestAddress(self.answered + 2);
+            memory.write_obj(to, answered).unwrap();
+            written
+        }
+    }
+
+    /// The place that a session was told last to go on from.
+    fn base(asked: &Asked) -> u16 {
+        let asked = asked.lock().unwrap();
+        let mut bases = asked.iter().rev().filter(|(it, _)| *it == SET_VRING_BASE);
+        bases.next().and_then(|(_, base)| *base).unwrap() as u16
+    }
+
+    /// The memory of a machine, and what interrupts it for its disk.
+    fn machine() -> (GuestMemoryMmap, Arc<crate::vm::interrupts::Msix>) {
         let vm = crate::vm::arch::machine_for_tests();
         let routes = Arc::new(
             crate::vm::interrupts::Routes::new(Arc::new(vm), Default::default()).expect("routes"),
@@ -2845,27 +3233,223 @@ mod tests {
             Some(vm_memory::FileOffset::new(backing, 0)),
         )])
         .unwrap();
-        let activation = |activated| {
+        (memory, msix)
+    }
+
+    /// The disk's first `count` queues, each with its rings in 16 KiB.
+    fn activation(
+        (memory, msix): &(GuestMemoryMmap, Arc<crate::vm::interrupts::Msix>),
+        activated: Activated,
+        count: u32,
+    ) -> Activation {
+        let queue = |at: u32| {
             let mut queue = Queue::new(256).unwrap();
             queue.set_size(16);
-            queue.set_desc_table_address(Some(0x1000), Some(0));
-            queue.set_avail_ring_address(Some(0x2000), Some(0));
-            queue.set_used_ring_address(Some(USED as u32), Some(0));
+            queue.set_desc_table_address(Some(at + 0x1000), Some(0));
+            queue.set_avail_ring_address(Some(at + 0x2000), Some(0));
+            queue.set_used_ring_address(Some(at + USED as u32), Some(0));
             queue.set_ready(true);
-            Activation {
-                activated,
-                memory: memory.clone(),
-                features: VERSION_1,
-                queues: vec![Some(Active {
-                    queue,
-                    kick: EventFd::new(0).unwrap(),
-                    interrupt: Interrupt {
-                        msix: msix.clone(),
-                        vector: 0,
-                    },
-                })],
+            let interrupt = Interrupt {
+                msix: msix.clone(),
+                vector: 0,
+            };
+            let kick = EventFd::new(0).unwrap();
+            Active {
+                queue,
+                kick,
+                interrupt,
             }
         };
+        Activation {
+            activated,
+            memory: memory.clone(),
+            features: VERSION_1,
+            queues: (0..count).map(|at| Some(queue(at * 0x4000))).collect(),
+        }
+    }
+
+    /// The rings of a disk's queue 0, where [`activation`] has them.
+    const FIRST: Rings = Rings {
+        descriptors: 0x1000,
+        asked: 0x2000,
+        answered: USED,
+    };
+
+    /// A link of two queues to a storage server that carries out what is asked
+    /// in the first as soon as that runs, and says what it has `written`. One
+    /// that `ends` does so as it is given the second queue.
+    fn of_two_queues(
+        memory: &GuestMemoryMmap,
+        written: &Arc<Mutex<Vec<u64>>>,
+        ends: bool,
+        table: Option<std::path::PathBuf>,
+    ) -> (Link, Asked, std::thread::JoinHandle<()>) {
+        let (ours, theirs) = UnixStream::pair().unwrap();
+        let (asked, queues) = (Asked::default(), std::cell::Cell::new(0));
+        let serving = std::thread::spawn({
+            let (asked, memory) = (asked.clone(), memory.clone());
+            let (sessions, written) = (asked.clone(), written.clone());
+            move || {
+                let watch = |request| {
+                    queues.set(queues.get() + u32::from(request == SET_VRING_NUM));
+                    if request == SET_VRING_ENABLE && queues.get() == 1 {
+                        let now = FIRST.carry_out(&memory, base(&sessions));
+                        written.lock().unwrap().extend(now);
+                    }
+                    !ends || queues.get() < 2
+                };
+                let gives = (|| table.as_deref().map(anew), watch);
+                let offers = offered() | VhostUserProtocolFeatures::MQ;
+                serve_offering(offers, theirs, asked, false, Duration::ZERO, gives);
+            }
+        });
+        let link = Link::open(ours, VolumeName::from("kept"), 2).unwrap();
+        (link, asked, serving)
+    }
+
+    /// The places that queues were begun from, in order.
+    fn bases(asked: &[(u32, Option<u64>)]) -> Vec<u64> {
+        let bases = asked.iter().filter(|(asked, _)| *asked == SET_VRING_BASE);
+        bases.map(|(_, base)| base.unwrap()).collect()
+    }
+
+    /// A storage server can answer requests of one queue and end before it has
+    /// the next one. On the next link the queue goes on behind them, and
+    /// nothing is written twice. The disk is a kept one: its vmm hears at once
+    /// that a link broke. The same table again is nothing new to it, nor is
+    /// the same word that there is none.
+    #[test]
+    #[ignore = "needs /dev/kvm"]
+    fn a_queue_that_ran_on_a_link_that_broke_goes_on_behind_its_answers() {
+        let (sessions, machine) = (Sessions::of(true), machine());
+        let ways =
+            [Activated::ByDriver, Activated::AfterPause].map(|way| [(way, true), (way, false)]);
+        for (activated, gives) in ways.into_iter().flatten() {
+            let used = GuestAddress(USED + 2);
+            machine.0.write_obj(0u16, used).unwrap();
+            FIRST.write(&machine.0, &[70, 80, 90]);
+            let written = Arc::default();
+            let table = sessions.directory.path().join("table");
+            let table = gives.then_some(table);
+            let link = |ends| of_two_queues(&machine.0, &written, ends, table.clone());
+            let mut block = disk();
+            let (first, _, ended) = link(true);
+            let (second, asked, serving) = link(false);
+            block.link = Some(first);
+            block.keep(0);
+            assert!(block.ask_for_table(16));
+            block.written();
+            let lease = Lease::for_tests(sessions.storage(), "kept".into());
+            *block.ready.lock().unwrap() = Some((second, lease));
+            block.activate(activation(&machine, activated, 2)).unwrap();
+            ended.join().unwrap();
+            let asked = closed(&mut block, &asked, serving);
+            assert_eq!(bases(&asked), [3, 0], "{activated:?} {gives}");
+            let written = written.lock().unwrap();
+            assert_eq!(*written, [70, 80, 90], "{activated:?} {gives}");
+        }
+    }
+
+    /// The same by a storage server that has no table to give. The one after it
+    /// may have none either, which is nothing new, or give one: that is
+    /// written down before the queues go on.
+    #[test]
+    #[ignore = "needs /dev/kvm"]
+    fn a_disk_without_a_table_goes_on_behind_its_answers_too() {
+        for gives in [false, true] {
+            let (sessions, machine) = (Sessions::of(gives), machine());
+            FIRST.write(&machine.0, &[70, 80, 90]);
+            let written = Arc::default();
+            let table = sessions.directory.path().join("table");
+            let mut block = disk();
+            let (first, _, ended) = of_two_queues(&machine.0, &written, true, None);
+            let next = gives.then_some(table);
+            let (second, asked, serving) = of_two_queues(&machine.0, &written, false, next);
+            block.link = Some(first);
+            let lease = Lease::for_tests(sessions.storage(), "kept".into());
+            *block.ready.lock().unwrap() = Some((second, lease));
+            let root = sessions.root_with(Box::new(block), &machine.0);
+            let disk = || sessions.keep.devices().unwrap().disks[0].clone();
+            assert!(!disk().lack.is_empty(), "{:?}", disk());
+            let mut window = crate::vm::pci::Window { root, base: 0 };
+            driver_starts_with(&mut window, 2);
+            assert!(!needs_reset(&mut window));
+            let now = disk();
+            assert_eq!(now.table.is_some(), gives, "{now:?}");
+            assert_eq!(now.lack.is_empty(), gives, "{now:?}");
+            ended.join().unwrap();
+            drop(window);
+            serving.join().unwrap();
+            assert_eq!(bases(&asked.lock().unwrap()), [3, 0], "{gives}");
+            assert_eq!(*written.lock().unwrap(), [70, 80, 90], "{gives}");
+            sessions.end();
+        }
+    }
+
+    /// What it goes on from is new each time it is to start.
+    struct EachTimeNew(Arc<std::sync::atomic::AtomicUsize>);
+
+    impl Backend for EachTimeNew {
+        fn id(&self) -> u16 {
+            2
+        }
+        fn class(&self) -> u32 {
+            0x01_8000
+        }
+        fn features(&self) -> u64 {
+            VERSION_1
+        }
+        fn queues(&self) -> u16 {
+            1
+        }
+        fn queue_size(&self) -> u16 {
+            QUEUE_SIZE
+        }
+        fn read_config(&self, _offset: u64, data: &mut [u8]) {
+            data.fill(0);
+        }
+        fn activate(&mut self, _activation: Activation) -> anyhow::Result<()> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            anyhow::bail!("it is not written down yet")
+        }
+        fn unwritten(&self) -> bool {
+            true
+        }
+        fn quiesce(&mut self) -> anyhow::Result<Positions> {
+            Ok(Vec::new())
+        }
+        fn reset(&mut self) -> super::super::Ending {
+            super::super::Ending::default()
+        }
+    }
+
+    /// A start that is put off is tried again a few times, and then it has
+    /// failed: nothing starts the device behind its driver's back later.
+    #[test]
+    #[ignore = "needs /dev/kvm"]
+    fn a_device_whose_start_is_put_off_each_time_needs_a_reset() {
+        use crate::vm::bus::Device as _;
+        let (sessions, tries) = (Sessions::of(true), Arc::default());
+        let device = Box::new(EachTimeNew(Arc::clone(&tries)));
+        let root = sessions.root_with(device, &machine().0);
+        let mut window = crate::vm::pci::Window { root, base: 0 };
+        driver_starts(&mut window);
+        assert_eq!(tries.load(Ordering::SeqCst), 3);
+        assert!(needs_reset(&mut window));
+        let kept = sessions.keep.devices().unwrap();
+        let status = kept.devices[0].transport.as_ref().unwrap().status;
+        assert_eq!(status, 1 | 2 | 8 | 4 | 0x40, "as it is written down");
+        window.write(BASE + 0x16, &0u16.to_le_bytes());
+        assert_eq!(tries.load(Ordering::SeqCst), 3);
+    }
+
+    /// A kept disk's queue is started with the table it had, once the storage
+    /// server has said that it takes it, and with nothing else.
+    #[test]
+    #[ignore = "needs /dev/kvm"]
+    fn a_kept_disk_s_queue_starts_with_its_table_or_not_at_all() {
+        let machine = machine();
+        let activation = |activated| activation(&machine, activated, 1);
         let directory = tempfile::tempdir().unwrap();
         let (description, file, beside) = table(directory.path());
         let inode = file.metadata().unwrap().ino();
@@ -2882,6 +3466,7 @@ mod tests {
             let mut block = disk();
             block.recall(&known(), with).unwrap();
             block.keep(beside);
+            block.written();
             block
         };
 
@@ -2901,18 +3486,41 @@ mod tests {
         assert!(at(&asked, SET_INFLIGHT_FD).is_some(), "{asked:?}");
         assert_eq!(at(&asked, SET_VRING_NUM), None, "{asked:?}");
 
-        // One request is in the ring and has no answer, and no table says
-        // whether the storage server had taken it.
+        // A disk that ran, and no table says which of its requests the storage
+        // server had taken.
         let tableless = kept::Disk {
             table: None,
             ..written.clone()
         };
-        memory.write_obj(1u16, GuestAddress(0x2002)).unwrap();
+        let mut ran = known();
+        ran.transport = Some(saved::Transport {
+            status: 15,
+            ..Default::default()
+        });
+        let refused = disk().recall(&ran, &tableless).unwrap_err().to_string();
+        assert!(refused.contains("no table says"), "{refused}");
+        // One that did not run comes back. Its storage server has no table, and
+        // the vmm says that the machine is not protected: the disk goes on
+        // with the next one as it does in a machine that is not kept.
         let mut block = back(&tableless);
-        let (asked, serving) = joined(&mut block);
-        assert!(block.start(&activation(Activated::AfterPause)).is_err());
-        let asked = closed(&mut block, &asked, serving);
-        assert_eq!(at(&asked, SET_VRING_NUM), None, "{asked:?}");
+        for from in [Activated::ByDriver, Activated::AfterPause] {
+            let (ours, theirs) = UnixStream::pair().unwrap();
+            let asked = Asked::default();
+            let serving = std::thread::spawn({
+                let asked = asked.clone();
+                move || {
+                    serve_inflight_from(theirs, asked, false, Duration::ZERO, || None, |_| {});
+                }
+            });
+            block.started.clear();
+            block.link = Some(Link::open(ours, VolumeName::from("kept"), 1).unwrap());
+            block.ask_for_table(16);
+            assert_ne!(block.disk().unwrap().lack, "");
+            block.written();
+            block.start(&activation(from)).unwrap();
+            let asked = closed(&mut block, &asked, serving);
+            assert!(at(&asked, SET_VRING_NUM).is_some(), "{asked:?}");
+        }
         // A driver that starts the disk itself had nothing in flight. The new
         // table is asked for alone, and used once it is written down.
         let mut block = back(&tableless);

@@ -17,14 +17,14 @@ if __package__:
     from .faults import BARRIERS, SUITES, boot, catalog, excerpt, new_seeds, schedule
     from . import judge as judges
     from .judge import SAID, SCHEMA, Round, read, report, totals
-    from .virtax import NoImage, Rig, recovery, session, startup
+    from .virtax import ROUND, NoImage, Rig, recovery, session, startup
     from .witness import BOOT, RECOVERY, SILENT, Missing, progress, save
 else:
     from bars import planted
     from faults import BARRIERS, SUITES, boot, catalog, excerpt, new_seeds, schedule
     import judge as judges
     from judge import SAID, SCHEMA, Round, read, report, totals
-    from virtax import NoImage, Rig, recovery, session, startup
+    from virtax import ROUND, NoImage, Rig, recovery, session, startup
     from witness import BOOT, RECOVERY, SILENT, Missing, progress, save
 
 
@@ -106,9 +106,34 @@ def locked_server(rig):
 
 
 def sources(folder=Path(__file__).parent):
-    """The hash of each program of a round, and of the judges and the plan."""
-    names = [*(p.name for p in folder.glob("*.py")), "recheck.go", "bars.json", "cases.json", "plan.sha256", "guest.sh"]
+    """The hash of each program of a round, and of the judges, the plan and what drives a server."""
+    names = [*(p.name for kind in ("*.py", "*.sh") for p in folder.glob(kind)),
+             "recheck.go", "bars.json", "cases.json", "plan.sha256",
+             *(f"../{part}/{p.name}" for part in ("qemu", "metal") for kind in ("*.py", "*.sh")
+               for p in (folder.parent / part).glob(kind))]
     return {name: sha256((folder / name).read_bytes()).hexdigest() for name in sorted(names)}
+
+
+def origin(root=Path(__file__).resolve().parents[2]):
+    """The commit of these scripts, and whether they are what it has. What a round writes is no part of that. Without git
+    the commit is only what was said, and None stands for: not known."""
+    def git(*words):
+        # git refuses the folder of somebody else, because settings in it can name programs. Ours run out of this one
+        # already, so it is let into this one alone, and looks for no other above it.
+        return subprocess.run(["git", "-c", f"safe.directory={root}", "-c", "core.fsmonitor=false", "--no-optional-locks",
+                               "-C", root, *words], capture_output=True, text=True, timeout=30,
+                              env=dict(os.environ, GIT_CEILING_DIRECTORIES=str(root.parent)))
+    here = git("rev-parse", "--show-toplevel", "HEAD")
+    top, commit = (*here.stdout.split("\n"), "", "")[:2]
+    clean = None
+    if here.returncode or Path(top) != root:
+        commit = os.getenv("AYW_COMMIT", "")
+    else:
+        changes = git("status", "--porcelain", "--untracked-files=all", "--", ".", ":!results")
+        clean = not changes.stdout if not changes.returncode else None
+    if not re.fullmatch("[0-9a-f]{40}", commit):
+        raise ValueError("commit")
+    return commit, clean
 
 
 def provenance(rig):
@@ -121,12 +146,10 @@ def provenance(rig):
     digest = rig.desk("sha256sum /root/cluster/SHA256SUMS", timeout=10).split()[0]
     if not re.fullmatch("[0-9a-f]{64}", digest):
         raise ValueError("release manifest")
-    commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, timeout=5)
-    revision = commit.stdout.strip() if not commit.returncode else os.getenv("AYW_COMMIT")
-    if not revision or not re.fullmatch("[0-9a-f]{40}", revision):
-        raise ValueError("commit")
+    commit, clean = origin()
     build = rig.build if "+ayw." in rig.version else None
-    return dict(commit=revision, build=build, source_sha256=sources(), release_sha256=digest,
+    return dict(commit=commit, clean=clean, build=build, source_sha256=sources(),
+                driver=sha256(Path(rig.script).read_bytes()).hexdigest(), release_sha256=digest, **rig.programs(),
                 date_utc=datetime.now(timezone.utc).isoformat(), kernel=kernel,
                 cpu=cpu.split(":", 1)[1].strip(), guest_image=rig.image, nousershstk=not shadow)
 
@@ -143,8 +166,8 @@ def run_trial(rig, bound, trial, out, by_hand=()):
     is shown and does not count."""
     case = trial["case"]
     prior = boot(rig)
-    build = provenance(rig)
-    before = rig.state()
+    build = rig.again(provenance, rig)
+    before = rig.again(rig.state)
     ident = secrets.token_hex(16)
     if target(rig) != bound:
         raise ValueError("server changed")
@@ -161,7 +184,9 @@ def run_trial(rig, bound, trial, out, by_hand=()):
         elif case == "panic":
             if target(rig) != bound:
                 raise ValueError("server changed before dispatch")
-            diagnostic = BARRIERS["random_panic"](rig, w, prior, ident) or rig.inspection
+            order = dict(run=out.parent.name, round=trial["round"], case=case, seed=trial["seed"], event_id=ident,
+                         rig=rig.kind, virtax=rig.version, build=build["build"], commit=build["commit"])
+            diagnostic = BARRIERS["random_panic"](rig, w, prior, ident, order) or rig.inspection
         elif case in ("stopped", "cut"):
             stopped = rig.stop_guest() if case == "stopped" else w.cut()
             w.mark("silenced", dict(what="guest" if stopped else "connection", event_id=ident,
@@ -171,8 +196,8 @@ def run_trial(rig, bound, trial, out, by_hand=()):
             raise ValueError("unsupported case")
         result = w.check(diagnostic=diagnostic, recovery=case == "panic")
         diagnostic = next((e["data"] for e in w.steps if e["step"] == "inspection"), None)
-        now = target(rig)
-        after = rig.state(after=True)
+        now = rig.again(target, rig)
+        after = rig.again(rig.state, after=True)
         steps = {e["step"]: e["data"] for e in w.steps}
         if "panic" in steps:
             excerpt(rig, w, steps["dispatch"]["offset"])  # Did it crash once more since?
@@ -181,7 +206,7 @@ def run_trial(rig, bound, trial, out, by_hand=()):
              server_boot_before=prior, server_boot_after=boot(rig), post_notifiers=False,
              server=int(rig.number), start_ns=w.start,
              rig=rig.kind, **same_server(bound[1], now[1]),
-             stage="second_linux" if rig.second() else "full_server", by_hand=list(by_hand),
+             stage="second_linux" if rig.again(rig.second) else "full_server", by_hand=list(by_hand),
              disk_survived=(diagnostic or result).get("disk") == w.before["disk"]), "x")
         if now != bound:
             raise ValueError("server changed")
@@ -312,7 +337,7 @@ def with_keys(rig, bound, trials, root, answers, keys):
     ok = True
     for trial in trials:
         out = root / f"{trial['round']}-{trial['case']}"
-        row, error = counted(rig, bound, trial, out, keys)
+        row, error = counted(rig, bound, trial, out, keys, lambda: recovery(ROUND[rig.kind]))
         verdict, reason, hit = row["verdict"], row["observed"], row["hits"]
         answers.append(verdict)
         save(root / "rounds.jsonl", row)
@@ -357,6 +382,8 @@ def main():
     root.mkdir(parents=True)
     trials = list(schedule(catalog(), seeds, args.takeover, args.suite, args.start))
     save(root / "cases.json", trials, "x")
+    if not origin()[1]:
+        print("These scripts are not known to be those of a commit, so no round of them can count.", flush=True)
     rig = Rig(args.server, os.getenv("AYW_SERVER"), args.rig)
     rig.takeover = args.takeover
     answers = []

@@ -19,6 +19,7 @@ use super::*;
 use crate::real::{Fitted, Real};
 
 mod guest;
+mod late;
 mod record;
 use guest::Guest;
 use record::Journal;
@@ -50,6 +51,9 @@ struct Side {
     processes: Arc<FakeProcesses>,
     storage: Option<Serving>,
     worker: Option<Running>,
+    /// The folder of the machines that ran as the Linux before ended, where
+    /// its worker is given one.
+    raised: Option<crate::work::raised::Records>,
     /// Holds one pass of its program when a switch to it arms it.
     hold: Arc<slowed::Hold>,
     /// Every worker's hold, by name: what a switch from this worker arms.
@@ -552,6 +556,7 @@ impl Side {
             processes,
             storage: Some(storage),
             worker: None,
+            raised: None,
             hold: holds.of(name),
             holds: Arc::clone(holds),
         };
@@ -590,6 +595,7 @@ impl Side {
             stop.clone(),
         ));
         let program_stop = stop;
+        let raised = self.raised.clone();
         let directory = self.directory.clone();
         let (hold, holds) = (Arc::clone(&self.hold), Arc::clone(&self.holds));
         let (real, memories, processes, name) = (
@@ -610,7 +616,7 @@ impl Side {
             async move {
                 let pools = virtax_storage::Config::load(&directory.join("storage.toml"))?.pools;
                 let slowed = Arc::new(slowed::Slowed(real, SLOW_PASS, hold, holds));
-                let worker = Worker::new(Parts {
+                let parts = Parts {
                     cluster: Arc::clone(&slowed),
                     link: Link::open(directory.join("link.sock"), slowed),
                     memory: Arc::new(memories),
@@ -632,10 +638,11 @@ impl Side {
                     })),
                     network: None,
                     nets: nets(),
-                })?
-                .answering(asked)
-                .with_landing(landing)
-                .with_runs(runs);
+                };
+                let worker = Worker::taking_back(raised, parts)?
+                    .answering(asked)
+                    .with_landing(landing)
+                    .with_runs(runs);
                 worker.work(stop).await
             }
         });

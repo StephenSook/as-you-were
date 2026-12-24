@@ -118,7 +118,7 @@ def play_once(folder, servers, **kind):
         at = folder, dict(qemu_pid=1, start_ticks=1)
         with pytest.MonkeyPatch.context() as patch, rigs[0].keys(folder / "0") as keys, ThreadPoolExecutor(8) as pool:
             patch.setattr(run, "target", lambda rig: at)
-            patch.setenv("AYW_COMMIT", "0" * 40)
+            patch.setattr(run, "origin", lambda: ("0" * 40, True))
             for half in (live, panics):
                 Member.crash = crash if half is panics else None
                 for row, error in pool.map(lambda rig, trial: run.counted(
