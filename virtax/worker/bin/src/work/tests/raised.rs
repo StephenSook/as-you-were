@@ -367,6 +367,11 @@ async fn a_machine_that_did_not_come_back_is_never_started_from_its_disks() {
         ])
         .await;
         working.passes(if life == 2 { 1 } else { 10 }, &host).await;
+        assert_eq!(
+            crate::work::runs::answer(&working.runs, &host.machine, None, true),
+            crate::work::runs::Answer::DoesNot,
+            "it is known not to come in life {life}"
+        );
         assert_eq!(host.starts(), 1, "no start in life {life}");
         assert_eq!(host.processes.count(), 0, "no vmm in life {life}");
         let machine = cluster.state().machines[&host.machine].clone();
@@ -1777,6 +1782,11 @@ async fn a_machine_brought_back_after_the_worker_started_is_taken_back() {
     let working = host.work(NOW);
     host.is_told(&["did not come back"]).await;
     working.passes(3, &host).await;
+    assert_eq!(
+        crate::work::runs::answer(&working.runs, &host.machine, None, true),
+        crate::work::runs::Answer::CannotTell,
+        "its vmm may come yet"
+    );
     host.processes.spawn(&socket).unwrap();
     soon("the vmm listens", || crate::vmm::listened(&socket)).await;
     working.passes(3, &host).await;

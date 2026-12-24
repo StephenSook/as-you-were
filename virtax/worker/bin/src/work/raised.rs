@@ -456,6 +456,10 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     Entry::Unreadable(_) => true,
                 };
             let free = entry.until() == Until::Stop || was_reset;
+            // Whoever brings it back in this Linux has not said how that
+            // ended: its vmm may come yet.
+            let may_come = matches!(entry, Entry::Read(record)
+                if record.why.is_none() && record.boot == records.boot);
             if !follows {
                 let why = match stopping {
                     true => format!(
@@ -465,7 +469,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     false => refusal(entry, free),
                 };
                 alone.insert(id.clone(), why);
-                if !free {
+                if !free || may_come {
                     untold.insert(id.clone());
                 }
                 continue;
@@ -476,7 +480,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             let over = here(id).is_none_or(|machine| machine.phase == Phase::Stopped);
             if !free || !(stopping || (over && self.raised.given_up.contains(id))) {
                 alone.insert(id.clone(), refusal(entry, free));
-                if !free {
+                if !free || may_come {
                     untold.insert(id.clone());
                 }
                 continue;
