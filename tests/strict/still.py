@@ -17,8 +17,16 @@ import time
 def main(address, tcp_port, udp_port, out, remote):
     bad = []
 
+    # What could not be asked at all. A round with such a line is INCOMPLETE, whatever its other lines say: a
+    # command that failed gives no observation, and no observation is not a good one.
+    missing = []
+
     def on_server(line, timeout=300):
-        return subprocess.run(remote + [line], capture_output=True, text=True, timeout=timeout).stdout
+        done = subprocess.run(remote + [line], capture_output=True, text=True, timeout=timeout)
+        if done.returncode != 0:
+            missing.append(line)
+            print(f"INCOMPLETE  the command on the server ended with {done.returncode}: {line} ({done.stderr.strip()[-160:]})", flush=True)
+        return done.stdout
 
     def step(ok, what):
         print(("ok   " if ok else "NOT  ") + what, flush=True)
@@ -35,6 +43,9 @@ def main(address, tcp_port, udp_port, out, remote):
                 found.append(json.loads(line))
             except ValueError:
                 pass  # the last line of a stand-in that was ended while it wrote
+        if not found:
+            missing.append(name)
+            print(f"INCOMPLETE  {name}.jsonl holds no line", flush=True)
         return found
 
     def middle(numbers):
@@ -128,8 +139,8 @@ def main(address, tcp_port, udp_port, out, remote):
     step(len(whole) == len(idle) == 200, f"200 instants of a machine that does nothing, each taken and let go on: {len(whole)} of {len(idle)}")
     if whole:
         print(
-            "     middle, in microseconds: stood still %s, of it the processors' pause %s and the state %s; list of written pages %s; go on %s; state %s bytes"
-            % tuple(middle([row[key] for row in whole]) for key in ("stood_us", "pause_us", "state_us", "written_us", "go_on_us", "state_bytes"))
+            "     middle, in microseconds: stood still %s as the vmm measured it (both orders as seen from the asker: %s), of it the processors' pause %s and the state %s; list of written pages %s; go on %s; state %s bytes"
+            % tuple(middle([row[key] for row in whole]) for key in ("stood_us", "orders_us", "pause_us", "state_us", "written_us", "go_on_us", "state_bytes"))
         )
     step(all(row["nets_with_a_gate"] == 1 and row["state_and_gate_differ"] == 0 for row in whole), "each state holds the net's gate, and says of its queue what the gate said at that instant")
 
@@ -161,14 +172,22 @@ def main(address, tcp_port, udp_port, out, remote):
     step(len(got) == 5000, f"each of 5,000 echoes came back, at 500 a second: {len(got)}")
     step(answers == list(range(answers[0], answers[0] + 200)), "200 lines on one connection were answered in order")
     step(all(row["state_and_gate_differ"] == 0 for row in whole), "each state says of the queue what the gate said at that instant")
-    let_go = sum(row["frames_let_go"] for row in whole)
-    step(let_go >= len(got) + 200, f"the frames left with the instants that hold them: {let_go} let go by {len(whole)} instants in {took:.1f} s")
+    # What really left between the first and the last instant of the load, as the gate counted it, beside what
+    # the openings allowed: an opening is a permission, and a frame that still waits at the next instant is
+    # allowed again there.
+    left = sum(row["frames_left_since_the_instant_before"] for row in whole)
+    opened = sum(row["frames_opened"] for row in whole)
+    step(left >= len(got) + 200, f"the frames left with the instants that hold them: {left} left between the first and the last of {len(whole)} instants in {took:.1f} s ({opened} were opened, a frame that waits longer counts again)")
     on_server("/root/still.sh pump")
     time.sleep(1)
     standing = on_server("/root/still.sh look")
     with open(f"{out}/look-after-load.jsonl", "w", encoding="utf-8") as f:
         f.write(standing)
-    step(all(json.loads(line)["lost"] == 0 for line in standing.splitlines() if line.strip()) and standing.strip() != "", "no frame was lost at the tap")
+    looked = [json.loads(line) for line in standing.splitlines() if line.strip()]
+    if not looked:
+        missing.append("look after the load")
+        print("INCOMPLETE  the look at the gate after the load named no queue", flush=True)
+    step(bool(looked) and all(lane["lost"] == 0 for lane in looked), "no frame was lost at the tap")
     if whole:
         print(
             "     middle, in microseconds: stood still %s, pause %s, state %s, list %s, go on %s; pages written between two instants %s"
@@ -241,7 +260,11 @@ def main(address, tcp_port, udp_port, out, remote):
     # machine go on that it finds paused and did not pause itself: that tidy-up has no owner number.
     def waiting():
         text = on_server("/root/still.sh look")
-        return sum(json.loads(line)["waiting_to"] for line in text.splitlines() if line.strip())
+        lanes = [json.loads(line) for line in text.splitlines() if line.strip()]
+        if not lanes:
+            missing.append("look")
+            print("INCOMPLETE  the look at the gate named no queue", flush=True)
+        return sum(lane["waiting_to"] for lane in lanes)
 
     def knock(label):
         for number in range(50):
@@ -260,7 +283,7 @@ def main(address, tcp_port, udp_port, out, remote):
     said = on_server("/root/still.sh resume").strip()
     knock(b"e")
     after_resume = waiting()
-    step(said != "resumed" and after_resume == at_first, f"the order without an owner number does not let it run: {said!r} (frames waiting {after_resume})")
+    step("only its owner lets it go on" in said and after_resume == at_first, f"the order without an owner number is refused for that reason and does not let it run: {said!r} (frames waiting {after_resume})")
     went = on_server("/root/still.sh go-on").strip()
     knock(b"g")
     after_word = waiting()
@@ -269,7 +292,9 @@ def main(address, tcp_port, udp_port, out, remote):
         json.dump({"left": left, "phase": phase, "resume_said": said, "go_on_said": went, "waiting": [at_first, after_wait, after_resume, after_word]}, f)
     on_server("/root/still.sh pump")
     time.sleep(1)
-    raise SystemExit(1 if bad else 0)
+    if missing:
+        print(f"INCOMPLETE  {len(missing)} things could not be asked: the round proves nothing where they are missing")
+    raise SystemExit(1 if bad else 3 if missing else 0)
 
 
 def facts(folder, commit, run):
@@ -303,13 +328,18 @@ def facts(folder, commit, run):
         whole = [row for row in rows if "stood_us" in row]
         if not whole:
             continue
-        for key, what in (("stood_us", "us the machine stood still for one instant"), ("pause_us", "us until its processors stood"), ("state_us", "us to take its state"), ("written_us", "us to ask the list of written pages"), ("go_on_us", "us to let it go on")):
+        for key, what in (("stood_us", "us the machine stood still for one instant (in rounds before the vmm measured it: both orders as the asker saw them)"), ("pause_us", "us until its processors stood"), ("state_us", "us to take its state"), ("written_us", "us to ask the list of written pages"), ("go_on_us", "us to let it go on")):
             fact(f"{which}-{key[:-3]}", middle([row[key] for row in whole]), f"{what}, {which}, middle", len(whole), max(row[key] for row in whole))
         fact(f"{which}-not-whole", len(rows) - len(whole), f"instants that did not end as they began, {which}", len(rows), len(rows) - len(whole))
         fact(f"{which}-differ", sum(row["state_and_gate_differ"] for row in whole), f"queues of which a state and the gate said different places, {which}", len(whole), max(row["state_and_gate_differ"] for row in whole))
         if which == "load":
             fact("load-pages", middle([row["pages"] for row in whole]), "pages written between two instants, middle", len(whole), max(row["pages"] for row in whole))
-            fact("load-frames", sum(row["frames_let_go"] for row in whole), "frames let go, each up to the place its state held", len(whole), max(row["frames_let_go"] for row in whole))
+            if "frames_left_since_the_instant_before" in whole[0]:
+                fact("load-frames-left", sum(row["frames_left_since_the_instant_before"] for row in whole), "frames that left between the first and the last instant, as the gate counted them", len(whole), max(row["frames_left_since_the_instant_before"] for row in whole))
+                fact("load-frames-opened", sum(row["frames_opened"] for row in whole), "frames that openings allowed to leave; a frame that waits longer counts again", len(whole), max(row["frames_opened"] for row in whole))
+            else:
+                # A round of the asker before it counted what left: only what was allowed.
+                fact("load-frames", sum(row["frames_let_go"] for row in whole), "frames that openings allowed to leave, each up to the place its state held; a frame that waits longer counts again", len(whole), max(row["frames_let_go"] for row in whole))
     stands = lines("stands.jsonl")
     still = [row["pages_changed"] for row in stands if row.get("how") == "still for a save"]
     paused = [row["pages_changed"] for row in stands if row.get("how") == "processors paused only" and row.get("frames_come_in", True)]
@@ -332,7 +362,7 @@ def facts(folder, commit, run):
     try:
         with open(f"{folder}/clock.json", encoding="utf-8") as f:
             clock = json.load(f)
-        fact("stood-in-all", round(clock["stood_us"] / 1e6, 1), "s the machine stood still in all", clock["instants"], round(clock["stood_us"] / 1e6, 1))
+        fact("stood-in-all", round(clock["stood_us"] / 1e6, 1), "s the machine stood still in all (in rounds before the vmm measured it: all pairs of orders as the asker saw them)", clock["instants"], round(clock["stood_us"] / 1e6, 1))
         fact("clock-moved", round(abs(clock["after"][2] - clock["before"][2]) / 1e6, 1), "ms the machine's clock moved against the host's meanwhile, either way; worst is the way there and back", clock["instants"], round(max(clock["before"][0], clock["after"][0]) / 1e6, 1))
     except FileNotFoundError:
         pass

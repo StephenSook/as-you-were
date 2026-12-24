@@ -23,7 +23,7 @@ export AYW_NET=${AYW_NET:-160}
 bridge=ayw$AYW_NET
 
 run() {
-  local out=$1 case machine port address worker n disk net sums watcher own
+  local out=$1 case machine port address worker n disk net sums watcher own seen code=0
   [ -x "$asker" ] || { echo "the asker is not built: $asker" >&2; exit 2; }
   mkdir "$out"
   # shellcheck disable=SC2016 # the server puts these in
@@ -46,16 +46,23 @@ run() {
     case $worker in worker-2) n=61 ;; worker-3) n=62 ;; *) echo "the machine is on $worker, which is no worker of this cluster" >&2; exit 2 ;; esac
     echo "$case: machine on $worker (server $n), public port at the ingress" | tee -a "$out/rounds.txt"
     server ssh "$n" 'cat > /root/save-cost && chmod 700 /root/save-cost' < "$asker"
-    # Resets that come FROM the public port: those the caller's own computer sends when it gives up are left out.
-    tcpdump -e -n -l -i "$bridge" "tcp src port $port and (tcp[tcpflags] & tcp-rst != 0)" > "$out/resets-$case.txt" 2> /dev/null &
+    # Every packet of the public port is taken down. The caller's own packets are the control: a capture that
+    # holds none of them saw nothing, and then its "no reset" says nothing.
+    tcpdump -e -n -l -i "$bridge" "tcp port $port" > "$out/wire-$case.txt" 2> "$out/wire-$case.err" &
     watcher=$!
     SILENCE_OFF="bash '$server_sh' down $n --hard" python3 -I "$here/silence.py" "$address" "$port" "$machine" "$out/seen.jsonl" "$case" \
-      -- bash "$server_sh" ssh "$n" -- bash "$server_sh" ssh 63 | tee -a "$out/steps.txt" || true
+      -- bash "$server_sh" ssh "$n" -- bash "$server_sh" ssh 63 | tee -a "$out/steps.txt" || code=3
     sleep 1
     kill "$watcher" 2> /dev/null || true
     wait "$watcher" 2> /dev/null || true
-    # tcpdump leaves one empty line when it is ended: only lines that hold a packet count.
-    echo "$case: $(grep -c . "$out/resets-$case.txt" || true) resets came from the public port" | tee -a "$out/rounds.txt"
+    # Resets that come FROM the public port: those the caller's own computer sends when it gives up are left out.
+    grep "\.$port > [0-9.]*: Flags \[R" "$out/wire-$case.txt" > "$out/resets-$case.txt" || true # ignored: grep ends with 1 when it finds none
+    seen=$(grep -c "> [0-9.]*\.$port: " "$out/wire-$case.txt" || true) # ignored: as the line before
+    echo "$case: $(grep -c . "$out/resets-$case.txt" || true) resets came from the public port; the capture saw $seen packets of the caller to it" | tee -a "$out/rounds.txt" # ignored: as above
+    if [ "$seen" = 0 ]; then
+      echo "INCOMPLETE  $case: the capture saw no packet to the public port at all, so it could not have seen a reset" | tee -a "$out/rounds.txt"
+      code=3
+    fi
     server ssh 63 "vx machine stop $machine --force > /dev/null 2>&1
       for i in \$(seq 1 30); do vx machine remove $machine ${own:+--disks all} > /dev/null 2>&1 && break; sleep 3; done
       vx machine list 2>&1 | tail -4" > "$out/machines-after-$case.txt" || true
@@ -67,6 +74,7 @@ run() {
   sums=$(cd "$out" && find . -type f -print0 | sort -z | xargs -0 sha256sum)
   printf '%s\n' "$sums" > "$out/SHA256SUMS"
   echo "the server that was switched off stays off: server $n"
+  return "$code"
 }
 
 case ${1:-}:$# in

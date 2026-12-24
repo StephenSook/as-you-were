@@ -12,7 +12,7 @@ server() { bash "$here/../qemu/server.sh" "$@"; }
 target=${CARGO_TARGET_DIR:-$here/../../virtax/target}
 
 run() {
-  local n=$1 out=$2 address port machine case sums
+  local n=$1 out=$2 address port machine case sums code=0
   mkdir "$out"
   for case in stopped killed ended; do
     server down "$n"
@@ -26,7 +26,7 @@ run() {
       machine=$(vx machine create "$(cat /root/python.disk)" --name silence --cpus 1 --memory 512M --net "eth0=$net" --wait --json \
         -- python -I -c "$program" | jq -r .id)
       echo "$machine $(vx port allocate ports tcp --to "$machine:eth0:8080" --json | jq -r .port)"' < "$here/hold_guest.py")"
-    python3 -I "$here/silence.py" "$address" "$port" "$machine" "$out/seen.jsonl" "$case" -- bash "$here/../qemu/server.sh" ssh "$n" | tee -a "$out/steps.txt"
+    python3 -I "$here/silence.py" "$address" "$port" "$machine" "$out/seen.jsonl" "$case" -- bash "$here/../qemu/server.sh" ssh "$n" | tee -a "$out/steps.txt" || code=3
     server ssh "$n" 'vx machine list 2>&1 | tail -3' > "$out/machines-after-$case.txt" || true
   done
   { date -u +%FT%TZ; echo "load of the computer under the server: $(cut -d' ' -f1-3 /proc/loadavg)"; } > "$out/server.txt"
@@ -35,6 +35,7 @@ run() {
   python3 -I "$here/silence.py" facts "$out" "${COMMIT:-$(git -C "$here" rev-parse HEAD)}" "bash tests/strict/silence.sh run $n <out>"
   sums=$(cd "$out" && find . -type f -print0 | sort -z | xargs -0 sha256sum)
   printf '%s\n' "$sums" > "$out/SHA256SUMS"
+  return "$code"
 }
 
 case ${1:-}:$# in

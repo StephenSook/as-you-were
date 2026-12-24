@@ -452,6 +452,7 @@ async fn still(
         .written(&region, Bytes(size))
         .context("written")?
         .map_err(|missing| anyhow::anyhow!("{missing:?}"))?;
+    let mut left_before = None;
     for _ in 0..saves {
         let whole = Instant::now();
         let stilled = match gate.still(StillRequest { owner }).await {
@@ -479,17 +480,28 @@ async fn still(
         let instant = stilled.instant;
         let went_on = gate.go_on(GoOnRequest { owner, instant }).await;
         let go_on_us = us(started);
-        let stood_us = us(whole);
+        // Both orders and what lies between them, as seen from here: longer than the machine stood, by the
+        // way of each order. How long it stood is what the vmm says in the answer of the second one.
+        let orders_us = us(whole);
+        let stood_us = went_on
+            .as_ref()
+            .map_or(0, |standing| standing.get_ref().stood_us);
         // What the state of this instant holds, and what the gate said in the same answer: they have to agree.
         let state = virtax_vmm::saved::decode(&stilled.state)
             .map_err(|error| anyhow::anyhow!("the state does not decode: {error:?}"))?;
         let standing = stilled.standing.unwrap_or_default();
         let mut upto = Vec::new();
-        let (mut nets, mut waiting, mut differ) = (0u32, 0u64, 0u32);
+        let (mut nets, mut waiting, mut differ, mut queues) = (0u32, 0u64, 0u32, 0usize);
+        // The frames that have left since the machine was made, as the gate counts them at this instant: the
+        // difference to the instant before is what really left meanwhile, not what was allowed to.
+        let left_so_far: u64 = standing.lanes.iter().map(|lane| lane.next).sum();
+        let left = left_so_far.saturating_sub(left_before.unwrap_or(left_so_far));
+        left_before = Some(left_so_far);
         for device in &state.devices {
             let Some(held) = &device.held else { continue };
             nets += 1;
             for queue in &held.queues {
+                queues += 1;
                 waiting += queue.end.saturating_sub(queue.next);
                 let said = standing
                     .lanes
@@ -505,6 +517,8 @@ async fn still(
                 });
             }
         }
+        // A queue that the gate knows and the state says nothing of differs too.
+        differ += u32::try_from(standing.lanes.len().saturating_sub(queues)).unwrap_or(u32::MAX);
         let opened = match went_on {
             Ok(_) => gate
                 .open(OpenRequest {
@@ -520,7 +534,7 @@ async fn still(
         match opened {
             Ok(frames) => writeln!(
                 out,
-                "{{\"still_us\":{still_us},\"pause_us\":{},\"state_us\":{},\"state_bytes\":{},\"written_us\":{written_us},\"runs\":{},\"pages\":{pages},\"go_on_us\":{go_on_us},\"stood_us\":{stood_us},\"nets_with_a_gate\":{nets},\"frames_let_go\":{frames},\"state_and_gate_differ\":{differ},\"steps\":\"{}\"}}",
+                "{{\"still_us\":{still_us},\"pause_us\":{},\"state_us\":{},\"state_bytes\":{},\"written_us\":{written_us},\"runs\":{},\"pages\":{pages},\"go_on_us\":{go_on_us},\"stood_us\":{stood_us},\"orders_us\":{orders_us},\"nets_with_a_gate\":{nets},\"frames_opened\":{frames},\"frames_left_since_the_instant_before\":{left},\"frames_left_so_far\":{left_so_far},\"state_and_gate_differ\":{differ},\"instant\":{instant},\"steps\":\"{}\"}}",
                 stilled.pause_us,
                 stilled.state_us,
                 stilled.state.len(),

@@ -6,6 +6,8 @@
 #                                      list of written pages, lets the machine go on and opens the gate up to the
 #                                      frames that the state holds. NOTHING IS COPIED ANYWHERE: no save exists yet.
 #                                      Raw lines into the new folder <out>.
+#                                      It ends with 0 when every step is ok, 1 when a step says NOT, and 3 when
+#                                      something could not be asked at all: such a round is INCOMPLETE.
 #
 # The server runs inside a virtual computer on a shared lab: the times are for comparing rounds with each other.
 set -euo pipefail

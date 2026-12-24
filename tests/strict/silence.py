@@ -20,11 +20,21 @@ def main(address, port, machine, out, case, remote, control):
     rows = []
     began = time.monotonic()
 
+    # A command that fails gives no observation: the round is INCOMPLETE then, and says so.
+    missing = []
+
+    def asked(where, line):
+        done = subprocess.run(where + [line], capture_output=True, text=True, timeout=120)
+        if done.returncode != 0:
+            missing.append(line)
+            print(f"INCOMPLETE  a command ended with {done.returncode}: {line} ({done.stderr.strip()[-160:]})", flush=True)
+        return done.stdout.strip()
+
     def on_server(line):
-        return subprocess.run(remote + [line], capture_output=True, text=True, timeout=120).stdout.strip()
+        return asked(remote, line)
 
     def with_vx(line):
-        return subprocess.run(control + [line], capture_output=True, text=True, timeout=120).stdout.strip()
+        return asked(control, line)
 
     def note(what, **more):
         phase = with_vx(f"vx machine get {machine} --json | jq -r .phase")
@@ -96,6 +106,11 @@ def main(address, port, machine, out, case, remote, control):
             note("and a line on the old connection", **said(old, 8))
     with open(out, "a") as raw:
         raw.write("".join(json.dumps(row) + "\n" for row in rows))
+    if case in ("stopped", "killed") and not pid:
+        missing.append("the monitor's process")
+        print("INCOMPLETE  the monitor's process was not found, so nothing was done to it", flush=True)
+    if missing:
+        raise SystemExit(3)
 
 
 def facts(folder, commit, run):

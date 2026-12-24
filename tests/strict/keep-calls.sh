@@ -57,8 +57,9 @@ run() {
   round "$n" "$out" virtax release
   round "$n" "$out" ours "$build"
   round "$n" "$out" strict "$build" strict
-  if [ "$(wc -l < "$out/virtax.txt")" -lt 8 ]; then
-    echo 'NOT  too few calls were seen for the comparison to mean anything' | tee -a "$out/rounds.txt"; code=2
+  # Each of the three traces has to hold calls: an empty one differs from everything and proves nothing.
+  if [ "$(wc -l < "$out/virtax.txt")" -lt 8 ] || [ "$(wc -l < "$out/ours.txt")" -lt 8 ] || [ "$(wc -l < "$out/strict.txt")" -lt 4 ]; then
+    echo 'INCOMPLETE  too few calls were seen in one of the three traces for the comparison to mean anything' | tee -a "$out/rounds.txt"; code=3
   elif ! cmp -s "$out/virtax.txt" "$out/ours.txt"; then
     echo 'NOT  our monitor calls vhost in another way than virtax for a machine that is not strict' | tee -a "$out/rounds.txt"; code=1
   elif cmp -s "$out/virtax.txt" "$out/strict.txt"; then
