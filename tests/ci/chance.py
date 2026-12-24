@@ -57,7 +57,7 @@ def run(row, ours, unchanged, results):
                     result = 'not-run'
                 print(f'{side} run {number}: {result}', flush=True)
                 if result != 'passed':
-                    print('\n'.join(said.splitlines()[-30:]), flush=True)
+                    print(said, flush=True)
                 out.write(f'{package}\t{test}\t{side}\t{result}\n')
                 out.flush()
 

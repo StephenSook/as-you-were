@@ -46,7 +46,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - env:
-          ASKED: ${{ inputs.ours }}
+          ASKED: 8a1eb165fe40f699ed01bb2db7d192c70b0b02b2
           ROW: ${{ matrix.row }}
         run: |
           AYW_OURS=$ASKED
