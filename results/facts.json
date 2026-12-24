@@ -5221,54 +5221,54 @@
     "worst": null
   },
   "traps-apart-after-a-crash": {
-    "commit": "ac8be1ee6 (the build) with the rounds of 01ab594ef",
+    "commit": "tree 877287e173b48f1bde634813be50ced55d99c039",
     "n": 10,
-    "source_line": "results/traps-below/count.txt:7",
-    "unit": "of the rounds: no trap missed, with the test server's processors held apart",
-    "value": 10,
-    "worst": null,
     "run": "python3 tests/rounds/below.py count results/traps-below",
-    "source_sha256": "b48005d7fd81ff697f7ee7dd97b07754289c726f59499b2291ecce25c46bd22d"
+    "source_line": "results/traps-below/count.txt:10",
+    "source_sha256": "5572da2d266bfca823fa3dccd14eb81ff22bdd10e5350bdc984dc3e8864badca",
+    "unit": "of the rounds: no trap missed, the server's processors held apart",
+    "value": 10,
+    "worst": null
   },
   "traps-below-loose": {
-    "commit": "959428f40eafe208668c49835c18d8ed58b78fc5",
+    "commit": "none, virtax 0.1.19 as published",
     "n": 1300,
-    "source_line": "results/traps-below/count.txt:1",
+    "run": "python3 tests/rounds/below.py count results/traps-below",
+    "source_line": "results/traps-below/count.txt:2",
+    "source_sha256": "5572da2d266bfca823fa3dccd14eb81ff22bdd10e5350bdc984dc3e8864badca",
     "unit": "of the busy turns of a run missed something, at most",
     "value": 11,
-    "worst": null,
-    "run": "python3 tests/rounds/below.py count results/traps-below",
-    "source_sha256": "b48005d7fd81ff697f7ee7dd97b07754289c726f59499b2291ecce25c46bd22d"
+    "worst": null
   },
   "traps-below-mixed": {
-    "commit": "959428f40eafe208668c49835c18d8ed58b78fc5",
+    "commit": "none, virtax 0.1.19 as published",
     "n": 1300,
-    "source_line": "results/traps-below/count.txt:5",
+    "run": "python3 tests/rounds/below.py count results/traps-below",
+    "source_line": "results/traps-below/count.txt:7",
+    "source_sha256": "5572da2d266bfca823fa3dccd14eb81ff22bdd10e5350bdc984dc3e8864badca",
     "unit": "of the busy turns of a run missed something, at most",
     "value": 17,
-    "worst": null,
-    "run": "python3 tests/rounds/below.py count results/traps-below",
-    "source_sha256": "b48005d7fd81ff697f7ee7dd97b07754289c726f59499b2291ecce25c46bd22d"
+    "worst": null
   },
   "traps-loose-after-a-crash": {
-    "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
+    "commit": "tree c068b8363fa8b847ab6b533a67cbc9852f116e40, tree f9b547df4adee7baae7633b2980755d01c8134b5",
     "n": 3,
-    "source_line": "results/traps-below/count.txt:8",
-    "unit": "of the three rounds that missed some after the crash",
-    "value": 3,
-    "worst": null,
     "run": "python3 tests/rounds/below.py count results/traps-below",
-    "source_sha256": "b48005d7fd81ff697f7ee7dd97b07754289c726f59499b2291ecce25c46bd22d"
+    "source_line": "results/traps-below/count.txt:12",
+    "source_sha256": "5572da2d266bfca823fa3dccd14eb81ff22bdd10e5350bdc984dc3e8864badca",
+    "unit": "of these rounds: some missed after the crash",
+    "value": 3,
+    "worst": null
   },
   "traps-loose-after-a-crash-latest": {
-    "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
+    "commit": "tree c068b8363fa8b847ab6b533a67cbc9852f116e40, tree f9b547df4adee7baae7633b2980755d01c8134b5",
     "n": 3,
-    "source_line": "results/traps-below/count.txt:8",
+    "run": "python3 tests/rounds/below.py count results/traps-below",
+    "source_line": "results/traps-below/count.txt:13",
+    "source_sha256": "5572da2d266bfca823fa3dccd14eb81ff22bdd10e5350bdc984dc3e8864badca",
     "unit": "ms after the comeback, at most",
     "value": 401,
-    "worst": null,
-    "run": "python3 tests/rounds/below.py count results/traps-below",
-    "source_sha256": "b48005d7fd81ff697f7ee7dd97b07754289c726f59499b2291ecce25c46bd22d"
+    "worst": null
   },
   "try-from-nothing-1": {
     "commit": "e99f9d93e288aa0129fbc7e07a5989a39bf799f7",

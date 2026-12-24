@@ -65,6 +65,16 @@ def crashed(file):
     return max(before, default=0), round((more[0] - after[0][1]) / 1e6) if more else None
 
 
+def fact(name, value, n, unit, commit):
+    """A number that a text may name, as tests/facts.py reads it."""
+    print("FACT " + json.dumps({"id": f"traps-{name}", "value": value, "unit": unit, "n": n, "worst": None, "commit": commit,
+                                "run": "python3 tests/rounds/below.py count results/traps-below"}))
+
+
+def trees(files):
+    return ", ".join(sorted({re.search(r"^tree \w+", file.read_text(), re.M)[0] for file in files}))
+
+
 def count(folder):
     folder = pathlib.Path(folder)
     for how in ("free", "apart", "mixed"):
@@ -75,11 +85,21 @@ def count(folder):
             missed = [run[kind]["with_loss"] for run in runs]
             print(f"{how}: something missed in {', '.join(map(str, missed))}, at most {max(missed)} "
                   f"of {runs[0][kind]['turns']} {kind} turns")
+            if kind == "busy" and how != "apart":
+                fact(f"below-{'loose' if how == 'free' else how}", max(missed), runs[0][kind]["turns"],
+                     "of the busy turns of a run missed something, at most", "none, virtax 0.1.19 as published")
     for how in ("apart", "loose"):
         rounds = [crashed(file) for file in sorted(folder.glob(f"after-a-crash/{how}-*.tar.xz"))]
         after = [late for _, late in rounds if late is not None]
         print(f"after a crash, {how}: missed before it in {sum(before > 0 for before, _ in rounds)} of {len(rounds)} rounds, "
               f"after it in {len(after)}, seen {', '.join(map(str, after)) or 'at no'} ms after the comeback")
+        tree = trees(folder.glob(f"after-a-crash/{how}*.txt"))
+        if how == "apart":
+            clean = sum(one == (0, None) for one in rounds)
+            fact("apart-after-a-crash", clean, len(rounds), "of the rounds: no trap missed, the server's processors held apart", tree)
+        else:
+            fact("loose-after-a-crash", len(after), len(rounds), "of these rounds: some missed after the crash", tree)
+            fact("loose-after-a-crash-latest", max(after, default=0), len(rounds), "ms after the comeback, at most", tree)
 
 
 if __name__ == "__main__":

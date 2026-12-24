@@ -1,8 +1,13 @@
 free: something missed in 2, 1, 9, 11, 3, 10, 0, 0, 0, 0, at most 11 of 1300 busy turns
+FACT {"id": "traps-below-loose", "value": 11, "unit": "of the busy turns of a run missed something, at most", "n": 1300, "worst": null, "commit": "none, virtax 0.1.19 as published", "run": "python3 tests/rounds/below.py count results/traps-below"}
 free: something missed in 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, at most 1 of 1300 quiet turns
 apart: something missed in 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, at most 0 of 1300 busy turns
 apart: something missed in 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, at most 0 of 1300 quiet turns
 mixed: something missed in 12, 17, 10, 13, 10, 10, 8, 9, 16, 15, at most 17 of 1300 busy turns
+FACT {"id": "traps-below-mixed", "value": 17, "unit": "of the busy turns of a run missed something, at most", "n": 1300, "worst": null, "commit": "none, virtax 0.1.19 as published", "run": "python3 tests/rounds/below.py count results/traps-below"}
 mixed: something missed in 4, 1, 4, 4, 4, 2, 2, 1, 6, 3, at most 6 of 1300 quiet turns
 after a crash, apart: missed before it in 0 of 10 rounds, after it in 0, seen at no ms after the comeback
+FACT {"id": "traps-apart-after-a-crash", "value": 10, "unit": "of the rounds: no trap missed, the server's processors held apart", "n": 10, "worst": null, "commit": "tree 877287e173b48f1bde634813be50ced55d99c039", "run": "python3 tests/rounds/below.py count results/traps-below"}
 after a crash, loose: missed before it in 0 of 3 rounds, after it in 3, seen 259, 401, 387 ms after the comeback
+FACT {"id": "traps-loose-after-a-crash", "value": 3, "unit": "of these rounds: some missed after the crash", "n": 3, "worst": null, "commit": "tree c068b8363fa8b847ab6b533a67cbc9852f116e40, tree f9b547df4adee7baae7633b2980755d01c8134b5", "run": "python3 tests/rounds/below.py count results/traps-below"}
+FACT {"id": "traps-loose-after-a-crash-latest", "value": 401, "unit": "ms after the comeback, at most", "n": 3, "worst": null, "commit": "tree c068b8363fa8b847ab6b533a67cbc9852f116e40, tree f9b547df4adee7baae7633b2980755d01c8134b5", "run": "python3 tests/rounds/below.py count results/traps-below"}
