@@ -178,11 +178,8 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
             }
             listed => listed.unwrap_or_default(),
         };
-        let now = listed
-            .into_iter()
-            .flatten()
-            .find(|(name, _)| name == region);
-        if let Some((_, now)) = now.filter(|(_, own)| super::is_anothers(own, id)) {
+        let listed = listed.into_iter().flatten().collect();
+        if let super::Whose::Anothers(now) = super::whose(id, region, &listed) {
             tracing::warn!(%id, %region, %now, "a region to give up is another machine's by now, as after the host module began anew: it is left");
             return Ok(Outcome::Missing);
         }

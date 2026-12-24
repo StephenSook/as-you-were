@@ -1088,26 +1088,36 @@ async fn a_vmm_here_does_not_let_a_stop_free_what_waits_for_a_reset() {
     }
 }
 
-/// A reset by itself frees nothing: it takes a person's stop.
+/// A reset ends every processor that may still have run the machine. It frees
+/// an ordinary one, and by itself none that is kept strictly: that takes a
+/// person's stop.
 #[tokio::test]
-async fn a_reset_alone_starts_nothing() {
-    let host = Host::new("only-reset").await;
-    host.write(&Record {
-        until: Until::Reset,
-        ..host.refused("processor 3 did not stop")
-    });
-    host.lose_the_vmms();
-    let working = host.work_with(Some(host.records(LATER, true)), &host.local);
-    host.is_told(&[
-        "processor 3 did not stop",
-        "to give up what it had in its memory, stop it: after",
-    ])
-    .await;
-    working.passes(10, &host).await;
-    assert_eq!(host.starts(), 1);
-    assert!(host.file().exists());
-    working.end().await;
-    host.end();
+async fn a_reset_alone_starts_no_strict_machine() {
+    for mode in ["strict", "keep"] {
+        let host = Host::new(&format!("only-reset-{mode}")).await;
+        host.write(&Record {
+            until: Until::Reset,
+            mode: mode.into(),
+            ..host.refused("processor 3 did not stop")
+        });
+        host.lose_the_vmms();
+        let working = host.work_with(Some(host.records(LATER, true)), &host.local);
+        if mode == "keep" {
+            soon("it is started from its disks", || host.starts() == 2).await;
+            soon("the file is gone", || !host.file().exists()).await;
+        } else {
+            host.is_told(&[
+                "processor 3 did not stop",
+                "to give up what it had in its memory, stop it: after",
+            ])
+            .await;
+            working.passes(10, &host).await;
+            assert_eq!(host.starts(), 1);
+            assert!(host.file().exists());
+        }
+        working.end().await;
+        host.end();
+    }
 }
 
 /// The machine lives in a vmm whose socket's file is gone: it is neither
