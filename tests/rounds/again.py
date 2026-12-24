@@ -4,7 +4,8 @@ again.py results/vx            writes results/vx/again.txt, with a FACT line for
 again.py results/vx --check    fails when that file differs from what the raw files say
 
 A crash that was set aside as results/superseded/vx-... is asked about too. Without those the count would only have what
-went well. One whose files are of an older form is named, but no number is made from it: the judges cannot decide it.
+went well. One whose files are of an older form is named, but no number is made from it: the judges cannot decide it. So is
+one that broke off, which left no meta.json.
 """
 import json
 from pathlib import Path
@@ -51,13 +52,17 @@ def again(root, checker):
     run = f"python3 tests/rounds/again.py {root.as_posix()}"
     lines = [f"What both judges say of these crashes today: {run}", "",
              "round  judge.py    recheck.go  confirmed  on the disk  silence_ms  longest wait after it_ms  reasons"]
-    facts, went_on, counted, older, commits = [], 0, 0, [], set()
+    facts, went_on, counted, older, broken, commits = [], 0, 0, [], [], set()
 
     def fact(name, value, unit, n, commit):
         facts.append("FACT " + json.dumps(dict(id=f"{root.name}-{name}", value=value, unit=unit, n=n, worst=None,
                                                commit=commit, run=run)))
 
     for name, folder in folders:
+        if not (folder / "meta.json").exists():
+            broken.append(name.rstrip("*"))
+            lines.append(f"{name:<6} {'-':<11} {'-':<11} {'-':<10} {'-':<12} {'-':<11} {'-':<25} broke_off")
+            continue
         python, other = record.ask(folder, checker)
         if python != other:
             raise ValueError(f"the judges do not agree about {folder}")
@@ -85,6 +90,8 @@ def again(root, checker):
         lines.append("* was set aside: results/superseded/README.md")
     if older:
         lines.append(f"Not counted, because the judges ask for more than their files have: {', '.join(older)}")
+    if broken:
+        lines.append(f"Broke off, so the judges have no word on it: {', '.join(broken)}")
     if counted:
         fact("went-on", went_on, "crashes after which the machine went on, as both judges say", counted,
              " ".join(sorted(commits)))

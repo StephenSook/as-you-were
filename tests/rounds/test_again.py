@@ -59,6 +59,17 @@ def test_a_failure_in_an_older_form_still_counts(two, checker):
     assert facts(text)["vx-went-on"] == 1 and '"n": 3' in text
 
 
+def test_a_round_that_broke_off_is_named_and_makes_no_number(two, checker):
+    """The judges have nothing to read then. What became of its machines stands beside it, in words."""
+    kept = shutil.copytree(RESULTS / "superseded/vx-memory/judged", two / "memory/judged")
+    assert not (crash(kept) / "meta.json").exists()
+    text = again.again(two, checker)
+    assert [line.split() for line in text.splitlines() if line.startswith("memory")] == [
+        ["memory", *["-"] * 6, "broke_off"]]
+    assert "Broke off, so the judges have no word on it: memory\n" in text
+    assert facts(text) == {"vx-silence-e-2": 2486, "vx-later-e-2": 951, "vx-went-on": 1} and '"n": 2' in text
+
+
 def lose(answers):
     """One answer in the middle never came."""
     lines = answers.read_text().splitlines(keepends=True)
