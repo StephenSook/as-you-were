@@ -10,10 +10,12 @@
 # The kinds are <processors>-quiet and <processors>-busy: in a busy one every processor of the machine always has work
 # and its disk is never idle. 2of4 are the processors of a machine that has 2, and may get 4. With -kvmclock behind it, the machine takes its date from KVM's clock.
 # With -moved, the interrupts of the server's own network cards are moved away from the processor that crashes.
-# With -at-<name>, a processor of the machine is at one instruction of KVM when the server crashes: cpu/places has them all.
-# cpu/count.py says what has to go on, and measures each processor by itself. Four controls have to go wrong, each for its
-# own reason: CONTROL-timer, CONTROL-registers, CONTROL-clock and CONTROL-notes-at-gone. In them the second Linux changes
-# one thing of what it has read (Plant in cpu/src/main.rs). cpu/cpu_count_test.py tests the judge alone.
+# With -nmi, an interrupt from outside makes processor 0 panic wherever it is, and the machine's processor 0 is put there:
+# so a busy machine is most often hit while its own code runs. With -at-<name>, a processor of the machine is at one
+# instruction of KVM when the server crashes: cpu/places has them all. cpu/count.py says what has to go on, and measures
+# each processor by itself. Four controls have to go wrong, each for its own reason: CONTROL-timer, CONTROL-registers,
+# CONTROL-clock and CONTROL-notes-at-gone. In them the second Linux changes one thing of what it has read (Plant in
+# cpu/src/main.rs). cpu/cpu_count_test.py tests the judge alone.
 #
 # Exit code: 0 all as it has to be, 1 it is not, 2 a round is not complete or not valid.
 # HOST_MODULE names a kernel module that is built already, and PROGRAMS a folder with virtax-vmm and virtax-worker;
@@ -158,6 +160,9 @@ round() { # round <kind> <number>
   # shellcheck disable=SC2016 # the server's shell reads this
   [ "$kind" = "${kind%-moved}" ] || moved='for irq in /sys/class/net/*/device/../msi_irqs/*; do
     echo '$(((crash + 1) % 4))' > "/proc/irq/${irq##*/}/smp_affinity_list"; done'
+  # shellcheck disable=SC2016 # the server's shell reads this
+  [ "$kind" = "${kind%-nmi}" ] || { crash=0; moved='for task in /proc/[0-9]*/task/*; do
+    [ "$(cat "$task/comm" 2> /dev/null)" != virtax-cpu-0 ] || taskset -pc 0 "${task##*/}" > /dev/null; done'; }
   # A machine and a disk of its own for each round.
   on "rm -rf /keep/machines /keep/disks /keep/cpu.json /root/cpu/start.txt && blkdiscard -f -z /dev/nvme0n1 2> /dev/null && mkfs.ext4 -q /dev/nvme0n1"
   on 'bash /root/cpu/server.sh module && /root/cpu/raise-state arm' > "$to/arm.txt"
@@ -181,6 +186,8 @@ round() { # round <kind> <number>
   from=$(server console "$n" --size)
   if [ "$kind" != "${kind%-at-*}" ]; then
     stand "${kind##*-at-}" "$crash" "$to/stand.txt"
+  elif [ "$kind" != "${kind%-nmi}" ]; then
+    server crash "$n" --by nmi > /dev/null
   else
     # The login never ends in order: its server is gone.
     timeout 5 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "taskset -c $crash sh -c 'echo c > /proc/sysrq-trigger'" \
