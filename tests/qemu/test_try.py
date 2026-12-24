@@ -196,6 +196,25 @@ class Doctor(unittest.TestCase):
         self.assertEqual(run.returncode, 2, run.stdout)
         self.assertRegex(run.stdout, "could not be looked at: .*planted")
 
+    def test_a_look_that_fails_without_a_word(self):
+        (self.folder / "bash").write_text(f"#!/bin/sh\n[ \"$2\" != there ] || exit 9\nexec {shutil.which('bash')} \"$@\"\n")
+        (self.folder / "bash").chmod(0o755)
+        run = subprocess.run([TRY, "doctor"], env={**os.environ, "PATH": f"{self.folder}:{os.environ['PATH']}", "AYW_STATE": str(self.folder / "state"),
+                                                   "AYW_NET": NET}, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        self.assertEqual(run.returncode, 2, run.stdout)
+        self.assertIn("could not be looked at: the look ended with 9 and without a word", run.stdout)
+
+    def test_an_old_python(self):
+        (self.folder / "python3").write_text('#!/bin/sh\ncase $* in *version_info*) exit 1 ;; *-V*) echo Python 3.9.2 ;; *) echo went on ;; esac\n')
+        (self.folder / "python3").chmod(0o755)
+        run = subprocess.run([TRY], env={**os.environ, "PATH": f"{self.folder}:{os.environ['PATH']}"}, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        self.assertEqual((run.returncode, run.stdout), (2, ""), run.stderr)
+        self.assertIn("python3 here is Python 3.9.2", run.stderr)
+
+    def test_no_memory_is_no_size(self):
+        run = subprocess.run([TRY, "--mem", "0"], env=self.path_without("jq"), stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        self.assertEqual((run.returncode, (self.folder / "state").exists()), (2, False), run.stdout)
+
     def test_a_network_device_that_does_not_open(self):
         for device in (self.folder / "none", self.folder):
             report = doctor.Report()
@@ -210,9 +229,58 @@ class Doctor(unittest.TestCase):
             status = self.folder / "status"
             status.write_text(f"Name:\tx\nCapPrm:\t{rights}\nCapEff:\t{rights}\n")
             report = doctor.Report()
-            doctor.network(report, "/dev/null", status)
+            doctor.cable(report, status)
             self.assertEqual(len(report.missing), missing, report.missing)
             self.assertIsNone(report.repair())
+
+    def as_a_stranger(self, sudo, *words, typed=None):
+        """./try as a user without any right, who has this sudo. jq is missing, so there is something to repair before the rest."""
+        self.folder.chmod(0o755)
+        checkout, tools, state = (self.folder / x for x in ("checkout", "tools", "state"))
+        shutil.copytree(HERE, checkout / "tests/qemu", ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copy(TRY, checkout)
+        tools.mkdir()
+        for tool in {*doctor.TOOLS, "sh", "bash", "python3", "dirname", "uname", "cat", "env", "sha256sum", "touch"} - {"jq"}:
+            if shutil.which(tool):
+                (tools / tool).symlink_to(shutil.which(tool))
+        (tools / "sudo").write_text(f"#!/bin/sh\nhere={self.folder}/own\n{sudo}")
+        (tools / "apt-get").write_text(f"#!/bin/sh\ntouch {self.folder}/own/loaded\nexit 1\n")
+        for tool in ("sudo", "apt-get"):
+            (tools / tool).chmod(0o755)
+        for own in (self.folder / "own", state):
+            own.mkdir(mode=0o700)
+            shutil.chown(own, 65534, 65534)
+        pid, terminal = pty.fork()
+        if pid == 0:
+            os.chdir("/")
+            os.execvp("setpriv", ["setpriv", "--reuid", "65534", "--regid", "65534", "--clear-groups", "env", f"PATH={tools}", f"AYW_STATE={state}",
+                                  f"AYW_CACHE={state}", f"AYW_NET={NET}", str(checkout / "try"), *words])
+        said, answered = b"", not typed
+        while True:
+            try:
+                more = os.read(terminal, 4096)
+            except OSError:
+                break
+            if not more:
+                break
+            said += more
+            if not answered and b"[Y/n]" in said:
+                os.write(terminal, typed)
+                answered = True
+        return os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), said.decode(), (self.folder / "own/loaded").exists()
+
+    def test_what_root_may_do_is_seen_by_somebody_who_is_not_root(self):
+        # This sudo lets the program run as who it is, and that is a user without the right to put up a cable.
+        code, said, _ = self.as_a_stranger('[ "$1" != -n ] || shift\nexec "$@"\n', "doctor")
+        self.assertEqual(code, 2, said)
+        self.assertIn("root may not put up a network cable here", said)
+
+    def test_and_before_anything_is_loaded_when_sudo_wants_a_password(self):
+        sudo = 'case $1 in\n -v) touch $here/given ;;\n -n) [ -e $here/given ] || exit 1; shift; exec "$@" ;;\n *) exec "$@" ;;\nesac\n'
+        code, said, loaded = self.as_a_stranger(sudo, typed=b"y\n")
+        self.assertEqual((code, loaded), (2, False), said)
+        self.assertIn("not yet  whether root may put up a network cable", said)
+        self.assertIn("root may not put up a network cable here", said)
 
     def test_too_little_room(self):
         report = doctor.Report()
@@ -227,6 +295,62 @@ class Doctor(unittest.TestCase):
         run = subprocess.run([TRY], env=environment, capture_output=True, text=True)
         self.assertEqual(run.returncode, 2)
         self.assertIn("boxd machine new", run.stderr)
+
+
+class State(unittest.TestCase):
+    """Which state of the repository a round ran with is written down, however it came here."""
+
+    def setUp(self):
+        self.folder = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+        self.checkout = self.folder / "checkout"
+        shutil.copytree(HERE.parent / "rounds", self.checkout / "tests/rounds", ignore=shutil.ignore_patterns("__pycache__"))
+        self.git("init", "-q")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "x")
+        self.tree, self.commit = self.git("rev-parse", "HEAD^{tree}"), self.git("rev-parse", "HEAD")
+
+    def git(self, *words):
+        return subprocess.run(["git", "-C", self.checkout, "-c", "user.name=t", "-c", "user.email=t@localhost", "-c", "core.hooksPath=/dev/null", *words],
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    def said(self, root, *words):
+        run = subprocess.run(["bash", root / "tests/rounds/which-tree.sh", *words], capture_output=True, text=True, env={**os.environ, "HOME": str(self.folder)})
+        self.assertEqual((run.returncode, run.stderr), (0, ""))
+        return run.stdout.strip()
+
+    def packed(self, to):
+        to.mkdir(parents=True)
+        pack = subprocess.run(["git", "-C", self.checkout, "archive", "HEAD"], check=True, capture_output=True).stdout
+        subprocess.run(["tar", "-xf", "-", "-C", to], input=pack, check=True)
+        return to
+
+    def test_a_checkout(self):
+        self.assertEqual((self.said(self.checkout), self.said(self.checkout, "--commit")), (self.tree, self.commit))
+        (self.checkout / "tests/rounds/plain.py").write_text("")
+        self.assertEqual(self.said(self.checkout), f"{self.tree} with changes")
+
+    def test_a_checkout_of_somebody_else(self):
+        for path in (self.checkout, *self.checkout.rglob("*")):
+            shutil.chown(path, 65534, 65534)
+        refused = subprocess.run(["git", "-C", self.checkout, "rev-parse", "HEAD"], capture_output=True, text=True, env={**os.environ, "HOME": str(self.folder)})
+        self.assertIn("dubious ownership", refused.stderr)
+        self.assertEqual((self.said(self.checkout), self.said(self.checkout, "--commit")), (self.tree, self.commit))
+
+    def test_an_archive(self):
+        self.assertRegex(self.said(self.packed(self.folder / "away")), f"^{self.tree} as packed, without git")
+        self.assertEqual(self.said(self.folder / "away", "--commit"), "")
+
+    def test_an_archive_that_lies_in_another_repository(self):
+        inside = self.packed(self.checkout / "downloads/as-you-were")
+        self.assertRegex(self.said(inside), f"^{self.tree} as packed, without git")
+        self.assertEqual(self.said(inside, "--commit"), "")
+
+    def test_neither(self):
+        shutil.copytree(self.checkout, self.folder / "copy", ignore=shutil.ignore_patterns(".git"))
+        self.assertEqual(self.said(self.folder / "copy"), "unknown: this is no git checkout")
+        (self.folder / "copy/.git").write_text("gitdir: /nowhere\n")
+        self.assertRegex(self.said(self.folder / "copy"), "^unknown: fatal: ")
 
 
 class Elsewhere(unittest.TestCase):
@@ -285,19 +409,63 @@ class Workflow(unittest.TestCase):
             body.append(line[10:])
         return "\n".join(body) + "\n"
 
-    def test_only_a_whole_round_is_green(self):
+    def job(self, script):
+        """All steps of the job one after the other, on a checkout in which ./try is this script and all else is what it is.
+        $1 is a new round's folder, $2 a recorded round."""
         folder = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, folder)
-        for code in (0, 1, 2, 3, 130):
-            (folder / "try").write_text(f"#!/bin/sh\nexit {code}\n")
-            (folder / "try").chmod(0o755)
-            (folder / "tests/qemu").mkdir(parents=True, exist_ok=True)
-            shutil.copy(HERE / "record.py", folder / "tests/qemu")
-            (folder / "try.cast").unlink(missing_ok=True)
-            run = subprocess.run(["bash", "-e", "-c", self.step("./try --yes")], cwd=folder, capture_output=True, text=True,
-                                 env={**os.environ, "GITHUB_STEP_SUMMARY": str(folder / "summary")})
-            self.assertEqual(run.returncode, code, run.stdout + run.stderr)
-            self.assertIn(f"title={code}", run.stdout)
+        checkout, temp, given = folder / "checkout", folder / "temp", folder / "given"
+        temp.mkdir()
+        shutil.copytree(HERE.parent, checkout / "tests", ignore=shutil.ignore_patterns("__pycache__"))
+        (checkout / ".gitignore").write_text("__pycache__\n")
+        recorded = HERE.parent.parent / "results/plain-1"
+        (checkout / "try").write_text(f"""#!/bin/bash
+if [ "$1" = check ]; then exec python3 -I tests/rounds/plain.py "$@"; fi
+as_of() {{ # as_of <folder> <tree>: the round is then one of that tree
+  jq --arg tree "$2" '.tree = $tree' "$1/meta.json" > "$1/new" && mv "$1/new" "$1/meta.json"
+  (cd "$1" && sha256sum -- *.jsonl *.txt meta.json > SHA256SUMS)
+}}
+tree=$(git rev-parse 'HEAD^{{tree}}')
+[ -z "$(git status --porcelain)" ] || tree="$tree with changes"
+mkdir "$AYW_STATE" || exit 99
+set -- "$AYW_STATE/try-20260102T000000Z" {recorded}
+{script}
+""")
+        (checkout / "try").chmod(0o755)
+        git = ["git", "-C", checkout, "-c", "user.name=t", "-c", "user.email=t@localhost", "-c", "core.hooksPath=/dev/null"]
+        for words in (["init", "-q"], ["add", "."], ["commit", "-q", "-m", "x"]):
+            subprocess.run([*git, *words], check=True)
+        said = ""
+        for name in ("This computer", "./try --yes", "./try check"):
+            more = dict(line.split("=", 1) for line in given.read_text().splitlines()) if given.exists() else {}
+            run = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", self.step(name)], cwd=checkout, capture_output=True, text=True,
+                                 env={**os.environ, "GITHUB_STEP_SUMMARY": str(folder / "summary"), "GITHUB_ENV": str(given), "RUNNER_TEMP": str(temp), **more})
+            said += run.stdout + run.stderr
+            if run.returncode:
+                break
+        return name, run.returncode, said
+
+    def test_only_a_whole_new_round_of_this_checkout_is_green(self):
+        whole = 'cp -R "$2" "$1"; as_of "$1" "$tree"'
+        self.assertEqual(self.job(whole)[:2], ("./try check", 0), self.job(whole)[2])
+        for what, script, why in (
+                ("nothing", "", "0 rounds are there"),
+                ("half a round", f'{whole}; head -c 3000 "$2/caller.jsonl" > "$1/caller.jsonl"', "INCOMPLETE"),
+                ("a round that broke off", f'{whole}; mv "$1/after.jsonl" "$1/x"; as_of "$1" "$tree"', "INCOMPLETE"),
+                ("an old round", 'cp -R "$2" "$1"', "not one of this checkout"),
+                ("a round of a changed checkout", 'cp -R "$2" "$1"; as_of "$1" "$tree with changes"', "not one of this checkout"),
+                ("a round without a crash", 'cp -R "$2/../plain-calm" "$1"; as_of "$1" "$tree"', "not one with a crash"),
+                ("two rounds", f'{whole}; cp -R "$1" "${{1/20260102/20260103}}"', "2 rounds are there")):
+            with self.subTest(what):
+                step, code, said = self.job(script)
+                self.assertEqual((step, code != 0), ("./try check", True), said)
+                self.assertIn(why, said)
+
+    def test_no_other_end_than_0_is_green(self):
+        for code in (1, 2, 3, 130):
+            step, got, said = self.job(f'cp -R "$2" "$1"; as_of "$1" "$tree"; exit {code}')
+            self.assertEqual((step, got), ("./try --yes", code), said)
+            self.assertIn(f"title={code}", said)
 
 
 class Network(unittest.TestCase):
@@ -330,7 +498,7 @@ class Network(unittest.TestCase):
         for number in ("89", "91"):
             (self.state / "new" / f"aywt{number}-1").mkdir(parents=True)
         self.assertEqual(self.picked(), "90")
-        (self.state / "new" / "aywt91-1.try").touch()
+        (self.state / "new" / "aywt91-1" / "made-by-try").touch()
         self.assertEqual(self.picked(), "91")
 
     def test_a_program_that_uses_the_whole_range_stops_it(self):
@@ -511,6 +679,143 @@ print("ended with", code, stopped)
         self.assertGreater(second[0] - first[0], 0.2)
 
 
+class Cards(unittest.TestCase):
+    """What a start makes in the network, tried in a network of its own that ends with the test. In the place of the disks is
+    an empty one, and virtax is not there: so the start breaks off after the network, and takes down again what it put up."""
+
+    def setUp(self):
+        self.folder = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+        for file in ("server.sh", "common.sh", "free.py", "alive.py"):
+            if (HERE / file).exists():
+                shutil.copy(HERE / file, self.folder)
+        (self.folder / "disk").write_text("empty")
+        (self.folder / "disk.sha256").write_text("none")
+        (self.folder / "image.sh").write_text(f"[ $1 = base ] && echo {self.folder}/disk\n")
+        self.server = f"AYW_STATE={self.folder}/state AYW_NET=251 bash {self.folder}/server.sh"
+
+    def alone(self, script):
+        """The lines run in a network that has nothing but a loopback. What they say, and their code."""
+        inside = f"mount -t sysfs none /sys\nip link set lo up\ncards() {{ ls /sys/class/net | grep -v '^lo$' | tr '\\n' ' '; }}\n{script}"
+        run = subprocess.run(["unshare", "--net", "--mount", "bash", "-c", inside], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        return run.stdout.strip(), run.stderr
+
+    def test_a_start_makes_both_and_takes_both_away(self):
+        said, errors = self.alone(f"""
+            (while :; do cards; echo; done > {self.folder}/seen) & seen=$!
+            {self.server} up 1 || echo it broke off
+            kill $seen; cards""")
+        self.assertEqual(said, "it broke off", errors)
+        self.assertIn("ayw251 ayw251-1", (self.folder / "seen").read_text(), errors)
+
+    def test_a_card_of_somebody_else_stays_whatever_its_name_is(self):
+        said, errors = self.alone(f"""
+            ip link add ayw-making type dummy; ip link set ayw-making alias theirs
+            {self.server} up 1 || true
+            {self.server} forget 1 || true
+            cards""")
+        self.assertEqual(said, "ayw-making", errors)
+
+    def test_a_start_that_was_killed_while_it_made_a_card(self):
+        # Before the mark is on it, and after that. The shim kills the script that called it.
+        for number, words in enumerate(("*alias*", "*name\\ ayw251", "*alias*ayw251-1", "*name\\ ayw251-1")):
+            shim = self.folder / f"shim{number}"
+            shim.mkdir()
+            (shim / "ip").write_text(f"#!/bin/bash\n[[ $* != {words} ]] || {{ kill -9 $PPID; exit; }}\nexec {shutil.which('ip')} \"$@\"\n")
+            (shim / "ip").chmod(0o755)
+            look = ("import importlib, sys; sys.path.insert(0, sys.argv[1])\n"
+                    "print('left:', '; '.join(importlib.import_module('try').Server(251).left()))")
+            said, errors = self.alone(f"""
+                PATH={shim}:$PATH {self.server} up 1
+                echo "code $?"
+                AYW_STATE={self.folder}/state AYW_RANGE=192.168 python3 -I -B -c "{look}" {HERE}
+                {self.server} forget 1; echo "forget $?"
+                cards""")
+            lines = said.splitlines()
+            self.assertEqual(lines[0], "code 137", said + errors)
+            self.assertRegex(lines[1], "left: .*its network card ayw-[0-9a-f]{10}, half made", words)
+            self.assertEqual(lines[2:], ["forget 0"], f"{words}: something is left\n{errors}")
+
+    def test_what_cannot_be_read_is_not_taken_for_gone(self):
+        # There is a card of that name, and in the place of its mark is something that does not open as a file.
+        look = "import importlib, sys; sys.path.insert(0, sys.argv[1]); print(importlib.import_module('try').Server(251).left())"
+        said, errors = self.alone(f"""
+            mkdir -m 700 {self.folder}/state {self.folder}/state/ayw251-1
+            mount -t tmpfs none /sys; mkdir -p /sys/class/net/ayw251-1/ifalias
+            {self.server} forget 1; echo "forget $?"
+            ls -d {self.folder}/state/ayw251-1
+            AYW_STATE={self.folder}/state AYW_RANGE=192.168 python3 -I -B -c "{look}" {HERE}""")
+        self.assertEqual(said.splitlines()[:2], ["forget 1", f"{self.folder}/state/ayw251-1"], errors)
+        self.assertIn("whose the network card ayw251-1 is cannot be read", errors)
+        self.assertIn("perhaps all of it, because /sys/class/net/ayw251-1/ifalias cannot be read", said, errors)
+
+    def test_a_half_made_card_with_a_strange_mark_stays(self):
+        said, errors = self.alone(f"""
+            mkdir -m 700 {self.folder}/state {self.folder}/state/ayw251-1
+            echo ayw-0123456789 > {self.folder}/state/ayw251-1/half-made
+            ip link add ayw-0123456789 type dummy; ip link set ayw-0123456789 alias theirs
+            {self.server} forget 1; echo "forget $?"
+            cards; ls -d {self.folder}/state/ayw251-1""")
+        self.assertEqual(said.splitlines(), ["forget 1", f"ayw-0123456789 {self.folder}/state/ayw251-1"], errors)
+        self.assertIn("has a mark that is not ours", errors)
+
+
+class Alive(unittest.TestCase):
+    """Whether a server runs has three answers. These are with a real QEMU, which has no computer in it and needs no KVM."""
+
+    def setUp(self):
+        self.state = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.state)
+        self.folder = self.state / "ayw252-1"
+        self.folder.mkdir(mode=0o700)
+        (self.folder / "disk.qcow2").touch()
+        self.file = self.folder / "qemu.pid"
+        subprocess.run(["qemu-system-x86_64", "-name", "ayw252-1", "-machine", "none", "-nodefaults", "-display", "none", "-daemonize",
+                        "-pidfile", self.file, "-qmp", f"unix:{self.folder}/qmp,server=on,wait=off"], check=True)
+        self.process = int(self.file.read_text())
+        self.addCleanup(lambda: self.lives() and os.kill(self.process, signal.SIGKILL))
+
+    def lives(self):
+        return os.path.exists(f"/proc/{self.process}")
+
+    def server(self, *words, **more):
+        return subprocess.run(["bash", HERE / "server.sh", *words], env={**os.environ, "AYW_STATE": str(self.state), "AYW_NET": "252", **more},
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True)
+
+    def test_a_server_that_runs_is_stopped_before_its_disk_goes(self):
+        # Whatever an earlier start wrote down or did not get to write down: the file is empty, and there is one of an older version.
+        self.file.write_text("")
+        (self.folder / "qemu.began").touch()
+        run = self.server("forget", "1")
+        self.assertEqual((run.returncode, self.lives(), self.folder.exists()), (0, False, False), run.stderr)
+
+    def test_when_it_cannot_be_said_nothing_is_deleted(self):
+        shim = self.state / "bin"
+        shim.mkdir()
+        for name in ("python3", "grep"):
+            (shim / name).write_text("#!/bin/sh\nexit 2\n")
+            (shim / name).chmod(0o755)
+        run = self.server("forget", "1", PATH=f"{shim}:{os.environ['PATH']}")
+        self.assertEqual((run.returncode, self.lives(), (self.folder / "disk.qcow2").exists()), (1, True, True), run.stderr)
+        self.assertIn("whether it runs cannot be said", run.stderr)
+
+    def test_a_program_with_its_words_and_without_its_file(self):
+        os.kill(self.process, signal.SIGKILL)
+        other = subprocess.Popen(["python3", "-I", "-c", "import time; time.sleep(30)", "-pidfile", str(self.file)])
+        self.addCleanup(other.wait)
+        self.addCleanup(other.kill)
+        self.file.write_text(str(other.pid))
+        run = self.server("forget", "1")
+        self.assertEqual((run.returncode, other.poll(), self.folder.exists()), (1, None, True), run.stderr)
+        self.assertRegex(run.stderr, f"process {other.pid} was started with .*, and does not have it open")
+        # With the number of a program that has nothing to do with it, it is known that the server is gone.
+        other.kill()
+        other.wait()
+        self.file.write_text(str(os.getpid()))
+        run = self.server("forget", "1")
+        self.assertEqual((run.returncode, self.folder.exists()), (0, False), run.stderr)
+
+
 class Forget(unittest.TestCase):
     """Which servers it takes away, with folders in the place of servers."""
 
@@ -519,8 +824,8 @@ class Forget(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.state)
         self.folders = [self.state / f"aywt{number}-1" for number in (251, 252)]
         for folder in self.folders:
-            folder.mkdir()
-            folder.with_name(folder.name + ".try").touch()
+            folder.mkdir(mode=0o700)
+            (folder / "made-by-try").touch()
 
     def forget(self, *words, **more):
         environment = {**os.environ, "AYW_STATE": str(self.state), **more}
@@ -539,7 +844,7 @@ class Forget(unittest.TestCase):
         self.assertEqual(list(self.state.glob("aywt*-1")), [])
 
     def test_one_made_by_hand_stays_also_when_it_is_named(self):
-        (self.state / "aywt251-1.try").unlink()
+        (self.folders[0] / "made-by-try").unlink()
         run = self.forget(AYW_NET="251")
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertTrue(self.folders[0].exists(), run.stdout)
@@ -556,7 +861,51 @@ class Forget(unittest.TestCase):
         self.assertEqual(run.returncode, 2, run.stdout)
         self.assertIn(f"Still there: its folder {self.folders[0]}", run.stdout)
         self.assertNotIn("are gone", run.stdout)
-        self.assertTrue((self.state / "aywt251-1.try").exists(), "the next forget would not find it")
+        self.assertTrue((self.folders[0] / "made-by-try").exists(), "the next forget would not find it")
+
+    def test_a_folder_that_is_named_in_a_roundabout_way(self):
+        run = self.forget(AYW_NET="251", AYW_STATE=f"{self.state.parent}/./{self.state.name}//")
+        self.assertEqual((run.returncode, self.folders[0].exists()), (0, False), run.stdout + run.stderr)
+
+    def test_a_round_that_did_not_begin_has_no_result(self):
+        # Its folder is there already. 1 would say: plain virtax did not lose what it has to lose.
+        program = ("import datetime, importlib, sys; sys.path.insert(0, sys.argv[1]); t = importlib.import_module('try'); s = t.Server(253); s.take()\n"
+                   "class Now(datetime.datetime):\n  now = classmethod(lambda c, z: c(2026, 1, 2))\n"
+                   "t.datetime = type('d', (), dict(datetime=Now, timezone=datetime.timezone))\n"
+                   "(t.STATE / 'try-20260102T000000Z').mkdir(); sys.exit(t.control(512, s))")
+        run = subprocess.run([sys.executable, "-I", "-B", "-c", program, HERE], env={**os.environ, "AYW_STATE": str(self.state)},
+                             stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        self.assertEqual(run.returncode, 2, run.stdout + run.stderr)
+        self.assertIn("File exists", run.stdout)
+
+    def test_a_start_that_was_refused_makes_no_later_server_ours(self):
+        shim = self.state / "bin"
+        shim.mkdir()
+        for tool in {*doctor.TOOLS, "sh", "bash", "python3", "dirname", "uname", "cat", "sudo"} - {"jq"}:
+            if shutil.which(tool):
+                (shim / tool).symlink_to(shutil.which(tool))
+        run = self.forget("--mem", "512", AYW_NET="253", PATH=str(shim))
+        self.assertEqual(run.returncode, 2, run.stdout)
+        self.assertIn("jq is not installed", run.stdout)
+        # Now somebody makes a server by hand that has the same number.
+        by_hand = self.state / "aywt253-1"
+        by_hand.mkdir(mode=0o700)
+        (by_hand / "disk.qcow2").write_text("theirs")
+        self.forget(AYW_NET="253")
+        self.assertTrue((by_hand / "disk.qcow2").exists(), "the disk of a server that ./try did not make is gone")
+
+    def test_a_server_that_was_only_half_taken_away_is_still_known(self):
+        shim = self.state / "bin"
+        shim.mkdir()
+        # It breaks off after the first thing that it takes away, and of a whole folder that is the word on who made it.
+        (shim / "rm").write_text("#!/bin/sh\nfor last; do :; done\n[ ! -d \"$last\" ] || last=$last/made-by-try\nunlink \"$last\"\nexit 1\n")
+        (shim / "rm").chmod(0o755)
+        (self.folders[0] / "disk.qcow2").touch()
+        (self.folders[0] / "key").touch()
+        run = self.forget(AYW_NET="251", PATH=f"{shim}:{os.environ['PATH']}")
+        self.assertEqual(run.returncode, 2, run.stdout)
+        run = self.forget(AYW_NET="251")
+        self.assertEqual((run.returncode, self.folders[0].exists()), (0, False), run.stdout + run.stderr)
 
 
 class Round(unittest.TestCase):

@@ -28,7 +28,8 @@ def right(answer, value):
 
 def ask(host, port, seconds, path, value, again):
     """True if there was an answer."""
-    end, answered = now() + int(seconds * 1e9), False
+    began, answered = now(), False
+    end = began + int(seconds * 1e9)
     with open(path, "w", buffering=1) as out:
 
         def put(**what):
@@ -36,9 +37,12 @@ def ask(host, port, seconds, path, value, again):
 
         q = 0
         while True:
+            # One try takes a second, or a tenth of the time that was waited so far. So an answer that needs longer comes
+            # through too, and no time that is counted from here is wrong by more than that tenth.
+            patience = max(1, (now() - began) / 1e10)
             try:
-                with socket.create_connection((host, port), 1) as s, s.makefile("rw") as f:
-                    s.settimeout(1 if again else seconds)
+                with socket.create_connection((host, port), patience) as s, s.makefile("rw") as f:
+                    s.settimeout(patience if again else seconds)
                     while now() < end:
                         q += 1
                         question = {"q": q}
@@ -93,6 +97,30 @@ def lines(path):
     return [json.loads(line) for line in path.read_text().splitlines()]
 
 
+def unlike(said, value=None):
+    """What is wrong with the file of one caller; nothing if it is what ask() writes from its first line to its last. Without
+    a value it is the caller who tries until one connection is answered, with one the caller who stays on a connection."""
+    times, number, waits, answered = [x.get("ns") for x in said], 0, False, False
+    if not all(isinstance(x, int) for x in times) or times != sorted(times):
+        return "its times are none, or go back"
+    for place, x in enumerate(said, 1):
+        what, last = [key for key in x if key != "ns"], place == len(said)
+        fits = False
+        if what == ["asked"] and not waits and (value or not answered):
+            number, waits = number + 1, True
+            fits = not last and x["asked"] == {"q": number, **({"keep": value} if value and number == 1 else {})}
+        elif what == ["answer"] and waits:
+            waits, answered = False, True
+            fits = not last and x["answer"]["q"] == number
+        elif what == ["end"] and value:
+            fits = last
+        elif what == ["end"]:
+            waits, fits = False, last == answered == (x["end"] == "answered")
+        if not fits:
+            return f"line {place} of {len(said)} is not what has to come there: {json.dumps(x)[:80]}"
+    return "" if said and what == ["end"] else "nothing is in it"
+
+
 def judge(folder, seen):
     """One round: its exit code, the word that it is counted by, what there is to say about it, and what it showed."""
     def incomplete(why):
@@ -121,6 +149,14 @@ def judge(folder, seen):
 
     start, old, new = (lines(folder / name) for name in FILES[:3])
     missing, crash, planted = [], meta["crash_ns"], meta["planted"]
+    if not re.fullmatch("[0-9a-f]{32}", str(kept)):
+        return incomplete("meta.json names no value that the machine was given")
+    for name, said, value in (("start.jsonl", start, None), ("caller.jsonl", old, kept), ("after.jsonl", new, None)):
+        wrong = unlike(said, value)
+        if wrong:
+            return incomplete(f"{name}: {wrong}")
+    if not start[-1]["ns"] <= old[0]["ns"] < crash <= min(old[-1]["ns"], new[0]["ns"]):
+        return incomplete("the three callers and the crash did not come one after the other")
     before = [x["answer"] for x in old if "answer" in x and x["ns"] < crash]
     late = [x["answer"] for x in old if "answer" in x and x["ns"] >= crash]
     asked = sum("asked" in x for x in new)
@@ -128,69 +164,62 @@ def judge(folder, seen):
         return incomplete(f"only {len(before)} answers before the crash")
 
     # The first caller of all found a machine without a value. From then on one machine answers, each question once and in turn.
-    opened = [x["answer"] for x in start if "answer" in x]
-    if len(opened) != 1 or opened[0]["proof"] is not None:
+    opened = start[-2]["answer"]
+    if opened["proof"] is not None or not 1 <= opened["count"] <= sum("asked" in x for x in start):
         return incomplete("start.jsonl does not show a new machine without a value")
-    born = opened[0]["boot"]
+    born = opened["boot"]
     if not all(re.fullmatch(BOOT, str(x)) for x in (born, meta["server_boot_before"], meta["server_boot_after"])):
         return incomplete("a boot id is none")
     if not all(right(answer, kept) for answer in before + late):
         missing.append("a wrong answer on the open connection")
     if any(answer["boot"] != born for answer in before + late):
         missing.append("not one machine on the open connection")
-    talk = [x for x in old if "end" not in x]
-    if any((x.get("asked") or x.get("answer", {})).get("q") != i // 2 + 1 or ("asked" in x) == i % 2 for i, x in enumerate(talk)):
-        missing.append("questions and answers on the open connection are not in turn")
-    counts = [opened[0]["count"]] + [answer["count"] for answer in before + late]
+    counts = [opened["count"]] + [answer["count"] for answer in before + late]
     steps = [b - a for a, b in zip(counts, counts[1:])]
     # The new caller of a calm round asks the same machine in between.
     if min(steps) < 1 or sum(steps) - len(steps) > asked or set(steps[:len(before)]) != {1}:
         missing.append("the machine did not count each question once")
-    if not any(crash - 5e8 < x["ns"] < crash for x in old if "answer" in x):
-        missing.append("no answer in the last half second before the crash")
+    # Up to the crash the connection was as before: silent for no longer than between two answers of the time before.
+    when = [x["ns"] for x in old if "answer" in x and x["ns"] < crash]
+    if crash - when[-1] > max(5e8, *(b - a for a, b in zip(when, when[1:]))):
+        missing.append("no answer shortly before the crash")
 
-    end = old[-1].get("end")
+    end = old[-1]["end"]
     alive = any(x["ns"] > crash + SETTLED for x in old if "answer" in x)
     connection = "kept" if end == "time is over" and alive else "reset" if "reset" in str(end).lower() else ""
-    if end is None or sum("end" in x for x in old) != 1 or old[-1]["ns"] < crash:
-        missing.append("nothing says how the connection ended")
-    elif not connection:
+    if not connection:
         missing.append(f"the connection ended with {end}, and not with a reset")
     console = (folder / "console-1.txt").read_text(errors="replace")
     panics, ours = (console.count(f"Kernel panic - not syncing{x}") for x in ("", ": sysrq triggered crash"))
     if planted not in (0, 1) or not panics == ours == planted:
         missing.append(f"{panics} panics on the console, {ours} of them by sysrq, {planted} planted")
 
-    boot, value = "", ""
-    first = next((i for i, x in enumerate(new) if "answer" in x), None)
-    if first is None:
-        missing.append("no new connection was answered")
+    value, last = "", new[-2]
+    if last["ns"] < crash + SETTLED:
+        missing.append("the new connection was answered before the server was down")
+    answer = last["answer"]
+    boot = "same" if answer["boot"] == born else "different"
+    # Gone is what the machine says itself: it has no value, and it counts from the start, so not more than was asked.
+    if not re.fullmatch(BOOT, str(answer["boot"])):
+        missing.append("a boot id is none")
+    elif right(answer, kept) and answer["count"] > before[-1]["count"]:
+        value = "kept"
+    elif answer["proof"] is None and 1 <= answer["count"] <= asked and boot == "different":
+        value = "gone"
     else:
-        if new[first]["ns"] < crash + SETTLED:
-            missing.append("the new connection was answered before the server was down")
-        answer = new[first]["answer"]
-        boot = "same" if answer["boot"] == born else "different"
-        # Gone is what the machine says itself: it has no value, and it counts from the start, so not more than was asked.
-        if not re.fullmatch(BOOT, str(answer["boot"])):
-            missing.append("a boot id is none")
-        elif right(answer, kept) and answer["count"] > before[-1]["count"]:
-            value = "kept"
-        elif answer["proof"] is None and 1 <= answer["count"] <= asked and boot == "different":
-            value = "gone"
-        else:
-            missing.append(f"what the machine says afterwards does not fit together: proof {str(answer['proof'])[:12]}, count "
-                           f"{answer['count']} after {asked} questions, boot id {boot}")
+        missing.append(f"what the machine says afterwards does not fit together: proof {str(answer['proof'])[:12]}, count "
+                       f"{answer['count']} after {asked} questions, boot id {boot}")
     if missing:
         return incomplete("; ".join(missing))
 
     server = "same" if meta["server_boot_before"] == meta["server_boot_after"] else "different"
     moment = "the crash was asked for" if planted else "the moment at which nothing was planted"
-    seconds = (new[first]["ns"] - crash) / 1e9
+    seconds = (last["ns"] - crash) / 1e9
     shown = {"planted": planted, "connection": connection, "boot": boot, "value": value, "seconds": seconds}
     said = (f"{'CONTROL' if planted else 'CALM'} plain virtax: connection {connection}, boot id {boot}, value {value}\n"
             f"  {folder.name}: {len(before)} answers before and {len(late)} after {moment}; server's boot id {server}; "
             f"a new connection answered {seconds:.1f} s after it; the machine counts from "
-            f"{new[first]['answer']['count']} (it was at {(before + late)[-1]['count']})")
+            f"{answer['count']} (it was at {(before + late)[-1]['count']})")
     if planted:
         lost = (connection, boot, value, server) == ("reset", "different", "gone", "different")
         return (0, "lost everything", said, shown) if lost else (1, "did not", said, shown)

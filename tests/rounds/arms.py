@@ -19,7 +19,7 @@ NOT_YET = "not in this release yet"
 ROWS = [
     ("The open connection is", lambda x: x["connection"]),
     ("The machine", lambda x: {"different": "starts anew", "same": "goes on"}[x["boot"]]),
-    ("What was only in its memory is", lambda x: x["value"]),
+    ("A value that was only in its memory is", lambda x: x["value"]),
 ]
 
 

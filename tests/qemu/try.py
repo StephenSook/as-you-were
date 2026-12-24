@@ -31,6 +31,7 @@ import socket
 import stat
 import subprocess
 import sys
+import tempfile
 import termios
 import threading
 import time
@@ -38,6 +39,7 @@ import time
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
+import alive  # noqa: E402
 import doctor  # noqa: E402
 import free  # noqa: E402
 
@@ -88,7 +90,7 @@ STEPS = [
     ("end", "reading the server's side of it", r"round: the old connection",
      ["its console, its boot id, and whether anything else went wrong"]),
 ]
-# How long each took on a boxd machine with 8 processors, written there by this program. It is what is said until this
+# How long each took on a boxd machine, written there by this program. It is what is said until this
 # computer has times of its own.
 ELSEWHERE = HERE / "times.json"
 
@@ -138,10 +140,14 @@ def made_up(ask=lambda: socket.gethostbyname("github.com")):
 
 
 def alias(interface):
+    """The mark on a network card, None if there is no card of that name. One that is there and cannot be read is an error."""
+    at = pathlib.Path(f"/sys/class/net/{interface}")
     try:
-        return pathlib.Path(f"/sys/class/net/{interface}/ifalias").read_text().strip()
+        return (at / "ifalias").read_text().strip()
     except OSError:
-        return None  # there is none of that name
+        if at.exists():
+            raise
+        return None
 
 
 class Server:
@@ -151,15 +157,17 @@ class Server:
         self.network = str(network)
         self.name = f"{BRIDGE}{network}-1"
         self.folder = STATE / self.name
-        self.sign = STATE / f"{self.name}.try"  # it was made by ./try, and not by hand with server.sh
-        self.environment = {**os.environ, "AYW_RANGE": RANGE, "AYW_NET": self.network}
+        # It was made by ./try, and not by hand with server.sh. The word lies in the folder, so it goes for no later one.
+        self.sign = self.folder / "made-by-try"
+        # The folders as they are called here: "./state" is the same one for a person, and another word for the scripts.
+        self.environment = {**os.environ, "AYW_STATE": str(STATE), "AYW_CACHE": str(CACHE), "AYW_RANGE": RANGE, "AYW_NET": self.network}
         self.lock = None
 
     @staticmethod
     def made():
         """Those that ./try has made and that are here still."""
-        found = STATE.glob(f"{BRIDGE}[0-9]*-1.try") if STATE.is_dir() else []
-        made = [Server(x.name[len(BRIDGE):-len("-1.try")]) for x in sorted(found)]
+        found = STATE.glob(f"{BRIDGE}[0-9]*-1/made-by-try") if STATE.is_dir() else []
+        made = [Server(x.parent.name[len(BRIDGE):-len("-1")]) for x in sorted(found)]
         return [x for x in made if x.network == os.environ.get("AYW_NET", x.network)]
 
     @staticmethod
@@ -201,8 +209,14 @@ class Server:
         self.lock.truncate(0)
         self.lock.write(f"./try, process {os.getpid()}, since {datetime.datetime.now(datetime.timezone.utc):%H:%M:%S} UTC")
         self.lock.flush()
-        self.sign.touch()
         self.environment["AYW_SESSION"] = str(self.folder)
+
+    def make(self):
+        """Its folder, which says from its first moment on who made it. Only a server that is taken is made."""
+        if not self.folder.exists():
+            new = pathlib.Path(tempfile.mkdtemp(prefix="new-", dir=STATE))
+            (new / self.sign.name).touch()
+            new.rename(self.folder)
 
     def held(self, *command):
         """The command as one that has the lock too, as number 6, where server.sh looks for it. So the lock is held as long as
@@ -217,23 +231,26 @@ class Server:
     def there(self):
         """Which parts of it are made already: base, virtax, installed. And why that could not be seen, if so."""
         said = subprocess.run(["bash", str(SERVER), "there", "1"], env=self.environment, stdin=subprocess.DEVNULL, capture_output=True, text=True)
-        return {line.split()[0] for line in said.stdout.splitlines() if line}, said.stderr.strip()[-300:] if said.returncode else ""
+        why = said.stderr.strip()[-300:] or f"the look ended with {said.returncode} and without a word"
+        return {line.split()[0] for line in said.stdout.splitlines() if line}, why if said.returncode else ""
 
     def left(self):
-        """What of it is on this computer now, for a person."""
-        bridge, ours = f"{BRIDGE}{self.network}", str(self.folder / "qemu.pid").encode()
+        """What of it is on this computer now, for a person. What cannot be looked at counts as left."""
+        try:
+            return self.seen()
+        except OSError as error:
+            return [f"perhaps all of it, because {error.filename} cannot be read ({error.strerror})"]
+
+    def seen(self):
+        bridge = f"{BRIDGE}{self.network}"
         found = [f"its cable {self.name}"] if alias(self.name) == f"{MARK} {self.folder}" else []
+        half = self.folder / "half-made"  # see card in server.sh
+        if half.exists() and alias(half.read_text().strip()) is not None:
+            found.append(f"its network card {half.read_text().strip()}, half made")
         # With the cable of another server on it, the bridge is that one's too.
         if alias(bridge) == MARK and set(os.listdir(f"/sys/class/net/{bridge}/brif")) <= {self.name}:
             found.append(f"its bridge {bridge}")
-        for process in pathlib.Path("/proc").glob("[0-9]*/cmdline"):
-            try:
-                # Only our server was told to write this file, whatever another one is called.
-                if ours in process.read_bytes().split(b"\0"):
-                    found.append(f"its process {process.parent.name}")
-            except (FileNotFoundError, ProcessLookupError):
-                continue  # it has just ended
-        return found
+        return found + [f"its process {process}" for process in alive.told(self.folder / "qemu.pid")]
 
     def say_where_it_is(self):
         left = self.left()
@@ -335,7 +352,7 @@ def follow(command, log, screen, react, detail, **more):
     said, keep, stopped, until, silent = queue.Queue(), open(log, "x", buffering=1), None, None, None
     # A group of its own in the same terminal session: there sudo still knows that the password was given.
     run = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                           errors="replace", process_group=0, **more)
+                           errors="replace", preexec_fn=os.setpgrp, **more)  # process_group is not known to Python 3.10
 
     def read():
         broken = False
@@ -436,7 +453,7 @@ def report(folder, said, disk):
         return path.read_text(encoding="utf-8").splitlines() if path.exists() else ["(not here)"]
 
     meta, theirs = json.loads((folder / "meta.json").read_text()), CACHE / "virtax-0.1.18/releases/0.1.18"
-    commit = subprocess.run(["git", "-C", str(HERE), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    commit = subprocess.run(["bash", str(HERE.parent / "rounds/which-tree.sh"), "--commit"], capture_output=True, text=True).stdout.strip()
     chain = subprocess.run(["qemu-img", "info", "--backing-chain", "--output=json", str(disk)],
                            capture_output=True, text=True).stdout
     base = next((pathlib.Path(x["filename"]) for x in json.loads(chain or "[]") if "/base-" in x["filename"]), CACHE / "base-unknown")
@@ -454,7 +471,7 @@ def report(folder, said, disk):
 
 
 def look(memory, server):
-    # Measured on a new boxd machine and rounded up: 3.5 GB of files in the cache, 0.1 GB of that virtax, 0.6 GB of the server's own.
+    # Estimates, rounded up from the size of the files after a run: the most that is there at once was not measured.
     there, broken = server.there()
     disk = [(0 if "base" in there else 5e9) + (0 if "virtax" in there else 1e9), 1e9 if "installed" in there else 2e9]
     report = doctor.look([CACHE, STATE], disk, (memory + 512) * 2**20)
@@ -484,6 +501,10 @@ def prepare(yes, memory):
         print("\nroot is needed for the server's network cable, and for the line above if there is one. It is asked for once.")
         if subprocess.run(["sudo", "-v"]).returncode:
             sys.exit(2)
+        now = doctor.Report()
+        doctor.cable(now, asked=True)
+        if now.missing:
+            stop(now.missing[0])
     if report.missing:
         screen, last, times = Screen(), [""], Times(STATE / "times.json")
         screen.begin("running that line", times.said("repair"))
@@ -564,6 +585,7 @@ def control(memory, server, step=False):
         return caller(out) if STEPS[at][0] in ("talk", "crash", "old") else ""
 
     begin()
+    server.make()
     server.environment["AYW_MEM"] = str(memory)
     held = steps.give(server.held("bash", ROUND, "run", "1", out))
     code, stopped = follow(held.pop("args"), log, screen, react, detail, **held)
@@ -580,7 +602,7 @@ def control(memory, server, step=False):
         print("".join(f"  {x}\n" for x in log.read_text(errors="replace").splitlines()[-8:]), end="")
         server.say_where_it_is()
         print()
-        return code or 2
+        return 3 if code == 3 else 2  # 1 would say that the round is whole, and that nothing was lost in it
     keep(screen.end())
     if code in (0, 1):
         both = subprocess.run([sys.executable, "-I", str(ARMS), "show", str(out)], capture_output=True, text=True)
@@ -612,7 +634,6 @@ def forget():
             worst = 2
             print(f"{server.name}: taking it away ended with {code}. Still there: {', '.join(left) or 'nothing'}")
         if not left:
-            server.sign.unlink(missing_ok=True)
             print(f"{server.name} and its disk are gone. What it was made from is still in {CACHE}.")
     return worst
 
@@ -630,7 +651,7 @@ def main(words):
             yes, words = True, words[1:]
         elif words[0] == "--step":
             step, words = True, words[1:]
-        elif words[0] == "--mem" and len(words) > 1 and words[1].isdigit():
+        elif words[0] == "--mem" and len(words) > 1 and re.fullmatch("[1-9][0-9]*", words[1]):
             memory, words = int(words[1]), words[2:]
         else:
             print(__doc__, file=sys.stderr)

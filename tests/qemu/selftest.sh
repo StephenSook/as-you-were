@@ -151,9 +151,9 @@ if [ -e "$dir/ran" ]; then no 'a planted Python file ran'; else ok 'no planted P
 cd "$here"
 
 # The same for each call of Python in these files: -I leaves the present folder and the user's settings out.
-calls=$(grep -nE '(^|[^a-z])python3? +(-[^-]|"|[$])' "$here"/*.sh "$here"/../rounds/plain.sh | grep -vE ':[0-9]+: *#')
-open=$(grep -vE 'python3? -I' <<< "$calls" || true)
-if [ "$(wc -l <<< "$calls")" -ge 9 ] && [ -z "$open" ]; then
+calls=$(grep -nE '((^|[^a-z])python3?|[$]python"?) +(-[^-]|"|[$])' "$here"/*.sh "$here"/../rounds/plain.sh "$here/../../try" | grep -vE ':[0-9]+: *#')
+open=$(grep -vE 'python3?"? -I' <<< "$calls" || true)
+if [ "$(wc -l <<< "$calls")" -ge 12 ] && [ "$(grep -c '/try:' <<< "$calls")" = 5 ] && [ -z "$open" ]; then
   ok "$(wc -l <<< "$calls") calls of Python, each with -I"
 else
   no "Python without -I, $(grep -c . <<< "$open") of $(wc -l <<< "$calls"): $(head -1 <<< "${open#"$here"/}" | cut -c1-90)"
@@ -203,26 +203,41 @@ PY
   said=${said%%$'\n'*}
   if [ "$code" = 2 ] && [[ $said == "INCOMPLETE $1: $3"* && $said != *'; '* ]]; then ok "$2"; else no "$2: $code, $said"; fi
 }
-spoil quiet 'no answers in the last second before the crash' 'no answer in the last half second' \
+spoil quiet 'no answers in the last second before the crash' 'no answer shortly before the crash' \
   'x = [y for y in x if y["ns"] < m["crash_ns"] - 1e9 or "end" in y]'
-spoil open 'nothing says how the connection ended' 'nothing says how the connection ended' 'x = [y for y in x if "end" not in y]'
+spoil open 'nothing says how the connection ended' 'caller.jsonl: line' 'x = [y for y in x if "end" not in y]'
 spoil slow 'the connection ended, but not with a reset' 'the connection ended with TimeoutError' 'x[-1]["end"] = "TimeoutError: timed out"'
 spoil itself 'a panic that is not the planted one' '1 panics on the console, 0 of them by sysrq' \
   'c = c.replace("syncing: sysrq triggered crash", "syncing: Fatal exception")'
 spoil twice 'one more panic' '2 panics on the console, 1 of them' 'c += "\n[    9.9] Kernel panic - not syncing: Fatal exception\n"'
 spoil early 'a new connection that the old server still answered' 'the new connection was answered before' \
-  'lines("after.jsonl", lambda said: [y.update(ns=m["crash_ns"] + 300_000_000) for y in said if "answer" in y])'
+  'lines("after.jsonl", lambda said: [said.__delitem__(slice(-3)), *(y.update(ns=m["crash_ns"] + 300_000_000) for y in said)])'
 # On the open connection one machine answers, each question once.
 spoil lie 'a wrong answer among right ones' 'a wrong answer on the open connection' 'x[41]["answer"]["proof"] = "0" * 64'
 spoil other 'an answer of another machine among them' 'not one machine' 'x[41]["answer"]["boot"] = m["server_boot_after"]'
-spoil jumped 'a question that was not asked in its turn' 'questions and answers on the open connection' 'x[40]["asked"]["q"] = 7'
+spoil jumped 'a question that was not asked in its turn' 'caller.jsonl: line 41 of' 'x[40]["asked"]["q"] = 7'
+spoil unasked 'an answer without its question' 'caller.jsonl: line 41 of' 'del x[40]'
+spoil given 'a value that was never handed over' 'caller.jsonl: line 1 of' 'del x[0]["asked"]["keep"]'
+spoil strange 'a line that says something else' 'caller.jsonl: line 42 of' 'x[41]["note"] = "by hand"'
+spoil backwards 'a clock that goes back' 'caller.jsonl: its times' 'x[40]["ns"] = x[30]["ns"]'
 spoil recounted 'a machine that counts one question twice' 'the machine did not count' 'x[41]["answer"]["count"] += 1'
 # The first caller of all, who shows that the machine was new.
 spoil used 'a machine that had a value before' 'start.jsonl does not show a new machine' 'answers("start.jsonl", proof="0" * 64)'
-spoil mute 'no first caller' 'start.jsonl does not show a new machine' 'lines("start.jsonl", lambda said: said.clear())'
+spoil mute 'no first caller' 'start.jsonl: nothing is in it' 'lines("start.jsonl", lambda said: said.clear())'
+spoil half 'a first answer to no question' 'start.jsonl: line' 'lines("start.jsonl", lambda said: said.__delitem__(-3))'
+spoil cut 'a first caller without an ending' 'start.jsonl: line' 'lines("start.jsonl", lambda said: said.pop())'
+spoil broken 'a first caller that ended badly' 'start.jsonl: line' 'lines("start.jsonl", lambda said: said[-1].update(end="ConnectionResetError: reset"))'
+spoil later 'a first caller that came after the others' 'the three callers and the crash' \
+  'lines("start.jsonl", lambda said: [y.update(ns=y["ns"] + 10 ** 10) for y in said])'
 spoil nameless 'a server without a boot id' 'a boot id is none' 'm["server_boot_before"] = ""'
 # The first answer of the new machine: what it says of itself decides whether the value is gone.
 spoil blank 'a new machine without a boot id' 'a boot id is none' 'answers("after.jsonl", boot="")'
+spoil half-new 'an answer to no question of the new caller' 'after.jsonl: line' 'lines("after.jsonl", lambda said: said.__delitem__(-3))'
+spoil cut-new 'a new caller without an ending' 'after.jsonl: line' 'lines("after.jsonl", lambda said: said.pop())'
+spoil broken-new 'a new caller that ended badly' 'after.jsonl: line' 'lines("after.jsonl", lambda said: said[-1].update(end="TimeoutError: timed out"))'
+spoil other-new 'an answer to another question of the new caller' 'after.jsonl: line' 'answers("after.jsonl", q=7)'
+spoil sooner 'a new caller that came before the crash' 'the three callers and the crash' \
+  'lines("after.jsonl", lambda said: said[0].update(ns=m["crash_ns"] - 10 ** 9))'
 spoil wrong 'a wrong proof is not a lost value' 'what the machine says afterwards' 'answers("after.jsonl", proof="0" * 64)'
 spoil counted 'a machine that counts on is not a new one' 'what the machine says afterwards' 'answers("after.jsonl", count=80)'
 spoil calm-lie 'a wrong answer in a round without a crash' 'a wrong answer on the open connection' 'x[-2]["answer"]["proof"] = "0" * 64'
@@ -245,6 +260,9 @@ says 'a round with half a file ends with 2' 2 ends "$dir/torn"
 says 'one round three times is one round' '3 rounds: 1 lost everything, 0 did not, 2 incomplete, 0 invalid' \
   bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$results/plain-1' '$results/plain-1' | tail -1"
 
+says 'a round that did not begin ends with 2' 2 \
+  bash -c "AYW_STATE='$dir/none' AYW_NET=252 bash '$rounds/plain.sh' run 1 '$dir/served' 2> /dev/null; echo \$?"
+
 # The caller: no answer is no end that is well.
 says 'a caller whom nobody answers ends with an error' 1 bash -c "python3 -I '$rounds/plain.py' ask 127.0.0.1 9 1 '$dir/nobody.jsonl' x --again; echo \$?"
 says 'and there is no first answer to wait for' 1 bash -c "python3 -I '$rounds/plain.py' wait '$dir/nobody.jsonl' x 1; echo \$?"
@@ -258,19 +276,20 @@ chmod 755 "$dir/shim/tail"
 faults() { AYW_STATE=$dir/state AYW_NET=252 PATH=$1 bash "$here/server.sh" faults 1; }
 takes 'a console without faults' faults "$PATH"
 # Whose server it is. The number in the file is that of another program by now, first of one with the same name from another
-# folder, then of one that was even told our file, but was started at another time than ours.
+# folder, then of one that was even told our file, but does not have it open as QEMU has it.
 mine=$dir/state/ayw252-1
 hand() { AYW_STATE=$dir/state AYW_NET=252 bash "$here/server.sh" "$@"; }
-for words in "-name ayw252-1" "-name ayw252-1 -pidfile $mine/qemu.pid"; do
-  # shellcheck disable=SC2086 # they are words
-  python3 -I -c 'import time; time.sleep(30)' $words &
-  strange=$!
-  echo "$strange" > "$mine/qemu.pid"
-  echo 1 > "$mine/qemu.began"
-  hand down 1 --hard > /dev/null 2>&1 || true
-  if kill "$strange" 2> /dev/null; then ok "a program with ${words%% /*} that is not our server lives on"; else no "a program with $words was stopped"; fi
-done
-rm -- "$mine/qemu.pid" "$mine/qemu.began"
+python3 -I -c 'import time; time.sleep(30)' -name ayw252-1 &
+strange=$!
+echo "$strange" > "$mine/qemu.pid"
+takes 'a server whose number another program has by now is down' hand down 1 --hard
+if kill "$strange" 2> /dev/null; then ok 'and that program lives on'; else no 'that program was stopped'; fi
+python3 -I -c 'import time; time.sleep(30)' -name ayw252-1 -pidfile "$mine/qemu.pid" &
+strange=$!
+stops 'a program with the words of our server, and not its file' 'whether it runs cannot be said' hand forget 1
+if kill "$strange" 2> /dev/null && [ -f "$mine/console.txt" ]; then ok 'it lives on, and nothing is deleted'; else no 'it was stopped, or the folder is gone'; fi
+wait "$strange" 2> /dev/null || true
+rm -- "$mine/qemu.pid"
 AYW_SESSION=$mine stops 'the name of a session that is over opens nothing' 'does not have ayw252-1 any more' hand down 1
 stops 'a console that cannot be read' 'could not be read' faults "$dir/shim:$PATH"
 
@@ -281,4 +300,4 @@ says 'a round on a server that died of the computer ends with 3' 3 ends "$dir/si
 says 'and all of them are counted' '4 rounds: 1 lost everything, 0 did not, 1 calm and kept everything, 1 incomplete, 1 invalid' \
   bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$results/plain-calm' '$dir/changed' '$dir/sick' 2> /dev/null | tail -1"
 
-finish selftest 69
+finish selftest 85

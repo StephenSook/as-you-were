@@ -12,13 +12,13 @@ When a virtax server crashes, the machines on it should carry on where they were
 |-------------------------------------------|-------------------|-------------------------|
 | The open connection is                    | reset             | not in this release yet |
 | The machine                               | starts anew       | not in this release yet |
-| What was only in its memory is            | gone              | not in this release yet |
+| A value that was only in its memory is    | gone              | not in this release yet |
 | Seconds until it answers a new connection | 19.6 to 25.0      | not in this release yet |
 | Rounds counted                            | 5                 | not in this release yet |
 
 <!-- end of what arms.py made -->
 
-Every round has its raw files in `results/plain-*` and `results/try-*`, and `./try check` counts them again, also on a Mac or on Windows. The round `results/plain-calm`, without a crash, kept everything: so it is the crash that takes it.
+Every round has its raw files in `results/plain-*` and `results/try-*`, and `./try check` counts them again, also on a Mac or on Windows. The round `results/plain-calm`, without a crash, kept all three: so it is the crash that takes them.
 
 ## Try it
 
@@ -33,7 +33,7 @@ git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./
 3. It starts a machine there, and a caller outside talks to it over one connection.
 4. It makes the server's Linux panic, waits until it is up again, and shows what became of the machine.
 
-It needs 5 GB of free memory and 8 GB of disk, and loads 1.1 GB. On a boxd machine with 8 processors its steps took 274 seconds together, and 533 seconds in another run, in which making the server's disk took three times as long: `screen.txt` in `results/try-boxd` and `results/try-boxd-2` shows each step. Most of that is making the server, which is done once; after that a round takes about a minute. `./try forget` takes the server away again. On a computer that cannot do it, `./try` prints how to rent one that can.
+It asks for 5 GB of free memory and 8 GB of disk, which are estimates, rounded up. In one run the computer received 1.1 GB meanwhile (`results/try-boxd-2/loaded.txt`). On a boxd machine its steps took 274 seconds together, and in a later version 533 seconds, in which making the server's disk took three times as long: `time.txt` in `results/try-boxd` and `results/try-boxd-2` says of which commit each is, `screen.txt` shows each step. Most of that is making the server, which is done once; after that a round takes about a minute. `./try forget` takes the server away again. On a computer that cannot do it, `./try` prints how to rent one that can.
 
 ## What is new
 
