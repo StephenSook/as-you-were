@@ -11,7 +11,8 @@ set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 [[ $# -le 2 && ${1:-} =~ ^[1-9]$ && ${2:-crash} = crash ]] || { sed -n '6s/^# *//p' "$0" >&2; exit 2; }
 n=$1 crash=${2:-} bad=0
-on() { bash "${SERVER:-$here/server.sh}" ssh "$n" "$@" < /dev/null; }
+# A quarter of an hour is longer than all that is asked here takes. Without it one call that never comes back holds the test.
+on() { timeout 900 bash "${SERVER:-$here/server.sh}" ssh "$n" "$@" < /dev/null; }
 check() { # check <what> <wanted> <got>
   if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "FAIL  $1: wanted $2, got $3"; bad=$((bad + 1)); fi
 }
