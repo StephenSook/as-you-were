@@ -127,14 +127,28 @@ def test_the_longest_time_without_an_answer():
 
 
 def test_a_write_counts_as_kept_only_when_it_was_confirmed_and_is_on_the_disk(kept):  # noqa: F811
+    """Every confirmed write stays in the count. On a disk that nobody could read none of them was kept, and it is named."""
     found = cluster_sum.judge(kept)
     machines = list(found["machines"].values())
     for machine, on_disk in zip(machines, (0, 7, 11, None, 10, 10, 10, 10), strict=True):
         machine.update(confirmed=10, confirmed_before=8, confirmed_before_order=6, on_disk=on_disk)
     said = [json.loads(line[5:]) for line in cluster_sum.numbers("x", [found], "1" * 40)]
-    assert {row["id"]: (row["value"], row["n"]) for row in said if "confirmed" in row["id"]} == {
-        "x-confirmed-on-disk": (57, 70), "x-confirmed-before-on-disk": (47, 56),
-        "x-confirmed-before-order-on-disk": (36, 42)}
+    assert {row["id"]: (row["value"], row["n"]) for row in said if "disk" in row["id"]} == {
+        "x-confirmed-on-disk": (57, 80), "x-confirmed-before-on-disk": (47, 64),
+        "x-confirmed-before-order-on-disk": (36, 48), "x-disks-read": (7, 8)}
+    fourth, fifth = list(found["machines"])[3:5]
+    assert cluster_sum.unread("2", found) == [
+        f"run 2, machine {fourth}: its disk could not be read, so its 10 confirmed writes count as not kept"]
+    found["machines"][fifth].update(confirmed=None, on_disk=None)
+    assert len(cluster_sum.unread("2", found)) == 2 and "nobody knows" in cluster_sum.unread("2", found)[1]
+
+
+def test_a_disk_that_could_not_be_read_stands_in_the_summary(series):
+    change(series / "1", "3-panic/events.jsonl", lambda rows: [
+        r["data"]["devices"].pop("kept") for r in rows if r["step"] == "inspection"])
+    cluster_sum.main([str(series)])
+    text = (series / "summary.txt").read_text()
+    assert facts(series)["disks-read"] == (15, 16, None) and "run 1, machine 3: its disk could not be read" in text
 
 
 def test_a_packed_series_says_the_same(series, tmp_path, capsys):

@@ -108,18 +108,33 @@ def spread(values):
     return (statistics.median(values), max(values), len(values)) if values else (None, None, 0)
 
 
+def went_down(found):
+    """The machines whose own server crashed, by their number."""
+    return {i: m for i, m in found["machines"].items() if m["case"] != "live"}
+
+
+def unread(name, found):
+    """The machines of a run of which it is not known what of their confirmed writes the disk had after the crash."""
+    return [f"run {name}, machine {i}: " + ("nobody knows what was confirmed, so it is in no number of writes"
+                                            if m["confirmed"] is None else
+                                            f"its disk could not be read, so its {m['confirmed']} confirmed writes count as not kept")
+            for i, m in went_down(found).items() if None in (m["confirmed"], m["on_disk"])]
+
+
 def numbers(name, found, commit):
     started, found = len(found), [f for f in found if not broke_off(f)]
     # Those whose own server crashed. The others were only asked meanwhile, and have numbers of their own.
-    crashed = [[m for m in f["machines"].values() if m["case"] != "live"] for f in found]
+    crashed = [list(went_down(f).values()) for f in found]
     machines = [m for of_one_run in crashed for m in of_one_run]
     beside = [m for f in found for m in f["machines"].values() if m["case"] == "live"]
     kept = [sum(m["verdict"] == "PASS" for m in of_one_run) for of_one_run in crashed]
-    # A write that was on its way can be on the disk too. A disk that nobody could read is in neither the sum nor the n.
-    looked = [m for m in machines if m["on_disk"] is not None and m["confirmed"] is not None]
+    # A write that was on its way can be on the disk too. Of a disk that nobody could read, none counts as kept, and all that
+    # were confirmed to it stay in the n.
+    looked = [dict(m, on_disk=m["on_disk"] or 0) for m in machines if m["confirmed"] is not None]
     lines = {"runs": (len(found), "runs", started, None),
              "went-on": (sum(kept), "machines", len(machines), min(kept, default=None)),
              "marker-kept": (sum(m["disk_survived"] is True for m in machines), "machines", len(machines), None),
+             "disks-read": (sum(m["on_disk"] is not None for m in machines), "machines", len(machines), None),
              "confirmed-on-disk": (sum(min(m["on_disk"], m["confirmed"]) for m in looked), "writes",
                                    sum(m["confirmed"] for m in looked), None),
              "confirmed-before-on-disk": (sum(min(m["on_disk"], m["confirmed_before"] or 0) for m in looked), "writes",
@@ -174,7 +189,8 @@ def summary(folder):
     lines = [f"{name_of(folder)}: {len(found)} {"run" if len(found) == 1 else "runs"}, {virtax} Tests at {commit}: "
              + ", ".join(f"{n} {end}" for end, n in sorted(ends.items())), ""]
     for root, one in found.items():
-        lines += [f"run {root.name}, " + ("as planned" if expected(one) else "NOT as planned"), said[root], ""]
+        lines += [f"run {root.name}, " + ("as planned" if expected(one) else "NOT as planned"), said[root],
+                  *([] if broke_off(one) else unread(root.name, one)), ""]
     return "\n".join(lines + numbers(name_of(folder), list(found.values()), commit)) + "\n"
 
 

@@ -23,6 +23,7 @@ FAIL: 4 of 8 machines went on; guest_restarted; wrong_word; connection_reset; ma
 FACT {"id": "one-of-three-plain-runs", "value": 1, "unit": "runs", "n": 1, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}
 FACT {"id": "one-of-three-plain-went-on", "value": 0, "unit": "machines", "n": 4, "worst": 0, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}
 FACT {"id": "one-of-three-plain-marker-kept", "value": 4, "unit": "machines", "n": 4, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}
+FACT {"id": "one-of-three-plain-disks-read", "value": 4, "unit": "machines", "n": 4, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}
 FACT {"id": "one-of-three-plain-confirmed-on-disk", "value": 0, "unit": "writes", "n": 238, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}
 FACT {"id": "one-of-three-plain-confirmed-before-on-disk", "value": 0, "unit": "writes", "n": 238, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}
 FACT {"id": "one-of-three-plain-confirmed-before-order-on-disk", "value": 0, "unit": "writes", "n": 198, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}

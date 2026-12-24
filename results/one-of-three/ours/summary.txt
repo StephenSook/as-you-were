@@ -51,6 +51,7 @@ PASS: 8 of 8 machines went on
 FACT {"id": "one-of-three-ours-runs", "value": 3, "unit": "runs", "n": 3, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
 FACT {"id": "one-of-three-ours-went-on", "value": 12, "unit": "machines", "n": 12, "worst": 4, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
 FACT {"id": "one-of-three-ours-marker-kept", "value": 12, "unit": "machines", "n": 12, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
+FACT {"id": "one-of-three-ours-disks-read", "value": 12, "unit": "machines", "n": 12, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
 FACT {"id": "one-of-three-ours-confirmed-on-disk", "value": 1364, "unit": "writes", "n": 1364, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
 FACT {"id": "one-of-three-ours-confirmed-before-on-disk", "value": 670, "unit": "writes", "n": 670, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
 FACT {"id": "one-of-three-ours-confirmed-before-order-on-disk", "value": 560, "unit": "writes", "n": 560, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}

@@ -81,6 +81,7 @@ FAIL: 0 of 8 machines went on; guest_restarted; wrong_word; connection_reset; ma
 FACT {"id": "cluster-plain-old-runs", "value": 3, "unit": "runs", "n": 3, "worst": null, "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b", "run": "cluster-plain-old"}
 FACT {"id": "cluster-plain-old-went-on", "value": 0, "unit": "machines", "n": 24, "worst": 0, "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b", "run": "cluster-plain-old"}
 FACT {"id": "cluster-plain-old-marker-kept", "value": 24, "unit": "machines", "n": 24, "worst": null, "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b", "run": "cluster-plain-old"}
+FACT {"id": "cluster-plain-old-disks-read", "value": 24, "unit": "machines", "n": 24, "worst": null, "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b", "run": "cluster-plain-old"}
 FACT {"id": "cluster-plain-old-confirmed-on-disk", "value": 0, "unit": "writes", "n": 1487, "worst": null, "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b", "run": "cluster-plain-old"}
 FACT {"id": "cluster-plain-old-confirmed-before-on-disk", "value": 0, "unit": "writes", "n": 1487, "worst": null, "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b", "run": "cluster-plain-old"}
 FACT {"id": "cluster-plain-old-confirmed-before-order-on-disk", "value": 0, "unit": "writes", "n": 1337, "worst": null, "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b", "run": "cluster-plain-old"}
