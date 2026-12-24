@@ -8,7 +8,7 @@
 #
 # They are made as rented ones often are: /boot on a RAID1, where GRUB cannot write, a network that carries 1,450 bytes and
 # not 1,500, and ufw, which lets in the login and what ufw.sh says. FULL_WIDTH=yes leaves the network at 1,500. CRASH=no
-# stops when the cluster of plain virtax runs and a full packet has gone from machine to machine: no server crashes.
+# stops when the cluster of plain virtax runs and after.sh has looked at it: no server crashes.
 #
 # What it does not show: the watchdog of the hardware, which virtual servers do not have and which a program that only says
 # yes stands in for; the firmware's minutes at each start; the provider's console and private network; a real network card
@@ -113,17 +113,18 @@ if [ "${CRASH:-yes}" = no ]; then
   say 'the cluster, and no crash'
   on 63 "${into[*]} bash /root/as-you-were/tests/qemu/cluster.sh up 3"
   on 63 "${into[*]} python3 -I /root/as-you-were/tests/rounds/cluster.py prepare"
-  on 63 "${into[*]} python3 -I /root/as-you-were/tests/rounds/across.py"
+  on 63 "${into[*]} RED=yes bash /root/as-you-were/tests/metal/after.sh 'no crash'"
   exit
 fi
 mkdir "$folder"
 code=0
 # The second round finds servers that nobody switched off, as each one after the first does in the hour: all three restart first.
-# After each of them a full packet has to arrive from machine to machine.
+# After each of them ufw has to have its lines and a full packet has to arrive from machine to machine. After the last one it is
+# also shown that this is seen when it is not so: see after.sh.
 for round in 1 2; do
   say "round $round"
   on 63 "$(printf '%q ' "${into[@]}" \
-    THEN=/root/as-you-were/tests/rounds/across.py bash /root/as-you-were/tests/rounds/three.sh "$kind" "/root/runs/$round" \
+    THEN=/root/as-you-were/tests/metal/after.sh RED="$([ "$round" != 2 ] || echo yes)" bash /root/as-you-were/tests/rounds/three.sh "$kind" "/root/runs/$round" \
     ${words[@]+"${words[@]}"})" || { code=$?; break; }
 done
 # ignored: without a round there is no folder

@@ -54,21 +54,21 @@ What the machines wrote still reached the pool on server 4 without its line, ove
 
 On server 4, as root, in a `git clone` of this repository without a change: the judges count no round of other files. `$AYW_STATE` is a new folder that only root may read.
 
-1. **Ways in.** Make the folders `$AYW_STATE/metal-60` to `metal-63`, one for a server, with `ssh.conf`, `known_hosts` and `lock` (the head of `tests/metal/server.sh` says what is in them), and the file `cluster.txt` with the addresses (the head of `tests/metal/cluster.sh`). Try each: `tests/metal/server.sh show 60`.
+1. **Ways in.** Make the folders `$AYW_STATE/metal-60` to `metal-63`, one for a server, with `ssh.conf`, `known_hosts` and `lock` (the head of `tests/metal/server.sh` says what is in them), and the file `cluster.txt` with the addresses (the head of `tests/metal/cluster.sh`). Try each: `tests/metal/server.sh show 60`. Where ufw is on, `tests/metal/ufw.sh <server> <card>` prints what it has to let in, and with `back` at the end how that is taken away again.
 2. **Ears.** Start what hears the console of servers 1 to 3, one program each. It writes to `$AYW_STATE/metal-<n>/console.txt`.
 3. **One crash of a bare server.** Before virtax is there: `tests/metal/server.sh crash 61 --restart 2`, then `tests/metal/server.sh wait 61`. This shows that the ear hears a dying server, that the watchdog runs, and that the server comes back at all. Do it for all three.
-4. **Everything else is one order.** It makes the pool, installs virtax, puts the second Linux on all three, and plays one whole round:
+4. **Everything else is one order.** It makes the pool, installs virtax, puts the second Linux on all three, plays one whole round, and looks at the end whether ufw lets in what it should and nothing else, and whether a full packet of a machine arrives on the other server:
 
    ```bash
-   AYW_RIG=metal tests/rounds/three.sh ours /root/runs/1 /root/release/unpacked
+   AYW_RIG=metal THEN=$PWD/tests/metal/after.sh tests/rounds/three.sh ours /root/runs/1 /root/release/unpacked
    ```
 
 5. **More rounds.** The same order with a new folder. Before the next one begins the servers restart in the usual way.
 6. **The control.** Plain virtax on the same servers needs an `$AYW_STATE` of its own and servers without a second Linux (`tests/metal/raise.sh remove`, or installed anew by the provider).
-7. **Before the servers are given back:** the folders of the runs, packed, with `tests/metal/clean.py check` run over them. No address and no key of a rented server gets into this repository.
+7. **Before the servers are given back:** the folders of the runs, packed, with `tests/metal/clean.py check` run over them. Then `tests/metal/after.sh back` takes the lines of ufw away and looks whether only the login is left. No address and no key of a rented server gets into this repository.
 
 ## Tried without them
 
-`tests/metal/practice.sh <new folder> [our release]` does steps 1, 2, 4 and 5 on four virtual servers, with two rounds. <!-- not a result: what the script does --> The order runs on server 4 itself, which reaches all servers, also itself, by a login and by a file with their console. They are made as rented ones often are: `/boot` on a RAID1, cards that carry 1,450 bytes at once, and ufw with the lines above. <!-- not a result: how the servers are made --> After each round `tests/rounds/across.py` sends full packets from a machine on server 2 to one on server 3 and back, and says plainly whether they arrive. With `CRASH=no` it stops when the cluster runs and that was asked.
+`tests/metal/practice.sh <new folder> [our release]` does steps 1, 2, 4 and 5 on four virtual servers, with two rounds. <!-- not a result: what the script does --> The order runs on server 4 itself, which reaches all servers, also itself, by a login and by a file with their console. They are made as rented ones often are: `/boot` on a RAID1, cards that carry 1,450 bytes at once, and ufw with the lines above. <!-- not a result: how the servers are made --> After each round `tests/metal/after.sh` looks whether ufw has these lines and lets in nothing else, also in the second Linux, and `tests/rounds/across.py` sends full packets from a machine on server 2 to one on server 3 and back. After the last round it shows that both are seen when they fail: it drops the parts of packets on server 3, and then takes the line of server 4 away. With `CRASH=no` no server crashes, and only these questions are asked.
 
 Two things in it are played: the watchdog, which virtual servers do not have, and the ear, which reads the file that the virtual server's console is written to. It cannot show how long the firmware of a real server takes, what the provider's console and private network do, how a real network card and a real drive take a crash, or a machine that is not nested in another virtual server. A round of it does not count for any number.

@@ -21,7 +21,13 @@ def test_each_server_gets_what_the_page_says():
     assert len(page) == 6
 
 
-@pytest.mark.parametrize("words", [(), ("5", "priv0"), ("0", "priv0"), ("1",), ("1", "priv0; reboot"), ("1", "")])
+def test_each_line_can_be_taken_back():
+    for n in range(1, 5):
+        given, back = (said(str(n), "priv0", *words).stdout for words in ((), ("back",)))
+        assert back.count(" delete ") == len(back.splitlines()) and back.replace(" delete ", " ") == given
+
+
+@pytest.mark.parametrize("words", [(), ("5", "priv0"), ("0", "priv0"), ("1",), ("1", "priv0; reboot"), ("1", ""), ("1", "priv0", "bak")])
 def test_other_words_give_no_line(words):
     run = said(*words)
     assert run.returncode == 2 and not run.stdout
