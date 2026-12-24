@@ -10,14 +10,15 @@ Not shown yet: a real server, a processor by Intel, a loss of power, and a serve
 
 <!-- made by tests/rounds/arms.py readme -->
 
-| When the server's Linux crashes                    | with virtax v0.1.19 alone | with As You Were, build 00354d0e3820 |
-|----------------------------------------------------|---------------------------|--------------------------------------|
-| The open connection is                             | reset                     | kept                                 |
-| The machine                                        | starts anew               | goes on                              |
-| A value that was only in its memory is             | gone                      | kept                                 |
-| Longest silence on the open connection, in seconds | for good                  | 1.9 to 2.6                           |
-| Seconds until it answers a new connection          | 12.7 to 13.5              | -                                    |
-| Rounds counted                                     | 3                         | 5                                    |
+| When the server's Linux crashes                            | with virtax v0.1.19 alone | with As You Were, build 00354d0e3820 |
+|------------------------------------------------------------|---------------------------|--------------------------------------|
+| The open connection is                                     | reset                     | kept                                 |
+| The machine                                                | starts anew               | goes on                              |
+| A value that was only in its memory is                     | gone                      | kept                                 |
+| Writes confirmed before the crash and on the disk after it | 0 of 117                  | 188 of 188                           <!-- fact: control-plain-confirmed-before-on-disk, vx-confirmed-before-on-disk-qemu-00354d0e-00354d0e --> |
+| Longest silence on the open connection, in seconds         | for good                  | 1.9 to 2.6                           |
+| Seconds until it answers a new connection                  | 12.7 to 13.5              | -                                    |
+| Rounds counted                                             | 3                         | 5                                    |
 
 With virtax v0.1.18, which came before and is not counted above: connection reset, silent, machine starts anew, value gone; seconds until it answers a new connection: 19.6 to 269.4; rounds counted: 17.
 
@@ -28,6 +29,7 @@ What the table leaves out:
 - Both columns are virtual servers with processors by AMD, and the crash is a panic of the server's Linux.
 - Two programs measured them, both from outside and over connections through `vx port`. The left one had one machine on the server, the right one twelve.
 - The judges look at one machine of the twelve. The other eleven went on too, but only a simple listener heard them.
+- The writes are the ones that the machine had confirmed to the caller when the panic was seen on the server's console. The program on the left writes nothing to a disk, so its cell comes from three other crashes of virtax v0.1.19 alone, made and judged by the programs on the right: `results/witness-checks`. What virtax alone loses there is its documented design and no fault. <!-- fact: control-plain-confirmed-before-on-disk, vx-confirmed-before-on-disk-qemu-00354d0e-00354d0e -->
 - On the right the servers were newly installed and crashed once. Our test loaded the second Linux there, from the parts that the installer brings, and not the installer's own service.
 - The dash: the program on the right opens a new connection only when the old ones are done, so it does not show how soon one is answered.
 
@@ -64,12 +66,15 @@ Three virtual servers run one virtax cluster, with eight machines on two of them
 | After the crash | Three runs with As You Were | Three runs of virtax v0.1.19 alone |
 | --- | ---: | ---: |
 | Machines that went on where they were | 24 of 24 | 0 of 24 <!-- fact: cluster-ours-went-on, cluster-plain-old-went-on --> |
-| Writes confirmed in the last seconds before the crash that were on the disk afterwards | 1,431 of 1,431 | 0 of 1,487 <!-- fact: cluster-ours-confirmed-before-on-disk, cluster-plain-old-confirmed-before-on-disk --> |
+| Writes confirmed until the panic was seen that were on the disk afterwards | 1,431 of 1,431 | 0 of 1,487 <!-- fact: cluster-ours-confirmed-before-on-disk, cluster-plain-old-confirmed-before-on-disk --> |
+| Those of them that were confirmed before the order to crash was given | 1,282 of 1,282 | 0 of 1,337 <!-- fact: cluster-ours-confirmed-before-order-on-disk, cluster-plain-old-confirmed-before-order-on-disk --> |
 
-What virtax alone loses in the last row is its documented design and no fault. Its page on [disks](https://docs.virtax.dev/concepts/disks) says: "A worker that fails without warning loses what it hadn't pushed, at most 2 GiB per disk." <!-- not a result: a quote from virtax's page -->
-All these writes were confirmed in the last 2.7 s before the crash (rounded). <!-- fact: cluster-ours-wrote-s, cluster-plain-old-wrote-s -->
+What virtax alone loses in the last two rows is its documented design and no fault. Its page on [disks](https://docs.virtax.dev/concepts/disks) says: "A worker that fails without warning loses what it hadn't pushed, at most 2 GiB per disk." <!-- not a result: a quote from virtax's page -->
+From the first of these writes until the panic was seen on the console of the machine's server it was 2.7 s at the longest. <!-- fact: cluster-ours-wrote-s, cluster-plain-old-wrote-s -->
 What virtax alone had written earlier was there: the marker that each machine wrote when it started was on 24 of 24 disks. <!-- fact: cluster-plain-old-marker-kept -->
 The machines were 141.9 s old by then. In another kind of run they were 21.5 s old, and it was on 0 of 24: `docs/CLUSTER-TEST.md` says why (middle values). <!-- fact: cluster-plain-old-machine-age-s, cluster-plain-young-machine-age-s, cluster-plain-young-marker-kept -->
+
+When only one of the servers crashed, its machines went on too: 12 of 12, in three runs. The machines of the other server answered all the time, 2,095 of 2,095 questions, and virtax gave no server up. <!-- fact: one-of-three-ours-went-on, one-of-three-ours-beside-answered, one-of-three-ours-called-dead -->
 
 A machine counts as gone on only if it was not started again, still has two secrets that were only in its memory, and answers on both connections that were open before the crash. Two programs in two languages judge that from the raw files of each run.
 
@@ -79,7 +84,7 @@ What this does not show:
 - The crash is a panic of the servers' Linux. After a loss of power nothing is left in memory, and a machine starts again from its disk.
 - A fourth server holds the shared storage and stays up.
 
-`docs/CLUSTER-TEST.md` has every number, the other six runs of virtax alone, and the command. The files are in `results/cluster-ours` and `results/cluster-plain-old`.
+`docs/CLUSTER-TEST.md` has every number, the other six runs of virtax alone, and the command. The files are in `results/cluster-ours`, `results/cluster-plain-old` and `results/one-of-three`.
 
 ## Without a computer of your own
 
