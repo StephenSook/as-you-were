@@ -57,7 +57,8 @@ jobs:
       - run: bash tests/ci/selftest.sh trees
       # ./try without its round. As root, because these tests make accounts and network cards, and take KVM away.
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 qemu-utils acl
-      - run: sudo python3 -B tests/qemu/test_try.py Doctor Elsewhere Workflow Network Follow Shown Cards Alive Forget State
+      - run: sudo python3 -B tests/qemu/test_try.py Doctor Elsewhere Workflow Network Follow Growing Shown Cards Alive Forget State
+      - run: python3 -B tests/qemu/test_loading.py
 
   history:
     runs-on: ubuntu-24.04

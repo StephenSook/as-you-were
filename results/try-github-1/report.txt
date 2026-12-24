@@ -1,0 +1,40 @@
+One round of ./try
+
+What ran
+  at             2026-12-23T23:51:15Z
+  as-you-were    commit b2dd8b5bba699e743cb13281dd128bb7f76efeb5, tree 726df49c54a0d23cb2650b35903c716ca81fdece
+  virtax         vx 0.1.18, built from 0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d.
+  server         Linux 7.0.0-56-generic, processor Intel(R) Xeon(R) 6975P-C
+
+What it was made from (SHA-256)
+  a95b44c32189f68f4eed8632a0fad0fdb500fe15fbedaf2c790c3bdd2350384d  base-57e56c39c9b3.qcow2: Ubuntu 24.04 with Linux 7.0
+  2b9f6a02a84b63ebbe7f9b2aa93e73be219ad5c5cba708ae3f85757df11040c6  manifest.json
+  88cd56f7724241a703f92ac99730e048965c6618b995e3b24dc65ce8376a0ac5  virtax-guest-x86_64.tar.gz
+  9d6ef57772a1cdd407c56288c32b8ea8c875b03f07d46a40754d2f1979afd0d2  virtax-host-dkms_0.1.18_all.deb
+  36f63eda8b32c4a8466a4496db59e1fe8140e31deeaac90f904c1c2c4d36a663  virtax-install-linux-x86_64
+  94096379270c213a70db60043c48a14eb0cee588a1b011752c13e8525b53c7f1  virtax-server-linux-x86_64.tar.gz
+  5aa2a9545ad07032f6cf77c70d1b27df808a98d37c85cdff02e8252eb31bd292  vx-linux-x86_64.tar.gz
+
+What came out
+  CONTROL plain virtax: connection reset, boot id different, value gone
+    try-20261223T233656Z: 84 answers before and 5 after the crash was asked for; server's boot id different; a new connection answered 28.4 s after it; the machine counts from 1 (it was at 90)
+  1 rounds: 1 lost everything, 0 did not, 0 incomplete, 0 invalid
+  
+  | When the server's Linux crashes           | with virtax alone | with As You Were        |
+  |-------------------------------------------|-------------------|-------------------------|
+  | The open connection is                    | reset             | not in this release yet |
+  | The machine                               | starts anew       | not in this release yet |
+  | What was only in its memory is            | gone              | not in this release yet |
+  | Seconds until it answers a new connection | 28.4              | not in this release yet |
+  | Rounds counted                            | 1                 | not in this release yet |
+
+What was counted (SHA-256)
+  146c53bac56422ce615cea49e105e401a9c3bd5adba48bdc34ec63d72958553b  after.jsonl
+  fd0768b1d365fdb7a8c25e3af50a9e6d0fc25c1ba3a2bd8a514a8e9256d33280  caller.jsonl
+  2e59a1a4bb7ee805d6961bb80da50588fb23563ded235b266b76a8d12f9e6493  start.jsonl
+  0f00f58d5856ce71d582d9bafc3e720d6e30dbecad525df9a2e501fa3b5a8b0d  console-1.txt
+  e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  faults.txt
+  b2b01ba7b88472e3ca43d141a73966b145d0765de73e735ba8250a27551722f0  meta.json
+
+How to count it again, on any computer with Python
+  ./try check /home/runner/.local/state/as-you-were/try-20261223T233656Z
