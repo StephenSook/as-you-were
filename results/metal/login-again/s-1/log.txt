@@ -1,5 +1,0 @@
-2026-12-24T15:38:19Z crash
-2026-12-24T15:38:25Z crash: exit 0
-2026-12-24T15:39:21Z server-b is given back
-2026-12-24T15:40:35Z back after 71 s
-2026-12-24T15:40:37Z raise status: exit 0

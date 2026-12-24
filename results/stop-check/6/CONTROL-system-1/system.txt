@@ -1,6 +1,0 @@
-BOOT_IMAGE=/vmlinuz-7.0.0-56-generic root=UUID=49f4dbbd-3903-43fd-a853-f3182dc12f52 ro memmap=1024M$0x100000000 memmap=1024M!0x140000000 crashkernel=1824M panic=10 kho=off console=tty1 console=ttyS0 nousershstk
-ls: cannot access '/proc/vmcore': No such file or directory
-running
-enabled
-/keep  /dev/pmem0 ext4   rw,nosuid,nodev,noexec,relatime,sync,dax=always
-up for 610 s, the same Linux

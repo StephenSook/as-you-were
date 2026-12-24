@@ -1,1 +1,0 @@
-the storage server refused it while waiting for its disks to be ready: marking how much of layer lyr_6dc4908cc30c2451a208 is answered: No space left on device (os error 28): No space left on device (os error 28)

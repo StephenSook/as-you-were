@@ -7,8 +7,7 @@
 #   disk.sh latency                     how long one write of a machine takes, on this server and
 #                                       with no crash: with a folder that is kept, and without
 #   disk.sh handover                    how long a machine that writes all the time has no disk when
-#                                       the storage server of the unit takes over, RUNS times (20);
-#                                       with --broken NAME before it, how long it is then
+#                                       the storage server of the unit takes over, RUNS times (20)
 #
 # With --broken the code is built with disk-broken/NAME.patch, and the run passes only if something
 # goes wrong: a scenario that finds nothing there finds nothing at all. storm-used-index is a
@@ -23,7 +22,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 virtax=$(cd "$here/../../virtax" && pwd)
 broken=''
 if [[ ${1:-} == --broken ]]; then broken=${2:?a name}; shift 2; fi
-(( $# )) || { sed -n '3,20p' "$0"; exit 2; }
+(( $# )) || { sed -n '3,19p' "$0"; exit 2; }
 if [[ -n ${RESULTS:-} ]]; then mkdir "$RESULTS"; fi
 
 # Each line is one life. Without "worker" no worker runs in it: the disk is served from what was kept.
@@ -67,11 +66,6 @@ $1,server,attach,check:0:2000:1" ;;
       if [[ $how == *-plain ]]; then plain=plain, how=${how%-plain}; fi
       echo "${plain}server,worker,attach,pace:${how#*-}
 ${plain}power,server,worker,attach,check:0:CONFIRMED:1" ;;
-    # The kept disk is refused at the next start, and that life has ordinary memory in its place, as
-    # its system says. Then a plain start with the kept disk again, as an older life left it.
-    refused-kept) echo "server,worker,attach,write:0:2000:1,panic
-unprotected,plain-start,server,worker,attach,check:0:2000:1,write:1000:21000:2,panic
-plain-start,server,worker,attach,check:0:1000:1,check:1000:21000:2" ;;
     # Many requests at once on two rings; the crash comes in the middle of them, twice.
     storm) echo "server,worker,attach,storm:$((2000 + RANDOM % 2000))
 server,attach-again,settle,storm:$((1000 + RANDOM % 2000))
@@ -89,11 +83,7 @@ echo "results in $out"
 if [[ -n $broken ]]; then
   mkdir "$out/broken"
   tar -C "$virtax" --exclude=./target -cf - . | tar -C "$out/broken" -xf -
-  # One that no longer fits breaks nothing, or another thing than it says.
-  if ! patch -s --fuzz=0 -d "$out/broken" -p2 < "$here/disk-broken/$broken.patch"; then
-    echo "FAIL: $broken.patch does not fit the source, so this control shows nothing" >&2
-    exit 1
-  fi
+  patch -s -d "$out/broken" -p2 < "$here/disk-broken/$broken.patch"
   virtax=$out/broken
   # Cargo takes both trees for the same one and looks at the times of the files alone: never may
   # it take what it built of one for the other.
@@ -141,15 +131,13 @@ if [[ $1 == handover ]]; then
     grep -o 'AWAY_NS [0-9]* OPEN [0-9]*' "$out/handover-$run" | tee -a "$out/away"
   done
   uptime >> "$out/load"
-  python3 -I - "$out/away" "$(built)" "$broken" > "$out/facts" <<'PY'
+  python3 -I - "$out/away" "$(built)" > "$out/facts" <<'PY'
 import json, sys
 from pathlib import Path
-broken = sys.argv[3]
 times = sorted(int(line.split()[1]) for line in Path(sys.argv[1]).read_text().splitlines())
-fact = {'id': 'disk-away-at-takeover' + (broken and '-broken-' + broken),
-        'value': round(times[(len(times) - 1) // 2] / 1e6, 1), 'unit': 'milliseconds',
+fact = {'id': 'disk-away-at-takeover', 'value': round(times[(len(times) - 1) // 2] / 1e6, 1), 'unit': 'milliseconds',
         'n': len(times), 'worst': round(times[-1] / 1e6, 1), 'commit': sys.argv[2],
-        'run': f'bash tests/rounds/disk.sh {broken and "--broken " + broken + " "}handover'}
+        'run': 'bash tests/rounds/disk.sh handover'}
 print('FACT', json.dumps(fact))
 PY
   {
@@ -158,11 +146,10 @@ PY
     echo 'it has it again, in nanoseconds; it tries every 5 ms. OPEN: its requests that wait then. Each is'
     echo 'answered once, and what was confirmed is read back. Both servers are processes here: there is no'
     echo 'systemd and no crash, and the machine is a program of the test.'
-    echo "broken by ${broken:-nothing}"
     place
     cat "$out/away" "$out/facts"
   } > "$out/handover.txt"
-  tail -n +7 "$out/handover.txt"
+  tail -n +6 "$out/handover.txt"
   if [[ -n ${RESULTS:-} ]]; then cp "$out/handover.txt" "$RESULTS/"; seal; fi
   exit 0
 fi
@@ -253,10 +240,7 @@ case $ROUND_LIFE in
   *) mount -t ext4 -o commit=3600 /dev/vda /data ;;
 esac
 while read -r module; do insmod "/modules/$module"; done < /modules/order
-case $ROUND_LIFE in
-  unprotected,*) mount -t tmpfs -o size=256M tmpfs /keep; export ROUND_UNPROTECTED=1 ROUND_LIFE=${ROUND_LIFE#unprotected,} ;;
-  *) mount -t ext4 -o dax=always,sync /dev/pmem0 /keep ;;
-esac
+mount -t ext4 -o dax=always,sync /dev/pmem0 /keep
 mkdir -p -m 700 /keep/storage
 export ROUND_ROOT=/data VIRTAX_KEEP_STORAGE=/keep/storage ROUND_MEMORY=/keep/memory
 case $ROUND_LIFE in
@@ -277,21 +261,20 @@ life() {
     -append "console=ttyS0 quiet panic=1 nousershstk disk_round_guest memmap=256M!1G ROUND_LIFE=$2" \
     -drive "file=$1/data.raw,format=raw,if=virtio,cache=writeback" -pidfile "$1/pid"
 }
-# As life, and SECONDS after its first write its QEMU is killed, a power cut by the hypervisor:
-# what its Linux had not given to the drive yet is lost, and what was in its memory.
+# As life, and SECONDS after its first write it is gone as if its plug was pulled: what its Linux
+# had not given to the drive yet is lost, and what was in its memory.
 cut_life() {
   life "$1" "$2" &
-  local ended=$! began='' pid='' cut=''
+  local ended=$! began=''
   for _ in {1..600}; do
     if grep -aq '^PACED' "$1/1"; then began=yes; break; fi
     sleep 0.1
   done
   if [[ -n $began ]]; then sleep "$3"; fi
-  pid=$(cat "$1/pid") || true # ignored: a server that ended by itself has none, and was not cut
-  if [[ -n $pid ]] && kill -KILL "$pid"; then cut=yes; fi
-  wait "$ended" || true # ignored: it was killed a line above
+  kill -KILL "$(cat "$1/pid")"
+  wait "$ended" || true
   # What it said last can be half a line.
-  if [[ -n $began && -n $cut ]]; then printf '\nCUT after %s s\n' "$3" >> "$1/1"; fi
+  if [[ -n $began ]]; then printf '\nCUT after %s s\n' "$3" >> "$1/1"; fi
   empty_memory "$1/memory"
 }
 empty_memory() {

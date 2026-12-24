@@ -10,8 +10,6 @@ pub const panic = std.debug.no_panic;
 
 comptime {
     _ = @import("control.zig");
-    // Linux counts so on x86-64 only, and c/still.c is for that alone.
-    if (@import("builtin").cpu.arch == .x86_64) _ = @import("counters.zig");
     _ = @import("fault.zig");
     _ = Keep;
     _ = @import("release.zig");

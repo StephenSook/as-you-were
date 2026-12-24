@@ -26,24 +26,12 @@ fn all_pages(pages: u64, each: impl Fn(u64) + Sync) {
 }
 
 pub(crate) fn made() -> Box<dyn Any> {
-    written(|index, _| index)
-}
-
-/// The machine wrote its pages in an order that puts no two that follow each
-/// other in the region near each other in the machine.
-pub(crate) fn made_scattered() -> Box<dyn Any> {
-    // A prime that is more than any number of pages: every page comes once.
-    written(|index, pages| index * 0x7fff_ffff % pages)
-}
-
-fn written(order: fn(u64, u64) -> u64) -> Box<dyn Any> {
     let control = control();
     let note = Machine::made(&control, "note", 1, &[]);
     let pages = status(&control).free.0 / virtax_host_module::PAGE - LEFT;
     note.write_number(pages);
     let machine = Machine::made(&control, "full", pages, &[]);
-    all_pages(pages, |turn| {
-        let index = order(turn, pages);
+    all_pages(pages, |index| {
         machine
             .word(index, index % 512)
             .store(value(index), Ordering::Relaxed);

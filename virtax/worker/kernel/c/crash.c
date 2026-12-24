@@ -676,13 +676,13 @@ static struct {
 	char function[40];
 } hooks[] = {
 	{ &copying, "cpu_emergency_disable_virtualization" },
-	{ &taking, "kvm:kvm_apic_ack_interrupt" },
-	{ &ending, "kvm:kvm_lapic_sync_from_vapic" },
-	{ &resetting, "kvm:kvm_vcpu_reset" },
-	{ &handing, "kvm:kvm_check_and_inject_events" },
-	{ &taking_back, "kvm_amd:svm_cancel_injection" },
-	{ &running, "kvm:kvm_arch_vcpu_ioctl_run" },
-	{ &taking_old, "kvm:kvm_pic_read_irq" },
+	{ &taking, "kvm_apic_ack_interrupt" },
+	{ &ending, "kvm_lapic_sync_from_vapic" },
+	{ &resetting, "kvm_vcpu_reset" },
+	{ &handing, "kvm_check_and_inject_events" },
+	{ &taking_back, "svm_cancel_injection" },
+	{ &running, "kvm_arch_vcpu_ioctl_run" },
+	{ &taking_old, "kvm_pic_read_irq" },
 };
 
 static struct {
@@ -708,16 +708,10 @@ static void virtax_crash_unhook(unsigned int hooked, unsigned int pointed)
 /* NULL, or what this kernel does not let itself be watched at. */
 static const char *virtax_crash_hook(void)
 {
-	const char *names[ARRAY_SIZE(hooks)];
-	unsigned long at[ARRAY_SIZE(hooks)];
 	unsigned int hooked, pointed;
 
 	for (hooked = 0; hooked < ARRAY_SIZE(hooks); hooked++)
-		names[hooked] = hooks[hooked].function;
-	if (virtax_find_functions(names, at, ARRAY_SIZE(hooks)))
-		return "one of the functions";
-	for (hooked = 0; hooked < ARRAY_SIZE(hooks); hooked++)
-		if (ftrace_set_filter_ip(hooks[hooked].ops, at[hooked], 0, 1) ||
+		if (ftrace_set_filter(hooks[hooked].ops, hooks[hooked].function, strlen(hooks[hooked].function), 1) ||
 		    register_ftrace_function(hooks[hooked].ops)) {
 			virtax_crash_unhook(hooked, 0);
 			return hooks[hooked].function;

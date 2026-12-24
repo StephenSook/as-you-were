@@ -9,7 +9,7 @@ use super::cluster::{AnyLayer, PointId, SeenFile, Told};
 use super::engine::Engine;
 use super::format::{AssetsPart, BLOCK, BLOCK_U64, SegmentKind, StateHeader, data_crc, tag};
 use super::pin::Said;
-use super::place::{PoolPlace, Stream, always, flush_all};
+use super::place::{PoolPlace, Stream, flush_all};
 use super::store::escaped;
 
 const MAX_STATE: u64 = 1 << 30;
@@ -79,7 +79,6 @@ impl Engine {
                             SegmentKind::State,
                             ordinal,
                             &any,
-                            &always,
                         ) {
                             Ok(place) => place,
                             Err(error) => {
@@ -91,10 +90,7 @@ impl Engine {
                     None => {
                         let segment = self.shared.segment_written_once(any.clone())?;
                         let granted = self.shared.pools.place(&segment)?;
-                        match self
-                            .shared
-                            .take(segment, SegmentKind::State, ordinal, &any, &always)
-                        {
+                        match self.shared.take(segment, SegmentKind::State, ordinal, &any) {
                             Ok(place) => place,
                             Err(error) => {
                                 strays.push(granted);
@@ -123,7 +119,7 @@ impl Engine {
         loop {
             let mark = self.shared.pools.mark();
             let written = layout
-                .write(&places, 0, &stream, SegmentKind::State, &always)
+                .write(&places, 0, &stream, SegmentKind::State)
                 .and_then(|()| flush_all(&all, mark).map_err(EngineError::from));
             match written {
                 Ok(()) => break,

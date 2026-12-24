@@ -1,2 +1,0 @@
-2026-12-24T15:48:12Z systemctl reboot
-2026-12-24T15:49:29Z back after 77 s
