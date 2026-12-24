@@ -180,6 +180,45 @@ fn a_word_gives_the_strays_back_of_a_disk_served_since_the_crash() {
     second.ends();
 }
 
+/// Until the worker says whose the disk is nothing goes to the pool, however
+/// long that takes. The writes wait for it no more than for a worker that does
+/// not answer.
+#[test]
+fn a_machine_writes_on_while_the_worker_has_not_said_whose_its_disk_is() {
+    let place = Place::small();
+    let volume = VolumeName::from("v");
+    let mut model = Model::new(SIZE);
+    opened_by(&place, Some(HERE));
+    let first = Server::boots(&place, "a", None);
+    let disk = first.engine.warm(&volume).expect("a volume warms");
+    model.write(&disk, 0, &pattern(1, 4096));
+    drop(disk);
+    first.ends();
+
+    let second = Server::boots(&place, "b", Some("a"));
+    let disk = second.engine.warm(&volume).expect("served as it was kept");
+    let began = Instant::now();
+    // Many times what the log may hold beside what can still be read of it.
+    for round in 2..34 {
+        model.write(&disk, 0, &pattern(round, MIB as usize));
+    }
+    let stats = second.engine.log_stats(&LayerName::from("v-0"));
+    let waited = stats.expect("it is open").escapes;
+    assert_eq!(waited, 0, "writes waited, {:?} in all", began.elapsed());
+    assert_eq!(
+        second.keep.worker_is_back().unwrap(),
+        std::slice::from_ref(&volume)
+    );
+    assert!(second.engine.agree(&volume).expect("a word"));
+    model.write(&disk, MIB, &pattern(40, MIB as usize));
+    assert!(second.engine.settle(Duration::from_secs(60)));
+    let stats = second.engine.log_stats(&LayerName::from("v-0"));
+    assert!(!stats.expect("it is open").starved, "the pool has room");
+    model.check(&disk);
+    drop(disk);
+    second.ends();
+}
+
 /// The first opening after the crash finds a place granted to the disk with
 /// nothing in it, and is refused. Until the next one the cluster takes the
 /// place back and grants it to another disk.
