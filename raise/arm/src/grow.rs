@@ -9,6 +9,7 @@ use std::fs::{self, DirBuilder};
 use std::io;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::Path;
+use std::process::Command;
 use std::time::Instant;
 
 use raise_dead::{Dead, Vmcore, beginning, give_away};
@@ -25,6 +26,8 @@ const RECORD: &str = "/run/raise/grow.json";
 const MEMORY: &str = "/proc/meminfo";
 const CPUINFO: &str = "/proc/cpuinfo";
 const PROCESSORS: &str = "/sys/devices/system/cpu";
+/// By its full name: this runs before the server's own system has set a path.
+const MODPROBE: &str = "/usr/sbin/modprobe";
 /// Why it did not end well, for `raise loaded`. It stays until something else is loaded.
 pub const WRONG: &str = "/run/raise/unready/grow";
 /// There from the first byte on until all is done. Each block is a moment in which nothing would start the second
@@ -109,7 +112,8 @@ fn kilobytes(name: &str) -> Result<u64, String> {
 
 /// What may be taken. Everything that is read of the dead Linux is read here, and nothing of it afterwards.
 fn look() -> Result<(Plan, u64), Vec<String>> {
-    let cards = devices::without_driver(Path::new(devices::PCI));
+    let list = fs::read_to_string(crate::CARDS).map_err(|error| vec![format!("{}: {error}", crate::CARDS)])?;
+    let cards = devices::forget(Path::new(devices::PCI), &list, driver);
     for card in &cards.said {
         println!("{card}");
     }
@@ -157,6 +161,12 @@ fn look() -> Result<(Plan, u64), Vec<String>> {
             Err(reasons)
         }
     }
+}
+
+/// Has the kernel load the driver of a card of this kind.
+fn driver(kind: &str) -> Result<(), String> {
+    let done = Command::new(MODPROBE).args(["--", kind]).output().map_err(|error| format!("{MODPROBE}: {error}"))?;
+    if done.status.success() { Ok(()) } else { Err(String::from_utf8_lossy(&done.stderr).trim().replace('\n', " ")) }
 }
 
 /// Why its processors, or the firmware behind them, may still use the dead Linux' memory.

@@ -80,6 +80,12 @@ impl Card {
         config.write_all_at(&command.to_le_bytes(), COMMAND)?;
         Ok(self.command()? & MAY_WRITE == 0)
     }
+
+    /// It forgets what it was asked for. The kernel keeps its place on the bus for it, and the bus stays taken away.
+    fn reset(&self) -> io::Result<bool> {
+        fs::write(self.folder.join("reset"), "1")?;
+        Ok(self.command()? & MAY_WRITE == 0)
+    }
 }
 
 /// Every card that may write into memory now, by its address.
@@ -130,9 +136,7 @@ fn all(pci: &Path) -> Result<Vec<Card>, String> {
                 .map_err(|error| format!("{}: {error}", path.display()))
         };
         let kind = hex("class")? >> 8;
-        let driver = fs::read_link(folder.join("driver"))
-            .ok()
-            .and_then(|to| Some(to.file_name()?.to_string_lossy().into_owned()));
+        let driver = driver(&folder);
         let group = fs::read_to_string(folder.join("iommu_group/type"));
         let others = [("infiniband", "another computer"), ("vfio-dev", "a program"), ("uio", "a program")];
         let card = Card {
@@ -151,6 +155,11 @@ fn all(pci: &Path) -> Result<Vec<Card>, String> {
     }
     cards.sort_by(|one, other| one.at.cmp(&other.at));
     Ok(cards)
+}
+
+fn driver(card: &Path) -> Option<String> {
+    let to = fs::read_link(card.join("driver")).ok()?;
+    Some(to.file_name()?.to_string_lossy().into_owned())
 }
 
 /// The list that the loader puts beside the first program: a card per line, address, kind, driver and reach.
@@ -248,6 +257,48 @@ pub fn without_driver(pci: &Path) -> Quiet {
             Ok(true) => done.said.push(format!("card {at} ({id}) has no driver here and was on the bus: off now")),
             Ok(false) => done.reasons.push(format!("card {at} ({id}) has no driver here and does not leave the bus")),
             Err(error) => done.reasons.push(format!("card {at} ({id}) cannot be taken off the bus: {error}")),
+        }
+    }
+    done
+}
+
+/// The same, and every card forgets what the dead Linux had asked of it: the driver that comes later may give it the bus
+/// back before it resets it, and by then that memory belongs to somebody else. `list` is what the loader saw: a card that
+/// is not on it, and not on the bus either, was asked for nothing.
+pub fn forget(pci: &Path, list: &str, load: impl Fn(&str) -> Result<(), String>) -> Quiet {
+    // What had the bus until now is not to be seen any more after that.
+    let on_bus = writers(pci);
+    let mut done = without_driver(pci);
+    let (on_bus, cards) = match (on_bus, all(pci)) {
+        (Ok(on_bus), Ok(cards)) => (on_bus, cards),
+        (Err(error), _) | (_, Err(error)) => {
+            done.reasons.push(format!("the cards cannot be listed: {error}"));
+            return done;
+        }
+    };
+    let had_orders = |card: &Card| {
+        list.lines().any(|line| line.starts_with(&format!("{} {} ", card.at, card.id)))
+            || on_bus.iter().any(|one| one.at == card.at)
+    };
+    for card in cards.iter().filter(|card| card.driver.is_none() && had_orders(card)) {
+        let name = format!("card {} ({})", card.at, card.id);
+        if card.folder.join("reset").exists() {
+            match card.reset() {
+                Ok(true) => done.said.push(format!("{name} has no driver here: off the bus, reset, still off")),
+                Ok(false) => done.reasons.push(format!("{name} is on the bus again after its reset")),
+                Err(error) => done.reasons.push(format!("{name} cannot be reset: {error}")),
+            }
+            continue;
+        }
+        // Its driver resets it before it uses it, and now everything that it could still write to is the dead Linux'.
+        let kind = fs::read_to_string(card.folder.join("modalias")).map_err(|error| error.to_string());
+        let loaded = kind.and_then(|kind| load(kind.trim()));
+        if let Some(driver) = driver(&card.folder) {
+            done.said.push(format!("{name} offers no reset: it has its driver now, {driver}"));
+        } else {
+            let why = loaded.err().map(|error| format!(": {error}")).unwrap_or_default();
+            done.reasons
+                .push(format!("{name} had the bus in the dead Linux, has no driver here and offers no reset{why}"));
         }
     }
     done
@@ -485,6 +536,87 @@ mod tests {
         assert_eq!((command(&port), command(&taken)), (3, 7));
         assert_eq!(without_driver(&bus.0).said, Vec::<String>::new());
         assert_eq!(without_driver(&bus.0.join("none")).reasons.len(), 1);
+    }
+
+    const NONE: fn(&str) -> Result<(), String> = |kind| panic!("nothing needs a driver for {kind}");
+
+    #[test]
+    fn a_card_is_off_the_bus_then_reset_then_looked_at_again() {
+        let bus = Bus::new();
+        let card = bus.card("0000:01:00.1", "0x020000", None, 7);
+        let config = card.join("config");
+        let command = || fs::read(&config).expect("config")[4];
+        // The kernel's file for it. Whoever writes there waits until this end is open.
+        let reset = card.join("reset");
+        let made = std::process::Command::new("mkfifo").arg(&reset).status().expect("mkfifo");
+        assert!(made.success());
+        for back in [false, true] {
+            let done = std::thread::scope(|scope| {
+                let done = scope.spawn(|| forget(&bus.0, "0000:01:00.1 8086:159b ice held\n", NONE));
+                let mut asked = File::open(&reset).expect("somebody asks for a reset");
+                let before = command();
+                // This one takes the bus by itself when it is reset.
+                if back {
+                    let file = OpenOptions::new().write(true).open(&config).expect("config");
+                    file.write_all_at(&[7], COMMAND).expect("write");
+                }
+                assert_eq!((io::read_to_string(&mut asked).expect("a word"), before), ("1".into(), 3));
+                done.join().expect("no panic")
+            });
+            if back {
+                assert_eq!(done.reasons, ["card 0000:01:00.1 (8086:159b) is on the bus again after its reset"]);
+            } else {
+                assert_eq!(done.reasons, [""; 0]);
+                assert_eq!(
+                    done.said[1..],
+                    ["card 0000:01:00.1 (8086:159b) has no driver here: off the bus, reset, still off"]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn only_a_card_that_had_orders_and_has_no_driver_is_reset() {
+        let bus = Bus::new();
+        let cards = [
+            // On the loader's list, and off the bus since the second Linux began.
+            bus.card("0000:01:00.0", "0x020000", None, 3),
+            // It never had the bus: a bus for sensors, for example.
+            bus.card("0000:00:1f.3", "0x0c0500", None, 3),
+            // Another card in the place of one on the list.
+            bus.card("0000:02:00.0", "0x020000", None, 3),
+            // Its driver has reset it.
+            bus.card("0000:03:00.0", "0x010802", Some("nvme"), 7),
+        ];
+        cards.iter().for_each(|card| fs::write(card.join("reset"), "").expect("reset"));
+        let list =
+            "0000:01:00.0 8086:159b ice held\n0000:02:00.0 8086:1111 ice held\n0000:03:00.0 8086:159b nvme held\n";
+        assert_eq!(forget(&bus.0, list, NONE).reasons, [""; 0]);
+        let asked = cards.map(|card| fs::read_to_string(card.join("reset")).expect("reset"));
+        assert_eq!(asked, ["1", "", "", ""]);
+    }
+
+    #[test]
+    fn a_card_without_a_reset_gets_its_driver_first_or_is_named() {
+        let bus = Bus::new();
+        let disk = bus.card("0000:00:1f.2", "0x010601", None, 3);
+        fs::write(disk.join("modalias"), "pci:v00008086d0000159B\n").expect("modalias");
+        let list = "0000:00:1f.2 8086:159b ahci held\n";
+        let why = |load: fn(&str) -> Result<(), String>| forget(&bus.0, list, load).reasons;
+        let words =
+            "card 0000:00:1f.2 (8086:159b) had the bus in the dead Linux, has no driver here and offers no reset";
+        assert_eq!(why(|_| Ok(())), [words]);
+        assert_eq!(why(|_| Err("no such module".into())), [format!("{words}: no such module")]);
+        let driver = |kind: &str| {
+            assert_eq!(kind, "pci:v00008086d0000159B");
+            let from = bus.0.with_file_name("drivers/ahci/module");
+            fs::create_dir_all(&from).expect("a driver");
+            fs::write(from.join("initstate"), "live\n").expect("a module");
+            symlink(from.parent().expect("a driver"), disk.join("driver")).map_err(|error| error.to_string())
+        };
+        let done = forget(&bus.0, list, driver);
+        assert_eq!(done.reasons, [""; 0]);
+        assert_eq!(done.said, ["card 0000:00:1f.2 (8086:159b) offers no reset: it has its driver now, ahci"]);
     }
 
     #[test]
