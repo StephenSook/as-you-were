@@ -24,8 +24,8 @@ use crate::waiting;
 /// What is told of every machine that ended with its host's Linux.
 const NOT_BACK: &str = "this server's Linux ended and the machine was not brought back";
 /// What is told of one that had memory here and does not run, when this
-/// worker's file of the Linux before is missing or does not read.
-const NOT_KNOWN: &str = "the machine does not run, and whether this server's Linux ended meanwhile is not known: the worker's record of it is missing or does not read";
+/// worker's file of the Linux before is missing.
+const NOT_KNOWN: &str = "the machine does not run, and whether this server's Linux ended meanwhile is not known: the worker's record of it is missing";
 /// What is told of one whose start a worker began and none saw through, and
 /// whose vmm is gone.
 const BEGUN: &str = "the machine does not run, and it may have been ended after it had begun to run: the worker that started it ended before the machine was seen protected";
@@ -82,6 +82,8 @@ struct Again {
 /// What a worker knows of the machines whose memory is gone.
 #[derive(Default)]
 pub(super) struct Before {
+    /// What the worker before wrote down, until `look_back` takes it.
+    found: Option<Past>,
     past: Option<Past>,
     /// Whether the file has yet to be written as `past` is.
     unwritten: bool,
@@ -100,6 +102,17 @@ struct Last {
 
 fn path(held: &Path) -> PathBuf {
     held.with_file_name("ended.json")
+}
+
+impl Before {
+    /// With what the worker before wrote down beside `held`, if it did.
+    pub(super) fn found(held: &Path) -> anyhow::Result<Self> {
+        let found = super::kept(&path(held), "what ended with the Linux before this one")?;
+        Ok(Self {
+            found,
+            ..Self::default()
+        })
+    }
 }
 
 /// Why `file` does not say on disk what is asked with `whether`. A write that
@@ -250,26 +263,17 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     /// ended with it.
     pub(super) async fn look_back(&mut self, records: &Records, view: &View) {
         if self.before.past.is_none() {
-            let file = path(&self.shared.parts.paths.held);
-            let read = match std::fs::read(&file) {
-                Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| error.to_string()),
+            let mut past = self.before.found.take().unwrap_or_else(|| {
                 // Without the file only a worker that held nothing is known to
                 // be the first one here.
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                    let boot = match self.raised.had_memory().is_empty() {
-                        true => records.boot().to_owned(),
-                        false => String::new(),
-                    };
-                    Ok(Past {
-                        boot,
-                        ..Past::default()
-                    })
+                let boot = match self.raised.had_memory().is_empty() {
+                    true => records.boot().to_owned(),
+                    false => String::new(),
+                };
+                Past {
+                    boot,
+                    ..Past::default()
                 }
-                Err(error) => Err(error.to_string()),
-            };
-            let mut past: Past = read.unwrap_or_else(|why| {
-                tracing::error!(file = %file.display(), "what this worker had in the Linux before does not read: a machine it held that does not run counts as ended with that one: {why}");
-                Past::default()
             });
             if past.boot != records.boot() {
                 let why = records.why_ended(&past.boot);
