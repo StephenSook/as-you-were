@@ -6,12 +6,16 @@
 # of the tests that a runner leaves out (tests/ci/left-out.txt): the last line that
 # "bash tests/ci/suite.sh left-out" prints, in the pull request or a comment on it by one of the project.
 # No review thread of its pull request may be unresolved.
+# A run of a pull request leaves out the parts of the suite that the branch cannot have changed, so a whole
+# run of that very commit on a branch suite/... is asked for too, with every job of the list in it:
+# "git push origin <commit>:refs/heads/suite/<name>".
 # Run it, then: gh pr merge <number> --merge --match-head-commit <commit>
 # then: merge-ok.sh --after <number> [owner/repository]
 # which waits some minutes (AYW_AFTER_SECONDS) and reads the threads once more: review bots write late.
 # AYW_CHECK_RUNS names a file of "name, status, conclusion, service" lines to read in place of GitHub;
 # with it, AYW_CHANGED names a file of the changed paths, AYW_RECORD one of what was written and
-# AYW_MAIN_JOBS main's list of jobs, and AYW_PULLS names the pull requests; "gh" still answers for the threads.
+# AYW_MAIN_JOBS main's list of jobs, AYW_PULLS names the pull requests and AYW_WHOLE a file of the jobs of
+# the runs on suite/..., lines "run, branch, job, conclusion"; "gh" still answers for the threads.
 # A commit cannot take a job out of its own check: a job that main names and the commit does not is a
 # refusal, unless --dropped names it.
 set -euo pipefail
@@ -68,6 +72,7 @@ if [ -n "${AYW_CHECK_RUNS:-}" ]; then
   said=$(cat "${AYW_RECORD:?}")
   main_jobs=$(cat "${AYW_MAIN_JOBS:?}")
   pulls=${AYW_PULLS?}
+  whole=$(cat "${AYW_WHOLE:?}")
 else
   runs=$(gh api --paginate "repos/$repo/commits/$sha/check-runs?per_page=100" \
     --jq '.check_runs[] | [.name, .status, .conclusion // "none", .app.slug] | @tsv') || refuse 'GitHub did not answer'
@@ -81,6 +86,22 @@ else
   # GitHub names at most 300 files: a longer change counts as one of virtax and of the workflow.
   [ "$(grep -c . <<< "$changed" || true)" -lt 300 ] || changed=$'virtax/\ntests/ci/jobs.txt\n.github/workflows/'
   pulls=$(gh api "repos/$repo/commits/$sha/pulls" --jq '.[].number') || refuse 'GitHub did not name the pull request'
+  found=$(gh api "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$sha&event=push&per_page=100" \
+    --jq '.workflow_runs[] | select(.head_branch | startswith("suite/")) | [.id, .head_branch] | @tsv') ||
+    refuse 'GitHub did not name the runs of that commit'
+  whole=''
+  while IFS=$'\t' read -r run branch; do
+    [ -n "$run" ] || continue
+    branch=${branch%$'\r'}
+    # git takes quotes, brackets and "#" in a name. Nothing from outside goes into a jq program, and a name
+    # with more in it than these is not taken at all.
+    [[ $run =~ ^[0-9]+$ && $branch =~ ^suite/[A-Za-z0-9._/-]+$ ]] ||
+      refuse "run $run is on a branch with a name that this gate does not take: $branch"
+    whole+=$(AYW_RUN=$run AYW_BRANCH=$branch gh api --paginate "repos/$repo/actions/runs/$run/jobs?filter=latest&per_page=100" \
+      --jq '.jobs[] | [env.AYW_RUN, env.AYW_BRANCH, .name, .conclusion // "none"] | @tsv') ||
+      refuse 'GitHub did not show the jobs of a run'
+    whole+=$'\n'
+  done <<< "$found"
   said=''
   for number in $pulls; do
     ours='select(.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR") | .body // ""'
@@ -136,6 +157,26 @@ for number in $pulls; do
 done
 [ "$seen" -ge "$wanted" ] || refuse "$seen checks for $wanted jobs"
 [ "$bad" = 0 ] || refuse 'see above'
+
+# One run on suite/... in which every job of the list ended in success: not a job from here and one from there.
+whole=$(tr -d '\r' <<< "$whole")
+full='' nearest="there is none"
+while IFS= read -r run; do
+  [ -n "$run" ] || continue
+  missing=0
+  while IFS= read -r job; do
+    case $job in '' | '#'*) continue ;; esac
+    awk -F '\t' -v r="$run" -v j="$job" '$1 == r && $3 == j && $4 == "success" { found = 1 } END { exit !found }' \
+      <<< "$whole" || missing=$((missing + 1))
+  done <<< "$(names "$jobs")"
+  if [ "$missing" = 0 ]; then
+    full="run $run on $(awk -F '\t' -v r="$run" '$1 == r { print $2; exit }' <<< "$whole")"
+  else
+    nearest="run $run lacks $missing"
+  fi
+done <<< "$(cut -f1 <<< "$whole" | sort -u)"
+[ -n "$full" ] || refuse "no whole run on suite/... of $sha with all $wanted jobs green ($nearest)"
+echo "the whole suite ran on that commit: $full"
 out_named=$(grep -c -v -e '^#' -e '^$' <<< "$left" || true)
 if [ "$out_named" != 0 ] && grep -q '^virtax/' <<< "$changed"; then
   record=$(tr -d '\r' <<< "$said" |

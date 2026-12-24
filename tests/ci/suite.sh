@@ -5,6 +5,10 @@
 # The tests that a runner does not run are in left-out.txt; suite.sh left-out [package] runs them.
 # The tests that run one at a time, after the others of their crate, are in alone.txt.
 #   AYW_SUITE_ALL=1     every crate of virtax counts as changed
+#   AYW_BASE=<commit>   a branch's run: a part whose crates the branch cannot have changed (touched.py)
+#                       is not run again when GitHub says that the same part is green on that commit of
+#                       main. "HEAD^1" is that commit where a pull request's merge is checked out. It asks
+#                       with "gh", about GITHUB_REPOSITORY.
 #   AYW_PREPARE=1       installs what the build needs first (a throwaway machine: it uses sudo)
 #   AYW_ROOT_TESTS=1    runs the tests that need root or /dev/kvm too (a throwaway machine only:
 #                       they make network devices, rules and BPF programs)
@@ -172,6 +176,35 @@ if [ ${#selected[@]} = 0 ]; then
   exit 0
 fi
 printf 'suite %s: %s\n' "$part" "${selected[*]}"
+
+if [ -n "${AYW_BASE:-}" ] && [ "${AYW_SUITE_ALL:-}" != 1 ]; then
+  # On anything but a merge, HEAD^1 would be the branch's own commit before the last.
+  [ "$AYW_BASE" != 'HEAD^1' ] || git rev-parse -q --verify 'HEAD^2^{commit}' > /dev/null ||
+    stop "suite $part: AYW_BASE is HEAD^1, and HEAD is no merge"
+  base=$(git rev-parse -q --verify "$AYW_BASE^{commit}") || stop "suite $part: there is no commit $AYW_BASE"
+  touched=$("$python" "$lib/touched.py" "$base" | tr -d '\r') || stop "suite $part: touched.py failed: $touched"
+  why=''
+  if grep -q '^every' <<< "$touched"; then
+    why="$(cut -f2 <<< "$touched")"
+  else
+    for line in "${selected[@]}"; do
+      if grep -qxF -- "${line%% *}" <<< "$touched"; then why="${line%% *} is touched"; fi
+    done
+  fi
+  if [ -z "$why" ]; then
+    said=$(gh api -X GET "repos/${GITHUB_REPOSITORY:?}/commits/$base/check-runs" -f check_name="suite ($part)" \
+      -f per_page=100 --jq '.check_runs[] | select(.app.slug == "github-actions") | .status + " " + (.conclusion // "none")') ||
+      said='GitHub did not answer'
+    said=$(tr -d '\r' <<< "$said")
+    if [ -n "$said" ] && ! grep -qvxF 'completed success' <<< "$said"; then
+      echo "suite $part: not touched, green on main ${base:0:9}"
+      exit 0
+    fi
+    why="not touched, but not green on main ${base:0:9}: ${said:-no run of it there}"
+  fi
+  echo "suite $part: runs, because: $why"
+fi
+unset GH_TOKEN
 
 if [ "${AYW_PREPARE:-}" = 1 ]; then
   bash "$lib/tools.sh" zig bpf-linker pebble

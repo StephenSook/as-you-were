@@ -130,6 +130,10 @@ jobs:
     name: suite (${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
+      # to ask whether the same part is green on main
+      checks: read
     strategy:
       fail-fast: false
       matrix:
@@ -138,6 +142,10 @@ jobs:
       AYW_PREPARE: 1
       AYW_ROOT_TESTS: 1
       AYW_SUITE_ALL: ${{ startsWith(github.ref, 'refs/heads/suite/') && 1 || 0 }}
+      # A pull request into main runs only what it can have changed; what it skips has to be green on the
+      # commit of main that it is merged into. merge-ok.sh still asks for a whole run on suite/**.
+      AYW_BASE: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && 'HEAD^1' || '' }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -544,6 +544,74 @@ claims_group() {
   want 1 'holds no claim' 'claims: an empty table' "${claims[@]}" "$repo" "$python"
 }
 
+merge_online() { # runs inside merge_group: merge-ok.sh asks "gh" for everything
+  local ok="$here/../merge-ok.sh" sha=0123456789012345678901234567890123456789 at="$work/github" job sep=''
+  mkdir -p "$at/bin"
+  cat > "$at/bin/gh" <<'GH'
+#!/usr/bin/env bash
+at=$(dirname "$0")/..
+where='' filter=''
+shift
+while [ $# -gt 0 ]; do
+  case $1 in
+    --jq) filter=$2; shift ;;
+    -H | -f | -F) shift ;;
+    --paginate) ;;
+    *) where=$1 ;;
+  esac
+  shift
+done
+case $where in
+  graphql) exit 0 ;;
+  *contents/tests/ci/jobs.txt*) cat "$at/jobs.txt"; exit ;;
+  *contents/tests/ci/left-out.txt*) exit 0 ;;
+  *check-runs*) file=checks ;;
+  */compare/*) file=compare ;;
+  */pulls) file=pulls ;;
+  *workflows/ci.yml/runs*) file=runs ;;
+  */actions/runs/*/jobs*) file=jobs ;;
+  */comments*) file=comments ;;
+  */issues/*) file=issue ;;
+  *) echo "no answer planted for $where" >&2; exit 1 ;;
+esac
+jq -r "$filter" "$at/$file.json"
+GH
+  chmod +x "$at/bin/gh"
+  cp "$here/jobs.txt" "$at/jobs.txt"
+  local checks='' jobs=''
+  while IFS= read -r job; do
+    case $job in '' | '#'*) continue ;; esac
+    checks+="$sep{\"name\":\"$job\",\"status\":\"completed\",\"conclusion\":\"success\",\"app\":{\"slug\":\"github-actions\"}}"
+    jobs+="$sep{\"name\":\"$job\",\"conclusion\":\"success\"}"
+    sep=,
+  done < "$here/jobs.txt"
+  printf '{"check_runs":[%s]}' "$checks" > "$at/checks.json"
+  printf '{"jobs":[%s]}' "$jobs" > "$at/jobs.json"
+  cp "$at/jobs.json" "$at/jobs.green"
+  printf '{"files":[{"filename":"docs/LIMITS.md"}]}' > "$at/compare.json"
+  printf '[{"number":7}]' > "$at/pulls.json"
+  printf '{"author_association":"OWNER","body":""}' > "$at/issue.json"
+  printf '[]' > "$at/comments.json"
+  on() { # on <branch>: the one run of the commit is on it
+    jq -n --arg branch "$1" '{workflow_runs: [{id: 11, head_branch: $branch}]}' > "$at/runs.json"
+  }
+  ask() { env -u AYW_CHECK_RUNS -u AYW_PULLS "PATH=$at/bin:$PATH" bash "$ok" "$sha"; }
+
+  on suite/a
+  want 0 'run 11 on suite/a' 'merge: asked of GitHub, a whole run is found' ask
+  on suite/v0.1.19_again/a-b
+  want 0 'run 11 on suite/v0.1.19_again/a-b' 'merge: a name with more signs gives the same answer' ask
+  sed 's/{"name":"zig","conclusion":"success"}/{"name":"zig","conclusion":"failure"}/' "$at/jobs.green" > "$at/jobs.json"
+  on suite/a
+  want 1 'lacks 1' 'merge: asked of GitHub, a red job of the run is seen' ask
+  # git takes this name. In a program of jq it ends the list early and comments the rest out.
+  on 'suite/a",.name,"success"]|@tsv#'
+  want 1 'a name that this gate does not take' 'merge: a branch name that would turn a red job green' ask
+  cp "$at/jobs.green" "$at/jobs.json"
+  on 'suite/a"b'
+  want 1 'a name that this gate does not take' 'merge: a branch name with a quote' ask
+}
+
 merge_group() {
   local ok="$here/../merge-ok.sh" sha=0123456789012345678901234567890123456789 job
   local all="$work/all.tsv" some="$work/some.tsv" changed="$work/changed" said="$work/said" n
@@ -569,7 +637,23 @@ GH
     printf '%s\tcompleted\tsuccess\tgithub-actions\n' "$job"
   done < "$here/jobs.txt" > "$all"
 
+  awk -F '\t' '{ print "11\tsuite/a\t" $1 "\tsuccess" }' "$all" > "$work/whole"
+  export AYW_WHOLE="$work/whole"
   want 0 'none failed' 'merge: every job green' env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha"
+  want 0 'the whole suite ran on that commit: run 11 on suite/a' 'merge: and the whole run is named' \
+    env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha"
+  : > "$work/no-whole"
+  want 1 'no whole run on suite/' 'merge: no run on suite/... of the commit' \
+    env "AYW_CHECK_RUNS=$all" "AYW_WHOLE=$work/no-whole" bash "$ok" "$sha"
+  grep -v 'suite (net)' "$work/whole" > "$work/part-whole"
+  want 1 'run 11 lacks 1' 'merge: a run on suite/... that lacks a job' \
+    env "AYW_CHECK_RUNS=$all" "AYW_WHOLE=$work/part-whole" bash "$ok" "$sha"
+  sed 's/suite (net)\tsuccess/suite (net)\tfailure/' "$work/whole" > "$work/part-whole"
+  want 1 'lacks 1' 'merge: a run on suite/... with a red job' \
+    env "AYW_CHECK_RUNS=$all" "AYW_WHOLE=$work/part-whole" bash "$ok" "$sha"
+  { grep -v 'suite (net)' "$work/whole"; printf '12\tsuite/b\tsuite (net)\tsuccess\n'; } > "$work/part-whole"
+  want 1 'no whole run' 'merge: two runs that only together hold every job' \
+    env "AYW_CHECK_RUNS=$all" "AYW_WHOLE=$work/part-whole" bash "$ok" "$sha"
   grep -v '^virtax-suite' "$all" > "$some"
   want 1 'missing: virtax-suite' 'merge: a job that did not run' env "AYW_CHECK_RUNS=$some" bash "$ok" "$sha"
   sed 's/^zig\tcompleted\tsuccess/zig\tcompleted\tfailure/' "$all" > "$some"
@@ -625,7 +709,8 @@ GH
   rm "$work/gh-fails"
   want 1 'no pull request holds' 'merge: a commit without a pull request' env "AYW_CHECK_RUNS=$all" AYW_PULLS= bash "$ok" "$sha"
   export PATH=$path_before
-  unset AYW_CHANGED AYW_RECORD AYW_MAIN_JOBS AYW_PULLS AYW_AFTER_SECONDS
+  merge_online
+  unset AYW_CHANGED AYW_RECORD AYW_MAIN_JOBS AYW_PULLS AYW_AFTER_SECONDS AYW_WHOLE
 }
 
 site_base() { # a copy of the repository with the page as it is
@@ -1064,6 +1149,83 @@ trees_group() {
     bash -c 'cd "$1" && AYW_TREES_ONLY=1 RUNNER_TEMP="$2" AYW_OURS=nowhere bash tests/ci/chance.sh 0; [ $? = 2 ] && exit 1' - "$repo" "$work/gone-tmp"
 }
 
+on_main() { # on_main <name>: main holds our changes to three crates; planted-new depends on virtax-storage,
+  # and virtax-network reads a file of docs/. Sets repo and main.
+  suite_base "$1"
+  local v="$repo/virtax" f
+  printf 'virtax-storage = { path = "../worker/storage" }\n' >> "$v/newplace/Cargo.toml"
+  for f in worker/storage newplace; do printf '// ours\n' >> "$v/$f/src/lib.rs"; done
+  printf 'const NOTE: &str = include_str!("../../../../docs/note.txt");\n#[test]\nfn reads() { assert!(!NOTE.is_empty()); }\n' \
+    >> "$v/worker/network/src/lib.rs"
+  printf 'a note\n' > "$repo/docs/note.txt"
+  (cd "$v" && cargo generate-lockfile --offline -q)
+  git -C "$repo" add -A
+  git -C "$repo" commit -qm 'Main'
+  main=$(git -C "$repo" rev-parse HEAD)
+  printf 'completed success\n' > "$work/answer"
+  rm -f "$work/asked" "$work/gh-down"
+}
+
+branch_group() { # runs inside suite_group
+  local main
+  mkdir -p "$work/bin-suite"
+  cat > "$work/bin-suite/gh" <<GH
+#!/bin/sh
+echo "\$*" >> "$work/asked"
+[ ! -e "$work/gh-down" ] || { echo 'HTTP 502' >&2; exit 1; }
+cat "$work/answer"
+GH
+  chmod +x "$work/bin-suite/gh"
+  part_run() { # part_run <part>
+    env "PATH=$work/bin-suite:$PATH" "AYW_BASE=$main" GITHUB_REPOSITORY=o/r bash "$suite" part "$1" "$repo"
+  }
+  again() { git -C "$repo" checkout -q -- . && git -C "$repo" clean -qfd && printf 'completed success\n' > "$work/answer"; }
+
+  on_main branch
+  want 0 "suite rest-3: not touched, green on main ${main:0:9}" 'branch: a part that nothing changed is not run again' \
+    part_run rest-3
+  want 0 - 'branch: and it asked about that part on that commit' \
+    grep -q -- "repos/o/r/commits/$main/check-runs -f check_name=suite (rest-3) " "$work/asked"
+  printf '// branch\n' >> "$repo/virtax/worker/storage/src/lib.rs"
+  want 0 'runs, because: planted-new is touched' 'branch: a crate that is touched only through its dependency runs' \
+    part_run rest-3
+  want 0 'not touched, green on main' 'branch: and a crate beside it does not' part_run net
+  again
+  printf '# changed\n' >> "$repo/tests/ci/run-one.sh"
+  want 0 'runs, because: tests/ci/run-one.sh changed' 'branch: a changed script of the tests, so every part runs' part_run net
+  again
+  mkdir -p "$repo/.github/workflows"
+  printf 'on: push\n' > "$repo/.github/workflows/ci.yml"
+  want 0 'runs, because: .github/workflows/ci.yml changed' 'branch: a changed workflow, so every part runs' part_run net
+  again
+  printf 'x\n' > "$repo/virtax/loose.txt"
+  want 0 'belongs to no crate' 'branch: a file of virtax that no crate holds, so every part runs' part_run net
+  again
+  printf 'another note\n' > "$repo/docs/note.txt"
+  want 0 'runs, because: virtax-network is touched' 'branch: a file that a crate reads from outside virtax' part_run net
+  want 0 'not touched, green on main' 'branch: which touches no other crate' part_run rest-3
+  again
+  printf 'words\n' > "$repo/docs/other.md"
+  want 0 'not touched, green on main' 'branch: a page that no crate reads touches none' part_run net
+  printf 'completed failure\n' > "$work/answer"
+  want 0 'runs, because: not touched, but not green on main' 'branch: a part that is red on main runs' part_run net
+  printf 'completed success\ncompleted failure\n' > "$work/answer"
+  want 0 'but not green on main' 'branch: one red run among green ones is red' part_run net
+  printf 'in_progress none\n' > "$work/answer"
+  want 0 'but not green on main' 'branch: a part still running on main runs' part_run net
+  : > "$work/answer"
+  want 0 'no run of it there' 'branch: a part that never ran on main runs' part_run net
+  : > "$work/gh-down"
+  want 0 'GitHub did not answer' 'branch: a question that fails is no green' part_run net
+  again
+  rm -f "$work/asked" "$work/gh-down"
+  want 0 '1 changed crates' 'branch: a run of everything ignores the base' env AYW_SUITE_ALL=1 "AYW_BASE=$main" \
+    "PATH=$work/bin-suite:$PATH" bash "$suite" part net "$repo"
+  want 0 - 'branch: and asks nothing' bash -c '[ ! -e "$1" ]' - "$work/asked"
+  want 1 'HEAD is no merge' 'branch: HEAD^1 where no merge is checked out' \
+    env 'AYW_BASE=HEAD^1' GITHUB_REPOSITORY=o/r bash "$suite" part net "$repo"
+}
+
 suite_group() {
   python=$(command -v python3 || command -v python)
   local suite="$here/suite.sh" root=(env AYW_ROOT_TESTS=1 AYW_SUDO=env)
@@ -1304,6 +1466,8 @@ suite_group() {
   want 0 - 'suite: the workflow runs every part' test \
     "$(sed -n 's/^ *part: \[\(.*\)\]/\1/p' "$here/../../.github/workflows/ci.yml" | tr -d ' ' | tr ',' ' ')" \
     = "$(bash "$suite" parts | tr '\n' ' ' | sed 's/ $//')"
+
+  branch_group
 }
 
 zig_base() {
@@ -1461,7 +1625,7 @@ case $group in
     site_group
     ;;
   merge)
-    planned=25
+    planned=35
     merge_group
     ;;
   claims)
@@ -1469,7 +1633,7 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=58
+    planned=76
     suite_group
     ;;
   workflow)
