@@ -176,8 +176,16 @@ def say(rig, offset, ident):
         time.sleep(0.1)
 
 
+def ready(rig):
+    """After a comeback a server has no second Linux until it was restarted or has made itself ready again. A crash
+    there takes the machines, and that says nothing about a comeback."""
+    if rig.takeover and rig.again(rig.call, "ssh", "cat /sys/kernel/kexec_crash_loaded", timeout=10).strip() != "1":
+        raise ValueError("no second Linux is loaded on this server, so it is not crashed. Restart it in the usual way")
+
+
 def random_panic(rig, w, prior, ident):
     """Crash the server while numbered requests run. Returns the look that showed a new start."""
+    ready(rig)
     print(f"planted crash on server {rig.number}, {rig.kind}", flush=True)
     offset = int(rig.call("console", "--size", timeout=5))
     say(rig, offset, ident)

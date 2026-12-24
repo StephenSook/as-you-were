@@ -153,6 +153,10 @@ These things need a word more:
 - **A lost answer of the server is no answer.** A server that has just crashed is busy. What it is asked after
   the crash it is asked again for up to 60 s when nothing comes back, and an answer is taken as it is. Its driver
   has 330 s to see it back with virtax, a real one as long as its watchdog has and 330 s more.
+- **No crash without a second Linux.** With `--takeover` `run.py` asks the kernel of the server just before the
+  order to crash whether a second Linux is loaded (`kexec_crash_loaded`). If not, the round ends there and no crash is
+  ordered. A server on which machines came back has none until it was restarted in the usual way. So one call with
+  several rounds needs a restart between them, or a call for each.
 - **What a plain server loses is counted.** `confirmed` is how many numbers were answered to the caller
   in this round, and `on_disk` how many of them a new connection found on the guest's disk after the
   event. An orderly restart has to keep them all, or the round does not count (`hits` 0).

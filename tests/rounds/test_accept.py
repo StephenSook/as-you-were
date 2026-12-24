@@ -332,8 +332,9 @@ def test_the_memory_does_not_vouch_for_the_disk(tmp_path, replay, monkeypatch):
     """The disk lost a confirmed number. The guest lives on with its memory, where the file is whole."""
     root = play(tmp_path, 1, "panic", away=1, takeover=True, forgets=True)
     assert replay(root / "1-panic") == ("FAIL", "disk_lost_writes")
-    ledger, = [p.read_bytes() for p in tmp_path.glob("witness.numbers-*")]
-    lost = int((tmp_path / "lost-block").read_text())
+    server, = tmp_path.glob("server-*")
+    ledger, = [p.read_bytes() for p in server.glob("witness.numbers-*")]
+    lost = int((server / "lost-block").read_text())
     chains = judge.Round(root / "1-panic").chains
     assert ledger[lost*BLOCK:][:BLOCK] == block(chains[lost])
 

@@ -89,6 +89,7 @@ class Stand(Rig):
         self.away, self.slow, self.new, self.reset = away, slow, new, reset
         self.lost, self.known = lost, True
         self.takeover, self.forgets, self.idle = takeover, forgets, idle
+        self.loaded = takeover  # Is a second Linux ready for the next crash?
         self.lingers, self.boots = lingers, boots
         self.dying = None
         self.arguments, self.second_boot = ARGUMENTS, None
@@ -154,6 +155,8 @@ class Stand(Rig):
             if "/proc/vmcore" in args[0]:
                 there = self.second_boot == self.boot
                 return f"{SECOND}\n#1 SMP played\n{self.boot}\n{up}\n" if there else ""
+            if "kexec_crash_loaded" in args[0]:
+                return f"{int(self.loaded)}\n"
             if "virtax-vmm" in args[0]:
                 return f"{self.children[-1].pid}\n"
             if args[0].startswith("kill -"):
@@ -172,7 +175,7 @@ class Stand(Rig):
                 self.later(1.5, self.children[-2].kill)
             return ""
         assert action == "crash"
-        before, start = self.boot, len(self.text)
+        before, start, self.loaded = self.boot, len(self.text), False
         time.sleep(self.slow)
         asked = clock()
         self.run_on(0.3)

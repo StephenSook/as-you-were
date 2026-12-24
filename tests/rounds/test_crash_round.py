@@ -331,6 +331,22 @@ def test_one_lost_answer_of_the_server_is_no_end(tmp_path, wrong):
     assert "console" in lost and "vx" in lost and len(lost) >= 4
 
 
+def test_no_order_to_crash_without_a_second_linux(tmp_path):
+    """A server on which machines came back is not ready for the next crash. A plain restart there says nothing."""
+    with pytest.raises(ValueError, match="no second Linux"):
+        play(tmp_path, 2, "panic", away=1, takeover=True, lingers=0.1, boots=2, one_server=True)
+    good, bad = rows(tmp_path / "rounds/rounds.jsonl")
+    assert (good["verdict"], good["hits"]) == ("PASS", 1)
+    assert (bad["verdict"], bad["observed"], bad["hits"]) == ("INCOMPLETE", "ValueError", 0)
+    said = [e["step"] for e in rows(tmp_path / "rounds/2-panic/events.jsonl")]
+    assert "boundary" in said and "dispatch" not in said
+
+
+def test_a_plain_server_needs_none(played):
+    """There the crash has no second Linux to meet, and that is the control."""
+    assert [row["hits"] for row in rows(played / "rounds.jsonl")] == [1] * 6
+
+
 @pytest.mark.parametrize("says", ["starting", None], ids=["not running yet", "no answer"])
 @pytest.mark.parametrize("late", [1, 60], ids=["a moment", "never"])
 def test_virtax_that_needs_a_moment_after_the_crash(tmp_path, replay, says, late):

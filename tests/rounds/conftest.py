@@ -144,26 +144,35 @@ def form_5(path):
 SEEDS = [350397805, 1596285792]  # The same rounds each time. The caller speaks first in the first one.
 
 
-def play(folder, count, *cases, recovery=None, suite="A", prepare=None, **kind):
-    """The rounds of run.py from end to end, with only the server played."""
+def play(folder, count, *cases, recovery=None, suite="A", prepare=None, one_server=False, **kind):
+    """The rounds of run.py from end to end, with only the server played. One that holds a second Linux is
+    another one after each crash, as if it had been restarted, unless it has to be `one_server` for all."""
     root = folder / "rounds"
     root.mkdir()
-    rig = Stand(folder, **kind)
-    if prepare:
-        prepare(rig)
-    bound = run.target(rig) if rig.kind == "metal" else (folder, dict(qemu_pid=1, start_ticks=1))
-    try:
-        with pytest.MonkeyPatch.context() as patch:
-            if rig.kind == "qemu":  # There is no such process.
-                patch.setattr(run, "target", lambda rig: bound)
-            patch.setenv("AYW_COMMIT", "0" * 40)
-            for module in (witness, judge, run) if recovery else ():
-                patch.setattr(module, "RECOVERY", recovery)
-            trials = [t for t in run.schedule(run.catalog(), SEEDS[:count], rig.takeover, suite)
-                      if t["case"] in cases]
-            run.rounds(rig, bound, trials, root)
-    finally:
-        rig.stop()
+    trials = [t for t in run.schedule(run.catalog(), SEEDS[:count], kind.get("takeover", False), suite)
+              if t["case"] in cases]
+    parts = [[]]
+    for trial in trials:
+        parts[-1].append(trial)
+        if trial["case"] == "panic" and trial["takeover"] and not one_server:
+            parts.append([])
+    for part in filter(None, parts):
+        place = folder / f"server-{part[0]['round']}-{part[0]['case']}"
+        place.mkdir(0o700)
+        rig = Stand(place, **kind)
+        if prepare:
+            prepare(rig)
+        bound = run.target(rig) if rig.kind == "metal" else (place, dict(qemu_pid=1, start_ticks=1))
+        try:
+            with pytest.MonkeyPatch.context() as patch:
+                if rig.kind == "qemu":  # There is no such process.
+                    patch.setattr(run, "target", lambda rig, bound=bound: bound)
+                patch.setenv("AYW_COMMIT", "0" * 40)
+                for module in (witness, judge, run) if recovery else ():
+                    patch.setattr(module, "RECOVERY", recovery)
+                run.rounds(rig, bound, part, root)
+        finally:
+            rig.stop()
     return root
 
 
