@@ -142,6 +142,24 @@ def counted(found):
     add('counted-busy-went-on', good, len(folders), 'of the rounds: a machine with two busy processors went on',
         tree(ROOT / 'crash-busy-1/where.txt'), 'bash tests/rounds/cpu.sh check results/crash-busy-1', folders)
 
+    # Packed series: count.txt says what became of each round, and tests/rounds/test_processors.py counts them again.
+    processors, of = ROOT / 'processors', {}
+    for line in (processors / 'count.txt').read_text(encoding='utf-8').splitlines():
+        if re.fullmatch(r'[a-z]+(-[a-z]+)*(-\d+)?', line):
+            of[line] = rounds = []
+        elif (verdict := line.partition(' ')[0]) in ('RIGHT', 'WRONG', 'INVALID', 'INCOMPLETE'):
+            rounds.append((verdict, 'the round was broken off' in line))
+    for name, series, what, cell in (
+            ('places', ('one-1', 'one-2'), 'one processor went on, crashed at one of 15 places in KVM', 2),
+            ('places-two', ('two-1', 'two-2'), 'two processors went on, crashed at one of 15 places in KVM', 2),
+            ('interrupt', ('interrupt',), 'one processor went on after a panic in an interrupt', None),
+            ('timer-taken', ('apart',), "two processors went on, crashed while KVM took the timer's interrupt", None)):
+        # One that was broken off before its crash says nothing about a crash.
+        ended = [verdict for one in series for verdict, broken_off in of[one] if not broken_off]
+        add(f'counted-{name}', ended.count('RIGHT'), len(ended), f'of the rounds: a machine with {what}',
+            'the trees that results/processors names', 'the commands in results/processors/README.md',
+            [processors, *([ROOT / 'traps-below/after-a-crash'] if series == ('apart',) else [])], cell)
+
     def same_boot(folder):
         at = float((folder / 'crash.txt').read_text().split()[1])
         rows = [line.split() for line in (folder / 'heard.txt').read_text().splitlines()]
