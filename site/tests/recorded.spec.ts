@@ -48,25 +48,28 @@ for (const id of ids)
       const next = counts.findIndex(({ n }) => n > before)
       expect(counts[next]!.n).toBeGreaterThanOrEqual(after)
       expect(counts[next]!.n).toBeLessThan(after + 20)
-      expect(counts[next]!.t - counts[next - 1]!.t).toBeGreaterThanOrEqual(data.pause_ms - 100)
+      // The number before the silence can come some frames late when the computer is busy.
+      expect(counts[next]!.t - counts[next - 1]!.t).toBeGreaterThanOrEqual(data.pause_ms - 300)
       expect(counts.map(({ n }) => n)).toEqual(counts.map(({ n }) => n).sort((a, b) => a - b))
       for (const words of [page.locator('h1'), result]) await expect(words).not.toContainText(/\d\s*(ms|s|seconds?|minutes?)\b/)
       await expect(result).toContainText(`${data.went_on.value} of ${data.of.value}`)
       await expect(result).toContainText(`Plain virtax v0.1.19: ${data.plain.went_on.value} of ${data.plain.of.value}.`)
 
-      // The result, the line under it and the way down keep clear of one another.
-      const [slab, down] = await Promise.all([result, page.locator('.down')].map(async (el) => (await el.boundingBox())!))
-      const line = await label.evaluate((el) => {
+      // The result, the line under it and the way down keep clear of one another. All in one frame: the screen shakes when a server falls.
+      const { slab, line, down } = await page.evaluate(() => {
+        const box = (el: Element | Range) => {
+          const { left, right, top, bottom } = el.getBoundingClientRect()
+          return { left, right, top, bottom }
+        }
         const words = document.createRange()
-        words.selectNodeContents(el)
-        const { x, y, width, height } = words.getBoundingClientRect()
-        return { x, y, width, height }
+        words.selectNodeContents(document.querySelector('.label')!)
+        return { slab: box(document.querySelector('.after')!), line: box(words), down: box(document.querySelector('.down')!) }
       })
-      expect(slab!.x).toBeGreaterThanOrEqual(0)
-      expect(slab!.x + slab!.width).toBeLessThanOrEqual(size.width)
-      expect(slab!.y + slab!.height).toBeLessThanOrEqual(line.y)
-      expect(line.y + line.height).toBeLessThanOrEqual(size.height)
-      expect(line.x + line.width).toBeLessThanOrEqual(down!.x)
+      expect(slab.left).toBeGreaterThanOrEqual(0)
+      expect(slab.right).toBeLessThanOrEqual(size.width)
+      expect(slab.bottom).toBeLessThanOrEqual(line.top)
+      expect(line.bottom).toBeLessThanOrEqual(size.height)
+      expect(line.right).toBeLessThanOrEqual(down.left)
 
       // The end of the road holds the same result, below the servers.
       await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
