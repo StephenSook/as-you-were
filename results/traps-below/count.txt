@@ -1,0 +1,8 @@
+free: something missed in 2, 1, 9, 11, 3, 10, 0, 0, 0, 0, at most 11 of 1300 busy turns
+free: something missed in 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, at most 1 of 1300 quiet turns
+apart: something missed in 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, at most 0 of 1300 busy turns
+apart: something missed in 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, at most 0 of 1300 quiet turns
+mixed: something missed in 12, 17, 10, 13, 10, 10, 8, 9, 16, 15, at most 17 of 1300 busy turns
+mixed: something missed in 4, 1, 4, 4, 4, 2, 2, 1, 6, 3, at most 6 of 1300 quiet turns
+after a crash, apart: missed before it in 0 of 10 rounds, after it in 0, seen at no ms after the comeback
+after a crash, loose: missed before it in 0 of 3 rounds, after it in 3, seen 259, 401, 387 ms after the comeback
