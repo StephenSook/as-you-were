@@ -220,6 +220,18 @@ def test_both_sides_of_the_recovery_time(stand, tmp_path, short, away, reason, a
     assert said(result) == answer
 
 
+def test_a_silence_is_waited_for_to_its_end(stand, tmp_path, monkeypatch, short):
+    """The ordinary clock can run faster than the one that the judges read, and here it does. By it a real wait of
+    120 s was 2 ms too short for them, and the control that had to be FAIL was INCOMPLETE."""
+    monkeypatch.setattr(time, "monotonic", lambda: time.clock_gettime(time.CLOCK_MONOTONIC_RAW) * 1.02)
+    w = stand().witness(tmp_path / "silent", "caller")
+    w.mark("boundary", {"case": "cut"})
+    w.cut()
+    w.mark("silenced", {})
+    w.check()
+    assert next(e["data"] for e in w.steps if e["step"] == "stream")["waited_ms"] >= 2000
+
+
 def test_no_answer_after_the_server_came_back(stand, tmp_path, short):
     result, steps = crash(stand(), tmp_path / "gone")
     assert result == {"verdict": "FAIL", "reason": "guest_silent"}

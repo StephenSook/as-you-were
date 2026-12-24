@@ -8,6 +8,8 @@
       machine opens one every 20 ms the other way. Each line `phase <name>` that it reads begins a new part of the run,
       `anew` lets the held ways go and opens new ones, and with `end` it prints for each part what was sent, what was lost on
       which way, and the longest silence.
+  anew.py judge <what the caller printed> <programs.txt of anew.sh> <worker> [<ingress node>]
+      ends with 0 only if every part of the run is there, each with all its ways, and nothing was lost where that is asked
 
 The machine answers in ports 8082 (TCP) and 8081 (UDP). The caller listens on 9396 (TCP, held), 9397 (UDP) and 9398 (TCP,
 new ones). A lost packet of TCP is seen as one that a side had to send again although the other had not got it, and a new
@@ -19,6 +21,7 @@ import contextlib
 import itertools
 import json
 import os
+import pathlib
 import socket
 import struct
 import sys
@@ -29,6 +32,8 @@ EVERY = 0.002
 NEW_EVERY = 0.02
 # What a lost first packet costs a connection: Linux sends it again after a second.
 LATE = 1.0
+HELD = ("tcp_opened_by_the_caller", "tcp_opened_by_the_machine", "udp_begun_by_the_caller", "udp_begun_by_the_machine")
+NEW = ("new_ones_by_the_caller", "new_ones_by_the_machine")
 
 
 def sent_again(connection):
@@ -227,6 +232,22 @@ def new_ones(opened, begin, end):
     }
 
 
+def by_numbers(arrived, end):
+    """The attempts of the machine, from the numbers that arrived: when, which, how long the one before took, and what that
+    one sent again. One that did not arrive is only seen by a later number, so one has to come after `end`."""
+    numbers = {number for _, number, _, _ in arrived}
+    found, known = [], min(numbers, default=0)
+    for now, number, took, again in arrived:
+        gone = (missing for missing in range(known, number) if missing not in numbers)
+        found += [(now, 0.0, 0, f"number {missing} never came") for missing in gone]
+        if number - 1 in numbers:
+            found.append((now - took, took, again, None))
+        known = max(known, number)
+    if not any(now >= end for now, *_ in arrived):
+        found.append((end - 1e-6, 0.0, 0, "nothing came after the end, so the last ones are not known"))
+    return found
+
+
 def tcp_way(connection):
     connection.settimeout(None)
     connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
@@ -271,12 +292,13 @@ def four_ways(address, tcp, udp, door):
     outward.settimeout(10)
     _, machine_from = outward.recvfrom(100)
     outward.settimeout(None)
-    return {
-        "tcp_opened_by_the_caller": tcp_way(socket.create_connection((address, tcp), 10)),
-        "tcp_opened_by_the_machine": tcp_way(held),
-        "udp_begun_by_the_caller": udp_way(inward),
-        "udp_begun_by_the_machine": udp_way(outward, machine_from),
-    }
+    ways = (
+        tcp_way(socket.create_connection((address, tcp), 10)),
+        tcp_way(held),
+        udp_way(inward),
+        udp_way(outward, machine_from),
+    )
+    return dict(zip(HELD, ways, strict=True))
 
 
 def caller(address, tcp, udp):
@@ -284,9 +306,9 @@ def caller(address, tcp, udp):
     print("listens", flush=True)
     doors[0].settimeout(60)
     ways = four_ways(address, tcp, udp, doors[0])
-    by_caller, by_machine, over = [], [], threading.Event()
+    by_caller, arrived, over = [], [], threading.Event()
 
-    def one(begin):
+    def one(place, begin):
         again, error = 0, None
         try:
             with socket.create_connection((address, tcp), 10) as connection:
@@ -301,27 +323,26 @@ def caller(address, tcp, udp):
                     error = "no answer"
         except OSError as failed:
             took, error = time.monotonic() - begin, str(failed)
-        by_caller.append((begin, took, again, error))
+        by_caller[place] = (begin, took, again, error)
 
     def open_them():
         while not over.is_set():
-            threading.Thread(target=one, args=(time.monotonic(),), daemon=True).start()
+            # It counts from its beginning, also if it never ends.
+            by_caller.append((time.monotonic(), 0.0, 0, "it has not ended"))
+            threading.Thread(target=one, args=(len(by_caller) - 1, by_caller[-1][0]), daemon=True).start()
             time.sleep(NEW_EVERY)
 
     def take_them():
-        last = None
         while True:
             connection = doors[1].accept()[0]
             now = time.monotonic()
-            number, took, again = next(lines(connection), b"0 0 0").split()
-            connection.sendall(b"x")
+            line = next(lines(connection), None)
+            with contextlib.suppress(OSError):
+                connection.sendall(b"x")
             connection.close()
-            number, took = int(number), float(took)
-            if last is not None:
-                # What did not arrive at all is only seen by the number after it.
-                by_machine.extend((now, 0.0, 0, f"number {missing} never came") for missing in range(last + 1, number))
-                by_machine.append((now - took, took, int(again), None))
-            last = number
+            if line:
+                number, took, again = line.split()
+                arrived.append((now, int(number), float(took), int(again)))
 
     for work in (open_them, take_them):
         threading.Thread(target=work, daemon=True).start()
@@ -347,13 +368,13 @@ def caller(address, tcp, udp):
         way.stop = True
     # Whatever is only late comes now, also what a side has to send again more than once.
     time.sleep(5)
+    by_machine = by_numbers(list(arrived), end)
     told = {}
     for (name, begin, held), (_, until, _) in zip(phases, [*phases[1:], ("", end, {})]):
         told[name] = {
             "seconds": round(until - begin, 1),
             **{which: way.told(begin, until) for which, way in held.items()},
-            "new_ones_by_the_caller": new_ones(by_caller, begin, until),
-            "new_ones_by_the_machine": new_ones(by_machine, begin, until),
+            **{which: new_ones(some, begin, until) for which, some in zip(NEW, (by_caller, by_machine), strict=True)},
         }
     print(json.dumps(told), flush=True)
 
@@ -379,11 +400,56 @@ def lacks(part):
     return found
 
 
+def judge(told, programs, servers):
+    """One line for each part of a run of anew.sh, and whether all of them are there and as they have to be."""
+    wrong = []
+    asked = [f"{kind}-{server}" for kind in ("plain", "again") for server in servers]
+    if sorted(asked) != sorted(part["phase"] for part in programs):
+        wrong.append(f"virtax had to open its network in {asked}, and that is not what programs.txt has")
+    # Where the programs are the same as before, virtax has not opened its network, and that phase has shown nothing.
+    for part in programs:
+        if not part["before"] or not part["after"] or set(part["before"]) & set(part["after"]):
+            numbers = f"programs {part['before']}, then {part['after']}"
+            wrong.append(f"{part['phase']}: virtax did not open its network anew: {numbers}")
+    asked = ["still", *(f"plain-{server}" for server in servers)]
+    asked += [f"{kind}-{server}" for server in servers for kind in ("put", "cards", "again")] + ["planted"]
+    if list(told) != asked:
+        wrong.append(f"the parts had to be {asked}, and they are {list(told)}")
+    said = []
+    for name, part in told.items():
+        found = lacks(part)
+        silence = max((way.get("longest_silence_ms", 0) for way in part.values() if isinstance(way, dict)), default=0)
+        seconds = part.get("seconds")
+        said.append(f"{name}: {seconds} s, longest silence {silence} ms, " + ("; ".join(found) or "nothing lost"))
+        if absent := [way for way in HELD + NEW if way not in part]:
+            wrong.append(f"{name}: not one word of {', '.join(absent)}")
+        kind = name.partition("-")[0]
+        blind = [way for way in HELD + NEW if not any(one.startswith(f"{way}: ") for one in found)]
+        if kind == "planted" and blind:
+            wrong.append(f"{name}: a cut that everything has to feel does not show in {', '.join(blind)}")
+        # Neither what `put` does to a network at work is the question, nor what virtax itself does without it.
+        if found and kind not in ("planted", "put", "plain"):
+            wrong.append(f"{name}: {len(found)} reasons, see above")
+    return said, wrong
+
+
+def judge_files(told, programs, *servers):
+    said, wrong = judge(
+        json.loads(pathlib.Path(told).read_text()),
+        [json.loads(line) for line in pathlib.Path(programs).read_text().splitlines()],
+        list(dict.fromkeys(servers)),
+    )
+    print("\n".join([*said, *wrong, "FAIL" if wrong else "PASS"]))
+    sys.exit(bool(wrong))
+
+
 if __name__ == "__main__":
     match sys.argv[1:]:
         case ["machine", far]:
             machine(far)
         case ["caller", address, tcp, udp]:
             caller(address, int(tcp), int(udp))
+        case ["judge", told, programs, *servers] if servers:
+            judge_files(told, programs, *servers)
         case _:
             sys.exit(__doc__)

@@ -356,7 +356,6 @@
 [    1.069966] usbcore: registered new interface driver hub
 [    1.070109] usbcore: registered new device driver usb
 [    1.073360] pps_core: LinuxPPS API ver. 1 registered
-[    1.073499] pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
 [    1.073652] PTP clock support registered
 [    1.073984] EDAC MC: Ver: 3.0.0
 [    1.077817] NetLabel: Initializing

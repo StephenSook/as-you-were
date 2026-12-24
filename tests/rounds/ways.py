@@ -1,0 +1,497 @@
+"""Which connections of a machine go on after its server's Linux crashed: both ends of them, and who has to speak first.
+
+  ways.py machine <the caller's address>
+      the machine's own program. Port 8082 (TCP) and port 8081 (UDP) have to be public.
+  ways.py caller <public address> <public TCP port> <public UDP port>
+      outside. Reads `hurry` a second before the crash, `crash` right before it and `end` after it, and prints what both
+      ends say of each connection.
+  ways.py judge <in|out> <what the caller printed> <what the machine printed on its console>
+      `in` are the connections that the caller opened, `out` those that the machine opened to the outside.
+
+On each TCP connection only one side says something, a number every 100 ms (every 10 ms on those that are held from the
+start), so that after the crash it is known who has to be the first there. New connections are opened all the time and the
+last ones before the crash are kept, so some were made in its last milliseconds. On UDP each question comes from a port of
+its own. It is answered after 20 ms, so that answers are under way when the server dies, and again every second.
+"""
+
+import contextlib
+import itertools
+import json
+import os
+import selectors
+import socket
+import sys
+import threading
+import time
+from pathlib import Path
+
+CALLER = {"tcp": 9396, "udp": 9397}
+MACHINE = {"tcp": 8082, "udp": 8081}
+# How many of the newest ones each of the programs that open them keeps, how many of these the other side may still have
+# to say something to, and how many such programs there are of each kind.
+# A dying Linux stops one processor after the other, and an opener whose packet waits for a dead one waits with it. So
+# there are many, that some still open connections in the last milliseconds.
+NEWEST = 2
+WAITING = 3
+OPENERS = 16
+ASKERS = 12
+# A server that says nothing for so long, after it was told to crash, is dead.
+SILENT = 0.5
+# And one that is heard again after so long had crashed. That is how the machine finds out.
+CRASHED = 2
+SHORTLY = 0.005
+
+
+class End:
+    """This side's end of a TCP connection. The name says who opened it, which one it is, and who speaks."""
+
+    def __init__(self, connection, name=None):
+        connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        self.connection, self.name = connection, name
+        self.opened, self.heard_at = time.monotonic(), None
+        self.said = self.heard = 0
+        self.ready, self.rest, self.wrong = threading.Event(), b"", None
+        self.longest = 0.0
+
+    def number(self, number):
+        now = time.monotonic()
+        self.longest = max(self.longest, now - (self.heard_at or now))
+        self.heard_at = now
+        self.heard += 1
+        if number != self.heard:
+            self.wrong = self.wrong or f"number {number} came where {self.heard} had to"
+
+
+class Question:
+    def __init__(self, way):
+        self.way, self.asked = way, time.monotonic()
+        self.answered, self.answered_at = threading.Event(), None
+        self.again_at, self.after_the_crash = None, False
+
+
+class Side:
+    """What both sides do. `opens` is `in` for the caller and `out` for the machine."""
+
+    def __init__(self, me, opens, own, far):
+        self.me, self.opens, self.far = me, opens, far
+        self.ends, self.questions, self.askers = {}, {}, {}
+        self.failed = []
+        self.last_sign, self.pause, self.dead, self.back, self.quiet = 0.0, 0.1, None, None, False
+        self.crashed = False
+        self.door = socket.create_server(("0.0.0.0", own["tcp"]), backlog=1024)
+        self.answers = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.answers.bind(("0.0.0.0", own["udp"]))
+        self.ears = selectors.DefaultSelector()
+
+    def start(self):
+        works = [(self.take,), (self.hear,), (self.speak,), (self.answer,), (self.answer_again,)]
+        for speaker in ("machine", "caller"):
+            works.append((self.hold, speaker))
+            works += [(self.open_new, speaker, opener) for opener in range(OPENERS)]
+        works += [(self.ask, asker) for asker in range(ASKERS)]
+        for what, *words in works:
+            threading.Thread(target=what, args=words, daemon=True).start()
+
+    def sign(self):
+        """Something was heard. After a long silence that means the server had crashed."""
+        now = time.monotonic()
+        self.crashed = self.crashed or (self.last_sign > 0 and now - self.last_sign > CRASHED)
+        self.last_sign = now
+
+    # TCP.
+
+    def take(self):
+        while True:
+            self.ears.register(end := self.door.accept()[0], selectors.EVENT_READ, End(end))
+
+    def open(self, name):
+        end = End(socket.create_connection(self.far["tcp"], 60), name)
+        end.connection.settimeout(None)
+        self.ends[name] = end
+        end.connection.sendall(name.encode() + b"\n")
+        self.ears.register(end.connection, selectors.EVENT_READ, end)
+        return end
+
+    def hold(self, speaker):
+        while True:
+            # The other side may not be there yet.
+            with contextlib.suppress(OSError):
+                return self.open(f"{self.opens}-held-{speaker}")
+            time.sleep(0.2)
+
+    def open_new(self, speaker, opener):
+        mine = []
+        for number in itertools.count():
+            if self.dead:
+                return
+            try:
+                mine.append(self.open(f"{self.opens}-{opener}.{number}-{speaker}"))
+            except OSError as error:
+                if mine:
+                    self.failed.append(str(error))
+                    return
+                time.sleep(0.2)
+                continue
+            time.sleep(self.pause)
+            # The other side answers none of them once the server was dead: what is there then has to stay.
+            if len(mine) > WAITING and not mine[-1 - WAITING].ready.wait(20):
+                return
+            if sum(end.ready.is_set() for end in mine) > NEWEST and not self.dead:
+                old = mine.pop(0)
+                del self.ends[old.name]
+                with contextlib.suppress(OSError):
+                    old.connection.sendall(b"bye\n")
+
+    def speak(self):
+        for tick in itertools.count():
+            time.sleep(0.01)
+            for name, end in list(self.ends.items()):
+                if self.quiet or not name.endswith(self.me) or not (tick % 10 == 0 or "-held-" in name):
+                    continue
+                try:
+                    end.connection.sendall(b"%d\n" % (end.said + 1))
+                    end.said += 1
+                except OSError as error:
+                    end.wrong = end.wrong or f"while it spoke: {error}"
+
+    def hear(self):
+        while True:
+            for key, _ in self.ears.select(1):
+                if isinstance(key.data, Question):
+                    self.hear_answer(key.data)
+                    continue
+                end = key.data
+                try:
+                    data = end.connection.recv(65536, socket.MSG_DONTWAIT)
+                    why = "the other side closed it"
+                except BlockingIOError:
+                    continue
+                except OSError as error:
+                    data, why = b"", str(error)
+                if data:
+                    self.sign()
+                    *lines, end.rest = (end.rest + data).split(b"\n")
+                    if all(self.line(end, line.decode()) for line in lines):
+                        continue
+                self.ears.unregister(end.connection)
+                if self.ends.get(end.name) is end:
+                    end.wrong = end.wrong or why
+                elif end.name != "report":
+                    end.connection.close()
+
+    def line(self, end, line):
+        """False when the connection is over."""
+        if end.name is None:
+            end.name = line
+            if line in ("report", "end"):
+                end.name = "report"
+                threading.Thread(target=self.report_to, args=(end.connection, line == "end"), daemon=True).start()
+                return False
+            self.ends[line] = end
+            if not self.dead:
+                threading.Thread(target=self.let_go_on, args=(end, self.pause), daemon=True).start()
+        elif line.startswith("ok "):
+            self.pause = float(line[3:]) if self.me == "machine" else self.pause
+            end.ready.set()
+        elif line == "bye":
+            self.ends.pop(end.name, None)
+            return False
+        else:
+            end.number(int(line))
+        return True
+
+    def let_go_on(self, end, pause):
+        with contextlib.suppress(OSError):
+            end.connection.sendall(b"ok %f\n" % pause)
+
+    # UDP.
+
+    def ask(self, asker):
+        mine = []
+        for number in itertools.count():
+            if self.crashed or self.dead:
+                return
+            name = f"{self.opens}-{asker}.{number}"
+            way = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            way.connect(self.far["udp"])
+            question = self.questions[name] = Question(way)
+            self.ears.register(way, selectors.EVENT_READ, question)
+            with contextlib.suppress(OSError):
+                way.send(name.encode())
+            while not question.answered.wait(1):
+                heard = self.last_sign
+                if self.crashed or self.dead:
+                    return
+                # While others hear something it is lost, as any datagram may be, or the other side is not there yet.
+                # While nothing at all is heard the server is dead, with this answer under way.
+                if not heard or time.monotonic() - heard < SILENT:
+                    self.forget(name)
+                    break
+            else:
+                mine.append(name)
+            time.sleep(self.pause)
+            for old in mine[: -NEWEST or None] if not (self.crashed or self.dead) else []:
+                mine.remove(old)
+                self.forget(old)
+
+    def forget(self, name):
+        way = self.questions.pop(name).way
+        self.ears.unregister(way)
+        way.close()
+
+    def hear_answer(self, question):
+        try:
+            word, *rest = question.way.recv(200, socket.MSG_DONTWAIT).decode().split()
+        except OSError:
+            return
+        self.sign()
+        if word == "now":
+            question.answered_at = self.last_sign
+            question.answered.set()
+        else:
+            question.again_at = self.last_sign
+            question.after_the_crash = rest == ["after"]
+
+    def answer(self):
+        while True:
+            name, who = self.answers.recvfrom(200)
+            self.sign()
+            self.askers[name.decode()] = who
+            for old in list(self.askers)[: -2 * ASKERS * NEWEST]:
+                del self.askers[old]
+            if not self.dead:
+                threading.Timer(0.02, self.say_to, (who, b"now")).start()
+
+    def answer_again(self):
+        while True:
+            time.sleep(1)
+            for who in list(self.askers.values()):
+                self.say_to(who, b"again after" if self.back else b"again before")
+
+    def say_to(self, who, what):
+        with contextlib.suppress(OSError):
+            self.answers.sendto(what, who)
+
+    def told(self):
+        return {
+            "connections": {
+                name: {
+                    "said": end.said,
+                    "heard": end.heard,
+                    "wrong": end.wrong,
+                    "opened": end.opened,
+                    "longest_silence_s": round(end.longest, 3),
+                }
+                for name, end in list(self.ends.items())
+            },
+            "questions": {
+                name: {
+                    "asked": one.asked,
+                    "answered_at": one.answered_at,
+                    "again_at": one.again_at,
+                    "after_the_crash": one.after_the_crash,
+                }
+                for name, one in list(self.questions.items())
+            },
+            "asked_here": list(self.askers),
+            "failed": self.failed,
+        }
+
+
+class Machine(Side):
+    def __init__(self, far):
+        super().__init__("machine", "out", MACHINE, {what: (far, port) for what, port in CALLER.items()})
+        self.beats = dict.fromkeys(sorted(os.sched_getaffinity(0)), 0)
+        for processor in self.beats:
+            threading.Thread(target=self.beat, args=(processor,), daemon=True).start()
+
+    def beat(self, processor):
+        """Counts by the timer of this processor."""
+        os.sched_setaffinity(0, {processor})
+        while True:
+            time.sleep(0.01)
+            self.beats[processor] += 1
+
+    def report_to(self, connection, last):
+        """What this side knows, and whether the machine itself goes on. For the last one both sides are quiet first."""
+        self.quiet = last
+        time.sleep(3 if last else 0)
+        beats = dict(self.beats)
+        told = self.told()
+        path, block = Path("/root/ways"), os.urandom(4096)
+        with path.open("wb") as file:
+            file.write(block)
+            file.flush()
+            os.fsync(file.fileno())
+            os.posix_fadvise(file.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+        time.sleep(1)
+        told["machine"] = {
+            "boot": Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
+            "beats_in_a_second": [self.beats[processor] - before for processor, before in beats.items()],
+            "disk": path.read_bytes() == block,
+        }
+        beats = " ".join(map(str, told["machine"]["beats_in_a_second"]))
+        print(f"ways: {'after' if last else 'before'} the crash, {beats} beats", flush=True)
+        with connection:
+            connection.sendall(json.dumps(told).encode())
+
+
+class Caller(Side):
+    def __init__(self, address, tcp, udp):
+        super().__init__("caller", "in", CALLER, {"tcp": (address, tcp), "udp": (address, udp)})
+
+    def report(self, order=b"report"):
+        with socket.create_connection(self.far["tcp"], 30) as connection:
+            connection.sendall(order + b"\n")
+            return json.loads(b"".join(iter(lambda: connection.recv(65536), b"")))
+
+    def watch(self):
+        """Finds out when the server was heard last, and when again."""
+        while time.monotonic() - self.last_sign < SILENT:
+            time.sleep(0.01)
+        self.dead = self.last_sign
+        while self.last_sign == self.dead:
+            time.sleep(0.01)
+        self.back = self.last_sign
+
+
+def caller(address, tcp, udp):
+    side = Caller(address, tcp, udp)
+    side.start()
+    print("listens", flush=True)
+    begin = time.monotonic()
+    while len(side.ends) < 4 * OPENERS * NEWEST:
+        if time.monotonic() - begin > 120:
+            sys.exit(f"after two minutes there are only {len(side.ends)} connections: {side.failed}")
+        time.sleep(0.1)
+    before = side.report()["machine"]
+    print("ready", flush=True)
+    for order in sys.stdin:
+        match order.strip():
+            case "hurry":
+                side.pause = 0
+            case "crash":
+                threading.Thread(target=side.watch, daemon=True).start()
+            case "end":
+                break
+    begin = time.monotonic()
+    while not side.back and time.monotonic() - begin < 60:
+        time.sleep(0.1)
+    if not side.back:
+        sys.exit("the server was never silent" if not side.dead else "the server was not heard again")
+    # What the caller said into the dead server comes when its TCP says it again, and that can take as long once more.
+    silence = side.back - side.dead
+    time.sleep(max(0, side.back + 10 + 2 * silence - time.monotonic()))
+    side.quiet = True
+    machine = side.report(b"end")
+    print(
+        json.dumps(
+            {
+                "silence_s": round(silence, 3),
+                "heard_last": side.dead,
+                "heard_again": side.back,
+                "before": before,
+                "caller": side.told(),
+                "machine": machine,
+            }
+        ),
+        flush=True,
+    )
+
+
+def judge(kind, told, printed):
+    """Says how many of which connections went on, and gives the reasons against a pass and those against a verdict."""
+    ends = {side: told[side]["connections"] for side in ("caller", "machine")}
+    opener = "caller" if kind == "in" else "machine"
+    # A question that was on its way when the server died is lost, as any datagram may be.
+    arrived = told["machine" if kind == "in" else "caller"]["asked_here"]
+    asks = {name: one for name, one in told[opener]["questions"].items() if name in arrived}
+    never = len(told[opener]["questions"]) - len(asks)
+    dead, back = told["heard_last"], told["heard_again"]
+    wrong, lacks, lines = [], [], []
+    for speaker, listener in (("machine", "caller"), ("caller", "machine")):
+        names = [name for name in ends[opener] if name.startswith(kind) and name.endswith(speaker)]
+        reasons = {}
+        for name in names:
+            said, heard = ends[speaker].get(name), ends[listener].get(name)
+            if not said or not heard:
+                reasons[name] = f"the {listener if said else speaker} does not know it"
+            elif why := said["wrong"] or heard["wrong"]:
+                reasons[name] = why
+            elif said["said"] != heard["heard"]:
+                reasons[name] = f"{said['said']} numbers said and {heard['heard']} heard"
+            elif said["said"] < 20:
+                reasons[name] = f"only {said['said']} numbers were said"
+        # The caller's clock counts: it lives through the crash.
+        ages = {name: dead - ends["caller"][name]["opened"] for name in names if name in ends["caller"]}
+        last = [name for name, age in ages.items() if 0 <= age < SHORTLY]
+        held = [name for name in names if "-held-" in name]
+        before = [name for name in names if ages.get(name, 0) >= 0]
+        went_on = lambda some, bad=reasons: f"{sum(name not in bad for name in some)} of {len(some)}"
+        lines.append(
+            f"{kind}, the {speaker} speaks first: {went_on(before)} went on, of these held from the start {went_on(held)}, "
+            f"opened in the last {SHORTLY * 1000:.0f} ms {went_on(last)}; "
+            f"opened after it {went_on([name for name in names if name not in before])}"
+        )
+        wrong += [f"{name}: {why}" for name, why in reasons.items()]
+        lacks += [
+            f"{kind}, the {speaker} speaks first: none {what}"
+            for what, some in (("held", held), ("opened in the last milliseconds", last))
+            if not some
+        ]
+    late = [
+        name
+        for name, one in asks.items()
+        if not (one["after_the_crash"] if kind == "out" else (one["again_at"] or 0) > back)
+    ]
+    # One that the caller was to give is lost with the server that was to hand it on. The machine gives its own later.
+    under_way = [
+        name
+        for name, one in asks.items()
+        if not one["answered_at"] or (kind == "in" and one["asked"] < dead and one["answered_at"] >= back)
+    ]
+    lines.append(
+        f"{kind}, UDP: {len(asks) - len(late)} of {len(asks)} questions of before were answered after the crash, "
+        f"{len(under_way)} of them had their first answer under way when the server died, "
+        f"{never} more never arrived"
+    )
+    wrong += [f"{name}: no answer after the crash" for name in late]
+    lacks += [f"{kind}, UDP: no answer was under way"] if not under_way else []
+    wrong += [f"{kind}: a connection could not be opened: {why}" for why in told[opener]["failed"]]
+    before, after = told["before"], told["machine"]["machine"]
+    if before["boot"] != after["boot"]:
+        wrong.append("the machine started anew")
+    if min(after["beats_in_a_second"]) < 20 or len(after["beats_in_a_second"]) != len(before["beats_in_a_second"]):
+        wrong.append(f"the machine's processors count {after['beats_in_a_second']} in a second")
+    if not after["disk"]:
+        wrong.append("the machine's disk does not give back what was written")
+    lacks += [
+        f"the console does not show what the machine printed {when} the crash"
+        for when in ("before", "after")
+        if f"ways: {when} the crash, " not in printed
+    ]
+    return lines, wrong, lacks
+
+
+def main(words):
+    match words:
+        case ["machine", far]:
+            Machine(far).start()
+            threading.Event().wait()
+        case ["caller", address, tcp, udp]:
+            caller(address, int(tcp), int(udp))
+        case ["judge", "in" | "out" as kind, path, console]:
+            told = json.loads(Path(path).read_text().splitlines()[-1])
+            lines, wrong, lacks = judge(kind, told, Path(console).read_text(errors="replace"))
+            print(*lines, f"the caller heard nothing for {told['silence_s']} s", sep="\n")
+            for reason in (wrong + lacks)[:20]:
+                print(f"  {reason}")
+            verdict = "FAIL" if wrong else "INCOMPLETE" if lacks else "PASS"
+            print(f"{verdict} ({len(wrong)} wrong, {len(lacks)} not measured)")
+            sys.exit({"PASS": 0, "FAIL": 1, "INCOMPLETE": 2}[verdict])
+        case _:
+            sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

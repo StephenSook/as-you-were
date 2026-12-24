@@ -347,7 +347,6 @@ ayw93-60 login: [   29.266170] sysrq: Trigger a crash
 [    0.710956] usbcore: registered new interface driver hub
 [    0.714271] usbcore: registered new device driver usb
 [    0.714432] pps_core: LinuxPPS API ver. 1 registered
-[    0.714558] pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
 [    0.714698] PTP clock support registered
 [    0.715015] EDAC MC: Ver: 3.0.0
 [    0.720008] NetLabel: Initializing

@@ -118,25 +118,4 @@ echo end >&"${COPROC[1]}"
 while read -r -u "$told" line; do
   [[ $line == phase* ]] || echo "$line"
 done > "$out/told.json"
-python3 -I - "$here" "$out/told.json" "$out/programs.txt" << 'JUDGE' | tee "$out/verdict.txt"
-import json, sys
-sys.path.insert(0, sys.argv[1])
-from anew import lacks
-told = json.load(open(sys.argv[2]))
-programs = [json.loads(line) for line in open(sys.argv[3])]
-bad = False
-# Where the programs are the same as before, virtax has not opened its network, and that phase has shown nothing.
-for part in programs:
-    if not part["before"] or not part["after"] or set(part["before"]) & set(part["after"]):
-        print(f"{part['phase']}: virtax did not open its network anew: programs {part['before']}, then {part['after']}")
-        bad = True
-for name, part in told.items():
-    found = lacks(part)
-    silence = max(way.get("longest_silence_ms", 0) for way in part.values() if isinstance(way, dict))
-    print(f"{name}: {part['seconds']} s, longest silence {silence} ms, " + ("; ".join(found) or "nothing lost"))
-    kind = name.partition("-")[0]
-    # Neither what `put` does to a network at work is the question, nor what virtax itself does without it.
-    bad |= {"planted": not found, "put": False, "plain": False}.get(kind, bool(found))
-print("FAIL" if bad else "PASS")
-sys.exit(bad)
-JUDGE
+python3 -I "$here/anew.py" judge "$out/told.json" "$out/programs.txt" "${servers[@]}" | tee "$out/verdict.txt"
