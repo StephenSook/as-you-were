@@ -579,7 +579,12 @@ func processors(r *round) {
 	}, func() {
 		every(len(r.looked), func(i int) {
 			d := devicesOf(r.looked[i])
-			processorsOf(d, nil, number(r.open["cpus"]))
+			// In the same life of the guest they went on from what they were at its last answer. Another start counts anew.
+			var before row
+			if r.form() > 5 && len(r.probes) > 0 && r.looked[i]["boot"] == r.open["boot"] {
+				before = r.probes[len(r.probes)-1].devices
+			}
+			processorsOf(d, before, number(r.open["cpus"]))
 			kernelOf(d)
 		})
 	}, func() {
@@ -604,6 +609,10 @@ func starts(r *round) {
 			}
 			startsOf(d["starts"], r.open["starts"])
 		})
+	}, func() {
+		if r.form() > 5 { // A new connection says it twice: with the first word, and after the look at the devices.
+			every(len(r.looked), func(i int) { startsOf(r.looked[i]["starts"], r.open["starts"]) })
+		}
 	}, func() {
 		before, after := r.meta["before"].(row), r.meta["after"].(row)
 		need(before["phase"] == "running", "missing_machine")
@@ -1246,6 +1255,10 @@ func oneConnection(r *round) {
 				}
 				sent["from_caller"], sent["from_guest"] = int64(len(line)+len("}\n")), 32
 			}
+			read := map[string]int64{"from_guest": int64(len(fmt.Sprintf(`{"count": %d, "chain": "%s"}`, n, r.chains[i])) + 1)}
+			if r.form() > 5 {
+				read["from_caller"] = answeredWith(r.answers[i])
+			}
 			for _, name := range connections {
 				of := func(n int) func(string) int64 {
 					c := r.tcp[n][name].(row)
@@ -1255,12 +1268,8 @@ func oneConnection(r *round) {
 				violate(now("sent")-last("sent") != sent[name], "bytes_unaccounted")
 				violate(now("acked")-now("sent") != start("acked")-start("sent"), "bytes_unaccounted")
 				violate(now("received")-now("read") < start("received")-start("read"), "bytes_unaccounted")
-				heard := now("read") - last("read")
-				if name == "from_guest" {
-					violate(heard != int64(len(fmt.Sprintf(`{"count": %d, "chain": "%s"}`, n, r.chains[i]))+1), "bytes_unaccounted")
-				} else {
-					violate(r.form() > 5 && heard != answeredWith(r.answers[i]), "bytes_unaccounted")
-				}
+				want, known := read[name]
+				violate(known && now("read")-last("read") != want, "bytes_unaccounted")
 			}
 		})
 	}, func() {

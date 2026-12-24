@@ -70,7 +70,7 @@ one and looks whether both judges follow.
 | 4 | The guest spoke by itself on the old connection, with a line made when another Linux was there. | `spoke` | `wrong_pulse` | `unproven_pulse` |
 | 5 | It is the same life of the guest: same boot ID, same secret, same count of starts. virtax has the same record of the machine. | `same_guest` `starts` | `guest_restarted` `identity_changed` `machine_started_again` `machine_changed` | `missing_same_guest` `missing_starts` `missing_machine` |
 | 6 | A new connection finds the same guest, and the checks of 5, 7, 8 and 9 find it well there too. | `new_connection` | `guest_restarted` `identity_changed` | `missing_inspection` `missing_new_connection` |
-| 7 | Every processor of the guest ran again, and a timer that was bound to it started and fired. There are as many as the machine was made with. | `processors` | `processor_stalled` `timer_stalled` `processors_changed` `guest_kernel` | `missing_processors` `missing_timers` `missing_kernel` `missing_devices` |
+| 7 | Every processor of the guest ran again, and a timer that was bound to it started and fired. There are as many as the machine was made with. On the new connection both are later than at the last question on the old one. | `processors` | `processor_stalled` `timer_stalled` `processors_changed` `guest_kernel` | `missing_processors` `missing_timers` `missing_kernel` `missing_devices` |
 | 8 | Every write that was confirmed before is on the disk. A new one was taken, confirmed and read back. | `disk` | `disk_lost_writes` `disk_readback` `confirmed_twice` | `missing_disk` |
 | 9 | The host's end of the guest's serial port showed a new line after the crash. | `console` | `console_stalled` | `missing_console` |
 | 10 | The server did not die by itself, see docs/ASSUMPTIONS.md. This is asked before all others, and a round in which it did is INVALID. |  | `server_fault` | `unchecked_server` |
@@ -199,6 +199,9 @@ of them does not say it:
 - How many bytes came in with each answer was held only against what the guest said on the connection that it had
   opened. In form 6 the length of the answer on the caller's own one is worked out too, and the two have to be two:
   other sockets, other ends.
+- What the new connection says of the processors, of their timers and of the starts was judged by itself. In form 6 the
+  processors have to have gone on from the last `challenge`, and `inspection.starts` counts too, not only
+  `inspection.devices.starts`.
 - The number of the round said who speaks first, not its seed. Of rounds that were each played by a call of
   their own, all with number 1, all have the same order.
 

@@ -157,6 +157,14 @@ def before_it_was_asked(path):
     change(path, "guest.jsonl", lambda rows: rows[n].update(t_ms=asked[n]["t_ms"] - 1))
 
 
+def as_before(*fields):
+    """The last look brings what the first answer of the round said of the processors."""
+    def alter(path):
+        first = record.rows(path / "guest.jsonl")[0]["devices"]
+        step("inspection", lambda d: d["devices"].update({k: first[k] for k in fields}))(path)
+    return alter
+
+
 def one_more(digit):
     return ("0" if digit[0] != "0" else "1") + digit[1:]
 
@@ -212,6 +220,10 @@ CASES = {
     "a line from before the crash": (4, "spoke", buffered, "INCOMPLETE", "unproven_pulse"),
     "one start more on the disk": (5, "starts", devices(lambda d: d.update(starts=d["starts"] + 1)),
                                    "FAIL", "machine_started_again"),
+    "one start more by the word of a new connection": (5, "starts", step("inspection", lambda d: d.update(starts=d["starts"] + 1)),
+                                                       "FAIL", "machine_started_again"),
+    "a new connection without a count of starts": (5, "starts", step("inspection", lambda d: d.pop("starts")),
+                                                   "INCOMPLETE", "missing_starts"),
     "no count of starts": (5, "starts", devices(lambda d: d.pop("starts")), "INCOMPLETE", "missing_starts"),
     "virtax started it again": (5, "starts", meta(lambda m: m["after"].update(made="later")),
                                 "FAIL", "machine_changed"),
@@ -225,6 +237,10 @@ CASES = {
     "no second look": (6, "new_connection", drop("inspection"), "INCOMPLETE", "missing_inspection"),
     "a processor that stands still": (7, "processors", lambda p: devices(lambda d: d["cpus"].update(
         {"1": record.rows(p / "guest.jsonl")[0]["devices"]["cpus"]["1"]}))(p), "FAIL", "processor_stalled"),
+    "a last look with the processors of before": (7, "processors", as_before("cpus", "timers"), "FAIL", "processor_stalled"),
+    "a last look with the timers of before": (7, "processors", as_before("timers"), "FAIL", "timer_stalled"),
+    "a last look with the counts of the question before it": (7, "processors", lambda p: step("inspection", lambda d: d["devices"].update(
+        cpus=record.rows(p / "guest.jsonl")[-2]["devices"]["cpus"]))(p), "FAIL", "processor_stalled"),
     "a timer that never fires": (7, "processors", devices(lambda d: d["timers"].update(
         {"1": [d["timers"]["1"][0]] * 2})), "FAIL", "timer_stalled"),
     "one processor less": (7, "processors", devices(lambda d: [d[k].pop("1") for k in ("cpus", "timers")]),

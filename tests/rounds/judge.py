@@ -436,7 +436,9 @@ def processors(r):
             previous = devices
 
     def new(row):
-        w.processors(row["devices"], None, r.open["cpus"])
+        # In the same life of the guest they went on from what they were at its last answer. Another start counts anew.
+        lived = form_of(r.meta) > 5 and row["boot"] == r.open["boot"] and r.probes
+        w.processors(row["devices"], r.probes[-1][1] if lived else None, r.open["cpus"])
         kernel(row["devices"])
 
     def made():
@@ -464,7 +466,9 @@ def starts(r):
                 raise Missing("missing_machine")
         elif before != after:
             raise Violation("machine_changed")
-    each(lambda: every([d for _, d in r.probes] + [n["devices"] for n in r.looked], again),
+    # A new connection says it twice: with the first word, and after the look at the devices.
+    first_word = r.looked if form_of(r.meta) > 5 else []
+    each(lambda: every([d for _, d in r.probes] + [n["devices"] for n in r.looked] + first_word, again),
          record_of_virtax, lambda: twice(r, "missing_starts"))
 
 

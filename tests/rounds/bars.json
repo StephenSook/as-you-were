@@ -43,7 +43,7 @@
      "FAIL": ["guest_restarted", "identity_changed"],
      "INCOMPLETE": ["missing_inspection", "missing_new_connection"]},
     {"point": 7,
-     "shown": "Every processor of the guest ran again, and a timer that was bound to it started and fired. There are as many as the machine was made with.",
+     "shown": "Every processor of the guest ran again, and a timer that was bound to it started and fired. There are as many as the machine was made with. On the new connection both are later than at the last question on the old one.",
      "checks": ["processors"],
      "FAIL": ["processor_stalled", "timer_stalled", "processors_changed", "guest_kernel"],
      "INCOMPLETE": ["missing_processors", "missing_timers", "missing_kernel", "missing_devices"]},
