@@ -1,4 +1,4 @@
-# What virtax would need so that this could live beside it
+# What virtax would need so that more of this could live beside it
 
 virtax's makers want "More integration points: eBPF programs, plugins for placement, custom API endpoints, metering, and many other places" ([`virtax/README.md`](../virtax/README.md)). This page names the ones that we would use. It is a proposal: none of the hooks is built.
 
