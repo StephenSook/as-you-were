@@ -232,6 +232,8 @@ pub fn unload() -> Result<(), String> {
         if !is_ours(initramfs.ok_or(STRANGE)?, &ranges()?) {
             return Err(STRANGE.into());
         }
+        // Before it is so: nobody may read "protected" while there is none.
+        gap::tell(&["the second Linux was taken out, and no other one is loaded yet".into()])?;
         call(-1, -1, &CString::default(), UNLOAD | ON_CRASH).map_err(|error| format!("cannot unload: {error}"))?;
     }
     match fs::remove_file(RECORD) {

@@ -35,8 +35,6 @@ const AREAS: &str = "/var/lib/raise/areas";
 /// What raise/install/arm.sh could not do, a file for each part with a line for each reason. It takes a file away as soon
 /// as that part is right.
 const UNREADY: [&str; 2] = ["/run/raise/unready/state", "/run/raise/unready/image"];
-/// What `judge` found last, for whoever asks more often than that takes. A worker with VIRTAX_PROTECTED reads it.
-const TOLD: &str = "/run/raise/server.json";
 
 /// Why nothing is loaded in a Linux that woke up after a crash. It runs in the place that there is for a second one.
 const SECOND: &str =
@@ -300,11 +298,7 @@ fn comeback() -> bool {
 /// left in a file. Who reads that has to see how old it is: nobody may have looked since.
 fn judge() -> (Vec<String>, Option<load::Record>) {
     let (reasons, record) = reasons();
-    let told = load::boot().and_then(|boot| {
-        let text = serde_json::json!({ "boot": boot, "at_ms": gap::now(), "lacks": reasons }).to_string();
-        load::write(Path::new(TOLD), text.as_bytes()).map_err(|error| format!("{TOLD}: {error}"))
-    });
-    if let Err(error) = told {
+    if let Err(error) = gap::tell(&reasons) {
         eprintln!("{error}");
     }
     (reasons, record)
