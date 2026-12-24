@@ -156,11 +156,29 @@ rm /usr/lib/raise/release
 good
 
 echo '== a load that is no longer ours, although the kernel says that one is there'
-kexec -p -s "/boot/vmlinuz-$release" --initrd="/boot/initrd.img-$release" --reuse-cmdline
-refused 'somebody loaded another one' 1 'another second Linux' ./raise loaded
-good
+another() { kexec -p -s "/boot/vmlinuz-$release" --initrd="/boot/initrd.img-$release" --reuse-cmdline; }
+strange='the kernel holds a second Linux that raise has not loaded, and it stays until a person says: kexec -p -u'
+for of in 'over ours' 'beside no record of ours'; do
+  another
+  [ "$of" = 'over ours' ] || rm "$record"
+  refused "somebody loaded another one $of" 1 "$strange" ./raise loaded
+  refused 'it is not taken out to load ours' 1 "$strange" "${arm[@]}"
+  refused 'and not by disarm' 1 "$strange" ./raise disarm
+  kexec -p -u
+  check 'what the reason names takes it out' 0 "$(kernel)"
+  good
+done
 kexec -p -s -u
 refused 'somebody took it out' 0 'holds no second Linux' ./raise loaded
+good
+# As a raise arm leaves it that was ended between the kernel's yes and the last line of the record.
+begun() { python3 -I -c 'import json; to = "/run/raise/load.json"; r = json.load(open(to)); r["ranges"] = []; json.dump(r, open(to, "w"))'; }
+begun
+refused 'the one that loaded it was ended in the middle' 1 'not loaded as it was written down: raise arm' ./raise loaded
+good
+begun
+./raise disarm > /dev/null
+check 'it is ours all the same, and disarm takes it out' '0 0' "$? $(kernel)"
 good
 bash server.sh module
 refused 'our kernel module was loaded again' 1 'was loaded again' ./raise loaded
@@ -206,7 +224,7 @@ mv /root/apic.sh /usr/lib/raise/apic.sh
 sed 's/\bsvm\b/vmx/' /proc/cpuinfo > intel
 refused 'a processor whose machines cannot be kept' 1 'only machines on AMD processors are kept' \
   unshare -m sh -c 'mount --bind intel /proc/cpuinfo && exec ./raise loaded'
-umount /keep
+systemctl stop keep.mount
 refused 'the kept disk is not mounted' 1 'no kept disk is mounted' ./raise loaded
 systemctl start keep.mount
 ./raise loaded > /dev/null
@@ -244,6 +262,10 @@ assert b"next\0" in image
 open("/root/ends.img", "wb").write(image.replace(b"next\0", b"nexx\0"))
 PY
 refuses 'an image with another build of our kernel module' 'does not have the build of virtax_host' --image /root/other.img
+: > /root/empty.img
+head -c 3000000 second.img > /root/cut.img
+refuses 'an image that is empty' 'empty.img is empty, cut off, or not made by' --image /root/empty.img
+refuses 'an image of which only the beginning is there' 'cut.img is empty, cut off, or not made by' --image /root/cut.img
 refuses 'an image that has nothing to go on with' 'has no next, so nothing would go on after the checks' --image /root/ends.img
 bash server.sh stranger
 refuses 'a card that nothing knows may write' '1234:11e8'

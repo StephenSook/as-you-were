@@ -31,7 +31,8 @@ fail() { # fail <where it is written down> <reason>: a line for each
 
 state() {
   local said
-  ! comeback && [ "$(bash "$lib/role.sh")" = machines ] || return 0
+  # When it does not answer raise loaded says so.
+  ! comeback && [ "$(timeout -k 2 20 bash "$lib/role.sh")" = machines ] || return 0
   # With machines on it the module has the places already, and it does not take others under these.
   if ! grep -q . /sys/module/virtax_host/parameters/crash_kept; then
     said=$("$lib/raise-state" arm 2>&1) || fail state "after a crash no machine could go on: ${said#raise-state: }"
@@ -40,13 +41,16 @@ state() {
 }
 
 now() {
-  local work said drivers driver words=() end=$((SECONDS + 120)) since
+  local work said live drivers driver words=() end=$((SECONDS + 120)) since
   ! comeback || { echo 'this is a second Linux already, and none waits behind it'; return 0; }
   # Not two at a time: this one waits, and then finds that nothing has changed.
   exec 9> /run/raise/arm.lock
   flock 9
   since=$(cut -d. -f1 /proc/uptime)
   doing() { echo "$since $1" > "$making"; echo "$1"; }
+  # The kernel to load is there. A start was seen that left it without its drive: systemd ended its own check of that one.
+  # ignored: a server without such a drive has no such unit, and what is missing is named below.
+  timeout -k 2 60 systemctl start boot.mount 2> /dev/null || true
   doing 'virtax is asked where this KVM keeps a machine'
   # ignored: it says why itself, and connections go on without it.
   bash "$lib/arm.sh" state || true
@@ -80,11 +84,29 @@ now() {
     rm -f "$unready/image" "$early"
     ! "$lib/raise" loaded > /dev/null || { echo 'the second Linux that is loaded is as it would be made now'; return 0; }
   else
+    # A crash can come right after this, and the second Linux loads the next one from here. Without this the drive can have
+    # the name and an empty file.
+    sync "$work/image"
     mv "$work/image" "$image"
+    sync "$lib"
     find "$lib" -maxdepth 1 -name 'second-*.img' ! -path "$image" -delete
   fi
   doing 'it is loaded'
-  said=$("$lib/raise" arm) || fail image "$(sed -n 's/^NOT PROTECTED: //p' <<< "$said")"
+  # The second Linux goes on with what is on the drive, and so does the start after it. What was installed a moment ago,
+  # our programs, virtax's or a module of the kernel, can still be in memory alone.
+  timeout -k 2 60 sync -f "$lib" /usr/local /lib/modules ||
+    echo 'note: the drive did not take everything in 60 s. After a crash now, files that are new can be empty.'
+  if ! said=$("$lib/raise" arm); then
+    said=$(sed -n '/^NOT PROTECTED: /p' <<< "$said")
+    [ -n "$said" ] || fail image 'raise arm failed and does not say why'
+    # What raise loaded finds by itself is not written down as well: it would go on saying it after a person has put it
+    # right.
+    rm -f "$unready/image"
+    # ignored: it ends with 1 as long as there is a reason.
+    live=$("$lib/raise" loaded) || true
+    said=$(grep -vxF -- "$live" <<< "$said") || { echo "$live"; return 1; }
+    fail image "$said"
+  fi
   rm -f "$unready/image" "$early"
   echo "$said"
 }

@@ -25,6 +25,13 @@ const LAST: &CStr = c"-999";
 /// Machines wait for a storage server, and its unit starts another one.
 const BEFORE_LAST: &CStr = c"-900";
 
+/// Puts this program in the same place as the monitors, and with it the network's program, which it starts and waits for.
+/// The first program must not have it: that one becomes the server's own, and each service would get it from there.
+pub fn spare_self() {
+    // ignored: a comeback that can be ended when memory runs out is better than none, and its steps have the number
+    let _ = fs::write("/proc/self/oom_score_adj", LAST.to_bytes());
+}
+
 /// A program in the group of a unit. Whatever is in no group when the server's own system starts is taken along by
 /// systemd; what is in a unit's group stays there when that unit starts.
 struct Program<'a> {
