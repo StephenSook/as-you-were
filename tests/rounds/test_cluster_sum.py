@@ -66,8 +66,23 @@ def test_a_summary_that_was_typed_is_found(series):
     (series / "summary.txt").write_text(text.replace('"value": 0', '"value": 16'))
     assert cluster_sum.main(["--check", str(series)]) == 1
     (series / "summary.txt").write_text(text)
-    change(series / "1", "3-panic/meta.json", lambda rows: rows[0].update(disk_survived=not rows[0]["disk_survived"]))
+    change(series / "1", "3-panic/events.jsonl", lambda rows: [
+        r["data"].update(disk="0" * 64) for r in rows if r["step"] == "inspection"])
     assert cluster_sum.main(["--check", str(series)]) == 1
+
+
+def test_the_marker_is_what_the_machine_showed_and_not_what_the_test_wrote_of_it(series):
+    """meta.json has a field for it, and whoever writes that file can write anything there."""
+    cluster_sum.main([str(series)])
+    before = facts(series)["marker-kept"]
+    assert before[0] > 0
+    change(series / "1", "3-panic/meta.json", lambda rows: rows[0].update(disk_survived=not rows[0]["disk_survived"]))
+    cluster_sum.main([str(series)])
+    assert facts(series)["marker-kept"] == before
+    change(series / "1", "3-panic/events.jsonl", lambda rows: [
+        r["data"].update(disk="0" * 64) for r in rows if r["step"] == "inspection"])
+    cluster_sum.main([str(series)])
+    assert facts(series)["marker-kept"] == (before[0] - 1, *before[1:])
 
 
 def test_runs_of_two_programs_are_no_series(series):

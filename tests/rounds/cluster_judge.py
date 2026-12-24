@@ -101,7 +101,14 @@ class Run:
                     confirmed_before_order=earlier,
                     wrote_ms=None if crash is None or not r.answers else crash - r.answers[0]["t_ms"],
                     counts=observed(path, trial), again_ms=again,
-                    disk_survived=r.meta.get("disk_survived"))
+                    disk_survived=marker_kept(r))
+
+
+def marker_kept(r):
+    """Has the machine's disk after the crash the marker that it had before it? As the two looks at it say, and not as
+    the program says that wrote the files down. None: nobody looked."""
+    looked = r.steps.get("inspection") or r.steps.get("close")
+    return looked.get("disk") == r.open["disk"] if looked and "disk" in r.open else None
 
 
 def longest_pause(looks):
