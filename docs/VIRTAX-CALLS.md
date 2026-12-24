@@ -41,6 +41,7 @@ In the storage server all of it is on only where `VIRTAX_KEEP_STORAGE` names a f
 - `worker/vmm/src/orders.rs`: the machine's order is written at its start and at each disk, card and size that is added or taken away.
 - `worker/vmm/src/vm/mod.rs`, `Built::finish`: the machine's processors are given to the host module's `/dev/virtax-crash` before the first of them runs. Without it nothing of them is left after a crash of the server's Linux.
 - `/dev/virtax-crash`, request 64 (`virtax/worker/kernel/c/crash.h`), from `raise/next/src/ready.rs`: a module that is loaded again has forgotten where KVM keeps a processor's state, and is told once more before the first machine goes on. Without it a second crash ends every machine.
+- `/sys/module/virtax_host/parameters/crash_kept`, read by `raise/arm/src/server.rs`: which machines a crash would write down. Without it a server whose module was told nothing would call itself protected.
 
 
 - `worker/vmm/src/vm/vcpu.rs`, `Processors::ask_to_write_down`: they are offered again while the machine runs, and `Gate` holds one processor back for each call. Without it a module that comes after the machine would never have it.

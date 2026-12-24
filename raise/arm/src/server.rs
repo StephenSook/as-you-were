@@ -2,7 +2,10 @@
 
 use std::fs;
 use std::io;
+use std::path::Path;
 use std::process::Command;
+
+use serde::Deserialize;
 
 use raise_first::keeps::{self, Keeps};
 
@@ -28,6 +31,13 @@ const ENCRYPTED: &str = "/sys/module/kvm_amd/parameters/sev";
 /// The channels of old-style DMA that somebody uses, a line each. The kernel itself has the one that joins the two chips.
 const CHANNELS: &str = "/proc/dma";
 const JOINS: &str = "4: cascade";
+
+/// The machines whose processors a crash would write down, a line each.
+const WRITTEN: &str = "/sys/module/virtax_host/parameters/crash_kept";
+/// All that are kept, a folder with an order for each, and the files of those that stay down after a crash with the reason.
+const MACHINES: &str = "/keep/machines";
+const ORDER: &str = "order";
+const DOWN: &str = "/keep/worker";
 
 /// How many bytes the kernel has set aside for the second Linux, and how many MiB the installer asked for.
 const PLACE: &str = "/sys/kernel/kexec_crash_size";
@@ -152,6 +162,37 @@ pub fn notes() -> Vec<String> {
     }
 }
 
+/// How many machines are kept here and how many of them a crash would write down. A monitor asks for that again and again
+/// while its machine runs, so just after a start it can be missing for a moment.
+pub fn written_down() -> Result<(usize, usize), String> {
+    let written = fs::read_to_string(WRITTEN).map_err(|error| format!("{WRITTEN}: {error}"))?;
+    let kept = up(Path::new(MACHINES), Path::new(DOWN)).map_err(|error| format!("{MACHINES}: {error}"))?;
+    Ok((kept, written.lines().count()))
+}
+
+fn up(machines: &Path, down: &Path) -> io::Result<usize> {
+    #[derive(Deserialize)]
+    struct Down {
+        why: Option<String>,
+    }
+    let folders = match fs::read_dir(machines) {
+        // The first machine makes it.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(0),
+        folders => folders?,
+    };
+    let is_down = |name: &str| {
+        let file = fs::read(down.join(format!("{name}.json"))).ok();
+        file.and_then(|file| serde_json::from_slice::<Down>(&file).ok()).is_some_and(|down| down.why.is_some())
+    };
+    let mut count = 0;
+    for folder in folders {
+        let folder = folder?;
+        let up = folder.path().join(ORDER).exists() && !is_down(&folder.file_name().to_string_lossy());
+        count += usize::from(up);
+    }
+    Ok(count)
+}
+
 /// Before the server's own system starts nobody has set these yet. It sets them again, from the installer's file.
 pub fn switch_on() -> Vec<String> {
     let set = |name: &&str| {
@@ -245,6 +286,24 @@ fn said(check: &str, output: &[u8], status: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_machine_that_ended_or_stays_down_is_none_that_a_crash_has_to_write_down() {
+        let folder = std::env::temp_dir().join(format!("raise-up-{}", std::process::id()));
+        let (machines, down) = (folder.join("machines"), folder.join("worker"));
+        assert_eq!(up(&machines, &down).ok(), Some(0));
+        fs::create_dir_all(&down).expect("a folder");
+        for name in ["runs", "came-back", "stays-down", "ended"] {
+            fs::create_dir_all(machines.join(name)).expect("a folder");
+            if name != "ended" {
+                fs::write(machines.join(name).join(ORDER), "").expect("a file");
+            }
+        }
+        fs::write(down.join("came-back.json"), "{\"machine\":\"came-back\",\"why\":null}").expect("a file");
+        fs::write(down.join("stays-down.json"), "{\"machine\":\"stays-down\",\"why\":\"so\"}").expect("a file");
+        assert_eq!(up(&machines, &down).ok(), Some(2));
+        fs::remove_dir_all(folder).expect("removed");
+    }
 
     #[test]
     fn a_small_place_is_named_with_both_sizes() {

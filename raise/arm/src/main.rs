@@ -268,6 +268,12 @@ fn beside(record: &load::Record) -> Vec<String> {
     if machines && !record.network {
         notes.push("the image has no bin/raise-net, so after a crash machines come back without their network".into());
     }
+    if machines
+        && let Ok((kept, written)) = server::written_down()
+        && (1..kept).contains(&written)
+    {
+        notes.push(format!("a crash would write down {written} of {kept} machines, and the others would not go on"));
+    }
     if matches!(Release::open(), Ok(None)) {
         notes
             .push(format!("{} is not there, so nothing says whether these programs were made together", release::LIST));
@@ -370,6 +376,14 @@ fn judge() -> (Vec<String>, Option<load::Record>) {
             }));
             reasons.extend(server::reasons(keeps, record.as_ref().is_some_and(|record| record.network), System::Runs));
             reasons.extend(server::too_many());
+            if keeps == Keeps::Machines {
+                match server::written_down() {
+                    Ok((kept, 0)) if kept > 0 => reasons
+                        .push(format!("{kept} machines run, and nothing would write their processors down in a crash")),
+                    Ok(_) => {}
+                    Err(reason) => reasons.push(reason),
+                }
+            }
         }
         Err(reason) => reasons.push(reason),
     }
