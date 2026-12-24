@@ -12,6 +12,7 @@ use raise_first::last::LAST;
 use raise_first::went::{self, Went};
 use serde::{Deserialize, Serialize};
 
+use crate::grow::{self, Grown};
 use crate::{gap, load, server};
 
 const WAKES: &str = "/keep/raise/wakes.jsonl";
@@ -108,7 +109,7 @@ pub fn status(why: Vec<String>, mut notes: Vec<String>, comeback: bool) -> Resul
         notes.push(left_out(load::running()?, load::processors(PRESENT)?, apic));
     }
     if comeback {
-        notes.extend(smaller(&read("/proc/meminfo")?));
+        notes.extend(smaller(&read("/proc/meminfo")?, grow::recorded().as_ref()));
     }
     if comeback && !Path::new(WATCHDOG).exists() {
         notes
@@ -158,7 +159,16 @@ fn left_out(running: usize, present: usize, apic: u32) -> String {
 }
 
 /// A second Linux begins in the memory that was set aside for it, and Linux gives each drive and card less in one.
-fn smaller(meminfo: &str) -> Option<String> {
+/// `raise grow` brings back the memory, and not that.
+fn smaller(meminfo: &str, grown: Option<&Grown>) -> Option<String> {
+    if let Some(grown) = grown {
+        let away: u64 = grown.left.iter().map(|left| left.bytes).sum();
+        return Some(format!(
+            "until the next start this server's drives and cards take fewer requests at a time, and {} MiB of its memory \
+             stay away: raise grow says which",
+            away >> 20
+        ));
+    }
     let kib: u64 =
         meminfo.lines().find_map(|line| line.strip_prefix("MemTotal:"))?.split_whitespace().next()?.parse().ok()?;
     Some(format!(
@@ -326,6 +336,7 @@ pub fn print(status: &Status) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::grow::Left;
 
     const ON: &str =
         r#"{"boot":"a","utc":100,"keeps":"machines","after_ms":900,"asleep":0,"went_on":true,"reasons":[]}"#;
@@ -387,9 +398,14 @@ mod tests {
 
     #[test]
     fn a_second_linux_says_how_much_memory_it_has() {
-        let said = smaller("MemTotal:        3028992 kB\nMemFree:          100000 kB\n");
+        let said = smaller("MemTotal:        3028992 kB\nMemFree:          100000 kB\n", None);
         assert!(said.is_some_and(|said| said.contains("own Linux has 2958 MiB of memory, ")));
-        assert_eq!(smaller("MemFree: 1 kB\n"), None);
+        assert_eq!(smaller("MemFree: 1 kB\n", None), None);
+        let left = |mib: u64| Left { at: 0, bytes: mib << 20, why: "x".into(), by: "b".into() };
+        let grown = Grown { left: vec![left(128), left(224)], ..Default::default() };
+        let said = smaller("MemTotal: 3028992 kB\n", Some(&grown)).expect("said");
+        assert!(said.contains("fewer requests") && said.contains(" 352 MiB of its memory stay away"), "{said}");
+        assert!(!said.contains("2958"), "{said}");
     }
 
     #[test]

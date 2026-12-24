@@ -64,7 +64,7 @@ pub struct Left {
 }
 
 /// This Linux after it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Grown {
     pub cpus: usize,
     pub memory_kb: u64,
@@ -262,7 +262,7 @@ pub fn replaced(file: &Path) -> Result<(), String> {
 }
 
 /// What became of it in this Linux, when it was done.
-fn recorded() -> Option<Grown> {
+pub fn recorded() -> Option<Grown> {
     fs::read(RECORD).ok().and_then(|text| serde_json::from_slice(&text).ok())
 }
 
