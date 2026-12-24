@@ -31,7 +31,7 @@ look() {
   mkdir "$out"
   # The same loop on this computer itself, and in a server of ours before anything of ours is in it.
   { echo 'on this computer'; sudo "$built/traps" 20 2; } > "$out/traps.txt" 2>&1 || true
-  server up "$n" --fresh --mem 4096 --cpus 4 || true
+  server up "$n" --fresh --virtax none --mem 4096 --cpus 4 || true
   server ssh "$n" 'cat > /root/traps && chmod +x /root/traps' < "$built/traps" || true
   { echo 'in a server without our parts'; server ssh "$n" 'uname -r; lsmod | grep -c virtax; /root/traps 60 2'; } >> "$out/traps.txt" 2>&1 || true
   cat "$out/traps.txt"
@@ -40,11 +40,11 @@ look() {
     BUILT=$built/state bash "$here/state.sh" run "$n" "$out/state" 30 || echo "state.sh ended with $?"
     server console "$n" > "$out/state-console.txt" 2> /dev/null || true
     server forget "$n" --hard || true
-    BUILT=$built/still bash "$here/still.sh" run "$n" "$out/still" 2 counters || echo "still.sh ended with $?"
-    server forget "$n" --hard || true
   else
-    KINDS='2-busy:4 2-busy-one:2 1-busy:2'
+    KINDS=${KINDS:-2-busy:4 2-busy-one:2 1-busy:2}
   fi
+  BUILT=$built/still bash "$here/still.sh" run "$n" "$out/still" "${COUNTERS:-2}" counters || echo "still.sh ended with $?"
+  server forget "$n" --hard || true
   # shellcheck disable=SC2086 # a list of words
   UNMADE=1 BUILT=$built/cpu bash "$here/cpu.sh" run "$n" "$out/cpu" "${ROUNDS:-2}" ${KINDS:-2-busy 2-busy-unwatched 1-busy-nmi 2-busy-nmi 2-busy-one:3 2-quiet:3 1-busy:3 1-quiet:3 CONTROL-registers:3} ||
     echo "cpu.sh ended with $?"

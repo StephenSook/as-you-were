@@ -15,29 +15,69 @@ permissions:
   actions: read
 
 jobs:
-  build:
+  look:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      matrix:
+        number: [1]
     steps:
+      - run: |
+          lscpu
+          # Two of AMD at the most, to have the same numbers of the same kind of computer.
+          grep -q GenuineIntel /proc/cpuinfo || [ ${{ matrix.number }} -le 2 ] || { echo "not an Intel processor, so nothing to see here"; echo SKIP=1 >> "$GITHUB_ENV"; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.SKIP == ''
         with:
           persist-credentials: false
-      - run: bash tests/ci/tools.sh zig bpf-linker
-      - run: cd virtax && rustup toolchain install && cd ../raise && rustup toolchain install
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/target
-          key: intel-${{ github.sha }}
-          restore-keys: intel-
-      - run: |
-          VIRTAX_KERNEL_HEADERS=$(bash tests/ci/headers.sh)
-          export VIRTAX_KERNEL_HEADERS CARGO_TARGET_DIR=$HOME/target
-          (cd virtax/worker/images && GOTOOLCHAIN=local go mod download)
-          bash tests/rounds/intel.sh build "$RUNNER_TEMP/built"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: env.SKIP == ''
         with:
           name: built
-          path: ${{ runner.temp }}/built.tar
-          retention-days: 5
+          path: ${{ runner.temp }}
+          # Made by a run of this branch from the same programs.
+          run-id: 51550094996
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: env.SKIP == ''
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+          # What a run of this branch made before, from the tree that it had then.
+          run-id: 51535328917
+          github-token: ${{ github.token }}
+      - if: env.SKIP == ''
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils tcpdump
+          sudo chmod 666 /dev/kvm
+          mkdir -m 700 "$RUNNER_TEMP/state"
+          mkdir "$RUNNER_TEMP/built" && tar -xf "$RUNNER_TEMP/built.tar" -C "$RUNNER_TEMP/built"
+          mkdir "$RUNNER_TEMP/package" && tar -xJf "$RUNNER_TEMP"/release/*-x86_64.tar.xz -C "$RUNNER_TEMP/package"
+          echo "AYW_STATE=$RUNNER_TEMP/state" >> "$GITHUB_ENV"
+      - if: env.SKIP == ''
+        env:
+          ROUNDS: 1
+          COUNTERS: 1
+          KINDS: 2-busy 2-busy-one 2-busy-unwatched 1-busy-nmi 2-quiet
+        run: bash tests/rounds/intel.sh look 1 "$RUNNER_TEMP/built" "$RUNNER_TEMP/raw" ${{ matrix.number }} 2>&1 | tee "$RUNNER_TEMP/run.txt"
+      - if: env.SKIP == ''
+        run: |
+          for round in 1; do
+            bash tests/rounds/comes-up.sh 1 "$RUNNER_TEMP/package" "$RUNNER_TEMP/raw/vx-$round" || echo "round $round ended with $?"
+          done 2>&1 | tee "$RUNNER_TEMP/vx.txt"
+      - if: always() && env.SKIP == ''
+        run: |
+          sudo dmesg | cat > "$RUNNER_TEMP/runner.txt"
+          { lscpu; sed -n 1,30p /proc/cpuinfo; grep -H . /sys/module/kvm_intel/parameters/*; } > "$RUNNER_TEMP/lscpu.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && env.SKIP == ''
+        with:
+          name: intel-${{ matrix.number }}
+          path: |
+            ${{ runner.temp }}/raw
+            ${{ runner.temp }}/run.txt
+            ${{ runner.temp }}/vx.txt
+            ${{ runner.temp }}/runner.txt
+            ${{ runner.temp }}/lscpu.txt
+          retention-days: 14
