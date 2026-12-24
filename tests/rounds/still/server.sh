@@ -247,6 +247,8 @@ PY
   dumps) # a dump tool is switched on again behind the back of the one who loaded the second Linux
     systemctl unmask kdump-tools.service
     systemctl enable kdump-tools.service
+    # The crash comes a moment later, and what is not on the drive by then has not happened.
+    sync
     ;;
   stranger) # the card that nothing knows gets leave to write into memory
     for card in /sys/bus/pci/devices/*; do
