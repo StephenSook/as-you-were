@@ -107,9 +107,8 @@ fn own(processor: &saved::Processor) -> Option<u8> {
 fn rings(processor: &saved::Processor) -> bool {
     // kvm_vcpu_events: the interrupt that is handed over begins at its 9th byte with whether there is one, and its number.
     let handed = processor.events.get(8..10).filter(|handed| handed[0] != 0).map(|handed| handed[1]);
-    own(processor).is_some_and(|own| {
-        has(processor, WAITING, own) || has(processor, IN_SERVICE, own) || handed == Some(own)
-    })
+    own(processor)
+        .is_some_and(|own| has(processor, WAITING, own) || has(processor, IN_SERVICE, own) || handed == Some(own))
 }
 
 /// Whether the guest misses an interrupt whose note is gone. One of its timer comes again by itself when the timer is
