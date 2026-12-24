@@ -1,0 +1,1 @@
+Environment=VIRTAX_LOG=info VIRTAX_STRICT_OWNER=1:new VIRTAX_STRICT_OWNERS=/var/lib/virtax-strict-owners

@@ -1,0 +1,2 @@
+{"owner":1,"instant":1099511627794,"net":"eth0","queue":0,"next":152,"open_to":152,"taken_to":8344,"waiting_to":8368,"buffered_bytes":491586,"thrown_away":0,"lost":0}
+{"frames_in_the_ring":24,"taken_while_paused":24,"used_index_moved":24,"used_index_pages_changed":true,"used_index_pages_told":true,"pages_changed":3,"pages_told":3,"changed_and_not_told":0,"stood_still_to_the_end":true,"rings":[{"net":"eth0","ring":1,"used_index_before":8344,"used_index_after":8368,"page":7249,"page_changed":true,"page_told":true}]}

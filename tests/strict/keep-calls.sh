@@ -25,11 +25,12 @@ round() { # round <n> <out> <name> <virtax> [strict]
   server down "$n"
   server up "$n" --fresh --virtax "$virtax" --add strace --files "$over"
   server ssh "$n" 'cat > /root/save-cost && chmod 700 /root/save-cost' < "$target/release/save-cost"
+  server ssh "$n" 'cat > /root/stand_ins.sh && chmod 700 /root/stand_ins.sh' < "$here/stand_ins.sh"
   # shellcheck disable=SC2016 # the server puts these in
   read -r at port <<< "$(server ssh "$n" 'set -e
     program=$(cat)
+    /root/stand_ins.sh start 1000 # first: it waits until the worker has made its monitors
     for pid in $(pgrep -x virtax-vmm); do nohup strace -f -q -e trace=ioctl -o "/root/calls.$pid" -p "$pid" < /dev/null > /dev/null 2>&1 & done
-    for s in /run/virtax/vmm/*.sock; do nohup /root/save-cost pump "$s" 1 1000 < /dev/null > /dev/null 2>&1 & done
     sleep 1
     net=$(vx network create --name calls --json | jq -r .id)
     machine=$(vx machine create "$(cat /root/python.disk)" --name calls --cpus 1 --memory 512M --net "eth0=$net" --wait --json \

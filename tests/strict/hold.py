@@ -66,12 +66,11 @@ def main(address, tcp_port, udp_port, out, remote):
     def stand_ins():
         # The stand-ins that open the gate while the machine starts: how many live, how many were started, and
         # what the ones that ended said on their way out.
-        said = on_server(f"pgrep -x {ASKER.rsplit('/', 1)[1]} | wc -l; cat /root/pumps.count; grep -H . /root/pump.*.err | tail -n 5")
-        lines = said.splitlines()
+        lines = on_server("/root/stand_ins.sh count").splitlines()
         try:
-            return int(lines[0]), int(lines[1]), lines[2:]
+            return int(lines[0]), int(lines[1]), int(lines[2]), lines[3:]
         except (IndexError, ValueError):
-            return 0, -1, lines
+            return 0, -1, 0, lines
 
     # 0. While something opens the gate again and again, the machine is reached as any other. A stand-in that has
     #    ended leaves a gate that nothing opens: the round says so and ends, it does not wait for a machine that
@@ -82,10 +81,16 @@ def main(address, tcp_port, udp_port, out, remote):
             tcp = socket.create_connection((address, int(tcp_port)), timeout=2)
             break
         except OSError:
-            alive, started, words = stand_ins()
+            alive, started, without, words = stand_ins()
             if alive < started or started < 1:
                 note("every stand-in that opens the gate while the machine starts is alive", False,
                      alive=alive, started=started, their_last_words=words)
+                end()
+            if without > 0:
+                # A monitor that the worker made after the stand-ins were started has none: when it is the
+                # one that got the machine, nothing opens its gate.
+                note("the monitor that has the machine has a stand-in that opens its gate", False,
+                     monitors_with_a_machine_and_no_stand_in=without, stand_ins=started)
                 end()
             if time.monotonic() - began > 120:
                 note("the machine's program listens within two minutes", False, stand_ins_alive=alive,
@@ -127,9 +132,10 @@ def main(address, tcp_port, udp_port, out, remote):
     udp.sendto(b"warm", (address, int(udp_port)))
     warm = echoes(1.0)
     monitor = (on_server(f"{ASKER} busy /run/virtax/vmm/*.sock").split() or [""])[0]
-    alive, started, words = stand_ins()
-    note("every stand-in that opens the gate while the machine starts is alive", alive == started and started > 0,
-         alive=alive, started=started, their_last_words=words)
+    alive, started, without, words = stand_ins()
+    note("every stand-in that opens the gate while the machine starts is alive, and the machine's monitor has one",
+         alive == started and started > 0 and without == 0, alive=alive, started=started,
+         monitors_with_a_machine_and_no_stand_in=without, their_last_words=words)
     note("the machine answers over TCP and UDP while the gate is opened again and again", first == "1" and warm == ["warm"],
          tcp=first, udp=warm, monitor_found=bool(monitor))
     # The gate has a life: its instants have numbers. A gate without one takes no frame and opens for no word.

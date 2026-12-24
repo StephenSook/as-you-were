@@ -29,6 +29,7 @@ run() {
   server up "$n" --fresh --virtax "$build" --files "$over"
   address=$(server show "$n" | sed -n 's/^address=//p')
   server ssh "$n" 'cat > /root/save-cost && chmod 700 /root/save-cost' < "$target/release/save-cost"
+  server ssh "$n" 'cat > /root/stand_ins.sh && chmod 700 /root/stand_ins.sh' < "$here/stand_ins.sh"
   server ssh "$n" 'cat > /root/still.sh && chmod 700 /root/still.sh' <<'ON'
 #!/bin/bash
 # The stand-ins for a saver on this server. One of them at a time has the gate.
@@ -49,11 +50,9 @@ quiet() { # ends the stand-in that runs, by its own number; it can have left the
 }
 case $1 in
   pump-all) # while the machine starts, the monitor that gets it is not known yet
-    for s in /run/virtax/vmm/*.sock; do nohup ./save-cost pump "$s" 1 1000 < /dev/null > /dev/null 2> "pump.$(basename "$s").err" & echo $! >> pumps.pid; done ;;
-  stand-ins) # how many of them live, how many were started, and what the ones that ended said
-    alive=0
-    while read -r pid; do if kill -0 "$pid" 2> /dev/null; then alive=$((alive + 1)); fi; done < pumps.pid
-    echo "$alive"; wc -l < pumps.pid; grep -H . pump.*.err | tail -n 5 || true ;; # ignored: no stand-in said anything
+    /root/stand_ins.sh start 1000 ;;
+  stand-ins) # how many of them live, how many were started, how many monitors there are, what the ended ones said
+    /root/stand_ins.sh count ;;
   pause) # an order pauses the machine: its processors stand, the threads of its devices run
     found
     ./save-cost pause "$monitor" ;;
@@ -84,9 +83,15 @@ case $1 in
   gate)
     found
     ./save-cost gate "$monitor" ;;
-  asis) # is anything of the machine's memory changed, as it is now, within 300 ms?
+  asis-begin) # the first copy of the machine's memory as it is now is taken; the second one comes 3 s after it
     found
-    ./save-cost stands "$monitor" "$region" "$size" asis 300 ;;
+    nohup ./save-cost stands "$monitor" "$region" "$size" asis 3000 say < /dev/null > asis.out 2> asis.err &
+    for _ in $(seq 1 300); do if grep -q '^copied$' asis.out; then break; fi; sleep 0.1; done
+    grep -q '^copied$' asis.out || { echo 'the first copy of the memory was not taken within 30 s' >&2; exit 1; } ;;
+  asis-end) # is anything of the machine's memory changed since that first copy?
+    for _ in $(seq 1 300); do if grep -q pages_changed asis.out; then break; fi; sleep 0.1; done
+    cat asis.err >&2
+    tail -n 1 asis.out ;;
   leave | resume | phase | go-on)
     [ "$1" != leave ] || quiet
     found
@@ -109,7 +114,7 @@ ON
   [ -n "$udp" ] || { echo 'the machine or its ports are not there' >&2; exit 2; }
   # shellcheck disable=SC2086 # no fifth word is no word
   python3 -I "$here/still.py" "$address" "$tcp" "$udp" "$out" ${mode#--} -- bash "$here/../qemu/server.sh" ssh "$n" | tee "$out/steps.txt" || code=$?
-  server ssh "$n" 'cd /root; grep -H . pump.*.err' > "$out/stand-ins.txt" || true # ignored: no stand-in said anything
+  server ssh "$n" '/root/stand_ins.sh count' > "$out/stand-ins.txt" || true # ignored: a look for the record, not a step
   server ssh "$n" 'cat /root/still-load.err 2> /dev/null' > "$out/still-load.err" || true # ignored: a round without errors has no such file
   server ssh "$n" 'cat /root/left-standing.txt 2> /dev/null' > "$out/left-standing.txt" || true # ignored: a round in which nothing was left standing has no such file
   server ssh "$n" "vx machine get $machine --json | jq -c '{phase, cpus, memory}'" > "$out/machine-after.json" || true # ignored: a look for the record, not a step

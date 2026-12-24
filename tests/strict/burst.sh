@@ -24,10 +24,11 @@ machine() { # machine <n> <out> <name> <strict or nothing>: prints "tcp udp" of 
   server down "$n" >&2
   server up "$n" --fresh --virtax "$build" --files "$over" >&2
   server ssh "$n" 'cat > /root/save-cost && chmod 700 /root/save-cost' < "$target/release/save-cost"
+  server ssh "$n" 'cat > /root/stand_ins.sh && chmod 700 /root/stand_ins.sh' < "$here/stand_ins.sh"
   # shellcheck disable=SC2016 # the server puts these in
   server ssh "$n" 'set -e
     program=$(cat)
-    for s in /run/virtax/vmm/*.sock; do nohup /root/save-cost pump "$s" 1 2000 "/root/rounds.$(basename "$s").txt" < /dev/null > /dev/null 2>&1 & done
+    /root/stand_ins.sh start 2000 rounds
     sleep 0.3
     net=$(vx network create --name burst --json | jq -r .id)
     machine=$(vx machine create "$(cat /root/python.disk)" --name burst --cpus 1 --memory 512M --net "eth0=$net" --wait --json \

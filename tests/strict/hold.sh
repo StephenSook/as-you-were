@@ -36,12 +36,9 @@ run() {
   server up "$n" --fresh --virtax "$build" --files "$over"
   address=$(server show "$n" | sed -n 's/^address=//p')
   server ssh "$n" 'cat > /root/save-cost && chmod 700 /root/save-cost' < "$target/release/save-cost"
+  server ssh "$n" 'cat > /root/stand_ins.sh && chmod 700 /root/stand_ins.sh' < "$here/stand_ins.sh"
   # The stand-in for a saver while the machine starts: each monitor's gate is opened to wherever frames wait.
-  # shellcheck disable=SC2016 # the server puts these in
-  server ssh "$n" 'started=0
-    for s in /run/virtax/vmm/*.sock; do nohup /root/save-cost pump "$s" 1 1000 < /dev/null > /dev/null 2> "/root/pump.$(basename "$s").err" & started=$((started + 1)); done
-    echo "$started" > /root/pumps.count; sleep 0.3
-    systemctl show virtax-worker -p Environment' > "$out/worker-environment.txt"
+  server ssh "$n" '/root/stand_ins.sh start 1000; sleep 0.3; systemctl show virtax-worker -p Environment' > "$out/worker-environment.txt"
   # shellcheck disable=SC2016
   read -r machine tcp udp <<< "$(server ssh "$n" 'set -e
     program=$(cat)
@@ -83,7 +80,8 @@ for number in range(20000):
     fi
   fi
   # What the stand-ins said as they ended, if one did: a stand-in that ends unseen leaves a gate that nothing opens.
-  server ssh "$n" 'grep -H . /root/pump.*.err' > "$out/stand-ins.txt" || true # ignored: no stand-in said anything
+  # One that the server's kernel killed for lack of memory says nothing itself: the kernel's lines say it.
+  server ssh "$n" '/root/stand_ins.sh count' > "$out/stand-ins.txt" || true # ignored: a look for the record, not a step
   server ssh "$n" "vx machine get $machine --json | jq -c '{phase, cpus, memory}'" > "$out/machine-after.json" || true # ignored: a look for the record, not a step
   server ssh "$n" 'uname -r; vx version | head -1; cut -d" " -f1-3 /proc/loadavg' > "$out/server.txt" || true # ignored: a look for the record, not a step
   { date -u +%FT%TZ; echo "load of the computer under the server: $(cut -d' ' -f1-3 /proc/loadavg)"; echo "mode: ${mode:-strict}"; } >> "$out/server.txt"

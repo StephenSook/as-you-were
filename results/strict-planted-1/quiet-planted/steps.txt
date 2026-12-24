@@ -1,0 +1,33 @@
+     one line and its answer while the machine never stands still, in milliseconds: middle 4.18, worst 1 in 100 8.57, longest 29.57
+ok   200 instants of a machine that does nothing, each taken and let go on: 200 of 200
+     middle, in microseconds: stood still 858 as the vmm measured it (both orders as seen from the asker: 1318), of it the processors' pause 36 and the state 373; list of written pages 103; go on 603; state 32999 bytes
+ok   each state holds the net's gate, and says of its queue what the gate said at that instant
+     one line and its answer, in milliseconds: middle 45.64, worst 1 in 100 93.8, longest 105.27; the echoes took 12.2 s
+ok   instants under load: 3411 whole of 3411 begun
+ok   the echoes that came back came in the order they were sent (5000 of 5000)
+ok   each of 5,000 echoes came back, at 500 a second: 5000
+ok   200 lines on one connection were answered in order
+ok   each state says of the queue what the gate said at that instant
+ok   the frames left with the instants that hold them: 5315 left between the first and the last of 3411 instants in 21.7 s (5651 copies were held at the instants; one that was opened and had not left yet at the next instant counts again)
+ok   no frame was lost at the tap
+     middle, in microseconds: stood still 1375, pause 47, state 512, list 241, go on 729; pages written between two instants 92
+     the machine stood still for 6288133 microseconds in all; its clock that only goes on moved by 1964 microseconds against this computer's (way there and back: 13403 and 12091)
+ok   the machine's clock did not stay behind by the time it stood still
+ok   while it stands still for a save and frames come in, no page of it changes: 0 changed
+     the control, processors paused only, frames come in: 88 pages changed, 0 of them not in the list of written pages
+ok   the control sees pages change (frames come in), so the look above can see a change
+ok   while it stands still for a save and its program writes to its output, no page of it changes: 0 changed
+     the control, processors paused only, its program writes to its output: 0 pages changed, 0 of them not in the list of written pages
+     so for the output alone the look above proves nothing: that vsock writes nothing while the machine stands still rests on the code (its thread is ended when the device is made quiet)
+ok   while it stands still for a save and both, no page of it changes: 0 changed
+     the control, processors paused only, both: 90 pages changed, 0 of them not in the list of written pages
+ok   the control sees pages change (both), so the look above can see a change
+ok   12 s after its saver died the machine still stands, and 50 datagrams make it send nothing (the vmm says PHASE_PAUSED; frames waiting 13191, then 13191)
+ok   the order without an owner number is refused for that reason and does not let it run: 'the machine stands still for a save: only its owner lets it go on, with its owner number (Gate.GoOn)' (frames waiting 13191)
+ok   its owner's word lets it go on: 'it stood still and goes on' (frames waiting 13342)
+ok   before the word the machine runs and answers: 50 of 50 echoes
+ok   an order pauses the machine before the word comes: PHASE_PAUSED
+ok   the word refuses the gate and pauses the machine that ran: "owner 2 was seen, above this gate's owner 1: the gate is refused from now on"; the gate says refused: True, 'owner 2 was seen'; the vmm says PHASE_PAUSED
+ok   nothing leaves after the refusal was answered: 0 of 50 echoes came back
+NOT  its devices are quiet: with frames coming in, 20 pages of it change
+ok   no order sets it going again: resume says "the machine's gate is refused: the machine stays as it stood", the owner's own word says 'the gate is refused and stays so: owner 2 was seen', 0 of 20 echoes came back

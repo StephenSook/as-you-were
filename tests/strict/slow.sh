@@ -30,6 +30,7 @@ run() {
   server up "$n" --fresh --virtax "$build" --files "$over"
   address=$(server show "$n" | sed -n 's/^address=//p')
   server ssh "$n" 'cat > /root/save-cost && chmod 700 /root/save-cost' < "$target/release/save-cost"
+  server ssh "$n" 'cat > /root/stand_ins.sh && chmod 700 /root/stand_ins.sh' < "$here/stand_ins.sh"
   server ssh "$n" "echo $kind > /root/kind; cat > /root/slow.sh && chmod 700 /root/slow.sh" <<'ON'
 #!/bin/bash
 # What stops and starts the machine on this server, and what opens its gate if it has one.
@@ -54,7 +55,8 @@ ended() { # ends what runs, each by its own number; a machine left standing goes
 pump() { nohup ./save-cost pump "$monitor" 1 1000 < /dev/null > /dev/null 2>&1 & echo $! >> running.pid; }
 case $1 in
   pump-all) # while the machine starts, the monitor that gets it is not known yet
-    for s in /run/virtax/vmm/*.sock; do nohup ./save-cost pump "$s" 1 1000 < /dev/null > /dev/null 2>&1 & echo $! >> running.pid; done ;;
+    /root/stand_ins.sh start 1000
+    cat pumps.pid >> running.pid ;;
   mode)
     ended
     found

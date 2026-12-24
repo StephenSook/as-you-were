@@ -60,7 +60,7 @@
 //!                                         between too (Vmm.Save), so that the devices are made quiet and started
 //!                                         again. With a region, the module's list of written pages is asked each
 //!                                         time as well. For finding out which of the three makes answers slow.
-//!   save-cost stands <vmm socket> <region> <bytes of the region> <owner, - or quiet> <milliseconds>
+//!   save-cost stands <vmm socket> <region> <bytes of the region> <owner, -, quiet or asis> <milliseconds> [say]
 //!                                         does anything of a machine that stands still change? With an owner the
 //!                                         machine stands still for a save (Gate.Still); with - only its processors
 //!                                         are paused (Vmm.Pause), which is the control; with quiet it is paused and
@@ -68,6 +68,8 @@
 //!                                         that is not strict; with asis nothing is done to the machine at all,
 //!                                         for one that is said to stand already. The memory is copied, that many
 //!                                         milliseconds pass, it is copied again and compared byte by byte.
+//!                                         With "say" a line "copied" comes after the first copy, for who wants to
+//!                                         send the machine something between the two copies and not before.
 //!
 //! With a file, `run` also listens to the vmm's own log and writes there what the vmm says each step of a state took
 //! (its `steps_us`): the vmm's log goes nowhere else on a single server.
@@ -446,6 +448,7 @@ async fn stands(
     size: u64,
     how: Stands,
     wait: std::time::Duration,
+    says: bool,
 ) -> anyhow::Result<()> {
     let region = RegionName::try_from(region).context("the region's name")?;
     let control = Control::open().context("the host module")?;
@@ -484,6 +487,11 @@ async fn stands(
     }
     listed(&control)?;
     let before = memory(&control, &region, size)?;
+    if says {
+        // For who wants to do something to the machine between the two copies, and not before the first.
+        println!("copied");
+        std::io::stdout().flush()?;
+    }
     tokio::time::sleep(wait).await;
     let after = memory(&control, &region, size)?;
     let told = listed(&control)?;
@@ -1108,7 +1116,12 @@ async fn main() -> anyhow::Result<()> {
             }
             return Ok(());
         }
-        ["stands", socket, region, size, owner, wait] => {
+        ["stands", socket, region, size, owner, wait, rest @ ..] => {
+            let says = match rest {
+                [] => false,
+                ["say"] => true,
+                _ => anyhow::bail!("stands <vmm socket> <region> <bytes> <owner> <ms> [say]"),
+            };
             let how = match *owner {
                 "-" => Stands::Paused,
                 "quiet" => Stands::Quiet,
@@ -1116,7 +1129,7 @@ async fn main() -> anyhow::Result<()> {
                 owner => Stands::Still(owner.parse()?),
             };
             let wait = std::time::Duration::from_millis(wait.parse()?);
-            return stands(socket, region, size.parse()?, how, wait).await;
+            return stands(socket, region, size.parse()?, how, wait, says).await;
         }
         ["shown", socket, region, size, owner] => {
             return shown(socket, region, size.parse()?, owner.parse()?).await;

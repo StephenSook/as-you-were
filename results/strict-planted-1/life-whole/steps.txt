@@ -1,0 +1,9 @@
+ok   every stand-in that opens the gate while the machine starts is alive, and the machine's monitor has one  {"alive": 2, "started": 2, "monitors_with_a_machine_and_no_stand_in": 0, "their_last_words": []}
+ok   the machine answers over TCP and UDP while the gate is opened again and again  {"tcp": "1", "udp": ["warm"], "monitor_found": true}
+ok   the machine's gate has a life, and its instants have numbers  {"instants": [1099511627789], "said": ""}
+ok   with the gate closed no echo leaves, and the gate says that copies of the frames wait in its buffer  {"askers_left": "0", "echoes_before_any_opening": 0, "copies_in_the_buffer": 21, "frames_waiting_in_the_ring": 0, "lanes": [{"owner": 1, "instant": 1099511627789, "net": "eth0", "queue": 0, "next": 14, "open_to": 14, "taken_to": 35, "waiting_to": 35, "buffered_bytes": 1262, "thrown_away": 0, "lost": 0}]}
+ok   the word for an instant lets leave what was held at it, in order, and nothing that was handed over after it  {"instant": "1099511627790", "echoes_before_the_word": 0, "echoes": ["u0000", "u0001", "u0002", "u0003", "u0004", "u0005", "u0006", "u0007", "u0008", "u0009", "u0010", "u0011", "u0012", "u0013", "u0014", "u0015", "u0016", "u0017", "u0018", "u0019"], "copies_waiting_behind": 5}
+ok   with the next instant, the other echoes follow in order  {"echoes": 25}
+ok   an answer over TCP waits for the gate and comes when it opens  {"before_opening": null, "after_opening": "2"}
+ok   a hundred echoes wait eight seconds and then leave, all and in order  {"echoes_while_closed": 0, "copies_in_the_buffer": 101, "frames_waiting_in_the_ring": 0, "echoes_after": 100, "lost_at_the_tap": 0}
+ok   the first connection goes on after the long closing  {"kernel_lines_with_timed_out": "1"}

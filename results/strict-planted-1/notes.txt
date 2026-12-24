@@ -1,0 +1,24 @@
+Read with the raw lines of these rounds:
+- Six rounds of tests/strict/planted.sh on one test server of tests/qemu/server.sh, on 24 December 2026. planted.txt
+  has one line for each: how the round had to end, and how it ended. All six ended as they had to.
+- Three calls of the monitor are reached only when a machine runs, so no test that runs with the others reaches
+  them. Each was taken out once, in a copy of the monitor's sources, and the round that sees it was played with the
+  monitor as it is and with the line taken out:
+  life     the gate's life begins when the machine is there (orders.rs, install). Without the line the gate has no
+           life, says so by name, and the machine's program cannot be reached (life-planted).
+  served   Gate.Still asks whether a thread still serves a queue before it answers a state (orders/gate.rs). A queue
+           was made to say for ever that it is served, in both rounds. With the question Still gives no state and
+           names the queue (served-asked); without it, it gives one (served-unasked).
+  quiet    a refusal makes the devices quiet of a machine that an order had paused (orders/gate.rs, stand_still).
+           Without the line frames that come in after the refusal change pages of the machine (quiet-planted).
+- The monitor was built from the sources of commit b7eee24e0. The scripts, the asker and planted.sh itself were
+  those of the commit that brought this folder.
+- life-whole, life-planted, quiet-whole and quiet-planted are whole rounds of tests/strict/hold.sh and
+  tests/strict/still.sh (the last with --paused-first), each with its own SHA256SUMS. The facts of quiet-planted are
+  those of a monitor with a line taken out: they are kept as the round wrote them and are no measure of the product.
+- Three earlier plays of the six rounds failed for reasons of the rounds and not of the monitor, and those repairs
+  are in the scripts of this commit: the stand-ins for a saver were started before the worker had made its
+  monitors; a check that took a monitor made later for one without a stand-in, which is usual; and a look at the
+  refused machine's memory that began after the first frames had filled its card, so that it saw nothing change
+  also when the devices were not quiet.
+- The build logs and the rounds' own output are left out: they hold only paths of the computer that ran them.

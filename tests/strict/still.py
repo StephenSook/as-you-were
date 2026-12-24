@@ -93,9 +93,15 @@ def main(address, tcp_port, udp_port, out, remote, paused_first=False):
             break
         except OSError:
             said = on_server("/root/still.sh stand-ins").splitlines()
-            alive, started = (int(said[0]), int(said[1])) if len(said) >= 2 and said[0].isdigit() and said[1].isdigit() else (0, -1)
+            counted = len(said) >= 3 and all(word.isdigit() for word in said[:3])
+            alive, started, without = (int(said[0]), int(said[1]), int(said[2])) if counted else (0, -1, 0)
             if alive < started or started < 1:
-                print(f"NOT  every stand-in that opens the gate while the machine starts is alive: {alive} of {started}; their last words: {said[2:]}", flush=True)
+                print(f"NOT  every stand-in that opens the gate while the machine starts is alive: {alive} of {started}; their last words: {said[3:]}", flush=True)
+                raise SystemExit(1)
+            if without > 0:
+                # A monitor that the worker made after the stand-ins were started has none: when it is the
+                # one that got the machine, nothing opens its gate.
+                print(f"NOT  the monitor that has the machine has a stand-in that opens its gate: {without} without one, {started} stand-ins", flush=True)
                 raise SystemExit(1)
             if time.monotonic() - began > 120:
                 print(f"NOT  the machine's program listens within two minutes; the gate: {on_server('/root/still.sh look 2>&1').strip()[:300]}", flush=True)
@@ -323,6 +329,13 @@ def main(address, tcp_port, udp_port, out, remote, paused_first=False):
     phase = on_server("/root/still.sh phase").strip()
     step("owner 2 was seen" in said and gate.get("is_refused") is True and phase == "PHASE_PAUSED", f"the word refuses the gate and pauses the machine that ran: {said!r}; the gate says refused: {gate.get('is_refused')}, {gate.get('refused')!r}; the vmm says {phase}")
     drain()
+    # The machine's memory is copied before anything is sent to it. A machine whose processors stand gives its
+    # card no new room, so the first frames that come in after the refusal are the ones that can change a page:
+    # a look that began after them saw 0 pages change also when the devices were not quiet.
+    begun = on_server("/root/still.sh asis-begin 2>&1").strip()
+    if begun:
+        missing.append("the first copy of the refused machine's memory")
+        print(f"INCOMPLETE  {begun[-200:]}", flush=True)
     silent = echoes(50, 200, b"q")
     step(len(silent) == 0, f"nothing leaves after the refusal was answered: {len(silent)} of 50 echoes came back")
     flood = threading.Event()
@@ -336,8 +349,7 @@ def main(address, tcp_port, udp_port, out, remote, paused_first=False):
 
     pouring = threading.Thread(target=pour_in)
     pouring.start()
-    time.sleep(0.3)
-    text = on_server("/root/still.sh asis")
+    text = on_server("/root/still.sh asis-end")
     flood.set()
     pouring.join()
     try:

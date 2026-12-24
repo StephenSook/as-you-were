@@ -1,0 +1,6 @@
+ok  life, the monitor as it is: has to end with 0; it ended with 0 
+ok  life, the life not begun: has to fail and say that the gate has no life; it ended with 1, and says so 1 times: NOT  the machine's program listens within two minutes  {"stand_ins_alive": 2, "gate": ["the gate has no life: nothing is written down of this machine from which its gate's instants could begin above those of a monitor be
+ok  served, the question asked: has to give no state and name the queue; Error: code: 'The service is currently unavailable', message: "the machine's state cannot be taken now: a transmit queue of a strict net is still served by its thread, and a state taken now would not 
+ok  served, the question not asked: has to give a state, though a queue says that it is served; 1099511627777
+ok  quiet, the monitor as it is: has to end with 0; it ended with 0 
+ok  quiet, the devices not made quiet: has to fail at "its devices are quiet" and nowhere else; it ended with 1, 1 such lines of 1 that say NOT: NOT  its devices are quiet: with frames coming in, 20 pages of it change

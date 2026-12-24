@@ -1,0 +1,4 @@
+│ Creating machine mch_205566348e036479da57
+{"owner":1,"instant":1099511627776,"net":"eth0","queue":0,"next":0,"open_to":0,"taken_to":1,"waiting_to":1,"buffered_bytes":102,"thrown_away":0,"lost":0}
+STILL
+Error: code: 'The service is currently unavailable', message: "the machine's state cannot be taken now: a transmit queue of a strict net is still served by its thread, and a state taken now would not be the machine of one instant: eth0 queue 0"

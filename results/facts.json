@@ -4557,6 +4557,566 @@
     "value": 3.567,
     "worst": 4.172
   },
+  "quiet-planted-clock-moved": {
+    "commit": "",
+    "n": 3411,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:25",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "ms the machine's clock moved against the host's meanwhile, either way; worst is the way there and back",
+    "value": 2.0,
+    "worst": 13.4
+  },
+  "quiet-planted-echoes-took": {
+    "commit": "",
+    "n": 5000,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:21",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "s until 5,000 echoes sent at 500 a second were back",
+    "value": 12.19,
+    "worst": 12.19
+  },
+  "quiet-planted-idle-differ": {
+    "commit": "",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:7",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "queues of which a state and the gate said different places, idle",
+    "value": 0,
+    "worst": 0
+  },
+  "quiet-planted-idle-go_on": {
+    "commit": "",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:5",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "us to let it go on, idle, middle",
+    "value": 603,
+    "worst": 1863
+  },
+  "quiet-planted-idle-not-whole": {
+    "commit": "",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:6",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "instants that did not end as they began, idle",
+    "value": 0,
+    "worst": 0
+  },
+  "quiet-planted-idle-pause": {
+    "commit": "",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:2",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "us until its processors stood, idle, middle",
+    "value": 36,
+    "worst": 140
+  },
+  "quiet-planted-idle-state": {
+    "commit": "",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:3",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "us to take its state, idle, middle",
+    "value": 373,
+    "worst": 3818
+  },
+  "quiet-planted-idle-stood": {
+    "commit": "",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:1",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "us the machine stood still for one instant (in rounds before the vmm measured it: both orders as the asker saw them), idle, middle",
+    "value": 858,
+    "worst": 4666
+  },
+  "quiet-planted-idle-written": {
+    "commit": "",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:4",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "us to ask the list of written pages, idle, middle",
+    "value": 103,
+    "worst": 210
+  },
+  "quiet-planted-line-with-instants": {
+    "commit": "",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:22",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "ms for one line and its answer, middle",
+    "value": 45.64,
+    "worst": 105.27
+  },
+  "quiet-planted-line-without-instants": {
+    "commit": "",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:23",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "ms for one line and its answer, middle",
+    "value": 4.18,
+    "worst": 29.57
+  },
+  "quiet-planted-load-differ": {
+    "commit": "",
+    "n": 3411,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:14",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "queues of which a state and the gate said different places, load",
+    "value": 0,
+    "worst": 0
+  },
+  "quiet-planted-load-frames-left": {
+    "commit": "",
+    "n": 3411,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:16",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "frames that left between the first and the last instant, as the gate counted them",
+    "value": 5315,
+    "worst": 369
+  },
+  "quiet-planted-load-frames-opened": {
+    "commit": "",
+    "n": 3411,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:17",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "copies that the monitor held at the instants; one that was opened and had not left yet at the next instant counts again",
+    "value": 5651,
+    "worst": 369
+  },
+  "quiet-planted-load-go_on": {
+    "commit": "",
+    "n": 3411,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:12",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "us to let it go on, load, middle",
+    "value": 729,
+    "worst": 18132
+  },
+  "quiet-planted-load-not-whole": {
+    "commit": "",
+    "n": 3411,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:13",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "instants that did not end as they began, load",
+    "value": 0,
+    "worst": 0
+  },
+  "quiet-planted-load-pages": {
+    "commit": "",
+    "n": 3411,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:15",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "pages written between two instants, middle",
+    "value": 92,
+    "worst": 269
+  },
+  "quiet-planted-load-pause": {
+    "commit": "",
+    "n": 3411,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:9",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "us until its processors stood, load, middle",
+    "value": 47,
+    "worst": 3916
+  },
+  "quiet-planted-load-state": {
+    "commit": "",
+    "n": 3411,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:10",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "us to take its state, load, middle",
+    "value": 512,
+    "worst": 5558
+  },
+  "quiet-planted-load-stood": {
+    "commit": "",
+    "n": 3411,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:8",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "us the machine stood still for one instant (in rounds before the vmm measured it: both orders as the asker saw them), load, middle",
+    "value": 1375,
+    "worst": 11085
+  },
+  "quiet-planted-load-written": {
+    "commit": "",
+    "n": 3411,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:11",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "us to ask the list of written pages, load, middle",
+    "value": 241,
+    "worst": 3254
+  },
+  "quiet-planted-pages-not-told": {
+    "commit": "",
+    "n": 6,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:20",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "changed pages that were not in the list of written pages",
+    "value": 0,
+    "worst": 0
+  },
+  "quiet-planted-pages-while-paused": {
+    "commit": "",
+    "n": 2,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:19",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "pages that changed while only its processors were paused and frames came in",
+    "value": 88,
+    "worst": 90
+  },
+  "quiet-planted-pages-while-still": {
+    "commit": "",
+    "n": 3,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:18",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "pages that changed while the machine stood still for a save",
+    "value": 0,
+    "worst": 0
+  },
+  "quiet-planted-refused-echoes": {
+    "commit": "",
+    "n": 50,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:26",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "echoes that came back of 50 sent after a word under a higher owner number had refused the gate of a machine that ran",
+    "value": 0,
+    "worst": 0
+  },
+  "quiet-planted-refused-pages": {
+    "commit": "",
+    "n": 1,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:27",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "pages of the refused machine that changed while frames came in",
+    "value": 20,
+    "worst": 20
+  },
+  "quiet-planted-saver-died-moved": {
+    "commit": "",
+    "n": 1,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:28",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "frames that came to wait in a machine whose saver had ended, until after an order without an owner number",
+    "value": 0,
+    "worst": 0
+  },
+  "quiet-planted-stood-in-all": {
+    "commit": "",
+    "n": 3411,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-planted/facts.txt:24",
+    "source_sha256": "5958fa110fb167f9475351a190cfd550feb1371f4f62a5e90778fa0860e7ef94",
+    "unit": "s the machine stood still in all (in rounds before the vmm measured it: all pairs of orders as the asker saw them)",
+    "value": 6.3,
+    "worst": 6.3
+  },
+  "quiet-whole-clock-moved": {
+    "commit": "",
+    "n": 9600,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:25",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "ms the machine's clock moved against the host's meanwhile, either way; worst is the way there and back",
+    "value": 0.7,
+    "worst": 13.6
+  },
+  "quiet-whole-echoes-took": {
+    "commit": "",
+    "n": 5000,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:21",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "s until 5,000 echoes sent at 500 a second were back",
+    "value": 38.91,
+    "worst": 38.91
+  },
+  "quiet-whole-idle-differ": {
+    "commit": "",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:7",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "queues of which a state and the gate said different places, idle",
+    "value": 0,
+    "worst": 0
+  },
+  "quiet-whole-idle-go_on": {
+    "commit": "",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:5",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "us to let it go on, idle, middle",
+    "value": 630,
+    "worst": 4234
+  },
+  "quiet-whole-idle-not-whole": {
+    "commit": "",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:6",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "instants that did not end as they began, idle",
+    "value": 0,
+    "worst": 0
+  },
+  "quiet-whole-idle-pause": {
+    "commit": "",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:2",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "us until its processors stood, idle, middle",
+    "value": 32,
+    "worst": 107
+  },
+  "quiet-whole-idle-state": {
+    "commit": "",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:3",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "us to take its state, idle, middle",
+    "value": 349,
+    "worst": 2501
+  },
+  "quiet-whole-idle-stood": {
+    "commit": "",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:1",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "us the machine stood still for one instant (in rounds before the vmm measured it: both orders as the asker saw them), idle, middle",
+    "value": 888,
+    "worst": 4536
+  },
+  "quiet-whole-idle-written": {
+    "commit": "",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:4",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "us to ask the list of written pages, idle, middle",
+    "value": 106,
+    "worst": 1291
+  },
+  "quiet-whole-line-with-instants": {
+    "commit": "",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:22",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "ms for one line and its answer, middle",
+    "value": 34.85,
+    "worst": 79.98
+  },
+  "quiet-whole-line-without-instants": {
+    "commit": "",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:23",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "ms for one line and its answer, middle",
+    "value": 4.17,
+    "worst": 8.14
+  },
+  "quiet-whole-load-differ": {
+    "commit": "",
+    "n": 9600,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:14",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "queues of which a state and the gate said different places, load",
+    "value": 0,
+    "worst": 0
+  },
+  "quiet-whole-load-frames-left": {
+    "commit": "",
+    "n": 9600,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:16",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "frames that left between the first and the last instant, as the gate counted them",
+    "value": 5254,
+    "worst": 986
+  },
+  "quiet-whole-load-frames-opened": {
+    "commit": "",
+    "n": 9600,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:17",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "copies that the monitor held at the instants; one that was opened and had not left yet at the next instant counts again",
+    "value": 5256,
+    "worst": 986
+  },
+  "quiet-whole-load-go_on": {
+    "commit": "",
+    "n": 9600,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:12",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "us to let it go on, load, middle",
+    "value": 587,
+    "worst": 8000
+  },
+  "quiet-whole-load-not-whole": {
+    "commit": "",
+    "n": 9600,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:13",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "instants that did not end as they began, load",
+    "value": 0,
+    "worst": 0
+  },
+  "quiet-whole-load-pages": {
+    "commit": "",
+    "n": 9600,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:15",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "pages written between two instants, middle",
+    "value": 97,
+    "worst": 414
+  },
+  "quiet-whole-load-pause": {
+    "commit": "",
+    "n": 9600,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:9",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "us until its processors stood, load, middle",
+    "value": 34,
+    "worst": 2074
+  },
+  "quiet-whole-load-state": {
+    "commit": "",
+    "n": 9600,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:10",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "us to take its state, load, middle",
+    "value": 356,
+    "worst": 39864
+  },
+  "quiet-whole-load-stood": {
+    "commit": "",
+    "n": 9600,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:8",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "us the machine stood still for one instant (in rounds before the vmm measured it: both orders as the asker saw them), load, middle",
+    "value": 914,
+    "worst": 40844
+  },
+  "quiet-whole-load-written": {
+    "commit": "",
+    "n": 9600,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:11",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "us to ask the list of written pages, load, middle",
+    "value": 198,
+    "worst": 1175
+  },
+  "quiet-whole-pages-not-told": {
+    "commit": "",
+    "n": 6,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:20",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "changed pages that were not in the list of written pages",
+    "value": 0,
+    "worst": 0
+  },
+  "quiet-whole-pages-while-paused": {
+    "commit": "",
+    "n": 2,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:19",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "pages that changed while only its processors were paused and frames came in",
+    "value": 79,
+    "worst": 88
+  },
+  "quiet-whole-pages-while-still": {
+    "commit": "",
+    "n": 3,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:18",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "pages that changed while the machine stood still for a save",
+    "value": 0,
+    "worst": 0
+  },
+  "quiet-whole-refused-echoes": {
+    "commit": "",
+    "n": 50,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:26",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "echoes that came back of 50 sent after a word under a higher owner number had refused the gate of a machine that ran",
+    "value": 0,
+    "worst": 0
+  },
+  "quiet-whole-refused-pages": {
+    "commit": "",
+    "n": 1,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:27",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "pages of the refused machine that changed while frames came in",
+    "value": 0,
+    "worst": 0
+  },
+  "quiet-whole-saver-died-moved": {
+    "commit": "",
+    "n": 1,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:28",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "frames that came to wait in a machine whose saver had ended, until after an order without an owner number",
+    "value": 0,
+    "worst": 0
+  },
+  "quiet-whole-stood-in-all": {
+    "commit": "",
+    "n": 9600,
+    "run": "bash tests/strict/still.sh run 2 <folder of the monitor> <out>",
+    "source_line": "results/strict-planted-1/quiet-whole/facts.txt:24",
+    "source_sha256": "1f34a7e1146226bb6d699aa0f5edd5a01d5df1d4c906b43c5ebffc6ef1605f77",
+    "unit": "s the machine stood still in all (in rounds before the vmm measured it: all pairs of orders as the asker saw them)",
+    "value": 9.1,
+    "worst": 9.1
+  },
   "silence-1-resets": {
     "commit": "867e7b2e2006d673c055b358be13839fec52d261",
     "n": 13,
