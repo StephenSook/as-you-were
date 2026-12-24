@@ -232,7 +232,8 @@ def words(found):
              + f", login after {found['login_s']} s, virtax's worker after {found['worker_s']} s, load {found['load']:.0f}"]
     for m in found["machines"]:
         lines.append(f"machine {m['machine']} on {m['on']}, then on {m['then_on']}: "
-                     + ("went on" if m["went_on"] else f"started again ({m['old_connections']})")
+                     + ("went on" if m["went_on"] else f"started again ({m['old_connections']})" if m["starts"] > 1 else
+                        f"did not start again, but its old connections ended ({m['old_connections']})")
                      + f"; no answer for at most {m['silent_s']} s; marker on its disk {m['marker']}")
     lines.append("as docs/LIMITS.md says" if as_promised(found) else "NOT as docs/LIMITS.md says")
     return "\n".join(lines)

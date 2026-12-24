@@ -62,13 +62,22 @@ def good():
         back=dict(asked=1001 * S, answered=1007 * S, code=0, answer="{}"),
         to=[target(at) for at in halves if at >= 1020],
         **{"from": [source(at) for at in halves]},
-        said=dict(boot=NEW, steps=[f"[  12.1] machine {M} goes on"], ended="",
+        said=dict(boot=NEW, steps=[f"raise-next:   1230 ms machine {M} goes on"], ended="",
+                  own=[line(number, "guest-1", 0.1) for number in range(480, 540)],
                   journal=[f"[  40.2] virtax-worker: a machine that came back here is another worker's since: it is ended here id={M}"]),
         caller=caller,
         end=dict(ns=1105 * S, machine=dict(on="worker-1", phase="running"), nodes={}),
         reads=dict(running=1106 * S, started=1125 * S),
         **{"lines-running": lines((930, "guest-1")), "lines-started": lines((940, "guest-1"), (12, "guest-2")),
            "kernel": "[    1.0] EXT4-fs (vda): mounted filesystem\n", "faults": ""})
+
+
+def cut():
+    """The same with the target's cable out: from the crash until the machine had answered on the first server for 12 s."""
+    files = good()
+    files["meta"]["cut"] = True
+    files["crash"].update(cable_out_ns=int(1000.5 * S), cable_in_ns=1020 * S)
+    return files
 
 
 def names(files):
@@ -80,6 +89,31 @@ def test_a_good_round_has_no_fault():
     assert faults == []
     assert any("went on with the machine as it was when it moved" in note for note in notes)
     assert any("last seen on the target 44.5 s after the crash" in note for note in notes)
+    # Its Linux began at 1005 s. It wrote that the machine went on after 1.23 s, and at 40.2 s that it ended it.
+    assert any("went on 6.2 s after the order to crash and was ended at 45.2 s" in note and "two for at most 39.0 s" in note for note in notes)
+    assert any(note.startswith("28 lines") and "0 of them are on the machine's disk" in note for note in notes)
+
+
+def test_a_good_round_with_the_cable_out_has_no_fault():
+    faults, notes = elsewhere.judge(cut())
+    assert faults == []
+    assert any("no network from 0.5 to 20.0 s: with it again, its machine was there for 25.2 s" in note for note in notes)
+
+
+def test_without_a_line_that_was_heard_outside_nothing_is_said_of_the_drive():
+    files = good()
+    files["said"]["own"] = [line(number, "guest-1", 0.1) for number in range(520, 540)]
+    faults, notes = elsewhere.judge(files)
+    assert faults == [] and any("could not be read from that server's drive" in note for note in notes)
+
+
+@pytest.mark.parametrize("change", [
+    dict(cable_out_ns=999 * S), dict(cable_out_ns=1002 * S), dict(cable_in_ns=1010 * S), dict(cable_in_ns=1041 * S)])
+def test_a_cable_that_was_not_out_all_the_time_shows_nothing(change):
+    files = cut()
+    files["crash"].update(change)
+    with pytest.raises(elsewhere.Incomplete, match="cable"):
+        elsewhere.judge(files)
 
 
 def stays(files, used=lambda at: 5.0):
@@ -170,6 +204,8 @@ WRONG = {
     "a line has another time after the start from the disk": (
         lambda f: f.update({"lines-started": swap(f["lines-started"], 415, line(415, "guest-1", 0.05))}), {"disk_damaged"}),
     "the target's lines are on the disk": (lambda f: both(f, 700, line(700, "guest-1", 0.1)), {"confirmed_lost"}),
+    "what the target's machine wrote after the crash is on the disk": (
+        lambda f: both(f, 530, line(530, "guest-1", 0.1)), {"written_by_both"}),
     "the disk alone has less": (
         lambda f: f.update({"lines-started": lines((850, "guest-1"), (90, "guest-2"))}), {"disk_damaged", "confirmed_lost"}),
     "the target's worker is seen in one look only": (one_look, {"worker_fell"}),
