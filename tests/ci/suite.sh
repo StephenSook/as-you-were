@@ -560,6 +560,20 @@ for line in "${selected[@]}"; do
       fi
       ;;
     bins*)
+      # Throwaway: the same quarter of the tests, the two ways of starting the program in turn.
+      made "$name"
+      mapfile -t list < <( { direct "$name" "--bin virtax-worker" --list | sed -n 's/: test$//p' | awk 'NR % 4 == 0'
+        echo work::tests::protection::a_strict_machine_that_lacks_something_is_ended_at_its_start; } | sort -u)
+      echo "EXP ${#list[@]} tests"
+      for turn in 1 2 3 4 5; do
+        for built in 1 ''; do
+          began=$SECONDS
+          if tests_of "$name" "--bin virtax-worker" --exact "${list[@]}" "${skip[@]}" > "exp.log" 2>&1; then said=ok; else said=FAILED; fi
+          echo "EXP turn $turn ${built:-cargo} $said $((SECONDS - began)) s"
+          grep -aE "^test result|a_strict_machine_that_lacks|panicked at|waited [0-9]+ s" exp.log | sed 's/^/EXP   /'
+        done
+      done
+      exit 0
       # The quarters are of the programs. A library of the worker, and the examples in its documentation,
       # run whole in the first quarter.
       if [ "$what" = bins1 ] && has_library "$name"; then
