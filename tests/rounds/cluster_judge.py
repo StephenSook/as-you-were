@@ -76,6 +76,9 @@ class Run:
         if "guest_restarted" in found["reasons"] and "inspection" in r.steps:
             again = r.stamps["inspection"] - panic["asked_ms"]
         ready, asked = self.ready.get(before.get("id")), panic.get("asked_ns")
+        # A caller of a machine that goes on writes on. Only what was confirmed by then had to outlive the crash.
+        crash = panic.get("seen_ms")
+        early = None if crash is None else sum(answer["t_ms"] <= crash for answer in r.answers)
         # What a machine beside the crash was asked on new connections meanwhile.
         beside, _ = read(path.with_suffix(".jsonl")) if trial["case"] == "live" else ([], None)
         return dict(id=before.get("id"), on=before.get("on"), made_on=self.made_on.get(before.get("id")),
@@ -84,7 +87,8 @@ class Run:
                     beside=beside, longest_wait_ms=max((row["took_ms"] for row in beside), default=None),
                     boot=r.open.get("boot"),
                     age_s=round((asked - ready) / 1e9, 1) if ready and asked else None,
-                    seen_ms=panic.get("seen_ms"), start_ns=r.meta.get("start_ns"), **found,
+                    seen_ms=crash, start_ns=r.meta.get("start_ns"), **found, confirmed_before=early,
+                    wrote_ms=None if crash is None or not r.answers else crash - r.answers[0]["t_ms"],
                     counts=observed(path, trial), again_ms=again,
                     disk_survived=r.meta.get("disk_survived"))
 
@@ -274,7 +278,8 @@ def words(found):
         moved = f", moved there from {m['made_on']}" if m["made_on"] not in (None, m["on"]) else ""
         moved += ", made from a point" if m["from_point"] else ""
         lines.append(f"machine {i} on {m['on']}{moved}, {m['age_s']} s old: {m['verdict']} {', '.join(m['reasons'])}; confirmed "
-                     f"{m['confirmed']}, on its disk {m['on_disk']}; marker {m['disk_survived']}; {'silent for' if m['verdict'] == 'PASS' else 'started again after'} "
+                     f"{m['confirmed']} ({m['confirmed_before']} before the crash), on its disk {m['on_disk']}; "
+                     f"marker {m['disk_survived']}; {'silent for' if m['verdict'] == 'PASS' else 'started again after'} "
                      f"{'?' if time is None else round(time / 1000, 1)} s")
         if m["verdict"] != "PASS" and m["vx_says"]:
             lines.append(f"  {m['vx_says']}")

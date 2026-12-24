@@ -415,7 +415,7 @@ the same judges as any other round. What the rounds have in common lies beside t
 
 Under results/ each run is packed (`1.tar.xz`), and a folder with several of them has a `summary.txt`,
 written by `cluster_sum.py` from these files alone. `cluster_sum.py --check <folder>` reads them again
-and compares.
+and compares. Where a run lies there unpacked too, its folder has to be the packed one, byte for byte.
 
 ## The network alone
 
