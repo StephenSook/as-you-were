@@ -1116,6 +1116,7 @@ struct Shared<C, P> {
     /// again failed, or their work ended with them slowed. Each machine's
     /// next look asks its vmm again until it answers.
     maybe_slowed: Mutex<BTreeSet<MachineId>>,
+    written: written::Written,
     /// This worker's last healthy round 0s' rates into each worker, unslowed:
     /// what a move's round 0 into that worker is judged against.
     recent_rates: Mutex<BTreeMap<NodeName, std::collections::VecDeque<f64>>>,
@@ -2831,6 +2832,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 still_at_most: STILL_AT_MOST,
                 switch_rests: Mutex::new(rests),
                 maybe_slowed: Mutex::new(BTreeSet::new()),
+                written: written::Written::default(),
                 recent_rates: Mutex::new(BTreeMap::new()),
                 move_connections: virtax_cluster::configuration::MoveConnections::default(),
                 cannot_release: AtomicBool::new(false),
@@ -7170,6 +7172,8 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                 say_captures(id, &failures);
             }
         }
+        // A move is one piece of work for its machine, however it ended.
+        self.shared.written.over(id, written::Target::Move);
         Back {
             running: self.running.take(),
             captured,
@@ -10329,7 +10333,8 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                 .iter()
                 .map(|region| (region.name.clone(), region.at, region.size))
                 .collect();
-            let fresh = module_calls::written(&memory, regions.clone())
+            let fresh = self
+                .written(id, regions.clone())
                 .await
                 .context("the host module does not say what the machine wrote last")?;
             let written_since: u64 = fresh.iter().map(|run| run.len).sum();
@@ -10529,7 +10534,9 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             .flat_map(|held| &held.regions)
             .map(|region| (region.name.clone(), region.at, region.size))
             .collect();
-        module_calls::written(&memory, regions_before)
+        self.shared
+            .written
+            .begin(&memory, id, written::Target::Move, regions_before)
             .await
             .context("the host module does not say what the machine wrote")?;
         // When the host module was last asked what the machine wrote: what it
@@ -10648,7 +10655,8 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             };
             prepared = sent.prepared;
             tracing::info!(%id, %to, round, "the host module is asked what the machine wrote since the round began");
-            runs = module_calls::written(&memory, regions.clone())
+            runs = self
+                .written(id, regions.clone())
                 .await
                 .context("the host module does not say what the machine wrote")?;
             let writing = asked_at.elapsed();
@@ -10821,7 +10829,8 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                         // one more round is taken when it passes it. Once
                         // a move: the guard adds one round at most.
                         carrying = Some(self.carrying_ahead(id, wanted, to).await);
-                        let fresh = module_calls::written(&memory, regions.clone())
+                        let fresh = self
+                            .written(id, regions.clone())
                             .await
                             .context("the host module does not say what the machine wrote")?;
                         // The next round's writing rate is counted from
@@ -10864,6 +10873,22 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             carrying,
             ended: Some(rounds_ended),
         })
+    }
+
+    /// What the machine wrote since its move was last told, or began.
+    async fn written(
+        &self,
+        id: &MachineId,
+        regions: Vec<module_calls::Placed>,
+    ) -> anyhow::Result<Vec<straight::Run>> {
+        let runs = self
+            .shared
+            .written
+            .written_for(&self.parts.memory, id, written::Target::Move, regions)
+            .await?;
+        // The move carries on what it was told by itself, round by round.
+        self.shared.written.brought(id, written::Target::Move);
+        Ok(runs)
     }
 
     async fn send_ahead(
@@ -11109,6 +11134,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         if matches!(leaving, Leaving::Leaves) {
             waiting::forget(id);
         }
+        self.shared.written.forget(id);
         if let Some(running) = self.running.take() {
             self.sockets_remove(id);
             runs::gone(&self.shared.runs, id);
@@ -11716,6 +11742,7 @@ mod stopping;
 mod straight;
 mod switch;
 mod undo;
+mod written;
 
 #[cfg(test)]
 mod started {
