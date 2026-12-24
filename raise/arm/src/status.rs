@@ -98,7 +98,9 @@ pub fn status(why: Vec<String>, mut notes: Vec<String>, comeback: bool) -> Resul
         Some(Keeps::Connections) => Ok(BTreeMap::new()),
         _ => server::unprotected(),
     };
-    notes.extend(unprotected.as_ref().err().map(|why| format!("whether each machine here is protected is not known: {why}")));
+    notes.extend(
+        unprotected.as_ref().err().map(|why| format!("whether each machine here is protected is not known: {why}")),
+    );
     let without = gap::whole();
     notes.extend(without.as_ref().err().cloned());
     Ok(Status {

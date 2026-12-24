@@ -324,9 +324,11 @@ pub async fn unprotected(monitors: &Path, kept: &Path) -> Result<BTreeMap<String
 }
 
 async fn lacking(socket: &Path, kept: &Path) -> Option<(String, String)> {
-    let unknown = |why: String| Some((format!("behind {}", socket.display()), format!("its monitor does not say: {why}")));
+    let unknown =
+        |why: String| Some((format!("behind {}", socket.display()), format!("its monitor does not say: {why}")));
     let channel = || virtax_program::unix_channel(socket);
-    let holding = match tokio::time::timeout(ANSWER, VmmClient::new(channel()).holding(HoldingRequest::default())).await {
+    let holding = match tokio::time::timeout(ANSWER, VmmClient::new(channel()).holding(HoldingRequest::default())).await
+    {
         Err(_) => return unknown(format!("no answer in {} s", ANSWER.as_secs())),
         // It has ended since then.
         Ok(Err(_)) if !listens(socket) => return None,
@@ -414,7 +416,9 @@ mod tests {
 
     #[test]
     fn only_a_running_machine_of_which_nothing_lacks_is_protected() {
-        let busy = |phase: Now, prepared| Holding::Busy(Box::new(Busy { phase: phase.into(), prepared, ..Default::default() }));
+        let busy = |phase: Now, prepared| {
+            Holding::Busy(Box::new(Busy { phase: phase.into(), prepared, ..Default::default() }))
+        };
         for (holding, runs) in [
             (busy(Now::Running, false), true),
             (busy(Now::Paused, false), true),
@@ -431,7 +435,10 @@ mod tests {
         assert_eq!(lacks(said(&["x", "y"]), true).as_deref(), Some("x; y"));
         assert_eq!(lacks(said(&[]), false).as_deref(), Some("nothing of it is kept any more"));
         // The makers' own monitor does not know the question.
-        assert_eq!(lacks(Err("unknown service".into()), true).as_deref(), Some("its monitor does not say: unknown service"));
+        assert_eq!(
+            lacks(Err("unknown service".into()), true).as_deref(),
+            Some("its monitor does not say: unknown service")
+        );
     }
 
     #[test]
