@@ -3,6 +3,8 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import shutil
+import subprocess
+import sys
 
 import pytest
 
@@ -438,3 +440,16 @@ def test_crash_on_a_silent_connection(seeded):
                if e["step"] == "traffic_stopped")["t_ms"]
     change(path, "caller.jsonl", lambda rows: rows[-1].update(t_ms=end - 10))
     assert not observed(path, trial)
+
+
+def test_programs_are_no_tests():
+    """still/count_test.py and cpu/cpu_count_test.py are programs that their scripts run. pytest would import
+    them, whoever names their folder too."""
+    here = Path(__file__).parent
+    assert len(list(here.glob("*/*_test.py"))) > 1
+    for folders in ([here], [p for p in here.iterdir() if p.is_dir()]):
+        said = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider",
+                               *folders], capture_output=True, text=True, timeout=60)
+        found = {line.split("::")[0] for line in said.stdout.splitlines() if "::" in line}
+        assert all(Path(name).name.startswith("test_") for name in found)
+        assert (said.returncode, bool(found)) == ((0, True) if folders == [here] else (5, False))

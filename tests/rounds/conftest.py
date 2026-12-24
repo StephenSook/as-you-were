@@ -16,6 +16,9 @@ from stand import PROCESSORS, Stand
 import witness
 
 
+collect_ignore_glob = ["*/*_test.py"]  # Programs of other tests, which have a script that runs them.
+
+
 @pytest.fixture
 def service(tmp_path):
     children = []
