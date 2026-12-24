@@ -37,9 +37,17 @@ def drop(name):
 
 
 def answer(edit, op="challenge"):
-    """Edit the last answer to such a question."""
-    return lambda path: change(path, "guest.jsonl", lambda rows: edit(
-        [r for r in rows if r["op"] == op][-1]))
+    """Edit the last answer to such a question. The bytes that came in are then those of the new answer."""
+    def alter(path):
+        rows = record.rows(path / "guest.jsonl")
+        n = max(n for n, row in enumerate(rows) if row["op"] == op)
+        before = judge.answered_with(rows[n])
+        edit(rows[n])
+        more = judge.answered_with(rows[n]) - before
+        change(path, "guest.jsonl", lambda old: old.__setitem__(n, rows[n]))
+        change(path, "tcp.jsonl", lambda counted: [row["from_caller"].update(
+            {k: row["from_caller"][k] + more for k in ("read", "received")}) for row in counted[n+1:]])
+    return alter
 
 
 def devices(edit, op="challenge"):

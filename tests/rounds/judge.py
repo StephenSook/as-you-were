@@ -355,6 +355,13 @@ def stream(r):
     raise Missing(result)
 
 
+def answered_with(a):
+    """How many bytes the guest sent on the caller's connection for this answer. Only its word is not in the files,
+    and that is always as long as a hash."""
+    line = {k: v for k, v in a.items() if k not in ("t_ms", "proof_ok", "word_ok", "reverse")}
+    return len(json.dumps(dict(line, word="0" * 64))) + 1
+
+
 def one_connection(r):
     """The caller's own Linux saw the same two connections from the first number to the last: open all
     the time, between the same two ends, and with the bytes that were said on them, none twice."""
@@ -390,17 +397,21 @@ def one_connection(r):
         question = {k: m[k] for k in ("op", "count", "nonce", "wait_ms") if k in m}
         asked = m["op"] != "pulse"
         sent = dict(from_caller=asked * (len(json.dumps(question)) + 1), from_guest=asked * 32)
+        read = dict(from_guest=len(json.dumps(dict(count=n, chain=r.chains[n-1]))) + 1)
+        if form_of(r.meta) > 5:
+            read["from_caller"] = answered_with(r.answers[n-1])
         for name in TCP:
             now, last, start = row[name], r.tcp[n-1][name], r.tcp[0][name]
             if (now["sent"] - last["sent"] != sent[name] or now["acked"] - now["sent"] != start["acked"] - start["sent"]
                     or now["received"] - now["read"] < start["received"] - start["read"]
-                    or name == "from_guest" and now["read"] - last["read"]
-                    != len(json.dumps(dict(count=n, chain=r.chains[n-1]))) + 1):
+                    or name in read and now["read"] - last["read"] != read[name]):
                 raise Violation("bytes_unaccounted")
 
     def whole():
         if len(r.tcp) <= answered or r.tcp[0]["count"] != 0:
             raise Missing("")
+        if form_of(r.meta) > 5 and any(first["from_caller"][k] == first["from_guest"][k] for k in ("socket", "ends")):
+            raise Missing("")  # That is one connection, told twice.
     each(lambda: every(r.tcp, seen), lambda: every(list(enumerate(r.tcp))[1:answered+1], said), whole)
 
 

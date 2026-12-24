@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -1162,6 +1163,43 @@ func closing(r *round) {
 
 // What the caller's own Linux counted on the two connections: open all the time, with the same two ends,
 // and every byte that was said on them once.
+// written is how long a value is in the JSON of the guest: plain ASCII, a space after each comma and each colon.
+func written(x any) (n int64) {
+	inside := func(parts int, more int64) int64 { return 2 + max(0, int64(parts-1))*2 + more }
+	switch x := x.(type) {
+	case row:
+		for k, v := range x {
+			n += written(k) + 2 + written(v)
+		}
+		return inside(len(x), n)
+	case []any:
+		for _, v := range x {
+			n += written(v)
+		}
+		return inside(len(x), n)
+	case string:
+		return int64(len(strconv.QuoteToASCII(x)))
+	case json.Number:
+		return int64(len(x))
+	case bool:
+		if !x {
+			return 5
+		}
+	}
+	return 4 // true and null
+}
+
+// answeredWith is how many bytes the guest sent on the caller's connection for this answer. Only its word is not in
+// the files, and that is always as long as a hash.
+func answeredWith(a row) int64 {
+	line := maps.Clone(a)
+	for _, k := range []string{"t_ms", "proof_ok", "word_ok", "reverse"} {
+		delete(line, k)
+	}
+	line["word"] = strings.Repeat("0", 64)
+	return written(line) + 1
+}
+
 func oneConnection(r *round) {
 	answered := len(r.answers)
 	if answered > 0 && r.answers[answered-1]["op"] == "finish" {
@@ -1217,13 +1255,19 @@ func oneConnection(r *round) {
 				violate(now("sent")-last("sent") != sent[name], "bytes_unaccounted")
 				violate(now("acked")-now("sent") != start("acked")-start("sent"), "bytes_unaccounted")
 				violate(now("received")-now("read") < start("received")-start("read"), "bytes_unaccounted")
+				heard := now("read") - last("read")
 				if name == "from_guest" {
-					heard := len(fmt.Sprintf(`{"count": %d, "chain": "%s"}`, n, r.chains[i])) + 1
-					violate(now("read")-last("read") != int64(heard), "bytes_unaccounted")
+					violate(heard != int64(len(fmt.Sprintf(`{"count": %d, "chain": "%s"}`, n, r.chains[i]))+1), "bytes_unaccounted")
+				} else {
+					violate(r.form() > 5 && heard != answeredWith(r.answers[i]), "bytes_unaccounted")
 				}
 			}
 		})
-	}, func() { need(len(r.tcp) > answered && number(r.tcp[0]["count"]) == 0, "") })
+	}, func() {
+		need(len(r.tcp) > answered && number(r.tcp[0]["count"]) == 0, "")
+		a, b := first["from_caller"], first["from_guest"]
+		need(r.form() == 5 || a["socket"] != b["socket"] && a["ends"] != b["ends"], "") // Else it is one, told twice.
+	})
 }
 
 // packet is the head of one: when, whether the caller sent it, the two ports with the caller's first.
