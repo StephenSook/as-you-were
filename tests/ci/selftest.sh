@@ -527,6 +527,54 @@ claims_group() {
   printf 'The pause was 987654 microseconds. <!-- fact: pause -->\n' >> "$repo/README.md"
   want 1 'the number 987654 microseconds' 'claims: a unit that was not read before' "${claims[@]}" "$repo" "$python"
 
+  # A count of successes: only "value of n" says it, and a word for "all" needs a fact in which all did.
+  counted_base() { # counted_base <name> <line for the README>: with 5 of 6 and 6 of 6
+    claims_base "$1"
+    local f='FACT {"id": "%s", "value": %s, "unit": "rounds continued", "n": 6, "worst": %s, "commit": "c", "run": "r"}\n'
+    # shellcheck disable=SC2059 # the format is in f
+    { printf "$f" some 5 5; printf "$f" whole 6 6; } > "$repo/results/count.txt"
+    (cd "$repo" && "$python" tests/facts.py)
+    printf '%s\n' "$2" >> "$repo/README.md"
+  }
+  counted_base tries 'It went on after 6 crashes. <!-- fact: some -->'
+  want 1 'the number 6 crashes is not in the fact some' 'claims: the number of tries given as the successes' "${claims[@]}" "$repo" "$python"
+  counted_base beside 'It went on after 6 crashes. <!-- fact: some, pause -->'
+  want 1 'the number 6 crashes' 'claims: nor beside another fact' "${claims[@]}" "$repo" "$python"
+  counted_base bare 'It went on in 5 rounds. <!-- fact: some -->'
+  want 1 'the number 5 rounds' 'claims: the successes without the tries' "${claims[@]}" "$repo" "$python"
+  counted_base share 'It went on in 5 of 6 crashes. <!-- fact: some -->'
+  want 0 '1 PROVEN' 'claims: value of n' "${claims[@]}" "$repo" "$python"
+  local words i=0
+  for words in 'after all six crashes' 'after every crash' 'in each round' 'with all of the servers' 'after six crashes' 'in each of six crashes' 'in six of its rounds'; do
+    i=$((i + 1))
+    counted_base "words$i" "It went on $words."
+    want 1 'names no fact' "claims: \"$words\" without a fact" "${claims[@]}" "$repo" "$python"
+    counted_base "some$i" "It went on $words. <!-- fact: some -->"
+    want 1 'not in the fact some' "claims: \"$words\" where not all did" "${claims[@]}" "$repo" "$python"
+    counted_base "whole$i" "It went on $words. <!-- fact: whole -->"
+    want 0 '1 PROVEN' "claims: \"$words\" where all did" "${claims[@]}" "$repo" "$python"
+  done
+  counted_base other-number 'It went on after all seven crashes. <!-- fact: whole -->'
+  want 1 '"all seven crashes" is not in the fact whole' 'claims: another number than the fact holds' "${claims[@]}" "$repo" "$python"
+
+  # A rate is one unit: "2804 MB/s" is not 2804 MB.
+  rate_base() { # rate_base <name> <line for the README>
+    claims_base "$1"
+    printf 'FACT {"id": "rate", "value": 1782.0, "unit": "MB/s", "n": 3, "worst": 2804.0, "commit": "c", "run": "r"}\n' \
+      > "$repo/results/rate.txt"
+    (cd "$repo" && "$python" tests/facts.py)
+    printf '%s\n' "$2" >> "$repo/README.md"
+  }
+  rate_base rate 'It took 2804 MB/s. <!-- fact: rate -->'
+  want 0 '1 PROVEN' 'claims: a rate with its fact' "${claims[@]}" "$repo" "$python"
+  rate_base rate-size 'It took 2804 MB. <!-- fact: rate -->'
+  want 1 'the number 2804 MB is not in the fact rate' 'claims: a size for a fact that is a rate' "${claims[@]}" "$repo" "$python"
+  rate_base rate-other 'It took 2804 MiB/s. <!-- fact: rate -->'
+  want 1 'the number 2804 MiB/s is not in the fact rate' 'claims: another rate than measured' "${claims[@]}" "$repo" "$python"
+
+  rate_base two-marks 'It took 2804 MB/s <!-- fact: rate -->, and the pause was 1.5 s. <!-- fact: pause -->'
+  want 0 '1 PROVEN' 'claims: two marks on one line' "${claims[@]}" "$repo" "$python"
+
   claims_base no-such
   printf 'The pause is 1.5 s. <!-- fact: paws -->\n' >> "$repo/README.md"
   want 1 'there is no fact paws' 'claims: a fact that does not exist' "${claims[@]}" "$repo" "$python"
@@ -1742,7 +1790,7 @@ case $group in
     merge_group
     ;;
   claims)
-    planned=33
+    planned=63
     claims_group
     ;;
   suite)

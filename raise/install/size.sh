@@ -34,11 +34,12 @@ if [ "$*" != check ]; then
 fi
 # shellcheck source=/dev/null
 . /var/lib/raise/areas
-# A name that begins with a dot is no machine. A server that keeps connections has no such folder.
+# A machine that ended leaves its folder, without this file, and a name that begins with a dot is no machine. A server that
+# keeps connections has no such folders.
 machines=0
-[ ! -d /keep/machines ] || machines=$(find /keep/machines -mindepth 1 -maxdepth 1 -type d ! -name '.*' | wc -l)
+[ ! -d /keep/machines ] || machines=$(find /keep/machines -mindepth 2 -maxdepth 2 -name order ! -path '*/.*/order' | wc -l)
 least=$(need $((REGION_SIZE >> 30)) $((KEEP_SIZE >> 30)) "$machines")
 if [ "$SECOND_MIB" -lt "${least%% *}" ]; then
-  echo "NOT PROTECTED: the second Linux has $SECOND_MIB MiB, and with $machines machines it needs $least: call install.sh with --machines $machines and restart this server"
+  echo "NOT PROTECTED: the second Linux has $SECOND_MIB MiB, and with $machines machines it needs $least: call install.sh with --machines $machines and restart this server. Until then it is loaded as it is, and after a crash some of these machines may end because it runs out of memory"
   exit 1
 fi

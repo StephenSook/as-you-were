@@ -235,28 +235,57 @@ fn asking_for_a_few_written_pages_leaves_the_mappings_of_those_between_them() {
     removed(&control, vec![(region, mapping)]);
 }
 
+/// The first 512 runs of an asking are protected each by itself, and what
+/// comes after them streak by streak with the pages between. The module hands
+/// the runs over in parts, and ends a streak before each: at 128 runs, then at
+/// every 96 where each word of the marks has 32.
 #[test]
 #[ignore = "needs root and the host module loaded"]
 fn asking_for_many_written_pages_protects_them_in_few_calls() {
     const SIZE: u64 = 32768;
+    /// The pages from the first to the last of so many runs, every other page.
+    const fn covered(runs: u64) -> u64 {
+        2 * runs - 1
+    }
     crate::away::test_hooks();
     let run = std::process::id();
     let control = crate::common::open().expect("the host module is loaded");
     let (region, mapping) = mapped(&control, SIZE, &[], &format!("dirty-many-{run}"));
-    let wanted: Vec<(u64, u64)> = (0..SIZE).step_by(2).map(|page| (page, 1)).collect();
     (0..SIZE).for_each(|page| mapping.write(page, 0x11));
     assert_eq!(told(&control, &region, SIZE), vec![(0, SIZE)]);
-    for &(page, _) in &wanted {
-        mapping.write(page, 0x31);
+    // Ten runs far from each other, then 15,872 close ones: after 10 and five
+    // times 96 the sixth streak has 22 runs by themselves and 74 as one.
+    let few_first: Vec<u64> = (0..10)
+        .map(|at| at * 50)
+        .chain((1024..SIZE).step_by(2))
+        .collect();
+    let few_first_covers = 512 + covered(74) + 159 * covered(96) + covered(32);
+    // 16,384 close ones: 512 are 128 and four times 96.
+    let all_close: Vec<u64> = (0..SIZE).step_by(2).collect();
+    let all_close_covers = 512 + 165 * covered(96) + covered(32);
+    for (name, written, covers, calls) in [
+        ("few first", few_first, few_first_covers, 512 + 1 + 159 + 1),
+        ("all close", all_close, all_close_covers, 512 + 165 + 1),
+    ] {
+        for &page in &written {
+            mapping.write(page, 0x31);
+        }
+        let before = protected();
+        let wanted: Vec<(u64, u64)> = written.iter().map(|&page| (page, 1)).collect();
+        assert_eq!(told(&control, &region, SIZE), wanted, "{name}");
+        let after = protected();
+        println!(
+            "virtax-try: {name}: {} runs told, {} pages protected in {} calls",
+            wanted.len(),
+            after.0 - before.0,
+            after.1 - before.1
+        );
+        assert_eq!(
+            (after.0 - before.0, after.1 - before.1),
+            (covers, calls),
+            "{name}: 512 runs by themselves, then streak by streak"
+        );
     }
-    let before = protected();
-    assert_eq!(told(&control, &region, SIZE), wanted);
-    let calls = protected().1 - before.1;
-    println!(
-        "virtax-try: {} runs told, protected in {calls} calls",
-        wanted.len()
-    );
-    assert!(calls < 1000, "one call a run is too many here");
     removed(&control, vec![(region, mapping)]);
 }
 

@@ -7,6 +7,7 @@ use std::io::{self, Write};
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
+use std::process;
 
 use raise_first::devices::{self, Card};
 use raise_first::keeps::{self, Keeps};
@@ -21,6 +22,8 @@ use crate::kernel::{Memory, Types, address};
 use crate::release::Release;
 
 pub const RECORD: &str = "/run/raise/load.json";
+/// Whether the kernel holds any second Linux.
+pub const LOADED: &str = "/sys/kernel/kexec_crash_loaded";
 const BOOT: &str = "/proc/sys/kernel/random/boot_id";
 const STILL: &str = "/sys/module/virtax_host/parameters/still";
 /// How many processors would have to answer.
@@ -29,8 +32,13 @@ const ONLINE: &str = "/sys/devices/system/cpu/online";
 /// "armed", or why the machines' pages do not lie in kept memory.
 const KEPT: &str = "/sys/module/virtax_host/parameters/keep_state";
 
+/// The reason when no record is there.
+pub const NONE: &str = "no second Linux is loaded: raise arm";
+
 /// What of the image puts the network back.
 const NETWORK: &str = "bin/raise-net";
+/// What of the image goes on after the checks.
+const NEXT: &str = "next";
 
 const UNLOAD: libc::c_ulong = 1;
 const ON_CRASH: libc::c_ulong = 2;
@@ -58,6 +66,8 @@ pub struct Record {
     pub kernel: Source,
     /// The image, and the few files that go in front of it, as they were loaded together.
     pub initramfs: Source,
+    /// Of the image alone, as it lay in its file.
+    pub image_sha256: String,
     pub line: String,
     pub ranges: Vec<Range>,
     /// Every setting of KVM's modules, as `kvm_amd.avic=N`.
@@ -106,7 +116,12 @@ pub fn order() -> Result<Order, String> {
 
 /// How many processors run.
 pub fn running() -> Result<usize, String> {
-    fs::read_to_string(ONLINE).map(|list| count(&list)).map_err(|error| format!("{ONLINE}: {error}"))
+    processors(ONLINE)
+}
+
+/// How many processors one of the kernel's lists has.
+pub fn processors(list: &str) -> Result<usize, String> {
+    fs::read_to_string(list).map(|text| count(&text)).map_err(|error| format!("{list}: {error}"))
 }
 
 /// How many processors a list as `0-3,6` has.
@@ -179,20 +194,37 @@ fn call(kernel: i32, initramfs: i32, line: &CString, flags: libc::c_ulong) -> io
     }
 }
 
-/// Takes the second Linux out. A crash after this ends as it would without us.
-pub fn unload() -> Result<(), String> {
+/// Takes out whatever is loaded. A crash after this ends as it would without us.
+fn unload() -> Result<(), String> {
+    call(-1, -1, &CString::default(), UNLOAD | ON_CRASH).map_err(|error| format!("cannot unload: {error}"))?;
     match fs::remove_file(RECORD) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(format!("{RECORD}: {error}")),
         _ => {}
     }
-    call(-1, -1, &CString::default(), UNLOAD | ON_CRASH).map_err(|error| format!("cannot unload: {error}"))?;
     gap::begun()
+}
+
+/// Takes out the second Linux that `load` has put there, and nothing that somebody else has loaded.
+pub fn unload_ours() -> Result<(), String> {
+    let loaded = fs::read_to_string(LOADED).map_err(|error| format!("{LOADED}: {error}"))?;
+    if loaded.trim() != "0" {
+        let strange = record().and_then(|record| {
+            let held = held()?;
+            compare(&record.ranges, held.iter().map(|(range, _)| range)).map_or(Ok(()), Err)
+        });
+        strange.map_err(|reason| {
+            format!("what is loaded is not what raise arm has loaded, so it stays: {reason}. To take it out all the same: kexec -p -u")
+        })?;
+    }
+    unload()
 }
 
 /// What to load, and what to write down about the Linux that it stands in for.
 pub struct Plan<'a> {
     pub keeps: Keeps,
+    /// Where the kernel's bytes are from.
     pub kernel: &'a Path,
+    pub kernel_bytes: Vec<u8>,
     pub image: &'a Path,
     /// The few files that go in front of the image.
     pub front: &'a [u8],
@@ -225,18 +257,35 @@ struct New {
 }
 
 fn read(plan: Plan) -> Result<New, String> {
-    let Plan { keeps, kernel, image, front, line, kvm, module, build, release, switches, cards, reach, watchdogs } =
-        plan;
-    let read = |path: &Path| fs::read(path).map_err(|error| format!("{}: {error}", path.display()));
-    let kernel_bytes = read(kernel)?;
+    let Plan {
+        keeps,
+        kernel,
+        kernel_bytes,
+        image,
+        front,
+        line,
+        kvm,
+        module,
+        build,
+        release,
+        switches,
+        cards,
+        reach,
+        watchdogs,
+    } = plan;
+    let image_bytes = read_file(image)?;
+    let image_sha256 = sha256(&image_bytes);
     let mut initramfs_bytes = front.to_vec();
-    initramfs_bytes.extend(read(image)?);
+    initramfs_bytes.extend(image_bytes);
     let made_for = archive::find(&initramfs_bytes, keeps::FILE).unwrap_or_default();
     if Keeps::read(&String::from_utf8_lossy(made_for)) != Ok(keeps) {
         return Err(format!("{} is not made for a server that keeps {keeps}", image.display()));
     }
     if build.is_some_and(|build| !has_build(&initramfs_bytes, &build)) {
         return Err(format!("{} does not have the build of {} that runs here", image.display(), host::NAME));
+    }
+    if archive::find(&initramfs_bytes, NEXT).is_none() {
+        return Err(format!("{} has no {NEXT}, so nothing would go on after the checks", image.display()));
     }
     let network = archive::find(&initramfs_bytes, NETWORK).is_some();
     if keeps == Keeps::Connections && !network {
@@ -252,6 +301,7 @@ fn read(plan: Plan) -> Result<New, String> {
         keeps: keeps.name().into(),
         kernel: source(kernel, &kernel_bytes),
         initramfs: source(image, &initramfs_bytes),
+        image_sha256,
         line: line.to_owned(),
         ranges: Vec::new(),
         kvm,
@@ -264,6 +314,10 @@ fn read(plan: Plan) -> Result<New, String> {
         boot: boot()?,
     };
     Ok(New { kernel: kernel_bytes, initramfs: initramfs_bytes, record })
+}
+
+fn read_file(path: &Path) -> Result<Vec<u8>, String> {
+    fs::read(path).map_err(|error| format!("{}: {error}", path.display()))
 }
 
 fn put(New { kernel, initramfs, mut record }: New) -> Result<Record, String> {
@@ -317,8 +371,8 @@ pub fn write(path: &Path, text: &[u8]) -> io::Result<()> {
     if let Some(folder) = path.parent() {
         DirBuilder::new().recursive(true).mode(0o700).create(folder)?;
     }
-    let new = path.with_extension("new");
-    // A file that is there from a call that was stopped keeps its mode, and it was made here too.
+    // Not the file of another call that runs now. One from a call that was stopped keeps its mode, and was made here too.
+    let new = path.with_extension(format!("new{}", process::id()));
     let mut file = OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&new)?;
     file.write_all(text)?;
     fs::rename(&new, path)
@@ -326,7 +380,7 @@ pub fn write(path: &Path, text: &[u8]) -> io::Result<()> {
 
 pub fn record() -> Result<Record, String> {
     let text = fs::read_to_string(RECORD).map_err(|error| match error.kind() {
-        io::ErrorKind::NotFound => "no second Linux is loaded: raise arm".into(),
+        io::ErrorKind::NotFound => NONE.into(),
         _ => format!("{RECORD}: {error}"),
     })?;
     serde_json::from_str(&text).map_err(|error| format!("{RECORD}: {error}"))
@@ -354,6 +408,13 @@ pub fn check(record: &Record) -> Vec<String> {
     }
     match held() {
         Ok(held) => reasons.extend(compare(&record.ranges, held.iter().map(|(range, _)| range))),
+        Err(error) => reasons.push(error),
+    }
+    // arm.sh makes a new image when a drive or a driver is another one, and then loads that.
+    let image = &record.initramfs.path;
+    match read_file(image) {
+        Ok(bytes) if sha256(&bytes) == record.image_sha256 => {}
+        Ok(_) => reasons.push(format!("{} was made anew since the second Linux was loaded from it", image.display())),
         Err(error) => reasons.push(error),
     }
     match devices::writers(Path::new(devices::PCI)) {

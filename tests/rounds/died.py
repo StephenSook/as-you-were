@@ -1,0 +1,205 @@
+"""Server 3 of the cluster dies in one of the ways that are not a panic, with four machines on it and four on server 2.
+
+  reset    the computer under it presses reset
+  hang     one of its processors stands still with its interrupts off, and Linux' own watchdog has to find it
+  off      its plug is pulled. After 45 seconds, when virtax has given it up, it gets power again
+
+A caller asks each machine on new connections all the time, and asks on its two old ones when all is over. What we promise
+for each way is in docs/LIMITS.md, and WAYS says it once more for the check: a machine goes on, or it starts again from
+its disk. What is written down is what was seen, also when it is something else.
+
+  died.py <way> <folder> [--takeover]     run by three.sh"""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import threading
+import time
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "qemu")]
+from cluster import DESK, GIVEN_UP, MACHINES, SERVERS, Machine, control_plane, ready, stop_all, through, up_for, wait_for
+from faults import boot
+from run import locked_server
+from virtax import Rig, session, startup
+from witness import clock, save
+
+HIT, SERVER = Rig(62), 3
+SEC = 10**9
+# Does a machine of the dead server go on, with a second Linux of ours there? Without one it never does.
+WAYS = dict(reset=False, hang=True, off=False)
+HANG = """#include <linux/module.h>
+#include <linux/irqflags.h>
+static int __init hang(void) { local_irq_disable(); for (;;) cpu_relax(); return 0; }
+module_init(hang);
+MODULE_LICENSE("GPL");
+MODULE_DESCRIPTION("One processor stands still");
+"""
+
+
+def folder_of_the_server():
+    return Path(os.environ["AYW_STATE"]).absolute() / f"ayw{os.environ['AYW_NET']}-{HIT.number}"
+
+
+def qmp(command):
+    with socket.socket(socket.AF_UNIX) as s:
+        s.settimeout(10)
+        s.connect(str(folder_of_the_server() / "qmp"))
+        f = s.makefile("rw")
+        f.readline()
+        for word in ("qmp_capabilities", command):
+            f.write(json.dumps({"execute": word}) + "\n")
+            f.flush()
+            while "return" not in (said := json.loads(f.readline() or '{"error": "it ended"}')):
+                if "error" in said:
+                    raise RuntimeError(said["error"])
+
+
+def reset():
+    qmp("system_reset")
+
+
+def hang():
+    """The module is made on the server itself, and loading it never comes back."""
+    if HIT.call("ssh", "cat /proc/sys/kernel/nmi_watchdog", timeout=10).strip() != "1":
+        raise RuntimeError("this server has no watchdog that sees it")
+    subprocess.run([HERE.parent / "qemu/server.sh", "ssh", str(HIT.number), "timeout 3 insmod /root/hang/hang.ko"],
+                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+
+
+def off():
+    up = [HERE.parent / "qemu/server.sh", "up", str(HIT.number), *(folder_of_the_server() / "options").read_text().split()]
+    try:
+        qmp("quit")
+    except (OSError, ValueError, RuntimeError):
+        pass  # It can be gone before it has answered.
+    time.sleep(45)
+    subprocess.Popen(up, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+
+
+class Event:
+    """What cluster.through() wants to know of it."""
+
+    def __init__(self, machines):
+        self.beside, self.asked, self.back = threading.Barrier(machines + 1), None, None
+
+    def past(self):
+        """Virtax would have given the server up, and the server has been there again for a while."""
+        return (self.asked is not None and self.back is not None
+                and clock() > max(self.asked + GIVEN_UP * SEC, self.back + 15 * SEC))
+
+
+def seen(root, rig, i, w, asked, result):
+    """What became of one machine, from what its caller wrote down."""
+    looks = [json.loads(line) for line in (root / f"{i}.jsonl").read_text().splitlines()]
+    good = [r for r in looks if r["boot"] and r["at_ns"] > asked]
+    # The longest time from one good answer to the end of the next one.
+    ends = [asked] + [r["at_ns"] + r["took_ms"] * 1_000_000 for r in good]
+    starts = [w.identity["boot"]]
+    for r in good:
+        if r["boot"] != starts[-1]:
+            starts.append(r["boot"])
+    last = rig.state(after=True)
+    return dict(machine=i, on=rig.worker, then_on=last.get("on"), phase=last["phase"],
+                went_on=result["verdict"] == "PASS" and len(starts) == 1, starts=len(starts),
+                old_connections=result["reason"], marker=looks[-1].get("disk") == w.before["disk"],
+                silent_s=round(max(b - a for a, b in zip(ends, ends[1:])) / SEC, 1) if good else None)
+
+
+def run(args, stack):
+    root = args.folder
+    if args.way != "off":  # server.sh starts it anew, and does not while somebody holds it.
+        for n in (*SERVERS, DESK):
+            stack.enter_context(locked_server(Rig(n)))
+    if args.way == "hang":
+        HIT.call("ssh", f"""set -e; mkdir -p hang; cd hang
+cat > hang.c <<'C'
+{HANG}
+C
+echo 'obj-m := hang.o' > Makefile
+make -s -C /lib/modules/$(uname -r)/build M=$PWD modules > make.txt 2>&1 || {{ cat make.txt; exit 1; }}""", timeout=180)
+    rigs = [Machine(i) for i in range(MACHINES)]
+    owners = [stack.enter_context(session(f"{root.name}-{i + 1}")) for i in range(MACHINES)]
+    pool = stack.enter_context(ThreadPoolExecutor(MACHINES))
+    stack.callback(stop_all, rigs, pool)
+    with startup(), ThreadPoolExecutor(4) as some:
+        list(some.map(lambda rig, owner: rig.create(owner), rigs, owners))
+    print("eight machines run", flush=True)
+    up_for(args.crash_at)
+    args.only, args.normal = SERVER, None
+    ready(root, args)
+    control_plane(root, "before")
+    event, before = Event(MACHINES), boot(HIT)
+    witnesses = [through(rig, rig.witness(root / str(i), ("guest", "caller")[i % 2]), event, root / f"{i}.jsonl")
+                 for i, rig in enumerate(rigs)]
+    for w in witnesses:
+        stack.callback(w.close)
+        w.mark("boundary", {"case": args.way})
+    asks = [pool.submit(w.check) for w in witnesses]
+    event.beside.wait(timeout=120)
+    event.asked = clock()
+    print(f"now server {SERVER}: {args.way}", flush=True)
+    {"reset": reset, "hang": hang, "off": off}[args.way]()
+    there, _ = wait_for(lambda: boot(HIT) != before, time.monotonic() + 180)
+    # ignored: the word it says is looked at, whatever the exit code
+    works, _ = wait_for(lambda: HIT.call("ssh", "systemctl is-active virtax-worker || true",
+                                         timeout=6).strip() == "active", time.monotonic() + 120)
+    second = bool(HIT.second()) if there else None
+    event.back = works or clock()
+    results = [ask.result() for ask in asks]
+    control_plane(root, "after", seconds=120)
+    rows = [seen(root, rig, i, w, event.asked, said) for i, (rig, w, said) in enumerate(zip(rigs, witnesses, results))]
+    control = [json.loads(line) for line in (root / "control.jsonl").read_text().splitlines()]
+    found = dict(way=args.way, takeover=args.takeover, second_linux=second, load=os.getloadavg()[0],
+                 login_s=there and round((there - event.asked) / SEC, 1),
+                 worker_s=works and round((works - event.asked) / SEC, 1),
+                 leader=[row["said"]["ctl-1"] and row["said"]["ctl-1"]["leader"] for row in control],
+                 guests=[row["guests"] for row in control], machines=rows)
+    save(root / "way.json", found, "x")
+    return found
+
+
+def as_promised(found):
+    """Is it what docs/LIMITS.md says? A machine of the other server never stops, and nothing runs twice."""
+    goes_on = found["takeover"] and WAYS[found["way"]]
+    mine = [m for m in found["machines"] if m["on"] == "worker-3"]
+    return (all(m["went_on"] and m["starts"] == 1 for m in found["machines"] if m["on"] != "worker-3")
+            and all(m["went_on"] == goes_on and m["phase"] == "running" for m in mine)
+            and bool(found["second_linux"]) == goes_on
+            and None not in found["leader"] and sum(found["guests"][1].values()) == len(found["machines"]))
+
+
+def words(found):
+    lines = [f"{found['way']} of server {SERVER}, " + ("with" if found["takeover"] else "without") + " a second Linux of ours: "
+             + ("that one came up" if found["second_linux"] else "the server started again as a computer does")
+             + f", login after {found['login_s']} s, virtax's worker after {found['worker_s']} s, load {found['load']:.0f}"]
+    for m in found["machines"]:
+        lines.append(f"machine {m['machine']} on {m['on']}, then on {m['then_on']}: "
+                     + ("went on" if m["went_on"] else f"started again ({m['old_connections']})")
+                     + f"; no answer for at most {m['silent_s']} s; marker on its disk {m['marker']}")
+    lines.append("as docs/LIMITS.md says" if as_promised(found) else "NOT as docs/LIMITS.md says")
+    return "\n".join(lines)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("way", choices=sorted(WAYS))
+    p.add_argument("folder", type=Path)
+    p.add_argument("--takeover", action="store_true")
+    p.add_argument("--crash-at", type=float, default=90, help="not before the servers are up for so many seconds")
+    args = p.parse_args()
+    os.umask(0o077)
+    args.folder.mkdir(parents=True)
+    with ExitStack() as stack:
+        found = run(args, stack)
+    print(words(found))
+    return 0 if as_promised(found) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -77,9 +77,14 @@ impl Kept {
             .then_some(before.answer)
     }
 
-    /// The driver starts the device anew: its requests are counted from 0
-    /// again, and none of them was carried out.
+    /// The machine reset the device: its requests are counted from 0 again,
+    /// and the last one it had is none of them. That is written before the
+    /// machine can ask the next one.
     pub fn anew(&mut self) {
-        self.again = None;
+        (self.again, self.last) = (None, None);
+        let written = self.written.as_ref();
+        if let Some(plugged) = written.and_then(|written| written.plugged.clone()) {
+            self.changed(plugged);
+        }
     }
 }

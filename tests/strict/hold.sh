@@ -68,8 +68,8 @@ for number in range(10):
     jq -e '.frames_waiting > 0 and .frames_left == 0 and .pages_changed > 0 and .changed_and_not_told == 0 and .stood_still_to_the_end' \
       "$out/shown.jsonl" > /dev/null || { echo 'NOT  every page the monitor wrote is in the list of written pages'; code=1; }
   fi
-  server ssh "$n" "vx machine get $machine --json | jq -c '{phase, cpus, memory}'" > "$out/machine-after.json" || true
-  server ssh "$n" 'uname -r; vx version | head -1; cut -d" " -f1-3 /proc/loadavg' > "$out/server.txt" || true
+  server ssh "$n" "vx machine get $machine --json | jq -c '{phase, cpus, memory}'" > "$out/machine-after.json" || true # ignored: a look for the record, not a step
+  server ssh "$n" 'uname -r; vx version | head -1; cut -d" " -f1-3 /proc/loadavg' > "$out/server.txt" || true # ignored: a look for the record, not a step
   { date -u +%FT%TZ; echo "load of the computer under the server: $(cut -d' ' -f1-3 /proc/loadavg)"; echo "mode: ${mode:-strict}"; } >> "$out/server.txt"
   server down "$n"
   server faults "$n" > "$out/faults.txt" || [ $? = 3 ]

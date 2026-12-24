@@ -25,11 +25,33 @@ static HOLDS: Mutex<Vec<(Is, Weak<File>)>> = Mutex::new(Vec::new());
 pub enum NotHeld {
     #[error("another vmm that lives keeps its machine there")]
     ByAnother,
+    /// So no other vmm has it either.
+    #[error("there is no such directory, and it cannot be made: {0}")]
+    Nowhere(io::Error),
     #[error(transparent)]
     Failed(#[from] io::Error),
 }
 
-/// Holds `directory` until what is given here is dropped.
+/// Holds `directory` until what is given here is dropped, and makes it when it
+/// is not there. A vmm does it before it runs a machine that is to be kept
+/// there, whether that machine can then be kept or not.
+pub fn own(directory: &Path) -> Result<Arc<File>, NotHeld> {
+    if let Err(error) = std::fs::create_dir_all(directory) {
+        let none = directory.symlink_metadata().is_err_and(|error| {
+            matches!(
+                error.kind(),
+                io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+            )
+        });
+        return Err(match none {
+            true => NotHeld::Nowhere(error),
+            false => NotHeld::Failed(error),
+        });
+    }
+    hold(directory)
+}
+
+/// As [`own`], of a directory that is there.
 pub fn hold(directory: &Path) -> Result<Arc<File>, NotHeld> {
     let file = File::open(directory)?;
     let metadata = file.metadata()?;

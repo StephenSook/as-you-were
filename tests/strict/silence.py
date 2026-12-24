@@ -6,7 +6,8 @@
 #
 # Each of the two is a command that runs its last word as a shell line there; one server may be both.
 # Cases: "stopped" (the monitor is frozen, then let go on), "killed" (the monitor is killed), "ended" (virtax stops
-# the machine), "off" (the machine's server loses its power: the shell line in SILENCE_OFF is run here).
+# the machine), "removed" (virtax stops it and then removes it, and the port that pointed at it stays), "off" (the
+# machine's server loses its power: the shell line in SILENCE_OFF is run here).
 # In each: a connection made before, then one line on it and a new connection, at once and again later.
 import json
 import os
@@ -76,7 +77,15 @@ def main(address, port, machine, out, case, remote, control):
     elif case == "killed":
         on_server(f"kill -KILL {pid}")
     elif case == "ended":
+        # ignored: virtax may say that the machine is stopped already; what the caller then sees is the result
         with_vx(f"vx machine stop {machine} --force > /dev/null 2>&1 || true")
+    elif case == "removed":
+        with_vx(f"vx machine stop {machine} --force --wait; vx machine remove {machine}")
+        there = with_vx("vx port list --json")
+        if not any(row["port"] == int(port) for row in json.loads(there)["ports"]):
+            raise SystemExit("the port went with the machine, so this case has nothing to ask")
+        if with_vx(f"vx machine get {machine} --json"):
+            raise SystemExit("the machine is still there")
     elif case == "off":
         subprocess.run(os.environ["SILENCE_OFF"], shell=True, check=False, timeout=120)
     else:
@@ -105,14 +114,15 @@ def facts(folder, commit, run):
         rows = [json.loads(line) for line in f if line.strip()]
     silent = [row["after_ms"] // 1000 for row in rows if row["saw"] == "silence"]
     resets = sum(row["saw"] == "a reset" for row in rows)
-    if not silent:
-        raise SystemExit("no silence was seen, so there is no number to name")
+    if not rows:
+        raise SystemExit("nothing was seen, so there is no number to name")
     name = os.path.basename(folder)
     with open(f"{folder}/facts.txt", "w", encoding="utf-8", newline="\n") as f:
-        for fact in (
-            {"id": f"{name}-silence", "value": min(silent), "unit": "s of silence each time before the caller gave up", "n": len(silent), "worst": max(silent)},
-            {"id": f"{name}-resets", "value": resets, "unit": "resets that a caller saw", "n": len(rows), "worst": resets},
-        ):
+        found = [{"id": f"{name}-resets", "value": resets, "unit": "resets that a caller saw", "n": len(rows), "worst": resets}]
+        if silent:
+            found.insert(0, {"id": f"{name}-silence", "value": min(silent), "unit": "s of silence each time before the caller gave up",
+                             "n": len(silent), "worst": max(silent)})
+        for fact in found:
             f.write("FACT " + json.dumps({**fact, "commit": commit, "run": run}) + "\n")
 
 

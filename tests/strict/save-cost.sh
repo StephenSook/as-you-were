@@ -48,8 +48,8 @@ run() {
       -- bash "$here/../qemu/server.sh" ssh "$n" "/root/save-cost run $socket $region $size /root/steps-$pages.txt; sleep 8"
     echo "$pages pages: $(wc -l < "$out/saves-$pages.jsonl") saves, load here $(cut -d' ' -f1-3 /proc/loadavg)" | tee -a "$out/load.txt"
   done
-  server ssh "$n" 'cat /root/steps-*.txt' > "$out/vmm-steps.txt" || true
-  server ssh "$n" "vx machine get $machine --json | jq -c '{phase, cpus, memory}'" > "$out/machine-after.json" || true
+  server ssh "$n" 'cat /root/steps-*.txt' > "$out/vmm-steps.txt" || true # ignored: a vmm that logged no step has no such file
+  server ssh "$n" "vx machine get $machine --json | jq -c '{phase, cpus, memory}'" > "$out/machine-after.json" || true # ignored: a look for the record, not a step
   server down "$n"
   # Lines that say the server died of the computer under it: then the times count for nothing.
   server faults "$n" > "$out/faults.txt" || [ $? = 3 ]
