@@ -13,10 +13,16 @@ went well. One whose files are of an older form is named, but no number is made 
 run.py writes each order to crash into a list before it gives it (results/orders.jsonl on the computer that gives it).
 Those lists belong into this folder as orders.jsonl, one after the other. An order without its files counts as a machine
 that did not go on, and from form 6 on a crash that is not in the list is an error.
+
+again.py --ended <list of orders> <run> <what was said> <when it began>
+is for next.sh, when a round has no result because the computer under the server had no memory left. It puts that into the
+list, with the line in which the kernel of that computer says it. Such a crash is named and is in no number.
 """
 from collections import namedtuple
+from datetime import datetime, timezone
 import json
 from pathlib import Path
+import re
 import sys
 import tempfile
 
@@ -33,6 +39,8 @@ else:
 # for work until then can say how long that took.
 UNTIL = 6000
 KINDS = {"qemu": "a virtual server", "metal": "a real server"}
+# The kernel's own line about a program that it ended for lack of memory, as journalctl -o short-iso shows it.
+KILLED = re.compile(r"^(\d{4}-\S+) (?:\S+ )?kernel: (oom-kill:.*)$", re.M)
 
 # What a run did with one order to crash: the line of its plan, its line in rounds.jsonl if it got that far, and the
 # name of the round's own on the server's console.
@@ -78,13 +86,37 @@ def crashes(name, run):
 
 
 def listed(root):
-    """Each order to crash that run.py gave, by the name of the round's own."""
+    """Each order to crash that run.py gave, by the name of the round's own, and the runs that ended without a result."""
     path = root / "orders.jsonl"
     lines = record.rows(path) if path.exists() else []
-    orders = {line["event_id"]: line for line in lines}
-    if len(orders) != len(lines):
+    given, without = ([line for line in lines if ("no_result" in line) == ended] for ended in (False, True))
+    orders, lost = {line["event_id"]: line for line in given}, {line["run"]: line for line in without}
+    if len(orders) != len(given) or len(lost) != len(without):
         raise ValueError(f"{path}: one order is there twice")
-    return orders
+    return orders, lost
+
+
+def ended(path, run, said, began):
+    """A round without a result goes into the list. An order to crash gets out of the number only by what the kernel wrote
+    in that time."""
+    now, reason = datetime.now(timezone.utc).isoformat(), re.search(r"^(NOT STARTED|NOT A RESULT): .*$", said, re.M)
+    kills = [f"{at} {what}" for at, what in KILLED.findall(said)
+             if datetime.fromisoformat(began) <= datetime.fromisoformat(at) <= datetime.fromisoformat(now)]
+    if not reason or reason[1] == "NOT A RESULT" and not kills:
+        sys.exit(f"{run} stays in the number: the kernel does not say that it ended a program in that time")
+    with path.open("a") as f:
+        f.write(json.dumps(dict(run=run, no_result=reason[1], said=reason[0], killed=kills, began=began, ended=now)) + "\n")
+
+
+def without_result(crash, order, lost):
+    """Whether that line is about this crash. It has to be of the same time."""
+    if order is None or order["run"] not in lost:
+        return False
+    line, meta = lost[order["run"]], crash.folder / "meta.json"
+    at = json.loads(meta.read_text())["provenance"]["date_utc"] if meta.exists() else order.get("at", "")
+    if line["no_result"] != "NOT A RESULT" or not line["killed"] or not line["began"] <= at <= line["ended"]:
+        raise ValueError(f"{crash.folder}: the line that {order['run']} has no result does not fit this crash")
+    return True
 
 
 def form(crash):
@@ -123,14 +155,14 @@ def again(root, checker):
     events = [crash.event for _, crash in kept if crash.event]
     if len(set(events)) != len(events):
         raise ValueError(f"{root}: one crash is kept twice")
-    orders = listed(root)
+    orders, lost = listed(root)
     strange = [crash.name for _, crash in kept if crash.ordered and crash.event not in orders and (form(crash) or 0) > 5]
     if strange:
         raise ValueError(f"{root}/orders.jsonl does not have the order to crash of {', '.join(strange)}")
     command = f"python3 tests/rounds/again.py {root.as_posix()}"
     lines = [f"What both judges say of these crashes today: {command}", "",
              "round  judge.py    recheck.go  went on  confirmed  on the disk  silence_ms  longest wait after it_ms  reasons"]
-    facts, series, writes, unknown, older, early = [], {}, {}, [], [], []
+    facts, series, writes, unknown, older, early, neither = [], {}, {}, [], [], [], []
 
     def fact(name, value, unit, n, commit):
         facts.append("FACT " + json.dumps(dict(id=f"{root.name}-{name}", value=value, unit=unit, n=n, worst=None,
@@ -162,6 +194,10 @@ def again(root, checker):
             good, reasons = python["verdict"] == "PASS" and not against, reasons + against
         else:
             words, numbers, good, reasons = (None, None), (None, None), False, ["broke_off_after_the_order_to_crash"]
+        if without_result(crash, orders.get(crash.event), lost):
+            neither.append(plain)
+            tell(name, *words, None, *numbers, None, None, " ".join([*reasons, "no_result:lack_of_memory"]))
+            continue
         made = ran(run, crash)
         if made:
             series.setdefault(made, []).append(good)
@@ -183,10 +219,14 @@ def again(root, checker):
         if event not in events:
             series.setdefault((order["rig"], order["virtax"], order["build"], order["commit"]), []).append(False)
             tell(order["run"], None, None, "no", *[None] * 4, "its_files_are_not_here")
+    for run, line in lost.items():
+        if line["no_result"] == "NOT STARTED":
+            tell(run, *[None] * 7, "not_started:lack_of_memory")
     if any(crash.name.endswith("*") for _, crash in kept):
         lines.append("* was set aside: results/superseded/README.md")
     for names, why in ((older, "Not counted, because the judges ask for more than their files have"),
                        (early, "Not counted, because no order to crash was given"),
+                       (neither, "Neither for nor against, because the computer under the server had no memory left"),
                        (unknown, "Counts in each number as a machine that did not go on, because nothing says what it was "
                                  "made with")):
         if names:
@@ -219,6 +259,8 @@ def main(root, check):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 6 and sys.argv[1] == "--ended":
+        sys.exit(ended(Path(sys.argv[2]), sys.argv[3], Path(sys.argv[4]).read_text(), sys.argv[5]))
     if len(sys.argv) not in (2, 3) or sys.argv[2:] not in ([], ["--check"]):
         sys.exit(__doc__)
     main(Path(sys.argv[1]), bool(sys.argv[2:]))

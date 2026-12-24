@@ -1,5 +1,6 @@
 """What again.py writes about kept crashes comes out of their raw files, not out of what was written before."""
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -330,3 +331,88 @@ def test_a_crash_that_is_not_in_the_list(two, checker):
 def test_a_folder_without_a_crash(tmp_path, checker):
     with pytest.raises(ValueError, match="no crash"):
         again.again(tmp_path, checker)
+
+
+KILLED = ("2026-12-24T08:11:26+00:00 kernel: oom-kill:constraint=CONSTRAINT_NONE,global_oom,"
+          "task_memcg=/quiet.slice/run-1.scope,task=qemu-system-x86,pid=1,uid=0")
+
+
+def ended(root, run, *said, tmp, began="2026-12-24T08:08:00+00:00"):
+    """What next.sh play does when the command for one round ends with 75."""
+    (tmp / "said").write_text("\n".join(("memory free at the start: 17 GB", *said)) + "\n")
+    return subprocess.run([sys.executable, again.__file__, "--ended", root / "orders.jsonl", run, tmp / "said", began],
+                          capture_output=True, text=True)
+
+
+def dated(run, date):
+    change(crash(run), "meta.json", lambda rows: rows[0]["provenance"].update(date_utc=date))
+
+
+def test_a_round_in_which_the_computer_under_the_server_had_no_memory(two, checker, tmp_path):
+    """It says nothing about the machine, whatever the judges say. It keeps its line and is in no number."""
+    listed(two, two / "e-2/judged")
+    dated(two / "e-2/judged", "2026-12-24T08:09:00+00:00")
+    assert counts(again.again(two, checker)) == {WENT_ON: (1, 2)}
+    assert ended(two, "e-2", "NOT A RESULT: the kernel killed a process of this half for lack of memory:",
+                 KILLED.replace(" kernel", " a-name kernel", 1), tmp=tmp_path).returncode == 0
+    text = again.again(two, checker)
+    assert counts(text) == {WENT_ON: (0, 1)} and "silence-e-2" not in text and "a-name" not in text
+    assert row(text, "e-2")[1:4] == ["PASS", "PASS", "-"] and row(text, "e-2")[-1] == "no_result:lack_of_memory"
+    assert "Neither for nor against, because the computer under the server had no memory left: e-2\n" in text
+    # Its files have to be there all the same.
+    shutil.move(two / "e-2", tmp_path / "e-2")
+    shutil.copytree(two.parent / "superseded/vx-a-2", two / "a-9")
+    renamed(two / "a-9/judged")
+    listed(two, two / "a-9/judged")
+    text = again.again(two, checker)
+    assert row(text, "e-2")[-1] == "its_files_are_not_here" and counts(text) == {WENT_ON: (0, 3)}
+
+
+@pytest.mark.parametrize("began, said", (
+    ("2026-12-24T08:08:00+00:00", ["NOT A RESULT: somebody says so"]),
+    ("2026-12-24T08:12:00+00:00", ["NOT A RESULT: the kernel did it some other time", KILLED]),
+    ("2026-12-24T08:08:00+00:00", ["the round failed", KILLED])))
+def test_a_crash_is_not_taken_out_of_the_number_without_the_line_of_the_kernel(two, checker, tmp_path, began, said):
+    listed(two, two / "e-2/judged")
+    done = ended(two, "e-2", *said, tmp=tmp_path, began=began)
+    assert done.returncode == 1 and "stays in the number" in done.stderr
+    assert counts(again.again(two, checker)) == {WENT_ON: (1, 2)}
+
+
+@pytest.mark.parametrize("said, date", (
+    (["NOT A RESULT: of another round", KILLED], "2026-12-24T08:07:00+00:00"),
+    (["NOT STARTED: 9 GB of memory free after 20 minutes, 16 are needed"], "2026-12-24T08:09:00+00:00")))
+@pytest.mark.parametrize("finished", (True, False))
+def test_a_line_that_does_not_fit_its_crash(two, checker, tmp_path, said, date, finished):
+    listed(two, two / "e-2/judged", at=date)
+    dated(two / "e-2/judged", date)
+    if not finished:
+        (crash(two / "e-2/judged") / "meta.json").unlink()
+    assert ended(two, "e-2", *said, tmp=tmp_path).returncode == 0
+    with pytest.raises(ValueError, match="e-2 .* no result"):
+        again.again(two, checker)
+
+
+def test_a_round_that_did_not_start_for_lack_of_memory(two, checker, tmp_path):
+    said = "NOT STARTED: 9 GB of memory free after 20 minutes, 16 are needed"
+    assert ended(two, "e-3", said, tmp=tmp_path).returncode == 0
+    text = again.again(two, checker)
+    assert row(text, "e-3") == ["e-3", *["-"] * 7, "not_started:lack_of_memory"] and counts(text) == {WENT_ON: (1, 2)}
+
+
+@pytest.mark.parametrize("command, code, lines", (
+    (f"echo 'NOT A RESULT: the kernel killed'; echo \"$(date -u +%FT%T+00:00){KILLED[25:]}\"; exit 75", 75, 1),
+    ("echo 'NOT STARTED: 9 GB of memory free'; exit 75", 75, 1),
+    ("echo 'the round failed'; exit 1", 1, 0), ("true", 0, 0)))
+def test_the_end_of_a_round_that_has_no_result(tmp_path, command, code, lines):
+    """next.sh writes it down and does not play it again by itself. The next order has another name."""
+    script, orders = Path(again.__file__).with_name("next.sh"), tmp_path / "orders.jsonl"
+    play = ["bash", script, "play", "p-1", "--", "bash", "-c", f"echo x >> '{tmp_path}/played'; {command}"]
+    env = dict(os.environ, AYW_ORDERS=str(orders))
+    first = subprocess.run(play, env=env, capture_output=True, text=True)
+    assert first.returncode == code and (tmp_path / "played").read_text() == "x\n"
+    assert (len(orders.read_text().splitlines()) if orders.exists() else 0) == lines
+    if lines:
+        second = subprocess.run(play, env=env, capture_output=True, text=True)
+        assert second.returncode == 2 and "another name" in second.stderr
+        assert (tmp_path / "played").read_text() == "x\n"

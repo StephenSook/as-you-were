@@ -351,6 +351,7 @@ def test_each_order_to_crash_is_in_the_list(recovered):
     assert [line["event_id"] for line in lines] == [meta["event_id"] for meta in kept]
     for line, meta in zip(lines, kept):
         made = meta["provenance"]
+        assert line.pop("at") > made["date_utc"]
         assert line == dict(run="rounds", round=meta["trial"]["round"], case="panic", seed=meta["trial"]["seed"],
                             event_id=meta["event_id"], rig="qemu", virtax=meta["virtax"], build=made["build"],
                             commit=made["commit"])

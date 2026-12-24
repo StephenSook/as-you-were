@@ -203,6 +203,13 @@ crash is over: then the round is INCOMPLETE and the crash still counts.
    `orders.jsonl` into the folder of the series, also when a run broke off. Without its order a crash is an error for
    `again.py`, and an order without its crash counts as a machine that did not go on.
 
+6. **The computer under the server has memory and rest.** Start each round with `next.sh play <run> -- <command>`. If the
+   command ends with 75 and says `NOT STARTED` or `NOT A RESULT`, that computer had no memory left. Then the round is
+   neither for nor against. It goes into the list of the orders with its reason and, after an order to crash, with the line
+   in which that computer's kernel says which program it ended. `again.py` names it, and it is in no number. Without
+   such a line of the same time the crash counts. The round is not repeated in silence: order a new one with another
+   name. Let no build and no other large program run there for the time of the series.
+
 Say before the first round how many there will be, and show all of them.
 
 ## Two forms
