@@ -13,5 +13,15 @@ if [ -e "$lib/raise-net" ]; then
   ln -s "$lib/units/raise-net.service" raise-net.service
   ln -s ../raise-net.service multi-user.target.wants/
 fi
+if [ -e "$lib/raise" ]; then
+  mkdir -p timers.target.wants
+  for unit in raise-arm.service raise-watch.service raise-watch.timer; do ln -s "$lib/units/$unit" "$unit"; done
+  ln -s ../raise-arm.service multi-user.target.wants/
+  ln -s ../raise-watch.timer timers.target.wants/
+fi
+if grep -q 'raise\.boot=' /proc/cmdline; then
+  ln -s "$lib/units/raise-watchdog.service" raise-watchdog.service
+  ln -s ../raise-watchdog.service multi-user.target.wants/
+fi
 ln -s "$lib/units/virtax-storage.conf" virtax-storage.service.d/keep.conf
 ln -s "$lib/units/virtax-worker.conf" virtax-worker.service.d/raise.conf

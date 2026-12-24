@@ -1,0 +1,400 @@
+[    8.751633] ice 0000:01:00.0: FW LLDP is disabled, DCBx/LLDP in SW mode.
+[    8.751797] ice 0000:01:00.0: Commit DCB Configuration to the hardware
+[    8.758543] ice 0000:01:00.0: Failed to add generic LLDP Rx filter on VSI 6 error: -5, falling back to specialized AQ control
+[    8.845024] ice 0000:01:00.1: DDP package already present on device: ICE OS Default Package version (address)
+[    8.873690] ice 0000:01:00.1: 63.012 Gb/s available PCIe bandwidth, limited by 16.0 GT/s PCIe x4 link at 0000:00:01.1 (capable of 126.024 Gb/s with 16.0 GT/s PCIe x8 link)
+[    8.874881] ice 0000:01:00.1: PTP init successful
+[    8.897181] ice 0000:01:00.1: DCB is enabled in the hardware, max number of TCs supported on this port are 8
+[    8.897290] ice 0000:01:00.1: FW LLDP is disabled, DCBx/LLDP in SW mode.
+[    8.897469] ice 0000:01:00.1: Commit DCB Configuration to the hardware
+[    8.899078] ice 0000:01:00.1: Failed to add generic LLDP Rx filter on VSI 8 error: -5, falling back to specialized AQ control
+[    8.917077] ice 0000:01:00.0 enp1s0f0np0: renamed from eth0
+[    8.924068] ice 0000:01:00.1 enp1s0f1np1: renamed from eth1
+[    8.983442] mpt3sas version 54.100.00.00 loaded
+[    9.014987] raid6: avx512x4 gen() 65614 MB/s
+[    9.031997] raid6: avx512x2 gen() 69774 MB/s
+[    9.048992] raid6: avx512x1 gen() 67385 MB/s
+[    9.065987] raid6: avx2x4   gen() 65714 MB/s
+[    9.082992] raid6: avx2x2   gen() 35819 MB/s
+[    9.099995] raid6: avx2x1   gen() 66808 MB/s
+[    9.100146] raid6: using algorithm avx512x2 gen() 69774 MB/s
+[    9.116995] raid6: .... xor() 47476 MB/s, rmw enabled
+[    9.117092] raid6: using avx512x2 recovery algorithm
+[    9.117582] xor: automatically using best checksumming function   avx       
+[    9.137311] async_tx: api initialized (async)
+[    9.190890] Btrfs loaded, zoned=yes, fsverity=yes
+[    9.242707] EXT4-fs (md0): Supports (experimental) DIO atomic writes awu_min: 4096, awu_max: 4096
+[    9.244571] EXT4-fs (md0): mounted filesystem (left out) ro with ordered data mode. Quota mode: none.
+[    9.297150] systemd[1]: Inserted module 'autofs4'
+[    9.312899] systemd[1]: systemd 255.4-1ubuntu8.19 running in system mode (+PAM +AUDIT +SELINUX +APPARMOR +IMA +SMACK +SECCOMP +GCRYPT -GNUTLS +OPENSSL +ACL +BLKID +CURL +ELFUTILS +FIDO2 +IDN2 -IDN +IPTC +KMOD +LIBCRYPTSETUP +LIBFDISK +PCRE2 -PWQUALITY +P11KIT +QRENCODE +TPM2 +BZIP2 +LZ4 +XZ +ZLIB +ZSTD -BPF_FRAMEWORK -XKBCOMMON +UTMP +SYSVINIT default-hierarchy=unified)
+[    9.313171] systemd[1]: Detected architecture x86-64.
+[    9.314226] systemd[1]: Hostname set to <server-b>.
+[    9.410910] systemd[1]: Queued start job for default target graphical.target.
+[    9.424382] systemd[1]: Created slice system-modprobe.slice - Slice /system/modprobe.
+[    9.424920] systemd[1]: Created slice system-serial\x2dgetty.slice - Slice /system/serial-getty.
+[    9.425338] systemd[1]: Created slice system-systemd\x2dfsck.slice - Slice /system/systemd-fsck.
+[    9.425599] systemd[1]: Created slice user.slice - User and Session Slice.
+[    9.425791] systemd[1]: Started systemd-ask-password-wall.path - Forward Password Requests to Wall Directory Watch.
+[    9.426040] systemd[1]: Set up automount proc-sys-fs-binfmt_misc.automount - Arbitrary Executable File Formats File System Automount Point.
+[    9.426313] systemd[1]: Expecting device dev-disk-by\x2duuid-B804\x2d72F6.device - /dev/disk/by-uuid/(id)...
+[    9.426506] systemd[1]: Expecting device dev-ttyS1.device - /dev/ttyS1...
+[    9.426706] systemd[1]: Reached target integritysetup.target - Local Integrity Protected Volumes.
+[    9.426917] systemd[1]: Reached target slices.target - Slice Units.
+[    9.427119] systemd[1]: Reached target snapd.mounts-pre.target - Mounting snaps.
+[    9.427324] systemd[1]: Reached target snapd.mounts.target - Mounted snaps.
+[    9.427532] systemd[1]: Reached target veritysetup.target - Local Verity Protected Volumes.
+[    9.427766] systemd[1]: Listening on dm-event.socket - Device-mapper event daemon FIFOs.
+[    9.428011] systemd[1]: Listening on lvm2-lvmpolld.socket - LVM2 poll daemon socket.
+[    9.428253] systemd[1]: Listening on multipathd.socket - multipathd control socket.
+[    9.428487] systemd[1]: Listening on syslog.socket - Syslog Socket.
+[    9.428711] systemd[1]: Listening on systemd-fsckd.socket - fsck to fsckd communication Socket.
+[    9.428939] systemd[1]: Listening on systemd-initctl.socket - initctl Compatibility Named Pipe.
+[    9.429184] systemd[1]: Listening on systemd-journald-dev-log.socket - Journal Socket (/dev/log).
+[    9.429422] systemd[1]: Listening on systemd-journald.socket - Journal Socket.
+[    9.429671] systemd[1]: Listening on systemd-networkd.socket - Network Service Netlink Socket.
+[    9.429900] systemd[1]: systemd-pcrextend.socket - TPM2 PCR Extension (Varlink) was skipped because of an unmet condition check (ConditionSecurity=measured-uki).
+[    9.430151] systemd[1]: Listening on systemd-udevd-control.socket - udev Control Socket.
+[    9.430395] systemd[1]: Listening on systemd-udevd-kernel.socket - udev Kernel Socket.
+[    9.430991] systemd[1]: Mounting dev-hugepages.mount - Huge Pages File System...
+[    9.431485] systemd[1]: Mounting dev-mqueue.mount - POSIX Message Queue File System...
+[    9.431955] systemd[1]: Mounting sys-kernel-debug.mount - Kernel Debug File System...
+[    9.432470] systemd[1]: Mounting sys-kernel-tracing.mount - Kernel Trace File System...
+[    9.516539] systemd[1]: Starting systemd-journald.service - Journal Service...
+[    9.517038] systemd[1]: Starting keyboard-setup.service - Set the console keyboard layout...
+[    9.517556] systemd[1]: Starting kmod-static-nodes.service - Create List of Static Device Nodes...
+[    9.518051] systemd[1]: Starting lvm2-monitor.service - Monitoring of LVM2 mirrors, snapshots etc. using dmeventd or progress polling...
+[    9.518988] systemd[1]: Starting modprobe@configfs.service - Load Kernel Module configfs...
+[    9.519487] systemd[1]: Starting modprobe@dm_mod.service - Load Kernel Module dm_mod...
+[    9.519955] systemd[1]: Starting modprobe@drm.service - Load Kernel Module drm...
+[    9.520727] systemd[1]: Starting modprobe@efi_pstore.service - Load Kernel Module efi_pstore...
+[    9.521820] systemd[1]: Starting modprobe@fuse.service - Load Kernel Module fuse...
+[    9.522473] systemd[1]: Starting modprobe@loop.service - Load Kernel Module loop...
+[    9.522840] systemd[1]: netplan-ovs-cleanup.service - OpenVSwitch configuration for cleanup was skipped because of an unmet condition check (ConditionFileIsExecutable=/usr/bin/ovs-vsctl).
+[    9.523190] systemd[1]: systemd-fsck-root.service - File System Check on Root Device was skipped because of an unmet condition check (ConditionPathExists=!/run/initramfs/fsck-root).
+[    9.523965] systemd[1]: Starting systemd-modules-load.service - Load Kernel Modules...
+[    9.524305] systemd[1]: systemd-pcrmachine.service - TPM2 PCR Machine ID Measurement was skipped because of an unmet condition check (ConditionSecurity=measured-uki).
+[    9.524807] systemd[1]: Starting systemd-remount-fs.service - Remount Root and Kernel File Systems...
+[    9.525102] systemd[1]: systemd-tpm2-setup-early.service - TPM2 SRK Setup (Early) was skipped because of an unmet condition check (ConditionSecurity=measured-uki).
+[    9.525719] systemd[1]: Starting systemd-udev-trigger.service - Coldplug All udev Devices...
+[    9.526453] systemd[1]: Mounted dev-hugepages.mount - Huge Pages File System.
+[    9.526817] systemd[1]: Mounted dev-mqueue.mount - POSIX Message Queue File System.
+[    9.527116] systemd[1]: Mounted sys-kernel-debug.mount - Kernel Debug File System.
+[    9.527372] systemd[1]: Mounted sys-kernel-tracing.mount - Kernel Trace File System.
+[    9.527681] systemd[1]: Finished kmod-static-nodes.service - Create List of Static Device Nodes.
+[    9.528020] systemd[1]: modprobe@configfs.service: Deactivated successfully.
+[    9.528180] systemd[1]: Finished modprobe@configfs.service - Load Kernel Module configfs.
+[    9.528380] systemd-journald[490]: Collecting audit messages is disabled.
+[    9.528593] systemd[1]: modprobe@dm_mod.service: Deactivated successfully.
+[    9.528749] systemd[1]: Finished modprobe@dm_mod.service - Load Kernel Module dm_mod.
+[    9.529059] systemd[1]: modprobe@drm.service: Deactivated successfully.
+[    9.529217] systemd[1]: Finished modprobe@drm.service - Load Kernel Module drm.
+[    9.529515] systemd[1]: modprobe@efi_pstore.service: Deactivated successfully.
+[    9.529663] systemd[1]: Finished modprobe@efi_pstore.service - Load Kernel Module efi_pstore.
+[    9.529943] systemd[1]: modprobe@fuse.service: Deactivated successfully.
+[    9.530093] systemd[1]: Finished modprobe@fuse.service - Load Kernel Module fuse.
+[    9.530373] systemd[1]: modprobe@loop.service: Deactivated successfully.
+[    9.530521] systemd[1]: Finished modprobe@loop.service - Load Kernel Module loop.
+[    9.531082] systemd[1]: Mounting sys-fs-fuse-connections.mount - FUSE Control File System...
+[    9.531729] systemd[1]: Mounting sys-kernel-config.mount - Kernel Configuration File System...
+[    9.532109] systemd[1]: systemd-repart.service - Repartition Root Disk was skipped because no trigger condition checks were met.
+[    9.539705] systemd[1]: Starting systemd-tmpfiles-setup-dev-early.service - Create Static Device Nodes in /dev gracefully...
+[    9.540415] systemd[1]: Finished keyboard-setup.service - Set the console keyboard layout.
+[    9.540705] systemd[1]: Mounted sys-fs-fuse-connections.mount - FUSE Control File System.
+[    9.540969] systemd[1]: Mounted sys-kernel-config.mount - Kernel Configuration File System.
+[    9.542401] systemd[1]: Started systemd-journald.service - Journal Service.
+[    9.576239] EXT4-fs (md0): re-mounted (left out) r/w.
+[    9.579922] Adding 8388604k swap on /swapfile.  Priority:-1 extents:21 across:14221312k SS
+[    9.581280] systemd-journald[490]: Received client request to flush runtime journal.
+[    9.582043] systemd-journald[490]: File /var/log/journal/(left out)/system.journal corrupted or uncleanly shut down, renaming and replacing.
+[    9.962817] RAPL PMU: API unit is 2^-32 Joules, 2 fixed counters, 163840 ms ovfl timer
+[    9.962979] RAPL PMU: hw unit of domain package 2^-16 Joules
+[    9.963999] RAPL PMU: hw unit of domain core 2^-16 Joules
+[   10.100928] nvme nvme1: using unchecked data buffer
+[   10.109992] workqueue: do_free_init hogged CPU for >10000us 7 times, consider switching to WQ_UNBOUND
+[   10.206249] dca service started, version 1.12.1
+[   10.206368] ccp 0000:07:00.2: enabling device (0000 -> 0002)
+[   10.206385] piix4_smbus 0000:00:14.0: SMBus Host Controller at 0xb00, revision 0
+[   10.206653] piix4_smbus 0000:00:14.0: Using register 0x02 for SMBus port selection
+[   10.207924] ccp 0000:07:00.2: tee enabled
+[   10.208120] ccp 0000:07:00.2: psp enabled
+[   10.209087] piix4_smbus 0000:00:14.0: Auxiliary SMBus Host Controller at 0xb20
+[   10.253099] Console: switching to colour dummy device 80x25
+[   10.271016] ast 0000:05:00.0: vgaarb: deactivate vga console
+[   10.271151] ast 0000:05:00.0: Using default configuration
+[   10.271155] ast 0000:05:00.0: AST 2600 detected
+[   10.271173] ast 0000:05:00.0: [drm] Using analog VGA
+[   10.271299] ast 0000:05:00.0: [drm] Registered 1 planes with drm panic
+[   10.302989] [drm] Initialized ast 0.1.0 for 0000:05:00.0 on minor 0
+[   10.306782] fbcon: astdrmfb (fb0) is primary device
+[   10.323119] ixgbe: Intel(R) 10 Gigabit PCI Express Network Driver
+[   10.323121] ixgbe: Copyright (c) 1999-2016 Intel Corporation.
+[   10.338024] Console: switching to colour frame buffer device 128x48
+[   10.346656] ast 0000:05:00.0: [drm] fb0: astdrmfb frame buffer device
+[   10.349042] kvm_amd: TSC scaling supported
+[   10.349044] kvm_amd: Nested Virtualization enabled
+[   10.349045] kvm_amd: Nested Paging enabled
+[   10.349045] kvm_amd: LBR virtualization supported
+[   10.349048] kvm_amd: AVIC enabled
+[   10.349048] kvm_amd: x2AVIC enabled (max 512 vCPUs)
+[   10.349048] kvm_amd: Virtual VMLOAD VMSAVE supported
+[   10.349049] kvm_amd: Virtual GIF supported
+[   10.349049] kvm_amd: Virtual NMI enabled
+[   10.369992] workqueue: do_free_init hogged CPU for >10000us 11 times, consider switching to WQ_UNBOUND
+[   10.409509] i40e: Intel(R) Ethernet Connection XL710 Network Driver
+[   10.409516] i40e: Copyright (c) 2013 - 2019 Intel Corporation.
+[   10.430912] MCE: In-kernel MCE decoding enabled.
+[   10.437711] EDAC MC0: Giving out device to module amd64_edac controller F1Ah_M44h: DEV 0000:00:18.3 (INTERRUPT)
+[   10.437720] EDAC amd64: F1Ah_M44h detected (node 0).
+[   10.437723] EDAC MC: UMC0 chip selects:
+[   10.437723] EDAC amd64: MC: 0:     0MB 1:     0MB
+[   10.437726] EDAC amd64: MC: 2: 16384MB 3:     0MB
+[   10.437728] EDAC MC: UMC1 chip selects:
+[   10.437728] EDAC amd64: MC: 0:     0MB 1:     0MB
+[   10.437731] EDAC amd64: MC: 2: 16384MB 3:     0MB
+[   10.476744] amd_atl: AMD Address Translation Library initialized
+[   10.484991] intel_rapl_common: Found RAPL domain package
+[   10.485339] intel_rapl_common: Found RAPL domain core
+[   10.605528] audit: type=1400 audit(1798059832.265:2): apparmor="STATUS" operation="profile_load" profile="unconfined" name="QtWebEngineProcess" pid=851 comm="apparmor_parser"
+[   10.605560] audit: type=1400 audit(1798059832.265:3): apparmor="STATUS" operation="profile_load" profile="unconfined" name=4D6F6E676F444220436F6D70617373 pid=850 comm="apparmor_parser"
+[   10.605591] audit: type=1400 audit(1798059832.265:4): apparmor="STATUS" operation="profile_load" profile="unconfined" name="vscode" pid=860 comm="apparmor_parser"
+[   10.605629] audit: type=1400 audit(1798059832.265:5): apparmor="STATUS" operation="profile_load" profile="unconfined" name="cam" pid=856 comm="apparmor_parser"
+[   10.605673] audit: type=1400 audit(1798059832.265:6): apparmor="STATUS" operation="profile_load" profile="unconfined" name="buildah" pid=854 comm="apparmor_parser"
+[   10.605700] audit: type=1400 audit(1798059832.265:7): apparmor="STATUS" operation="profile_load" profile="unconfined" name="brave" pid=853 comm="apparmor_parser"
+[   10.605722] audit: type=1400 audit(1798059832.265:8): apparmor="STATUS" operation="profile_load" profile="unconfined" name="1password" pid=848 comm="apparmor_parser"
+[   10.605750] audit: type=1400 audit(1798059832.265:9): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ch-run" pid=858 comm="apparmor_parser"
+[   10.605795] audit: type=1400 audit(1798059832.265:10): apparmor="STATUS" operation="profile_load" profile="unconfined" name="Discord" pid=849 comm="apparmor_parser"
+[   10.605798] audit: type=1400 audit(1798059832.265:11): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ch-checkns" pid=857 comm="apparmor_parser"
+[   10.609013] ice 0000:01:00.0: Using 64-bit DMA addresses
+[   10.730631] ice 0000:01:00.1: Using 64-bit DMA addresses
+[   11.736011] amdgpu: Virtual CRAT table created for CPU
+[   11.736023] amdgpu: Topology: Add CPU node
+[   11.736132] amdgpu 0000:07:00.0: enabling device (0006 -> 0007)
+[   11.736218] amdgpu 0000:07:00.0: initializing kernel modesetting (IP DISCOVERY 0x1002:0x13C0 0x15D9:0x1D6E 0xC6).
+[   11.736227] amdgpu 0000:07:00.0: register mmio base: 0xF6700000
+[   11.736228] amdgpu 0000:07:00.0: register mmio size: 524288
+[   11.737916] amdgpu 0000:07:00.0: detected ip block number 0 <common_v1_0_0> (nv_common)
+[   11.737918] amdgpu 0000:07:00.0: detected ip block number 1 <gmc_v10_0_0> (gmc_v10_0)
+[   11.737919] amdgpu 0000:07:00.0: detected ip block number 2 <ih_v5_0_0> (navi10_ih)
+[   11.737920] amdgpu 0000:07:00.0: detected ip block number 3 <psp_v13_0_0> (psp)
+[   11.737921] amdgpu 0000:07:00.0: detected ip block number 4 <smu_v13_0_0> (smu)
+[   11.737922] amdgpu 0000:07:00.0: detected ip block number 5 <dce_v1_0_0> (dm)
+[   11.737923] amdgpu 0000:07:00.0: detected ip block number 6 <gfx_v10_0_0> (gfx_v10_0)
+[   11.737925] amdgpu 0000:07:00.0: detected ip block number 7 <sdma_v5_2_0> (sdma_v5_2)
+[   11.737927] amdgpu 0000:07:00.0: detected ip block number 8 <vcn_v3_0_0> (vcn_v3_0)
+[   11.737928] amdgpu 0000:07:00.0: detected ip block number 9 <jpeg_v3_0_0> (jpeg_v3_0)
+[   11.737943] amdgpu 0000:07:00.0: Fetched VBIOS from VFCT
+[   11.737945] amdgpu 0000:07:00.0: [drm] ATOM BIOS: 102-RAPHAEL-008
+[   11.740620] Loading iSCSI transport class v2.0-870.
+[   11.743345] iscsi: registered transport (iser)
+[   11.744073] amdgpu 0000:07:00.0: Trusted Memory Zone (TMZ) feature disabled as experimental (default)
+[   11.744106] amdgpu 0000:07:00.0: vm size is 262144 GB, 4 levels, block size is 9-bit, fragment size is 9-bit
+[   11.744118] amdgpu 0000:07:00.0: VRAM: 512M 0x000000F400000000 - 0x000000F41FFFFFFF (512M used)
+[   11.744120] amdgpu 0000:07:00.0: GART: 1024M 0x0000000000000000 - 0x000000003FFFFFFF
+[   11.744125] amdgpu 0000:07:00.0: [drm] Detected VRAM RAM=512M, BAR=512M
+[   11.744126] amdgpu 0000:07:00.0: [drm] RAM width 128bits DDR5
+[   11.744177] amdgpu 0000:07:00.0:  512M of VRAM memory ready
+[   11.744179] amdgpu 0000:07:00.0:  12772M of GTT memory ready.
+[   11.744198] amdgpu 0000:07:00.0: [drm] GART: num cpu pages 262144, num gpu pages 262144
+[   11.744399] amdgpu 0000:07:00.0: [drm] PCIE GART of 1024M enabled (table at 0x000000F41FC00000).
+[   11.744657] amdgpu 0000:07:00.0: [drm] Loading DMUB firmware via PSP: version=0x05002E00
+[   11.744877] amdgpu 0000:07:00.0: [drm] use_doorbell being set to: [true]
+[   11.744888] amdgpu 0000:07:00.0: [VCN instance 0] Found VCN firmware Version ENC: 1.30 DEC: 3 VEP: 0 Revision: 4
+[   11.761165] RPC: Registered named UNIX socket transport module.
+[   11.761167] RPC: Registered udp transport module.
+[   11.761167] RPC: Registered tcp transport module.
+[   11.761168] RPC: Registered tcp-with-tls transport module.
+[   11.761168] RPC: Registered tcp NFSv4.1 backchannel transport module.
+[   11.767094] amdgpu 0000:07:00.0: reserve 0xa00000 from 0xf41e000000 for PSP TMR
+[   11.767998] RPC: Registered rdma transport module.
+[   11.768000] RPC: Registered rdma backchannel transport module.
+[   11.832086] amdgpu 0000:07:00.0: RAS: optional ras ta ucode is not available
+[   11.837890] amdgpu 0000:07:00.0: RAP: optional rap ta ucode is not available
+[   11.837891] amdgpu 0000:07:00.0: SECUREDISPLAY: optional securedisplay ta ucode is not available
+[   11.839388] amdgpu 0000:07:00.0: SMU is initialized successfully!
+[   11.839723] amdgpu 0000:07:00.0: [drm] Display Core v3.2.369 initialized on DCN 3.1.5
+[   11.839725] amdgpu 0000:07:00.0: [drm] DP-HDMI FRL PCON supported
+[   11.840487] amdgpu 0000:07:00.0: [drm] DMUB hardware initialized: version=0x05002E00
+[   11.843832] amdgpu 0000:07:00.0: kiq ring mec 2 pipe 1 q 0
+[   11.846316] kfd kfd: Allocated 3969056 bytes on gart
+[   11.846326] kfd kfd: Total number of KFD nodes to be created: 1
+[   11.846509] amdgpu: Virtual CRAT table created for GPU
+[   11.846604] amdgpu: Topology: Add GPU node [0x1002:0x13c0]
+[   11.846606] kfd kfd: added device 1002:13c0
+[   11.846614] amdgpu 0000:07:00.0: SE 1, SH per SE 1, CU per SH 2, active_cu_number 2
+[   11.846616] amdgpu 0000:07:00.0: ring gfx_0.0.0 uses VM inv eng 0 on hub 0
+[   11.846617] amdgpu 0000:07:00.0: ring gfx_0.1.0 uses VM inv eng 1 on hub 0
+[   11.846618] amdgpu 0000:07:00.0: ring comp_1.0.0 uses VM inv eng 4 on hub 0
+[   11.846618] amdgpu 0000:07:00.0: ring comp_1.1.0 uses VM inv eng 5 on hub 0
+[   11.846619] amdgpu 0000:07:00.0: ring comp_1.2.0 uses VM inv eng 6 on hub 0
+[   11.846619] amdgpu 0000:07:00.0: ring comp_1.3.0 uses VM inv eng 7 on hub 0
+[   11.846619] amdgpu 0000:07:00.0: ring comp_1.0.1 uses VM inv eng 8 on hub 0
+[   11.846620] amdgpu 0000:07:00.0: ring comp_1.1.1 uses VM inv eng 9 on hub 0
+[   11.846620] amdgpu 0000:07:00.0: ring comp_1.2.1 uses VM inv eng 10 on hub 0
+[   11.846621] amdgpu 0000:07:00.0: ring comp_1.3.1 uses VM inv eng 11 on hub 0
+[   11.846621] amdgpu 0000:07:00.0: ring kiq_0.2.1.0 uses VM inv eng 12 on hub 0
+[   11.846622] amdgpu 0000:07:00.0: ring sdma0 uses VM inv eng 13 on hub 0
+[   11.846622] amdgpu 0000:07:00.0: ring vcn_dec_0 uses VM inv eng 0 on hub 8
+[   11.846622] amdgpu 0000:07:00.0: ring vcn_enc_0.0 uses VM inv eng 1 on hub 8
+[   11.846623] amdgpu 0000:07:00.0: ring vcn_enc_0.1 uses VM inv eng 4 on hub 8
+[   11.846623] amdgpu 0000:07:00.0: ring jpeg_dec uses VM inv eng 5 on hub 8
+[   11.846884] amdgpu 0000:07:00.0: Runtime PM not available
+[   11.846974] amdgpu 0000:07:00.0: [drm] Registered 4 planes with drm panic
+[   11.846974] [drm] Initialized amdgpu 3.64.0 for 0000:07:00.0 on minor 1
+[   11.849103] amdgpu 0000:07:00.0: [drm] Cannot find any crtc or sizes
+[   11.849114] [drm] pre_validate_dsc:1667 MST_DSC dsc precompute is not needed
+[   11.862883] ice 0000:01:00.0 enp1s0f0np0: NIC Link is up 25 Gbps Full Duplex, Requested FEC: RS-FEC, Negotiated FEC: RS-FEC, Autoneg Advertised: On, Autoneg Negotiated: True, Flow Control: None
+[   11.863169] ice 0000:01:00.0 rocep1s0f0: Port: 1 Link ACTIVE
+[   11.869216] 8021q: 802.1Q VLAN Support v1.8
+[   11.869225] 8021q: adding VLAN 0 to HW filter on device enp1s0f0np0
+[   11.889801] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+[   11.889899] Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+[   11.889955] Loaded X.509 cert 'wens: 61c038651aabdcf94bd0ac7ff06c7248db18c600'
+[   13.938887] ice 0000:01:00.0 rocep1s0f0: Port: 1 Link DOWN
+[   13.962750] 8021q: adding VLAN 0 to HW filter on device enp1s0f0np0
+[   13.962946] ice 0000:01:00.0 rocep1s0f0: Port: 1 Link ACTIVE
+[   17.225231] ice 0000:01:00.0 rocep1s0f0: Port: 1 Link DOWN
+[   17.292994] 8021q: adding VLAN 0 to HW filter on device enp1s0f0np0
+[   17.293276] ice 0000:01:00.0 rocep1s0f0: Port: 1 Link ACTIVE
+[   18.255603] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=95 TOS=0x00 PREC=0x60 TTL=14 ID=0 DF PROTO=UDP SPT=62800 DPT=12646 LEN=75 
+[   18.913973] kauditd_printk_skb: 111 callbacks suppressed
+[   18.913977] audit: type=1400 audit(1798059840.573:123): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="rsyslogd" pid=1183 comm="apparmor_parser"
+[   18.920740] block nvme0n1: No UUID available providing old NGUID
+[   18.925288] loop0: detected capacity change from 0 to 8
+[   18.943253] NET: Registered PF_QIPCRTR protocol family
+[   18.967032] audit: type=1400 audit(1798059840.627:124): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="/usr/lib/snapd/snap-confine" pid=1276 comm="apparmor_parser"
+[   20.680924] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=52 TOS=0x00 PREC=0x00 TTL=49 ID=23854 PROTO=TCP SPT=53561 DPT=1672 WINDOW=65535 RES=0x00 SYN URGP=0 
+[   21.968044] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=40 TOS=0x00 PREC=0x00 TTL=239 ID=31896 PROTO=TCP SPT=52958 DPT=30655 WINDOW=1024 RES=0x00 SYN URGP=0 
+[   24.512353] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=52 TOS=0x00 PREC=0x00 TTL=53 ID=25624 PROTO=TCP SPT=40169 DPT=24725 WINDOW=65535 RES=0x00 SYN URGP=0 
+[   31.350065] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=40 TOS=0x00 PREC=0x20 TTL=55 ID=0 DF PROTO=TCP SPT=61010 DPT=13323 WINDOW=65535 RES=0x00 SYN URGP=0 
+[   33.442725] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=52 TOS=0x00 PREC=0x00 TTL=52 ID=32998 PROTO=TCP SPT=52849 DPT=31133 WINDOW=65535 RES=0x00 SYN URGP=0 
+[   36.334166] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=52 TOS=0x00 PREC=0x00 TTL=48 ID=46736 PROTO=TCP SPT=38681 DPT=605 WINDOW=65535 RES=0x00 SYN URGP=0 
+[   41.441173] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=44 TOS=0x00 PREC=0x20 TTL=38 ID=0 DF PROTO=TCP SPT=44358 DPT=3169 WINDOW=1024 RES=0x00 SYN URGP=0 
+[   58.864789] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=40 TOS=0x00 PREC=0x00 TTL=242 ID=49548 PROTO=TCP SPT=23297 DPT=18789 WINDOW=1024 RES=0x00 SYN URGP=0 
+[   64.124856] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=52 TOS=0x00 PREC=0x00 TTL=53 ID=47471 PROTO=TCP SPT=58266 DPT=61453 WINDOW=65535 RES=0x00 SYN URGP=0 
+[   69.228034] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=44 TOS=0x00 PREC=0x20 TTL=242 ID=13699 PROTO=TCP SPT=59559 DPT=14822 WINDOW=1025 RES=0x00 SYN URGP=0 
+[   71.188263] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=52 TOS=0x00 PREC=0x00 TTL=53 ID=37459 PROTO=TCP SPT=33722 DPT=7466 WINDOW=65535 RES=0x00 SYN URGP=0 
+[   79.343186] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=60 TOS=0x00 PREC=0x00 TTL=48 ID=44694 DF PROTO=TCP SPT=36927 DPT=4065 WINDOW=5840 RES=0x00 SYN URGP=0 
+[  100.534502] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=30 TOS=0x08 PREC=0x20 TTL=49 ID=0 DF PROTO=UDP SPT=60466 DPT=5351 LEN=10 
+[  129.053117] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=40 TOS=0x00 PREC=0x20 TTL=55 ID=0 DF PROTO=TCP SPT=61010 DPT=63790 WINDOW=65535 RES=0x00 SYN URGP=0 
+[  154.230212] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=40 TOS=0x08 PREC=0x20 TTL=49 ID=0 PROTO=TCP SPT=46651 DPT=35784 WINDOW=65535 RES=0x00 SYN URGP=0 
+[  158.910505] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=52 TOS=0x08 PREC=0x20 TTL=51 ID=24681 DF PROTO=TCP SPT=60193 DPT=5901 WINDOW=65535 RES=0x00 SYN URGP=0 
+[  185.502715] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=40 TOS=0x00 PREC=0x00 TTL=243 ID=47373 PROTO=TCP SPT=52938 DPT=30731 WINDOW=1024 RES=0x00 SYN URGP=0 
+[  200.895692] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=40 TOS=0x08 PREC=0x20 TTL=48 ID=0 PROTO=TCP SPT=54388 DPT=48673 WINDOW=65535 RES=0x00 SYN URGP=0 
+[  242.658956] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=40 TOS=0x00 PREC=0x00 TTL=239 ID=34059 PROTO=TCP SPT=55616 DPT=8040 WINDOW=1024 RES=0x00 SYN URGP=0 
+[  245.140228] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=60 TOS=0x00 PREC=0x00 TTL=55 ID=32742 PROTO=TCP SPT=28298 DPT=102 WINDOW=42340 RES=0x00 SYN URGP=0 
+[  260.018894] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=40 TOS=0x00 PREC=0x00 TTL=240 ID=43281 PROTO=TCP SPT=52845 DPT=30727 WINDOW=1024 RES=0x00 SYN URGP=0 
+[  278.858630] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=40 TOS=0x00 PREC=0x20 TTL=55 ID=0 DF PROTO=TCP SPT=61010 DPT=19927 WINDOW=65535 RES=0x00 SYN URGP=0 
+[  298.313923] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=60 TOS=0x00 PREC=0x00 TTL=110 ID=15256 PROTO=TCP SPT=7900 DPT=9160 WINDOW=59897 RES=0x00 SYN URGP=0 
+[  318.785062] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=40 TOS=0x00 PREC=0x20 TTL=55 ID=0 DF PROTO=TCP SPT=61010 DPT=24867 WINDOW=65535 RES=0x00 SYN URGP=0 
+[  341.290085] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=60 TOS=0x00 PREC=0x00 TTL=55 ID=53355 PROTO=TCP SPT=45907 DPT=32595 WINDOW=42340 RES=0x00 SYN URGP=0 
+[  361.032706] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=40 TOS=0x00 PREC=0x00 TTL=240 ID=59360 PROTO=TCP SPT=55616 DPT=5201 WINDOW=1024 RES=0x00 SYN URGP=0 
+[  384.317827] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=52 TOS=0x00 PREC=0x00 TTL=53 ID=25161 PROTO=TCP SPT=53655 DPT=27899 WINDOW=65535 RES=0x00 SYN URGP=0 
+[  404.764328] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=52 TOS=0x00 PREC=0x00 TTL=53 ID=5142 PROTO=TCP SPT=39969 DPT=12484 WINDOW=65535 RES=0x00 SYN URGP=0 
+[  428.502929] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=52 TOS=0x00 PREC=0x00 TTL=52 ID=29830 PROTO=TCP SPT=33678 DPT=8415 WINDOW=65535 RES=0x00 SYN URGP=0 
+[  443.949324] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=40 TOS=0x08 PREC=0x20 TTL=49 ID=0 PROTO=TCP SPT=20699 DPT=6095 WINDOW=65535 RES=0x00 SYN URGP=0 
+[  473.802062] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=60 TOS=0x00 PREC=0x00 TTL=52 ID=46017 DF PROTO=TCP SPT=38821 DPT=7681 WINDOW=5840 RES=0x00 SYN URGP=0 
+[  490.982069] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=44 TOS=0x00 PREC=0x00 TTL=248 ID=54321 PROTO=TCP SPT=54555 DPT=21242 WINDOW=65535 RES=0x00 SYN URGP=0 
+[  508.567793] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=40 TOS=0x00 PREC=0x00 TTL=243 ID=52247 PROTO=TCP SPT=52938 DPT=30752 WINDOW=1024 RES=0x00 SYN URGP=0 
+[  528.837434] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=40 TOS=0x00 PREC=0x00 TTL=243 ID=11622 PROTO=TCP SPT=59456 DPT=444 WINDOW=1024 RES=0x00 SYN URGP=0 
+[  553.151499] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=60 TOS=0x00 PREC=0x00 TTL=47 ID=30416 DF PROTO=TCP SPT=11695 DPT=80 WINDOW=29200 RES=0x00 SYN URGP=0 
+[  560.156578] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=60 TOS=0x00 PREC=0x00 TTL=47 ID=30419 DF PROTO=TCP SPT=11695 DPT=80 WINDOW=29200 RES=0x00 SYN URGP=0 
+[  587.073764] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=40 TOS=0x00 PREC=0x00 TTL=237 ID=18072 PROTO=TCP SPT=22915 DPT=21278 WINDOW=1024 RES=0x00 SYN URGP=0 
+[  599.626446] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=52 TOS=0x00 PREC=0x00 TTL=47 ID=61399 PROTO=TCP SPT=38619 DPT=58327 WINDOW=65535 RES=0x00 SYN URGP=0 
+[  618.304663] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=40 TOS=0x00 PREC=0x00 TTL=246 ID=54321 PROTO=TCP SPT=42387 DPT=23 WINDOW=65535 RES=0x00 SYN URGP=0 
+[  639.382458] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=40 TOS=0x00 PREC=0x00 TTL=239 ID=11446 PROTO=TCP SPT=55616 DPT=443 WINDOW=1024 RES=0x00 SYN URGP=0 
+[  662.498670] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=52 TOS=0x00 PREC=0x00 TTL=48 ID=50099 PROTO=TCP SPT=54525 DPT=39549 WINDOW=65535 RES=0x00 SYN URGP=0 
+[  688.140733] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=40 TOS=0x08 PREC=0x20 TTL=49 ID=0 PROTO=TCP SPT=21057 DPT=28936 WINDOW=65535 RES=0x00 SYN URGP=0 
+[  700.103934] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=52 TOS=0x00 PREC=0x00 TTL=48 ID=33015 PROTO=TCP SPT=34682 DPT=63683 WINDOW=65535 RES=0x00 SYN URGP=0 
+[  721.080231] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=40 TOS=0x00 PREC=0x20 TTL=55 ID=0 DF PROTO=TCP SPT=61010 DPT=4790 WINDOW=65535 RES=0x00 SYN URGP=0 
+[  749.058464] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=52 TOS=0x00 PREC=0x00 TTL=57 ID=16253 PROTO=TCP SPT=61234 DPT=443 WINDOW=65535 RES=0x00 SYN URGP=0 
+[  771.772311] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=52 TOS=0x00 PREC=0x00 TTL=52 ID=55714 PROTO=TCP SPT=48000 DPT=57008 WINDOW=65535 RES=0x00 SYN URGP=0 
+[  779.039724] hrtimer: interrupt took 1453 ns
+[  780.110851] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=52 TOS=0x08 PREC=0x20 TTL=52 ID=48050 PROTO=UDP SPT=46112 DPT=44818 LEN=32 
+[  800.707691] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=40 TOS=0x00 PREC=0x00 TTL=243 ID=30650 PROTO=TCP SPT=52938 DPT=30692 WINDOW=1024 RES=0x00 SYN URGP=0 
+[  818.865889] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=40 TOS=0x00 PREC=0x00 TTL=240 ID=6171 PROTO=TCP SPT=55616 DPT=2727 WINDOW=1024 RES=0x00 SYN URGP=0 
+[  847.462175] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=40 TOS=0x08 PREC=0x20 TTL=49 ID=0 PROTO=TCP SPT=34196 DPT=6086 WINDOW=65535 RES=0x00 SYN URGP=0 
+[  860.186217] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=52 TOS=0x00 PREC=0x00 TTL=48 ID=1492 PROTO=TCP SPT=36415 DPT=27946 WINDOW=65535 RES=0x00 SYN URGP=0 
+[  883.777671] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=44 TOS=0x00 PREC=0x60 TTL=249 ID=9238 PROTO=TCP SPT=51475 DPT=401 WINDOW=1024 RES=0x00 SYN URGP=0 
+[  901.982041] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=40 TOS=0x00 PREC=0x00 TTL=240 ID=1505 PROTO=TCP SPT=52943 DPT=30666 WINDOW=1024 RES=0x00 SYN URGP=0 
+[  919.326822] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=40 TOS=0x00 PREC=0x20 TTL=55 ID=0 DF PROTO=TCP SPT=61010 DPT=15795 WINDOW=65535 RES=0x00 SYN URGP=0 
+[  939.595991] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=52 TOS=0x00 PREC=0x00 TTL=50 ID=35680 PROTO=TCP SPT=51297 DPT=5938 WINDOW=65535 RES=0x00 SYN URGP=0 
+[  969.875286] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=40 TOS=0x08 PREC=0x20 TTL=49 ID=0 PROTO=TCP SPT=60144 DPT=48574 WINDOW=65535 RES=0x00 SYN URGP=0 
+[  975.784664] kvm_amd: TSC scaling supported
+[  975.784670] kvm_amd: Nested Paging enabled
+[  975.784671] kvm_amd: LBR virtualization supported
+[  975.784672] kvm_amd: Virtual VMLOAD VMSAVE supported
+[  975.784673] kvm_amd: Virtual GIF supported
+[  975.784673] kvm_amd: Virtual NMI enabled
+[  975.784673] kvm_amd: PMU virtualization is disabled
+[  975.788832] khsave: loading out-of-tree module taints kernel.
+[  975.788837] khsave: module verification failed: signature and/or required key missing - tainting kernel
+[  976.955749] khsave: loaded, probe=0 xcr0=0x2e7, saves by ftrace
+[  978.079866] khsave: avic marks 0
+[  978.215383] bridge: filtering via arp/ip/ip6tables is no longer available by default. Update your scripts to load br_netfilter if you need this.
+[  978.220313] br0: port 1(vx0) entered blocking state
+[  978.220317] br0: port 1(vx0) entered disabled state
+[  978.220320] vx0: entered allmulticast mode
+[  978.220349] vx0: entered promiscuous mode
+[  978.221327] br0: port 2(gtap) entered blocking state
+[  978.221330] br0: port 2(gtap) entered disabled state
+[  978.221333] gtap: entered allmulticast mode
+[  978.221354] gtap: entered promiscuous mode
+[  978.222632] br0: port 1(vx0) entered blocking state
+[  978.222635] br0: port 1(vx0) entered forwarding state
+[  978.328043] [UFW BLOCK] IN=enp1s0f0np0 OUT= MAC=x SRC=x DST=<server-b> LEN=40 TOS=0x08 PREC=0x20 TTL=49 ID=0 PROTO=TCP SPT=61834 DPT=19889 WINDOW=65535 RES=0x00 SYN URGP=0 
+[  979.842048] khsave: attached, header at physical address 0x400000000, outside of this kernel's memory
+[  979.842151] br0: port 2(gtap) entered blocking state
+[  979.842155] br0: port 2(gtap) entered forwarding state
+[  980.118673] kvm: kvm [3730]: vcpu0, guest rIP: 0xffffffff8c75272b Unhandled WRMSR(0xc0010007) = 0xffff
+[  985.968421] sp5100_tco: SP5100/SB800 TCO WatchDog Timer Driver
+[  985.968498] sp5100-tco sp5100-tco: Using 0xfeb00000 for watchdog MMIO address
+[  985.968555] sp5100-tco sp5100-tco: initialized. heartbeat=60 sec (nowayout=0)
+[  985.975283] watchdog: watchdog0: watchdog did not stop!
+[  991.213805] sysrq: Trigger a crash
+[  991.213819] Kernel panic - not syncing: sysrq triggered crash
+[  991.224150] CPU: 5 UID: 0 PID: 4253 Comm: sh Kdump: loaded Tainted: G           OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[  991.238229] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[  991.244219] Hardware name: Supermicro AS -3015MR-H10TNR/H13SRE-F, BIOS 2.6.V1 04/02/2026
+[  991.253331] Call Trace:
+[  991.256108]  <TASK>
+[  991.258488]  dump_stack_lvl+0x27/0xa0
+[  991.262626]  dump_stack+0x10/0x20
+[  991.266373]  vpanic+0x38c/0x450
+[  991.269930]  panic+0x5f/0x60
+[  991.273191]  sysrq_handle_crash+0x1a/0x20
+[  991.277717]  __handle_sysrq+0xe5/0x260
+[  991.281948]  write_sysrq_trigger+0x62/0x90
+[  991.286573]  proc_reg_write+0x69/0xa0
+[  991.290713]  vfs_write+0x10d/0x480
+[  991.294557]  ? __x64_sys_fcntl+0x97/0x130
+[  991.299073]  ksys_write+0x71/0xf0
+[  991.302818]  __x64_sys_write+0x19/0x30
+[  991.307053]  x64_sys_call+0x259/0x26e0
+[  991.311286]  do_syscall_64+0xd9/0x5a0
+[  991.315421]  ? filp_flush+0x8f/0xb0
+[  991.319360]  ? __x64_sys_close+0x3e/0x90
+[  991.323785]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  991.330260]  ? do_syscall_64+0x116/0x5a0
+[  991.334685]  ? filp_flush+0x8f/0xb0
+[  991.338626]  ? __x64_sys_close+0x3e/0x90
+[  991.343058]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  991.349532]  ? do_syscall_64+0x116/0x5a0
+[  991.353963]  ? filp_flush+0x8f/0xb0
+[  991.357908]  ? __x64_sys_close+0x3e/0x90
+[  991.362335]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  991.368809]  ? do_syscall_64+0x116/0x5a0
+[  991.373240]  ? __x64_sys_dup2+0x2e/0xd0
+[  991.377572]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  991.384046]  ? do_syscall_64+0x116/0x5a0
+[  991.388476]  ? irqentry_exit+0x9d/0x640
+[  991.392807]  ? exc_page_fault+0x92/0x1c0
+[  991.397236]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  991.402928] RIP: 0033:0x71760291c484
+[  991.406965] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d c5 eb 0e 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[  991.428064] RSP: 002b:00007ffce0a5bf08 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[  991.436582] RAX: ffffffffffffffda RBX: 0000000000000002 RCX: 000071760291c484
+[  991.444616] RDX: 0000000000000002 RSI: 0000582aa4808940 RDI: 0000000000000001
+[  991.452649] RBP: 00007ffce0a5c050 R08: 0000000000000001 R09: 0000582aa48087d9
+[  991.460686] R10: 00000000000001b6 R11: 0000000000000202 R12: 0000582aa4808940
+[  991.468723] R13: 0000000000000001 R14: 0000000000000002 R15: 0000000000000000
+[  991.476763]  </TASK>

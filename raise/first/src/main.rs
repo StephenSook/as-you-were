@@ -10,14 +10,15 @@ use std::io::{Read, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 use std::process::Command;
-use std::thread::sleep;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use raise_dead::Vmcore;
 use raise_first::keeps::{self, Keeps};
 use raise_first::last::{LAST, Last};
 use raise_first::order::Order;
-use raise_first::{counted, devices, disks, host, last, named, needed, order, processor, still, watchdogs};
+use raise_first::{
+    consoles, counted, devices, disks, host, last, limits, named, needed, order, processor, still, watchdogs,
+};
 use serde::Serialize;
 
 /// What the loader puts beside this program: the cards; the kept disk's place, size and id; the drivers of the
@@ -40,8 +41,15 @@ const NEXT: &str = "/next";
 const REAL: &str = "/real";
 /// Does nothing but that, for a server on which no machine goes on.
 const MOUNT: &str = "/mount";
-/// How long that may take before the server starts again without it.
+/// How long that may take before the server starts again without it, and how long the reason for it or what is still to
+/// be written may take on a drive.
 const PATIENCE: Duration = Duration::from_secs(10);
+/// How long `NEXT` may take, and that much more for each folder in `KEPT`: it gives the network time for each machine.
+const LIMIT: Duration = Duration::from_secs(180);
+const EACH: Duration = Duration::from_millis(200);
+const KEPT: &str = "/keep/machines";
+/// What `NEXT` has done so far, a line for each step.
+const STEPS: &str = "/run/raise/steps.txt";
 /// One line for each time a second Linux woke up.
 const WAKES: &str = "/keep/raise/wakes.jsonl";
 
@@ -138,6 +146,11 @@ fn main() {
         Ok(()) => say(&format!("the reason is in {LAST}")),
         Err(error) => say(&format!("the reason is not on the server's own drive: {error}")),
     }
+    // What is in /keep is there already. A drive that does not answer must not keep the server from starting again.
+    if limits::within(PATIENCE, sys::sync).is_none() {
+        say("some drive does not take what is still to be written");
+    }
+    consoles::finish();
     sys::restart()
 }
 
@@ -156,8 +169,9 @@ fn begin(wake: &mut Wake, machines: bool) -> Result<(), String> {
         fs::create_dir_all(to).map_err(|error| format!("{to}: {error}"))?;
         sys::mount(kind, to, kind, 0, options)?;
     }
+    consoles::open();
     for line in named::lines(kernel_log().iter().map(String::as_str)) {
-        println!("{line}");
+        consoles::say(&line);
     }
 
     let list = read(CARDS);
@@ -352,19 +366,30 @@ fn go_on(wake: &Wake) -> String {
     if !Path::new(NEXT).exists() {
         return format!("nothing in this image goes on with the {}", wake.keeps);
     }
-    match Command::new(NEXT).env("RAISE_BOOT", &wake.boot).env(keeps::VARIABLE, wake.keeps).status() {
-        Ok(status) if status.success() && is_mounted() => {
-            say(&format!("the server's own system starts beside the {}", wake.keeps));
-            sys::switch(REAL, &["/dev", "/proc", "/sys", "/run", "/keep"], "/sbin/init")
+    let kept = fs::read_dir(KEPT).map_or(0, Iterator::count);
+    let limit = LIMIT + EACH * u32::try_from(kept).unwrap_or(u32::MAX);
+    let mut next = Command::new(NEXT);
+    let next = next.env("RAISE_BOOT", &wake.boot).env(keeps::VARIABLE, wake.keeps).spawn();
+    let ended = next.and_then(|mut child| limits::ended(&mut child, limit));
+    let late = format!("{NEXT} did not end in {} s", limit.as_secs());
+    match ended {
+        Ok(Some(status)) if !status.success() => return format!("{NEXT} ended: {status}"),
+        Ok(Some(_)) if !is_mounted() => return format!("{NEXT} did not mount the server's own system on {REAL}"),
+        Ok(Some(_)) => {}
+        // A machine that runs again must not end because something else does not answer.
+        Ok(None) if fs::read_to_string(STEPS).is_ok_and(|steps| limits::one_goes_on(&steps)) && is_mounted() => {
+            say(&format!("{late}, but there are machines that run again"));
         }
-        Ok(status) if status.success() => format!("{NEXT} did not mount the server's own system on {REAL}"),
-        Ok(status) => format!("{NEXT} ended: {status}"),
-        Err(error) => format!("{NEXT}: {error}"),
+        Ok(None) => return late,
+        Err(error) => return format!("{NEXT}: {error}"),
     }
+    say(&format!("the server's own system starts beside the {}", wake.keeps));
+    consoles::finish();
+    sys::switch(REAL, &["/dev", "/proc", "/sys", "/run", "/keep"], "/sbin/init")
 }
 
 fn is_mounted() -> bool {
-    Path::new(REAL).join("sbin/init").exists()
+    limits::within(PATIENCE, || Path::new(REAL).join("sbin/init").exists()).unwrap_or(false)
 }
 
 /// Leaves the reason for the server's own system. Only when nobody of the dead Linux can write to that drive any more,
@@ -374,21 +399,19 @@ fn tell(wake: &Wake, why: &str) -> Result<(), String> {
         return Err("somebody else may still write there".into());
     }
     if !is_mounted() {
-        let failed = |error| format!("{MOUNT}: {error}");
-        let (mut mount, begun) = (Command::new(MOUNT).spawn().map_err(failed)?, Instant::now());
-        while mount.try_wait().map_err(failed)?.is_none() {
-            if begun.elapsed() > PATIENCE {
-                return Err(format!("{MOUNT} did not end in {} s", PATIENCE.as_secs()));
-            }
-            sleep(Duration::from_millis(20));
+        let mount = Command::new(MOUNT).spawn().and_then(|mut mount| limits::ended(&mut mount, PATIENCE));
+        if mount.map_err(|error| format!("{MOUNT}: {error}"))?.is_none() {
+            return Err(format!("{MOUNT} did not end in {} s", PATIENCE.as_secs()));
         }
         if !is_mounted() {
             return Err(format!("{MOUNT} did not mount it on {REAL}"));
         }
     }
-    last::leave(Path::new(REAL), &Last { boot: &wake.boot, utc: wake.utc, why })
+    let (boot, utc, why) = (wake.boot.clone(), wake.utc, why.to_owned());
+    limits::within(PATIENCE, move || last::leave(Path::new(REAL), &Last { boot: &boot, utc, why: &why }))
+        .unwrap_or_else(|| Err(format!("the drive did not take it in {} s", PATIENCE.as_secs())))
 }
 
 fn say(text: &str) {
-    println!("raise-first: {text}");
+    consoles::say(&format!("raise-first: {text}"));
 }

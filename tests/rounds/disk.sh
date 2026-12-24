@@ -84,7 +84,11 @@ echo "results in $out"
 if [[ -n $broken ]]; then
   mkdir "$out/broken"
   tar -C "$virtax" --exclude=./target -cf - . | tar -C "$out/broken" -xf -
-  patch -s -d "$out/broken" -p2 < "$here/disk-broken/$broken.patch"
+  # One that no longer fits breaks nothing, or another thing than it says.
+  if ! patch -s --fuzz=0 -d "$out/broken" -p2 < "$here/disk-broken/$broken.patch"; then
+    echo "FAIL: $broken.patch does not fit the source, so this control shows nothing" >&2
+    exit 1
+  fi
   virtax=$out/broken
   # Cargo takes both trees for the same one and looks at the times of the files alone: never may
   # it take what it built of one for the other.
@@ -276,7 +280,7 @@ cut_life() {
   done
   if [[ -n $began ]]; then sleep "$3"; fi
   kill -KILL "$(cat "$1/pid")"
-  wait "$ended" || true
+  wait "$ended" || true # ignored: it was killed a line above
   # What it said last can be half a line.
   if [[ -n $began ]]; then printf '\nCUT after %s s\n' "$3" >> "$1/1"; fi
   empty_memory "$1/memory"

@@ -8,7 +8,7 @@
 #   cpu.sh check <folder>                            what the raw output shows, counted again from the files
 #
 # The kinds are <processors>-quiet and <processors>-busy: in a busy one every processor of the machine always has work
-# and its disk is never idle. With -kvmclock behind it, the machine takes its date from KVM's clock.
+# and its disk is never idle. 2of4 are the processors of a machine that has 2, and may get 4. With -kvmclock behind it, the machine takes its date from KVM's clock.
 # With -moved, the interrupts of the server's own network cards are moved away from the processor that crashes. cpu/count.py says what has to go on, and measures each processor by itself. Three controls
 # have to go wrong, each for its own reason: CONTROL-timer, CONTROL-registers and CONTROL-clock. In them the second Linux
 # changes one thing of what it has read (Plant in cpu/src/main.rs). cpu/cpu_count_test.py tests the judge alone.
@@ -67,7 +67,9 @@ build() { # build <folder>: everything the server gets, made from this tree
   (cd "$repo/raise" && made "$to" --bins)
   (cd "$here/cpu" && made "$to")
   "${CC:-cc}" -O2 -Wall -Wextra -Werror -static -pthread -o "$to/guest" "$here/cpu/guest.c"
-  cp "$repo"/raise/install/* "$to/install/"
+  # The installer takes some files from beside its own folder.
+  (cd "$repo" && cp -R --parents raise/install raise/image raise/net/image.sh raise/net/raise-net.service \
+    virtax/worker/storage/systemd/keep.conf "$to/install/")
   cp "$here/still/server.sh" "$to/"
 
   # The second Linux: what goes on with the machine, with its libraries, the drivers of the server's
@@ -88,7 +90,7 @@ build() { # build <folder>: everything the server gets, made from this tree
 back() { # back <boot id>: wait until another Linux than this one can be logged in to
   local id
   for _ in $(seq 240); do
-    id=$(on cat /proc/sys/kernel/random/boot_id 2> /dev/null || true)
+    id=$(on cat /proc/sys/kernel/random/boot_id 2> /dev/null || true) # ignored: no answer is asked again, up to the end of the loop
     [ -z "$id" ] || [ "$id" = "$1" ] || return 0
     sleep 0.5
   done
@@ -101,15 +103,15 @@ setup() { # a new server with our areas in force and virtax's own services switc
   # virtax writes nothing more to a disk with less than 20 GiB free. The file has holes and stays small.
   truncate -s 40G "$work/pool.img"
   server down "$n"
-  server up "$n" --fresh --virtax release --mem $((4096 + region * 1024)) --cpus 4 \
+  server up "$n" --fresh --virtax release --mem $((7168 + region * 1024)) --cpus 4 \
     --qemu "-drive file=$work/pool.img,if=none,id=pool,format=raw -device nvme,serial=1,drive=pool"
   tar -C "$work" -c install server.sh virtax_host.ko virtax-vmm virtax-worker cpu-round raise raise-state guest second.img |
     on 'mkdir -p /root/cpu && tar -x -C /root/cpu && cp /usr/share/virtax/guest/bzImage /root/cpu/guest-kernel'
-  on "bash /root/cpu/install/install.sh --region $region --keep 1 --second 512" > "$out/install.txt"
+  on "bash /root/cpu/install/raise/install/install.sh --region $region --keep 1" > "$out/install.txt"
   # What this test starts has to be the only thing that uses the module and the kept memory.
   on 'bash /root/cpu/server.sh alone'
   boot=$(on cat /proc/sys/kernel/random/boot_id)
-  on 'systemctl reboot' || true
+  on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
   back "$boot"
   on 'findmnt -n /keep' > /dev/null || { echo '/keep is not mounted after the installation' >&2; exit 2; }
   address=$(server show "$n" | sed -n 's/^address=\(.*\)\.[0-9]*$/\1.200/p')
@@ -138,7 +140,7 @@ round() { # round <kind> <number>
   far=$!
   # The crash comes only when the machine is protected; the count says when it never was.
   # shellcheck disable=SC2016 # the server's shell counts
-  on 'for _ in $(seq 120); do grep -q "^round: \(kept\|FAILED\)" /root/cpu/start.txt && exit; sleep 0.5; done' || true
+  on 'for _ in $(seq 120); do grep -q "^round: \(kept\|FAILED\)" /root/cpu/start.txt && exit; sleep 0.5; done' || true # ignored: the count says when it never was protected
   on "$moved"
   sleep $((4 + RANDOM % 4)).$((RANDOM % 1000))
   # What is on the server's own disk may be lost with the crash.
@@ -150,18 +152,18 @@ round() { # round <kind> <number>
   from=$(server console "$n" --size)
   # The login never ends in order: its server is gone.
   timeout 5 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "taskset -c $crash sh -c 'echo c > /proc/sysrq-trigger'" \
-    > /dev/null 2>&1 < /dev/null || true
+    > /dev/null 2>&1 < /dev/null || true # ignored: it is the crash, and the next line looks whether another Linux came
   back "$boot"
-  kill "$far" 2> /dev/null || true
+  kill "$far" 2> /dev/null || true # ignored: it may have ended by itself
   # Addresses and hashes of public certificates look like secrets to a scanner, and Ubuntu's list of programs with a
   # profile of their own says nothing here. Apart from that it is kept as it came.
   server console "$n" --from "$from" | tr -d '\r' |
     sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/; /operation=.profile_load./d" > "$to/console.txt"
   server faults "$n" --from "$from" > "$to/faults.txt" || faults=$?
-  on "grep -F '$boot' /keep/raise/wakes.jsonl" > "$to/wake.jsonl" || true
-  printf '{"kind":"%s","processors":%s,"crash":%s,"boot":"%s","notifiers":"%s","kept":"%s","faults":%s,"utc":"%s"}\n' \
-    "$kind" "$processors" "$crash" "$boot" "$notifiers" "$kept" "$faults" "$(date -u +%FT%TZ)" > "$to/round.json"
-  python3 -I "$here/cpu/count.py" "$to" || true
+  on "grep -F '$boot' /keep/raise/wakes.jsonl" > "$to/wake.jsonl" || true # ignored: an empty file is counted as no answer
+  printf '{"kind":"%s","processors":%s,"most":%s,"crash":%s,"boot":"%s","notifiers":"%s","kept":"%s","faults":%s,"utc":"%s"}\n' \
+    "$kind" "${processors%of*}" "${processors#*of}" "$crash" "$boot" "$notifiers" "$kept" "$faults" "$(date -u +%FT%TZ)" > "$to/round.json"
+  python3 -I "$here/cpu/count.py" "$to" || true # ignored: a round that is wrong is written down, and the next one is made all the same
 }
 
 finish() { # what ran, and the hashes of everything that is kept

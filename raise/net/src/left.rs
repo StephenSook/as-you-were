@@ -1,6 +1,6 @@
 //! What of the machines' connections did not come back, so that it can be said after the crash.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::net::Ipv4Addr;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::Path;
@@ -22,11 +22,28 @@ pub struct LeftOut {
     of: BTreeMap<Ipv4Addr, (usize, &'static str)>,
 }
 
+/// The taps of the machines that go on. Without a word about it, all of them do.
+pub type Back<'a> = Option<&'a [&'a str]>;
+
+/// What the words after the list mean.
+pub fn back<'a>(words: &'a [&'a str]) -> Back<'a> {
+    match words {
+        [] => None,
+        ["--none"] => Some(&[]),
+        taps => Some(taps),
+    }
+}
+
 impl LeftOut {
-    /// `back` are the taps of the machines that go on. Without one nobody said which do, and then all of them count.
-    pub fn new(taps: &[Tap], back: &[&str]) -> Self {
-        let away = taps.iter().filter(|tap| !back.is_empty() && !back.contains(&tap.name.as_str()));
-        Self { away: away.map(|tap| tap.address).collect(), of: BTreeMap::new() }
+    /// `unnamed` are machines of this server whose taps nobody can name, so none of them is among those that go on. Another
+    /// machine that gets the address later must not get their packets.
+    pub fn new(taps: &[Tap], unnamed: &BTreeSet<Ipv4Addr>, back: Back) -> Self {
+        let Some(back) = back else { return Self::default() };
+        // A machine can have had two taps for a moment.
+        let goes_on = taps.iter().filter(|tap| back.contains(&tap.name.as_str()));
+        let goes_on: HashSet<Ipv4Addr> = goes_on.map(|tap| tap.address).collect();
+        let all = taps.iter().map(|tap| tap.address).chain(unnamed.iter().copied());
+        Self { away: all.filter(|machine| !goes_on.contains(machine)).collect(), of: BTreeMap::new() }
     }
 
     /// Whether this machine does not go on. Then one more entry of it is left out.
@@ -82,6 +99,25 @@ pub fn say(file: &Path, lines: &[String]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn whoever_does_not_go_on_is_away() {
+        let addresses = [Ipv4Addr::new(10, 64, 0, 2), Ipv4Addr::new(10, 64, 0, 3)];
+        let taps = ["one", "two"].into_iter().zip(addresses);
+        let taps: Vec<Tap> = taps.map(|(name, address)| Tap { name: name.to_owned(), address, device: 7 }).collect();
+        for (words, away) in [
+            (&[][..], [false, false]),
+            (&["one"][..], [false, true]),
+            (&["one", "two"][..], [false, false]),
+            (&["--none"][..], [true, true]),
+        ] {
+            let unnamed = Ipv4Addr::new(10, 64, 0, 4);
+            let mut left_out = LeftOut::new(&taps, &BTreeSet::from([unnamed]), back(words));
+            assert_eq!(addresses.map(|machine| left_out.is_away(machine)), away, "{words:?}");
+            assert_eq!(left_out.is_away(unnamed), !words.is_empty(), "{words:?}");
+        }
+        assert_eq!(back(&["--none"]), Some(&[][..]), "it is no tap that could be missing");
+    }
 
     #[test]
     fn what_was_said_is_there_for_whoever_asks_later() {
