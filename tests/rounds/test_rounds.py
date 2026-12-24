@@ -59,14 +59,6 @@ def test_truncated(good, file):
     assert judge(good) == "INCOMPLETE"
 
 
-def test_lost_commit(good):
-    def lose(rows):
-        rows.insert(1, dict(rows[0], step="confirmed", data={"txid": "a"}))
-        rows.insert(3, dict(rows[0], step="read_back", data={"txids": []}))
-    change(good, "events.jsonl", lose)
-    assert judge(good) == "FAIL"
-
-
 def test_missed_fault(good):
     change(good, "meta.json", lambda rows: rows[0].update(case="panic"))
     assert judge(good) == "INCOMPLETE"

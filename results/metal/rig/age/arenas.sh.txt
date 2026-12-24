@@ -1,0 +1,4 @@
+# on the server: the memory of its own that the storage server holds, piece by piece, and what virtax's own telemetry says of its allocator if it does
+date -u +%FT%TZ; p=$(pgrep -f 'virtax-worker storage --config' | head -1); echo "pid $p threads $(ls /proc/$p/task | wc -l)"; grep -E "RssAnon|RssFile" /proc/$p/status
+awk '/^[0-9a-f]+-[0-9a-f]+ /{n=$1; f=$6} /^Anonymous:/{if ($2>0) print $2, n, f}' /proc/$p/smaps | sort -rn 
+ls -la /var/lib/virtax/storage/layers | wc -l; du -sk /var/lib/virtax/storage /var/lib/virtax/pool.img /var/lib/virtax/worker | tr '\n' ' '; echo; for d in /var/lib/virtax/storage/layers/*/; do echo "$(basename $d) $(ls $d | wc -l) files $(du -sk $d | cut -f1) KiB"; done

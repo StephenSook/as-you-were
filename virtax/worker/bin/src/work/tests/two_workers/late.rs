@@ -126,6 +126,10 @@ async fn goes_on_beside_a_late_vmm(place: u8, back: bool) {
     std::fs::create_dir(&folder).unwrap();
     if back {
         let file = folder.join(format!("{MACHINE}.json"));
+        let vmms = bench.sides[0].processes.running.lock().unwrap();
+        let socket = vmms.keys().next().cloned();
+        drop(vmms);
+        assert!(socket.is_some(), "the file names the machine's vmm");
         let record = crate::work::raised::Record {
             machine: MACHINE.into(),
             mode: "keep".into(),
@@ -134,7 +138,7 @@ async fn goes_on_beside_a_late_vmm(place: u8, back: bool) {
             owner: None,
             until: crate::work::raised::Until::Stop,
             why: None,
-            socket: None,
+            socket,
         };
         std::fs::write(&file, serde_json::to_vec(&record).unwrap()).unwrap();
     }
