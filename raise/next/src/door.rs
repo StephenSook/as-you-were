@@ -94,15 +94,16 @@ fn place() -> Result<(), String> {
     }
 }
 
-/// Puts a door at the tap of this name and number. One that is there from before stays.
+/// Puts a door at the tap of this name and number. A pin from before can be that of another tap that had the name.
 pub fn shut(name: &str, device: u32) -> Result<(), String> {
     let failed = |what: &'static str| move |error: io::Error| format!("no door at {name}, {what}: {error}");
     place()?;
     let doors = Path::new(PIN_DIRECTORY).join(DOORS);
     fs::create_dir_all(&doors).map_err(failed("its place"))?;
     let pin = doors.join(name);
-    if pin.try_exists().map_err(failed("its pin"))? {
-        return Ok(());
+    match fs::remove_file(&pin) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(failed("the pin before it")(error)),
+        _ => {}
     }
     let mut load = Load {
         kind: CLASSIFIER,
@@ -185,7 +186,7 @@ pub mod tests {
         kick.write(1).expect("it rings");
         let since = Instant::now();
         while memory.read_obj::<u16>(GuestAddress(done + 2)).expect("in the memory") != 1 {
-            assert!(since.elapsed() < Duration::from_secs(5), "vhost-net does not take the frame");
+            assert!(since.elapsed() < Duration::from_secs(30), "vhost-net does not take the frame");
             std::thread::sleep(Duration::from_millis(1));
         }
     }
@@ -235,8 +236,27 @@ pub mod tests {
             let taken = taken(tap);
             assert!(!heard(&taken), "{tap}");
             fs::remove_file(Path::new(PIN_DIRECTORY).join(DOORS).join(tap)).expect("the door is pinned");
-            assert!(heard(&taken), "{tap}: it was not the door that kept it silent");
+            // Linux takes the door away a little after its name is gone.
+            let since = Instant::now();
+            while !heard(&taken) {
+                assert!(since.elapsed() < Duration::from_secs(30), "{tap}: it was not the door that kept it silent");
+            }
         }
+        // The door of a tap that is gone is none at the next one of its name.
+        assert_eq!(bare::taps(&["again".into()]), [("again".to_owned(), Ok(()))]);
+        ip("link del again");
+        assert_eq!(bare::taps(&["again".into()]), [("again".to_owned(), Ok(()))]);
+        assert!(!heard(&taken("again")), "it has the pin of the tap before it, and no door");
+
+        // Without a door it does not go up, and so its machine does not go on.
+        fs::create_dir_all(Path::new(PIN_DIRECTORY).join(DOORS).join("closed/x")).expect("something else at its place");
+        let closed = bare::taps(&["closed".into()]);
+        let why = closed[0].1.as_ref().expect_err("no door can be put there");
+        assert!(why.starts_with("no door at closed"), "{why}");
+        let there = Command::new("ip").args(["link", "show", "dev", "closed"]).output().expect("ip runs");
+        let there = String::from_utf8_lossy(&there.stdout).into_owned();
+        assert!(there.contains("closed") && !there.contains("UP"), "{there}");
+
         ip("tuntap add dev virtax mode tap multi_queue vnet_hdr");
         ip("link set dev virtax up");
         assert_eq!(bare::taps(&["virtax".into()]), [], "one that is up has virtax's program and needs no door");

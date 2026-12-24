@@ -138,19 +138,22 @@ class Round:
         if seconds < 5:
             self.missing.append(f"only {seconds:.1f} s were seen after the crash")
 
-        def goes_on(what, at_stop, values):
-            """It must be past where it stood, and never stand still again for as long as it is watched."""
+        def goes_on(what, at_stop, values, first=0):
+            """It must be past where it stood, and never stand still again for as long as it is watched. `first` is how
+            much longer a standstill may take that began with the comeback."""
             if values[-1][1] <= at_stop + 1:
                 self.wrong.append(f"{what} stands still: {at_stop} at the stop, {values[-1][1]} at the end")
                 return
-            still, since, was = 0, values[0][0], values[0][1]
+            still, since, was = [0, 0], values[0][0], values[0][1]
             for came, value in values:
                 if value > was:
                     since, was = came, value
-                still = max(still, came - since)
-            self.facts.setdefault("longest_ms", {})[what] = round(still / 1e6)
-            if still > 1.5e9:
-                self.wrong.append(f"{what} stood still for {still / 1e9:.1f} s after the comeback")
+                later = since - values[0][0] > 5e8
+                still[later] = max(still[later], came - since)
+            self.facts.setdefault("longest_ms", {})[what] = round(max(still) / 1e6)
+            for time, most in zip(still, (1.5e9 + first, 1.5e9)):
+                if time > most:
+                    self.wrong.append(f"{what} stood still for {time / 1e9:.1f} s after the comeback")
 
         count = self.about["processors"]
         if any(len(line[name]) != count for line in after for name in LISTS):
@@ -162,7 +165,10 @@ class Round:
             goes_on(f"the timer of processor {at}, as its kernel counts it", before[-1]["struck"][at],
                     [(l["came"], l["struck"][at]) for l in after])
         goes_on("the disk", stop["disk"], [(l["came"], l["disk"]) for l in after])
-        goes_on("what the machine hears", stop["got"], [(l["came"], l["got"]) for l in after])
+        # What the caller sent in the pause is lost. It sends it again, and each time it waits twice as long as before: the
+        # next time comes when the same time again has gone by.
+        pause = first["came"] - before[-1]["came"] if before else 0
+        goes_on("what the machine hears", stop["got"], [(l["came"], l["got"]) for l in after], pause)
 
         # The console, with the machine's own time of each line.
         said = [values(line) for line in re.findall(r"^(?:guest: )(line=.*own=\d+)$", console, re.M)]

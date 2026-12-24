@@ -391,6 +391,38 @@ pub fn protection(directory: &Path) -> Result<kept::Protection, Refused> {
     })
 }
 
+/// Leaves only the blocks, nets and fittings in the order that the machine has
+/// a device for. The order is written before a device is put in the machine
+/// and after it is taken out: what the machine has is what its devices say.
+fn only_what_it_has(prepare: &mut proto::PrepareRequest, devices: &[saved::Device]) {
+    let has = |kind, name: &str| {
+        let mut devices = devices.iter();
+        devices.any(|device| device.kind() == kind && device.name == name)
+    };
+    if let Some(machine) = &mut prepare.machine {
+        machine
+            .blocks
+            .retain(|block| has(saved::Kind::Block, &block.name));
+        machine.nets.retain(|net| has(saved::Kind::Net, &net.name));
+    }
+    if let Some(fittings) = &mut prepare.fittings {
+        fittings.taps.retain(|tap| has(saved::Kind::Net, &tap.net));
+        fittings
+            .files
+            .retain(|file| has(saved::Kind::Block, &file.block));
+    }
+}
+
+/// The taps of the machine kept in `directory` that this order is of, for who
+/// brings them back before the machine is read.
+pub fn taps(order: kept::Order, directory: &Path) -> Result<Vec<String>, Refused> {
+    let devices: kept::Devices = read(directory, Part::Devices.file())?;
+    let mut prepare = order.prepare.unwrap_or_default();
+    only_what_it_has(&mut prepare, &devices.devices);
+    let taps = prepare.fittings.unwrap_or_default().taps;
+    Ok(taps.into_iter().map(|tap| tap.tap).collect())
+}
+
 /// Reads the machine kept in `directory`, which must not run in any vmm.
 pub fn load(directory: &Path, after: After) -> Result<Kept, Refused> {
     let Standing {
@@ -457,28 +489,12 @@ pub fn load(directory: &Path, after: After) -> Result<Kept, Refused> {
         assets: built.assets.clone().unwrap_or_default(),
         owed: devices.owed,
     };
-    // The order is written before a device is put in the machine and after
-    // it is taken out: what the machine has is what its devices say.
-    let has = |kind, name: &str| {
-        state
-            .devices
-            .iter()
-            .any(|device| device.kind() == kind && device.name == name)
-    };
-    if let Some(machine) = &mut prepare.machine {
-        machine
-            .blocks
-            .retain(|block| has(saved::Kind::Block, &block.name));
-        machine.nets.retain(|net| has(saved::Kind::Net, &net.name));
-    }
-    if let Some(fittings) = &mut prepare.fittings {
-        fittings.taps.retain(|tap| has(saved::Kind::Net, &tap.net));
-        fittings
-            .files
-            .retain(|file| has(saved::Kind::Block, &file.block));
-    }
+    only_what_it_has(&mut prepare, &state.devices);
     built.present = present;
-    built.reporting = has(saved::Kind::Balloon, "balloon");
+    built.reporting = state
+        .devices
+        .iter()
+        .any(|device| device.kind() == saved::Kind::Balloon && device.name == "balloon");
     built.blocks = state
         .devices
         .iter()
