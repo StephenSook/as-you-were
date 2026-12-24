@@ -379,30 +379,33 @@ fn running(processes: &Path) -> Result<BTreeMap<u32, Result<PathBuf, String>>, S
     let mut running = BTreeMap::new();
     for entry in fs::read_dir(processes).map_err(failed)? {
         let entry = entry.map_err(failed)?;
-        let Some(process) = entry.file_name().to_str().and_then(|name| name.parse().ok()) else { continue };
-        let program = match program_of(&entry.path()) {
-            Ok(None) => continue,
-            Ok(Some(program)) => program,
-            Err(why) => {
-                running.insert(process, Err(why));
-                continue;
-            }
-        };
-        let program = program.to_string_lossy();
-        // After an update of virtax the file is another one, and the kernel says so behind the name.
-        let program = Path::new(program.trim_end_matches(" (deleted)"));
-        if program.file_name() != Some(OsStr::new(MONITOR)) {
+        let Some(number) = entry.file_name().to_str().and_then(|name| name.parse().ok()) else { continue };
+        let process = entry.path();
+        let program = program_of(&process);
+        if program.as_ref().is_ok_and(|program| !program.as_deref().is_some_and(is_monitor)) {
             continue;
         }
-        match orders(&entry.path()) {
-            Ok(None) => {}
-            Ok(Some(socket)) => drop(running.insert(process, Ok(socket))),
-            // It ended while we looked.
-            Err(_) if program_of(&entry.path()) == Ok(None) => {}
-            Err(why) => drop(running.insert(process, Err(why))),
+        let socket = match by_another(&process) {
+            Ok(true) => continue,
+            Ok(false) => program.and_then(|_| orders(&process)),
+            Err(why) => Err(why),
+        };
+        // Or it ended while we looked.
+        if socket.is_ok() || program_of(&process) != Ok(None) {
+            running.insert(number, socket);
         }
     }
     Ok(running)
+}
+
+fn is_monitor(program: &Path) -> bool {
+    let program = program.to_string_lossy();
+    // After an update of virtax the file is another one, and the kernel says so behind the name.
+    Path::new(program.trim_end_matches(" (deleted)")).file_name() == Some(OsStr::new(MONITOR))
+}
+
+fn cannot(what: &str, error: &std::io::Error) -> String {
+    format!("it cannot be looked at: {what}: {error}")
 }
 
 /// What this process runs. One that has ended runs nothing, and the kernel's own neither.
@@ -415,27 +418,28 @@ fn program_of(process: &Path) -> Result<Option<PathBuf>, String> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound || error.raw_os_error() == Some(libc::ESRCH) => {
             Ok(None)
         }
-        Err(error) => Err(format!("it cannot be looked at: exe: {error}")),
+        Err(error) => Err(cannot("exe", &error)),
     }
 }
 
-/// Where a monitor takes orders. Any user can run the installed one, with any words, and could make this server look worse
-/// with that: one that says that another user than ours runs it is left out.
-fn orders(monitor: &Path) -> Result<Option<PathBuf>, String> {
-    let look = |what| fs::read(monitor.join(what)).map_err(|error| format!("it cannot be looked at: {what}: {error}"));
-    let status = look("status")?;
+/// Whether it says that another user than ours runs it. virtax's monitors run as root. Any user can run the installed one,
+/// with any words, or a program with a path that is too long to be said, and could make this server look worse with that.
+fn by_another(process: &Path) -> Result<bool, String> {
+    let status = fs::read(process.join("status")).map_err(|error| cannot("status", &error))?;
     // The name of the process stands there too, and its user can take any bytes for that.
     let status = String::from_utf8_lossy(&status);
     let me = me().to_string();
     // The real one, the effective one, and two more.
     let users = status.lines().find_map(|line| line.strip_prefix("Uid:")).unwrap_or_default();
-    if users.split_whitespace().any(|user| user != me) {
-        return Ok(None);
-    }
-    let words = look("cmdline")?;
+    Ok(users.split_whitespace().any(|user| user != me))
+}
+
+/// Where a monitor takes orders.
+fn orders(monitor: &Path) -> Result<PathBuf, String> {
+    let words = fs::read(monitor.join("cmdline")).map_err(|error| cannot("cmdline", &error))?;
     let mut words = words.split(|byte| *byte == 0).skip_while(|word| *word != b"--orders").skip(1);
     let socket = words.next().filter(|socket| !socket.is_empty()).ok_or("it does not say where it takes orders")?;
-    Ok(Some(OsStr::from_bytes(socket).into()))
+    Ok(OsStr::from_bytes(socket).into())
 }
 
 /// The machine of the monitor that is this process, when a crash would end it, with the reason. Or why nobody can say it.
@@ -631,6 +635,8 @@ mod tests {
         let unread = |exe: &Path| fs::remove_file(exe).and_then(|()| fs::write(exe, ""));
         unread(&here.runs(43, PROGRAM, me(), "virtax-vmm --orders a ").join("exe")).expect("planted");
         here.changes(44, "cmdline", unread);
+        // Any user can bring that about for a program of theirs, with a path that is too long to be said.
+        unread(&here.runs(45, PROGRAM, me() + 1, "virtax-vmm --orders a ").join("exe")).expect("planted");
         let said = running(&here.0.join("proc")).expect("the folder reads");
         assert_eq!(said.len(), 2, "{said:?}");
         let [one, two] = [43, 44].map(|process| said[&process].clone().expect_err("it says nothing"));
