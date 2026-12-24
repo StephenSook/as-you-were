@@ -4,6 +4,10 @@
 #
 #   port.sh <n> [<result folder>]     the connections that callers opened through a public port of `vx port allocate`
 #   opened.sh <n> [<result folder>]   the same round, judged by the connections that the machine opened to the outside
+#   asked.sh <n> [<result folder>]    a crash with one caller only, who is silent after the first answer (asked.py).
+#                                     Virtax's own start in the second Linux is held up for 10 s there, because it would
+#                                     open the way again; on a real server it comes that late by itself.
+#                                     It judges the way to the machine and not the machine, and run.py plays no part.
 #
 # n is a server that next.sh made ready. The caller is this computer, which is outside of that server. The machine is a
 # new one, made with vx, and what the two ends do is in ways.py. The crash is that of a round of run.py, whose own machine
@@ -50,6 +54,7 @@ fi
 
 [ $# -ge 1 ] || { sed -n '5,6s/^# *//p' "$0" >&2; exit 2; }
 n=$1 out=${2:-$(mktemp -d)} kind=${WAYS:-in} rounds=${ROUNDS:-$here}
+[ "$kind" = asked ] && ends=asked.py || ends=ways.py
 server=${AYW_SERVER:-$here/../qemu/server.sh}
 [ -f "$server" ] || { echo "$server is not there"; exit 2; }
 case ${LEAVE_OUT:-} in
@@ -66,7 +71,15 @@ address=$(bash "$server" show "$n" | sed -n 's/^address=//p')
 outside=$(ip -j route get "$address" | jq -r '.[0].prefsrc')
 [ "$(on 'cat /sys/kernel/kexec_crash_loaded' < /dev/null)" = 1 ] || { echo "server $n has no second Linux: make it ready with next.sh"; exit 2; }
 
-on 'cat > /root/ways.py' < "$here/ways.py"
+on 'cat > /root/ways.py' < "$here/$ends"
+late=/etc/systemd/system/virtax-single-node.service.d/late.conf
+if [ "$kind" = asked ]; then
+  on "mkdir -p ${late%/*}; cat > $late; systemctl daemon-reload; sync" << 'END'
+[Service]
+ExecStartPre=/bin/sh -c '[ ! -e /proc/vmcore ] || sleep 10'
+END
+  echo 'PLANTED: virtax starts 10 s later in the second Linux' | tee "$out/planted.txt"
+fi
 machine=$(on "set -e
   net=\$(vx network create --json | jq -r .id)
   disk=\$(vx disk copy \$(cat /root/python.disk) --json | jq -r .id)
@@ -86,7 +99,7 @@ tidy() {
   [ -z "$caller" ] || kill "$caller" 2> /dev/null || true # ignored: it may have ended by itself
   [ ${#load[@]} = 0 ] || kill "${load[@]}" 2> /dev/null || true # ignored: their time may be over
   rm -f "$out/order"
-  on "disk=\$(vx machine get $machine --json | jq -r '.shape.devices[].disk // empty')
+  on "rm -f $late; systemctl daemon-reload; disk=\$(vx machine get $machine --json | jq -r '.shape.devices[].disk // empty')
     vx machine stop $machine --wait; vx machine remove $machine; vx disk remove \$disk" > /dev/null 2>&1 < /dev/null || true # ignored: the round counts
 }
 trap tidy EXIT
@@ -94,7 +107,7 @@ trap tidy EXIT
 mkfifo "$out/order"
 exec 9<> "$out/order" # held open: the caller reads from it until it hears `end`
 : > "$out/told.json"
-python3 -I "$here/ways.py" caller "$address" "$tcp" "$udp" < "$out/order" > "$out/told.json" 2> "$out/caller-errors.txt" &
+python3 -I "$here/$ends" caller "$address" "$tcp" "$udp" < "$out/order" > "$out/told.json" 2> "$out/caller-errors.txt" &
 caller=$!
 until grep -q '^ready$' "$out/told.json"; do
   kill -0 "$caller" 2> /dev/null || { cat "$out/caller-errors.txt"; exit 1; } # it gives up after two minutes
@@ -112,22 +125,37 @@ echo "$(uptime), and ${LOAD:-0} programs that count begin now, on processors $(s
 commit=$(git -C "$rounds" rev-parse HEAD)
 seed=${SEED:-$((RANDOM * 32768 + RANDOM + 1))}
 judged=0
-(cd "$out" && WAYS_ORDER=$out/order WAYS_CHANGE=$change WAYS_DRIVER=$server AYW_SERVER=$here/port.sh AYW_COMMIT=$commit \
-  python3 "$rounds/run.py" --rig qemu --suite A --takeover --server "$n" --run round --rounds 1 --seed "$seed") || judged=$?
+if [ "$kind" != asked ]; then
+  (cd "$out" && WAYS_ORDER=$out/order WAYS_CHANGE=$change WAYS_DRIVER=$server AYW_SERVER=$here/port.sh AYW_COMMIT=$commit \
+    python3 "$rounds/run.py" --rig qemu --suite A --takeover --server "$n" --run round --rounds 1 --seed "$seed") || judged=$?
+else
+  echo crash > "$out/order"
+  bash "$server" crash "$n" > "$out/crash.txt" 2>&1
+  bash "$server" wait "$n" >> "$out/crash.txt" 2>&1
+  # shellcheck disable=SC2016 # for the server's own shell
+  on 'udevadm trigger --action=add /sys/class/net/vx-ing && udevadm settle
+    for device in /sys/class/net/*; do
+      echo "${device##*/} addr_assign_type=$(cat "$device/addr_assign_type") $(udevadm info --query=property "$device" | grep "^USEC_INIT\|^ID_NET_LINK_FILE=" | paste -sd" ")"
+    done' > "$out/devices.txt" < /dev/null
+  echo again > "$out/order"
+fi
 wait "$caller" || { cat "$out/caller-errors.txt"; exit 1; }
 caller=''
 
 for file in steps net; do on "cat /run/raise/$file.txt" > "$out/$file.txt" < /dev/null; done
 on "vx machine logs $machine" > "$out/machine.txt" 2>&1 < /dev/null
 echo "raise-net: $(python3 -I "$here/objects.py" answer "$out/net.txt" || true)" # ignored: it says what is wrong, and the round counts
-for way in in out; do
-  python3 -I "$here/ways.py" judge "$way" "$out/told.json" "$out/machine.txt" > "$out/verdict-$way.txt" || true # ignored: the last line of it is read below
+[ "$kind" = asked ] && ways=asked || ways='in out'
+for way in $ways; do
+  python3 -I "$here/$ends" judge "$way" "$out/told.json" "$out/machine.txt" > "$out/verdict-$way.txt" || true # ignored: the last line of it is read below
 done
 cat "$out/verdict-$kind.txt"
 verdict=$(sed -n '$s/ .*//p' "$out/verdict-$kind.txt")
-[ "$kind" = in ] && other=out || other=in
-other=$(tail -n 1 "$out/verdict-$other.txt")
-echo "the connections of the other way: $other"
-[ "${other%% *}" != FAIL ] || verdict=FAIL
+if [ "$kind" != asked ]; then
+  [ "$kind" = in ] && other=out || other=in
+  other=$(tail -n 1 "$out/verdict-$other.txt")
+  echo "the connections of the other way: $other"
+  [ "${other%% *}" != FAIL ] || verdict=FAIL
+fi
 [ "$verdict" != INCOMPLETE ] || exit 2
 [ "$verdict $judged" = 'PASS 0' ]
