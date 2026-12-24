@@ -529,6 +529,21 @@ def report(folder, said, disk):
     (folder / "report.txt").write_text(f"One round of ./try\n\n{text}\n", encoding="utf-8")
 
 
+def repaired(report=None):
+    """What ./try has installed here so far, and whom it put into the group: ./try forget says how to take that back. With a
+    report, what this one lacks is added, before it is installed."""
+    note = STATE / "repaired.json"
+    packages, member = [], None
+    try:
+        packages, member = json.loads(note.read_text())
+    except (OSError, ValueError, TypeError):
+        pass  # nothing was installed yet, or nothing says so
+    if report:
+        packages, member = sorted({*packages, *report.packages}), report.member or member
+        note.write_text(json.dumps([packages, member]))
+    return packages, member
+
+
 def look(memory, server):
     # Estimates, rounded up from the size of the files after a run: the most that is there at once was not measured.
     there, broken = server.there()
@@ -571,6 +586,7 @@ def prepare(yes, memory):
             stop(now.missing[0])
     if report.missing:
         screen, last, times = Screen(), [""], Times(STATE / "times.json")
+        repaired(report)
         screen.begin("running that line", times.said("repair"))
 
         def react(said):
@@ -688,10 +704,9 @@ def control(memory, server, step=False):
 def forget():
     if STATE.exists():
         own_folder(STATE)
-    servers = Server.made()
+    servers, stays = Server.made(), doctor.leaves(*repaired())
     if not servers:
         print(f"There is no server of ./try in {STATE}.")
-        return 0
     # All of them first: or the first is gone when it turns out that the second is in use.
     for server in servers:
         server.take()
@@ -704,6 +719,9 @@ def forget():
             print(f"{server.name}: taking it away ended with {code}. Still there: {', '.join(left) or 'nothing'}")
         if not left:
             print(f"{server.name} and its disk are gone. What it was made from is still in {CACHE}.")
+    if stays:
+        print("./try also changed this computer so that it could run. To take that back too, if nothing else needs it by now:")
+        print(*(f"  {shlex.join(command)}" for command in stays), sep="\n")
     return worst
 
 
