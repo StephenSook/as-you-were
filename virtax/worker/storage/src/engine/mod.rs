@@ -4,7 +4,7 @@ mod disk;
 #[allow(clippy::module_inception)]
 mod engine;
 mod extents;
-mod format;
+pub(crate) mod format;
 #[cfg(feature = "testing")]
 pub use format::{BLOCK, SegmentHeader, SegmentKind};
 mod import;
@@ -32,7 +32,8 @@ pub use cluster::{
 };
 pub use disk::{Chunks, Disk};
 pub use engine::{
-    DropFor, Engine, Followed, InUse, Marks, Refused, Released, STOP_WAITS_MOST, Tail, holding,
+    DropFor, Engine, Followed, InUse, Marks, Refused, Released, STOP_WAITS_MOST, Strict, Tail,
+    holding,
 };
 pub use import::Imported;
 pub use layer::NewestCheckpoint;
@@ -114,6 +115,11 @@ pub enum EngineError {
     NoSuchPool(PoolName),
     #[error("{0}")]
     Invalid(String),
+    #[error("volume {volume} is not {what} while its machine is strict: that has to end first")]
+    Strict {
+        volume: VolumeName,
+        what: &'static str,
+    },
     #[error("volume {0} is not released: its live layer takes writes here and is not given up")]
     TakesWrites(VolumeName),
     #[error("{0} in the pool is not readable: {1}")]

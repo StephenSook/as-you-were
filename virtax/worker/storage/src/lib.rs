@@ -13,6 +13,7 @@ pub mod memory;
 mod metered;
 mod orders;
 mod pools;
+pub mod tail;
 /// The vhost-user block server, for the vmm's tests to serve a volume as the
 /// storage server does.
 #[doc(hidden)]

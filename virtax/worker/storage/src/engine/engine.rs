@@ -28,9 +28,12 @@ use crate::keep::By;
 mod follow;
 #[path = "let_go.rs"]
 mod let_go;
+#[path = "strict.rs"]
+mod strict;
 
 use follow::Pooled;
 pub use follow::{Followed, Released, Tail};
+pub use strict::Strict;
 
 type Slot = Arc<Mutex<Option<Arc<Disk>>>>;
 
@@ -2599,6 +2602,7 @@ impl Engine {
             false => self.give_back_strays(name, &found),
         }
         self.keeps_answers_of(&layer)?;
+        self.stays_strict(volume, &layer, opened_from_pool)?;
         self.remember(&layer);
         self.start_pushing(&layer);
         Ok(layer)
@@ -2662,6 +2666,7 @@ impl Engine {
     }
 
     pub fn freeze(&self, volume: &VolumeName, live: LayerName) -> Result<(), EngineError> {
+        self.refuse_while_strict(volume, "frozen")?;
         let _opening = self.forgetting.read().map_err(|_| EngineError::Stopped)?;
         let disk = self
             .disk(volume)
@@ -2772,6 +2777,7 @@ impl Engine {
         if let Some(keep) = self.kept()
             && size > disk.size()
         {
+            self.refuse_while_strict(volume, "made larger")?;
             keep.grows(volume, size)?;
         }
         match disk.grow(size) {
@@ -2801,6 +2807,10 @@ impl Engine {
         volume: &VolumeName,
         dropping: DropFor,
     ) -> Result<(), EngineError> {
+        match dropping {
+            DropFor::Stop => self.refuse_while_strict(volume, "let go")?,
+            DropFor::Removal => self.end_strict(volume)?,
+        }
         // Not open here: a slot left by a warm or a take-over that did not
         // open goes with the drop (a warm below makes its own again).
         if self.disk(volume).is_none() {
@@ -3384,10 +3394,10 @@ impl Engine {
     /// whether it is.
     pub fn settle_to(&self, marks: &Marks, timeout: Duration) -> bool {
         let until = Instant::now() + timeout;
-        marks
-            .0
-            .iter()
-            .all(|(layer, mark)| layer.settled_to(*mark, until))
+        // Each: one that waits for a save of its machine keeps no other from
+        // its time.
+        let settled = |(layer, mark): &(Arc<Layer>, u64)| layer.settled_to(*mark, until);
+        marks.0.iter().map(settled).fold(true, |all, one| all & one)
     }
 
     /// As [`Self::push_then_stop`], pushing only as far as `marks`, then
@@ -3417,7 +3427,11 @@ impl Engine {
             .lock()
             .map(|pushing| pushing.clone())
             .unwrap_or_default();
-        pushing.iter().all(|layer| layer.settled(until))
+        let settled = |layer: &Arc<Layer>| match layer.tail() {
+            None => layer.settled(until),
+            Some(_) => layer.settled_to(u64::MAX, until),
+        };
+        pushing.iter().map(settled).fold(true, |all, one| all & one)
     }
 
     /// Stops once everything written is in the pool, or `deadline` has

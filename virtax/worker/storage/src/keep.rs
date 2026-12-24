@@ -502,7 +502,7 @@ pub struct Keep {
     before_again: Mutex<Option<Box<dyn Fn() + Send>>>,
 }
 
-fn sync_dir(dir: &Path) -> io::Result<()> {
+pub(crate) fn sync_dir(dir: &Path) -> io::Result<()> {
     File::open(dir)?.sync_all()
 }
 

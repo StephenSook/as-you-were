@@ -594,7 +594,7 @@ impl Engine {
             });
         }
         let frozen: Vec<Arc<Layer>> = following.frozen.iter().flatten().cloned().collect();
-        let live = self.carried_on(&tail.live, following, tail.newest, until_resumed)?;
+        let live = self.carried_on(volume, &tail.live, following, tail.newest, until_resumed)?;
         // Carried on from the checkpoint it took: the places of the slot it
         // did not take are given back.
         super::say_settled(&tail.live, &settled);
@@ -645,6 +645,7 @@ impl Engine {
     /// answers where it was left. A layer not let go within `within` is
     /// resumed.
     pub fn release(&self, volume: &VolumeName, within: Duration) -> Result<Released, EngineError> {
+        self.refuse_while_strict(volume, "let go for a move")?;
         let disk = self
             .disk(volume)
             .ok_or_else(|| EngineError::NotWarm(volume.clone()))?;
@@ -1008,6 +1009,7 @@ impl Engine {
     /// left, its next write in the segment after the last the pool has.
     fn carried_on(
         &self,
+        volume: &VolumeName,
         live: &LayerName,
         following: &mut Following,
         newest: Option<NewestCheckpoint>,
@@ -1065,6 +1067,8 @@ impl Engine {
             layer.hold_released();
         }
         self.keeps_answers_of(&layer)?;
+        // A machine that moves is not strict: it was, here, before it left.
+        self.no_longer_strict(volume)?;
         self.remember(&layer);
         // Told as a push would tell it, so that what this worker tells of the
         // layer is where it is, not where it was when it last wrote it.

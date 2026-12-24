@@ -15,6 +15,7 @@ use super::format::{
 use super::place::{PoolPlace, Stream, flush_all};
 use super::shared::Shared;
 use super::store::{LayerStore, StoreError};
+use crate::tail::{Blank, Tail};
 
 /// How long the log a follower has not read is kept after it last said how
 /// far it read: a move tells it every round, so a move called off or ended
@@ -175,6 +176,8 @@ pub struct Layer {
     whole_places: Mutex<Option<Vec<(PoolName, u64)>>>,
     /// Where it is kept through a crash how far the log is answered.
     mark: std::sync::OnceLock<crate::mark::Mark>,
+    /// Where the newest batches are kept too, while the machine is strict.
+    tail: Mutex<Option<Arc<Tail>>>,
 }
 
 /// A guest's writes that wait for the thread that holds the log to append
@@ -670,12 +673,165 @@ impl Layer {
             knows_all: std::sync::atomic::AtomicBool::new(false),
             whole_places: Mutex::new(None),
             mark: std::sync::OnceLock::new(),
+            tail: Mutex::new(None),
         })
     }
 
     /// Each batch from now on is marked in `mark` before it is answered.
     pub fn marked_in(&self, mark: crate::mark::Mark) {
         let _ = self.mark.set(mark);
+    }
+
+    /// The machine is strict from now on: its newest batches lie in the file at
+    /// `path` too, each before it is answered, and the pool gets none before it
+    /// is said there that a save with it is agreed. Goes on with the file if a
+    /// server before this one left it for the layer. False while the pool
+    /// lacks more than `room` bytes.
+    pub fn keep_tail(&self, path: &Path, room: u64) -> Result<bool, StoreError> {
+        let failed = |source| StoreError::Io {
+            what: format!("keeping the newest batches of layer {}", self.name),
+            source,
+        };
+        let segment = self.store.segment_size();
+        let left = Tail::again(path).ok();
+        let left = left.filter(|left| left.is_of(&self.name, segment));
+        let blank = match &left {
+            Some(_) => None,
+            None => Some(Blank::at(path, room).map_err(failed)?),
+        };
+        let log = self.log();
+        let from = left.as_ref().map_or(log.pushed, |left| left.end().at);
+        let mut batches = Vec::new();
+        self.batches_from(&log, from, room, &mut |at, sequence, batch| {
+            batches.push((at, sequence, batch));
+        })?;
+        let first = batches
+            .first()
+            .map_or((log.end, log.seq), |(at, sequence, _)| (*at, *sequence));
+        let begun = blank.map(|blank| blank.begins(&self.name, segment, first));
+        let Some(tail) = left.or(begun.transpose().map_err(failed)?) else {
+            return Ok(false);
+        };
+        for (at, sequence, batch) in &batches {
+            match tail.add(*at, *sequence, batch) {
+                Err(error) if error.kind() == std::io::ErrorKind::StorageFull => return Ok(false),
+                added => added.map_err(failed)?,
+            }
+        }
+        let (kept, written) = (tail.end().sequence, log.seq);
+        if kept != written {
+            return Err(failed(std::io::Error::other(format!(
+                "they go to batch {kept}, and the log on this server's drive to {written}"
+            ))));
+        }
+        *self.tail_lock() = Some(Arc::new(tail));
+        drop(log);
+        self.changed.notify_all();
+        Ok(true)
+    }
+
+    /// The machine is not strict any more: the pool gets the rest.
+    pub fn end_tail(&self) {
+        *self.tail_lock() = None;
+        self.changed.notify_all();
+    }
+
+    fn tail_lock(&self) -> MutexGuard<'_, Option<Arc<Tail>>> {
+        self.tail
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Where the newest batches of a strict machine are kept.
+    pub fn tail(&self) -> Option<Arc<Tail>> {
+        self.tail_lock().clone()
+    }
+
+    /// Whether the pool has all of the log that it gets before the next save
+    /// of a strict machine is agreed, and lacks the rest.
+    pub fn waits_for_a_save(&self, log: &Log) -> bool {
+        let through = self.push_through(log);
+        through < log.end && log.pushed >= through
+    }
+
+    /// Up to where the pool gets the log.
+    fn push_through(&self, log: &Log) -> u64 {
+        self.tail()
+            .map_or(log.end, |tail| tail.agreed().min(log.end))
+    }
+
+    /// Hands each batch of the log from `at` on to `each`, read from this
+    /// server's own copy, until they are more than `room`.
+    fn batches_from(
+        &self,
+        log: &Log,
+        mut at: u64,
+        room: u64,
+        each: &mut dyn FnMut(u64, u64, Vec<u8>),
+    ) -> Result<(), StoreError> {
+        let segment = self.store.segment_size();
+        let mut read = 0;
+        while at < log.end && read <= room {
+            let ordinal = self.store.ordinal(at);
+            if at.is_multiple_of(segment) {
+                at += BLOCK_U64;
+                continue;
+            }
+            if log.ends.get(&ordinal).is_some_and(|end| at >= *end) {
+                at = (u64::from(ordinal) + 1) * segment + BLOCK_U64;
+                continue;
+            }
+            let mut batch = vec![0; BLOCK];
+            self.store.read_local(at, &mut batch)?;
+            let descriptor = Descriptor::decode(&batch).map_err(|error| StoreError::Io {
+                what: format!("reading the batch at {at} of layer {}", self.name),
+                source: std::io::Error::other(error),
+            })?;
+            batch.resize(descriptor.bytes() as usize, 0);
+            self.store.read_local(at + BLOCK_U64, &mut batch[BLOCK..])?;
+            each(at, descriptor.seq, batch);
+            at += descriptor.bytes();
+            read += descriptor.bytes();
+        }
+        Ok(())
+    }
+
+    /// Waits until batches for `writes` fit next to those that no agreed save
+    /// has yet. Only a write whose room was not kept free as it was taken from
+    /// a ring waits here.
+    fn wait_for_a_save<'a>(
+        &'a self,
+        mut log: MutexGuard<'a, Log>,
+        writes: &[Write<'_>],
+    ) -> Result<MutexGuard<'a, Log>, AppendError> {
+        let mut said = None;
+        while let Some(tail) = self.tail()
+            && log.phase == Phase::Live
+            && !log.dropped
+            && !log.released
+        {
+            let bytes = self.needs(writes);
+            if !tail.is_for(bytes) {
+                return Err(AppendError::Store(StoreError::Io {
+                    what: format!(
+                        "writing {bytes} bytes at once to layer {} of a strict machine",
+                        self.name
+                    ),
+                    source: std::io::ErrorKind::StorageFull.into(),
+                }));
+            }
+            if tail.has_room(bytes) {
+                break;
+            }
+            if said.replace(()).is_none() {
+                tracing::warn!(layer = %self.name, bytes, "a write waits until a save of its machine is agreed");
+            }
+            log = match self.changed.wait_timeout(log, Duration::from_millis(20)) {
+                Ok((log, _)) => log,
+                Err(poisoned) => poisoned.into_inner().0,
+            };
+        }
+        Ok(log)
     }
 
     /// Says that this storage server began the layer, and so knows every
@@ -821,6 +977,13 @@ impl Layer {
         if writes.is_empty() {
             return Ok(Some(0));
         }
+        let _kept_free = match self.tail() {
+            None => None,
+            Some(tail) => match tail.keep_free_for_cleaning(self.needs(&writes)) {
+                None => return Ok(None),
+                kept_free => kept_free,
+            },
+        };
         // While the pool is short the guest's writes are appended only by
         // their own, which wait for room (Layer::wait_for_room).
         let short = self.is_short();
@@ -1705,10 +1868,19 @@ impl Layer {
         for queued in &drained {
             all.extend(queued.writes.iter().map(Owned::write));
         }
-        let (mut log, saw_short) = self.wait_for_room(log, &all);
+        let (log, saw_short) = self.wait_for_room(log, &all);
         // A write that waited for the bound and then for room waited since
         // the first.
         drop(stamp);
+        let mut log = match self.wait_for_a_save(log, &all) {
+            Ok(log) => log,
+            Err(error) => {
+                let appended = Err(error);
+                Self::answer(&drained, &appended);
+                self.changed.notify_all();
+                return appended;
+            }
+        };
         let others_wait = self.waiters.load(std::sync::atomic::Ordering::Acquire) > 0;
         self.spend_begun(&log, &all, saw_short);
         let appended = if log.phase == Phase::Live && !log.released {
@@ -2107,6 +2279,13 @@ impl Layer {
         }
         let at = log.end;
         self.store.write_local(at, &batch)?;
+        if let Some(tail) = self.tail() {
+            tail.add(at, log.seq, &batch)
+                .map_err(|source| StoreError::Io {
+                    what: format!("keeping the newest batch of layer {}", self.name),
+                    source,
+                })?;
+        }
         {
             let mut map = self
                 .map
@@ -2419,7 +2598,8 @@ impl Layer {
 
     /// Waits until `until` for the log to be in the pool as far as `mark`,
     /// or the layer to be whole: what is written past the mark is not
-    /// waited for. Answers whether it is.
+    /// waited for, nor what waits for a save of a strict machine. Answers
+    /// whether it is.
     pub fn settled_to(&self, mark: u64, until: Instant) -> bool {
         let mut log = self.log();
         loop {
@@ -2429,7 +2609,7 @@ impl Layer {
                 return true;
             }
             let now = Instant::now();
-            if now >= until {
+            if now >= until || self.waits_for_a_save(&log) {
                 return false;
             }
             log = match self.changed.wait_timeout(log, until - now) {
@@ -3137,16 +3317,18 @@ pub fn push(shared: &Arc<Shared>, layer: &Arc<Layer>) {
                     continue;
                 }
                 let ordinal = layer.store.ordinal(log.pushed);
+                let through = layer.push_through(&log);
                 if let Some(&ordinal_end) = log.ends.get(&ordinal)
                     && log.pushed >= ordinal_end
-                    && log.end > ordinal_end
+                    && through > ordinal_end
                 {
                     log.pushed = (u64::from(ordinal) + 1) * segment + BLOCK_U64;
                     crossed = true;
                     continue;
                 }
-                if log.pushed < log.end {
+                if log.pushed < through {
                     let until = log.ends.get(&ordinal).copied().unwrap_or(log.end);
+                    let until = until.min(through);
                     log.quiet = false;
                     break Some((log.pushed, until.min(log.pushed + segment)));
                 }
@@ -3213,10 +3395,23 @@ pub fn push(shared: &Arc<Shared>, layer: &Arc<Layer>) {
                     log.quiet = true;
                     layer.changed.notify_all();
                 }
-                log = match layer.changed.wait_timeout(log, idle) {
-                    Ok((log, _)) => log,
-                    Err(poisoned) => poisoned.into_inner().0,
-                };
+                let until = Instant::now() + idle;
+                loop {
+                    let left = until.saturating_duration_since(Instant::now());
+                    // That a save is agreed is said in memory, and wakes no one.
+                    let look = match through < log.end {
+                        true => left.min(AGREED_LOOK),
+                        false => left,
+                    };
+                    let woken;
+                    (log, woken) = match layer.changed.wait_timeout(log, look) {
+                        Ok((log, waited)) => (log, !waited.timed_out()),
+                        Err(poisoned) => (poisoned.into_inner().0, true),
+                    };
+                    if woken || look == left || layer.push_through(&log) != through {
+                        break;
+                    }
+                }
             }
         };
         // Past a sealed segment's end, the whole segment is pushed: more of
@@ -3260,6 +3455,11 @@ pub fn push(shared: &Arc<Shared>, layer: &Arc<Layer>) {
                     through: to,
                     end,
                 });
+                if let Some(tail) = layer.tail()
+                    && let Err(error) = tail.pushed(to)
+                {
+                    tracing::error!(layer = %layer.name, %error, "what the pool has is not let go of next to the newest batches");
+                }
                 let segment = layer.store.segment_size();
                 let further = {
                     let mut log = layer.log();
@@ -3310,6 +3510,10 @@ pub fn push(shared: &Arc<Shared>, layer: &Arc<Layer>) {
         }
     }
 }
+
+/// How often the push of a strict machine's log looks whether a save with what
+/// it holds back is agreed.
+const AGREED_LOOK: Duration = Duration::from_millis(2);
 
 /// How large the log may grow in the pool next to what its map reaches, in
 /// hundredths: the guest's writes wait while it is larger, and beyond it
@@ -3669,7 +3873,11 @@ fn clean(shared: &Arc<Shared>, layer: &Arc<Layer>, written: u64) -> bool {
         let started = Instant::now();
         // Refused already at the log's end as it is: nothing is read to be
         // refused again until the log or the room changes.
-        if layer.cleaning_waits_for_room() {
+        if layer.cleaning_waits_for_room()
+            || layer
+                .tail()
+                .is_some_and(|tail| !tail.has_room_for_cleaning(copied_bytes(RELOCATE_STEP)))
+        {
             return cleaned;
         }
         match clean_segment(shared, layer, ordinal, left, chosen.copy_for()) {

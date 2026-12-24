@@ -5,12 +5,12 @@ use super::*;
 
 use virtax_storage::keep::{Keep, Kept};
 
-const SIZE: u64 = 64 * MIB;
-const HERE: &str = "worker-0";
+pub(super) const SIZE: u64 = 64 * MIB;
+pub(super) const HERE: &str = "worker-0";
 
-struct Server {
-    keep: Arc<Keep>,
-    engine: Arc<Engine>,
+pub(super) struct Server {
+    pub(super) keep: Arc<Keep>,
+    pub(super) engine: Arc<Engine>,
     cluster: Kept,
 }
 
@@ -22,25 +22,44 @@ fn boot(name: &str) -> String {
 impl Server {
     /// Starts the storage server in the Linux of boot `now`, which `crashed`
     /// started if it says so.
-    fn boots(place: &Place, now: &str, crashed: Option<&str>) -> Self {
-        let root = place.dir.path().join("kept");
+    pub(super) fn boots(place: &Place, now: &str, crashed: Option<&str>) -> Self {
+        Self::boots_as(place, HERE, now, crashed)
+    }
+
+    /// The same for the storage server of server `node`, whose kept folder is
+    /// its own.
+    pub(super) fn boots_as(place: &Place, node: &str, now: &str, crashed: Option<&str>) -> Self {
+        Self::boots_on(place, node, now, crashed, place.base())
+    }
+
+    pub(super) fn boots_on(
+        place: &Place,
+        node: &str,
+        now: &str,
+        crashed: Option<&str>,
+        pool: Arc<dyn PoolIo>,
+    ) -> Self {
+        let root = match node {
+            HERE => place.dir.path().join("kept"),
+            other => place.dir.path().join(format!("kept-{other}")),
+        };
         std::fs::create_dir_all(&root).expect("the kept folder");
         let raised = place.dir.path().join("raised");
         match crashed {
             Some(crashed) => std::fs::write(&raised, boot(crashed)).expect("the word of a crash"),
             None => assert!(!raised.exists()),
         }
-        let keep = Arc::new(Keep::open(&root, &raised, HERE, &boot(now)).expect("the keeping"));
-        keep.with_store("store".to_owned(), &place.dir.path().join(HERE))
+        let keep = Arc::new(Keep::open(&root, &raised, node, &boot(now)).expect("the keeping"));
+        keep.with_store("store".to_owned(), &place.dir.path().join(node))
             .expect("the kept answers are read");
         let cluster = Kept {
             keep: keep.clone(),
-            link: place.record.view(HERE),
+            link: place.record.view(node),
         };
         let engine = Engine::new(EngineConfig {
-            node: NodeName::from(HERE),
-            local: place.dir.path().join(HERE),
-            pools: HashMap::from([(PoolName::from("pool-a"), place.base())]),
+            node: NodeName::from(node),
+            local: place.dir.path().join(node),
+            pools: HashMap::from([(PoolName::from("pool-a"), pool)]),
             chunk: place.chunk,
             segment: place.segment,
             cluster: Arc::new(cluster.clone()),
@@ -55,12 +74,12 @@ impl Server {
         }
     }
 
-    fn ends(self) {
+    pub(super) fn ends(self) {
         assert!(self.engine.stop());
     }
 }
 
-fn opened_by(place: &Place, node: Option<&str>) {
+pub(super) fn opened_by(place: &Place, node: Option<&str>) {
     place.record.put("v", SIZE, &[], Some("v-0"), node);
 }
 
