@@ -188,11 +188,11 @@ tables, and they are compared; the name of that device is the one thing here tha
 | In the list alone | In the dead Linux' memory too? | How old it can be |
 |---|---|---|
 | Where things lie: the kernel's build, the places of its variables and of virtax' maps | Of no use there: it is the key to that memory | A map that was made anew is not found, and its keys wait for virtax |
-| The words for `single-node up`, the card and the ports for machines' own connections | No. They are in files below `/etc/virtax`, on a drive that is not there yet when `put` runs | Up to 5 s after a change of the file, which virtax reads when it starts <!-- not a result: a setting --> |
+| The words for `single-node up`, the card and the ports for machines' own connections | No. They are in files below `/etc/virtax`, on a drive that is not there yet when `put` runs | Up to 5 s after a change of the file, which virtax reads when it starts <!-- not a result: a setting of raise-net --> |
 | The name of a tap | Yes, in the kernel's device; not read | Not old where number and address agree: the kernel gives a number to one device only |
-| The cards' names, addresses and routes | Yes, in the kernel's devices and its tree of routes; not read | Until the kernel's message is read, some 20 ms, and the list is written <!-- not a result: a setting --> |
-| The kernel's settings for networks | Yes, each in a place of its own; not read | Up to 5 s <!-- not a result: a setting --> |
-| How large the table of connections may be | Yes; not read | Up to 5 s <!-- not a result: a setting --> |
+| The cards' names, addresses and routes | Yes, in the kernel's devices and its tree of routes; not read | Until the kernel's message is read, some 20 ms, and the list is written <!-- not a result: a setting of raise-net --> |
+| The kernel's settings for networks | Yes, each in a place of its own; not read | Up to 5 s <!-- not a result: a setting of raise-net --> |
+| How large the table of connections may be | Yes; not read | Up to 5 s <!-- not a result: a setting of raise-net --> |
 | The network's own addresses (`VIRTAX_CONFIG`), the blocks that a worker answers for (`VIRTAX_ANSWERED_FROM`) | Yes, in maps like the others; not read | They change only when virtax starts with other words |
 
 So two things have to be written down while the server is well: the key to the memory, and what is in virtax' files. All
