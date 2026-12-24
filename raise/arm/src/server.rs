@@ -4,11 +4,12 @@ use std::fs;
 use std::io;
 use std::process::Command;
 
-use raise_first::keeps::Keeps;
+use raise_first::keeps::{self, Keeps};
 
 use crate::release::{self, Release};
 
 /// The installer's own checks, where it puts them. Each prints a line per reason and ends with 0 when there is none.
+/// All but the one in front ask systemd.
 const CHECKS: [&str; 3] = ["/usr/lib/raise/came-up.sh", "/usr/lib/raise/dumps.sh", "/usr/lib/raise/kept.sh"];
 /// This one is about the interrupts of machines.
 const INTERRUPTS: &str = "/usr/lib/raise/apic.sh";
@@ -34,8 +35,19 @@ const SWITCHES: &str = "/proc/sys/kernel";
 /// Where the second Linux finds what was written down for it, and writes down what it did.
 const KEEP: &str = "/keep";
 
+/// Whether the server's own system runs. Before it does, in a Linux that woke after a crash, nobody can ask systemd.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum System {
+    Runs,
+    Comes,
+}
+
 /// What of this server has to live on. Nothing is loaded when nobody can tell: the wrong half would be kept.
-pub fn keeps() -> Result<Keeps, String> {
+pub fn keeps(system: System) -> Result<Keeps, String> {
+    if system == System::Comes {
+        // The first program goes by what the dead Linux was protected for.
+        return Keeps::read(&std::env::var(keeps::VARIABLE).map_err(|error| format!("{}: {error}", keeps::VARIABLE))?);
+    }
     let said = Command::new("bash").arg(ROLE).output().map_err(|error| format!("{ROLE}: {error}"))?;
     if said.status.success() {
         return Keeps::read(&String::from_utf8_lossy(&said.stdout));
@@ -51,8 +63,10 @@ fn network() -> Vec<String> {
     run(Command::new(NETWORK).args(["status", KNOWN]), "raise-net status")
 }
 
-pub fn reasons(keeps: Keeps) -> Vec<String> {
-    let mut reasons: Vec<String> = CHECKS.iter().flat_map(|check| script(check)).collect();
+/// Those that systemd has to answer are left out before it runs: `raise loaded` asks them as soon as it does.
+pub fn reasons(keeps: Keeps, system: System) -> Vec<String> {
+    let checks = if system == System::Runs { &CHECKS[..] } else { &CHECKS[..1] };
+    let mut reasons: Vec<String> = checks.iter().flat_map(|check| script(check)).collect();
     match keeps {
         Keeps::Machines => {
             reasons.extend(script(INTERRUPTS));

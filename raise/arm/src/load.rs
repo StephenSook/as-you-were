@@ -169,6 +169,29 @@ fn held() -> Result<Vec<(Range, Vec<u8>)>, String> {
         .collect()
 }
 
+/// The memory that the second Linux would find of this one, as the kernel has it in the list for it: address and bytes.
+pub fn listed() -> Result<Vec<(u64, u64)>, String> {
+    let held = held()?;
+    let list = held.iter().find(|(range, _)| range.sha256.is_none()).ok_or("the kernel holds no list of memory")?;
+    pieces(&list.1).ok_or("the kernel's list of memory is cut off".into())
+}
+
+/// The pieces of memory in an ELF file of 64 bits.
+fn pieces(list: &[u8]) -> Option<Vec<(u64, u64)>> {
+    const MEMORY: u32 = 1;
+    let first = usize::try_from(u64::from_le_bytes(*list.get(32..)?.first_chunk()?)).ok()?;
+    let count = u16::from_le_bytes(*list.get(56..)?.first_chunk()?);
+    let mut pieces = Vec::new();
+    for number in 0..usize::from(count) {
+        let entry = list.get(first + number * 56..)?.first_chunk::<56>()?;
+        let long = |at: usize| Some(u64::from_le_bytes(*entry[at..].first_chunk()?));
+        if entry[..4] == MEMORY.to_le_bytes() {
+            pieces.push((long(24)?, long(40)?));
+        }
+    }
+    Some(pieces)
+}
+
 fn call(kernel: i32, initramfs: i32, line: &CString, flags: libc::c_ulong) -> io::Result<()> {
     let size = line.as_bytes_with_nul().len();
     // SAFETY: two open files (or none, to unload) and a string with its length; the kernel copies what it needs.
@@ -412,6 +435,24 @@ mod tests {
         ] {
             assert!(compare(&written, held.iter()).is_some(), "{held:?}");
         }
+    }
+
+    #[test]
+    fn the_list_of_memory_is_read() {
+        let mut list = vec![0; 64 + 3 * 56];
+        list[32..40].copy_from_slice(&64u64.to_le_bytes());
+        list[56..58].copy_from_slice(&3u16.to_le_bytes());
+        // The first one is about the processors and no memory.
+        for (number, kind, at, bytes) in [(0, 4u32, 7u64, 7u64), (1, 1, 0x1000, 0x2000), (2, 1, 1 << 32, 1 << 27)] {
+            let entry = 64 + number * 56;
+            list[entry..entry + 4].copy_from_slice(&kind.to_le_bytes());
+            list[entry + 24..entry + 32].copy_from_slice(&at.to_le_bytes());
+            list[entry + 40..entry + 48].copy_from_slice(&bytes.to_le_bytes());
+        }
+        assert_eq!(pieces(&list), Some(vec![(0x1000, 0x2000), (1 << 32, 1 << 27)]));
+        list.pop();
+        assert_eq!(pieces(&list), None);
+        assert_eq!(pieces(&[]), None);
     }
 
     #[test]

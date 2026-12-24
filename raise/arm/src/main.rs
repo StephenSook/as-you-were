@@ -1,10 +1,12 @@
 //! `raise arm` puts a second Linux to sleep in the memory that is set aside for it, `raise loaded` says whether it is
 //! still exactly that one, `raise disarm` takes it out. `raise processor` prints what the second Linux will compare.
-//! In the second Linux `raise old` says which of the dead one's memory is still in use by devices, and `raise read`
-//! gives out a piece of that memory by the address that the dead one had for it. Both only as long as no memory of
-//! the dead one was given away.
+//! In the second Linux `raise grow` takes the dead one's memory and loads the next second Linux into a piece of it,
+//! with --early when the server's own system does not run yet.
+//! Before that `raise old` says which of the dead one's memory is still in use by devices, and `raise read`
+//! gives out a piece of that memory by the address that the dead one had for it.
 
 mod archive;
+mod grow;
 mod kernel;
 mod line;
 mod load;
@@ -23,8 +25,9 @@ use raise_first::{host, iommu, processor, watchdogs};
 
 use crate::line::Told;
 use crate::release::Release;
+use crate::server::System;
 
-const USAGE: &str = "usage: raise arm [--kernel <file>] [--image <file>]\n       raise loaded\n       raise disarm\n       raise processor\n       raise old\n       raise read <build id> <address of _stext> <address> <bytes>";
+const USAGE: &str = "usage: raise arm [--kernel <file>] [--image <file>]\n       raise grow [--early] [--kernel <file>] [--image <file>]\n       raise loaded\n       raise disarm\n       raise processor\n       raise old\n       raise read <build id> <address of _stext> <address> <bytes>";
 /// Written by the installer.
 const AREAS: &str = "/var/lib/raise/areas";
 
@@ -47,7 +50,12 @@ fn main() -> ExitCode {
         };
     }
     let done = match words[..] {
-        ["arm", ref options @ ..] => files(options).and_then(|(kernel, image)| arm(&kernel, &image)),
+        ["arm", ref options @ ..] => files(options).and_then(|(kernel, image)| arm(&kernel, &image, System::Runs)),
+        ["grow", "--early", ref options @ ..] => files(options)
+            .and_then(|(kernel, image)| grow::run(&kernel, &image, || arm(&kernel, &image, System::Comes))),
+        ["grow", ref options @ ..] => {
+            files(options).and_then(|(kernel, image)| grow::run(&kernel, &image, || arm(&kernel, &image, System::Runs)))
+        }
         ["loaded"] => loaded(),
         ["processor"] => processor().map(|list| println!("{list}")).map_err(|reason| vec![reason]),
         ["disarm"] => load::unload().map_err(|reason| vec![reason]),
@@ -91,14 +99,14 @@ fn release() -> Result<String, String> {
     fs::read_to_string(RELEASE).map(|text| text.trim().to_owned()).map_err(|error| format!("{RELEASE}: {error}"))
 }
 
-fn arm(kernel: &Path, image: &Path) -> Result<(), Vec<String>> {
+fn arm(kernel: &Path, image: &Path, system: System) -> Result<(), Vec<String>> {
     let read = |path: &str| fs::read_to_string(path).map_err(|error| format!("{path}: {error}"));
     let one = |reason: String| vec![reason];
     // Whatever was loaded before is out of date from here on, also when this fails.
     load::unload().map_err(one)?;
 
     let release = release().map_err(one)?;
-    let keeps = server::keeps().map_err(one)?;
+    let keeps = server::keeps(system).map_err(one)?;
     let machines = keeps == Keeps::Machines;
     let areas = line::Areas::read(&read(AREAS).map_err(one)?).map_err(one)?;
     let told = match keeps {
@@ -112,7 +120,7 @@ fn arm(kernel: &Path, image: &Path) -> Result<(), Vec<String>> {
     let (dogs, strikes) = watchdogs::drivers(Path::new(watchdogs::SYS));
     let mut reasons: Vec<String> = cards.iter().filter_map(Card::unknown).collect();
     reasons.extend(strikes);
-    reasons.extend(server::reasons(keeps));
+    reasons.extend(server::reasons(keeps, system));
     let own = if machines { for_machines() } else { for_connections() };
     let own = own.map_err(|reason| reasons.push(reason));
     let (Ok(own), true) = (own, reasons.is_empty()) else { return Err(reasons) };
@@ -267,8 +275,9 @@ fn same_build(kernel: &Path, version: &str, release: &str) -> Result<(), String>
 fn loaded() -> Result<(), Vec<String>> {
     let record = load::record().map_err(|reason| vec![reason])?;
     let mut reasons = load::check(&record);
-    match server::keeps() {
-        Ok(keeps) if keeps.name() == record.keeps => reasons.extend(server::reasons(keeps)),
+    reasons.extend(grow::busy());
+    match server::keeps(System::Runs) {
+        Ok(keeps) if keeps.name() == record.keeps => reasons.extend(server::reasons(keeps, System::Runs)),
         Ok(keeps) => {
             reasons.push(format!("the second Linux was loaded to keep {}, and this server keeps {keeps}", record.keeps))
         }

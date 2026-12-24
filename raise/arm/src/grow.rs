@@ -1,0 +1,285 @@
+//! In the second Linux: it takes the dead one's memory for itself, and has the next second Linux loaded into a piece of
+//! it. A crash after that ends as the first one did: the machines go on.
+//!
+//! The order counts. The place for the next one comes before anything else, because nothing else may take it. Loading
+//! needs memory, so as much as that takes comes next. Only then the rest: each block is a moment in which the kernel
+//! writes its list for the next second Linux anew, and in that moment nothing would start it.
+
+use std::fs::{self, DirBuilder};
+use std::os::unix::fs::DirBuilderExt;
+use std::path::Path;
+use std::time::Instant;
+
+use raise_dead::{Vmcore, give_away};
+use raise_first::grow::{self, Block, Door, Known, Online, Plan, Span, Use};
+use raise_first::{devices, iommu};
+use serde::{Deserialize, Serialize};
+
+use crate::kernel::address;
+use crate::line::Areas;
+use crate::{AREAS, load};
+
+/// What became of it, for whoever asks later.
+const RECORD: &str = "/run/raise/grow.json";
+const MEMORY: &str = "/proc/meminfo";
+/// There from the first byte on until all is done. Each block is a moment in which nothing would start the second
+/// Linux, so the server does not call itself protected before that, although most crashes would end well.
+const BUSY: &str = "/run/raise/growing";
+
+/// Set only in a control of tests/rounds: the server crashes at the step that is named there.
+const CRASH_AT: Option<&str> = if cfg!(feature = "control-crash-at") { Some("RAISE_CRASH_AT") } else { None };
+
+/// Set only in another control: what devices still use is taken as well.
+const TAKE_USED: bool = cfg!(feature = "control-take-used");
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Step {
+    /// looked: what may be taken is known. marked: the dead Linux is not read any more. place: the next one has its
+    /// place. enough: there is the memory that loading needs. loaded, memory: all is there. checked: and nothing is wrong.
+    pub what: String,
+    /// Since the start of this work.
+    pub micros: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Left {
+    pub at: u64,
+    pub bytes: u64,
+    pub why: String,
+}
+
+/// This Linux after it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Grown {
+    pub cpus: usize,
+    pub memory_kb: u64,
+    pub micros: u64,
+    /// Before it.
+    pub from_kb: u64,
+    /// What the dead Linux had, without the place that this one woke in.
+    pub dead_kb: u64,
+    /// The place of the next second Linux: address and bytes. None when there is no room for one.
+    pub place: Option<(u64, u64)>,
+    pub low: Option<(u64, u64)>,
+    /// Pages that nobody gets although their block was taken, in bytes, and how many pieces they are.
+    pub holes: (u64, usize),
+    /// What was left as a whole.
+    pub left: Vec<Left>,
+    pub steps: Vec<Step>,
+    /// Why something is missing: memory that did not come, or that no second Linux is loaded.
+    pub reasons: Vec<String>,
+}
+
+/// What is known of the steps while they are made.
+struct Way {
+    begun: Instant,
+    steps: Vec<Step>,
+}
+
+impl Way {
+    fn done(&mut self, what: &str) {
+        let micros = u64::try_from(self.begun.elapsed().as_micros()).unwrap_or(u64::MAX);
+        self.steps.push(Step { what: what.into(), micros });
+        crash(what);
+    }
+}
+
+/// Only in a control: this Linux dies here.
+fn crash(at: &str) {
+    if CRASH_AT.and_then(std::env::var_os).is_some_and(|step| step == at) {
+        println!("CONTROL BUILD: a crash is planted after the step \"{at}\"");
+        // ignored: when it fails this Linux lives, and the test sees that
+        let _ = fs::write("/dev/kmsg", format!("planted by a test: after the step {at}\n"));
+        let _ = fs::write("/proc/sysrq-trigger", "c");
+    }
+}
+
+fn kilobytes(name: &str) -> Result<u64, String> {
+    let text = fs::read_to_string(MEMORY).map_err(|error| format!("{MEMORY}: {error}"))?;
+    let line = text.lines().find_map(|line| line.strip_prefix(name)?.strip_prefix(':'));
+    let number = line.and_then(|line| line.trim().strip_suffix("kB")?.trim().parse().ok());
+    number.ok_or(format!("{MEMORY} does not say {name}"))
+}
+
+/// What may be taken. Everything that is read of the dead Linux is read here, and nothing of it afterwards.
+fn look() -> Result<(Plan, u64), Vec<String>> {
+    let cards = devices::without_driver(Path::new(devices::PCI));
+    for card in &cards.said {
+        println!("{card}");
+    }
+    let mut reasons = cards.reasons;
+    let plan = || -> Result<(Plan, u64), String> {
+        let text = |path: &str| fs::read_to_string(path).map_err(|error| format!("{path}: {error}"));
+        let (dead, _) = Vmcore::open()?;
+        let used = if TAKE_USED { Vec::new() } else { iommu::areas(&dead)? };
+        let memory: Vec<Span> = dead.memory().map(|(at, bytes)| Span { at, bytes }).collect();
+        let (size, own) = grow::blocks(Path::new(grow::BLOCKS))?;
+        let areas = text(AREAS)?;
+        let second = areas.lines().find_map(|line| line.strip_prefix("SECOND_MIB=")?.parse::<u64>().ok());
+        let areas = Areas::read(&areas)?;
+        let kept: Vec<Span> =
+            areas.region.iter().chain([&areas.keep]).map(|(at, bytes)| Span { at: *at, bytes: *bytes }).collect();
+        let plan = grow::plan(&Known {
+            size,
+            own: &own,
+            dead: &memory,
+            named: &grow::named(&text("/proc/iomem")?)?,
+            kept: &kept,
+            used: &used,
+            second: second.unwrap_or(0) << 20,
+        })?;
+        // The list of areas is only right when nobody wrote there meanwhile.
+        dead.is_untouched()?;
+        Ok((plan, memory.iter().map(|span| span.bytes).sum()))
+    };
+    match plan() {
+        Ok(plan) if reasons.is_empty() => Ok(plan),
+        Ok(_) => Err(reasons),
+        Err(reason) => {
+            reasons.push(reason);
+            Err(reasons)
+        }
+    }
+}
+
+/// Why this Linux is not protected yet, while this work runs or when it broke off.
+pub fn busy() -> Option<String> {
+    Path::new(BUSY).exists().then(|| "this Linux has not got all of the dead one's memory yet".into())
+}
+
+/// `raise grow`: does it with this kernel and image, which `load` loads, and says what became of it.
+pub fn run(kernel: &Path, image: &Path, load: impl FnOnce() -> Result<(), Vec<String>>) -> Result<(), Vec<String>> {
+    let size = |file: &Path| match fs::metadata(file) {
+        Ok(found) => Ok(found.len()),
+        Err(error) => Err(vec![format!("{}: {error}", file.display())]),
+    };
+    // Each of the two lies there as a file, as its copy, as the kernel's copy of that and once more when it is compared.
+    let grown = grow(5 * (size(kernel)? + size(image)?), load, || {
+        load::record().map_or_else(|reason| vec![reason], |record| load::check(&record))
+    })?;
+    let [from, to, dead] = [grown.from_kb, grown.memory_kb, grown.dead_kb].map(|kb| kb >> 10);
+    println!(
+        "this Linux has {to} MiB and {} processors, before it had {from} MiB; the dead one had {dead} more",
+        grown.cpus
+    );
+    let (bytes, pieces) = grown.holes;
+    println!("{pieces} pieces with {bytes} bytes stay away because they are in use or were no memory");
+    for left in &grown.left {
+        println!("{} MiB at {:#x} stay away: {}", left.bytes >> 20, left.at, left.why);
+    }
+    for step in &grown.steps {
+        println!("{} ms: {}", step.micros / 1000, step.what);
+    }
+    if grown.reasons.is_empty() { Ok(()) } else { Err(grown.reasons) }
+}
+
+/// `needs` is how much memory `load` takes for a while; `load` puts the next second Linux into its place, and `check`
+/// says what is wrong with it once the kernel has the list of all memory.
+fn grow(
+    needs: u64,
+    load: impl FnOnce() -> Result<(), Vec<String>>,
+    check: impl FnOnce() -> Vec<String>,
+) -> Result<Grown, Vec<String>> {
+    let one = |reason: String| vec![reason];
+    let mut way = Way { begun: Instant::now(), steps: Vec::new() };
+    if TAKE_USED {
+        println!("CONTROL BUILD: what devices still use is taken as well");
+    }
+    let from_kb = kilobytes("MemTotal").map_err(one)?;
+    let door = Door::open(Path::new(grow::DOOR)).map_err(one)?;
+    let (plan, dead) = look()?;
+    way.done("looked");
+    let mut reasons = Vec::new();
+    let _online = Online::set(Path::new(grow::BLOCKS)).map_err(one)?;
+    put(BUSY, b"").map_err(one)?;
+    give_away("raise grow").map_err(one)?;
+    way.done("marked");
+
+    let placed = plan.place.clone().and_then(|place| set_aside(&door, place, plan.low));
+    let mut blocks = plan.blocks.iter();
+    let mut take = |enough: &dyn Fn() -> bool, reasons: &mut Vec<String>| {
+        while !enough() {
+            let Some(Block { at, holes }) = blocks.next() else { return };
+            let piece = Span { at: *at, bytes: plan.size };
+            if let Err(reason) = door.give(piece, holes, Use::Memory) {
+                reasons.push(reason);
+            }
+        }
+    };
+    let mut protected = false;
+    match placed {
+        Err(reason) => reasons.push(reason),
+        Ok(()) => {
+            way.done("place");
+            take(&|| kilobytes("MemAvailable").is_ok_and(|free| free << 10 >= needs), &mut reasons);
+            way.done("enough");
+            match load() {
+                Ok(()) => {
+                    protected = true;
+                    way.done("loaded");
+                }
+                Err(more) => reasons.extend(more),
+            }
+        }
+    }
+    take(&|| false, &mut reasons);
+    way.done("memory");
+    if protected {
+        let mut wrong = check();
+        wrong.extend(forgotten(&plan));
+        protected = wrong.is_empty();
+        reasons.extend(wrong);
+        way.done("checked");
+    }
+
+    let holes = plan.blocks.iter().flat_map(|block| &block.holes);
+    let grown = Grown {
+        cpus: load::running().map_err(one)?,
+        memory_kb: kilobytes("MemTotal").map_err(one)?,
+        micros: way.steps.last().map_or(0, |step| step.micros),
+        from_kb,
+        dead_kb: dead >> 10,
+        place: plan.place.ok().filter(|_| protected).map(|place| (place.at, place.bytes)),
+        low: plan.low.filter(|_| protected).map(|low| (low.at, low.bytes)),
+        holes: (holes.clone().map(|hole| hole.bytes).sum(), holes.count()),
+        left: plan.left.into_iter().map(|left| Left { at: left.at, bytes: left.bytes, why: left.why }).collect(),
+        steps: way.steps,
+        reasons,
+    };
+    let text = serde_json::to_vec_pretty(&grown).map_err(|error| one(error.to_string()))?;
+    put(RECORD, &text).map_err(one)?;
+    fs::remove_file(BUSY).map_err(|error| one(format!("{BUSY}: {error}")))?;
+    Ok(grown)
+}
+
+fn set_aside(door: &Door, place: Span, low: Option<Span>) -> Result<(), String> {
+    door.give(place, &[], Use::Place(address("crashk_res")?))?;
+    match low {
+        Some(low) => door.give(low, &[], Use::Low(address("crashk_low_res")?)).map(drop),
+        None => Ok(()),
+    }
+}
+
+/// The kernel writes its list for the next second Linux anew with each block, unless somebody else is at it just then.
+/// Memory that is not in the list could not be read or taken after a crash.
+fn forgotten(plan: &Plan) -> Option<String> {
+    let listed = match load::listed() {
+        Ok(listed) => listed,
+        Err(reason) => return Some(reason),
+    };
+    let there = |at: u64| listed.iter().any(|(from, bytes)| (*from..from + bytes).contains(&at));
+    let missing = plan.blocks.iter().filter(|block| !there(block.at) || !there(block.at + plan.size - 1)).count();
+    (missing > 0).then(|| format!("{missing} blocks of memory are not in the list for the second Linux"))
+}
+
+fn put(path: &str, bytes: &[u8]) -> Result<(), String> {
+    let write = || -> std::io::Result<()> {
+        if let Some(folder) = Path::new(path).parent() {
+            DirBuilder::new().recursive(true).mode(0o700).create(folder)?;
+        }
+        let new = Path::new(path).with_extension("new");
+        fs::write(&new, bytes)?;
+        fs::rename(new, path)
+    };
+    write().map_err(|error| format!("{path}: {error}"))
+}
