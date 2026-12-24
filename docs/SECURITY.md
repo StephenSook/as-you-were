@@ -89,7 +89,7 @@ After the load it reads kernel, image and line back out of the kernel and compar
 - Not lead a machine's answers to another place with a row of the caller's making: a row counts only if its machine, its public port and its nodes are known (`raise/net/src/flows.rs::flow`, `raise/net/src/flows.rs::what_would_send_packets_to_a_wrong_place_is_left_out`).
 - Fill virtax's table of connections, so that silent ones are dropped. virtax does that without a crash too: `results/net/callers-full`.
 
-**Firewall.** virtax's own rules are put back. The rules of the server's owner come back with the server's own system, some time after the card is up. What is reachable in between we have not looked at. **Open 7.**
+**Firewall.** virtax's own rules are put back. The rules of the server's owner come back with the server's own system, some time after the card is up. What is reachable in between we have not looked at. **Open 7.** They never close virtax's public ports, also without a crash: virtax takes those packets before Linux' firewall sees them ([LIMITS.md](LIMITS.md)).
 
 If putting the network back fails half way, the silence stays. That is safe and not friendly: callers wait instead of getting an error.
 
