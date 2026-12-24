@@ -1,5 +1,0 @@
-KIT=chain CHAIN=10 KINDS=irqpanic_3,oops,sysrq,irqpanic_3,oops,sysrq,irqpanic_3,oops,sysrq RUN=25 CT=58 CW=66 call chain8 server-a 2 sysrq
-KIT=chain CHAIN=10 KINDS=irqpanic_3,oops,sysrq,irqpanic_3,oops,sysrq,irqpanic_3,oops,sysrq RUN=25 CT=58 CW=66 call chain9 server-b 2 sysrq
-KIT=chain CHAIN=10 KINDS=irqpanic_2,oops,sysrq,irqpanic_2,oops,sysrq,irqpanic_2,oops,sysrq RUN=25 CT=58 CW=66 call chain10 server-a 1 sysrq
-KIT=chain CHAIN=10 KINDS=irqpanic_2,oops,sysrq,irqpanic_2,oops,sysrq,irqpanic_2,oops,sysrq RUN=25 CT=58 CW=66 call chain11 server-b 1 sysrq
-KIT=chain CHAIN=10 KINDS=irqpanic_3,oops,sysrq,irqpanic_3,oops,sysrq,irqpanic_3,oops,sysrq RUN=25 CT=58 CW=66 call chain12 server-a 2 sysrq

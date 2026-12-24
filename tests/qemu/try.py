@@ -14,8 +14,6 @@ How:
 It needs an x86-64 Linux computer with KVM. Exit code: 0 as it has to be, 1 not, 2 it could not be tried, or something of the
 server is still there, 3 the round is invalid. The scripts under it take more options: tests/qemu/server.sh, tests/rounds/plain.sh.
 """
-import collections
-import contextlib
 import datetime
 import errno
 import fcntl
@@ -38,18 +36,6 @@ import termios
 import threading
 import time
 
-
-
-def unexpected(kind, error, trace):
-    """Python ends with 1 when nobody expected an error. Here that would mean that the control failed, and nothing was found."""
-    sys.__excepthook__(kind, error, trace)
-    print("./try broke off, and that says nothing about virtax.", file=sys.stderr)
-    sys.exit(2)
-
-
-if __name__ == "__main__":
-    sys.excepthook = unexpected
-
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
@@ -62,7 +48,6 @@ ARMS = HERE.parent / "rounds" / "arms.py"
 SERVER = HERE / "server.sh"
 MEMORY = 4096
 VIRTAX = re.search(r"(?m)^version (\S+)$", (HERE / "virtax.txt").read_text())[1]
-MAKING = 4096  # what image.sh gives to the virtual computer that makes the disk
 
 
 def place(name, standard, below):
@@ -83,13 +68,11 @@ STEPS = [
      ["what was loaded before is checked against its hash again"]),
     ("ubuntu", "loading Ubuntu 24.04 from its makers", r"image: downloading ubuntu",
      ["the server is a virtual computer, so that its Linux can really crash while yours stays up"]),
-    ("packages", "loading Linux 7.0 and what goes with it, from Ubuntu", r"image: downloading \d+ packages",
-     ["virtax wants Linux 7.0, and Ubuntu's disk comes with an older one",
-      "each package is checked against the hash that we wrote down: you get the disk that we tested"]),
     ("disk", "making the server's disk, with Linux 7.0", r"image: making the disk",
-     ["Ubuntu's own tools put it onto the disk now, and nothing is loaded for it any more",
-      "this is done once"]),
-    ("virtax", f"loading virtax v{VIRTAX} from its makers", r"image: downloading virtax",
+     ["virtax wants Linux 7.0, so that goes onto Ubuntu's disk now",
+      "every package comes from Ubuntu as it was on one fixed day: you get the disk that we tested",
+      "this is the longest step, and it is done once"]),
+    ("virtax", f"loading virtax v{VIRTAX} from its makers", r"image: downloading SHA256SUMS",
      ["unchanged, and each file is checked against the hash that we wrote down"]),
     ("install", "installing virtax on the server", r"server \d+: installing",
      ["virtax's own installer does it, as on any real server",
@@ -104,7 +87,7 @@ STEPS = [
     ("crash", "the server's Linux has crashed, the caller waits", r"round: planted crash",
      ["we asked its kernel to panic, and nothing helps it up but its own restart"]),
     ("old", "waiting for word on the old connection", r"round: a new connection",
-     ["a new caller got an answer. What does the first one hear? If it is nothing, this takes two minutes"]),
+     ["a new caller got an answer. What does the first one hear?"]),
     ("end", "reading the server's side of it", r"round: the old connection",
      ["its console, its boot id, and whether anything else went wrong"]),
 ]
@@ -320,7 +303,7 @@ class Screen:
     def move(self, detail=""):
         took = time.monotonic() - self.began
         if self.usual and took > 3 * self.usual + 60:
-            detail = f"{detail + '. ' if detail else ''}Much longer than it should take. If nothing comes, it gives up by itself"
+            detail = "much longer than it should take. If nothing comes, it gives up by itself"
         if self.moves:
             more = detail or (self.purpose[int(took / 9) % len(self.purpose)] if self.purpose else "")
             line = f"  {'|/-+'[int(took * 8) % 4]}    {minutes(took):>5}   {self.label} ({self.said}): {more}"
@@ -353,55 +336,12 @@ def caller(folder):
     return f"the machine counts {last['answer']['count']}" + (f", no answer for {silent:.0f} s" if silent > 1 else "")
 
 
-def size(files):
-    """How many bytes are really there of these: some may not have begun, or have just got their final name."""
-    total = 0
-    for file in files:
-        with contextlib.suppress(OSError):
-            total += file.stat().st_blocks * 512
-    return total
-
-
-class Growing:
-    """What a step has brought so far, from the files themselves. When too little comes, it says so at that moment."""
-    LONG, SLOW = 90, 100_000  # seconds, and bytes in each of them
-    STILL = 180  # seconds: when a disk is made, there is work for a minute in which nothing is written
-
-    def __init__(self, step, line, screen):
-        self.step, self.screen, self.seen, self.told = step, screen, collections.deque(), False
-        self.all = re.search(r", (\d+ MB)$", line)
-
-    def files(self):
-        if self.step == "ubuntu":
-            return CACHE.glob("ubuntu-24.04-*.part")
-        if self.step == "packages":
-            names = [x.split("/")[-1] for x in (HERE / "packages.txt").read_text().splitlines() if x[:1] != "#"]
-            return [CACHE / "packages" / f"{x}{end}" for x in names for end in ("", ".part")]
-        return CACHE.glob("making.*/disk.qcow2" if self.step == "disk" else f"virtax-{VIRTAX}/releases/{VIRTAX}/*")
-
-    def said(self):
-        now, here = time.monotonic(), size(self.files())
-        if not self.seen or now - self.seen[-1][0] >= 1:
-            self.seen.append((now, here))
-        window = self.STILL if self.step == "disk" else self.LONG
-        while len(self.seen) > 1 and now - self.seen[1][0] >= window:
-            self.seen.popleft()
-        began, was = self.seen[0]
-        if now - began >= window and not self.told:
-            rate = (here - was) / (now - began)
-            if self.step == "disk" and here <= was:
-                self.warn(f"nothing was written to the disk for {now - began:.0f} s")
-            elif self.step != "disk" and rate < self.SLOW:
-                self.warn(f"only {max(0, rate) / 1000:.0f} kB came in each second for {now - began:.0f} s, from all addresses together")
-        if not here:
-            return ""  # it has not begun, or has just ended
-        if self.step == "disk":
-            return f"{here / 1e9:.2f} GB written so far"
-        return f"{here / 1e6:.0f} MB{' of ' + self.all[1] if self.all else ''} are here"
-
-    def warn(self, what):
-        self.told = True
-        self.screen.say(f"  slow         {what}.\n               It goes on. If you stop it with Ctrl+C, what is here stays, and the next start goes on from there")
+def written():
+    """How large the disk is that is being made: that takes minutes, and longer when Ubuntu's server is slow."""
+    try:
+        return f"{max(x.stat().st_blocks for x in CACHE.glob('making.*/disk.qcow2')) * 512 / 1e9:.2f} GB written so far"
+    except (OSError, ValueError):
+        return ""  # it has not begun, or has just ended
 
 
 CLEANING = 90  # seconds: longer than server.sh waits for a server that does not want to go down
@@ -535,7 +475,6 @@ def look(memory, server):
     # Estimates, rounded up from the size of the files after a run: the most that is there at once was not measured.
     there, broken = server.there()
     disk = [(0 if "base" in there else 5e9) + (0 if "virtax" in there else 1e9), 1e9 if "installed" in there else 2e9]
-    memory = max(memory, 0 if "base" in there else MAKING)
     report = doctor.look([CACHE, STATE], disk, (memory + 512) * 2**20)
     if broken and not report.missing:  # else it may be for want of what is named already
         report.lacks(f"what is here from the last time could not be looked at: {broken}", by_hand=True)
@@ -612,11 +551,11 @@ def control(memory, server, step=False):
     out = STATE / f"try-{datetime.datetime.now(datetime.timezone.utc):%Y%m%dT%H%M%SZ}"
     log = out.with_suffix(".log")
     there, _ = server.there()
-    here = {"ubuntu": "base" in there, "packages": "base" in there, "disk": "base" in there, "virtax": "virtax" in there, "install": "installed" in there}
+    here = {"ubuntu": "base" in there, "disk": "base" in there, "virtax": "virtax" in there, "install": "installed" in there}
     about = max(1, round(sum(times.of(step[0]) for step in STEPS if not here.get(step[0])) / 60))
     print(f"\nA server with virtax v{VIRTAX} as its makers publish it is going to crash. This takes about {about} min."
           f"{'' if here['disk'] else ' Most of that, and 1 GB to load, is to make the server: the next time it is there already.'}\n")
-    at, result, growing = 0, [], None
+    at, result = 0, []
 
     def begin():
         screen.begin(STEPS[at][1], times.said(STEPS[at][0]), STEPS[at][3], times.of(STEPS[at][0]))
@@ -626,12 +565,8 @@ def control(memory, server, step=False):
             times.keep(STEPS[at][0], seconds)
 
     def react(line):
-        nonlocal at, growing
+        nonlocal at
         if steps.says(line):
-            return
-        lost = re.match(r"(?:image: )?(.* did not come from .*)", line)
-        if lost:
-            screen.say(f"               {lost[1]}")
             return
         for i in range(at + 1, len(STEPS)):
             if re.match(STEPS[i][2], line):
@@ -639,7 +574,6 @@ def control(memory, server, step=False):
                 if STEPS[i][0] == "crash":
                     screen.say(f"               {line.removeprefix('round: ')}")
                 at = i
-                growing = Growing(STEPS[i][0], line, screen) if STEPS[i][0] in ("ubuntu", "packages", "disk", "virtax") else None
                 begin()
                 return
         if result or re.match("CONTROL|INCOMPLETE|INVALID", line):
@@ -647,8 +581,8 @@ def control(memory, server, step=False):
 
     def detail():
         steps.go_on()
-        if growing:
-            return growing.said()
+        if STEPS[at][0] == "disk":
+            return written()
         return caller(out) if STEPS[at][0] in ("talk", "crash", "old") else ""
 
     begin()
@@ -666,7 +600,7 @@ def control(memory, server, step=False):
     if not result or "broke off" in result[0]:
         screen.end("off")
         print(f"\nIt broke off. The last lines of {log}:\n")
-        print("".join(f"  {x}\n" for x in log.read_text(errors="replace").splitlines()[-12:]), end="")
+        print("".join(f"  {x}\n" for x in log.read_text(errors="replace").splitlines()[-8:]), end="")
         server.say_where_it_is()
         print()
         return 3 if code == 3 else 2  # 1 would say that the round is whole, and that nothing was lost in it
