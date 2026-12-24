@@ -468,7 +468,9 @@ async fn serve(root: &Path, crashed: Option<&str>) -> Result<Server, virtax_stor
         module,
     };
     let start = Instant::now();
-    while !server.blocks().exists() || !server.link().exists() {
+    // The file of a socket is there a moment before anything listens at it.
+    let listens = |socket: PathBuf| UnixStream::connect(socket).is_ok();
+    while !listens(server.blocks()) || !listens(server.link()) {
         if server.served.is_finished() {
             let ended = (&mut server.served).await.unwrap();
             return Err(ended.expect_err("it ended by itself"));

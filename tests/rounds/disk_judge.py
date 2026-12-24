@@ -94,8 +94,9 @@ class Life:
 
 
 def confirmed(text):
-    """How many blocks were said to be written before the power was cut. The last line can be torn."""
-    return max((int(found) for found in re.findall(r'^CONFIRMED (\d+)\.\r?$', text, re.M)), default=0)
+    """How many blocks were said to be written before the power was cut. The last number can be torn: one
+    that is whole has its dot, as disk.sh reads it too."""
+    return max((int(found) for found in re.findall(r'^CONFIRMED (\d+)\.', text, re.M)), default=0)
 
 
 def judge(scenario, plan, texts):
