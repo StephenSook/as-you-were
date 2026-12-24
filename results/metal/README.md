@@ -1,6 +1,6 @@
 # Rounds on two rented servers, before there was a product for them
 
-These rounds were made with throwaway programs (`rig/`), not with As You Were itself. Only those of `shut-way` were made with it. They answer questions about real machines that a virtual server cannot answer: what a network card and drives still do after the kernel that owned them has died, how long real drives take to come back, and whether a second Linux finds the machine's memory as the first one left it. What the product does is shown by the rounds of `tests/rounds`, in the other folders of `results/`.
+These rounds were made with throwaway programs (`rig/`), not with As You Were itself. Only those of `shut-way` and `long-stay` were made with it. They answer questions about real machines that a virtual server cannot answer: what a network card and drives still do after the kernel that owned them has died, how long real drives take to come back, and whether a second Linux finds the machine's memory as the first one left it. What the product does is shown by the rounds of `tests/rounds`, in the other folders of `results/`.
 
 **The servers.** Two of the same kind, 23 December 2026: AMD EPYC 4245P (6 cores, 12 threads), 32 GiB, two NVMe drives as one RAID1 with ext4 on it, an Intel E810 card with two ports (drivers `ice` and `irdma`), Ubuntu 24.04 with its kernel 7.0.0-56-generic. They are `server-a` and `server-b` here.
 
@@ -17,6 +17,7 @@ These rounds were made with throwaway programs (`rig/`), not with As You Were it
 | `hangs` | Does it also work when the kernel hangs and does not panic? | 5 |
 | `avic` | What is needed when a machine's processors run their own interrupt controllers? | 11 |
 | `shut-way` | Why does a caller sometimes wait 13 s and not 3, and does the repair end it? (with As You Were itself) | 10 |
+| `long-stay` | What is the server like after a comeback, and does anything fill up? (with As You Were itself) | 1 |
 
 **What was taken out.** `tests/metal/clean.py` made these copies: addresses, hardware addresses, ids of disks and names of the servers are gone, with a word in their place. It takes the version number of the card's firmware package for an address, too. Files with tables of the memory and files that are no text are left out; `left-out.txt` in each round names them with their size. The programs in `rig/` are there to be read, with `.txt` behind their names; as they are they do not run.
 

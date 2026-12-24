@@ -517,10 +517,37 @@ def test_a_server_of_virtax_alone_is_told_to_start_again(plain, monkeypatch):
     assert ordered[0][2:] == ["crash", "62", *(["--restart", "10"] if plain else [])]
 
 
-@pytest.mark.parametrize("known, word", [("  --silent\n  --now\n", ["--silent", "--now"]), ("  --silent\n", ["--silent"])])
-def test_the_operator_says_now_where_vx_knows_it(known, word, monkeypatch):
-    monkeypatch.setattr(elsewhere, "on", lambda server, command: known if (server, command) == ("63", "vx machine back --help") else "")
-    assert elsewhere.operator_s_word("63") == word
+ALIVE, RUNS_THERE = '{"failure": "conflict", "reason": "... or add --now if ..."}', '{"failure": "conflict", "reason": "... runs it"}'
+
+
+@pytest.mark.parametrize("knows_now, says, asked, word", [
+    (False, [(0, "{}")], [()], (0, "{}", None)),
+    (True, [(4, ALIVE), (0, "{}")], [(), ("--now",)], (0, "{}", dict(code=4, answer=ALIVE))),
+    (True, [(4, RUNS_THERE)], [()], (4, RUNS_THERE, dict(code=4, answer=RUNS_THERE))),
+    (True, [(0, "{}")], [()], (0, "{}", dict(code=0, answer="{}"))),
+])
+def test_the_operator_says_now_only_after_a_refusal_that_asks_for_it(knows_now, says, asked, word):
+    one, heard, says = elsewhere.Round.__new__(elsewhere.Round), [], list(says)
+    one.machine, one.vx = M, lambda *words, fails: heard.append(words) or says.pop(0)
+    assert one.word(knows_now) == word
+    assert heard == [("machine", "back", M, "--silent", *more) for more in asked]
+
+
+def test_a_vx_that_knows_now_has_to_refuse_without_it():
+    files = good()
+    files["back"]["without_now"] = dict(code=4, answer=ALIVE)
+    assert names(files) == set()
+    files["back"]["without_now"] = dict(code=0, answer="{}")
+    assert names(files) == {"not_refused"}
+
+
+def test_a_vx_that_knows_now_does_not_want_it_for_a_server_that_the_cluster_calls_dead():
+    files = cut()
+    files["meta"]["late"] = True
+    files["back"]["without_now"] = dict(code=0, answer="{}")
+    assert names(files) == set()
+    files["back"]["without_now"] = dict(code=4, answer=ALIVE)
+    assert names(files) == {"refused"}
 
 
 def test_a_monitor_that_closes_a_file_meanwhile_is_still_seen(tmp_path):
