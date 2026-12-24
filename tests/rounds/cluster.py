@@ -132,8 +132,26 @@ class Machine(Rig):
         return self.helper.ear()
 
     def make(self, owner, kind, *args, command=()):
-        placed = ("--on", self.worker) if kind == "machine" else ()
-        return super().make(owner, kind, *args, *placed, command=command)
+        if kind != "machine":
+            return super().make(owner, kind, *args, command=command)
+        words = [*(a for a in args if a != "--wait"), "--on", self.worker]
+        row = super().make(owner, kind, *words, command=command)
+        self.until(kind, row["id"], lambda now: now["phase"] == "running")
+        return row
+
+    def vx(self, *args, timeout=60):
+        if args[:2] == ("disk", "wait"):
+            return self.until("disk", args[2], lambda now: now["ready"] is True, timeout)
+        return super().vx(*args, timeout=timeout)
+
+    def until(self, kind, ident, there, timeout=60):
+        """Asks again and again. When eight machines are made at once, `vx` itself sometimes waits until its time is
+        over, although the machine runs. Its age at the crash would then be a minute wrong."""
+        end = time.monotonic() + timeout
+        while not there(json.loads(super().vx(kind, "get", ident, "--json", timeout=10))):
+            if time.monotonic() > end:
+                raise TimeoutError(f"{kind} {ident}")
+            time.sleep(.3)
 
     def state(self, after=False):
         """The control nodes crashed as well. Until they have a leader again nobody can say anything."""

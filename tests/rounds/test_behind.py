@@ -1,4 +1,6 @@
 """What behind.py reads from a server, without one."""
+from contextlib import nullcontext
+
 import behind
 
 
@@ -34,3 +36,19 @@ def test_a_server_that_is_away_has_no_answer_yet():
 
     assert behind.until(probe, 5) == "here"
     assert behind.until(lambda: None, .3) is None
+
+
+def test_no_round_has_the_time_limit_of_an_earlier_one(monkeypatch, tmp_path):
+    seen = []
+
+    def once(root, n, kind, machine, owner):
+        seen.append(machine.deadline)
+        machine.deadline = 1  # As the clean-up of its session leaves it.
+
+    monkeypatch.setattr(behind, "once", once)
+    for name in ("locked_server", "session"):
+        monkeypatch.setattr(behind, name, lambda _: nullcontext())
+    monkeypatch.setattr(behind.Machine, "vx", lambda self, *words: "vx played")
+    monkeypatch.setattr("sys.argv", ["behind.py", str(tmp_path / "new"), "--crash", "2", "--held", "1"])
+    behind.main()
+    assert seen == [None] * 3
