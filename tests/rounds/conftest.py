@@ -32,12 +32,14 @@ def pytest_configure(config):
 
 def put_away(played, failed, kept="/var/tmp"):
     """The files of a run go, and those of one that failed go to the disk: they show why. In memory they would stay
-    until somebody starts this computer again."""
-    if not failed:
-        shutil.rmtree(played, ignore_errors=True)
-        return None
-    kept = tempfile.mkdtemp(prefix="ayw-rounds-", dir=kept)
-    return shutil.move(played, kept)
+    until somebody starts this computer again. An empty disk of a test stays empty there and takes no room."""
+    if failed:
+        kept = tempfile.mkdtemp(prefix="ayw-rounds-", dir=kept)
+        if subprocess.run(["cp", "-a", "--sparse=always", played, kept]).returncode:
+            shutil.rmtree(kept, ignore_errors=True)
+            return played  # There is no room for them, so they stay where they are.
+    shutil.rmtree(played, ignore_errors=True)
+    return os.path.join(kept, os.path.basename(played)) if failed else None
 
 
 def pytest_unconfigure(config):
@@ -278,6 +280,8 @@ def seen(tmp_path_factory):
     alone = ["unshare", "-rn"]
     if subprocess.run([*alone, "true"], capture_output=True).returncode:
         alone = ["sudo", "-n", "unshare", "-n"]
+    # Root does not see what an ordinary user has installed for itself.
+    alone += ["env", "PYTHONPATH=" + os.pathsep.join(filter(None, sys.path))]
     script = 'ip link set lo up; "$@" calm survived plain damaged broken no_card && exec setpriv --bounding-set=-net_raw "$@" blind'
     subprocess.run([*alone, "sh", "-ec", script, "sh", sys.executable, "-B", __file__, folder], check=True, timeout=170)
     if "sudo" in alone:
