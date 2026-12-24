@@ -73,6 +73,10 @@ cat > hang.c <<'C'
 C
 echo 'obj-m := hang.o' > Makefile
 make -s -C /lib/modules/$(uname -r)/build M=$PWD modules > make.txt 2>&1 || {{ cat make.txt; exit 1; }}""", timeout=180)
+    # These servers end their Linux on an NMI from outside (server.sh), which Ubuntu does not. This Linux and the next one
+    # get what Ubuntu has.
+    call("ssh", "echo kernel.unknown_nmi_panic=0 > /etc/sysctl.d/99-z-as-ubuntu.conf; sysctl -q --system; "
+         "test $(sysctl -n kernel.unknown_nmi_panic) = 0", timeout=20)
     if call("ssh", "cd /proc/sys/kernel; echo 1 > nmi_watchdog; cat nmi_watchdog", timeout=10).strip() != "1":
         raise RuntimeError("this server has no watchdog that sees it")
 

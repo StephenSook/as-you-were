@@ -58,7 +58,9 @@ def test_a_hang_is_not_begun_on_a_server_that_would_not_see_it(watched):
     make = lambda: died.ready_to_hang(lambda kind, command, timeout: sent.append(command) or watched + "\n")  # noqa: E731
     with nullcontext() if watched == "1" else pytest.raises(RuntimeError, match="no watchdog"):
         make()
-    assert "hang.ko" not in sent[0] and "echo 1 > nmi_watchdog" in sent[1]
+    # Neither this Linux nor the one after it may end on an NMI that nobody knows: Ubuntu does not either.
+    assert "hang.ko" not in sent[0] and "unknown_nmi_panic=0 > /etc/sysctl.d" in sent[1]
+    assert "echo 1 > nmi_watchdog" in sent[2]
 
 
 def machine(i, **new):
