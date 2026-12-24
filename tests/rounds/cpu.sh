@@ -92,7 +92,7 @@ second() { # second <folder>: in the server, whose kernel it is for
     zstd -q -d -o "$image/cpu/$name" "$path"
     echo "$name" >> "$image/cpu/modules"
   done
-  bash "$to/install/raise/image/build.sh" --first "$to/raise-first" --out "$to/second.img" --add "$image" > "$to/image.txt"
+  bash "$to/install/raise/image/build.sh" --first "$to/raise-first" --out "$to/second.img" --module "$to/virtax_host.ko" --add "$image" > "$to/image.txt"
 }
 
 back() { # back <boot id>: wait until another Linux than this one can be logged in to

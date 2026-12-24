@@ -302,14 +302,11 @@ async fn second() -> Result<(), String> {
 
     let line = fs::read_to_string("/proc/cmdline").map_err(|error| error.to_string())?;
     let order = Order::read(&line)?;
-    room::copy(order.at, Path::new(ROOM))?;
-    fs::copy(ROOM, "/keep/cpu-room").map_err(|error| error.to_string())?;
-    module("virtax_host.ko", &setting.module)?;
-    // A record that is still there now would be taken for that of the next crash.
-    match room::copy(order.at, Path::new("/run/cpu/late")) {
-        Err(why) => println!("round: after the module has loaded: {why}"),
-        Ok(()) => return Err("virtax's module left the record of the crash where it was".into()),
+    // The first program has done both already.
+    if !Path::new(ROOM).exists() {
+        return Err("the first program copied no record of the crash".into());
     }
+    fs::copy(ROOM, "/keep/cpu-room").map_err(|error| error.to_string())?;
     steps.done("module");
     let room = Room::open(Path::new(ROOM))?;
     let record = Record::read(&room, order.number)?;
@@ -339,6 +336,7 @@ async fn second() -> Result<(), String> {
 
     let (programs, sockets) = (Path::new("/cpu"), Path::new(SOCKETS));
     there(&setting.disk)?;
+    raise_first::disks::give_leave(&Path::new(STORAGE).join("tables"), &sockets.join("raised"), &order.boot)?;
     let _server = storage::start(programs, Path::new(STORAGE), sockets, &setting.disk, true).await?;
     steps.done("storage");
     let mut monitor = Monitor::start(programs, sockets, Path::new(ASSETS), "").await?;
