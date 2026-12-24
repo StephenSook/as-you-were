@@ -341,6 +341,7 @@ ayw93-1 login:                                                    [   37.442163]
 [    0.689523] usbcore: registered new interface driver hub
 [    0.689667] usbcore: registered new device driver usb
 [    0.693843] pps_core: LinuxPPS API ver. 1 registered
+[    0.693985] pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
 [    0.694139] PTP clock support registered
 [    0.694439] EDAC MC: Ver: 3.0.0
 [    0.697212] NetLabel: Initializing

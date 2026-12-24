@@ -1,1 +1,0 @@
-FACT {"id": "network-late-port", "value": 14.83, "unit": "s that callers of a port that was not in the list yet waited longer than those of one that was", "n": 3, "worst": 23.24, "commit": "ddc08bb70bb2ad06ed24acb9c94abb00d982254d", "run": "tests/rounds/late.sh 2"}

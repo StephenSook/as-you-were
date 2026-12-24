@@ -165,17 +165,12 @@ pub fn ext4_id(device: &str) -> Result<String, String> {
     Ok(id)
 }
 
-/// Writes to the drives what is still in memory for them, however long they need.
-pub fn sync() {
-    // SAFETY: no pointer, and it cannot fail.
-    unsafe { libc::sync() };
-}
-
 /// Starts the whole server again without taking the power away: /keep stays, if the firmware leaves memory alone.
 pub fn restart() -> ! {
     // SAFETY: no memory is involved. If it fails, the end of this first program ends this Linux too, which then
     // starts the server again (panic=-1 on its command line).
     unsafe {
+        libc::sync();
         libc::reboot(libc::RB_AUTOBOOT);
     }
     std::process::exit(1)

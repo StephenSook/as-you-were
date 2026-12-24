@@ -58,16 +58,6 @@ pub struct Lease {
 }
 
 impl Lease {
-    #[cfg(test)]
-    pub fn for_tests(storage: Storage, volume: VolumeName) -> Self {
-        Self {
-            storage,
-            volume,
-            socket: PathBuf::new(),
-            attachment: 1,
-        }
-    }
-
     pub fn storage(&self) -> &Storage {
         &self.storage
     }

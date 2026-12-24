@@ -1,0 +1,36 @@
+name: timed
+on:
+  push:
+    branches: ['timed/worker-silent']
+permissions:
+  contents: read
+jobs:
+  timed:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: green, at: 2ae6986e6944efa8303f5bc709e514fc586648f5, tests: "work::tests::two_workers::late work::tests::raised::", all: "yes" }
+          - { name: none, at: f85ff3587bcf64d1ed09a6585049baca650a5bc0, tests: "work::tests::two_workers::late work::tests::raised::", all: "" }
+          - { name: idle, at: 88be5624ffcebe1dbfc5dbf7bff745e6c59853b4, tests: "work::tests::two_workers::late work::tests::raised::", all: "" }
+          - { name: lost, at: e30612a362de38b2d577e9028cbdf601e207389b, tests: "work::tests::two_workers::late work::tests::raised::", all: "" }
+          - { name: unsure, at: 7581aad719efb61e816de6e7172fa431b02866ed, tests: "work::tests::two_workers::late work::tests::raised::", all: "" }
+          - { name: live, at: 36287fa19677bcaf91ed0a2e8ed81e50b01abcfa, tests: "work::tests::two_workers::late work::tests::raised::", all: "" }
+          - { name: end, at: aeeadd8da26936fbae2e1a4efe72ad15115e6111, tests: "work::tests::two_workers::late work::tests::raised::", all: "" }
+          - { name: view, at: 4351f24877410f56448214105fa6d3c6dffcc82e, tests: "work::tests::two_workers::late work::tests::raised::", all: "" }
+          - { name: past, at: 8f716ea77fffd95df56c7b05b1c18d94fc5043d8, tests: "work::tests::two_workers::late work::tests::raised::", all: "" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.at }}
+          path: tree
+      - run: bash tests/ci/timed.sh "${{ matrix.tests }}" "${{ matrix.all }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: out

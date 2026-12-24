@@ -13,14 +13,12 @@ import subprocess
 import time
 
 if __package__:
-    from .bars import planted
     from .faults import BARRIERS, SUITES, boot, catalog, excerpt, new_seeds, schedule
     from . import judge as judges
     from .judge import SAID, SCHEMA, Round, read, report, totals
     from .virtax import NoImage, Rig, recovery, session, startup
     from .witness import BOOT, RECOVERY, SILENT, Missing, progress, save
 else:
-    from bars import planted
     from faults import BARRIERS, SUITES, boot, catalog, excerpt, new_seeds, schedule
     import judge as judges
     from judge import SAID, SCHEMA, Round, read, report, totals
@@ -107,18 +105,19 @@ def locked_server(rig):
 
 def sources(folder=Path(__file__).parent):
     """The hash of each program of a round, and of the judges and the plan."""
-    names = [*(p.name for p in folder.glob("*.py")), "recheck.go", "bars.json", "cases.json", "plan.sha256", "guest.sh"]
+    names = [*(p.name for p in folder.glob("*.py")), "recheck.go", "cases.json", "plan.sha256", "guest.sh"]
     return {name: sha256((folder / name).read_bytes()).hexdigest() for name in sorted(names)}
 
 
 def provenance(rig):
-    kernel, cpu, arguments = rig.call("ssh", "uname -r; grep -m1 '^model name' /proc/cpuinfo; "
-                                      "cat /proc/cmdline", timeout=10).splitlines()
+    values = rig.call("ssh", "uname -r; grep -m1 '^model name' /proc/cpuinfo; "
+                      "sha256sum /root/cluster/SHA256SUMS; cat /proc/cmdline", timeout=10).splitlines()
+    kernel, cpu, release, arguments = values
     shadow = "nousershstk" not in arguments.split()
     if shadow and rig.kind == "qemu":
         # Without it a server inside a server dies now and then by itself, see docs/ASSUMPTIONS.md.
         raise ValueError("the server runs with shadow stacks")
-    digest = rig.desk("sha256sum /root/cluster/SHA256SUMS", timeout=10).split()[0]
+    digest = release.split()[0]
     if not re.fullmatch("[0-9a-f]{64}", digest):
         raise ValueError("release manifest")
     commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, timeout=5)
@@ -223,7 +222,7 @@ def coverage(path, trial):
             return False
         # An orderly restart keeps the disk. So a loss after a crash comes from the crash and not from
         # the way in which it is measured.
-        if set(planted(trial["case"], trial["takeover"]).get("none_of", [])) & set(found["reasons"]):
+        if trial["case"] == "restart" and "disk_lost_writes" in found["reasons"]:
             return False
     else:
         if verdict not in ("PASS", "FAIL"):
@@ -250,47 +249,13 @@ def started_anew(r, case, reasons):
         return False
     # The new guest knows nothing of the old connections and has to say so to the caller's Linux. What
     # the caller itself noticed is one of two: the end of a connection, or only its silence.
-    bar = planted(case, False)  # Also where a second Linux of ours should have kept the guest.
-    if not set(bar.get("one_of", reasons)) & set(reasons):
+    if not {"connection_reset", "connection_closed"} & set(reasons):
         return False
     stream, stopped = r.steps["stream"]["result"], r.steps.get("traffic_stopped", {})
-    if stream == "original_connection_lost":
-        return True
-    if stream != "missing_reply" or len(r.asked) != len(r.answers) + 1:
-        return False
-    if case == "restart":
-        # The guest was gone before the line that it had been asked for. Nothing of the caller's was on
-        # its way then, and an end of the machine says nothing on the old connections.
-        return r.asked[-1]["op"] == "pulse"
-    return stopped.get("reason") == "new_start" or (
-        stopped.get("reason") == "TimeoutError" and (r.silence or 0) >= RECOVERY * 1000)
-
-
-def counted(rig, bound, trial, out, keys, limit=recovery):
-    """One round, and its line for rounds.jsonl. The error that broke it off comes back beside it.
-    `limit` ends the whole of it. It works in the main thread only."""
-    offset, stream, error = -1, None, None
-    try:
-        offset = int(rig.call("console", "--size", timeout=5))
-        with limit():
-            _, stream = run_trial(rig, bound, trial, out)
-    except (Exception, KeyboardInterrupt) as e:
-        error = e
-    scan = rig.scan(out, offset)
-    found = report(out)
-    verdict, reason = found["verdict"], found["reasons"][0]
-    if scan == "INVALID":
-        verdict, reason = "INVALID", "server_fault"
-    elif error and verdict != "INVALID":
-        reason = type(error).__name__
-        verdict = "INCOMPLETE" if verdict == "PASS" else verdict
-    secret = key_scan(keys, out)
-    hit = not error and scan == secret == "checked" and observed(out, trial)
-    rows, _ = read(out / "meta.json")
-    beside = {k: rows[0].get(k) if rows else None for k in ("stage", "by_hand")}
-    beside.update({k: found[k] for k in SAID})
-    return dict(**trial, **beside, verdict=verdict, observed=reason, hits=int(hit), stream=stream,
-                console_scan=scan, key_scan=secret), error
+    waited = (stopped.get("reason") == "new_start" or stopped.get("reason") == "TimeoutError"
+              and (r.silence or 0) >= RECOVERY * 1000)
+    return stream == "original_connection_lost" or (
+        case == "panic" and stream == "missing_reply" and waited and len(r.asked) == len(r.answers) + 1)
 
 
 def key_scan(keys, out):
@@ -312,17 +277,36 @@ def with_keys(rig, bound, trials, root, answers, keys):
     ok = True
     for trial in trials:
         out = root / f"{trial['round']}-{trial['case']}"
-        row, error = counted(rig, bound, trial, out, keys)
-        verdict, reason, hit = row["verdict"], row["observed"], row["hits"]
+        offset, stream, error = -1, None, None
+        try:
+            offset = int(rig.call("console", "--size", timeout=5))
+            with recovery():
+                _, stream = run_trial(rig, bound, trial, out)
+        except (Exception, KeyboardInterrupt) as e:
+            error = e
+        scan = rig.scan(out, offset)
+        found = report(out)
+        verdict, reason = found["verdict"], found["reasons"][0]
+        if scan == "INVALID":
+            verdict, reason = "INVALID", "server_fault"
+        elif error and verdict != "INVALID":
+            reason = type(error).__name__
+            verdict = "INCOMPLETE" if verdict == "PASS" else verdict
         answers.append(verdict)
-        save(root / "rounds.jsonl", row)
-        if row["key_scan"] == "FOUND":
+        secret = key_scan(keys, out)
+        hit = not error and scan == secret == "checked" and observed(out, trial)
+        rows, _ = read(out / "meta.json")
+        beside = {k: rows[0].get(k) if rows else None for k in ("stage", "by_hand")}
+        beside.update({k: found[k] for k in SAID})
+        save(root / "rounds.jsonl", dict(**trial, **beside, verdict=verdict, observed=reason,
+             hits=int(hit), stream=stream, console_scan=scan, key_scan=secret))
+        if secret == "FOUND":
             print(out.name, "holds a key of its server. Keep this folder private.", flush=True)
         if error:
             raise error
-        silent = "" if row["silence_ms"] is None else f"silent for {row['silence_ms']} ms, met a {row['met_by']}"
-        print(out.name, verdict, reason, silent, "hits", hit, flush=True)
-        ok &= hit == 1 and verdict == trial["expected"] and reason == trial["reason"]
+        silent = "" if found["silence_ms"] is None else f"silent for {found['silence_ms']} ms, met a {found['met_by']}"
+        print(out.name, verdict, reason, silent, "hits", int(hit), flush=True)
+        ok &= hit and verdict == trial["expected"] and reason == trial["reason"]
         if not hit:
             break
         if reason in SILENT:
