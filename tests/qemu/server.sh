@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A test server that may die: a virtual computer with Ubuntu 24.04, Linux 7.0 and real virtax v0.1.18 on one node.
+# A test server that may die: a virtual computer with Ubuntu 24.04, Linux 7.0 and real virtax on one node.
 # It needs an x86-64 Linux computer with KVM. What runs on that computer is outside of the server: it sees the server
 # only over the network and over its serial console, and it stays alive when the server's Linux crashes.
 #
@@ -7,7 +7,7 @@
 #                                     the same options is left alone; with others, or with --fresh, this stops with an error.
 #       --mem <MiB>                   memory (6144)
 #       --cpus <n>                    processors (4)
-#       --virtax release|none|<dir>   the makers' own v0.1.18 (as is), no virtax, or our build: see image.sh for what <dir> holds
+#       --virtax release|none|<dir>   the makers' own release (as is), no virtax, or our build: see image.sh for what <dir> holds
 #       --add "<packages>"            also install these Ubuntu packages, as of the day that image.sh names: --add kdump-tools
 #       --append "<arguments>"        more kernel arguments, taken as they are: --append 'memmap=2G!4G crashkernel=512M',
 #                                     --append mitigations=off. Of two crashkernel= the last one counts, and that is this

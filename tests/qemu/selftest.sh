@@ -34,6 +34,7 @@ for file in virtax-server-linux-x86_64.tar.gz manifest.json SHA256SUMS; do
   cp "$dir/kept" "$release/$file"
 done
 takes 'the published release with the bytes put back' image virtax release
+AYW_VIRTAX=0.1.17 stops 'a release whose hash is not known here' 'no hash is known here' image virtax release
 
 cd "$dir"
 AYW_CACHE=cache says 'a cache that is not named from the root on' "$dir/cache/virtax-0.1.18" image virtax release
@@ -44,9 +45,11 @@ mkdir "$dir/ours"
 echo 'not a real program' > "$dir/ours/virtax-vmm"
 takes 'our own build' image virtax "$dir/ours"
 takes 'our own build from the cache' image virtax "$dir/ours"
+AYW_VIRTAX=0.1.19 takes 'our own build in the newer release' image virtax "$dir/ours"
+says 'the same programs in two releases are two builds' 2 bash -c 'ls -d "$1"/virtax-ours-* | wc -l' - "$dir/cache"
 cp -R "$dir/ours" "$dir/ours2"
 echo 'another one' > "$dir/ours2/virtax-worker"
-change "$(echo "$dir"/cache/virtax-ours-*/releases/*/virtax-server-linux-x86_64.tar.gz)"
+change "$(echo "$dir"/cache/virtax-ours-*/releases/0.1.18+*/virtax-server-linux-x86_64.tar.gz)"
 stops 'one byte changed in our own build' 'another hash' image virtax "$dir/ours"
 
 copy=$dir/cache/$(basename "$disk")
@@ -145,4 +148,4 @@ says 'a round on a server that died of the computer ends with 3' 3 ends "$dir/si
 says 'and all of them are counted' '4 rounds: 1 lost everything, 1 did not, 1 incomplete, 1 invalid' \
   bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$results/plain-calm' '$dir/changed' '$dir/sick' 2> /dev/null | tail -1"
 
-finish selftest 33
+finish selftest 36
