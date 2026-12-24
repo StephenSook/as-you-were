@@ -584,6 +584,15 @@ async fn after_a_reset_an_ordinary_machine_starts_again_and_says_so() {
     assert_eq!(host.starts(), 2, "it runs on");
     host.stop().await;
     soon("a stopped machine says nothing", || again(&host).is_empty()).await;
+    let kept = host.directory.path().join("ended.json");
+    soon("nor is it kept that it was started again", || {
+        let kept: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&kept).unwrap()).unwrap();
+        kept["again"]
+            .as_object()
+            .is_some_and(|again| again.is_empty())
+    })
+    .await;
     host.wants(Phase::Running).await;
     soon("it is started", || host.starts() == 3).await;
     working.passes(5, &host).await;
@@ -997,6 +1006,119 @@ async fn while_the_folder_does_not_read_no_machine_is_started() {
     assert_eq!(host.told(), "");
     working.end().await;
     host.end();
+}
+
+/// A person stopped a strict machine that did not come back and started it at
+/// once, and the worker that saw the stop ended before it saw the start: the
+/// next one still knows of the stop, and starts the machine.
+#[tokio::test]
+async fn a_stop_that_a_worker_saw_counts_for_the_next_one() {
+    for stopped in [true, false] {
+        let host = Host::new(&format!("stopped-before-{stopped}")).await;
+        host.local.label_strict(&host.machine, true);
+        host.lose_the_vmms();
+        let file = host.directory.path().join("ended.json");
+        let past = serde_json::json!({"boot": BEFORE, "ended": {&host.machine.0: {
+            "why": "its Linux ended", "strict": true, "stopped": stopped, "for_good": false, "came": false
+        }}});
+        std::fs::write(file, past.to_string()).unwrap();
+        host.local
+            .change(|state| {
+                let machine = state.machines.get_mut(&host.machine).unwrap();
+                (machine.phase, machine.wanted) = (Phase::Stopped, Phase::Running);
+            })
+            .unwrap();
+        let working = host.work(BEFORE);
+        if stopped {
+            soon("it is started", || host.starts() == 2).await;
+            assert_eq!(host.told(), "");
+        } else {
+            host.is_told(&["recovery=strict", "stop it"]).await;
+            working.passes(10, &host).await;
+            assert_eq!(host.starts(), 1);
+        }
+        working.end().await;
+        host.end();
+    }
+}
+
+/// A machine that came back and that an older view has stopped says why nothing
+/// is done for it, also while the folder does not read.
+#[tokio::test]
+async fn one_that_came_back_says_that_it_waits_for_the_view() {
+    for reads in [true, false] {
+        let host = Host::new(&format!("older-says-{reads}")).await;
+        host.write(&host.record());
+        let (folder, away) = (host.folder(), host.directory.path().join("away"));
+        if !reads {
+            std::fs::rename(&folder, &away).unwrap();
+        }
+        let agreed = host.older("stopped");
+        let working = host.work(NOW);
+        let words: &[&str] = match reads {
+            true => &["it runs, and", "view of the cluster"],
+            false => &["does not read", "It runs, and", "view of the cluster"],
+        };
+        host.is_told(words).await;
+        if !reads {
+            std::fs::rename(&away, &folder).unwrap();
+        }
+        host.follows(agreed);
+        soon("the file is gone", || !host.file().exists()).await;
+        soon("it says nothing more", || host.told().is_empty()).await;
+        assert_eq!((host.phase(), host.starts()), (Phase::Running, 1));
+        working.end().await;
+        host.end();
+    }
+}
+
+/// The disks of a machine that is left alone stay here wherever the cluster has
+/// it, also when this worker's record of it is lost: then the cluster names
+/// them.
+#[tokio::test]
+async fn the_disks_of_a_machine_left_alone_stay_without_its_record() {
+    let host = Host::new("alone-no-record").await;
+    host.write(&Record {
+        until: Until::Reset,
+        ..host.refused("processor 3 did not stop")
+    });
+    host.lose_the_vmms();
+    let working = host.work(NOW);
+    host.is_told(&["processor 3 did not stop"]).await;
+    host.now("elsewhere");
+    lock(&working.shared.held).0.remove(&host.machine);
+    working.passes(20, &host).await;
+    assert_eq!(host.let_go(), [""; 0]);
+    working.end().await;
+    host.end();
+}
+
+/// A strict machine ended with the Linux before, and has come here from another
+/// server with its memory since: it does not say that it was started again from
+/// its disks.
+#[tokio::test]
+async fn a_strict_machine_that_came_with_its_memory_was_not_started_again() {
+    for strict in [true, false] {
+        let host = Host::new(&format!("came-since-{strict}")).await;
+        host.local.label_strict(&host.machine, strict);
+        let file = host.directory.path().join("ended.json");
+        let past = serde_json::json!({"boot": BEFORE, "ended": {&host.machine.0: {
+            "why": "its Linux ended", "strict": strict, "stopped": false, "for_good": false, "came": false
+        }}});
+        std::fs::write(&file, past.to_string()).unwrap();
+        let working = host.work(BEFORE);
+        soon("it ended with no Linux any more", || {
+            !std::fs::read_to_string(&file)
+                .unwrap()
+                .contains("its Linux ended\",")
+        })
+        .await;
+        working.passes(5, &host).await;
+        let says = again(&host);
+        assert_eq!(says.contains("started again"), !strict, "{says:?}");
+        working.end().await;
+        host.end();
+    }
 }
 
 /// A person who stops the machine gives up what it had in its memory: the
@@ -2517,6 +2639,24 @@ async fn a_machine_whose_vmm_ended_it_for_good_is_not_started_by_itself() {
     host.end();
 }
 
+/// A person's stop goes through also while the vmm that ended the machine for
+/// good is still there.
+#[tokio::test]
+async fn a_machine_whose_vmm_ended_it_can_be_stopped() {
+    let host = Host::new("ended-and-stopped").await;
+    let working = host.work(BEFORE);
+    working.passes(3, &host).await;
+    host.keeping(|keeping| keeping.ended = Some("volume root is not here".into()));
+    host.is_told(&["volume root is not here", "stop it"]).await;
+    assert_eq!(host.processes.count(), 1, "its vmm is there");
+    host.stop().await;
+    soon("its vmm is ended", || host.processes.count() == 0).await;
+    soon("it says nothing more", || host.told().is_empty()).await;
+    assert_eq!((host.phase(), host.starts()), (Phase::Stopped, 1));
+    working.end().await;
+    host.end();
+}
+
 /// A worker wrote down that the machine is over for good and ended before it
 /// had ended the vmm. The next one ends it, also when the machine came back
 /// from a crash in between, and when the cluster has it elsewhere by now. What
@@ -2923,8 +3063,9 @@ async fn a_machine_brought_back_after_the_worker_started_is_taken_back() {
     working.passes(1, &host).await;
     soon("the file is gone", || !host.file().exists()).await;
     assert_eq!(working.sockets.read().unwrap()[&host.machine], socket);
+    working.passes(3, &host).await;
     assert_eq!((host.starts(), host.processes.count()), (1, 1));
-    assert_eq!(host.told(), "");
+    assert_eq!((host.told(), again(&host)), Default::default());
     working.end().await;
     host.end();
 }
