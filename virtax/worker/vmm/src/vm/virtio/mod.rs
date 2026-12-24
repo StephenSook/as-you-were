@@ -246,6 +246,16 @@ pub fn started(device: &saved::Device) -> bool {
     transport.is_some_and(|it| it.status & u32::from(DRIVER_OK) != 0)
 }
 
+/// Whether `device` runs as soon as its state is set, as [`Transport::restore`]
+/// has it.
+fn goes_on(device: &saved::Device) -> bool {
+    let reset = u32::from(NEEDS_RESET);
+    started(device)
+        && device.transport.as_ref().is_some_and(|it| {
+            it.status & reset == 0 || device.kind() == saved::Kind::Block && !it.started_again
+        })
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Label {
     pub kind: saved::Kind,
@@ -1279,8 +1289,11 @@ impl Function for Transport {
         self.backend.keep(beside);
     }
 
-    fn hand_over(&mut self) -> anyhow::Result<()> {
-        self.backend.hand_over()
+    fn hand_over(&mut self, was: &saved::Device) -> anyhow::Result<()> {
+        match goes_on(was) {
+            true => self.backend.hand_over(),
+            false => Ok(()),
+        }
     }
 
     fn keep(&mut self, beside: u64) {

@@ -194,6 +194,8 @@ impl Served {
             let vm = built.finish(Wanted::Pause, How::Booted).unwrap();
             vm.save().unwrap()
         });
+        // Its processor waits, and carries nothing out.
+        state.processors[0].mp_state = kvm_bindings::KVM_MP_STATE_HALTED.to_le_bytes().into();
         for (name, rings) in DISKS.into_iter().zip(RINGS) {
             let device = state.devices.iter_mut().find(|device| device.name == name);
             let transport = device.unwrap().transport.as_mut().unwrap();
@@ -333,4 +335,32 @@ fn a_start_does_not_wait_for_a_storage_server_that_is_silent_as_it_is_joined_aga
     let why = format!("{:#}", started.unwrap_err());
     assert!(why.contains(LATE), "{why}");
     assert!(began.elapsed() < IN_FLIGHT * 3 / 2, "{:?}", began.elapsed());
+}
+
+/// A disk that its driver has not started, or that needs a reset, has nothing
+/// to go on with: its storage server is not asked for that.
+#[test]
+#[ignore = "needs /dev/kvm"]
+fn a_disk_that_does_not_run_does_not_hold_its_machine_back() {
+    let ran = 1 | 2 | 8 | u32::from(DRIVER_OK);
+    let needs_reset = u32::from(super::super::super::NEEDS_RESET);
+    for (status, again) in [(0, false), (1 | 2 | 8, false), (ran | needs_reset, true)] {
+        for carried in [true, false] {
+            let served = Served::new();
+            let mut state = served.state();
+            let named = |device: &&mut saved::Device| device.name == DISKS[1];
+            let device = state.devices.iter_mut().find(named).unwrap();
+            let transport = device.transport.as_mut().unwrap();
+            (transport.status, transport.started_again) = (status, again);
+            let [first, second] = &served.disks;
+            second.refuses.store(true, Ordering::SeqCst);
+            let (vm, keep) = served.go_on(&state, carried).expect("it goes on");
+            assert_eq!(*first.written.lock().unwrap(), [7]);
+            assert_eq!(count(&second.asked, SET_VRING_ENABLE), 0);
+            for disk in keep.devices().unwrap().disks {
+                assert!(disk.table.is_some() && disk.lack.is_empty(), "{disk:?}");
+            }
+            drop(vm);
+        }
+    }
 }
