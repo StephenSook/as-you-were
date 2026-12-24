@@ -22,8 +22,10 @@ umask 022
 
 # After a crash there is no place for one more Linux, and the module has the places of the one before for the machines.
 comeback() { grep -q 'raise\.boot=' /proc/cmdline; }
-fail() { # fail <where it is written down> <reason>...: a line for each
-  printf '%s\n' "${@:2}" | tee "$unready/$1"
+fail() { # fail <where it is written down> <reason>: a line for each
+  # In one step, so that nobody finds a file without the reason in it.
+  echo "${2//NOT PROTECTED: /}" | tee "$unready.new"
+  mv "$unready.new" "$unready/$1"
   exit 1
 }
 
@@ -57,8 +59,8 @@ now() {
   fi
   # The list is right only when virtax has made its network, some time after its services have started.
   doing 'virtax has not made all of its network yet'
-  until said=$("$lib/raise-net" status /keep/raise/net.json); do
-    [ "$SECONDS" -lt "$end" ] || fail image "${said//NOT PROTECTED: /}"
+  until said=$(timeout -k 2 20 "$lib/raise-net" status /keep/raise/net.json); do
+    [ "$SECONDS" -lt "$end" ] || fail image "${said:-NOT PROTECTED: raise-net status does not say what is wrong}"
     sleep 1
   done
   doing 'its image is made'
@@ -67,11 +69,12 @@ now() {
   work=$(mktemp -d "$lib/new.XXXXXX")
   # shellcheck disable=SC2064 # the folder of this call
   trap "rm -r -- '$work'" EXIT
-  said=$(bash "$lib/net-image.sh" --program "$lib/raise-net" --out "$work/net" 2>&1) ||
+  said=$(timeout -k 2 60 bash "$lib/net-image.sh" --program "$lib/raise-net" --out "$work/net" 2>&1) ||
     fail image "the network's part of the second Linux cannot be made: ${said##*$'\n'}"
-  drivers=$("$lib/raise-next" image "$work/next") || fail image "$drivers"
+  drivers=$(timeout -k 2 60 "$lib/raise-next" image "$work/next") ||
+    fail image "${drivers:-raise-next image does not say what is wrong}"
   for driver in $drivers; do words+=(--driver "$driver"); done
-  said=$(bash "$lib/build.sh" --first "$lib/raise-first" --out "$work/image" --kernel "$release" "${words[@]}" \
+  said=$(timeout -k 2 120 bash "$lib/build.sh" --first "$lib/raise-first" --out "$work/image" --kernel "$release" "${words[@]}" \
     --add "$work/net" --add "$work/next" 2>&1) || fail image "the second Linux' image cannot be made: ${said##*$'\n'}"
   if cmp -s "$work/image" "$image"; then
     rm -f "$unready/image" "$early"
@@ -97,14 +100,20 @@ due() { # due <how raise loaded ended> <what it said>
 # one, and so nothing else does.
 theirs() { [ -e /etc/systemd/system/raise-arm.service ]; }
 
+# Milliseconds since this Linux started. raise asks how old that is.
+watched() { awk '{ printf "%d\n", $1 * 1000 }' /proc/uptime > /run/raise/watched; }
+
 watch() {
   local said rc=0
   said=$("$lib/raise" loaded) || rc=$?
+  # Not later: what comes now can take minutes, and raise says that itself.
+  watched
   if ! comeback && ! theirs && due "$rc" "$said"; then
     # ignored: the next line asks again, and has its reasons too.
     bash "$lib/arm.sh" now || true
     rc=0
     said=$("$lib/raise" loaded) || rc=$?
+    watched
   fi
   if [ "$rc" = 0 ]; then
     rm -f "$told"

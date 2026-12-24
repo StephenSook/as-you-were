@@ -100,9 +100,17 @@ pub fn pool_is_far(config: &str) -> bool {
     config.contains_key("target") || pools.is_none_or(|pools| pools.values().any(|pool| pool.get("file").is_none()))
 }
 
-/// Where the monitor of this machine listens. The worker takes in every socket that it finds in this folder.
+/// The worker takes in every socket that it finds in this folder.
+pub const MONITORS: &str = "/run/virtax/vmm";
+
+/// Where the monitor of this machine listens.
 pub fn socket(machine: &str) -> PathBuf {
-    Path::new("/run/virtax/vmm").join(format!("raised-{machine}.sock"))
+    Path::new(MONITORS).join(format!("raised-{machine}.sock"))
+}
+
+/// Whose monitor listens at a socket with this name.
+pub fn whose(socket: &Path) -> Option<&str> {
+    socket.file_name()?.to_str()?.strip_prefix("raised-")?.strip_suffix(".sock")
 }
 
 pub fn monitor(socket: &Path) -> Result<Child, String> {
