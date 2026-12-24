@@ -2,6 +2,7 @@
 real one has no computer under it: there another server has to hear its last words."""
 import json
 import shutil
+from types import SimpleNamespace
 
 import pytest
 
@@ -10,7 +11,9 @@ import faults
 import judge
 import record
 import run
+import stand as stand_in
 from test_accept import console, meta, step
+import virtax
 
 
 @pytest.fixture
@@ -123,6 +126,57 @@ def test_a_driver_that_names_no_other_server(stand, line):
     rig.shown.append(line)
     with pytest.raises(ValueError):
         run.target(rig)
+
+
+class Asked(virtax.Rig):
+    """A server on which a machine is made. `stands` is what virtax says of the port, if not the truth."""
+
+    def __init__(self, kind, address=None, stands=None):
+        super().__init__(7, kind=kind)
+        self.address, self.stands, self.made = address, stands, []
+        self.build = None
+
+    def call(self, action, *args, timeout=120):
+        assert action == "ssh" or self.kind == "metal"
+        return f"listener_address={self.address}\n" if action == "show" else stand_in.VERSION + "\n"
+
+    def disk(self, owner):
+        return "dsk_1"
+
+    def inspection(self, timeout=2):
+        return None
+
+    def make(self, owner, kind, *args, command=()):
+        self.made.append((kind, *args))
+        let = [args[i + 1] for i, word in enumerate(args) if word == "--from"]
+        port = {"address": "server.example", "port": 1, "from": let if self.stands is None else self.stands}
+        return dict(id=kind + "_1", **port if kind == "port" else {})
+
+
+@pytest.mark.parametrize("kind,address,block", [
+    ("metal", "192.0.2.7", ["192.0.2.7/32"]), ("metal", "2001:db8::7", ["2001:db8::7/128"]), ("qemu", None, [])])
+def test_only_the_caller_reaches_a_real_server(kind, address, block):
+    """virtax takes a public port off the network card before the server's own filter sees a packet."""
+    rig = Asked(kind, address)
+    rig.create(SimpleNamespace(run="r"))
+    port, = [args for name, *args in rig.made if name == "port"]
+    assert port[port.index("--to") + 2:] == [word for b in block for word in ("--from", b)]
+
+
+@pytest.mark.parametrize("address", ["", "listener.example", "0.0.0.0", "::", "192.0.2.0/24"])
+def test_no_machine_without_the_callers_address(address):
+    rig = Asked("metal", address)
+    with pytest.raises(ValueError):
+        rig.create(SimpleNamespace(run="r"))
+    assert not rig.made
+
+
+def test_a_port_that_is_open_to_all():
+    """virtax says itself who is let in. Without that nothing is asked of the machine."""
+    rig = Asked("metal", "192.0.2.7", stands=[])
+    with pytest.raises(ValueError, match="port"):
+        rig.create(SimpleNamespace(run="r"))
+    assert not hasattr(rig, "target")
 
 
 def test_a_console_that_is_not_that_of_the_server(stand, tmp_path, monkeypatch):

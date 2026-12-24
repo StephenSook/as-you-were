@@ -1,0 +1,4 @@
+GT line=10 fires=10 late=520.2ms up=10.661 date=1798053763.013 boot=4d831ccb ctr=2053293146 fp=0 ram=317/0 disk=179042/0 tcp=0/0/0 conn=0 sleeps=8942 gaps=0 cpu=9036,8975 ping=150178,150178 ask=51509
+GT GAP 1106.6 ms at up=9.556
+GT line=11 fires=11 late=0.0ms up=11.141 date=1798053763.493 boot=4d831ccb ctr=2400503017 fp=0 ram=331/0 disk=186731/0 tcp=0/0/0 conn=0 sleeps=9382 gaps=1 cpu=9414,9426 ping=158478,158478 ask=53800
+GT line=12 fires=12 late=0.0ms up=12.141 date=1798053764.493 boot=4d831ccb ctr=2584610278 fp=0 ram=366/0 disk=204706/0 tcp=0/0/0 conn=0 sleeps=10330 gaps=1 cpu=10350,10378 ping=178747,178746 ask=59522

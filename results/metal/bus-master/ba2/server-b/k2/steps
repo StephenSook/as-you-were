@@ -1,0 +1,13 @@
+0.680 0.35 the second kernel's first program runs
+0.682 0.36 before anything else: BM-END 10 devices without a driver, bus master was on in 7, is on in 0
+0.721 0.39 KVM is loaded: /dev/kvm avic=N
+0.736 0.41 RESULT last count before the crash 430997, first count after it 430998, the next one | OWN pause by the processor's coun
+0.737 0.41 PROCESSORS of the dead kernel that stopped and left their registers: 12 of 12, all
+0.956 0.63 network device eth0 is on
+1.062 0.74 the guest is on the network again
+1.378 1.05 the lists of this kernel are written: 418 lines
+1.378 1.05 load on card and drives begins
+61.388 61.06 load ends: DRIVES under load for 60.0 s: read 3619 MB/s from both, errors 0 | written and read back 685 MB/s, errors 0, WRONG DATA 0
+61.389 61.06 card: [SUM][TX-C] 0.00-60.00 sec 164 GBytes 23.5 Gbits/sec 948 sender;[SUM][TX-C] 0.00-60.00 sec 164 GBytes 23.5 Gbits/sec receiver;[SUM][RX-C] 0.00-60.00 sec 141 GBytes 20.2 Gbits/sec 0 sender;[SUM][RX-C] 0.00-60.00 sec 141 GBytes 20.2 Gbits/sec receiver;
+61.390 61.06 lines of the IOMMU about faults: 0
+78.444 78.12 end of the round

@@ -9,6 +9,7 @@ pub mod follow;
 pub mod ground;
 pub mod hash;
 pub mod known;
+pub mod last;
 pub mod left;
 pub mod nat;
 pub mod rows;

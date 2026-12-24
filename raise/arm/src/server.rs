@@ -11,6 +11,7 @@ use crate::release::{self, Release};
 /// The installer's own checks, where it puts them. Each prints a line per reason and ends with 0 when there is none.
 /// All but the one in front ask systemd.
 const CHECKS: [&str; 3] = ["/usr/lib/raise/came-up.sh", "/usr/lib/raise/dumps.sh", "/usr/lib/raise/kept.sh"];
+const SIZE: &str = "/usr/lib/raise/size.sh";
 /// This one is about the interrupts of machines.
 const INTERRUPTS: &str = "/usr/lib/raise/apic.sh";
 /// Says what this server keeps, or why that cannot be told.
@@ -143,11 +144,20 @@ fn goes_on(read: impl Fn(&str) -> Option<String>) -> Vec<String> {
     reasons
 }
 
+/// Whether the second Linux has the memory for as many machines as there are now. This does not keep `raise arm` from
+/// loading it: with too little some of them may still go on, and without it none.
+pub fn too_many() -> Vec<String> {
+    script(SIZE)
+}
+
 fn too_small(place: &str, areas: &str) -> Option<String> {
     let has = place.trim().parse::<u64>().unwrap_or(0) >> 20;
     let asked = areas.lines().find_map(|line| line.strip_prefix("SECOND_MIB=")?.parse::<u64>().ok());
     match asked {
         Some(asked) if has >= asked => None,
+        Some(asked) if has == 0 => Some(format!(
+            "this start found no single free piece of {asked} MiB in the memory for the second Linux: restart this server"
+        )),
         Some(asked) => Some(format!("the second Linux has a place of {has} MiB, and {asked} MiB were asked for")),
         None => Some(format!("{AREAS} does not say how large the place of the second Linux has to be")),
     }
@@ -198,6 +208,8 @@ mod tests {
         assert_eq!(too_small("536870912\n", "KEEP_ID=1\nSECOND_MIB=512\n"), None);
         let reason = too_small("268435456\n", "SECOND_MIB=512\n").expect("too small");
         assert!(reason.contains("256 MiB") && reason.contains("512 MiB"), "{reason}");
+        let reason = too_small("0\n", "SECOND_MIB=512\n").expect("no place");
+        assert!(reason.contains("no single free piece of 512 MiB"), "{reason}");
         assert!(too_small("536870912\n", "KEEP_ID=1\n").is_some());
         assert!(too_small("", "SECOND_MIB=512\n").is_some());
     }

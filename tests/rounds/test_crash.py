@@ -4,7 +4,7 @@ import shutil
 
 import pytest
 
-from faults import crash_lines
+from faults import crash_lines, lives
 from run import observed
 from judge import judge
 
@@ -32,6 +32,20 @@ def test_the_excerpt_holds_the_marks_only():
             START + " (user@host) #1 SMP", "[    0.000000] Kernel command line: root=/dev/private "
             "elfcorehdr=0x34000000 console=ttyS0", "login:"]
     assert crash_lines("\r\n".join(told)) == [MARK, OOPS, START, RECORD]
+
+
+def test_a_real_serial_port():
+    """The firmware of a real server draws its screens on the same port, and the next Linux begins behind
+    them, on no line of its own. That is one more Linux, and here one without a record of the crash."""
+    panic = "[  863.469993] Kernel panic - not syncing: sysrq triggered crash"
+    screen = "\x1b[2J\x1b[1;1HPress F2\x1b[0;37;40m"
+    told = f"{MARK}\r\n{panic}\r\n[  863.70] ---[ end {panic[15:]} ]---\r\n{screen}{START} (user@host)\r\n" \
+        "[    0.000000] Kernel command line: root=/dev/private\r\n"
+    assert crash_lines(told) == [MARK, panic, START, "[    0.000000] Kernel command line: "]
+    first, second = lives(told)
+    assert first.crashes == [panic] and not second.record
+    # A lone carriage return, as a progress bar has it, begins a line too.
+    assert [life.release for life in lives("37%\r" + START)] == [None, "7.0.0-56-generic"]
 
 
 @pytest.mark.parametrize("marker", [OOPS, BUG])

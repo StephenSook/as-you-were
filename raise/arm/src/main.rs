@@ -277,7 +277,10 @@ fn loaded() -> Result<(), Vec<String>> {
     let mut reasons = load::check(&record);
     reasons.extend(grow::busy());
     match server::keeps(System::Runs) {
-        Ok(keeps) if keeps.name() == record.keeps => reasons.extend(server::reasons(keeps, System::Runs)),
+        Ok(keeps) if keeps.name() == record.keeps => {
+            reasons.extend(server::reasons(keeps, System::Runs));
+            reasons.extend(server::too_many());
+        }
         Ok(keeps) => {
             reasons.push(format!("the second Linux was loaded to keep {}, and this server keeps {keeps}", record.keeps))
         }
