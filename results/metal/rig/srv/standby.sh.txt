@@ -1,6 +1,0 @@
-# wait here for the other one to die. usage: standby.sh <run name> <address> <TCP client seconds, 0 = none> <options>
-cd /root/r; N=$1; IP=$2; CL=$3; shift 3; pkill -KILL -x rvmm; pkill -KILL -f client.py; sleep 0.3; mkdir -p runs/$N; cd runs/$N
-[ $CL -gt 0 ] && { setsid nohup python3 -I ../../src/client.py 10.77.0.2 $CL c.log > /dev/null 2>&1 < /dev/null & }
-[ -e /dev/khsave ] || set -- --nomod $*
-setsid nohup ../../rvmm standby $IP --cpu0 2 --beatcpu 1 --con g.log $* > v.log 2>&1 < /dev/null &
-for i in $(seq 1 100); do grep -qE 'TAKE ready|FAIL' v.log 2>/dev/null && break; sleep 0.1; done; cat v.log

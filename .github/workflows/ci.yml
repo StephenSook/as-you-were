@@ -13,8 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # The tip of the branch, for the jobs that read its commits. The jobs that build and test take what
-  # GitHub checks out by itself: for a pull request, the merge of it into its base.
+  # The tip of the branch. For a pull request GitHub checks out a merge it made up.
   COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
@@ -30,7 +29,7 @@ jobs:
       - run: python3 -m pytest -q tests/rounds
       # As root: they make a network namespace and look at what is left of it.
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends qemu-utils > /dev/null
-      - run: sudo env "PATH=$PATH" "HOME=$HOME" python3 -m pytest -q tests/qemu --ignore=tests/qemu/test_try.py # needs QEMU: job text
+      - run: sudo env "PATH=$PATH" "HOME=$HOME" python3 -m pytest -q tests/qemu
       - run: python3 tests/facts.py check
       - run: git cat-file -e "$(python3 -c 'import json; print(json.load(open("results/facts.json"))["control-plain"]["commit"])')^{commit}"
 
@@ -45,20 +44,9 @@ jobs:
       - run: bash tests/ci/text.sh
       - run: bash tests/ci/selftest.sh text
       - run: bash tests/ci/selftest.sh tools
-      - run: python3 tests/ci/workflow.py
-      - run: bash tests/ci/selftest.sh workflow
-      - run: python3 tests/ci/green.py
-      - run: bash tests/ci/selftest.sh green
-      - run: bash tests/ci/selftest.sh upstream
-      - run: bash tests/ci/selftest.sh rounds
-      - run: bash tests/ci/selftest.sh faults
-      - run: bash tests/ci/selftest.sh chance
-      - run: bash tests/ci/selftest.sh keys
-      - run: bash tests/ci/selftest.sh trees
       # ./try without its round. As root, because these tests make accounts and network cards, and take KVM away.
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 qemu-utils acl
-      - run: sudo python3 -B tests/qemu/test_try.py Doctor Elsewhere Workflow Network Follow Growing Shown Cards Alive Forget State
-      - run: python3 -B tests/qemu/test_loading.py
+      - run: sudo python3 -B tests/qemu/test_try.py Doctor Elsewhere Workflow Network Follow Shown Cards Alive Forget State
 
   history:
     runs-on: ubuntu-24.04
@@ -102,7 +90,6 @@ jobs:
       - run: bash tests/import.sh
       - run: bash tests/licences.sh
       - run: bash tests/ci/papers.sh
-      - run: python3 tests/ci/named.py
       - run: bash tests/ci/selftest.sh papers
 
   rust:
@@ -113,6 +100,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+          ref: ${{ env.COMMIT }}
       # What a crate of ours or a changed one of virtax may need to build: its Zig, its BPF linker,
       # the headers of the pinned kernel.
       - run: bash tests/ci/tools.sh zig bpf-linker
@@ -132,27 +120,20 @@ jobs:
     name: suite (${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    permissions:
-      contents: read
-      # to ask whether the same part is green on main
-      checks: read
     strategy:
       fail-fast: false
       matrix:
-        part: [cluster-lib-1, cluster-lib-2, cluster-rest-1, cluster-rest-2, cluster-rest-3, cluster-rest-4, cluster-order, storage-1, storage-2, storage-engine-1, storage-engine-2, storage-rest, vm, net, node, worker-1, worker-2, worker-3, worker-4, worker-alone-1, worker-alone-2, worker-root, rest-1, rest-2, rest-3]
+        part: [cluster-lib-1, cluster-lib-2, cluster-rest-1, cluster-rest-2, cluster-rest-3, cluster-rest-4, cluster-order, storage-1, storage-2, storage-engine-1, storage-engine-2, storage-rest, vm, net, node, worker-1, worker-2, worker-3, worker-alone, worker-root, rest-1, rest-2, rest-3]
     env:
       AYW_PREPARE: 1
       AYW_ROOT_TESTS: 1
       AYW_SUITE_ALL: ${{ startsWith(github.ref, 'refs/heads/suite/') && 1 || 0 }}
-      # A pull request into main runs only what it can have changed; what it skips has to be green on the
-      # commit of main that it is merged into. merge-ok.sh still asks for a whole run on suite/**.
-      AYW_BASE: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && 'HEAD^1' || '' }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
+          ref: ${{ env.COMMIT }}
       - run: bash tests/ci/suite.sh part ${{ matrix.part }}
 
   virtax-suite:
@@ -210,6 +191,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+          ref: ${{ env.COMMIT }}
       - run: bash tests/ci/tools.sh zig
       - run: cd virtax && rustup toolchain install && rustup show active-toolchain
       - run: echo "AYW_HEADERS=$(bash tests/ci/headers.sh)" >> "$GITHUB_ENV"

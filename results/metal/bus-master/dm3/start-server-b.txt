@@ -1,4 +1,0 @@
-OWN memory at physical address 0x400000000, 274 MiB, number of this run 0x4b6e30f0b70d8d77
-RVMM running, tsc 3892708 kHz, a reader may connect
-SOFAR last 0, values 0, again 0, wrong 0
-GT line=3 fires=3 late=0.0ms up=3.134 date=1798061319.989 boot=c2fc2148 ctr=7077494065 fp=0 ram=78/0 disk=35890/0 tcp=0/0/0 conn=0 sleeps=2812 gaps=0 cpu=2818,2798 ping=44906,44906 ask=17067

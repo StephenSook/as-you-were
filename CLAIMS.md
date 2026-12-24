@@ -25,10 +25,8 @@ What this project says it does, and how far each sentence is shown. Only a PROVE
 | P11 | A crashed server can talk to its neighbours through its old memory before any card driver is loaded. Real servers, 2 rounds. | - | - | - | raw files not published | EARLIER |
 | S1 | A real virtax monitor goes on from kept memory in a second kernel. Virtual servers, 34 of 34 rounds. No worker, cluster, memory module or public port in it. | - | - | - | raw files not published | EARLIER |
 | S4 | Confirmed disk writes are there after the crash with virtax's storage server. Shown in parts, not in one run with a real drive. | - | - | - | raw files not published | EARLIER |
-| S3 | The crash path writes down the processors of a running machine out of KVM's own structs, the second Linux reads each value by its name, and a machine of virtax goes on with them. | raise/state/src/names.rs | pub const ALL: | raise/state/src/names.rs::a_name_that_is_missing_is_named | raw files not published | SPIKE |
-| S9 | The same for a processor that was in the middle of an instruction which KVM carries out for it. | - | - | - | raw files not published | SPIKE |
-| S5 | A connection through a public port goes on after the crash when the machine is the one that speaks before the caller. | raise/net/src/flows.rs | pub fn find | raise/net/src/flows.rs::a_callers_connection_is_kept_with_its_way_back | raw files not published | SPIKE |
-| S6 | virtax's worker takes its machine back after the crash, and `vx machine exec` reaches the same life of it. | virtax/worker/bin/src/work/raised.rs | fn take_back | virtax/worker/bin/src/work/tests/raised.rs::a_machine_that_came_back_is_taken_back_without_a_start | raw files not published | SPIKE |
+| S3 | The second Linux finds the processors of a running machine by name, also in the middle of an instruction. | - | - | - | raw files not published | SPIKE |
+| S5 | A connection through a public port goes on when the guest speaks first. | - | - | - | raw files not published | SPIKE |
+| S6 | virtax's worker takes its machine back in the second kernel. | - | - | - | raw files not published | SPIKE |
 | S7 | Three servers with virtax crash at the same moment, and the cluster and the machines go on. | - | - | - | raw files not published | SPIKE |
 | S8 | A real server, not a virtual one, runs a virtax machine on. | - | - | - | raw files not published | SPIKE |
-| S10 | On one kind of virtual server a machine made with virtax goes on after a crash of the server's Linux, with its memory, its open connections and every confirmed write, and both judges say so. | raise/next/src/machines.rs | pub async fn go_on | tests/rounds/test_again.py::test_the_silence_and_the_wait_after_it_are_two_numbers | raw files not published | SPIKE |

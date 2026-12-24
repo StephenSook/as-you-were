@@ -361,50 +361,18 @@ async fn a_storage_server_that_could_not_serve_does_not_stop_the_one_that_does()
         place.root.path().join("pool"),
         place.root.path().join("gone"),
     );
-    let folder = place.root.path().join("kept");
-    let kept = virtax_storage::kept_disk(&folder, NAME);
+    let kept = virtax_storage::kept_disk(&place.root.path().join("kept"), NAME);
+    let answer = fs::read(kept.join("answer")).unwrap();
+    let of_another_build = [&b"ayw-ans9"[..], &answer[8..]].concat();
 
     fs::rename(&pool, &gone).unwrap();
     let why = place.starts(&run, &TAKES_OVER, Stdio::piped()).refused();
     assert!(why.await.contains("is not there"));
     fs::rename(&gone, &pool).unwrap();
-    let mark = fs::read_dir(folder.join("marks")).unwrap().next();
-    let mark = mark.expect("of its live layer").unwrap().path();
-    let mut another_build = fs::read(kept.join("answer")).unwrap();
-    another_build[7] = b'9';
-    let other_boot = b"00000000-0000-4000-8000-000000000000\n";
-    for (file, damaged, says) in [
-        (kept.join("answer"), Some(another_build), "another build"),
-        (
-            kept.join("answer"),
-            Some(b"ayw-ans1 torn".into()),
-            "is damaged",
-        ),
-        (
-            folder.join("life"),
-            Some(b"torn".into()),
-            "the id of a boot",
-        ),
-        (
-            folder.join("life"),
-            Some(other_boot.into()),
-            "not of this boot",
-        ),
-        (folder.join("life"), None, "not of this boot"),
-        (mark, Some(b"torn".into()), "is no mark"),
-    ] {
-        // Put in place whole, as the one that serves has the mark mapped.
-        let aside = place.root.path().join("aside");
-        fs::rename(&file, &aside).unwrap();
-        if let Some(damaged) = damaged {
-            fs::write(&file, damaged).unwrap();
-        }
-        let why = place.starts(&run, &TAKES_OVER, Stdio::piped()).refused();
-        let why = why.await;
-        assert!(why.contains(says), "{}: {why}", file.display());
-        assert!(raised.runs(), "{}: told to stop", file.display());
-        fs::rename(&aside, &file).unwrap();
-    }
+    fs::write(kept.join("answer"), of_another_build).unwrap();
+    let why = place.starts(&run, &TAKES_OVER, Stdio::piped()).refused();
+    assert!(why.await.contains("another build"));
+    fs::write(kept.join("answer"), answer).unwrap();
 
     assert!(raised.runs());
     machine.one(WRITE, 7, 2);

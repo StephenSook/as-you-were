@@ -12,10 +12,6 @@ exec.txt     from c-1 on: `vx machine exec` in that second machine after the cra
 programs.txt from d-1 on: the SHA-256 of every program of ours and of virtax's on that server, before the crash
 wire.txt     from f-1 on: what tests/rounds/next/wire.py read out of a capture of all packets at the caller
 
-The rounds b-2 to g-2 of this table lie in results/superseded now, as vx-b-2 to vx-g-2. They were recorded before form 5 of
-a round, so the judges of today say INCOMPLETE recorded_before_form_5 for each, and no number of ours stands on them. What
-follows is what the judges of that day said.
-
         judges' word for the crash             confirmed writes  on the disk after it  longest silence
 first   not judged, see its README.txt         -                 -                     3264 ms
 b-2     PASS crash_survived                    36                36                    4680 ms
@@ -36,9 +32,10 @@ c-1, d-1  raise-next was an older build, which takes the empty folder of a remov
 e-1 to e-3 are one server, one after another, with an ordinary restart between them, and all programs of the three are the
         same (programs.txt). In each a request was on its way when the server crashed.
 f-1, f-2  As e-1 to e-3, and the second Linux wakes its other processors. The machines went on after 1457 and 1387 ms, the
-        caller had its answer a second later. Why the first data came a second late is not known.
-g-1, g-2  And the monitors open the machines' taps while the network is still coming back. Here the data did not come
-        late. In a try round that is not in this folder it did with these programs too: 1362 and 1811 ms are the good case.
+        caller had its answer a second later: the server's first question for the caller's address (ARP) did not reach the
+        wire, and Linux asks again only after a second. Why it was lost is not known.
+g-1, g-2  And the monitors open the machines' taps while the network is still coming back. Here the first question arrived.
+        In a try round that is not in this folder it was lost with these programs too: 1362 and 1811 ms are the good case.
 b-1 to b-3 are one server, one after another, with an ordinary restart between them and nothing changed.
 In b-2 and b-3 steps.txt names machines that do NOT go on. Those were removed before: their empty folders were still there.
 Before `first` two crashes failed: no machine could be reached afterwards, because the network's namespace was lost.

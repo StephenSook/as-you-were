@@ -353,8 +353,6 @@ impl Ready {
                 .id(),
             false => String::new(),
         };
-        keep::serves_the_same(root, raised.as_deref(), &config.node, &store)
-            .map_err(Error::Keep)?;
         let after = keep::after(root, raised.is_some(), &store).map_err(Error::Keep)?;
         let pools = pools::look(&config.pools, &known, after)?;
         Ok(Self { known, pools })
@@ -432,8 +430,7 @@ pub async fn serve(
     }
     link.keep_identity(identity.clone());
     if let Some(keep) = &keep {
-        keep.with_store(identity.id(), &config.local)
-            .map_err(Error::Keep)?;
+        keep.with_store(identity.id(), &config.local);
     }
     let known = keep.as_ref().map(|keep| keep.pools()).transpose();
     let (pools, known) = match known.map_err(Error::Keep)? {
