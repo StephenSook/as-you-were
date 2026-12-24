@@ -8,11 +8,11 @@ Not in the list, because run.py did not give the order: `first`, crashes of serv
 and others), and crashes that a test of ours made without a judge. A run that stopped before its crash gave no order.
 
 The rounds of 24 December from own-2 on are not counted either. They came after the five and asked single questions: own-2 the
-product's own way from its installer to the crash, late-* and door-* what a planted fault does, wrestart-crash-1 a crash after
-`systemctl restart virtax-worker`. In door-* and wrestart-crash-1 raise-next and virtax-worker are of the commit named here, all
-other programs of 00354d0e3.
+product's own way from its installer to the crash, late-*, door-* and efi-* what a planted fault does, wrestart-crash-1 a crash
+after `systemctl restart virtax-worker`, living-* what a starter that is killed does. In door-*, efi-* and wrestart-crash-1
+raise-next and virtax-worker are of the commit named here, all other programs of 00354d0e3.
 
-time          name              build       rounds      said         reasons                                     kept as                 why it did not pass
+time          name              build       rounds      said         reasons                                     kept as                 what was planted, or why it did not pass
 23 Dec 22:31  vx-a2             -           dfa2341d0   INCOMPLETE   missing_crash_record                        superseded/vx-a-2       the second Linux had not named itself on the console
 23 Dec 22:45  vx-b-1            -           dfa2341d0   PASS         crash_survived                              superseded/vx-b-1
 23 Dec 22:47  vx-b-2            -           dfa2341d0   PASS         crash_survived                              superseded/vx-b-2
@@ -60,9 +60,13 @@ time          name              build       rounds      said         reasons    
 24 Dec 05:22  five-5            00354d0e3   00354d0e3   PASS         crash_survived                              h-5
 24 Dec 05:53  own-2             00354d0e3   00354d0e3   PASS         crash_survived                              -
 24 Dec 06:05  late-old-3        22907e04d   00354d0e3   FAIL         guest_silent                                late-monitor/old        planted: a monitor that listens 200 ms late; see results/late-monitor
-24 Dec 06:09  late-new-1        00354d0e3   00354d0e3   PASS         crash_survived                              late-monitor/new
+24 Dec 06:09  late-new-1        00354d0e3   00354d0e3   PASS         crash_survived                              late-monitor/new        planted as late-old-3; passed
 24 Dec 06:44  door-old-4        bb37648d0   00354d0e3   FAIL         guest_silent                                -                       planted: nft never ends in the second Linux, and nothing is kept of one machine labelled recovery=strict; both others ran again, and virtax's worker never took their taps, repaired since
 24 Dec 06:50  door-new-1        c9079b91c   00354d0e3   FAIL         original_connection_lost,connection_reset   -                       planted as door-old-4; the worker took both taps, the old connections of the judged machine were lost as docs/LIMITS.md says
 24 Dec 06:53  wrestart-crash-1  c9079b91c   00354d0e3   PASS         crash_survived                              -
+24 Dec 07:04  efi-old-1         bb37648d0   00354d0e3   FAIL         guest_silent                                -                       planted: nft never ends in the second Linux; one machine labelled recovery=strict was started by firmware, so it stays down. Both others ran again, and virtax's worker never took their taps, repaired since
+24 Dec 07:12  efi-new-1         c9079b91c   00354d0e3   FAIL         connection_silent,connection_closed         -                       planted as efi-old-1; the worker took both taps and a new connection was answered, the old connections were lost as docs/LIMITS.md says
+24 Dec 08:18  living-new-4      0619d1bbf   00354d0e3   PASS         crash_survived                              -                       planted: raise-next is killed by SIGKILL right after a machine was restored; passed
+24 Dec 08:28  living-old-1      0619d1bbf   00354d0e3   FAIL         guest_silent                                -                       planted as living-new-4, with raise-first of 26076fa2c, which starts the server again over the machine that runs; repaired in 0619d1bbf
 
-51 orders: 39 PASS, 12 not. 6 of those 12 had a fault planted into the second Linux.
+55 orders: 40 PASS, 15 not. 9 of those 15 had a fault planted into the second Linux, and so had 2 of the 40.
