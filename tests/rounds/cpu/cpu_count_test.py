@@ -15,6 +15,8 @@ PANIC = (
     "[   27.9] Call Trace:\n"
     "[    0.0] No irq handler for 0.35\n"
 )
+INTERRUPTED = PANIC.replace("sysrq: Trigger a crash", "Uhhuh. NMI received for unknown reason 30 on CPU 0.").replace(
+    "sysrq triggered crash", "NMI: Not continuing")
 LISTS = ("work", "tick", "late", "struck", "ran")
 
 
@@ -53,6 +55,8 @@ class Case:
         self.second = ["round: kernel <0> No irq handler for 0.35"]
         self.panic = PANIC
         self.after = ""
+        self.never = None  # What the judge must not say.
+        self.stopped = 1250  # So many ms before the second Linux says so. It goes on with the machine 677 ms after that.
         self.stop = {"me": "2ba4", "sent": STOP, "got": STOP - 1, "lines": STOP // 10, "disk": STOP,
                      "work": [STOP] * processors, "tick": [5 * STOP] * processors, "holds": [0] * processors}
         self.heard = lambda said, number: said
@@ -72,6 +76,7 @@ class Case:
         console = "\n".join(before) + "\n" + self.panic
         if self.stop:
             exits = [[0, 0, 1]] * self.processors
+            console += f"raise-first: all 4 processors of the dead Linux stopped, {self.stopped} ms ago; processor 1 had crashed\n"
             console += f"round: stop {json.dumps(self.stop)}\nround: exits {exits}\nround:   677 ms went on\n"
         console += "\n".join(after) + "\nround: 12684 ms still runs\n" + "\n".join(self.second) + "\n" + self.after
         for name, text in (self.files | {"round.json": json.dumps(self.about), "far.txt": "\n".join(far) + "\n",
@@ -79,7 +84,8 @@ class Case:
             (folder / name).write_text(text)
         count = [sys.executable, "-I", str(HERE / "count.py"), str(folder)]
         done = subprocess.run(count, capture_output=True, text=True)
-        return done.returncode, done.stdout + done.stderr
+        said = done.stdout + done.stderr
+        return done.returncode, f"{self.never!r} was said\n{said}" if self.never and self.never in said else said
 
 
 def frozen(name, at=None):
@@ -157,11 +163,48 @@ wrong("programs that were charged, as /proc says it", "as /proc says it: charged
     {"stat": said["stat"] + 200} if number > STOP else {}))
 wrong("one program that was charged", "the program of processor 1: charged 2", 2, heard=lambda said, number: said | (
     {"ran": [said["ran"][0], said["ran"][1] + 2_000_000]} if number > STOP else {}))
+# 2050 ms lie between the last line before the crash and the first one after it, and in 1123 of them this machine ran.
+def charged(ms):
+    return {"stopped": 250, "heard": lambda said, number: said | ({"used": said["used"] + ms * 1000} if number > STOP else {})}
+
+
+wrong("programs that were charged for more than the time in which they could run", "all programs: charged 1255", **charged(1250))
+CASES.append(("programs of a machine that ran for long before it made a line", 0, "RIGHT", 1, lambda this: vars(this).update(charged(1000))))
 wrong("a stall in the machine", "rcu: INFO", after="[   30.1] rcu: INFO: rcu_preempt detected stalls\n")
 wrong("a second panic", "Kernel panic - not syncing: F", after="[    9.1] Kernel panic - not syncing: Fatal exception\n")
 wrong("a fault before the crash", "general protection", panic="[   26.1] Oops: general protection fault\n" + PANIC)
 wrong("an interrupt that no card explains", "for 0.36", second=["round: kernel <0> No irq handler for 0.36"])
 wrong("a machine that was refused", "was not started again", stop=None)
+
+
+RESTART = (
+    "[   16.2] Kernel panic - not syncing: Attempted to kill init! exitcode=0x00000005\n"
+    "INFO virtax_vmm::orders: the machine restarts itself machine=one\n"
+)
+
+
+def ends_at(last):
+    """The machine makes no line behind this one."""
+    return lambda said, number: said if number <= last else None
+
+
+@case("a machine that started again", 1, "started again after the comeback: Kernel panic - not syncing: Attempted")
+def _(this):
+    this.heard = this.shown = ends_at(STOP + 6)
+    this.after = RESTART
+    this.never = "stands still"
+
+
+@case("one that started again before it made a line", 1, "started again after the comeback: ")
+def _(this):
+    this.heard = this.shown = ends_at(STOP)
+    this.after = "INFO virtax_vmm::orders: the machine restarts itself machine=one\n"
+
+
+@case("a machine that stands still is not one that started again", 1, "the program of processor 0 stands still")
+def _(this):
+    this.heard = this.shown = frozen("work")
+    this.never = "started again"
 
 
 @case("a second Linux that gave up", 1, "did not go on")
@@ -204,6 +247,26 @@ def _(this):
     this.about["notifiers"] = "Y"
 
 
+@case("a second Linux that does not say when the dead one stopped", 2, "does not say when")
+def _(this):
+    this.stopped = ""
+
+
+@case("a server that an interrupt from outside made panic", 0, "RIGHT")
+def _(this):
+    this.about["kind"], this.panic = "1-busy-nmi", INTERRUPTED
+
+
+@case("a server that panicked by such an interrupt where none was planted", 1, "NMI: Not continuing")
+def _(this):
+    this.panic = INTERRUPTED
+
+
+@case("a server that panicked by another cause before the planted interrupt", 1, "sysrq triggered crash")
+def _(this):
+    this.about["kind"] = "1-busy-nmi"
+
+
 @case("a sick test server", 2, "died of the computer")
 def _(this):
     this.about["faults"] = 3
@@ -238,7 +301,7 @@ def main():
         change(this)
         with tempfile.TemporaryDirectory() as folder:
             got, said = this.judged(Path(folder))
-        if got != code or words_wanted not in said:
+        if got != code or words_wanted not in said or said.startswith(repr(this.never)):
             failed += 1
             print(f"FAILED {name}: ended with {got} and not {code}, or without {words_wanted!r}\n{said}")
     print(f"{len(CASES) - failed} of {len(CASES)} as they have to be")

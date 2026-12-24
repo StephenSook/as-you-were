@@ -39,6 +39,10 @@ python3 -I "$here/plain.py" ask "$address" "$port" 1200 "$out/caller.jsonl" "$va
 caller=$!
 python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" 600 40
 server ssh "$n" 'virtax-worker --version; dmesg | tail -40; ls -la /root/raise; free -m; cat /proc/iomem | grep -i -A3 crash; journalctl -b -u raise-arm -u raise-net -u raise-state -u virtax-worker --no-pager | tail -80; grep -r . /sys/module/kvm_intel/parameters; lsmod | grep -i "kvm\|virtax"; raise-state arm; cat /proc/cpuinfo | sed -n 1,28p' > "$out/before.txt" 2>&1 || true
+# What goes over the wire, seen from the side that asks.
+sudo -n tcpdump -i any -n -s 96 -w "$out/wire.pcap" tcp port "$port" > "$out/tcpdump.txt" 2>&1 &
+wire=$!
+sleep 2
 said=$(server crash "$n")
 echo "$said"
 from=$(sed -n 's/^console_from=//p' <<< "$said") asked=$(sed -n 's/^asked_ns=//p' <<< "$said")
@@ -50,6 +54,10 @@ for _ in $(seq "${WAIT:-240}"); do
 done
 kill "$caller" 2> /dev/null || true
 wait "$caller" || true
+sudo -n kill "$wire" 2> /dev/null || true
+wait "$wire" || true
+sudo -n tcpdump -n -tt -r "$out/wire.pcap" > "$out/wire.txt" 2> /dev/null || true
+sudo -n rm -f "$out/wire.pcap"
 say "Linux on the console after the crash: $(server console "$n" --from "$from" | grep -ac 'Linux version') times"
 server ssh "$n" 'cat /proc/sys/kernel/random/boot_id; cat /proc/cmdline; uptime; free -m; vx machine list; dmesg | tail -60; journalctl -b --no-pager | tail -150; tail -n 3 /keep/raise/wakes.jsonl; ls -la /keep/raise /run/raise' > "$out/after.txt" 2>&1 || say 'no login after the crash'
 server ssh "$n" 'gzip -c /run/raise/room' > "$out/room.gz" 2> /dev/null || true

@@ -127,6 +127,26 @@ setup() { # a new server with our areas in force and virtax's own services switc
   address=$(server show "$n" | sed -n 's/^address=\(.*\)\.[0-9]*$/\1.200/p')
 }
 
+unmade() { # only on this branch: a busy machine for a minute with no kernel module of virtax or of us in the server
+  local far boot
+  mkdir "$out/unmade"
+  on 'rmmod virtax_host; lsmod | grep virtax || echo "no module of virtax"' > "$out/unmade/modules.txt" 2>&1 || true
+  on 'mkfs.ext4 -q -F /dev/nvme0n1'
+  on "systemd-run --quiet --unit cpu-unmade --property StandardOutput=append:/root/cpu/unmade.txt \
+    --property StandardError=append:/root/cpu/unmade.txt --setenv VIRTAX_LOG=warn \
+    /root/cpu/cpu-round start $address $port /dev/nvme0n1 2 256 1 12 plain"
+  python3 -I "$here/cpu/far.py" "$address" "$port" "$out/unmade/far.txt" &
+  far=$!
+  for _ in $(seq 240); do [ ! -s "$out/unmade/far.txt" ] || break; sleep 0.5; done
+  sleep 60
+  on 'lsmod | grep virtax || echo "no module of virtax"; systemctl kill --signal=KILL cpu-unmade; cat /root/cpu/unmade.txt' > "$out/unmade/start.txt" 2>&1 || true
+  kill "$far" 2> /dev/null || true
+  say "without a module: $(tail -n 1 "$out/unmade/far.txt" | cut -c1-20), $(grep -o 'odd=[0-9]*' "$out/unmade/far.txt" | tail -n 1)"
+  boot=$(on cat /proc/sys/kernel/random/boot_id)
+  on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
+  back "$boot"
+}
+
 round() { # round <kind> <number>
   local kind=$1 to=$out/$1-$2 crash=$(($2 % 4)) processors=${1%%-*} busy=0 plant=- clock='' moved=true
   local boot from far faults=0 notifiers kept
@@ -224,8 +244,11 @@ run() {
   build "$work"
   say 'a new server'
   setup
+  [ -z "${UNMADE:-}" ] || unmade
   for number in $(seq "$rounds"); do
     for kind in "${kinds[@]}"; do
+      # Only on this branch: <kind>:<most rounds of it>
+      [[ $kind != *:* ]] || { [ "$number" -le "${kind#*:}" ] || continue; kind=${kind%:*}; }
       say "$kind $number"
       round "$kind" "$number"
     done

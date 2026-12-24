@@ -21,6 +21,7 @@ print(*[m["out_dir"] for m in made if m["reason"] == "build-script-executed" and
   sha256sum "$module"
   HOST_MODULE=$module bash "$here/state.sh" build "$to/state"
   HOST_MODULE=$module bash "$here/cpu.sh" build "$to/cpu"
+  mkdir "$to/still" && HOST_MODULE=$module bash "$here/still.sh" build "$to/still"
   "${CC:-cc}" -O2 -Wall -Wextra -Werror -static -pthread -o "$to/traps" "$here/cpu/traps.c"
   tar -C "$to" -cf "$to.tar" .
 }
@@ -35,11 +36,17 @@ look() {
   { echo 'in a server without our parts'; server ssh "$n" 'uname -r; lsmod | grep -c virtax; /root/traps 60 2'; } >> "$out/traps.txt" 2>&1 || true
   cat "$out/traps.txt"
   server forget "$n" --hard || true
-  BUILT=$built/state bash "$here/state.sh" run "$n" "$out/state" 30 || echo "state.sh ended with $?"
-  server console "$n" > "$out/state-console.txt" 2> /dev/null || true
-  server forget "$n" --hard || true
+  if grep -q GenuineIntel /proc/cpuinfo; then
+    BUILT=$built/state bash "$here/state.sh" run "$n" "$out/state" 30 || echo "state.sh ended with $?"
+    server console "$n" > "$out/state-console.txt" 2> /dev/null || true
+    server forget "$n" --hard || true
+    BUILT=$built/still bash "$here/still.sh" run "$n" "$out/still" 2 counters || echo "still.sh ended with $?"
+    server forget "$n" --hard || true
+  else
+    KINDS='2-busy:4 2-busy-one:2 1-busy:2'
+  fi
   # shellcheck disable=SC2086 # a list of words
-  BUILT=$built/cpu bash "$here/cpu.sh" run "$n" "$out/cpu" "${ROUNDS:-2}" ${KINDS:-2-busy 2-busy-one 2-busy-unwatched 2-quiet 1-busy 1-quiet CONTROL-registers 1-busy-nmi 2-busy-nmi} ||
+  UNMADE=1 BUILT=$built/cpu bash "$here/cpu.sh" run "$n" "$out/cpu" "${ROUNDS:-2}" ${KINDS:-2-busy 2-busy-unwatched 1-busy-nmi 2-busy-nmi 2-busy-one:3 2-quiet:3 1-busy:3 1-quiet:3 CONTROL-registers:3} ||
     echo "cpu.sh ended with $?"
   server console "$n" > "$out/cpu-console.txt" 2> /dev/null || true
   server down "$n" --hard || true

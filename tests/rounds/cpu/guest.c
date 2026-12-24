@@ -55,6 +55,8 @@ static struct {
 static clockid_t used_by[MOST];
 
 static count bad_registers, bad_rights, bad_traps, bad_blocks, bad_words, bad_alarms, late[MOST];
+// Traps that are no hit of a watched word. The kernel counts those itself, and sends no signal for them.
+static count odd;
 // The alarm that rang latest after it was due: both by the machine's own time.
 static count alarms, due, rang;
 static int processors, busy, far, disk;
@@ -139,8 +141,6 @@ static int watch(u64 *word) {
   return syscall(SYS_perf_event_open, &what, 0, -1, -1, 0);
 }
 
-// A trap that is no hit of the watched word. The kernel counts those itself, and sends no signal for them.
-static count odd;
 static void trapped_by_nobody(int signal, siginfo_t *what, void *place) {
   (void)signal;
   if (odd++ < 20)
@@ -336,9 +336,9 @@ static int status(char *out, int room) {
   int length = text("/sys/devices/system/clocksource/clocksource0/current_clocksource", clock, sizeof clock);
   if (length) clock[length - 1] = 0;
 #define N(value) (unsigned long long)(value)
-  int bytes = snprintf(out, room, "me=%llx clock=%s used=%llu stat=%llu disk=%llu got=%llu bad_registers=%llu bad_rights=%llu bad_traps=%llu bad_blocks=%llu bad_words=%llu bad_alarms=%llu alarms=%llu due=%llu rang=%llu ",
+  int bytes = snprintf(out, room, "me=%llx clock=%s used=%llu stat=%llu disk=%llu got=%llu bad_registers=%llu bad_rights=%llu bad_traps=%llu bad_blocks=%llu bad_words=%llu bad_alarms=%llu alarms=%llu due=%llu rang=%llu odd=%llu ",
     N(shown->name), clock, N(clock_ns(CLOCK_PROCESS_CPUTIME_ID) / 1000), N(charged()), N(shown->disk), N(shown->got), N(bad_registers),
-    N(bad_rights), N(bad_traps), N(bad_blocks), N(bad_words), N(bad_alarms), N(alarms), N(due), N(rang));
+    N(bad_rights), N(bad_traps), N(bad_blocks), N(bad_words), N(bad_alarms), N(alarms), N(due), N(rang), N(odd));
   bytes += row(out + bytes, room - bytes, "work", shown->work, 1);
   bytes += row(out + bytes, room - bytes, " tick", shown->tick, 1);
   bytes += row(out + bytes, room - bytes, " late", late, 1000);

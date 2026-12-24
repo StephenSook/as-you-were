@@ -23,7 +23,9 @@ static void *one(void *number) {
   int at = (int)(intptr_t)number;
   static _Alignas(64) volatile uint64_t watched[64][8];
   cpu_set_t only;
-  CPU_ZERO(&only), CPU_SET(at, &only), sched_setaffinity(0, sizeof only, &only);
+  CPU_ZERO(&only);
+  CPU_SET(at, &only);
+  sched_setaffinity(0, sizeof only, &only);
   struct perf_event_attr what = {.type = PERF_TYPE_BREAKPOINT, .size = sizeof what, .bp_type = HW_BREAKPOINT_W,
     .bp_addr = (uint64_t)watched[at], .bp_len = HW_BREAKPOINT_LEN_8, .exclude_kernel = 1, .exclude_hv = 1};
   int traps = syscall(SYS_perf_event_open, &what, 0, -1, -1, 0);

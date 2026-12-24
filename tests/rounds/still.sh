@@ -87,6 +87,8 @@ say() { printf '%s %s\n' "$(date -u +%T)" "$*" >&2; }
 
 build() { # build <folder>: what the server gets, made from this tree. What is made for a kernel is made in the server.
   local to=$1 cargo=${CARGO:-cargo} release control
+  # Only on this branch: made before, on another computer.
+  [ -z "${BUILT:-}" ] || { cp -R "$BUILT/." "$to/"; return; }
   mkdir -p "$to/plant" "$to/image" "$to/tree" "$to/kernel"
   cp "$here"/still/* "$to/plant/"
   "${CC:-cc}" -O2 -Wall -Wextra -Werror -static -o "$to/image/next" "$to/plant/look.c" "$to/plant/region.c"
@@ -429,6 +431,7 @@ check() {
 }
 
 case ${1:-} in
+  build) build "$2" ;;
   run) shift; run "$@" ;;
   loads) shift; loads "$@" ;;
   check) [ $# = 2 ] || usage; check "$2" ;;
