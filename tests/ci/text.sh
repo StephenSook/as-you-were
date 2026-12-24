@@ -24,7 +24,7 @@ search 'a dash or a curly quote that is not plain ASCII' '[\x{2013}\x{2014}\x{20
 mapfile -t prose < <(printf '%s\n' "${files[@]}" | grep -E '\.(md|html|txt)$' | grep -v '^tests/ci/')
 [ "${#prose[@]}" -ge 2 ] || { echo "only ${#prose[@]} text files seen"; exit 1; }
 search 'a claim that no test can prove' \
-  '\bnobody\b|\bno one else\b|\bnovel\b|\bimpossible\b|no data loss|world.?s first|first ever|first-ever|the first (system|project|tool|entry|to)\b|never been done|seamless|revolutionary' "${prose[@]}"
+  '\bnobody\b|\bno one else\b|\bnovel\b|\bimpossible\b|no data loss|world.?s first|first ever|first-ever|the first (system|project|tool|entry)\b|the first to\b(?! the last\b)|never been done|seamless|revolutionary' "${prose[@]}"
 search "virtax's core is source-available, not open source" 'open[ -]source' "${prose[@]}"
 
 crlf=$(git ls-files --cached --others --exclude-standard --eol -- ':!virtax' ':!LICENSES' | grep -E 'w/(crlf|mixed)' || true)

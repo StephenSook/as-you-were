@@ -1,0 +1,329 @@
+//! The machines that were kept, each one brought back on its own: one that cannot go on is named with its reason and
+//! holds up none of the others.
+
+use crate::{programs, whole};
+use prost::Message;
+use raise_state::record::Record;
+use raise_state::state;
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::process::Child;
+use tokio::sync::watch;
+use tokio::task::JoinSet;
+use virtax_vmm::RestoreRequest;
+use virtax_vmm::keep::{After, load, record};
+use virtax_vmm::proto::kept::keeping_client::KeepingClient;
+use virtax_vmm::proto::kept::{ComeBack, Exit, KeepRequest, Order, Phase};
+use virtax_vmm::proto::saved;
+use virtax_vmm::vmm_client::VmmClient;
+
+/// The file without which nothing in a machine's folder is a machine (docs/KEPT.md). The folder of one that ended stays,
+/// and so does the one of a machine that was never kept: they are not here to go on, and virtax starts what is to run.
+const ORDER: &str = "order";
+
+/// The names of all machines that were kept. A name that begins with a dot is none (docs/KEPT.md).
+pub fn kept(folder: &Path) -> Result<Vec<String>, String> {
+    let failed = |error: std::io::Error| format!("{}: {error}", folder.display());
+    let mut names = Vec::new();
+    let entries = match fs::read_dir(folder) {
+        // The monitor of a kept machine makes it, and none ran here yet.
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(names),
+        entries => entries.map_err(failed)?,
+    };
+    for entry in entries {
+        let entry = entry.map_err(failed)?;
+        let name = entry.file_name();
+        let name = name.to_str().ok_or_else(|| format!("{name:?} is no name of a machine"))?;
+        if !name.starts_with('.') && entry.path().join(ORDER).exists() {
+            names.push(name.to_owned());
+        }
+    }
+    names.sort();
+    Ok(names)
+}
+
+/// The taps of a machine's network, or none when its monitor had written down that it cannot go on. The network does not
+/// wait for the rest of a machine to be read, and what that shows is not known here.
+pub fn taps_of(directory: &Path) -> Vec<String> {
+    let order = record::newest(&directory.join(ORDER)).ok().flatten();
+    let order = order.and_then(|(_, order)| Order::decode(&order[..]).ok()).unwrap_or_default();
+    if !matches!(order.phase(), Phase::Running | Phase::Paused) || !order.unprotected.is_empty() {
+        return Vec::new();
+    }
+    let fittings = order.prepare.and_then(|prepare| prepare.fittings).unwrap_or_default();
+    fittings.taps.into_iter().map(|tap| tap.tap).collect()
+}
+
+/// Has each machine go on by `go_on`, all at the same time. `said` hears of each one as soon as it is over, and the
+/// answer has why the others do not go on.
+pub async fn each<F, Work>(
+    machines: &[String],
+    go_on: F,
+    mut said: impl FnMut(&str, &Result<(), String>),
+) -> BTreeMap<String, String>
+where
+    F: Fn(String) -> Work,
+    Work: Future<Output = Result<(), String>> + Send + 'static,
+{
+    let mut all = JoinSet::new();
+    let mut names = BTreeMap::new();
+    for machine in machines {
+        let task = all.spawn(go_on(machine.clone()));
+        names.insert(task.id(), machine.clone());
+    }
+    let mut refused = BTreeMap::new();
+    while let Some(ended) = all.join_next_with_id().await {
+        let (id, result) = match ended {
+            Ok(ended) => ended,
+            Err(error) => (error.id(), Err(format!("bringing it back broke off: {error}"))),
+        };
+        let Some(machine) = names.remove(&id) else { continue };
+        said(&machine, &result);
+        if let Err(why) = result {
+            refused.insert(machine, why);
+        }
+    }
+    refused
+}
+
+/// Ends a step of one machine that takes for ever.
+async fn within<T>(patience: Duration, step: impl Future<Output = Result<T, String>>) -> Result<T, String> {
+    let late = |_| Err(format!("it was not back after {} ms", patience.as_millis()));
+    tokio::time::timeout(patience, step).await.unwrap_or_else(late)
+}
+
+/// Waits until every one of these taps is up, or until it is over with the network, whatever became of it.
+async fn taps(devices: &Path, taps: impl Iterator<Item = &String>, mut network: watch::Receiver<bool>) {
+    for tap in taps {
+        let flags = devices.join(tap).join("flags");
+        // IFF_UP is the lowest bit. virtax sets it once the tap can be opened by a monitor.
+        let up = |text: String| {
+            text.trim()
+                .strip_prefix("0x")
+                .is_some_and(|flags| flags.ends_with(['1', '3', '5', '7', '9', 'b', 'd', 'f']))
+        };
+        while !fs::read_to_string(&flags).is_ok_and(up) {
+            let over = network.wait_for(|over| *over);
+            if tokio::time::timeout(Duration::from_millis(2), over).await.is_ok() {
+                return;
+            }
+        }
+    }
+}
+
+/// A monitor that is ended when nothing says that its machine runs. Not in an orderly way: that would take away what
+/// is kept of the machine.
+struct Monitor(Option<Child>);
+
+impl Drop for Monitor {
+    fn drop(&mut self) {
+        if let Some(mut child) = self.0.take() {
+            // ignored: it fails only when the monitor has ended
+            let _ = child.start_kill();
+        }
+    }
+}
+
+fn exit(exit: state::Exit) -> Exit {
+    Exit {
+        processor: exit.processor,
+        reason: exit.reason,
+        port: exit.port,
+        write: exit.write,
+        place: exit.place,
+        size: exit.size,
+        count: exit.count,
+        data: exit.data,
+        part: exit.part,
+        parts: exit.parts,
+        open: exit.open,
+        instruction: exit.instruction,
+        inside: exit.inside,
+    }
+}
+
+/// What all machines share on their way back.
+#[derive(Clone)]
+pub struct Way {
+    /// The room of the crash path, and the number of the record in it that counts.
+    pub room: Arc<Vec<u8>>,
+    pub number: u64,
+    /// How long one step of a machine may take. The network has patience of its own.
+    pub patience: Duration,
+    /// Whether it is over with the network, and how long a machine waits for that word.
+    pub network: watch::Receiver<bool>,
+    pub network_patience: Duration,
+}
+
+/// Brings one machine back: what the monitor kept of it, what the crash wrote down of its processors, and a new
+/// monitor that goes on with both (docs/KEPT.md).
+///
+/// All that needs no network is done while that comes up. The monitor opens its taps as soon as they are there: a frame
+/// that comes before the machine runs then waits in the tap, and is not lost.
+pub async fn go_on(machine: String, way: Way) -> Result<(), String> {
+    let refused = |what: &'static str| move |status: tonic::Status| format!("{what}: {}", status.message());
+    let begun = async {
+        let directory = Path::new(programs::MACHINES).join(&machine);
+        let kept = load(&directory, After::Panic).map_err(|why| why.to_string())?;
+        let record = Record::read(&way.room, way.number)?;
+        let left = state::machine(&record, kept.crash).map_err(|why| why.to_string())?;
+        // The reader has virtax's messages from the same file, but not the same types.
+        let read = saved::State::decode(&left.state.encode_to_vec()[..]).map_err(|error| error.to_string())?;
+        let mut state = kept.state;
+        whole::complete(&mut state, read)?;
+        let exits = left.exits.into_iter().map(exit).collect();
+
+        let socket = programs::socket(&machine);
+        let mut monitor = Monitor(Some(programs::monitor(&socket)?));
+        while !socket.exists() {
+            let ended = monitor.0.as_mut().and_then(|child| child.try_wait().ok()?);
+            if let Some(status) = ended {
+                return Err(format!("its monitor ended: {status}"));
+            }
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+        let channel = virtax_program::unix_channel(&socket);
+        let back = Some(ComeBack { exits, run: kept.run });
+        let request = KeepRequest { directory: directory.display().to_string(), back, or_unprotected: false };
+        let taken = KeepingClient::new(channel.clone()).keep(request).await;
+        taken.map_err(refused("its monitor does not take it back"))?;
+        let restore = RestoreRequest { state: virtax_vmm::saved::encode(&state), paused: Some(kept.paused) };
+        Ok((monitor, VmmClient::new(channel), kept.prepare, restore))
+    };
+    let (mut monitor, mut orders, prepare, restore) = within(way.patience, begun).await?;
+
+    let mut network = way.network;
+    let late = tokio::time::Instant::now() + way.network_patience;
+    let fittings = prepare.fittings.clone().unwrap_or_default();
+    let all = taps(Path::new("/sys/class/net"), fittings.taps.iter().map(|tap| &tap.tap), network.clone());
+    // ignored: the monitor itself says which tap is not there
+    let _ = tokio::time::timeout_at(late, all).await;
+    let prepared = async { orders.prepare(prepare).await.map_err(refused("it cannot be prepared")) };
+    within(way.patience, prepared).await?;
+
+    // What it sends while its way is not whole is answered with an error, and that can end a connection. A machine that
+    // never goes on is worse.
+    // ignored: it fails when nobody brings the network back any more, and then there is nothing to wait for
+    let _ = tokio::time::timeout_at(late, network.wait_for(|over| *over)).await;
+    let restored = async { orders.restore(restore).await.map_err(refused("it cannot go on")) };
+    within(way.patience, restored).await?;
+    // From here on it runs, and its monitor stays when this program ends.
+    drop(monitor.0.take());
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_folders_of_machines_are_machines() {
+        let folder = std::env::temp_dir().join(format!("raise-next-machines-{}", std::process::id()));
+        for name in ["two", "one", ".assets", "ended"] {
+            fs::create_dir_all(folder.join(name)).expect("a folder");
+            fs::write(folder.join(name).join(if name == "ended" { "access" } else { ORDER }), "").expect("a file");
+        }
+        fs::write(folder.join("note"), "").expect("a file");
+        assert_eq!(kept(&folder), Ok(vec!["one".into(), "two".into()]));
+        assert!(kept(&folder.join("note")).is_err_and(|why| why.contains("raise-next-machines")));
+        fs::remove_dir_all(&folder).expect("removed");
+        assert_eq!(kept(&folder), Ok(vec![]));
+    }
+
+    #[test]
+    fn only_a_machine_that_can_go_on_has_its_taps_named() {
+        use virtax_vmm::proto::kept::Unprotected;
+        use virtax_vmm::{Fittings, PrepareRequest, Tap};
+        let folder = std::env::temp_dir().join(format!("raise-next-taps-of-{}", std::process::id()));
+        fs::create_dir_all(&folder).expect("a folder");
+        assert!(taps_of(&folder).is_empty(), "nothing is there");
+        let taps = [("eth0", "tap7"), ("eth1", "tap9")];
+        let taps = taps.map(|(net, tap)| Tap { net: net.into(), tap: tap.into(), ..Default::default() }).into();
+        let prepare = PrepareRequest { fittings: Some(Fittings { taps, ..Default::default() }), ..Default::default() };
+        let mut kept = record::Record::create(&folder.join(ORDER), 4096).expect("a record");
+        let mut named = |phase: Phase, unprotected: &[&str]| {
+            let unprotected =
+                unprotected.iter().map(|why| Unprotected { why: (*why).into(), by_panic: true }).collect();
+            let order =
+                Order { prepare: Some(prepare.clone()), phase: phase.into(), unprotected, ..Default::default() };
+            assert!(kept.put(&order.encode_to_vec()));
+            taps_of(&folder)
+        };
+        assert_eq!(named(Phase::Running, &[]), ["tap7", "tap9"]);
+        assert_eq!(named(Phase::Paused, &[]), ["tap7", "tap9"]);
+        assert!(named(Phase::Starting, &[]).is_empty());
+        assert!(named(Phase::HandedOut, &[]).is_empty());
+        assert!(named(Phase::Running, &["it has a shadow stack"]).is_empty());
+        fs::remove_dir_all(&folder).expect("removed");
+    }
+
+    #[tokio::test]
+    async fn one_machine_that_cannot_go_on_holds_up_no_other() {
+        let machines = ["bad", "good", "late", "wrong"].map(String::from);
+        let patience = Duration::from_millis(50);
+        let mut heard = Vec::new();
+        let go_on = |machine: String| async move {
+            match &*machine {
+                "bad" => Err("its tap is not there".into()),
+                "late" => within(patience, std::future::pending()).await,
+                "wrong" => panic!("planted by this test"),
+                _ => Ok(()),
+            }
+        };
+        let said = |machine: &str, result: &Result<(), String>| heard.push((machine.to_owned(), result.is_ok()));
+        let all = tokio::time::timeout(Duration::from_secs(5), each(&machines, go_on, said));
+        let refused = all.await.expect("a machine that takes for ever is given up");
+        assert_eq!(refused.keys().collect::<Vec<_>>(), ["bad", "late", "wrong"]);
+        assert_eq!(refused["bad"], "its tap is not there");
+        assert_eq!(refused["late"], "it was not back after 50 ms");
+        assert!(refused["wrong"].contains("broke off"), "{}", refused["wrong"]);
+        // Each one is heard of once, and the good one does not wait for the late one.
+        assert_eq!(heard.len(), 4);
+        assert_eq!(heard.last(), Some(&("late".into(), false)));
+        assert!(heard.contains(&("good".into(), true)));
+    }
+    #[tokio::test]
+    async fn a_monitor_opens_its_taps_as_soon_as_they_are_up_and_not_before() {
+        let folder = std::env::temp_dir().join(format!("raise-next-taps-{}", std::process::id()));
+        let (over, network) = watch::channel(false);
+        let names = ["one", "two"].map(String::from);
+        let set = |tap: &str, flags: &str| {
+            fs::create_dir_all(folder.join(tap)).expect("a folder");
+            fs::write(folder.join(tap).join("flags"), flags).expect("the flags");
+        };
+        let mut wait = Box::pin(taps(&folder, names.iter(), network.clone()));
+        let mut soon = async || tokio::time::timeout(Duration::from_millis(40), &mut wait).await.is_ok();
+        set("one", "0x1003\n");
+        assert!(!soon().await, "the second one is not there");
+        set("two", "0x1002\n");
+        assert!(!soon().await, "the second one is down");
+        set("two", "0x1003\n");
+        assert!(soon().await, "both are up");
+        // The monitor itself says which one is not there.
+        fs::remove_dir_all(&folder).expect("removed");
+        over.send_replace(true);
+        taps(&folder, names.iter(), network).await;
+    }
+    #[tokio::test]
+    async fn the_monitor_of_a_machine_that_does_not_go_on_is_ended() {
+        let child = tokio::process::Command::new("sleep").arg("60").spawn().expect("a program");
+        let number = child.id().expect("a number");
+        let runs = || {
+            let stat = fs::read_to_string(format!("/proc/{number}/stat")).unwrap_or_default();
+            stat.rsplit_once(") ").is_some_and(|(_, rest)| !rest.starts_with(['Z', 'X']))
+        };
+        assert!(runs());
+        // It holds the machine's taps, and in them what was sent to the machine.
+        drop(Monitor(Some(child)));
+        for _ in 0..200 {
+            if !runs() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        panic!("it still runs");
+    }
+}

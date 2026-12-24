@@ -6,6 +6,7 @@ Everything that is said to be missing really is missing in them. The whole round
 import contextlib
 import fcntl
 import importlib
+import io
 import json
 import os
 import pathlib
@@ -229,11 +230,13 @@ class Doctor(unittest.TestCase):
     def test_the_memory_that_making_the_disk_needs(self):
         """The virtual computer that makes the disk has its own size, whatever size the server gets."""
         class Here:
+            number = "1"
+
             def __init__(self, *there):
                 self.there = lambda: (there, "")
 
         def needed(memory, *there):
-            report = try_py.look(memory, Here(*there))
+            report = try_py.look(memory, [Here(*there)])
             return [x for x in report.fine + report.missing if "of memory are needed" in x][0].split(" of ")[0]
         self.assertEqual((needed(2048), needed(2048, "base"), needed(8192), needed(8192, "base")), ("4.8 GB", "2.7 GB", "9.1 GB", "9.1 GB"))
         self.assertIn(f" -m {try_py.MAKING} ", (HERE / "image.sh").read_text())
@@ -408,7 +411,8 @@ class Elsewhere(unittest.TestCase):
     def test_recorded_rounds_are_counted_again(self):
         run = self.run_there("check")
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
-        self.assertRegex(run.stdout, r"(?m)^([6-9]|\d\d+) rounds: \d+ lost everything, 0 did not, .*0 incomplete, 0 invalid$")
+        self.assertRegex(run.stdout, r"(?m)^([6-9]|\d\d+) rounds with virtax v0\.1\.18: \d+ lost everything, 0 did not")
+        self.assertRegex(run.stdout, r"(?m)^0 rounds show nothing: 0 incomplete, 0 invalid$")
         spoiled = self.folder / "spoiled"
         shutil.copytree(HERE.parent.parent / "results/plain-1", spoiled)
         with open(spoiled / "caller.jsonl", "a") as out:
@@ -438,16 +442,26 @@ class Workflow(unittest.TestCase):
             body.append(line[10:])
         return "\n".join(body) + "\n"
 
-    def job(self, script):
+    def job(self, script, published=False, flags="svm constant_tsc nonstop_tsc xsave"):
         """All steps of the job one after the other, on a checkout in which ./try is this script and all else is what it is.
-        $1 is a new round's folder, $2 a recorded round."""
+        $1 is a new round's folder, $2 a recorded round, $3 and $4 the same with our build. It may be published there or not,
+        and the processor has these flags."""
         folder = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, folder)
         checkout, temp, given = folder / "checkout", folder / "temp", folder / "given"
         temp.mkdir()
         shutil.copytree(HERE.parent, checkout / "tests", ignore=shutil.ignore_patterns("__pycache__"))
         (checkout / ".gitignore").write_text("__pycache__\n")
+        release, decides = checkout / "tests/qemu/release.txt", pathlib.Path("raise/install/processor.sh")
+        release.unlink(missing_ok=True)
+        if published:
+            release.touch()
+        (checkout / decides).parent.mkdir(parents=True)
+        shutil.copy(HERE.parent.parent / decides, checkout / decides)
+        (folder / "proc").mkdir()
+        (folder / "proc/cpuinfo").write_text(f"model name\t: a planted one\nflags\t\t: fpu {flags}\n")
         recorded = HERE.parent.parent / "results/plain-1"
+        ours = HERE.parent / "rounds/recorded/ours-365fe78ab"
         (checkout / "try").write_text(f"""#!/bin/bash
 if [ "$1" = check ]; then exec python3 -I tests/rounds/plain.py "$@"; fi
 as_of() {{ # as_of <folder> <tree>: the round is then one of that tree
@@ -457,7 +471,7 @@ as_of() {{ # as_of <folder> <tree>: the round is then one of that tree
 tree=$(git rev-parse 'HEAD^{{tree}}')
 [ -z "$(git status --porcelain)" ] || tree="$tree with changes"
 mkdir "$AYW_STATE" || exit 99
-set -- "$AYW_STATE/try-20260102T000000Z" {recorded}
+set -- "$AYW_STATE/try-20260102T000000Z" {recorded} "$AYW_STATE/ours-20260102T000000Z" {ours}
 {script}
 """)
         (checkout / "try").chmod(0o755)
@@ -468,7 +482,7 @@ set -- "$AYW_STATE/try-20260102T000000Z" {recorded}
         for name in ("This computer", "./try --yes", "./try check"):
             more = dict(line.split("=", 1) for line in given.read_text().splitlines()) if given.exists() else {}
             run = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", self.step(name)], cwd=checkout, capture_output=True, text=True,
-                                 env={**os.environ, "GITHUB_STEP_SUMMARY": str(folder / "summary"), "GITHUB_ENV": str(given), "RUNNER_TEMP": str(temp), **more})
+                                 env={**os.environ, "GITHUB_STEP_SUMMARY": str(folder / "summary"), "GITHUB_ENV": str(given), "RUNNER_TEMP": str(temp), "SEEN": str(folder), **more})
             said += run.stdout + run.stderr
             if run.returncode:
                 break
@@ -478,17 +492,32 @@ set -- "$AYW_STATE/try-20260102T000000Z" {recorded}
         whole = 'cp -R "$2" "$1"; as_of "$1" "$tree"'
         self.assertEqual(self.job(whole)[:2], ("./try check", 0), self.job(whole)[2])
         for what, script, why in (
-                ("nothing", "", "0 rounds are there"),
+                ("nothing", "", "0 rounds of try are there"),
                 ("half a round", f'{whole}; head -c 3000 "$2/caller.jsonl" > "$1/caller.jsonl"', "INCOMPLETE"),
                 ("a round that broke off", f'{whole}; mv "$1/after.jsonl" "$1/x"; as_of "$1" "$tree"', "INCOMPLETE"),
                 ("an old round", 'cp -R "$2" "$1"', "not one of this checkout"),
                 ("a round of a changed checkout", 'cp -R "$2" "$1"; as_of "$1" "$tree with changes"', "not one of this checkout"),
                 ("a round without a crash", 'cp -R "$2/../plain-calm" "$1"; as_of "$1" "$tree"', "not one with a crash"),
-                ("two rounds", f'{whole}; cp -R "$1" "${{1/20260102/20260103}}"', "2 rounds are there")):
+                ("two rounds", f'{whole}; cp -R "$1" "${{1/20260102/20260103}}"', "2 rounds of try are there")):
             with self.subTest(what):
                 step, code, said = self.job(script)
                 self.assertEqual((step, code != 0), ("./try check", True), said)
                 self.assertIn(why, said)
+
+    def test_the_half_with_our_build_has_to_be_there_where_it_can_be(self):
+        first = 'cp -R "$2" "$1"; as_of "$1" "$tree"'
+        both = f'{first}; cp -R "$4" "$3"; as_of "$3" "$tree"'
+        for what, script, published, flags, end, word in (
+                ("both", both, True, "svm constant_tsc nonstop_tsc xsave", 0, "title=0, both halves ran"),
+                ("the first alone", first, True, "svm constant_tsc nonstop_tsc xsave", 1, "0 rounds of ours are there"),
+                ("a round with virtax alone under the other name", f'{first}; cp -R "$2" "$3"; as_of "$3" "$tree"', True, "svm constant_tsc nonstop_tsc xsave",
+                 1, "or not one of ours"),
+                ("the first alone, on a processor that keeps none", first, True, "vmx constant_tsc nonstop_tsc xsave", 0, "title=0, the control ran"),
+                ("the first alone, before our build is published", first, False, "svm constant_tsc nonstop_tsc xsave", 0, "title=0, the control ran")):
+            with self.subTest(what):
+                _, code, said = self.job(script, published, flags)
+                self.assertEqual(code, end, said)
+                self.assertIn(word, said)
 
     def test_no_other_end_than_0_is_green(self):
         for code in (1, 2, 3, 130):
@@ -761,6 +790,86 @@ print("ended with", code, stopped)
         self.assertGreater(second[0] - first[0], 0.5)
 
 
+class Halves(unittest.TestCase):
+    """Which halves ./try makes, and what it says when it cannot make the one with our build."""
+
+    def setUp(self):
+        self.folder = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+        (self.folder / "manifest.json").touch()
+        self.asked = []
+        # What would be made is only written down here: whether it can be made is for ./try itself to show.
+        for thing, name, value in ((try_py, "prepare", lambda yes, memory, numbers: self.asked.append(numbers) or []),
+                                   (try_py, "rounds", lambda *_: 0), (try_py.os, "getuid", lambda: 0), (try_py, "BUILD", self.folder / "none")):
+            self.addCleanup(setattr, thing, name, getattr(thing, name))
+            setattr(thing, name, value)
+
+    def start(self, *words, intel=False):
+        """Its exit code, which servers it wanted, and what it said."""
+        place, said = self.folder / "proc/cpuinfo", io.StringIO()
+        place.parent.mkdir(exist_ok=True)
+        place.write_text(f"processor\t: 0\nmodel name\t: a planted one\nflags\t\t: fpu {'vmx' if intel else 'svm'} constant_tsc nonstop_tsc xsave\n")
+        os.environ["SEEN"] = str(self.folder)  # processor.sh looks in there
+        self.asked.clear()
+        try:
+            with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+                code = try_py.main(list(words))
+        except SystemExit as end:
+            code = end.code
+        finally:
+            del os.environ["SEEN"]
+        return code, *self.asked, said.getvalue()
+
+    def test_both_when_there_is_a_build(self):
+        build = "--build", str(self.folder)
+        self.assertEqual(self.start(*build), (0, (1, 2), ""))
+        self.assertEqual(self.start("plain", *build), (0, (1,), ""))
+        self.assertEqual(self.start("ours", *build), (0, (2,), ""))
+
+    def test_none_is_published_yet(self):
+        code, numbers, said = self.start()
+        self.assertEqual((code, numbers), (0, (1,)))
+        self.assertIn("is not published yet", said)
+        code, said = self.start("ours")
+        self.assertEqual(code, 2)
+        self.assertIn("our build is not published yet", said)
+
+    def test_a_processor_on_which_our_build_keeps_no_machine(self):
+        build = "--build", str(self.folder)
+        code, numbers, said = self.start(*build, intel=True)
+        self.assertEqual((code, numbers, said.count("only machines on AMD processors are kept")), (0, (1,), 2), said)
+        self.assertEqual(self.start("plain", *build, intel=True), (0, (1,), ""))
+        code, said = self.start("ours", *build, intel=True)
+        self.assertEqual(code, 2)
+        self.assertRegex(said, r"^\./try ours does not run here: only machines on AMD processors are kept.*a planted one\. \./try plain does")
+
+    def test_the_processor_of_this_computer(self):
+        """./try says of it what the installer would say on a server that has it."""
+        run = subprocess.run(["bash", str(HERE.parent.parent / "raise/install/processor.sh"), "check"], capture_output=True, text=True)
+        self.assertIn(run.returncode, (0, 1), run.stderr)
+        self.assertEqual(bool(doctor.not_kept()), run.returncode == 1, run.stdout)
+
+    def test_a_folder_without_a_build(self):
+        self.assertEqual(self.start("--build", str(self.folder / "other"))[0], 2)
+
+    def test_the_lines_that_begin_a_step_are_those_that_are_said(self):
+        """Each step of the second half begins with a line of the script that does it. A line that nothing says any more would
+        leave the step before it on the screen until the end."""
+        said = {"build": ("image.sh", "image: downloading as-you-were-0-x86_64.tar.xz"), "install": ("server.sh", "server 2: installing"),
+                "start": ("server.sh", "server 2: starting"), "keep": ("server.sh", "server 2: it is up"),
+                "again": ("../../raise/install/install.sh", "Restart this server now"), "second": ("../../raise/net/image.sh", "/root/net: 1 bytes, modules"),
+                "machine": ("../rounds/next.sh", "03:00:00 ready"), "talk": ("../rounds/plain.sh", "round: the caller is connected"),
+                "crash": ("../rounds/plain.sh", "round: planted crash"), "old": ("../rounds/plain.sh", "round: a new connection"),
+                "end": ("../rounds/plain.sh", "round: the old connection")}
+        steps = {step[0]: step[2] for step in try_py.OURS if step[0] not in ("look", "ubuntu", "packages", "disk", "virtax")}
+        self.assertEqual(steps.keys(), said.keys())
+        for key, (file, line) in said.items():
+            self.assertRegex(line, f"^(?:{steps[key]})")
+            word = re.sub(r"^(image: |server 2: |round: |03:00:00 |/root/net: 1 )", "", line)
+            text = (HERE / file).read_text(encoding="utf-8").replace("$name", "as-you-were-0-x86_64.tar.xz")
+            self.assertRegex(text, rf"(?m)^[^#\n]*\b(?:say|echo) .*{re.escape(word)}", key)
+
+
 class Cards(unittest.TestCase):
     """What a start makes in the network, tried in a network of its own that ends with the test. In the place of the disks is
     an empty one, and virtax is not there: so the start breaks off after the network, and takes down again what it put up."""
@@ -974,7 +1083,7 @@ class Forget(unittest.TestCase):
         program = ("import datetime, importlib, sys; sys.path.insert(0, sys.argv[1]); t = importlib.import_module('try'); s = t.Server(253); s.take()\n"
                    "class Now(datetime.datetime):\n  now = classmethod(lambda c, z: c(2026, 1, 2))\n"
                    "t.datetime = type('d', (), dict(datetime=Now, timezone=datetime.timezone))\n"
-                   "(t.STATE / 'try-20260102T000000Z').mkdir(); sys.exit(t.control(512, s))")
+                   "(t.STATE / 'try-20260102T000000Z').mkdir(); sys.exit(t.half(512, s)[0])")
         run = subprocess.run([sys.executable, "-I", "-B", "-c", program, HERE], env={**os.environ, "AYW_STATE": str(self.state)},
                              stdin=subprocess.DEVNULL, capture_output=True, text=True)
         self.assertEqual(run.returncode, 2, run.stdout + run.stderr)

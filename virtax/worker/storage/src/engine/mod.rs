@@ -40,7 +40,7 @@ pub use layer::NewestCheckpoint;
 pub use layer::Twice;
 pub use layer::{KEPT_FOR_FOLLOWER_MOST, LOG_BOUND_PERCENT, LogStats};
 pub use place::{Readability, readability};
-pub use pool::{FilePool, LetGo, PoolFailure, PoolIo, ReadDone, WriteDone};
+pub use pool::{FilePool, LetGo, PoolFailure, PoolIo, ReadDone, Which, WriteDone};
 pub use room::RoomKept;
 pub use virtax_host_module::Pages;
 
@@ -85,6 +85,16 @@ pub enum EngineError {
     NotWarm(VolumeName),
     #[error("volume {volume} is open on {on}, not here")]
     OpenElsewhere { volume: VolumeName, on: NodeName },
+    #[error("volume {volume} is not served: {why}")]
+    Refused {
+        volume: VolumeName,
+        why: crate::keep::Refusal,
+    },
+    #[error("layer {layer} is not as a machine was told: {why}")]
+    NotAsAnswered { layer: LayerName, why: String },
+    /// Which volume that is of is said by who opens it.
+    #[error("{0}")]
+    TwoEnds(crate::keep::Refusal),
     #[error("volume {0} has no live layer")]
     NoLiveLayer(VolumeName),
     #[error("{0} is not whole in the pool")]

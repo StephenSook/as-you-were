@@ -1,0 +1,11 @@
+still: 5.0 s, longest silence 46 ms, nothing lost
+plain-62: 11.6 s, longest silence 88 ms, nothing lost
+plain-60: 12.9 s, longest silence 122 ms, nothing lost
+put-62: 7.1 s, longest silence 5571 ms, tcp_opened_by_the_caller: lost: 2; tcp_opened_by_the_caller: sent again: 4; tcp_opened_by_the_caller: ended: let go; tcp_opened_by_the_machine: lost: 522; tcp_opened_by_the_machine: ended: [Errno 104] Connection reset by peer; udp_begun_by_the_caller: lost: 205; udp_begun_by_the_caller: ended: let go; udp_begun_by_the_machine: lost: 428; udp_begun_by_the_machine: ended: let go; new_ones_by_the_caller: late: 15; new_ones_by_the_caller: sent again: 16; new_ones_by_the_machine: late: 1
+cards-62: 3.8 s, longest silence 59 ms, nothing lost
+again-62: 11.2 s, longest silence 99 ms, nothing lost
+put-60: 6.2 s, longest silence 1577 ms, tcp_opened_by_the_caller: lost: 3; tcp_opened_by_the_caller: sent again: 7; tcp_opened_by_the_caller: ended: let go; tcp_opened_by_the_machine: lost: 3; tcp_opened_by_the_machine: ended: let go; udp_begun_by_the_caller: lost: 360; udp_begun_by_the_caller: ended: let go; udp_begun_by_the_machine: lost: 3; udp_begun_by_the_machine: ended: let go; new_ones_by_the_caller: late: 48; new_ones_by_the_caller: sent again: 56
+cards-60: 4.6 s, longest silence 35 ms, nothing lost
+again-60: 9.1 s, longest silence 54 ms, nothing lost
+planted: 3.4 s, longest silence 273 ms, tcp_opened_by_the_caller: sent again: 2; tcp_opened_by_the_machine: sent again: 2; udp_begun_by_the_caller: lost: 45; udp_begun_by_the_machine: lost: 44; new_ones_by_the_caller: late: 5; new_ones_by_the_caller: sent again: 5; new_ones_by_the_machine: late: 1; new_ones_by_the_machine: sent again: 1
+PASS

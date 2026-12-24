@@ -1,0 +1,9 @@
+ready
+done
+{"translated": {"machine-first": [58235, 58235], "caller-first": [35901, 35901], "machine-first-own-port": [15668, 15668], "caller-first-own-port": [15669, 15669]}, "held": {"caller-first": true, "machine-first": true, "machine-first-own-port": true, "caller-first-own-port": true}, "opened_last": [{"asked": 400, "went_on": 400, "in_the_last_5_ms": [[0.0, true]], "wrong": [], "not_known_to_the_machine": 0}, {"asked": 400, "went_on": 400, "in_the_last_5_ms": [[4.88, true], [0.0, true]], "wrong": [], "not_known_to_the_machine": 0}], "opened_while_it_died": [true], "udp": [{"asked": 61, "went_on": 61, "in_the_last_5_ms": [[0.0, true]], "wrong": []}, {"asked": 200, "went_on": 200, "in_the_last_5_ms": [[0.0, true]], "wrong": []}], "stream": {"numbers": [6442, 6421], "longest_silence_s": [13.472, 13.457], "wrong": []}}
+resets and ICMP errors from the servers: 12
+      1 IP 192.168.93.71.40574 > 192.168.93.73.4420: Flags [R], seq 4054695742, win 0, length 0
+      1 IP 192.168.93.71.40564 > 192.168.93.73.4420: Flags [R], seq 923816868, win 0, length 0
+      1 IP 192.168.93.71.40560 > 192.168.93.73.4420: Flags [R], seq 2311172350, win 0, length 0
+      1 IP 192.168.93.71.40546 > 192.168.93.73.4420: Flags [R], seq 4150691166, win 0, length 0
+      1 IP 192.168.93.71.40538 > 192.168.93.73.4420: Flags [R], seq 657920134, win 0, length 0

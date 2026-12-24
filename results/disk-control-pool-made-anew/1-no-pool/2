@@ -1,0 +1,14 @@
+
+running 1 test
+DID no-pool
+WARNED message=this Linux was started by a crash: disks are served from what was kept, until a worker opens the link crashed=2f45f41c-99fc-4e7f-b2b3-7ba06ca2ed54 now="79cf4ad0-6a84-408f-b17f-0c5f94894b36" ours=true
+DID server
+DID attach
+CHECK blocks=20000 lost=0
+DID check:0:20000:1
+LIFE ended
+test durability::disk_round ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 60 filtered out; finished in 1.45s
+
+[    2.223658] reboot: Power down

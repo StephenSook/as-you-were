@@ -1,0 +1,4 @@
+virtax: the machine answered '1', 15 calls to vhost
+ours: the machine answered '1', 15 calls to vhost
+strict: the machine answered '1', 9 calls to vhost
+same calls for a machine that is not strict, other calls for a strict one

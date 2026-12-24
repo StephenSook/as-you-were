@@ -24,7 +24,8 @@ PY
 }
 
 # What was downloaded.
-release=$dir/cache/virtax-0.1.18/releases/0.1.18
+virtax=$(sed -n 's/^version //p' "$here/virtax.txt")
+release=$dir/cache/virtax-$virtax/releases/$virtax
 takes 'the published release' image virtax release
 takes 'the published release from the cache' image virtax release
 for file in virtax-server-linux-x86_64.tar.gz manifest.json SHA256SUMS; do
@@ -36,7 +37,7 @@ done
 takes 'the published release with the bytes put back' image virtax release
 
 cd "$dir"
-AYW_CACHE=cache says 'a cache that is not named from the root on' "$dir/cache/virtax-0.1.18" image virtax release
+AYW_CACHE=cache says 'a cache that is not named from the root on' "$dir/cache/virtax-$virtax" image virtax release
 cd "$here"
 
 # What was made.
@@ -52,7 +53,7 @@ stops 'one byte changed in our own build' 'another hash' image virtax "$dir/ours
 # Our build as it is loaded from a release: here from a folder, with a list that names it. The programs in it are none.
 at=$dir/at/tests/qemu made=$dir/made name=as-you-were-0123456789ab-x86_64.tar.xz
 mkdir -p "$at" "$dir/at/virtax/release" "$made/raise"
-cp "$here"/*.sh "$at/"
+cp "$here"/*.sh "$here/virtax.txt" "$at/"
 cp "$here/../../virtax/release/install-vx.sh" "$dir/at/virtax/release/"
 echo 'no program either' | tee "$made/virtax-vmm" > "$made/raise/first"
 sum=$(sha256sum < "$made/raise/first" | cut -d' ' -f1)
@@ -193,13 +194,13 @@ copy_of() { # copy_of <round> <new name>
 }
 again() { (cd "$dir/$1" && sha256sum -- *.jsonl *.txt meta.json > SHA256SUMS); }
 says 'a round that lost everything ends with 0' 0 ends "$results/plain-1"
-says 'and says what happened' 'CONTROL plain virtax: connection reset, boot id different, value gone' \
+says 'and says what happened' 'CONTROL plain virtax v0.1.18: connection reset, boot id different, value gone' \
   bash -c "bash '$rounds/plain.sh' check '$results/plain-1' | head -1"
 says 'a round without a crash that kept everything ends with 0' 0 ends "$results/plain-calm"
-says 'and is no control' 'CALM plain virtax: connection kept, boot id same, value kept' \
+says 'and is no control' 'CALM plain virtax v0.1.18: connection kept, boot id same, value kept' \
   bash -c "bash '$rounds/plain.sh' check '$results/plain-calm' | head -1"
 says 'a round after which nobody says a word to the old caller ends with 0' 0 ends "$results/try-github-6"
-says 'and says so' 'CONTROL plain virtax: connection silent, boot id different, value gone' \
+says 'and says so' 'CONTROL plain virtax v0.1.18: connection silent, boot id different, value gone' \
   bash -c "bash '$rounds/plain.sh' check '$results/try-github-6' | head -1"
 # A caller whose last question had arrived never finds out. One whose question had not is another case, and nothing is said of it.
 for left in 0 10; do
@@ -272,6 +273,7 @@ spoil cut 'a first caller without an ending' 'start.jsonl: line' 'lines("start.j
 spoil broken 'a first caller that ended badly' 'start.jsonl: line' 'lines("start.jsonl", lambda said: said[-1].update(end="ConnectionResetError: reset"))'
 spoil later 'a first caller that came after the others' 'the three callers and the crash' \
   'lines("start.jsonl", lambda said: [y.update(ns=y["ns"] + 10 ** 10) for y in said])'
+spoil own 'a build of ours, which is not the control' 'it was not virtax as its makers publish it' 'm["virtax"] = m["virtax"].replace(",", "+ayw.0123456789ab,")'
 spoil nameless 'a server without a boot id' 'a boot id is none' 'm["server_boot_before"] = ""'
 # The first answer of the new machine: what it says of itself decides whether the value is gone.
 spoil blank 'a new machine without a boot id' 'a boot id is none' 'answers("after.jsonl", boot="")'
@@ -300,8 +302,15 @@ copy_of plain-1 torn
 head -c 3000 "$results/plain-1/caller.jsonl" > "$dir/torn/caller.jsonl"
 again torn
 says 'a round with half a file ends with 2' 2 ends "$dir/torn"
-says 'one round three times is one round' '3 rounds: 1 lost everything, 0 did not, 2 incomplete, 0 invalid' \
-  bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$results/plain-1' '$results/plain-1' | tail -1"
+says 'one round three times is one round' '1 rounds with virtax v0.1.18: 1 lost everything, 0 did not
+2 rounds show nothing: 2 incomplete, 0 invalid' \
+  bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$results/plain-1' '$results/plain-1' | tail -2"
+copy_of plain-2 later-release
+sed -i 's/vx 0\.1\.18, /vx 0.1.19, /' "$dir/later-release/meta.json"
+again later-release
+says 'rounds with two releases of virtax are never one number' '1 rounds with virtax v0.1.18: 1 lost everything, 0 did not
+1 rounds with virtax v0.1.19: 1 lost everything, 0 did not
+0 rounds show nothing: 0 incomplete, 0 invalid' bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$dir/later-release' | tail -3"
 
 says 'a round that did not begin ends with 2' 2 \
   bash -c "AYW_STATE='$dir/none' AYW_NET=252 bash '$rounds/plain.sh' run 1 '$dir/served' 2> /dev/null; echo \$?"
@@ -340,8 +349,15 @@ copy_of plain-1 sick
 echo '[    5.0] systemd[1]: segfault at 7f9db17fffb0 ip 0 sp 0 error 46 in libc.so.6 (planted)' > "$dir/sick/faults.txt"
 again sick
 says 'a round on a server that died of the computer ends with 3' 3 ends "$dir/sick"
-says 'and all of them are counted' '4 rounds: 1 lost everything, 0 did not, 1 calm and kept everything, 1 incomplete, 1 invalid' \
-  bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$results/plain-calm' '$dir/changed' '$dir/sick' 2> /dev/null | tail -1"
+says 'and all of them are counted' '2 rounds with virtax v0.1.18: 1 lost everything, 0 did not, 1 calm and kept everything
+2 rounds show nothing: 1 incomplete, 1 invalid' \
+  bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$results/plain-calm' '$dir/changed' '$dir/sick' 2> /dev/null | tail -2"
+
+# The number of the release stands in virtax.txt and nowhere else, apart from the page that people read. There it has to be the same.
+numbers=$(grep -nE '[0-9]+\.[0-9]+\.[0-9]+' "$here"/{image,server,release,common}.sh "$here"/{try,doctor}.py "$rounds"/{plain.sh,plain.py,arms.py} "$here/../../try" |
+  grep -F "$virtax" || true)
+if [ -z "$numbers" ]; then ok 'no script names the release of virtax'; else no "a script names the release of virtax: $(head -1 <<< "$numbers")"; fi
+says 'the page names this release' "virtax v$virtax" bash -c "sed '/made by tests/,/end of what/d' '$here/../../README.md' | grep -oE 'virtax v[0-9.]*[0-9]' | sort -u"
 
 # A command that fails where nobody expected it: each script says where it broke off. The same line is planted into all of
 # them, right behind the one by which they get their common words.
@@ -401,4 +417,4 @@ fetches() { # fetches <what apt says>: the last line and the code of a test scri
 says 'a place that does not answer is no failure, and no success' $'planted: 0 of 1, 1 not reached\nended with 2' fetches '503  Service Unavailable'
 says 'one that does not have it is a failure' $'planted: 0 of 1\nended with 1' fetches '404  Not Found'
 
-finish selftest 114
+finish selftest 118

@@ -131,6 +131,24 @@ impl Program {
     }
 }
 
+/// When the kernel checks the programs that something here can attach.
+#[derive(Clone, Copy, Debug)]
+enum Check {
+    AtOnce,
+    AsAttached,
+}
+
+impl Check {
+    /// Which of `programs` are loaded before anything is attached. The
+    /// others are loaded by [`ready`].
+    const fn first(self, programs: &[Program]) -> &[Program] {
+        match self {
+            Self::AtOnce => programs,
+            Self::AsAttached => &[],
+        }
+    }
+}
+
 /// What a carry for a machine on its way added here: what undoing it
 /// removes, and nothing else.
 #[derive(Debug, Default, Clone)]
@@ -317,7 +335,20 @@ impl Network {
         Self::open_with(settings, crate::programs())
     }
 
+    /// Opens it as [`Network::open`] does, but has the kernel check each
+    /// program only as it is attached for the first time: what this host
+    /// attaches nowhere costs no time. For machines that stand still until
+    /// they have their network. A program the kernel refuses is then said by
+    /// what attaches it.
+    pub fn open_in_haste(settings: Settings) -> Result<Self, Error> {
+        Self::open_checking(settings, crate::programs(), Check::AsAttached)
+    }
+
     pub(crate) fn open_with(settings: Settings, object: &[u8]) -> Result<Self, Error> {
+        Self::open_checking(settings, object, Check::AtOnce)
+    }
+
+    fn open_checking(settings: Settings, object: &[u8], check: Check) -> Result<Self, Error> {
         if settings.name_servers.len() > MOST_NAME_SERVERS {
             return Err(Error::NameServers(settings.name_servers.len()));
         }
@@ -359,10 +390,11 @@ impl Network {
         let mut ebpf = load(
             &settings.pins,
             object,
-            &Program::WORKER,
+            check.first(&Program::WORKER),
             settings.single_node.as_deref(),
         )?;
-        let connected = match Program::CONNECTED.iter().try_for_each(|program| {
+        let connected = check.first(&Program::CONNECTED);
+        let connected = match connected.iter().try_for_each(|program| {
             classifier(&mut ebpf, *program)?
                 .load()
                 .map_err(|source| Error::Program {
@@ -454,7 +486,9 @@ impl Network {
     /// this network set up itself has its program already. A pinned tap that
     /// no machine found has, or whose entry or link cannot be written, keeps
     /// the program it had, said as an error: a running machine's tap is
-    /// never left without one.
+    /// never left without one. A found machine's tap that has no pin was
+    /// never set up, as when its host's Linux ended and whoever brought the
+    /// machine back had no network for it: it is set up as a new one is.
     pub fn take_the_taps(&mut self, found: &[FoundTap]) {
         let pinned = match pinned_in(&self.settings.pins.join(TAPS)) {
             Ok(pinned) => pinned,
@@ -519,6 +553,25 @@ impl Network {
                 }
             }
         }
+        for tap in found {
+            let name = tap.tap.as_str();
+            let pin = self.settings.pins.join(TAPS).join(name);
+            // One whose pin cannot be asked for may have its program.
+            if self.tapped.contains_key(&tap.tap) || pin.try_exists().unwrap_or(true) {
+                continue;
+            }
+            // A new device in its place would carry nothing to the machine.
+            if system::index(name).is_none() {
+                error!(
+                    tap = name,
+                    "the tap of a machine that ran on is gone: the machine has no network on it"
+                );
+                continue;
+            }
+            if let Err(error) = self.tap(&tap.tap, tap.scope, tap.address) {
+                error!(tap = name, error = %error, "the tap of a machine that ran on has no program and cannot be given one: the machine has no network on it");
+            }
+        }
         self.share_taps();
     }
 
@@ -544,7 +597,7 @@ impl Network {
                 hook.index
             )));
         }
-        let classifier = classifier(&mut self.ebpf, program)?;
+        let classifier = ready(&mut self.ebpf, program)?;
         let failed = |source| Error::Program {
             name: program.name(),
             source,
@@ -2417,7 +2470,7 @@ pub(crate) fn attach(
     pin: &Path,
 ) -> Result<(), Error> {
     let link = pinned(program, hook, pin)?;
-    let classifier = classifier(ebpf, program)?;
+    let classifier = ready(ebpf, program)?;
     let failed = |source| Error::Program {
         name: program.name(),
         source,
@@ -2495,6 +2548,19 @@ pub(crate) fn classifier(ebpf: &mut Ebpf, program: Program) -> Result<&mut Sched
             name: program.name(),
             source,
         })
+}
+
+/// The program, loaded here when the network was opened in haste and nothing
+/// attached it before.
+fn ready(ebpf: &mut Ebpf, program: Program) -> Result<&mut SchedClassifier, Error> {
+    let classifier = classifier(ebpf, program)?;
+    if classifier.fd().is_err() {
+        classifier.load().map_err(|source| Error::Program {
+            name: program.name(),
+            source,
+        })?;
+    }
+    Ok(classifier)
 }
 
 pub(crate) fn table<'a, K: Pod, V: Pod>(

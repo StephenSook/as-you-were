@@ -1,0 +1,12 @@
+{
+ "from": "b579fdac-9e68-4373-a260-d9de3d833303",
+ "boot": "eceeeda9-e1aa-4e64-ba79-b6db92007be8",
+ "ended": 0.0,
+ "worker": 0,
+ "err": "",
+ "taken_back": 1.0,
+ "lost_says_so": 0.0,
+ "strict_says_so": 0.0,
+ "plain_says_so": 5.1,
+ "plain_answers": 1.7
+}

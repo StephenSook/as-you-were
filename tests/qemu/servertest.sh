@@ -167,7 +167,7 @@ put $((byte ^ 1))
 stops 'one byte changed in the installed disk' 'not as it was made' server up "$n" "${with[@]}"
 put "$byte"
 mv "$laid.sha256" "$dir/kept.sha256"
-stops 'an installed disk of which nothing says how it was made' 'not as it was made' server up "$n" "${with[@]}"
+stops 'an installed disk of which nothing says how it was made' 'has no checksum beside it, as when an older version' server up "$n" "${with[@]}"
 mv "$dir/kept.sha256" "$laid.sha256"
 mv "$laid" "$dir/kept.disk"
 stops 'no installed disk under the disk of the server' 'not there any more' server up "$n" "${with[@]}"

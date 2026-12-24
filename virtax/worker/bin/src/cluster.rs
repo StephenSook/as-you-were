@@ -185,6 +185,13 @@ pub trait Cluster: Send + Sync + 'static {
         false
     }
 
+    /// Whether the machine's owner asked for it to stand still rather than
+    /// start again without what it had in its memory: it has the label
+    /// `recovery=strict`.
+    fn kept_strictly(&self, _machine: &MachineId) -> bool {
+        false
+    }
+
     /// Whether this worker follows the cluster now, as [`Cluster::follows`]
     /// waits for: its view has applied a report of this program, so every
     /// report of an earlier run of it that the cluster agreed is in the view,
@@ -447,6 +454,9 @@ pub trait Cluster: Send + Sync + 'static {
     }
 }
 
+#[cfg(test)]
+type AsAsked = Box<dyn FnOnce(&Local) + Send>;
+
 pub struct Local {
     node: NodeName,
     path: PathBuf,
@@ -469,6 +479,15 @@ pub struct Local {
     /// again only once its holder gives it back.
     #[cfg(test)]
     ninth: std::sync::atomic::AtomicBool,
+    /// Whether this worker's view is behind what the cluster agreed.
+    #[cfg(test)]
+    behind: std::sync::atomic::AtomicBool,
+    /// What happens as the view is next asked whether it follows.
+    #[cfg(test)]
+    as_asked: Mutex<Option<AsAsked>>,
+    /// The machines with the label `recovery=strict`.
+    #[cfg(test)]
+    strict: Arc<Mutex<std::collections::BTreeSet<MachineId>>>,
 }
 
 impl Local {
@@ -499,6 +518,12 @@ impl Local {
             dropping_transitions: std::sync::atomic::AtomicBool::new(false),
             #[cfg(test)]
             ninth: std::sync::atomic::AtomicBool::new(false),
+            #[cfg(test)]
+            behind: std::sync::atomic::AtomicBool::new(false),
+            #[cfg(test)]
+            as_asked: Mutex::default(),
+            #[cfg(test)]
+            strict: Arc::default(),
         })
     }
 
@@ -506,6 +531,42 @@ impl Local {
     #[cfg(test)]
     pub fn at_the_ninth_rules(&self) {
         self.ninth.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// Labels `machine` with `recovery=strict`, or takes the label away.
+    #[cfg(test)]
+    pub fn label_strict(&self, machine: &MachineId, strict: bool) {
+        let mut labelled = self.strict.lock().expect("the labels are not poisoned");
+        match strict {
+            true => labelled.insert(machine.clone()),
+            false => labelled.remove(machine),
+        };
+    }
+
+    /// Has this worker's view not follow the cluster from now on, or follow
+    /// it again.
+    #[cfg(test)]
+    pub fn behind(&self, behind: bool) {
+        self.behind
+            .store(behind, std::sync::atomic::Ordering::SeqCst);
+        self.changed.send_modify(|generation| *generation += 1);
+    }
+
+    /// Does `change` at the moment the view is next asked whether it follows
+    /// the cluster.
+    #[cfg(test)]
+    pub fn when_asked(&self, change: impl FnOnce(&Self) + Send + 'static) {
+        *self.as_asked.lock().expect("the view is not poisoned") = Some(Box::new(change));
+    }
+
+    /// Has the view, which is behind, be `agreed` and follow the cluster at
+    /// the moment it is next asked whether it does.
+    #[cfg(test)]
+    pub fn catches_up_when_asked(&self, agreed: State) {
+        self.when_asked(|local| {
+            *local.state.lock().expect("the state is not poisoned") = agreed;
+            local.behind(false);
+        });
     }
 
     /// Has the cluster drop every machine's transition registered from now
@@ -569,6 +630,10 @@ impl Local {
             dropping_transitions: std::sync::atomic::AtomicBool::new(false),
             #[cfg(test)]
             ninth: std::sync::atomic::AtomicBool::new(false),
+            behind: std::sync::atomic::AtomicBool::new(false),
+            #[cfg(test)]
+            as_asked: Mutex::default(),
+            strict: self.strict.clone(),
         }
     }
 
@@ -655,6 +720,36 @@ impl Local {
 impl Cluster for Local {
     fn node(&self) -> &NodeName {
         &self.node
+    }
+
+    #[cfg(test)]
+    async fn follows(&self) {
+        let mut changes = self.changed.subscribe();
+        while !self.follows_now() {
+            let _ = tokio::time::timeout(std::time::Duration::from_millis(100), changes.changed())
+                .await;
+        }
+    }
+
+    #[cfg(test)]
+    fn follows_now(&self) -> bool {
+        let change = self
+            .as_asked
+            .lock()
+            .expect("the view is not poisoned")
+            .take();
+        if let Some(change) = change {
+            change(self);
+        }
+        !self.behind.load(std::sync::atomic::Ordering::SeqCst) && self.held().is_none()
+    }
+
+    #[cfg(test)]
+    fn kept_strictly(&self, machine: &MachineId) -> bool {
+        self.strict
+            .lock()
+            .expect("the labels are not poisoned")
+            .contains(machine)
     }
 
     #[cfg(test)]
