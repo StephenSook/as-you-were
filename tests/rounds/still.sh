@@ -425,15 +425,21 @@ second() { # second: the server crashes once and is then in a second Linux, with
 }
 
 steps() {
-  local step how where ends boot from line after code=0
+  local step how where ends boot from line after planted code=0
   [ $# -ge 2 ] || usage
   fresh "$1" "$2"
   # The list is not on standard input: a login would read it away.
   while read -r step how where ends <&3; do
     [[ $step != '#'* ]] && [ -n "$step" ] || continue
     [ $# = 2 ] || [[ " ${*:3} " = *" $step "* ]] || continue
-    # One that came back from the step before goes on from there: it is a second Linux that woke after a crash.
-    on 'test -e /proc/vmcore' || second
+    # Each step begins with a first crash. One that came back from the step before knows only the memory that the Linux
+    # before it had got until then.
+    if on 'test -e /proc/vmcore'; then
+      boot=$(on cat /proc/sys/kernel/random/boot_id)
+      on 'systemctl reboot' || true
+      back "$boot"
+    fi
+    second
     boot=$(on cat /proc/sys/kernel/random/boot_id)
     from=$(server console "$n" --size)
     timeout 60 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "bash /root/still/server.sh broken $how $where" > "$out/$step.txt" 2>&1 < /dev/null || true
@@ -442,7 +448,14 @@ steps() {
     after=restarted
     ! on 'test -e /proc/vmcore' || after=back
     on "grep -F '$boot' /keep/raise/wakes.jsonl" > "$out/$step.wake.jsonl" || true
-    line="$step: planted $(grep -v 'end Kernel panic' "$out/$step.console.txt" | grep -c 'planted by a test'), said before: $(sed -n 's/.*still: protected: //p' "$out/$step.console.txt" | tail -n 1), then: $after, has to be: $ends"
+    # At its own place: a crash somewhere else says nothing about this step.
+    case $how in
+      program) planted="after the step $where" ;;
+      kernel) planted="in ${where%:*}, call ${where#*:}" ;;
+      *) planted='after all of it' ;;
+    esac
+    planted=$(grep -v 'end Kernel panic' "$out/$step.console.txt" | grep -cF "planted by a test: $planted" || true)
+    line="$step: planted $planted, said before: $(sed -n 's/.*still: protected: //p' "$out/$step.console.txt" | tail -n 1), then: $after, has to be: $ends"
     echo "$line" | tee -a "$out/steps.txt"
   done 3< "$here/still/steps.txt"
   [ "$(wc -l < "$out/steps.txt")" = "$(grep -c '^[a-z]' "$here/still/steps.txt")" ] || [ $# -gt 2 ] || code=1

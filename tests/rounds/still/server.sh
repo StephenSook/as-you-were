@@ -180,7 +180,8 @@ PY
     python3 -I plant/grown.py after grown.json
     echo "processors $(nproc), the next place:$(grep 'Crash kernel' /proc/iomem | xargs echo)"
     ;;
-  broken) # broken program <step> | broken kernel <function>:<which call of it>: `raise grow` with a crash in the middle
+  broken) # broken program <step> | broken kernel <function>:<which call of it> | broken after -
+    # `raise grow` with a crash in the middle, or after all of it
     for processor in /sys/devices/system/cpu/cpu[0-9]*/online; do
       echo 1 > "$processor" || echo "no $processor"
     done
@@ -194,14 +195,18 @@ PY
     }
     said &
     sleep 1
-    if [ "$2" = program ]; then
-      RAISE_CRASH_AT=$3 ./raise-crash-at grow --image second.img
-    else
-      insmod plant/halt.ko at="${3%:*}" times="${3#*:}"
-      ./raise grow --image second.img
-    fi
-    # Where the step is the end of all, the server crashes after it.
-    echo 'planted by a test: nothing was in the way' > /dev/kmsg
+    code=0
+    case $2 in
+      program) RAISE_CRASH_AT=$3 ./raise-crash-at grow --image second.img || code=$? ;;
+      kernel)
+        insmod plant/halt.ko at="${3%:*}" times="${3#*:}"
+        ./raise grow --image second.img || code=$?
+        ;;
+      after) ./raise grow --image second.img || code=$? ;;
+    esac
+    # A place that was never met ends in a crash too, which does not count as the planted one.
+    if [ "$2" = after ]; then echo 'planted by a test: after all of it'; else echo "still: $3 was never met"; fi > /dev/kmsg
+    echo "still: raise grow ended with $code" > /dev/kmsg
     sleep 3
     echo c > /proc/sysrq-trigger
     ;;
