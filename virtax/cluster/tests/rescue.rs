@@ -3,6 +3,7 @@
 use virtax_cluster::apply::{Outcome, Refusal, apply_to};
 use virtax_cluster::proto::{self as p, change::Change, reported::Reported};
 use virtax_cluster::state::{Machines, Members, State, Volumes};
+use virtax_cluster::{Whose, whose};
 use virtax_machine::proto::{self as m, Phase};
 
 fn apply(state: &mut State, change: Change) -> Outcome {
@@ -1238,4 +1239,97 @@ fn a_label_from_before_the_raise_makes_a_machine_strict_once_it_is_stopped() {
     done(&mut s, stop());
     done(&mut s, transition("home", 11, 9, Phase::Stopped));
     refused_for(&mut s, label("strict"), "recovery mode is fixed at creation");
+}
+
+/// What the Linux before the crash, the one after it and the neighbour are told.
+fn told(s: &State) -> [Whose; 3] {
+    [("home", 11), ("home", 22), ("peer", 22)].map(|(node, linux)| whose(s, "vm", node, linux))
+}
+
+fn not_decided(w: &Whose, why: &str) -> bool {
+    matches!(w, Whose::NotDecided(said) if said.contains(why))
+}
+
+#[test]
+fn a_strict_machine_belongs_to_the_linux_that_the_record_names_and_to_no_other() {
+    let at = |node: &str| Whose::Anothers(node.into());
+    let s = running(true);
+    let [old, next, peer] = told(&s);
+    assert_eq!((old, peer), (Whose::Ours, at("home")));
+    assert!(not_decided(&next, "no vote gave it to this one"), "{next:?}");
+    let mut unknown = running(true);
+    let Some(Ok(())) = unknown.update::<Machines, _>(&"vm".into(), |m| {
+        m.recovery.as_mut().expect("strict").boot = 0;
+    }) else {
+        panic!("missing machine")
+    };
+    for (s, linux) in [(&s, 0), (&unknown, 0), (&unknown, 11)] {
+        let w = whose(s, "vm", "home", linux);
+        assert!(not_decided(&w, "no vote"), "asked as {linux}: {w:?}");
+    }
+
+    // Through either door it is decided for all of them at once, and only when the new owner has said the last word.
+    for door in ["home", "peer"] {
+        let mut s = if door == "peer" {
+            lost()
+        } else {
+            running(true)
+        };
+        done(&mut s, Change::ReserveRescue(claim(door)));
+        for w in told(&s) {
+            assert!(not_decided(&w, "its vote has not ended"), "{door}: {w:?}");
+        }
+        let mut taken = take();
+        taken.operation = door.into();
+        done(&mut s, Change::TakeOverMachine(taken));
+        let mine = usize::from(door == "peer") + 1;
+        let before = told(&s);
+        assert!(not_decided(&before[mine], "opened its disks"), "{door}: {before:?}");
+        done(
+            &mut s,
+            Change::FinishRescue(p::FinishRescue {
+                machine: "vm".into(),
+                operation: door.into(),
+                epoch: 2,
+                boot: 22,
+                opened: 2,
+            }),
+        );
+        let after = told(&s);
+        assert_eq!(after[mine], Whose::Ours, "{door}");
+        for (n, w) in after.iter().enumerate().filter(|(n, _)| *n != mine) {
+            assert!(
+                *w == at(door) || (door == "home" && n == 0 && not_decided(w, "no vote")),
+                "{door}, asker {n}: {w:?}"
+            );
+        }
+        // The answer survives a restart of the cluster's node.
+        assert_eq!(told(&State::decode(&s.encode()).unwrap()), after);
+    }
+}
+
+#[test]
+fn a_machine_that_was_stopped_given_up_or_removed_runs_on_no_server() {
+    let over = [Whose::Over, Whose::Over, Whose::Over];
+    let mut s = running(true);
+    done(&mut s, stop());
+    // The one that runs it is the one that ends it.
+    assert_eq!(told(&s)[0], Whose::Ours);
+    done(&mut s, transition("home", 11, 9, Phase::Stopped));
+    assert_eq!(told(&s), over);
+    done(&mut s, start("peer"));
+    assert_eq!(told(&s), over, "the run before the next start");
+
+    let mut s = lost();
+    done(&mut s, Change::ReserveRescue(claim("peer")));
+    done(&mut s, stop());
+    assert_eq!(told(&s), over, "given up");
+    done(
+        &mut s,
+        Change::RemoveMachine(p::RemoveMachine {
+            machine: "vm".into(),
+        }),
+    );
+    assert_eq!(told(&s), over, "removed");
+    assert_eq!(whose(&running(false), "vm", "peer", 22), Whose::Ordinary);
 }

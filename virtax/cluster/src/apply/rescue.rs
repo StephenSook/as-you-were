@@ -165,6 +165,52 @@ pub(super) fn give_up(state: &mut State, id: &str) -> Option<Applied> {
     Some(ended.and_then(|()| super::transitioned(state, stopped)))
 }
 
+/// Whose a machine is that a server has in its memory, as the cluster agreed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Whose {
+    /// Not a strict machine: no vote decides on it, and this says nothing.
+    Ordinary,
+    /// It belongs to the Linux that asks, which may let it run.
+    Ours,
+    /// This server has it now. What the asker has must not run any more.
+    Anothers(String),
+    /// It was stopped, given up or removed. What the asker has must not run
+    /// any more either.
+    Over,
+    /// It stands still until this changes. Why.
+    NotDecided(&'static str),
+}
+
+/// Both doors are to ask this and nothing else before a strict machine runs: the
+/// second Linux of the server that had it, and the neighbour that took it over.
+/// `linux` is the start of Linux on `node` that asks. The answer is as new as
+/// `state` is, so the asker has to follow the cluster.
+pub fn whose(state: &State, id: &str, node: &str, linux: u64) -> Whose {
+    let Some(m) = machine_of(state, id) else {
+        return Whose::Over;
+    };
+    let Some(r) = &m.recovery else {
+        return Whose::Ordinary;
+    };
+    let runs = matches!(m.phase(), Phase::Running | Phase::Paused);
+    match &m.on {
+        _ if r.restore_required && r.takeover_digest.is_none() => {
+            Whose::NotDecided("a rescue of it was begun, and its vote has not ended")
+        }
+        _ if r.boot == 0 && !runs => Whose::Over,
+        Some(on) if on != node => Whose::Anothers(on.clone()),
+        // An asker that does not know its own Linux has the number 0, and so has a record that names none.
+        Some(_) if r.boot != linux || linux == 0 => Whose::NotDecided(
+            "the Linux of this server that had it has ended, and no vote gave it to this one",
+        ),
+        Some(_) if r.restore_required => {
+            Whose::NotDecided("this server won it, and has not said yet that it opened its disks")
+        }
+        Some(_) => Whose::Ours,
+        None => Whose::NotDecided("the cluster's record names no server for it"),
+    }
+}
+
 // Claim (Back as well): compare with the latest reservation, even if its
 // writer stopped before Start. Replacing it invalidates both later commands.
 pub(super) fn reserve(state: &mut State, c: proto::ReserveRescue) -> Applied {

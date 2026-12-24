@@ -43,6 +43,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 pub use configuration::{Common, Configuration, IngressConfig, Overcommit, Own, WorkerConfig};
+pub use apply::rescue::{Whose, whose};
 pub use node::{Control, Ingress, Learner, Member, Node, NodeAddress, NodeName, Worker};
 use openraft::BasicNode;
 use openraft::async_runtime::watch::WatchReceiver;

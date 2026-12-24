@@ -15,6 +15,7 @@ RESTART = "rescue:a_worker_restart_keeps_the_linux_owners_grant_stop_and_start"
 STOPPED = "rescue:a_stopped_machine_lets_its_disks_go_and_starts_anywhere_under_a_new_number"
 GIVEN_UP = "rescue:a_stop_ends_a_rescue_that_cannot_end_and_only_while_the_machine_runs_nowhere"
 ADOPTED = "rescue:a_label_from_before_the_raise_makes_a_machine_strict_once_it_is_stopped"
+WHOSE = "rescue:a_strict_machine_belongs_to_the_linux_that_the_record_names_and_to_no_other"
 WRONG = "rescue:wrong_disk"
 ELIGIBLE = "    eligible(state, m, &grant.from, &grant.to)?;\n    destination_boot(state, grant)?;\n    let carry"
 FINISHED = "    destination_boot(state, grant)?;\n    change_machine(state, &c.machine"
@@ -71,6 +72,14 @@ FIRST = [
     ("made strict while it runs", "adoptable(m)?;", "", ADOPTED, ACCEPTED),
     ("any machine made strict", "if m.labels.get(\"recovery\").is_none_or(|v| v != \"strict\") {", "if false {", ADOPTED,
      ACCEPTED),
+    ("answered during a rescue", "_ if r.restore_required && r.takeover_digest.is_none() => {", "_ if false => {",
+     WHOSE, "home: Ours|home: Anothers"),
+    ("won and not opened yet", "Some(_) if r.restore_required => {", "Some(_) if false => {", WHOSE, "home: ["),
+    ("another Linux of this server", "Some(_) if r.boot != linux || linux == 0 =>", "Some(_) if linux == 0 =>", WHOSE,
+     "Ours"),
+    ("asked without a number", "if r.boot != linux || linux == 0 =>", "if r.boot != linux =>", WHOSE, "asked as 0: Ours"),
+    ("run that is over", "_ if r.boot == 0 && !runs => Whose::Over,", "",
+     "rescue:a_machine_that_was_stopped_given_up_or_removed_runs_on_no_server", "right: [Over, Over, Over]"),
     ("word of an older program", "known.incarnation < said.incarnation", "true",
      "rescue:a_program_that_ended_does_not_speak_for_the_linux_after_it", CHANGED),
     ("program that did not say its Linux", "linux.is_none()\n            || ", "", RESTART, CHANGED),
