@@ -10,7 +10,7 @@ from conftest import change
 from test_cluster_judge import kept, lost  # noqa: F401: two played runs, made once
 
 RESULTS = Path(__file__).resolve().parents[2] / "results"
-RECORDED = sorted({p.parents[1] for p in RESULTS.glob("cluster-*/*/cases.json")})
+RECORDED = sorted(p.parent for p in RESULTS.glob("cluster-*/summary.txt"))
 
 
 @pytest.mark.parametrize("folder", RECORDED, ids=lambda p: p.name)
@@ -61,3 +61,23 @@ def test_machines_that_went_on_have_a_silence(kept, tmp_path):  # noqa: F811
     shutil.copytree(kept, folder / "1")
     assert cluster_sum.main([str(folder)]) == 0
     assert facts(folder)["went-on"] == (8, 8, 8) and facts(folder)["silent-s"][1] == 8
+
+
+def test_a_packed_series_says_the_same(series, tmp_path, capsys):
+    cluster_sum.main([str(series)])
+    packed = tmp_path / "packed/cluster-played"
+    assert cluster_sum.main(["--pack", str(series), str(packed)]) == 0
+    assert sorted(p.name for p in packed.iterdir()) == ["1.tar.xz", "2.tar.xz", "summary.txt"]
+    assert (packed / "summary.txt").read_text() == (series / "summary.txt").read_text()
+    assert cluster_sum.main(["--check", str(packed)]) == 0
+
+
+def test_a_series_with_a_round_that_the_judges_do_not_agree_on_is_not_packed(series, tmp_path):
+    (series / "2/1-live/guest.jsonl").unlink()
+    with pytest.raises(ValueError, match="raw input"):
+        cluster_sum.main(["--pack", str(series), str(tmp_path / "cluster-played-2")])
+
+
+def test_a_folder_without_runs_says_nothing(tmp_path):
+    with pytest.raises(ValueError, match="no runs"):
+        cluster_sum.main([str(tmp_path)])

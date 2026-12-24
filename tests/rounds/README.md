@@ -298,8 +298,9 @@ the same judges as any other round. What the rounds have in common lies beside t
 | `times.json` | When the parts were there again, each as it was seen from outside: a leader, the login of each server, its worker or its ingress. |
 | `faults.json` | 0 for each server that did not die by itself, 3 for one that did. |
 
-A folder with several of these runs has a `summary.txt`, written by `cluster_sum.py` from these files
-alone. `cluster_sum.py --check <folder>` reads them again and compares.
+Under results/ each run is packed (`1.tar.xz`), and a folder with several of them has a `summary.txt`,
+written by `cluster_sum.py` from these files alone. `cluster_sum.py --check <folder>` reads them again
+and compares.
 
 ## Tests
 
