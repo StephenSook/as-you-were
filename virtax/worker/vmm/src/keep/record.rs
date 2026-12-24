@@ -156,6 +156,10 @@ pub enum Unreadable {
     Foreign,
     #[error("it is written in version {0}, and this vmm reads only version {VERSION}")]
     Version(u32),
+    #[error(
+        "its words are of the form {0}, in which a vmm sent a frame before it marked the frame used: which frame of it had left cannot be told from them, and they are not taken up"
+    )]
+    WordsBeforeUsed(u32),
     #[error("what is to be written there has {0} bytes and does not fit")]
     TooLarge(u64),
     #[error(transparent)]
