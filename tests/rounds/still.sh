@@ -71,8 +71,8 @@
 # Exit code: 0 all as it has to be, 1 it is not, 2 a round is not complete or not valid.
 # HOST_MODULE names a virtax_host.ko that is built already, for the kernel of the test server; without it zig has to be
 # on the PATH. Which kernel the computer outside has does not matter: what is made for a kernel is made in the server.
-# REGION is the size of the kept region in GiB (1). IOMMU=amd-iommu or IOMMU=intel-iommu gives the server one, which
-# then stands between the memory and the second network card and the drive.
+# REGION is the size of the kept region in GiB (1), CPUS the number of processors (4, as `less` needs it). IOMMU=amd-iommu or
+# IOMMU=intel-iommu gives the server one, which then stands between the memory and the second network card and the drive.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -375,7 +375,7 @@ stays() { # stays <folder> <seconds>: whether the system that started in the sec
 }
 
 fresh() { # fresh <n> <folder>: a new server and a new folder for what it says
-  n=$1 out=$2 cpus=4 region=${REGION:-1} port=$((20000 + RANDOM % 10000))
+  n=$1 out=$2 cpus=${CPUS:-4} region=${REGION:-1} port=$((20000 + RANDOM % 10000))
   mkdir "$out"
   out=$(cd "$out" && pwd)
   work=$(mktemp -d)
