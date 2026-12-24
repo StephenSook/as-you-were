@@ -557,6 +557,7 @@ virtax-vmm	virtax/worker/vmm/src/vm/virtio/transport_tests.rs	a_save_refused_for
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/transport_tests.rs	a_start_a_resume_and_a_restore_start_the_device_and_a_reset_lets_its_driver_start_it_again	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/transport_tests.rs	queues_that_cannot_be_taken_up_leave_the_device_needing_a_reset	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user.rs	a_block_s_requests_in_flight_are_kept_across_its_storage_server_s_sessions_until_it_resets	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user.rs	a_disk_that_runs_before_its_machine_is_kept_has_its_table_written_down	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user.rs	a_driver_s_start_without_a_reset_starts_nothing_and_the_device_needs_one	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user.rs	a_kept_disk_s_queue_starts_with_its_table_or_not_at_all	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user.rs	a_kept_disk_s_table_is_written_down_before_a_queue_starts	kvm	needs /dev/kvm

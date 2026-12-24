@@ -17,7 +17,9 @@ Only a commit of this repository's own history is taken, so a round that somebod
 program of its own. The hashes say which programs the round used. They do not prove who made it. Rounds
 from before form 5 do not name all of them and are refused.
 
-A caller outside the test server opens two TCP connections to a guest and numbers its requests. Then
+A caller outside the test server opens two TCP connections to a guest and numbers its requests. (The
+guest opens the second one itself, so it has to be able to reach the caller: one behind a home router gets
+INCOMPLETE `guest_error`.) Then
 something happens to the server: nothing (`live`), a restart of the guest (`restart`) or a crash of
 the whole server (`panic`). Two more rounds have no crash and a guest that does not answer: all its
 processors stand still (`stopped`), or its old connections bring nothing more (`cut`). The caller goes
@@ -410,7 +412,7 @@ These have their own form and no judge of the list above. None of them shows a m
 |---|---|---|
 | `network.sh` | A real crash, and `raise-net put` in the second Linux. | Every network object is there as before, and `put` calls no connection lost, broken, unfit, refused or without room: its answer stands in the line of the verdict. With `LATE` something of virtax changes between the last list and the crash. Whether a connection goes on is not looked at. |
 | `follow.sh` | Changes the network of a running server, and tries to disturb the program that keeps the list. | The list is kept, and `raise-net status` says so when it is not. No crash. |
-| `again.sh` | Puts the network of a running server back over itself, and then virtax starts anew. A caller and a real machine send all the time. | That new start loses no packet and no connection. No crash, and what `put` itself costs is only shown, not judged: it finds no dead Linux to read. |
+| `anew.sh` | Puts the network of a running server back over itself, and then virtax starts anew. A caller and a real machine send all the time. | Whether that new start loses a packet or a connection. No crash, and what `put` itself costs is only shown, not judged: it finds no dead Linux to read. |
 
 Whether connections go on through a crash is shown by the rounds with a caller above, which count what a real machine
 answers. `raise-net put` ends with 0 also when it had to leave connections out, because machines without some of them are
