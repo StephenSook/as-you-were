@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Before a push: looks for private words in all that would go out, and stops after the end of the contest.
 # The word list stays outside the repository: git config ayw.words <file>.
+# Looks for keys as well, so that merges, cherry-picks and what no commit hook saw are covered.
 # Whatever cannot be looked at is refused.
 set -euo pipefail
 refuse() {
@@ -28,6 +29,18 @@ search() { # search <what>: the text to look at is in $seen
   esac
 }
 
+# All worktrees share the installed hooks. One line when a hook is older than the one in the tree that is
+# worked in: its text is one that this tree had before. A tree that is older than the hooks says nothing.
+older=()
+for hook in pre-commit commit-msg pre-push; do
+  [ -f "tools/hooks/$hook" ] && [ -f "$(dirname "$0")/$hook" ] || continue
+  installed=$(git hash-object --path="tools/hooks/$hook" "$(dirname "$0")/$hook")
+  [ "$installed" != "$(git hash-object --path="tools/hooks/$hook" "tools/hooks/$hook")" ] || continue
+  before=$(git log --no-abbrev --raw --format= -- "tools/hooks/$hook")
+  [[ $before != *" $installed "* ]] || older+=("$hook")
+done
+[ ${#older[@]} = 0 ] || echo "note: installed hooks older than tools/hooks of this tree: ${older[*]}. Run: bash tools/hooks/install.sh"
+
 known=()
 if [ -n "$(git for-each-ref --count=1 "refs/remotes/$1/")" ]; then known=(--not "--remotes=$1"); fi
 
@@ -41,6 +54,11 @@ while read -r _ tip name _; do
     search 'a tag'
   fi
   list=$(git rev-list "$tip" "${known[@]}")
+  if [ -n "$list" ]; then
+    # -m: a merge is compared with each side, or a key that only the merge brings in is not seen.
+    gitleaks git . --no-banner --no-color --redact --log-opts="$tip ${known[*]} -m --text" < /dev/null ||
+      refuse 'a secret in what would be pushed, or gitleaks is missing'
+  fi
   # The commit that brought virtax in holds only its makers' words. Our own changes to it are looked at.
   # shellcheck disable=SC2016 # the backticks are part of the page
   # ignored: a branch without the note brought nothing in.

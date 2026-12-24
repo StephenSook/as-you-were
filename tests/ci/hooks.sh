@@ -106,5 +106,52 @@ printf 'e\n' >> a.md
 git add a.md
 want 1 'trailer' 'a tool trailer' git commit -qm 'More' -m 'Co-Authored-By: A Tool <a@b.c>'
 
-echo "hooks: $ran of 18 checks of the hooks ran, $bad wrong"
-[ "$ran" = 18 ] && [ "$bad" = 0 ]
+git config ayw.words "$work/words"
+# A key that only a merge brings in: neither side has it, so no commit on its own shows it.
+git reset -q --hard
+printf 's\n' > side.md
+git checkout -qb side
+git add side.md && git commit -qm 'Side'
+git checkout -q main
+printf 'm\n' > main.md
+git add main.md && git commit -qm 'Main'
+git merge -q --no-ff --no-commit side
+want 0 - 'a clean merge is pushed' bash -c 'git commit -qm Merge && AYW_NOW=2026-12-30T10:00:00Z git push -q origin main'
+git reset -q --hard HEAD~1
+git push -qf --no-verify origin main
+git merge -q --no-ff --no-commit side
+printf 'key = "%s%s"\n' 'ghp_' 'R7kQ2mX9vB4nT6wY1zL8cJ5hF3sD0gA2pE7u' > only-in-merge.md
+git add only-in-merge.md
+# A merge that is finished with "git merge --continue" or made with --no-verify meets no commit hook.
+git commit -qm 'Merge' --no-verify
+want 1 'secret' 'a key that only a merge brings in' push
+want 1 'secret' 'and on a branch that the other side has never seen' push main:refs/heads/wip/x
+git reset -q --hard HEAD~1
+git push -qf --no-verify origin main
+printf 'g\n' >> a.md
+git add a.md && git commit -qm 'Clean again'
+mkdir "$work/no-gitleaks"
+printf '#!/bin/sh\nexit 127\n' > "$work/no-gitleaks/gitleaks"
+chmod +x "$work/no-gitleaks/gitleaks"
+want 1 'gitleaks' 'a push where gitleaks does not run' env "PATH=$work/no-gitleaks:$PATH" AYW_NOW=2026-12-30T10:00:00Z git push -q origin main
+
+# The installed hooks against tools/hooks of the tree that is worked in: only an older one is named.
+says() { # says: a new commit is pushed, and what the push said is printed
+  printf 't\n' >> talk.md
+  git add talk.md && git commit -qm 'Talk' && AYW_NOW=2026-12-30T10:00:00Z git push -q origin main 2>&1
+}
+silent() { local out; out=$(says) || { printf '%s\n' "$out"; return 1; }; ! grep -a 'older' <<< "$out"; }
+mkdir -p tools/hooks
+cp "$here/tools/hooks/"{pre-commit,commit-msg,pre-push} tools/hooks/
+git add tools && git commit -qm 'The hooks of this tree'
+want 0 - 'installed hooks as in the tree: no word of it' silent
+printf '# changed later\n' >> tools/hooks/pre-commit
+git commit -qam 'A later pre-commit'
+want 0 'older than tools/hooks of this tree: pre-commit' 'an installed hook that is older is named' says
+printf '# newer still\n' >> "$(git rev-parse --git-path hooks)/pre-commit"
+printf 'h\n' >> a.md
+git commit -qam 'More again'
+want 0 - 'an installed hook that this tree has never held is not called older' silent
+
+echo "hooks: $ran of 25 checks of the hooks ran, $bad wrong"
+[ "$ran" = 25 ] && [ "$bad" = 0 ]
