@@ -60,8 +60,9 @@ ready() {
   trap "rm -r -- '$work'" EXIT
   mkdir "$work/programs"
   tools "$2" "$work/programs"
-  if [ -d "$2/raise/install" ]; then
-    # A build brings the scripts that were made with its programs. Those in here may be newer.
+  # A build brings the scripts that were made with its programs. Those in here may be newer. A build of before 24 December
+  # 2026 lacks a file that its installer needs, so it gets those in here.
+  if [ -f "$2/raise/storage/keep.conf" ]; then
     mkdir "$work/tree"
     cp -R "$2/raise" "$work/tree/"
     rm -r -- "$work/tree/raise/bin"
