@@ -116,6 +116,7 @@ class Machine(Rig):
         self.made_on = next(name for name in WORKERS if name != self.worker) if moved else self.worker
         super().__init__(WORKERS[self.worker])
         self.point = point
+        self.orders = self.orders.with_name("orders-cluster.jsonl")  # One crash there is many rounds.
         self.helper, self.crash, self.stopping, self.beside = Rig(DESK), None, False, False
         self.machine = None  # Until its making is over.
 

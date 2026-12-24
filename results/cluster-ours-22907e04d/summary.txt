@@ -1,4 +1,5 @@
 cluster-ours-22907e04d: 1 run, vx 0.1.19+ayw.22907e04d5c9, built from 22907e04d5c9fe39f7082257bf5e700293def357. Tests at 05465cd70208115a67c8a3059038e973f9a82c1e: 1 PASS
+No list written before these runs says how many there would be
 
 run 1, as planned
 machine 1 on worker-2, moved there from worker-3, 66.3 s old: PASS crash_survived; confirmed 111 (56 before the order to crash, 64 until the panic was seen), on its disk 111; marker True; silent for 1.6 s
@@ -21,6 +22,7 @@ PASS: 8 of 8 machines went on
 FACT {"id": "cluster-ours-22907e04d-runs", "value": 1, "unit": "runs", "n": 1, "worst": null, "commit": "05465cd70208115a67c8a3059038e973f9a82c1e", "run": "cluster-ours-22907e04d"}
 FACT {"id": "cluster-ours-22907e04d-went-on", "value": 8, "unit": "machines", "n": 8, "worst": 8, "commit": "05465cd70208115a67c8a3059038e973f9a82c1e", "run": "cluster-ours-22907e04d"}
 FACT {"id": "cluster-ours-22907e04d-marker-kept", "value": 8, "unit": "machines", "n": 8, "worst": null, "commit": "05465cd70208115a67c8a3059038e973f9a82c1e", "run": "cluster-ours-22907e04d"}
+FACT {"id": "cluster-ours-22907e04d-disks-read", "value": 8, "unit": "machines", "n": 8, "worst": null, "commit": "05465cd70208115a67c8a3059038e973f9a82c1e", "run": "cluster-ours-22907e04d"}
 FACT {"id": "cluster-ours-22907e04d-confirmed-on-disk", "value": 894, "unit": "writes", "n": 894, "worst": null, "commit": "05465cd70208115a67c8a3059038e973f9a82c1e", "run": "cluster-ours-22907e04d"}
 FACT {"id": "cluster-ours-22907e04d-confirmed-before-on-disk", "value": 482, "unit": "writes", "n": 482, "worst": null, "commit": "05465cd70208115a67c8a3059038e973f9a82c1e", "run": "cluster-ours-22907e04d"}
 FACT {"id": "cluster-ours-22907e04d-confirmed-before-order-on-disk", "value": 428, "unit": "writes", "n": 428, "worst": null, "commit": "05465cd70208115a67c8a3059038e973f9a82c1e", "run": "cluster-ours-22907e04d"}
