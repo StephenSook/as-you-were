@@ -1,0 +1,85 @@
+"""Ask both judges again about every kept crash of a folder, and write down what they say.
+
+again.py results/vx            writes results/vx/again.txt, with a FACT line for each number that a text may name
+again.py results/vx --check    fails when that file differs from what the raw files say
+"""
+import json
+from pathlib import Path
+import sys
+import tempfile
+
+if __package__:
+    from . import record
+else:
+    import record
+
+# The server's own system starts the storage server anew four to six seconds after the crash. Only a caller that asked
+# for work until then can say how long that took.
+UNTIL = 6000
+
+
+def waits(folder, silence):
+    """How long each request for work took that was sent after the machine was back: (sent after the crash, took) in ms."""
+    crash, = [e["t_ms"] for e in record.rows(folder / "events.jsonl") if e["step"] == "panic"]
+    answers = {a["count"]: a["t_ms"] for a in record.rows(folder / "guest.jsonl")}
+    times = sorted(answers.values())
+    # An answer that was on its way in the crash can come after it, so the machine is back at the end of the silence.
+    back, = [t for before, t in zip(times, times[1:]) if t - before == silence and t > crash]
+    asked = [(q["t_ms"], answers[q["count"]]) for q in record.rows(folder / "caller.jsonl")
+             if q["op"] == "work" and q["count"] in answers]
+    return [(sent - crash, t - sent) for sent, t in asked if sent >= back]
+
+
+def again(root, checker):
+    folders = sorted(root.glob("*/judged/*-panic"))
+    if not folders:
+        raise ValueError(f"no crash is kept in {root}")
+    run = f"python3 tests/rounds/again.py {root.as_posix()}"
+    lines = [f"What both judges say of these crashes today: {run}", "",
+             "round  judge.py    recheck.go  confirmed  on the disk  silence_ms  longest wait after it_ms  reasons"]
+    facts, went_on, commits = [], 0, set()
+
+    def fact(name, value, unit, n, commit):
+        facts.append("FACT " + json.dumps(dict(id=f"{root.name}-{name}", value=value, unit=unit, n=n, worst=None,
+                                               commit=commit, run=run)))
+
+    for folder in folders:
+        python, other = record.ask(folder, checker)
+        if python != other:
+            raise ValueError(f"the judges do not agree about {folder}")
+        name = folder.relative_to(root).parts[0]
+        meta, = record.rows(folder / "meta.json")
+        commit = meta["provenance"]["commit"]
+        commits.add(commit)
+        passed = python["verdict"] == "PASS"
+        went_on += passed
+        silence = python["silence_ms"] if passed else None
+        later = waits(folder, silence) if passed else []
+        longest = max(took for _, took in later) if later and later[-1][0] >= UNTIL else None
+        cells = [f"{'-' if x is None else x}" for x in (python["confirmed"], python["on_disk"], silence, longest)]
+        lines.append(f"{name:<6} {python['verdict']:<11} {other['verdict']:<11} {cells[0]:<10} {cells[1]:<12} "
+                     f"{cells[2]:<11} {cells[3]:<25} {' '.join(python['reasons'])}")
+        if passed:
+            fact(f"silence-{name}", silence, "ms without an answer", 1, commit)
+            if longest is not None:
+                fact(f"later-{name}", longest, "ms, the longest wait for work after the comeback", 1, commit)
+    fact("went-on", went_on, "crashes after which the machine went on, as both judges say", len(folders),
+         " ".join(sorted(commits)))
+    return "\n".join([*lines, "", *facts]) + "\n"
+
+
+def main(root, check):
+    with tempfile.TemporaryDirectory() as d:
+        text = again(root, record.build(Path(d) / "recheck"))
+    target = root / "again.txt"
+    if not check:
+        target.write_text(text, encoding="utf-8", newline="\n")
+    elif not target.is_file() or target.read_text(encoding="utf-8") != text:
+        sys.exit(f"{target} differs from what the raw files say: python3 tests/rounds/again.py {root.as_posix()}")
+    print(text, end="")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) not in (2, 3) or sys.argv[2:] not in ([], ["--check"]):
+        sys.exit(__doc__)
+    main(Path(sys.argv[1]), bool(sys.argv[2:]))
