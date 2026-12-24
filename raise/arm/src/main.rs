@@ -43,6 +43,8 @@ const AREAS: &str = "/var/lib/raise/areas";
 /// What raise/install/arm.sh could not do, a file for each part with a line for each reason. It takes a file away as soon
 /// as that part is right.
 const UNREADY: [&str; 2] = ["/run/raise/unready/state", "/run/raise/unready/image"];
+/// The list of cards that this Linux itself woke with, where the first program still sees it.
+const TOLD: &str = "/proc/1/root/raise/cards";
 /// Loads a second Linux again when there is none (raise/install/raise-watch.timer).
 const WATCH: &str = "/run/systemd/generator/raise-watch.timer";
 
@@ -184,7 +186,11 @@ fn arm(kernel: &Path, image: &Path, system: System) -> Result<(), Vec<String>> {
         line = line.replace(line::STRIKES, "");
     }
 
-    let list = devices::list(&cards);
+    let mut list = devices::list(&cards);
+    if system == System::Comes {
+        let told = read(TOLD).map_err(one)?;
+        list += &devices::told_before(Path::new(devices::PCI), &told, &cards).map_err(one)?;
+    }
     let keep = format!("{:#x} {} {}\n", areas.keep.0, areas.keep.1, areas.keep_id);
     let dogs = dogs.join("\n");
     let mut files =
@@ -208,7 +214,7 @@ fn arm(kernel: &Path, image: &Path, system: System) -> Result<(), Vec<String>> {
         watchdogs: dogs.lines().map(str::to_owned).collect(),
     };
     let record = load::load(plan)?;
-    println!("loaded: Linux {release} and {}, {} cards that can write", image.display(), cards.len());
+    println!("loaded: Linux {release} and {}, {} cards that can write", image.display(), record.cards.len());
     println!("line: {}", record.line);
     if !machines {
         println!("this server keeps connections, no machines");

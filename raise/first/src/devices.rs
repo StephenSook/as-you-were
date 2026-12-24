@@ -158,6 +158,16 @@ pub fn list(cards: &[Card]) -> String {
     cards.iter().map(Card::line).collect()
 }
 
+/// The lines of the list that this Linux itself was started with whose card is there and is not among `now`: the server's
+/// own system, which is still to start, will give it its driver and the bus again. The loader before had looked at that
+/// driver, and here none is there yet that could be looked at.
+pub fn told_before(pci: &Path, list: &str, now: &[Card]) -> Result<String, String> {
+    let there = all(pci)?;
+    let same =
+        |cards: &[Card], line: &str| cards.iter().any(|card| line.starts_with(&format!("{} {} ", card.at, card.id)));
+    Ok(list.lines().filter(|line| same(&there, line) && !same(now, line)).map(|line| format!("{line}\n")).collect())
+}
+
 /// What was done about the cards, and every reason not to go on.
 #[derive(Debug, Default)]
 pub struct Quiet {
@@ -446,6 +456,21 @@ mod tests {
         );
         // It is taken off the bus all the same.
         assert_eq!(fs::read(disk.join("config")).expect("config")[4], 3);
+    }
+
+    #[test]
+    fn a_card_that_gets_its_driver_only_later_is_on_the_next_list_too() {
+        let bus = Bus::new();
+        bus.card("0000:00:1f.2", "0x010601", None, 3);
+        let drive = bus.card("0000:03:00.0", "0x010802", Some("nvme"), 7);
+        let list = "0000:00:1f.2 8086:159b ahci free\n0000:03:00.0 8086:159b nvme held\n0000:07:00.0 8086:159b igb free\n\
+                    0000:00:1f.2 8086:1111 ahci free\n";
+        // Not the one that is among them already, not one that is gone, and not another card in its place.
+        let now = writers(&bus.0).expect("cards");
+        assert_eq!(told_before(&bus.0, list, &now).as_deref(), Ok("0000:00:1f.2 8086:159b ahci free\n"));
+        fs::write(drive.join("device"), "0x2222\n").expect("another card");
+        assert_eq!(told_before(&bus.0, list, &[]).as_deref(), Ok("0000:00:1f.2 8086:159b ahci free\n"));
+        assert!(told_before(&bus.0.join("none"), list, &now).is_err());
     }
 
     #[test]
