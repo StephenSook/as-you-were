@@ -262,8 +262,15 @@ async fn a_strict_machine_that_loses_its_protection_later_runs_on_and_says_so() 
     .await;
     working.end().await;
     crate::waiting::forget(&host.machine);
+    let before = crate::waiting::told(&host.machine).len();
     let working = host.work(BEFORE);
     soon("it says so still", || shows(&host) == says).await;
+    let told = crate::waiting::told(&host.machine).swap_remove(before);
+    assert_eq!(
+        told,
+        Some(says),
+        "never as protected before its vmm was asked"
+    );
     // To let it run again is a new decision, and one it is not made for.
     host.wants(Phase::Running).await;
     soon("it says why it stays paused", || {
@@ -285,6 +292,57 @@ async fn a_strict_machine_that_loses_its_protection_later_runs_on_and_says_so() 
     .await;
     working.end().await;
     host.end();
+}
+
+/// What is shown is what its vmm says now, not what it said before the
+/// machine's own work began to last, or the worker lost the cluster.
+#[tokio::test]
+async fn lost_protection_shows_also_while_the_machines_work_does_not_go_on() {
+    for (name, held_up) in [("lost-in-a-stop", false), ("lost-held-up", true)] {
+        let host = Host::new(name).await;
+        let working = host.work(BEFORE);
+        working.passes(3, &host).await;
+        assert_eq!(shows(&host), "", "{name}");
+        if held_up {
+            host.local.hold(Some("its log has a gap"));
+            soon("it is held up", || {
+                refused(&host).contains("its log has a gap")
+            })
+            .await;
+        } else {
+            let long = Duration::from_secs(4);
+            *host.processes.stop_takes.lock().unwrap() = long;
+            host.local
+                .change(|state| {
+                    if let Some(machine) = state.machines.get_mut(&host.machine) {
+                        // Its init is asked to shut it down, and takes long.
+                        machine.begin = Some(begin_of(name, &[]));
+                        machine.gently = Some(long);
+                    }
+                })
+                .unwrap();
+            host.wants(Phase::Stopped).await;
+            let stops = Arc::clone(&host.processes.stops);
+            soon("its stop goes on", || !stops.lock().unwrap().is_empty()).await;
+        }
+        for lacks in ["the module is gone", ""] {
+            host.keeping(|keeping| {
+                keeping.lacks = match lacks {
+                    "" => Vec::new(),
+                    why => vec![why.into()],
+                }
+            });
+            let shown = match lacks {
+                "" => String::new(),
+                why => format!("not protected: {why}"),
+            };
+            soon("it says so", || shows(&host) == shown).await;
+            assert_eq!(host.phase(), Phase::Running, "{name}: {lacks}");
+        }
+        host.local.hold(None);
+        working.end().await;
+        host.end();
+    }
 }
 
 /// A vmm of an earlier build, which runs on through an update, cannot say
