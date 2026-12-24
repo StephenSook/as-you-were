@@ -91,6 +91,7 @@
     "next_wait_ms": "The second longest wait after the order to crash.",
     "next_wait_at_ms": "When it began, counted from the order to crash.",
     "next_wait_by": "Which of the two it was.",
+    "new_connection_ms": "How long after the order to crash a new connection had its first answer from the guest, or from a new start of it. The next try begins up to 0.4 s after the last one, so it can be that much too long.",
     "resent": "How many segments the caller's Linux sent once more.",
     "confirmed": "How many numbers the guest had confirmed.",
     "on_disk": "How many of those are on the disk. That one is missing is judged by point 8. This says how many."

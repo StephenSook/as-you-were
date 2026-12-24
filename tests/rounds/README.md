@@ -100,6 +100,7 @@ one and looks whether both judges follow.
 | `next_wait_ms` | The second longest wait after the order to crash. |
 | `next_wait_at_ms` | When it began, counted from the order to crash. |
 | `next_wait_by` | Which of the two it was. |
+| `new_connection_ms` | How long after the order to crash a new connection had its first answer from the guest, or from a new start of it. The next try begins up to 0.4 s after the last one, so it can be that much too long. |
 | `resent` | How many segments the caller's Linux sent once more. |
 | `confirmed` | How many numbers the guest had confirmed. |
 | `on_disk` | How many of those are on the disk. That one is missing is judged by point 8. This says how many. |
@@ -249,6 +250,10 @@ One line for each step, in the order in which they happened. In a run folder it 
 | `unfinished.from_caller` `unfinished.from_guest` | What was heard on the connection that the caller opened, and on the one that the guest opened. null: nothing. Of a line that broke off only its length is given. The guest's answer about the word is left out. |
 | `traffic_stopped` | The numbered requests around the crash ended: another Linux was there and answered one more of them, or the connections were lost. |
 | `traffic_stopped.reason` | `answered`, `new_start` if another start of the guest was found, or the kind of error. |
+| `new_connection` | After a crash: the first answer of the guest on a new connection, beside the two old ones. A small question that the guest writes nothing for. The caller begins to ask half a second after `panic.seen_ms`, when the old Linux cannot answer any more, and tries again until there is an answer. Without this step there was none. Rounds of form 5 do not have it. |
+| `new_connection.began_ms` `new_connection.answered_ms` | When the try that was answered began, and when its answer was there. |
+| `new_connection.tries` | How many there were, with that one. Each waits up to 0.3 s for the connection and 2 s for the answer, and 0.05 s lie between two. |
+| `new_connection.boot` `new_connection.word_ok` | As in `open`. After a crash without a second Linux it is a new start of the guest, which does not know the word. |
 | `stream` | How the two connections ended. |
 | `stream.result` | `continuous` or a name from the list above. |
 | `stream.count` | The last number that was answered. |
@@ -429,7 +434,7 @@ there holds what the two judges say, see below.
 
 One line for each round of a series, written by `run.py`. The verdict.json of a run folder has the
 fields `reasons`, `confirmed`, `on_disk`, `waited_ms`, `silence_ms`, `met_by`, `next_wait_ms`,
-`next_wait_at_ms`, `next_wait_by`, `resent` and `rig` too, and in place of `verdict` what each judge says:
+`next_wait_at_ms`, `next_wait_by`, `new_connection_ms`, `resent` and `rig` too, and in place of `verdict` what each judge says:
 `python` and `go`.
 
 | Field | Meaning |
@@ -446,6 +451,7 @@ fields `reasons`, `confirmed`, `on_disk`, `waited_ms`, `silence_ms`, `met_by`, `
 | `met_by` | What it was. `request`: numbers of the caller were on their way. `guest_line`: a line that the guest had been asked for before and sent by itself, and nothing of the caller was under way. The two are never counted as one. |
 | `silence_ms` | The same from the last answer before it: the whole time in which the caller heard nothing. The stop of the machine lies in it. |
 | `next_wait_ms` `next_wait_at_ms` `next_wait_by` | The longest wait after the order to crash beside that one, when it began, counted from the order (less than 0: before it), and what waited, as in `met_by`. Only measured: it shows whether the machine ran on at once or stopped once more. Null where `met_by` is. |
+| `new_connection_ms` | How long after the order to crash a new connection had its answer, worked out by both judges from `new_connection`. Only measured. Null: there was none, or the old Linux could have given it. |
 | `rig` | As in meta.json. Null: the record does not fit that kind of server. |
 | `resent` | How many segments the caller's Linux sent again on the two connections. Only measured. |
 | `stage` `by_hand` | As in meta.json. |

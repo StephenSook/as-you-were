@@ -130,13 +130,13 @@ def test_what_is_only_measured_moves_no_verdict(recovered, monkeypatch):
     class Slow(judge.Round):
         def __init__(self, path):
             super().__init__(path)
-            self.waited = self.silence = self.resent = huge
+            self.waited = self.silence = self.resent = self.newcomer = huge
             self.next = (huge, huge, "request")
     monkeypatch.setattr(judge, "Round", Slow)
     said = judge.report(raw)
     assert (said["verdict"], said["reasons"]) == ("PASS", ["crash_survived"])
     assert {k for k, v in said.items() if v == huge} == {
-        "waited_ms", "silence_ms", "resent", "next_wait_ms", "next_wait_at_ms"}
+        "waited_ms", "silence_ms", "resent", "next_wait_ms", "next_wait_at_ms", "new_connection_ms"}
 
 
 def test_the_planted_faults_are_those_of_the_rounds():

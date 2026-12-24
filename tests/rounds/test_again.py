@@ -65,6 +65,23 @@ def test_the_silence_and_the_wait_after_it_are_two_numbers(two, checker):
     assert facts(text) == {"vx-silence-e-2": 2486, "vx-later-e-2": 951, WENT_ON: 1}
 
 
+def test_the_time_of_a_new_connection_is_a_number_of_its_own(two, checker):
+    """Only a crash after which the machine went on has one. Rounds of form 5 did not measure it."""
+    def ask(lines):
+        panic, = [row for row in lines if row["step"] == "panic"]
+        seen = panic["data"]["seen_ms"]
+        lines.insert(lines.index(panic) + 1, dict(panic, step="new_connection", text="new_connection", data=dict(
+            began_ms=seen + 2000, answered_ms=seen + 2040, tries=6, boot="", word_ok=True)))
+        for n, row in enumerate(lines, 1):
+            row["line"] = n
+        ask.took = seen + 2040 - panic["data"]["asked_ms"]
+    before = facts(again.again(two, checker))
+    change(crash(two / "e-2/judged"), "events.jsonl", ask)
+    assert facts(again.again(two, checker)) == {**before, "vx-new-e-2": ask.took}
+    lose(crash(two / "e-2/judged") / "guest.jsonl")
+    assert "vx-new-e-2" not in facts(again.again(two, checker))
+
+
 def test_a_crash_that_was_set_aside_still_counts(two, checker):
     text = again.again(two, checker)
     assert row(text, "a-2*")[1:4] == ["INCOMPLETE", "INCOMPLETE", "no"] and row(text, "e-2")[1:4] == ["PASS", "PASS", "yes"]

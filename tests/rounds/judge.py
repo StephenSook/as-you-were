@@ -25,7 +25,7 @@ Verdict = Literal["PASS", "FAIL", "INCOMPLETE", "INVALID"]
 OUTCOMES = ("PASS", "FAIL", "INCOMPLETE", "INVALID")
 # What a judge says besides the verdict. It goes into the line of the round.
 SAID = ("reasons", "confirmed", "on_disk", "waited_ms", "silence_ms", "met_by", "next_wait_ms", "next_wait_at_ms",
-        "next_wait_by", "resent", "rig")
+        "next_wait_by", "new_connection_ms", "resent", "rig")
 RECOVERY = w.RECOVERY
 # The test server died of the computer under it, not of a planted crash.
 FAULT = re.compile(BARS["server_fault"])
@@ -152,6 +152,11 @@ class Round:
                 self.next = next_wait(self.pairs, panic["asked_ms"], self.met)
         except (KeyError, TypeError, IndexError):
             pass  # Nothing shows that a request met the crash.
+        self.newcomer = None
+        try:
+            self.newcomer = newcomer(self.steps["new_connection"], self.steps["panic"])
+        except (KeyError, TypeError):
+            pass  # Nobody new had an answer, or it is a round of an older form.
         self.resent = None
         try:
             self.resent = sum(self.tcp[-1][name]["resent"] for name in TCP)
@@ -173,6 +178,13 @@ def next_wait(pairs, ordered, met):
     waits = [(a["t_ms"] - m["t_ms"], m["t_ms"] - ordered, waiting(m)) for n, (m, a) in enumerate(pairs)
              if n != met and a["t_ms"] > ordered]
     return max(waits, key=lambda wait: wait[0], default=(None, None, None))
+
+
+def newcomer(new, panic):
+    """How long after the order to crash a new connection had an answer of the guest. Only told, never judged. One that
+    began while the old Linux could still answer says nothing."""
+    gone = panic["seen_ms"] + w.REST <= new["began_ms"] <= new["answered_ms"]
+    return new["answered_ms"] - panic["asked_ms"] if gone else None
 
 
 def every(items, check):
@@ -832,7 +844,7 @@ def report(path, checks=None):
     r = Round(path)
     found = dict(confirmed=len(r.answers), on_disk=on_disk(r), waited_ms=r.waited, silence_ms=r.silence,
                  met_by=r.met_by, next_wait_ms=r.next[0], next_wait_at_ms=r.next[1], next_wait_by=r.next[2],
-                 resent=r.resent, rig=kind_of(r.meta))
+                 new_connection_ms=r.newcomer, resent=r.resent, rig=kind_of(r.meta))
     try:
         if (wire := on_the_wire(r)) is not None:
             found["packets"] = told(r, wire)
