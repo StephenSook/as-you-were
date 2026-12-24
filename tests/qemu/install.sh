@@ -474,7 +474,7 @@ check 'and the one in the second Linux' '0 1 yes' "$(armed) $([ "$(image)" != "$
 echo '== a second Linux that no longer fits'
 watched() { # watched <what>: how the service of the timer ends then, and what it says
   # shellcheck disable=SC2016 # it runs over there
-  on 'from=$(date +%s); systemctl start raise-watch.service > /dev/null 2>&1; echo "$? $(raise loaded > /dev/null; echo $?)" \
+  on 'from=$(date +%s.%6N); systemctl start raise-watch.service > /dev/null 2>&1; echo "$? $(raise loaded > /dev/null; echo $?)" \
     "$(journalctl -b -o cat -u raise-watch.service --since "@$from" | grep -c "^NOT PROTECTED")"'
 }
 check 'the service of the timer ends well, and says nothing' '0 0 0' "$(watched)"
@@ -613,6 +613,7 @@ on 'bash /usr/lib/raise/arm.sh now' > /dev/null
 on 'chmod 755 /keep'
 out=$(on 'bash /usr/lib/raise/kept.sh check'); rc=$?
 check 'a /keep that others get into is named' '1 1' "$rc $(grep -c '^NOT PROTECTED: others than root get into /keep' <<< "$out")"
+on 'chmod 700 /keep'
 
 echo '== a start that left /boot without its drive'
 # Planted. It was seen once: the name of that drive was gone for a moment, and systemd ended its check and did not mount it.
@@ -624,6 +625,19 @@ left > /dev/null
 on 'raise disarm; bash /usr/lib/raise/arm.sh now' > /dev/null
 check 'and a second Linux is loaded, whose kernel comes from there' '0 1' "$(armed)"
 on 'systemctl start raise-watch.timer'
+
+echo '== nobody reads, and an answer that is not whole'
+on 'systemctl stop raise-watch.timer'
+check 'raise arm comes to its end when the one who read has gone' '0 1 0' \
+  "$(on '{ sleep 0.5; raise arm; echo $? > ended; } 2> /dev/null | true
+    cat ended /sys/kernel/kexec_crash_loaded; jq ".lacks | length" /run/raise/server.json' | xargs)"
+on 'raise disarm > /dev/null; mkdir /keep/raise/wakes.jsonl'
+check 'raise status names each reason also when it cannot say the rest' '1 1 1' \
+  "$(on 'raise status > said; echo $?; grep -c "^NOT PROTECTED: no second Linux is loaded" said
+    grep -c "^NOT PROTECTED: /keep/raise/wakes.jsonl: " said' | xargs)"
+check 'and so for programs' '1 false 2' \
+  "$(on 'raise status --json > said; echo $?; jq ".protected, (.why | length)" said' | xargs)"
+on 'rmdir /keep/raise/wakes.jsonl; bash /usr/lib/raise/arm.sh now > /dev/null; systemctl start raise-watch.timer'
 
 echo '== a place that is smaller than asked'
 # Nobody can make it smaller while something is loaded.
@@ -831,9 +845,9 @@ on "sudo sed -i 's/^KEEP_AT=.*/KEEP_AT=$keep/' /var/lib/raise/areas"
 echo '== lost memory'
 restart
 check 'an empty kept disk is made again with the same id' "/keep ext4 $id" "$(on 'findmnt -no TARGET,FSTYPE,UUID /keep' | tr -s ' ')"
-# The storage server writes down at its start which one it is and what its pools are.
+# The storage server writes down at its start which one it is and what its pools are, and raise arm sets room aside.
 check 'nothing is in it but what this start wrote' 'none yes' \
-  "$(on 'find /keep -type f ! -path "/keep/raise/net.*" ! -path /keep/storage/life ! -path /keep/storage/pools; echo none' | xargs) $(alive)"
+  "$(on 'find /keep -type f ! -path "/keep/raise/net.*" ! -path /keep/raise/spare ! -path /keep/storage/life ! -path /keep/storage/pools; echo none' | xargs) $(alive)"
 check 'and a new list of the network' "active root 600 $newer" "$(listed)"
 
 echo '== a kept disk of ours that is damaged'
@@ -865,7 +879,7 @@ check 'virtax runs all the same, with ordinary memory in the place of the kept d
   "$(alive) $(ordinary)"
 check 'and the disk is still untouched' "$bad" "$(sums)"
 check 'raise status says why, and the way out' '1 1' \
-  "$(on 'raise status > said; echo $?; grep -c "^NOT PROTECTED: the kept disk /dev/pmem0 was refused because it is damaged: its start is gone.* keep.sh new" said' | xargs)"
+  "$(on 'raise status > said; echo $?; grep -c "^NOT PROTECTED: the kept disk /dev/pmem0 was refused because it is damaged: its start is gone.*/keep.sh new" said' | xargs)"
 wake=$(on 'bash /usr/lib/raise/arm.sh now > /dev/null; echo $?; cat /sys/kernel/kexec_crash_loaded /proc/sys/kernel/random/boot_id' | xargs)
 check 'no second Linux can be loaded, so none finds what lies on that disk from before' '1 0' "${wake% *}"
 on '(sleep 1; echo c > /proc/sysrq-trigger) > /dev/null 2>&1 &'
@@ -893,12 +907,13 @@ check 'the image and what was installed before it are whole on the drive' 'plant
 on 'rm -f /usr/local/lib/planted'
 
 echo '== a kept disk that does not come'
+disk=$(on 'findmnt -no UUID /keep')
 # keep.sh is ours in all of these. What it calls is not, so that it breaks, waits, or finds no device.
 broken() { # broken <program> <what it does>
   on "mkdir -p planted /etc/systemd/system/raise-keep.service.d; printf '#!/bin/sh\\n%s\\n' '$2' > planted/$1; chmod 755 planted/$1
     printf '[Service]\\nEnvironment=PATH=%s:/usr/sbin:/usr/bin:/sbin:/bin\\n' \"\$PWD/planted\" > /etc/systemd/system/raise-keep.service.d/planted.conf; sync"
 }
-whole_again() { on 'rm -rf planted /etc/systemd/system/raise-keep.service.d /etc/modprobe.d/planted.conf; sync'; }
+whole_again() { on 'rm -rf planted /etc/systemd/system/raise-keep.service.d; sync'; }
 runs_without() { # runs_without <what> <what raise status says> <seconds that raise-keep may take>
   local took
   restart
@@ -914,12 +929,13 @@ whole_again
 broken blkid 'exec sleep infinity'
 runs_without 'planted: keep.sh hangs' 'keep.sh did not come to its end in time: ' 40
 whole_again
-on 'echo "install nd_pmem /bin/true" > /etc/modprobe.d/planted.conf; sync'
+# Its driver is there before, from the first files of Linux.
+broken modprobe 'echo namespace0.0 > /sys/bus/nd/drivers/nd_pmem/unbind'
 runs_without 'planted: the device never appears' "there is none at $keep with $((1 << 30)) bytes, only: none" 20
 check '  it is not there in truth' none "$(on 'ls /dev/pmem0 2> /dev/null || echo none')"
 whole_again
 restart
-check 'the start after these has the kept disk again' "/keep ext4 $id 0" "$(on 'findmnt -no TARGET,FSTYPE,UUID /keep; find /run/virtax/storage/unprotected /run/raise/refused 2> /dev/null | wc -l' | xargs)"
+check 'the start after these has the kept disk again' "/keep ext4 $disk 0" "$(on 'findmnt -no TARGET,FSTYPE,UUID /keep; find /run/virtax/storage/unprotected /run/raise/refused 2> /dev/null | wc -l' | xargs)"
 check 'and a second Linux waits' '0 1' "$(armed)"
 
 echo '== the way back'

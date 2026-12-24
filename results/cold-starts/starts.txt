@@ -1,56 +1,55 @@
-fcd49b45df2f71e2da60d5ab93642a743c5e87385338fc08eaba94c98a3aa06c  /usr/lib/raise/keep.sh
-start 1: /keep is ext4 on /dev/pmem0, clock offset 3203113512 cycles, raise-keep took 1001 ms, virtax-storage is active, boot 97fbf698-5525-4aac-a03d-0e315a34196d
-start 2: /keep is ext4 on /dev/pmem0, clock offset 2809405306 cycles, raise-keep took 919 ms, virtax-storage is active, boot d7490fc3-b87d-455f-9209-680d78698982
-start 3: /keep is ext4 on /dev/pmem0, clock offset 3022917714 cycles, raise-keep took 1122 ms, virtax-storage is active, boot 7365c02d-6ce4-4729-a3ec-85efbb1a4f26
-start 4: /keep is ext4 on /dev/pmem0, clock offset 2164622985 cycles, raise-keep took 985 ms, virtax-storage is active, boot 86ab8444-3457-4a1e-b0da-1f47a3fe98c1
-start 5: /keep is ext4 on /dev/pmem0, clock offset 2247736731 cycles, raise-keep took 949 ms, virtax-storage is active, boot b20b801f-b797-4056-8135-59d9f997bf66
-start 6: /keep is ext4 on /dev/pmem0, clock offset 1679982355 cycles, raise-keep took 1059 ms, virtax-storage is active, boot 1a95d0f8-7ac7-4a5b-910b-c5155b18b37b
-start 7: /keep is ext4 on /dev/pmem0, clock offset 2588312093 cycles, raise-keep took 1015 ms, virtax-storage is active, boot 895ce4d3-0a06-4ce2-af84-25e80b9723c4
-start 8: /keep is ext4 on /dev/pmem0, clock offset 1734590363 cycles, raise-keep took 929 ms, virtax-storage is active, boot 2314bbb5-1e67-424b-b3de-8c3c2b60c837
-start 9: /keep is ext4 on /dev/pmem0, clock offset 2245397634 cycles, raise-keep took 727 ms, virtax-storage is active, boot e30f7aab-8205-49fb-afd3-7fed7979c646
-start 10: /keep is ext4 on /dev/pmem0, clock offset 2806301737 cycles, raise-keep took 1027 ms, virtax-storage is active, boot 1406b371-5ed7-4e2d-92c0-2858b0f9acf0
-start 11: /keep is ext4 on /dev/pmem0, clock offset 2978583097 cycles, raise-keep took 922 ms, virtax-storage is active, boot 17c00c3e-da54-4935-a635-ec48f441e197
-start 12: /keep is ext4 on /dev/pmem0, clock offset 2648029818 cycles, raise-keep took 1355 ms, virtax-storage is active, boot 018375bf-4647-4bf9-b8d9-d8efe30a3862
-start 13: /keep is ext4 on /dev/pmem0, clock offset 3535884015 cycles, raise-keep took 998 ms, virtax-storage is active, boot bc07d238-a646-4930-9d5c-130d99da453e
-start 14: /keep is ext4 on /dev/pmem0, clock offset 2078362430 cycles, raise-keep took 830 ms, virtax-storage is active, boot f2445403-a40b-4c21-a245-8d3b79419313
-start 15: /keep is ext4 on /dev/pmem0, clock offset 3639195570 cycles, raise-keep took 1647 ms, virtax-storage is active, boot c5b2a9d6-b294-4995-a306-cc76e2e5ab22
-start 16: /keep is ext4 on /dev/pmem0, clock offset 3245567907 cycles, raise-keep took 845 ms, virtax-storage is active, boot c31f1610-b04a-40e5-8ae6-80f76e1af346
-start 17: /keep is ext4 on /dev/pmem0, clock offset 3533888994 cycles, raise-keep took 909 ms, virtax-storage is active, boot 2ef86ed7-f13d-4017-9d39-3357d0e58565
-start 18: /keep is ext4 on /dev/pmem0, clock offset 2722374774 cycles, raise-keep took 1186 ms, virtax-storage is active, boot 93c6b6aa-e831-44f2-abb9-600ca52cd69b
-start 19: /keep is ext4 on /dev/pmem0, clock offset 2917294954 cycles, raise-keep took 1699 ms, virtax-storage is active, boot eb50c2c6-18ff-4069-9201-7bf66ba1c642
-start 20: /keep is ext4 on /dev/pmem0, clock offset 3950035211 cycles, raise-keep took 2867 ms, virtax-storage is active, boot b53f8809-5be4-4d76-beb4-b17c9a45e44b
-start 21: /keep is ext4 on /dev/pmem0, clock offset 3609756569 cycles, raise-keep took 1336 ms, virtax-storage is active, boot a5788d39-bac7-4fa9-956a-647205dd8326
-start 22: /keep is ext4 on /dev/pmem0, clock offset 2586350898 cycles, raise-keep took 2578 ms, virtax-storage is active, boot 48b1780b-44c8-4851-9e59-e98e2cdc5e1d
-start 23: /keep is ext4 on /dev/pmem0, clock offset 3468797323 cycles, raise-keep took 1264 ms, virtax-storage is active, boot a7c6bffa-b701-4946-bdb3-c7134a95e2bf
-start 24: /keep is ext4 on /dev/pmem0, clock offset 3027258755 cycles, raise-keep took 897 ms, virtax-storage is active, boot 6191ca6f-7db4-4a8b-9871-383534fd9101
-start 25: /keep is ext4 on /dev/pmem0, clock offset 2631653386 cycles, raise-keep took 1118 ms, virtax-storage is active, boot 89a1a01f-03e9-447c-b789-a6d8fc6693a2
-start 26: /keep is ext4 on /dev/pmem0, clock offset 2734367162 cycles, raise-keep took 1176 ms, virtax-storage is active, boot 7377fcc6-db86-4fd8-9b74-74dfb6aaf343
-start 27: /keep is ext4 on /dev/pmem0, clock offset 2282981389 cycles, raise-keep took 1144 ms, virtax-storage is active, boot 35cccbfb-5524-427f-a199-dec652624f32
-start 28: /keep is ext4 on /dev/pmem0, clock offset 3288146603 cycles, raise-keep took 979 ms, virtax-storage is active, boot fbb841a9-dcd7-45a7-8b85-33697af3da4e
-start 29: /keep is ext4 on /dev/pmem0, clock offset 2146889592 cycles, raise-keep took 973 ms, virtax-storage is active, boot fa65407e-db76-4be7-84e4-f84004ead070
-start 30: /keep is ext4 on /dev/pmem0, clock offset 1618584471 cycles, raise-keep took 1190 ms, virtax-storage is active, boot 848f384d-1469-446f-9e37-78b434fd9ee6
-start 31: /keep is ext4 on /dev/pmem0, clock offset 2528121722 cycles, raise-keep took 1360 ms, virtax-storage is active, boot 663917c4-0653-4f7e-934c-03be7e5b4ee5
-start 32: /keep is ext4 on /dev/pmem0, clock offset 1651868535 cycles, raise-keep took 954 ms, virtax-storage is active, boot c258c46a-f642-4678-88bb-6360dbfab512
-start 33: /keep is ext4 on /dev/pmem0, clock offset 2890711154 cycles, raise-keep took 1082 ms, virtax-storage is active, boot fdd91ac8-549e-4252-b1de-482b56416074
-start 34: /keep is ext4 on /dev/pmem0, clock offset 2170368178 cycles, raise-keep took 970 ms, virtax-storage is active, boot 9bb51301-6b12-41c9-9a17-4ee854196231
-start 35: /keep is ext4 on /dev/pmem0, clock offset 2642525150 cycles, raise-keep took 1254 ms, virtax-storage is active, boot 5f6fc1d5-41a0-430d-aa3a-6f0ebf27b93f
-start 36: /keep is ext4 on /dev/pmem0, clock offset 2154124334 cycles, raise-keep took 1578 ms, virtax-storage is active, boot 23a9a4fb-41bc-44b9-824d-31be4535b60a
-start 37: /keep is ext4 on /dev/pmem0, clock offset 3428009223 cycles, raise-keep took 982 ms, virtax-storage is active, boot 2e88dd8d-7067-474f-849f-294ebffcb787
-start 38: /keep is ext4 on /dev/pmem0, clock offset 2230951127 cycles, raise-keep took 1192 ms, virtax-storage is active, boot ea706ca6-3c3c-48c6-addb-e8de26924732
-start 39: /keep is ext4 on /dev/pmem0, clock offset 2362984298 cycles, raise-keep took 1149 ms, virtax-storage is active, boot 2ed6aec9-f229-4c00-8736-5e2b60c14e5f
-start 40: /keep is ext4 on /dev/pmem0, clock offset 2333604492 cycles, raise-keep took 610 ms, virtax-storage is active, boot 5c5fba08-7328-4a67-b7c2-b2096b42f30b
-start 41: /keep is ext4 on /dev/pmem0, clock offset 1802038969 cycles, raise-keep took 1857 ms, virtax-storage is active, boot e1327455-179c-48aa-8b86-05882a8edf78
-start 42: /keep is ext4 on /dev/pmem0, clock offset 3293969586 cycles, raise-keep took 1279 ms, virtax-storage is active, boot 8a9d3846-2f03-48e7-838a-5f93b4b39d73
-start 43: /keep is ext4 on /dev/pmem0, clock offset 2284179051 cycles, raise-keep took 958 ms, virtax-storage is active, boot cb31b79d-b4fd-4d94-a1f7-9f7d35c3e5fd
-start 44: /keep is ext4 on /dev/pmem0, clock offset 2137873971 cycles, raise-keep took 1094 ms, virtax-storage is active, boot 38f63006-49b1-445b-8302-1a4f8cb7a9a0
-start 45: /keep is ext4 on /dev/pmem0, clock offset 1841172446 cycles, raise-keep took 1238 ms, virtax-storage is active, boot 80e6bdb7-879c-46e6-a3ec-d64cf756c24d
-start 46: /keep is ext4 on /dev/pmem0, clock offset 1848420297 cycles, raise-keep took 1494 ms, virtax-storage is active, boot 1839dd4b-2f17-4e25-a9f9-863e5c2f6253
-start 47: /keep is ext4 on /dev/pmem0, clock offset 2163671945 cycles, raise-keep took 1369 ms, virtax-storage is active, boot abec5f3d-8a2f-4986-827e-372dee4b3c23
-start 48: /keep is ext4 on /dev/pmem0, clock offset 1683655912 cycles, raise-keep took 1404 ms, virtax-storage is active, boot 7482ddfb-5d5e-4d79-a530-511e02680110
-start 49: /keep is ext4 on /dev/pmem0, clock offset 1790040170 cycles, raise-keep took 1145 ms, virtax-storage is active, boot 35287cee-c212-4593-953a-da5c361d9b43
-start 50: /keep is ext4 on /dev/pmem0, clock offset 1924422771 cycles, raise-keep took 1073 ms, virtax-storage is active, boot 67f3afbe-920d-4866-94f4-9eca20865384
-raise-keep: middle 1118 ms, most 2867 ms
+fcd49b45df2f71e2da60d5ab93642a743c5e87385338fc08eaba94c98a3aa06c  raise/install/keep.sh of the archive as-you-were-dffc494511ea-x86_64.tar.xz
+start 1: /keep is ext4 on /dev/pmem0, clock offset 997665959 cycles, raise-keep took 141 ms, virtax-storage is active, boot e750c410-5d05-4375-ba4c-8cb9702537ef
+start 2: /keep is ext4 on /dev/pmem0, clock offset 969576276 cycles, raise-keep took 1164 ms, virtax-storage is active, boot dac49b05-4841-4487-b4dd-e168608b6684
+start 3: /keep is ext4 on /dev/pmem0, clock offset 994341547 cycles, raise-keep took 175 ms, virtax-storage is active, boot 94911288-a157-4797-87e4-9a82c4950944
+start 4: /keep is ext4 on /dev/pmem0, clock offset 1125970991 cycles, raise-keep took 1234 ms, virtax-storage is active, boot 09049343-dde1-46f4-8660-2d823f364eae
+start 5: /keep is ext4 on /dev/pmem0, clock offset 1186266257 cycles, raise-keep took 1018 ms, virtax-storage is active, boot ae098838-ebbf-49da-95c4-9eace89a72a6
+start 6: /keep is ext4 on /dev/pmem0, clock offset 1106187266 cycles, raise-keep took 526 ms, virtax-storage is active, boot f52624af-e9ee-46b6-a02b-04237df6ac4e
+start 7: /keep is ext4 on /dev/pmem0, clock offset 1142865180 cycles, raise-keep took 1253 ms, virtax-storage is active, boot e55aed17-1c56-4fc0-9e68-fb824eb9955a
+start 8: /keep is ext4 on /dev/pmem0, clock offset 1090590486 cycles, raise-keep took 118 ms, virtax-storage is active, boot fd2c33cc-ab5d-4357-b768-ddbfa8d04ce0
+start 9: /keep is ext4 on /dev/pmem0, clock offset 1160765471 cycles, raise-keep took 978 ms, virtax-storage is active, boot 2435e2aa-c7eb-4364-bc33-1b0b29f62ac7
+start 10: /keep is ext4 on /dev/pmem0, clock offset 1074210993 cycles, raise-keep took 149 ms, virtax-storage is active, boot 8be020db-4797-4b3e-9c81-52566a81b988
+start 11: /keep is ext4 on /dev/pmem0, clock offset 1039703651 cycles, raise-keep took 278 ms, virtax-storage is active, boot 8172936b-e8af-445b-8017-6d0ee574069b
+start 12: /keep is ext4 on /dev/pmem0, clock offset 1011768930 cycles, raise-keep took 1209 ms, virtax-storage is active, boot bb5e3ff1-d0e0-4c42-92d0-ea0e6bb5aad6
+start 13: /keep is ext4 on /dev/pmem0, clock offset 1247977908 cycles, raise-keep took 1227 ms, virtax-storage is active, boot 7e9f657e-c807-43c0-8cdb-49e2ff78f743
+start 14: /keep is ext4 on /dev/pmem0, clock offset 1048882252 cycles, raise-keep took 1223 ms, virtax-storage is active, boot f5692924-3c12-4be1-ad85-017ca40f589c
+start 15: /keep is ext4 on /dev/pmem0, clock offset 1258754033 cycles, raise-keep took 1211 ms, virtax-storage is active, boot f4bf5a5b-c2bc-4b07-98bc-e976c668fdb8
+start 16: /keep is ext4 on /dev/pmem0, clock offset 1004304595 cycles, raise-keep took 972 ms, virtax-storage is active, boot 5ea7782d-e6c2-4487-822e-74a40705941f
+start 17: /keep is ext4 on /dev/pmem0, clock offset 1028632272 cycles, raise-keep took 1203 ms, virtax-storage is active, boot d7137d1b-b69b-4efc-ac29-6073598b2d29
+start 18: /keep is ext4 on /dev/pmem0, clock offset 999650961 cycles, raise-keep took 1211 ms, virtax-storage is active, boot 0129013c-c4a5-4abd-8417-f8baac93a2cc
+start 19: /keep is ext4 on /dev/pmem0, clock offset 1009094440 cycles, raise-keep took 1210 ms, virtax-storage is active, boot f6282736-a49c-4a74-8444-af2f56b8028c
+start 20: /keep is ext4 on /dev/pmem0, clock offset 1010011725 cycles, raise-keep took 1187 ms, virtax-storage is active, boot b86d0f2d-bf6e-4e8d-ab79-2fe90997dbce
+start 21: /keep is ext4 on /dev/pmem0, clock offset 964096931 cycles, raise-keep took 1201 ms, virtax-storage is active, boot ae49919d-7875-4a78-b7cc-024529400e47
+start 22: /keep is ext4 on /dev/pmem0, clock offset 1029964076 cycles, raise-keep took 977 ms, virtax-storage is active, boot 0444f643-1930-41a7-bf76-4569623f44bd
+start 23: /keep is ext4 on /dev/pmem0, clock offset 1064768968 cycles, raise-keep took 984 ms, virtax-storage is active, boot 29751ec7-ca6f-417d-b436-beac09e0bf13
+start 24: /keep is ext4 on /dev/pmem0, clock offset 1039287449 cycles, raise-keep took 1242 ms, virtax-storage is active, boot 786b78f5-8fb4-49f9-ade5-1643d38852fa
+start 25: /keep is ext4 on /dev/pmem0, clock offset 1137605760 cycles, raise-keep took 1224 ms, virtax-storage is active, boot aa2e3565-3448-49ef-9d18-e946340c4a4d
+start 26: /keep is ext4 on /dev/pmem0, clock offset 1128593823 cycles, raise-keep took 1233 ms, virtax-storage is active, boot 95e2761a-08f3-44db-83f7-fcb4e0b94f49
+start 27: /keep is ext4 on /dev/pmem0, clock offset 1234889374 cycles, raise-keep took 1246 ms, virtax-storage is active, boot ac318ebb-ac7b-4908-a54e-1db3d0b614c8
+start 28: /keep is ext4 on /dev/pmem0, clock offset 1576412477 cycles, raise-keep took 953 ms, virtax-storage is active, boot 9fd7dfa9-a6ef-4bb5-a06e-6e5af84e087a
+start 29: /keep is ext4 on /dev/pmem0, clock offset 2484000165 cycles, raise-keep took 1130 ms, virtax-storage is active, boot e71038cb-3071-44c7-b150-563d139f7d77
+start 30: /keep is ext4 on /dev/pmem0, clock offset 3009261669 cycles, raise-keep took 1028 ms, virtax-storage is active, boot 12e3deef-d839-44be-a6f5-0bba0371d9a2
+start 31: /keep is ext4 on /dev/pmem0, clock offset 1141432366 cycles, raise-keep took 1112 ms, virtax-storage is active, boot 1ea74b43-276c-47d9-86ce-60336509c412
+start 32: /keep is ext4 on /dev/pmem0, clock offset 1018423504 cycles, raise-keep took 980 ms, virtax-storage is active, boot b289934d-806e-4984-86da-4c3478c500d5
+start 33: /keep is ext4 on /dev/pmem0, clock offset 1048555398 cycles, raise-keep took 974 ms, virtax-storage is active, boot 98314023-39bf-4f21-9669-bb6242f3dacd
+start 34: /keep is ext4 on /dev/pmem0, clock offset 1047187535 cycles, raise-keep took 111 ms, virtax-storage is active, boot 28b9a832-945f-43d6-b847-f63dd83806df
+start 35: /keep is ext4 on /dev/pmem0, clock offset 997522570 cycles, raise-keep took 975 ms, virtax-storage is active, boot 57906bb7-38c2-4d57-96b3-8bd8c51c6c12
+start 36: /keep is ext4 on /dev/pmem0, clock offset 1271104799 cycles, raise-keep took 1195 ms, virtax-storage is active, boot 5bd2d6cf-795f-493f-a84d-b9e8aa01186b
+start 37: /keep is ext4 on /dev/pmem0, clock offset 1090148174 cycles, raise-keep took 1126 ms, virtax-storage is active, boot 90ca3857-b4f0-4c28-8ee1-067a173c9bc1
+start 38: /keep is ext4 on /dev/pmem0, clock offset 1126768490 cycles, raise-keep took 1239 ms, virtax-storage is active, boot 7a797628-b1a4-40d8-9890-125933850f7f
+start 39: /keep is ext4 on /dev/pmem0, clock offset 1087684701 cycles, raise-keep took 1225 ms, virtax-storage is active, boot 22ff3b54-fcc7-47c9-bb13-a66c1642f417
+start 40: /keep is ext4 on /dev/pmem0, clock offset 1046847475 cycles, raise-keep took 1224 ms, virtax-storage is active, boot 581d6991-c3ef-45ff-8890-c20a81d6497e
+start 41: /keep is ext4 on /dev/pmem0, clock offset 1020837813 cycles, raise-keep took 342 ms, virtax-storage is active, boot e07b8524-c288-40d1-83c8-96727a567c12
+start 42: /keep is ext4 on /dev/pmem0, clock offset 2103702882 cycles, raise-keep took 962 ms, virtax-storage is active, boot 07565a7b-c87b-4c4d-ba18-30fbdf7c80fe
+start 43: /keep is ext4 on /dev/pmem0, clock offset 1644599956 cycles, raise-keep took 268 ms, virtax-storage is active, boot 9b4366e4-59cb-46e6-bccf-78c85ce0d6d3
+start 44: /keep is ext4 on /dev/pmem0, clock offset 1073452067 cycles, raise-keep took 1146 ms, virtax-storage is active, boot 3fdf7c9c-3077-4637-9269-7adc7b847881
+start 45: /keep is ext4 on /dev/pmem0, clock offset 1003425420 cycles, raise-keep took 245 ms, virtax-storage is active, boot b75c0a84-68c4-4e3a-9268-cf3b50d98da6
+start 46: /keep is ext4 on /dev/pmem0, clock offset 1172148538 cycles, raise-keep took 1248 ms, virtax-storage is active, boot 0110d025-f500-4792-92cc-a9edc1cdc353
+start 47: /keep is ext4 on /dev/pmem0, clock offset 997232483 cycles, raise-keep took 1182 ms, virtax-storage is active, boot 0f23779b-d138-4fd4-acb9-e0af0744454b
+start 48: /keep is ext4 on /dev/pmem0, clock offset 1006682363 cycles, raise-keep took 1192 ms, virtax-storage is active, boot df45063b-caa4-432c-88cf-e9d9498e6d2d
+start 49: /keep is ext4 on /dev/pmem0, clock offset 1018836050 cycles, raise-keep took 1218 ms, virtax-storage is active, boot c74a70da-96bc-4d23-ad64-e63e9b6c730b
+start 50: /keep is ext4 on /dev/pmem0, clock offset 1092079525 cycles, raise-keep took 304 ms, virtax-storage is active, boot ae89e826-7236-4450-b45b-7b852061f45d
+raise-keep: middle 1146 ms, most 1253 ms
 50 starts after the power was off: 0 without the kept disk
-exit 0
-FACT {"id": "cold-without", "value": 0, "unit": "starts after the power was off that had no kept disk", "n": 50, "worst": 0, "commit": "d6c742e3f487b4327f428826567a63068eccb36e", "run": "bash tests/qemu/cold.sh <server> 50"}
-FACT {"id": "cold-keep", "value": 1118, "unit": "ms in which raise-keep.service made and mounted the kept disk, middle", "n": 50, "worst": 2867, "commit": "d6c742e3f487b4327f428826567a63068eccb36e", "run": "bash tests/qemu/cold.sh <server> 50"}
+FACT {"id": "cold-without", "value": 0, "unit": "starts after the power was off that had no kept disk", "n": 50, "worst": 0, "commit": "dffc494511ea62de98d5019c3e9bf6eebc720723", "run": "bash tests/qemu/cold.sh <server> 50"}
+FACT {"id": "cold-keep", "value": 1146, "unit": "ms in which raise-keep.service made and mounted the kept disk, middle", "n": 50, "worst": 1253, "commit": "dffc494511ea62de98d5019c3e9bf6eebc720723", "run": "bash tests/qemu/cold.sh <server> 50"}

@@ -1,0 +1,41 @@
+│ Creating machine mch_9af2e3e8080e5515e71e
+│ Creating machine mch_715aaa142ace4de2a07d
+│ Creating machine mch_74f7e18285a96c369f60
+ok    three machines are kept, and the spare file has its room
+ok    with 12 MiB left the server is not protected and says why
+ok    with room again it is
+dd: error writing '/keep/full': No space left on device
+dd: error writing 'standard output': No space left on device
+/dev/pmem0        996780 980396         0 100% /keep
+ok    three starts are seen
+PLANTED: a panic, with a kept disk that is full
+ok    the second Linux of the one that died answers
+ok    all three machines are the same start
+ok    its first program has made the room
+ok    the program that brings them back was the last to be ended for memory
+      3 /usr/local/bin/virtax-vmm
+ok    nothing but the machines keeps that place
+== the control: no spare file
+ok    the usual start made the spare file again
+ok    without it the server is not protected and says why
+dd: error writing '/keep/full': No space left on device
+dd: error writing 'standard output': No space left on device
+/dev/pmem0        996780 980396         0 100% /keep
+PLANTED: a panic, with a kept disk that is full and no spare file
+ok    then the server starts again
+ok    and the reason is known
+ok    no machine is the same start
+14 right, 0 failed
+
+== steps of the program that brought them back
+  1532 ms the worker is told of 3 machines
+  1533 ms this program's place among those that are ended when memory runs out: -999
+  1682 ms the server's own drives are there
+  1732 ms the storage server is started
+  2867 ms the network is there
+  2873 ms machine mch_9af2e3e8080e5515e71e goes on
+  2874 ms machine mch_74f7e18285a96c369f60 goes on
+  2878 ms machine mch_715aaa142ace4de2a07d goes on
+  2878 ms 3 of 4 processors run: the one that this server started with (APIC id 0) stays out until the next start
+== the reason of the control
+{"boot":"0789dc6a-3c08-4dfc-a2a5-d365283705df","utc":1798109087,"why":"/keep/worker/mch_715aaa142ace4de2a07d.json: No space left on device (os error 28) (/next ended: exit status: 1)"}
