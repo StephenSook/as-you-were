@@ -134,7 +134,8 @@ These things need a word more:
   that would find nothing wrong. So the guest reads the whole file before it writes the next number, each time, and says
   what it found (`found`). After a crash that look is older than anything written since, except for the one write that
   was on its way when the server stopped, and that one fills a block of its own. It stays in the files: a later look that
-  finds more takes nothing back, and `on_disk` counts only numbers that every look after them found.
+  finds more takes nothing back, and `on_disk` counts only numbers that every look after them found. The guest itself
+  never writes a number twice: `work.py` has one place that writes them, at the end of the file and right after that look.
 - **The crash has to meet a request.** The last line of a crashed server is not its end: the processor
   that prints it stops the others afterwards, and the guest answers until then. So the caller asks on
   until another Linux is there, and never waits more than 500 ms with its next number: no server
@@ -612,6 +613,11 @@ better than none. So a round that looks at `put` alone has to read its answer, a
 the real ones. `test_accept.py` holds one played case for each way in which a crash round must not
 pass, and shows for both judges that the case gets another answer without its check. Played rounds are
 made anew in each run and are never saved: a record under results/ comes from a real server only.
+
+Until 24 December 2026 a round of `test_a_lost_number_that_was_written_again` could say PASS, which happened in 3 of 317
+plays. That was a fault of the played server and not of the judges: its disk was to have the lost number back after two
+more numbers of the guest, but it counted the lines of the guest's console too, and was whole again before the guest
+looked. Now only numbers count, and the real guest writes each number once.
 
 When played crashes say `no_request_met_the_crash`, look at two times in the files of the round. A pause of more
 than 500 ms between an answer and the next request means that the caller did not get to run. It does not wait for
