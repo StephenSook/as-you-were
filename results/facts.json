@@ -129,6 +129,76 @@
     "value": 87,
     "worst": 87
   },
+  "behind-0.1.18-crash-followed": {
+    "commit": "1161ebbe1953007e52a5c232a1e013a6e185cef1",
+    "n": 3,
+    "run": "behind-0.1.18",
+    "source_line": "results/behind-0.1.18/facts.txt:1",
+    "source_sha256": "782cc76b812ffc460b5818aa6096b3d140e288c81168ab4399523760f4fc9ae8",
+    "unit": "times",
+    "value": 3,
+    "worst": null
+  },
+  "behind-0.1.18-crash-follows-s": {
+    "commit": "1161ebbe1953007e52a5c232a1e013a6e185cef1",
+    "n": 3,
+    "run": "behind-0.1.18",
+    "source_line": "results/behind-0.1.18/facts.txt:2",
+    "source_sha256": "782cc76b812ffc460b5818aa6096b3d140e288c81168ab4399523760f4fc9ae8",
+    "unit": "seconds",
+    "value": 2.3,
+    "worst": 2.6
+  },
+  "behind-0.1.18-held-followed": {
+    "commit": "1161ebbe1953007e52a5c232a1e013a6e185cef1",
+    "n": 3,
+    "run": "behind-0.1.18",
+    "source_line": "results/behind-0.1.18/facts.txt:3",
+    "source_sha256": "782cc76b812ffc460b5818aa6096b3d140e288c81168ab4399523760f4fc9ae8",
+    "unit": "times",
+    "value": 0,
+    "worst": null
+  },
+  "behind-0.1.19-crash-crash-followed": {
+    "commit": "d3a343f3f64bf59aec59ebd4e3cbd57fa416f07a",
+    "n": 10,
+    "run": "behind-0.1.19-crash",
+    "source_line": "results/behind-0.1.19-crash/facts.txt:1",
+    "source_sha256": "75bc4291e660c4dfe752a1b034a195646216820d82386a1b17ff136034794d3f",
+    "unit": "times",
+    "value": 10,
+    "worst": null
+  },
+  "behind-0.1.19-crash-crash-follows-s": {
+    "commit": "d3a343f3f64bf59aec59ebd4e3cbd57fa416f07a",
+    "n": 10,
+    "run": "behind-0.1.19-crash",
+    "source_line": "results/behind-0.1.19-crash/facts.txt:2",
+    "source_sha256": "75bc4291e660c4dfe752a1b034a195646216820d82386a1b17ff136034794d3f",
+    "unit": "seconds",
+    "value": 2.6,
+    "worst": 3.8
+  },
+  "behind-0.1.19-held-held-followed": {
+    "commit": "d3a343f3f64bf59aec59ebd4e3cbd57fa416f07a",
+    "n": 3,
+    "run": "behind-0.1.19-held",
+    "source_line": "results/behind-0.1.19-held/facts.txt:1",
+    "source_sha256": "a27543b9f8e12e6d79e9b4800e9abbce910692d123e7e39956e6da551f9f1fae",
+    "unit": "times",
+    "value": 3,
+    "worst": null
+  },
+  "behind-0.1.19-held-held-follows-s": {
+    "commit": "d3a343f3f64bf59aec59ebd4e3cbd57fa416f07a",
+    "n": 3,
+    "run": "behind-0.1.19-held",
+    "source_line": "results/behind-0.1.19-held/facts.txt:2",
+    "source_sha256": "a27543b9f8e12e6d79e9b4800e9abbce910692d123e7e39956e6da551f9f1fae",
+    "unit": "seconds",
+    "value": 3.1,
+    "worst": 3.3
+  },
   "cluster-plain-old-last-panic-s": {
     "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
     "n": 3,
@@ -1576,6 +1646,16 @@
     "unit": "s of silence each time before the caller gave up",
     "value": 8,
     "worst": 8
+  },
+  "silence-cluster-removed-1-resets": {
+    "commit": "d3a343f3f64bf59aec59ebd4e3cbd57fa416f07a",
+    "n": 6,
+    "run": "bash tests/strict/silence-cluster.sh run <out>",
+    "source_line": "results/silence-cluster-removed-1/facts.txt:1",
+    "source_sha256": "b8691b8c0dc441457dc048481ccca72d36c3d1251433e9243e6241be2563cd84",
+    "unit": "resets that a caller saw",
+    "value": 3,
+    "worst": 3
   },
   "still-1-idle-differ": {
     "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
