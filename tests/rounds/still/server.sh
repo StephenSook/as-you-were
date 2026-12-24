@@ -40,6 +40,8 @@ case $1 in
     ./raise-state arm
     ;;
   image) # image <first program> [<file to lay over it> <its text>]...: the image with it, and where look has to look
+    # The kernel to load is there. arm.sh does the same, because a start can leave the server without this drive.
+    systemctl start boot.mount
     # shellcheck source=/dev/null
     . /var/lib/raise/areas
     python3 -I - > look.places << 'PY'
