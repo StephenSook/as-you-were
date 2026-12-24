@@ -173,6 +173,9 @@ says 'and says what happened' 'CONTROL plain virtax: connection reset, boot id d
 says 'a round without a crash that kept everything ends with 0' 0 ends "$results/plain-calm"
 says 'and is no control' 'CALM plain virtax: connection kept, boot id same, value kept' \
   bash -c "bash '$rounds/plain.sh' check '$results/plain-calm' | head -1"
+says 'a round after which nobody says a word to the old caller ends with 0' 0 ends "$results/try-github-6"
+says 'and says so' 'CONTROL plain virtax: connection silent, boot id different, value gone' \
+  bash -c "bash '$rounds/plain.sh' check '$results/try-github-6' | head -1"
 copy_of plain-1 changed
 change "$dir/changed/caller.jsonl"
 says 'a round with one byte changed ends with 2' 2 ends "$dir/changed"
@@ -181,6 +184,7 @@ says 'a round with one byte changed ends with 2' 2 ends "$dir/changed"
 spoil() { # spoil <new name> <what> <beginning of the reason> <change in Python>
   local of=plain-1 said code=0
   [[ $1 != calm* ]] || of=plain-calm
+  [[ $1 != silent* ]] || of=try-github-6
   copy_of "$of" "$1"
   python3 -I - "$dir/$1" "$4" << 'PY'
 import json, pathlib, sys
@@ -207,6 +211,12 @@ spoil quiet 'no answers in the last second before the crash' 'no answer shortly 
   'x = [y for y in x if y["ns"] < m["crash_ns"] - 1e9 or "end" in y]'
 spoil open 'nothing says how the connection ended' 'caller.jsonl: line' 'x = [y for y in x if "end" not in y]'
 spoil slow 'the connection ended, but not with a reset' 'the connection ended with TimeoutError' 'x[-1]["end"] = "TimeoutError: timed out"'
+spoil silent-short 'a silence that was cut short' 'the connection ended with TimeoutError' 'x[-1]["ns"] -= 300 * 10 ** 9'
+spoil silent-idle 'a silence without a question' 'the connection ended with TimeoutError' 'del x[-2]'
+spoil silent-late 'a silence after a question that was asked late' 'the connection ended with TimeoutError' 'x[-2]["ns"] = x[-1]["ns"] - 10 ** 9'
+spoil silent-alive 'a silence after an answer that did come after the crash' 'the connection ended with TimeoutError: timed out, which is no reset, and it had still answered' \
+  'x[-3]["ns"], x[-2]["ns"] = m["crash_ns"] + 4 * 10 ** 9, m["crash_ns"] + 4 * 10 ** 9 + 1'
+spoil silent-alone 'a silence beside a new Linux that never answered' 'after.jsonl: line' 'lines("after.jsonl", lambda said: said.__delitem__(-2))'
 spoil itself 'a panic that is not the planted one' '1 panics on the console, 0 of them by sysrq' \
   'c = c.replace("syncing: sysrq triggered crash", "syncing: Fatal exception")'
 spoil twice 'one more panic' '2 panics on the console, 1 of them' 'c += "\n[    9.9] Kernel panic - not syncing: Fatal exception\n"'
@@ -300,4 +310,4 @@ says 'a round on a server that died of the computer ends with 3' 3 ends "$dir/si
 says 'and all of them are counted' '4 rounds: 1 lost everything, 0 did not, 1 calm and kept everything, 1 incomplete, 1 invalid' \
   bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$results/plain-calm' '$dir/changed' '$dir/sick' 2> /dev/null | tail -1"
 
-finish selftest 85
+finish selftest 92

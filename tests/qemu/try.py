@@ -86,7 +86,7 @@ STEPS = [
     ("crash", "the server's Linux has crashed, the caller waits", r"round: planted crash",
      ["we asked its kernel to panic, and nothing helps it up but its own restart"]),
     ("old", "waiting for word on the old connection", r"round: a new connection",
-     ["a new caller got an answer. What does the first one hear?"]),
+     ["a new caller got an answer. What does the first one hear? If it is nothing, this takes two minutes"]),
     ("end", "reading the server's side of it", r"round: the old connection",
      ["its console, its boot id, and whether anything else went wrong"]),
 ]

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The main control: a machine on unchanged virtax v0.1.18, its server panics for real and starts again in the normal way.
-# What has to come out: the caller's connection is gone, the machine started from zero, the value in its memory is lost.
+# What has to come out: the caller's connection is reset or stays silent, the machine started from zero, the value in its memory is lost.
 #
 #   plain.sh run <n> <folder> [--no-crash]   one round on server n of tests/qemu/server.sh, raw output into the new folder.
 #                                            The server's disk is thrown away and starts from the installed state.
@@ -52,9 +52,8 @@ early() { # early <n> <folder> <from byte>: a round that broke off is kept and c
 
 run() {
   [ -n "${AYW_SESSION:-}" ] || exec bash "$here/../qemu/server.sh" session "$1" bash "$here/plain.sh" run "$@"
-  local n=$1 out=$2 calm=${3:-} address machine at port value before after asked from start planted said made caller seconds=400 tree
-  # A question that is not answered is sent again after 25, 51, 102 and 222 s: only then the new Linux can say no to it.
-  # Who explains something meanwhile has an hour for it.
+  local n=$1 out=$2 calm=${3:-} address machine at port value before after asked from start planted said made caller seconds=$((3 * up + 200)) tree
+  # So long it asks at most: it is told to stop below. Who explains something meanwhile has an hour for it.
   [ -z "${AYW_STEP:-}" ] || seconds=$((seconds + 3600))
   case $calm in '') ;; --no-crash) seconds=15 ;; *) usage ;; esac
   # What ends from here to the next trap is no round, and 1 would say that one was whole.
@@ -118,6 +117,12 @@ run() {
   python3 -I "$here/plain.py" ask "$address" "$port" $((2 * up)) "$out/after.jsonl" "$value" --again
   why=
   say 'a new connection is answered'
+  # Mostly the old one is reset by now. Where it is not, this waits for as long as its silence has to be (plain.py, SILENCE).
+  for _ in $(seq 125); do
+    kill -0 "$caller" 2> /dev/null || break
+    sleep 1
+  done
+  kill "$caller" 2> /dev/null || true
   wait "$caller"
   say 'the old connection has ended'
   server wait "$n"

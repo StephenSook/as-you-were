@@ -85,3 +85,28 @@ def test_an_answer_that_takes_longer_than_a_second_comes_through(tmp_path):
     door.close()
     assert run.returncode == 0, file.read_text()
     assert json.loads(file.read_text().splitlines()[-1])["end"] == "answered"
+
+
+@pytest.mark.parametrize("answers,end", [(3, "TimeoutError: no answer"), (10 ** 9, "time is over")])
+def test_a_caller_who_is_told_to_stop_says_how_it_stood(tmp_path, answers, end):
+    door = socket.create_server(("127.0.0.1", 0))
+
+    def talk():
+        with door.accept()[0] as other, other.makefile("rw") as f:
+            for number, line in enumerate(f, 1):
+                if number <= answers:
+                    f.write(json.dumps({"q": json.loads(line)["q"], "count": number, "boot": "b", "proof": None}) + "\n")
+                    f.flush()
+
+    threading.Thread(target=talk, daemon=True).start()
+    file = tmp_path / "caller.jsonl"
+    child = subprocess.Popen(["python3", "-I", HERE / "plain.py", "ask", "127.0.0.1", str(door.getsockname()[1]), "60", file, "value"])
+    try:
+        time.sleep(3)
+        child.terminate()
+        assert child.wait(10) == 0
+    finally:
+        child.kill()
+        door.close()
+    said = [json.loads(line) for line in file.read_text().splitlines()]
+    assert said[-1]["end"] == end and ("asked" in said[-2]) == (answers == 3)

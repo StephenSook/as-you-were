@@ -10,13 +10,15 @@ When a virtax server crashes, the machines on it should carry on where they were
 
 | When the server's Linux crashes           | with virtax alone | with As You Were        |
 |-------------------------------------------|-------------------|-------------------------|
-| The open connection is                    | reset             | not in this release yet |
+| The open connection is                    | reset, silent     | not in this release yet |
 | The machine                               | starts anew       | not in this release yet |
 | A value that was only in its memory is    | gone              | not in this release yet |
-| Seconds until it answers a new connection | 19.6 to 25.0      | not in this release yet |
-| Rounds counted                            | 5                 | not in this release yet |
+| Seconds until it answers a new connection | 19.6 to 185.3     | not in this release yet |
+| Rounds counted                            | 15                | not in this release yet |
 
 <!-- end of what arms.py made -->
+
+Silent: after the server's new Linux had answered a new connection, the old one got neither an answer nor a reset for two minutes or longer.
 
 Every round has its raw files in `results/plain-*` and `results/try-*`, and `./try check` counts them again, also on a Mac or on Windows. The round `results/plain-calm`, without a crash, kept all three: so it is the crash that takes them.
 
@@ -41,4 +43,4 @@ virtax is its makers' work. New here since 23 December 2026 is everything outsid
 
 ## Limits
 
-`./try` was run on Ubuntu 24.04 with processors by AMD, not on Intel and not on another Linux. Its servers are virtual computers: `docs/LIMITS.md` says what that leaves out, and gets a line with each part that comes in.
+`./try` was run on Ubuntu 24.04 with processors by AMD and Intel, not on another Linux. Ten of its rounds ran on ten fresh public computers of GitHub: `results/ten-github.txt`. Its servers are virtual computers: `docs/LIMITS.md` says what that leaves out, and gets a line with each part that comes in.
