@@ -2196,7 +2196,7 @@ fn set_license(state: &mut State, set: proto::SetLicense) -> Applied {
 /// agreed already changes nothing.
 fn raise_rules(state: &mut State, raise: &proto::RaiseRules) -> Applied {
     let agreed = crate::rules_of(state);
-    if raise.to <= agreed {
+    if !crate::rules::newer(raise.to, agreed) {
         return Err(malformed("rules newer than the agreed ones"));
     }
     if !crate::rules::known_number(raise.to) || !crate::rules::all_can(state, raise.to) {

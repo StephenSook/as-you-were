@@ -153,7 +153,7 @@ pub(crate) fn waits(field: &str) -> bool {
 /// [`AT_THE_RAISE`] in order, then every table in the order of its keys,
 /// then the rules.
 pub(crate) fn raised_to(state: &mut State, to: u32) {
-    if !super::fifth(state) && to >= RULES {
+    if !super::fifth(state) && super::fifth_number(to) {
         for step in AT_THE_RAISE {
             (step.run)(state);
         }

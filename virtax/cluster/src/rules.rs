@@ -27,6 +27,39 @@ pub fn founding(state: &crate::state::State) -> bool {
     state.rules() == 0
 }
 
+/// The rules of a rescue are a flag beside the number of virtax's own rules,
+/// so that virtax's number goes on by itself.
+const WITH_RESCUE: u32 = 1 << 31;
+pub const RESCUE: u32 = WITH_RESCUE | NINTH;
+
+/// The number of virtax's own rules in `rules`, and whether those of a
+/// rescue are with them.
+fn apart(rules: u32) -> (u32, bool) {
+    (rules & !WITH_RESCUE, rules & WITH_RESCUE != 0)
+}
+
+/// Whether every rule of `fewer` holds at `rules` too. As plain numbers they
+/// cannot be compared: the flag alone is higher than each number of virtax.
+pub(crate) fn hold(rules: u32, fewer: u32) -> bool {
+    let (base, rescue) = apart(rules);
+    let (least, needs_rescue) = apart(fewer);
+    base >= least && (rescue || !needs_rescue)
+}
+
+/// The newest rules that hold at both.
+fn common(one: u32, other: u32) -> u32 {
+    let base = apart(one).0.min(apart(other).0);
+    match hold(one, RESCUE) && hold(other, RESCUE) {
+        true => base | WITH_RESCUE,
+        false => base,
+    }
+}
+
+/// Whether a raise from `agreed` to `to` takes no rule away and adds one.
+pub(crate) fn newer(to: u32, agreed: u32) -> bool {
+    to != agreed && hold(to, agreed)
+}
+
 /// Whether `state` applies changes by the fifth rules or newer: the one
 /// question every part of the fifth rules asks ([`fifth`]).
 pub fn fifth(state: &crate::state::State) -> bool {
@@ -36,7 +69,7 @@ pub fn fifth(state: &crate::state::State) -> bool {
 /// [`fifth`] for a number of rules that no state taken in holds yet (a
 /// log's, a header's, a rest's not taken in), 0 read as the first rules.
 pub fn fifth_number(rules: u32) -> bool {
-    rules.max(1) >= fifth::RULES
+    hold(rules, fifth::RULES)
 }
 
 /// The number of the sixth rules: the cluster's id, its license, and the
@@ -53,7 +86,7 @@ pub fn sixth(state: &crate::state::State) -> bool {
 /// [`sixth`] for a number of rules that no state holds yet (a log made for
 /// those rules).
 pub fn sixth_number(rules: u32) -> bool {
-    rules >= SIXTH
+    hold(rules, SIXTH)
 }
 
 /// The number of the seventh rules: networks connected to a fabric, a
@@ -67,7 +100,7 @@ pub fn seventh(state: &crate::state::State) -> bool {
 
 /// [`seventh`] for a number of rules that no state holds yet.
 pub fn seventh_number(rules: u32) -> bool {
-    rules >= SEVENTH
+    hold(rules, SEVENTH)
 }
 
 /// The number of the eighth rules: hosts of more than one architecture, what
@@ -86,7 +119,7 @@ pub fn eighth(state: &crate::state::State) -> bool {
 
 /// [`eighth`] for a number of rules that no state holds yet.
 pub fn eighth_number(rules: u32) -> bool {
-    rules >= EIGHTH
+    hold(rules, EIGHTH)
 }
 
 /// The number of the ninth rules: a disk or a point pinned, kept whole on
@@ -101,38 +134,30 @@ pub fn ninth(state: &crate::state::State) -> bool {
 
 /// [`ninth`] for a number of rules that no state holds yet.
 pub fn ninth_number(rules: u32) -> bool {
-    rules >= NINTH
+    hold(rules, NINTH)
 }
 
-/// Keep the upstream base in the low bits. A build of the ninth rules
-/// stops at the tagged raise, including when it arrives in a snapshot.
-const WITH_RESCUE: u32 = 1 << 31;
-pub const RESCUE: u32 = WITH_RESCUE | NINTH;
-
+/// A build without the rules of a rescue stops at the raise to them, also when
+/// it arrives in a snapshot.
 pub fn rescue(state: &State) -> bool {
     rescue_number(crate::rules_of(state))
 }
 
 pub fn rescue_number(rules: u32) -> bool {
-    rules == RESCUE
+    hold(rules, RESCUE)
 }
 
 /// A raise can also name an older rule in a historical log.
 pub(crate) fn known_number(rules: u32) -> bool {
-    rules <= NINTH || rescue_number(rules)
+    can(Some(Applies { from: 0, ..crate::APPLIES }), rules)
 }
 
 /// Whether a node whose build said `applies` can apply `rules`: one that
 /// said nothing cannot.
 pub fn can(applies: Option<Applies>, rules: u32) -> bool {
-    applies.is_some_and(|a| {
-        a.from <= rules
-            && if a.to & WITH_RESCUE != 0 {
-                rules <= (a.to & !WITH_RESCUE) || rules == a.to
-            } else {
-                rules <= a.to
-            }
-    })
+    // The rules of a rescue need the ninth of virtax under them.
+    applies.is_some_and(|a| hold(rules, a.from) && hold(a.to, rules))
+        && (!apart(rules).1 || hold(rules, RESCUE))
 }
 
 /// What every node has said its build applies, by name, as the state has
@@ -178,13 +203,12 @@ fn said_by_all(state: &State, controls: &[String]) -> Vec<(String, Option<Applie
 /// nodes the configuration names.
 pub fn raise(state: &State, controls: &[String]) -> Option<Raise> {
     let nodes = said_by_all(state, controls);
+    let agreed = crate::rules_of(state);
     let to = nodes
         .iter()
         .filter_map(|(_, applies)| applies.map(|applies| applies.to))
+        .filter(|to| newer(*to, agreed))
         .max()?;
-    if to <= crate::rules_of(state) {
-        return None;
-    }
     let waits_for: Vec<Waiting> = nodes
         .into_iter()
         .filter(|(_, applies)| !can(*applies, to))
@@ -207,15 +231,9 @@ pub fn raisable(state: &State, controls: &[String]) -> Option<u32> {
     let newest = nodes
         .iter()
         .map(|(_, applies)| applies.map(|applies| applies.to))
-        .min()??
-        .min(crate::APPLIES.to);
-    // An untagged upstream successor shares at most our base.
-    let newest = if can(Some(crate::APPLIES), newest) {
-        newest
-    } else {
-        NINTH
-    };
-    (newest > agreed
+        .reduce(|one, other| Some(common(one?, other?)))??;
+    let newest = common(newest, crate::APPLIES.to);
+    (newer(newest, agreed)
         && nodes.iter().all(|(_, applies)| can(*applies, newest))
         && all_can(state, newest))
     .then_some(newest)

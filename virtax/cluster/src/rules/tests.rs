@@ -275,3 +275,59 @@ fn rescue_rules_require_every_build_and_exclude_the_upstream_gap() {
         assert_eq!(all_can(&s, tagged), to == tagged);
     }
 }
+
+#[test]
+fn the_flag_of_a_rescue_is_not_a_later_rule_of_virtax() {
+    const TENTH: u32 = 10;
+    let flag = |base: u32| (1 << 31) | base;
+    for (rules, tenth) in [(9, false), (flag(9), false), (10, true), (flag(10), true)] {
+        assert_eq!(hold(rules, TENTH), tenth, "{rules:x}");
+        assert!(ninth_number(rules) && fifth_number(rules));
+        assert_eq!(rescue_number(rules), rules > 10, "{rules:x}");
+    }
+    // The flag needs the ninth rules under it, and no raise takes a rule away.
+    let build = |to| Some(Applies { from: 5, to });
+    assert!(!can(build(flag(9)), flag(8)));
+    for (to, agreed, up) in [
+        (flag(9), 9, true),
+        (flag(10), flag(9), true),
+        (flag(10), 10, true),
+        (10, flag(9), false),
+        (flag(9), 10, false),
+        (flag(9), flag(9), false),
+    ] {
+        assert_eq!(newer(to, agreed), up, "from {agreed:x} to {to:x}");
+    }
+}
+
+#[test]
+fn a_build_of_the_next_rules_joins_with_the_flag_and_can_raise_once_all_have_it() {
+    let flag = |base: u32| (1 << 31) | base;
+    let next = (5, flag(10));
+    for (other, all) in [(flag(9), false), (flag(10), true)] {
+        let mut s = cluster(next, vec![member("w1", Some((5, other)), true)]);
+        s.set_rules(flag(9));
+        let build = Some(Applies { from: 5, to: next.1 });
+        assert!(can(build, crate::rules_of(&s)), "it cannot join");
+        assert_eq!(all_can(&s, flag(10)), all);
+        let waits = raise(&s, &["ctl-0".into()]).map(|r| (r.to, r.waits_for[0].node.clone()));
+        assert_eq!(waits, (!all).then(|| (flag(10), "w1".into())));
+        // This build does not know the next rules, so it proposes none.
+        assert_eq!(raisable(&s, &["ctl-0".into()]), None);
+    }
+}
+
+/// What the text of the limits says of virtax's rules 10 beside this build.
+#[test]
+fn virtax_without_the_flag_meets_this_build() {
+    let virtax = Applies { from: 5, to: 10 };
+    // How v0.1.19 itself judges what a node can apply.
+    let judged_by_virtax = |a: Applies, rules: u32| a.from <= rules && rules <= a.to;
+    assert!(!judged_by_virtax(virtax, crate::APPLIES.to) && !can(Some(virtax), RESCUE));
+    let mut s = cluster((5, crate::APPLIES.to), vec![member("w1", Some((5, 10)), true)]);
+    s.set_rules(9);
+    assert_eq!(raisable(&s, &["ctl-0".into()]), None);
+    // As the leader it would raise to 10, and this build cannot follow.
+    assert!(judged_by_virtax(crate::APPLIES, 10) && judged_by_virtax(virtax, 10));
+    assert!(!can(Some(crate::APPLIES), 10));
+}
