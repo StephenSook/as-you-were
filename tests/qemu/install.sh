@@ -435,17 +435,17 @@ check 'raise status names both' '1 1' \
 out=$(install "$sizes"); rc=$?
 check 'a further installation says so and tries once more' '0 1 try' "$rc $(grep -c 'did not come up' <<< "$out") $(tried)"
 # Before this start is called a good one, somebody installs newer programs.
-on 'cd /etc/systemd/system; mkdir -p network-online.target.wants
-  printf "[Service]\\nType=oneshot\\nExecStart=sh -c \"until [ -e /run/planted ]; do sleep 0.5; done\"\\n" > planted.service; ln -s ../planted.service network-online.target.wants/'
+on 'mkdir -p /etc/systemd/system/raise-came-up.service.d
+  printf "[Service]\\nExecStartPre=/bin/sh -c \"until [ -e /run/planted ]; do sleep 0.5; done\"\\n" > /etc/systemd/system/raise-came-up.service.d/planted.conf; sync'
 restart
 on "echo >> /usr/lib/raise/raise-first
   setsid sh -c 'bash tree/raise/install/install.sh $sizes --programs tree/programs; echo ended with \$?' > installs 2>&1 < /dev/null &
   for _ in \$(seq 100); do ! grep -q '^The kept areas are in force' installs || break; sleep 1; done; sleep 5; touch /run/planted"
 for _ in $(seq 60); do [ "$(tried)" != ok ] || break; sleep 1; done
-check 'planted: the network is there only after a call of the installer has begun, which does not hold the start up' '1 ok' \
+check 'planted: the start is looked at only after a call of the installer has begun, which does not hold that up' '1 ok' \
   "$(on 'grep -c "^The kept areas are in force" installs') $(tried)"
 # shellcheck disable=SC2016 # it runs over there
-on 'rm -r /etc/systemd/system/planted.service /etc/systemd/system/network-online.target.wants/planted.service; systemctl daemon-reload
+on 'rm -r /etc/systemd/system/raise-came-up.service.d; systemctl daemon-reload
   for _ in $(seq 300); do ! grep -q "^ended with" installs || break; sleep 1; done; cat installs'
 check 'and it comes to its end' 1 "$(on 'grep -c "^ended with 0" installs')"
 check 'this one comes up, and a second Linux waits' '0 1' "$(armed)"
