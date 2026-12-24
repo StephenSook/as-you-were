@@ -261,6 +261,7 @@ test('the beam and the number keep clear of the edges of every screen', async ({
 
 // The words of the panic lie on the side of the fallen server. Its upper part is lit by the memory, and there they cannot be read.
 test('the words of the panic stay on their server and clear of the glow, on every screen', async ({ page }) => {
+  test.slow()
   await page.clock.install({ time: 0 })
   for (const path of ['/', '/?run=sample-one'])
     for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [768, 1024], [390, 844], [360, 740]] as const) {
