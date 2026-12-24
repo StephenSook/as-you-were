@@ -62,9 +62,11 @@ Service `virtax.vmm.gate.Gate` on the monitor's socket (`virtax/worker/vmm/proto
 |---|---|
 | `Close{owner}` | before the monitor is given a machine: that machine is strict, its gate is closed from its first instruction on |
 | `Open{owner, instant, upto[]}` | lets the frames of the named queues leave that were copied at that instant or before it, up to a place each; another owner number opens nothing |
-| `Look{}` | owner number and, for each queue, the three places and the frames the tap did not take |
+| `Look{}` | owner number, whether the gate is refused, the number of the last instant and of the one for which the machine stands, and for each queue the three places and the frames the tap did not take |
 | `Still{owner}` | the machine stands still for one instant of a save; the answer is the number of the instant, its state of that instant and how the gate stood then |
-| `GoOn{owner, instant}` | the machine that stands still for that instant runs on; the number ends its instant once, and no other |
+| `GoOn{owner, instant}` | the machine that stands still for that instant runs on; the number ends its instant once, and no other. The answer says how long the machine stood, as the monitor measured it |
+| `Wait{owner, why}` | the saver says why no save is agreed yet; `Look` shows the word |
+| `Refuse{seen, why}` | refuses the gate for good, by whoever saw the owner number named |
 
 A monitor that is not told `Close` builds and runs its machine as virtax does, with the transmit ring at vhost.
 
