@@ -482,6 +482,12 @@ pub struct HeldMachine {
     /// neither knows from anything else by then.
     #[serde(default)]
     pub let_go: Vec<(VolumeName, LayerName)>,
+    /// The own layer each region had by this record before the host module's
+    /// was taken up. Only while the machine has a file of [`raised`]: it is
+    /// what tells whether the machine is the one it was, for every worker that
+    /// starts in this Linux and not for the first alone.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub had: Vec<(RegionName, MemoryLayerName)>,
 }
 
 /// The volumes of a held machine its storage server served. A held file of a
@@ -1116,6 +1122,8 @@ struct Shared<C, P> {
     /// again failed, or their work ended with them slowed. Each machine's
     /// next look asks its vmm again until it answers.
     maybe_slowed: Mutex<BTreeSet<MachineId>>,
+    written: written::Written,
+    standing: standing::Standing,
     /// This worker's last healthy round 0s' rates into each worker, unslowed:
     /// what a move's round 0 into that worker is judged against.
     recent_rates: Mutex<BTreeMap<NodeName, std::collections::VecDeque<f64>>>,
@@ -1170,6 +1178,9 @@ struct Shared<C, P> {
     /// The machines that ended with the Linux before and were neither started
     /// nor given up since.
     ended: Mutex<BTreeMap<MachineId, again::Ended>>,
+    /// Those of which it was learned since the worker last looked at them
+    /// that they are not to be started again by themselves, each with why.
+    over: Mutex<BTreeMap<MachineId, String>>,
     /// Where each vmm keeps its machine, on such a host.
     keeps: Option<protection::Keeps>,
     /// held.json, written one state at a time, the newest last.
@@ -2767,12 +2778,25 @@ async fn holding(orders: &mut Orders) -> anyhow::Result<Holding> {
 }
 
 impl<C: Cluster, P: Processes> Worker<C, P> {
+    #[cfg(test)]
     pub fn new(parts: Parts<C, P>) -> anyhow::Result<Self> {
+        Self::taking_back(None, parts)
+    }
+
+    /// A worker that takes the machines with a file in `records` back as they
+    /// are, or does not start them: see [`raised`].
+    pub fn taking_back(
+        records: Option<raised::Records>,
+        parts: Parts<C, P>,
+    ) -> anyhow::Result<Self> {
         let held_path = parts.paths.held.clone();
         let kept_deleting = deleting::kept(&deleting::path(&parts.paths.held));
         let mut held = Held::load(&parts.paths.held)?;
         let raised = raised::Raised::of(&held);
         let took_up = held.take_up(parts.memory.as_ref());
+        if records.is_some() {
+            raised.keep_had(&mut held);
+        }
         parts.link.heard.keep_left(held.left());
         let rests = kept_rests(&rests_path(&parts.paths.held), STILL_AT_MOST_KEPT);
         let left = left_over::load(&left_over::path(&parts.paths.held));
@@ -2831,6 +2855,8 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 still_at_most: STILL_AT_MOST,
                 switch_rests: Mutex::new(rests),
                 maybe_slowed: Mutex::new(BTreeSet::new()),
+                written: written::Written::default(),
+                standing: standing::Standing::default(),
                 recent_rates: Mutex::new(BTreeMap::new()),
                 move_connections: virtax_cluster::configuration::MoveConnections::default(),
                 cannot_release: AtomicBool::new(false),
@@ -2846,8 +2872,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 forgets: Mutex::new(left_over::Forgets::default()),
                 refused_tried: Mutex::new(BTreeMap::new()),
                 steps: Arc::new(durable::Disk),
-                raised: None,
+                raised: records,
                 ended: Mutex::default(),
+                over: Mutex::default(),
                 keeps: None,
                 left_over_file: Arc::new(durable::Kept::new(
                     left_over::path(&held_path),
@@ -2971,14 +2998,6 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         runs::kept_at(&runs, runs::path(&self.shared_mut().parts.paths.held));
         runs::written_with(&runs, Arc::clone(&self.shared_mut().steps));
         self.shared_mut().runs = runs;
-        self
-    }
-
-    /// Has the machines with a file there taken back as they are, or not
-    /// started: see [`raised`].
-    #[must_use]
-    pub fn with_raised(mut self, records: Option<raised::Records>) -> Self {
-        self.shared_mut().raised = records;
         self
     }
 
@@ -3788,7 +3807,11 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 run_freely(&mut orders, &id, &self.shared.maybe_slowed).await;
                 crate::waiting::found(&id);
                 self.shared.attach_vmm_telemetry(&socket, orders.clone());
-                self.shared.sockets_insert(&id, &socket);
+                match self.shared.not_started(&id) {
+                    // Reached here only once it is known to be this worker's.
+                    Some(_) => drop(self.raised.unreached.insert(id.clone(), socket.clone())),
+                    None => self.shared.sockets_insert(&id, &socket),
+                }
                 let slot = self.slots.entry(id).or_default();
                 slot.seen = Some(Seen {
                     phase,
@@ -4040,6 +4063,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     slot.busy.is_none()
                         && matches!(phase, Phase::Running | Phase::Paused)
                         && !kept_arriving.contains(id)
+                        && !self.raised.unreached.contains_key(id)
                         && machine.on.as_ref() == Some(node)
                         && machine.moving.is_none()
                         && machine.phase == phase
@@ -7092,7 +7116,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             }
             Job::Reconcile { wanted, captures } => {
                 let reconciled = match self.look(id).await {
-                    Ok(()) => match self.ended_for_good(&wanted).await {
+                    Ok(()) => match self.ended_for_good(id, &wanted).await {
                         Ok(()) => self.reconcile(state, id, &wanted).await,
                         Err(error) => Err(error),
                     },
@@ -7170,6 +7194,8 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                 say_captures(id, &failures);
             }
         }
+        // A move is one piece of work for its machine, however it ended.
+        self.shared.written.over(id, written::Target::Move);
         Back {
             running: self.running.take(),
             captured,
@@ -7190,7 +7216,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             Ok(Holding::Machine(held, phase, has, boots, lost, reset, _)) if held == *id => {
                 running.phase = phase;
                 running.has = has;
-                if phase == Phase::Paused {
+                if phase == Phase::Paused && !self.shared.standing.holds(id, Instant::now()) {
                     runs::paused_said(&self.shared.runs, id);
                 }
                 say_lost(id, &lost);
@@ -7833,6 +7859,8 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                 );
                 res?;
             }
+            (Some(Phase::Paused), Phase::Running)
+                if self.shared.standing.leaves(id, Instant::now()) => {}
             (Some(Phase::Paused), Phase::Running) => {
                 let span = machine_span(
                     virtax_program::telemetry::metrics::spans::MACHINE_RESUME,
@@ -7844,6 +7872,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                     self.warm(id, &wanted.disks)
                         .await
                         .context("its disks are not ready to be resumed on")?;
+                    self.protected_before_it_runs(id, wanted).await?;
                     self.order(id, Steer::Resume).await?;
                     self.alter(state, id, wanted).await;
                     self.tell(id, wanted);
@@ -9346,14 +9375,14 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             }
             let busy = start_res
                 .map_err(|status| {
-                    protection::not_kept(&status)
+                    protection::not_kept(&status, strictly.is_some())
                         .unwrap_or_else(|| refused("start the machine")(status))
                 })?
                 .into_inner();
             let busy = match &strictly {
                 Some(keeps) => {
                     let at = socket.socket();
-                    let runs = self.run_protected(keeps, wanted, carried_on, at, &mut orders);
+                    let runs = self.run_protected(keeps, id, wanted, carried_on, at, &mut orders);
                     runs.await?.unwrap_or(busy)
                 }
                 None => busy,
@@ -10329,7 +10358,8 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                 .iter()
                 .map(|region| (region.name.clone(), region.at, region.size))
                 .collect();
-            let fresh = module_calls::written(&memory, regions.clone())
+            let fresh = self
+                .written(id, regions.clone())
                 .await
                 .context("the host module does not say what the machine wrote last")?;
             let written_since: u64 = fresh.iter().map(|run| run.len).sum();
@@ -10529,7 +10559,9 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             .flat_map(|held| &held.regions)
             .map(|region| (region.name.clone(), region.at, region.size))
             .collect();
-        module_calls::written(&memory, regions_before)
+        self.shared
+            .written
+            .begin(&memory, id, written::Target::Move, regions_before)
             .await
             .context("the host module does not say what the machine wrote")?;
         // When the host module was last asked what the machine wrote: what it
@@ -10648,7 +10680,8 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             };
             prepared = sent.prepared;
             tracing::info!(%id, %to, round, "the host module is asked what the machine wrote since the round began");
-            runs = module_calls::written(&memory, regions.clone())
+            runs = self
+                .written(id, regions.clone())
                 .await
                 .context("the host module does not say what the machine wrote")?;
             let writing = asked_at.elapsed();
@@ -10821,7 +10854,8 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                         // one more round is taken when it passes it. Once
                         // a move: the guard adds one round at most.
                         carrying = Some(self.carrying_ahead(id, wanted, to).await);
-                        let fresh = module_calls::written(&memory, regions.clone())
+                        let fresh = self
+                            .written(id, regions.clone())
                             .await
                             .context("the host module does not say what the machine wrote")?;
                         // The next round's writing rate is counted from
@@ -10864,6 +10898,22 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             carrying,
             ended: Some(rounds_ended),
         })
+    }
+
+    /// What the machine wrote since its move was last told, or began.
+    async fn written(
+        &self,
+        id: &MachineId,
+        regions: Vec<module_calls::Placed>,
+    ) -> anyhow::Result<Vec<straight::Run>> {
+        let runs = self
+            .shared
+            .written
+            .written_for(&self.parts.memory, id, written::Target::Move, regions)
+            .await?;
+        // The move carries on what it was told by itself, round by round.
+        self.shared.written.brought(id, written::Target::Move);
+        Ok(runs)
     }
 
     async fn send_ahead(
@@ -11109,6 +11159,8 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         if matches!(leaving, Leaving::Leaves) {
             waiting::forget(id);
         }
+        self.shared.written.forget(id);
+        self.shared.standing.forget(id);
         if let Some(running) = self.running.take() {
             self.sockets_remove(id);
             runs::gone(&self.shared.runs, id);
@@ -11712,10 +11764,12 @@ pub(crate) mod protection;
 pub(crate) mod raised;
 mod redirect;
 pub mod runs;
+mod standing;
 mod stopping;
 mod straight;
 mod switch;
 mod undo;
+mod written;
 
 #[cfg(test)]
 mod started {

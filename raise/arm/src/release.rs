@@ -9,6 +9,7 @@ use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 
 use raise_first::host;
+use raise_first::keeps::Keeps;
 use sha2::{Digest, Sha256};
 
 use crate::archive;
@@ -18,6 +19,8 @@ use crate::archive;
 pub const LIST: &str = "/usr/lib/raise/release";
 /// Where the second Linux starts virtax's programs from.
 const PROGRAMS: &str = "/usr/local/bin";
+/// The one that carries the connections of a server without machines.
+const INGRESS: &str = "virtax-ingress";
 /// A list that leaves one of these out says too little.
 const NEEDED: [&str; 5] = ["raise", "raise-first", "virtax-vmm", "virtax-worker", host::NAME];
 /// What a program has to know to go on with machines after a crash. Where there is no list this is all that can be asked.
@@ -61,7 +64,7 @@ impl Release {
     }
 
     /// The programs that run, and those that the second Linux would start.
-    pub fn strangers(&self) -> Vec<String> {
+    pub fn strangers(&self, keeps: Keeps) -> Vec<String> {
         let mut reasons = Vec::new();
         match sha256(Path::new("/proc/self/exe")) {
             Ok(own) => reasons.extend(self.other("raise", "raise itself", &own)),
@@ -72,7 +75,7 @@ impl Release {
             match sha256(&file) {
                 Ok(there) => reasons.extend(self.other(name, &format!("{} on the drive", file.display()), &there)),
                 // A release has programs too that not every server needs.
-                Err(error) if error.kind() == io::ErrorKind::NotFound && !NEEDED.contains(&name.as_str()) => {}
+                Err(error) if error.kind() == io::ErrorKind::NotFound && !needed(name, keeps) => {}
                 Err(error) => reasons.push(format!("{}: {error}", file.display())),
             }
         }
@@ -80,19 +83,24 @@ impl Release {
     }
 
     /// What the image brings: its first program, the module that this Linux runs too, and what else the list has of it.
-    pub fn image(&self, image: &[u8]) -> Vec<String> {
+    pub fn image(&self, image: &[u8], keeps: Keeps) -> Vec<String> {
         let Some(files) = archive::files(image) else { return vec!["the image cannot be read".into()] };
         let mut reasons = Vec::new();
         for (file, content) in &files {
             let name = match *file {
+                // Lists of kernel modules, each with the name of what needs them. Virtax's own module comes below.
+                list if list.starts_with("modules/") => continue,
                 "init" => "raise-first",
                 "next" => "raise-next",
                 other => other.rsplit('/').next().unwrap_or_default(),
             };
-            // A folder has no content, and a file with the module's name says in which order it is loaded.
-            if self.0.contains_key(name) && name != host::NAME && !content.is_empty() {
+            // A folder has no content.
+            if self.0.contains_key(name) && !content.is_empty() {
                 reasons.extend(self.other(name, &format!("{name} in the image"), &crate::load::sha256(content)));
             }
+        }
+        if keeps == Keeps::Connections {
+            return reasons;
         }
         let module = files.get(format!("modules/{}.ko", host::NAME).as_str()).copied().unwrap_or_default();
         match made_from(module) {
@@ -100,6 +108,14 @@ impl Release {
             None => reasons.push("the kernel module does not say what it was made from".into()),
         }
         reasons
+    }
+}
+
+/// Whether a server has to have this program of virtax.
+fn needed(name: &str, keeps: Keeps) -> bool {
+    match keeps {
+        Keeps::Machines => NEEDED.contains(&name),
+        Keeps::Connections => name == INGRESS,
     }
 }
 
@@ -203,6 +219,13 @@ mod tests {
     }
 
     #[test]
+    fn a_server_needs_the_programs_of_what_it_keeps() {
+        assert!(needed("virtax-vmm", Keeps::Machines) && !needed("virtax-vmm", Keeps::Connections));
+        assert!(!needed(INGRESS, Keeps::Machines) && needed(INGRESS, Keeps::Connections));
+        assert!(!needed("virtax-control", Keeps::Machines) && !needed("virtax-control", Keeps::Connections));
+    }
+
+    #[test]
     fn another_build_is_named() {
         let release = Release::read(&list("")).expect("a list");
         assert_eq!(release.other("virtax-worker", "the worker", &format!("{:064x}", 4)), None);
@@ -216,20 +239,36 @@ mod tests {
         let first = b"the first program";
         let sum = crate::load::sha256(first);
         let source = "ab".repeat(32);
-        let text = list("").replace(&format!("{:064x}  raise-first", 2), &format!("{sum}  raise-first"));
+        let text = list("raise-net").replace(&format!("{:064x}  raise-first", 2), &format!("{sum}  raise-first"));
         let text = text.replace(&format!("{:064x}  {}", 5, host::NAME), &format!("{source}  {}", host::NAME));
-        let release = Release::read(&text).expect("a list");
         let module = format!("license=GPL\0virtax_source={source}\0");
         let name = format!("modules/{}.ko", host::NAME);
         let order = format!("modules/{}", host::NAME);
-        let image = |first: &[u8], module: &str| {
-            archive::pack(&[("init", first), (&order, b"virtax_host.ko\n"), (&name, module.as_bytes())])
+        let network = b"the network's program";
+        let text = format!("{}  raise-net\n{text}", crate::load::sha256(network));
+        let release = Release::read(&text).expect("a list");
+        let with = |first: &[u8], module: &str, network: &[u8]| {
+            archive::pack(&[
+                ("init", first),
+                (&order, b"virtax_host.ko\n"),
+                (&name, module.as_bytes()),
+                ("bin/raise-net", network),
+                ("modules/raise-net", b"dummy.ko\n"),
+            ])
         };
-        assert_eq!(release.image(&image(first, &module)), [""; 0]);
-        assert_eq!(release.image(&image(b"older", &module)), ["raise-first in the image is of another build"]);
+        let image = |first: &[u8], module: &str| with(first, module, network);
+        let judged = |image: Vec<u8>| release.image(&image, Keeps::Machines);
+        assert_eq!(judged(image(first, &module)), [""; 0]);
+        assert_eq!(judged(image(b"older", &module)), ["raise-first in the image is of another build"]);
+        assert_eq!(judged(with(first, &module, b"older")), ["raise-net in the image is of another build"]);
         let other = module.replace("ab", "ac");
-        assert_eq!(release.image(&image(first, &other)), ["the kernel module is of another build"]);
-        assert!(release.image(&image(first, "license=GPL\0"))[0].contains("does not say"));
+        assert_eq!(judged(image(first, &other)), ["the kernel module is of another build"]);
+        assert!(judged(image(first, "license=GPL\0"))[0].contains("does not say"));
+        // A server without machines has no such module, and all the rest counts there too.
+        let bare = |first: &[u8]| archive::pack(&[("init", first)]);
+        assert_eq!(release.image(&bare(first), Keeps::Connections), [""; 0]);
+        assert_eq!(release.image(&bare(b"older"), Keeps::Connections).len(), 1);
+        assert_eq!(judged(bare(first)).len(), 1);
     }
 
     #[test]

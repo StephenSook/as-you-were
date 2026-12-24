@@ -8,23 +8,29 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 
 if __package__:
-    from .judge import OUTCOMES, SAID, read, report
+    from .judge import OUTCOMES, SAID, read, release, report
     from .faults import catalog, schedule
     from .run import observed
     from .witness import SILENT
 else:
-    from judge import OUTCOMES, SAID, read, report
+    from judge import OUTCOMES, SAID, read, release, report
     from faults import catalog, schedule
     from run import observed
     from witness import SILENT
 
 HERE = Path(__file__).resolve().parent
-NEWER = {"waited_ms", "met_by"}  # The lines of the first recorded rounds do not have these.
+# The lines of older recorded rounds do not have these.
+NEWER = {"waited_ms", "met_by", "next_wait_ms", "next_wait_at_ms", "next_wait_by", "resent", "rig"}
 RAW = {"events.jsonl": "witness.jsonl", "meta.json": "server.json",
-       "verdict.json": "close.json", "guest.jsonl": "guest.jsonl", "caller.jsonl": "caller.jsonl"}
+       "verdict.json": "close.json", "guest.jsonl": "guest.jsonl", "caller.jsonl": "caller.jsonl",
+       "tcp.jsonl": "tcp.jsonl"}
+
+
+NEEDED = RAW.keys() - {"tcp.jsonl"}  # A round of an older form can be packed too, and the judges say so.
 
 
 def rows(path):
@@ -84,7 +90,8 @@ def derived(path):
     for i, e in enumerate(events, 1):
         step, data = e["step"], e["data"]
         if step == "panic":
-            t, file, number, text = data["seen_ms"], data["console"], 1, data["line"]
+            t, file, text = data["seen_ms"], data["console"], data["line"]
+            number = (path / file).read_text().splitlines().index(text) + 1
         elif step in ("kernel_changed", "second_linux", "full_server", "protected", "machine_runs"):
             t, file, number, text = e["t_ms"], "witness.jsonl", i, step
         elif step == "stream" and data["result"] == "continuous":
@@ -136,7 +143,8 @@ def replays(path, checker):
     with tempfile.TemporaryDirectory() as d:
         raw = Path(d)
         for name, source in RAW.items():
-            put(raw / name, (path / source).read_bytes())
+            if name in NEEDED or (path / source).exists():
+                put(raw / name, (path / source).read_bytes())
         for p in path.glob("*.log"):
             put(raw / p.name, p.read_bytes())
         python = report(raw)
@@ -156,6 +164,8 @@ def pack(source, path, checker):
     path.mkdir(mode=0o700, parents=True)
     for name, dest in RAW.items():
         p = source / name
+        if name not in NEEDED and not p.exists():
+            continue
         if p.is_symlink() or not p.is_file():
             raise ValueError("raw input")
         put(path / dest, p.read_bytes())
@@ -164,11 +174,14 @@ def pack(source, path, checker):
                                             f'console-{meta["server"]}.log'}:
             raise ValueError("console")
         put(path / p.name, p.read_bytes())
+    # The rounds of older forms were all made on a virtual server.
+    rig = meta.get("rig", "qemu")
+    real = rig == "metal"
     put(path / "meta.json", line(dict(**provenance, run_id=path.name, clock="caller",
-        sample=False, real=False, virtax=True, servers=1, mode=trial["case"], rig="qemu",
+        sample=False, real=real, virtax=True, servers=1, mode=trial["case"], rig=rig,
         seed=trial["seed"], expected=trial["expected"], observed=report(source)["verdict"],
         **{k: meta[k] for k in ("stage", "by_hand")},
-        server_slot=meta["server"], version=meta["virtax"], nested=True)))
+        server_slot=meta["server"], version=meta["virtax"], nested=not real)))
     for name, data in derived(path).items():
         put(path / name, data)
     seal(path)
@@ -204,7 +217,7 @@ def controls(root, checker):
     cases = json.loads((base / "cases.json").read_text())
     if cases != list(schedule(catalog(), [c["seed"] for c in cases[::3]])) or len(cases) != len(reports):
         raise ValueError("missing attempts")
-    grouped, commits = {}, set()
+    grouped, commits, releases, rigs = {}, set(), set(), set()
     with tempfile.TemporaryDirectory() as d:
         for i, (case, row) in enumerate(zip(cases, reports), 1):
             name = f'{case["round"]}-{case["case"]}'
@@ -217,7 +230,10 @@ def controls(root, checker):
                     or row["hits"] != 1 or row["observed"] != case["reason"]
                     and not (case["case"] == "panic" and row["observed"] in SILENT)):
                 raise ValueError("unsupported result " + name)
-            commits.add(json.loads((dest / "meta.json").read_text())["commit"])
+            made, = rows(dest / "meta.json")
+            commits.add(made["commit"])
+            releases.add(release(made["version"]))
+            rigs.add(made["rig"])
             group = grouped.setdefault(case["case"], dict(answers=[], lines=[], confirmed=[], on_disk=[],
                                                           met_by=Counter(), disk_lost_writes=0))
             group["answers"].append(answer)
@@ -232,11 +248,12 @@ def controls(root, checker):
         totals = Counter(answers)
         n = len(answers)
         group.update(n=n, totals={k: totals[k] for k in OUTCOMES}, ci95=interval(totals["PASS"], n))
-    commit, = commits  # Rounds of two programs are not one series.
+    if len(commits) != 1 or len(releases) != 1 or len(rigs) != 1:
+        raise ValueError("a series has one commit, one virtax and one kind of server")
     plain = grouped["panic"]
     return {"control-plain": dict(value=plain["totals"]["PASS"], unit="rounds continued",
-            n=plain["n"], worst=None, must_fail=True, rig="qemu", cases=grouped,
-            console_scan="checked", commit=commit, run="run-plain",
+            n=plain["n"], worst=None, must_fail=True, rig=rigs.pop(), cases=grouped,
+            console_scan="checked", commit=commits.pop(), virtax=releases.pop(), run="run-plain",
             source_line=f'results/witness-checks/rounds.jsonl:{plain["lines"][0]}')}
 
 
@@ -274,11 +291,77 @@ def ask(folder, checker):
         return replays(Path(d) / "run-asked", checker)
 
 
+# Runs in the tree of another commit. Its record.py can be older than some of the names here.
+THEN = """
+import json, sys
+from pathlib import Path
+tree, folder, made = map(Path, sys.argv[1:])
+sys.path.insert(0, str(tree / "tests/rounds"))
+import record
+checker = record.build(made / "recheck")
+if not (folder / "SHA256SUMS").exists():
+    record.pack(folder, made / "run-asked", checker)
+    folder = made / "run-asked"
+answers = (record.replays(folder, checker) if hasattr(record, "replays")
+           else [dict(verdict=v) for v in record.check(folder, checker)])
+print(json.dumps(answers))
+"""
+
+
+def then(folder, repository=HERE.parents[1]):
+    """The judges of the commit that this round was made with: their answers, and the commit.
+
+    Programs of that commit run here, and it is the round that names it. So only a commit of our own
+    history is taken, never one that merely lies in the store, as that of a pull request does. The hashes
+    come from the round too: they show that it says to have used these very programs. They are no proof of
+    who made the round, and none that it is true."""
+    meta, = rows(folder / "meta.json")
+    made = meta.get("provenance", meta)  # A packed round has it one level higher.
+    commit, named = made.get("commit"), made.get("source_sha256")
+    if not isinstance(commit, str) or not re.fullmatch("[0-9a-f]{40}", commit):
+        raise ValueError("the round names no commit")
+    if not isinstance(named, dict) or not named:
+        raise ValueError("the round names no programs that it used")
+    git = ["git", "-C", repository]
+    if not any(subprocess.run([*git, "merge-base", "--is-ancestor", commit, ours], capture_output=True).returncode == 0
+               for ours in ("HEAD", "refs/remotes/origin/main")):
+        raise ValueError(f"commit {commit} is not in the history that is here, and no program of another one is "
+                         "run. If this is not the whole history, get it first: git fetch --unshallow")
+    with tempfile.TemporaryDirectory() as d:
+        tree, work = Path(d) / "tree", Path(d) / "work"
+        tree.mkdir()
+        work.mkdir()
+        files = subprocess.run([*git, "archive", commit, "tests"], check=True, capture_output=True).stdout
+        subprocess.run(["tar", "-x", "-C", tree], input=files, check=True)
+        there = tree / "tests/rounds"
+        used = {p.name for p in there.glob("*.py")} | {"recheck.go", "cases.json", "plan.sha256"}
+        for name in sorted(used | named.keys()):
+            if name not in named:
+                raise ValueError(f"the round does not say that it used {name}, so it is not asked")
+            if name not in used | {"guest.sh"} or sha256((there / name).read_bytes()).hexdigest() != named[name]:
+                raise ValueError(f"{name} of that commit is not the one that this round used")
+        said = subprocess.run([sys.executable, "-I", "-c", THEN, tree, folder.resolve(), work], check=True,
+                              stdout=subprocess.PIPE, text=True, timeout=300).stdout
+    return commit, json.loads(said)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Ask both judges about the folder of one round.")
     parser.add_argument("folder", type=Path)
     parser.add_argument("output", type=Path, nargs="?", help="pack the round into this new folder too, named run-...")
+    parser.add_argument("--then", action="store_true",
+                        help="ask the judges of the commit that the round was made with, not those of today")
     args = parser.parse_args()
+    if args.then:
+        if args.output:
+            parser.error("--then only asks")
+        try:
+            commit, answers = then(args.folder)
+        except ValueError as exc:
+            raise SystemExit(str(exc))
+        for name, answer in zip(("judge.py", "recheck.go"), answers):
+            print(json.dumps(dict(judge=name, commit=commit, **answer)))
+        raise SystemExit
     with tempfile.TemporaryDirectory() as d:
         checker = build(Path(d) / "recheck")
         if args.output:

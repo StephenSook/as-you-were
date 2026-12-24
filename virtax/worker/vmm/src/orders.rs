@@ -11,16 +11,16 @@ use tokio_stream::{Stream, StreamExt};
 use tokio_util::sync::CancellationToken;
 use tonic::{Code, Request, Response, Status, Streaming};
 use virtax_machine::{
-    Bytes, CannotSave, CannotStart, Machine, Most, NoBootBlock, OverMost, Phase, WrongPhase,
+    Blocks, Bytes, CannotSave, CannotStart, Machine, Most, NoBootBlock, OverMost, Phase, WrongPhase,
 };
 use virtax_program::failure;
 
 use crate::assets::{SeenName, Shown, Ungained, Unmade, Unseen, Within};
 use crate::fitting::{Fittings, Largest, Mismatch, Saved, Tap, TapName};
-use crate::keep::Keep;
+use crate::keep::{Had, Keep, NotHeld};
 use crate::proto::kept::{self, Exit, keeping_server};
 use crate::proto::{self, vmm_server};
-use crate::storage::Storage;
+use crate::storage::{Refused, Storage};
 use crate::vm::bus::lock;
 use crate::vm::{
     Backing, Beginning, Ending, NotRestored, Prepared, Room, Setup, Shape, Unresizable, Vm,
@@ -66,6 +66,8 @@ struct Keeping {
     came_back: bool,
     /// What is kept of the run it is in.
     keep: Option<Arc<Keep>>,
+    /// What its last run here had.
+    had: Had,
 }
 
 impl Keeping {
@@ -80,6 +82,14 @@ impl Keeping {
             handed_out: false,
             came_back: false,
             keep: None,
+            had: Had::default(),
+        }
+    }
+
+    /// The run it was in is over, and it had `blocks`.
+    fn remember(&mut self, blocks: &Blocks) {
+        if let Some(keep) = &self.keep {
+            self.had.disks.extend(keep.disks(blocks));
         }
     }
 
@@ -173,6 +183,7 @@ impl Held {
             Some(shown) => Some(shown.seen(cache)?),
             None => None,
         };
+        kept.remember(&self.machine.blocks);
         kept.handed_out = false;
         kept.seen = None;
         kept.lack = None;
@@ -181,7 +192,9 @@ impl Held {
             Ok(keep) => Arc::new(keep),
             Err(error) => {
                 let why = format!("{error:#}");
-                if !kept.or_unprotected {
+                // Where another vmm keeps the machine it may run already.
+                let twice = matches!(error.downcast_ref(), Some(NotHeld::ByAnother));
+                if twice || !kept.or_unprotected {
                     return Err(NotKept(why).into());
                 }
                 tracing::warn!(why, "the machine is not protected");
@@ -191,6 +204,8 @@ impl Held {
         };
         let (assets, lack) = kept.keep_assets(&keep, seen);
         keep.assets(kept.order(&self.machine, &self.fittings), assets, lack);
+        kept.had.restarts = self.phase == Phase::Running;
+        keep.starts_after(kept.had.clone());
         kept.keep = Some(keep.clone());
         Ok(Some(keep))
     }
@@ -256,9 +271,11 @@ impl Held {
     /// The machine ended: nothing of it is kept any more, but the files one
     /// that came back has nowhere else, which this vmm starts it again from.
     fn forget_kept(&mut self) {
-        if let Some(kept) = &mut self.kept
-            && let Some(keep) = kept.keep.take()
-        {
+        let Some(kept) = &mut self.kept else {
+            return;
+        };
+        kept.remember(&self.machine.blocks);
+        if let Some(keep) = kept.keep.take() {
             keep.end();
             if !kept.came_back {
                 crate::keep::assets::let_go(&kept.directory, &[]);
@@ -1222,6 +1239,11 @@ impl Shared {
                         "the machine cannot start again"
                     );
                     held.phase = Phase::Stopped;
+                    if held.kept.as_ref().is_some_and(|kept| kept.came_back)
+                        && let Some(refused @ Refused::NotServed { .. }) = error.downcast_ref()
+                    {
+                        held.ended = Some(refused.to_string());
+                    }
                 }
             }
             Ending::PowerOff => {

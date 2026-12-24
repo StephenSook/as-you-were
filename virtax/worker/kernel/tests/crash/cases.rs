@@ -51,6 +51,12 @@ pub(crate) fn all() -> Vec<Case> {
             found: crate::full::found,
         },
         Case {
+            name: "full-scattered",
+            made: crate::full::made_scattered,
+            before: || {},
+            found: crate::full::found,
+        },
+        Case {
             name: "busy",
             made: crate::busy::made,
             before: || {
@@ -102,6 +108,7 @@ pub(crate) fn all() -> Vec<Case> {
             found: crate::steps::found,
         },
     ];
+    all.extend(crate::batch::cases());
     all.extend(crate::harm::cases());
     all
 }
@@ -146,8 +153,18 @@ pub(crate) fn passed() -> u64 {
         .expect("a number")
 }
 
-/// Fails unless the region's notes, counts and tables say what its layers have.
+/// Fails unless the region's notes, counts and tables say what its layers
+/// have. The module as it is delivered has no such check: try/crash says when
+/// that one runs.
 pub(crate) fn agrees() {
+    if std::env::var("VIRTAX_CRASH_DELIVERED").as_deref() == Ok("1") {
+        let there = std::fs::exists(parameter("keep_check")).expect("the module is loaded");
+        assert!(
+            !there,
+            "this module has test hooks and is not the delivered one"
+        );
+        return;
+    }
     let differences =
         std::fs::read_to_string(parameter("keep_check")).expect("the module has its test hooks");
     assert_eq!(differences.trim(), "0", "places in the kept region differ");

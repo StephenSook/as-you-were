@@ -524,7 +524,8 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             .iter()
             .map(|region| (region.name.clone(), region.at, region.size))
             .collect();
-        let fresh = module_calls::written(&memory, regions.clone())
+        let fresh = self
+            .written(id, regions.clone())
             .await
             .context("the host module does not say what the machine wrote last")?;
         let written: u64 = fresh.iter().map(|run| run.len).sum();

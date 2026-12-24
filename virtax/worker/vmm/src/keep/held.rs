@@ -21,8 +21,16 @@ type Is = (u64, u64);
 /// machine.
 static HOLDS: Mutex<Vec<(Is, Weak<File>)>> = Mutex::new(Vec::new());
 
+#[derive(Debug, thiserror::Error)]
+pub enum NotHeld {
+    #[error("another vmm that lives keeps its machine there")]
+    ByAnother,
+    #[error(transparent)]
+    Failed(#[from] io::Error),
+}
+
 /// Holds `directory` until what is given here is dropped.
-pub fn hold(directory: &Path) -> io::Result<Arc<File>> {
+pub fn hold(directory: &Path) -> Result<Arc<File>, NotHeld> {
     let file = File::open(directory)?;
     let metadata = file.metadata()?;
     let is: Is = (metadata.dev(), metadata.ino());
@@ -38,12 +46,8 @@ pub fn hold(directory: &Path) -> io::Result<Arc<File>> {
             TryLockError::WouldBlock if since.elapsed() < PATIENCE => {
                 std::thread::sleep(Duration::from_millis(5));
             }
-            TryLockError::WouldBlock => {
-                return Err(io::Error::other(
-                    "another vmm that lives keeps its machine there",
-                ));
-            }
-            TryLockError::Error(error) => return Err(error),
+            TryLockError::WouldBlock => return Err(NotHeld::ByAnother),
+            TryLockError::Error(error) => return Err(error.into()),
         }
     }
     let held = Arc::new(file);

@@ -1,4 +1,5 @@
 """The table of the two arms: it says what the raw files say, and nothing where there are none."""
+import hashlib
 from pathlib import Path
 import shutil
 import subprocess
@@ -11,8 +12,10 @@ def arms(root, *words):
     return subprocess.run([sys.executable, "-I", root / "tests/rounds/arms.py", *words], capture_output=True, text=True)
 
 
-def copy(folder):
-    (folder / "tests/rounds").mkdir(parents=True)
+def copy(folder, release="0.1.18"):
+    for name in ("rounds", "qemu"):
+        (folder / "tests" / name).mkdir(parents=True)
+    (folder / "tests/qemu/virtax.txt").write_text(f"version {release}\n")
     for name in ("arms.py", "plain.py"):
         shutil.copy(ROOT / "tests/rounds" / name, folder / "tests/rounds")
     for name in ("plain-1", "plain-calm"):
@@ -35,6 +38,26 @@ def test_another_set_of_rounds_makes_another_table(tmp_path):
     assert arms(root, "readme", "--check").returncode == 0
     (root / "README.md").write_text(said.replace("| reset ", "| kept  "), encoding="utf-8")
     assert arms(root, "readme", "--check").returncode == 1
+
+
+def test_rounds_with_an_earlier_release_of_virtax_are_not_in_the_table(tmp_path):
+    root = copy(tmp_path, "0.1.19")
+    assert arms(root, "readme").returncode == 0
+    said = (root / "README.md").read_text(encoding="utf-8").split("made by")[1].split("end of what")[0]
+    assert "with virtax v0.1.19 alone" in said and said.count("| not recorded yet ") == 5
+    assert "With virtax v0.1.18, which came before and is not counted above: connection reset, " in said and "rounds counted: 1." in said
+
+
+def test_one_table_is_for_one_release(tmp_path):
+    root = copy(tmp_path)
+    shutil.copytree(ROOT / "results/plain-2", root / "results/plain-2")
+    meta = root / "results/plain-2/meta.json"
+    meta.write_text(meta.read_text().replace("vx 0.1.18, ", "vx 0.1.19, "))
+    sums = [f"{hashlib.sha256((meta.parent / line.split()[1].lstrip('*')).read_bytes()).hexdigest()}  {line.split()[1].lstrip('*')}\n"
+            for line in (meta.parent / "SHA256SUMS").read_text().splitlines()]
+    (meta.parent / "SHA256SUMS").write_text("".join(sums))
+    run = arms(root, "show", root / "results/plain-1", root / "results/plain-2")
+    assert run.returncode == 1 and "2 releases of virtax" in run.stderr and not run.stdout
 
 
 def test_a_round_that_shows_nothing_makes_no_table(tmp_path):

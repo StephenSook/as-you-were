@@ -10,26 +10,34 @@ from typing import Literal
 if __package__:
     from . import witness as w
     from .faults import SUITES, catalog, lives, planted_line, schedule
-    from .witness import BOOT, DIGEST, IDENTITY, Missing, Violation, fresh_pulse, meeting, unique_fields
+    from .witness import BOOT, DIGEST, IDENTITY, Missing, Violation, fresh_pulse, meeting, unique_fields, waiting
     from .work import BLOCK, advance, record, sha
 else:
     import witness as w
     from faults import SUITES, catalog, lives, planted_line, schedule
-    from witness import BOOT, DIGEST, IDENTITY, Missing, Violation, fresh_pulse, meeting, unique_fields
+    from witness import BOOT, DIGEST, IDENTITY, Missing, Violation, fresh_pulse, meeting, unique_fields, waiting
     from work import BLOCK, advance, record, sha
 
 Verdict = Literal["PASS", "FAIL", "INCOMPLETE", "INVALID"]
 OUTCOMES = ("PASS", "FAIL", "INCOMPLETE", "INVALID")
 # What a judge says besides the verdict. It goes into the line of the round.
-SAID = ("reasons", "confirmed", "on_disk", "waited_ms", "silence_ms", "met_by")
+SAID = ("reasons", "confirmed", "on_disk", "waited_ms", "silence_ms", "met_by", "next_wait_ms", "next_wait_at_ms",
+        "next_wait_by", "resent", "rig")
 RECOVERY = w.RECOVERY
 # The test server died of the computer under it, not of a planted crash.
 FAULT = re.compile(r"segfault at .*? error [4-7c-f][0-9a-f]\b|control protection|exitcode=0x0000008b\b")
-SCHEMA = 4  # of a round's files. A round in an older form counts for nothing.
-VERSION = "vx 0.1.18, built from 0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d."
-OURS = re.compile(r"vx 0\.1\.18(?:\+ayw\.[0-9a-f]{8,40})?, built from [0-9a-f]{40}\.")
+SCHEMA = 5  # of a round's files. A round in an older form counts for nothing.
+# The releases of virtax that count, each with the commit that its `vx` names.
+VIRTAX = {"0.1.18": "0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d",
+          "0.1.19": "bf8e61e60e770c839b10fc7e5bd153cf838e2e04"}
+# What shows that it is one and the same server all the time. A virtual one is a process of the computer
+# under it. A real one has an address and a host key, and another server that hears its console.
+RIGS = {"qemu": ("qemu_pid", "start_ticks", "end_ticks"),
+        "metal": ("server_id_before", "server_id_after", "listener_id_before", "listener_id_after",
+                  "listener_boot_before", "listener_boot_after")}
 KERNEL = re.compile(r"6\.18\.66[\w.+-]*")
-FILES = ("events.jsonl", "caller.jsonl", "guest.jsonl", "meta.json", "verdict.json")
+FILES = ("events.jsonl", "caller.jsonl", "guest.jsonl", "tcp.jsonl", "meta.json", "verdict.json")
+TCP = ("from_caller", "from_guest")  # The two connections, by who opened them.
 
 
 def totals(verdicts):
@@ -67,11 +75,31 @@ def text(path, reason="missing_console"):
     return path.read_text(errors="replace")
 
 
+def release(line, takeover=False, build=None):
+    """The release of virtax that this line of `vx` names, or None if it does not count. A build of
+    ours names the release that it was made from and our commit, which has to be `build`. It may take
+    over and is no control."""
+    m = re.fullmatch(r"vx ([0-9.]+)(?:\+ayw\.([0-9a-f]{8,40}))?, built from ([0-9a-f]{40})\.", line)
+    if not m or m[1] not in VIRTAX:
+        return None
+    right = takeover and m[3] == build and build.startswith(m[2]) if m[2] else m[3] == VIRTAX[m[1]]
+    return m[1] if right else None
+
+
+def kind_of(meta):
+    """The kind of the server, if the record has what belongs to it and nothing of the other kind."""
+    kind = meta.get("rig")
+    if not isinstance(kind, str) or RIGS.get(kind) != tuple(k for own in RIGS.values() for k in own if k in meta):
+        return None
+    right = {"qemu": lambda k, v: type(v) is int and v > 0,
+             "metal": lambda k, v: isinstance(v, str) and (BOOT if "_boot_" in k else DIGEST).fullmatch(v)}[kind]
+    return kind if all(right(k, meta[k]) for k in RIGS[kind]) else None
+
+
 def server_record(meta):
     return (meta.get("schema") == SCHEMA and isinstance(meta.get("virtax"), str)
-            and meta.get("post_notifiers") is False
-            and all(type(meta.get(k)) is int and meta[k] > 0
-                    for k in ("server", "start_ns", "start_ticks", "end_ticks", "qemu_pid"))
+            and meta.get("post_notifiers") is False and kind_of(meta)
+            and all(type(meta.get(k)) is int and meta[k] > 0 for k in ("server", "start_ns"))
             and meta["server"] <= 99
             and re.fullmatch(r"[0-9a-f]{32}", meta.get("event_id", ""))
             and all(isinstance(meta.get(k), str) and BOOT.fullmatch(meta[k])
@@ -83,7 +111,7 @@ class Round:
         self.path = path
         read_all = [read(path / name) for name in FILES]
         self.lost = [name for name, (_, ok) in zip(FILES, read_all) if not ok]
-        self.events, self.asked, self.answers, metas, results = [rows for rows, _ in read_all]
+        self.events, self.asked, self.answers, self.tcp, metas, results = [rows for rows, _ in read_all]
         self.meta = metas[0] if len(metas) == 1 else {}
         self.result = results[0] if len(results) == 1 else {}
         self.steps, self.stamps = {}, {}
@@ -104,15 +132,22 @@ class Round:
                 self.chains.append(chain)
         except (KeyError, TypeError, ValueError):
             pass
-        self.waited = self.silence = self.met_by = None
+        self.waited = self.silence = self.met_by = self.met = None
+        self.next = (None, None, None)
         try:
             if self.crash:
                 panic = self.steps["panic"]
-                self.waited, self.silence, self.met_by = meeting(
+                self.waited, self.silence, self.met_by, self.met = meeting(
                     self.asked, [a["t_ms"] for a in self.answers], panic["asked_ms"], panic["seen_ms"],
                     self.stamps.get("kernel_changed"), self.stamps.get("traffic_stopped", self.stamps.get("stream")))
+                self.next = next_wait(self.pairs, panic["asked_ms"], self.met)
         except (KeyError, TypeError, IndexError):
             pass  # Nothing shows that a request met the crash.
+        self.resent = None
+        try:
+            self.resent = sum(self.tcp[-1][name]["resent"] for name in TCP)
+        except (KeyError, TypeError, IndexError):
+            pass
         self.looked = [self.steps["inspection"]] if "inspection" in self.steps else []
         self.probes = [(n, a["devices"]) for n, a in enumerate(self.answers, 1)
                        if (n == 1 or a.get("op") == "challenge") and isinstance(a.get("devices"), dict)]
@@ -121,6 +156,14 @@ class Round:
         if name not in self.steps:
             raise Missing(reason)
         return self.steps[name]
+
+
+def next_wait(pairs, ordered, met):
+    """The longest wait after the order to crash beside the one that met it, when it began, counted from
+    that order, and what waited. Only told, never judged: it shows whether the server was whole again."""
+    waits = [(a["t_ms"] - m["t_ms"], m["t_ms"] - ordered, waiting(m)) for n, (m, a) in enumerate(pairs)
+             if n != met and a["t_ms"] > ordered]
+    return max(waits, key=lambda wait: wait[0], default=(None, None, None))
 
 
 def every(items, check):
@@ -289,6 +332,55 @@ def stream(r):
     raise Missing(result)
 
 
+def one_connection(r):
+    """The caller's own Linux saw the same two connections from the first number to the last: open all
+    the time, between the same two ends, and with the bytes that were said on them, none twice."""
+    counted = ("sent", "read", "acked", "received", "resent", "segs_out", "segs_in")
+    # The guest closes its side after the last number, so nothing is counted there.
+    answered = len(r.answers) - (r.answers[-1:] != [] and r.answers[-1].get("op") == "finish")
+    first, before = {}, {}
+
+    def seen(row):
+        for name in TCP:
+            now, start = row[name], first.setdefault(name, row[name])
+            if type(now["state"]) is not int:
+                raise Missing("")
+            if now["state"] != w.OPEN:
+                raise Violation("connection_reset" if now["state"] == w.CLOSED else "connection_closed")
+            if type(now["socket"]) is not int or not DIGEST.fullmatch(now["ends"]) or any(
+                    type(now[k]) is not int for k in (*counted, "unread_ms")):
+                raise Missing("")
+            if (now["socket"], now["ends"]) != (start["socket"], start["ends"]):
+                raise Violation("other_connection")
+            if any(now[k] < before.get(name, now)[k] for k in counted):
+                raise Violation("counters_went_back")
+            before[name] = now
+
+    def said(item):
+        """Row n was written after answer n and before the next question."""
+        n, row = item
+        if row["count"] != n:
+            raise Missing("")
+        m = r.asked[n-1]
+        if row["t_ms"] < r.answers[n-1]["t_ms"] or n < len(r.asked) and row["t_ms"] > r.asked[n]["t_ms"]:
+            raise Violation("times_disagree")
+        question = {k: m[k] for k in ("op", "count", "nonce", "wait_ms") if k in m}
+        asked = m["op"] != "pulse"
+        sent = dict(from_caller=asked * (len(json.dumps(question)) + 1), from_guest=asked * 32)
+        for name in TCP:
+            now, last, start = row[name], r.tcp[n-1][name], r.tcp[0][name]
+            if (now["sent"] - last["sent"] != sent[name] or now["acked"] - now["sent"] != start["acked"] - start["sent"]
+                    or now["received"] - now["read"] < start["received"] - start["read"]
+                    or name == "from_guest" and now["read"] - last["read"]
+                    != len(json.dumps(dict(count=n, chain=r.chains[n-1]))) + 1):
+                raise Violation("bytes_unaccounted")
+
+    def whole():
+        if len(r.tcp) <= answered or r.tcp[0]["count"] != 0:
+            raise Missing("")
+    each(lambda: every(r.tcp, seen), lambda: every(list(enumerate(r.tcp))[1:answered+1], said), whole)
+
+
 def kernel(devices):
     if not isinstance(devices.get("kernel"), str):
         raise Missing("missing_kernel")
@@ -431,20 +523,38 @@ def server(r):
     """One round of the plan, on one and the same test server."""
     if not server_record(r.meta):
         raise Missing("missing_server")
-    if r.meta["start_ticks"] != r.meta["end_ticks"]:
+    kind, boots = r.meta["rig"], [r.meta["server_boot_before"], r.meta["server_boot_after"]]
+    same = ("start_ticks", "end_ticks") if kind == "qemu" else ("server_id_before", "server_id_after")
+    if r.meta[same[0]] != r.meta[same[1]]:
         raise Violation("server_replaced")
-    if not r.crash and r.meta["server_boot_before"] != r.meta["server_boot_after"]:
+    if not r.crash and boots[0] != boots[1]:
         raise Violation("server_restarted")
+    if kind == "metal":
+        # No computer under it hears a real server die. Another server does, and that one lives on.
+        other, start = r.meta["listener_id_before"], r.meta["listener_boot_before"]
+        if (other != r.meta["listener_id_after"] or start != r.meta["listener_boot_after"]
+                or other == r.meta["server_id_before"] or start in boots):
+            raise Missing("missing_listener")
     trial, mark = r.meta["trial"], r.step("boundary", "missing_boundary")
     if (not any(trial in schedule(catalog(), [trial["seed"]], trial["takeover"], suite, trial["round"])
                 for suite in SUITES)
             or (trial["case"], trial["first"]) != (r.case, r.meta["first"]) or r.open["first"] != trial["first"]
             or (mark["case"], mark["seed"], mark["event_id"]) != (r.case, trial["seed"], r.meta["event_id"])):
         raise Missing("missing_trial")
-    if not (OURS.fullmatch(r.meta["virtax"]) if trial["takeover"] else r.meta["virtax"] == VERSION):
+    ran = r.meta.get("provenance")
+    if not release(r.meta["virtax"], trial["takeover"], ran.get("build") if isinstance(ran, dict) else None):
         raise Missing("other_virtax")
     if r.open["streams"] != 2:
         raise Missing("missing_stream")
+
+
+def anew(r, name):
+    """This Linux runs for less time than has passed since the order to crash."""
+    up = r.steps[name].get("up_ms")
+    if type(up) is not int or up < 0:
+        raise Missing("missing_uptime")
+    if r.stamps[name] - up < r.steps["panic"]["asked_ms"]:
+        raise Violation("started_before_the_crash")
 
 
 def crash(r):
@@ -461,11 +571,15 @@ def crash(r):
         raise Missing("missing_crash")
     if changed["before"] == changed["after"]:
         raise Violation("same_kernel")
+    anew(r, "kernel_changed")
     ran = lives(text(r.path / panic["console"], "missing_crash"))
     if planted_line(ran) != panic["line"]:
         raise Missing("missing_crash")
     if any(life.crashes for life in ran[1:]):
         raise Violation("server_crashed_again")
+    # Several callers can share one server and its crash. Each looks for its own name.
+    if r.meta["event_id"] not in ran[0].marks:
+        raise Missing("missing_planted_line")
 
 
 def taken_over(r):
@@ -477,6 +591,7 @@ def taken_over(r):
     if len(ran) < 2 or not ran[1].record:
         raise Missing("missing_crash_record")
     second = r.step("second_linux", "missing_second_linux")
+    anew(r, "second_linux")
     now, stage = r.steps["kernel_changed"]["after"], r.meta["stage"]
     if (r.meta["trial"]["takeover"] is not True or not second["build"] or second["release"] != ran[1].release
             or not BOOT.fullmatch(second["boot"]) or second["boot"] == r.meta["server_boot_before"]
@@ -496,6 +611,12 @@ def requests(r):
         raise Missing("missing_crash_times")
     if r.waited is None:
         raise Missing("no_request_met_the_crash")
+    if r.met < len(r.answers):
+        # A caller that sleeps finds an answer late that came in time. Its Linux knows when that was.
+        row = r.tcp[r.met + 1]
+        came = row["t_ms"] - min(row[name]["unread_ms"] for name in TCP)
+        if came <= seen or came - r.asked[r.met]["t_ms"] <= w.REST:
+            raise Missing("answer_read_late")
 
 
 def questions(r):
@@ -532,8 +653,9 @@ def closing(r):
         raise Missing("event_not_observed")
 
 
-CHECKS = (files, events, same_guest, new_connection, numbers, replies, proofs, word, stream, processors,
-          starts, disk, console, carried, spoke, server, crash, taken_over, requests, questions, order, closing)
+CHECKS = (files, events, same_guest, new_connection, numbers, replies, proofs, word, stream, one_connection,
+          processors, starts, disk, console, carried, spoke, server, crash, taken_over, requests, questions,
+          order, closing)
 
 
 def report(path, checks=None):
@@ -543,7 +665,8 @@ def report(path, checks=None):
     path = Path(path)
     r = Round(path)
     found = dict(confirmed=len(r.answers), on_disk=on_disk(r), waited_ms=r.waited, silence_ms=r.silence,
-                 met_by=r.met_by)
+                 met_by=r.met_by, next_wait_ms=r.next[0], next_wait_at_ms=r.next[1], next_wait_by=r.next[2],
+                 resent=r.resent, rig=kind_of(r.meta))
     try:
         for log in path.glob("*.log"):
             if platform_faults(text(log)):
@@ -552,7 +675,9 @@ def report(path, checks=None):
             return dict(found, verdict="INCOMPLETE", reasons=["unchecked_server"])
     except (Missing, OSError):
         return dict(found, verdict="INCOMPLETE", reasons=["unchecked_server"])
-    wrong, gap = [], None
+    form = r.meta.get("schema")
+    older = type(form) is int and 0 < form < SCHEMA
+    wrong, gap = [], f"recorded_before_form_{SCHEMA}" if older else None
     for check in checks or CHECKS:
         try:
             check(r)

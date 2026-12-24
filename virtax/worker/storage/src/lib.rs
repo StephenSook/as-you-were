@@ -345,7 +345,18 @@ impl Ready {
         }
         keep::is_of_this_build(root).map_err(Error::Keep)?;
         let known = keep::pools(root).map_err(Error::Keep)?;
-        let pools = pools::look(&config.pools, &known, raised.is_some())?;
+        // Only read: one that is not named yet is the other's to name.
+        let store = match config.local.join("store").exists() {
+            true => identity::Identity::open(&config.local)
+                .map_err(Error::Store)?
+                .0
+                .id(),
+            false => String::new(),
+        };
+        keep::serves_the_same(root, raised.as_deref(), &config.node, &store)
+            .map_err(Error::Keep)?;
+        let after = keep::after(root, raised.is_some(), &store).map_err(Error::Keep)?;
+        let pools = pools::look(&config.pools, &known, after)?;
         Ok(Self { known, pools })
     }
 
@@ -421,16 +432,17 @@ pub async fn serve(
     }
     link.keep_identity(identity.clone());
     if let Some(keep) = &keep {
-        keep.with_store(identity.id(), &config.local);
+        keep.with_store(identity.id(), &config.local)
+            .map_err(Error::Keep)?;
     }
     let known = keep.as_ref().map(|keep| keep.pools()).transpose();
-    let known = known.map_err(Error::Keep)?;
-    let pools = match (&keep, &known) {
-        (Some(keep), Some(known)) => {
-            let opened = before.and_then(|ready| ready.pools_of(known));
-            pools::open_kept(&config.pools, known, keep.raised(), opened)?
+    let (pools, known) = match known.map_err(Error::Keep)? {
+        Some((known, after)) => {
+            let opened = before.and_then(|ready| ready.pools_of(&known));
+            let pools = pools::open_kept(&config.pools, &known, after, opened)?;
+            (pools, Some(known))
         }
-        _ => pools::open(&config.pools)?,
+        None => (pools::open(&config.pools)?, None),
     };
     tokio::spawn(sizes(pools.clone(), known, link.clone(), stop.clone()));
     let counted_pools = pools.clone();
@@ -473,6 +485,9 @@ pub async fn serve(
         vhost_directory(&sockets.blocks),
         config.queues.get(),
     ));
+    if engine.kept().is_some_and(|keep| keep.raised()) {
+        engine.warm_kept();
+    }
     let storage_meter = opentelemetry::global::meter("virtax-storage");
     let _bucket_counters = bucket_counters(&storage_meter, &counted_pools);
     let _open_volumes = {

@@ -8,25 +8,18 @@
 
 # shellcheck source=models/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
-setup
-only=${1:-}
-out=${RESULT:-$STATES/twins.txt}
-: > "$out"
-bad=0
-n=0
-say() { echo "$*" | tee -a "$out"; }
+start "${1:-}" twins.txt
 
 # twin <module> <bounds name> <V> <rule that must break> <the broken rule in plain words>
 twin() {
   local module=$1 b=$2 v=$3 rule=$4 what=$5 name r
   name=twin-$b-$v-$rule
-  [[ $name == *"$only"* ]] || return 0
-  n=$((n + 1))
+  wanted "$name" || return 0
   cfg "$name" "$b" "$v" "INVARIANT $rule"
   run "$name" "$module"
   r=$(verdict_broken "$name" "$rule")
   if [ "${r%% *}" = CAUGHT ]; then
-    say "CAUGHT $v | breaks $rule after ${r##* } states of the trace, ${secs}s | $b | $what"
+    say "CAUGHT $v | breaks $rule after ${r##* } states of the trace, ${secs}s, $WORKERS threads | $b | $what"
   else
     bad=1
     say "${r%% *} $v | $rule did not break, ${secs}s | $b | $what"
@@ -43,10 +36,16 @@ twin Doors doors-three no-accept SafeAnswer 'no second vote: a writer runs the m
 twin Doors doors-three image-first SafeAnswer 'the second Linux trusts the crash instant in its own memory, whatever a newer owner agreed since'
 twin Doors doors-two no-floor NoLateEffect 'the receivers do not compare the owner number'
 twin Doors doors-two forgets Once 'the receiver keeps what it passed on per owner number only'
+twin Doors doors-ident forgets Once 'the same with two new owner numbers'
 twin Doors doors-three resend-all AtMostTwice 'every new owner sends the held answers without identity again'
 twin Doors doors-two read-first Whole 'the winning state is read before the receivers refuse the old owner'
 twin Doors doors-three no-recheck Whole 'a writer whose second vote ends late starts its copy without asking the receiver again'
+twin Doors doors-back back-no-vote OneOwner 'the refused owner goes on at once under the number of the floor, without a vote of its own'
+twin Doors doors-back own-first SafeAnswer 'the refused owner goes on from its own copy although it saw a state under a higher number'
+twin Doors doors-back own-disk-as-is Whole 'the refused owner goes on with its disk as it is, as if a row that the receiver refused had landed'
 twin Doors doors-two no-record Whole 'the crash instant is read before its record says that it is complete'
+twin Doors doors-two fence-first NoReset 'the old owner is shut out before the rule that drops resets stands'
+twin Doors doors-three one-rule NoReset 'an owner that starts takes away the rule of a writer with a higher number too'
 twin Doors doors-two no-carry Kept 'a new owner takes the state of the first memory it reads, not the highest'
 twin Doors doors-two no-look Kept 'the owner does not read the lanes after it wrote its save'
 
@@ -60,5 +59,4 @@ twin OneWay2 log-turns no-second-look Safe 'a writer does not read the lanes aft
 twin OneWay2 log-turns does-not-look-at-own Safe 'a writer does not read the lanes in its own memory'
 twin OneWay2 log-story same-field-again Safe 'a late write of a crashed leader lands in the field that newer data uses'
 
-if [ "$bad" = 0 ]; then say "# all $n twins caught"; else say "# NOT GREEN: a twin was not caught"; fi
-exit "$bad"
+finish "all $ran twins caught" 'a twin was not caught'

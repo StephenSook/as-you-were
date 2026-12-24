@@ -1,7 +1,9 @@
 //! raise-net take <file>: keeps what the network of this virtax server is made of.
 //! raise-net follow <file>: does so again after each change, for as long as it runs.
 //! raise-net status <file>: says NOT PROTECTED with each thing that is not in the file, and ends with 1 then.
-//! raise-net put <file>: makes it again in a Linux that has nothing of it.
+//! raise-net put <file> [<tap>...]: makes it again in a Linux that has nothing of it. With taps only the machines that
+//! have them get their connections back.
+//! raise-net end <file> <tap>...: takes the connections of a machine away that did not go on after all.
 //! raise-net nat <file> <block>: only gives this kernel those connections of the dead one that this block opened.
 
 use std::net::Ipv4Addr;
@@ -11,6 +13,7 @@ use std::time::Instant;
 
 use raise_net::follow::{self, Keeper};
 use raise_net::known::Known;
+use raise_net::left::{self, LeftOut};
 use raise_net::nat::{self, Counted};
 use raise_net::taps;
 
@@ -21,7 +24,31 @@ fn nat(file: &str, block: &str) -> Result<Counted, String> {
     let mask = mask.ok_or_else(|| format!("{block} is no block of addresses"))?;
     let known = Known::read(Path::new(file))?;
     nat::make_room(&known)?;
-    nat::carry(&known.kernel.dead()?, &known, |from| u32::from(from) & mask == u32::from(first) & mask)
+    nat::carry(
+        &known.kernel.dead()?,
+        &known,
+        |from| u32::from(from) & mask == u32::from(first) & mask,
+        &mut LeftOut::default(),
+    )
+}
+
+/// Says what did not come back, here and to whoever asks later. The machines do not wait for that.
+fn say(lines: &[String]) {
+    lines.iter().for_each(|line| eprintln!("LEFT OUT: {line}"));
+    if let Err(why) = left::say(Path::new(left::FILE), lines) {
+        eprintln!("raise-net: {why}");
+    }
+}
+
+fn end(file: &str, taps: &[&str]) -> Result<serde_json::Value, String> {
+    let known = Known::read(Path::new(file))?;
+    let mut ended = serde_json::Map::new();
+    for tap in taps {
+        let entries = taps::end(&known, tap)?;
+        say(&[format!("{tap}: {entries} entries of its connections were taken away: its machine did not go on")]);
+        ended.insert((*tap).to_owned(), entries.into());
+    }
+    Ok(serde_json::json!({ "end": file, "ended": ended }))
 }
 
 fn told(file: &str, known: &Known) -> serde_json::Value {
@@ -45,18 +72,27 @@ fn main() -> ExitCode {
             told["us"] = serde_json::json!(started.elapsed().as_micros());
             Ok(told)
         }),
-        ["follow", file] => follow::follow(Path::new(file), |found| match found {
+        ["follow", file] => left::said(Path::new(left::FILE)).and_then(|lines| {
+            lines.iter().for_each(|line| println!("LEFT OUT: {line}"));
+            follow::follow(Path::new(file), |found| match found {
             Ok(known) => println!("{}", told(file, known)),
             Err(why) => println!("NOT PROTECTED: {why}"),
+            })
         })
         .map(|never| match never {}),
         ["status", file] => {
             let reasons = follow::reasons(Path::new(file));
             reasons.iter().for_each(|why| println!("NOT PROTECTED: {why}"));
+            // This is over and says nothing about the next crash.
+            match left::said(Path::new(left::FILE)) {
+                Ok(lines) => lines.iter().for_each(|line| println!("LEFT OUT: {line}")),
+                Err(why) => println!("LEFT OUT: it cannot be known: {why}"),
+            }
             return if reasons.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE };
         }
-        ["put", file] => Known::read(Path::new(file)).and_then(|known| {
-            let done = taps::put(&known)?;
+        ["put", file, ref back @ ..] => Known::read(Path::new(file)).and_then(|known| {
+            let done = taps::put(&known, back)?;
+            say(&done.left_out);
             let or_lost =
                 |done: Result<serde_json::Value, String>| done.unwrap_or_else(|why| serde_json::json!({ "lost": why }));
             Ok(serde_json::json!({
@@ -70,9 +106,11 @@ fn main() -> ExitCode {
                 "us": started.elapsed().as_micros(),
             }))
         }),
+        ["end", file, _, ..] => end(file, &words[2..].iter().map(String::as_str).collect::<Vec<_>>()),
         ["nat", file, block] => nat(file, block)
             .map(|counted| serde_json::json!({ "nat": file, "counted": counted, "us": started.elapsed().as_micros() })),
-        _ => Err("use: raise-net take|follow|status|put <file> | raise-net nat <file> <block>".to_owned()),
+        _ => Err("use: raise-net take|follow|status <file> | raise-net put <file> [<tap>...] | raise-net end <file> <tap>... | \
+                  raise-net nat <file> <block>".to_owned()),
     };
     match done {
         Ok(line) => {

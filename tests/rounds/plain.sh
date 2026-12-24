@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# The main control: a machine on unchanged virtax v0.1.18, its server panics for real and starts again in the normal way.
+# The main control: a machine on unchanged virtax, its server panics for real and starts again in the normal way. Which
+# release of virtax: tests/qemu/virtax.txt.
 # What has to come out: the caller's connection is gone, the machine started from zero, the value in its memory is lost.
 #
 #   plain.sh run <n> <folder> [--no-crash]   one round on server n of tests/qemu/server.sh, raw output into the new folder.
@@ -10,7 +11,7 @@
 #
 # Exit code: 0 as it has to be (after a crash everything was lost, without one nothing was), 1 not, 2 a round is not
 # complete, 3 a round is invalid: the server died of the computer under it (server.sh faults), which says nothing about
-# virtax. The highest one of all rounds is given, and the last line counts them all.
+# virtax. The highest one of all rounds is given. The last lines count them, those with each release of virtax by themselves.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -57,6 +58,9 @@ run() {
   # Who explains something meanwhile has an hour for it.
   [ -z "${AYW_STEP:-}" ] || seconds=$((seconds + 3600))
   case $calm in '') ;; --no-crash) seconds=15 ;; *) usage ;; esac
+  # What ends from here to the next trap is no round, and 1 would say that one was whole.
+  trap '[ $? = 0 ] || exit 2' EXIT
+  tree=$(bash "$here/which-tree.sh")
   mkdir "$out"
   server down "$n"
   start=$(server console "$n" --size 2> /dev/null || echo 0)
@@ -96,10 +100,10 @@ run() {
   why='the machine did not go on answering before the crash'
   python3 -I "$here/plain.py" ask "$address" "$port" "$seconds" "$out/caller.jsonl" "$value" &
   caller=$!
-  python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" 60
+  python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" "$up"
   say 'the caller is connected, and hands over a value that the machine keeps in memory only'
   sleep 4
-  python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" 60 40
+  python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" "$up" 40
   why=
   if [ -n "$calm" ]; then
     planted=0 asked=$(nanoseconds) from=$(server console "$n" --size)
@@ -120,9 +124,7 @@ run() {
   server wait "$n"
   after=$(server ssh "$n" cat /proc/sys/kernel/random/boot_id)
 
-  # The state of this repository that the round ran with: git rev-parse <commit>^{tree} gives the same.
-  tree=$(git -C "$here" rev-parse 'HEAD^{tree}')
-  [ -z "$(git -C "$here" status --porcelain)" ] || tree="$tree with changes"
+  [ "$(bash "$here/which-tree.sh")" = "$tree" ] || tree="$tree, and it changed during the round"
   console "$n" "$from" "$out/console-1.txt"
   server faults "$n" --from "$start" > "$out/faults.txt" || [ $? = 3 ]
   server ssh "$n" "jq -n --arg kernel \"\$(uname -r)\" --arg virtax \"\$(vx version | head -1)\" \

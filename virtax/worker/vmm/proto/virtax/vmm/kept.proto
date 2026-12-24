@@ -48,7 +48,8 @@ message KeepRequest {
   optional ComeBack back = 2;
   // When it cannot be kept, a new machine runs all the same, and Protection
   // says why it is not protected. Unset, it does not start, and is refused
-  // with NotKept.
+  // with NotKept; so is a machine that another vmm which lives keeps in the
+  // directory, whatever is set here.
   bool or_unprotected = 3;
 }
 
