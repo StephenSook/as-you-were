@@ -25,9 +25,9 @@ export function faults(dir: string): { faults: string[]; runs: number; pages: nu
   if (pages.length === 0) found.push('no page')
   for (const name of runs) {
     const data: unknown = JSON.parse(readFileSync(join(dir, 'data', name), 'utf8'))
-    // A run says at its top that it is no sample. Any other file must not hold a sample mark anywhere.
+    // A run says at its top that it is no sample. And no file holds the mark of a sample anywhere, also not in the round beside a run.
     const isRun = typeof data === 'object' && data !== null && 'samples' in data
-    if (isRun ? (data as { sample?: unknown }).sample !== false : marked(data)) found.push(`data/${name} is sample data`)
+    if ((isRun && (data as { sample?: unknown }).sample !== false) || marked(data)) found.push(`data/${name} is sample data`)
   }
   for (const name of pages) {
     if (/data-sample|sample-flag/.test(readFileSync(join(dir, name), 'utf8'))) found.push(`${name} was built from sample data`)

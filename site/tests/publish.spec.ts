@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { Run } from '../src/data/run.ts'
 import { dist, expect, test } from './serve.ts'
 
 const site = join(import.meta.dirname, '..')
@@ -15,15 +16,15 @@ test('a page built from the sample says so in large letters', async ({ page }) =
   const size = await flag.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
   const body = await page.locator('.label').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
   expect(size).toBeGreaterThanOrEqual(4 * body)
-  await page.goto('/?run=sample-one')
-  await expect(page.locator('.stage[data-run="sample-one"] .sample-flag')).toBeVisible()
+  await page.goto('/?run=one')
+  await expect(page.locator('.stage[data-run="one"] .sample-flag')).toBeVisible()
 })
 
 test('the sample build is not for publishing, and a build without any sample is', () => {
   const sample = check(dist)
   expect(sample.status).toBe(1)
   expect(sample.stderr).toContain('index.html was built from sample data')
-  expect(sample.stderr).toContain('data/sample.json is sample data')
+  expect(sample.stderr).toContain('data/three.json is sample data')
 
   // The control: the same folder with every trace of the sample taken out passes.
   const clean = mkdtempSync(join(tmpdir(), 'dist-'))
@@ -40,18 +41,24 @@ test('the sample build is not for publishing, and a build without any sample is'
   expect(good.stderr).toBe('')
   expect(good.status).toBe(0)
 
+  // The round of virtax alone lies inside the file of the run, and it can be a sample too.
+  const [file] = [join(clean, 'data', 'three.json')]
+  const run = JSON.parse(readFileSync(file, 'utf8')) as Run
+  writeFileSync(file, JSON.stringify({ ...run, plain: { ...run.plain, sample: true } }))
+  expect(check(clean)).toMatchObject({ status: 1, stderr: expect.stringContaining('data/three.json is sample data') })
+
   // An empty folder is not a pass.
   rmSync(join(clean, 'data'), { recursive: true })
   expect(check(clean).status).toBe(1)
 })
 
-test('the build for publishing stops when only the sample exists', () => {
+test('the build for publishing stops when there are no recorded rounds', () => {
   const results = mkdtempSync(join(tmpdir(), 'results-'))
   const out = mkdtempSync(join(tmpdir(), 'data-'))
   const build = spawnSync(process.execPath, [join(site, 'scripts', 'build-run.ts'), '--results', results, '--out', out], {
     encoding: 'utf8',
   })
   expect(build.status).toBe(1)
-  expect(build.stderr).toMatch(/no run/)
+  expect(build.stderr).toMatch(/^refused .*not there/)
   expect(readdirSync(out)).toEqual([])
 })
