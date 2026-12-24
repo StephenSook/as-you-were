@@ -927,6 +927,8 @@ class Round(unittest.TestCase):
             subprocess.run(["ip", "link", "delete", NAME], check=True)
         self.assertEqual(run.returncode, 2, run.stdout)
         self.assertIn("belongs to somebody else", run.stdout)
+        self.assertIn("the round broke off: the server was not made, or virtax did not start on it", run.stdout)
+        self.assertNotIn("it never ran", run.stdout)
 
     def processes(self):
         run = subprocess.run(["pgrep", "-f", f"^qemu-system.* -name {NAME} "], capture_output=True, text=True)

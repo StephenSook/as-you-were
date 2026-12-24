@@ -117,6 +117,27 @@ rm -- "$copy"
 printf 'something else' > "$dir/cache/ubuntu-24.04-ce8aacfc51dc.img"
 stops 'another file in the place of the Ubuntu image' 'another hash' timeout 20 bash "$here/image.sh" base
 
+# A disk that is not finished: a person has to read why. A program with QEMU's name stands in for a slow or broken computer.
+small=$dir/small.qcow2
+qemu-img create -q -f qcow2 "$small" 1M
+sum=$(sha256sum < "$small" | cut -d' ' -f1)
+cp "$small" "$dir/cache/ubuntu-24.04-${sum:0:12}.img"
+sed -i "s/^ubuntu_sha=.*/ubuntu_sha=$sum/; s/most=1200/most=2/" "$at/image.sh"
+mkdir "$dir/qemu"
+cat > "$dir/qemu/qemu-system-x86_64" << 'PLANTED'
+#!/bin/bash
+for word in "$@"; do case $word in file:*) console=${word#file:} ;; esac; done
+printf '[    1.0] Linux says something\r\nE: %s (planted)\r\n' "$SAYS" > "$console"
+[ "$SAYS" != broken ] || echo AYW-IMAGE-FAILED >> "$console"
+[ "$SAYS" != slow ] || sleep 20
+PLANTED
+chmod 755 "$dir/qemu/qemu-system-x86_64"
+for says in 'slow:too slow for it' 'broken:a step on the way to the disk failed after 0 min' 'gone:ended after 0 min 0 s with 0, before'; do
+  export SAYS=${says%%:*}
+  PATH=$dir/qemu:$PATH stops "a disk that is not finished, $SAYS" "${says#*:}" bash "$at/image.sh" base
+  PATH=$dir/qemu:$PATH stops 'and what was said last' "^E: $SAYS (planted)" bash "$at/image.sh" base
+done
+
 # Whose folder it is.
 chmod 755 "$dir/cache"
 stops 'a cache that others can look into' 'chmod 700' image virtax release
@@ -310,4 +331,4 @@ says 'a round on a server that died of the computer ends with 3' 3 ends "$dir/si
 says 'and all of them are counted' '4 rounds: 1 lost everything, 0 did not, 1 calm and kept everything, 1 incomplete, 1 invalid' \
   bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$results/plain-calm' '$dir/changed' '$dir/sick' 2> /dev/null | tail -1"
 
-finish selftest 92
+finish selftest 98

@@ -42,8 +42,13 @@ early() { # early <n> <folder> <from byte>: a round that broke off is kept and c
   # First of all the server, or a full disk would leave it running.
   [ -z "${caller:-}" ] || kill "$caller" 2> /dev/null || true
   server down "$1" --hard || true
-  console "$1" "$3" "$2/console-1.txt" || true
-  server faults "$1" --from "$3" > "$2/faults.txt" || true
+  if server console "$1" --size > /dev/null 2>&1; then
+    console "$1" "$3" "$2/console-1.txt" || true
+    server faults "$1" --from "$3" > "$2/faults.txt" || true
+  else # it never ran, and what was said before this says why
+    : > "$2/console-1.txt"
+    : > "$2/faults.txt"
+  fi
   jq -n -c --arg why "$why" '{broke_off: (if $why == "" then true else $why end)}' > "$2/meta.json"
   (cd "$2" && sha256sum -- *.txt meta.json > SHA256SUMS)
   check "$2" || code=$?
@@ -65,7 +70,9 @@ run() {
   # shellcheck disable=SC2064 # these very values
   trap "early $n '$out' $start" EXIT
   next 'A server starts, a virtual computer with Linux 7.0 and with virtax as its makers publish it'
+  why='the server was not made, or virtax did not start on it'
   server up "$n" --fresh --virtax release
+  why=
   address=$(server show "$n" | sed -n 's/^address=//p')
 
   next 'virtax starts a machine on it. Its program counts, and answers whoever asks over TCP'
