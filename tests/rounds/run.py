@@ -185,7 +185,8 @@ def run_trial(rig, bound, trial, out, by_hand=()):
             if target(rig) != bound:
                 raise ValueError("server changed before dispatch")
             order = dict(run=out.parent.name, round=trial["round"], case=case, seed=trial["seed"], event_id=ident,
-                         rig=rig.kind, virtax=rig.version, build=build["build"], commit=build["commit"])
+                         rig=rig.kind, virtax=rig.version, build=build["build"], commit=build["commit"],
+                         at=datetime.now(timezone.utc).isoformat())
             diagnostic = BARRIERS["random_panic"](rig, w, prior, ident, order) or rig.inspection
         elif case in ("stopped", "cut"):
             stopped = rig.stop_guest() if case == "stopped" else w.cut()
