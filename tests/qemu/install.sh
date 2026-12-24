@@ -893,12 +893,13 @@ check 'the image and what was installed before it are whole on the drive' 'plant
 on 'rm -f /usr/local/lib/planted'
 
 echo '== a kept disk that does not come'
+disk=$(on 'findmnt -no UUID /keep')
 # keep.sh is ours in all of these. What it calls is not, so that it breaks, waits, or finds no device.
 broken() { # broken <program> <what it does>
   on "mkdir -p planted /etc/systemd/system/raise-keep.service.d; printf '#!/bin/sh\\n%s\\n' '$2' > planted/$1; chmod 755 planted/$1
     printf '[Service]\\nEnvironment=PATH=%s:/usr/sbin:/usr/bin:/sbin:/bin\\n' \"\$PWD/planted\" > /etc/systemd/system/raise-keep.service.d/planted.conf; sync"
 }
-whole_again() { on 'rm -rf planted /etc/systemd/system/raise-keep.service.d /etc/modprobe.d/planted.conf; sync'; }
+whole_again() { on 'rm -rf planted /etc/systemd/system/raise-keep.service.d; sync'; }
 runs_without() { # runs_without <what> <what raise status says> <seconds that raise-keep may take>
   local took
   restart
@@ -914,12 +915,13 @@ whole_again
 broken blkid 'exec sleep infinity'
 runs_without 'planted: keep.sh hangs' 'keep.sh did not come to its end in time: ' 40
 whole_again
-on 'echo "install nd_pmem /bin/true" > /etc/modprobe.d/planted.conf; sync'
+# Its driver is there before, from the first files of Linux.
+broken modprobe 'echo namespace0.0 > /sys/bus/nd/drivers/nd_pmem/unbind'
 runs_without 'planted: the device never appears' "there is none at $keep with $((1 << 30)) bytes, only: none" 20
 check '  it is not there in truth' none "$(on 'ls /dev/pmem0 2> /dev/null || echo none')"
 whole_again
 restart
-check 'the start after these has the kept disk again' "/keep ext4 $id 0" "$(on 'findmnt -no TARGET,FSTYPE,UUID /keep; find /run/virtax/storage/unprotected /run/raise/refused 2> /dev/null | wc -l' | xargs)"
+check 'the start after these has the kept disk again' "/keep ext4 $disk 0" "$(on 'findmnt -no TARGET,FSTYPE,UUID /keep; find /run/virtax/storage/unprotected /run/raise/refused 2> /dev/null | wc -l' | xargs)"
 check 'and a second Linux waits' '0 1' "$(armed)"
 
 echo '== the way back'
