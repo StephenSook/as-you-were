@@ -47,6 +47,8 @@ SILENT = 0.5
 # to be shorter than any crash takes: else the machine forgets what it asked before, and asks one that answers no more.
 CRASHED = 1
 SHORTLY = 0.005
+# Linux' TCP_RTO_MAX, and some time for what comes then.
+LONGEST_PAUSE = 130
 
 
 class End:
@@ -424,6 +426,11 @@ def caller(address, tcp, udp):
     time.sleep(max(0, side.back + 10 + 2 * silence - time.monotonic()))
     side.quiet = True
     machine = side.report(b"end")
+    # A piece that was lost with the server its sender says again after ever longer pauses, of up to two minutes.
+    begin = time.monotonic()
+    while on_their_way({"caller": side.told(), "machine": machine}) and time.monotonic() - begin < LONGEST_PAUSE:
+        time.sleep(1)
+        machine = side.report(b"end")
     print(
         json.dumps(
             {
@@ -437,6 +444,17 @@ def caller(address, tcp, udp):
         ),
         flush=True,
     )
+
+
+def on_their_way(told):
+    """The connections on which more was said than heard, and that nobody ended."""
+    ends = [told[side]["connections"] for side in ("caller", "machine")]
+    return [
+        name
+        for name in ends[0].keys() & ends[1].keys()
+        if not any(end[name]["wrong"] for end in ends)
+        and any(one[name]["said"] > other[name]["heard"] for one, other in (ends, ends[::-1]))
+    ]
 
 
 def give_up(died):

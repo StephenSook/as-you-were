@@ -126,6 +126,16 @@ def test_facts_count_the_rounds_anew(tmp_path):
     assert found["network-x-silence"] == (2.5, 2, 3.0) and found["network-x-silence-shortest"] == (2.0, 2, None)
 
 
+def test_what_was_said_and_not_heard_is_waited_for():
+    round_ = told()
+    assert ways.on_their_way(round_) == []
+    round_["machine"]["connections"]["out-0.7-caller"]["heard"] = 30
+    round_["caller"]["connections"]["in-held-machine"]["heard"] = 30
+    assert sorted(ways.on_their_way(round_)) == ["in-held-machine", "out-0.7-caller"]
+    round_["caller"]["connections"]["in-held-machine"]["wrong"] = "Connection reset by peer"
+    assert ways.on_their_way(round_) == ["out-0.7-caller"]
+
+
 def test_nothing_is_said_on_a_connection_before_its_name():
     ours, theirs = socket.socketpair()
     theirs.setblocking(False)
