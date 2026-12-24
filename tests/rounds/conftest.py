@@ -32,12 +32,14 @@ def pytest_configure(config):
 
 def put_away(played, failed, kept="/var/tmp"):
     """The files of a run go, and those of one that failed go to the disk: they show why. In memory they would stay
-    until somebody starts this computer again."""
-    if not failed:
-        shutil.rmtree(played, ignore_errors=True)
-        return None
-    kept = tempfile.mkdtemp(prefix="ayw-rounds-", dir=kept)
-    return shutil.move(played, kept)
+    until somebody starts this computer again. An empty disk of a test stays empty there and takes no room."""
+    if failed:
+        kept = tempfile.mkdtemp(prefix="ayw-rounds-", dir=kept)
+        if subprocess.run(["cp", "-a", "--sparse=always", played, kept]).returncode:
+            shutil.rmtree(kept, ignore_errors=True)
+            return played  # There is no room for them, so they stay where they are.
+    shutil.rmtree(played, ignore_errors=True)
+    return os.path.join(kept, os.path.basename(played)) if failed else None
 
 
 def pytest_unconfigure(config):
