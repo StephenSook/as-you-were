@@ -1254,6 +1254,30 @@ async fn a_move_whose_regions_changed_reads_its_last_through_a_reader_of_its_own
     assert_eq!(handed.let_go.len(), 2, "both are let go of");
 }
 
+/// A move reads the machine's own memory alone, also where the worker's record
+/// has the name of a region that is another machine's: that one is not read,
+/// and stays when the worker lets go of the machine.
+#[tokio::test]
+async fn a_move_reads_no_region_of_another_machine() {
+    let name = "prepared-by-region-old-name";
+    let handed = hand_over_shaped(name, Some(built()), "worker-1", |module| {
+        module.by_region = true;
+    })
+    .await;
+    assert_eq!(
+        handed.state.machines[&MachineId::from(name)].on,
+        Some("worker-1".into())
+    );
+    let anothers = RegionName::from("region-of-another");
+    for regions in &handed.region_lists {
+        assert_eq!(regions.len(), 1, "its own alone: {regions:?}");
+        assert_ne!(regions[0].0, anothers);
+    }
+    assert!(!handed.region_lists.is_empty(), "its memory was read");
+    let its = (Vec::new(), MemoryLayerName::from("another-one.1f"));
+    assert_eq!(handed.left.get(&anothers), Some(&its));
+}
+
 /// A page the machine writes while its switch is made ready arrives whole at
 /// the other worker, by its content, in the round the guard takes or in the
 /// last.
