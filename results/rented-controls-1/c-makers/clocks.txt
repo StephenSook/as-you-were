@@ -1,0 +1,4 @@
+test: 5 right
+c-makers 1-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+c-makers 1-panic {"clocks": "fit", "exchanges": 162, "room_ms": 4.7, "before_hole": [2753.2, 2759.2], "after_hole": [2753.1, 2757.8], "hole_ms": 386.3}
+c-makers 1-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

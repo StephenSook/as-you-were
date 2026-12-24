@@ -3760,6 +3760,46 @@
     "value": 3,
     "worst": null
   },
+  "rented-controls-1-confirmed-before-on-disk-metal-35828c8b-35828c8b": {
+    "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
+    "n": 769,
+    "run": "python3 tests/rounds/again.py results/rented-controls-1",
+    "source_line": "results/rented-controls-1/again.txt:10",
+    "source_sha256": "15db74f73b826dbab10dae594e7ef6ba4669969f0936dfadeb17dff611d3f5e8",
+    "unit": "writes",
+    "value": 152,
+    "worst": null
+  },
+  "rented-controls-1-confirmed-before-on-disk-metal-plain-35828c8b": {
+    "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
+    "n": 155,
+    "run": "python3 tests/rounds/again.py results/rented-controls-1",
+    "source_line": "results/rented-controls-1/again.txt:12",
+    "source_sha256": "15db74f73b826dbab10dae594e7ef6ba4669969f0936dfadeb17dff611d3f5e8",
+    "unit": "writes",
+    "value": 0,
+    "worst": null
+  },
+  "rented-controls-1-went-on-metal-35828c8b-35828c8b": {
+    "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
+    "n": 2,
+    "run": "python3 tests/rounds/again.py results/rented-controls-1",
+    "source_line": "results/rented-controls-1/again.txt:9",
+    "source_sha256": "15db74f73b826dbab10dae594e7ef6ba4669969f0936dfadeb17dff611d3f5e8",
+    "unit": "crashes of a real server after which the machine went on, as both judges say (vx 0.1.19+ayw.35828c8be2ca)",
+    "value": 0,
+    "worst": null
+  },
+  "rented-controls-1-went-on-metal-plain-35828c8b": {
+    "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-controls-1",
+    "source_line": "results/rented-controls-1/again.txt:11",
+    "source_sha256": "15db74f73b826dbab10dae594e7ef6ba4669969f0936dfadeb17dff611d3f5e8",
+    "unit": "crashes of a real server after which the machine went on, as both judges say (vx 0.1.19)",
+    "value": 0,
+    "worst": null
+  },
   "restarts-alone": {
     "commit": "75e1748a992fca7186878dba65ad3740014041e6",
     "n": 20,

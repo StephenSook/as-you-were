@@ -1,0 +1,21 @@
+2026-12-24T14:33:36Z turn to ours, release 35828c8be
+2026-12-24T14:33:37Z $ chmod 755 /usr/lib/raise/raise-state && ls -l /usr/lib/raise/raise-state && sha256sum /usr/lib/raise/raise-state && systemctl restart virtax-worker && sleep 2 && bash /usr/lib/raise/arm.sh now
+-rwxr-xr-x 1 root root 656584 Dec 24 14:25 /usr/lib/raise/raise-state
+c61752e97bfe79a7e2c5800955246ca5018d0574c6335e2f2ff212a23932c46a  /usr/lib/raise/raise-state
+virtax is asked where this KVM keeps a machine
+virtax has not made all of its network yet
+its image is made
+the second Linux that is loaded is as it would be made now
+2026-12-24T14:33:41Z exit 0
+2026-12-24T14:33:43Z $ raise loaded; raise status
+loaded: /boot/vmlinuz-7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, as written down
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 0 now
+Linux 7.0.0-56-generic started 2026-12-24T14:32:57Z, in the usual way
+since then it was 16.8 s without a second Linux
+comebacks written down in /keep: 0; the last crash 2026-12-24T14:31:54Z: nothing went on: nothing in kept memory says what the machines' processors were doing (/next ended: exit status: 1)
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+2026-12-24T14:33:44Z exit 0
+2026-12-24T14:33:44Z turned
