@@ -450,8 +450,11 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     true => Ok(()),
                     false => self.is_the_one(&records, entry, id),
                 };
-                if one.is_err() {
-                    self.ask_whether_over(id).await;
+                match one {
+                    // Ended for what it lacks it would lose what it came back
+                    // with.
+                    Ok(()) => self.shared.strict_start(id, false),
+                    Err(_) => self.ask_whether_over(id).await,
                 }
                 match one {
                     // Where it belongs shows only in a view that follows.
