@@ -208,6 +208,16 @@ impl proto::gate_server::Gate for Orders {
             let taken = vm
                 .save_timed()
                 .map_err(|error| super::cannot_save(format!("{error:#}")));
+            // A disk whose queues could not be made quiet is marked lost, and virtax takes a state all the
+            // same, with that disk's queues left out. Such a state is not the machine of this instant:
+            // what the disk had begun is not in it. It is no state to agree on.
+            let taken = taken.and_then(|taken| match vm.lost() {
+                lost if lost.is_empty() => Ok(taken),
+                lost => Err(super::cannot_save(format!(
+                    "a disk could not be made quiet, and its state would not be whole: {}",
+                    lost.join(", ")
+                ))),
+            });
             let taken = taken.and_then(|(mut state, steps)| {
                 if let Some(shown) = held.shown(&shared.assets).map_err(super::unshown)? {
                     let (name, _) = shown.seen(&shared.assets).map_err(super::unseen)?;
@@ -291,6 +301,14 @@ impl proto::gate_server::Gate for Orders {
                     return Err(super::wrong_phase(held.phase));
                 };
                 if let Err(lost) = vm.go_on() {
+                    // Its devices were started again before the lost disk was found, so it does not
+                    // stand still for the instant any more: it is a paused machine with a lost disk, as
+                    // virtax leaves one whose resume fails, and is resumed as such when the disk is back.
+                    gate.end_instant(instant);
+                    shared
+                        .still
+                        .store(0, std::sync::atomic::Ordering::Release);
+                    shared.publish(&holding);
                     return Err(super::blocks_lost(&lost));
                 }
                 held.phase = super::Phase::Running;

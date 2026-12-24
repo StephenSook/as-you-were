@@ -112,6 +112,7 @@ What holds:
 - Inside the monitor a machine that stands still is paused, so every other order treats it as virtax treats a paused machine. The monitor does not tell its watchers of each instant.
 - **Who may let it run: only its owner.** `Vmm.Resume` names no owner, and on a machine that stands still for a save it is refused with that reason. virtax's worker lets a machine go on that it finds paused and did not pause itself; the state of the instant may be agreed elsewhere by then, so that tidy-up must not move the machine. A saver that ends between `Still` and `GoOn` leaves the machine standing until its owner says `GoOn` with the owner number. A machine that an order paused (`Vmm.Pause`) is resumed as before.
 - A state that cannot be taken lets the machine go on at once, and `Still` answers the reason.
+- A disk that could not be made quiet makes the instant fail. virtax marks such a disk as lost and takes a state all the same, with that disk's queues left out; `Still` does not answer that state, and lets the machine go on. If the machine cannot go on either, because the disk is still lost, the instant is over and the machine is a paused one with a lost disk, as virtax leaves a machine whose resume fails. **Not tested: it needs a disk whose link breaks under a running machine.**
 
 Tested at the monitor's socket, without a running machine (`virtax/worker/vmm/tests/strict.rs`): whose word is taken, and that a machine that is not strict has no such order.
 
