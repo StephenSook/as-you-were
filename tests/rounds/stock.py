@@ -9,6 +9,7 @@ This only writes down what was asked and what was answered. stock_judge.py reads
 in stock.json."""
 import argparse
 from contextlib import ExitStack, suppress
+from ipaddress import ip_address
 import json
 import os
 from pathlib import Path
@@ -75,20 +76,24 @@ def invoke(args, script=None, timeout=30):
 
 
 def service(rig, owner, name, port, *flags, command=()):
+    """Neither program asks for a password, so on a real server only the computer that asks may reach them (Rig.callers)."""
+    callers = rig.callers()
     disk = rig.make(owner, "disk", "from-image", IMAGES[name])["id"]
     rig.vx("disk", "wait", disk, timeout=300)
     net = rig.make(owner, "network", "create")["id"]
     machine = rig.make(owner, "machine", "create", disk, "--name", owner.run + "-" + name,
                        "--cpus", "1", "--memory", "512M", "--net", "eth0=" + net, "--wait",
                        *flags, command=command)["id"]
-    allocation = rig.make(owner, "port", "allocate", "ports", "tcp", "--to",
-                          f"{machine}:eth0:{port}")
+    allocation = rig.make(owner, "port", "allocate", "ports", "tcp", "--to", f"{machine}:eth0:{port}",
+                          *(word for block in callers for word in ("--from", block)))
+    # virtax says itself who is let in. Without callers it is everybody, and then the address has to be a private one.
+    if (allocation.get("from") or []) != callers or not callers and ip_address(allocation["address"]).is_global:
+        raise ValueError("the port is open to others")
     return machine, [str(allocation["address"]), str(allocation["port"])]
 
 
 class Databases:
     def __init__(self, rig, owner):
-        # Both ports are on the disposable server's private bridge.
         self.machines = {}
         # Without a file on the disk, so what Redis has is in its memory alone.
         self.machines["redis"], self.redis = service(

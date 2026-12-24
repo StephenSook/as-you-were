@@ -11,6 +11,7 @@ import sys
 import tarfile
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -907,6 +908,51 @@ def test_virtax_alone_counts_whatever_its_files_say_of_a_region(series):
     text = series.again()
     assert (facts(text)["stock-went-on-plain"]["value"], facts(text)["stock-went-on-plain"]["n"]) == (1, 1)
     assert ["1-plain", "panic", "PASS", "yes", "1900", "2000", "2100", "sessions_went_on"] in lines(text)
+
+
+class Real(stock.Rig):
+    """A server on which the two machines are made. `said` is what virtax says of a port, if not what it was told."""
+
+    def __init__(self, kind, listener=None, address="198.51.100.9", said=None):
+        super().__init__(7, kind=kind)
+        self.listener, self.address, self.said, self.made = listener, address, said, []
+
+    def call(self, action, *args, timeout=120):
+        return f"listener_address={self.listener}\n" if action == "show" else ""
+
+    def make(self, owner, kind, *args, command=()):
+        self.made.append((kind, *args))
+        let = [args[i + 1] for i, word in enumerate(args) if word == "--from"]
+        return dict(id=kind + "_1", address=self.address, port=20001, **{"from": let if self.said is None else self.said})
+
+
+def opened(rig):
+    stock.service(rig, SimpleNamespace(run="r"), "postgres", 5432)
+    port, = [args for kind, *args in rig.made if kind == "port"]
+    return port[port.index("--to") + 2:]
+
+
+@pytest.mark.parametrize("kind,listener,address,let", [
+    ("metal", "192.0.2.7", "8.8.8.8", ["--from", "192.0.2.7/32"]), ("metal", "2001:db8::7", "8.8.8.8", ["--from", "2001:db8::7/128"]),
+    ("qemu", None, "192.168.77.101", [])])
+def test_only_the_caller_reaches_a_database_without_a_password(kind, listener, address, let):
+    assert opened(Real(kind, listener, address)) == let
+
+
+@pytest.mark.parametrize("kind,listener,address,said", [
+    ("metal", "192.0.2.7", "8.8.8.8", []), ("metal", "192.0.2.7", "8.8.8.8", ["0.0.0.0/0"]),
+    ("metal", "192.0.2.7", "8.8.8.8", ["192.0.2.7/32", "0.0.0.0/0"]), ("qemu", None, "8.8.8.8", None)])
+def test_a_database_that_is_open_to_the_world_ends_the_run(kind, listener, address, said):
+    with pytest.raises(ValueError, match="open to others"):
+        opened(Real(kind, listener, address, said))
+
+
+@pytest.mark.parametrize("listener", ["", "0.0.0.0", "listener.example"])
+def test_no_database_is_made_without_the_callers_address(listener):
+    rig = Real("metal", listener)
+    with pytest.raises(ValueError):
+        opened(rig)
+    assert not rig.made
 
 
 def test_the_region_is_asked_on_the_server():
