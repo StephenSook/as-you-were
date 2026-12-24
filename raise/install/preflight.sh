@@ -78,7 +78,7 @@ known_kernel() { [[ $release =~ ^7\.0\.0-[0-9]+-generic$ ]]; }
 need kernel "$release (wanted: 7.0.0-*-generic of Ubuntu)" known_kernel
 
 missing=
-for option in KEXEC_FILE CRASH_HOTPLUG FUNCTION_TRACER X86_PMEM_LEGACY FS_DAX PROC_KCORE DEVMEM FIRMWARE_MEMMAP; do
+for option in KEXEC_FILE CRASH_HOTPLUG FUNCTION_TRACER KPROBES X86_PMEM_LEGACY FS_DAX PROC_KCORE DEVMEM FIRMWARE_MEMMAP; do
   grep -q "^CONFIG_$option=y" "/boot/config-$release" 2> /dev/null || missing+=" $option"
 done
 for module in nd_pmem nd_btt; do modinfo -k "$release" "$module" > /dev/null 2>&1 || missing+=" $module"; done
