@@ -9,7 +9,7 @@ The storage server keeps two files for each open disk in the folder `VIRTAX_KEEP
 
 ## Who starts the server after a crash
 
-Before the storage server starts, write the boot id of the Linux that crashed, one line, into `virtax_storage::raised_file(link: &Path) -> PathBuf`: the file `raised` beside the server's link socket. With it the server serves disks from `answer` and asks no worker. It begins to open all of them when it starts, so attach as soon as its socket takes the call: the call waits for the rest. It uses only what was kept by the boot named there, and what a server of its own boot has taken over from it. A file that does not hold a whole boot id ends the server with an error, and nothing kept is touched. It removes the file when a worker opens the link.
+Before the storage server starts, write the boot id of the Linux that crashed, one line, into `virtax_storage::raised_file(link: &Path) -> PathBuf`: the file `raised` beside the server's link socket. With it the server serves disks from `answer` and asks no worker. It begins to open all of them when it starts, so attach as soon as its socket takes the call: the call waits for the rest. It uses only what was kept by the boot named there, and what a server of its own boot has taken over from it. A file that does not hold a whole boot id ends the server with an error, and nothing kept is touched. So does an `answer` that cannot be read; one that reads and is damaged has its own disk refused, and the others are served. It removes the file when a worker opens the link.
 
 Without it, everything another boot left in the folder is moved to `before` and not used.
 
@@ -25,7 +25,7 @@ The drives of the local store and of the pool must be mounted before. Start it o
 
 A storage server that keeps disks locks the directory of its local store (`flock`) before it reads anything there, and has the lock until its process has ended. One that finds it locked does this:
 
-- With `VIRTAX_STORAGE_TAKES_OVER=1` it first looks at all it needs that the other one does not write, and opens its pools: the settings, the kept folder and the form of each answer in it, the local store, each pool file or volume. If something is missing it ends with an error and the other one serves on. systemd starts it again, later each time, up to 60 seconds apart.
+- With `VIRTAX_STORAGE_TAKES_OVER=1` it first looks at all it needs that the other one does not write, and opens its pools: the settings, the kept folder with its boot id, each answer and each mark in it, the local store, each pool file or volume. If something is missing or damaged it ends with an error and the other one serves on. systemd starts it again, later each time, up to 60 seconds apart.
 - Then it sends one SIGTERM to the process that listens at its `blocks.sock`, if that one has this very store open, waits for the lock, and only then opens the store. The other one stops as virtax stops it: what it took it carries out or leaves open in `inflight`. It pushes nothing if no worker came since the crash.
 - Without the variable, or without a kept folder, it ends at once with an error.
 

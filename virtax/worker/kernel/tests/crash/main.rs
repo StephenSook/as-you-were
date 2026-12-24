@@ -3,6 +3,7 @@
 //! kernel that starts then, says whether they are there as they were. `before`
 //! is run there before the module is loaded. try/crash runs one case in one VM; VIRTAX_CRASH_CASE names it.
 
+mod batch;
 mod busy;
 mod cases;
 mod full;

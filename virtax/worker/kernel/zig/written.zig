@@ -69,6 +69,23 @@ const Runs = struct {
 const bridged_words = 2;
 const streak_words = 256;
 
+/// The runs that one asking protects each by itself. A streak protected as
+/// one takes the pages between its runs from every guest that has them
+/// mapped, for KVM drops all of the range: the guest then faults on pages it
+/// only reads. That is dear for whoever asks often for a few pages; past so
+/// many runs a call for each would be, and the streaks are for those.
+const runs_apart = 512;
+
+const Run = struct { low: u6, length: u7, bits: u64 };
+
+/// The first run of set bits in a word that has one.
+fn firstRun(of: u64) Run {
+    const low: u6 = @intCast(@ctz(of));
+    const length: u7 = @intCast(@min(@ctz(~(of >> low)), 64 - @as(u7, low)));
+    const bits = if (length == 64) ~@as(u64, 0) else ((@as(u64, 1) << @intCast(length)) - 1) << low;
+    return .{ .low = low, .length = length, .bits = bits };
+}
+
 /// Pages taken from the marks, protected together once the streak closes.
 /// Their `writable` bits are cleared only then, after the protect, so that
 /// a freeze in between, which zaps the pages whose `writable` bit is set,
@@ -79,6 +96,8 @@ const Streak = struct {
     word: u64 = 0,
     words: u64 = 0,
     open: bool = false,
+    /// How many runs may still be protected each by itself.
+    apart: u64 = runs_apart,
     taken: *[streak_words]u64,
 
     fn include(streak: *Streak, region: *Region, word: u64, taken: u64) void {
@@ -96,13 +115,39 @@ const Streak = struct {
         streak.last = word * 64 + 63 - @clz(taken);
     }
 
+    fn protect(streak: *Streak, region: *Region) void {
+        const taken = streak.taken[0..streak.words];
+        var runs: u64 = 0;
+        for (taken) |bits| {
+            var starts = bits & ~(bits << 1);
+            while (starts != 0) : (starts &= starts - 1) runs += 1;
+        }
+        if (runs > streak.apart) return region.protect(streak.first, streak.last - streak.first + 1);
+        streak.apart -= runs;
+        var start: u64 = 0;
+        var end: u64 = 0;
+        for (taken, streak.word..) |bits, word| {
+            var left = bits;
+            while (left != 0) {
+                const run = firstRun(left);
+                if (word * 64 + run.low != end) {
+                    if (end != start) region.protect(start, end - start);
+                    start = word * 64 + run.low;
+                }
+                end = word * 64 + run.low + run.length;
+                left &= ~run.bits;
+            }
+        }
+        if (end != start) region.protect(start, end - start);
+    }
+
     /// Write-protects and cleans the streak's pages, then, under each word's
     /// bucket lock, clears the `writable` bits of the pages taken that no
     /// write has marked again meanwhile: such a write's fault set both bits
     /// and made its PTE writable after the protect.
     fn close(streak: *Streak, region: *Region) void {
         if (!streak.open) return;
-        region.protect(streak.first, streak.last - streak.first + 1);
+        streak.protect(region);
         for (streak.taken[0..streak.words], streak.word..) |taken, word| {
             if (taken == 0) continue;
             const bucket = Region.bucketOfWord(word);
@@ -135,15 +180,14 @@ pub fn list(region: *Region, from: u64, to: u64, capacity: u64, count: *u64, nex
         const bits = @atomicRmw(u64, &region.written[word], .Xchg, 0, .monotonic);
         var left = bits;
         while (left != 0) {
-            const low: u6 = @intCast(@ctz(left));
-            const length: u7 = @intCast(@min(@ctz(~(left >> low)), 64 - @as(u7, low)));
-            if (!runs.add(word * 64 + low, length)) {
+            const run = firstRun(left);
+            if (!runs.add(word * 64 + run.low, run.length)) {
                 _ = @atomicRmw(u64, &region.written[word], .Or, left, .monotonic);
                 full = true;
                 next.* = word * 64;
                 break;
             }
-            left &= ~(if (length == 64) ~@as(u64, 0) else ((@as(u64, 1) << @intCast(length)) - 1) << low);
+            left &= ~run.bits;
         }
         kernel.lock.releaseBucket(region.table, bucket);
         const taken = bits & ~left;

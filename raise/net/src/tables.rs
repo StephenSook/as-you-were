@@ -10,13 +10,14 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use crate::hash::Map;
+
 /// What a map held at one moment.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Table {
-    pub name: String,
-    /// Bytes of a key and of a value.
-    pub key: usize,
-    pub value: usize,
+    /// The map itself. What it holds at the end of its Linux can be read there.
+    #[serde(flatten)]
+    pub map: Map,
     #[serde(with = "hex")]
     pub entries: Vec<(Vec<u8>, Vec<u8>)>,
 }
@@ -220,6 +221,18 @@ impl Pinned {
         bpf(MAP_UPDATE, &mut self.element(at(key), at(value))).map(drop)
     }
 
+    pub fn has(&self, key: &[u8]) -> io::Result<bool> {
+        if key.len() != self.key {
+            return Err(io::Error::other(format!("a key of {} bytes for a map of {}", key.len(), self.key)));
+        }
+        let value = vec![0; self.value];
+        match bpf(MAP_LOOKUP, &mut self.element(at(key), at(&value))) {
+            Ok(_) => Ok(true),
+            Err(error) if error.raw_os_error() == Some(libc::ENOENT) => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+
     /// Takes away every entry whose key begins like this, and says how many there were.
     pub fn without(&self, begins: &[u8]) -> io::Result<usize> {
         let mut gone = 0;
@@ -241,21 +254,23 @@ impl Table {
         let mut entries = map.entries().map_err(|error| format!("{}: {error}", path.display()))?;
         // The kernel gives them in an order that changes when one is written again.
         entries.sort();
-        Ok(Self { name: name.to_owned(), key: map.key, value: map.value, entries })
+        let Pinned { id, key, value, most, .. } = map;
+        Ok(Self { map: Map { name: name.to_owned(), id, key, value, most }, entries })
     }
 
     /// Whether it is from a map with keys and values of these sizes. One without entries has to fit as well: another
     /// size means another build of virtax, and that has to be known now and not with the first entry.
     fn fits(&self, key: usize, value: usize) -> Result<(), String> {
-        if (self.key, self.value) == (key, value) {
+        let of = &self.map;
+        if (of.key, of.value) == (key, value) {
             return Ok(());
         }
-        Err(format!("entries of {} and {} bytes for a map of {key} and {value}", self.key, self.value))
+        Err(format!("entries of {} and {} bytes for a map of {key} and {value}", of.key, of.value))
     }
 
     /// Puts every entry into the map of the same name under `folder`.
     pub fn write(&self, folder: &Path) -> Result<(), String> {
-        let path = folder.join(&self.name);
+        let path = folder.join(&self.map.name);
         let map = Pinned::open(&path)?;
         self.fits(map.key, map.value).map_err(|error| format!("{}: {error}", path.display()))?;
         write(&path, &self.entries)
@@ -319,7 +334,8 @@ mod tests {
 
     #[test]
     fn an_empty_table_fits_only_a_map_of_its_sizes() {
-        let table = Table { name: "FLOWS".into(), key: 16, value: 24, entries: Vec::new() };
+        let table =
+            Table { map: Map { name: "FLOWS".into(), id: 1, key: 16, value: 24, most: 9 }, entries: Vec::new() };
         assert_eq!(table.fits(16, 24), Ok(()));
         assert!(table.fits(16, 32).is_err() && table.fits(12, 24).is_err());
     }
@@ -327,9 +343,7 @@ mod tests {
     #[test]
     fn a_table_is_read_as_it_was_written() {
         let table = Table {
-            name: "VIRTAX_NETS".into(),
-            key: 4,
-            value: 2,
+            map: Map { name: "VIRTAX_NETS".into(), id: 7, key: 4, value: 2, most: 9 },
             entries: vec![(vec![10, 64, 0, 2], vec![0, 255]), (vec![10, 64, 0, 3], vec![1, 2])],
         };
         let text = serde_json::to_string(&table).expect("a table is text");
@@ -339,9 +353,13 @@ mod tests {
 
     #[test]
     fn a_damaged_entry_is_refused() {
+        let read = |entry: &str| {
+            let text = format!(r#"{{"name":"x","id":1,"key":2,"value":1,"most":9,"entries":["{entry}"]}}"#);
+            serde_json::from_str::<Table>(&text)
+        };
         for entry in ["0a40", "0a4 00", "zz 00", "\u{e9}\u{e9} 00"] {
-            let text = format!(r#"{{"name":"x","key":2,"value":1,"entries":["{entry}"]}}"#);
-            assert!(serde_json::from_str::<Table>(&text).is_err(), "{entry} was taken");
+            assert!(read(entry).is_err(), "{entry} was taken");
         }
+        assert!(read("0a40 00").is_ok());
     }
 }

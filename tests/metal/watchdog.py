@@ -3,9 +3,11 @@
 # The server's own watchdog before each crash and each restart of a real server: a server that hangs then starts again by
 # itself. It ends with an error when it is not certain that the watchdog runs, and then nothing may be crashed.
 # usage, as root on that server:
-#   watchdog.py crash <seconds>      through the driver. After the crash the second Linux has this long to take it over
+#   watchdog.py crash <seconds>      through the driver, as a server's own watchdog runs. After the crash the second Linux has
+#                                    this long to take it over
 #   watchdog.py restart <seconds>    without the driver: Linux stops a watchdog that it knows before it stops the devices,
-#                                    and that is where a server can hang. This one runs on until the new start
+#                                    and that is where a server can hang. This one runs on until the new start, and also
+#                                    over a crash until somebody stops it or loads the driver, which stops it by that alone
 #   watchdog.py off                  stops it
 # It knows the watchdog in AMD's chipsets (driver sp5100_tco), and refuses every other one.
 import fcntl
