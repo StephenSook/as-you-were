@@ -1247,6 +1247,16 @@
     "value": 94,
     "worst": 0
   },
+  "network-late-port": {
+    "commit": "ddc08bb70bb2ad06ed24acb9c94abb00d982254d",
+    "n": 3,
+    "run": "tests/rounds/late.sh 2",
+    "source_line": "results/net/late-wait-3/fact.txt:1",
+    "source_sha256": "8e79ebebeff4516eb82d4247a3dd020f03973d953f1dfec39b20ac6571005509",
+    "unit": "s that callers of a port that was not in the list yet waited longer than those of one that was",
+    "value": 14.83,
+    "worst": 23.24
+  },
   "network-list-idle": {
     "commit": "2765772e23a978eb2c702f59e0459a4295e9ca15",
     "n": 1,

@@ -60,7 +60,6 @@ later() { # later <what> <command that says NOT PROTECTED with its reasons>
   elif [ -f /var/lib/raise/areas ] && [ "$install" = 0 ]; then need "$what" "${found//$'\n'/; }" false
   else printf 'note  %-13s %s (the installer switches it off)\n' "$what" "${found//$'\n'/; }"; fi
 }
-has() { local w; for w in "${@:2}"; do [[ " $1 " == *" $w "* ]] || return 1; done; }
 
 role=worker
 [ "$keeps" = machines ] || role=ingress
@@ -90,10 +89,8 @@ if [ "$keeps" = machines ]; then
   kvm=$([ -c /dev/kvm ] && echo there || echo 'not there: switch on virtualization in the firmware')
   need /dev/kvm "$kvm" test -c /dev/kvm
 
-  flags=$(sed -n '/^flags/{s/^[^:]*: //p;q}' /proc/cpuinfo)
-  model=$(sed -n '/^model name/{s/^[^:]*: //p;q}' /proc/cpuinfo)
-  known_processor() { { has "$flags" svm || has "$flags" vmx; } && has "$flags" constant_tsc nonstop_tsc xsave; }
-  need processor "$model (wanted: svm or vmx, constant_tsc, nonstop_tsc, xsave)" known_processor
+  if why=$(bash "$here/processor.sh" check); then need processor "$(sed -n '/^model name/{s/^[^:]*: //p;q}' /proc/cpuinfo)" true
+  else need processor "${why#NOT PROTECTED: }" false; fi
 fi
 
 encryption=$(grep -ow 'mem_encrypt=[a-z]*' /proc/cmdline)

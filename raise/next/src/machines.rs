@@ -192,7 +192,7 @@ pub async fn go_on(machine: String, way: Way) -> Result<(), String> {
             tokio::time::sleep(Duration::from_millis(1)).await;
         }
         let channel = virtax_program::unix_channel(&socket);
-        let back = Some(ComeBack { exits });
+        let back = Some(ComeBack { exits, run: kept.run });
         let request = KeepRequest { directory: directory.display().to_string(), back, or_unprotected: false };
         let taken = KeepingClient::new(channel.clone()).keep(request).await;
         taken.map_err(refused("its monitor does not take it back"))?;

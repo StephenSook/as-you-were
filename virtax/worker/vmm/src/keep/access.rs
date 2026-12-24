@@ -124,11 +124,19 @@ impl Numbers {
         number
     }
 
-    /// What was carried out again is done.
+    /// What was carried out again is done. Its number stays in its place:
+    /// the exit it came from may be handed over once more.
     fn done(&self, processor: usize) {
-        let [begun, finished, again] = self.of(processor);
+        let [begun, finished, _] = self.of(processor);
         finished.store(begun.load(Ordering::Relaxed), Ordering::Release);
-        again.store(0, Ordering::Release);
+    }
+
+    /// The machine is in a run of its own now, and an exit of the one before
+    /// is refused: none of its accesses is carried out again any more.
+    pub fn go_on(&self) {
+        for processor in 0..self.processors {
+            self.of(processor)[2].store(0, Ordering::Release);
+        }
     }
 }
 
@@ -290,6 +298,36 @@ const KVM_EXIT_UNKNOWN: u32 = 0;
 const KVM_EXIT_IO: u32 = 2;
 const KVM_EXIT_MMIO: u32 = 6;
 
+/// Whether KVM can have left the access `exit` names so: its direction, its
+/// lengths and its parts belong together. An exit that names none is whole.
+pub fn whole(exit: &Exit) -> Result<(), &'static str> {
+    let port = match exit.reason & !BEGUN {
+        KVM_EXIT_IO => true,
+        KVM_EXIT_MMIO => false,
+        _ => return Ok(()),
+    };
+    if exit.port != port {
+        return Err("an access that its reason does not name");
+    }
+    let bytes = u64::from(exit.size) * u64::from(exit.count);
+    let fits = match port {
+        true => matches!(exit.size, 1 | 2 | 4) && (1..=4096).contains(&bytes),
+        false => (1..=8).contains(&exit.size) && exit.count == 1,
+    };
+    if !fits || port && exit.place > 0xffff {
+        return Err("an access of a size or at a place that there is not");
+    }
+    let given = if exit.write { bytes } else { 0 };
+    if exit.data.len() as u64 != given {
+        return Err("an access without all of its bytes, or with too many");
+    }
+    // Once all parts are done KVM counts one more than the last.
+    if exit.part > exit.parts || port && exit.parts != 0 {
+        return Err("a part of an access that has no such part");
+    }
+    Ok(())
+}
+
 /// What is to be done about how a processor left KVM last. `numbers` are its
 /// numbers in the file `access`, `recorded` the last of its accesses that
 /// stands in a device's record.
@@ -305,9 +343,22 @@ pub fn answer_again(
     exit: &Exit,
 ) -> Again {
     let recorded = recorded.filter(|access| access.number == begun);
+    let reason = exit.reason & !BEGUN;
+    let names = matches!(reason, KVM_EXIT_IO | KVM_EXIT_MMIO);
+    let same = |access: &kept::Access| {
+        access.port == exit.port
+            && access.write == exit.write
+            && access.place == exit.place
+            && access.size == exit.size
+            && access.count == exit.count
+            && (!exit.write || exit.data.starts_with(&access.value))
+    };
     if again != 0 {
         // The vmm that ended was itself carrying the access out again, with
         // no other instruction run since.
+        if again & PAST != 0 && finished == again & !PAST {
+            return Again::Done;
+        }
         return match recorded {
             Some(access) if access.number != again & !PAST => {
                 Again::Refuse("another access was made while one was carried out again")
@@ -319,14 +370,18 @@ pub fn answer_again(
                 }
             }
             Some(access) if access.instruction == exit.instruction => {
-                Again::Recorded(access.value.clone())
+                match names && !same(access) {
+                    true => Again::Refuse(
+                        "the access that was carried out again is not the one KVM holds",
+                    ),
+                    false => Again::Recorded(access.value.clone()),
+                }
             }
             Some(_) => Again::Done,
             None => Again::Refuse("the access that was carried out again has no record"),
         };
     }
-    let reason = exit.reason & !BEGUN;
-    if !matches!(reason, KVM_EXIT_IO | KVM_EXIT_MMIO) {
+    if !names {
         return match (exit.open, exit.inside && reason == KVM_EXIT_UNKNOWN) {
             (false, _) => Again::Done,
             // KVM had not named the access yet: the processor is still on it.
@@ -358,13 +413,7 @@ pub fn answer_again(
             false => Again::Make(0),
         };
     };
-    let same = access.port == exit.port
-        && access.write == exit.write
-        && access.place == exit.place
-        && access.size == exit.size
-        && access.count == exit.count
-        && (!exit.write || exit.data.starts_with(&access.value));
-    if !same {
+    if !same(access) {
         return Again::Refuse("the recorded access is not the one KVM holds");
     }
     let still = access.instruction == exit.instruction;
@@ -718,6 +767,11 @@ mod tests {
                 answer_again([5, 5, 5], Some(&a), &exit),
                 Again::Recorded(b"A".to_vec())
             );
+            let other = Exit { place: 7, ..exit };
+            assert!(matches!(
+                answer_again([5, 5, 5], Some(&a), &other),
+                Again::Refuse(_)
+            ));
         }
         let gone = Exit {
             instruction: 0x1001,
@@ -725,6 +779,41 @@ mod tests {
             ..exit
         };
         assert_eq!(answer_again([5, 5, 5], Some(&a), &gone), Again::Done);
+    }
+
+    /// A vmm that carried an access out again may end before the machine runs.
+    /// The next one is given the same exit: the access is not made once more.
+    #[test]
+    fn what_was_carried_out_again_is_not_made_a_third_time() {
+        let directory = tempfile::tempdir().expect("a directory");
+        for changes in [true, false] {
+            let path = directory.path().join(format!("access-{changes}"));
+            let numbers = Numbers::create(&path, 1).expect("made");
+            let recorded = RefCell::new(None);
+            let part = |_: &mut [u8]| {
+                if changes {
+                    *recorded.borrow_mut() = NOW.with_borrow(Clone::clone);
+                }
+            };
+            // KVM gave it to no vmm before.
+            let exit = Exit {
+                count: 2,
+                data: b"AB".to_vec(),
+                open: false,
+                ..written(false)
+            };
+            let ask = || {
+                let numbers = numbers.read(0).expect("one processor");
+                answer_again(numbers, recorded.borrow().as_ref(), &exit)
+            };
+            assert_eq!(ask(), Again::Make(0));
+            let mut data = exit.data.clone();
+            numbered_again(&numbers, &exit, true, &mut data, 0, part);
+            finish_again(&numbers, 0);
+            assert_eq!(ask(), Again::Done);
+            numbers.go_on();
+            assert_eq!(numbers.read(0), Some([1, 1, 0]));
+        }
     }
 
     #[test]

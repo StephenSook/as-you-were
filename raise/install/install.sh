@@ -129,9 +129,11 @@ KEEP_SIZE=$KEEP_SIZE
 KEEP_ID=$KEEP_ID
 SECOND_MIB=$SECOND_MIB"
 write "$lib/line" 644 <<< "$line"
-for script in apic came-up dumps keep kept restart role size start watchdog; do write "$lib/$script.sh" 755 < "$here/$script.sh"; done
+for script in apic came-up dumps keep kept processor restart role size start watchdog; do write "$lib/$script.sh" 755 < "$here/$script.sh"; done
 [ "$keeps" != machines ] ||
   write /etc/modprobe.d/raise.conf 644 <<< "options virtax_host keep_at=$REGION_AT keep_size=$REGION_SIZE"
+# What the running kernel does without us, for remove.sh. A server may have no counter for hangs, hence -e.
+[ -e "$panics" ] || sysctl -e kernel.panic_on_oops kernel.hardlockup_panic kernel.panic > "$state/panics"
 write "$panics" 644 < "$here/panic.conf"
 # At every start systemd does this.
 sysctl -q -p "$panics"
