@@ -45,6 +45,7 @@ def test_all_are_named(parts):
     (AT + b"serde-1.0.3/src/lib.rs", "serde-1.0.3 is in raise/bin/two"),
     (b"github.com/some/thing/v3@v3.0.3/a.go", "github.com/some/thing/v3@v3.0.3 is in raise/bin/two"),
     (b"/cargo/git/checkouts/fork-0123/89ab/src/lib.rs", "a crate from git, fork-0123 is in raise/bin/two"),
+    (b"GLIBC_TUNABLES", "Ubuntu's C library is in raise/bin/two"),
 ])
 def test_one_that_is_not_named_for_this_program_is_a_fault(parts, more, said):
     with open(parts / "raise/bin/two", "ab") as program:
@@ -72,12 +73,12 @@ def test_texts_are_found_wherever_they_lie_and_code_is_not(tmp_path):
     assert notices.texts(tmp_path) == {name: name for name in ("LICENSE-MIT", "vendored/COPYING", "LICENSES/ISC.txt", "notice.txt")}
 
 
-def made(tmp_path, monkeypatch, licence, text):
+def made(tmp_path, monkeypatch, licence, text, program=b"", **more):
     """A program with one crate, as cargo tells of it. Nothing is built."""
     crate, parts = tmp_path / "crate", tmp_path / "parts"
     (parts / "LICENSES").mkdir(parents=True)
     (parts / "LICENSES/MIT.txt").write_text("MIT")
-    (parts / "one").write_bytes(b"\x7fELF" + AT + b"small-1.0.0/src/lib.rs")
+    (parts / "one").write_bytes(b"\x7fELF" + AT + b"small-1.0.0/src/lib.rs\0" + program)
     crate.mkdir()
     if text:
         (crate / "LICENSE").write_text(text)
@@ -86,7 +87,7 @@ def made(tmp_path, monkeypatch, licence, text):
     rust = tmp_path / "share/doc/rust/COPYRIGHT-library.html"
     rust.parent.mkdir(parents=True)
     rust.write_text("Rust")
-    answers = {"cargo metadata": json.dumps(said), "cargo tree": "small v1.0.0\n", "rustc --print": str(tmp_path), "readelf -lW": "INTERP"}
+    answers = {"cargo metadata": json.dumps(said), "cargo tree": "small v1.0.0\n", "rustc --print": str(tmp_path), "readelf -lW": "INTERP", **more}
     monkeypatch.setattr(notices, "run", lambda folder, *command, **more: answers[" ".join(command[:2])])
     notices.write(parts, parts / "THIRD-PARTY.txt", [f"{tmp_path}:*:one"])
     return (parts / "THIRD-PARTY.txt").read_text()
@@ -105,3 +106,13 @@ def test_a_crate_without_a_text_needs_one_that_we_have(tmp_path, monkeypatch):
 def test_a_crate_whose_text_is_nowhere_ends_it(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="small 1.0.0 has no text of its licence, and Zlib AND MIT is not in LICENSES"):
         made(tmp_path, monkeypatch, "Zlib AND MIT", "")
+
+
+@pytest.mark.parametrize("program, has_it", [(notices.GLIBC, True), (b"a program with musl", False)])
+def test_only_a_program_with_ubuntus_c_library_in_it_names_it(tmp_path, monkeypatch, program, has_it):
+    """Its own version and that of its source are not always the same, and the source goes by its own."""
+    (tmp_path / "copyright").write_text("its text")
+    monkeypatch.setattr(notices, "debian", lambda path: ({"libc.a": "libc6-dev", "libgcc_eh.a": "libgcc-13-dev"}[path], "2.39-0ubuntu8.14+b1", "2.39-0ubuntu8.14", tmp_path / "copyright"))
+    more = {"readelf -lW": "", **{f"gcc -print-file-name={file}": file for file in ("libc.a", "libgcc_eh.a")}}
+    said = made(tmp_path, monkeypatch, "MIT", "Copyright Somebody", program, **more)
+    assert ("in one\n    Its source is beside this package: as-you-were-<commit>-glibc-2.39-0ubuntu8.14-source.tar\n" in said) == has_it == ("libc6-dev" in said)

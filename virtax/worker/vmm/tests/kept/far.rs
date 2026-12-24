@@ -48,6 +48,8 @@ pub struct Seen {
     pub says: Mutex<Says>,
     pub checked: Mutex<Option<Says>>,
     check: AtomicU64,
+    /// The newest connection, and how many frames were given to it.
+    given: Mutex<(u64, u64)>,
     /// How many connections before the machine's own were cut off by its
     /// restarts, which is no fault of theirs.
     pub cut_off: AtomicU64,
@@ -56,6 +58,12 @@ pub struct Seen {
 impl Seen {
     pub fn says(&self) -> Says {
         self.says.lock().unwrap().clone()
+    }
+
+    /// How many frames the machine can have received by now. A word of it that
+    /// tells of more was not said before now.
+    pub fn given(&self) -> u64 {
+        self.given.lock().unwrap().1 + 1
     }
 
     /// Asks the machine to read everything it has again.
@@ -81,7 +89,7 @@ fn sum(body: &[u8], salt: u64) -> u64 {
         .fold(hash, |hash, byte| mix(hash ^ u64::from(*byte)))
 }
 
-fn receive(mut from: TcpStream, seen: &Seen) -> std::io::Result<()> {
+fn receive(mut from: TcpStream, seen: &Seen, _: u64) -> std::io::Result<()> {
     let mut body = [0; BODY];
     for wanted in 0u64.. {
         let mut head = [0; 24];
@@ -108,7 +116,7 @@ fn receive(mut from: TcpStream, seen: &Seen) -> std::io::Result<()> {
     Ok(())
 }
 
-fn send(mut to: TcpStream, seen: &Seen) -> std::io::Result<()> {
+fn send(mut to: TcpStream, seen: &Seen, connection: u64) -> std::io::Result<()> {
     let mut asked = 0;
     for number in 0u64.. {
         let check = seen.check.load(Ordering::Acquire) > asked;
@@ -126,6 +134,11 @@ fn send(mut to: TcpStream, seen: &Seen) -> std::io::Result<()> {
         frame.extend_from_slice(&sum(&body, number ^ u64::from(kind)).to_le_bytes());
         frame.extend_from_slice(&body);
         to.write_all(&frame)?;
+        let mut given = seen.given.lock().unwrap();
+        if given.0 <= connection {
+            *given = (connection, number + 1);
+        }
+        drop(given);
         if number % 16 == 15 {
             std::thread::sleep(Duration::from_micros(500));
         }
@@ -145,7 +158,7 @@ pub fn listen(address: &str) -> (u16, Arc<Seen>) {
             for way in [receive, send] {
                 let (stream, seen) = (stream.try_clone().unwrap(), taken.clone());
                 std::thread::spawn(move || {
-                    if let Err(error) = way(stream, &seen) {
+                    if let Err(error) = way(stream, &seen, before) {
                         println!("far: {error}");
                         if before >= seen.cut_off.load(Ordering::Relaxed) {
                             seen.wrong.fetch_add(1, Ordering::Relaxed);
