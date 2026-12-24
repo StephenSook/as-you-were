@@ -71,6 +71,8 @@ A crash is a program that takes no more steps. A hang that ends is a program tha
 
 `Once` speaks only about answers that the receiver can tell apart. For the others the rule is `AtMostTwice`.
 
+One rule of this model is not shown to be needed any more: the receivers refuse the old owner before the winning state is read. Its broken version (`read-first`) is NOT caught in a finished search (`models/loose.sh`). The reason: the pool gets only agreed batches, and the old owner can agree nothing after the preparation vote of the new writer. So nothing that the old owner still does between the reading and the fence changes what was read. The rule stays in the design as the stricter choice.
+
 ### What the model found in the design
 
 Six things. Points 1, 2, 3, 5 and 6 are rules that the design did not have, or not in this form, and that are in the model now. Point 4 is a line that must be worded with care.
@@ -112,6 +114,7 @@ It cannot cut the batch off, and it must not start a machine on a disk that its 
 
 - The pool never holds a batch that is not agreed (`PoolAgreed`).
 - Whoever claims after a vote finds the voted state in a memory and takes it, by the rule that was there already: the crash instant or an own copy only if no state under a higher number was seen. It adds what the pool still lacks. A writer that stopped in the middle of `PutDisk` does no harm.
+- The vote of a writer that took the crash instant or its own copy is a whole save: the batches that the pool lacks lie in two memories before the pool gets the first of them. In the model the head of a vote is the whole state, so this is taken as given there. A vote that names the state without holding its batches would leave the next writer with nothing to add.
 - In no search a writer is refused at the pool (`NotRefused`). The refusal stays in the model and in the design, as the answer to a pool that is damaged or that does not belong to the save. It is an outcome of its own: this writer does not start the machine and does not take an older state in its place.
 
 Four broken versions are caught: the old order (`put-first`, by both new rules); a writer that takes the crash instant although a newer state was agreed (`image-first`); a writer that thinks the pool was put by the one before it (`put-once`); a vote whose head ends one batch before the state (`short-head`). `check.sh` shows the state where one writer stopped between its vote and the end of `PutDisk`, and a later one runs the machine from the same state.
