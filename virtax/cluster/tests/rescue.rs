@@ -555,6 +555,26 @@ fn lost() -> State {
     s
 }
 
+/// No change brings a strict machine into a move. The claim does not lean on
+/// that: with a move in its record, made by hand here, it is refused.
+#[test]
+fn a_machine_in_a_move_is_not_claimed() {
+    let by_hand: [fn(&mut p::Placed); 3] = [
+        |m| m.moving = Some("peer".into()),
+        |m| m.arriving = Some(Default::default()),
+        |m| m.from = Some("peer".into()),
+    ];
+    for in_a_move in by_hand {
+        let mut s = lost();
+        let Some(Ok(())) = s.update::<Machines, _>(&"vm".into(), in_a_move) else {
+            panic!("missing machine")
+        };
+        let claimed = Change::ReserveRescue(claim("peer"));
+        refused_for(&mut s, claimed, "phase or move changed");
+    }
+    done(&mut lost(), Change::ReserveRescue(claim("peer")));
+}
+
 fn strict_changes() -> [Change; 6] {
     [
         Change::CreateMachine(p::CreateMachine {
