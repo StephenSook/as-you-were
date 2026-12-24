@@ -113,8 +113,17 @@ case "$1 $2" in
   'machine exec') cat "$at/starts/$3" ;;
 esac
 """
+# Right after a restart the second Linux is being loaded, and the kernel does not say how much room there is for it.
+CAT = r"""#!/usr/bin/env bash
+at=${FAKE:?}
+if [ "${1:-}" = "$at/size" ] && [ -e "$at/busy" ]; then
+  rm "$at/busy"; echo "cat: $1: Device or resource busy" >&2; exit 1
+fi
+exec /bin/cat "$@"
+"""
 SYSTEMCTL = r"""#!/usr/bin/env bash
 at=${FAKE:?}
+touch "$at/busy"
 mv "$at/boot" "$at/before"; cat /proc/sys/kernel/random/uuid > "$at/boot"; echo quiet ro > "$at/line"
 for one in "$at"/starts/*; do cat /proc/sys/kernel/random/uuid > "$one"; done
 jq -n --arg wrong "${WRONG:-}" '{mch_0: ["r-1"], mch_1: ["r-2"]} | if $wrong != "" then .mch_1 += ["r-1"] else . end
@@ -125,7 +134,7 @@ jq -n --arg wrong "${WRONG:-}" '{mch_0: ["r-1"], mch_1: ["r-2"]} | if $wrong != 
 def played(at, out, wrong=False, room=ROOM):
     for folder in "bin", "starts", "keep":
         (at / folder).mkdir(parents=True)
-    for name, text in ("server.sh", SERVER), ("bin/vx", VX), ("bin/systemctl", SYSTEMCTL), ("bin/raise", "#!/bin/sh\n"), \
+    for name, text in ("server.sh", SERVER), ("bin/vx", VX), ("bin/systemctl", SYSTEMCTL), ("bin/cat", CAT), ("bin/raise", "#!/bin/sh\n"), \
             ("bin/journalctl", "#!/bin/sh\n"), ("region", json.dumps(room)), ("disk", "dsk_0"), ("boot", "one"), ("line", "quiet"), ("size", "1"):
         (at / name).write_text(text)
         (at / name).chmod(0o755)
