@@ -29,11 +29,11 @@ if [ -n "${WAYS_DRIVER:-}" ]; then
   bash "$WAYS_DRIVER" ssh "$2" 'set -e
     processors=$(nproc) crash=$((RANDOM % $(nproc)))
     others=$(seq 0 $((processors - 1)) | grep -vx $crash | paste -sd,)
-    card=$(readlink -f "/sys/class/net/$(ip -j route show default | jq -r ".[0].dev")/device/..")
-    for interrupt in "$card"/msi_irqs/*; do echo $others > /proc/irq/${interrupt##*/}/smp_affinity_list; done
+    card=$(ip -j route get ${SSH_CONNECTION%% *} | jq -r ".[0].dev") # the one that callers come in by
+    for interrupt in /sys/class/net/$card/device/../msi_irqs/*; do echo $others > /proc/irq/${interrupt##*/}/smp_affinity_list; done
     systemctl set-property --runtime system.slice AllowedCPUs=$others
     systemctl set-property --runtime user.slice AllowedCPUs=$crash
-    echo "the crash happens on processor $crash, everything else is on $others"' < /dev/null > "$WAYS_ORDER.processors"
+    echo "the crash happens on processor $crash, everything else is on $others, $card too"' < /dev/null > "$WAYS_ORDER.processors"
   echo hurry > "$WAYS_ORDER"
   sleep 1
   if [ -n "$WAYS_CHANGE" ]; then
