@@ -557,9 +557,11 @@ virtax-vmm	virtax/worker/vmm/src/vm/virtio/transport_tests.rs	a_save_refused_for
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/transport_tests.rs	a_start_a_resume_and_a_restore_start_the_device_and_a_reset_lets_its_driver_start_it_again	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/transport_tests.rs	queues_that_cannot_be_taken_up_leave_the_device_needing_a_reset	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user.rs	a_block_s_requests_in_flight_are_kept_across_its_storage_server_s_sessions_until_it_resets	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user.rs	a_disk_that_runs_before_its_machine_is_kept_has_its_table_written_down	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user.rs	a_driver_s_start_without_a_reset_starts_nothing_and_the_device_needs_one	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user.rs	a_kept_disk_s_queue_starts_with_its_table_or_not_at_all	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user.rs	a_kept_disk_s_table_is_written_down_before_a_queue_starts	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user.rs	a_repaired_disk_s_new_table_is_written_down_before_a_queue_starts	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vsock/mod.rs	a_device_stopped_with_buffers_untold_tells_them_as_it_stops	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vsock/mod.rs	a_guest_is_told_of_every_buffer_given_before_a_stop_after_a_pause_and_a_restore	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vsock/mod.rs	a_guest_is_told_of_every_buffer_given_though_the_pass_that_gave_it_spent_its_budget	kvm	needs /dev/kvm
@@ -610,6 +612,7 @@ virtax-vmm	virtax/worker/vmm/tests/kept.rs	an_access_takes_so_long	not run	needs
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	bytes_read_by_one_instruction_are_read_once_wherever_the_vmm_ends	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	every_machine_of_a_vmm_that_is_started_so_is_kept_by_its_id	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	nothing_written_to_the_serial_port_is_handed_on_twice	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/tests/kept.rs	the_memory_device_of_a_machine_from_a_state_is_kept_before_it_answers	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_disk_that_its_driver_let_go_is_taken_again	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_frame_of_a_strict_machine_leaves_once_wherever_its_vmm_ends	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_machine_does_not_wait_for_its_storage_server	not run	needs what tests/rounds/monitor.sh gives it
