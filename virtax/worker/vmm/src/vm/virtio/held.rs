@@ -42,6 +42,9 @@ const LARGEST: usize = crate::hold::LARGEST_FRAME as usize;
 /// sending for a queue that the machine has set up again.
 pub struct Held {
     stop: Stop,
+    /// Set when the whole card stands ([`Held::go`]): before that the
+    /// thread takes no frame.
+    stands: Stop,
     /// The thread is stopped for an instant or a pause, and its machine
     /// goes on later: it sends nothing more on its way out.
     pausing: Arc<AtomicBool>,
@@ -53,9 +56,18 @@ impl Held {
     pub(super) fn of(stop: Stop, thread: JoinHandle<Queue>) -> Self {
         Self {
             stop,
+            stands: Stop::new().expect("an event"),
             pausing: Arc::default(),
             thread: Some(thread),
         }
+    }
+
+    /// The whole card stands, every queue and its control thread: from now
+    /// the thread takes frames. A thread that is stopped before this was
+    /// said has taken none, so a card whose start failed half way leaves no
+    /// copy behind that nothing would send.
+    pub fn go(&self) {
+        self.stands.set();
     }
 
     /// Stops the thread for an instant or a pause, and gives back its queue
@@ -125,6 +137,8 @@ pub(super) fn serving(
 ) -> std::io::Result<Held> {
     let stop = Stop::new()?;
     let watching = stop.clone();
+    let stands = Stop::new()?;
+    let standing = stands.clone();
     let pausing = Arc::new(AtomicBool::new(false));
     let paused = pausing.clone();
     begin(&mut queue, &memory, &lane, sent.as_ref());
@@ -136,11 +150,12 @@ pub(super) fn serving(
             let _served = served;
             let sent = sent.as_ref();
             serve(
-                &memory, queue, &kick, &tell, &watching, &paused, &lane, &*way, sent,
+                &memory, queue, &kick, &tell, &watching, &standing, &paused, &lane, &*way, sent,
             )
         })?;
     Ok(Held {
         stop,
+        stands,
         pausing,
         thread: Some(thread),
     })
@@ -153,11 +168,22 @@ fn serve(
     kick: &EventFd,
     tell: &dyn Fn(),
     stop: &Stop,
+    stands: &Stop,
     pausing: &AtomicBool,
     lane: &Lane,
     way: &dyn Way,
     sent: Option<&Sent>,
 ) -> Queue {
+    // Nothing is taken before the whole card stands: the thread waits for that word, or for its stop.
+    while !stands.is_set() && !stop.is_set() {
+        let mut polled = [stands.fd(), stop.fd()].map(|fd| libc::pollfd {
+            fd,
+            events: libc::POLLIN,
+            revents: 0,
+        });
+        // SAFETY: polled is a valid array of two pollfd that outlives the call.
+        unsafe { libc::poll(polled.as_mut_ptr(), 2, -1) };
+    }
     // Frames may wait already: after a pause, or in a machine that came from a save.
     let _ = kick.write(1);
     loop {

@@ -244,10 +244,11 @@ impl Net {
         }
         if let Some(Some(control)) = queues.next() {
             #[cfg(test)]
-            anyhow::ensure!(
-                !tests::CONTROL_FAILS.load(std::sync::atomic::Ordering::Acquire),
-                "a test has the control queue's start fail"
-            );
+            if tests::CONTROL_FAILS.load(std::sync::atomic::Ordering::Acquire) {
+                // Long enough for a transmit thread that does not wait to take what waits in its ring.
+                std::thread::sleep(std::time::Duration::from_millis(300));
+                anyhow::bail!("a test has the control queue's start fail");
+            }
             let stop = Stop::new()?;
             let watching = stop.clone();
             let thread = std::thread::Builder::new()
@@ -258,6 +259,13 @@ impl Net {
                 stop,
                 thread,
             });
+        }
+        // The whole card stands: only now do the transmit threads take frames. A start that failed
+        // above has taken none, so no copy is left behind without a thread to send it.
+        for pair in &self.pairs {
+            if let Some(held) = &pair.held {
+                held.go();
+            }
         }
         Ok(())
     }
@@ -624,13 +632,21 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(300));
         };
 
+        // A frame waits in the ring before the card is started.
+        frame(0);
         CONTROL_FAILS.store(true, std::sync::atomic::Ordering::Release);
         let failed = net.activate(activation());
         CONTROL_FAILS.store(false, std::sync::atomic::Ordering::Release);
         let why = format!("{:#}", failed.expect_err("the start fails"));
         assert!(why.contains("control queue's start fail"), "{why}");
         assert_eq!(gate.served(), Vec::<(String, u16)>::new());
-        frame(0);
+        assert_eq!(
+            (used(), lane.taken_to(), lane.buffered_bytes()),
+            (0, 0, 0),
+            "a start that failed took no frame: no copy is left without a thread to send it"
+        );
+        kicks[1].write(1).expect("a kick");
+        std::thread::sleep(std::time::Duration::from_millis(300));
         assert_eq!(
             (used(), lane.taken_to()),
             (0, 0),

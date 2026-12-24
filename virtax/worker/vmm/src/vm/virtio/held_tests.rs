@@ -1001,7 +1001,7 @@ fn an_instant_waits_for_a_thread_that_is_in_the_middle_of_a_frame() {
     });
     let kick =
         vmm_sys_util::eventfd::EventFd::new(vmm_sys_util::eventfd::EFD_NONBLOCK).expect("a kick");
-    let held = serving(
+    let held = going(
         memory.clone(),
         queue,
         kick,
@@ -1078,7 +1078,7 @@ fn a_queue_is_served_from_before_its_thread_is_made_until_the_thread_has_ended()
         let kick = vmm_sys_util::eventfd::EventFd::new(vmm_sys_util::eventfd::EFD_NONBLOCK)
             .expect("a kick");
         let way = std::sync::Arc::new(Seen::default());
-        serving(memory.clone(), queue, kick, || {}, lane.clone(), way, None).expect("a thread")
+        going(memory.clone(), queue, kick, || {}, lane.clone(), way, None).expect("a thread")
     };
     let held = start();
     assert_eq!(gate.served(), [("eth0".to_owned(), 0)]);
@@ -1213,4 +1213,60 @@ fn a_queue_of_a_gate_without_a_life_takes_no_frame_until_the_life_begins() {
     assert_eq!(written.load(std::sync::atomic::Ordering::Acquire), 42);
     assert!(pass(&mut queue, &memory, &stop, &lane, &way, None));
     assert_eq!((used(&mock), lane.taken_to()), (1, 1));
+}
+
+/// The real thread of a queue, told at once that its card stands.
+fn going(
+    memory: std::sync::Arc<GuestMemoryMmap>,
+    queue: virtio_queue::Queue,
+    kick: vmm_sys_util::eventfd::EventFd,
+    tell: impl Fn() + Send + 'static,
+    lane: std::sync::Arc<Lane>,
+    way: std::sync::Arc<dyn Way>,
+    sent: Option<Sent>,
+) -> std::io::Result<Held> {
+    let held = serving(memory, queue, kick, tell, lane, way, sent)?;
+    held.go();
+    Ok(held)
+}
+
+/// A card is started queue by queue, and its start can fail after a queue's thread is made. Until the
+/// whole card stands, such a thread takes nothing of what waits in its ring: it is stopped as it began,
+/// and leaves no copy that no thread would send. Told that the card stands, the same thread takes the
+/// frame.
+#[test]
+fn a_queue_s_thread_takes_no_frame_before_its_whole_card_stands() {
+    for stands in [false, true] {
+        let memory = std::sync::Arc::new(memory());
+        let mock = MockSplitQueue::create(&*memory, GuestAddress(0), SIZE);
+        mock.add_desc_chains(&[frame(&memory, 0, &[1; 60])], 0)
+            .expect("a frame");
+        let queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+        let gate = Gate::alive(1);
+        let lane = gate.lane("eth0", 0).expect("a lane");
+        let kick = vmm_sys_util::eventfd::EventFd::new(vmm_sys_util::eventfd::EFD_NONBLOCK)
+            .expect("a kick");
+        let way = std::sync::Arc::new(Seen::default());
+        let held =
+            serving(memory.clone(), queue, kick, || {}, lane.clone(), way, None).expect("a thread");
+        if stands {
+            held.go();
+        }
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let taken = (used(&mock), lane.taken_to(), lane.buffered_bytes() > 0);
+        assert_eq!(
+            taken,
+            (u16::from(stands), u64::from(stands), stands),
+            "stands: {stands}"
+        );
+        // Stopped as a card is whose start failed: its ring goes.
+        let ended = held.ending().expect("its thread").join().expect("ended");
+        assert_eq!(ended.next_avail(), u16::from(stands));
+        assert_eq!(
+            lane.taken_to(),
+            u64::from(stands),
+            "and it took nothing on its way out"
+        );
+        assert!(gate.served().is_empty());
+    }
 }
