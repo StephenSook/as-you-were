@@ -1,11 +1,14 @@
 """The table of the two arms: it says what the raw files say, and nothing where there are none."""
 import hashlib
+import json
 from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
 
+import arms as program
+import pytest
 from test_judge import unanswered
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -106,3 +109,140 @@ def test_a_round_of_ours_without_any_answer_is_in_the_table_too(tmp_path):
     said = arms(ROOT, "show", ROOT / "results/plain-0.1.19-1", OURS, lost).stdout.splitlines()
     cells = [line.split("|")[3].strip() for line in said[2:]]
     assert cells == ["kept, silent", "does not answer, goes on", "gone, kept", "7.2, for good", "6.7, never", "2"], said
+
+
+def judged(folder, change=lambda name, meta: None, facts=lambda text: text):
+    """A copy of what the column with As You Were is read from, with something changed in it."""
+    for name in ("again.txt", *(path.relative_to(ROOT / "results/vx") for path in (ROOT / "results/vx").glob("*/judged/*-panic/meta.json"))):
+        text, target = (ROOT / "results/vx" / name).read_text(encoding="utf-8"), folder / "results/vx" / name
+        if target.name == "meta.json":
+            meta = json.loads(text)
+            change(Path(name).parts[0], meta)
+            text = json.dumps(meta)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(facts(text) if target.name == "again.txt" else text, encoding="utf-8")
+    return folder
+
+
+INSTALLED = {"second": {"image": "/usr/lib/raise/second-7.0.0-22-generic.img"}}
+
+
+def newer(*rounds, went_on=None):
+    """These rounds as if a later build had crashed there, each with a new connection. This is a test of arms.py and no result."""
+    def change(name, meta):
+        if name in rounds:
+            meta["virtax"] = "vx 0.1.19+ayw.aaaaaaaaaaaa, built from aaaaaaaa."
+            meta["provenance"].update(INSTALLED, build="a" * 40, commit="a" * 40, date_utc="2026-12-30T00:00:00+00:00")
+
+    def facts(text):
+        rest = len([1 for n in range(1, 6) if f"h-{n}" not in rounds])
+        counts = dict(value=len(rounds) if went_on is None else went_on, n=len(rounds)), dict(value=rest, n=rest)
+        there = [line for line in text.splitlines() if "vx-went-on-qemu-00354d0e" not in line]
+        there += ["FACT " + json.dumps(dict(id=f"vx-went-on-qemu-{name}", **count)) for name, count in zip(("aaaaaaaa-aaaaaaaa", "00354d0e-00354d0e"), counts)]
+        return "\n".join(there + ["FACT " + json.dumps(dict(id=f"vx-new-{name}", value=2100 + 100 * i)) for i, name in enumerate(rounds)])
+
+    return change, facts
+
+
+def test_the_table_is_of_the_build_that_crashed_last_and_no_crash_before_is_left_out(tmp_path):
+    root = judged(copy(tmp_path, "0.1.19"), *newer("h-2", "h-4"))
+    run = arms(root, "readme")
+    assert run.returncode == 0, run.stderr
+    said = (root / "README.md").read_text(encoding="utf-8").split("made by")[1].split("end of what")[0]
+    cells = [line.split("|")[3].strip() for line in said.splitlines() if line.startswith("| ")]
+    assert cells == ["with As You Were, build aaaaaaaaaaaa", "kept", "goes on", "kept", "2.2 to 2.5", "2.1 to 2.2", "2"]
+    assert ("With our build 00354d0e3820, which came before and is not counted above: the machine went on after 3 of 3 crashes of a virtual "
+            "server; longest silence on the open connection, in seconds: 1.9 to 2.6.\n") in said
+
+
+def test_what_the_readme_says_about_the_right_column_is_so_in_its_rounds():
+    """The list under the table is written by hand. These are its sentences that another series of rounds makes untrue."""
+    said = (ROOT / "README.md").read_text(encoding="utf-8")
+    newest = program.judged(ROOT / "results/vx", "0.1.19")["qemu"][0]
+    assert ("Our test loaded the second Linux" in said) != newest["installed"]
+    assert ("- The dash:" in said) != bool(newest["new"])
+
+
+def test_the_column_with_our_build_has_what_both_judges_say(tmp_path):
+    root = judged(copy(tmp_path, "0.1.19"))
+    assert arms(root, "readme").returncode == 0
+    said = (root / "README.md").read_text(encoding="utf-8").split("made by")[1].split("end of what")[0]
+    cells = [line.split("|")[3].strip() for line in said.splitlines() if line.startswith("| ")]
+    assert cells == ["with As You Were, build 00354d0e3820", "kept", "goes on", "kept", "1.9 to 2.6", "-", "5"]
+
+
+def test_a_crash_after_which_the_machine_did_not_go_on_is_in_the_column(tmp_path):
+    def lost(text):
+        text = "\n".join(line for line in text.splitlines() if '"vx-silence-h-3"' not in line)
+        return re.sub(r'("id": "vx-went-on-qemu-00354d0e-00354d0e", "value": )5', r"\g<1>4", text)
+
+    root = judged(copy(tmp_path, "0.1.19"), facts=lost)
+    assert arms(root, "readme").returncode == 0
+    said = (root / "README.md").read_text(encoding="utf-8")
+    assert "| kept in 4 of 5 " in said and "| goes on in 4 of 5 " in said and "| 1.9 to 2.5, no end counted " in said
+
+
+@pytest.mark.parametrize("change, facts, words", [
+    (lambda name, meta: name == "h-2" and meta.update(virtax="vx 0.1.19+ayw.ea1f77ab61c0, built from ea1f77ab."), None, "again.txt does not have what these crashes show"),
+    (lambda name, meta: name == "h-2" and meta["provenance"].update(commit="ea1f77ab"), None, "again.txt does not have what these crashes show"),
+    (lambda name, meta: name == "h-2" and meta["provenance"].update(INSTALLED), None, "in some crashes with vx 0.1.19+ayw.00354d0e3820 the installer had loaded the second Linux and in some our test"),
+    (None, lambda text: text + '\nFACT {"id": "vx-new-h-3", "value": 6000}\n', "again.txt does not have what these crashes show"),
+    (lambda name, meta: meta.update(virtax=meta["virtax"].replace("0.1.19", "0.1.20")), None, "and the table is for v0.1.19"),
+    (None, lambda text: "\n".join(line for line in text.splitlines() if '"vx-silence-h-3"' not in line), "again.txt does not have what these crashes show"),
+    (None, lambda text: text.replace("vx-went-on-qemu-00354d0e", "vx-went-on-qemu-other"), "again.txt does not have what these crashes show"),
+])
+def test_one_column_is_for_one_build_and_for_nothing_that_is_missing(tmp_path, change, facts, words):
+    root = judged(copy(tmp_path, "0.1.19"), change or (lambda *_: None), facts or (lambda text: text))
+    before = (root / "README.md").read_bytes()
+    run = arms(root, "readme")
+    assert run.returncode == 1 and words in run.stderr and (root / "README.md").read_bytes() == before, run.stderr
+
+
+def test_a_real_server_has_a_column_of_its_own(tmp_path):
+    def there(name, meta):
+        if name == "h-4":
+            meta["rig"] = "metal"
+
+    def facts(text):
+        kept = [line for line in text.splitlines() if "-went-on-" not in line]
+        return "\n".join(kept + ["FACT " + json.dumps(dict(id=f"vx-went-on-{rig}-00354d0e-00354d0e", value=n, n=n)) for rig, n in (("qemu", 4), ("metal", 1))])
+
+    root = judged(copy(tmp_path, "0.1.19"), there, facts)
+    run = arms(root, "readme")
+    assert run.returncode == 0, run.stderr
+    said = (root / "README.md").read_text(encoding="utf-8")
+    assert "| with As You Were, build 00354d0e3820, on a real server |" in said and re.search(r"(?m)^\| Rounds counted .*\| 4 +\| 1 +\|$", said), said
+
+
+def test_a_folder_of_judged_crashes_is_counted_again_too(tmp_path):
+    shutil.copytree(ROOT / "results/vx", tmp_path / "results/vx")
+    for folder in (ROOT / "results/superseded").glob("vx-*"):
+        shutil.copytree(folder, tmp_path / "results/superseded" / folder.name)
+    run = arms(ROOT, "check", tmp_path / "results/vx/h-1", ROOT / "results/plain-0.1.19-1")
+    assert run.returncode == 0 and "1 rounds with virtax v0.1.19: 1 lost everything" in run.stdout, run.stderr
+    assert "the machine went on after 5, silent for 1.9 to 2.6 s\n  vx: both judges were asked again and say so" in run.stdout, run.stdout
+    raw = tmp_path / "results/vx/h-1/judged/2001-panic/guest.jsonl"
+    raw.write_text("".join(raw.read_text().splitlines(True)[:-3]))
+    run = arms(ROOT, "check", tmp_path / "results/vx")
+    assert run.returncode == 1 and "again.txt differs from what the raw files say" in run.stdout and "went on after" not in run.stdout, run.stdout
+
+
+def test_what_was_not_counted_again_is_not_said_to_be(tmp_path):
+    run = subprocess.run([sys.executable, "-I", ROOT / "tests/rounds/arms.py", "check", ROOT / "results/vx"], capture_output=True, text=True, env={"PATH": str(tmp_path)})
+    assert run.returncode == 0 and "vx: not counted again here, one of their judges is written in Go, and go is not here." in run.stdout, run.stdout
+    assert "asked again" not in run.stdout
+
+
+def test_the_machines_beside_the_judged_one_went_on_as_the_readme_says():
+    folders = sorted((ROOT / "results/vx").glob("h-[0-9]*"))
+    assert len(folders) == 5
+    for folder in folders:
+        heard = [[json.loads(line) for line in path.read_text().splitlines()] for path in folder.glob("heard-*.jsonl")]
+        assert len(heard) == 11
+        for said in heard:
+            ends = [x for x in said if "boots" in x]
+            assert sorted(x["kind"] for x in ends) == ["ask", "tell"] and len({boot for x in ends for boot in x["boots"]}) == 1
+            for end in ends:
+                gaps = [x for x in said if "silent_from" in x and x["kind"] == end["kind"]]
+                back = max(x["silent_from"] + x["seconds"] for x in gaps if x["seconds"] > 1)
+                assert end["ended"] is None and end["out_of_order"] == 0 and end["last"] > back + 3, folder

@@ -11,5 +11,7 @@ ConditionKernelCommandLine=!elfcorehdr
 # No PrivateTmp and no ProtectSystem: raise-next takes the server's own drives from the mounts that it sees.
 [Service]
 Type=oneshot
+# Longer than all that arm.sh waits for. raise-watch.timer tries again.
+TimeoutStartSec=10min
 RemainAfterExit=yes
 ExecStart=/usr/lib/raise/arm.sh now

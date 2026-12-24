@@ -248,6 +248,10 @@ pub(super) struct Raised {
     /// not known to be this worker's: whoever asks this worker whether it runs
     /// them is told that it cannot tell.
     pub(super) untold: BTreeSet<MachineId>,
+    /// Those this worker's record or a vmm here has and its view, which does
+    /// not follow the cluster yet, does not have here: the view may be from
+    /// before they came, so nothing of them is given up.
+    pub(super) unsure: BTreeSet<MachineId>,
     /// Those a person stopped: a start asked for before the stop was seen to
     /// be over does not take that back.
     given_up: BTreeSet<MachineId>,
@@ -589,6 +593,16 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             let unsettled = lock(&self.shared.unsettled).contains(id);
             runs::opening(&self.shared.runs, id, unsettled || untold.contains(id));
         }
+        self.raised.unsure = match follows {
+            true => BTreeSet::new(),
+            false => lock(&self.shared.held)
+                .0
+                .keys()
+                .chain(self.slots.keys())
+                .filter(|id| here(id).is_none())
+                .cloned()
+                .collect(),
+        };
         self.raised.alone = alone;
         self.raised.untold = untold;
         self.raised.elsewhere = elsewhere;

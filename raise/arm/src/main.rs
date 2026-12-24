@@ -32,8 +32,6 @@ use crate::release::Release;
 use crate::server::System;
 
 const USAGE: &str = "usage: raise arm [--kernel <file>] [--image <file>]\n       raise grow [--early] [--kernel <file>] [--image <file>]\n       raise loaded\n       raise status [--json]\n       raise disarm\n       raise processor\n       raise old\n       raise read <build id> <address of _stext> <address> <bytes>";
-/// Whether the kernel holds any second Linux.
-const LOADED: &str = "/sys/kernel/kexec_crash_loaded";
 /// Beside what the installer puts there.
 const COPIES: &str = "/usr/lib/raise";
 const COPY: &str = "vmlinuz-";
@@ -45,14 +43,15 @@ const AREAS: &str = "/var/lib/raise/areas";
 const UNREADY: [&str; 3] = ["/run/raise/unready/state", "/run/raise/unready/image", grow::WRONG];
 /// What `judge` found last, for whoever asks more often than that takes. A worker with VIRTAX_PROTECTED reads it.
 const TOLD: &str = "/run/raise/server.json";
-/// Loads a second Linux again when there is none (raise/install/raise-watch.timer).
-const WATCH: &str = "/run/systemd/generator/raise-watch.timer";
 
 /// Each is set only in a control of tests/rounds/still.sh.
 const MEASURE_AGAIN: bool = cfg!(feature = "control-measure-again");
 const STOP_WATCHDOG: bool = cfg!(feature = "control-stop-watchdog");
 
 fn main() -> ExitCode {
+    // As every program that a person puts before `head`: Rust would call a reader who has gone a defect.
+    // SAFETY: nothing else runs in this program yet, and it sets no handler.
+    unsafe { libc::signal(libc::SIGPIPE, libc::SIG_DFL) };
     let words: Vec<String> = std::env::args().skip(1).collect();
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     if words[..] == ["old"] {
@@ -100,7 +99,7 @@ fn main() -> ExitCode {
             for reason in reasons {
                 println!("NOT PROTECTED: {reason}");
             }
-            if words.first() == Some(&"arm") && fs::read_to_string(LOADED).is_ok_and(|text| text.trim() == "1") {
+            if words.first() == Some(&"arm") && fs::read_to_string(load::LOADED).is_ok_and(|text| text.trim() == "1") {
                 println!("note: the second Linux from before is still loaded, raise loaded says whether it fits");
             }
             ExitCode::FAILURE
@@ -137,12 +136,11 @@ fn copy(release: &str) -> PathBuf {
 }
 
 /// Keeps the kernel that was loaded where it is found right after a crash, and no older one.
-fn keep_copy(kernel: &Path, release: &str) -> Result<(), String> {
+fn keep_copy(bytes: &[u8], release: &str) -> Result<(), String> {
     let (copy, folder) = (copy(release), Path::new(COPIES));
     let failed = |error: std::io::Error| format!("{COPIES}: {error}");
-    let bytes = fs::read(kernel).map_err(|error| format!("{}: {error}", kernel.display()))?;
-    if fs::read(&copy).ok().as_ref() != Some(&bytes) {
-        load::write(&copy, &bytes).map_err(failed)?;
+    if fs::read(&copy).ok().as_deref() != Some(bytes) {
+        load::write(&copy, bytes).map_err(failed)?;
         // A crash a moment later has to find it whole.
         fs::File::open(&copy).and_then(|file| file.sync_all()).map_err(failed)?;
     }
@@ -174,7 +172,9 @@ fn arm(kernel: &Path, image: &Path, system: System) -> Result<(), Vec<String>> {
     };
     let told = told.map_err(one)?;
     let running = read("/proc/cmdline").map_err(one)?;
-    same_build(kernel, &read("/proc/sys/kernel/version").map_err(one)?, &release).map_err(one)?;
+    // Once: an upgrade can put another file there at any time, and what is loaded has to be what was looked at.
+    let kernel_bytes = fs::read(kernel).map_err(|error| one(format!("{}: {error}", kernel.display())))?;
+    same_build(kernel, &kernel_bytes, &read("/proc/sys/kernel/version").map_err(one)?, &release).map_err(one)?;
     let mut reasons = if system == System::Comes { server::switch_on() } else { Vec::new() };
     let cards = devices::writers(Path::new(devices::PCI)).map_err(one)?;
     let (dogs, strikes) = watchdogs::drivers(Path::new(watchdogs::SYS));
@@ -208,9 +208,11 @@ fn arm(kernel: &Path, image: &Path, system: System) -> Result<(), Vec<String>> {
     files.extend(own.files.iter().map(|(name, text)| (*name, text.as_bytes())));
     let front = archive::pack(&files);
     let switches = line::switches(&running);
+    let own_copy = (system == System::Runs).then(|| kernel_bytes.clone());
     let plan = load::Plan {
         keeps,
         kernel,
+        kernel_bytes,
         image,
         front: &front,
         line: &line,
@@ -233,9 +235,7 @@ fn arm(kernel: &Path, image: &Path, system: System) -> Result<(), Vec<String>> {
         println!("CONTROL BUILD: the second Linux gets no rate of the time counter and measures it itself");
     }
     beside(&record).iter().for_each(|note| println!("note: {note}"));
-    if system == System::Runs
-        && let Err(why) = keep_copy(kernel, &release)
-    {
+    if let Some(Err(why)) = own_copy.map(|bytes| keep_copy(&bytes, &release)) {
         println!("note: after a crash the next second Linux is not loaded before somebody asks for it: {why}");
     }
     Ok(())
@@ -342,9 +342,8 @@ fn processor() -> Result<String, String> {
 }
 
 /// The second Linux reads structures of the first one, so it has to be the very same build of it.
-fn same_build(kernel: &Path, version: &str, release: &str) -> Result<(), String> {
-    let bytes = fs::read(kernel).map_err(|error| format!("{}: {error}", kernel.display()))?;
-    let found = load::version(&bytes).ok_or(format!("{} is no kernel", kernel.display()))?;
+fn same_build(kernel: &Path, bytes: &[u8], version: &str, release: &str) -> Result<(), String> {
+    let found = load::version(bytes).ok_or(format!("{} is no kernel", kernel.display()))?;
     // "<release> (<who built it>) <version>"
     if found.split(' ').next() == Some(release) && found.trim_end().ends_with(version.trim()) {
         Ok(())
@@ -354,8 +353,8 @@ fn same_build(kernel: &Path, version: &str, release: &str) -> Result<(), String>
 }
 
 fn disarm() -> Result<(), String> {
-    load::unload()?;
-    if Path::new(WATCH).exists() {
+    load::unload_ours()?;
+    if Path::new(server::WATCH).exists() {
         println!("this server loads it again in some minutes, unless you say: systemctl stop raise-watch.timer");
     }
     Ok(())
@@ -411,8 +410,9 @@ fn reasons() -> (Vec<String>, Option<load::Record>) {
             }));
             reasons.extend(server::reasons(keeps, record.as_ref().is_some_and(|record| record.network), System::Runs));
             reasons.extend(server::too_many());
-            // Without that file nobody tried, or what the module was told is gone since then.
-            let untold = if Path::new(UNREADY[0]).exists() { None } else { server::untold() };
+            // Only the module knows whether it was told. A reason that arm.sh wrote down about that says the same.
+            let said = fs::read_to_string(UNREADY[0]).is_ok_and(|text| !text.trim().is_empty());
+            let untold = if said { None } else { server::untold() };
             match server::written_down() {
                 _ if keeps != Keeps::Machines => {}
                 _ if untold.is_some() => reasons.extend(untold),
@@ -423,6 +423,7 @@ fn reasons() -> (Vec<String>, Option<load::Record>) {
                 Ok(_) => {}
                 Err(reason) => reasons.push(reason),
             }
+            reasons.extend(server::unwatched());
         }
         Err(reason) => reasons.push(reason),
     }
@@ -437,6 +438,9 @@ fn unready(file: &Path) -> Vec<String> {
     match fs::read_to_string(file) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
         Err(error) => vec![format!("{}: {error}", file.display())],
+        Ok(text) if text.trim().is_empty() => {
+            vec![format!("{} is empty: somebody ended arm.sh while it wrote down what is wrong", file.display())]
+        }
         Ok(text) => text.lines().map(str::to_owned).collect(),
     }
 }
@@ -459,7 +463,7 @@ fn loaded() -> Result<(), Vec<String>> {
 /// Ends with 0 only when this server is protected.
 fn show(as_json: bool) -> ExitCode {
     let (reasons, record) = judge();
-    let status = status::status(reasons, record.as_ref().map(beside).unwrap_or_default(), comeback());
+    let status = status::status(reasons, record.as_ref().map_or_else(server::notes, beside), comeback());
     let shown = status.and_then(|status| {
         if as_json {
             println!("{}", serde_json::to_string(&status).map_err(|error| error.to_string())?);

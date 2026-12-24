@@ -1562,6 +1562,24 @@ impl Host {
         agreed
     }
 
+    /// The volumes that the storage server was told to let go, in whatever way.
+    fn let_go(&self) -> Vec<String> {
+        let here = self.here.lock().unwrap();
+        let ways = here
+            .disks
+            .iter()
+            .filter(|(what, _)| ["give up", "let go"].contains(what));
+        here.dropped
+            .iter()
+            .chain(ways.map(|(_, volume)| volume))
+            .cloned()
+            .collect()
+    }
+
+    fn volume(&self) -> String {
+        format!("{}.root", self.machine)
+    }
+
     /// The view catches up with what the cluster agreed.
     fn follows(&self, agreed: State) {
         self.local.change(|state| *state = agreed.clone()).unwrap();
@@ -1729,8 +1747,7 @@ async fn an_older_view_does_not_take_the_file_of_a_machine_away() {
         working.passes(5, &host).await;
         assert!(host.file().exists(), "{what}");
         assert_eq!(host.told().is_empty(), what != "stopped", "{what}");
-        let dropped = host.here.lock().unwrap().dropped.clone();
-        assert_eq!(dropped, [""; 0], "{what}: its disks stay here");
+        assert_eq!(host.let_go(), [""; 0], "{what}: its disks stay here");
         host.follows(agreed);
         host.is_told(&["did not come back", "a page is missing", "stop it"])
             .await;
@@ -1738,6 +1755,48 @@ async fn an_older_view_does_not_take_the_file_of_a_machine_away() {
         assert_eq!((host.starts(), host.file().exists()), (1, true), "{what}");
         working.end().await;
         host.end();
+    }
+}
+
+/// That an older view has a machine on another server, or not at all, is no
+/// reason to give up anything of one that this worker's record has: neither
+/// while the files do not read, nor where a strict one that ended has none.
+/// Once the view follows, one that is out of the cluster is let go.
+#[tokio::test]
+async fn an_older_view_gives_up_nothing_that_this_worker_has() {
+    for what in ["elsewhere", "unknown"] {
+        for reads in [true, false] {
+            let host = Host::new(&format!("older-keeps-{what}-{reads}")).await;
+            host.local.label_strict(&host.machine, reads);
+            host.lose_the_vmms();
+            if !reads {
+                std::fs::remove_dir(host.folder()).unwrap();
+            }
+            let agreed = host.older(what);
+            let working = host.work_with(Some(host.records(NOW, true)), &host.local);
+            working.passes(10, &host).await;
+            let has = || {
+                let held = lock(&working.shared.held).0.get(&host.machine).cloned();
+                held.is_some_and(|held| !held.volumes.is_empty())
+            };
+            assert_eq!(host.let_go(), [""; 0], "{what} {reads}");
+            assert!(has(), "{what} {reads}: its record stays");
+            host.follows(agreed);
+            working.passes(10, &host).await;
+            assert_eq!(host.let_go(), [""; 0], "{what} {reads}: it is here");
+            assert!(has(), "{what} {reads}");
+            host.local
+                .change(|state| drop(state.machines.remove(&host.machine)))
+                .unwrap();
+            soon("it goes with the machine", || !has()).await;
+            // It is told as the machine leaves, and in the same look as a disk
+            // that no machine here uses.
+            let let_go: BTreeSet<String> = host.let_go().into_iter().collect();
+            assert_eq!(let_go, [host.volume()].into(), "{what} {reads}");
+            assert_eq!(host.starts(), 1, "{what} {reads}");
+            working.end().await;
+            host.end();
+        }
     }
 }
 

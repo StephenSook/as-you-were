@@ -1192,6 +1192,8 @@ struct AcrossTheRestart {
     /// Every question not answered, said with when it was sent against the
     /// change, the tap's counters and the programs' drops.
     unanswered: String,
+    /// What is left to do for its tap, and why.
+    left: Vec<(TapName, String)>,
 }
 
 /// A counter of `tap` as the kernel keeps it in the test's own namespace
@@ -1328,7 +1330,7 @@ fn across_the_restart(
     let mut network = Network::open(settings.clone()).expect("the network opens again");
     let opened_at = start.elapsed();
     first(&mut network);
-    network.take_the_taps(&[crate::FoundTap {
+    let left = network.take_the_taps(&[crate::FoundTap {
         tap: tapped.clone(),
         scope: crate::Scope::Cluster,
         address: machine,
@@ -1391,6 +1393,7 @@ fn across_the_restart(
         during: u32::try_from(during).expect("a count"),
         answered: u32::try_from(answers.len()).expect("a count"),
         unanswered,
+        left,
     };
     drop(network);
     result
@@ -1434,12 +1437,14 @@ fn a_running_machines_tap_that_was_never_set_up_is_set_up_and_answers() {
                 let index = system::index("vx-bare").expect("the tap");
                 let none: [String; 0] = [];
                 assert_eq!(attached(index, TcAttachType::Ingress), none);
-                network.take_the_taps(&[crate::FoundTap {
+                let left = network.take_the_taps(&[crate::FoundTap {
                     tap: tap("vx-gone"),
                     scope: crate::Scope::Cluster,
                     address: Ipv4Addr::new(10, 1, 2, 4),
                 }]);
                 assert_eq!(system::index("vx-gone"), None, "no device is made");
+                assert_eq!(left.len(), 1, "and it is asked for again");
+                assert!(left[0].1.contains("it is gone"), "{}", left[0].1);
             },
         );
         assert!(settings.pins.join(TAPS).join("vx-bare").exists());
@@ -1471,12 +1476,14 @@ fn a_running_machines_tap_keeps_its_door_until_everything_of_the_worker_is_there
                     .expect("a program that stands for the door");
                 let pin = settings.pins.join(TAPS).join(name);
                 std::fs::create_dir(&pin).expect("something else where the link is pinned");
-                network.take_the_taps(&[crate::FoundTap {
+                let left = network.take_the_taps(&[crate::FoundTap {
                     tap: tap(name),
                     scope: crate::Scope::Cluster,
                     address: Ipv4Addr::new(10, 1, 2, 3),
                 }]);
                 assert!(!network.is_tapped(&tap(name)), "its program was refused");
+                assert_eq!(left.len(), 1, "it is asked for again");
+                assert!(left[0].1.contains("it cannot be set up"), "{}", left[0].1);
                 assert_eq!(asked(), "1\n", "the host still asks for the way back");
                 assert_eq!(
                     attached(index, TcAttachType::Ingress),
@@ -1501,6 +1508,7 @@ fn a_running_machines_tap_keeps_its_door_until_everything_of_the_worker_is_there
                 );
             },
         );
+        assert_eq!(across.left, [], "the second time it is taken");
         assert!(!door.exists(), "the door is gone");
         assert_eq!(asked(), "0\n");
         assert!(
@@ -1508,6 +1516,78 @@ fn a_running_machines_tap_keeps_its_door_until_everything_of_the_worker_is_there
             "what is asked once the tap is set up is answered: {}",
             across.unanswered
         );
+    });
+}
+
+/// As after a crash that one of two machines did not come back from.
+#[test]
+#[ignore = "needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo"]
+fn a_tap_with_a_door_is_taken_while_another_machine_has_no_tap() {
+    isolated("retake-alone", |settings| {
+        let (name, other) = ("vx-back", tap("vx-stays"));
+        let door = settings.pins.join(maps::DOORS).join(name);
+        let across = across_the_restart(
+            &settings,
+            name,
+            |settings| std::fs::remove_dir_all(&settings.pins).expect("the pins removed"),
+            |network| {
+                let index = system::index(name).expect("the tap");
+                let hook = Hook::new(index, TcAttachType::Ingress, Order::First);
+                attach(&mut network.ebpf, Program::FromOtherHosts, hook, &door)
+                    .expect("a program that stands for the door");
+                let mut both = routes(&tap(name));
+                both.nets.push(NetRoute {
+                    address: Ipv4Addr::new(10, 1, 2, 7),
+                    place: Place::Here { tap: other.clone() },
+                    ..both.nets[0].clone()
+                });
+                match network.apply(&both) {
+                    Err(Error::NoTap(tap)) => assert_eq!(tap, other),
+                    applied => panic!("{applied:?}"),
+                }
+                let nets = read::<Address, maps::Net>(network, names::NETS);
+                let here = |(address, _): &(Address, _)| *address == [10, 1, 2, 3];
+                assert!(nets.iter().any(here), "the one that is there is routed");
+            },
+        );
+        assert_eq!(across.left, []);
+        assert!(!door.exists(), "the door is gone");
+        assert!(
+            across.sent - across.answered <= across.during,
+            "what is asked once the tap is set up is answered: {}",
+            across.unanswered
+        );
+    });
+}
+
+/// A pinned link outlives the device it was at.
+#[test]
+#[ignore = "needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo"]
+fn a_tap_that_is_gone_is_told_also_while_its_pin_is_left() {
+    isolated("retake-gone", |settings| {
+        let (gone, address) = (tap("vx-gone"), Ipv4Addr::new(10, 1, 2, 3));
+        let pin = settings.pins.join(TAPS).join("vx-gone");
+        let mut network = Network::open(settings.clone()).expect("the network opens");
+        network
+            .tap(&gone, crate::Scope::Cluster, address)
+            .expect("the tap");
+        drop(network);
+        let status = std::process::Command::new("ip")
+            .args(["link", "del", "vx-gone"])
+            .status()
+            .expect("ip runs");
+        assert!(status.success(), "the tap is taken away");
+        let mut network = Network::open(settings).expect("the network opens again");
+        assert!(pin.exists(), "its pin is left");
+        let left = network.take_the_taps(&[crate::FoundTap {
+            tap: gone,
+            scope: crate::Scope::Cluster,
+            address,
+        }]);
+        let [(_, why)] = &left[..] else {
+            panic!("{left:?}")
+        };
+        assert!(why.starts_with("it is gone"), "{why}");
     });
 }
 
@@ -1526,6 +1606,7 @@ fn a_tap_whose_link_refuses_the_new_program_keeps_its_old_one_and_answers_on() {
             across.after, across.before,
             "the tap keeps the program it had"
         );
+        assert_eq!(across.left.len(), 1, "and is asked for again");
         assert!(pin.exists(), "the tap's link stays pinned");
         assert!(
             across.during > 0,
