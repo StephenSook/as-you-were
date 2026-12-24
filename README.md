@@ -48,27 +48,22 @@ The numbers in the picture are those of the list below it.
 
 ```mermaid
 flowchart TB
-    subgraph one["First Linux"]
-        virtax["(1) virtax runs<br/>the machines"]
-        panic["(2) panic: the<br/>processors are saved"]
-    end
-    memory["Memory that stays:<br/>machines and their state"]
-    subgraph two["Second Linux"]
-        checks["(3) raise-first<br/>checks the server"]
-        back["(4) raise-next: network<br/>and storage are back"]
-        monitors["(5) new monitors:<br/>machines go on"]
-        worker["(6) virtax's worker<br/>takes them back"]
-    end
     caller["Caller outside"]
-    virtax --> memory
-    panic --> memory
-    panic -->|"jump"| checks
-    checks --> back
-    back --> monitors
-    memory -->|"same memory"| monitors
-    monitors --> worker
-    virtax <--> caller
-    monitors <-->|"same connection"| caller
+    subgraph one["First Linux"]
+        direction LR
+        virtax["(1) virtax runs the machines"] --> panic["(2) panic: the processors are saved"]
+    end
+    memory["Memory that stays: the machines and their state"]
+    subgraph two["Second Linux"]
+        direction LR
+        checks["(3) raise-first checks the server"] --> back["(4) raise-next brings storage and network"]
+        back --> monitors["(5) new monitors: machines go on"] --> worker["(6) virtax's worker takes them back"]
+    end
+    caller <--> one
+    one --> memory
+    one -->|"jump"| two
+    memory -->|"same memory"| two
+    caller <-->|"same connection"| two
 ```
 
 1. **Before.** The machines' memory lies in a region that this server's Linux does not use for itself. A second Linux is loaded into memory of its own and waits.
