@@ -1418,6 +1418,24 @@ suite_group() {
   printf '#[test]\nfn in_the_library() { panic!("planted in the library"); }\n' > "$repo/virtax/worker/bin/src/lib.rs"
   want 1 'planted in the library' "suite: a test of the worker's library is run" bash "$suite" part worker-1 "$repo"
 
+  # One build for all test programs of the worker: a cargo that writes down what it is asked.
+  suite_base once
+  mkdir -p "$repo/virtax/worker/bin/src" "$work/bin-cargo"
+  printf '[package]\nname = "virtax-worker"\nedition = "2024"\n' > "$repo/virtax/worker/bin/Cargo.toml"
+  # As cargo starts it: in the crate's folder, and told which that is.
+  printf 'fn main() {}\n#[test]\nfn folder() {\n    assert_eq!(std::env::var("CARGO_MANIFEST_DIR").unwrap(), env!("CARGO_MANIFEST_DIR"));\n    assert!(std::path::Path::new("Cargo.toml").exists());\n}\n' \
+    > "$repo/virtax/worker/bin/src/main.rs"
+  printf '#[test]\nfn in_the_library() {}\n' > "$repo/virtax/worker/bin/src/lib.rs"
+  sed -i 's/"newplace"]/"newplace", "worker\/bin"]/' "$repo/virtax/Cargo.toml"
+  (cd "$repo/virtax" && cargo generate-lockfile --offline -q)
+  printf '#!/bin/sh\necho "$*" >> "%s"\nexec "%s" "$@"\n' "$work/cargo-asked" "$(command -v cargo)" > "$work/bin-cargo/cargo"
+  chmod +x "$work/bin-cargo/cargo"
+  rm -f "$work/cargo-asked"
+  want 0 '2 tests of virtax-worker in this part' 'suite: a program started here runs where and as cargo starts it' \
+    env "PATH=$work/bin-cargo:$PATH" bash "$suite" part worker-1 "$repo"
+  want 0 'one call' 'suite: and the worker was built by one call' \
+    bash -c 'n=$(grep "^test " "$1" | grep -vc -- " --doc"); [ "$n" = 1 ] && echo "one call" || { cat "$1"; exit 1; }' - "$work/cargo-asked"
+
   suite_base early
   printf 'fn is_root() -> bool { std::env::var_os("PLANT").is_some() }\n#[test]\nfn quiet() {\n    if !is_root() {\n        return;\n    }\n    panic!("planted");\n}\n' \
     >> "$repo/virtax/newplace/src/lib.rs"
@@ -1679,7 +1697,7 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=76
+    planned=78
     suite_group
     ;;
   workflow)

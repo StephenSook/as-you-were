@@ -282,11 +282,63 @@ every() { # every <n> <of how many> <lines>: the n-th of each so many lines
   awk -v n="$1" -v k="$2" 'NR % k == n % k' <<< "$3"
 }
 
+# A further "cargo test" builds the worker again, which takes minutes. So where a part starts its programs
+# one after another, every test program of the package is built by one call of cargo and started here.
+made_dir=$(mktemp -d)
+built=''
+made() { # made <package>: a line "kind name folder program" for each test program of it, in $made_dir/<package>
+  local file="$made_dir/$1" said
+  [ ! -s "$file" ] || return 0
+  echo "suite $part: builds every test program of $1 in one call" >&2
+  said=$(cargo test --locked --package "$1" --no-run --message-format=json) || stop "suite $part: does not build: $1"
+  printf '%s\n' "$said" | "$python" -c '
+import json, os, sys
+for line in sys.stdin:
+    m = json.loads(line)
+    if m.get("reason") == "compiler-artifact" and m["profile"]["test"] and m.get("executable"):
+        kind = next((k for k in m["target"]["kind"] if k in ("bin", "test", "example")), "lib")
+        print(kind, m["target"]["name"], os.path.dirname(m["manifest_path"]), m["executable"], sep="\t")' |
+    tr -d '\r' > "$file"
+  [ -s "$file" ] || stop "suite $part: $1 builds no test program"
+  echo "suite $part: built after $SECONDS s of this part" >&2
+}
+
+row_of() { # row_of <package> [cargo words for one program]: its lines of made
+  local kind='' name=''
+  read -r kind name <<< "${2:-}"
+  awk -F '\t' -v k="${kind#--}" -v n="$name" '(k == "" || $1 == k) && (n == "" || $2 == n)' "$made_dir/$1"
+}
+
+direct() { # direct <package> <cargo words for one program> <arguments of it...>: as "cargo test" starts it
+  local package=$1 words=$2 row folder program over
+  shift 2
+  row=$(row_of "$package" "$words")
+  [ "$(grep -c . <<< "$row")" = 1 ] || { echo "suite $part: not one test program for $package $words"; return 1; }
+  IFS=$'\t' read -r _ _ folder program <<< "$row"
+  over=${program%/*}
+  over=${over%/deps}
+  over=${over%/examples}
+  (cd "$folder" && CARGO_MANIFEST_DIR=$folder LD_LIBRARY_PATH="$over/deps:$over:$(rustc --print sysroot)/lib" \
+    bash "$lib/run-one.sh" "$program" "$@")
+}
+
+tests_of() { # tests_of <package> <cargo words for one program> <arguments of it...>
+  local package=$1 words=$2
+  shift 2
+  if [ -n "$built" ]; then
+    direct "$package" "$words" "$@"
+  else
+    # shellcheck disable=SC2086 # two words name a program
+    cargo test --locked --no-fail-fast --package "$package" $words -- "$@"
+  fi
+}
+
 run_half() { # run_half <package> <1|2> <cargo test words for one target>: half of its tests, by name
   # With MAY_BE_EMPTY=1 a program without tests is passed over: the crate is judged as a whole.
   local name=$1 n=$2 all names
   shift 2
-  all=$(cargo test --locked --package "$name" "$@" -- --list | sed -n 's/: test$//p' | LC_ALL=C sort |
+  [ -z "$built" ] || made "$name"
+  all=$(tests_of "$name" "$*" --list | sed -n 's/: test$//p' | LC_ALL=C sort |
     { grep -vxF -f <(apart "$name" "$*") || true; })
   if [ -z "$all" ]; then
     [ "${MAY_BE_EMPTY:-}" = 1 ] && return 0
@@ -295,7 +347,7 @@ run_half() { # run_half <package> <1|2> <cargo test words for one target>: half 
   names=$(every "$n" "${CUT:-2}" "$all")
   echo "suite $part: $(grep -c . <<< "$names") of $(wc -l <<< "$all") tests of $name $*"
   # shellcheck disable=SC2086 # one word a test
-  if [ -n "$names" ]; then ran cargo test --locked --no-fail-fast --package "$name" "$@" -- --exact $names; fi
+  if [ -n "$names" ]; then ran tests_of "$name" "$*" --exact $names; fi
 }
 
 run_programs() { # run_programs <package> <lines of programs_of>
@@ -311,10 +363,10 @@ run_alone() { # run_alone <package> [1|2]: its tests of alone.txt, one at a time
   out=$(mktemp)
   rows=$(alone_rows | awk -F '\t' -v p="$1" '$1 == p')
   if [ -n "${2:-}" ]; then rows=$(every "$2" 2 "$rows"); fi
+  if [ -n "$built" ] && [ -n "$rows" ]; then made "$1"; fi
   while IFS=$'\t' read -r package words test; do
     [ -n "$package" ] || continue
-    # shellcheck disable=SC2086 # two words name a program
-    if cargo test --locked --package "$package" $words -- --exact "$test" > "$out" 2>&1 &&
+    if tests_of "$package" "$words" --exact "$test" > "$out" 2>&1 &&
       grep -q '^test result: ok\. 1 passed' "$out"; then
       echo "suite $part: run alone: $package $test: ok"
     else
@@ -344,10 +396,9 @@ run_rooted() { # run_rooted <package>: its tests of as-root.txt, each as root by
   done <<< "$(rooted_rows)"
 }
 
-programs() { # programs <cargo test words...>: the test programs that these words build
-  local built
-  built=$(cargo test --locked "$@" --no-run --message-format=json) || stop "suite $part: does not build: $*"
-  printf '%s\n' "$built" | grep '"profile":{[^}]*"test":true' | sed -n 's/.*"executable":"\([^"]*\)".*/\1/p'
+programs() { # programs --package <package> [cargo words for one program]: its test programs
+  made "$2"
+  row_of "$2" "${*:3}" | cut -f4
 }
 
 # virtax's own check runs these with sudo, one row per place; the same rows here.
@@ -481,6 +532,9 @@ for line in "${selected[@]}"; do
       command -v "$program" > /dev/null || stop "suite $part: $program is not here, and tests of $name return at once without it"
     done
   fi
+  # The worker's quarters and its tests that run alone start a program many times.
+  built=''
+  if [[ $what == bins* || $what == alone* ]]; then built=1; fi
   case $what in
     all)
       # A test may load a shared library that cargo test does not make, so such a crate is built first, as
@@ -509,7 +563,8 @@ for line in "${selected[@]}"; do
       # The quarters are of the programs. A library of the worker, and the examples in its documentation,
       # run whole in the first quarter.
       if [ "$what" = bins1 ] && has_library "$name"; then
-        ran cargo test --locked --no-fail-fast --package "$name" --lib -- "${skip[@]}"
+        made "$name"
+        ran tests_of "$name" --lib "${skip[@]}"
         ran cargo test --locked --no-fail-fast --package "$name" --doc
       fi
       found=$(programs_of "$name")
