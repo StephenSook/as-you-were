@@ -416,8 +416,11 @@ impl Machine {
                 msrs.push(kvm_msr_entry { index: 0x4b56_4d00 + at, data: value, ..Default::default() });
             }
         }
-        // Whether it has the register that restrains guesses of the processor (IBRS).
-        if leaf(0x8000_0008, 0).is_some_and(|leaf| leaf.ebx >> 14 & 1 != 0) && random.below(2) == 0 {
+        // Whether it has the register that restrains guesses of the processor (IBRS): AMD's say it in one place and
+        // Intel's in another.
+        let restrains = leaf(0x8000_0008, 0).is_some_and(|leaf| leaf.ebx >> 14 & 1 != 0)
+            || leaf(7, 0).is_some_and(|leaf| leaf.edx >> 26 & 1 != 0);
+        if restrains && random.below(2) == 0 {
             msrs.push(kvm_msr_entry { index: 0x48, data: 1, ..Default::default() });
         }
         let set = vcpu.set_msrs(&Msrs::from_entries(&msrs)?)?;
@@ -485,7 +488,11 @@ impl Machine {
     fn scatter(&mut self, random: &mut Random, host: &virtax::state::Host) -> anyhow::Result<()> {
         let mut saved = self.save(host)?;
         for (vcpu, processor) in self.vcpus.iter().zip(&mut saved.processors) {
-            scatter(random, processor)?;
+            // An Intel processor says how many counters of events it has, of any event and of one each.
+            let leaves = vcpu.get_cpuid2(kvm_bindings::KVM_MAX_CPUID_ENTRIES)?;
+            let counters = leaves.as_slice().iter().find(|leaf| leaf.function == 0xa && leaf.eax & 0xff != 0);
+            let counters = counters.map_or([0; 2], |leaf| [leaf.eax >> 8 & 0xff, leaf.edx & 0x1f]);
+            scatter(random, processor, counters)?;
             virtax::state::restore_processor(vcpu, processor, host, None)?;
         }
         for chip in &mut saved.chips.irqchips {
@@ -541,7 +548,7 @@ fn events_of(counter: u32) -> (u64, u64) {
     (0x3_0070 + u64::from(counter), 0x1234_5678_9a00 + u64::from(counter))
 }
 
-fn scatter(random: &mut Random, processor: &mut saved::Processor) -> anyhow::Result<()> {
+fn scatter(random: &mut Random, processor: &mut saved::Processor, counters: [u32; 2]) -> anyhow::Result<()> {
     let mut regs = kvm_regs::read_from_bytes(&processor.regs[..]).map_err(|_| anyhow::anyhow!("regs"))?;
     for value in [&mut regs.rax, &mut regs.rcx, &mut regs.rdx, &mut regs.rsi, &mut regs.rdi, &mut regs.r15] {
         *value = random.next();
@@ -597,6 +604,9 @@ fn scatter(random: &mut Random, processor: &mut saved::Processor) -> anyhow::Res
             0xc001_0004..=0xc001_0007 => msr.data = events_of(msr.index & 3).1,
             0xc001_0200..=0xc001_020b if msr.index & 1 == 0 => msr.data = events_of((msr.index & 15) / 2).0,
             0xc001_0200..=0xc001_020b => msr.data = events_of((msr.index & 15) / 2).1,
+            0x186..=0x18d if msr.index - 0x186 < counters[0] => msr.data = 0x1_00c0 + u64::from(msr.index - 0x186),
+            0xc1..=0xc8 if msr.index - 0xc1 < counters[0] => msr.data = 0x1234_5678 + u64::from(msr.index),
+            0x309..=0x30b if msr.index - 0x309 < counters[1] => msr.data = 0x1234_5678 + u64::from(msr.index),
             0x3b => msr.data = random.next() & 0xffff,
             _ => {}
         }
