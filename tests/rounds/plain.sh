@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# The main control: a machine on unchanged virtax v0.1.18, its server panics for real and starts again in the normal way.
+# The main control: a machine on unchanged virtax, its server panics for real and starts again in the normal way. Which
+# release of virtax: tests/qemu/virtax.txt.
 # What has to come out: the caller's connection is gone, the machine started from zero, the value in its memory is lost.
 #
 #   plain.sh run <n> <folder> [--no-crash]   one round on server n of tests/qemu/server.sh, raw output into the new folder.
@@ -10,7 +11,7 @@
 #
 # Exit code: 0 as it has to be (after a crash everything was lost, without one nothing was), 1 not, 2 a round is not
 # complete, 3 a round is invalid: the server died of the computer under it (server.sh faults), which says nothing about
-# virtax. The highest one of all rounds is given, and the last line counts them all.
+# virtax. The highest one of all rounds is given. The last lines count them, those with each release of virtax by themselves.
 set -euo pipefail
 shopt -s inherit_errexit
 

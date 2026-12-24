@@ -149,6 +149,9 @@ def judge(folder, seen):
 
     start, old, new = (lines(folder / name) for name in FILES[:3])
     missing, crash, planted = [], meta["crash_ns"], meta["planted"]
+    release = re.fullmatch(r"vx (\d+\.\d+\.\d+), built from [0-9a-f]{40}\.", str(meta["virtax"]))
+    if not release:
+        return incomplete(f"it was not virtax as its makers publish it: {meta['virtax']}")
     if not re.fullmatch("[0-9a-f]{32}", str(kept)):
         return incomplete("meta.json names no value that the machine was given")
     for name, said, value in (("start.jsonl", start, None), ("caller.jsonl", old, kept), ("after.jsonl", new, None)):
@@ -215,8 +218,8 @@ def judge(folder, seen):
     server = "same" if meta["server_boot_before"] == meta["server_boot_after"] else "different"
     moment = "the crash was asked for" if planted else "the moment at which nothing was planted"
     seconds = (last["ns"] - crash) / 1e9
-    shown = {"planted": planted, "connection": connection, "boot": boot, "value": value, "seconds": seconds}
-    said = (f"{'CONTROL' if planted else 'CALM'} plain virtax: connection {connection}, boot id {boot}, value {value}\n"
+    shown = {"planted": planted, "connection": connection, "boot": boot, "value": value, "seconds": seconds, "virtax": release[1]}
+    said = (f"{'CONTROL' if planted else 'CALM'} plain virtax v{release[1]}: connection {connection}, boot id {boot}, value {value}\n"
             f"  {folder.name}: {len(before)} answers before and {len(late)} after {moment}; server's boot id {server}; "
             f"a new connection answered {seconds:.1f} s after it; the machine counts from "
             f"{answer['count']} (it was at {(before + late)[-1]['count']})")
@@ -228,19 +231,22 @@ def judge(folder, seen):
 
 
 def check(folders):
-    counted = dict.fromkeys(("lost everything", "did not", "calm and kept everything", "calm and did not", "incomplete", "invalid"), 0)
-    seen, worst = {}, 0
+    shows, nothing = ("lost everything", "did not", "calm and kept everything", "calm and did not"), ("incomplete", "invalid")
+    counted, seen, worst = {None: dict.fromkeys(nothing, 0)}, {}, 0
     for folder in folders:
         folder = pathlib.Path(folder).resolve()
         try:
-            code, word, said, _ = judge(folder, seen)
+            code, word, said, shown = judge(folder, seen)
         except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
-            code, word, said = 2, "incomplete", f"INCOMPLETE {folder.name}: it cannot be read: {type(error).__name__}: {error}"
+            code, word, shown = 2, "incomplete", None
+            said = f"INCOMPLETE {folder.name}: it cannot be read: {type(error).__name__}: {error}"
         print(said)
-        counted[word] += 1
+        counted.setdefault(shown and shown["virtax"], dict.fromkeys(shows, 0))[word] += 1
         worst = max(worst, code)
-    # Rounds without a crash are named only when there are any.
-    print(f"{len(folders)} rounds: " + ", ".join(f"{n} {word}" for word, n in counted.items() if n or "calm" not in word))
+    # Rounds of two releases of virtax are never one number. Those without a crash are named only when there are any.
+    for release, found in sorted(counted.items(), key=lambda x: (x[0] is None, x[0] or "")):
+        print(f"{sum(found.values())} rounds {f'with virtax v{release}' if release else 'show nothing'}: "
+              + ", ".join(f"{n} {word}" for word, n in found.items() if n or "calm" not in word))
     return worst
 
 

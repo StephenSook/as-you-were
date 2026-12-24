@@ -1,6 +1,6 @@
 # As You Were
 
-When a virtax server crashes, the machines on it should carry on where they were: same memory, same open connections, same confirmed writes. This repository builds that on virtax v0.1.18.
+When a virtax server crashes, the machines on it should carry on where they were: same memory, same open connections, same confirmed writes. This repository builds that on virtax v0.1.19.
 
 **State: in work since 23 December 2026.** What runs so far is the other half of the proof: a real virtax server that crashes for real, and a caller outside who sees what is lost today. That a machine goes on after the crash does not run yet. Results appear on this page only when a file in `results/` shows them.
 
@@ -8,13 +8,15 @@ When a virtax server crashes, the machines on it should carry on where they were
 
 <!-- made by tests/rounds/arms.py readme -->
 
-| When the server's Linux crashes           | with virtax alone | with As You Were        |
-|-------------------------------------------|-------------------|-------------------------|
-| The open connection is                    | reset             | not in this release yet |
-| The machine                               | starts anew       | not in this release yet |
-| A value that was only in its memory is    | gone              | not in this release yet |
-| Seconds until it answers a new connection | 19.6 to 25.0      | not in this release yet |
-| Rounds counted                            | 5                 | not in this release yet |
+| When the server's Linux crashes           | with virtax v0.1.19 alone | with As You Were        |
+|-------------------------------------------|---------------------------|-------------------------|
+| The open connection is                    | not recorded yet          | not in this release yet |
+| The machine                               | not recorded yet          | not in this release yet |
+| A value that was only in its memory is    | not recorded yet          | not in this release yet |
+| Seconds until it answers a new connection | not recorded yet          | not in this release yet |
+| Rounds counted                            | not recorded yet          | not in this release yet |
+
+With virtax v0.1.18, which came before and is not counted above: connection reset, machine starts anew, value gone; seconds until it answers a new connection: 19.6 to 25.0; rounds counted: 5.
 
 <!-- end of what arms.py made -->
 
@@ -29,7 +31,7 @@ git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./
 ```
 
 1. `./try` names everything that this computer lacks, all at once, and asks before it repairs it.
-2. It makes a virtual server with Linux 7.0 and virtax v0.1.18, exactly as its makers publish it.
+2. It makes a virtual server with Linux 7.0 and virtax v0.1.19, exactly as its makers publish it.
 3. It starts a machine there, and a caller outside talks to it over one connection.
 4. It makes the server's Linux panic, waits until it is up again, and shows what became of the machine.
 

@@ -379,7 +379,8 @@ class Elsewhere(unittest.TestCase):
     def test_recorded_rounds_are_counted_again(self):
         run = self.run_there("check")
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
-        self.assertRegex(run.stdout, r"(?m)^[6-9]\d* rounds: \d+ lost everything, 0 did not, .*0 incomplete, 0 invalid$")
+        self.assertRegex(run.stdout, r"(?m)^[6-9]\d* rounds with virtax v0\.1\.18: \d+ lost everything, 0 did not")
+        self.assertRegex(run.stdout, r"(?m)^0 rounds show nothing: 0 incomplete, 0 invalid$")
         spoiled = self.folder / "spoiled"
         shutil.copytree(HERE.parent.parent / "results/plain-1", spoiled)
         with open(spoiled / "caller.jsonl", "a") as out:

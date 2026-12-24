@@ -47,6 +47,7 @@ ROUND = HERE.parent / "rounds" / "plain.sh"
 ARMS = HERE.parent / "rounds" / "arms.py"
 SERVER = HERE / "server.sh"
 MEMORY = 4096
+VIRTAX = re.search(r"(?m)^version (\S+)$", (HERE / "virtax.txt").read_text())[1]
 
 
 def place(name, standard, below):
@@ -71,7 +72,7 @@ STEPS = [
      ["virtax wants Linux 7.0, so that goes onto Ubuntu's disk now",
       "every package comes from Ubuntu as it was on one fixed day: you get the disk that we tested",
       "this is the longest step, and it is done once"]),
-    ("virtax", "loading virtax v0.1.18 from its makers", r"image: downloading SHA256SUMS",
+    ("virtax", f"loading virtax v{VIRTAX} from its makers", r"image: downloading SHA256SUMS",
      ["unchanged, and each file is checked against the hash that we wrote down"]),
     ("install", "installing virtax on the server", r"server \d+: installing",
      ["virtax's own installer does it, as on any real server",
@@ -452,7 +453,7 @@ def report(folder, said, disk):
     def lines(path):
         return path.read_text(encoding="utf-8").splitlines() if path.exists() else ["(not here)"]
 
-    meta, theirs = json.loads((folder / "meta.json").read_text()), CACHE / "virtax-0.1.18/releases/0.1.18"
+    meta, theirs = json.loads((folder / "meta.json").read_text()), CACHE / f"virtax-{VIRTAX}/releases/{VIRTAX}"
     commit = subprocess.run(["bash", str(HERE.parent / "rounds/which-tree.sh"), "--commit"], capture_output=True, text=True).stdout.strip()
     chain = subprocess.run(["qemu-img", "info", "--backing-chain", "--output=json", str(disk)],
                            capture_output=True, text=True).stdout
@@ -552,7 +553,7 @@ def control(memory, server, step=False):
     there, _ = server.there()
     here = {"ubuntu": "base" in there, "disk": "base" in there, "virtax": "virtax" in there, "install": "installed" in there}
     about = max(1, round(sum(times.of(step[0]) for step in STEPS if not here.get(step[0])) / 60))
-    print(f"\nA server with virtax v0.1.18 as its makers publish it is going to crash. This takes about {about} min."
+    print(f"\nA server with virtax v{VIRTAX} as its makers publish it is going to crash. This takes about {about} min."
           f"{'' if here['disk'] else ' Most of that, and 1 GB to load, is to make the server: the next time it is there already.'}\n")
     at, result = 0, []
 

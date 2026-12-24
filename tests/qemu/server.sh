@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A test server that may die: a virtual computer with Ubuntu 24.04, Linux 7.0 and real virtax v0.1.18 on one node.
+# A test server that may die: a virtual computer with Ubuntu 24.04, Linux 7.0 and real virtax on one node. Which release: virtax.txt.
 # It needs an x86-64 Linux computer with KVM. What runs on that computer is outside of the server: it sees the server
 # only over the network and over its serial console, and it stays alive when the server's Linux crashes.
 #
@@ -7,7 +7,7 @@
 #                                     the same options is left alone; with others, or with --fresh, this stops with an error.
 #       --mem <MiB>                   memory (AYW_MEM, or 6144)
 #       --cpus <n>                    processors (4)
-#       --virtax release|none|ours|<dir>   the makers' own v0.1.18 (as is), no virtax, our build, or one that you made:
+#       --virtax release|none|ours|<dir>   the makers' own build (as is), no virtax, our build, or one that you made:
 #                                     see image.sh for what <dir> holds
 #       --add "<packages>"            also install these Ubuntu packages, as of the day that image.sh names: --add kdump-tools
 #       --append "<arguments>"        more kernel arguments, taken as they are: --append 'memmap=2G!4G crashkernel=512M',
@@ -494,13 +494,14 @@ installed() { # installed <kind and version> <hash of the base> [packages]
 }
 
 there() {
-  local have base made disk
+  local have base made disk release
   have=$(bash "$here/image.sh" there)
   echo "$have"
   base=$(sed -n 's/^base //p' <<< "$have")
   [ -n "$base" ] || return 0
   made=$(cat "$base.sha256")
-  disk=$(installed installed-virtax-0.1.18 "$made")
+  release=$(of_virtax version)
+  disk=$(installed "installed-virtax-$release" "$made")
   [ ! -f "$disk" ] || echo installed
 }
 
