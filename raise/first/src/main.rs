@@ -50,9 +50,8 @@ const PATIENCE: Duration = Duration::from_secs(10);
 const LIMIT: Duration = Duration::from_secs(180);
 const EACH: Duration = Duration::from_millis(200);
 const KEPT: &str = "/keep/machines";
-/// What `NEXT` has done so far, a line for each step, and why it ended when it did not end well.
+/// What `NEXT` has done so far, a line for each step.
 const STEPS: &str = "/run/raise/steps.txt";
-const WHY: &str = "/run/raise/why";
 /// Which machines run, as `NEXT` says it when it is asked, and where their monitors listen.
 const LIVING: &str = "/run/raise/living";
 const MONITORS: &str = "/run/virtax/vmm";
@@ -387,11 +386,11 @@ fn go_on(wake: &Wake) -> String {
     let steps = fs::read_to_string(STEPS).unwrap_or_default();
     let wrong = match ended {
         Ok(Some(status)) if status.success() => None,
-        // Its own words say more than how it ended. When it was killed there are none, and what it did last is the best.
-        Ok(Some(status)) => Some(match read(WHY).map(|why| why.trim().replace('\n', "; ")) {
-            Ok(why) if !why.is_empty() => why,
-            _ => format!("{NEXT} ended: {status}, after: {}", went::last(&steps).unwrap_or("nothing that it did")),
-        }),
+        Ok(Some(status)) => {
+            // Without that file it was killed, and then how it ended is all that can be said.
+            let own = fs::File::open(went::WHY).and_then(went::own_words).unwrap_or(None);
+            Some(went::why(own.as_deref(), &format!("{NEXT} ended: {status}"), &steps))
+        }
         Ok(None) => Some(format!("{NEXT} did not end in {} s", limit.as_secs())),
         Err(error) => Some(format!("{NEXT}: {error}")),
     };

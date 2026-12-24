@@ -7,7 +7,9 @@ arms.py show <folder>...     these rounds, all with one release of virtax. When 
 arms.py readme [--check]     all recorded ones in results/, written between the two marks in README.md: a table of those with the
                              release that tests/qemu/virtax.txt names, and a line for each earlier one. The crashes in results/vx
                              are the column with As You Were: those of the build that crashed last, and a line for each build
-                             before it. With --check it only says whether that is what stands there
+                             before it. Its row on writes needs a disk, and the rounds of plain.py have none: with virtax alone it
+                             is counted from results/witness-checks, by the same two judges (results/facts.json).
+                             With --check it only says whether that is what stands there
 arms.py check [<folder>...]  counts them again from their raw files, without a folder all that make the table
 """
 import json
@@ -63,6 +65,10 @@ def halves(rounds):
     return [x for x in rounds if not x["ours"]], [x for x in rounds if x["ours"]]
 
 
+def written(fact):
+    return f"{fact['value']:,} of {fact['n']:,}" + fact["unit"].removeprefix("writes")
+
+
 KINDS = {"qemu": "a virtual server", "metal": "a real server"}
 
 
@@ -92,10 +98,11 @@ def judged(root, release):
             count = facts.get(f"{root.name}-went-on-{rig}-{build[:8]}-{commit[:8]}")
             silent, new = (sorted(facts[x]["value"] / 1000 for x in (f"{root.name}-{what}-{name}" for name in crashed["names"]) if x in facts)
                            for what in ("silence", "new"))
-            if not count or len(silent) != count["value"] or len(new) not in (0, len(silent)):
+            disk = facts.get(f"{root.name}-confirmed-before-on-disk-{rig}-{build[:8]}-{commit[:8]}")
+            if not count or len(silent) != count["value"] or len(new) not in (0, len(silent)) or silent and not disk:
                 sys.exit(f"{root}/again.txt does not have what these crashes show: python3 tests/rounds/again.py {root}")
             found.setdefault(rig, []).append({"build": version.split("+ayw.")[1], "crashes": count["n"], "went_on": count["value"],
-                                              "silent": silent, "new": new, "installed": crashed["images"] == {True}})
+                                              "silent": silent, "new": new, "disk": disk, "installed": crashed["images"] == {True}})
     return found
 
 
@@ -132,16 +139,23 @@ def recorded(kind):
     return counted(sorted(x for name in kind for x in (ROOT / "results").glob(name)))
 
 
-def table(alone, ours, release, of="", judges=None):
-    """Markdown that a terminal shows well, too."""
+def table(alone, ours, release, of="", judges=None, writes=None):
+    """Markdown that a terminal shows well, too. `writes`: what virtax alone kept of the writes on a disk, in crashes that were judged."""
     names = [name for name, _ in ROWS] + ["Longest silence on the open connection, in seconds", "Seconds until it answers a new connection", "Rounds counted"]
     right = [("with As You Were", column(ours))] if ours or not judges else []
     for rig, (x, *_) in (judges or {}).items():
         right.append((f"with As You Were, build {x['build']}{', on a real server' if rig == 'metal' else ''}", of_judged(x)))
     lines = [["When the server's Linux crashes", f"with virtax v{release} alone{of}", *(title for title, _ in right)],
              *zip(names, column(alone, "not recorded yet"), *(cells for _, cells in right))]
+    facts = [x["id"] for x in (writes, *(x["disk"] for x, *_ in (judges or {}).values())) if x]
+    if judges:
+        cells = [written(x["disk"]) if x["disk"] else "not read" for x, *_ in judges.values()]
+        lines.insert(1 + len(ROWS), ["Writes confirmed before the crash and on the disk after it", written(writes) if writes else "not recorded yet",
+                                     *["-"] * (len(right) - len(cells)), *cells])
     wide = [max(len(line[i]) for line in lines) for i in range(len(lines[0]))]
     text = ["| " + " | ".join(cell.ljust(w) for cell, w in zip(line, wide)) + " |" for line in lines]
+    if facts:
+        text[1 + len(ROWS)] = f"{text[1 + len(ROWS)][:-1]}<!-- fact: {', '.join(facts)} --> |"
     return "\n".join([text[0], "|" + "|".join("-" * (w + 2) for w in wide) + "|", *text[1:]])
 
 
@@ -157,7 +171,10 @@ def readme(check, path=ROOT / "README.md", results=ROOT / "results"):
     release = re.search(r"(?m)^version (\S+)$", (ROOT / "tests/qemu/virtax.txt").read_text())[1]
     rounds = releases(alone)
     judges = judged(results / "vx", release) if (results / "vx").exists() else None
-    said = [table(rounds.pop(release, []), counted(sorted(results.glob("ours-*"))), release, judges=judges),
+    alone_on_disk = "control-plain-confirmed-before-on-disk"
+    kept = json.loads((results / "facts.json").read_text(encoding="utf-8")).get(alone_on_disk) if judges else None
+    writes = dict(kept, id=alone_on_disk) if kept and (kept["virtax"], kept["rig"]) == (release, "qemu") else None
+    said = [table(rounds.pop(release, []), counted(sorted(results.glob("ours-*"))), release, judges=judges, writes=writes),
             *(before(rig, x) for rig, (_, *older) in (judges or {}).items() for x in older), *(earlier(*x) for x in rounds.items())]
     wanted = "\n\n".join([top + MARKS[0], *said, MARKS[1] + after])
     if check and wanted != text:

@@ -19,5 +19,6 @@ These two rounds are not counted, and their times mean nothing: the plant takes 
 computer. In a try before them the plant was a program in the place of virtax-vmm. There was no crash then, because
 `raise status` said before it: NOT PROTECTED: /usr/local/bin/virtax-vmm on the drive is of another build.
 
-The files are named as in results/vx/README.txt, and kernel.txt is without the same lines. In old there is no
-steps.txt, monitor.txt or storage.txt: they lie in the memory of the second Linux, and that was gone.
+again.txt has what both judges say of the two today. The files are named as in results/vx/README.txt, and kernel.txt is
+without the same lines. In old there is no steps.txt, monitor.txt or storage.txt: they lie in the memory of the second
+Linux, and that was gone.
