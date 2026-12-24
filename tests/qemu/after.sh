@@ -50,6 +50,8 @@ echo "and now $minutes minutes"
 on "sleep \$(($minutes * 60 - \$(cut -d. -f1 /proc/uptime)))"
 
 check 'the machine still is' "$start" "$(inside || true)" # ignored: no answer is a wrong one
+# This server has a SATA card. Whether one wakes its drives in turn shows on a real card alone, but not whether it may.
+check 'a SATA card looks at all its ports at once' 1 "$(on 'cat /sys/module/libahci/parameters/ignore_sss')"
 check 'no service failed' '' "$(on 'systemctl --failed --plain --no-legend' | cut -d' ' -f1 | xargs)"
 check 'and systemd has ended the start' running "$(on 'systemctl is-system-running' || true)" # ignored: another word is an answer
 rc=0

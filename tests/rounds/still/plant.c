@@ -5,6 +5,7 @@
  * signal if it is told to, and then crashes this Linux for real. Everything it
  * does is a planted fault, and it says so.
  */
+#include <linux/console.h>
 #include <linux/delay.h>
 #include <linux/gfp.h>
 #include <linux/io.h>
@@ -137,6 +138,12 @@ static int __init plant_init(void)
 		number = register_nmi_handler(NMI_LOCAL, plant_deafen, NMI_FLAG_FIRST, "plant");
 		if (number)
 			return number;
+		pr_emerg("planted: processor %d gets deaf to the stop signal\n", deaf);
+		/*
+		 * Not while it prints. Whoever prints after it would wait for it, so the crash might never come, and
+		 * nothing of the crash would be on the console.
+		 */
+		console_lock();
 		/*
 		 * From here to the crash nobody else gets this processor: another program could want an
 		 * answer of the deaf one, and would wait for it for ever.
@@ -145,7 +152,7 @@ static int __init plant_init(void)
 		__apic_send_IPI_mask(cpumask_of(deaf), NMI_VECTOR);
 		while (!READ_ONCE(heard))
 			cpu_relax();
-		pr_emerg("planted: processor %d is deaf to the stop signal\n", deaf);
+		console_unlock();
 	}
 	if (oops == 2) {
 		pr_emerg("planted by a test: a wrong write in a program's call, on processor %d\n", raw_smp_processor_id());
