@@ -2596,25 +2596,44 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
 
     /// Keeps `id` as arriving here, or no longer, across restarts.
     fn arriving(&self, id: &MachineId, arriving: bool) {
+        if let Err(error) = self.keep_arriving(id, arriving) {
+            let path = arriving_path(&self.parts.paths.held);
+            tracing::warn!(%id, path = %path.display(), "the machines arriving here are not kept: {error}");
+        }
+    }
+
+    /// The same, and an error where it is not on disk when this returns.
+    fn keep_arriving(&self, id: &MachineId, arriving: bool) -> Result<(), String> {
         let mut kept = lock(&self.arriving);
         let changed = match arriving {
             true => kept.insert(id.clone()),
             false => kept.remove(id),
         };
         if !changed {
-            return;
+            return Ok(());
         }
         let ids: Vec<&str> = kept.iter().map(|id| id.0.as_str()).collect();
         let path = arriving_path(&self.parts.paths.held);
-        let written = serde_json::to_vec(&ids)
+        serde_json::to_vec(&ids)
             .map_err(|error| error.to_string())
             .and_then(|bytes| {
                 durable::replace(&*self.steps, &path, &bytes, durable::Keeping::Synced)
                     .map_err(|error| error.to_string())
-            });
-        if let Err(error) = written {
-            tracing::warn!(%id, path = %path.display(), "the machines arriving here are not kept: {error}");
+            })
+    }
+
+    /// Keeps `id`, whose last is here, as arriving before it is said to be
+    /// here. Where machines are brought back that has to be on disk: a worker
+    /// started again without it would take the machine for one that never came,
+    /// while the one it came from has it here.
+    fn marks_as_arriving(&self, id: &MachineId) -> anyhow::Result<()> {
+        if self.raised.is_none() {
+            return Ok(());
         }
+        self.keep_arriving(id, true).map_err(|error| {
+            lock(&self.arriving).remove(id);
+            anyhow!("machine {id} is not taken: that it arrives here cannot be written down: {error}")
+        })
     }
 }
 
@@ -7229,7 +7248,10 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         }
         let written = started.elapsed();
         match self.receiving.lock().await.get_mut(&id) {
-            Some(receiving) => receiving.state = Some(state),
+            Some(receiving) => {
+                self.marks_as_arriving(&id)?;
+                receiving.state = Some(state);
+            }
             None => bail!("the move of machine {id} was called off while its last came"),
         }
         lock(&self.landing).insert(id.clone());
