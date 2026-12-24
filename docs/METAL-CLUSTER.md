@@ -31,7 +31,7 @@ Ask the provider before the hour begins:
 | A normal start | seconds | minutes, and another time on each | the rule that servers with the same kind of comeback are back within one second of each other holds for the second Linux only |
 | Between two rounds | the servers are stopped and started | cannot be switched off | all three restart in order, at the same time <!-- not a result: how the scripts do it --> |
 | Second address | made with the server | comes beside what the provider wrote for the card | a file for `systemd-networkd` next to the provider's own. A server that is not in its hands is refused |
-| The way back to the callers | in one network with the test | many providers let in nothing but logins | each machine opens a connection to its caller on server 4. Before anything is installed, server 1 knocks there once, and a closed door is named with the address that has to be let in |
+| The way back to the callers | in one network with the test | many providers let in nothing but logins | each machine opens a connection to its caller on server 4. That comes from the server that the machine is on. Before anything is installed, servers 2 and 3 knock there once, and a closed door is named with the address that has to be let in |
 | The pool | a drive of its own | one file on the drive of server 4 | `tests/metal/cluster.sh` makes it, and refuses with less than 20 GiB free <!-- not a result: what the script asks for --> |
 | The firmware's store for crashes | none | a crash can fill it, and then the server does not start | `efi_pstore` is taken out and blocked before anything is crashed |
 | The internet | no way in | everybody can knock | a public port of virtax lets only the caller in (`vx port ... --from`) |
