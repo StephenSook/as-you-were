@@ -192,7 +192,7 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
 
 round() { # round <kind> <number>
   local kind=$1 number=$2 to=$out/$1-$2 crash=$(($2 % cpus)) deaf=-1 late=0 first=raise-first boot from running flood
-  local over='' way='' raise=raise khz end
+  local over='' way='' raise=raise khz end order
   mkdir "$to"
   case $kind in
     deaf | late | CONTROL-deaf) deaf=$(((crash + 1 + number % (cpus - 1)) % cpus)) ;;
@@ -274,10 +274,14 @@ round() { # round <kind> <number>
   running=$(on nproc)
   boot=$(on cat /proc/sys/kernel/random/boot_id)
   from=$(server console "$n" --size)
-  timeout 5 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "bash /root/still/server.sh crash $crash $deaf $late $way" \
-    > /dev/null 2>&1 < /dev/null || true # ignored: the login never ends in order, its server is gone.
+  # Beside the wait for the next Linux: this login never ends in order, and on a slow computer it takes some seconds before
+  # the crash is ordered.
+  timeout 60 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "bash /root/still/server.sh crash $crash $deaf $late $way" \
+    > /dev/null 2>&1 < /dev/null &
+  order=$!
   back "$boot"
-  # ignored: it may have ended with the server.
+  # ignored: each may have ended with the server.
+  kill "$order" 2> /dev/null || true
   kill "$flood" 2> /dev/null || true
   case $kind in
     *system) stays "$to" 600 ;;
