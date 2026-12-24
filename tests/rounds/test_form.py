@@ -307,7 +307,7 @@ def test_the_verifier_opens_nothing_afterwards(stand, tmp_path):
     said = [next(e["data"]["verifier"] for e in rows(w.path / "events.jsonl") if e["step"] == "stream")
             for w in (a, b)]
     assert said[0] != said[1]
-    assert said[0] not in "".join(p.read_text() for p in b.path.iterdir())
+    assert not any(said[0].encode() in p.read_bytes() for p in b.path.iterdir())
 
 
 # The server.

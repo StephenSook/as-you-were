@@ -176,7 +176,7 @@ def test_an_event_that_did_not_happen(service, tmp_path, case):
     w = Witness.open(service(), tmp_path / "round")
     w.mark("boundary", {"case": case})
     assert w.check() == {"verdict": "INCOMPLETE", "reason": "event_not_observed"} | {
-        k: v for k, v in w.steps[-1]["data"].items() if k not in ("verdict", "reason")}
+        k: v for k, v in w.steps[-1]["data"].items() if k not in ("verdict", "reason", "about")}
 
 
 @pytest.mark.parametrize("found,verdict,reason", [

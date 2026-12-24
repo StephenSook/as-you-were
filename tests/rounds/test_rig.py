@@ -115,7 +115,7 @@ def test_no_address_and_no_key_in_any_file(metal, stand):
     assert len(secret) == 4
     for p in metal.rglob("*"):
         if p.is_file():
-            assert not any(s in p.read_text() for s in secret), p
+            assert not any(s.encode() in p.read_bytes() for s in secret), p
 
 
 @pytest.mark.parametrize("line", ["listener_address=server.example", "listener_key=ssh-ed25519 AAAAserver",
