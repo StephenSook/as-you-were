@@ -845,9 +845,9 @@ on "sudo sed -i 's/^KEEP_AT=.*/KEEP_AT=$keep/' /var/lib/raise/areas"
 echo '== lost memory'
 restart
 check 'an empty kept disk is made again with the same id' "/keep ext4 $id" "$(on 'findmnt -no TARGET,FSTYPE,UUID /keep' | tr -s ' ')"
-# The storage server writes down at its start which one it is and what its pools are.
+# The storage server writes down at its start which one it is and what its pools are, and raise arm sets room aside.
 check 'nothing is in it but what this start wrote' 'none yes' \
-  "$(on 'find /keep -type f ! -path "/keep/raise/net.*" ! -path /keep/storage/life ! -path /keep/storage/pools; echo none' | xargs) $(alive)"
+  "$(on 'find /keep -type f ! -path "/keep/raise/net.*" ! -path /keep/raise/spare ! -path /keep/storage/life ! -path /keep/storage/pools; echo none' | xargs) $(alive)"
 check 'and a new list of the network' "active root 600 $newer" "$(listed)"
 
 echo '== a kept disk of ours that is damaged'
