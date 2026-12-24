@@ -3,7 +3,9 @@
 # It writes nothing before all needs are met, and a further call with the same sizes changes nothing.
 # The kept disk is made after the restart, by keep.sh. That first start is a try: when it does not come up, the next one
 # is as before (menu.sh).
-# Usage: install.sh --region <GiB> --keep <GiB> --second <MiB> [--programs <folder>] [--console]
+# Usage: install.sh [--region <GiB>] --keep <GiB> --second <MiB> [--programs <folder>] [--console]
+# --region: the kept memory of machines. A server with only an ingress node has none (role.sh): it keeps connections.
+# It ends with 3 on a server that has nothing to keep, as one with only a control node, and changes nothing there.
 # --programs: the folder with what this release was built to, and with `release`, a list of it (<sha256>  <name>). From
 # there comes raise-net, which keeps the list of this server's network. Without the word what is installed stays, and
 # where there is no raise-net, machines come back without their network.
@@ -40,6 +42,7 @@ if [ -n "$programs" ] && ! (cd "$programs" && sha256sum --check --quiet --ignore
   echo "$programs/release is not the list of what is in that folder (list.sh). Nothing was changed."
   exit 1
 fi
+keeps=$(bash "$here/role.sh") || { rc=$?; echo 'Nothing was changed.'; exit "$rc"; }
 bash "$here/preflight.sh" --region "$region" --keep "$keep" --second "$second" --install $console || { echo 'Nothing was changed.'; exit 1; }
 
 # The start of the largest piece of memory above 4 GiB. What is below is short, and the second Linux
@@ -66,6 +69,7 @@ if [ -f "$state/areas" ]; then
 else
   at=$(place $(((region + keep) << 30))) || { echo "No single piece of memory above 4 GiB has $((region + keep)) GiB. Nothing was changed."; exit 1; }
   REGION_AT=$at
+  [ "$region" != 0 ] || REGION_AT=0x0
   REGION_SIZE=$(printf '0x%x' $((region << 30)))
   KEEP_AT=$(printf '0x%x' $((at + (region << 30))))
   KEEP_SIZE=$(printf '0x%x' $((keep << 30)))
@@ -74,7 +78,8 @@ else
 fi
 # A crashkernel= with an address of its own failed in some starts, because the kernel had put itself there. And a start
 # that ends in a panic has to go on to the next one, not stand still.
-line="memmap=$((REGION_SIZE >> 20))M\$$REGION_AT memmap=$((KEEP_SIZE >> 20))M!$KEEP_AT crashkernel=${SECOND_MIB}M panic=10"
+line="memmap=$((KEEP_SIZE >> 20))M!$KEEP_AT crashkernel=${SECOND_MIB}M panic=10"
+[ "$keeps" != machines ] || line="memmap=$((REGION_SIZE >> 20))M\$$REGION_AT $line"
 
 mkdir -p "$state" "$lib/units"
 install -d -o root -m 0700 /keep
@@ -108,8 +113,9 @@ KEEP_SIZE=$KEEP_SIZE
 KEEP_ID=$KEEP_ID
 SECOND_MIB=$SECOND_MIB"
 write "$lib/line" 644 <<< "$line"
-for script in apic came-up dumps keep kept; do write "$lib/$script.sh" 755 < "$here/$script.sh"; done
-write /etc/modprobe.d/raise.conf 644 <<< "options virtax_host keep_at=$REGION_AT keep_size=$REGION_SIZE"
+for script in apic came-up dumps keep kept role; do write "$lib/$script.sh" 755 < "$here/$script.sh"; done
+[ "$keeps" != machines ] ||
+  write /etc/modprobe.d/raise.conf 644 <<< "options virtax_host keep_at=$REGION_AT keep_size=$REGION_SIZE"
 write "$panics" 644 < "$here/panic.conf"
 # At every start systemd does this.
 sysctl -q -p "$panics"
@@ -130,7 +136,9 @@ fi
 [[ $others$changed != *1* ]] || systemctl daemon-reload
 # One that runs is still the older program. Before the restart there is no place for its list, so it is not started.
 [ "$changed" = 0 ] || ! mountpoint -q /keep || systemctl restart raise-net.service
-[ -e "$lib/raise-net" ] || echo 'There is no raise-net here (--programs), so after a crash machines come back without their network.'
+lost='machines come back without their network'
+[ "$keeps" = machines ] || lost='no connection comes back'
+[ -e "$lib/raise-net" ] || echo "There is no raise-net here (--programs), so after a crash $lost."
 
 # Of two crashkernel= only one counts. That of a dump tool comes back in a start without ours.
 write "$menu" 644 << 'MENU'
@@ -155,7 +163,8 @@ if ! grep -qxF -- "$in_grub" "$grub" || ! grep -qE '^\s*linux\s.* \$\{raise\}( |
 fi
 
 bash "$here/dumps.sh" off
-bash "$here/apic.sh" off
+[ "$keeps" != machines ] || bash "$here/apic.sh" off
+[ "$keeps" = machines ] || echo 'This server keeps connections, no machines.'
 
 if ! bash "$lib/came-up.sh" check > /dev/null; then
   tried=$(grub-editenv - list | sed -n 's/^raise_state=//p')
@@ -166,7 +175,9 @@ if ! bash "$lib/came-up.sh" check > /dev/null; then
   case $tried in again | failed) echo 'The start with kept memory did not come up, and this one is without it. The next one tries once more.' ;; esac
   next=$([ -n "$console" ] && echo ok || echo try)
   [ "$tried" = "$next" ] || grub-editenv - set "raise_state=$next"
-  echo "At the next start $((REGION_SIZE >> 30)) GiB at $REGION_AT and $((KEEP_SIZE >> 30)) GiB at $KEEP_AT are kept, and $SECOND_MIB MiB are set aside for the second Linux."
+  kept="$((KEEP_SIZE >> 30)) GiB at $KEEP_AT"
+  [ "$keeps" != machines ] || kept="$((REGION_SIZE >> 30)) GiB at $REGION_AT and $kept"
+  echo "At the next start $kept are kept, and $SECOND_MIB MiB are set aside for the second Linux."
   echo 'Restart this server now. The kept disk is made then.'
   [ -n "$console" ] || echo 'If that start does not come up, press reset once: the start after it is as before the installation.'
 elif mountpoint -q /keep; then

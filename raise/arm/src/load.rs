@@ -9,6 +9,7 @@ use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 
 use raise_first::devices::{self, Card};
+use raise_first::keeps::{self, Keeps};
 use raise_first::order::Order;
 use raise_first::{host, processor, watchdogs};
 use serde::{Deserialize, Serialize};
@@ -26,6 +27,9 @@ const WATCHED: &str = "/sys/module/virtax_host/parameters/still_watched";
 const ONLINE: &str = "/sys/devices/system/cpu/online";
 /// "armed", or why the machines' pages do not lie in kept memory.
 const KEPT: &str = "/sys/module/virtax_host/parameters/keep_state";
+
+/// What of the image puts the network back.
+const NETWORK: &str = "bin/raise-net";
 
 const UNLOAD: libc::c_ulong = 1;
 const ON_CRASH: libc::c_ulong = 2;
@@ -48,6 +52,8 @@ pub struct Range {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Record {
+    /// "machines" or "connections".
+    pub keeps: String,
     pub kernel: Source,
     /// The image, and the few files that go in front of it, as they were loaded together.
     pub initramfs: Source,
@@ -95,6 +101,11 @@ pub fn order() -> Result<Order, String> {
         return Err(format!("the stop of {} processors is watched, and running are {}", watched.trim(), online.trim()));
     }
     Ok(order)
+}
+
+/// How many processors run.
+pub fn running() -> Result<usize, String> {
+    fs::read_to_string(ONLINE).map(|list| count(&list)).map_err(|error| format!("{ONLINE}: {error}"))
 }
 
 /// How many processors a list as `0-3,6` has.
@@ -178,6 +189,7 @@ pub fn unload() -> Result<(), String> {
 
 /// What to load, and what to write down about the Linux that it stands in for.
 pub struct Plan<'a> {
+    pub keeps: Keeps,
     pub kernel: &'a Path,
     pub image: &'a Path,
     /// The few files that go in front of the image.
@@ -185,8 +197,8 @@ pub struct Plan<'a> {
     pub line: &'a str,
     pub kvm: Vec<String>,
     pub module: Vec<String>,
-    /// The note of the build of that module, which the image has to have.
-    pub build: Vec<u8>,
+    /// The note of the build of that module, which the image has to have. None on a server without it.
+    pub build: Option<Vec<u8>>,
     pub release: Option<Release>,
     pub switches: Vec<String>,
     pub cards: Vec<String>,
@@ -196,15 +208,24 @@ pub struct Plan<'a> {
 
 /// Loads it and writes the record, but only when the kernel then really holds what the files have.
 pub fn load(plan: Plan) -> Result<Record, String> {
-    let Plan { kernel, image, front, line, kvm, module, build, release, switches, cards, reach, watchdogs } = plan;
+    let Plan { keeps, kernel, image, front, line, kvm, module, build, release, switches, cards, reach, watchdogs } =
+        plan;
     let read = |path: &Path| fs::read(path).map_err(|error| format!("{}: {error}", path.display()));
     let kernel_bytes = read(kernel)?;
     let mut initramfs_bytes = front.to_vec();
     initramfs_bytes.extend(read(image)?);
-    if !has_build(&initramfs_bytes, &build) {
+    let made_for = archive::find(&initramfs_bytes, keeps::FILE).unwrap_or_default();
+    if Keeps::read(&String::from_utf8_lossy(made_for)) != Ok(keeps) {
+        return Err(format!("{} is not made for a server that keeps {keeps}", image.display()));
+    }
+    if build.is_some_and(|build| !has_build(&initramfs_bytes, &build)) {
         return Err(format!("{} does not have the build of {} that runs here", image.display(), host::NAME));
     }
-    let strangers = release.map(|release| release.image(&initramfs_bytes)).unwrap_or_default();
+    let network = archive::find(&initramfs_bytes, NETWORK).is_some();
+    if keeps == Keeps::Connections && !network {
+        return Err(format!("{} has no {NETWORK}, and this server keeps nothing but connections", image.display()));
+    }
+    let strangers = release.map(|release| release.image(&initramfs_bytes, keeps)).unwrap_or_default();
     if !strangers.is_empty() {
         return Err(strangers.join("; "));
     }
@@ -232,6 +253,7 @@ pub fn load(plan: Plan) -> Result<Record, String> {
     let source =
         |path: &Path, bytes: &[u8]| Source { path: path.to_owned(), sha256: sha256(bytes), bytes: bytes.len() as u64 };
     let record = Record {
+        keeps: keeps.name().into(),
         kernel: source(kernel, &kernel_bytes),
         initramfs: source(image, &initramfs_bytes),
         line: line.to_owned(),
@@ -242,7 +264,7 @@ pub fn load(plan: Plan) -> Result<Record, String> {
         cards,
         reach,
         watchdogs,
-        network: archive::find(&initramfs_bytes, "bin/raise-net").is_some(),
+        network,
         boot: boot()?,
     };
     write(&record).map_err(|error| format!("{RECORD}: {error}"))?;
@@ -290,22 +312,25 @@ pub fn record() -> Result<Record, String> {
 /// Why a crash now would not wake exactly the Linux of this record; empty when it would.
 pub fn check(record: &Record) -> Vec<String> {
     let mut reasons = Vec::new();
+    let machines = record.keeps == Keeps::Machines.name();
     match boot() {
         Ok(boot) if boot == record.boot => {}
         Ok(_) => reasons.push("the second Linux was loaded before this server started, so it is gone".into()),
         Err(error) => reasons.push(error),
     }
-    match (order(), Order::read(&record.line)) {
-        (Ok(now), Ok(then)) if now.number == then.number && now.at == then.at => {}
-        (Ok(_), Ok(_)) => reasons.push("the kernel module was loaded again after the second Linux".into()),
-        (Err(error), _) | (_, Err(error)) => reasons.push(error),
+    if machines {
+        match (order(), Order::read(&record.line)) {
+            (Ok(now), Ok(then)) if now.number == then.number && now.at == then.at => {}
+            (Ok(_), Ok(_)) => reasons.push("the kernel module was loaded again after the second Linux".into()),
+            (Err(error), _) | (_, Err(error)) => reasons.push(error),
+        }
+        match processor::settings(Path::new(processor::MODULES)) {
+            Ok(now) => reasons.extend(changed(&record.kvm, &now)),
+            Err(error) => reasons.push(error),
+        }
     }
     match held() {
         Ok(held) => reasons.extend(compare(&record.ranges, held.iter().map(|(range, _)| range))),
-        Err(error) => reasons.push(error),
-    }
-    match processor::settings(Path::new(processor::MODULES)) {
-        Ok(now) => reasons.extend(changed(&record.kvm, &now)),
         Err(error) => reasons.push(error),
     }
     match devices::writers(Path::new(devices::PCI)) {

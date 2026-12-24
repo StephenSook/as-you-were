@@ -71,15 +71,18 @@ LINE = re.compile(r"look: my line is (.+)")
 STUCK = re.compile(r"planted: (\S+) stays on the bus")
 
 
-def line_wrong(console, boot):
+def line_wrong(console, boot, machines=True):
     """What is not as it has to be on the kernel line of the Linux that looks: a word twice, or one of an older start."""
     words = "".join(LINE.findall(console)[:1]).split()
     names = [word.split("=")[0] for word in words]
-    once = "elfcorehdr", "raise.still", "raise.boot", "maxcpus", "panic"
+    once = ["elfcorehdr", "raise.boot", "maxcpus", "panic"] + ["raise.still"] * machines
+    # A server without machines has no region for them, and no place where processors answer.
+    areas = 2 if machines else 1
     return (
         [f"{name} is there {names.count(name)} times" for name in once if names.count(name) != 1]
         + [f"{word} is there twice" for word in sorted(set(words)) if words.count(word) > 1]
-        + ([] if f"raise.boot={boot}" in words and names.count("memmap") == 2 else ["it is not the line for this crash"])
+        + ([] if f"raise.boot={boot}" in words and names.count("memmap") == areas else ["it is not the line for this crash"])
+        + ([] if machines or "raise.still" not in names else ["raise.still is there"])
     )
 
 
@@ -131,9 +134,11 @@ def judge(folder):
     if len(wakes) != 1:
         return False, False, f"{len(wakes)} records of a second Linux in /keep"
     wake = wakes[0]
-    machines = console.count("look: the machines would go on now")
+    keeps = meta.get("keeps", "machines")
+    has_machines = keeps == "machines"
+    machines = console.count(f"look: the {keeps} would go on now")
     looks, marks = LOOK.findall(console), MARKS.findall(console)
-    seen = f"panics {panics}, faults {faults}, went on {wake['went_on']}, stand-ins for machines {machines}"
+    seen = f"panics {panics}, faults {faults}, went on {wake['went_on']}, stand-ins for {keeps} {machines}"
     if wake["reasons"]:
         seen += f", reasons: {'; '.join(wake['reasons'])}"
     if looks:
@@ -188,21 +193,32 @@ def judge(folder):
     closed = (folder / "modes.txt").read_text().split() == ["700", "700", "600"]
     told = [json.loads(line) for line in (folder / "last.json").read_text().splitlines()]
     told = [last for last in told if last["boot"] == meta["boot"]]
-    unsafe = wake["after_ms"] is None or kind in ("stranger", "stuck", "CONTROL-cards", "CONTROL-watchdog")
+    unsafe = wake["processors"] is None or kind in ("stranger", "stuck", "CONTROL-cards", "CONTROL-watchdog")
     why = "; ".join(wake["reasons"]) or "/next did not mount the server's own system on /real"
     right_told = told == ([] if OWN in console or unsafe else [{"boot": meta["boot"], "utc": wake["utc"], "why": why}])
     seen += f", {'the reason is on' if told else 'no reason on'} its own drive" + ("" if right_told else " and should not be so")
 
-    silent = [f"processor {deaf} (APIC {deaf}) did not answer the stop"]
+    silent = [
+        f"processor {deaf} (APIC {deaf}) did not answer the stop"
+        if has_machines
+        # Without the module nobody knows which one it is.
+        else f"1 of {meta['processors']} processors did not answer the stop"
+    ]
     # The module may write into kept memory only when nothing speaks against going on.
     late_no = "layout", "unused"
     refused = not wake["went_on"] and machines == 0 and wake["found"] is None and (TAKEN in console) == (kind in late_no)
     whole = wake["went_on"] and machines == 1 and not wake["reasons"] and wake["processors"] == meta["processors"]
     # Every later Linux has the number of the first one, and does not add an error of its own.
     khz, counter = meta["khz"], wake["counter_khz"]
+    if wake.get("keeps", "machines") != keeps:
+        seen += f", it was judged as a server that keeps {wake['keeps']}"
+        whole = refused = False
     measured = [int(line) for line in (folder / "measured.txt").read_text().split()]
     if kind == "CONTROL-clock":
         handed_on = khz is None
+    elif not has_machines:
+        # There are no clocks of machines that could go wrong, and no KVM that says how fast the counter runs.
+        handed_on = counter is None
     else:
         handed_on = khz is not None and counter == khz
     if kind == "switches":
@@ -219,12 +235,15 @@ def judge(folder):
         found = wake["found"] or {"regions": 0, "layers": 0, "bytes": 0}
         # What was kept over one crash is there after the next one too.
         older = 1 if kind == "again" else 0
-        whole = whole and found["regions"] == found["layers"] == older + 1 and found["bytes"] >= 64 * 4096 * (older + 1)
-        whole = whole and REGION.format(older) in console and console.count(COPY) == 1
-        whole = whole and "look: 6 devices of machines work\n" in console
+        if has_machines:
+            whole = whole and found["regions"] == found["layers"] == older + 1 and found["bytes"] >= 64 * 4096 * (older + 1)
+            whole = whole and REGION.format(older) in console and console.count(COPY) == 1
+            whole = whole and "look: 6 devices of machines work\n" in console
+        else:
+            whole = whole and wake["found"] is None
         # Processor 0 is the one that the server started with. A second Linux never has it, unless it runs on it.
         whole = whole and wake["asleep"] == (0 if kind == "again" or meta["crash"] else None)
-        bad_line = line_wrong(console, meta["boot"])
+        bad_line = line_wrong(console, meta["boot"], has_machines)
         whole = whole and not bad_line
         seen += "".join(f", its line: {what}" for what in bad_line)
         whole = whole and others == 0 and deaf_one == 0 and looks[0][3] == "1000" and marks[0] == ("1000", "1000")
