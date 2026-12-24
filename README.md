@@ -35,7 +35,7 @@ The Linux of a rented server was made to panic, and a caller on another server t
 | | virtax v0.1.19 alone | with As You Were, build 35828c8be2ca |
 | --- | ---: | ---: |
 | Crashes after which the machine went on | 0 of 1 | 3 of 3 <!-- fact: rented-controls-1-went-on-metal-plain-35828c8b, rented-1-went-on-metal-35828c8b-35828c8b --> |
-| Writes confirmed before the crash and on the disk after it | 0 of 155 | 1,849 of 1,849 <!-- fact: rented-controls-1-confirmed-before-on-disk-metal-plain-35828c8b, rented-1-confirmed-before-on-disk-metal-35828c8b-35828c8b --> |
+| Confirmed writes that were on the disk after the crash | 0 of 155 | 1,849 of 1,849 <!-- fact: rented-controls-1-confirmed-before-on-disk-metal-plain-35828c8b, rented-1-confirmed-before-on-disk-metal-35828c8b-35828c8b --> |
 | The open connection was silent for | 68 s, then a new start answered | 2,130 ms, 2,155 ms and 3,405 ms <!-- not a result: the three are rented-1-silence-r-1 to r-3, the 68 s are of one control --> |
 
 Our installer put it on that server and its own service loaded the second Linux. The plan of the three was public before the first one, and all three are shown. Before them came trials with older releases, and five with this one, two of them with a crash. None counts: [`results/rented-1`](results/rented-1/README.md) has them, with what went wrong. In two more controls we took one of our own parts away, and the machine did not go on: [`results/rented-controls-1`](results/rented-controls-1/README.md). <!-- not a result: counts of trials.txt and before.md -->
@@ -80,7 +80,11 @@ With virtax v0.1.18, which came before and is not counted above: connection rese
 
 <!-- end of what arms.py made -->
 
-Two programs measured the two columns, both from outside. On the right the servers were newly installed and crashed once, and our test loaded the second Linux, not the installer's own service. Before the five came 40 trial crashes while our programs were still being changed, and 9 of them did not pass, three with a fault that we had planted: [`results/vx/orders.txt`](results/vx/orders.txt). <!-- not a result: counts of results/vx/orders.txt --> [`docs/NUMBERS.md`](docs/NUMBERS.md) says what else the table leaves out.
+Two programs measured the two columns, both from outside. [`docs/NUMBERS.md`](docs/NUMBERS.md) says what else the table leaves out.
+
+- On the right the servers were newly installed and crashed once. Our test loaded the second Linux there, not the installer's own service.
+- The dash: the program on the right opens a new connection only when the old ones are done, so it does not show how soon one is answered.
+- Before the five came 40 trial crashes while our programs were still being changed, and 9 of them did not pass, three with a fault that we had planted: [`results/vx/orders.txt`](results/vx/orders.txt). <!-- not a result: counts of results/vx/orders.txt -->
 
 ## Try it
 
