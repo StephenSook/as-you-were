@@ -2,7 +2,8 @@
 # Sets two areas of memory and the place of the second Linux aside at every start of this server.
 # It writes nothing before all needs are met, and a further call with the same sizes changes nothing.
 # The kept disk is made after the restart, by keep.sh. That first start is a try: when it does not come up, the next one
-# is as before (menu.sh, and start.sh where GRUB cannot write).
+# is as before (menu.sh, and start.sh where GRUB cannot write). So is the first start with another size for the second
+# Linux, and behind it are the last words that came up.
 # Usage: install.sh [--region <GiB>] --keep <GiB> [--machines <number>] [--second <MiB>] [--programs <folder>] [--console]
 # --region: the kept memory of machines. A server with only an ingress node has none (role.sh): it keeps connections.
 # --machines: how many machines this server may have at most. Without the word it is what the region holds (size.sh).
@@ -51,6 +52,10 @@ if [ -n "$programs" ] && ! (cd "$programs" && sha256sum --check --quiet --ignore
   echo "$programs/release is not the list of what is in that folder (list.sh). Nothing was changed."
   exit 1
 fi
+if grep -q 'raise\.boot=' /proc/cmdline; then
+  echo 'This Linux woke up after a crash. Restart the server first. Nothing was changed.'
+  exit 1
+fi
 keeps=$(bash "$here/role.sh") || { rc=$?; echo 'Nothing was changed.'; exit "$rc"; }
 sizes=(--region "$region" --keep "$keep" ${machines:+--machines "$machines"})
 [ "$second" = least ] || sizes+=(--second "$second")
@@ -80,7 +85,8 @@ else
   REGION_SIZE=$(printf '0x%x' $((region << 30)))
   KEEP_AT=$(printf '0x%x' $((at + (region << 30))))
   KEEP_SIZE=$(printf '0x%x' $((keep << 30)))
-  KEEP_ID=$(cat /proc/sys/kernel/random/uuid)
+  # Always the same on one server: what an earlier installation has left in this memory is ours too.
+  KEEP_ID=$(systemd-id128 machine-id --app-specific=5b1f0c5e2d8e4b6f9a53c7d1e0f2a846 --uuid)
   SECOND_MIB=$second
 fi
 # Asked only when the size is another one: the map of a later start can differ a little, and other words need a restart.
@@ -116,6 +122,8 @@ write() { # write <file> <mode>: from standard input, and only when it differs
   local new
   new=$(mktemp "$state/new.XXXXXX")
   cat > "$new"
+  # The program before the pipe can have failed, and nobody hears of that.
+  [ -s "$new" ] || { rm "$new"; echo "nothing was made for $1, so it stays as it is"; exit 1; }
   if cmp -s "$new" "$1"; then rm "$new"; else
     chmod "$2" "$new"
     sync "$new"
@@ -132,6 +140,10 @@ SECOND_MIB=$SECOND_MIB
 SECOND_WORDS='$SECOND_WORDS'"
 # The Linux that runs has taken the memory of the kept disk for itself when it does not know of it.
 [[ " $(cat /proc/cmdline) " == *"!$KEEP_AT "* ]] || [ -e "$state/used" ] || : > "$state/used"
+# The last words that came up. An older installer left this file empty, and then they are those of before.
+if [ -e "$lib/came-up" ] && [ ! -s "$lib/came-up" ]; then write "$lib/came-up" 644 < "$lib/line"; fi
+good=''
+[ ! -e "$lib/came-up" ] || good=$(cat "$lib/came-up")
 write "$lib/line" 644 <<< "$line"
 for script in apic arm came-up dumps keep kept processor restart role size start watchdog; do write "$lib/$script.sh" 755 < "$here/$script.sh"; done
 [ "$keeps" != machines ] ||
@@ -175,15 +187,22 @@ GRUB_CMDLINE_LINUX="$(printf '%s' "$GRUB_CMDLINE_LINUX" | sed 's/crashkernel=[^ 
 MENU
 write /etc/grub.d/01_raise 755 < "$here/menu.sh"
 write /etc/grub.d/42_raise 755 < "$here/menu-without.sh"
-in_grub="  set raise=\"${line/\$/\\\$}\""
-if ! grep -qxF -- "$in_grub" "$grub" || ! grep -qE '^\s*linux\s.* \$\{raise\}( |$)' "$grub"; then
+sum=$(sha256sum < "$lib/line" | cut -c1-12)
+# What GRUB would start with when it does not know that these words came up.
+behind=$good
+[ "$(grub-editenv - list | sed -n 's/^raise_good=//p')" != "$sum" ] || behind=''
+has_ours() { # has_ours <boot menu>
+  local words
+  # These words can be in it as the last good ones, behind a try of others.
+  grep -qF -- "\"$sum\" ]" "$1" || return 1
+  for words in "$line" ${behind:+"$behind"}; do grep -qxF -- "  set raise=\"${words/\$/\\\$}\"" "$1" || return 1; done
+  grep -qE '^\s*linux\s.* \$\{raise\}( |$)' "$1"
+}
+if ! has_ours "$grub"; then
   # update-grub writes over the menu that is there. A power cut in the middle of that would leave half of one.
   new=$(realpath "$grub").raise
   grub-mkconfig -o "$new" > /dev/null 2>&1 || { rm -f "$new"; echo 'grub-mkconfig failed, the boot menu is the old one'; exit 1; }
-  if ! grep -qxF -- "$in_grub" "$new" || ! grep -qE '^\s*linux\s.* \$\{raise\}( |$)' "$new"; then
-    echo "the new boot menu $new does not have our line, so it stays the old one: $line"
-    exit 1
-  fi
+  has_ours "$new" || { echo "the new boot menu $new does not have our line, so it stays the old one: $line"; exit 1; }
   sync "$new"
   mv "$new" "$(realpath "$grub")"
 fi
@@ -192,32 +211,35 @@ bash "$here/dumps.sh" off
 [ "$keeps" != machines ] || bash "$here/apic.sh" off
 [ "$keeps" = machines ] || echo 'This server keeps connections, no machines.'
 
-if ! bash "$lib/came-up.sh" check > /dev/null; then
-  tried=$(grub-editenv - list | sed -n 's/^raise_state=//p')
-  if [ -e "$lib/came-up" ]; then
-    echo 'This start is without kept memory, from the boot menu. After a restart it is there again.'
+tried=$(grub-editenv - list | sed -n 's/^raise_state=//p')
+if ! grep -qF -- "$line" /proc/cmdline; then
+  if [ "$good" = "$line" ]; then
+    # GRUB may have lost its note.
+    [ -z "$behind" ] || grub-editenv - set raise_state=ok "raise_good=$sum"
+    echo 'This start is without kept memory. After a restart it is there again.'
     exit 0
   fi
-  case $tried in again | failed | started) echo 'The start with kept memory did not come up, and this one is without it. The next one tries once more.' ;; esac
+  before='without it' after='as before the installation' again='Restart this server now'
+  if [ -n "$good" ]; then
+    before='with the words from before' after='with the words from before'
+  fi
+  case $tried in again | failed | started) echo "The start with kept memory did not come up, and this one is $before. The next one tries once more." ;; esac
   next=try
   bash "$here/writes.sh" > /dev/null || next=start
-  [ -z "$console" ] || next=ok
+  if [ -n "$console" ]; then
+    next=ok
+    grub-editenv - set "raise_good=$sum"
+  fi
   [ "$tried" = "$next" ] || grub-editenv - set "raise_state=$next"
   kept="$((KEEP_SIZE >> 30)) GiB at $KEEP_AT"
   [ "$keeps" != machines ] || kept="$((REGION_SIZE >> 30)) GiB at $REGION_AT and $kept"
   echo "At the next start $kept are kept, and $SECOND_MIB MiB are set aside for the second Linux."
-  if [ "$next" = start ]; then
-    echo "Restart this server now with $lib/start.sh: GRUB cannot note here that a start failed, so it gets the new line after a good one. The kept disk is made then."
-  else
-    echo 'Restart this server now. The kept disk is made then.'
-  fi
-  [ -n "$console" ] || echo 'If that start does not come up, press reset once: the start after it is as before the installation.'
+  [ "$next" != start ] || again+=" with $lib/start.sh, because GRUB cannot note here that a start failed: it gets the new line after a good one"
+  if [ -z "$good" ]; then echo "$again. The kept disk is made then."
+  else echo "$again: the words for the next start are others, with $SECOND_MIB MiB for the second Linux, and this server is not protected before that."; fi
+  [ -n "$console" ] || echo "If that start does not come up, press reset once: the start after it is $after."
 elif mountpoint -q /keep; then
   echo 'The kept areas are in force and /keep is mounted.'
-  if ! grep -qF -- "$line" /proc/cmdline; then
-    echo "Restart this server now: the words for the next start are others, with $SECOND_MIB MiB for the second Linux, and this server is not protected before that."
-    exit 0
-  fi
   if [ ! -e "$lib/raise" ]; then
     echo 'NOT PROTECTED: no second Linux is loaded, because this installer was never called with the programs (--programs)'
     exit 1

@@ -371,7 +371,7 @@ fn loaded() -> Result<(), Vec<String>> {
 /// Ends with 0 only when this server is protected.
 fn show(as_json: bool) -> ExitCode {
     let (reasons, record) = judge();
-    let status = status::status(reasons, record.as_ref().map(beside).unwrap_or_default(), comeback());
+    let status = status::status(reasons, record.as_ref().map_or_else(server::notes, beside), comeback());
     let shown = status.and_then(|status| {
         if as_json {
             println!("{}", serde_json::to_string(&status).map_err(|error| error.to_string())?);

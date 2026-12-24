@@ -51,7 +51,7 @@ if [ -f "$state/areas" ]; then
     exit 1
   fi
 fi
-grub-editenv - unset raise_state
+grub-editenv - unset raise_state raise_good
 rm -rf "$lib"
 # Last, because a further call needs it.
 rm -rf "$state"

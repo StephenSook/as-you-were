@@ -42,7 +42,7 @@ const SWITCHES: &str = "/proc/sys/kernel";
 
 /// Where the second Linux finds what was written down for it, and writes down what it did.
 const KEEP: &str = "/keep";
-/// The installer's words for the kernel, and what is there since a start with them came up.
+/// The installer's words for the kernel, and the last ones with which a start came up (raise/install/came-up.sh).
 const LINE: &str = "/usr/lib/raise/line";
 const CAME_UP: &str = "/usr/lib/raise/came-up";
 /// Of raise/install/arm.sh.
@@ -175,11 +175,20 @@ pub fn notes() -> Vec<String> {
             "kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed".into(),
         );
     }
-    if Path::new(LINE).exists() && !Path::new(CAME_UP).exists() {
-        notes.push(format!(
-            "the start with kept memory is still on trial, and the next one may be without it: journalctl -b -u \
-             raise-came-up. If all is well here, say: {CAME_UP}.sh done"
-        ));
+    if let Ok(line) = fs::read_to_string(LINE)
+        && fs::read_to_string(CAME_UP).ok().as_ref() != Some(&line)
+    {
+        let has = fs::read_to_string("/proc/cmdline").is_ok_and(|running| running.contains(line.trim()));
+        notes.push(if has {
+            format!(
+                "the start with kept memory is still on trial, and the next one may be without it: journalctl -b -u \
+                 raise-came-up. If all is well here, say: {CAME_UP}.sh done"
+            )
+        } else {
+            "this start does not have the words of the last installation. If it is the one after a restart, that one \
+             did not come up, and install.sh tries once more"
+                .into()
+        });
     }
     notes
 }

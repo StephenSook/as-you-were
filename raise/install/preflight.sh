@@ -36,11 +36,18 @@ for size in "${sizes[@]}"; do
     { echo "usage: preflight.sh --region <GiB> --keep <GiB> [--machines <number>] [--second <MiB>] [--strict]"; exit 2; }
 done
 least=$(bash "$here/size.sh" "$region" "$keep" ${machines:+"$machines"}) || exit 2
+# What an earlier installation has written down, and whether this start has its areas.
+asked=0 KEEP_AT='' SECOND_WORDS='' in_force=0
+if [ -f /var/lib/raise/areas ]; then
+  # shellcheck source=/dev/null
+  . /var/lib/raise/areas
+  asked=$SECOND_MIB
+  [[ " $(cat /proc/cmdline) " != *"!$KEEP_AT "* ]] || in_force=1
+fi
 if [ "$second" = least ]; then
   second=${least%% *}
-  # The installer gives it more than before when it needs more.
-  # shellcheck source=/dev/null
-  [ ! -f /var/lib/raise/areas ] || [ "$install" = 1 ] || second=$(. /var/lib/raise/areas && echo "$SECOND_MIB")
+  # The installer gives it more than before when it needs more, and never less.
+  if [ "$asked" != 0 ] && { [ "$install" = 0 ] || [ "$asked" -gt "$second" ]; }; then second=$asked; fi
 fi
 
 failures=0
@@ -146,14 +153,18 @@ else
   need 'way back' "GRUB cannot write to $on, so the first start is made from this Linux and GRUB gets the new line after it (wanted: kexec, python3, the kernel in /boot; without them --console, with somebody there)" starts
 fi
 
-# With our areas in force the memory is taken already, and to ask for it again would be wrong.
-if [ -f /var/lib/raise/areas ]; then
-  need memory 'set aside by an earlier install' true
-  # shellcheck source=/dev/null
-  asked=$(. /var/lib/raise/areas && echo "$SECOND_MIB")
-  # shellcheck source=/dev/null
-  wanted=$(. /var/lib/raise/areas && echo "${SECOND_WORDS:-crashkernel=${SECOND_MIB}M}")
-  has=$(($(cat /sys/kernel/kexec_crash_size) >> 20))
+# What is set aside for a second Linux now. The kernel does not say it while one is being loaded.
+place=$(for _ in $(seq 30); do cat /sys/kernel/kexec_crash_size 2> /dev/null && break; sleep 1; done)
+place=${place:-0}
+# A place for a second Linux comes back at the next start, a dump tool's too, and so do our areas where they are in force.
+total=$((($(sed -n 's/^MemTotal: *\([0-9]*\) kB/\1/p' /proc/meminfo) + place / 1024) / 1024))
+[ "$in_force" = 0 ] || total=$((total + ((REGION_SIZE + KEEP_SIZE) >> 20)))
+# Firmware and the kernel's own tables have taken some already, so half a GiB is forgiven.
+want=$(((region + keep) * 1024 + second + 2048 - 512))
+need memory "wants $((region + keep)) GiB for the kept areas, $second MiB for the second Linux and 2 GiB for this one; has $((total / 1024)) GiB" test "$total" -ge "$want"
+if [ "$asked" != 0 ]; then
+  wanted=${SECOND_WORDS:-crashkernel=${asked}M}
+  has=$((place >> 20))
   # Before the restart that puts it in force, there is nothing to compare.
   if grep -qF -- "$wanted" /proc/cmdline; then
     # Another crashkernel= may count instead of ours, or there was no piece of memory of that size.
@@ -163,14 +174,13 @@ if [ -f /var/lib/raise/areas ]; then
 else
   foreign=$(grep -owE 'memmap=[^ ]*' /proc/cmdline | xargs)
   need 'kernel line' "areas of others on it: ${foreign:-none}" test -z "$foreign"
-  # A place for a dump tool's own second Linux comes back, because ours takes its place.
-  total=$((($(sed -n 's/^MemTotal: *\([0-9]*\) kB/\1/p' /proc/meminfo) + $(cat /sys/kernel/kexec_crash_size) / 1024) / 1024))
-  # Firmware and the kernel's own tables have taken some already, so half a GiB is forgiven.
-  want=$(((region + keep) * 1024 + second + 2048 - 512))
-  need memory "wants $((region + keep)) GiB for the kept areas, $second MiB for the second Linux and 2 GiB for this one; has $((total / 1024)) GiB" test "$total" -ge "$want"
+fi
+if [ "$second" != "$asked" ]; then
   # At each start Linux puts itself somewhere else, also into the middle of what the kept areas leave free.
-  if at=$(bash "$here/place.sh" areas $((region + keep))) &&
-    said=$(bash "$here/place.sh" second "$second" "$at" $(((region + keep) << 30))); then
+  if [ "$asked" = 0 ]; then at=$(bash "$here/place.sh" areas $((region + keep)))
+  elif [ "$region" = 0 ]; then at=$KEEP_AT
+  else at=$REGION_AT; fi
+  if [ -n "$at" ] && said=$(bash "$here/place.sh" second "$second" "$at" $(((region + keep) << 30))); then
     read -r one best <<< "${said#*$'\n'}"
     if [ "$best" != 0 ]; then
       printf 'note  %-13s %s\n' 'its place' "about $best of 100 starts will have no room for the second Linux beside this one. raise status says so then, and one more start is the way out"
