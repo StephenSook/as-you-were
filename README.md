@@ -25,10 +25,9 @@ With virtax v0.1.18, which came before and is not counted above: connection rese
 
 Silent: after the server's new Linux had answered a new connection, the old one got neither an answer nor a reset for two minutes or longer.
 
-Every round has its raw files in `results/plain-*` and `results/try-*`, and `./try check` counts them again, also on a Mac or on Windows. <!-- not a result: where the raw files lie -->
-The round `results/plain-0.1.19-calm`, without a crash, kept all three: so it is the crash that takes them.
+Every round has its raw files in `results/plain-*` and `results/try-*`, and `./try check` counts them again, also on a Mac or on Windows. The round `results/plain-0.1.19-calm`, without a crash, kept all three: so it is the crash that takes them.
 
-## Three servers crash at once <!-- not a result: a section title -->
+## Three servers crash at once
 
 Three virtual servers run one virtax cluster, with eight machines on two of them. The Linux of all three panics within one second, while a caller outside talks to every machine.
 
@@ -46,7 +45,7 @@ A machine counts as gone on only if it was not started again, still has two secr
 
 What this does not show:
 
-- The three servers are virtual ones on one computer. No real server is in these runs. <!-- not a result: a limit of these runs -->
+- The three servers are virtual ones on one computer. No real server is in these runs.
 - The crash is a panic of the servers' Linux. After a loss of power nothing is left in memory, and a machine starts again from its disk.
 - A fourth server holds the shared storage and stays up.
 
@@ -64,7 +63,7 @@ git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./
 2. It makes a virtual server with Linux 7.0 and virtax v0.1.19, exactly as its makers publish it. It starts a machine there, and a caller outside talks to it over one connection.
 3. It makes the server's Linux panic, waits until it is up again, and shows what became of the machine.
 4. It does the same on a second server, with our build of virtax and a second Linux in reserve.
-5. It prints the table above, counted from the two rounds that have just run on your computer. <!-- not a result: what the command prints -->
+5. It prints the table above, counted from the two rounds that have just run on your computer.
 
 `./try ours` runs the half with our build alone, and `./try plain` the one without it.
 
@@ -89,4 +88,4 @@ virtax is its makers' work. New here since 23 December 2026 is everything outsid
 
 ## Limits
 
-`./try` was run on Ubuntu 24.04 with processors by AMD and Intel, not on another Linux. It also ran on fresh public computers of GitHub: `results/ten-github.txt`. Our build keeps machines only on processors by AMD so far: on a computer with one by Intel, `./try` runs the half with virtax alone and says so. Its servers are virtual computers: `docs/LIMITS.md` says what that leaves out, and gets a line with each part that comes in.
+`./try` was run on Ubuntu 24.04 with processors by AMD and Intel, not on another Linux. Ten of its rounds ran on ten fresh public computers of GitHub: `results/ten-github.txt`. Our build keeps machines only on processors by AMD so far: on a computer with one by Intel, `./try` runs the half with virtax alone and says so. Its servers are virtual computers: `docs/LIMITS.md` says what that leaves out, and gets a line with each part that comes in.
