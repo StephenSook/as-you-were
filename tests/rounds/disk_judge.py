@@ -17,7 +17,7 @@ HEADS = ('DID ', 'FLUSHED ', 'CHECK ', 'SETTLE ', 'FORGOTTEN ', 'PACED', 'CONFIR
          'NOT SERVED ', 'REFUSED ', 'planting a panic of this Linux ', 'LIFE ')
 # A virtual server that died by itself, seen on this kind of host, says nothing about the disk.
 DIED = re.compile(r'segfault at .* error (44|46)|exitcode=0x0000008b')
-CHANGED = r"NOT STARTED .* is not what it was before this server's Linux crashed: .*"
+CHANGED = r"NOT STARTED .* is not what it was when this server last served its disks: .*"
 SHORT = r'REFUSED .*: its log ends after (\d+) batches, and (\d+) were answered'
 # The server's own drive does not have what the disk's log says that it has.
 UNREAD = re.compile(r'^WARNED .* cause=reading layer \S+ locally: ', re.M)

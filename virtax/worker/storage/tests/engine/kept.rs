@@ -14,6 +14,11 @@ struct Server {
     cluster: Kept,
 }
 
+/// The id of the boot that a test calls `name`.
+fn boot(name: &str) -> String {
+    format!("{name:0>8}-0000-4000-8000-000000000000")
+}
+
 impl Server {
     /// Starts the storage server in the Linux of boot `now`, which `crashed`
     /// started if it says so.
@@ -22,10 +27,10 @@ impl Server {
         std::fs::create_dir_all(&root).expect("the kept folder");
         let raised = place.dir.path().join("raised");
         match crashed {
-            Some(crashed) => std::fs::write(&raised, crashed).expect("the word of a crash"),
+            Some(crashed) => std::fs::write(&raised, boot(crashed)).expect("the word of a crash"),
             None => assert!(!raised.exists()),
         }
-        let keep = Arc::new(Keep::open(&root, &raised, HERE, now).expect("the keeping"));
+        let keep = Arc::new(Keep::open(&root, &raised, HERE, &boot(now)).expect("the keeping"));
         keep.with_store("store".to_owned(), &place.dir.path().join(HERE));
         let cluster = Kept {
             keep: keep.clone(),
@@ -286,6 +291,50 @@ fn a_disk_given_up_after_a_crash_writes_nothing_into_its_old_places() {
     thread::sleep(Duration::from_millis(1500));
     assert!(place.pool_snapshot() == before, "the pool is written");
     second.ends();
+}
+
+/// The disks are opened ahead of their machines while a worker comes back, who
+/// can say that one is another server's: none is opened by that word.
+#[test]
+fn no_disk_is_opened_ahead_once_the_worker_is_back() {
+    let place = Place::small();
+    let volume = VolumeName::from("v");
+    opened_by(&place, Some(HERE));
+    let first = Server::boots(&place, "a", None);
+    first.engine.warm(&volume).expect("a volume warms");
+    first.ends();
+    for back in [true, false] {
+        let next = Server::boots(&place, "a", Some("a"));
+        if back {
+            next.keep.worker_is_back().unwrap();
+        }
+        next.engine.warm_kept();
+        let start = Instant::now();
+        let long = Duration::from_millis(500);
+        while next.engine.disk(&volume).is_none() && (!back || start.elapsed() < long) {
+            assert!(start.elapsed() < Duration::from_secs(60), "not opened");
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(next.engine.disk(&volume).is_none(), back);
+        next.ends();
+    }
+}
+
+/// The storage server that takes the disks over waits for the end of the one
+/// before it, and the machines wait for both. One of its threads used to sleep
+/// on for the rest of a second.
+#[test]
+fn an_engine_told_to_stop_has_no_thread_that_sleeps_on() {
+    let place = Place::small();
+    let engine = place.worker(HERE);
+    let total = 1 << 40;
+    // The drive's writes begin to wait and go on again: the thread that makes
+    // room has been awake just now, and sleeps from here.
+    engine.room_seen(0, 1, total);
+    engine.room_seen(total, 0, total);
+    thread::sleep(Duration::from_millis(50));
+    let within = Duration::from_millis(700);
+    assert!(engine.stop_within(within), "one is still there");
 }
 
 /// Zeroes the last `blocks` written of the log in `layer`.
