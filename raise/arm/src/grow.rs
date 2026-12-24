@@ -10,12 +10,12 @@ use std::os::unix::fs::DirBuilderExt;
 use std::path::Path;
 use std::time::Instant;
 
-use raise_dead::{Vmcore, give_away};
+use raise_dead::{Dead, Vmcore, beginning, give_away};
 use raise_first::grow::{self, Block, Door, Known, Online, Plan, Span, Use};
 use raise_first::{devices, iommu};
 use serde::{Deserialize, Serialize};
 
-use crate::kernel::{Memory, Types, address};
+use crate::kernel::{Memory, Types, address, build};
 use crate::line::Areas;
 use crate::{AREAS, load};
 
@@ -110,7 +110,8 @@ fn look() -> Result<(Plan, u64), Vec<String>> {
     let mut reasons = cards.reasons;
     let plan = || -> Result<(Plan, u64), String> {
         let text = |path: &str| fs::read_to_string(path).map_err(|error| format!("{path}: {error}"));
-        let (dead, _) = Vmcore::open()?;
+        let (dead, told) = Vmcore::open()?;
+        broken(&dead, &told)?;
         let used = if TAKE_USED { Vec::new() } else { iommu::areas(&dead)? };
         let memory: Vec<Span> = dead.memory().map(|(at, bytes)| Span { at, bytes }).collect();
         let (size, own) = grow::blocks(Path::new(grow::BLOCKS))?;
@@ -144,6 +145,18 @@ fn look() -> Result<(Plan, u64), Vec<String>> {
             reasons.push(reason);
             Err(reasons)
         }
+    }
+}
+
+/// The dead Linux kept away from pages that the hardware had found broken. Which ones is not read here, so with a single
+/// one nothing is taken.
+fn broken(memory: &Vmcore, told: &str) -> Result<(), String> {
+    let begins = beginning(told)?;
+    let dead = Dead::new(memory, told, &build()?, begins)?;
+    let place = address("num_poisoned_pages")?.wrapping_sub(address("_stext")?).wrapping_add(begins);
+    match dead.u64(place)? {
+        0 => Ok(()),
+        pages => Err(format!("{pages} pages of the dead Linux' memory were broken, and which ones is not known here")),
     }
 }
 

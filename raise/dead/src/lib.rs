@@ -50,6 +50,17 @@ const PAGE: u64 = 4096;
 const LARGE: u64 = 2 << 20;
 const HUGE: u64 = 1 << 30;
 
+/// What the kernel that `told` is about says of itself under this name.
+fn word<'a>(told: &'a str, name: &str) -> Option<&'a str> {
+    told.lines().find_map(|line| line.strip_prefix(name)?.strip_prefix('='))
+}
+
+/// Where the code of the kernel that `told` is about began.
+pub fn beginning(told: &str) -> Result<u64, String> {
+    let begins = word(told, &format!("SYMBOL({BEGINNING})")).and_then(|text| u64::from_str_radix(text, 16).ok());
+    begins.ok_or(format!("the dead kernel does not tell its {BEGINNING}"))
+}
+
 /// The dead Linux' kernel: its memory by the addresses that it used itself.
 pub struct Dead<M> {
     memory: M,
@@ -63,17 +74,14 @@ pub struct Dead<M> {
 impl<M: Memory> Dead<M> {
     /// The kernel that `told` is about, whichever it is: for what it describes there itself.
     pub fn any(memory: M, told: &str) -> Result<Self, String> {
-        let word = |name: &str| told.lines().find_map(|line| line.strip_prefix(name)?.strip_prefix('='));
-        let begins = word(&format!("SYMBOL({BEGINNING})")).and_then(|text| u64::from_str_radix(text, 16).ok());
-        let begins = begins.ok_or(format!("the dead kernel does not tell its {BEGINNING}"))?;
-        Self::new(memory, told, word("BUILD-ID").unwrap_or_default(), begins)
+        Self::new(memory, told, word(told, "BUILD-ID").unwrap_or_default(), beginning(told)?)
     }
 
     /// `told` is what the dead kernel left for readers of its memory (vmcoreinfo). It has to be the kernel with this
     /// build id (in hexadecimal digits), in the start in which its code began at this address: what is known about
     /// another one says nothing about the places in this one.
     pub fn new(memory: M, told: &str, known_build: &str, beginning: u64) -> Result<Self, String> {
-        let word = |name: &str| told.lines().find_map(|line| line.strip_prefix(name)?.strip_prefix('='));
+        let word = |name: &str| word(told, name);
         let missing = |name: &str| format!("the dead kernel does not tell its {name}");
         let address = |name: &str| {
             let found = word(name).and_then(|text| u64::from_str_radix(text, 16).ok());
