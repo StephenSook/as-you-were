@@ -18,8 +18,8 @@ use virtax_vmm::proto::kept;
 use virtax_vmm::proto::kept::keeping_client::KeepingClient;
 
 use super::{
-    ASKING, Cluster, Hand, Holding, Leaving, Orders, Processes, Shared, Worker, durable, holding,
-    lock, phase, refused, vmm,
+    ASKING, Cluster, Hand, Holding, Leaving, Orders, Processes, Shared, Steer, Worker, durable,
+    holding, lock, phase, refused, unless_stopped, vmm,
 };
 use crate::names::MachineId;
 use crate::second_linux::SecondLinux;
@@ -34,6 +34,8 @@ pub const FOLDER: &str = "VIRTAX_KEEP_MACHINES";
 const DEAD: &str = "/proc/vmcore";
 /// What stands before the reasons for which a machine is not protected.
 pub(super) const UNPROTECTED: &str = "not protected: ";
+/// Why a start ends whose vmm does not answer that it let the machine run.
+pub(super) const SAYS_NOT_THAT_IT_RUNS: &str = "its vmm does not say in time that it runs";
 /// The detail of a start refused because the machine cannot be kept.
 const NOT_KEPT: &str = "virtax.vmm.kept.NotKept";
 
@@ -261,21 +263,56 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         }
     }
 
-    /// Waits until the machine `id`, which stands still in its vmm, is
-    /// protected, if it is one kept strictly. A worker that ended while it
-    /// looked at a start leaves the machine so, never run. It is not ended: it
-    /// may as well be one that ran, with what it has in its memory.
-    pub(super) async fn protected_before_it_runs(
-        &self,
+    /// Lets the machine `id`, which stands still in its vmm, run. One kept
+    /// strictly runs only once it is protected; until then it is not ended,
+    /// since it may be one that ran, with what it has in its memory. All of it
+    /// takes no longer than a start may, nor goes on once the machine is
+    /// wanted stopped, also when its vmm does not answer.
+    pub(super) async fn resume_protected(
+        &mut self,
         id: &MachineId,
         wanted: &Machine,
     ) -> anyhow::Result<()> {
-        let (Some(running), Some(keeps)) = (&self.running, self.strictly(id, wanted)?) else {
-            return Ok(());
-        };
-        let until = Instant::now() + keeps.within;
-        let looked = protected(&keeps, &running.socket, false, until).await;
-        looked.map_err(|why| not_started(&why))
+        let keeps = self.strictly(id, wanted)?;
+        let until = keeps.as_ref().map(|keeps| Instant::now() + keeps.within);
+        if let (Some(running), Some(keeps), Some(until)) = (&self.running, &keeps, until) {
+            let looked = async {
+                let looked = protected(keeps, &running.socket, false, until).await;
+                looked.map_err(|why| not_started(&why))
+            };
+            unless_stopped(&self.stopping, looked).await?;
+        }
+        let resumed = self.order(id, Steer::Resume { until }).await;
+        if let Err(error) = &resumed
+            && until.is_some()
+            && self.is_at_its_start(id)
+            && !self.stopping.is_cancelled()
+            && !self.is_held_by_its_vmm().await
+        {
+            let why = self.shared.ended_at_its_start(id, &format!("{error:#}"));
+            self.give_up_machine(id, Leaving::Stays).await?;
+            return Err(why);
+        }
+        resumed?;
+        self.protected_since_it_runs(id, wanted, until).await
+    }
+
+    /// Whether the vmm says that it holds its machine still, so that it does
+    /// not run and did not since it was held.
+    async fn is_held_by_its_vmm(&mut self) -> bool {
+        match &mut self.running {
+            Some(running) => matches!(
+                holding(&mut running.orders).await,
+                Ok(Holding::Machine(_, Phase::Paused, ..))
+            ),
+            None => false,
+        }
+    }
+
+    /// Whether `id` was not seen protected yet since its strict start.
+    fn is_at_its_start(&self, id: &MachineId) -> bool {
+        let held = lock(&self.held);
+        held.0.get(id).is_some_and(|held| held.strict_start)
     }
 
     /// An error for a machine that is not to go on in its vmm: it is over for
@@ -286,33 +323,31 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         wanted: &Machine,
     ) -> anyhow::Result<()> {
         self.ended_for_good(id, wanted).await?;
-        self.protected_since_it_runs(id, wanted).await
+        self.protected_since_it_runs(id, wanted, None).await
     }
 
     /// Goes on with the start of the machine `id`, which runs in its vmm, if
     /// it is one kept strictly that was let run and that no worker saw
     /// protected since: the worker that began it ended, or it was started held
     /// and is let run only now. It is ended when it is not protected, as its
-    /// start would have ended it.
-    pub(super) async fn protected_since_it_runs(
+    /// start would have ended it, by `until` or in the time a start has.
+    async fn protected_since_it_runs(
         &mut self,
         id: &MachineId,
         wanted: &Machine,
+        until: Option<Instant>,
     ) -> anyhow::Result<()> {
         let runs = |running: &&super::Running| running.phase == Phase::Running;
         let Some(running) = self.running.as_ref().filter(runs) else {
             return Ok(());
         };
-        let starts = lock(&self.held)
-            .0
-            .get(id)
-            .is_some_and(|held| held.strict_start);
-        if wanted.wanted != Phase::Running || !starts {
+        if wanted.wanted != Phase::Running || !self.is_at_its_start(id) {
             return Ok(());
         }
         if let Some(keeps) = &self.shared.keeps {
-            let until = Instant::now() + keeps.within;
-            if let Err(why) = protected(keeps, &running.socket, true, until).await {
+            let until = until.unwrap_or_else(|| Instant::now() + keeps.within);
+            let looked = async { Ok(protected(keeps, &running.socket, true, until).await) };
+            if let Err(why) = unless_stopped(&self.stopping, looked).await? {
                 let why = self.shared.ended_at_its_start(id, &why);
                 self.give_up_machine(id, Leaving::Stays).await?;
                 return Err(why);
@@ -399,7 +434,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                     status.message()
                 )),
             },
-            Err(_) => Err(String::from("its vmm does not say in time that it runs")),
+            Err(_) => Err(SAYS_NOT_THAT_IT_RUNS.into()),
         };
         let busy = ran.map_err(|why| self.shared.ended_at_its_start(id, &why))?;
         self.shared.strict_start(id, false);
