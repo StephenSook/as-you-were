@@ -2,7 +2,8 @@ name: border
 
 # Only on this branch: the first series of border.txt. Both halves of ./try on public computers, where the machine of either
 # half gets 900 s and not 300, so that the time of a slow one is known as well. The build is the one of run 51659962909.
-# Every job counts. The servers run in a virtual machine themselves, so no time from here is a measurement of our build.
+# Every job counts, also those of the runs before this one: 1 to 16 did not give 8 computers and 2 of each processor.
+# The servers run in a virtual machine themselves, so no time from here is a measurement of our build.
 on:
   push:
     branches: ['look/border']
@@ -28,7 +29,7 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        try: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        try: [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]
     steps:
       - name: This computer
         run: |
@@ -36,7 +37,7 @@ jobs:
           echo "$processor, $(nproc) processors, $(free -m | awk '/^Mem/ {print $2}') MiB, Linux $(uname -r)" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "PROCESSOR=$processor" >> "$GITHUB_ENV"
           case $processor in
-            *Intel*)
+            *[Ii][Nn][Tt][Ee][Ll]*)
               echo "SKIP=1" >> "$GITHUB_ENV"
               echo "::notice title=not of this series::$processor: our build keeps machines on processors by AMD only" ;;
           esac
