@@ -42,15 +42,17 @@ def server_of(control):
 
 
 def until(probe, seconds):
-    """What it said, or None. A server that is away has no answer yet."""
-    end = time.monotonic() + seconds
+    """What it said, or None, and then why not is printed. A server that is away has no answer yet."""
+    end, why = time.monotonic() + seconds, "it said no"
     while time.monotonic() < end:
         try:
             if said := probe():
                 return said
-        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
-            pass
+            why = "it said no"
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+            why = f"{type(exc).__name__}: {exc}"
         time.sleep(.2)
+    print(f"{probe.__name__} not within {seconds} s, at last {why}", flush=True)
     return None
 
 
@@ -59,8 +61,9 @@ def led_from_elsewhere():
     for _ in range(6):
         if (led := until(leader, 30)) != CONTROL:
             return led
-        HIT.call("ssh", "systemctl restart virtax-control", timeout=30)
-        time.sleep(5)
+        # One that is back at once goes on leading. The others wait two seconds for it at the most.
+        HIT.call("ssh", "systemctl stop virtax-control; sleep 5; systemctl start virtax-control", timeout=60)
+        time.sleep(2)
     raise RuntimeError("server 3 leads again and again")
 
 
@@ -126,6 +129,11 @@ def once(root, n, kind, m, owner):
         raise RuntimeError("it does not follow another leader either")
 
 
+def in_turn(crash, held):
+    """A computer that gets busier then does not hit one kind alone."""
+    return [kind for i in range(max(crash, held)) for kind, n in (("crash", crash), ("held", held)) if i < n]
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("folder", type=Path)
@@ -133,8 +141,7 @@ def main():
     p.add_argument("--held", type=int, default=3)
     args = p.parse_args()
     args.folder.mkdir(mode=0o700)
-    # In turn, so that a server that gets busier does not hit one kind alone.
-    plan = [kind for i in range(max(args.crash, args.held)) for kind in ("crash", "held") if i < getattr(args, kind)]
+    plan = in_turn(args.crash, args.held)
     with ExitStack() as stack:
         for number in (*SERVERS, DESK):
             stack.enter_context(locked_server(Rig(number)))
