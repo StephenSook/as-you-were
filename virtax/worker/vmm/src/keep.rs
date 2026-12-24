@@ -42,7 +42,7 @@ pub mod crash;
 mod held;
 #[cfg(test)]
 pub use held::forget;
-pub use held::{NotHeld, own};
+pub use held::{NotHeld, Owned, own};
 pub mod plugged;
 pub mod record;
 pub mod sent;
@@ -626,7 +626,7 @@ pub struct Keep {
     /// The files this vmm writes the machine in.
     files: Mutex<BTreeMap<&'static str, Id>>,
     /// No other vmm keeps a machine in the directory meanwhile.
-    owned: Arc<File>,
+    owned: Arc<Owned>,
 }
 
 /// The bytes that are free on the file system of `at`.
@@ -714,7 +714,7 @@ impl Keep {
     /// `memory` its memory is a file of that many bytes there.
     pub fn begin(
         directory: &Path,
-        owned: Arc<File>,
+        owned: Arc<Owned>,
         prepare: proto::PrepareRequest,
         memory: Option<u64>,
     ) -> anyhow::Result<Self> {
@@ -725,7 +725,7 @@ impl Keep {
     /// [`Keep::begin`], with what the host module says at [`REGION`].
     fn begin_told(
         directory: &Path,
-        owned: Arc<File>,
+        owned: Arc<Owned>,
         prepare: proto::PrepareRequest,
         memory: Option<u64>,
         region: std::io::Result<String>,
@@ -737,7 +737,7 @@ impl Keep {
 
     fn begin_in(
         directory: &Path,
-        owned: Arc<File>,
+        owned: Arc<Owned>,
         prepare: proto::PrepareRequest,
         memory: Option<u64>,
         region: std::io::Result<String>,
@@ -863,7 +863,7 @@ impl Keep {
     }
 
     /// What holds the directory for this vmm.
-    pub fn owned(&self) -> Arc<File> {
+    pub fn owned(&self) -> Arc<Owned> {
         self.owned.clone()
     }
 

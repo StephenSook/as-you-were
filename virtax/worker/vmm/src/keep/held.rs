@@ -17,9 +17,31 @@ const PATIENCE: Duration = Duration::from_secs(2);
 /// A directory, by its file system and number.
 type Is = (u64, u64);
 
+/// A directory that is held until this is dropped.
+#[derive(Debug)]
+pub struct Owned(File);
+
+impl std::ops::Deref for Owned {
+    type Target = File;
+
+    fn deref(&self) -> &File {
+        &self.0
+    }
+}
+
+impl Drop for Owned {
+    /// The lock ends with the last copy of the file, and a program that is
+    /// being started has one until it runs. So it is let go by name.
+    fn drop(&mut self) {
+        if let Err(error) = self.0.unlock() {
+            tracing::warn!(%error, "a kept directory is let go only as its file is closed");
+        }
+    }
+}
+
 /// What this vmm holds: it holds a directory through every start of its
 /// machine.
-static HOLDS: Mutex<Vec<(Is, Weak<File>)>> = Mutex::new(Vec::new());
+static HOLDS: Mutex<Vec<(Is, Weak<Owned>)>> = Mutex::new(Vec::new());
 
 #[derive(Debug, thiserror::Error)]
 pub enum NotHeld {
@@ -35,7 +57,7 @@ pub enum NotHeld {
 /// Holds `directory` until what is given here is dropped, and makes it when it
 /// is not there. A vmm does it before it runs a machine that is to be kept
 /// there, whether that machine can then be kept or not.
-pub fn own(directory: &Path) -> Result<Arc<File>, NotHeld> {
+pub fn own(directory: &Path) -> Result<Arc<Owned>, NotHeld> {
     loop {
         if let Err(error) = std::fs::create_dir_all(directory) {
             let none = directory.symlink_metadata().is_err_and(|error| {
@@ -58,7 +80,7 @@ pub fn own(directory: &Path) -> Result<Arc<File>, NotHeld> {
 }
 
 /// Holds `directory` when no vmm does, this one included, and waits for none.
-pub fn free(directory: &Path) -> Result<File, NotHeld> {
+pub fn free(directory: &Path) -> Result<Owned, NotHeld> {
     locked(directory, File::open(directory)?, Duration::ZERO)
 }
 
@@ -67,7 +89,7 @@ fn number(metadata: &Metadata) -> Is {
 }
 
 /// As [`own`], of a directory that is there.
-pub fn hold(directory: &Path) -> Result<Arc<File>, NotHeld> {
+pub fn hold(directory: &Path) -> Result<Arc<Owned>, NotHeld> {
     let file = File::open(directory)?;
     let is = number(&file.metadata()?);
     let mut holds = lock(&HOLDS);
@@ -82,7 +104,7 @@ pub fn hold(directory: &Path) -> Result<Arc<File>, NotHeld> {
 }
 
 /// `file`, which was opened as `directory`, with the lock on it.
-fn locked(directory: &Path, file: File, patience: Duration) -> Result<File, NotHeld> {
+fn locked(directory: &Path, file: File, patience: Duration) -> Result<Owned, NotHeld> {
     let since = Instant::now();
     while let Err(error) = file.try_lock() {
         match error {
@@ -93,11 +115,12 @@ fn locked(directory: &Path, file: File, patience: Duration) -> Result<File, NotH
             TryLockError::Error(error) => return Err(error.into()),
         }
     }
+    let owned = Owned(file);
     // Who had it before may have taken it away as they let go of it.
-    if number(&directory.metadata()?) != number(&file.metadata()?) {
+    if number(&directory.metadata()?) != number(&owned.metadata()?) {
         return Err(io::Error::from(io::ErrorKind::NotFound).into());
     }
-    Ok(file)
+    Ok(owned)
 }
 
 /// Has this vmm not know that it holds `directory`, as another one does not.
@@ -136,6 +159,20 @@ mod tests {
         forget(&directory);
         let another = own(&directory);
         assert!(matches!(another, Err(NotHeld::ByAnother)), "{another:?}");
+    }
+
+    /// A program that this process starts has a copy of each open file until
+    /// it runs: a directory that is let go meanwhile is free at once.
+    #[test]
+    fn a_directory_is_let_go_whoever_still_has_a_copy_of_its_file() {
+        let machines = tempfile::tempdir().unwrap();
+        let directory = machines.path().join("one");
+        let held = own(&directory).unwrap();
+        let _copy = held.try_clone().unwrap();
+        assert!(matches!(free(&directory), Err(NotHeld::ByAnother)));
+        drop(held);
+        drop(free(&directory).expect("it is let go"));
+        own(&directory).expect("it is let go");
     }
 
     /// How often this process has the file with the number `is` open.

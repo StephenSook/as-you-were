@@ -53,7 +53,7 @@ struct Keeping {
     /// Held while the machine runs, also when it cannot be kept, so that no
     /// other vmm runs it too. What is in the directory is this vmm's to take
     /// away only with it.
-    owned: Option<Arc<std::fs::File>>,
+    owned: Option<Arc<crate::keep::Owned>>,
     /// The machine runs also when it cannot be kept.
     or_unprotected: bool,
     /// Why it is not kept in the run it is in.
