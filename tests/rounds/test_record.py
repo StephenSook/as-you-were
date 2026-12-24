@@ -7,6 +7,7 @@ import sys
 
 import pytest
 
+import cluster_judge
 from conftest import SEEDS, change
 from judge import VIRTAX, judge, report
 import record
@@ -177,8 +178,12 @@ def test_every_counted_verdict_is_ours(checker):
         for row in record.rows(p / "rounds.jsonl"):
             found = report(p / f"{row['round']}-{row['case']}")
             assert row["verdict"] == found["verdict"] and record.fits(row, found) and row["hits"] == 1
+
+    def today(p):  # A run on a cluster has a plan of its own and one verdict over all its machines.
+        return cluster_judge.judge(p)["verdict"] if (p / "cases.json").exists() else judge(p)
+
     wrong = [p.relative_to(results).as_posix() for p in counted
-             if json.loads((p / "verdict.json").read_text())["verdict"] == "PASS" and judge(p) != "PASS"]
+             if json.loads((p / "verdict.json").read_text())["verdict"] == "PASS" and today(p) != "PASS"]
     assert not wrong
 
 
