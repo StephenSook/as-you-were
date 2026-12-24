@@ -156,6 +156,8 @@ LOST = 128 + 2 * 128 + 256 + 128
 OWN_NEEDS = 64
 LISTS = re.compile(r"^lists: memory (\d+) kB, place (\d+) kB$", re.M)
 LEFT = re.compile(r"^(\d+) MiB at 0x[0-9a-f]+ stay away(?: since an earlier crash)?: .", re.M)
+# Every hole that the server's memory had is known since the crash before, so a new one is a mistake of raise grow.
+HOLE = re.compile(r"^\d+ MiB at (0x[0-9a-f]+) stay away: a part of it was no memory of the dead Linux$", re.M)
 
 
 def grown_wrong(text, first):
@@ -292,7 +294,9 @@ def judge(folder):
         if kind == "again":
             missing += load_wrong(folder, meta["loaded_by"], console)
             seen += f", into the image of raise {meta['loaded_by']}"
-            third, then = grown_wrong((folder / "third.txt").read_text(), (before / "first.txt").read_text())
+            text = (folder / "third.txt").read_text()
+            third, then = grown_wrong(text, (before / "first.txt").read_text())
+            third += [f"at {at} is a hole that the second Linux did not have" for at in HOLE.findall(text)]
             missing += [f"in the third Linux {what}" for what in third]
             more += then.replace(", memory", ", in the third Linux memory")
         seen += more + "".join(f", {what}" for what in missing)

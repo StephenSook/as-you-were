@@ -130,6 +130,7 @@ nodes: 2, blocks of another node than before 0
 lists: memory 7070000 kB, place 1048576 kB
 processors 3, the next place: 40000000-7fffffff : Crash kernel
 """
+HOLE = "127 MiB at 0x40000000 stay away: a part of it was no memory of the dead Linux\n"
 NOTHING = FURTHER.replace("came: 30 blocks of 128 MiB, pages 1250000, written over 1200000", "came: 0 blocks of 128 MiB, pages 0, written over 0").replace("after 5900000", "after 900000")
 TAKEN_TOO = FURTHER.replace("page tables: pages 9, changed 0, written over 0, given 0", "page tables: pages 9, changed 9, written over 9, given 9")
 
@@ -337,6 +338,8 @@ CASES = [
     # What the second Linux left out has no name in the third one any more.
     ("the third Linux takes what was never memory", "WRONG", third(FURTHER.replace("server: pages 1, changed 0, written over 0, given 0", "server: pages 256, changed 0, written over 256, given 256"))),
     ("it takes nothing", "WRONG", third(NOTHING)),
+    ("a hole that the second Linux had named already", "as it has to be", third(FURTHER + HOLE.replace("away:", "away since an earlier crash:"))),
+    ("it finds a hole where the second Linux had all", "WRONG", third(FURTHER + HOLE)),
     ("it takes what devices use", "WRONG", third(TAKEN_TOO)),
     ("nobody looked at what it did", "WRONG", third("")),
     ("a line with a place of the start before", "WRONG", ("again", PANIC + LOOK2.replace("is elf", "is elfcorehdr=0x5 elf"), BOTH)),

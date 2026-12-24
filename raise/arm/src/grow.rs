@@ -198,7 +198,22 @@ fn before(memory: &Vmcore, told: &str) -> Result<Option<u64>, String> {
     ) {
         return Err(broken);
     }
-    Ok(Some(dead.u64(place("elfcorehdr_addr")?)?).filter(|at| *at != u64::MAX))
+    let long = dead.u32(place("saved_command_line_len")?)? as usize;
+    // With what a boot configuration adds it can be longer than the 2048 bytes that the loader gives.
+    if long > 1 << 16 {
+        return Err(format!("the dead Linux' command line cannot have {long} bytes"));
+    }
+    let mut line = vec![0; long];
+    dead.read(dead.u64(place("saved_command_line")?)?, &mut line)?;
+    Ok(list(&String::from_utf8_lossy(&line)))
+}
+
+/// Where a Linux with this command line had found the list of the memory before it. The kernel's own word for it
+/// (`elfcorehdr_addr`) says nothing any more once that list was read (vmcore_init in fs/proc/vmcore.c).
+fn list(line: &str) -> Option<u64> {
+    let mut words = line.split_ascii_whitespace().take_while(|word| *word != "--");
+    let at = words.find_map(|word| word.strip_prefix("elfcorehdr=0x"))?;
+    u64::from_str_radix(at, 16).ok()
 }
 
 /// Why a part of the dead Linux' memory may be broken: the pages that it kept away from, how many of its processors died
@@ -457,6 +472,16 @@ mod tests {
             assert_eq!(said.recv_timeout(std::time::Duration::from_secs(20)), Ok("in"));
         });
         fs::remove_dir_all(file.parent().expect("a folder")).expect("removed");
+    }
+
+    #[test]
+    fn the_command_line_of_a_second_linux_names_the_list() {
+        let second = "elfcorehdr=0x40000000 memmap=1024M$0x100000000 console=ttyS0 quiet";
+        assert_eq!(list(second), Some(0x4000_0000));
+        // The first Linux had none, and what stands behind the two dashes is for its first program.
+        for other in ["root=UUID=1 ro quiet", "ro -- elfcorehdr=0x40000000", "elfcorehdr=0x", "elfcorehdr=1G", ""] {
+            assert_eq!(list(other), None, "{other}");
+        }
     }
 
     #[test]
