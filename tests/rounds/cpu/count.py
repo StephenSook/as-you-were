@@ -27,6 +27,8 @@ TROUBLE = re.compile(r"BUG:|Oops|WARNING:|rcu: INFO|rcu_sched|soft lockup|clocks
                      r"Marking clocksource|hung task|Call Trace|general protection|Kernel panic")
 PLANTED = "Kernel panic - not syncing: "
 LISTS = ("work", "tick", "late", "struck", "ran")
+# So long may something of the machine stand still, in ns. On a slow computer a program does so without a crash too.
+STANDS = 1.5e9
 
 
 def values(line):
@@ -37,6 +39,16 @@ def values(line):
         elif name not in ("me", "clock"):
             said[name] = int(said[name])
     return said
+
+
+def longest(points):
+    """For how long a number stayed the same at the most, from [(time, number)]."""
+    most, (since, was) = 0, points[0]
+    for came, value in points:
+        if value > was:
+            since, was = came, value
+        most = max(most, came - since)
+    return most
 
 
 def without_the_planted_panic(console, kind):
@@ -60,6 +72,8 @@ class Round:
     def __init__(self, folder):
         self.folder = pathlib.Path(folder)
         self.wrong, self.missing, self.facts = [], [], {}
+        # The longest standstill of a program before the crash and after it, in pieces of the same length.
+        self.pieces = None
         self.about = json.loads((self.folder / "round.json").read_text())
         # Where a processor of the machine stood still at the crash (cpu/places).
         self.at = self.about["kind"].partition("-at-")[2]
@@ -144,7 +158,7 @@ class Round:
         before = [line for line in lines if line["n"] <= stop["sent"]]
         after = [line for line in lines if line["n"] > stop["sent"] + 1]
         if len(before) < 50:
-            self.missing.append(f"{len(before)} lines came before the crash")
+            self.missing.append(f"{len(before)} lines came before the crash, too few for a limit of its own: 1.5 s")
         if not after:
             self.wrong.append("the connection says nothing that was made after the crash")
             return
@@ -155,7 +169,7 @@ class Round:
         if seconds < 5 and again is None:
             self.missing.append(f"only {seconds:.1f} s were seen after the crash")
 
-        def goes_on(what, at_stop, values, first=0):
+        def goes_on(what, at_stop, values, first=0, limit=STANDS, cause=""):
             """It must be past where it stood, and never stand still again for as long as it is watched. `first` is how
             much longer a standstill may take that began with the comeback. A machine that started again has another
             fault, and its old numbers say nothing."""
@@ -171,16 +185,34 @@ class Round:
                 later = since - values[0][0] > 5e8
                 still[later] = max(still[later], came - since)
             self.facts.setdefault("longest_ms", {})[what] = round(max(still) / 1e6)
-            for time, most in zip(still, (1.5e9 + first, 1.5e9)):
+            for time, most in zip(still, (limit + first, limit)):
                 if time > most:
-                    self.wrong.append(f"{what} stood still for {time / 1e9:.1f} s after the comeback")
+                    self.wrong.append(f"{what} stood still for {time / 1e9:.1f} s after the comeback{cause}")
+
+        def program(at):
+            """It may stand still for as long as it did in this round before the crash, over a piece that is no longer than
+            the one after it, and from when it had begun."""
+            what, new = f"the program of processor {at}", [(l["came"], l["work"][at]) for l in after]
+            old = [(l["came"], l["work"][at]) for l in before if l["work"][at]]
+            old = [point for point in old if point[0] >= old[-1][0] - (new[-1][0] - new[0][0])]
+            known = longest(old) if len(before) >= 50 and old else None
+            limit = max(STANDS, known or 0)
+            goes_on(what, stop["work"][at], new, limit=limit, cause=", cause open")
+            self.facts.setdefault("standstill", {})[what] = {
+                "before_ms": None if known is None else round(known / 1e6), "after_ms": round(longest(new) / 1e6),
+                "limit_ms": round(limit / 1e6)}
+            if known is not None and again is None:
+                same = min(old[-1][0] - old[0][0], new[-1][0] - new[0][0])
+                piece = (longest([point for point in old if point[0] >= old[-1][0] - same]),
+                         longest([point for point in new if point[0] <= new[0][0] + same]))
+                self.pieces = piece if self.pieces is None else tuple(map(max, self.pieces, piece))
 
         count = self.about["processors"]
         if any(len(line[name]) != count for line in after for name in LISTS):
             self.missing.append("a line does not speak of every processor")
             return
         for at in range(count):
-            goes_on(f"the program of processor {at}", stop["work"][at], [(l["came"], l["work"][at]) for l in after])
+            program(at)
             goes_on(f"the timer of processor {at}", stop["tick"][at], [(l["came"], l["tick"][at]) for l in after])
             goes_on(f"the timer of processor {at}, as its kernel counts it", before[-1]["struck"][at],
                     [(l["came"], l["struck"][at]) for l in after])
@@ -280,7 +312,7 @@ class Round:
 
 
 def main():
-    worst, kinds = 0, {}
+    worst, kinds, stood = 0, {}, {}
     for folder in sys.argv[1:]:
         this = Round(folder)
         kind = this.about["kind"]
@@ -298,9 +330,17 @@ def main():
             tally[verdict] += 1
         elif good:
             tally["as it has to be"] += 1
+        stood.setdefault(kind, []).append((this.folder.name, this.pieces, reasons))
         worst = max(worst, 2 if verdict in ("INVALID", "INCOMPLETE") else 0 if good else 1)
     for kind, tally in kinds.items():
         print(f"{kind}: " + ", ".join(f"{count} {name}" for name, count in tally.items()))
+    # Beside the verdicts, as a standstill after the comeback says little where there are such ones without a crash.
+    for kind, rounds in stood.items():
+        pieces = [pieces for _, pieces, _ in rounds if pieces]
+        before, after = (sum(piece[at] > STANDS for piece in pieces) for at in (0, 1))
+        out = [f"{name} ({reasons[0] if reasons else 'nothing to compare'})" for name, piece, reasons in rounds if not piece]
+        print(f"{kind}: a program stood still for more than 1.5 s, in pieces of the same length: in {before} of {len(pieces)} "
+              f"rounds before the crash, in {after} after it; left out {len(out)}{': ' if out else ''}{', '.join(out)}")
     sys.exit(worst)
 
 

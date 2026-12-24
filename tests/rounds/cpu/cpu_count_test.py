@@ -116,6 +116,16 @@ def deaf(first, last):
     return change
 
 
+def stalled(name, at, *stalls):
+    """From this line on, this number of that processor stands for so many lines."""
+    def change(said, number):
+        for first, lines in stalls:
+            if first <= number < first + lines:
+                said[name][at] = line(first - 1, len(said[name]))[name][at]
+        return said
+    return change
+
+
 def put(name, value):
     return lambda said, number: said | ({name: value} if number > STOP + 1 else {})
 
@@ -143,6 +153,17 @@ wrong("what the machine hears", "what the machine hears stands still", heard=fro
 wrong("what the machine hears, for longer than the caller waits", "what the machine hears stood still for 3.6 s",
       heard=deaf(STOP, STOP + 146))
 wrong("what the machine hears, later", "what the machine hears stood still for 2.0 s", heard=deaf(300, 381))
+# A program may stand still for 1.5 s, or for as long as it did in the same round before the crash.
+wrong("a program that stood for longer than before", "program of processor 1 stood still for 1.6 s after the comeback, cause open",
+      2, heard=stalled("work", 1, (20, 36), (300, 64)))
+wrong("a program that stood for longer than before, though that was long", "program of processor 1 stood still for 1.8 s", 2,
+      heard=stalled("work", 1, (20, 68), (300, 72)))
+wrong("a program that stood, and before the crash another one", "program of processor 1 stood still for 1.6 s", 2,
+      heard=lambda said, number: stalled("work", 0, (20, 68))(stalled("work", 1, (300, 64))(said, number), number))
+wrong("a program that had not begun for long", "program of processor 1 stood still for 1.6 s", 2,
+      heard=stalled("work", 1, (1, 68), (300, 64)))
+wrong("a timer that stood for as long as before", "timer of processor 1 stood still for 1.6 s", 2,
+      heard=stalled("tick", 1, (20, 68), (300, 64)))
 wrong("the console", "the console says nothing", shown=lambda said, number: said if number <= STOP + 10 else None)
 wrong("the connection", "connection says nothing", heard=lambda said, number: said if number <= STOP + 1 else None)
 wrong("a line that is missing", "not one after the other", heard=lambda said, number: said if number != 300 else None)
@@ -364,6 +385,29 @@ def _(this):
 def _(this):
     this.about["kind"] = "CONTROL-registers"
     this.second.append(PLANTED)
+
+
+@case("a program that stood for no longer than before", 0,
+      '"the program of processor 1": {"before_ms": 1700, "after_ms": 1600, "limit_ms": 1700}', 2)
+def _(this):
+    this.heard = stalled("work", 1, (20, 68), (300, 64))
+
+
+@case("the numbers of a round in which no program stood", 0,
+      '"the program of processor 0": {"before_ms": 0, "after_ms": 0, "limit_ms": 1500}')
+def _(this):
+    pass
+
+
+@case("a round with few lines before the crash", 2, "40 lines came before the crash, too few for a limit of its own: 1.5 s")
+def _(this):
+    this.stop["sent"] = 40
+
+
+@case("standstills of a program, counted before and after", 1,
+      "a program stood still for more than 1.5 s, in pieces of the same length: in 0 of 1 rounds before the crash, in 1 after it", 2)
+def _(this):
+    this.heard = stalled("work", 1, (102, 64))
 
 
 @case("a control in which nothing was planted", 2, "nothing was planted", 2)
