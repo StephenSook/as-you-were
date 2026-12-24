@@ -545,6 +545,28 @@ Under results/ each run is packed (`1.tar.xz`), and a folder with several of the
 written by `cluster_sum.py` from these files alone. `cluster_sum.py --check <folder>` reads them again
 and compares. Where a run lies there unpacked too, its folder has to be the packed one, byte for byte.
 
+## A Postgres and a Redis at work
+
+`stock.py` starts the official container images of Postgres and Redis in two machines and opens psql, redis-cli and
+curl on the computer that watches. psql has a transaction open with a row that is not committed. redis-cli counts, and
+curl sends Redis one PING after another. All three go on asking while the server crashes, with the outside witness of
+this page beside them. Afterwards the same psql commits its transaction.
+
+`stock.json` says what has to be shown, and `stock_judge.py` reads it from these files of a round:
+
+- `clients.jsonl`: each question with its answer or with how the client ended, and when it was sent and answered, by the
+  clock of the witness. `connection` is what Linux says of the client's own TCP connection: the number of its socket,
+  both ports and its state.
+- `1-live/` and `1-panic/`: the rounds of the outside witness, as above. Everything else here is in the folders beside
+  them, `1-live-clients/` and `1-panic-clients/`.
+- `postgres.log` and `redis.log`: what both programs wrote themselves, whatever it is. No verdict comes from them.
+- `psql.txt`: the session of psql as text, from BEGIN to COMMIT, made from `clients.jsonl`.
+- `trial.json`: the case, its seed and the search for keys. `verdict.json`: what the judge said.
+
+    python3 tests/rounds/stock_judge.py results/stock
+
+asks the judge again about every round of a series and counts them.
+
 ## The network alone
 
 These have their own form and no judge of the list above. Only `port.sh`, `opened.sh`, `asked.sh` and `late.sh` have a

@@ -87,6 +87,15 @@ def listed(root):
     return orders
 
 
+def once(root, crashes):
+    """A crash is known by the name that the round said on the server's console, whatever its folder is called."""
+    seen = {}
+    for name, event in crashes:
+        if event in seen:
+            raise ValueError(f"{root}: one crash is kept twice, as {seen[event]} and as {name}")
+        seen[event] = name
+
+
 def form(crash):
     """None where the files do not say it, because the round broke off."""
     path = crash.folder / "meta.json"
@@ -121,8 +130,7 @@ def again(root, checker):
     if not kept:
         raise ValueError(f"no crash is kept in {root}")
     events = [crash.event for _, crash in kept if crash.event]
-    if len(set(events)) != len(events):
-        raise ValueError(f"{root}: one crash is kept twice")
+    once(root, [(crash.name, crash.event) for _, crash in kept if crash.event])
     orders = listed(root)
     strange = [crash.name for _, crash in kept if crash.ordered and crash.event not in orders and (form(crash) or 0) > 5]
     if strange:
@@ -200,7 +208,7 @@ def again(root, checker):
         fact(f"went-on-{rig}-{(build or 'plain')[:8]}-{commit[:8]}", sum(goods),
              f"crashes of {KINDS[rig]} after which the machine went on, as both judges say ({virtax.split(',')[0]})",
              len(goods), commit)
-        disk = record.on_the_disk(writes[rig, virtax, build, commit])
+        disk = record.on_the_disk(writes.get((rig, virtax, build, commit), []))
         if disk["n"]:
             fact(f"confirmed-before-on-disk-{rig}-{(build or 'plain')[:8]}-{commit[:8]}", disk["value"], disk["unit"],
                  disk["n"], commit)

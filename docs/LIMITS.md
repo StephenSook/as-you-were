@@ -84,7 +84,7 @@ In work. What this does not do, and what it costs.
 - Results of earlier versions of the witness are in results/superseded and count for nothing. The caller's relative times come from the raw clock. A failed recovery has no pause duration. New rounds scan the fresh console even after an error and count platform faults as INVALID.
 - The seeded rounds cover one isolated QEMU server. A planted panic on plain virtax is a negative control. Cluster and physical recovery need separate evidence.
 - Stock tests use a private, disposable bridge. The database guests accept connections without passwords there. Never attach the bridge to a shared network. The long curl session sends Redis PING commands over one TCP connection.
-- results/stock-plain holds one calm round and one crash of plain virtax with unchanged database clients beside the caller. After the crash every old session was gone and none of the confirmed writes was there. The crash came less than two seconds after the first of them, so what is said above about virtax and about short rounds holds here too. Stock runs record the parent commit and per-file source hashes. The earlier attempt stopped during a PostgreSQL read. The next attempt checks table existence separately. A fresh read cannot restore an earlier connection.
+- The rounds with psql, redis-cli and curl (tests/rounds/stock.py) use one Postgres and one Redis, each a machine of its own with one processor, with little work. Redis writes nothing to its disk there, so what it has afterwards was in its memory. The clients are programs of Ubuntu 24.04 on the computer that watches, and both servers are the official container images, named by their hash in images.json. In the round with virtax alone the crash comes a few seconds after the confirmed writes, so what is said above about virtax and about short rounds holds here too.
 - The caller uses `vx port` and a second TCP connection opened by the guest. `vx host` connections on ports 80, 443 and 53 end in the ingress process and cannot survive its loss.
 - A synchronized write and readback test guest disk progress. They do not test a power failure. A fresh boot can read that disk and still fail the memory check.
 - Session, base image and allowlist folders must belong to the caller with mode 0700. Each overlay needs the expected SHA-256 of its base, checked again at creation.
@@ -125,7 +125,7 @@ In work. What this does not do, and what it costs.
 - A machine that moves to another server no longer says there that it was once started again from its disks.
 - A crash counts only if a request of the caller was sent after the order to crash and before the crash was seen. Else it met a silent connection and the round is INCOMPLETE.
 - packets.pcap is there only if the caller may read packets (CAP_NET_RAW). Without it a round counts all the same, by what TCP counted on each connection. The file holds only the heads, with other addresses: it shows that a connection went on, and what was said on it is in the other files.
-- No run of the stock database clients is recorded in the present form yet, the old ones are under results/superseded. Stock runs record the parent commit and per-file source hashes. The earlier attempt stopped during a PostgreSQL read. The next attempt checks table existence separately. A fresh read cannot restore an earlier connection.
+- No round with psql, redis-cli and curl is counted yet, and the older ones are under results/superseded. What has to be shown in one stands in tests/rounds/stock.json.
 
 Network after a crash:
 

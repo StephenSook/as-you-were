@@ -18,6 +18,7 @@ In work. One line per virtax function that is called or changed on the path of a
 - The outside caller listens with `vx machine console`, `virtax/cli/src/machine.rs:1252`. Without it the round only knows what the guest says that it printed. The line has to hold the number that was just asked for.
 - The number of processors that the machine was made with is `shape.cpus` of `vx machine get`, `virtax/cli/src/machine.rs:619`. Without it a guest that lost a processor could leave it out of its answers.
 - The disposable PostgreSQL machine uses the image environment option in `virtax/cli/src/words.rs:134-136`. The Redis machine passes its memory-only settings as command arguments in `virtax/cli/src/machine.rs:453-473`.
+- The rounds with Postgres and Redis keep what both programs wrote: `vx machine logs`, `virtax/cli/src/inside.rs:311`. No verdict comes from it.
 - The rounds read a server's own name from `[own] name` in `/etc/virtax/worker.toml`, as `virtax/installer/src/render.rs:484` writes it, and compare it with `on` of `vx machine get`. If it moves, each new round is INCOMPLETE `missing_provenance`.
 - The file test transfers a static binary over `vx machine exec --input` (`virtax/cli/src/inside.rs:130-154,221-228`). Its hash is checked in the guest before each execution.
 
