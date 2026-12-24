@@ -174,7 +174,9 @@ PY
     insmod plant/memory.ko
     python3 -I plant/door.py refuses || true
     ./raise old | tee /dev/stderr | python3 -I plant/grown.py before grown.json
+    python3 -I plant/lists.py begin
     ./"${2:-raise}" grow --image second.img
+    python3 -I plant/lists.py end
     # Over everything that this Linux has got. The rest stays for the programs that run.
     echo 64 > /sys/module/memory/parameters/fill
     python3 -I plant/grown.py after grown.json

@@ -8,6 +8,11 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.dont_write_bytecode = True  # still.sh copies every file that lies here
+import lists  # noqa: E402
+import steps  # noqa: E402
+
 DEVICES = len([line for line in (HERE.parents[2] / "raise/image/devices").read_text().splitlines() if line[:1] not in ("", "#")])
 PANIC = "[   14.9] Kernel panic - not syncing: planted by a test, on processor 1\n"
 OOPS = (
@@ -370,20 +375,57 @@ CASES += [("two monitors", "as it has to be", beside())] + [
     ("one where a name was never there", "WRONG", beside("CONTROL-monitors", ends=GONE.replace("tun 80", "tun 90"))),
 ]
 
+STEP = "list: planted 1, said before: no, then: restarted, has to be: restarted"
+STEPS = [
+    ("a crash in the middle", None, STEP),
+    ("one that was never planted there", "not one planted crash", STEP.replace("planted 1", "planted 0")),
+    ("one of which nothing was said", "nobody knows what it said before", STEP.replace(": no,", ": ,")),
+    ("a promise that was not kept", "it said that it was protected, and it was not", STEP.replace(": no,", ": yes,")),
+    ("a machine that was lost", "it ended in another way", STEP.replace("has to be: restarted", "has to be: back")),
+    ("half a line", "cannot be read", STEP[:40]),
+]
+ONCE = (
+    "           raise-901     [002] .....    40.999990: list_begin: (crash_handle_hotplug_event+0x4/0x260)\n"
+    "           raise-901     [002] .....    41.000420: list_end: (crash_memhp_notifier+0x5b/0x80 <- crash_handle_hotplug_event)\n"
+)
+LISTS = [
+    ("two lists", [430, 430], "# tracer: nop\n" + ONCE + ONCE),
+    ("one that did not end", None, ONCE + ONCE.splitlines()[0]),
+    ("one of which the begin was lost", None, ONCE.splitlines()[1]),
+    ("no list at all", None, "# tracer: nop\n"),
+]
+
+
+def spans(text):
+    try:
+        return lists.spans(text)
+    except ValueError:
+        return None
+
+
+def judge(case):
+    return steps.wrong(case) if isinstance(case, str) and case.startswith("list: ") else spans(case)
+
 
 def main():
     failed = 0
+    for what, want, case in STEPS + LISTS:
+        got = judge(case)
+        failed += got != want
+        print(f"{'ok  ' if got == want else 'FAIL'}  {what}: {got}")
     for what, want, case in CASES:
         got = judged(*case)
         failed += got != want
         print(f"{'ok  ' if got == want else 'FAIL'}  {what}: {got}")
-    print(f"count: {len(CASES) - failed} ok, {failed} failed")
+    print(f"count: {len(CASES) + len(STEPS) + len(LISTS) - failed} ok, {failed} failed")
     sys.exit(failed > 0)
 
 
 def test_count_sees_what_is_wrong():
     for what, want, case in CASES:
         assert judged(*case) == want, what
+    for what, want, case in STEPS + LISTS:
+        assert judge(case) == want, what
 
 
 if __name__ == "__main__":
