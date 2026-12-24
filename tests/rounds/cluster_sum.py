@@ -2,7 +2,8 @@
 
   cluster_sum.py <folder>               reads every run in it (cluster_judge.py judges it once more) and writes summary.txt
                                         there: what became of each machine, and the numbers that a text may name, as
-                                        tests/facts.py wants them. A run is a folder, or a packed one: <run>.tar.xz
+                                        tests/facts.py wants them. A run is a folder, or a packed one: <run>.tar.xz.
+                                        With both of one name, the folder has to hold what the packed one holds
   cluster_sum.py --check <folder>       ends with 1 if summary.txt says something else
   cluster_sum.py --pack <from> <to>     packs each run into the new folder <to>, after judge.py and recheck.go read every
                                         round of it and agreed, and writes summary.txt there
@@ -26,6 +27,10 @@ from judge import read
 import record
 
 
+def contents(root):
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+
 @contextmanager
 def runs(folder):
     """Every run in there, by its name. A packed one is unpacked for this time."""
@@ -33,7 +38,11 @@ def runs(folder):
         for packed in folder.glob("*.tar.xz"):
             with tarfile.open(packed) as tar:
                 tar.extractall(d, filter="data")
-        found = sorted((p.parent for place in (folder, Path(d)) for p in place.glob("*/cases.json")), key=lambda p: p.name)
+            name = packed.name.removesuffix(".tar.xz")
+            if (folder / name).is_dir() and contents(folder / name) != contents(Path(d) / name):
+                raise ValueError(f"{folder / name} is not what {packed.name} holds")
+        found = sorted((p.parent for place in (folder, Path(d)) for p in place.glob("*/cases.json")
+                        if place != folder or not (folder / f"{p.parent.name}.tar.xz").exists()), key=lambda p: p.name)
         if not found or len({p.name for p in found}) != len(found):
             raise ValueError(f"{folder} has no runs, or one twice")
         yield found

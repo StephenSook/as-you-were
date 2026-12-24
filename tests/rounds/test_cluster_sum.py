@@ -106,6 +106,21 @@ def test_a_packed_series_says_the_same(series, tmp_path, capsys):
     assert cluster_sum.main(["--check", str(packed)]) == 0
 
 
+def test_a_run_that_lies_unpacked_beside_its_archive_is_the_same_run(series, tmp_path):
+    packed = tmp_path / "packed/cluster-played"
+    assert cluster_sum.main(["--pack", str(series), str(packed)]) == 0
+    with cluster_sum.tarfile.open(packed / "1.tar.xz") as tar:
+        tar.extractall(packed, filter="data")
+    assert cluster_sum.main(["--check", str(packed)]) == 0
+    crash = packed / "1/crash.jsonl"
+    whole = crash.read_text()
+    for spoil in (lambda: crash.write_text(whole + "\n"), crash.unlink, lambda: (packed / "1/more.txt").write_text("")):
+        crash.write_text(whole)
+        spoil()
+        with pytest.raises(ValueError, match="is not what 1.tar.xz holds"):
+            cluster_sum.main(["--check", str(packed)])
+
+
 def test_a_series_with_a_round_that_the_judges_do_not_agree_on_is_not_packed(series, tmp_path):
     (series / "2/1-live/guest.jsonl").unlink()
     with pytest.raises(ValueError, match="raw input"):
