@@ -349,6 +349,10 @@ impl<'a> Processor<'a> {
         } else {
             Some(record.of_processor(at, &entry, record::HYPERV, HV_VCPU)?)
         };
+        let read = vmx.as_ref().map(|vmx| {
+            let us = vmx.ticks().saturating_mul(1000) / u64::from(record.head.khz);
+            format!("its control structure was read in {us} us")
+        });
         Ok(Self {
             record,
             machine,
@@ -365,7 +369,7 @@ impl<'a> Processor<'a> {
             cpuid: cpuid.collect(),
             run,
             port,
-            notes: Vec::new(),
+            notes: read.into_iter().collect(),
             entry,
         })
     }
