@@ -149,6 +149,7 @@ impl Machine {
         let described = take.machine.as_ref().ok_or("no machine")?;
         let address = &described.nets.first().ok_or("no net")?.address;
         Network::find(address)?.up()?;
+        crate::network::keep_address()?;
         // The tap's first question for the machine's address waits for a save as every frame of the machine does.
         fs::write(
             format!("/proc/sys/net/ipv4/neigh/{TAP}/mcast_solicit"),

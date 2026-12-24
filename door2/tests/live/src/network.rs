@@ -6,8 +6,30 @@ mod shared;
 pub use shared::{Network, TAP};
 
 use crate::machine::Failed;
-use std::fs;
+use std::{fs, process::Command};
 use virtax_vmm::TakeRequest;
+
+/// The machine knows its neighbour by this address, on each server that it runs on. `up` sets it.
+const TAP_ADDRESS: &str = "02:00:00:00:00:91";
+
+/// udev gives a new card an address of its own when the kernel had made one up. It can look at the tap before `up` has
+/// set the address and write after that. Then the machine learns udev's address, and the next server, whose tap has the
+/// right one, drops what the machine sends: it is not for that card.
+pub fn keep_address() -> Result<(), Failed> {
+    for (program, words) in [
+        ("udevadm", &["settle"][..]),
+        ("ip", &["link", "set", TAP, "address", TAP_ADDRESS]),
+    ] {
+        if !Command::new(program).args(words).status()?.success() {
+            return Err(format!("{program} {} failed", words.join(" ")).into());
+        }
+    }
+    let now = fs::read_to_string(format!("/sys/class/net/{TAP}/address"))?;
+    if now.trim() != TAP_ADDRESS {
+        return Err(format!("the tap has the address {}", now.trim()).into());
+    }
+    Ok(())
+}
 
 /// Sends one ARP answer that was not asked for to everyone in the network of the machine's address.
 pub fn announce(take: &TakeRequest) -> Result<(), Failed> {
