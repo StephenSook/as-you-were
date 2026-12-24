@@ -1,6 +1,6 @@
 # Power cuts of virtual servers by their hypervisor, on 24 December 2026
 
-Each cut is a power cut of a virtual server by its hypervisor: `tests/rounds/disk.sh` ends the server's QEMU with SIGKILL. No real server and no real drive lost its power. Each order was written and committed before the first cut of its kind. There are two controls: our own build without `/keep` (12 orders), and virtax v0.1.19 with its source unchanged (3 orders).
+Each cut is a power cut of a virtual server by its hypervisor: `tests/rounds/disk.sh` ends the server's QEMU with SIGKILL. No real server and no real drive lost its power. What the server's Linux had given to its drive by then stays, also what was not flushed, so this is milder than a pulled plug. Each order was written and committed before the first cut of its kind. There are two controls: our own build without `/keep` (12 orders), and virtax v0.1.19 with its source unchanged (3 orders).
 
 | Rows | What runs in the virtual server | Cuts | Outcome |
 |---|---|---|---|
