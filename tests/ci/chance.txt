@@ -7,3 +7,7 @@ virtax-worker	--bin virtax-worker	work::tests::two_workers::a_move_undone_takes_
 virtax-worker	--bin virtax-worker	work::tests::last::a_move_called_off_after_a_last_with_no_pages_before_it_ends_its_window	user
 virtax-worker	--bin virtax-worker	work::tests::two_workers::a_disk_written_all_along_moves_through_a_raise_of_the_rules_and_the_record_holds_what_it_writes	user
 virtax-install	-	endpoint_host_tests::as_root_a_link_whose_card_is_missing_holds_nothing_up_and_comes_up_when_it_appears	root
+# New in v0.1.20. Red when a worker is told of the next move before its view shows that the one before it was undone: then
+# forget_called_off in work.rs, which is virtax's own, forgets the next one with it. Red in 1 of the first 2 public runs of our
+# tree on that release, and in none of 80 runs of each tree on a machine of our own.
+virtax-worker	--bin virtax-worker	work::tests::two_workers::a_move_undone_is_followed_at_once_by_a_move_to_the_same_worker_that_is_expected	user
