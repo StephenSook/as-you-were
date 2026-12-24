@@ -480,6 +480,26 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         self.shared.known(view.followed, id, had).await
     }
 
+    /// Why `id`, which has no vmm here, is not started: no machine is while a
+    /// vmm here does not say what it holds. A worker that takes no machine back
+    /// says so in its log alone.
+    pub(super) fn is_held_up(&self, state: &State, id: &MachineId) -> Option<String> {
+        self.shared.raised.as_ref()?;
+        let at = self.unanswered.first()?;
+        let machine = state.machines.get(id)?;
+        let runs = |slot: &super::Slot| slot.running.is_some();
+        let starts = machine.on.as_ref() == Some(&self.shared.node())
+            && machine.wanted != Phase::Stopped
+            && !self.slots.get(id).is_some_and(runs)
+            && !self.send_again.contains_key(id);
+        starts.then(|| {
+            format!(
+                "{NOT_KNOWN}the vmm at {} does not say which machine it has. It is asked again, and no machine is started here until it answers or has ended",
+                at.display()
+            )
+        })
+    }
+
     /// That every vmm here has said what it holds, in `view`.
     pub(super) fn all_known(&self, view: &View) -> Option<AllKnown> {
         view.followed?;
