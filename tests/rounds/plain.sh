@@ -59,7 +59,7 @@ run() {
   case $calm in '') ;; --no-crash) seconds=15 ;; *) usage ;; esac
   # What ends from here to the next trap is no round, and 1 would say that one was whole.
   trap '[ $? = 0 ] || exit 2' EXIT
-  tree=$(bash "$here/state.sh")
+  tree=$(bash "$here/which-tree.sh")
   mkdir "$out"
   server down "$n"
   start=$(server console "$n" --size 2> /dev/null || echo 0)
@@ -123,7 +123,7 @@ run() {
   server wait "$n"
   after=$(server ssh "$n" cat /proc/sys/kernel/random/boot_id)
 
-  [ "$(bash "$here/state.sh")" = "$tree" ] || tree="$tree, and it changed during the round"
+  [ "$(bash "$here/which-tree.sh")" = "$tree" ] || tree="$tree, and it changed during the round"
   console "$n" "$from" "$out/console-1.txt"
   server faults "$n" --from "$start" > "$out/faults.txt" || [ $? = 3 ]
   server ssh "$n" "jq -n --arg kernel \"\$(uname -r)\" --arg virtax \"\$(vx version | head -1)\" \

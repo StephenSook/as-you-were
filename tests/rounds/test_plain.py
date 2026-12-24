@@ -37,7 +37,7 @@ def play(folder, create):
         path.write_text(text)
         path.chmod(0o755)
     (folder / "rounds").mkdir()
-    for name in ("plain.sh", "plain.py", "plain_guest.py", "state.sh", "any-owner.gitconfig", "packed-tree.txt"):
+    for name in ("plain.sh", "plain.py", "plain_guest.py", "which-tree.sh", "any-owner.gitconfig", "packed-tree.txt"):
         shutil.copy(HERE / name, folder / "rounds")
     child = subprocess.Popen(
         ["bash", folder / "rounds/plain.sh", "run", "1", folder / "round"], stdout=subprocess.PIPE,

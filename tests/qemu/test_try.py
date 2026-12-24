@@ -315,7 +315,7 @@ class State(unittest.TestCase):
                               check=True, capture_output=True, text=True).stdout.strip()
 
     def said(self, root, *words):
-        run = subprocess.run(["bash", root / "tests/rounds/state.sh", *words], capture_output=True, text=True, env={**os.environ, "HOME": str(self.folder)})
+        run = subprocess.run(["bash", root / "tests/rounds/which-tree.sh", *words], capture_output=True, text=True, env={**os.environ, "HOME": str(self.folder)})
         self.assertEqual((run.returncode, run.stderr), (0, ""))
         return run.stdout.strip()
 

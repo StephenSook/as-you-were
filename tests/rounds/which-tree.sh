@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# state.sh            which state of this repository lies here, in one line: the tree, as git rev-parse <commit>^{tree} says it
-# state.sh --commit   the commit, or nothing if there is none here
+# which-tree.sh            which state of this repository lies here, in one line: the tree, as git rev-parse <commit>^{tree} says it
+# which-tree.sh --commit   the commit, or nothing if there is none here
 # It always ends with 0: a round is not worth less because its state is not known, and then the line says so.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
