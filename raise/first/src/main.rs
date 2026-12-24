@@ -8,7 +8,6 @@ use std::cell::Cell;
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
 use std::os::unix::fs::OpenOptionsExt;
-use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -19,7 +18,8 @@ use raise_first::last::{LAST, Last};
 use raise_first::order::Order;
 use raise_first::went::Went;
 use raise_first::{
-    consoles, counted, devices, disks, host, last, limits, named, needed, order, processor, still, watchdogs, went,
+    consoles, counted, devices, disks, host, last, limits, monitors, named, needed, order, processor, spare, still,
+    watchdogs, went,
 };
 use serde::Serialize;
 
@@ -107,6 +107,14 @@ fn main() {
     let begun = begin(&mut wake, machines);
     let wound = take_watchdogs();
     let kept = keep_disk();
+    if kept.is_ok() {
+        // Before anything is written there: on a full disk the first file would end every machine.
+        match spare::give_back(Path::new(spare::FILE)) {
+            Ok(true) => say(&format!("{} MiB of the kept disk are free for what is written now", spare::BYTES >> 20)),
+            Ok(false) => say(&format!("{} was not there, so what is written now has only what is left", spare::FILE)),
+            Err(error) => say(&error),
+        }
+    }
     let same = if machines { same_processor(&mut wake) } else { Ok(()) };
     // Without the kept disk or the boot id nothing is known about disks, and the reason for that is there already.
     let leave = if machines && kept.is_ok() && !wake.boot.is_empty() {
@@ -395,11 +403,12 @@ fn go_on(wake: &Wake) -> String {
         Err(error) => Some(format!("{NEXT}: {error}")),
     };
     let mounted = is_mounted();
-    let living = wrong.is_some().then(living);
+    let living = if wrong.is_some() { living() } else { None };
     match wrong {
-        // A machine that runs again must not end because of something else.
-        Some(why) if mounted && living.as_ref().is_some_and(|living| !living.is_empty()) => {
-            say(&format!("{why}, but there are machines that run again"));
+        // A machine that runs again must not end because of something else, nor because nobody can say that it runs.
+        Some(why) if mounted && living.as_ref().is_none_or(|living| !living.is_empty()) => {
+            let known = if living.is_some() { "there are" } else { "there may be" };
+            say(&format!("{why}, but {known} machines that run again"));
         }
         Some(why) => return why,
         None if !mounted => return format!("{NEXT} did not mount the server's own system on {REAL}"),
@@ -413,8 +422,8 @@ fn go_on(wake: &Wake) -> String {
 
 /// Which machines run now. `NEXT` can have been ended between the start of a machine and its line about it, and a machine
 /// that has such a line can have ended since. So the monitors are asked, by a second start of that program. When this one
-/// does not get there either, every machine counts whose monitor listens.
-fn living() -> Vec<String> {
+/// does not get there either, every machine counts whose monitor listens. None when that cannot be found out as well.
+fn living() -> Option<Vec<String>> {
     let ask = || -> std::io::Result<Option<String>> {
         let mut asking = Command::new(NEXT).arg("living").stdout(fs::File::create(LIVING)?).spawn()?;
         match limits::ended(&mut asking, PATIENCE)? {
@@ -423,14 +432,17 @@ fn living() -> Vec<String> {
         }
     };
     match ask() {
-        Ok(Some(living)) => return living.lines().map(str::to_owned).collect(),
+        Ok(Some(living)) => return Some(living.lines().map(str::to_owned).collect()),
         Ok(None) => say("the monitors could not be asked which machines run"),
         Err(error) => say(&format!("the monitors could not be asked which machines run: {error}")),
     }
-    let sockets = fs::read_dir(MONITORS).into_iter().flatten().flatten();
-    let listening = sockets.filter(|socket| UnixStream::connect(socket.path()).is_ok());
-    let machine = |name: &str| Some(name.strip_prefix("raised-")?.strip_suffix(".sock")?.to_owned());
-    listening.filter_map(|socket| machine(socket.file_name().to_str()?)).collect()
+    match monitors::listening(Path::new(MONITORS), PATIENCE) {
+        Ok(machines) => Some(machines),
+        Err(error) => {
+            say(&format!("{MONITORS}: {error}, so every machine that went on counts"));
+            None
+        }
+    }
 }
 
 /// Writes down how it went on after the checks, or why it did not, and gives the steps to the kernel's log, from where
