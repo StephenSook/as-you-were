@@ -20,7 +20,7 @@ use vm_memory::{Bytes, GuestAddress, GuestMemoryBackend, GuestMemoryMmap};
 
 use super::{
     Activated, Activation, Backend, Changes, Position, Positions, RING_EVENT_IDX,
-    RING_INDIRECT_DESC, VERSION_1,
+    RING_INDIRECT_DESC, VERSION_1, started,
 };
 use crate::proto::{kept, saved};
 use crate::storage::{Lease, Refused};
@@ -731,7 +731,9 @@ pub struct VhostUserBlock {
     ready: Ready,
     /// The file system the machine is kept on, if it is kept.
     beside: Option<u64>,
-    /// Whether the storage server was asked for the region.
+    /// Whether the storage server has said that it gives the region, or that
+    /// it has none. Until the machine resets the block or the block is joined
+    /// again, that is what counts.
     asked: bool,
     /// Whether the block came back and has had no link since.
     away: bool,
@@ -857,6 +859,7 @@ impl VhostUserBlock {
         }
         self.join.set_was(None);
         self.away = false;
+        self.asked = self.region.is_some();
         tracing::info!(volume = %self.join.volume, took_us = started.elapsed().as_micros(), "a block is joined to the storage server");
         self.link = Some(link);
         self.lease = Some(lease);
@@ -895,13 +898,13 @@ impl VhostUserBlock {
         let Some(link) = &mut self.link else {
             return false;
         };
-        self.asked = true;
         let kept = self.beside.is_some();
-        if self.region.is_some() && !self.spent {
+        let has = self.region.is_some() || kept && self.asked;
+        if has && !self.spent {
             return true;
         }
         if !link.takes_table(kept) {
-            (self.region, self.spent) = (None, false);
+            (self.region, self.spent, self.asked) = (None, false, true);
             return true;
         }
         let most = kept.then_some(TABLE_MOST);
@@ -932,7 +935,7 @@ impl VhostUserBlock {
             }
         };
         self.region = region;
-        self.spent = false;
+        (self.spent, self.asked) = (false, true);
         link.taken = false;
         true
     }
@@ -958,13 +961,6 @@ impl VhostUserBlock {
     fn start(&mut self, activation: &Activation) -> anyhow::Result<()> {
         self.stop()?;
         let kept = self.beside.is_some();
-        let begun = activation.activated != Activated::ByDriver && !self.spent;
-        // One that has none although it was asked for is not protected, and
-        // goes on as the disk of any other machine.
-        if kept && self.region.is_none() && begun && !self.asked {
-            nothing_open(activation)
-                .with_context(|| format!("no table says what {} has in flight", self.volume))?;
-        }
         let queues = activation.queues.iter().flatten();
         let largest = queues.map(|active| active.queue.size()).max();
         let answered = self.ask_for_table(largest.unwrap_or(0));
@@ -1104,24 +1100,6 @@ impl VhostUserBlock {
             self.give_up(in_flight);
         }
     }
-}
-
-/// Whether every request in the queues of `activation` was answered.
-pub(crate) fn nothing_open(activation: &Activation) -> anyhow::Result<()> {
-    for active in activation.queues.iter().flatten() {
-        let asked = active
-            .queue
-            .avail_idx(&activation.memory, Ordering::Acquire)?;
-        let answered = active
-            .queue
-            .used_idx(&activation.memory, Ordering::Acquire)?;
-        anyhow::ensure!(
-            asked == answered,
-            "{} requests of one queue are not answered",
-            (asked - answered).0
-        );
-    }
-    Ok(())
 }
 
 /// Has each queue that may have run on a link that is gone, as those at `ran`
@@ -1317,6 +1295,11 @@ impl Backend for VhostUserBlock {
     }
 
     fn recall(&mut self, was: &saved::Device, disk: &kept::Disk) -> anyhow::Result<()> {
+        anyhow::ensure!(
+            disk.table.is_some() || disk.spent || !started(was),
+            "no table says what {} has in flight",
+            self.volume
+        );
         let found = |table| Region::found(table, disk.spent);
         self.region = match disk.table.as_ref().map(found).transpose() {
             Err(error) if disk.spent => {
@@ -1355,7 +1338,7 @@ impl Backend for VhostUserBlock {
     }
 
     fn before_repair(&mut self) -> bool {
-        let due = self.beside.is_some() && self.spent;
+        let due = self.beside.is_some() && (self.spent || !self.asked);
         if due && (self.link.is_some() || self.connect().is_ok()) {
             self.before_start(QUEUE_SIZE);
         }
@@ -3146,7 +3129,6 @@ mod tests {
     #[ignore = "needs /dev/kvm"]
     fn a_kept_disk_s_queue_starts_with_its_table_or_not_at_all() {
         let machine = machine();
-        let memory = &machine.0;
         let activation = |activated| activation(&machine, activated, 1);
         let directory = tempfile::tempdir().unwrap();
         let (description, file, beside) = table(directory.path());
@@ -3184,21 +3166,22 @@ mod tests {
         assert!(at(&asked, SET_INFLIGHT_FD).is_some(), "{asked:?}");
         assert_eq!(at(&asked, SET_VRING_NUM), None, "{asked:?}");
 
-        // One request is in the ring and has no answer, and no table says
-        // whether the storage server had taken it.
+        // A disk that ran, and no table says which of its requests the storage
+        // server had taken.
         let tableless = kept::Disk {
             table: None,
             ..written.clone()
         };
-        memory.write_obj(1u16, GuestAddress(0x2002)).unwrap();
-        let mut block = back(&tableless);
-        let (asked, serving) = joined(&mut block);
-        assert!(block.start(&activation(Activated::AfterPause)).is_err());
-        let asked = closed(&mut block, &asked, serving);
-        assert_eq!(at(&asked, SET_VRING_NUM), None, "{asked:?}");
-        // A storage server that has no table was asked by this vmm, which has
-        // said that the machine is not protected: its disk goes on with the
-        // next one as it does in a machine that is not kept.
+        let mut ran = known();
+        ran.transport = Some(saved::Transport {
+            status: 15,
+            ..Default::default()
+        });
+        let refused = disk().recall(&ran, &tableless).unwrap_err().to_string();
+        assert!(refused.contains("no table says"), "{refused}");
+        // One that did not run comes back. Its storage server has no table, and
+        // the vmm says that the machine is not protected: the disk goes on
+        // with the next one as it does in a machine that is not kept.
         let mut block = back(&tableless);
         for from in [Activated::ByDriver, Activated::AfterPause] {
             let (ours, theirs) = UnixStream::pair().unwrap();

@@ -35,6 +35,8 @@ const fn rings(at: u64) -> Rings {
 struct Disk {
     asked: Asked,
     refuses: AtomicBool,
+    /// It has no table for the one that asks next.
+    withholds: AtomicBool,
     /// The sectors that it was told to write.
     written: Mutex<Vec<u64>>,
 }
@@ -249,7 +251,10 @@ impl Disk {
             self.asked.clone(),
             self.refuses.load(Ordering::SeqCst),
             Duration::ZERO,
-            (|| Some(anew(table)), watch),
+            (
+                || (!self.withholds.swap(false, Ordering::SeqCst)).then(|| anew(table)),
+                watch,
+            ),
         );
     }
 }
@@ -277,6 +282,26 @@ fn no_disk_of_a_state_runs_before_every_one_has_its_table() {
         for disk in keep.devices().unwrap().disks {
             assert!(disk.table.is_some() && disk.lack.is_empty(), "{disk:?}");
         }
+        drop(vm);
+    }
+}
+
+/// A storage server that had no table for a disk has said so: the machine goes
+/// on and is not protected, also when a table could be had by now.
+#[test]
+#[ignore = "needs /dev/kvm"]
+fn a_disk_whose_table_comes_late_goes_on_without_it() {
+    for carried in [true, false] {
+        let served = Served::new();
+        let state = served.state();
+        let [first, second] = &served.disks;
+        second.withholds.store(true, Ordering::SeqCst);
+        let (vm, keep) = served.go_on(&state, carried).expect("it goes on");
+        assert_eq!(*first.written.lock().unwrap(), [7]);
+        let disks = keep.devices().unwrap().disks;
+        let had: Vec<_> = disks.iter().map(|disk| disk.table.is_some()).collect();
+        assert_eq!(had, [true, false], "{disks:?}");
+        assert!(disks[1].lack.contains("keeps no table"), "{disks:?}");
         drop(vm);
     }
 }

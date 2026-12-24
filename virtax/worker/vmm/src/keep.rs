@@ -63,7 +63,7 @@ use crate::proto::{self, kept, saved};
 use crate::vm::Ending;
 use crate::vm::bus::lock;
 use crate::vm::processors::PRESENT;
-use crate::vm::virtio::DRIVER_OK;
+use crate::vm::virtio::started;
 use access::{Again, Answers, Numbers, Word};
 use record::{Record, Unreadable};
 
@@ -270,9 +270,7 @@ fn unsaid(order: &kept::Order, devices: &kept::Devices) -> impl Iterator<Item = 
         let of_file = file_blocks(order)
             .iter()
             .any(|file| file.block == device.name);
-        let transport = device.transport.as_ref();
-        let started = transport.is_some_and(|it| it.status & u32::from(DRIVER_OK) != 0);
-        device.kind() == saved::Kind::Block && !of_file && started
+        device.kind() == saved::Kind::Block && !of_file && started(device)
     });
     let unsaid = served.filter(|device| {
         let mut disks = devices.disks.iter();

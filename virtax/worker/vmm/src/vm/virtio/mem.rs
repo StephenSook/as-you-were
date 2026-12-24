@@ -469,8 +469,7 @@ impl Backend for Mem {
         // The vmm before may have ended after a reset and before the last
         // answer went with it. The next queue begins at place 0 again, and
         // it has to be gone before a vmm finds that one started.
-        let status = device.transport.as_ref().map_or(0, |it| it.status);
-        if status & u32::from(super::DRIVER_OK) == 0 {
+        if !super::started(device) {
             self.plugged.anew();
         }
         Ok(())

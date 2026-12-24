@@ -33,7 +33,7 @@ pub const RING_EVENT_IDX: u64 = 1 << 29;
 pub const RING_INDIRECT_DESC: u64 = 1 << 28;
 pub const NO_VECTOR: u16 = 0xffff;
 
-pub const DRIVER_OK: u8 = 4;
+const DRIVER_OK: u8 = 4;
 const FEATURES_OK: u8 = 8;
 const NEEDS_RESET: u8 = 0x40;
 
@@ -238,6 +238,12 @@ pub trait Backend: Send {
     fn restore_more(&mut self, _device: &saved::Device) -> anyhow::Result<()> {
         Ok(())
     }
+}
+
+/// Whether the driver of `device` has started it and not reset it since.
+pub fn started(device: &saved::Device) -> bool {
+    let transport = device.transport.as_ref();
+    transport.is_some_and(|it| it.status & u32::from(DRIVER_OK) != 0)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
