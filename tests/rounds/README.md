@@ -210,12 +210,13 @@ crash is over: then the round is INCOMPLETE and the crash still counts.
    `again.py`, and an order without its crash counts as a machine that did not go on.
 
 6. **The computer under the server has memory and rest.** Start each round with `next.sh play <run> -- <command>`. If the
-   command ends with 75 and says `NOT STARTED` or `NOT A RESULT`, that computer had no memory left. Then the round is
-   neither for nor against. It goes into the list of the orders with its reason. `again.py` names it, and it is in no
-   number. After an order to crash that needs a line of that computer's kernel which says that it ended the server of
-   this very round, or `run.py`. That line goes into the folder of the run (`kernel.txt`), without the name of the
-   computer. If the kernel ended something else in that minute, the crash counts. The round is not repeated in silence: order a new one with another
-   name. Let no build and no other large program run there for the time of the series.
+   command ends with 75 and says `NOT STARTED` or `NOT A RESULT`, that computer had no memory left. The round goes into
+   the list of the orders with its reason, and `again.py` names it. After an order to crash that needs a line of that
+   computer's kernel which says that it ended the server of this very round, or `run.py`. That line goes into the folder
+   of the run (`kernel.txt`), without the name of the computer. **An order to crash our build counts all the same**, as one
+   after which the machine did not go on: it can have been lost before the kernel ended the server. Only a round without
+   an order is in no number, and one of virtax alone, because it would be a point for us. The round is not repeated in
+   silence: order a new one with another name. Let no build and no other large program run there for the time of the series.
 
 Say before the first round how many there will be, and show all of them.
 
