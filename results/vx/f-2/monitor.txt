@@ -1,0 +1,43 @@
+==> /run/virtax/vmm/raised-mch_0396bde66f1a87db7166.log <==
+2026-12-23T23:43:29.182939Z  INFO virtax_guest_program: listening at=/run/virtax/vmm/raised-mch_0396bde66f1a87db7166.sock
+2026-12-23T23:43:29.183567Z  INFO virtax_vmm::orders: the next machine is kept directory="/keep/machines/mch_0396bde66f1a87db7166" back=true
+2026-12-23T23:43:29.183997Z  INFO virtax_vmm::orders: the machine is taken took_us=19
+2026-12-23T23:43:29.186762Z  INFO virtax_vmm::vm: the machine is made how="prepared" total_us=2206 steps_us="vm=414 memory=1446 disks=65 nets=147 devices=22 processors=105"
+2026-12-23T23:43:29.186786Z  INFO virtax_vmm::orders: the machine is prepared took_us=3056
+2026-12-23T23:43:29.187178Z  INFO virtax_vmm::orders: the machine's state is read decoded_us=32 bytes=42816
+2026-12-23T23:43:29.197496Z  WARN virtax_vmm::keep: the machine is not protected why="nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it"
+2026-12-23T23:43:29.197635Z  INFO virtax_vmm::vm: the machine is made how="come back" total_us=10851 steps_us="joined=717 set=9293 answered=673 started=150 told=15"
+2026-12-23T23:43:29.197673Z  INFO virtax_vmm::orders: the machine is restored took_us=10538 paused=false
+2026-12-23T23:43:29.289854Z  INFO virtax_vmm::vm::virtio::vhost_user: a block is joined to the storage server volume=dsk_ffd510a9029bac442c50 took_us=65
+2026-12-23T23:43:29.290594Z  INFO virtax_vmm::vm::virtio: a device whose link broke goes on device=boot
+2026-12-23T23:43:32.311916Z  WARN virtax_vmm::vm::virtio::vhost_user: the storage server hung up the block's link volume=dsk_ffd510a9029bac442c50
+2026-12-23T23:43:32.312192Z  WARN virtax_vmm::vm: a device whose link broke cannot be joined again yet: it is lost, and tried again until it can be had, its requests waiting meanwhile device=boot error="the storage server cannot serve the volume dsk_ffd510a9029bac442c50: No such file or directory (os error 2)"
+2026-12-23T23:43:33.145683Z  WARN virtax_vmm::vm::virtio::vhost_user: the block's link is down; the block is joined to the storage server again volume=dsk_ffd510a9029bac442c50 error="vhost-user: socket is broken: Broken pipe (os error 32)"
+2026-12-23T23:43:33.146388Z  INFO virtax_vmm::storage: the storage server had given the volume a later attachment: this one let nothing go volume=dsk_ffd510a9029bac442c50 attachment=1798069408765026524
+2026-12-23T23:43:33.146441Z  INFO virtax_vmm::vm::virtio::vhost_user: a block is joined to the storage server volume=dsk_ffd510a9029bac442c50 took_us=26
+2026-12-23T23:43:33.146883Z  INFO virtax_vmm::vm::virtio: a device whose link broke goes on device=boot
+2026-12-23T23:43:33.146907Z  INFO virtax_vmm::vm: a device whose link broke is joined again device=boot tries=5 took_ms=834
+2026-12-23T23:43:33.423545Z  INFO virtax_vmm::orders: the machine's processors run a share of the time share=1.0
+2026-12-23T23:43:35.551912Z  INFO virtax_vmm::vm::virtio::net: the frames left unread on the tap as the vmm lets it go, and those it dropped tap=virtax-x42c8bb9 unread=0 dropped=Some(2)
+2026-12-23T23:43:35.580217Z  INFO virtax_guest_program: stopping
+
+==> /run/virtax/vmm/raised-mch_f38a27ecd89bb99455cf.log <==
+2026-12-23T23:43:29.182935Z  INFO virtax_guest_program: listening at=/run/virtax/vmm/raised-mch_f38a27ecd89bb99455cf.sock
+2026-12-23T23:43:29.183525Z  INFO virtax_vmm::orders: the next machine is kept directory="/keep/machines/mch_f38a27ecd89bb99455cf" back=true
+2026-12-23T23:43:29.184082Z  INFO virtax_vmm::orders: the machine is taken took_us=48
+2026-12-23T23:43:29.186761Z  INFO virtax_vmm::vm: the machine is made how="prepared" total_us=2129 steps_us="vm=367 memory=1421 disks=76 nets=133 devices=19 processors=106"
+2026-12-23T23:43:29.186780Z  INFO virtax_vmm::orders: the machine is prepared took_us=3010
+2026-12-23T23:43:29.187192Z  INFO virtax_vmm::orders: the machine's state is read decoded_us=30 bytes=42812
+2026-12-23T23:43:29.197496Z  WARN virtax_vmm::keep: the machine is not protected why="nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it"
+2026-12-23T23:43:29.197597Z  INFO virtax_vmm::vm: the machine is made how="come back" total_us=10820 steps_us="joined=726 set=9264 answered=699 started=117 told=10"
+2026-12-23T23:43:29.197634Z  INFO virtax_vmm::orders: the machine is restored took_us=10489 paused=false
+2026-12-23T23:43:29.287333Z  INFO virtax_vmm::vm::virtio::vhost_user: a block is joined to the storage server volume=dsk_4c1f3e5a2b7573488f3d took_us=58
+2026-12-23T23:43:29.287883Z  INFO virtax_vmm::vm::virtio: a device whose link broke goes on device=boot
+2026-12-23T23:43:32.311748Z  WARN virtax_vmm::vm::virtio::vhost_user: the storage server hung up the block's link volume=dsk_4c1f3e5a2b7573488f3d
+2026-12-23T23:43:32.312162Z  WARN virtax_vmm::vm: a device whose link broke cannot be joined again yet: it is lost, and tried again until it can be had, its requests waiting meanwhile device=boot error="the storage server cannot serve the volume dsk_4c1f3e5a2b7573488f3d: No such file or directory (os error 2)"
+2026-12-23T23:43:33.146494Z  WARN virtax_vmm::vm::virtio::vhost_user: the block's link is down; the block is joined to the storage server again volume=dsk_4c1f3e5a2b7573488f3d error="vhost-user: socket is broken: Broken pipe (os error 32)"
+2026-12-23T23:43:33.148038Z  INFO virtax_vmm::storage: the storage server had given the volume a later attachment: this one let nothing go volume=dsk_4c1f3e5a2b7573488f3d attachment=1798069408765026523
+2026-12-23T23:43:33.148121Z  INFO virtax_vmm::vm::virtio::vhost_user: a block is joined to the storage server volume=dsk_4c1f3e5a2b7573488f3d took_us=60
+2026-12-23T23:43:33.148724Z  INFO virtax_vmm::vm::virtio: a device whose link broke goes on device=boot
+2026-12-23T23:43:33.148743Z  INFO virtax_vmm::vm: a device whose link broke is joined again device=boot tries=5 took_ms=836
+2026-12-23T23:43:33.424803Z  INFO virtax_vmm::orders: the machine's processors run a share of the time share=1.0
