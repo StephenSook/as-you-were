@@ -22,9 +22,9 @@ A word after the name of a script runs only the searches with that word in their
 - `loose.sh` runs the broken versions that are NOT caught, to their end. It keeps this page honest about rules that the models do not show to be needed.
 - All three refuse a TLC jar whose SHA-256 is not the pinned one (`models/lib.sh`).
 - `models/lib.sh` holds the bounds under one name each. All scripts use the same names, so a broken version always runs inside bounds that the right version passed.
-- `long.sh` runs the two searches that do not end in a quarter of an hour. The model checker saves where it is every 15 minutes, and a later run goes on from that save. For each search it writes `COMPLETE`, `ERROR`, `INCOMPLETE` (the time was up, with the number of states so far) or `GAVE UP` (the disk was full).
+- `long.sh` runs the two searches that do not end in a quarter of an hour. The model checker saves where it is every 15 minutes, and a later run goes on from that save. For each search it writes `COMPLETE`, `ERROR`, `INCOMPLETE` (the time was up, with the number of states so far) or `GAVE UP` (the disk was full). <!-- not a result: a setting of the script -->
 - `parts.sh` holds the parts in which a build machine runs `check.sh` and `twins.sh`, and checks that every search is in exactly one part.
-- The workflow `models` runs these parts on the build machines when something under `models/` changes, and by hand. It is no required check. Started by hand with `long` set, it runs one of the two long searches for up to 5 hours 15 minutes and keeps the save; a second start with `resume` set to the number of that run goes on from there.
+- The workflow `models` runs these parts on the build machines when something under `models/` changes, and by hand. It is no required check. Started by hand with `long` set, it runs one of the two long searches for up to 5 hours 15 minutes and keeps the save; a second start with `resume` set to the number of that run goes on from there. <!-- not a result: a setting of the workflow -->
 - The last results are in `models/results/`. Each line says how long its search took and with how many threads.
 
 ## The two doors (`Doors.tla`)
@@ -120,8 +120,8 @@ Inside these bounds the search tries every order of the steps that the model has
 
 **Two searches of this model did NOT end.** They are not in `check.sh` and they are not results. `long.sh` and the workflow run them by hand:
 
-- `doors-deep`, two new owner numbers together with two answers. The model as it was before the take-over was split into steps was cut off after 900 s with 59,105,828 states found and 9,662,115 still waiting, no error up to there (`models/results/incomplete.txt`).
-- `doors-all3`, both doors together with the refused owner that comes back, one answer. It was cut off after 1500 s on a build machine, no error up to there. So the way back is searched to the end only with the second Linux absent (`doors-back`).
+- `doors-deep`, two new owner numbers together with two answers. The model as it was before the take-over was split into steps was cut off after 900 s with 59,105,828 states found and 9,662,115 still waiting, no error up to there (`models/results/incomplete.txt`). <!-- not a result: the search was cut off -->
+- `doors-all3`, both doors together with the refused owner that comes back, one answer. It was cut off after 1500 s on a build machine, no error up to there. So the way back is searched to the end only with the second Linux absent (`doors-back`). <!-- not a result: the search was cut off -->
 
 ### What they do not cover
 
@@ -174,7 +174,7 @@ A story is a narrow search: it allows one course of failures and every order of 
 
 The same search of the earlier model, before the rule of a cut was made exact, had 14,997,929 states. The number here is higher because a cut now also writes the vote.
 
-**One search of this model did NOT end**: `log-turns-fail`, two servers in turn through three terms with ONE failure (no late write). It was cut off after 900 s with 36,015,426 states found and 8,981,284 still waiting, no error up to there. It is not in `check.sh` and it is not a result. `long.sh` and the workflow run it by hand. Until it ends, a cut together with a crash is not searched to the end anywhere.
+**One search of this model did NOT end**: `log-turns-fail`, two servers in turn through three terms with ONE failure (no late write). It was cut off after 900 s with 36,015,426 states found and 8,981,284 still waiting, no error up to there. It is not in `check.sh` and it is not a result. `long.sh` and the workflow run it by hand. Until it ends, a cut together with a crash is not searched to the end anywhere. <!-- not a result: the search was cut off -->
 
 ### What they do not cover
 
