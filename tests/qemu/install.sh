@@ -479,8 +479,19 @@ watched() { # watched <what>: how the service of the timer ends then, and what i
 }
 check 'the service of the timer ends well, and says nothing' '0 0 0' "$(watched)"
 lacks() { on 'python3 -I -c "import json; print(len(json.load(open(\"/run/raise/server.json\"))[\"lacks\"]))"'; }
+# A worker says it with each report of its usage, every ten seconds.
+in_vx() { # in_vx <beginning>: what vx says of the protection of this server's worker, when it begins so within 30 s or then
+  # shellcheck disable=SC2016 # it runs over there
+  on 'worker=$(vx node list --json | jq -r "[.members[] | select(.kind == \"worker\")][0].name")
+    for _ in $(seq 60); do
+      said=$(vx node get "$worker" | sed -n "s/^ *Protected: //p"); case $said in "'"$1"'"*) break ;; esac; sleep 0.5
+    done; echo "$said"'
+}
+check 'vx says it of the worker too' yes "$(in_vx yes)"
 check 'KVM that is loaded anew has forgotten what the module was told' '1 1' \
-  "$(on 'modprobe -r kvm_amd; modprobe kvm_amd; raise loaded | grep -c "^NOT PROTECTED: after a crash no machine could go on"') $(lacks)"
+  "$(on 'systemctl stop raise-watch.timer; modprobe -r kvm_amd; modprobe kvm_amd; raise loaded | grep -c "^NOT PROTECTED: after a crash no machine could go on"') $(lacks)"
+check 'and vx says no, with the reason' 'no, because after a crash no machine could go on' "$(in_vx 'no, because ' | cut -d: -f1)"
+on 'systemctl start raise-watch.timer'
 check 'it is told again, and the file for the worker says so' '0 0 0 0' "$(watched) $(lacks)"
 # shellcheck disable=SC2016 # it runs over there
 on 'systemctl stop raise-watch.timer; kexec -p -s --reuse-cmdline "--initrd=/boot/initrd.img-$(uname -r)" "/boot/vmlinuz-$(uname -r)"'
