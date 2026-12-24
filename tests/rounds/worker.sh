@@ -26,6 +26,7 @@ end() { # end <n> <folder> <from byte>: whatever happened, the server does not g
     wait "$caller" || true # so that its file is whole before it is counted
   fi
   # Not -b alone: it would ask for the boot id that was laid over the server's own.
+  # shellcheck disable=SC2016 # the server has to work it out
   server ssh "$1" 'journalctl -b "$(journalctl -n 1 -o json | jq -r ._BOOT_ID)" -u virtax-worker -o short-monotonic --no-hostname' \
     > "$2/worker.txt" 2> /dev/null || echo "the worker's log could not be read" >> "$2/broke_off.txt"
   server down "$1" --hard || true
