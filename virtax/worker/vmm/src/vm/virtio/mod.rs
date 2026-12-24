@@ -194,6 +194,11 @@ pub trait Backend: Send {
     /// The machine is kept, on the file system `beside`: what the backend
     /// goes on from has to be there too.
     fn keep(&mut self, _beside: u64) {}
+    /// The machine goes on from a state: what serves the device has to take
+    /// what the device goes on from before a queue of any of them runs.
+    fn hand_over(&mut self) -> anyhow::Result<()> {
+        Ok(())
+    }
     /// What of the backend is kept beside the device's state.
     fn disk(&self) -> Option<kept::Disk> {
         None
@@ -233,6 +238,22 @@ pub trait Backend: Send {
     fn restore_more(&mut self, _device: &saved::Device) -> anyhow::Result<()> {
         Ok(())
     }
+}
+
+/// Whether the driver of `device` has started it and not reset it since.
+pub fn started(device: &saved::Device) -> bool {
+    let transport = device.transport.as_ref();
+    transport.is_some_and(|it| it.status & u32::from(DRIVER_OK) != 0)
+}
+
+/// Whether `device` runs as soon as its state is set, as [`Transport::restore`]
+/// has it.
+fn goes_on(device: &saved::Device) -> bool {
+    let reset = u32::from(NEEDS_RESET);
+    started(device)
+        && device.transport.as_ref().is_some_and(|it| {
+            it.status & reset == 0 || device.kind() == saved::Kind::Block && !it.started_again
+        })
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1266,7 +1287,13 @@ impl Function for Transport {
 
     fn will_keep(&mut self, beside: u64) {
         self.backend.keep(beside);
-        self.backend.written();
+    }
+
+    fn hand_over(&mut self, was: &saved::Device) -> anyhow::Result<()> {
+        match goes_on(was) {
+            true => self.backend.hand_over(),
+            false => Ok(()),
+        }
     }
 
     fn keep(&mut self, beside: u64) {
@@ -1299,6 +1326,13 @@ impl Function for Transport {
     fn start_due(&mut self) {
         if std::mem::take(&mut self.due) {
             self.start_by_driver();
+        }
+    }
+
+    fn give_up(&mut self) {
+        if std::mem::take(&mut self.due) {
+            tracing::error!(device = %self.label.name, "the host cannot start a device: what it goes on from is new each time it is written down");
+            self.status |= NEEDS_RESET;
         }
     }
 

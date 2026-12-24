@@ -1498,8 +1498,13 @@ async fn a_machine_whose_disk_is_another_server_s_ends_at_once() {
             stopped.duration_since(word).as_micros(),
         ));
         assert!(after < Duration::from_millis(250));
-        let itself = matches!(way, Heard::AtTheAttach | Heard::AtTheRestart);
-        assert_eq!(asked, usize::from(itself));
+        let right = match way {
+            Heard::AtTheAttach => asked == 1,
+            // What opens the disk's broken link asks as the restart does.
+            Heard::AtTheRestart => (1..=2).contains(&asked),
+            Heard::InTheMiddle | Heard::WhileHeld => asked == 0,
+        };
+        assert!(right, "{way:?}: asked {asked} times");
         let said = vmm.keeping.protection(kept::ProtectionRequest {}).await;
         let ended = said.unwrap().into_inner().ended;
         assert!(ended.contains(WHY), "{ended}");
@@ -1530,6 +1535,7 @@ async fn a_frame_of_a_strict_machine_leaves_once_wherever_its_vmm_ends() {
                 .work(Duration::from_millis(200 + random() % 500))
                 .await;
             let stopped = round.stop(Control::None).await;
+            tap.catch_up();
             let left = tap.took(&round.frame);
             if forgets {
                 // The words of every queue of every net.
@@ -1545,6 +1551,7 @@ async fn a_frame_of_a_strict_machine_leaves_once_wherever_its_vmm_ends() {
             round.storage = Some(storage);
             let says = round.seen.says().number("at_us");
             let on = until(PATIENCE, || round.seen.says().number("at_us") > says).await;
+            tap.catch_up();
             let took = tap.took(&round.frame);
             let standing = tap::standing(&mut round.vmm.as_mut().unwrap().gate).await;
             let lane = standing.lanes.iter().map(|lane| lane.skipped).sum::<u64>();
@@ -1572,13 +1579,18 @@ async fn a_frame_of_a_strict_machine_leaves_once_wherever_its_vmm_ends() {
         };
         let before = places(&tap::standing(gate).await);
         tokio::time::sleep(Duration::from_millis(20)).await;
+        tap.catch_up();
         let all = tap.all();
         let after = places(&tap::standing(gate).await);
         let left_too = if edge == Edge::After { skipped } else { 0 };
         let sent = before - skipped + left_too..=after - skipped + left_too;
         let (twice, missed) = (tap.twice(), tap.missed());
-        let whole = checked.is_ok() && missed == 0 && (forgets || sent.contains(&all));
-        wrong += u64::from(!whole || twice as u64 != again);
+        // Without the words, what another queue sent last leaves twice too.
+        let as_seen = match forgets {
+            true => twice as u64 >= again,
+            false => twice as u64 == again && sent.contains(&all),
+        };
+        wrong += u64::from(checked.is_err() || missed != 0 || !as_seen);
         // Without its words the vmm counts from 0 again.
         let sent = match forgets {
             true => String::new(),

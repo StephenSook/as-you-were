@@ -437,23 +437,23 @@ impl Maker {
                     self.queues(),
                     queues,
                 )
+                .of_kept(self.keep.is_some())
                 .had(had),
             ),
             (None, None) => {
-                let lease = storage.attach(&block.volume, &block.name)?;
+                use virtio::vhost_user::{IN_FLIGHT, VhostUserBlock, attach};
+                let kept = self.keep.is_some();
+                let until = kept.then(|| std::time::Instant::now() + IN_FLIGHT);
+                let lease = attach(storage, &block.volume, &block.name, until)?;
                 Box::new(
-                    virtio::vhost_user::VhostUserBlock::new(
-                        lease,
-                        block.name.clone(),
-                        self.queues(),
-                    )
-                    .with_context(|| {
-                        format!(
-                            "cannot take the block {} from the storage server",
-                            block.name
-                        )
-                    })?
-                    .had(had),
+                    VhostUserBlock::new(lease, block.name.clone(), self.queues(), until)
+                        .with_context(|| {
+                            format!(
+                                "cannot take the block {} from the storage server",
+                                block.name
+                            )
+                        })?
+                        .had(had),
                 )
             }
         };
@@ -1637,6 +1637,13 @@ impl Vm {
             self.processors.kick();
         }
         Ok(())
+    }
+
+    /// The memory the machine was asked to have last. It has another size for
+    /// as long as it did not follow, and may still do so.
+    pub fn memory_asked(&self) -> u64 {
+        let more = self.memory.as_ref();
+        self.size + more.map_or(0, |plugged| plugged.requested())
     }
 
     pub fn resize_memory(&self, memory: u64) -> Result<(), Unresizable> {

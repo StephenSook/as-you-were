@@ -263,12 +263,14 @@ impl Little {
         without: Without,
         change: impl FnOnce(&mut proto::saved::State),
     ) {
+        if without == Without::Answers {
+            access::forget(&self.kept);
+        }
         let mut read = load(&self.kept, After::Vmm).expect("the machine can go on");
         change(&mut read.state);
         let mut exits = left.exits;
         match without {
-            Without::Nothing => {}
-            Without::Answers => access::forget(&self.kept),
+            Without::Nothing | Without::Answers => {}
             Without::Exits => {
                 for exit in &mut exits {
                     *exit = kept::Exit {
@@ -825,6 +827,64 @@ async fn a_machine_needs_none_of_the_files_it_was_started_from() {
     assert_eq!(std::fs::read_dir(shared).unwrap().count(), 0);
 }
 
+/// A running machine sees what it gains at once. Until that is beside what is
+/// kept of it, the next vmm would have it go on with other files than it has
+/// seen, and so it does not go on.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs /dev/kvm and a C compiler"]
+async fn a_machine_that_sees_a_file_that_is_not_kept_yet_is_not_protected() {
+    let files = tempfile::tempdir_in("/dev/shm").unwrap();
+    let mut start = Start::of(Program::Writes);
+    start.files = Some(files.path().to_owned());
+    let stand_in = StandIn::new(start.directory.path());
+    start.environment.clone_from(&stand_in.environment);
+    let crash = start.directory.path().join("crash");
+    let planted = ("VIRTAX_TRY_CRASH", crash.display().to_string());
+    start.environment.push(planted);
+    let mut little = start.run().await;
+    little.counted(100).await;
+    let file = files.path().join("gained");
+    std::fs::write(&file, b"gained").unwrap();
+    let gain = |at: &str| GainRequest {
+        file: file.display().to_string(),
+        at: at.into(),
+    };
+    let lacks = |kept: &Path| {
+        let mut lacks = protection(kept).unwrap().lacks;
+        lacks.retain(|why| why.contains("gained"));
+        lacks.len()
+    };
+    let mut orders = little.vmm().orders.clone();
+    orders.gain(gain("one")).await.unwrap();
+    assert_eq!(lacks(&little.kept), 0);
+    // It has that one, and has gained nothing.
+    orders.gain(gain("one")).await.unwrap_err();
+    assert_eq!(lacks(&little.kept), 0);
+
+    // What it sees now cannot be written, and then it can.
+    let seen = files.path().join("made/seen");
+    let aside = files.path().join("aside");
+    std::fs::rename(&seen, &aside).unwrap();
+    std::fs::write(&seen, "").unwrap();
+    orders.gain(gain("two")).await.unwrap_err();
+    assert_eq!(lacks(&little.kept), 1);
+    // That it does not gain another one changes nothing about it.
+    orders.gain(gain("one")).await.unwrap_err();
+    assert_eq!(lacks(&little.kept), 1);
+    std::fs::remove_file(&seen).unwrap();
+    std::fs::rename(&aside, &seen).unwrap();
+    orders.gain(gain("three")).await.unwrap();
+    assert_eq!(lacks(&little.kept), 0);
+    assert!(load(&little.kept, After::Vmm).is_ok());
+
+    // The vmm ends in between.
+    std::fs::write(&crash, "1").unwrap();
+    orders.gain(gain("four")).await.unwrap_err();
+    drop(little.vmm.take());
+    let left = load(&little.kept, After::Vmm);
+    assert!(matches!(left, Err(Refused::NotProtected(_))), "{left:?}");
+}
+
 /// A machine that was stopped and is started again by the same vmm has the
 /// files it is started from beside what is kept of it as before.
 #[tokio::test(flavor = "multi_thread")]
@@ -1037,6 +1097,70 @@ async fn a_vmm_that_only_prepares_changes_nothing_that_is_kept() {
     little.counted(little.said.count() + 200).await;
     assert_eq!(little.said.wrong(), 0);
     assert!(files(&little.kept) != before, "one that restores writes");
+}
+
+/// A machine that is prepared has its directory and its memory already: a
+/// start would write another one over them. It is refused, and the machine
+/// can still be restored.
+#[tokio::test]
+#[ignore = "needs /dev/kvm and a C compiler"]
+async fn a_machine_that_is_prepared_is_not_started_too() {
+    let mut little = Little::start(Program::Writes).await;
+    little.counted(500).await;
+    let (left, _) = little.crash();
+    let mut read = load(&little.kept, After::Vmm).expect("the machine can go on");
+    read.state.processors = left.processors;
+    read.state.chips = Some(left.chips);
+    let words = words(&little.environment);
+    let (of, at) = (vmm::program(), little.directory.path());
+    let mut vmm = Vmm::of(&of, at, Path::new(NO_BLOCKS), &words).await;
+    let another = little.kept.with_file_name("another");
+    let keeps = vmm.keep(&another, None).await;
+    keeps.expect("the vmm is told to keep it");
+    let prepared = vmm.orders.prepare(read.prepare).await;
+    prepared.expect("the machine is prepared");
+    let started = vmm.orders.start(StartRequest::default()).await;
+    let status = started.expect_err("it is not started");
+    let code = status.code();
+    assert_eq!(code, tonic::Code::FailedPrecondition, "{status:?}");
+    let restore = RestoreRequest {
+        state: saved::encode(&read.state),
+        paused: Some(true),
+    };
+    vmm.orders.restore(restore).await.expect("it is restored");
+}
+
+/// A machine that did not follow when it was to get more memory, and is to
+/// have what it has after all, does not get more later: not by itself, and not
+/// in the next vmm.
+#[tokio::test]
+#[ignore = "needs /dev/kvm"]
+async fn more_memory_that_is_taken_back_is_not_asked_for_after_a_comeback() {
+    use virtax_vmm::vm::virtio::mem::BLOCK;
+    let start = Start {
+        most: MEMORY + BLOCK,
+        ..Start::of(Program::Writes)
+    };
+    let mut little = start.run().await;
+    let requested = |kept: &Path| {
+        let read = load(kept, After::Vmm).expect("the machine can go on");
+        let mut devices = read.state.devices.iter();
+        let plugged = devices.find_map(|device| device.plugged.as_ref());
+        plugged.expect("it has memory to grow into").requested
+    };
+    let mut orders = little.vmm().orders.clone();
+    for (memory, asked) in [(MEMORY + BLOCK, BLOCK), (MEMORY, 0)] {
+        let resize = ResizeRequest {
+            memory: Some(memory),
+            cpus: None,
+        };
+        // Its program knows nothing of the device, so it never follows.
+        orders.resize(resize).await.expect("the machine is asked");
+        assert_eq!(requested(&little.kept), asked);
+    }
+    let (left, _) = little.crash();
+    little.come_back(left, Without::Nothing).await;
+    assert_eq!(requested(&little.kept), 0);
 }
 
 /// An access that is stopped at.

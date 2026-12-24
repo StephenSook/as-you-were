@@ -31,15 +31,19 @@ fn sync(directory: &Path) -> io::Result<()> {
     File::open(directory)?.sync_all()
 }
 
-/// The directory all machines share, for one vmm at a time.
-fn shared(directory: &Path) -> anyhow::Result<(PathBuf, File)> {
-    let beside = directory
-        .parent()
-        .context("it has no directory beside it")?;
-    let shared = beside.join(SHARED);
+/// The directory all machines share.
+fn beside(directory: &Path) -> io::Result<PathBuf> {
+    let beside = directory.parent();
+    let none = || io::Error::other("it has no directory beside it");
+    Ok(beside.ok_or_else(none)?.join(SHARED))
+}
+
+/// The same, for one vmm at a time.
+fn shared(directory: &Path) -> io::Result<(PathBuf, File)> {
+    let shared = beside(directory)?;
     if !shared.is_dir() {
         std::fs::create_dir_all(&shared)?;
-        sync(beside)?;
+        shared.parent().map_or(Ok(()), sync)?;
     }
     let locked = File::open(&shared)?;
     locked.lock()?;
@@ -123,9 +127,9 @@ pub fn let_go(directory: &Path, but: &[Asset]) {
     }
 }
 
-/// As [`let_go`], and says what cannot be taken away.
+/// As [`let_go`], and says what cannot be taken away. What a vmm that was
+/// killed as it did this left in the shared directory goes too.
 pub fn take_away(directory: &Path, but: &[Asset]) -> io::Result<()> {
-    let mut gone = Vec::new();
     for entry in std::fs::read_dir(directory)? {
         let entry = entry?;
         let name = entry.file_name();
@@ -133,17 +137,18 @@ pub fn take_away(directory: &Path, but: &[Asset]) -> io::Result<()> {
             && but.iter().all(|asset| asset.sha256 != sha256)
         {
             std::fs::remove_file(entry.path())?;
-            gone.push(sha256.to_owned());
         }
     }
-    if gone.is_empty() {
+    if !beside(directory)?.is_dir() {
         return Ok(());
     }
-    let (shared, _locked) = shared(directory).map_err(io::Error::other)?;
-    for sha256 in gone {
-        let all = shared.join(sha256);
-        if std::fs::metadata(&all).is_ok_and(|all| all.nlink() == 1) {
-            std::fs::remove_file(all)?;
+    // Who holds it links what it has made there before it lets go: what has
+    // one name now is no machine's.
+    let (shared, _locked) = shared(directory)?;
+    for entry in std::fs::read_dir(shared)? {
+        let entry = entry?;
+        if entry.metadata()?.nlink() == 1 {
+            std::fs::remove_file(entry.path())?;
         }
     }
     Ok(())
@@ -251,6 +256,23 @@ mod tests {
         let_go(&one, &[]);
         assert_eq!(machines.shared(), 0);
         assert!(kernel.exists() && newer.exists());
+    }
+
+    /// A vmm can be killed after a machine's name of a file went and before the
+    /// shared one, or in the middle of a copy: the next one to let anything go
+    /// takes that along, whatever machine it has.
+    #[test]
+    fn what_a_killed_vmm_left_goes_with_the_next_that_lets_go() {
+        let machines = Machines::new();
+        let (one, other) = (machines.directory("one"), machines.directory("other"));
+        let of_one = keep(&one, &machines.file("kernel", b"kernel"), None).unwrap();
+        let of_other = keep(&other, &machines.file("image", b"image"), None).unwrap();
+        std::fs::remove_file(&of_one.file).unwrap();
+        std::fs::write(machines.kept.path().join(SHARED).join(NEW), b"half").unwrap();
+        assert_eq!(machines.shared(), 3);
+        take_away(&other, std::slice::from_ref(&of_other)).unwrap();
+        assert_eq!(machines.shared(), 1);
+        assert_eq!(check(&of_other), Ok(()));
     }
 
     #[test]

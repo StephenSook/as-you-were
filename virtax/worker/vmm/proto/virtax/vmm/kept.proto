@@ -63,8 +63,10 @@ message ComeBack {
   // How each of the machine's processors left KVM last, those that are off
   // among them: each once.
   repeated Exit exits = 1;
-  // The run they left it in: when the machine was ready to run, as its order
-  // says (`started`). What a machine that ran on since then left is not this.
+  // What was read of the machine for this vmm, as `keep::Kept::run` has it: a
+  // number of all its records. Another vmm that wrote one since then has it
+  // go on already, or began to, and then neither the exits nor the state that
+  // was read are the machine's any more.
   uint64 run = 2;
 }
 

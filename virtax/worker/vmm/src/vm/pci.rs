@@ -49,6 +49,12 @@ pub trait Function: Send {
     /// machine runs on; until then nothing of it is written down. What it goes
     /// on from is chosen for that already now, as a state starts its queues.
     fn will_keep(&mut self, _beside: u64) {}
+    /// Has what serves the function take what it goes on from, if it runs as
+    /// soon as it is set as `was`. This is before any function goes on from a
+    /// state.
+    fn hand_over(&mut self, _was: &saved::Device) -> anyhow::Result<()> {
+        Ok(())
+    }
     /// What is kept of a disk beside [`Function::describe`].
     fn disk(&self) -> Option<kept::Disk> {
         None
@@ -89,6 +95,9 @@ pub trait Function: Send {
     }
     /// Starts what the driver started since.
     fn start_due(&mut self) {}
+    /// What the driver started was put off too often: it is not started, and
+    /// the driver is told so.
+    fn give_up(&mut self) {}
     fn restore(&mut self, device: &saved::Device) -> anyhow::Result<()>;
     /// The function is put in `slot`, which may not be the one it was made
     /// in: what it is known by there (its messages' device) follows it.
@@ -460,6 +469,10 @@ impl Root {
                 return;
             }
         }
+        if let Some(Some(function)) = self.functions.get_mut(slot) {
+            function.give_up();
+        }
+        self.mirror(slot);
     }
 
     /// Writes the function in `slot` down after the machine wrote to it, and
@@ -854,6 +867,16 @@ impl Root {
             "the state has {} devices where the machine has {count}",
             devices.len()
         );
+        // A queue that runs carries out what the machine left in it, and that
+        // is not taken back when the next device cannot go on.
+        for function in self.functions() {
+            let label = function.label();
+            let is =
+                |device: &&saved::Device| device.kind() == label.kind && device.name == label.name;
+            if let Some(device) = devices.iter().find(is) {
+                function.hand_over(device)?;
+            }
+        }
         if devices.iter().all(|device| device.slot == 0) {
             return self
                 .functions()
