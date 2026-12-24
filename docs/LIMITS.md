@@ -26,7 +26,22 @@ In work. What this does not do, and what it costs.
 Test servers:
 
 - The test servers are virtual computers. KVM shows them no AVIC, so what a machine does with AVIC on is not tried by any round on them, only on a real server.
-- The test servers have no shadow stacks, neither for programs nor in the kernel line. A real server may have them.
+- The test servers have no shadow stacks, neither for programs nor in the kernel line. A real server may have them. With them, on QEMU 8.2 and an AMD EPYC 4345P, init ran into faults in 3 of 3 idle test servers within an hour, and two of them panicked. Without them that was so in 0 of 3: `results/idle`.
+- `./try` was run on Ubuntu 24.04, on two computers with AMD processors and on ten virtual ones of GitHub, five of them with Intel processors (`results/ten-github.txt`). On four of those ten, all with AMD processors, the caller's old connection was not reset after the crash: it got no answer any more, for more than three minutes after the server's new Linux had answered a new one. Why is not known. Another Linux and the desktop version of Ubuntu are not tried. It can install what is missing only where `apt-get` is.
+- What `./try` loads is taken by its hash, wherever it comes from. Ubuntu's disk, its packages and the image for the machine have three addresses each. virtax's own release has one, `storage.googleapis.com`, and so has this repository, `github.com`. When none of the addresses of a file brings it, `./try` ends, names them with what each answered, and goes on from there at the next start. What this computer itself lacks comes from wherever its own `apt-get` takes it.
+- `./try` takes addresses that this computer does not have and has no way to. It does not see a network that is behind a way wider than a /8, which it takes for the way to the internet.
+- `./try` shows the control so far: what a crash does to a machine on virtax without our parts. It looks at three things: one open connection, which start of the machine answers (its boot ID), and one value that is only in its memory. It does not read the rest of that memory.
+- The memory and the disk that `./try` asks for are estimates. What a run really takes at its highest was not measured.
+- An answer of a strict machine that the receiver cannot tell apart from another (UDP, ping) can arrive twice after a take-over. After two take-overs in a row it can also be dropped without having left. So far this is a rule of the model (`docs/MODELS.md`, `AtMostTwice`), no round has tried it.
+- An answer of a strict machine leaves after its save was read back in two of three memories. The memories are counted when they are read. If two of them are lost after that, the save lies in one. Then no copy can take the machine, so nothing goes back behind that save, but the machine stands still.
+- The models (`docs/MODELS.md`) search small bounds, and each rule sees only what it is written for. What a rule would not see:
+  - `OneOwner`: a second copy that has put the disk to its state and has not started yet, and a copy that runs under a number below the floor. Neither counts as an owner, because the receiver refuses what they send.
+  - `SafeAnswer`: an answer with other bytes under the same owner number. The model knows an answer by its place and by the number under which it was made.
+  - `Once`: an answer that never leaves.
+  - `AtMostTwice`: a third copy that the network makes.
+  - `NoLateEffect`: an effect under the number of the floor that belongs to a take-over that fails later, such as a disk put to a state before the acceptance vote is refused.
+  - `Whole`: a start whose memory, processors and disk are the same wrong instant. A keep machine is not checked for it.
+  - `Kept`: two states of one owner number with the same length and other content.
 
 Network after a crash:
 
