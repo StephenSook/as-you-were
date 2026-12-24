@@ -122,7 +122,7 @@ OURS = [
     ("build", "loading our build of virtax", r"image: downloading as-you-were",
      ["its hash stands in this repository, and so does its source"]),
     *(SAME[key] for key in ("ubuntu", "packages", "disk", "virtax")),
-    ("install", "installing our build on a second server", r"server \d+: installing",
+    ("install", "installing our build on a server of its own", r"server \d+: installing",
      ["the same installer of virtax does it, and all but our parts is virtax's own release"]),
     SAME["start"],
     ("keep", "setting memory aside on it, for machines and for a second Linux", r"server \d+: it is up",
