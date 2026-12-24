@@ -1,0 +1,123 @@
+DIFFERENT lapic from byte 288: virtax 00000000000000000000000000000000 ours 01000000000000000000000000000000
+a timer that had fired: 8 bytes compared, 0 of them not 0, 0 differ
+clock.clock: 96 bytes compared, 12 of them not 0, 0 differ
+clock.flags: 48 bytes compared, 12 of them not 0, 0 differ
+clock.host_tsc: 96 bytes compared, 12 of them not 0, 0 differ
+clock.realtime: 96 bytes compared, 12 of them not 0, 0 differ
+cpuid: 62400 bytes compared, 7428 of them not 0, 0 differ
+debug_regs: 3072 bytes compared, 700 of them not 0, 0 differ
+events: 1536 bytes compared, 57 of them not 0, 0 differ
+events, before virtax asked: 1536 bytes compared, 57 of them not 0, 0 differ
+irqchips: 18720 bytes compared, 607 of them not 0, 0 differ
+lapic: 24480 bytes compared, 1039 of them not 0, 12 differ
+lapic, the timer's count: 192 bytes compared, 4 of them not 0, 0 differ
+mp_state: 96 bytes compared, 19 of them not 0, 0 differ
+mp_state, before virtax asked: 96 bytes compared, 19 of them not 0, 0 differ
+msr 0x10: 192 bytes compared, 24 of them not 0, 0 differ
+msr 0x10a: 192 bytes compared, 72 of them not 0, 0 differ
+msr 0x11: 192 bytes compared, 48 of them not 0, 0 differ
+msr 0x12: 192 bytes compared, 60 of them not 0, 0 differ
+msr 0x140: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x174: 192 bytes compared, 12 of them not 0, 0 differ
+msr 0x175: 192 bytes compared, 24 of them not 0, 0 differ
+msr 0x176: 192 bytes compared, 23 of them not 0, 0 differ
+msr 0x17a: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x17b: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x186: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x187: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x1a0: 192 bytes compared, 24 of them not 0, 0 differ
+msr 0x1d9: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x1db: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x1dc: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x1dd: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x1de: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x1fc: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x277: 192 bytes compared, 144 of them not 0, 0 differ
+msr 0x34: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x345: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x3b: 192 bytes compared, 12 of them not 0, 0 differ
+msr 0x40000000: 192 bytes compared, 48 of them not 0, 0 differ
+msr 0x40000001: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x40000002: 192 bytes compared, 12 of them not 0, 0 differ
+msr 0x40000003: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x40000020: 192 bytes compared, 24 of them not 0, 0 differ
+msr 0x40000021: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x40000022: 192 bytes compared, 96 of them not 0, 0 differ
+msr 0x40000023: 192 bytes compared, 72 of them not 0, 0 differ
+msr 0x40000073: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x40000080: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x400000b0: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x400000f1: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x400000f2: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x400000f3: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x400000f4: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x400000f5: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x400000ff: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x40000100: 192 bytes compared, 46 of them not 0, 0 differ
+msr 0x40000101: 192 bytes compared, 48 of them not 0, 0 differ
+msr 0x40000102: 192 bytes compared, 48 of them not 0, 0 differ
+msr 0x40000103: 192 bytes compared, 48 of them not 0, 0 differ
+msr 0x40000104: 192 bytes compared, 48 of them not 0, 0 differ
+msr 0x40000105: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x40000106: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x40000107: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x40000108: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x40000118: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x48: 192 bytes compared, 12 of them not 0, 0 differ
+msr 0x4b564d00: 192 bytes compared, 48 of them not 0, 0 differ
+msr 0x4b564d01: 192 bytes compared, 60 of them not 0, 0 differ
+msr 0x4b564d02: 192 bytes compared, 60 of them not 0, 0 differ
+msr 0x4b564d03: 192 bytes compared, 60 of them not 0, 0 differ
+msr 0x4b564d04: 192 bytes compared, 60 of them not 0, 0 differ
+msr 0x4b564d05: 192 bytes compared, 24 of them not 0, 0 differ
+msr 0x4b564d06: 192 bytes compared, 20 of them not 0, 0 differ
+msr 0x4b564d07: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0x6e0: 192 bytes compared, 24 of them not 0, 0 differ
+msr 0x8b: 192 bytes compared, 48 of them not 0, 0 differ
+msr 0x9e: 192 bytes compared, 24 of them not 0, 0 differ
+msr 0xc0000081: 192 bytes compared, 24 of them not 0, 0 differ
+msr 0xc0000082: 192 bytes compared, 46 of them not 0, 0 differ
+msr 0xc0000083: 192 bytes compared, 42 of them not 0, 0 differ
+msr 0xc0000084: 192 bytes compared, 24 of them not 0, 0 differ
+msr 0xc0000102: 192 bytes compared, 43 of them not 0, 0 differ
+msr 0xc0000103: 192 bytes compared, 24 of them not 0, 0 differ
+msr 0xc0000104: 192 bytes compared, 24 of them not 0, 0 differ
+msr 0xc0010000: 192 bytes compared, 12 of them not 0, 0 differ
+msr 0xc0010001: 192 bytes compared, 12 of them not 0, 0 differ
+msr 0xc0010002: 192 bytes compared, 12 of them not 0, 0 differ
+msr 0xc0010003: 192 bytes compared, 12 of them not 0, 0 differ
+msr 0xc0010004: 192 bytes compared, 30 of them not 0, 0 differ
+msr 0xc0010005: 192 bytes compared, 36 of them not 0, 0 differ
+msr 0xc0010006: 192 bytes compared, 36 of them not 0, 0 differ
+msr 0xc0010007: 192 bytes compared, 36 of them not 0, 0 differ
+msr 0xc0010015: 192 bytes compared, 12 of them not 0, 0 differ
+msr 0xc0010117: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0xc001011f: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0xc0010200: 192 bytes compared, 12 of them not 0, 0 differ
+msr 0xc0010201: 192 bytes compared, 30 of them not 0, 0 differ
+msr 0xc0010202: 192 bytes compared, 12 of them not 0, 0 differ
+msr 0xc0010203: 192 bytes compared, 36 of them not 0, 0 differ
+msr 0xc0010204: 192 bytes compared, 12 of them not 0, 0 differ
+msr 0xc0010205: 192 bytes compared, 36 of them not 0, 0 differ
+msr 0xc0010206: 192 bytes compared, 12 of them not 0, 0 differ
+msr 0xc0010207: 192 bytes compared, 36 of them not 0, 0 differ
+msr 0xc0010208: 192 bytes compared, 12 of them not 0, 0 differ
+msr 0xc0010209: 192 bytes compared, 36 of them not 0, 0 differ
+msr 0xc001020a: 192 bytes compared, 12 of them not 0, 0 differ
+msr 0xc001020b: 192 bytes compared, 36 of them not 0, 0 differ
+msr 0xc1: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0xc2: 192 bytes compared, 0 of them not 0, 0 differ
+msr 0xce: 192 bytes compared, 24 of them not 0, 0 differ
+msrs, which: 9216 bytes compared, 5808 of them not 0, 0 differ
+regs: 3456 bytes compared, 2451 of them not 0, 0 differ
+regs, before virtax asked: 3456 bytes compared, 2451 of them not 0, 0 differ
+sregs: 7488 bytes compared, 2235 of them not 0, 0 differ
+tsc_khz: 96 bytes compared, 72 of them not 0, 0 differ
+xcrs: 9408 bytes compared, 72 of them not 0, 0 differ
+xsave: 98304 bytes compared, 35265 of them not 0, 0 differ
+msr 0x40000010: not compared, 24 times
+a timer that started again between the two saves: only its way compared, 0 times
+a timer that had fired and that virtax's save does not have: 4 times
+24 records, 262136 bytes compared, 12 differ
+Error: the two do not say the same
+exit code 1
