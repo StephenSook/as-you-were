@@ -76,7 +76,8 @@ fn main() -> ExitCode {
         };
     }
     let done = match words[..] {
-        ["arm", ref options @ ..] => files(options)
+        ["arm", ref options @ ..] => placed()
+            .and_then(|()| files(options))
             .and_then(|(kernel, image)| arm(&kernel, &image, System::Runs))
             .and_then(|()| grow::replaced(Path::new(grow::WRONG)).map_err(|reason| vec![reason])),
         ["grow", "--early", ref options @ ..] => files(options)
@@ -115,6 +116,16 @@ fn main() -> ExitCode {
 fn say(line: &str) {
     // ignored: what was done stays done, and the caller learns from the exit code how it went.
     let _ = writeln!(std::io::stdout(), "{line}");
+}
+
+/// After a crash `raise grow` makes the place for the next second Linux. Before that is done nothing can be loaded, and
+/// what is missing is no memory of this server.
+fn placed() -> Result<(), Vec<String>> {
+    let busy = grow::busy();
+    if comeback() && (busy.is_some() || server::has_no_place()) {
+        return Err(grow::missing(Path::new(grow::WRONG), busy));
+    }
+    Ok(())
 }
 
 /// The kernel and the image to load.

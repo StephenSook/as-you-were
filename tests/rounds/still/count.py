@@ -188,6 +188,8 @@ def grown_wrong(text, first):
         wrong.append(f"{moved[1] if moved else 'nobody knows how many'} blocks of memory went to another node of the server")
     wrong += [f"{what}: {numbers[2]} pages written over" for what, numbers in held.items() if numbers[2]]
     wrong += [f"{what}: {numbers[1]} pages changed" for what, numbers in held.items() if numbers[1] and what not in IN_USE]
+    if f"\ntoo early: NOT PROTECTED: {SECOND}\n" not in text:
+        wrong.append("raise arm before it does not say that raise grow has to come")
     if "\nonce more: it was done already since this Linux started:\n" not in text:
         wrong.append("a second raise grow does not say that it was done already")
     lost = int(had[1]) - int(memory[2]) >> 10

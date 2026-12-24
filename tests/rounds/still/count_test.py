@@ -118,6 +118,7 @@ LEFT = "1 of 4 processors did not answer the stop"
 FIRST = "memory: 6000000 kB, processors 4\nlists: memory 7200000 kB, place 1048576 kB\ndoor: module loaded True, device not there\n"
 FURTHER = """door: ok: owner, group and mode: 0 0 600
 door: 0 wrong
+too early: NOT PROTECTED: this Linux is the second one, awake since a crash, and none waits behind it: raise grow makes a place for one, or says why not
 once more: it was done already since this Linux started:
 127 MiB at 0x0 stay away: this Linux woke in a part of it
 held: table of devices: pages 512, changed 3, written over 0, given 0
@@ -506,6 +507,8 @@ CASES += [("two monitors", "as it has to be", beside())] + [
     ("nobody looked at the nodes", "WRONG", grown(FURTHER.replace("nodes: 2,", "node: 2,"))),
     ("it broke off", "WRONG", grown(FURTHER.partition("came:")[0])),
     ("a door that lets somebody in", "WRONG", grown(FURTHER.replace("door: 0 wrong", "door: 1 wrong"))),
+    ("raise arm before it names another reason", "WRONG", grown(FURTHER.replace("this Linux is the second one", "this start found no single free piece"))),
+    ("nobody asked raise arm before it", "WRONG", grown(FURTHER.replace("too early: ", "later: "))),
     ("a second call that does it once more", "WRONG", grown(FURTHER.replace("once more: it was done already", "once more: this Linux has"))),
     ("a door in the first Linux", "WRONG", grown(first=FIRST.replace("not there", "THERE"))),
     ("monitors beside nothing", "INCOMPLETE", ("monitors", PANIC + LOOK + ENDS, WAKE, "", "", "", MONITORS)),

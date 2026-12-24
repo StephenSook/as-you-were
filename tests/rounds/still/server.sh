@@ -186,6 +186,7 @@ PY
     # ignored: count.py reads what it says.
     python3 -I plant/door.py refuses || true
     ./raise old | tee /dev/stderr | python3 -I plant/grown.py before grown.json
+    echo "too early: $(./raise arm --image second.img | head -n 1)"
     python3 -I plant/lists.py begin
     ./"${2:-raise}" grow --image second.img
     python3 -I plant/lists.py end
