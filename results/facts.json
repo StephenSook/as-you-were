@@ -1600,6 +1600,206 @@
     "value": 88.0,
     "worst": 25649.7
   },
+  "elsewhere-ours-00354d0e3-alive-no-start": {
+    "commit": "93add78e3",
+    "n": 1,
+    "run": "elsewhere-ours-00354d0e3-alive",
+    "source_line": "results/elsewhere/ours-00354d0e3/summary.txt:44",
+    "source_sha256": "8f4c1698d4af9d236eed9ebbbfd5bfc5bb4e371fc9b223c17081007fcce1344b",
+    "unit": "rounds",
+    "value": 1,
+    "worst": null
+  },
+  "elsewhere-ours-00354d0e3-alive-passed": {
+    "commit": "93add78e3",
+    "n": 1,
+    "run": "elsewhere-ours-00354d0e3-alive",
+    "source_line": "results/elsewhere/ours-00354d0e3/summary.txt:42",
+    "source_sha256": "8f4c1698d4af9d236eed9ebbbfd5bfc5bb4e371fc9b223c17081007fcce1344b",
+    "unit": "rounds",
+    "value": 0,
+    "worst": null
+  },
+  "elsewhere-ours-00354d0e3-alive-refused": {
+    "commit": "93add78e3",
+    "n": 1,
+    "run": "elsewhere-ours-00354d0e3-alive",
+    "source_line": "results/elsewhere/ours-00354d0e3/summary.txt:41",
+    "source_sha256": "8f4c1698d4af9d236eed9ebbbfd5bfc5bb4e371fc9b223c17081007fcce1344b",
+    "unit": "rounds",
+    "value": 0,
+    "worst": null
+  },
+  "elsewhere-ours-00354d0e3-alive-stayed": {
+    "commit": "93add78e3",
+    "n": 1,
+    "run": "elsewhere-ours-00354d0e3-alive",
+    "source_line": "results/elsewhere/ours-00354d0e3/summary.txt:43",
+    "source_sha256": "8f4c1698d4af9d236eed9ebbbfd5bfc5bb4e371fc9b223c17081007fcce1344b",
+    "unit": "rounds",
+    "value": 1,
+    "worst": null
+  },
+  "elsewhere-ours-00354d0e3-alive-two-s": {
+    "commit": "93add78e3",
+    "n": 1,
+    "run": "elsewhere-ours-00354d0e3-alive",
+    "source_line": "results/elsewhere/ours-00354d0e3/summary.txt:45",
+    "source_sha256": "8f4c1698d4af9d236eed9ebbbfd5bfc5bb4e371fc9b223c17081007fcce1344b",
+    "unit": "seconds",
+    "value": 92.9,
+    "worst": 92.9
+  },
+  "elsewhere-ours-00354d0e3-cut-no-start": {
+    "commit": "93add78e3",
+    "n": 1,
+    "run": "elsewhere-ours-00354d0e3-cut",
+    "source_line": "results/elsewhere/ours-00354d0e3/summary.txt:49",
+    "source_sha256": "8f4c1698d4af9d236eed9ebbbfd5bfc5bb4e371fc9b223c17081007fcce1344b",
+    "unit": "rounds",
+    "value": 1,
+    "worst": null
+  },
+  "elsewhere-ours-00354d0e3-cut-passed": {
+    "commit": "93add78e3",
+    "n": 1,
+    "run": "elsewhere-ours-00354d0e3-cut",
+    "source_line": "results/elsewhere/ours-00354d0e3/summary.txt:47",
+    "source_sha256": "8f4c1698d4af9d236eed9ebbbfd5bfc5bb4e371fc9b223c17081007fcce1344b",
+    "unit": "rounds",
+    "value": 0,
+    "worst": null
+  },
+  "elsewhere-ours-00354d0e3-cut-refused": {
+    "commit": "93add78e3",
+    "n": 1,
+    "run": "elsewhere-ours-00354d0e3-cut",
+    "source_line": "results/elsewhere/ours-00354d0e3/summary.txt:46",
+    "source_sha256": "8f4c1698d4af9d236eed9ebbbfd5bfc5bb4e371fc9b223c17081007fcce1344b",
+    "unit": "rounds",
+    "value": 0,
+    "worst": null
+  },
+  "elsewhere-ours-00354d0e3-cut-stayed": {
+    "commit": "93add78e3",
+    "n": 1,
+    "run": "elsewhere-ours-00354d0e3-cut",
+    "source_line": "results/elsewhere/ours-00354d0e3/summary.txt:48",
+    "source_sha256": "8f4c1698d4af9d236eed9ebbbfd5bfc5bb4e371fc9b223c17081007fcce1344b",
+    "unit": "rounds",
+    "value": 1,
+    "worst": null
+  },
+  "elsewhere-ours-00354d0e3-cut-two-s": {
+    "commit": "93add78e3",
+    "n": 1,
+    "run": "elsewhere-ours-00354d0e3-cut",
+    "source_line": "results/elsewhere/ours-00354d0e3/summary.txt:50",
+    "source_sha256": "8f4c1698d4af9d236eed9ebbbfd5bfc5bb4e371fc9b223c17081007fcce1344b",
+    "unit": "seconds",
+    "value": 110.3,
+    "worst": 110.3
+  },
+  "elsewhere-ours-00354d0e3-straight-refused": {
+    "commit": "93add78e3",
+    "n": 1,
+    "run": "elsewhere-ours-00354d0e3-straight",
+    "source_line": "results/elsewhere/ours-00354d0e3/summary.txt:51",
+    "source_sha256": "8f4c1698d4af9d236eed9ebbbfd5bfc5bb4e371fc9b223c17081007fcce1344b",
+    "unit": "rounds",
+    "value": 1,
+    "worst": null
+  },
+  "elsewhere-plain-0.1.19-alive-no-start": {
+    "commit": "db6575fe6",
+    "n": 1,
+    "run": "elsewhere-plain-0.1.19-alive",
+    "source_line": "results/elsewhere/plain-0.1.19/summary.txt:39",
+    "source_sha256": "63349f234bd87380a78fbf7aa022be76dbba60e84657d7397b4883950279ce47",
+    "unit": "rounds",
+    "value": 1,
+    "worst": null
+  },
+  "elsewhere-plain-0.1.19-alive-passed": {
+    "commit": "db6575fe6",
+    "n": 1,
+    "run": "elsewhere-plain-0.1.19-alive",
+    "source_line": "results/elsewhere/plain-0.1.19/summary.txt:37",
+    "source_sha256": "63349f234bd87380a78fbf7aa022be76dbba60e84657d7397b4883950279ce47",
+    "unit": "rounds",
+    "value": 0,
+    "worst": null
+  },
+  "elsewhere-plain-0.1.19-alive-refused": {
+    "commit": "db6575fe6",
+    "n": 1,
+    "run": "elsewhere-plain-0.1.19-alive",
+    "source_line": "results/elsewhere/plain-0.1.19/summary.txt:36",
+    "source_sha256": "63349f234bd87380a78fbf7aa022be76dbba60e84657d7397b4883950279ce47",
+    "unit": "rounds",
+    "value": 0,
+    "worst": null
+  },
+  "elsewhere-plain-0.1.19-alive-stayed": {
+    "commit": "db6575fe6",
+    "n": 1,
+    "run": "elsewhere-plain-0.1.19-alive",
+    "source_line": "results/elsewhere/plain-0.1.19/summary.txt:38",
+    "source_sha256": "63349f234bd87380a78fbf7aa022be76dbba60e84657d7397b4883950279ce47",
+    "unit": "rounds",
+    "value": 1,
+    "worst": null
+  },
+  "elsewhere-plain-0.1.19-alive-two-s": {
+    "commit": "db6575fe6",
+    "n": 1,
+    "run": "elsewhere-plain-0.1.19-alive",
+    "source_line": "results/elsewhere/plain-0.1.19/summary.txt:40",
+    "source_sha256": "63349f234bd87380a78fbf7aa022be76dbba60e84657d7397b4883950279ce47",
+    "unit": "seconds",
+    "value": 73.1,
+    "worst": 73.1
+  },
+  "elsewhere-plain-0.1.19-crash-no-start": {
+    "commit": "ed057e056",
+    "n": 1,
+    "run": "elsewhere-plain-0.1.19-crash",
+    "source_line": "results/elsewhere/plain-0.1.19/summary.txt:44",
+    "source_sha256": "63349f234bd87380a78fbf7aa022be76dbba60e84657d7397b4883950279ce47",
+    "unit": "rounds",
+    "value": 0,
+    "worst": null
+  },
+  "elsewhere-plain-0.1.19-crash-passed": {
+    "commit": "ed057e056",
+    "n": 1,
+    "run": "elsewhere-plain-0.1.19-crash",
+    "source_line": "results/elsewhere/plain-0.1.19/summary.txt:42",
+    "source_sha256": "63349f234bd87380a78fbf7aa022be76dbba60e84657d7397b4883950279ce47",
+    "unit": "rounds",
+    "value": 1,
+    "worst": null
+  },
+  "elsewhere-plain-0.1.19-crash-refused": {
+    "commit": "ed057e056",
+    "n": 1,
+    "run": "elsewhere-plain-0.1.19-crash",
+    "source_line": "results/elsewhere/plain-0.1.19/summary.txt:41",
+    "source_sha256": "63349f234bd87380a78fbf7aa022be76dbba60e84657d7397b4883950279ce47",
+    "unit": "rounds",
+    "value": 0,
+    "worst": null
+  },
+  "elsewhere-plain-0.1.19-crash-stayed": {
+    "commit": "ed057e056",
+    "n": 1,
+    "run": "elsewhere-plain-0.1.19-crash",
+    "source_line": "results/elsewhere/plain-0.1.19/summary.txt:43",
+    "source_sha256": "63349f234bd87380a78fbf7aa022be76dbba60e84657d7397b4883950279ce47",
+    "unit": "rounds",
+    "value": 0,
+    "worst": null
+  },
   "first-touch-before-before-the-crash": {
     "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
     "n": 5,
