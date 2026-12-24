@@ -2,7 +2,7 @@
 //! holds up none of the others.
 
 use crate::cause::Cause;
-use crate::programs;
+use crate::{programs, whole};
 use prost::Message;
 use raise_state::record::Record;
 use raise_state::state;
@@ -182,13 +182,7 @@ pub async fn go_on(machine: String, way: Way) -> Result<(), String> {
         // The reader has virtax's messages from the same file, but not the same types.
         let read = saved::State::decode(&left.state.encode_to_vec()[..]).map_err(|error| error.to_string())?;
         let mut state = kept.state;
-        if read.present != state.present {
-            return Err(format!(
-                "the crash has its processors {:?}, and its monitor {:?}",
-                read.present, state.present
-            ));
-        }
-        (state.processors, state.chips) = (read.processors, read.chips);
+        whole::complete(&mut state, read)?;
         let exits = left.exits.into_iter().map(exit).collect();
 
         let socket = programs::socket(&machine);
@@ -201,7 +195,7 @@ pub async fn go_on(machine: String, way: Way) -> Result<(), String> {
             tokio::time::sleep(Duration::from_millis(1)).await;
         }
         let channel = virtax_program::unix_channel(&socket);
-        let back = Some(ComeBack { exits });
+        let back = Some(ComeBack { exits, run: kept.run });
         let request = KeepRequest { directory: directory.display().to_string(), back, or_unprotected: false };
         let taken = KeepingClient::new(channel.clone()).keep(request).await;
         taken.map_err(refused("its monitor does not take it back"))?;

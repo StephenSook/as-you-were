@@ -42,13 +42,20 @@ fn say(lines: &[String]) {
 
 fn end(file: &str, taps: &[&str]) -> Result<serde_json::Value, String> {
     let known = Known::read(Path::new(file))?;
-    let mut ended = serde_json::Map::new();
-    for tap in taps {
-        let entries = taps::end(&known, tap)?;
-        say(&[format!("{tap}: {entries} entries of its connections were taken away: its machine did not go on")]);
-        ended.insert((*tap).to_owned(), entries.into());
+    let (mut ended, mut refused) = (serde_json::Map::new(), Vec::new());
+    for (tap, done) in taps.iter().zip(taps::end(&known, taps)?) {
+        match done {
+            Ok(entries) => {
+                say(&[format!(
+                    "{tap}: {entries} entries of its connections were taken away: its machine did not go on"
+                )]);
+                ended.insert((*tap).to_owned(), entries.into());
+            }
+            Err(why) => refused.push(why),
+        }
     }
-    Ok(serde_json::json!({ "end": file, "ended": ended }))
+    let line = serde_json::json!({ "end": file, "ended": ended });
+    if refused.is_empty() { Ok(line) } else { Err(format!("{}; done: {line}", refused.join("; "))) }
 }
 
 fn told(file: &str, known: &Known) -> serde_json::Value {

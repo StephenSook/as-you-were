@@ -20,17 +20,18 @@ install_it() { # install_it <programs> <region> <kept disk> [words]
   shift 3
   [ -s "$programs/manifest.json" ] || die "$programs is not an unpacked release"
   [ ! -e "$to" ] || die "$to is there already"
-  mkdir -p -- "$to/tree/raise/net" "$to/tree/virtax/worker/storage/systemd"
+  mkdir -p -- "$to/programs" "$to/tree/raise/net" "$to/tree/virtax/worker/storage/systemd"
   cp -R "$repo/raise/install" "$repo/raise/image" "$to/tree/raise/"
   cp "$repo/raise/net/image.sh" "$repo/raise/net/raise-net.service" "$to/tree/raise/net/"
   cp "$repo/virtax/worker/storage/systemd/keep.conf" "$to/tree/virtax/worker/storage/systemd/"
-  cp "$repo/tests/rounds/next/server.sh" "$programs"/raise/bin/* "$programs"/virtax-host-dkms_*_all.deb "$to/"
+  cp "$repo/tests/rounds/next/server.sh" "$to/"
+  cp "$programs"/raise/bin/* "$programs"/virtax-host-dkms_*_all.deb "$to/programs/"
   for name in virtax-control virtax-worker virtax-vmm virtax-ingress; do
     cmp -- "$programs/$name" "/usr/local/bin/$name" || die "this server runs another $name"
-    cp "$programs/$name" "$to/"
+    cp "$programs/$name" "$to/programs/"
   done
-  bash "$to/tree/raise/install/list.sh" "$to"
-  bash "$to/tree/raise/install/install.sh" --region "$region" --keep "$keep" --programs "$to" "$@"
+  bash "$to/tree/raise/install/list.sh" "$to/programs"
+  bash "$to/tree/raise/install/install.sh" --region "$region" --keep "$keep" --programs "$to/programs" "$@"
   bash "$to/server.sh" settings
 }
 

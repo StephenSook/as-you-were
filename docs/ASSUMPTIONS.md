@@ -98,6 +98,15 @@ Network after a crash:
   for it runs in the kernel that dies. Addresses and the places of structure members are asked from the healthy kernel and
   hold for its build id and its present start alone; with another one nothing is read. A module `nf_conntrack` that is
   taken out and loaded again after `raise-net take` lies elsewhere, and then its table is not found or is refused.
+- The table of connections is whole when the kernel's `nf_conntrack_generation` is even: the kernel makes it odd before it
+  moves the entries into a table of another size, and even after it. An odd one is refused, and then no connection to the
+  outside comes back. The row of an entry follows from its addresses, `nf_conntrack_hash_rnd` and `hash_mix` of the
+  network namespace, by SipHash-2-4. With another hash each entry stands in the wrong row, so none is put back, and
+  `raise-net status` says so before a crash. Shown false by: `tests/rounds/network.sh`, on a server whose machines have
+  connections to the outside.
+- What `/proc/kcore` shows of the running kernel is what the second Linux finds in `/proc/vmcore` after a crash, at the
+  same addresses. So `raise-net status` can try the reader before it is needed. Shown false by: a crash round after a
+  `status` without a line, in which `put` says that something cannot be read.
 - The packet programs' own maps are read the same way (`raise/net/src/hash.rs`): the kernel's list of maps by number
   (`map_idr`), the rows of a hash map, and the hash that kernel 7.0 works out from a key (`jhash2`). An entry whose hash is
   not that of its key is taken for damaged, so a kernel with another hash gives no connections back and never wrong ones.
@@ -124,9 +133,6 @@ The crash and the second Linux:
 - A frame that waits in a tap for a machine on its way back goes when the monitor that opened the tap ends (`drivers/net/tun.c`, `__tun_detach`). So a machine that starts new under the same address never gets what was sent to the one that did not come back. Shown false by: `tests/rounds/next/tap.py`; its control finds the frame.
 - GRUB runs `save_env` before it starts Linux and the write is on the disk when Linux begins, so a start that hung is known to the next one. Shown false by: `tests/qemu/install.sh`, part `a first start that does not come up`, where the power goes off while such a start hangs.
 - A Linux that another one started with kexec leaves GRUB's own files as they are, so after it GRUB starts the server with the line that it had. `systemctl kexec` starts what `kexec_file_load` has loaded, also when there is no `kexec` program. Shown false by: `tests/qemu/install.sh`, part `a boot menu on a RAID`, where such a start ends in a panic and the server has to come back with the line from before.
-- With `kho=off` Linux sets no memory aside for an orderly change of kernels. As Ubuntu builds it, it sets aside twice what is reserved by then, and only pages that can be moved may go there (`kernel/liveupdate/kexec_handover.c`). Shown false by: `tests/qemu/install.sh`, which looks for `CmaFree` in `/proc/meminfo`.
-- cloud-init leaves the server alone when the kernel line has `cloud-init=disabled`: each of its units has a condition on that word (version 26.2 in Ubuntu 24.04). Shown false by: `systemctl status cloud-init-local.service` in a second Linux that does not name that condition as the one that was not met.
-- `/dev/console` is one console, the last one on the kernel line if the kernel takes it, and `/sys/class/tty/console/active` names each one that the kernel writes to. A line that is written there without waiting goes into the port's buffer. Shown false by: `tests/qemu/first.sh`.
 - The kernel's vhost-net serves a network card's receive ring when it is given that ring alone, and leaves a transmit ring that it was never given untouched. A strict machine depends on it. Shown false by: `tests/strict/hold.sh`, where the machine would then not answer at its first step, or an echo would leave with the gate closed.
 - What the monitor writes into a machine's memory when it takes frames from a ring (the used ring) is in the host module's list of written pages, like a write of the machine itself. Shown false by: `tests/strict/hold.sh`, whose last step copies the memory before and after such writes and asks the list (`shown.jsonl`: `changed_and_not_told` above 0).
 - A Linux guest puts only a few frames into a transmit ring from which nothing is taken, and keeps the others in its own queues; when its queue stands for more than five seconds its driver says "timed out" and goes on. So a closed gate is seen in the guest as a slow card, not as a broken one. Shown false by: `tests/strict/hold.sh`, step "a hundred echoes wait eight seconds".
@@ -144,4 +150,5 @@ The crash and the second Linux:
 - The models take as given, for the control log: the disk of a server holds every entry that the server counted in its own memory. Shown false by: a control server stopped right after it counted an entry, whose disk lacks that entry. Not written yet.
 - The models take as given: while no owner is attached, the node where the callers come in answers a packet for the machine with a reset or with nothing, and a rule on that node can drop every such reset. Shown false by: a round that counts resets at the caller during a take-over with the rule on, and finds one.
 - With `kho=off` Linux sets no memory aside for an orderly change of kernels. As Ubuntu builds it, it sets aside twice what is reserved by then, and only pages that can be moved may go there (`kernel/liveupdate/kexec_handover.c`). Shown false by: `tests/qemu/install.sh`, which looks for `CmaFree` in `/proc/meminfo`.
+- cloud-init leaves the server alone when the kernel line has `cloud-init=disabled`: each of its units has a condition on that word (version 26.2 in Ubuntu 24.04). Shown false by: `systemctl status cloud-init-local.service` in a second Linux that does not name that condition as the one that was not met.
 - `/dev/console` is one console, the last one on the kernel line if the kernel takes it, and `/sys/class/tty/console/active` names each one that the kernel writes to. A line that is written there without waiting goes into the port's buffer. Shown false by: `tests/qemu/first.sh`.

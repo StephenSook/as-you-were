@@ -25,8 +25,7 @@ async fn stopped(machine: &str, strict: bool) -> Host {
     let host = Host::new(machine).await;
     host.local.label_strict(&host.machine, strict);
     let working = host.work(BEFORE);
-    host.wants(Phase::Stopped).await;
-    want(&host.local, phase_of(machine, Phase::Stopped)).await;
+    host.stop().await;
     working.end().await;
     host
 }
@@ -50,8 +49,7 @@ async fn an_ordinary_machine_starts_unprotected_and_says_so() {
     host.keeping(|keeping| keeping.full = None);
     working.passes(5, &host).await;
     assert!(!shows(&host).is_empty(), "it runs as it was started");
-    host.wants(Phase::Stopped).await;
-    want(&host.local, phase_of("full-keep", Phase::Stopped)).await;
+    host.stop().await;
     assert_eq!(shows(&host), "", "a stopped machine says nothing");
     host.wants(Phase::Running).await;
     want(&host.local, phase_of("full-keep", Phase::Running)).await;
@@ -90,8 +88,7 @@ async fn a_strict_machine_is_not_started_when_it_cannot_be_kept() {
     }
 
     host.keeping(|keeping| keeping.full = None);
-    host.wants(Phase::Stopped).await;
-    want(&host.local, phase_of("full-keep-strict", Phase::Stopped)).await;
+    host.stop().await;
     host.wants(Phase::Running).await;
     want(&host.local, phase_of("full-keep-strict", Phase::Running)).await;
     working.passes(5, &host).await;
@@ -128,8 +125,7 @@ async fn a_strict_machine_that_lacks_something_is_ended_at_its_start() {
             assert_ne!(host.phase(), Phase::Running, "{name}");
             // What it lacked comes in time: it runs, after a stop.
             host.keeping(|keeping| *keeping = FakeKeeping::default());
-            host.wants(Phase::Stopped).await;
-            want(&host.local, phase_of(&name, Phase::Stopped)).await;
+            host.stop().await;
             soon("the stop is seen", || host.told().is_empty()).await;
             host.wants(Phase::Running).await;
             want(&host.local, phase_of(&name, Phase::Running)).await;
@@ -189,8 +185,7 @@ async fn a_strict_machine_that_ran_and_was_ended_is_not_tried_again_by_itself() 
             (keeping.silent_resume, keeping.lacks_once_it_ran) = Default::default();
         });
         let working = host.work(NOW);
-        host.wants(Phase::Stopped).await;
-        want(&host.local, phase_of(&name, Phase::Stopped)).await;
+        host.stop().await;
         soon("it is told nothing more", || {
             host.wake();
             host.told().is_empty()
@@ -267,8 +262,15 @@ async fn a_strict_machine_that_loses_its_protection_later_runs_on_and_says_so() 
     .await;
     working.end().await;
     crate::waiting::forget(&host.machine);
+    let before = crate::waiting::told(&host.machine).len();
     let working = host.work(BEFORE);
     soon("it says so still", || shows(&host) == says).await;
+    let told = crate::waiting::told(&host.machine).swap_remove(before);
+    assert_eq!(
+        told,
+        Some(says),
+        "never as protected before its vmm was asked"
+    );
     // To let it run again is a new decision, and one it is not made for.
     host.wants(Phase::Running).await;
     soon("it says why it stays paused", || {
@@ -290,6 +292,57 @@ async fn a_strict_machine_that_loses_its_protection_later_runs_on_and_says_so() 
     .await;
     working.end().await;
     host.end();
+}
+
+/// What is shown is what its vmm says now, not what it said before the
+/// machine's own work began to last, or the worker lost the cluster.
+#[tokio::test]
+async fn lost_protection_shows_also_while_the_machines_work_does_not_go_on() {
+    for (name, held_up) in [("lost-in-a-stop", false), ("lost-held-up", true)] {
+        let host = Host::new(name).await;
+        let working = host.work(BEFORE);
+        working.passes(3, &host).await;
+        assert_eq!(shows(&host), "", "{name}");
+        if held_up {
+            host.local.hold(Some("its log has a gap"));
+            soon("it is held up", || {
+                refused(&host).contains("its log has a gap")
+            })
+            .await;
+        } else {
+            let long = Duration::from_secs(4);
+            *host.processes.stop_takes.lock().unwrap() = long;
+            host.local
+                .change(|state| {
+                    if let Some(machine) = state.machines.get_mut(&host.machine) {
+                        // Its init is asked to shut it down, and takes long.
+                        machine.begin = Some(begin_of(name, &[]));
+                        machine.gently = Some(long);
+                    }
+                })
+                .unwrap();
+            host.wants(Phase::Stopped).await;
+            let stops = Arc::clone(&host.processes.stops);
+            soon("its stop goes on", || !stops.lock().unwrap().is_empty()).await;
+        }
+        for lacks in ["the module is gone", ""] {
+            host.keeping(|keeping| {
+                keeping.lacks = match lacks {
+                    "" => Vec::new(),
+                    why => vec![why.into()],
+                }
+            });
+            let shown = match lacks {
+                "" => String::new(),
+                why => format!("not protected: {why}"),
+            };
+            soon("it says so", || shows(&host) == shown).await;
+            assert_eq!(host.phase(), Phase::Running, "{name}: {lacks}");
+        }
+        host.local.hold(None);
+        working.end().await;
+        host.end();
+    }
 }
 
 /// A vmm of an earlier build, which runs on through an update, cannot say
@@ -355,28 +408,34 @@ async fn a_worker_without_the_folders_asks_and_shows_nothing() {
 }
 
 /// A worker told where refused machines are and not where machines are kept
-/// starts no strict machine.
+/// starts no strict machine, nor does one told only the other of the two: it
+/// would not know after a crash that such a machine is not to be started.
 #[tokio::test]
 async fn a_host_that_keeps_no_machine_starts_no_strict_one() {
-    let host = stopped("keeps-none", true).await;
-    let worker = host.worker(
-        &host.local,
-        &Sockets::default(),
-        Some(host.records(BEFORE, false)),
-    );
-    let mut hand = super::giving_up::hand(&worker.shared);
-    let wanted = host.local.state().machines[&host.machine].clone();
-    let socket = Path::new("/nothing-listens-here");
-    let why = hand
-        .keep_strictly(&host.machine, &wanted, socket)
-        .await
-        .unwrap_err();
-    assert!(why.to_string().contains("this server keeps no machine"));
-    host.local.label_strict(&host.machine, false);
-    let kept = hand.keep_strictly(&host.machine, &wanted, socket).await;
-    assert!(kept.unwrap().is_none());
-    hand.running = None;
-    host.end();
+    for (records, word) in [
+        (true, "this server keeps no machine"),
+        (false, "VIRTAX_RAISED_MACHINES"),
+    ] {
+        let host = stopped(&format!("keeps-none-{records}"), true).await;
+        let worker = host
+            .worker(
+                &host.local,
+                &Sockets::default(),
+                records.then(|| host.records(BEFORE, false)),
+            )
+            .with_keeps((!records).then(|| host.keeps()));
+        let mut hand = super::giving_up::hand(&worker.shared);
+        let wanted = host.local.state().machines[&host.machine].clone();
+        let socket = Path::new("/nothing-listens-here");
+        let kept = hand.keep_strictly(&host.machine, &wanted, socket).await;
+        let why = kept.err().map(|why| why.to_string()).unwrap_or_default();
+        assert!(why.contains(word), "{word}: {why}");
+        host.local.label_strict(&host.machine, false);
+        let kept = hand.keep_strictly(&host.machine, &wanted, socket).await;
+        assert!(kept.unwrap().is_none());
+        hand.running = None;
+        host.end();
+    }
 }
 
 /// Another vmm lives and keeps the machine: whatever its label, the machine is
@@ -403,8 +462,7 @@ async fn a_machine_that_a_living_vmm_keeps_is_not_started() {
         assert_ne!(host.phase(), Phase::Running, "{name}");
         soon("no vmm is left of a try", || host.processes.count() == 0).await;
         host.keeping(|keeping| keeping.lives = None);
-        host.wants(Phase::Stopped).await;
-        want(&host.local, phase_of(&name, Phase::Stopped)).await;
+        host.stop().await;
         host.wants(Phase::Running).await;
         want(&host.local, phase_of(&name, Phase::Running)).await;
         assert_eq!(ran(&host), 2, "{name}");
@@ -482,6 +540,70 @@ async fn a_strict_machine_found_held_runs_only_once_it_is_protected() {
         .await;
         soon("it says nothing more", || refused(&host).is_empty()).await;
         assert_eq!((host.starts(), host.processes.count()), (2, 1));
+        working.end().await;
+        host.end();
+    }
+}
+
+/// A worker ends in the middle of the start of a strict machine, held still or
+/// running already. The next one goes on with that start: a machine that
+/// lacks something once it runs is ended and not tried again, as its first
+/// worker would have done it. One that lacks nothing runs, and is not ended
+/// later for what it lacks then.
+#[tokio::test]
+async fn the_next_worker_goes_on_with_a_strict_start() {
+    const NO_TABLE: &str = "disk root has no table";
+    for (held, lacking) in [(true, true), (false, true), (true, false), (false, false)] {
+        let name = format!("start-goes-on-{held}-{lacking}");
+        let mut host = stopped(&name, true).await;
+        host.within = Duration::from_secs(60);
+        host.keeping(|keeping| match held {
+            true => keeping.lacks = vec!["the module is not ready".into()],
+            false => keeping.lacks_once_it_ran = vec![NO_TABLE.into()],
+        });
+        let working = host.work(BEFORE);
+        host.wants(Phase::Running).await;
+        let begun = if held { 1 } else { 2 };
+        soon("it is started", || {
+            (host.starts(), ran(&host)) == (2, begun)
+        })
+        .await;
+        working.end().await;
+        assert_eq!((host.processes.count(), refused(&host)), (1, String::new()));
+
+        host.within = Duration::from_millis(600);
+        let lacks = |some: bool| {
+            if some {
+                vec![NO_TABLE.into()]
+            } else {
+                Vec::new()
+            }
+        };
+        host.keeping(|keeping| {
+            keeping.lacks.clear();
+            keeping.lacks_once_it_ran = lacks(lacking);
+        });
+        let working = host.work(BEFORE);
+        if lacking {
+            host.is_told(&["recovery=strict", NO_TABLE, "had begun to run", "stop it"])
+                .await;
+            soon("its vmm is ended", || host.processes.count() == 0).await;
+            working.passes(10, &host).await;
+            assert_ne!(host.phase(), Phase::Running, "{name}");
+        } else {
+            want(&host.local, phase_of(&name, Phase::Running)).await;
+            working.end().await;
+            host.keeping(|keeping| keeping.lacks_once_it_ran = lacks(true));
+            let working = host.work(BEFORE);
+            soon("it says so", || shows(&host).contains(NO_TABLE)).await;
+            working.passes(10, &host).await;
+            assert_eq!(host.processes.count(), 1, "{name}: it runs on");
+            working.end().await;
+            assert_eq!((host.starts(), ran(&host)), (2, 2), "{name}");
+            host.end();
+            continue;
+        }
+        assert_eq!((host.starts(), ran(&host)), (2, 2), "{name}");
         working.end().await;
         host.end();
     }

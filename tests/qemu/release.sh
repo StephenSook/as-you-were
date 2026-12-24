@@ -6,6 +6,8 @@
 #     as-you-were-<id>-source.tar.gz     all source of that commit, with the licences
 #     release.txt                        both, with length and hash. As tests/qemu/release.txt it says what `image.sh virtax ours` loads
 #
+# package.sh installs from such a folder on a test server that has nothing else of ours: whether something is missing in it.
+#
 # Only what we build is in it. The guest's Linux and files stay the makers' and come from them, Ubuntu's packages come
 # from Ubuntu. virtax's own release/build makes all of virtax, needs a guest kernel and the SDKs for that, and refuses a
 # module that has no pass of its gate. So its steps for the parts that are ours are taken here one by one, with its scripts.
@@ -66,10 +68,10 @@ GIT_AUTHOR_DATE=2026-12-01T00:00:00Z GIT_COMMITTER_DATE=2026-12-01T00:00:00Z \
 
 # What we change and do not carry would be missing on the test servers, and nothing would say so.
 paths=$(guest/init/try/source --paths) || die 'virtax cannot say what its guest is made of'
-missing=$(grep -E '^virtax/(console|installer/node)/' <<< "$changed" | grep -v '\.service$' || true)
+missing=$(grep -E '^virtax/(console|installer/node)/' <<< "$changed" | grep -v '\.service$' || true) # ignored: nothing found is the good case
 for path in $paths; do
   case $path in Cargo.toml | Cargo.lock | rust-toolchain.toml) continue ;; esac
-  missing+=$(grep -E "^virtax/$path(/|$)" <<< "$changed" || true)
+  missing+=$(grep -E "^virtax/$path(/|$)" <<< "$changed" || true) # ignored: nothing found is the good case
 done
 [ -z "$missing" ] || die "changed, but no part of a release of ours: $missing"
 
@@ -118,11 +120,11 @@ for at in raise raise/net raise/next; do
   done < "$work/made.txt"
 done
 if [ -d "$parts/raise" ]; then
-  for path in raise/image raise/install raise/net/image.sh; do
-    [ ! -e "$tree/$path" ] || (cd "$tree" && cp -R --parents "$path" "$parts/")
-  done
-  path=$tree/virtax/worker/storage/systemd/keep.conf # goes beside the service of virtax's storage
-  [ ! -e "$path" ] || install -D -m 644 "$path" "$parts/raise/storage/keep.conf"
+  # Where they are in the repository: the scripts look for each other from their own place.
+  (cd "$tree" && cp -R --parents raise/image raise/install raise/net/image.sh raise/net/raise-net.service "$parts/")
+  install -D -m 644 "$tree/virtax/worker/storage/systemd/keep.conf" "$parts/raise/storage/keep.conf"
+  # What runs on a server is held against this list.
+  bash "$tree/raise/install/list.sh" "$parts/raise/bin" "$parts" >&2
 fi
 
 glibc=$(release/glibc-needed "${programs[@]/#/$parts/}")
@@ -172,3 +174,4 @@ git -C "$repo" archive --format=tar --prefix="$name/" "$commit" | gzip -n -9 > "
   done
 } > "$out/release.txt"
 cat "$out/release.txt"
+say "not tried yet: tests/qemu/package.sh <n> $out"

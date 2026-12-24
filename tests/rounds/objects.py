@@ -2,12 +2,16 @@
 """Every network object of a virtax server, one per line, so that two moments can be compared.
 
 objects.py take                    prints them; runs on the server as root. Nothing is changed by it.
-objects.py compare <one> <two>     what is only in one of the two files. Exit code 1 when something is.
+objects.py compare <one> <two>     what is only in one of the two files. Exit code 3 when something is: any other one but 0
+                                   says that they were not compared.
   --drop <kind>                    the same without the lines of this kind; may be given again
   --second-linux                   <two> is from a Linux in which only the network was put back: see NOT_YET below
 objects.py answer <file>           counts what the answer of raise-net put in this file calls lost. Exit code 1 when
-                                   something is, or when there is no answer: the program itself ends with 0 then,
-                                   because machines without some old connections are better than none.
+                                   something is, or when there is no answer, or one without each map and each count
+                                   that it has to have: the program itself ends with 0 then, because machines without
+                                   some old connections are better than none.
+objects.py maps <file> <commit>    how much memory the tables of virtax' packet programs take, from what
+                                   `bpftool -j -f map show` printed on a server with an installation of this commit
 
 A line begins with its kind: device, tap, address, route, rule, neighbour, sysctl, nft, pin, program, map, listen, lock,
 module, file. What differs at every start and means nothing (numbers of devices and programs, counters, times) is left out
@@ -248,7 +252,8 @@ def compare(arguments):
     if second:
         one, two = (collections.Counter(filter(None, map(in_a_second_linux, lines.elements()))) for lines in (one, two))
     if not one or not two:
-        raise SystemExit("one of the two files is empty")
+        print("one of the two files is empty", file=sys.stderr)
+        return 2
     gone, new = one - two, two - one
     for line in sorted(gone.elements()):
         print(f"- {line}")
@@ -256,7 +261,32 @@ def compare(arguments):
         print(f"+ {line}")
     print(f"{sum(one.values())} objects before, {sum(two.values())} after, {sum(gone.values())} gone, {sum(new.values())} new",
           file=sys.stderr)
-    return 1 if gone or new else 0
+    return 3 if gone or new else 0
+
+
+# What `put` has to say of the connections: for each kind of network that a server has, of each of its maps.
+MAPS = {"worker": ["VIRTAX_FLOWS", "VIRTAX_ANSWERS", "VIRTAX_OPENED", "VIRTAX_LEFT"],
+        "ingress": ["VIRTAX_ENTERED", "VIRTAX_FLOWS"]}
+COUNTS = {"opened": ["broken", "refused", "unfit"], "led": ["broken", "no_room", "unfit"]}
+
+
+def unsaid(put):
+    """The maps and counts that this answer does not have. A number that is not there is no zero."""
+    opened, led = put.get("opened"), put.get("led")
+    if not isinstance(opened, dict) or "lost" not in opened:
+        yield from (f"opened: {count}" for count in COUNTS["opened"] if not isinstance((opened or {}).get(count), int))
+    if isinstance(led, dict) and "lost" in led:
+        return
+    maps = {part["map"]: part for part in led or []}
+    kinds = [kind for kind in MAPS if any(name.startswith(f"{kind}: ") for name in maps)]
+    if not kinds:
+        yield "every map"
+    for name in (f"{kind}: {name}" for kind in kinds for name in MAPS[kind]):
+        part = maps.get(name)
+        if part is None:
+            yield name
+        elif not part.get("lost"):
+            yield from (f"{name}: {count}" for count in COUNTS["led"] if not isinstance(part.get(count), int))
 
 
 def answer(path):
@@ -269,8 +299,23 @@ def answer(path):
              (lambda found: found if isinstance(found, list) else [found])(said[-1].get(kind, []))]
     lost = {what: sum(1 if isinstance(part.get(what), str) else part.get(what) or 0 for part in parts)
             for what in ("lost", "broken", "unfit", "no_room", "refused")}
-    print(", ".join(f"{what} {count}" for what, count in lost.items()))
-    return 1 if any(lost.values()) else 0
+    missing = list(unsaid(said[-1]))
+    print(", ".join(f"{what} {count}" for what, count in lost.items()) + "".join(f"; not said: {one}" for one in missing))
+    return 1 if missing or any(lost.values()) else 0
+
+
+def maps(path, commit):
+    """The kernel takes the memory of nearly all of them when they are made. A tree (lpm_trie) says 0 until it is filled."""
+    tables = {}
+    for one in json.load(open(path)):
+        pins = [pin for pin in one.get("pinned", []) if pin.startswith("/sys/fs/bpf/virtax-")]
+        if pins:
+            tables[one["id"]] = (one["bytes_memlock"], one["max_entries"], os.path.basename(pins[0]))
+    for size, entries, name in sorted(tables.values(), key=lambda one: (-one[0], one[2])):
+        print(f"{size} bytes for {entries} entries: {name}")
+    value = round(sum(size for size, *_ in tables.values()) / 1e6)
+    print("FACT " + json.dumps({"id": "network-tables", "value": value, "unit": "MB of tables of virtax' packet programs",
+                                "n": len(tables), "worst": value, "commit": commit, "run": "tests/rounds/objects.py maps"}))
 
 
 if __name__ == "__main__":
@@ -280,5 +325,7 @@ if __name__ == "__main__":
         sys.exit(compare(sys.argv[2:]))
     elif len(sys.argv) == 3 and sys.argv[1] == "answer":
         sys.exit(answer(sys.argv[2]))
+    elif len(sys.argv) == 4 and sys.argv[1] == "maps":
+        maps(*sys.argv[2:])
     else:
         sys.exit(__doc__)

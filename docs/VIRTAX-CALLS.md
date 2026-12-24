@@ -61,14 +61,17 @@ Network after a crash (`raise/net`), changed:
   loads the maps and the packet programs and pins them, once for the worker and once for the ingress node. Only the kernel's
   check of each program waits until something attaches that program. Without it the machines stand still while programs are
   checked that this server attaches nowhere. `Network::open` and all that virtax' own services do stays as it was.
+- `Network::take_the_taps`, `worker/network/src/network.rs:492`: virtax's worker calls it once after its start. A running
+  machine's tap that has no program yet is set up by `Network::tap` now. Before, it was passed over without a word, and a
+  machine that came back without its network stayed so.
 
 Network after a crash (`raise/net`), called and not changed:
 
 - `virtax-ingress single-node up`, `ingress/bin/src/single_node.rs:255`: makes namespace, veth, addresses, forwarding, rules
   and the hand-over of public ports. Without it nothing from outside reaches the ingress node.
-- `Network::tap`, `worker/network/src/network.rs:904`: makes a machine's tap under its name, with its program and its entry.
+- `Network::tap`, `worker/network/src/network.rs:925`: makes a machine's tap under its name, with its program and its entry.
   Without it the monitor has no card to give the machine.
-- `Network::carry`, `worker/network/src/network.rs:1849`: puts the connections of machines back into the maps of the packet
+- `Network::carry`, `worker/network/src/network.rs:1870`: puts the connections of machines back into the maps of the packet
   programs, as virtax does when a machine moves to another server. It works out times again for the clock of this Linux.
 - `port_span` and `masquerade_span`, `worker/network/src/single_node.rs:344` and `:357`: the ports for connections to the
   outside, worked out as the worker does. With other ports an answer could arrive on a port that belongs to a caller.
@@ -83,9 +86,9 @@ The crash and the kept memory:
 - `storage/src/engine/layer.rs` marks in the kept folder (`mark.rs`) how many batches of a log are written, before the last one is answered. `frozen_layer_once` and `live_layer_once` in `engine.rs` hold the log against it when a layer is opened. Without it a disk whose log lost its end is served as it was some writes earlier, and nothing says so.
 
 - `storage/src/vhost/mod.rs` `reconsider` and `set_vring_call` call the machine of a kept disk once whenever a ring runs again. Without it a machine whose answer was in the used ring when the crash came, and the call for it not made, sleeps for ever if it asks nothing more.
-- `worker/bin/src/work.rs`, `pass`: a machine that came back and that the cluster has on another worker since is not kept running here, as virtax does with every other machine that runs (`runs_elsewhere_by_mistake`). `Job::Reconcile` asks the monitor of a stopped machine why it ended (`Protection.ended`) before virtax would start it again from its disks.
-- `worker/bin/src/work.rs`, `take`: a machine with the label `recovery=strict` is kept by a call of its own, started held and let run once it is protected (`worker/bin/src/work/protection.rs`). Without it such a machine runs unprotected on a full `/keep`.
-- `worker/bin/src/work.rs`, the work of each machine: asks its monitor at every look whether the machine is protected, and `worker/bin/src/waiting.rs`, `Source::Unprotected`, shows why not. Without it an unprotected machine looks like a protected one.
+- `worker/bin/src/work.rs`, `pass`: a machine that came back and that the cluster has on another worker since is not kept running here, as virtax does with every other machine that runs (`runs_elsewhere_by_mistake`). `Job::Reconcile` asks the monitor of a stopped machine why it ended (`Protection.ended`) before virtax would start it again from its disks, and ends a machine that the worker before had given up and not yet ended (`may_go_on` in `worker/bin/src/work/protection.rs`).
+- `worker/bin/src/work.rs`, `take`: a machine with the label `recovery=strict` is kept by a call of its own, started held and let run once it is protected (`worker/bin/src/work/protection.rs`). Without it such a machine runs unprotected on a full `/keep`. `held.json` has the field `strict_start` until the machine was seen protected while it runs, so that a worker started again in between goes on with that look.
+- `worker/bin/src/work.rs`, `work`: starts a loop beside the passes that asks every monitor whether its machine is protected (`show_protection` in `worker/bin/src/work/protection.rs`), and `worker/bin/src/waiting.rs`, `Source::Unprotected`, shows why not. Without it an unprotected machine looks like a protected one.
 - `worker/bin/src/work.rs`, `pass`: tells again what a machine shows for as long as it runs. The cluster forgets a machine's `waiting` text each time its phase changes.
 - `worker/bin/src/work.rs` and `switch.rs`, the four places where a move asks the host module what the machine wrote, and the one where it begins: they ask through `worker/bin/src/work/written.rs`. The module tells each written page once, to whoever asks. Without one place that asks, a save of a machine that moves would lack the pages that the move was told, and the other way round.
 - `worker/bin/src/work.rs`, the work of each machine: a machine that is paused here and wanted running is let run at the next look. A save that pauses it says so in `worker/bin/src/work/standing.rs`, and the look leaves it alone until the save is over or has said nothing for 10 s. Without it a machine runs on in the middle of its save. <!-- not a result: a limit set in the code -->

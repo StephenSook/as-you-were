@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 use std::{fs, io, thread};
 
 use crate::known::{self, Known};
+use crate::living;
 use crate::shape::Shape;
 
 /// How long a new public port can stay unseen.
@@ -127,7 +128,17 @@ pub fn reasons(file: &Path) -> Vec<String> {
     });
     match missing {
         Ok(missing) => found.extend(missing),
-        Err(why) => found.push(why),
+        Err(why) => {
+            found.push(why);
+            return found;
+        }
+    }
+    let read = || living::check(&Known::now(Known::read(file)?.kernel)?);
+    // Something can change while it is read, so one look that finds everything is enough.
+    if let Err(why) = read().or_else(|_| read()).or_else(|_| read()) {
+        found.push(format!(
+            "after a crash this server's tables could not be read, and machines would wait for virtax: {why}"
+        ));
     }
     found
 }
