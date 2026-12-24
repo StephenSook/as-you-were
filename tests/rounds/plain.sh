@@ -48,6 +48,7 @@ early() { # early <n> <folder> <from byte>: a round that broke off is kept and c
   local code=0
   # First of all the server, or a full disk would leave it running.
   [ -z "${caller:-}" ] || kill "$caller" 2> /dev/null || true  # ignored: it may have ended by itself
+  [ -z "${anew:-}" ] || kill "$anew" 2> /dev/null || true  # ignored: the same
   server down "$1" --hard || say "the server $1 could not be taken down, it still runs"
   if server console "$1" --size > /dev/null 2>&1; then
     console "$1" "$3" "$2/console-1.txt" || true  # ignored: a round that broke off is kept as far as it goes, and check below judges what is there
@@ -140,6 +141,15 @@ run() {
   sleep 4
   python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" "$up" 40
   why=
+  # Only on this branch: so long before the crash, as its control. And a new connection every five seconds, from here on.
+  mkdir -p "$(dirname "$out")/look"
+  bash "$here/often.sh" "$address" "$port" "$value" > "$(dirname "$out")/look/new-$n.txt" 2>&1 &
+  anew=$!
+  # The same tools before and after, where the server can load them.
+  # shellcheck disable=SC2016 # for the server's own shell
+  server ssh "$n" 'timeout 240 apt-get install -y -qq tcpdump linux-tools-$(uname -r) > /root/tools.txt 2>&1; tail -1 /root/tools.txt' || true # ignored: the look goes without them
+  sleep "${LOOK_BEFORE:-0}"
+  python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" 60 20 "$(($(nanoseconds) - 5000000000))"
   if [ -n "$calm" ]; then
     planted=0 asked=$(nanoseconds) from=$(server console "$n" --size)
     sleep 5
@@ -172,6 +182,9 @@ run() {
     second=$(server ssh "$n" cat /proc/sys/kernel/random/boot_id)
     seen=$(nanoseconds)
     why=
+    # Only on this branch: watch the old connection for longer, and take what the server says when it falls silent.
+    bash "$here/silent.sh" "$n" "$machine" "$out/caller.jsonl" "${LOOK_SECONDS:-300}" "$(dirname "$out")/look" "$address" "$port" || echo "the look ended with $?"
+    seen=$(nanoseconds)
     # When it hears nothing, it is treated as the one of the control: see below.
     if python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" 30 40 "$seen"; then kill "$caller"; fi
   fi
@@ -182,6 +195,7 @@ run() {
   done
   kill "$caller" 2> /dev/null || true # ignored: it may have ended by itself
   wait "$caller"
+  kill "$anew" 2> /dev/null || true # ignored: the same
   say 'the old connection has ended'
   server wait "$n"
   after=$(server ssh "$n" cat /proc/sys/kernel/random/boot_id)

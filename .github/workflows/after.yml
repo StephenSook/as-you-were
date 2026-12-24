@@ -1,0 +1,86 @@
+name: after
+
+# Only on this branch: the half of ./try with our build on public computers, where the caller stays on its connection for
+# five minutes before the crash and five after the comeback, beside a new connection every five seconds. On one computer (job 30 of the series in look/border, an AMD EPYC 7763) the machine fell
+# silent ten seconds after it, and in the other rounds the caller was gone by then. When it falls silent here,
+# tests/rounds/silent.sh takes what the server says before anything is stopped. Every job counts, and none is repeated.
+# The servers run in a virtual machine themselves, so no time from here is a measurement of our build.
+on:
+  push:
+    branches: ['look/after']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  BUILT_BY: '51659962909'
+  AYW_UP_SECONDS: '900'
+  LOOK_BEFORE: '300'
+  LOOK_SECONDS: '300'
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  after:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        try: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    steps:
+      - name: This computer
+        run: |
+          processor=$(sed -n '/^model name/ {s/^[^:]*: //p;q}' /proc/cpuinfo)
+          echo "$processor, $(nproc) processors, $(free -m | awk '/^Mem/ {print $2}') MiB, Linux $(uname -r)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "PROCESSOR=$processor" >> "$GITHUB_ENV"
+          case $processor in
+            *[Ii][Nn][Tt][Ee][Ll]*)
+              echo "SKIP=1" >> "$GITHUB_ENV"
+              echo "::notice title=not of this series::$processor: our build keeps machines on processors by AMD only" ;;
+          esac
+          echo "AYW_STATE=$RUNNER_TEMP/new/state" >> "$GITHUB_ENV"
+      - if: env.SKIP == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: env.SKIP == ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+          run-id: ${{ env.BUILT_BY }}
+          github-token: ${{ github.token }}
+      - name: ./try ours --yes
+        if: env.SKIP == ''
+        run: |
+          mkdir "$RUNNER_TEMP/new" "$RUNNER_TEMP/package"
+          tar -xJf "$RUNNER_TEMP"/release/*-x86_64.tar.xz -C "$RUNNER_TEMP/package"
+          code=0 began=$SECONDS
+          ./try ours --yes --build "$RUNNER_TEMP/package" || code=$?
+          took=$((SECONDS - began))
+          said=$(cat "$AYW_STATE/look/notes.txt" || echo 'no look was taken')
+          echo "AFTER|${{ matrix.try }}|$PROCESSOR|$said|code $code|$took s" | tee "$RUNNER_TEMP/new/line.txt"
+          echo "::notice title=$said::$PROCESSOR, ./try ours ended with $code after $took s"
+      - name: No key in what is given out
+        id: keys
+        if: always() && env.SKIP == ''
+        run: |
+          shopt -s nullglob
+          raw=$RUNNER_TEMP/new/raw
+          mkdir "$raw"
+          for left in "$AYW_STATE"/ours-* "$AYW_STATE/look" "$AYW_STATE/times.json" "$RUNNER_TEMP/new/line.txt"; do cp -R "$left" "$raw/"; done
+          for key in "$AYW_STATE/key" "$AYW_STATE"/*/ssh_host_ed25519_key; do
+            if [ -f "$key" ]; then bash tests/ci/keys.sh "$key" "$raw"; fi
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.keys.outcome == 'success'
+        with:
+          name: after-${{ matrix.try }}
+          path: ${{ runner.temp }}/new/raw
+          if-no-files-found: warn
+          retention-days: 14
