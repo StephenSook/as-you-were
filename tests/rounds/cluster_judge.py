@@ -85,12 +85,21 @@ class Run:
                     from_point=before.get("id") in self.from_point, vx_says=self.vx_says(before.get("id")),
                     case=trial["case"], asked_ns=asked,
                     beside=beside, longest_wait_ms=max((row["took_ms"] for row in beside), default=None),
+                    asked_beside=len(beside), answered_beside=sum(row["boot"] is not None for row in beside),
+                    longest_pause_ms=longest_pause(beside),
                     boot=r.open.get("boot"),
                     age_s=round((asked - ready) / 1e9, 1) if ready and asked else None,
                     seen_ms=crash, start_ns=r.meta.get("start_ns"), **found, confirmed_before=early,
                     wrote_ms=None if crash is None or not r.answers else crash - r.answers[0]["t_ms"],
                     counts=observed(path, trial), again_ms=again,
                     disk_survived=r.meta.get("disk_survived"))
+
+
+def longest_pause(looks):
+    """The longest time in which this caller had no answer: from the end of one to the end of the next. An answer that
+    never came makes it longer."""
+    ends = [row["at_ns"] + row["took_ms"] * 1_000_000 for row in looks if row["boot"]]
+    return max((round((b - a) / 1e6) for a, b in zip(ends, ends[1:])), default=None)
 
 
 def rounds(c):
@@ -271,7 +280,8 @@ def words(found):
     for i, m in found["machines"].items():
         if m["case"] == "live":
             lines.append(f"machine {i} on {m['on']}, whose server did not crash: {m['verdict']} {', '.join(m['reasons'])}; "
-                         f"waited at most {m['longest_wait_ms']} ms for an answer")
+                         f"waited at most {m['longest_wait_ms']} ms for an answer. {m['answered_beside']} of "
+                         f"{m['asked_beside']} questions were answered, at most {m['longest_pause_ms']} ms apart")
             continue
         # A comeback is over when the caller hears something again, and a new start when it finds the new one.
         time = m["silence_ms"] if m["verdict"] == "PASS" else m["again_ms"]

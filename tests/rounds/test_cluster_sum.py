@@ -5,15 +5,16 @@ import shutil
 
 import pytest
 
+import cluster_judge
 import cluster_sum
 from conftest import change
-from test_cluster_judge import kept, lost  # noqa: F401: two played runs, made once
+from test_cluster_judge import kept, lost, one_of_three  # noqa: F401: three played runs, made once
 
 RESULTS = Path(__file__).resolve().parents[2] / "results"
-RECORDED = sorted(p.parent for p in RESULTS.glob("cluster-*/summary.txt"))
+RECORDED = sorted(p.parent for name in ("cluster-*", "one-of-three/*") for p in RESULTS.glob(f"{name}/summary.txt"))
 
 
-@pytest.mark.parametrize("folder", RECORDED, ids=lambda p: p.name)
+@pytest.mark.parametrize("folder", RECORDED, ids=cluster_sum.name_of)
 def test_the_recorded_runs_say_what_their_summary_says(folder):
     assert cluster_sum.main(["--check", str(folder)]) == 0
 
@@ -85,6 +86,30 @@ def test_machines_that_went_on_have_a_silence(kept, tmp_path):  # noqa: F811
     # The callers went on after the crash, and what was confirmed then says nothing about the crash.
     on_disk, before, _ = facts(folder)["confirmed-before-on-disk"]
     assert confirmed > on_disk == before > 0
+
+
+def test_machines_beside_the_crash_are_counted_by_themselves(one_of_three, tmp_path):  # noqa: F811
+    """Four went on through the crash of their own server. The other four were only asked, and are in no sum with them."""
+    folder = tmp_path / "results/one-of-three/played"
+    shutil.copytree(one_of_three, folder / "1")
+    (folder / "1/times.json").write_text(json.dumps(dict(asked_ns=0, leader_ns=10**9, health=[], servers=[
+        dict(server=3, login_ns=5 * 10**9, unit_ns=7 * 10**9)])) + "\n")
+    assert cluster_sum.main([str(folder)]) == 0
+    rows = [json.loads(line[5:]) for line in (folder / "summary.txt").read_text().splitlines() if line.startswith("FACT ")]
+    assert all(row["id"].startswith("one-of-three-played-") and row["run"] == "one-of-three-played" for row in rows)
+    found = {row["id"].removeprefix("one-of-three-played-"): (row["value"], row["n"], row["worst"]) for row in rows}
+    looks = [json.loads(line) for path in (folder / "1").glob("*-live.jsonl") for line in path.read_text().splitlines()]
+    assert found["went-on"] == (4, 4, 4) and found["beside-went-on"] == (4, 4, None)
+    assert found["beside-answered"] == (len(looks), len(looks), None) and len(looks) > 8
+    assert found["beside-slowest-ms"][1:] == (4, max(row["took_ms"] for row in looks))
+    assert found["silent-s"][1] == found["beside-pause-s"][1] == 4
+    assert found["worker-s"] == (7.0, 1, 7.0) and found["called-dead"] == (0, 1, None)
+
+
+def test_the_longest_time_without_an_answer():
+    looks = [dict(at_ns=n * 10**9, took_ms=took, boot=boot) for n, took, boot in
+             ((0, 100, "a"), (1, 300, "a"), (2, 5000, None), (7, 50, "a"), (8, 50, "a"))]
+    assert cluster_judge.longest_pause(looks) == 5750 and cluster_judge.longest_pause(looks[:1]) is None
 
 
 def test_a_write_counts_as_kept_only_when_it_was_confirmed_and_is_on_the_disk(kept):  # noqa: F811
