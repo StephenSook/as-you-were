@@ -63,6 +63,18 @@ An installed virtual server was restarted too. After 0 of 20 starts it was witho
 
 After each start it takes some seconds until the second Linux waits. On that server it was 5544 ms in the middle and 8118 ms at most, from the start of virtax's worker. <!-- fact: restarts-alone --> A crash in that time ends every machine.
 
+## After a crash
+
+The machines went on, and the server runs on its second Linux. None waits behind that one. So a second crash ends the machines, and so does the restart that makes the server ready again. Where another server of the cluster has room, move them away before the restart. `raise status` runs on the server itself, `vx` where you always call it.
+
+1. **Move each machine away:** `vx machine move <machine> --to <the other server>`. It answers that the machine is moving. The machine has arrived when `vx machine get <machine>` names the other server at "Worker" and has no line "Moving to". When all are gone, `raise status` on the server that crashed says `this server keeps machines: 0 now`. On the other one it says `protected against a crash of this server's Linux: yes`.
+2. **Restart the server that crashed:** `systemctl reboot`. It is right when `raise status` there says `protected against a crash of this server's Linux: yes` and ends with code 0. Before, it said `no` and ended with code 1. <!-- not a result: the codes that raise status ends with -->
+3. **Move each machine home:** `vx machine move <machine> --to <this server>`. It is right when `vx machine get <machine>` names this server at "Worker" and `raise status` here counts the machine again.
+
+- A caller's open connection goes along at both moves. A connection that the machine itself opened still leaves by the server that crashed, and it ends at step 2.
+- Our words at "Waiting for" in `vx machine get` may go on saying that the machine waits for a planned restart, also after the move. `raise status` is right.
+- When virtax calls a move off, the machine runs on where it is, and `vx machine get` says why at "Called off".
+
 ## How to take it back
 
 `bash raise/install/remove.sh` puts the boot menu, the settings and the services back as they were. The memory comes back with the next restart. A second Linux that something else has loaded stays loaded. When that was done over ours, the removal changes nothing and says so: `kexec -p -u` takes the other one out when it is not needed. It changes nothing either while `/boot` has no drive, because the boot menu lies there.
