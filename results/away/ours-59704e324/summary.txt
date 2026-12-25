@@ -1,0 +1,42 @@
+away-ours-59704e324: 3 rounds in which a machine was moved away and home again
+
+ours-1 began at 2026-12-25 17:44:59 UTC, tests of commit 585e95ed95c907d7aad97ae37b09659582aa6bac
+seed 1: the machine was 22.7 s old, then 30 s until the order to move, and 18.5 s on the other server before the restart
+PASS ours-1
+  the connection that the machine opened itself went on after the restart of the first server
+  as it runs: 2525 lines, and 2513 of 2513 that were confirmed outside
+  after a start from the disk alone: 2729 lines, and 2518 of 2518 that were confirmed outside
+  from the order to move away until it was home 201 of 201 new connections had their answer
+  the longest silences on the connection: crash 1831.2 ms, away 421.5 ms, restart 22.1 ms, home 267.6 ms
+  at the end vx machine get has something at Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but u
+
+ours-2 began at 2026-12-25 17:48:20 UTC, tests of commit 585e95ed95c907d7aad97ae37b09659582aa6bac
+seed 2: the machine was 39.1 s old, then 0 s until the order to move, and 19.5 s on the other server before the restart
+PASS ours-2
+  the connection that the machine opened itself went on after the restart of the first server
+  as it runs: 2155 lines, and 2144 of 2144 that were confirmed outside
+  after a start from the disk alone: 2363 lines, and 2149 of 2149 that were confirmed outside
+  from the order to move away until it was home 192 of 192 new connections had their answer
+  the longest silences on the connection: crash 3320.5 ms, away 541.5 ms, restart 22.3 ms, home 181.4 ms
+  at the end vx machine get has something at Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but u
+
+ours-3 began at 2026-12-25 17:51:19 UTC, tests of commit 585e95ed95c907d7aad97ae37b09659582aa6bac
+seed 3: the machine was 24.8 s old, then 60 s until the order to move, and 15.4 s on the other server before the restart
+PASS ours-3
+  the connection that the machine opened itself went on after the restart of the first server
+  as it runs: 2977 lines, and 2968 of 2968 that were confirmed outside
+  after a start from the disk alone: 3183 lines, and 2973 of 2973 that were confirmed outside
+  from the order to move away until it was home 173 of 173 new connections had their answer
+  the longest silences on the connection: crash 3458.3 ms, away 437.0 ms, restart 21.7 ms, home 190.7 ms
+  at the end vx machine get has something at Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but u
+
+FACT {"id": "away-ours-59704e324-went-on", "value": 3, "unit": "rounds", "n": 3, "worst": null, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "away-ours-59704e324"}
+FACT {"id": "away-ours-59704e324-crash-silent-ms", "value": 3320.5, "unit": "ms", "n": 3, "worst": 3458.3, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "away-ours-59704e324"}
+FACT {"id": "away-ours-59704e324-away-silent-ms", "value": 437.0, "unit": "ms", "n": 3, "worst": 541.5, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "away-ours-59704e324"}
+FACT {"id": "away-ours-59704e324-restart-silent-ms", "value": 22.1, "unit": "ms", "n": 3, "worst": 22.3, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "away-ours-59704e324"}
+FACT {"id": "away-ours-59704e324-home-silent-ms", "value": 190.7, "unit": "ms", "n": 3, "worst": 267.6, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "away-ours-59704e324"}
+FACT {"id": "away-ours-59704e324-away-took-s", "value": 2.91, "unit": "seconds", "n": 3, "worst": 3.59, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "away-ours-59704e324"}
+FACT {"id": "away-ours-59704e324-home-took-s", "value": 2.45, "unit": "seconds", "n": 3, "worst": 2.47, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "away-ours-59704e324"}
+FACT {"id": "away-ours-59704e324-ready-s", "value": 10.0, "unit": "seconds", "n": 3, "worst": 14.9, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "away-ours-59704e324"}
+FACT {"id": "away-ours-59704e324-own-went-on", "value": 3, "unit": "rounds", "n": 3, "worst": null, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "away-ours-59704e324"}
+FACT {"id": "away-ours-59704e324-new-answered", "value": 566, "unit": "connections", "n": 566, "worst": null, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "away-ours-59704e324"}

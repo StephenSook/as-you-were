@@ -269,6 +269,196 @@
     "value": 87,
     "worst": 87
   },
+  "away-ours-59704e324-away-silent-ms": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-ours-59704e324",
+    "source_line": "results/away/ours-59704e324/summary.txt:35",
+    "source_sha256": "5dea25bfbd414991291afc343e74c380d6c6805fa28b15b19442c7cea7236491",
+    "unit": "ms",
+    "value": 437.0,
+    "worst": 541.5
+  },
+  "away-ours-59704e324-away-took-s": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-ours-59704e324",
+    "source_line": "results/away/ours-59704e324/summary.txt:38",
+    "source_sha256": "5dea25bfbd414991291afc343e74c380d6c6805fa28b15b19442c7cea7236491",
+    "unit": "seconds",
+    "value": 2.91,
+    "worst": 3.59
+  },
+  "away-ours-59704e324-crash-silent-ms": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-ours-59704e324",
+    "source_line": "results/away/ours-59704e324/summary.txt:34",
+    "source_sha256": "5dea25bfbd414991291afc343e74c380d6c6805fa28b15b19442c7cea7236491",
+    "unit": "ms",
+    "value": 3320.5,
+    "worst": 3458.3
+  },
+  "away-ours-59704e324-home-silent-ms": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-ours-59704e324",
+    "source_line": "results/away/ours-59704e324/summary.txt:37",
+    "source_sha256": "5dea25bfbd414991291afc343e74c380d6c6805fa28b15b19442c7cea7236491",
+    "unit": "ms",
+    "value": 190.7,
+    "worst": 267.6
+  },
+  "away-ours-59704e324-home-took-s": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-ours-59704e324",
+    "source_line": "results/away/ours-59704e324/summary.txt:39",
+    "source_sha256": "5dea25bfbd414991291afc343e74c380d6c6805fa28b15b19442c7cea7236491",
+    "unit": "seconds",
+    "value": 2.45,
+    "worst": 2.47
+  },
+  "away-ours-59704e324-new-answered": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 566,
+    "run": "away-ours-59704e324",
+    "source_line": "results/away/ours-59704e324/summary.txt:42",
+    "source_sha256": "5dea25bfbd414991291afc343e74c380d6c6805fa28b15b19442c7cea7236491",
+    "unit": "connections",
+    "value": 566,
+    "worst": null
+  },
+  "away-ours-59704e324-own-went-on": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-ours-59704e324",
+    "source_line": "results/away/ours-59704e324/summary.txt:41",
+    "source_sha256": "5dea25bfbd414991291afc343e74c380d6c6805fa28b15b19442c7cea7236491",
+    "unit": "rounds",
+    "value": 3,
+    "worst": null
+  },
+  "away-ours-59704e324-ready-s": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-ours-59704e324",
+    "source_line": "results/away/ours-59704e324/summary.txt:40",
+    "source_sha256": "5dea25bfbd414991291afc343e74c380d6c6805fa28b15b19442c7cea7236491",
+    "unit": "seconds",
+    "value": 10.0,
+    "worst": 14.9
+  },
+  "away-ours-59704e324-restart-silent-ms": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-ours-59704e324",
+    "source_line": "results/away/ours-59704e324/summary.txt:36",
+    "source_sha256": "5dea25bfbd414991291afc343e74c380d6c6805fa28b15b19442c7cea7236491",
+    "unit": "ms",
+    "value": 22.1,
+    "worst": 22.3
+  },
+  "away-ours-59704e324-went-on": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-ours-59704e324",
+    "source_line": "results/away/ours-59704e324/summary.txt:33",
+    "source_sha256": "5dea25bfbd414991291afc343e74c380d6c6805fa28b15b19442c7cea7236491",
+    "unit": "rounds",
+    "value": 3,
+    "worst": null
+  },
+  "away-plain-0.1.19-away-silent-ms": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-plain-0.1.19",
+    "source_line": "results/away/plain-0.1.19/summary.txt:34",
+    "source_sha256": "71693cfb421119b978f528f9ac4dbb250a187dd3d175c4f2050985eded01f188",
+    "unit": "ms",
+    "value": 174.6,
+    "worst": 182.9
+  },
+  "away-plain-0.1.19-away-took-s": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-plain-0.1.19",
+    "source_line": "results/away/plain-0.1.19/summary.txt:37",
+    "source_sha256": "71693cfb421119b978f528f9ac4dbb250a187dd3d175c4f2050985eded01f188",
+    "unit": "seconds",
+    "value": 1.64,
+    "worst": 2.11
+  },
+  "away-plain-0.1.19-home-silent-ms": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-plain-0.1.19",
+    "source_line": "results/away/plain-0.1.19/summary.txt:36",
+    "source_sha256": "71693cfb421119b978f528f9ac4dbb250a187dd3d175c4f2050985eded01f188",
+    "unit": "ms",
+    "value": 148.2,
+    "worst": 151.8
+  },
+  "away-plain-0.1.19-home-took-s": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-plain-0.1.19",
+    "source_line": "results/away/plain-0.1.19/summary.txt:38",
+    "source_sha256": "71693cfb421119b978f528f9ac4dbb250a187dd3d175c4f2050985eded01f188",
+    "unit": "seconds",
+    "value": 1.92,
+    "worst": 1.93
+  },
+  "away-plain-0.1.19-new-answered": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 506,
+    "run": "away-plain-0.1.19",
+    "source_line": "results/away/plain-0.1.19/summary.txt:41",
+    "source_sha256": "71693cfb421119b978f528f9ac4dbb250a187dd3d175c4f2050985eded01f188",
+    "unit": "connections",
+    "value": 506,
+    "worst": null
+  },
+  "away-plain-0.1.19-own-went-on": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-plain-0.1.19",
+    "source_line": "results/away/plain-0.1.19/summary.txt:40",
+    "source_sha256": "71693cfb421119b978f528f9ac4dbb250a187dd3d175c4f2050985eded01f188",
+    "unit": "rounds",
+    "value": 3,
+    "worst": null
+  },
+  "away-plain-0.1.19-ready-s": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-plain-0.1.19",
+    "source_line": "results/away/plain-0.1.19/summary.txt:39",
+    "source_sha256": "71693cfb421119b978f528f9ac4dbb250a187dd3d175c4f2050985eded01f188",
+    "unit": "seconds",
+    "value": 7.9,
+    "worst": 8.6
+  },
+  "away-plain-0.1.19-restart-silent-ms": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-plain-0.1.19",
+    "source_line": "results/away/plain-0.1.19/summary.txt:35",
+    "source_sha256": "71693cfb421119b978f528f9ac4dbb250a187dd3d175c4f2050985eded01f188",
+    "unit": "ms",
+    "value": 22.4,
+    "worst": 24.7
+  },
+  "away-plain-0.1.19-went-on": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-plain-0.1.19",
+    "source_line": "results/away/plain-0.1.19/summary.txt:33",
+    "source_sha256": "71693cfb421119b978f528f9ac4dbb250a187dd3d175c4f2050985eded01f188",
+    "unit": "rounds",
+    "value": 3,
+    "worst": null
+  },
   "behind-0.1.18-crash-followed": {
     "commit": "1161ebbe1953007e52a5c232a1e013a6e185cef1",
     "n": 3,
