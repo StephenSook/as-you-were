@@ -434,3 +434,202 @@ async fn a_disk_not_served_removed_alone_is_let_go() {
     );
     staged.down().await;
 }
+
+/// The storage server found that the log of a machine's disk lacks writes the
+/// machine had been told of, as after a crash with a drive that lost them, and
+/// wrote that down. The machine is stopped and says how many are missing, a
+/// start says the same, a stop ends, and the disk stays held here. The next
+/// start of the storage server does not have it served either.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_machine_whose_disk_lacks_confirmed_writes_says_so_and_does_not_start_again() {
+    let mut staged = Staged::up(50).await;
+    until("the new store is known", || !store_of(&staged).0).await;
+    staged.machine("mch-lacks", SMALL).await;
+    let recorded = |staged: &Staged| {
+        staged
+            .control
+            .repository()
+            .agreed()
+            .1
+            .table::<virtax_cluster::state::Volumes>()
+            .get(&String::from("dsk-mch-lacks"))
+            .cloned()
+            .expect("the disk")
+    };
+    let live = recorded(&staged).chain.into_iter().rev();
+    let live = live.map(|layer| layer.layer).next().expect("a live layer");
+    let local = staged.directory.path().join("local");
+    let layer = local.join("layers").join(&live);
+    assert!(layer.is_dir(), "{}", layer.display());
+
+    staged.stop_storage().await;
+    let (identity, _) = virtax_storage::identity::Identity::open(&local).expect("the store");
+    identity
+        .refuse_lacking(
+            &"dsk-mch-lacks".into(),
+            &live.as_str().into(),
+            "its log ends after 6 batches, and 8 were answered: 2 are missing",
+        )
+        .expect("written down");
+    drop(identity);
+    staged.start_storage(false);
+    staged.until_phase("mch-lacks", model::Phase::Stopped).await;
+    let id = MachineId::from("mch-lacks");
+    let why = crate::waiting::reason(&id, crate::waiting::Source::Lost);
+    assert!(
+        why.as_ref().is_some_and(|why| {
+            why.contains("dsk-mch-lacks, as its log ends after 6 batches, and 8 were answered: 2 are missing")
+                && why.contains("stays held here")
+                && !why.contains("new to it")
+        }),
+        "{why:?}"
+    );
+
+    let start = || {
+        cluster::change::Change::StartMachine(cluster::StartMachine {
+            machine: "mch-lacks".into(),
+            on: String::new(),
+        })
+    };
+    staged.propose(start()).await;
+    until("the start says why it fails", || {
+        worker_says("mch-lacks").is_some_and(|why| {
+            why.contains("is not served by this worker's storage server: its log ends after 6")
+        })
+    })
+    .await;
+    staged
+        .propose(cluster::change::Change::StopMachine(cluster::StopMachine {
+            machine: "mch-lacks".into(),
+            force: true,
+            grace: 0,
+        }))
+        .await;
+    staged.until_phase("mch-lacks", model::Phase::Stopped).await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert_eq!(
+        recorded(&staged).held.as_deref(),
+        Some("worker-0"),
+        "no other worker opens it"
+    );
+
+    staged.restart_storage(false).await;
+    staged.propose(start()).await;
+    until("the start fails after a restart too", || {
+        worker_says("mch-lacks").is_some_and(|why| why.contains("its log ends after 6"))
+    })
+    .await;
+    let kept = std::fs::read_to_string(local.join("store")).expect("the store");
+    assert!(kept.contains(&live), "{kept}");
+    staged.down().await;
+}
+
+/// Of a machine's two disks the second lacks confirmed writes. The machine is
+/// stopped and names that one alone, which stays held here, over a start that
+/// is refused and a stop. The other is let go as at any stop. The machine is
+/// removed: both are let go.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_machine_with_one_of_two_disks_that_lacks_confirmed_writes_does_not_start_with_the_other()
+{
+    let mut staged = Staged::up(51).await;
+    until("the new store is known", || !store_of(&staged).0).await;
+    staged.machine("mch-two", SMALL).await;
+    staged.disk("dsk-more", SMALL).await;
+    staged
+        .propose(cluster::change::Change::PlugDevice(cluster::PlugDevice {
+            machine: "mch-two".into(),
+            device: Some(cluster::NewDevice {
+                kind: Some(cluster::new_device::Kind::Block(model::BlockDevice {
+                    name: "more".into(),
+                    disk: "dsk-more".into(),
+                    mount_at: None,
+                })),
+            }),
+        }))
+        .await;
+    let both = ["dsk-mch-two", "dsk-more"];
+    let recorded = |staged: &Staged, disk: &str| {
+        staged
+            .control
+            .repository()
+            .agreed()
+            .1
+            .table::<virtax_cluster::state::Volumes>()
+            .get(&String::from(disk))
+            .cloned()
+            .expect("the disk")
+    };
+    let held = |staged: &Staged| both.map(|disk| recorded(staged, disk).held);
+    let here = || Some(String::from("worker-0"));
+    let worker_has = staged.directory.path().join("held.json");
+    let serves_both = || {
+        std::fs::read(&worker_has)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+            .is_some_and(|kept| {
+                let served = kept["mch-two"]["served"].as_array().cloned();
+                served.is_some_and(|served| {
+                    both.iter()
+                        .all(|disk| served.iter().any(|one| one == *disk))
+                })
+            })
+    };
+    until("both disks are served", serves_both).await;
+
+    let local = staged.directory.path().join("local");
+    let short = "its log ends after 6 batches, and 8 were answered: 2 are missing";
+    let lacks = |staged: &Staged| {
+        let chain = recorded(staged, "dsk-more").chain;
+        let live = chain.last().expect("a live layer").layer.clone();
+        let (identity, _) = virtax_storage::identity::Identity::open(&local).expect("the store");
+        identity
+            .refuse_lacking(&"dsk-more".into(), &live.as_str().into(), short)
+            .expect("written down");
+        live
+    };
+    let start = || {
+        cluster::change::Change::StartMachine(cluster::StartMachine {
+            machine: "mch-two".into(),
+            on: String::new(),
+        })
+    };
+    let names_the_one =
+        |why: &str| why.contains("dsk-more") && why.contains(short) && !why.contains("dsk-mch-two");
+
+    staged.stop_storage().await;
+    let live = lacks(&staged);
+    staged.start_storage(false);
+    staged.until_phase("mch-two", model::Phase::Stopped).await;
+    let id = MachineId::from("mch-two");
+    let why = crate::waiting::reason(&id, crate::waiting::Source::Lost);
+    assert!(why.as_deref().is_some_and(names_the_one), "{why:?}");
+    assert_eq!(recorded(&staged, "dsk-more").held, here(), "stopped");
+    staged.propose(start()).await;
+    until("the start says why it fails", || {
+        worker_says("mch-two").is_some_and(|why| {
+            why.contains("is not served by this worker's storage server") && names_the_one(&why)
+        })
+    })
+    .await;
+    staged
+        .propose(cluster::change::Change::StopMachine(cluster::StopMachine {
+            machine: "mch-two".into(),
+            force: true,
+            grace: 0,
+        }))
+        .await;
+    staged.until_phase("mch-two", model::Phase::Stopped).await;
+    until("the sound disk is let go", || held(&staged)[0].is_none()).await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert_eq!(recorded(&staged, "dsk-more").held, here(), "after a stop");
+
+    staged
+        .propose(cluster::change::Change::RemoveMachine(
+            cluster::RemoveMachine {
+                machine: "mch-two".into(),
+            },
+        ))
+        .await;
+    until("both disks are let go", || held(&staged) == [None, None]).await;
+    staged.down().await;
+}

@@ -355,6 +355,9 @@ message TellDeleted {
 message TellBehind {
   string volume = 1;
   string live = 2;
+  // Why the layer is not served though the store has it: its log lacks what a
+  // machine was told is written. Empty when the store does not have it.
+  string why = 3;
 }
 
 // A volume let go as it is, for the switch of the machine that has it: its

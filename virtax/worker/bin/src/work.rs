@@ -2432,6 +2432,16 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         self.parts.link.heard.read(|heard| heard.behind.clone())
     }
 
+    /// Why the storage server does not serve `volume`, with live layer `live`.
+    fn why_behind(&self, volume: &VolumeName, live: &LayerName) -> String {
+        let heard = &self.parts.link.heard;
+        heard
+            .read(|heard| heard.lacking.get(volume).cloned())
+            .unwrap_or_else(|| {
+                format!("its live layer {live} is not in the server's store, which is new to it")
+            })
+    }
+
     /// The disks that are not this worker's any more and that its storage
     /// server does not give up: kept here until it says anew what it has.
     fn elsewhere_refused(&self) -> BTreeSet<VolumeName> {
@@ -6178,7 +6188,8 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
             .find_map(|volume| behind.get_key_value(volume))
         {
             bail!(
-                "its disk {volume} is not served by this worker's storage server: its live layer {live} is not in the server's store, which is new to it"
+                "its disk {volume} is not served by this worker's storage server: {}",
+                self.why_behind(volume, live)
             );
         }
         let refused = self.elsewhere_refused();
@@ -11907,7 +11918,8 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
     }
 
     /// Stops a machine with a disk the storage server does not serve, its
-    /// live layer not in the server's store, which is new to it: it is ended
+    /// live layer not in the server's store, which is new to it, or without
+    /// what the machine had been told is written: it is ended
     /// here, and its disks stay held here, so that no worker opens one from
     /// what the pool has of it. A start of it fails with the same reason.
     async fn stop_behind(
@@ -11919,21 +11931,46 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             .iter()
             .map(|(volume, live)| format!("{volume} (live layer {live})"))
             .collect();
-        tracing::error!(%id, disks = ?disks, "the machine is stopped: the storage server does not serve its disks, whose live layers are not in its store, which is new to it; they stay held here");
+        let lacking = self
+            .parts
+            .link
+            .heard
+            .read(|heard| behind.iter().any(|(of, _)| heard.lacking.contains_key(of)));
+        let each: Vec<String> = behind
+            .iter()
+            .filter(|_| lacking)
+            .map(|(volume, live)| format!("{volume}, as {}", self.why_behind(volume, live)))
+            .collect();
+        match lacking {
+            true => {
+                tracing::error!(%id, disks = ?each, "the machine is stopped: the storage server does not serve its disks; they stay held here");
+            }
+            false => {
+                tracing::error!(%id, disks = ?disks, "the machine is stopped: the storage server does not serve its disks, whose live layers are not in its store, which is new to it; they stay held here");
+            }
+        }
         let known = self.known(id).await?;
         self.end_now(id, known).await?;
         self.give_up_machine(id, Leaving::Stays).await?;
         self.report(id, Phase::Stopped);
+        let (many, stay) = match disks.len() {
+            1 => ("", " stays"),
+            _ => ("s", "s stay"),
+        };
         waiting::says(
             id,
             waiting::Source::Lost,
-            format!(
-                "it was stopped: this worker's storage server does not serve its disk{} {}, whose live layer{} not in the server's store, which is new to it; the disk{} held here",
-                if disks.len() == 1 { "" } else { "s" },
-                disks.join(", "),
-                if disks.len() == 1 { " is" } else { "s are" },
-                if disks.len() == 1 { " stays" } else { "s stay" },
-            ),
+            match lacking {
+                true => format!(
+                    "it was stopped: this worker's storage server does not serve its disk{many} {}; the disk{stay} held here",
+                    each.join("; "),
+                ),
+                false => format!(
+                    "it was stopped: this worker's storage server does not serve its disk{many} {}, whose live layer{} not in the server's store, which is new to it; the disk{stay} held here",
+                    disks.join(", "),
+                    if disks.len() == 1 { " is" } else { "s are" },
+                ),
+            },
         );
         Ok(())
     }

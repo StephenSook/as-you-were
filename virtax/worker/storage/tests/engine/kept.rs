@@ -3,6 +3,8 @@
 
 use super::*;
 
+use std::collections::BTreeMap;
+
 use virtax_storage::keep::{Keep, Kept};
 
 pub(super) const SIZE: u64 = 64 * MIB;
@@ -57,6 +59,10 @@ impl Server {
             pieces: virtax_storage::engine::PIECES,
         })
         .expect("an engine");
+        let store = virtax_storage::identity::Identity::open(&place.dir.path().join(HERE));
+        let (identity, _) = store.expect("the store");
+        identity.known(&identity.id()).expect("the store is known");
+        engine.keep_identity(Arc::new(identity));
         engine.keep_through_crash(keep.clone());
         Self {
             keep,
@@ -521,18 +527,23 @@ fn nothing_is_written_to_the_local_store_once_the_engine_has_stopped() {
 
 /// Zeroes the last `blocks` written of the log in `layer`.
 fn cut_log(layer: &Path, blocks: usize) {
-    let path = layer.join("0");
+    let written = |of: &u32| {
+        let log = std::fs::read(layer.join(of.to_string()));
+        log.is_ok_and(|log| log[4096..].iter().any(|byte| *byte != 0))
+    };
+    let last = (0..8).rev().find(written).expect("the log");
+    let path = layer.join(last.to_string());
     let mut log = std::fs::read(&path).expect("the log");
     let end = log.iter().rposition(|byte| *byte != 0).expect("a batch") / 4096 + 1;
     assert!(end > blocks + 1);
     log[(end - blocks) * 4096..end * 4096].fill(0);
-    std::fs::write(&path, log).expect("the log");
+    std::fs::write(path, log).expect("the log");
 }
 
 /// A server that keeps disks has each write on its drive before the pool has
 /// it. The one before it kept none, and lost power took the end of its log.
 /// What the pool has more can be that end, or be from before an end that was
-/// lost earlier: that is not guessed.
+/// lost earlier: that is not guessed, and no file has the drive's end count.
 #[test]
 fn a_disk_whose_log_ends_before_the_pools_after_lost_power_is_refused() {
     for (lost, frozen) in [(0, false), (2, false), (4, false), (0, true), (2, true)] {
@@ -587,18 +598,11 @@ fn a_disk_whose_log_ends_before_the_pools_after_lost_power_is_refused() {
         }
         assert!(std::fs::read(layer.join("0")).expect("the log") == had);
 
-        // As the refusal says it.
-        let word = why.rsplit('\'').nth(1).expect(&why);
-        std::fs::File::create(word).expect(&why);
-        for life in ["c", "d"] {
-            let next = Server::boots(&place, life, None);
-            let disk = next.engine.warm(&volume).expect("the drive's end counts");
-            left.check(&disk);
-            left.write(&disk, 0, &pattern(9, 4096));
-            assert!(next.engine.settle(Duration::from_secs(60)));
-            drop(disk);
-            next.ends();
-        }
+        std::fs::File::create(layer.join("own-end")).expect("a file");
+        let third = Server::boots(&place, "c", None);
+        assert_eq!(refused(&third), Ok(why));
+        third.ends();
+        assert!(std::fs::read(layer.join("0")).expect("the log") == had);
     }
 }
 
@@ -661,6 +665,652 @@ fn a_disk_whose_log_ends_before_what_was_answered_is_refused() {
         }
         second.ends();
     }
+}
+
+/// What a crash took of the disk's log, of which a machine had been told that
+/// eight writes are there, and the pool has none.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Lost {
+    TheEnd,
+    All,
+    /// Of the layer before the live one, which has a write more.
+    TheEndOfAFrozenOne,
+    /// Of such a one what says whose log it is, and the pool has three.
+    TheRecordOfAFrozenOne,
+}
+
+impl Lost {
+    const EACH: [Self; 4] = [
+        Self::TheEnd,
+        Self::All,
+        Self::TheEndOfAFrozenOne,
+        Self::TheRecordOfAFrozenOne,
+    ];
+
+    fn is_of_a_frozen_one(self) -> bool {
+        matches!(self, Self::TheEndOfAFrozenOne | Self::TheRecordOfAFrozenOne)
+    }
+
+    /// How many of the eight there are still.
+    fn left(self) -> u64 {
+        match self {
+            Self::TheEnd | Self::TheEndOfAFrozenOne => 6,
+            Self::All => 0,
+            Self::TheRecordOfAFrozenOne => 3,
+        }
+    }
+
+    /// What the refusal says of it.
+    fn says(self) -> &'static str {
+        match self {
+            Self::TheEnd | Self::TheEndOfAFrozenOne => {
+                "its log ends after 6 batches, and 8 were answered: 2 are missing"
+            }
+            Self::All => "its log ends after 0 batches, and 8 were answered: 8 are missing",
+            Self::TheRecordOfAFrozenOne => "its record does not name this layer",
+        }
+    }
+}
+
+/// The cluster's record of the disk, open at `node`.
+fn recorded(place: &Place, lost: Lost, node: Option<&str>) {
+    match lost.is_of_a_frozen_one() {
+        true => place.record.put("v", SIZE, &["v-0"], Some("v-1"), node),
+        false => opened_by(place, node),
+    }
+}
+
+/// The server started by the crash that lost that, and what is left.
+fn after_a_loss(place: &Place, lost: Lost) -> (Server, Model) {
+    let volume = VolumeName::from("v");
+    let mut left = Model::new(SIZE);
+    opened_by(place, Some(HERE));
+    let first = Server::boots(place, "a", None);
+    let disk = first.engine.warm(&volume).expect("a volume warms");
+    place.set_broken(lost != Lost::TheRecordOfAFrozenOne);
+    for block in 0..8 {
+        if block == 3 {
+            assert!(lost.left() != 3 || first.engine.settle(Duration::from_secs(60)));
+            place.set_broken(true);
+        }
+        let (at, data) = (block * 4096, pattern(block + 1, 4096));
+        match block < lost.left() {
+            true => left.write(&disk, at, &data),
+            false => disk.write(at, &data).expect("a write"),
+        }
+    }
+    if lost.is_of_a_frozen_one() {
+        let frozen = first.engine.freeze(&volume, LayerName::from("v-1"));
+        frozen.expect("frozen");
+        left.write(&disk, 0, &pattern(9, 4096));
+    }
+    disk.flush().expect("a flush");
+    drop(disk);
+    first.ends();
+    let layer = place.dir.path().join(HERE).join("layers").join("v-0");
+    match lost {
+        Lost::All => std::fs::remove_dir_all(&layer).expect("the layer"),
+        Lost::TheRecordOfAFrozenOne => std::fs::write(layer.join("layer"), []).expect("the record"),
+        _ => cut_log(&layer, 4),
+    }
+    recorded(place, lost, Some(HERE));
+    place.set_broken(false);
+    (Server::boots(place, "b", Some("a")), left)
+}
+
+/// The server's own drive lost its power: what was kept in memory is gone.
+fn switched_off(place: &Place, server: Server) -> Server {
+    server.ends();
+    std::fs::remove_dir_all(place.dir.path().join("kept")).expect("kept in memory");
+    std::fs::remove_file(place.dir.path().join("raised")).ok();
+    Server::boots(place, "c", None)
+}
+
+/// Why the disk is not served, when it is asked for.
+fn refused(server: &Server) -> Result<String, &'static str> {
+    not_served(server, "v")
+}
+
+fn not_served(server: &Server, volume: &str) -> Result<String, &'static str> {
+    match server.engine.warm(&VolumeName::from(volume)) {
+        Err(why) => Ok(why.to_string()),
+        Ok(_) => Err("served"),
+    }
+}
+
+/// The store's own file, which has the list of what is refused.
+fn listed(place: &Place) -> String {
+    let store = place.dir.path().join(HERE).join("store");
+    std::fs::read_to_string(store).expect("the store's own file")
+}
+
+/// Whether a worker was told that the disk is not served, as it `lacks` that.
+fn told_why(place: &Place, lacks: &str) -> bool {
+    place
+        .record
+        .told()
+        .iter()
+        .any(|told| matches!(told, Told::Behind { why, .. } if why.contains(lacks)))
+}
+
+/// Neither the worker's word, nor a stop of the machine, nor a start of the
+/// storage server or of Linux has the next opening take what is left for all.
+/// A stop is told that the disk is not served, so that it stays held here and
+/// no other server gets it.
+#[test]
+fn a_disk_whose_log_lacks_what_was_answered_is_not_served_by_itself_again() {
+    let mut wrong = Vec::new();
+    for lost in Lost::EACH {
+        for then in [
+            "nothing",
+            "another storage server",
+            "open here",
+            "open here, a stop",
+            "open nowhere",
+            "open nowhere, before it was asked for",
+            "open here, detached",
+            "open here, switched off",
+            "open nowhere, switched off",
+            "open nowhere, another crash",
+        ] {
+            let place = Place::small();
+            let volume = VolumeName::from("v");
+            let (mut server, _) = after_a_loss(&place, lost);
+            let lacks = lost.says();
+            if !then.ends_with("before it was asked for") {
+                let why = refused(&server).expect("right after the crash");
+                assert!(why.contains(lacks), "{lost:?}, {then}: {why}");
+            }
+            let node = then.starts_with("open here").then_some(HERE);
+            if then.starts_with("open") {
+                server.keep.worker_is_back().expect("told");
+                recorded(&place, lost, node);
+                assert!(server.engine.agree(&volume).expect("a word"));
+            }
+            let mut stopped = Vec::new();
+            match then.rsplit(", ").next().expect("a word") {
+                "another storage server" => {
+                    server.ends();
+                    server = Server::boots(&place, "b", Some("a"));
+                }
+                "a stop" => stopped.push(server.engine.drop_volume(&volume)),
+                "detached" => {
+                    recorded(&place, lost, None);
+                    stopped.push(server.engine.drop_volume(&volume));
+                }
+                "switched off" => server = switched_off(&place, server),
+                "another crash" => {
+                    server.ends();
+                    recorded(&place, lost, Some(HERE));
+                    server = Server::boots(&place, "c", Some("b"));
+                    refused(&server).expect("nothing was kept of it");
+                    server.keep.worker_is_back().expect("told");
+                }
+                _ => {}
+            }
+            let case = format!("{lost:?}, {then}");
+            for node in [Some(HERE), None] {
+                recorded(&place, lost, node);
+                match refused(&server) {
+                    Ok(why) if why.contains(lacks) => {}
+                    other => wrong.push(format!("{case}, a start at {node:?}: {other:?}")),
+                }
+                stopped.push(server.engine.drop_volume(&volume));
+            }
+            for stopped in stopped {
+                match stopped.map_err(|why| why.to_string()) {
+                    Err(why) if why.contains(lacks) => {}
+                    other => wrong.push(format!("{case}, a stop: {other:?}")),
+                }
+            }
+            if !told_why(&place, lacks) {
+                wrong.push(format!("{case}: the worker is not told why"));
+            }
+            if told_dropped(&place, &volume) {
+                wrong.push(format!("{case}: the worker is told that it was let go"));
+            }
+            server.ends();
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// The worker hears of such a disk as soon as it is found. Its machine is
+/// removed then: nothing holds the disk here any more. This server still does
+/// not serve it by itself, until no disk has the layer.
+#[test]
+fn a_disk_whose_log_lacks_what_was_answered_is_let_go_for_a_removal() {
+    for lost in Lost::EACH {
+        let place = Place::small();
+        let volume = VolumeName::from("v");
+        let (server, _) = after_a_loss(&place, lost);
+        refused(&server).expect("right after the crash");
+        assert!(told_why(&place, lost.says()), "{lost:?}");
+        server.keep.worker_is_back().expect("told");
+        let removed = server.engine.drop_volume_for(&volume, DropFor::Removal);
+        removed.expect("a removal");
+        assert!(told_dropped(&place, &volume));
+        // Each worker's link is told of the disks that the list names.
+        assert!(!listed(&place).contains("\"v\""), "{}", listed(&place));
+        let server = switched_off(&place, server);
+        let why = refused(&server).expect("a new machine with it");
+        assert!(why.contains(lost.says()), "{lost:?}: {why}");
+        let removed = server.engine.drop_volume_for(&volume, DropFor::Removal);
+        removed.expect("a removal of that one");
+        let layer = LocalLayer::Disk(LayerName::from("v-0"));
+        let refused = server.engine.forget(&[layer]).expect("no disk has it");
+        assert!(refused.is_empty(), "{refused:?}");
+        assert!(!listed(&place).contains("v-0"), "{}", listed(&place));
+        server.ends();
+    }
+}
+
+/// A copy of such a disk has the same layer: it is refused as well, its worker
+/// hears so, and it stays refused when the first one is let go.
+#[test]
+fn a_copy_of_a_disk_whose_log_lacks_what_was_answered_is_not_served_either() {
+    for lost in Lost::EACH
+        .into_iter()
+        .filter(|lost| lost.is_of_a_frozen_one())
+    {
+        let place = Place::small();
+        let (server, _) = after_a_loss(&place, lost);
+        let (volume, copy) = (VolumeName::from("v"), VolumeName::from("w"));
+        let put = |node| place.record.put("w", SIZE, &["v-0"], Some("w-0"), node);
+        put(Some(HERE));
+        refused(&server).expect("right after the crash");
+        server.keep.worker_is_back().expect("told");
+        assert!(server.engine.agree(&volume).expect("a word"));
+        for _ in 0..2 {
+            let why = not_served(&server, "w").expect("the copy");
+            assert!(why.contains(lost.says()), "{lost:?}: {why}");
+        }
+        let told = place.record.told().into_iter();
+        let told =
+            told.filter(|told| matches!(told, Told::Behind { volume, .. } if *volume == copy));
+        assert_eq!(told.count(), 1, "{lost:?}");
+
+        let removed = server.engine.drop_volume_for(&volume, DropFor::Removal);
+        removed.expect("a removal");
+        let server = switched_off(&place, server);
+        let why = not_served(&server, "w").expect("the copy alone");
+        assert!(why.contains(lost.says()), "{lost:?}: {why}");
+        server.ends();
+    }
+}
+
+/// The copy was not asked for before the first disk was removed: this server
+/// still knows that the layer beneath it lacks something.
+#[test]
+fn a_copy_asked_for_after_the_first_disk_was_removed_is_not_served_either() {
+    for (lost, off) in Lost::EACH
+        .into_iter()
+        .filter(|lost| lost.is_of_a_frozen_one())
+        .flat_map(|lost| [(lost, false), (lost, true)])
+    {
+        let place = Place::small();
+        let (mut server, _) = after_a_loss(&place, lost);
+        refused(&server).expect("right after the crash");
+        server.keep.worker_is_back().expect("told");
+        let volume = VolumeName::from("v");
+        let removed = server.engine.drop_volume_for(&volume, DropFor::Removal);
+        removed.expect("a removal");
+        if off {
+            server = switched_off(&place, server);
+        }
+        place
+            .record
+            .put("w", SIZE, &["v-0"], Some("w-0"), Some(HERE));
+        let why = not_served(&server, "w").expect("the copy");
+        assert!(why.contains(lost.says()), "{lost:?}, {off}: {why}");
+        let stopped = server.engine.drop_volume(&VolumeName::from("w"));
+        stopped.expect_err("a stop of its machine");
+        server.ends();
+    }
+}
+
+/// Where the loss of what the pool has begins on the server's drive.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum LostFrom {
+    TheMiddle,
+    TheFirstBatch,
+    TheCheckpoint,
+    TheStartOfTheServer,
+    ASegmentTheLogWentOnIn,
+}
+
+impl LostFrom {
+    const EACH: [Self; 5] = [
+        Self::TheMiddle,
+        Self::TheFirstBatch,
+        Self::TheCheckpoint,
+        Self::TheStartOfTheServer,
+        Self::ASegmentTheLogWentOnIn,
+    ];
+}
+
+/// The layer's log on the drive has zeros from `at` on.
+fn lost_from(place: &Place, at: u64) {
+    let layer = place.dir.path().join(HERE).join("layers").join("v-0");
+    for ordinal in at / place.segment..16 {
+        let path = layer.join(ordinal.to_string());
+        let Ok(mut log) = std::fs::read(&path) else {
+            continue;
+        };
+        let keeps = at.saturating_sub(ordinal * place.segment).max(4096);
+        log[keeps as usize..].fill(0);
+        std::fs::write(path, log).expect("the log");
+    }
+}
+
+/// The newest checkpoint of the log once there is one: it is written after the
+/// push that it waits for.
+fn checkpointed(server: &Server) -> u64 {
+    let began = Instant::now();
+    loop {
+        assert!(server.engine.settle(Duration::from_secs(60)));
+        match stats(&server.engine, "v-0").checkpoint {
+            0 => assert!(began.elapsed() < Duration::from_secs(60), "no checkpoint"),
+            at => return at,
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// Writes that were answered and are all in the pool, and the drive lost them
+/// from there on. The layer is `frozen` since, and not whole in the pool.
+fn after_a_loss_of_what_the_pool_has(place: &Place, from: LostFrom, frozen: bool) -> Model {
+    let volume = VolumeName::from("v");
+    let mut all = Model::new(SIZE);
+    opened_by(place, Some(HERE));
+    let mut server = Server::boots(place, "a", None);
+    let mut disk = server.engine.warm(&volume).expect("a volume warms");
+    let mut lost = 0;
+    if !matches!(from, LostFrom::TheMiddle | LostFrom::TheFirstBatch) {
+        for at in 8..13 {
+            all.write(&disk, at * MIB, &pattern(at, MIB as usize));
+        }
+        disk.flush().expect("a flush");
+        lost = checkpointed(&server);
+        assert!(
+            lost > place.segment && lost % place.segment > 4096,
+            "{lost}"
+        );
+    }
+    let next = lost.next_multiple_of(place.segment);
+    let next_has = || {
+        let layer = place.dir.path().join(HERE).join("layers").join("v-0");
+        let log = std::fs::read(layer.join((next / place.segment).to_string()));
+        log.is_ok_and(|log| log[4096..].iter().any(|byte| *byte != 0))
+    };
+    match from {
+        LostFrom::TheStartOfTheServer => {
+            drop(disk);
+            server.ends();
+            server = Server::boots(place, "a", None);
+            server.keep.worker_is_back().expect("told");
+            disk = server.engine.warm(&volume).expect("started again");
+            lost = next;
+        }
+        LostFrom::ASegmentTheLogWentOnIn => {
+            let mut at = 16 * MIB;
+            while !next_has() {
+                assert!(at < 24 * MIB, "the log goes on in the next segment");
+                all.write(&disk, at, &pattern(at, MIB as usize / 4));
+                disk.flush().expect("a flush");
+                at += MIB / 4;
+            }
+            lost = next;
+        }
+        _ => {}
+    }
+    for (block, seed) in [
+        (0, 40),
+        (1, 41),
+        (2, 42),
+        (3, 43),
+        (0, 44),
+        (1, 45),
+        (2, 46),
+    ] {
+        all.write(&disk, block * 4096, &pattern(seed, 4096));
+    }
+    disk.flush().expect("a flush");
+    drop(disk);
+    assert!(server.engine.settle(Duration::from_secs(60)));
+    if lost == next && lost > 0 {
+        assert!(next_has(), "{from:?}");
+    }
+    if frozen {
+        place.set_broken(true);
+        let frozen = server.engine.freeze(&volume, LayerName::from("v-1"));
+        frozen.expect("frozen");
+        recorded(place, Lost::TheEndOfAFrozenOne, Some(HERE));
+    }
+    server.ends();
+    place.set_broken(false);
+    match from {
+        LostFrom::TheMiddle => {
+            cut_log(&place.dir.path().join(HERE).join("layers").join("v-0"), 4);
+        }
+        _ => lost_from(place, lost),
+    }
+    all
+}
+
+/// The files of the layer on the server's drive.
+fn on_the_drive(layer: &Path) -> BTreeMap<String, Vec<u8>> {
+    let files = std::fs::read_dir(layer).expect("the layer");
+    files
+        .map(|file| file.expect("a file"))
+        .map(|file| {
+            let has = std::fs::read(file.path()).expect("a file");
+            (file.file_name().into_string().expect("a name"), has)
+        })
+        .collect()
+}
+
+/// The pool has all that was answered, and more than the server's drive. The
+/// refusal says how many are where. The drive's end is not gone on with, and
+/// what is on the drive is left as it is. Another server has all of it.
+#[test]
+fn a_log_that_lacks_what_the_pool_has_is_not_gone_on_with() {
+    for (from, frozen) in LostFrom::EACH
+        .into_iter()
+        .flat_map(|from| [(from, false), (from, true)])
+    {
+        let place = Place::small();
+        let volume = VolumeName::from("v");
+        let case = format!("lost from {from:?}, frozen {frozen}");
+        let all = after_a_loss_of_what_the_pool_has(&place, from, frozen);
+        let layer = place.dir.path().join(HERE).join("layers").join("v-0");
+        let has = on_the_drive(&layer);
+        let server = Server::boots(&place, "b", Some("a"));
+        let why = refused(&server).expect(&case);
+        let answered = why
+            .split(" were answered")
+            .next()
+            .and_then(|before| before.rsplit(' ').next())
+            .expect("how many were answered");
+        for part in [
+            format!(". The pool has {answered}. Nothing was deleted: "),
+            format!("in '{}'. This build does not", layer.display()),
+        ] {
+            assert!(why.contains(&part), "{case}: no {part}: {why}");
+        }
+        server.keep.worker_is_back().expect("told");
+        std::fs::File::create(layer.join("own-end")).expect("a file");
+        let server = switched_off(&place, server);
+        assert_eq!(refused(&server).as_ref(), Ok(&why), "{case}");
+        std::fs::remove_file(layer.join("own-end")).expect("a file");
+        assert!(on_the_drive(&layer) == has, "{case}");
+        server.ends();
+        // Nor where nothing is kept.
+        let plain = place.worker(HERE);
+        let store = virtax_storage::identity::Identity::open(&place.dir.path().join(HERE));
+        plain.keep_identity(Arc::new(store.expect("the store").0));
+        let plainly = plain.warm(&volume).map(|_| "served").unwrap_err();
+        assert_eq!(plainly.to_string(), why, "{case}");
+        let away = place.dir.path().join("away");
+        std::fs::rename(&layer, away).expect("moved away");
+        let without = plain.warm(&volume).map(|_| "served").unwrap_err();
+        assert_eq!(without.to_string(), why, "{case}");
+        let removed = plain.drop_volume_for(&volume, DropFor::Removal);
+        removed.expect("a removal");
+        assert!(plain.stop());
+        if frozen {
+            // Whole nowhere, so opened nowhere.
+            continue;
+        }
+        opened_by(&place, Some("worker-1"));
+        all.check(&place.worker("worker-1").warm(&volume).expect(&case));
+    }
+}
+
+/// How much was answered is not known any more, and the pool has more than the
+/// drive. With the layer's folder moved away the disk is opened with what the
+/// pool has. What is written since is there after another start, and is what
+/// another server reads.
+#[test]
+fn with_the_folder_moved_away_the_log_goes_on_from_the_pools_end() {
+    let mut said = Vec::new();
+    for (from, frozen) in LostFrom::EACH
+        .into_iter()
+        .flat_map(|from| [(from, false), (from, true)])
+    {
+        for since in 0..3 {
+            let place = Place::small();
+            let volume = VolumeName::from("v");
+            let case = format!("lost from {from:?}, frozen {frozen}, {since} writes since");
+            let mut all = after_a_loss_of_what_the_pool_has(&place, from, frozen);
+            std::fs::remove_dir_all(place.dir.path().join("kept")).expect("kept in memory");
+            let server = Server::boots(&place, "c", None);
+            let why = refused(&server).expect(&case);
+            assert!(why.contains("which end is the true one"), "{case}: {why}");
+            let layer = place.dir.path().join(HERE).join("layers").join("v-0");
+            assert!(why.contains(&format!("'{}'", layer.display())), "{why}");
+            assert!(!listed(&place).contains("v-0"), "{case}");
+            let away = place.dir.path().join("away");
+            std::fs::rename(&layer, away).expect("moved away");
+            let disk = server.engine.warm(&volume).expect(&case);
+            all.check(&disk);
+            for block in 0..since {
+                all.write(&disk, block * 4096, &pattern(50 + block, 4096));
+            }
+            disk.flush().expect("a flush");
+            drop(disk);
+            assert!(server.engine.settle(Duration::from_secs(60)));
+            server.ends();
+            let server = Server::boots(&place, "c", None);
+            all.check(&server.engine.warm(&volume).expect(&case));
+            assert!(server.engine.settle(Duration::from_secs(60)));
+            server.ends();
+            match frozen {
+                true => recorded(&place, Lost::TheEndOfAFrozenOne, Some("worker-1")),
+                false => opened_by(&place, Some("worker-1")),
+            }
+            let other = place.worker("worker-1");
+            let disk = other.warm(&volume).expect(&case);
+            let wrong: Vec<u64> = (0..SIZE / 4096)
+                .filter(|block| {
+                    let mut has = vec![0; 4096];
+                    disk.read(block * 4096, &mut has).expect("a read");
+                    has != all.bytes[*block as usize * 4096..][..4096]
+                })
+                .collect();
+            said.push(format!("{case}: {wrong:?}"));
+        }
+    }
+    assert!(said.iter().all(|case| case.ends_with(": []")), "{said:?}");
+}
+
+/// A pool that answers for the start of each segment alone.
+struct ReadsFail {
+    pool: Arc<dyn PoolIo>,
+    segment: u64,
+}
+
+impl Through for ReadsFail {
+    fn inner(&self) -> &dyn PoolIo {
+        &*self.pool
+    }
+
+    fn read(&self, at: u64, into: &mut [u8]) -> Result<(), PoolFailure> {
+        match at.is_multiple_of(self.segment) {
+            true => self.pool.read(at, into),
+            false => Err(PoolFailure(String::from("the pool does not answer"))),
+        }
+    }
+}
+
+through!(ReadsFail);
+
+/// How far the pool goes cannot be read: the loss is noted all the same.
+#[test]
+fn a_log_that_lacks_what_was_answered_is_refused_though_the_pool_does_not_answer() {
+    let place = Place::small();
+    after_a_loss_of_what_the_pool_has(&place, LostFrom::TheMiddle, false);
+    let pool = Arc::new(ReadsFail {
+        pool: place.base(),
+        segment: place.segment,
+    });
+    let server = Server::boots_on(&place, pool, "b", Some("a"));
+    let why = refused(&server).expect("two are missing");
+    assert!(
+        why.contains("2 are missing. How many the pool has"),
+        "{why}"
+    );
+    assert!(why.contains("the pool does not answer"), "{why}");
+    let server = switched_off(&place, server);
+    assert_eq!(refused(&server), Ok(why));
+    server.ends();
+}
+
+/// Of a machine's two disks one lacks something. The other is served, and a
+/// stop brings all of it to the pool, for whichever server opens it then.
+#[test]
+fn a_sound_disk_beside_one_that_lacks_something_loses_nothing() {
+    let place = Place::small();
+    let (short, sound) = (VolumeName::from("v"), VolumeName::from("x"));
+    opened_by(&place, Some(HERE));
+    place.record.put("x", SIZE, &[], Some("x-0"), Some(HERE));
+    let first = Server::boots(&place, "a", None);
+    place.set_broken(true);
+    let mut has = Model::new(SIZE);
+    let lacks = first.engine.warm(&short).expect("a volume warms");
+    let disk = first.engine.warm(&sound).expect("a volume warms");
+    for block in 0..8 {
+        let data = pattern(block + 1, 4096);
+        lacks.write(block * 4096, &data).expect("a write");
+        has.write(&disk, block * 4096, &data);
+    }
+    lacks.flush().expect("a flush");
+    disk.flush().expect("a flush");
+    drop((lacks, disk));
+    first.ends();
+    place.set_broken(false);
+    cut_log(&place.dir.path().join(HERE).join("layers").join("v-0"), 4);
+
+    let server = Server::boots(&place, "b", Some("a"));
+    has.check(&server.engine.warm(&sound).expect("the sound one"));
+    refused(&server).expect("two are missing");
+    server.keep.worker_is_back().expect("told");
+    let stopped = server.engine.drop_volume(&short);
+    stopped.expect_err("the short one stays here");
+    server.engine.drop_volume(&sound).expect("a stop");
+    assert!(told_dropped(&place, &sound) && !told_dropped(&place, &short));
+    let told = place.record.told();
+    let frozen = told.iter().find_map(|told| match told {
+        Told::Frozen { volume, live } if *volume == sound => Some(live.clone()),
+        _ => None,
+    });
+    let live = frozen.expect("what it has is frozen");
+    let (chain, live) = (["x-0"], Some(live.as_str()));
+    place.record.put("x", SIZE, &chain, live, Some("worker-1"));
+    refused(&server).expect("two are missing");
+    server.ends();
+    let other = place.worker("worker-1");
+    has.check(&other.warm(&sound).expect("on another server"));
 }
 
 /// While this storage server did not run, another server had the disk, without

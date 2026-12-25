@@ -92,6 +92,10 @@ pub enum EngineError {
     },
     #[error("layer {layer} is not as a machine was told: {why}")]
     NotAsAnswered { layer: LayerName, why: String },
+    /// Its log was read here, and lacks what a machine was told is written:
+    /// its disk stays refused, also when the kept answers are gone.
+    #[error("layer {layer} is not as a machine was told: {why}")]
+    Lacks { layer: LayerName, why: String },
     /// Which volume that is of is said by who opens it.
     #[error("{0}")]
     TwoEnds(crate::keep::Refusal),

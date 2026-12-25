@@ -18,7 +18,11 @@ LIVES = ['DID server\nDID worker\nDID attach\nFLUSHED blocks=2000\nDID write:0:2
          'DID server\nDID attach\nCHECK blocks=2000 lost=0\nDID check:0:2000:1\nFLUSHED blocks=1000\n'
          'DID write:2000:3000:1\n' + PANIC,
          'DID server\nDID attach\nCHECK blocks=3000 lost=0\nDID check:0:3000:1\nLIFE ended\n']
-SHORT = 'REFUSED FailedPrecondition: layer l is not as a machine was told: its log ends after 1990 batches, and 2000 were answered\n'
+SHORT_BEFORE = 'REFUSED FailedPrecondition: layer l is not as a machine was told: its log ends after 1990 batches, and 2000 were answered\n'
+SHORT = SHORT_BEFORE[:-1] + (": 10 are missing. The pool has 0. Nothing was deleted: all that this server's drive has of it "
+                             "is in '/data/layers/l'. This build does not open the disk here again\n")
+SHORT_IN_THE_POOL = SHORT.replace('The pool has 0', 'That is what the pool has')
+SHORT_AND_NO_POOL = SHORT.replace('The pool has 0', 'How many the pool has could not be read: the pool does not answer')
 
 
 def verdict(*lives, scenario='grown', plan=PLAN):
@@ -49,11 +53,12 @@ def test_a_life_that_did_not_come_to_its_crash():
     assert verdict(*LIVES[:2]) == 'NOT SHOWN: life 3 did not run'
 
 
-def test_blocks_that_are_lost_count_whatever_comes_after():
+@pytest.mark.parametrize('short', [SHORT, SHORT_BEFORE])
+def test_blocks_that_are_lost_count_whatever_comes_after(short):
     lost = LIVES[1].replace('lost=0', 'lost=7')
     assert verdict(LIVES[0], lost, LIVES[2]) == 'LOST'
     assert verdict(LIVES[0], lost, '') == 'LOST'
-    assert verdict(*LIVES[:2], 'DID server\n' + SHORT + 'LIFE ended\n') == 'LOST, 10 batches of its log'
+    assert verdict(*LIVES[:2], 'DID server\n' + short + 'LIFE ended\n') == 'LOST, 10 batches of its log'
 
 
 @pytest.mark.parametrize('said, expected', [
@@ -70,19 +75,33 @@ def test_open_requests_are_counted_or_nothing_is_shown(said, expected):
     assert verdict('DID server\nDID attach-again\n' + said, plan=['server,attach-again,settle']) == expected
 
 
-def test_a_refusal_is_good_only_where_it_must_come_and_with_its_own_words():
+@pytest.mark.parametrize('short', [SHORT, SHORT_BEFORE, SHORT_IN_THE_POOL, SHORT_AND_NO_POOL])
+def test_a_refusal_is_good_only_where_it_must_come_and_with_its_own_words(short):
     plan = [PLAN[0], 'short-log,server,attach,check:0:2000:1']
     cut = 'CUT /data/log at 409600\nDID short-log\nDID server\n'
 
     def last(said):
         return verdict(LIVES[0], cut + said + 'LIFE ended\n', scenario='short-log', plan=plan)
 
-    assert last(SHORT) == 'refused, as it must be'
+    assert last(short) == 'refused, as it must be'
     assert last('NOT SERVED Unavailable: the volume cannot be served now\n').startswith('NOT SHOWN: life 2')
     assert last('') == 'NOT SHOWN: life 2, attach: LIFE ended'
     assert last('DID attach\nCHECK blocks=2000 lost=8\nDID check:0:2000:1\n') == 'SERVED, and must not be'
     # One that comes after the machine was served is none.
-    assert last('DID attach\n' + SHORT) == 'LOST, 10 batches of its log'
+    assert last('DID attach\n' + short) == 'LOST, 10 batches of its log'
+    # One whose numbers do not agree with each other says nothing.
+    for one, other in ('after 1990', 'after 2000'), ('after 1990', 'after 2001'), (': 10 are', ': 11 are'), (': 10 are', ': 0 are'):
+        if one in short:
+            assert last(short.replace(one, other)).startswith('NOT SHOWN: life 2, attach'), other
+
+
+@pytest.mark.parametrize('scenario', ['short-log', 'no-log'])
+def test_a_good_refusal_does_not_make_good_what_was_lost_before_it(scenario):
+    plan = [*PLAN[:2], f'{scenario},server,attach,check:0:3000:1']
+    cut = 'CUT /data/log at 409600\n' if scenario == 'short-log' else ''
+    last = f'{cut}DID {scenario}\nDID server\n{SHORT}LIFE ended\n'
+    assert verdict(*LIVES[:2], last, scenario=scenario, plan=plan) == 'refused, as it must be'
+    assert verdict(LIVES[0], LIVES[1].replace('lost=0', 'lost=7'), last, scenario=scenario, plan=plan) == 'LOST'
 
 
 @pytest.mark.parametrize('scenario, is_', [
