@@ -238,11 +238,16 @@ Network after a crash:
 - An ingress node that takes its callers on such a device, and a server whose address in the cluster is on one, wait after a
   crash: nothing of the network comes back before the server's own system has made the device again and virtax has opened
   its network by itself. `raise status` says yes there and has a note about it; that of the release 59704e324 says yes and
-  has no note. We tried each of the two once on virtual servers with a VLAN. A worker crashed: its machine went on with its
-  memory, and its three open connections, one of them by the plain card, lived. An ingress node crashed: a caller's open
-  connection lived. They were silent for longer than with a card: 9.6 to 13.5 s at the worker and 6.6 s at the ingress node. <!-- not a result: two crashes on virtual servers on 25 December 2026 with the build 59704e324, no round is judged by them -->
+  has no note. We tried it on virtual servers with a VLAN. A worker crashed, once with that release and once with `raise/` as
+  it lies here: both times its machine went on with its memory, and its three open connections, one of them by the plain card,
+  lived. An ingress node crashed once, with that release: a caller's open connection lived. They were silent for longer than
+  with a card: 8.8 to 13.5 s at the worker and 6.6 s at the ingress node. <!-- not a result: three crashes on virtual servers on 25 December 2026, two with the build 59704e324 and one with 56b716047, no round is judged by them -->
   That a bond and a bridge do the same is read in the code and was not tried. An ingress node whose address in the cluster is
   on such a device was not tried either, also not with a VLAN.
+- After such a crash the server stays silent where it said no before, until it is started anew. Whoever asks a TCP port from
+  1024 on that no program has waits for an answer that does not come, where the port was refused at once before the crash. <!-- not a result: a port number, seen after one crash with the build 56b716047 -->
+  We saw that at the worker. No "unreachable" goes out either, also not the one that tells a sender to make its packets
+  smaller; that is read in the code.
 - In a connected network, the machines of one server can get no answer to any question for a name that they ask their gateway,
   from the start of the worker or of the first such machine on. Their other traffic goes on, and so do the other servers and
   networks. virtax makes the device that hears these questions and sets its hardware address right after, and udev can write
