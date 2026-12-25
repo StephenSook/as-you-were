@@ -1241,6 +1241,11 @@ impl Through for ReadsFail {
             false => Err(PoolFailure(String::from("the pool does not answer"))),
         }
     }
+
+    fn read_then(&self, at: u64, len: usize, done: ReadDone) {
+        let mut into = vec![0; len];
+        done(Through::read(self, at, &mut into).map(|()| into));
+    }
 }
 
 through!(ReadsFail);
@@ -1322,7 +1327,7 @@ fn a_sound_disk_is_served_once_its_drive_reads_again() {
             let first = Server::boots(&place, "a", None);
             let disk = first.engine.warm(&volume).expect("a volume warms");
             place.set_broken(!pooled);
-            for at in 0..3 {
+            for at in 0..6 {
                 model.write(&disk, at * MIB, &pattern(at + 1, MIB as usize));
             }
             if frozen {
