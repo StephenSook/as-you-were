@@ -100,6 +100,12 @@ def test_it_waits_as_long_as_its_judge_asks():
     assert k3s.SILENT >= k3s_judge.BARS["seconds"]
 
 
+@pytest.mark.parametrize("said,long", [("50s", 50), ("1m20s", 80), ("2h0m1s", 7201)])
+def test_how_long_kubernetes_waits_for_a_silent_node(said, long):
+    part = dict(NodeLifecycleController=dict(NodeMonitorGracePeriod=said), Generic=dict(LeaderElection=False))
+    assert k3s.grace(dict(controller={"kubecontrollermanager.config.k8s.io": part}, one={}, two={})) == long
+
+
 def test_a_watch_keeps_each_line_as_it_came_also_when_it_breaks(tmp_path):
     kubectl = tmp_path / "kubectl"
     kubectl.write_text("""#!/bin/sh

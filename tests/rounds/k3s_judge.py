@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Did Kubernetes see anything of the crash of the server under it? Read from what k3s.py wrote down, by the bars in k3s.json.
 
-At the end both nodes and all pods have to be the same ones, Ready since the same moment, and no container was started again.
-In between no line of the two requests that stayed open may say otherwise. The open sessions of psql, redis-cli and curl are
+At the end both nodes and all pods have to be the same ones, Ready since the same moment, and no container was started
+again. Each node has to have reported since the crash: else it would be Ready only because Kubernetes still waits for it. In
+between no line of the two requests that stayed open may say otherwise. The open sessions of psql, redis-cli and curl are
 judged beside it, by stock_judge.py.
 
 k3s_judge.py results/k3s            writes the sessions and the answers of Kubernetes to again.txt
@@ -20,7 +21,8 @@ BARS = json.loads(Path(__file__).with_name("k3s.json").read_text())
 WAIT = BARS["seconds"] * 1_000_000_000
 WATCHES = {"nodes": "watch-nodes.jsonl", "pods": "watch-pods.jsonl"}
 LOOKS = "before", "answered", "later"
-QUESTIONS = [(when, what) for when in LOOKS for what in ("nodes", "pods", "events")]
+QUESTIONS = [(when, what) for when in LOOKS for what in ("nodes", "pods", "events", "leases")]
+LEASES = "kube-node-lease"  # The namespace in which Kubernetes keeps those of its nodes, each with the name of its node.
 BAD = OSError, ValueError, KeyError, TypeError, AttributeError, IndexError, RecursionError, OverflowError
 
 
@@ -137,6 +139,23 @@ def compare(looks, what):
     return f"{same}/{len(before)}", same == len(before) == len(later)
 
 
+def lease(looks, when, name):
+    found, = [item for item in looks[when, "leases"].values()
+              if (item["metadata"]["namespace"], item["metadata"]["name"]) == (LEASES, name)]
+    return ((word(found["metadata"]["uid"]), word(found["spec"]["holderIdentity"])),
+            datetime.fromisoformat(time_of(found["spec"]["renewTime"])))
+
+
+def reported(looks):
+    """Did the same holder renew the lease of each node between the two looks after the crash? By the clock of the node alone."""
+    names = [item["metadata"]["name"] for item in looks["before", "nodes"].values()]
+    all_did = True
+    for name in names:
+        (before, _), (after, first), (later, last) = (lease(looks, when, name) for when in LOOKS)
+        all_did &= before == after == later and first < last
+    return all_did
+
+
 def warnings(looks):
     found = []
     for when in LOOKS:
@@ -210,6 +229,8 @@ def evidence(folder, ordered):
             out["open"][what], changed = watched
             if changed:
                 seen.append(what[:-1] + "_in_watch")
+    if ask("missing_leases", reported, looks) is False:
+        seen.append("node_silent")
     if sent["later"] - back["answered"] < WAIT:
         missing.append("too_soon")
     if seen:

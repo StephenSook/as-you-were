@@ -6,9 +6,11 @@ their pods. The clients and their questions are those of stock.py: a transaction
 that is in the memory of a pod alone.
 
 Kubernetes is asked before the crash, as soon as the clients have their answers after it, and once more when more time has
-gone by than it gives a silent node. Two requests stay open all the time, in which it tells of each change of a node or a
-pod. All that it says is kept whole: kube.jsonl, watch-nodes.jsonl and watch-pods.jsonl. said.json is what is different at
-the end. With --takeover the server holds a second Linux of ours, and nothing else differs between the two kinds."""
+gone by than it gives a silent node. How long that is stands in settings.json, by the configuration that runs. It is asked
+for the leases too, with which each node says every few seconds that it is there. Two requests stay open all the time, in
+which it tells of each change of a node or a pod. All that it says is kept whole: kube.jsonl, watch-nodes.jsonl and
+watch-pods.jsonl. said.json is what is different at the end. With --takeover the server holds a second Linux of ours, and
+nothing else differs between the two kinds."""
 import argparse
 from contextlib import contextmanager
 import json
@@ -36,6 +38,7 @@ START = "mount -t cgroup2 cgroup2 /sys/fs/cgroup && exec k3s "
 SERVER = ("server --node-name one --flannel-iface eth0 --disable-helm-controller "
           "--disable traefik,servicelb,metrics-server,local-storage")
 NO_POLICIES = " --disable-network-policy"
+ASKED = "nodes", "pods", "events", "leases"
 PODS = {"postgres": ("one", 5432, 30432), "redis": ("two", 6379, 30379)}
 
 
@@ -59,6 +62,19 @@ def parts(name):
                            template=dict(metadata=dict(labels=label), spec=spec))),
             dict(apiVersion="v1", kind="Service", metadata=dict(name=name),
                  spec=dict(type="NodePort", selector=label, ports=[dict(port=port, nodePort=outside)]))]
+
+
+def grace(settings):
+    """For how many seconds Kubernetes waits for a silent node."""
+    said, = [part["NodeLifecycleController"]["NodeMonitorGracePeriod"] for part in settings["controller"].values()]
+    return seconds(said)
+
+
+def seconds(said):
+    """What Go writes for a length of time, as 50s or 1m20s."""
+    found = re.fullmatch(r"(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?", said)
+    hours, minutes, rest = (int(n or 0) for n in found.groups())
+    return 3600 * hours + 60 * minutes + rest
 
 
 def ready(item):
@@ -166,6 +182,16 @@ class Cluster(stock.Databases):
     def all(self, what):
         return json.loads(self.kubectl("get", what, "-A", "-o", "json"))["items"]
 
+    def settings(self, rig):
+        """The configuration that runs: of what waits for a silent node, and of what reports for each node."""
+        waits = rig.vx("machine", "exec", self.machines["one"], "--", "k3s", "kubectl", "--server=https://127.0.0.1:10257",
+                       "--insecure-skip-tls-verify", "get", "--raw", "/configz")
+        found = dict(controller=json.loads(waits), **{
+            node: json.loads(self.kubectl("get", "--raw", f"/api/v1/nodes/{node}/proxy/configz")) for node in ("one", "two")})
+        if grace(found) >= SILENT:
+            raise ValueError("Kubernetes would wait longer for a silent node than this does")
+        return found
+
     def nodes_ready(self, *names):
         return sorted(n["metadata"]["name"] for n in self.all("nodes") if ready(n)) == sorted(names)
 
@@ -225,7 +251,7 @@ class Clients(stock.Clients):
         self.stack, self.folder = stack, book.path.parent
 
     def look(self, when):
-        for what in "nodes", "pods", "events":
+        for what in ASKED:
             sent = clock()
             try:
                 said = dict(items=self.db.all(what))
@@ -311,8 +337,9 @@ def main():
         finally:  # What K3s wrote says why when it did not start, and its machines are gone after this.
             stock.logs(rig, db, root)
         if args.policies:
-            save(root / "kube.json", {what: db.all(what) for what in ("nodes", "pods", "events")}, "x")
+            save(root / "kube.json", {what: db.all(what) for what in ASKED}, "x")
             return stock.KEY if db.told(root) else 0
+        save(root / "settings.json", db.settings(rig), "x")
         for trial in trials:
             good &= stock.exercise(rig, bound, db, root, trial, keys, leaks)
             if db.told(root) or leaks:

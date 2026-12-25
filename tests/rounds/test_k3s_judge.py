@@ -13,7 +13,7 @@ import k3s_judge as judge
 
 AT, LATER = "2026-12-25T20:00:00Z", "2026-12-25T20:02:00Z"
 ORDER = 5_000_000_000
-LAST = 85_000_000_006
+LAST = 85_000_000_008
 
 
 def item(name):
@@ -41,6 +41,11 @@ def warning(uid, count=1):
                 firstTimestamp=AT, lastTimestamp=AT, involvedObject=dict(kind="Pod", name="redis"))
 
 
+def lease(name, at, place="kube-node-lease"):
+    return dict(metadata=dict(name=name, namespace=place, uid=f"lease-{place}-{name}"),
+                spec=dict(holderIdentity=name, leaseDurationSeconds=40, renewTime=f"2026-12-25T20:{at}.000000Z"))
+
+
 def watch(at, obj, what="MODIFIED"):
     return dict(t_ns=at, said=dict(type=what, object=deepcopy(obj)))
 
@@ -53,16 +58,17 @@ def played():
     before = dict(nodes=[node("one"), node("two")],
                   pods=[pod("postgres", "one", "sidecar"), pod("redis", "two"), pod("dns")], events=[warning("old")])
     lines = []
-    for when, start in (("before", 1), ("answered", 9_999_999_994), ("later", 85_000_000_000)):
-        for i, (what, items) in enumerate(before.items()):
+    for when, start, at in ("before", 1, "00:50"), ("answered", 9_999_999_992, "00:50"), ("later", 85_000_000_000, "02:10"):
+        leases = [lease("one", at), lease("two", at), lease("one", "00:01", "kube-system")]
+        for i, (what, items) in enumerate(dict(before, leases=leases).items()):
             sent = start + i * 2
             lines.append(dict(when=when, what=what, sent_ns=sent, t_ns=sent + 2, items=deepcopy(items)))
     watches = {}
     for what in ("nodes", "pods"):
         watches[what] = [watch(100 + i, obj, "ADDED") for i, obj in enumerate(before[what])]
         watches[what] += [watch(ORDER, before[what][0]), dict(t_ns=LAST + 2, ended=-15, why="")]
-    nodes, pods, events = [row["items"] for row in lines[-3:]]
-    return SimpleNamespace(lines=lines, watches=watches, nodes=nodes, pods=pods, events=events, at=ORDER,
+    nodes, pods, events, leases = [row["items"] for row in lines[-4:]]
+    return SimpleNamespace(lines=lines, watches=watches, nodes=nodes, pods=pods, events=events, leases=leases, at=ORDER,
                            node=nodes[1], pod=pods[0], container=pods[0]["status"]["containerStatuses"][1],
                            seen=watches["nodes"][-2], seen_pod=watches["pods"][-2], cut=None)
 
@@ -122,6 +128,14 @@ FAIL = {
         "lost-pod": lambda r: r.pods.pop(),
         "deleting": lambda r: r.pod["metadata"].update(deletionTimestamp=LATER),
     },
+    "node_silent": {
+        "lease-stands-still": lambda r: r.leases[1]["spec"].update(renewTime="2026-12-25T20:00:50.000000Z"),
+        "lease-goes-back": lambda r: r.leases[0]["spec"].update(renewTime="2026-12-25T20:00:40.000000Z"),
+        "renewed-by-another": lambda r: r.leases[1]["spec"].update(holderIdentity="one"),
+        "renewed-by-another-since-the-crash": lambda r: [line["items"][1]["spec"].update(holderIdentity="one")
+                                                         for line in (r.lines[7], r.lines[11])],
+        "another-lease": lambda r: r.leases[0]["metadata"].update(uid="new"),
+    },
     "node_in_watch": {
         "node-recovered": lambda r: ready(r.seen["said"]["object"]).update(status="False"),
         "node-deleted": lambda r: r.seen["said"].update(type="DELETED"),
@@ -157,6 +171,13 @@ INCOMPLETE = {
         "no-container": lambda r: r.pod["status"].pop("containerStatuses"),
         "empty-containers": lambda r: r.pod["status"].update(containerStatuses=[]),
     },
+    "missing_leases": {
+        "no-lease": lambda r: r.leases.pop(1),
+        "no-lease-before": lambda r: r.lines[3]["items"].pop(0),
+        "never-renewed": lambda r: r.leases[0]["spec"].pop("renewTime"),
+        "bad-renewal": lambda r: r.leases[0]["spec"].update(renewTime="soon"),
+        "no-holder": lambda r: r.leases[1]["spec"].update(holderIdentity=""),
+    },
     "missing_order": {
         "before-questions": lambda r: setattr(r, "at", 0),
         "after-replies": lambda r: setattr(r, "at", LAST),
@@ -173,22 +194,22 @@ INCOMPLETE = {
         "end-and-said": lambda r: r.watches["nodes"][-1].update(said={}),
         "bad-watch": lambda r: r.seen.update(said=None),
     },
-    "too_soon": {"one-ns-short": lambda r: r.lines[6].update(sent_ns=84_999_999_999)},
+    "too_soon": {"one-ns-short": lambda r: r.lines[8].update(sent_ns=84_999_999_999)},
     "missing_answers": {
         "cut-look": lambda r: setattr(r, "cut", "kube.jsonl"),
         "missing-look": lambda r: r.lines.pop(4),
         "extra-look": lambda r: r.lines.append(r.lines[-1]),
-        "bad-items": lambda r: r.lines[4].update(items={}),
-        "bad-status": lambda r: r.lines[4]["items"][0].update(status=[]),
-        "bad-spec": lambda r: r.lines[3]["items"][1].update(spec=None),
+        "bad-items": lambda r: r.lines[5].update(items={}),
+        "bad-status": lambda r: r.lines[5]["items"][0].update(status=[]),
+        "bad-spec": lambda r: r.lines[4]["items"][1].update(spec=None),
         "bad-name": lambda r: r.node["metadata"].update(name=[]),
-        "ended-with-items": lambda r: r.lines[4].update(ended="RuntimeError"),
-        "bad-time": lambda r: r.lines[4].update(t_ns=True),
-        "out-of-order": lambda r: r.lines[4].update(sent_ns=1),
-        "reply-before-send": lambda r: r.lines[4].update(t_ns=1),
+        "ended-with-items": lambda r: r.lines[5].update(ended="RuntimeError"),
+        "bad-time": lambda r: r.lines[5].update(t_ns=True),
+        "out-of-order": lambda r: r.lines[5].update(sent_ns=1),
+        "reply-before-send": lambda r: r.lines[5].update(t_ns=1),
         "duplicate-uid": lambda r: r.pods.append(r.pod),
         "path": lambda r: r.lines[1].update(what="../other"),
-        **{f"unanswered-{i}": lambda r, i=i: no_answer(r.lines[i]) for i in range(9)},
+        **{f"unanswered-{i}": lambda r, i=i: no_answer(r.lines[i]) for i in range(12)},
     },
     "missing_summary": {"cut-summary": lambda r: setattr(r, "cut", "said.json")},
 }
@@ -208,7 +229,7 @@ def test_one_change(tmp_path, verdict, reason, change):
 
 def test_all_that_kubernetes_saw_is_told_also_when_an_answer_is_missing(tmp_path):
     r = played()
-    no_answer(r.lines[4])
+    no_answer(r.lines[5])
     r.container.update(restartCount=1)
     ready(r.node).update(lastTransitionTime=LATER)
     ready(r.seen["said"]["object"]).update(status="False")
@@ -244,7 +265,7 @@ def test_early_end_and_warnings_are_told(tmp_path):
     r.events[0]["count"] += 1
     out = save(tmp_path, r)
     assert out["verdict"] == "PASS" and out["warnings"] == 0
-    r.lines[5]["items"].extend([warning("once"), warning("twice")])
+    r.lines[6]["items"].extend([warning("once"), warning("twice")])
     r.events.extend([warning("twice", 2), warning("later"), dict(warning("normal"), type="Normal")])
     out = save(tmp_path, r)
     assert judge.line("1-ours", "panic", out).split() == [
