@@ -3,13 +3,17 @@
 #
 #   <count> <the number asked> <boot id> <start of this program> <s since the machine started> <looks at the memory> <wrong pages>
 #
-# Before a line is sent it stands in FILE on the machine's own disk, and the disk has said that it is written. The file is never
-# read here and never written anew. A start of this program adds a line of its own to it, so a second one shows.
+# Whoever sends the word "listen" instead has nothing more to say. It gets such a line every 100 ms, with the count of these lines in
+# both first places, until it sends "stop". Then the last line is "stopped". So on that connection the machine is the one that speaks.
+# Before a line is sent it stands in FILE on the machine's own disk, and the disk has said that it is written. Those for the listener
+# have "say" before them there. The file is never read here and never written anew. A start of this program adds a line of its own to
+# it, so a second one shows.
 # Beside that the program holds 64 MiB that never change and 16 MiB in which one page after another changes all the time, and every
 # few seconds it looks at all of it. What it finds wrong is counted and stays counted.
 import hashlib
 import os
 import secrets
+import select
 import socket
 import sys
 import threading
@@ -18,7 +22,7 @@ import time
 FILE, PORT = sys.argv[1], int(sys.argv[2])
 PLANT = len(sys.argv) > 3 and sys.argv[3] == "plant"  # One byte of this memory is changed after the second look, to see that a look finds it.
 MIB, PAGE, STILL = 1 << 20, 4096, 64
-BUSY, EVERY = 16 * MIB // PAGE, 5
+BUSY, EVERY, SAYS = 16 * MIB // PAGE, 5, 0.1
 boot, run = open("/proc/sys/kernel/random/boot_id").read().strip(), secrets.token_hex(8)
 count, looked, one = 0, (0, 0), threading.Lock()
 
@@ -57,12 +61,28 @@ def talk(connection):
     connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
     with connection, connection.makefile("rb") as asks:
         for ask in asks:
+            if ask == b"listen\n":
+                return speak(connection)
             with one:
                 count += 1
                 line = f"{count} {int(ask)} {boot} {run} {up():.3f} {looked[0]} {looked[1]}\n".encode()
                 os.write(file, line)
                 os.fdatasync(file)
                 connection.sendall(line)
+
+
+def speak(connection):
+    said = 0
+    while not select.select([connection], [], [], SAYS)[0]:
+        said += 1
+        line = f"{said} {said} {boot} {run} {up():.3f} {looked[0]} {looked[1]}\n".encode()
+        with one:
+            os.write(file, b"say " + line)
+            os.fdatasync(file)
+        connection.sendall(line)
+    if connection.recv(64) == b"stop\n":
+        connection.sendall(b"stopped\n")
+        connection.recv(64)  # The caller closes it.
 
 
 file = os.open(FILE, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)

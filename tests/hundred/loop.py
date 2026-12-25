@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""One machine and one connection from outside, while the servers under the machine crash in turn.
+"""One machine and two connections from outside, while the servers under the machine crash in turn.
 
   loop.py plan [--seed <n>] [--rounds <n>]
         What the seed says of each round: the pause since the crash before, and the processor that panics.
@@ -11,20 +11,24 @@
         in UTC, no server crashes any more.
   loop.py try <new folder> --servers <A> <B>
         The same for two rounds without a crash.
-  loop.py control <new folder> --servers <A> <B>
-        One round in which our second Linux is taken out of the server before it crashes. Then the server restarts as it would with
-        virtax alone. The machine and its connection have to be lost, and this has to see it.
+  loop.py control <new folder> --servers <A> <B> --without second|network
+        One round with a part left out, and what has to come of it.
+        second   our second Linux is taken out of the server before it crashes, so the server restarts as it would with virtax
+                 alone. The start of the machine has to be lost, and both connections
+        network  only the list of the network's state is taken away. The machine has to go on, and the connection that asks too, once
+                 virtax has made the network anew. The one that only listens has to be lost
   loop.py check <folder>
-        The loop's own count, once more from the file.
+        The loop's own count, once more from the files.
 
+Two connections go to the machine, and each is opened once. On one the caller asks and the machine answers (asks.txt). On the other
+the caller only listens (listens.txt), so after a crash the machine has to speak first there.
 It stops at the first fault, whatever it is, and leaves the machine and the servers as they are. It never begins again by itself.
-A fault is: the connection ends, a line of the machine is missing or comes twice or answers another number, another start of the
+A fault is: a connection ends, a line of the machine is missing or comes twice or answers another number, another start of the
 machine or of its program answers, a page of its memory is wrong, or a step does not come to its end in its time.
-Exit code: 0 all rounds held (control: the loss was seen), 1 a fault, 2 it did not begin, 3 a server died of the computer under it,
-4 it ended before its last round without a fault, because the time was over or a second Linux had little memory left."""
+Exit code: 0 all rounds held (control: it came as it had to), 1 a fault, 2 it did not begin, 3 a server died of the computer under
+it, 4 it ended before its last round without a fault, because the time was over or a second Linux had little memory left."""
 import argparse
 from bisect import bisect_left, bisect_right
-import json
 import os
 from pathlib import Path
 import random
@@ -47,7 +51,9 @@ YES = "protected against a crash of this server's Linux: yes"
 NONE = "this server keeps machines: 0 now"
 PANIC = "Kernel panic - not syncing: sysrq triggered crash"
 PAUSES, PROCESSORS = (90, 110), 2  # s from one crash to the next, and how many processors each of the two servers has
-ASKS = 0.05  # s between a line of the machine and the next number
+# In seconds: until the caller that asks has its next line after a crash, and from then until the one that listens has one.
+ANSWERS, SPEAKS = dict(run=180, control=60), 60
+LIST = "/keep/raise/net.json"
 # In seconds: from the moment that the cluster has the machine again until the loop looks, and from the move to the restart.
 SETTLE, REST = 3, 5
 # This part of a second Linux's memory may be in use. When it is more, the series ends before a machine could stand still for that.
@@ -64,6 +70,13 @@ STATUS = ("/usr/lib/raise/raise status 2>&1; echo $?; cat /proc/sys/kernel/rando
           "df -m --output=avail / /keep | tail -n +2 | xargs")
 # Runs in a server: how many monitors there have this machine. One of virtax's that waits for its first machine is not counted.
 HAVE = "import sys; its = dict(__name__='part', __file__='/part/part.py'); exec(sys.stdin.read(), its); print(len(its['monitors'](sys.argv[1])))"
+# What a control leaves out, and what has to come of it: whether the connection that asks is kept, whether the one that listens is, and
+# what a look at the machine says of its start after that.
+LEAVES_OUT = dict(second="systemctl stop raise-watch.timer; sysctl -qw kernel.panic=2; /usr/lib/raise/raise disarm; grep -qx 0 /sys/kernel/kexec_crash_loaded",
+                  network=f"systemctl stop raise-watch.timer raise-net; mv {LIST} /root/taken-away.json; test ! -e {LIST}")
+HAS_TO = dict(second=(False, False, "another"), network=(True, False, "not looked at"))
+CONNECTIONS = "asks", "listens"
+ROOM = 200  # MiB. A hundred rounds write about 30.
 PACK = "import gzip, shutil, sys; out = gzip.GzipFile(fileobj=sys.stdout.buffer, mode='wb'); shutil.copyfileobj(open('/numbers', 'rb'), out); out.close()"
 
 
@@ -112,54 +125,72 @@ class Count:
             self.count, self.who, self.up, self.looks = count, (boot, run), up, looks
 
 
-def again(folder):
-    """The same count from the file. Says what it found, and whether it is good."""
-    own = Count()
-    with (folder / "caller.txt").open() as file:
+def again(folder, name):
+    """The same count from the file of one connection. Says what it found, and whether it is good."""
+    own, stopped = Count(), False
+    with (folder / f"{name}.txt").open() as file:
         for row in file:
             _, _, number, line = row.rstrip("\n").split(" ", 3)
+            if name == "listens" and line == "stopped" and not stopped:
+                stopped = True
+                continue
+            stopped = False
             own.take(int(number), line)
-    if own.wrong or not own.count:
-        return f"LOST after {own.count:,} lines: {own.wrong or 'not one came'}", False
-    return f"HELD: {own.count:,} lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page", True
+    wrong = own.wrong or (None if own.count else "not one came") or ("it did not end in order" if name == "listens" and not stopped else None)
+    if wrong:
+        return f"{name}: LOST after {own.count:,} lines: {wrong}", False
+    return f"{name}: HELD: {own.count:,} lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page", True
 
 
 class Caller(threading.Thread):
-    """The one connection. It is opened once and never again: when it ends, `ended` says how. Each line that comes is in the file before
-    the next number is sent."""
+    """The connection that asks. It is opened once and never again: when it ends, `ended` says how. Each line that comes is in the file
+    before the next number is sent."""
+
+    NAME, PAUSE = "asks", 0.05  # s between a line of the machine and the next number
 
     def __init__(self, to, folder):
         super().__init__(daemon=True)
         self.to, self.folder, self.over, self.lock = to, folder, threading.Event(), threading.Lock()
         self.own, self.at, self.ended, self.packets, self.port = Count(), [], None, None, None
-        self.socket = socket.socket()
+        self.socket, self.bidden = socket.socket(), False
+
+    def ask(self, s, number):
+        s.sendall(b"%d\n" % number)
+
+    def bye(self, s):
+        """The end is wanted. Says whether nothing more is to be read."""
+        return True
 
     def run(self):
         asked, number = now(), 0
-        with open(self.folder / "caller.txt", "x", buffering=1) as out, self.socket as s:
+        with open(self.folder / f"{self.NAME}.txt", "x", buffering=1) as out, self.socket as s:
             try:
                 here, there = way(f"{self.to[0]}:{self.to[1]}")
                 s.bind((here, 0))
                 self.port = s.getsockname()[1]
-                self.packets = Capture(self.folder / "packets.pcap", now(), here, [self.port])
+                self.packets = Capture(self.folder / f"{self.NAME}.pcap", now(), here, [self.port])
                 s.settimeout(5)
                 s.connect(there)
                 s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
                 s.settimeout(400)
                 with s.makefile("rb") as f:
-                    while not self.over.is_set():
+                    while True:
                         asked, number = now(), number + 1
-                        s.sendall(b"%d\n" % number)
+                        self.ask(s, number)
                         line = f.readline()
                         moment = now()
                         if not line.endswith(b"\n"):
                             raise ConnectionError("no line came until the end" if self.over.is_set() else "closed by the other side")
                         line = line[:-1].decode()
                         out.write(f"{asked} {moment} {number} {line}\n")
+                        if line == "stopped" and self.bidden:
+                            break
                         with self.lock:
                             self.own.take(number, line)
                             self.at.append(moment)
-                        time.sleep(ASKS)
+                        if self.over.is_set() and self.bye(s):
+                            break
+                        time.sleep(self.PAUSE)
             except (OSError, ValueError) as error:
                 self.ended = f"{type(error).__name__}: {error}"
                 out.write(f"{asked} {now()} {number} {self.ended}\n")
@@ -187,21 +218,39 @@ class Caller(threading.Thread):
             del self.at[:max(bisect_left(self.at, before) - 1, 0)]
 
 
+class Listener(Caller):
+    """The connection that only listens. It sends one word when it is opened and one when the loop has ended, and nothing in between."""
+
+    NAME, PAUSE = "listens", 0
+
+    def ask(self, s, number):
+        if number == 1:
+            s.sendall(b"listen\n")
+
+    def bye(self, s):
+        if not self.bidden:
+            self.bidden = True
+            s.sendall(b"stop\n")
+        return False
+
+
 class Loop(elsewhere.Round):
     def __init__(self, folder, args):
         self.folder, self.desk, self.args = folder, args.desk, args
         self.names = dict(zip("AB", args.servers))
-        self.machine = self.caller = None
+        self.machine = self.caller = self.listener = None
+        self.watched = []  # The connections that must not be lost now.
         self.made, self.callers, self.facts, self.consoles = [], [], {}, {}
         self.meta, self.rounds, self.crashed, self.early = {}, [], False, None
 
     # ---- What the steps stand on.
 
     def still(self):
-        if self.caller and self.caller.own.wrong:
-            raise Loss(self.caller.own.wrong)
-        if self.caller and self.caller.ended:
-            raise Loss(f"the connection ended: {self.caller.ended}")
+        for one in self.watched:
+            if one.own.wrong:
+                raise Loss(f"the connection that {one.NAME}: {one.own.wrong}")
+            if one.ended:
+                raise Loss(f"the connection that {one.NAME} ended: {one.ended}")
 
     def until(self, what, true, seconds, rest=0.2):
         end, last = time.monotonic() + seconds, None
@@ -268,9 +317,14 @@ class Loop(elsewhere.Round):
         self.until("the machine runs", lambda: self.on_worker(worker), 120)
         # This one says nothing, so the machine does not count it.
         self.until("its port is open", lambda: socket.create_connection(at, 2).close() is None, 60)
-        self.caller = Caller(at, self.folder)
-        self.caller.start()
-        self.until("the machine answers and has looked at its memory", lambda: self.caller.own.looks > 1, 60)
+        self.caller, self.listener = self.watched = [Caller(at, self.folder), Listener(at, self.folder)]
+        for one in self.watched:
+            one.start()
+        self.until("the machine answers, speaks and has looked at its memory", lambda: min(one.own.looks for one in self.watched) > 1, 60)
+        free = int(self.inside("python", "-I", "-c", "import os; its = os.statvfs('/numbers'); print(its.f_bavail * its.f_frsize >> 20)"))
+        self.meta["machines_disk_free_mib"] = free
+        if free < ROOM:
+            raise Incomplete(f"the machine's disk has {free} MiB free, and its file can need {ROOM}")
 
     def inside(self, *words, seconds=30):
         done = subprocess.run(reach(self.desk, shlex.join(["vx", "machine", "exec", self.machine, "--no-terminal", "--", *words])), capture_output=True, timeout=seconds)
@@ -301,19 +355,24 @@ class Loop(elsewhere.Round):
         return panic, begin
 
     def falls(self, n, processor):
-        """The server crashes, and the machine answers again. When it panicked, how long the caller heard nothing and what the second
-        Linux says of its own time, both in ms, and what took how long since the panic."""
+        """The server crashes, and the machine answers and speaks again. When it panicked, how long each caller heard nothing and what
+        the second Linux says of its own time, all in ms, and what took how long since the panic."""
         boot, self.crashed = self.boot_of(n), True
         panic, begin = self.crash(n, processor)
         # A last line of the dying Linux can still come after the moment from which the panic is counted. So the end of the longest
         # silence is taken and not simply the next line.
-        self.until("the machine answers after the crash", lambda: now() - panic > 1e9 and self.caller.at[-1] > max(self.caller.longest(panic, now())[1], panic) + 3e8,
-                   60 if self.args.what == "control" else 180, 0.05)
+        self.watched = [self.caller] if self.args.what == "control" else self.watched
+        for one, does, seconds in (self.caller, "answers", ANSWERS[self.args.what]), (self.listener, "speaks", SPEAKS):
+            self.until(f"the machine {does} after the crash", lambda: now() - panic > 1e9 and one.at[-1] > max(one.longest(panic, now())[1], panic) + 3e8, seconds, 0.05)
+            self.watched = [self.caller, self.listener]
         silent, back = self.caller.longest(panic, now())
+        quiet, speaks = self.listener.longest(panic, now())
+        if self.args.what == "control":
+            return panic, round(silent), round(quiet), None, {}
         self.until("the crashed server has another Linux", lambda: self.boot_of(n) != boot, 180)
-        took = dict(answers=round((back - panic) / 1e6), login=round((now() - panic) / 1e6))
+        took = dict(answers=round((back - panic) / 1e6), speaks=round((speaks - panic) / 1e6), login=round((now() - panic) / 1e6))
         said = self.until("its console says that the machine goes on", lambda: re.search(r"(\d+) ms machine \S+ goes on", self.console(n, begin).decode(errors="replace")), 60)
-        return panic, round(silent), int(said[1]), took
+        return panic, round(silent), round(quiet), int(said[1]), took
 
     def round(self, number, due, processor):
         """Plays one, and says when its server panicked."""
@@ -326,16 +385,16 @@ class Loop(elsewhere.Round):
                 raise (Loss if self.crashed else Incomplete)(f"server {name} is not protected before round {number}")
         boot = self.boot_of(first)
         if self.args.what == "control":
-            on(first, "systemctl stop raise-watch.timer; sysctl -qw kernel.panic=2; /usr/lib/raise/raise disarm; grep -qx 0 /sys/kernel/kexec_crash_loaded")
+            on(first, LEAVES_OUT[self.args.without])
         while now() < due:
             self.still()
             time.sleep(0.05)
         late, before, load = (now() - due) / 1e9, self.caller.own.count, os.getloadavg()
-        silent, goes_on = None, None
+        silent, quiet, goes_on = None, None, None
         if self.args.what == "try":
             panic, took = now(), {}
         else:
-            panic, silent, goes_on, took = self.falls(first, processor)
+            panic, silent, quiet, goes_on, took = self.falls(first, processor)
         if self.args.what == "control":
             return panic
 
@@ -385,21 +444,24 @@ class Loop(elsewhere.Round):
         self.looked()
         self.still()
         end = now()
-        row = dict(round=number, server=a, processor=processor, panic_utc=utc(panic), late_s=round(late, 1), silent_ms=silent, goes_on_ms=goes_on,
-                   move_silent_ms=round(self.caller.longest(asked, restart)[0]), restart_silent_ms=round(self.caller.longest(restart, end)[0]),
+        row = dict(round=number, server=a, processor=processor, panic_utc=utc(panic), late_s=round(late, 1), silent_ms=silent, listener_silent_ms=quiet, goes_on_ms=goes_on,
+                   move_silent_ms=[round(one.longest(asked, restart)[0]) for one in self.watched],
+                   restart_silent_ms=[round(one.longest(restart, end)[0]) for one in self.watched],
                    moved_to=b, move_s=round((moved - asked) / 1e9, 1), move_tries=tries, ready_s=round((ready - restart) / 1e9, 1), after_panic_ms=took,
-                   work_s=round((end - panic) / 1e9, 1), whole_s=round((end - began) / 1e9, 1), lines=[before, self.caller.own.count], up_s=self.caller.own.up,
-                   looks=self.caller.own.looks, connection=self.caller.port, second_linux_mib=dict(with_machine=back["memory"], without=left["memory"]),
+                   work_s=round((end - panic) / 1e9, 1), whole_s=round((end - began) / 1e9, 1), lines=[before, self.caller.own.count],
+                   said=self.listener.own.count, up_s=self.caller.own.up, looks=self.caller.own.looks, connections=[one.port for one in self.watched],
+                   second_linux_mib=dict(with_machine=back["memory"], without=left["memory"]),
                    other_mib=beside["memory"], drives_free_mib={a: own["drives"], b: beside["drives"]}, load=[round(one, 2) for one in load])
         self.rounds.append(row)
         self.save("tried.jsonl" if self.args.what == "try" else "rounds.jsonl", row)
-        fell = "no crash, a trial" if silent is None else f"panic {row['panic_utc']} on processor {processor}, silent {silent:,} ms"
-        text = (f"{number:3} {a}  {fell}, moved after {took['moved'] / 1000:.1f} s with {row['move_silent_ms']} ms, protected after {took['protected'] / 1000:.1f} s, "
-                f"lines to {row['lines'][1]:,}, up {row['up_s']:,.0f} s, load {load[0]:.1f}")
+        fell = "no crash, a trial" if silent is None else f"panic {row['panic_utc']} on processor {processor}, silent {silent:,} and {quiet:,} ms"
+        text = (f"{number:3} {a}  {fell}, moved after {took['moved'] / 1000:.1f} s with {' and '.join(map(str, row['move_silent_ms']))} ms, protected after {took['protected'] / 1000:.1f} s, "
+                f"lines to {row['lines'][1]:,} and {row['said']:,}, up {row['up_s']:,.0f} s, load {load[0]:.1f}")
         print(text, flush=True)
         with (self.folder / "rounds.txt").open("a") as file:
             file.write(text + "\n")
-        self.caller.forget(restart)
+        for one in self.watched:
+            one.forget(restart)
         all_of_it, used = max((back["memory"], left["memory"]), key=lambda one: one[1])[:2]
         if silent is not None and used > FULL * all_of_it:
             self.early = f"after round {number} the second Linux of server {a} had {used:,} of {all_of_it:,} MiB in use, and the next one could have none left"
@@ -420,7 +482,7 @@ class Loop(elsewhere.Round):
         self.meta.update(utc=time.strftime("%FT%TZ", time.gmtime()), what=self.args.what, seed=self.args.seed, rounds_asked=self.args.rounds, servers=self.facts, tree=tree(),
                          load_before=os.getloadavg())
         self.make(self.facts["A"]["worker"])
-        self.meta.update(machine=self.machine, start=self.caller.own.who, connection=self.caller.port)
+        self.meta.update(machine=self.machine, start=self.caller.own.who, connections=[one.port for one in self.watched])
         before = now()
         for number, (pause, processor) in enumerate(plan(self.args.seed, self.args.rounds), 1):
             due = before + dict(run=pause, control=10).get(self.args.what, 0) * 10**9
@@ -433,11 +495,12 @@ class Loop(elsewhere.Round):
             self.early = None  # The last round needs no next one.
 
     def end(self, lost):
-        caller, self.caller = self.caller, None  # What the end does to it is no loss.
-        if caller and caller.ident:
-            caller.end()
-            self.meta.update(packets=caller.packets and caller.packets.said, lines=caller.own.count, looks=caller.own.looks)
-            if self.args.what == "control" and self.crashed:
+        its, self.watched = [one for one in (self.caller, self.listener) if one and one.ident], []  # What the end does to them is no loss.
+        if its:
+            for one in its:
+                one.end()
+                self.meta[one.NAME] = dict(packets=one.packets and one.packets.said, lines=one.own.count, looks=one.own.looks, ended=one.ended)
+            if self.args.what == "control" and self.crashed and self.args.without == "second":
                 self.tidy(self.from_its_disk)
             try:
                 (self.folder / "numbers.txt.gz").write_bytes(self.inside("python", "-I", "-c", PACK, seconds=300))
@@ -453,6 +516,8 @@ class Loop(elsewhere.Round):
         if not lost or self.args.what == "control":
             for words in reversed(self.made):
                 self.tidy(lambda: self.undo(*words))
+        if self.args.what == "control" and self.crashed and self.args.without == "network":
+            self.tidy(self.whole)
         self.save("meta.json", dict(self.meta, rounds=len(self.rounds), early=self.early, load_after=os.getloadavg()))
         return faults
 
@@ -469,10 +534,18 @@ class Loop(elsewhere.Round):
     def from_its_disk(self):
         """After a control: the server restarts by itself and is protected again, and the machine starts anew, so that its file can be read."""
         self.until("raise calls the server protected again", lambda: self.protected(self.names["A"]), 300)
-        if self.get()["phase"] != "running":
+        if self.get()["phase"] == "stopped":
             self.vx("machine", "start", self.machine)
-        self.until("the machine runs", lambda: self.on_worker(self.facts["A"]["worker"]), 120)
-        self.until("it can be asked", lambda: self.inside("cat", "/proc/uptime"), 60)
+        self.until("the machine runs", lambda: self.on_worker(self.facts["A"]["worker"]), 180)
+        self.meta["boot_after"] = self.until("it can be asked", lambda: self.inside("cat", "/proc/sys/kernel/random/boot_id"), 60).decode().strip()
+
+    def whole(self):
+        """Restarts the server that crashed in a control. A start makes the list of the network anew."""
+        n = self.names["A"]
+        boot = self.boot_of(n)
+        subprocess.run(reach(n, "rm -f /root/taken-away.json; systemctl reboot"), capture_output=True, timeout=60)
+        self.until("the server has a new Linux", lambda: self.boot_of(n) != boot, 400)
+        self.until("raise calls it protected again", lambda: self.protected(n), 240)
 
     def fetch(self):
         """What the servers wrote, as it is now."""
@@ -508,11 +581,14 @@ def run(folder, args):
     if faults.strip():
         print(f"INVALID: a server died of the computer under it:\n{faults}", flush=True)
         return 3
-    good = False
-    if (folder / "caller.txt").exists():
-        text, good = again(folder)
-        (folder / "own-count.txt").write_text(text + "\n")
-        print(text, flush=True)
+    held = {}
+    for name in CONNECTIONS:
+        if (folder / f"{name}.txt").exists():
+            text, held[name] = again(folder, name)
+            with (folder / "own-count.txt").open("a") as file:
+                file.write(text + "\n")
+            print(text, flush=True)
+    good = len(held) == len(CONNECTIONS) and all(held.values())
     if (folder / "left.txt").exists():
         print(f"left: {(folder / 'left.txt').read_text()}", flush=True)
     print(f"{len(loop.rounds)} of {args.rounds} rounds{'' if args.what == 'run' else ', ' + args.what}, " +
@@ -520,8 +596,12 @@ def run(folder, args):
     if lost and not loop.crashed:
         return 2
     if args.what == "control":
-        print("the control was seen: the connection was lost" if lost and not good else "THE CONTROL FAILED: no loss was seen", flush=True)
-        return 0 if lost and not good else 1
+        start, after = loop.caller.own.who[0], loop.meta.get("boot_after")
+        found = (held.get("asks"), held.get("listens"), "not looked at" if after is None else "the same" if after == start else "another")
+        came = found == HAS_TO[args.without]
+        print(("The control came as it had to" if came else "THE CONTROL DID NOT COME AS IT HAD TO") + f", without the {args.without}: the connection that asks was "
+              f"{'kept' if found[0] else 'lost'}, the one that listens {'kept' if found[1] else 'lost'}, start of the machine: {found[2]}", flush=True)
+        return 0 if came else 1
     return 1 if lost or not good else 4 if loop.early else 0
 
 
@@ -545,17 +625,17 @@ def main():
     plays.add_argument("--desk", default="63")
     does.add_parser("plan", parents=[draws])
     does.add_parser("run", parents=[plays, draws]).add_argument("--last", type=when)
-    for what in ("try", "control"):
-        does.add_parser(what, parents=[plays])
+    does.add_parser("try", parents=[plays])
+    does.add_parser("control", parents=[plays]).add_argument("--without", required=True, choices=HAS_TO)
     does.add_parser("check").add_argument("folder", type=Path)
     args = p.parse_args()
     if args.what == "plan":
         print("\n".join(f"{number:3} {'BA'[number % 2]}  pause {pause:3} s, processor {processor}" for number, (pause, processor) in enumerate(plan(args.seed, args.rounds), 1)))
         return 0
     if args.what == "check":
-        text, good = again(args.folder)
-        print(text)
-        return 0 if good else 1
+        found = [again(args.folder, name) for name in CONNECTIONS]
+        print("\n".join(text for text, _ in found))
+        return 0 if all(good for _, good in found) else 1
     if args.what != "run":
         args.seed, args.rounds, args.last = 1, 2 if args.what == "try" else 1, None
     if not (all(n.isdigit() for n in args.servers) and elsewhere.virtual()):

@@ -5,10 +5,11 @@
 #   hundred.sh prepare <our release>             makes them once: two that crash in turn, one with the way in and a control
 #                                                node, and one with the shared pool. Those two never crash
 #   hundred.sh play <our release> <new folder> <words for loop.py run...>
-#                                                starts them, plays the control (<new folder>-control), then two rounds without
-#                                                a crash (<new folder>-trial), then the series, counts all of it with the second
-#                                                counter too, and stops them. They keep their disks. When the control or the trial
-#                                                is not as it has to be, the series does not begin, and this ends with 2
+#                                                starts them, plays two controls (<new folder>-control-second and -network), then
+#                                                two rounds without a crash (<new folder>-trial), then the series, counts all of
+#                                                it with the second counter too, and stops them. They keep their disks. When a
+#                                                control or the trial is not as it has to be, the series does not begin, and this
+#                                                ends with 2
 #
 # <our release> is the unpacked archive that tests/qemu/release.sh made. The servers and the caller have a network of their own,
 # without a way to this computer's network. AYW_STATE, AYW_CACHE and AYW_NET are as for tests/qemu/cluster.sh, for these servers
@@ -56,15 +57,19 @@ case $kind in
       "$server" ssh "$n" 'for i in $(seq 90); do ! /root/raise/programs/raise loaded > /dev/null || exit 0; sleep 2; done; /root/raise/programs/raise loaded; exit 1'
     done
     play() { python3 -I "$here/loop.py" "$@" --servers 61 62; }
-    rc=0
-    play control "$1-control" || rc=2
-    if [ "$rc" = 0 ]; then
-      count "$1-control" || rc=$?
-      [ "$rc" = 1 ] || { echo 'the second counter did not see that the connection was lost' >&2; exit 2; }
-      rc=0
-      play try "$1-trial" || rc=2
+    # What the second counter has to say of the machine, of the connection that asks and of the one that listens.
+    control() {
+      play control "$1-control-$2" --without "$2" || return 2
+      count "$1-control-$2" || [ $? = 1 ] || return 2
+      [ "$(sed -n 's/^\(HELD\|LOST\): .*/\1/p' "$1-control-$2/second-count.txt" | xargs)" = "$3" ] ||
+        { echo "without the $2 the second counter had to say: $3" >&2; return 2; }
+    }
+    if ! control "$1" second 'LOST LOST LOST' || ! control "$1" network 'HELD HELD LOST' ||
+      ! play try "$1-trial" || ! count "$1-trial"; then
+      echo 'the series does not begin' >&2
+      exit 2
     fi
-    [ "$rc" = 0 ] || { echo 'the series does not begin' >&2; exit "$rc"; }
+    rc=0
     play run "$1" "${@:2}" || rc=$?
     count "$1" || { [ "$rc" != 0 ] || rc=1; }
     exit "$rc" ;;
