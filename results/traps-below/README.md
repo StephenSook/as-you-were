@@ -115,4 +115,33 @@ the crashes it would be 0.8 of 120, and four or more in 1 of 100. <!-- not a res
 Both threads were on the one processor that was left, at the beginning and at the end, and both had run in between. A server
 after a crash of our own rig starts with one processor, and this one had a second until its machine ran.
 
+## Is it the move to another processor?
+
+Written down on 25 December 2026, before any of it was played. A trap is lost below a test server when its thread moves to
+another processor of the real server (the first table on this page). Does that happen just after a comeback, and is it enough?
+
+**First the moves.** Ten crashes of a test server with loose threads and our build, by `LOOSE=1 tests/rounds/cpu.sh`, each with
+one machine with two busy processors. Every millisecond a reader on the real server looks where the thread runs that carries
+the server after the crash. What counts is in how many of the ten it moves within 407 ms after the machine's first word.
+
+| Rounds with a move | What we say then |
+|---|---|
+| none or 1 | The moves are out. It takes the crash or our part, and it may be ours. The second test is not played. |
+| 2 or more | Nothing yet. The second test is played. |
+
+**Then what a move does.** `MOVED=1 tests/rounds/paused.sh`: the same test as above, with virtax as published and without a
+crash, but the thread is moved to the next processor every 5 ms for 407 ms after each of the 120 pauses. That gives the share
+of moves that lose something. With the moves of the first test it says in how many of 88 rounds the moves alone would lose
+something so soon. Four were seen.
+
+| To be expected of 88 | What we say then |
+|---|---|
+| 4 or more | The moves are enough. They lose traps on virtax alone and without a crash, and they happen at that moment. So what was seen needs nothing of ours. That each of the four came from a move is not shown. |
+| 1.4 to 4 | Nothing. The moves fit, but fewer are to be expected than were seen. |
+| less than 1.4 | The moves are not enough. It takes the crash or our part, and it may be ours. |
+
+Where 1.4 are to be expected, four or more come in 5 of 100 cases. No round is played again for another number. A machine that
+does not go on after its crash is named and not counted, and fewer than eight that go on give no answer.
+<!-- not a result: a rule for tests that are not played yet -->
+
 **What was not counted.** A real server, where no KVM lies below, and anything on Intel.

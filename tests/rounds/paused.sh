@@ -9,6 +9,8 @@
 #   paused.sh <n> <folder>   server n of tests/qemu/server.sh, made anew, and the raw output into the new folder. On the real
 #                            server, as root, with 7 GiB of memory free. It takes about 8 minutes. With PLANTED=<n> the
 #                            machine leaves out a write after each n-th pause, and the answer is whether these were seen.
+#                            With MOVED=1 the thread of the server's one processor is moved on every 5 ms for 407 ms after
+#                            each pause, as it may be after a crash (below.py moves and enough).
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -26,8 +28,9 @@ away() {
 trap away EXIT
 
 server up "$n" --fresh --virtax release --mem 6144 --cpus 2
-# Where the processors of the test server run on the real one. It changes nothing there.
-python3 "$here/below.py" looked "$(server show "$n" | sed -n 's/^pid=//p')" "$out/looked.txt" & looks=$!
+# Where the processors of the test server run on the real one. It changes nothing there without MOVED.
+: > "$out/log.txt"
+python3 "$here/below.py" looked "$(server show "$n" | sed -n 's/^pid=//p')" "$out/looked.txt" "$out/log.txt" ${MOVED:+0} & looks=$!
 tar -C "$here" -c traps.py | server ssh "$n" 'mkdir /root/traps && tar -x --no-same-owner -C /root/traps'
 server ssh "$n" "bash -s ${PLANTED:-}" > "$out/log.txt" 2>&1 << 'THERE'
 set -euo pipefail
@@ -71,6 +74,7 @@ for _ in $(seq 120); do
   kill -STOP "$monitor"
   sleep 1.3
   kill -CONT "$monitor"
+  echo 'goes on'
   sleep 1.7
 done
 ran end >> ran.txt

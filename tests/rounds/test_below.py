@@ -157,6 +157,99 @@ def test_where_a_thread_runs_is_written_down_at_each_change(tmp_path, monkeypatc
     assert end.startswith("looked ") and float(end.split()[-3]) < 100, end
 
 
+def test_a_thread_is_moved_soon_after_each_word_and_at_no_other_time(tmp_path, monkeypatch):
+    busy = subprocess.Popen([sys.executable, "-c", "while True: pass"])
+    monkeypatch.setattr(below, "threads", lambda pid: [pid])
+    room = os.sched_getaffinity(busy.pid)
+    (tmp_path / "said.txt").write_text("")
+
+    def speak():
+        with open(tmp_path / "said.txt", "a", buffering=1) as said:
+            for rest in (1, 0.1, 1):
+                time.sleep(rest)
+                said.write("goes on\n")
+            time.sleep(0.6)
+        signal.raise_signal(signal.SIGTERM)
+
+    before = signal.getsignal(signal.SIGTERM)
+    threading.Thread(target=speak).start()
+    try:
+        below.looked(busy.pid, tmp_path / "looked.txt", tmp_path / "said.txt", 0)
+        assert os.sched_getaffinity(busy.pid) == room
+    finally:
+        signal.signal(signal.SIGTERM, before)
+        busy.kill()
+        busy.wait()
+    # The second word came only 0.1 s after the first.
+    said, moved = below.where((tmp_path / "looked.txt").read_text())
+    assert len(said) == 2 and 1e9 < said[1] - said[0] < 1.3e9
+    for one in said:
+        assert 40 < sum(one <= when <= one + 420e6 for when in moved[0]) < 100
+    assert sum(not any(one <= when <= one + 420e6 for one in said) for when in moved[0]) < 10
+
+
+def crash_round(folder, soon, later, number=2, goes_on=True):
+    """A round of cpu.sh whose busy thread moved so often within 407 ms after the comeback, and later in the 10 s that it had."""
+    folder.mkdir(parents=True)
+    second = 1_000_000_000
+    lines = [f"{at} n={n} me=1 bad_traps=0 bad_blocks=0 up={at}\n" for n, at in ((1, 1 * second), (2, 2 * second), (3, 4 * second), (4, 14 * second))]
+    (folder / "far.txt").write_text(f"{second} called\n" + "".join(lines if goes_on else lines[:2]))
+    (folder / "console.txt").write_text(STOP)
+    (folder / "round.json").write_text(json.dumps({"processors": 2, "crash": number}))
+    # Before the comeback, and of another thread: neither counts.
+    moved = [f"{second} {of} 0\n" for of in range(4)] + [f"{2 * second + 5} {number} 1\n", f"{4 * second + 9} {number - 1} 1\n"]
+    moved += [f"{4 * second + 1000 * (at + 1)} {number} {at % 2}\n" for at in range(soon)]
+    moved += [f"{5 * second + 1000 * at} {number} {at % 2 + 2}\n" for at in range(later)]
+    (folder / "looked.txt").write_text("".join(moved) + "looked 9 times, at the most 1.0 ms apart\n")
+
+
+@pytest.mark.parametrize("rounds, says", [
+    ([(0, 3)] * 9 + [(2, 3)], "OUT in 1 of 10 rounds its thread moved within 407 ms"),
+    ([(0, 3)] * 8 + [(2, 3)] * 2, "OPEN in 2 of 10 rounds its thread moved within 407 ms"),
+])
+def test_what_the_moves_after_a_crash_say(tmp_path, capsys, rounds, says):
+    for at, (soon, later) in enumerate(rounds):
+        crash_round(tmp_path / f"2-busy-{at}", soon, later)
+    below.moves(tmp_path)
+    assert says in capsys.readouterr().out
+
+
+def test_too_few_rounds_give_no_answer(tmp_path):
+    for at in range(10):
+        crash_round(tmp_path / f"2-busy-{at}", 2, 0, goes_on=at < 7)
+    with pytest.raises(ValueError, match="7 rounds went on, and it takes 8"):
+        below.moves(tmp_path)
+
+
+def pauses(folder, moved, monkeypatch, with_loss):
+    """A machine that was paused 120 times, whose thread was moved so often soon after each."""
+    folder.mkdir()
+    second = 1_000_000_000
+    lines = ["1 0 0\n", "2 said\n"]
+    for pause in range(1, 121):
+        lines.append(f"{3 * second * pause} said\n")
+        lines += [f"{3 * second * pause + 1000 * (at + 1)} 0 {at % 2 + 1}\n" for at in range(moved)]
+        lines.append(f"{3 * second * pause + second} 0 5\n")
+    (folder / "looked.txt").write_text("".join(lines) + "looked 9 times, at the most 1.0 ms apart\n")
+    monkeypatch.setattr(below.traps, "after_pauses", lambda *_: ({"planted": 0}, [set(range(with_loss)), set()], 0))
+
+
+@pytest.mark.parametrize("with_loss, soon, says", [
+    # 80 moves after each pause, and a loss after 60 of 120: a move loses in 0.86 of 100. One move in each comeback makes 0.8 of 88.
+    (60, 1, "NOT ENOUGH 0.8 of 88 rounds"),
+    (60, 4, "OPEN 3.0 of 88 rounds"),
+    (60, 6, "ENOUGH 4.5 of 88 rounds"),
+    (0, 9, "NOT ENOUGH 0.0 of 88 rounds"),
+    (120, 1, "ENOUGH 88.0 of 88 rounds"),
+])
+def test_whether_the_moves_are_enough(tmp_path, capsys, monkeypatch, with_loss, soon, says):
+    for at in range(10):
+        crash_round(tmp_path / "crashes" / f"2-busy-{at}", soon, 0)
+    pauses(tmp_path / "paused", 80, monkeypatch, with_loss)
+    below.enough(tmp_path / "paused", tmp_path / "crashes")
+    assert capsys.readouterr().out.splitlines()[-1].startswith(says)
+
+
 def test_the_script_starts_it_so_that_it_finds_what_it_needs(tmp_path):
     options, = re.findall(r'python3 (.*)"\$here/below\.py"', Path(below.__file__).with_name("below.sh").read_text())
     done = subprocess.run([sys.executable, *options.split(), below.__file__, "count", tmp_path], cwd=tmp_path, capture_output=True, text=True)

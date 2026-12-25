@@ -7,11 +7,20 @@ below.py <pid> <pid> <how> <seconds>
   mixed   each moves on every 20 ms, to where one of the other server has just run
 
 below.py looked <pid> <file>   until it is ended with SIGTERM: a line with the time, the number of the test server's processor
-                               and that of the real one, each time one of them runs somewhere else than at the last look
+                               and that of the real one, each time one of them runs somewhere else than at the last look.
+                               With another file behind it, also when that one gets longer after a silence of 0.8 s and more.
+                               With a number behind that, it moves this processor on every 5 ms for 407 ms from then on.
+
+below.py moves <folder>        how often the thread of the crashed server's last processor moved in the first 407 ms after each
+                               comeback, by rounds of cpu.sh. OUT when that was in one of ten at the most.
+
+below.py enough <paused> <folder>   whether moves alone can have done what the crashes did: by a round of paused.sh in which
+                               they were made, and the rounds of `moves`. The rule is in results/traps-below/README.md.
 
 below.py count <folder>   the losses of each run, and those after a crash: of the rounds in after-a-crash, and of every round
                           in the folders beside this one whose machine had two processors and whose server had loose threads
 """
+import itertools
 import json
 import os
 import pathlib
@@ -26,6 +35,12 @@ import traps
 # Beside the folder that is counted. In all other rounds with two processors the threads were held apart.
 LOOSE = ("crash-busy-1", "crash-controls-1", *(f"processors/{series}" for series in (
     "older-1", "older-2", "older-3", "notes-control-1", "notes-control-2", "two-1", "two-2", "loose")))
+
+
+# In ns: how long is soon, a silence that ends with a new word, and how long a moved thread stays.
+SOON, SILENT, EACH = round(traps.SOON * 1e9), 800_000_000, 5_000_000
+# After a crash 4 of 88 rounds missed something soon. Where 1.4 are to be expected, 4 or more come in 5 of 100 cases.
+SEEN, OF, LEAST = 4, 88, 1.4
 
 
 def threads(pid):
@@ -58,16 +73,34 @@ def main(one, two, how, seconds):
         print(how, thread, *sorted(os.sched_getaffinity(thread)))
 
 
-def looked(pid, file):
+def looked(pid, file, grows=None, number=None):
     """Looks about every ms. How far apart the looks were at the most says how short a stay can have been missed."""
-    ended = []
+    ended, script = [], os.getppid()
     signal.signal(signal.SIGTERM, lambda *_: ended.append(True))
-    stats = [os.open(f"/proc/{thread}/stat", os.O_RDONLY) for thread in threads(pid)]
+    ids = threads(pid)
+    stats = [os.open(f"/proc/{thread}/stat", os.O_RDONLY) for thread in ids]
     was, looks, apart, last = {}, 0, 0, time.time_ns()
+    size, spoke, until, due = 0, last, 0, 0
+    if number is not None:
+        thread = ids[int(number)]
+        room = os.sched_getaffinity(thread)
+        cores = itertools.cycle(sorted(room))
     with open(file, "w") as out:
-        while not ended:
+        while not ended and os.getppid() == script:
             now = time.time_ns()
             looks, apart, last = looks + 1, max(apart, now - last), now
+            if grows and (longer := os.stat(grows).st_size) != size:
+                if now - spoke > SILENT:
+                    out.write(f"{now} said\n")
+                    until = now + SOON
+                size, spoke = longer, now
+            if number is not None and until:
+                if now > until:
+                    os.sched_setaffinity(thread, room)
+                    until = 0
+                elif now >= due:
+                    os.sched_setaffinity(thread, {next(cores)})
+                    due = now + EACH
             for number, stat in enumerate(stats):
                 # The name in brackets can have blanks. The processor is the 39th field, and the first behind it is the third.
                 core = int(os.pread(stat, 4096, 0).rpartition(b")")[2].split()[36])
@@ -76,6 +109,73 @@ def looked(pid, file):
                     out.write(f"{now} {number} {core}\n")
             time.sleep(0.001)
         out.write(f"looked {looks} times, at the most {apart / 1e6:.1f} ms apart\n")
+
+
+def where(text):
+    """When something was said, and when each of the threads moved. The first line of a thread is no move."""
+    *lines, end = text.splitlines()
+    if not end.startswith("looked "):
+        raise ValueError("it did not look until the end")
+    said, moved = [], {}
+    for line in lines:
+        when, *what = line.split()
+        if what == ["said"]:
+            said.append(int(when))
+        elif int(what[0]) in moved:
+            moved[int(what[0])].append(int(when))
+        else:
+            moved[int(what[0])] = []
+    return said, moved
+
+
+def comebacks(folder):
+    """Of each round of cpu.sh that went on: its name, how often the thread that carries the server after the crash moved soon
+    after the machine's first word, and how often later, in how many seconds."""
+    found = []
+    for of in sorted(file.parent for file in pathlib.Path(folder).glob("*/round.json")):
+        # Its processor is the one that crashed: the second Linux starts on it and wakes no other.
+        number = json.loads((of / "round.json").read_text())["crash"]
+        sent = json.loads(re.search(r"^round: stop (.*)$", (of / "console.txt").read_text(errors="replace"), re.M)[1])["sent"]
+        words = [int(when) for when, n in re.findall(r"^(\d+) n=(\d+) ", (of / "far.txt").read_text(), re.M) if int(n) > sent]
+        moved = where((of / "looked.txt").read_text())[1][number]
+        if words:
+            first, last = words[0], words[-1]
+            soon = sum(first <= when <= first + SOON for when in moved)
+            found.append((of.name, soon, sum(first + SOON < when <= last for when in moved), (last - first - SOON) / 1e9))
+    if len(found) < 8:
+        raise ValueError(f"{len(found)} rounds went on, and it takes 8")
+    return found
+
+
+def moves(folder):
+    found = comebacks(folder)
+    for name, soon, later, seconds in found:
+        print(f"{name}: {soon} moves within {traps.SOON * 1000:.0f} ms after the comeback, {later} in the {seconds:.1f} s after that")
+    with_one = sum(soon > 0 for _, soon, _, _ in found)
+    early = sum(soon for _, soon, _, _ in found) / (len(found) * traps.SOON)
+    late = sum(later for _, _, later, _ in found) / sum(seconds for *_, seconds in found)
+    print(f"{early:.2f} moves a second within these {traps.SOON * 1000:.0f} ms, and {late:.2f} later")
+    print(f"{'OUT' if with_one <= 1 else 'OPEN'} in {with_one} of {len(found)} rounds its thread moved within {traps.SOON * 1000:.0f} ms")
+
+
+def enough(paused, folder):
+    paused = pathlib.Path(paused)
+    _, each, _ = traps.after_pauses(paused / "traps.txt", paused / "ran.txt")
+    lost = len(set().union(*each))
+    said, moved = where((paused / "looked.txt").read_text())
+    # It speaks after each pause, and before the first one of its disk and its turns.
+    if len(said) < traps.PAUSES:
+        raise ValueError(f"it spoke {len(said)} times, and it takes {traps.PAUSES}")
+    # The machine is on the first processor of its server. The other one is off.
+    after = sum(one <= when <= one + SOON for one in said[-traps.PAUSES:] for when in moved[0])
+    if not after:
+        raise ValueError("nothing was moved after the pauses")
+    by_one = 1 - (1 - lost / traps.PAUSES) ** (traps.PAUSES / after)
+    print(f"after {lost} of {traps.PAUSES} pauses something was missed, with {after} moves. So one move loses in {100 * by_one:.2f} of 100")
+    found = [soon for _, soon, _, _ in comebacks(folder)]
+    expected = OF * sum(1 - (1 - by_one) ** soon for soon in found) / len(found)
+    print(f"{'ENOUGH' if expected >= SEEN else 'OPEN' if expected >= LEAST else 'NOT ENOUGH'} {expected:.1f} of {OF} rounds are to be "
+          f"expected from the moves alone, and {SEEN} were seen")
 
 
 def packed(file):
@@ -212,7 +312,11 @@ def count(folder):
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "count":
         count(sys.argv[2])
-    elif len(sys.argv) == 4 and sys.argv[1] == "looked":
+    elif len(sys.argv) in (4, 5, 6) and sys.argv[1] == "looked":
         looked(*sys.argv[2:])
+    elif len(sys.argv) == 3 and sys.argv[1] == "moves":
+        moves(sys.argv[2])
+    elif len(sys.argv) == 4 and sys.argv[1] == "enough":
+        enough(*sys.argv[2:])
     else:
         main(*sys.argv[1:])

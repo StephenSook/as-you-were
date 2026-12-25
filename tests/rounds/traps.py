@@ -188,13 +188,13 @@ def share(ran, processors):
             raise ValueError(f"{name} did not run")
 
 
-def paused(file, ran):
-    """After how many of the pauses did the machine miss a trap soon?"""
+def after_pauses(file, ran):
+    """What it was asked to do, after which of the pauses each processor missed a trap soon, and how often another time."""
     text = open(file).read()
     read(text)
     lines = [line.split(" ", 1) for line in text.splitlines()]
     said = {what: [json.loads(rest) for which, rest in lines if which == what] for what in ("begin", "lost", "paused")}
-    soon, other, each = set(), 0, []
+    other, each = 0, []
     for at in range(said["begin"][0]["processors"]):
         here = set()
         own = [one for one in said["paused"] if one["processor"] == at]
@@ -207,11 +207,17 @@ def paused(file, ran):
                          if lost["turn"] == one["turn"] or 0 <= lost["at"] - one["to"] <= SOON}
                 here |= after
                 other += not after
-        soon |= here
         each.append(here)
     share(ran, said["begin"][0]["processors"])
-    if planted := said["begin"][0]["planted"]:
-        every = int(planted.split()[1])
+    return said["begin"][0], each, other
+
+
+def paused(file, ran):
+    """After how many of the pauses did the machine miss a trap soon?"""
+    begin, each, other = after_pauses(file, ran)
+    soon = set().union(*each)
+    if begin["planted"]:
+        every = int(begin["planted"].split()[1])
         left_out = set(range(every - 1, PAUSES, every))
         # Each processor left out its own.
         seen = left_out.intersection(*each)

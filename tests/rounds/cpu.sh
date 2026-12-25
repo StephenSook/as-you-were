@@ -21,7 +21,8 @@
 # Exit code: 0 all as it has to be, 1 it is not, 2 a round is not complete or not valid.
 # HOST_MODULE names a kernel module that is built already, and PROGRAMS a folder with virtax-vmm and virtax-worker;
 # without them zig, cargo and go have to be on the PATH. REGION is the size of the kept region in GiB (1). With LOOSE the
-# processors of the test server are not held apart (see apart), and a machine misses some traps of its breakpoint.
+# processors of the test server are not held apart (see apart), and a machine misses some traps of its breakpoint. Then
+# looked.txt of each round says where the threads of these processors ran, for below.py moves.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -180,7 +181,7 @@ stand() { # stand <name> <processor> <file>: this processor of the server panics
 
 round() { # round <kind> <number>
   local kind=$1 to=$out/$1-$2 crash=$(($2 % 4)) processors=${1%%-*} busy=0 plant=- clock='' moved=true
-  local boot from far faults=0 notifiers kept seed=$((SRANDOM % 32768))
+  local boot from far looks='' faults=0 notifiers kept seed=$((SRANDOM % 32768))
   RANDOM=$seed
   mkdir "$to"
   places before > "$to/apart.txt"
@@ -208,6 +209,7 @@ round() { # round <kind> <number>
     /root/cpu/cpu-round start $address $port /dev/nvme0n1 $processors 256 $busy ${AFTER:-12} $plant $clock"
   python3 -I "$here/cpu/far.py" "$address" "$port" "$to/far.txt" &
   far=$!
+  [ -z "${LOOSE:-}" ] || { python3 "$here/below.py" looked "$(server show "$n" | sed -n 's/^pid=//p')" "$to/looked.txt" & looks=$!; }
   # The crash comes only when the machine is protected; the count says when it never was.
   # shellcheck disable=SC2016 # the server's shell counts
   on 'for _ in $(seq 120); do grep -q "^round: \(kept\|FAILED\)" /root/cpu/start.txt && exit; sleep 0.5; done' || true # ignored: the count says when it never was protected
@@ -233,6 +235,7 @@ round() { # round <kind> <number>
   fi
   back "$boot"
   kill "$far" 2> /dev/null || true # ignored: it may have ended by itself
+  [ -z "$looks" ] || { kill "$looks" && wait "$looks"; }
   places after >> "$to/apart.txt"
   [ -z "${LOOSE:-}" ] || echo loose >> "$to/apart.txt"
   # Addresses and hashes of public certificates look like secrets to a scanner, and Ubuntu's list of programs with a
