@@ -1892,11 +1892,12 @@ impl Engine {
                 // from a recorded place whose header was not read could be
                 // another layer's, were this worker's view behind. Nothing is
                 // set aside on the record's account.
-                let fits = match self.has_record(name)? {
-                    true => self
+                let fits = match self.has_record(name) {
+                    Ok(true) => self
                         .local_store_fits(name, &found, false)
                         .map_err(|unfit| unfit.to_string()),
-                    false => Err("this worker keeps no copy of it".to_owned()),
+                    Ok(false) => Err("this worker keeps no copy of it".to_owned()),
+                    Err(error) => Err(error.to_string()),
                 };
                 match fits.map(|()| self.whole_layer(name, &found, end, map)) {
                     Err(why) => why,
