@@ -463,8 +463,8 @@ pub(crate) enum LettingGo {
     AwaitsWord,
     /// Never, but by the removal of its machine: a disk the storage server
     /// does not serve. And not by that either, only by its own removal, when
-    /// it would then pass for one that lacks nothing
-    /// ([`Shared::would_pass_for_empty`]).
+    /// it could then pass for one that lacks nothing
+    /// ([`Shared::could_pass_for_empty`]).
     Kept,
     /// Not now, for this reason: it stays here, and nothing of it is written.
     NotNow(&'static str),
@@ -524,17 +524,13 @@ impl HeldMachine {
     }
 }
 
-/// The closed layers of `volume` that the cluster does not know whole, each
-/// with whether the pool has nothing of it.
-fn not_whole<'a>(
-    state: &'a State,
-    volume: &VolumeName,
-) -> impl Iterator<Item = (&'a LayerName, bool)> {
+/// The closed layers of `volume` that the cluster does not know whole.
+fn not_whole<'a>(state: &'a State, volume: &VolumeName) -> impl Iterator<Item = &'a LayerName> {
     let found = state.volumes.get(volume);
     let closed = found.into_iter().flat_map(|found| &found.frozen);
-    closed.filter_map(|layer| match state.layers.get(layer) {
-        Some(known) if known.is_whole() => None,
-        known => Some((layer, known.is_none_or(|known| known.segments.is_empty()))),
+    closed.filter(|layer| {
+        let known = state.layers.get(*layer);
+        !known.is_some_and(|known| known.is_whole())
     })
 }
 
@@ -2470,31 +2466,31 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
             })
     }
 
-    /// Whether the cluster would take a closed layer of `volume` for one that
-    /// nothing was ever written to if this worker let the volume go: the
-    /// storage server does not serve it, as a log of it lacks something, so
-    /// nothing here brings its closed layers to the pool, and of one of them
-    /// the pool has nothing. The disk, and each copy that has that layer
-    /// beneath it, would then be opened without what was in it.
-    fn would_pass_for_empty(&self, volume: &VolumeName) -> bool {
-        let state = self.parts.cluster.state();
-        self.why_not_brought(&state, volume).is_some()
-            && not_whole(&state, volume).any(|(_, has_none)| has_none)
+    /// The volumes the storage server does not serve as a log of them lacks
+    /// something, each with why.
+    fn lacking(&self) -> BTreeMap<VolumeName, String> {
+        self.parts.link.heard.read(|heard| {
+            let lacking = heard.lacking.iter();
+            lacking
+                .filter(|(volume, _)| heard.behind.contains_key(*volume))
+                .map(|(volume, why)| (volume.clone(), why.clone()))
+                .collect()
+        })
     }
 
-    /// Why nothing brings the closed layers of `volume` to the pool: this
-    /// worker has the volume, and its storage server does not serve it, as a
-    /// log of it lacks something. None for any other volume.
-    fn why_not_brought(&self, state: &State, volume: &VolumeName) -> Option<String> {
-        let found = state.volumes.get(volume)?;
+    /// Whether the cluster could take a closed layer of `volume`, one of
+    /// [`Self::lacking`], for one that nothing was ever written to if this
+    /// worker let the volume go: it does once the pool has no place of that
+    /// layer. The disk, and each copy that has that layer beneath it, would
+    /// then be opened without what was in it. A place it has now says nothing:
+    /// it can be on its way back, and nothing here brings the layer to the
+    /// pool.
+    fn could_pass_for_empty(&self, state: &State, volume: &VolumeName) -> bool {
+        let Some(found) = state.volumes.get(volume) else {
+            return false;
+        };
         let has = found.held.as_ref().or(found.open.as_ref());
-        if has != Some(&self.node()) {
-            return None;
-        }
-        self.parts.link.heard.read(|heard| {
-            let behind = heard.behind.contains_key(volume);
-            behind.then(|| heard.lacking.get(volume).cloned()).flatten()
-        })
+        has == Some(&self.node()) && not_whole(state, volume).next().is_some()
     }
 
     /// The disks that are not this worker's any more and that its storage
@@ -2524,13 +2520,16 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
     /// writes its live layer to the pool, where another worker may have
     /// written it since.
     fn letting_go(&self, volume: &VolumeName, removed: bool) -> LettingGo {
-        let (held, given_up, refused, server_holds, behind) = self.parts.link.heard.read(|heard| {
+        // One look: a new link has nothing of what the one before it said.
+        let heard = &self.parts.link.heard;
+        let (held, given_up, refused, server_holds, behind, lacks) = heard.read(|heard| {
             (
                 heard.held.contains(volume),
                 heard.given_up.contains(volume) || heard.giving_up.contains(volume),
                 heard.give_up_refused.contains(volume),
                 heard.server_holds,
                 heard.behind.contains_key(volume),
+                heard.lacking.contains_key(volume),
             )
         });
         let elsewhere = match self.is_elsewhere(volume) {
@@ -2546,11 +2545,11 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         if removed && let Some(order) = self.let_go_removed(volume) {
             return LettingGo::By(order);
         }
-        if behind && (!removed || self.would_pass_for_empty(volume)) {
+        let stays = || lacks && self.could_pass_for_empty(&self.parts.cluster.state(), volume);
+        if behind && (!removed || stays()) {
             return LettingGo::Kept;
         }
         if elsewhere {
-            let heard = &self.parts.link.heard;
             let refused = heard.read(|heard| heard.elsewhere_refused.contains(volume));
             if refused || server_holds == Some(false) {
                 return LettingGo::NotNow(NOT_WITHOUT_WRITING);
@@ -4702,9 +4701,10 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             tracing::warn!(%id, ?on, "the state places the machine on another worker, but it runs here and nothing moved it: it is kept running here");
         }
         let behind = self.shared.behind();
-        let kept_alone: BTreeSet<&VolumeName> = behind
+        let (lacking, now) = (self.shared.lacking(), self.shared.parts.cluster.state());
+        let kept_alone: BTreeSet<&VolumeName> = lacking
             .keys()
-            .filter(|volume| self.shared.would_pass_for_empty(volume))
+            .filter(|volume| self.shared.could_pass_for_empty(&now, volume))
             .collect();
         let refused = self.shared.elsewhere_refused();
         let held: Vec<MachineId> = lock(&self.shared.held)
@@ -5111,16 +5111,16 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     }
 
     /// Says of each copy that waits for a closed layer of a disk that the
-    /// storage server does not serve, as its log lacks something, that it does
-    /// not become ready, and why: nothing here brings that layer to the pool.
+    /// storage server does not serve, as a log of it lacks something, why it
+    /// does not become ready: nothing here brings that layer to the pool. The
+    /// log can be the one of another layer of that disk.
     fn tell_what_copies_wait_for(&mut self, state: &State) {
         let shared = &self.shared;
-        for volume in shared.behind().keys() {
-            let Some(why) = shared.why_not_brought(state, volume) else {
+        for (volume, why) in &shared.lacking() {
+            if !shared.could_pass_for_empty(state, volume) {
                 continue;
-            };
-            let closed: BTreeSet<&LayerName> =
-                not_whole(state, volume).map(|(layer, _)| layer).collect();
+            }
+            let closed: BTreeSet<&LayerName> = not_whole(state, volume).collect();
             let copies = state.volumes.iter().filter(|(copy, found)| {
                 *copy != volume
                     && found
@@ -5130,7 +5130,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             });
             for (copy, _) in copies {
                 let why = format!(
-                    "the part it shares with {volume}. It does not get it: only {} has the log of that part, and it is not whole: {why}",
+                    "the part it shares with {volume}, which the pool does not have whole. Only {} could bring it there, and it does not serve {volume}: {why}",
                     shared.node()
                 );
                 if self.copies_told.get(copy) == Some(&why) {

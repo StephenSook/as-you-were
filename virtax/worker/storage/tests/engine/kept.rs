@@ -1372,6 +1372,76 @@ fn reads_again(place: &Place, path: &Path) {
     std::fs::rename(aside(place, path), path).expect("put back");
 }
 
+/// Does `opens` while the files in `folder` can be read, but not which there
+/// are: by its rights, which hold for root too once this thread is another
+/// user for the drive.
+fn unlisted<T>(place: &Place, folder: &Path, opens: impl FnOnce() -> T) -> T {
+    use std::os::unix::fs::PermissionsExt as _;
+    fn all_may(at: &Path) {
+        let is = std::fs::symlink_metadata(at).expect("there");
+        if is.is_symlink() {
+            return;
+        }
+        std::fs::set_permissions(at, std::fs::Permissions::from_mode(0o777)).expect("rights");
+        if is.is_dir() {
+            for entry in std::fs::read_dir(at).expect("a folder") {
+                all_may(&entry.expect("an entry").path());
+            }
+        }
+    }
+    /// The user again that the thread was, also when the test fails.
+    struct Again(libc::uid_t);
+    impl Drop for Again {
+        fn drop(&mut self) {
+            // SAFETY: it changes nothing but whose rights this thread has.
+            unsafe { libc::setfsuid(self.0) };
+        }
+    }
+    all_may(place.dir.path());
+    let rights = |mode| std::fs::set_permissions(folder, std::fs::Permissions::from_mode(mode));
+    rights(0o333).expect("rights");
+    // SAFETY: as above.
+    let again = Again(unsafe { libc::geteuid() });
+    if again.0 == 0 {
+        // SAFETY: as above.
+        unsafe { libc::setfsuid(65534) };
+    }
+    std::fs::read_dir(folder).expect_err("not listed");
+    let opened = opens();
+    drop(again);
+    if folder.exists() {
+        rights(0o777).expect("rights");
+    }
+    opened
+}
+
+/// A server that keeps no disks opens a disk as before: with the log on its
+/// drive, also when which files that has cannot be read for a moment. What it
+/// did not push yet is nowhere else.
+#[test]
+fn a_server_that_keeps_no_disks_reads_a_log_whose_files_it_cannot_list() {
+    let place = Place::small();
+    let volume = VolumeName::from("v");
+    let mut model = Model::new(SIZE);
+    opened_by(&place, Some(HERE));
+    let first = place.worker(HERE);
+    place.set_broken(true);
+    let disk = first.warm(&volume).expect("a volume warms");
+    for at in 0..6 {
+        model.write(&disk, at * MIB, &pattern(at + 1, MIB as usize));
+    }
+    disk.flush().expect("a flush");
+    drop(disk);
+    let _ = first.stop();
+    place.set_broken(false);
+
+    let layer = place.dir.path().join(HERE).join("layers").join("v-0");
+    let second = place.worker(HERE);
+    let disk = unlisted(&place, &layer, || second.warm(&volume));
+    model.check(&disk.expect("served"));
+    assert!(second.stop());
+}
+
 /// A read of the drive that fails says nothing of what is there: the disk is
 /// not served, and it is once the drive reads again, by the next opening, also
 /// when how much was answered is not known any more. It is at once where the
@@ -1464,6 +1534,56 @@ fn a_sound_disk_is_served_once_its_drive_reads_again() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// A closed layer whose log is all in the pool, and of which the drive has no
+/// more than what a crash leaves of a folder that was being made, lacks
+/// nothing: the disk is served, and it is on no list. It waits when it cannot
+/// be read what is in the folder.
+#[test]
+fn a_closed_layer_that_the_pool_has_is_served_when_its_folder_was_being_made() {
+    let volume = VolumeName::from("v");
+    for half_made in [false, true] {
+        for listed_at_once in [true, false] {
+            let case = format!("half made {half_made}, listed at once {listed_at_once}");
+            let place = Place::small();
+            let mut model = Model::new(SIZE);
+            opened_by(&place, Some(HERE));
+            let first = Server::boots(&place, "a", None);
+            let disk = first.engine.warm(&volume).expect("a volume warms");
+            for block in 0..8 {
+                model.write(&disk, block * 4096, &pattern(block + 1, 4096));
+            }
+            disk.flush().expect("a flush");
+            assert!(first.engine.settle(Duration::from_secs(60)));
+            place.set_broken(true);
+            let frozen = first.engine.freeze(&volume, LayerName::from("v-1"));
+            frozen.expect("frozen");
+            recorded(&place, Lost::TheEndOfAFrozenOne, Some(HERE));
+            drop(disk);
+            first.ends();
+            place.set_broken(false);
+            let layer = place.dir.path().join(HERE).join("layers").join("v-0");
+            std::fs::remove_dir_all(&layer).expect("the layer");
+            std::fs::create_dir(&layer).expect("the folder");
+            if half_made {
+                std::fs::write(layer.join("layer.new"), [1, 2, 3]).expect("half a record");
+            }
+            let second = Server::boots(&place, "b", Some("a"));
+            if !listed_at_once {
+                match unlisted(&place, &layer, || second.engine.warm(&volume)) {
+                    Err(EngineError::Io { .. }) => {}
+                    other => panic!("{case}: {:?}", other.map(|_| "served")),
+                }
+            }
+            match second.engine.warm(&volume) {
+                Ok(disk) => model.check(&disk),
+                Err(why) => panic!("{case}: {why}"),
+            }
+            assert!(!listed(&place).contains("lacking"), "{case}");
+            second.ends();
+        }
+    }
 }
 
 /// What the drive gives of the checkpoints of a log.
@@ -1612,6 +1732,54 @@ fn a_checkpoint_read_at_the_second_asking(drive: Drive) {
     };
     model.check(&disk);
     assert!(refused > 0, "the pool did not answer at first");
+    drop(disk);
+    server.ends();
+}
+
+/// An older release left the newer checkpoint of a log and an older one in two
+/// places for the same, and the one that opens the disk gives one of them back.
+/// A pool that does not read at the first asking does not have it give back
+/// the newer one: the disk waits.
+#[test]
+fn of_two_checkpoints_none_is_given_back_while_one_does_not_read() {
+    let place = Place::small();
+    let volume = VolumeName::from("v");
+    let mut model = Model::new(SIZE);
+    opened_by(&place, Some(HERE));
+    let first = Server::boots(&place, "a", None);
+    let disk = first.engine.warm(&volume).expect("a volume warms");
+    written_through_checkpoints(&first.engine, &mut model, &disk, 2, 10);
+    let (older, newer) = first
+        .engine
+        .checkpoint_slot_twice(&volume, virtax_storage::engine::Twice::Newer)
+        .expect("a second place");
+    written_through_checkpoints(&first.engine, &mut model, &disk, 1, 40);
+    settle(&first.engine);
+    drop(disk);
+    first.ends();
+    let told = place.record.told().len();
+    let pool = Arc::new(FailsAtFirst {
+        pool: place.base(),
+        segment: place.segment,
+        asked: std::sync::Mutex::default(),
+    });
+    let server = Server::boots_on(&place, pool, "b", Some("a"));
+    let mut waited = 0;
+    let disk = loop {
+        match server.engine.warm(&volume) {
+            Ok(disk) => break disk,
+            Err(EngineError::Pool(_)) if waited < 100 => waited += 1,
+            Err(other) => panic!("after {waited}: {other:?}"),
+        }
+        assert_eq!(given_back_since(&place, told), Vec::new(), "it waits");
+        assert!(!listed(&place).contains("lacking"));
+    };
+    model.check(&disk);
+    assert!(server.engine.agree(&volume).expect("a word"));
+    let given = given_back_since(&place, told);
+    assert!(!given.contains(&newer), "the newer one: {given:?}");
+    assert!(given.contains(&older), "the older one stays: {given:?}");
+    assert!(waited > 0, "the pool did not read at first");
     drop(disk);
     server.ends();
 }

@@ -1244,9 +1244,17 @@ impl Engine {
         if !live {
             return Ok(());
         }
-        let files = fs::read_dir(&dir).and_then(Iterator::collect::<Result<Vec<_>, _>>);
+        let files = fs::read_dir(&dir).and_then(|entries| match self.kept() {
+            Some(_) => entries.collect::<Result<Vec<_>, _>>(),
+            None => Ok(entries.filter_map(Result::ok).collect()),
+        });
+        let files = match files {
+            Err(source) if self.kept().is_some() => return Err(unread(&dir)(source)),
+            // Then it is read, though it can end too early: set aside for the
+            // pool's, what only this copy has would be lost.
+            files => files.unwrap_or_default(),
+        };
         let last_local = files
-            .map_err(unread(&dir))?
             .iter()
             .filter_map(|entry| entry.file_name().to_str()?.parse::<u64>().ok())
             .max();
@@ -1795,7 +1803,7 @@ impl Engine {
         found.refuse_overwritten(&any)?;
         let answered = self.answered(name, false)?;
         let folder = self.shared.layers_root.join(escaped(name.as_str()));
-        if answered.is_some_and(|batches| batches > 0) && has_anything(&folder) {
+        if answered.is_some_and(|batches| batches > 0) && has_anything(&folder)? {
             // Not set aside, also without its record: it can be all that is
             // left of what was answered.
             self.local_store_fits(name, &found, true)
@@ -3759,12 +3767,23 @@ const OPENED_AT_ONCE: usize = 8;
 
 const WRITING: &str = ".new";
 
-/// Whether there is anything in `folder`, also when that cannot be read.
-fn has_anything(folder: &Path) -> bool {
-    match fs::read_dir(folder) {
-        Ok(mut entries) => entries.next().is_some(),
-        Err(error) => error.kind() != std::io::ErrorKind::NotFound,
+/// Whether there is anything of a layer in `folder`. A record that a crash
+/// left half made is nothing of one: the folder was new then.
+fn has_anything(folder: &Path) -> Result<bool, EngineError> {
+    let unread = |source| EngineError::Io {
+        what: format!("reading {}", folder.display()),
+        source,
+    };
+    let entries = match fs::read_dir(folder) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        entries => entries.map_err(unread)?,
+    };
+    for entry in entries {
+        if entry.map_err(unread)?.file_name() != "layer.new" {
+            return Ok(true);
+        }
     }
+    Ok(false)
 }
 
 /// Refuses, before the last try, a chain whose first frozen layer that is

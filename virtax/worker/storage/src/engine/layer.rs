@@ -2821,11 +2821,13 @@ const SETTLE_MOST: usize = 16;
 /// until the writer's next open or take-over, and a running writer reads its
 /// slots only at open: a move of its volume fails until its worker's storage
 /// server is started again, and a rolling restart onto this build settles
-/// them all.
+/// them all. With `all_read`, a choice that cannot be read now is no reason to
+/// take another: the read's error is the answer, and nothing is settled.
 pub fn settle_checkpoint_slots(
     found: &mut super::place::Found,
     segment: u64,
     layer: &AnyLayer,
+    all_read: bool,
 ) -> Result<Vec<Settled>, EngineError> {
     if found.checkpoint_twice.is_empty() {
         return Ok(Vec::new());
@@ -2885,9 +2887,18 @@ pub fn settle_checkpoint_slots(
                     (*index, place)
                 })
                 .collect();
-            let Some(read) = decoded(layer_tag, slot, |from, into| {
-                layout.read(&chosen, from, into).ok()
-            }) else {
+            let unread = std::cell::RefCell::new(None);
+            let read = decoded(layer_tag, slot, |from, into| {
+                let read = layout.read(&chosen, from, into);
+                read.map_err(|error| unread.replace(Some(error))).ok()
+            });
+            match unread.into_inner() {
+                // No place for it: it was never written.
+                None | Some(EngineError::Invalid(_)) => {}
+                Some(error) if all_read => return Err(error),
+                Some(_) => {}
+            }
+            let Some(read) = read else {
                 continue;
             };
             match &best {
