@@ -1,0 +1,4 @@
+{"sample":true,"server":1,"panic":"[   87.001000] Kernel panic - not syncing: sysrq triggered crash","planted":"sysrq","panic_seen_ns":5004003000000,"back":"second_linux","back_ns":5004612000000}
+{"sample":true,"server":2,"panic":"[   87.002000] Kernel panic - not syncing: sysrq triggered crash","planted":"sysrq","panic_seen_ns":5004011000000,"back":"second_linux","back_ns":5004636000000}
+{"sample":true,"server":3,"panic":"[   87.003000] Kernel panic - not syncing: sysrq triggered crash","planted":"sysrq","panic_seen_ns":5004019000000,"back":"second_linux","back_ns":5004660000000}
+{"sample":true,"panic_window_ns":16000000}

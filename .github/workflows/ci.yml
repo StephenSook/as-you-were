@@ -178,11 +178,26 @@ jobs:
       - run: python3 tests/claims.py
       - run: bash tests/ci/selftest.sh claims
 
-  site:
+  # The page: its tests in parts side by side, and each planted fault as a part of its own.
+  site-part:
+    name: site (${{ matrix.part }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [tests-1, tests-2, tests-3, tests-4, number, types, skipped, none]
     env:
       AYW_PREPARE: 1
+    outputs:
+      tests-1: ${{ steps.part.outputs.tests-1 }}
+      tests-2: ${{ steps.part.outputs.tests-2 }}
+      tests-3: ${{ steps.part.outputs.tests-3 }}
+      tests-4: ${{ steps.part.outputs.tests-4 }}
+      number: ${{ steps.part.outputs.number }}
+      types: ${{ steps.part.outputs.types }}
+      skipped: ${{ steps.part.outputs.skipped }}
+      none: ${{ steps.part.outputs.none }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -192,8 +207,26 @@ jobs:
         with:
           node-version: 22.24.0
           package-manager-cache: false
-      - run: bash tests/ci/site.sh
-      - run: bash tests/ci/selftest.sh site
+      - id: part
+        run: bash tests/ci/site.sh part "$PART"
+        env:
+          PART: ${{ matrix.part }}
+
+  # Green only when every part ran and said what it did, and when no test was left out between them.
+  site:
+    needs: [site-part]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash tests/ci/selftest.sh site count
+      - run: bash tests/ci/site.sh whole
+        env:
+          RESULT: ${{ needs.site-part.result }}
+          SAID: ${{ toJSON(needs.site-part.outputs) }}
 
   zig:
     runs-on: ubuntu-24.04

@@ -1,0 +1,2 @@
+{"sample":true,"step":"open","t_ms":0,"server":0,"data":{}}
+{"sample":true,"step":"stream","t_ms":10000,"server":0,"data":{"result":"continuous"}}
