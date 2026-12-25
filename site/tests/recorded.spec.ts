@@ -204,8 +204,11 @@ test('no crack runs through the words of the label or through the arrow, on ever
   for (const path of ['/', '/?run=real'])
     for (const [width, height] of [[1920, 1080], [1440, 900], [1024, 768], [834, 1194], [820, 1180], [768, 1024], [430, 932], [390, 844], [360, 740]] as const) {
       await page.setViewportSize({ width, height })
+      await page.clock.resume()
       await page.goto(path)
       await page.clock.runFor(8000)
+      // Else it goes on between two pictures, and on a slow computer the server is back in the second one.
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
       await page.locator('.crash').click()
       await page.clock.runFor(900)
       await expect(page.locator('.server[data-hit]')).not.toHaveCount(0)
