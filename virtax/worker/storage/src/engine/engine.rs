@@ -1398,7 +1398,9 @@ impl Engine {
         }
         let why = match self.local_store_fits(name, found, live) {
             Ok(()) => return Ok(true),
-            Err(Unfit::Unread { what, source }) if self.kept().is_some() => {
+            // It can be all there is of the layer, which is not whole in the
+            // pool.
+            Err(Unfit::Unread { what, source }) if live && self.kept().is_some() => {
                 return Err(EngineError::Io { what, source });
             }
             Err(why) => why.to_string(),
