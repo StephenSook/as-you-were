@@ -486,9 +486,16 @@ test('two answers in one millisecond, a slow caller and one that rests are taken
 const elsewhere: Record<string, string> = {
   'ways-to-die-ours-hang-went-on': 'the server hung, and the page has only panics',
   'rented-controls-1-went-on-metal-35828c8b-35828c8b': 'a part of my change was left out',
+  'rented-controls-2-went-on-metal-59704e32-59704e32': 'a part of my change was left out',
+  'rented-1-went-on-metal-35828c8b-35828c8b': 'an earlier build on the same server, and the page has the rounds of the release',
+  'rented-traps-1-went-on': 'eight machines at once, and the page shows one',
+  'rented-commit-1-went-on': 'one crash for one COMMIT, and no series',
   'away-ours-59704e324-went-on': 'the machine was moved after the crash',
 }
 type Facts = Record<string, { value: number; n: number; unit: string; source_line: string }>
+// A sentence can say it in words when all of them went on: "after our three crashes", "in the one crash".
+const inWords = (line: string, { value, n }: { value: number; n: number }): boolean =>
+  value === n && new RegExp(`\\b${['no', 'one', 'two', 'three'][n] ?? n} crash(es)?\\b`).test(line)
 function differences(readme: string, facts: Facts, series: (Run | Tally | Session)[], own: string[]): string[] {
   const found: string[] = []
   // In facts.json a count can also be the one of the machines that were lost.
@@ -514,7 +521,7 @@ function differences(readme: string, facts: Facts, series: (Run | Tally | Sessio
       // The page names each lost job by itself, and build-run.ts holds their number against this fact.
       const jobs = series.some((one) => 'jobs' in one && one.jobs!.lost.length === fact?.value && facts[id]!.source_line.startsWith(`${one.folder}/`))
       if (!onPage.has(id) && !(id in elsewhere) && !jobs) found.push(`the README has ${id}, and the page does not`)
-      if (!jobs && !line.includes(`${fact?.value} of ${fact?.n}`)) found.push(`the README does not say ${fact?.value} of ${fact?.n} beside ${id}`)
+      if (!jobs && !line.includes(`${fact?.value} of ${fact?.n}`) && !(fact && inWords(line, fact))) found.push(`the README does not say ${fact?.value} of ${fact?.n} beside ${id}`)
     }
   }
   return found
@@ -537,6 +544,8 @@ test('the README and the page say the same of how often a machine went on', () =
   expect(differences(readme.replaceAll(said, '5 of 5'), facts, series, own).join()).toMatch(/README does not say .* beside ours-public-carried-on/)
   expect(differences(readme, facts, series.map((one) => (one === jobs ? { ...jobs, went_on: { ...jobs.went_on, value: 5 }, of: { ...jobs.of, value: 5 } } : one)), own).join()).toMatch(/the page says 5 of 5/)
   expect(differences(readme, facts, series.filter((one) => one !== three), own).join()).toMatch(/README has cluster-ours-went-on, and the page does not/)
+  expect(readme).toContain('after our three crashes')
+  expect(differences(readme.replace('after our three crashes', 'after our two crashes'), facts, series, own).join()).toMatch(/README does not say 3 of 3 beside rented-2-went-on/)
   expect(differences(readme, facts, series.map((one) => (one === jobs ? { ...jobs, jobs: { ...jobs.jobs!, lost: jobs.jobs!.lost.map((lost) => ({ ...lost, after: '1.0' })) } } : one)), own).join()).toMatch(/when the last answer/)
 })
 
