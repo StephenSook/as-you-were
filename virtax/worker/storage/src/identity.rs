@@ -13,6 +13,9 @@ use virtax_machine::VolumeName;
 use crate::engine::LayerName;
 
 const FILE: &str = "store";
+/// The file by which a person says, in a layer's folder, that what this
+/// server's drive has of its log counts.
+pub const OWN_END: &str = "own-end";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct Kept {
@@ -23,6 +26,20 @@ struct Kept {
     /// The live layers refused for being not in this store,
     /// by layer, each with its volume: refused until the volume is dropped.
     behind: BTreeMap<String, String>,
+    /// The layers whose log was found here to lack what a machine had been
+    /// told is written: refused until a person lets what is left of it count,
+    /// or the volume is dropped.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    lacking: BTreeMap<String, Lacking>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct Lacking {
+    volume: String,
+    why: String,
+    /// Whether a person had said so when this server started.
+    #[serde(skip)]
+    counts: bool,
 }
 
 /// How the store came to this server as it started.
@@ -63,12 +80,15 @@ impl Identity {
         let path = local.join(FILE);
         match fs::read(&path) {
             Ok(bytes) => {
-                let kept: Kept = std::str::from_utf8(&bytes)
+                let mut kept: Kept = std::str::from_utf8(&bytes)
                     .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
                     .and_then(|text| {
                         toml::from_str(text)
                             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
                     })?;
+                for (layer, lacking) in &mut kept.lacking {
+                    lacking.counts = own_end(local, layer).try_exists()?;
+                }
                 Ok((Self::kept(path, kept), Came::Had))
             }
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
@@ -85,6 +105,7 @@ impl Identity {
                         id: fresh_id()?,
                         fresh: came == Came::New,
                         behind: BTreeMap::new(),
+                        lacking: BTreeMap::new(),
                     },
                 );
                 identity.write(&identity.kept_now())?;
@@ -149,10 +170,88 @@ impl Identity {
     /// `volume` is dropped here: what of it was refused no longer is.
     pub fn dropped(&self, volume: &VolumeName) -> io::Result<()> {
         self.change(|kept| {
-            let before = kept.behind.len();
+            let before = kept.behind.len() + kept.lacking.len();
             kept.behind.retain(|_, of| of != volume.as_str());
-            kept.behind.len() != before
+            kept.lacking.retain(|_, of| of.volume != volume.as_str());
+            kept.behind.len() + kept.lacking.len() != before
         })
+    }
+
+    fn own_end(&self, layer: &LayerName) -> PathBuf {
+        own_end(
+            self.path.parent().expect("a file of the store"),
+            layer.as_str(),
+        )
+    }
+
+    /// Keeps `volume` refused, through any restart, as the log of its `layer`
+    /// lacks what `why` says, and answers that with what a person can do.
+    pub fn refuse_lacking(
+        &self,
+        volume: &VolumeName,
+        layer: &LayerName,
+        why: &str,
+    ) -> io::Result<String> {
+        let word = self.own_end(layer);
+        // One left there from before says nothing of this.
+        match fs::remove_file(&word) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+        let why = format!(
+            "{why}. To take what is left of it: make the file '{}', start the storage server again, and start the machine",
+            word.display()
+        );
+        let lacking = Lacking {
+            volume: volume.as_str().to_owned(),
+            why: why.clone(),
+            counts: false,
+        };
+        self.change(|kept| {
+            kept.lacking.insert(layer.as_str().to_owned(), lacking);
+            true
+        })?;
+        Ok(why)
+    }
+
+    /// Why `layer` is refused as its log lacks something, while it is.
+    pub fn lacks(&self, layer: &LayerName) -> Option<String> {
+        let kept = self.kept_mut();
+        let lacking = kept.lacking.get(layer.as_str())?;
+        (!lacking.counts).then(|| lacking.why.clone())
+    }
+
+    /// Each layer refused as its log lacks something, with its volume and why.
+    pub fn lacking(&self) -> Vec<(VolumeName, LayerName, String)> {
+        let kept = self.kept_mut();
+        let refused = kept.lacking.iter().filter(|(_, lacking)| !lacking.counts);
+        refused
+            .map(|(layer, lacking)| {
+                (
+                    VolumeName::from(lacking.volume.as_str()),
+                    LayerName::from(layer.as_str()),
+                    lacking.why.clone(),
+                )
+            })
+            .collect()
+    }
+
+    /// Whether a person said that what is left of `layer` counts.
+    pub fn counts_as_it_is(&self, layer: &LayerName) -> bool {
+        let kept = self.kept_mut();
+        let lacking = kept.lacking.get(layer.as_str());
+        lacking.is_some_and(|lacking| lacking.counts)
+    }
+
+    /// `layer` was opened with what is left of it: the person's word is done
+    /// with, and what it is answered from now on counts as that of any other.
+    pub fn taken_as_it_is(&self, layer: &LayerName) -> io::Result<()> {
+        // First: a word left there would count for the next loss too.
+        match fs::remove_file(self.own_end(layer)) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+        self.change(|kept| kept.lacking.remove(layer.as_str()).is_some())
     }
 
     /// A worker ordered the store named `id` known: it is no longer new.
@@ -199,6 +298,11 @@ impl Identity {
         }
         Ok(())
     }
+}
+
+fn own_end(local: &Path, layer: &str) -> PathBuf {
+    let layers = local.join("layers");
+    layers.join(crate::engine::escaped(layer)).join(OWN_END)
 }
 
 fn fresh_id() -> io::Result<String> {
