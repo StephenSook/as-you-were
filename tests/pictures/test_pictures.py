@@ -1,4 +1,5 @@
 """The pictures of docs/pictures/ are what the raw files say, and nothing in them belongs to a rented server."""
+import gzip
 import hashlib
 import importlib.util
 import json
@@ -13,7 +14,7 @@ import pytest
 HERE = Path(__file__).parent
 ROOT = HERE.parents[1]
 PICTURES = ROOT / "docs/pictures"
-NAMES = ("contrast", "silences", "answers", "console", "how")
+NAMES = ("contrast", "commit", "silences", "answers", "console", "how")
 # Those that are drawn once more for a narrow screen.
 TWICE = ("contrast", "silences")
 
@@ -104,7 +105,7 @@ def test_the_front_page_has_them():
     assert draw.put(readme, draw.make(SERIES, ROUND, CONTROLS, pngs=False)[1]) == readme
     for spoiled in (readme.replace(draw.MARKS[0], ""), readme.replace(draw.MARKS[0], "", 1), readme + "".join(draw.MARKS)):
         with pytest.raises(draw.Refused):
-            draw.put(spoiled, ["x", "y"])
+            draw.put(spoiled, ["x", "y", "z"])
     for name in NAMES:
         assert f"docs/pictures/{name}.svg" in readme or f"]({name}.svg)" in (PICTURES / "README.md").read_text(encoding="utf-8"), f"no way to {name}"
     assert "](docs/pictures/README.md)" in readme, "the front page has no way to the other pictures"
@@ -126,6 +127,77 @@ def test_what_the_picture_of_all_silences_leaves_out_stands_beneath_it(tmp_path)
         (tmp_path / "results/facts.json").write_text(json.dumps(spoiled), encoding="utf-8")
         with pytest.raises(draw.Refused):
             draw.crashes_elsewhere(tmp_path)
+
+
+PAIR = ROOT / draw.PAIR
+
+
+@pytest.fixture
+def pair(tmp_path):
+    return Path(shutil.copytree(PAIR, tmp_path / "psql-pair"))
+
+
+def respoken(path, old, new):
+    """The recording with other words in it. A word can be spread over many pieces, so the pieces are put together first, each with its own moment."""
+    raw = gzip.decompress(path.read_bytes()) if path.suffix == ".gz" else path.read_bytes()
+    head, *events = map(json.loads, raw.decode("ascii").splitlines())
+    signs = [[at, sign] for at, kind, words in events if kind == "o" for sign in words]
+    whole = "".join(sign for _, sign in signs)
+    at = whole.rindex(old)
+    signs[at][1] = new
+    for one in signs[at + 1:at + len(old)]:
+        one[1] = ""
+    text = "\n".join(json.dumps(one) for one in [head, *([when, "o", words] for when, words in signs if words)]).encode()
+    path.write_bytes(gzip.compress(text, mtime=0) if path.suffix == ".gz" else text)
+
+
+def test_a_session_says_the_same_in_other_pieces(pair):
+    made = draw.commit_picture(PAIR)
+    for path in [*pair.glob("*/psql.cast"), *pair.glob("*/console.cast.gz")]:
+        respoken(path, "Kernel", "Kernel")
+    assert draw.commit_picture(pair) == made
+
+
+@pytest.mark.parametrize("file, old, new", [
+    ("plain/console.cast.gz", "Kernel panic - not syncing", "all is well"),
+    ("ours/console.cast.gz", "goes on", "Kernel panic - not syncing"),
+    ("ours/psql.cast", "\r\nCOMMIT\r\n", "\r\nROLLBACK\r\n"),
+    ("ours/psql.cast", "before the crash |", "after the crash  |"),
+    ("plain/psql.cast", "server closed the connection", "server kept the connection"),
+    ("plain/psql.cast", "You are currently not connected to a database.", "COMMIT"),
+    ("ours/psql.cast", "SELECT", "\x08SELECT"),
+])
+def test_a_session_with_another_ending_gives_no_picture(pair, file, old, new):
+    respoken(pair / file, old, new)
+    with pytest.raises(draw.Refused):
+        draw.commit_picture(pair)
+
+
+def test_another_process_after_the_panic_gives_no_picture(pair):
+    row = draw.Session(pair / "ours").rows[-1][1]
+    for old in (f"{row[2]}\r\n", f"{row[1]} |"):
+        shutil.copyfile(PAIR / "ours/psql.cast", pair / "ours/psql.cast")
+        respoken(pair / "ours/psql.cast", old, old.replace(old[0], str((int(old[0]) + 1) % 10), 1))
+        with pytest.raises(draw.Refused):
+            draw.commit_picture(pair)
+
+
+def test_two_clocks_give_no_picture(pair):
+    change(pair / "ours/psql.cast", '"start_utc": "20', '"start_utc": "21')
+    with pytest.raises(draw.Refused):
+        draw.commit_picture(pair)
+
+
+def test_a_moment_is_that_of_its_sign(tmp_path):
+    """The panic counts from the last sign of its words, an answer from its first. A colour in the words and pieces of them change nothing."""
+    def cast(name, *events):
+        text = "\n".join(map(json.dumps, [{"version": 2, "start_utc": "2026-12-25T00:00:00.000+00:00"}, *events])).encode()
+        (tmp_path / name).write_bytes(gzip.compress(text) if name.endswith(".gz") else text)
+    cast("console.cast.gz", [1, "o", "[ 9.0] Kernel panic - "], [2, "o", "not \x1b[1msyncing"], [2.5, "o", ": sysrq\r\n"])
+    cast("psql.cast", [0.5, "o", " a note | 7 | 8\r\n"], [2.6, "o", "The host: Kernel panic\r\n"], [2.7, "i", "C"], [2.8, "o", "=# COMMIT;\r\n"], [4.125, "o", "COM"], [4.5, "o", "MIT\r\n"])
+    session = draw.Session(tmp_path)
+    assert session.find("COMMIT") == (3, 2125) and session.rows == [(0, ("a note", "7", "8"))]
+    assert [draw.seconds(ms) for ms in (4, 995, 1124, 1125, 1127, 7463, 68062)] == ["0.00", "1.00", "1.12", "1.13", "1.13", "7.46", "68.06"]
 
 
 @pytest.mark.parametrize("name", TWICE)
@@ -321,7 +393,8 @@ def test_the_drawing_of_a_comeback_ends_with_its_code(tmp_path):
 @pytest.mark.parametrize("name", NAMES)
 def test_the_picture_for_posts_is_of_this_drawing(name):
     data = (PICTURES / f"{name}.png").read_bytes()
-    assert struct.unpack(">II", data[16:24]) == (draw.W, draw.H) == (1600, 1000)
+    size = re.search(r'viewBox="0 0 (\d+) (\d+)"', (PICTURES / f"{name}.svg").read_text(encoding="utf-8"))
+    assert struct.unpack(">II", data[16:24]) == (int(size[1]), int(size[2])) and size[1] == "1600" and (name == "commit" or size[2] == "1000")
     digest = hashlib.sha256((PICTURES / f"{name}.svg").read_bytes()).hexdigest()
     assert f"sha256 of the SVG: {digest}".encode() in data, "the PNG is older than its SVG: make them again"
 
@@ -353,7 +426,9 @@ def test_no_picture_tells_of_a_server():
 
 
 def test_what_the_pictures_are_made_from_tells_of_no_server(capsys):
-    read = [*read_files(), HERE / "draw.py", HERE / "README.md"]
+    for path in PAIR.glob("*/*.gz"):
+        assert private(gzip.decompress(path.read_bytes()).decode("ascii")) == [] == private(draw.told(path)[1]), path.name
+    read = [*read_files(), *PAIR.glob("*/psql.cast"), PAIR / "about.json", HERE / "draw.py", HERE / "README.md"]
     assert clean.check(read) == 0, capsys.readouterr().out
     assert f"{len(read)} files read, 0 places" in capsys.readouterr().out
 

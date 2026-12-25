@@ -13,6 +13,7 @@ Chrome, Chromium or Edge on this computer ($BROWSER names another one).
 import argparse
 import base64
 import functools
+import gzip
 import hashlib
 import json
 import os
@@ -57,6 +58,8 @@ COUNTED = [
     ("one virtual server of three crashes", "one-of-three/ours/*.tar.xz", "one-of-three/plain/*.tar.xz"),
 ]
 LONG_S = 16
+# Two sessions of psql, ours/ and plain/, each with psql.cast and console.cast.gz, and about.json with the build.
+PAIR = "results/psql-pair"
 # Judged crashes with a build of ours that are not in that picture, because ./try wrote them down in another form. One was lost.
 ELSEWHERE = ("ours-public-carried-on", "ours-public-lost",
              # How long those that carried on were asked: shorter than the lost one answered, in all but one.
@@ -684,6 +687,98 @@ def console_picture(r):
     return svg(INK, FROST, title, alt, parts), alt
 
 
+def told(path):
+    """What a recorded terminal was told (asciicast v2), without its colours, and the second of each sign."""
+    need(path.is_file(), f"{path.as_posix()} is not there")
+    head, *events = map(json.loads, (gzip.decompress(path.read_bytes()) if path.suffix == ".gz" else path.read_bytes()).decode("ascii").splitlines())
+    signs = [(sign, at) for at, kind, words in events if kind == "o" for sign in words]
+    whole = "".join(sign for sign, _ in signs)
+    left_out = {i for hit in re.finditer(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07|[\r\x07]", whole) for i in range(*hit.span())}
+    signs = [one for i, one in enumerate(signs) if i not in left_out]
+    return head["start_utc"], "".join(sign for sign, _ in signs), [at for _, at in signs]
+
+
+class Session:
+    """One session of psql, recorded while the Linux of its machine's server panicked, with that server's console on the same clock.
+    A moment is counted from the last sign of "Kernel panic - not syncing" on the console, and an answer from its first sign."""
+
+    ROW = re.compile(r" (\S[^|]*\S) +\| +(\d+) \| +(\d+)")
+
+    def __init__(self, path):
+        self.path = path
+        (start, said, when), (other, console, seen) = told(path / "psql.cast"), told(path / "console.cast.gz")
+        need(start == other, f"{path.name}: the terminal and the console have two clocks")
+        need(not re.search(r"[^\t\n -~]", said), f"{path.name}: psql.cast has signs that this program does not know how to show")
+        panics = [hit.end() - 1 for hit in re.finditer("Kernel panic - not syncing", console)]
+        need(len(panics) == 1, f"{path.name}: the console shows {len(panics)} panics")
+        panic, self.day, self.lines, at = seen[panics[0]], date.fromisoformat(start[:10]), [], 0
+        for line in said.split("\n"):
+            self.lines.append((round((when[min(at, len(when) - 1)] - panic) * 1000), line.expandtabs(8).rstrip()))
+            at += len(line) + 1
+        need(sum("Kernel panic" in line for _, line in self.lines) == 1, f"{path.name}: psql.cast does not show the panic once")
+        self.panic = next(i for i, (_, line) in enumerate(self.lines) if "Kernel panic" in line)
+        self.rows = [(i, hit.groups()) for i, (_, line) in enumerate(self.lines) if (hit := self.ROW.fullmatch(line))]
+        need(self.rows and self.rows[0][0] < self.panic, f"{path.name}: no row was read before the panic")
+
+    def find(self, words):
+        """The one line after the panic that begins so: its place and its moment."""
+        hits = [(i, ms) for i, (ms, line) in enumerate(self.lines) if i > self.panic and line.startswith(words)]
+        need(len(hits) == 1, f"{self.path.name}: {len(hits)} lines after the panic begin with: {words}")
+        return hits[0]
+
+    def where(self):
+        return f"results/{self.path.parent.name}/{self.path.name}/psql.cast"
+
+
+def seconds(ms):
+    """1127 becomes 1.13. A half goes up."""
+    return f"{(ms + 5) // 10 / 100:.2f}"
+
+
+def commit_picture(folder):
+    """The same words typed into psql on two servers that panic: virtax alone above, As You Were below."""
+    lost, kept = Session(folder / "plain"), Session(folder / "ours")
+    about = json.loads(read(folder / "about.json"))
+    gone, _ = lost.find("You are currently not connected to a database.")
+    _, broke = lost.find("server closed the connection unexpectedly")
+    done, answered = kept.find("COMMIT")
+    need(len(lost.rows) == 1 and not any(line == "COMMIT" for _, line in lost.lines), "with virtax alone the transaction was not lost: tell the picture anew")
+    need(len(kept.rows) == 2 and kept.rows[1][0] > done and kept.rows[0][1] == kept.rows[1][1], "the row, the transaction or the process is another one after the panic")
+    need(lost.rows[0][1][0] == kept.rows[0][1][0], "the two sessions did not write the same row")
+    _, number, process = kept.rows[0][1]
+    title = "The same panic, the same COMMIT"
+    alt = (f"Two sessions of psql in which the same is typed while the Linux of the machine's server panics. With virtax v{about['virtax']} alone "
+           f"COMMIT gets no answer: the connection is lost {seconds(broke)} s after the panic, and psql says that it is not connected to a database. "
+           f"With As You Were COMMIT is answered {seconds(answered)} s after the panic, and the row is there, with the same transaction, {number}, and the same process, {process}.")
+    parts = [text(EDGE, 122, title, "head"),
+             text(EDGE, 170, "Typed into psql, connected to Postgres in a machine of virtax. Two virtual servers", "lead", fill=SOFT)]
+    size, step, y = 22 * WIDE, 31, 196
+    dead = ("server closed the connection", "You are currently not connected")
+    for session, name, ends, colour, first, last in (
+            (lost, f"virtax v{about['virtax']} alone", f"connection lost, {seconds(broke)} s after the panic", CORAL, lost.panic - 1, gone),
+            (kept, "with As You Were", f"COMMIT, {seconds(answered)} s after the panic", TEAL, kept.rows[0][0] - 3, kept.rows[1][0])):
+        shown = [(None, first)] + [(line, 0) for _, line in session.lines[first:last + 1]]
+        need(all(line is None or len(line) <= COLUMNS for line, _ in shown), f"{session.path.name}: a line is too long for the picture")
+        parts += [box(EDGE, y + 14, 6, 62 + step * len(shown), colour), text(EDGE + 26, y + 52, name, "name"),
+                  text(W - EDGE, y + 52, ends, "name", fill=colour, text_anchor="end")]
+        y += 76
+        for line, cut in shown:
+            if line is None:
+                parts.append(text(EDGE + 26, y + 23, f"... {n(cut)} lines before", "mono", fill=SOFT))
+            elif line:
+                look = CORAL if "Kernel panic" in line or line.startswith(dead) else TEAL if line == "COMMIT" or Session.ROW.fullmatch(line) and session is kept else None
+                long = len(line) * size
+                if look:
+                    parts.append(box(EDGE + 18, y, long + 16, step - 1, look))
+                parts.append(text(EDGE + 26, y + 23, line, "mono", fill=INK if look else FROST, textLength=f"{long:.1f}"))
+            y += step
+        y += 14
+    foot = [f"Word for word from {lost.where()} and {kept.where()}, {kept.day}, build {about['build'][:12]}.",
+            "A program typed. The seconds count from the panic's line on each server's own console."]
+    parts += [text(EDGE, y + 44 + i * 32, line, "small", fill=SOFT) for i, line in enumerate(foot)]
+    return svg(INK, FROST, title, alt, parts, size=(W, y + 104)), alt
+
+
 def how_picture(root):
     for places in STEPS.values():
         for file, name in places:
@@ -747,14 +842,15 @@ def browser():
 def png(picture, program, room):
     """The picture as a browser shows it, with the hash of its SVG in it, so that a check sees an old one."""
     source, target = room / "picture.svg", room / "picture.png"
+    size = tuple(map(int, re.search(r'viewBox="0 0 (\d+) (\d+)"', picture).groups()))
     source.write_text(picture, encoding="utf-8", newline="\n")
     target.unlink(missing_ok=True)
     subprocess.run([program, "--headless", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1",
-                    f"--user-data-dir={room / 'profile'}", f"--window-size={W},{H}", f"--screenshot={target}", source.as_uri()],
+                    f"--user-data-dir={room / 'profile'}", f"--window-size={size[0]},{size[1]}", f"--screenshot={target}", source.as_uri()],
                    capture_output=True, timeout=120)
     need(target.is_file(), f"{program} made no picture")
     data = target.read_bytes()
-    need(data[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">II", data[16:24]) == (W, H), f"{program} made a picture of another size")
+    need(data[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">II", data[16:24]) == size, f"{program} made a picture of another size")
     note = b"tEXtSource\0sha256 of the SVG: " + hashlib.sha256(picture.encode()).hexdigest().encode()
     return data[:33] + struct.pack(">I", len(note) - 4) + note + struct.pack(">I", zlib.crc32(note)) + data[33:]
 
@@ -762,13 +858,16 @@ def png(picture, program, room):
 MARKS = "<!-- made by tests/pictures/draw.py -->", "<!-- end of what draw.py made -->"
 QUOTE = '"'
 SUMMED = "<!-- not a result: counted from the raw files -->"
+READ = "<!-- not a result: two sessions, read from their recordings -->"
 
 
 def readme_parts(r, alts):
-    """What stands in the two places of the front page, from top to bottom. A narrow screen gets the narrow drawing."""
-    return ["\n".join([MARKS[0], "", "<picture>", f'<source media="(max-width: 640px)" srcset="docs/pictures/{name}-narrow.svg">',
-                       f'<img alt="{escape(alts[name], {QUOTE: "&quot;"})}" src="docs/pictures/{name}.svg"> {mark}', "</picture>", "", MARKS[1]])
-            for name, mark in (("contrast", f"<!-- fact: {r.fact} -->"), ("silences", SUMMED))]
+    """What stands in the three places of the front page, from top to bottom. A narrow screen gets the narrow drawing, where there is one."""
+    def place(name, mark, narrow=True):
+        image = f'<img alt="{escape(alts[name], {QUOTE: "&quot;"})}" src="docs/pictures/{name}.svg"> {mark}'
+        source = f'<source media="(max-width: 640px)" srcset="docs/pictures/{name}-narrow.svg">'
+        return "\n".join([MARKS[0], "", *(["<picture>", source, image, "</picture>"] if narrow else [image]), "", MARKS[1]])
+    return [place("contrast", f"<!-- fact: {r.fact} -->"), place("commit", READ, narrow=False), place("silences", SUMMED)]
 
 
 def put(readme, parts):
@@ -816,6 +915,16 @@ On the left the caller waited {n(p.gap)} ms on the open connection. Then a new c
 {empty}{pace}Each half has the time of its own round, and its panic stands where the console showed it in that round.
 
 From `{p.raw()}` and `{r.raw()}` ({files}), with `judged/rounds.jsonl` of both rounds and `again.txt` of {"both series" if p.series != r.series else "the series"}.
+
+## commit
+
+![commit, told in words below](commit.svg)
+
+{alts['commit']} {READ}
+
+One session of each kind, each on a virtual server of its own. They show what somebody at `psql` sees, and are no measurement: how often a machine went on stands in the tables of the front page. A program typed the words, and the key that crashes the server is in [`tests/rounds/psql.sh`](../../tests/rounds/psql.sh). On a real server the connection of virtax alone was lost much later: `contrast` shows it.
+
+From `{PAIR}/plain` and `{PAIR}/ours` (`psql.cast`, `console.cast.gz`, asciicast v2: each line has its second), with `about.json`.
 
 ## silences
 
@@ -871,7 +980,7 @@ def make(series, name=None, plain=None, pngs=True, root=ROOT):
     """Everything that is to be written, by its name. Nothing is written yet."""
     r = Round(series, name)
     p = Plain(plain or series)
-    drawn = {"contrast": contrast_picture(r, p), "silences": silences_picture(r, p, root), "answers": answers_picture(r), "console": console_picture(r), "how": how_picture(root)}
+    drawn = {"contrast": contrast_picture(r, p), "commit": commit_picture(root / PAIR), "silences": silences_picture(r, p, root), "answers": answers_picture(r), "console": console_picture(r), "how": how_picture(root)}
     alts = {name: alt for name, (_, alt, *_) in drawn.items()}
     out = {f"{name}{end}.svg": picture.encode() for name, (wide, _, *narrow) in drawn.items() for end, picture in zip(("", "-narrow"), (wide, *narrow))}
     if pngs:
@@ -896,7 +1005,7 @@ def main(args=None):
     except Refused as why:
         print(f"no picture: {why}")
         return 1
-    except (KeyError, IndexError, TypeError, ValueError) as why:
+    except (KeyError, IndexError, TypeError, ValueError, OSError) as why:
         print(f"no picture: a field is missing or has another form: {type(why).__name__}: {why}")
         return 1
     target = args.to or ROOT / "docs/pictures"

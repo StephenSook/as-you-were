@@ -15,27 +15,10 @@ We changed virtax v0.1.19 for that. A second Linux is loaded ahead of time, as f
 
 <!-- end of what draw.py made -->
 
-A Postgres transaction, open while the server under it panics:
+<!-- made by tests/pictures/draw.py -->
+<!-- end of what draw.py made -->
 
-```
-    0.000  postgres=# BEGIN;
-...
-    0.001  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
-    0.001   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
-    0.001  ----------------+--------------------+-------------------------------+-------------------------------
-    0.001               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:24.076413+00
-...
-    3.032  ---- its console: [   38.351742] Kernel panic - not syncing: sysrq triggered crash
-    3.125  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
-    6.067   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
-    6.067  ----------------+--------------------+-------------------------------+-------------------------------
-    6.067               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:30.139131+00
-...
-   11.610  postgres=# COMMIT;
-   11.616  COMMIT
-```
-
-The process, 58, and the transaction, 766, are the same before and after. With virtax alone the connection was lost, and the transaction with it. The machine is on a virtual server, and dots stand for lines left out: [the whole session](results/stock/1-ours/1-panic-clients/psql.txt), [with virtax alone](results/stock/1-plain/1-panic-clients/psql.txt).
+One session of each kind, recorded on two virtual servers: [with virtax alone](results/psql-pair/plain/psql.cast), [with As You Were](results/psql-pair/ours/psql.cast). [A longer one](results/stock/1-ours/1-panic-clients/psql.txt) has the time of each line.
 
 ## On a real server
 
