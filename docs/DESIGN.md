@@ -27,7 +27,7 @@ Kept memory is one copy: a server that loses power loses it. More limits are in 
 | Network: objects and connections are back | virtual servers: callers without a machine 3 of 3, objects 3 of 3 (`results/net`) | real network cards <!-- fact: counted-callers, counted-network-objects --> |
 | Second Linux: starts at the crash and takes over | the five counted crashes, 5 of 5 (`results/vx`), and on a real server, loaded by the installed service, 3 of 3 (`results/rented-1`), AMD processors | a processor by Intel; a server that was left alone from the installation to the crash <!-- fact: vx-went-on-qemu-00354d0e-00354d0e, rented-1-went-on-metal-35828c8b-35828c8b --> |
 | Worker: what came back is not started again | no file of its own; seen only inside whole rounds (`results/vx`) | its own behaviour, apart from those rounds |
-| Gate: answers of a strict machine wait | one virtual server, virtax v0.1.18 (`results/hold-1`, `results/still-2`) | nothing opens it by itself; no receiver outside the server |
+| Gate: answers of a strict machine wait | one virtual server, virtax v0.1.18 (`results/hold-1`, `results/still-2`) | nothing opens it by itself; no receiver outside the server; two known ways past it when the machine resets its card (`docs/HOLD.md`, "Known gaps") |
 | Cluster: its servers crash at once | three virtual servers, 24 of 24 machines (`results/cluster-ours`) | real servers; the pool server crashing <!-- fact: cluster-ours-went-on --> |
 | Models: take-over by another server | searches inside small bounds (`models/results`) | that the code is right; that take-over is not in this tree |
 
