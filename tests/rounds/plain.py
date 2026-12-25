@@ -166,8 +166,8 @@ def armed(ours):
     return words.get(unit)
 
 
-# Machines that answered after the crash, and of which a part or all stood still later.
-HALVES = {"HALF DEAF": "half deaf", "SILENT": "silent later"}
+# Machines that answered after the crash as they had to, and what became of them within the next minute.
+HALVES = {"HALF DEAF": "half deaf", "SILENT": "silent later", "STARTED ANEW": "started anew later"}
 
 
 def judge(folder, seen):
@@ -183,7 +183,7 @@ def judge(folder, seen):
     if meta["looks"] not in {line.split("  ", 1)[1] for line in (folder / "SHA256SUMS").read_text().splitlines()}:
         whole, what = "INCOMPLETE", f"SHA256SUMS does not have {meta['looks']}"
     else:
-        whole, what = deaf.judge(deaf.read(folder / meta["looks"]), meta["crash_ns"])
+        whole, what = deaf.judge(deaf.read(folder / meta["looks"]), meta["crash_ns"], anew=meta["planted"] == 1 and "ours" not in meta)
     if whole != "INCOMPLETE":
         shown["whole"] = whole
     elif not code:

@@ -14,8 +14,8 @@ deaf.py ask <host> <port> <file> <seconds>...   a look at each of these times fr
                                    the next look. Exit code 1 if nothing was answered at one of them
 deaf.py ask <host> <port> <file> each <seconds>   one look after the other, until SIGTERM
 deaf.py check <file> <crash>       what the looks show. <crash> is when the server crashed, in ns of CLOCK_MONOTONIC_RAW of the
-                                   computer that asked. Exit code: 0 the whole machine goes on, 1 it is HALF DEAF, or it answered at
-                                   first and is SILENT now, 2 the looks do not say
+                                   computer that asked. Exit code: 0 the WHOLE machine goes on, 1 it STARTED ANEW, is SILENT or is
+                                   HALF DEAF, 2 INCOMPLETE: nothing was asked, or too little
 """
 import itertools
 import json
@@ -38,7 +38,7 @@ LONG = 30
 # A count that is the same for so long stands still: a processor with a timer counts about 50 in this time.
 STILL = 5
 # What the looks can say of a machine, and the exit code for it.
-WORDS = {"WHOLE": 0, "HALF DEAF": 1, "SILENT": 1, "INCOMPLETE": 2}
+WORDS = {"WHOLE": 0, "STARTED ANEW": 1, "SILENT": 1, "HALF DEAF": 1, "INCOMPLETE": 2}
 
 
 def now():
@@ -127,24 +127,35 @@ def came_in(looks):
     return named(what for x in looks for _, took, what in x["new"] if took is not None)
 
 
-def judge(looks, crash):
-    """One of WORDS, and what there is to say."""
+def judge(looks, crash, anew=False):
+    """One of WORDS, and what there is to say. With `anew` the machine is one that has to start anew, because its server has nothing
+    that keeps it. Then it is the new one that has to be whole."""
     def after(look):
         return f"{(look['ns'] - crash) / 1e9:.0f} s"
 
     before = [x for x in looks if x["ns"] < crash and x["said"]]
     later = [x for x in looks if x["asked_ns"] > crash]
     there = [x for x in later if x["said"]]
+    if not before:
+        return "INCOMPLETE", "no look before the crash had an answer"
+    if not later:
+        return "INCOMPLETE", "there was no look after the crash"
+    # What it lost is lost, however the machine was before.
+    other = [x for x in there if x["said"]["boot"] != before[-1]["said"]["boot"]]
+    if other and not anew:
+        return "STARTED ANEW", f"the machine that answered {after(other[0])} after the crash has another boot id than the one before it"
+    if not later[-1]["said"]:
+        silent = later[later.index(there[-1]) + 1:] if there else later
+        return "SILENT", (f"none of {MANY * sum(x['tries'] for x in silent)} new connections to the machine was answered "
+                          f"{'any more ' if there else ''}from {(silent[0]['asked_ns'] - crash) / 1e9:.0f} s to {after(silent[-1])} after the crash")
     was = still(before)
-    if was is None:
-        return "INCOMPLETE", f"{len(before)} looks before the crash, and no two of them {STILL} s apart"
+    # One look is enough here if each processor has counted by then: the program began in this very machine.
+    if was is None and not all(before[-1]["said"]["counts"]):
+        return "INCOMPLETE", f"{len(before)} looks before the crash, and none of them says that each processor counted"
     if was:
         return "INCOMPLETE", f"{named(was)} of the machine did not count before the crash already"
     if all(map(refused, before[-2:])):
         return "INCOMPLETE", f"{refused(before[-1])} of {len(before[-1]['new'])} new connections got no answer before the crash already"
-    if there and not later[-1]["said"]:
-        return "SILENT", (f"none of {MANY * later[-1]['tries']} new connections to the machine was answered any more from "
-                          f"{(later[-1]['asked_ns'] - crash) / 1e9:.0f} s to {after(later[-1])} after the crash")
     is_ = still(there)
     if is_ is None:
         return "INCOMPLETE", f"{len(there)} looks after the crash, and no two of them {STILL} s apart at one machine"

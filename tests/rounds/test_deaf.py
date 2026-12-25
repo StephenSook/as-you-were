@@ -152,6 +152,40 @@ def before_already(made):
     made[1]["said"]["counts"][0] = made[0]["said"]["counts"][0]
 
 
+def never_came_back(made):
+    """Not one answer after the crash, at none of the looks."""
+    for look in made[2:]:
+        look.update(ns=look["asked_ns"] + 30 * 10**9, said=None, tries=3, new=[[40000, None, "TimeoutError: timed out"]] * 16)
+
+
+def started_anew(made):
+    for look in made[2:]:
+        look["said"]["boot"] = OTHER
+
+
+def deaf_before_and_started_anew(made):
+    before_already(made)
+    started_anew(made)
+
+
+def nothing_asked(made):
+    del made[2:]
+
+
+def no_answer_before(made):
+    for look in made[:2]:
+        look["said"] = None
+
+
+def one_before(made):
+    del made[0]
+
+
+def none_counted_before(made):
+    del made[0]
+    made[0]["said"]["counts"][1] = 0
+
+
 def too_few(made):
     del made[3:]
 
@@ -174,14 +208,42 @@ def moved(made):
                             "after the crash, and the others came in on processor 0"),
     (is_gone, "SILENT", "none of 48 new connections to the machine was answered any more from 69 s to 99 s after the crash"),
     (before_already, "INCOMPLETE", "processor 0 of the machine did not count before the crash already"),
+    (one_before, "WHOLE", "each of its 2 processors went on counting"),
+    (none_counted_before, "INCOMPLETE", "1 looks before the crash, and none of them says that each processor counted"),
+    (never_came_back, "SILENT", "none of 144 new connections to the machine was answered from 8 s to 99 s after the crash"),
+    (started_anew, "STARTED ANEW", "the machine that answered 8 s after the crash has another boot id than the one before it"),
+    (deaf_before_and_started_anew, "STARTED ANEW", "the machine that answered 8 s after the crash has another boot id"),
+    (nothing_asked, "INCOMPLETE", "there was no look after the crash"),
+    (no_answer_before, "INCOMPLETE", "no look before the crash had an answer"),
     (too_few, "INCOMPLETE", "1 looks after the crash, and no two of them 5 s apart at one machine"),
-    (starts_again_and_again, "INCOMPLETE", "3 looks after the crash, and no two of them 5 s apart at one machine"),
+    (starts_again_and_again, "STARTED ANEW", "the machine that answered 8 s after the crash has another boot id"),
     (moved, "WHOLE", "virtio1-input.1 comes at processor 0 now and came at 1 before")])
 def test_what_the_looks_say(change, word, words):
     made = looks(10**12)
     change(made)
     found, said = deaf.judge(made, 10**12)
     assert found == word and words in said, said
+
+
+def test_a_machine_that_has_to_start_anew_has_to_be_whole_afterwards():
+    """That of a server with virtax alone. One that then starts again and again is not."""
+    for change, word, words in ((started_anew, "WHOLE", "each of its 2 processors went on counting"),
+                                (starts_again_and_again, "INCOMPLETE", "3 looks after the crash, and no two of them 5 s apart at one machine"),
+                                (never_came_back, "SILENT", "none of 144 new connections")):
+        made = looks(10**12)
+        change(made)
+        found, said = deaf.judge(made, 10**12, anew=True)
+        assert found == word and words in said, said
+
+
+def test_the_program_says_it_with_its_exit_code(tmp_path):
+    for change, code, word in ((lambda made: None, 0, "WHOLE"), (started_anew, 1, "STARTED ANEW"), (never_came_back, 1, "SILENT"),
+                               (stands_still, 1, "HALF DEAF"), (nothing_asked, 2, "INCOMPLETE")):
+        made, file = looks(10**12), tmp_path / "looks"
+        change(made)
+        file.write_text("".join(json.dumps(x) + "\n" for x in made))
+        run = subprocess.run(["python3", "-I", HERE / "deaf.py", "check", file, str(10**12)], capture_output=True, text=True)
+        assert (run.returncode, run.stdout.split(":")[0]) == (code, word), run.stdout + run.stderr
 
 
 def round_with(folder, recorded, change, there=True):
@@ -208,6 +270,12 @@ def test_half_a_machine_is_a_verdict_of_its_own_with_our_build_and_without_it(tm
     assert plain.check([folder]) == 1
     first, *_, counted, _ = capsys.readouterr().out.splitlines()
     assert first.startswith(f"{word}: {words}") and counted.endswith(f"1 {plain.HALVES[word]}") and "1 rounds" in counted, counted
+
+
+def test_a_machine_of_ours_that_starts_anew_after_it_carried_on_has_not_carried_on(tmp_path, capsys):
+    assert plain.check([round_with(tmp_path, OURS, started_anew)]) == 1
+    first, *_, counted, _ = capsys.readouterr().out.splitlines()
+    assert first.startswith("STARTED ANEW: ") and counted.endswith("0 carried on, 0 did not carry on, 1 started anew later"), counted
 
 
 @pytest.mark.parametrize("recorded,word", [(OURS, "CARRIED ON As You Were"), (ALONE, "CONTROL plain virtax")], ids=["ours", "alone"])
@@ -240,7 +308,7 @@ def test_the_table_says_it():
     assert "card queue" not in arms.table([alone], [ours], "0.1.19"), "nobody asked these"
     whole, half = ({**copy.deepcopy(x), "whole": "HALF DEAF" if x is ours else "WHOLE"} for x in (alone, ours))
     [row] = [x for x in arms.table([whole], [half], "0.1.19").splitlines() if "card queue" in x]
-    assert [x.strip() for x in row.split("|")[1:4]] == ["Each processor and card queue of the machine", "goes on", "HALF DEAF"], row
+    assert [x.strip() for x in row.split("|")[1:4]] == ["Each processor and card queue of the machine afterwards", "works", "HALF DEAF"], row
     [row] = [x for x in arms.table([alone], [ours, half], "0.1.19").splitlines() if "card queue" in x]
     assert [x.strip() for x in row.split("|")[2:4]] == ["not asked", "HALF DEAF, not asked in 1"], row
     assert arms.whole([whole, half, half, {"whole": "SILENT"}]) == "HALF DEAF in 2 of 4, SILENT in 1 of 4"
