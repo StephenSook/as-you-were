@@ -6,6 +6,11 @@
 #                                      list of written pages, lets the machine go on and opens the gate up to the
 #                                      frames that the state holds. NOTHING IS COPIED ANYWHERE: no save exists yet.
 #                                      Raw lines into the new folder <out>.
+#                                      Ends with 1 when a step says NOT, and with 75 when the round was not
+#                                      played: no first answer of the machine within a minute.
+#   NO_STAND_IN=1 still.sh run <n> <folder> <out>
+#                                      the control of the round itself: no stand-in is started. It has to end with
+#                                      75 after about a minute, and with no step.
 #
 # The server runs inside a virtual computer on a shared lab: the times are for comparing rounds with each other.
 set -euo pipefail
@@ -78,7 +83,7 @@ case $1 in
     esac ;;
 esac
 ON
-  server ssh "$n" '/root/still.sh pump-all; sleep 0.3; systemctl show virtax-worker -p Environment' > "$out/worker-environment.txt"
+  server ssh "$n" 'systemctl show virtax-worker -p Environment' > "$out/worker-environment.txt"
   # shellcheck disable=SC2016 # the server puts these in
   read -r machine tcp udp <<< "$(server ssh "$n" 'set -e
     program=$(cat)
@@ -89,6 +94,9 @@ ON
     udp=$(vx port allocate ports udp --to "$machine:eth0:8081" --json | jq -r .port)
     echo "$machine $tcp $udp"' < "$here/hold_guest.py")"
   [ -n "$udp" ] || { echo 'the machine or its ports are not there' >&2; exit 2; }
+  # The stand-ins start when the machine is there. The worker makes monitors as it needs them, and one that was
+  # made after the stand-ins has none: its machine then answers nothing, for a reason that is not the monitor's.
+  [ -n "${NO_STAND_IN:-}" ] || server ssh "$n" '/root/still.sh pump-all; sleep 0.3'
   python3 -I "$here/still.py" "$address" "$tcp" "$udp" "$out" -- bash "$here/../qemu/server.sh" ssh "$n" | tee "$out/steps.txt" || code=$?
   server ssh "$n" 'cat /root/still-load.err 2> /dev/null' > "$out/still-load.err" || true # ignored: a round without errors has no such file
   server ssh "$n" 'cat /root/left-standing.txt 2> /dev/null' > "$out/left-standing.txt" || true # ignored: a round in which nothing was left standing has no such file

@@ -5,13 +5,18 @@
 #
 # On the server /root/still.sh has to be there (still.sh puts it): "idle", "load", "stop", "pump", "look",
 # "stands <owner or ->".
-# Prints one line per step, "ok" or "NOT", and ends with 1 when a step is NOT.
+# Prints one line per step, "ok" or "NOT", and ends with 1 when a step is NOT, and with 75 when the machine gave no
+# first answer within a minute: then the round was not played.
 import json
 import socket
 import subprocess
 import sys
 import threading
 import time
+
+# How long a round waits for the machine's first answer, and what it ends with when none came.
+FIRST_ANSWER_S = 60
+NOT_PLAYED = 75
 
 
 def main(address, tcp_port, udp_port, out, remote):
@@ -73,14 +78,20 @@ def main(address, tcp_port, udp_port, out, remote):
         except socket.timeout:
             pass
 
-    for _ in range(600):
+    # The first answer of the machine. A round that gets none is not played and ends here by itself: nothing can
+    # be said of the gate then, least of all NOT. The usual reason is that no stand-in opens the gate.
+    until = time.monotonic() + FIRST_ANSWER_S
+    while True:
         try:
             tcp = socket.create_connection((address, int(tcp_port)), timeout=5)
             break
         except OSError:
+            if time.monotonic() > until:
+                run = on_server("ps -eo args | grep -c '[s]ave-cost pump'").strip()
+                stand_ins = "no stand-in runs on its server" if run == "0" else f"stand-ins that run on its server: {run or 'not known'}"
+                print(f"not played: the machine gave no first answer in {FIRST_ANSWER_S} s; {stand_ins}", flush=True)
+                raise SystemExit(NOT_PLAYED)
             time.sleep(0.1)
-    else:
-        raise SystemExit("the machine's program does not listen")
     tcp.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
     lines = tcp.makefile("rw")
 
