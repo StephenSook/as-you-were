@@ -1794,10 +1794,10 @@ impl Engine {
         }
         found.refuse_overwritten(&any)?;
         let answered = self.answered(name, false)?;
-        if answered.is_some_and(|batches| batches > 0)
-            && LayerStore::exists(&self.shared.layers_root, name.as_str())
-        {
-            // Not set aside: it can be all that is left of what was answered.
+        let folder = self.shared.layers_root.join(escaped(name.as_str()));
+        if answered.is_some_and(|batches| batches > 0) && folder.try_exists().unwrap_or(true) {
+            // Not set aside, also without its record: it can be all that is
+            // left of what was answered.
             self.local_store_fits(name, &found, true)
                 .map_err(|unfit| match unfit {
                     Unfit::Lacks(why) => EngineError::Lacks {
@@ -2349,15 +2349,18 @@ impl Engine {
         if self.kept().is_some() {
             match self.answered(name, false)? {
                 None => {
-                    // Without a checkpoint nothing says where the log goes on
-                    // behind what was cleaned away: the pool's does as well.
-                    if let Some(unread @ EngineError::Io { .. }) = unread {
+                    // Without the newest checkpoint nothing says where the log
+                    // goes on behind what was cleaned away. The pool's is
+                    // enough, if the log was read from there.
+                    if let Some(unread) = unread {
                         let pool = &found.checkpoint;
                         let pool =
                             newest_checkpoint_read(None, pool, self.shared.segment, layer_tag);
-                        let (Some(_), None) = pool else {
-                            return Err(unread);
-                        };
+                        let used = newest.as_ref().map(|used| used.seq);
+                        match pool {
+                            (Some(pool), None) if used >= Some(pool.seq) => {}
+                            _ => return Err(unread),
+                        }
                     }
                     self.refuse_two_ends(name, &store, found, &replayed)?;
                 }

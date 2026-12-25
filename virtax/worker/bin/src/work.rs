@@ -5130,7 +5130,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             });
             for (copy, _) in copies {
                 let why = format!(
-                    "the part it shares with {volume}. It does not get it: only {} has the log of that part, and it is not whole. {why}",
+                    "the part it shares with {volume}. It does not get it: only {} has the log of that part, and it is not whole: {why}",
                     shared.node()
                 );
                 if self.copies_told.get(copy) == Some(&why) {

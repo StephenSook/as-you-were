@@ -24,7 +24,11 @@ fn store_of(staged: &Staged) -> (bool, toml::Table) {
 }
 
 async fn until(what: &str, done: impl Fn() -> bool) {
-    tokio::time::timeout(PATIENCE, async {
+    until_within(PATIENCE, what, done).await;
+}
+
+async fn until_within(patience: Duration, what: &str, done: impl Fn() -> bool) {
+    tokio::time::timeout(patience, async {
         while !done() {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
@@ -761,13 +765,34 @@ async fn used<T>(
 /// lacks writes the machine had been told of. The machine is removed. Were
 /// the disk let go then, the cluster would take that log for one that nothing
 /// was written to: the copy would open without what was in it. The disk stays
-/// here, the copy says why it does not become ready, and the removal ends.
-/// The disk can still be removed itself, and then nothing of it stays.
+/// here, the copy says why it does not become ready, and the removal ends:
+/// another disk of the machine is let go. The disk can still be removed itself,
+/// and then nothing of it stays.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_copy_over_a_log_that_lacks_confirmed_writes_is_not_served_as_empty() {
     let mut staged = Staged::up(52).await;
     until("the new store is known", || !store_of(&staged).0).await;
     staged.machine("mch-source", SMALL).await;
+    staged.disk("dsk-more", SMALL).await;
+    staged
+        .propose(cluster::change::Change::PlugDevice(cluster::PlugDevice {
+            machine: "mch-source".into(),
+            device: Some(cluster::NewDevice {
+                kind: Some(cluster::new_device::Kind::Block(model::BlockDevice {
+                    name: "more".into(),
+                    disk: "dsk-more".into(),
+                    mount_at: None,
+                })),
+            }),
+        }))
+        .await;
+    until("both disks are held here", || {
+        held_for(&staged, "mch-source").is_some_and(|held| {
+            let volumes = held["volumes"].as_array().map(Vec::len);
+            volumes == Some(2)
+        })
+    })
+    .await;
     let closed = live_of(&staged, "dsk-mch-source");
 
     staged.stop_storage().await;
@@ -775,18 +800,23 @@ async fn a_copy_over_a_log_that_lacks_confirmed_writes_is_not_served_as_empty() 
     let local = staged.directory.path().join("local");
     let short = "its log ends after 6 batches, and 8 were answered: 2 are missing";
     let (identity, _) = virtax_storage::identity::Identity::open(&local).expect("the store");
-    identity
-        .refuse_lacking(&"dsk-mch-source".into(), &closed.as_str().into(), short)
-        .expect("written down");
+    let live = live_of(&staged, "dsk-more");
+    for (disk, layer) in [("dsk-mch-source", &closed), ("dsk-more", &live)] {
+        identity
+            .refuse_lacking(&disk.into(), &layer.as_str().into(), short)
+            .expect("written down");
+    }
     drop(identity);
     staged.start_storage(false);
     staged
         .until_phase("mch-source", model::Phase::Stopped)
         .await;
+    let more = volume_of(&staged, "dsk-more");
+    assert_eq!(more.held.as_deref(), Some("worker-0"), "stopped");
 
-    let said = std::time::Instant::now();
     staged.propose(removes("mch-source")).await;
     assert!(staged.placed("mch-source").is_none(), "removed");
+    let asked = std::time::Instant::now();
     let only_the_disk = |held: &serde_json::Value| {
         held["volumes"] == serde_json::json!(["dsk-mch-source"])
             && held["regions"] == serde_json::json!([])
@@ -796,7 +826,11 @@ async fn a_copy_over_a_log_that_lacks_confirmed_writes_is_not_served_as_empty() 
         held_for(&staged, "mch-source").is_some_and(|held| only_the_disk(&held))
     })
     .await;
-    println!("the removal took {:?}", said.elapsed());
+    println!("the removal ended after {:?}", asked.elapsed());
+    until("the disk of an open log is let go as before", || {
+        volume_of(&staged, "dsk-more").held.is_none()
+    })
+    .await;
 
     let copy_waits = |staged: &Staged, when: &str| {
         assert_eq!(known_of(staged, &closed), (false, false), "{when}");
@@ -858,7 +892,13 @@ async fn a_copy_over_a_log_that_lacks_confirmed_writes_is_not_served_as_empty() 
         held_for(&staged, "mch-source").is_none()
     })
     .await;
-    until("its log is gone from the drive", || {
+    // The worker looks once a minute at what is kept here, and has a layer
+    // forgotten that the cluster lacks at two looks, if it went on meanwhile.
+    staged.restart_storage(false).await;
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    staged.disk("dsk-later", SMALL).await;
+    let minutes = Duration::from_secs(180);
+    until_within(minutes, "its log is gone from the drive", || {
         !local.join("layers").join(&closed).exists()
     })
     .await;
@@ -902,11 +942,21 @@ async fn a_copy_over_a_sound_log(place: u8, writes: u64) {
 
     staged.stop_storage().await;
     staged.propose(a_copy()).await;
-    staged.propose(removes("mch-source")).await;
+    staged
+        .propose(cluster::change::Change::StopMachine(cluster::StopMachine {
+            machine: "mch-source".into(),
+            force: true,
+            grace: 0,
+        }))
+        .await;
     assert_eq!(known_of(&staged, &closed), (false, false), "only here");
     assert!(!disk_of(&staged, "dsk-copied").ready);
     let began = std::time::Instant::now();
     staged.start_storage(false);
+    staged
+        .until_phase("mch-source", model::Phase::Stopped)
+        .await;
+    staged.propose(removes("mch-source")).await;
     until("the copy is ready", || disk_of(&staged, "dsk-copied").ready).await;
     println!(
         "{writes} writes: the copy is ready after {:?}",
