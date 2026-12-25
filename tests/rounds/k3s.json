@@ -1,0 +1,43 @@
+{
+  "about": "What Kubernetes has to say after a round of k3s.py, written down before the first crash of one. k3s_judge.py can give no reason that is not named here. The open sessions are judged by stock_judge.py with the bars of stock.json, without its check started_again: here Postgres is a pod and no machine of its own.",
+  "seconds": 75,
+  "points": [
+    {"point": 1, "check": "nodes",
+     "shown": "At the end Kubernetes has the same two nodes (uid), each still in the Linux that it had (bootID), Ready since the same moment, and without a new taint. Heartbeats go on, so their times may differ.",
+     "FAIL": ["nodes_changed"],
+     "INCOMPLETE": ["missing_nodes"]},
+    {"point": 2, "check": "pods",
+     "shown": "At the end there are the same pods (uid) on the same nodes, Ready since the same moment, those of K3s itself too, and none more or less. In each every container is the same one (containerID), with the same number of restarts and the same start.",
+     "FAIL": ["pods_changed"],
+     "INCOMPLETE": ["missing_pods"]},
+    {"point": 3, "check": "meanwhile",
+     "shown": "Two requests stay open, in which Kubernetes tells of each change of a node or a pod. From the order to crash to the last answer no line of them has one that is not Ready, is deleted or is another one, also when all was right again at the end. A request may end with the crash. That is told in the table and fails nothing, because point 1 and 2 have the time of each change.",
+     "FAIL": ["node_in_watch", "pod_in_watch"],
+     "INCOMPLETE": ["missing_order", "missing_watch"]},
+    {"point": 4, "check": "long_enough",
+     "shown": "The last look came at least so many seconds after the first one after the crash. Kubernetes waits 50 s for a silent node before it says so. A look before that would show nothing.",
+     "FAIL": [],
+     "INCOMPLETE": ["too_soon"]},
+    {"point": 5, "check": "asked",
+     "shown": "Kubernetes was asked for its nodes, its pods and its events before the crash, as soon as the clients had answers again, and at the end, and it answered each time. What k3s.py wrote into said.json is in the files.",
+     "FAIL": [],
+     "INCOMPLETE": ["missing_answers", "missing_summary"]}
+  ],
+  "planted": [
+    {"case": "live", "done": "Nothing happens to the server.", "expected": "PASS", "reason": "no_crash"},
+    {"case": "panic", "done": "The server's Linux crashes, with virtax alone on it.", "expected": "FAIL",
+     "all_of": ["nodes_changed", "pods_changed"]},
+    {"case": "panic", "takeover": true, "done": "The server's Linux crashes, with our second Linux asleep on it.",
+     "expected": "PASS", "reason": "kubernetes_saw_nothing"}
+  ],
+  "series": {
+    "ours": 3,
+    "plain": 1,
+    "means": "Three crashes with our second Linux and one of virtax alone. Every order to crash counts, also one after which something broke off, and no round is made again under its old name. What Kubernetes saw is one number and the open sessions are another. A round of virtax alone is in neither in the two cases that stock.json names, and the table says not_counted."
+  },
+  "measured": {
+    "nodes, pods": "So many of those before the crash are as they were.",
+    "open": "Whether each of the two requests was still open at the last look.",
+    "warnings": "Events of the kind Warning that were not there before the crash. They fail nothing."
+  }
+}

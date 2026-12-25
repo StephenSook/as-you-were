@@ -669,6 +669,27 @@ asks for less. If the region is smaller, `stock.py` orders no crash and ends wit
 count either, also when it had its crash already: both stay in `again.txt` with the reason, and a new pair with another number is
 played. An order to crash that was given all the same counts as one after which the sessions did not go on.
 
+## A small Kubernetes
+
+`k3s.py` runs K3s, as its makers publish it, in two machines of one virtual server. `one` is server and agent, `two` is an
+agent. Postgres is a pod on `one` and Redis a pod on `two`, each with a Service in front, and the clients of `stock.py` reach
+each by way of the other node. Then the server's Linux crashes, and Kubernetes itself is asked what it saw. Each round has the
+files of `stock.py`, and these in its folder of the clients:
+
+- `kube.jsonl`: all nodes, pods and events as Kubernetes gives them, asked before the crash (`before`), as soon as the
+  clients had their answers after it (`answered`), and 75 s later (`later`). Kubernetes waits 50 s for a silent node before it
+  says so, and a look before that would show nothing.
+- `watch-nodes.jsonl`, `watch-pods.jsonl`: two requests that were open before the crash, in which Kubernetes tells of each
+  change. Each line is kept as it came, with its time by the clock of the witness, also when the request breaks off.
+- `said.json`: what is different at the end.
+
+`k3s.json` says what has to be shown. `k3s_judge.py` reads it from these files and asks `stock_judge.py` about the open
+sessions, so a round has two answers: did the sessions go on, and did Kubernetes see anything.
+
+    python3 tests/rounds/k3s_judge.py results/k3s
+
+It needs `kubectl` and the clients of `stock.py` on the computer that watches, and a server made with `REGION=6`.
+
 ## A crash after an ordinary restart
 
     bash tests/rounds/next.sh ready <n> <build>

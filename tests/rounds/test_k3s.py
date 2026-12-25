@@ -7,6 +7,7 @@ import json
 import pytest
 
 import k3s
+import k3s_judge
 
 AT, LATER = "2026-12-25T20:00:00Z", "2026-12-25T20:05:00Z"
 STARTED = dict(running=dict(startedAt=AT))
@@ -93,6 +94,10 @@ def test_new_events_are_those_that_are_new_or_came_again(asked):
 
 def test_no_answer_is_not_the_same_as_no_change(asked):
     assert asked(lambda later: later.update(dict.fromkeys(later))) == dict.fromkeys(("nodes", "pods", "new_events"), "no answer")
+
+
+def test_it_waits_as_long_as_its_judge_asks():
+    assert k3s.SILENT >= k3s_judge.BARS["seconds"]
 
 
 def test_a_watch_keeps_each_line_as_it_came_also_when_it_breaks(tmp_path):
