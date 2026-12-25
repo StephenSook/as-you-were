@@ -11,7 +11,7 @@ from conftest import change
 from test_cluster_judge import kept, lost, one_of_three, play_all, quick  # noqa: F401: three played runs, made once
 
 RESULTS = Path(__file__).resolve().parents[2] / "results"
-RECORDED = sorted(p.parent for name in ("cluster-*", "one-of-three/*") for p in RESULTS.glob(f"{name}/summary.txt"))
+RECORDED = sorted(p.parent for name in ("cluster-*", "one-of-three/*", "three-*/*") for p in RESULTS.glob(f"{name}/summary.txt"))
 
 
 @pytest.mark.parametrize("folder", RECORDED, ids=cluster_sum.name_of)

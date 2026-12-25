@@ -1,0 +1,73 @@
+three-59704e324-all: 3 runs, vx 0.1.19+ayw.59704e324c85, built from 59704e324c8510093f8a6c4f6685b693088d2d46. Tests at 585e95ed95c907d7aad97ae37b09659582aa6bac: 3 PASS
+Which runs there would be was written down before the first one began, and each of them is accounted for
+
+run 1, ordered as all-1, as planned
+machine 1 on worker-2, moved there from worker-3, 68.8 s old: PASS crash_survived; confirmed 122 (57 before the order to crash, 62 until the panic was seen), on its disk 122; marker True; silent for 2.7 s
+machine 2 on worker-2, 74.5 s old: PASS crash_survived; confirmed 111 (50 before the order to crash, 55 until the panic was seen), on its disk 111; marker True; silent for 2.7 s
+machine 3 on worker-3, 72.0 s old: PASS crash_survived; confirmed 124 (53 before the order to crash, 59 until the panic was seen), on its disk 124; marker True; silent for 2.9 s
+machine 4 on worker-3, 71.7 s old: PASS crash_survived; confirmed 101 (44 before the order to crash, 49 until the panic was seen), on its disk 101; marker True; silent for 2.8 s
+machine 5 on worker-2, 67.5 s old: PASS crash_survived; confirmed 117 (61 before the order to crash, 67 until the panic was seen), on its disk 117; marker True; silent for 2.7 s
+machine 6 on worker-2, made from a point, 58.0 s old: PASS crash_survived; confirmed 111 (54 before the order to crash, 58 until the panic was seen), on its disk 111; marker True; silent for 2.8 s
+machine 7 on worker-3, 66.2 s old: PASS crash_survived; confirmed 113 (52 before the order to crash, 58 until the panic was seen), on its disk 113; marker True; silent for 2.8 s
+machine 8 on worker-3, 64.1 s old: PASS crash_survived; confirmed 103 (42 before the order to crash, 46 until the panic was seen), on its disk 103; marker True; silent for 2.9 s
+server 1: crashed after 94.8 s, came back by second_linux
+server 2: crashed after 96.0 s, came back by second_linux
+server 3: crashed after 97.2 s, came back by second_linux
+last panic 0.34 s, leader 8.88 s, server 1 login 6.86 s, server 1 virtax 7.14 s, server 2 login 8.27 s, server 2 virtax 9.55 s, server 3 login 8.43 s, server 3 virtax 9.88 s
+the crash met 6 requests and 2 lines of a guest
+virtax called no server dead
+leader: ctl-2 before, ctl-2 after
+PASS: 8 of 8 machines went on
+
+run 2, ordered as all-2, as planned
+machine 1 on worker-2, moved there from worker-3, 70.1 s old: PASS crash_survived; confirmed 87 (56 before the order to crash, 61 until the panic was seen), on its disk 87; marker True; silent for 3.6 s
+machine 2 on worker-2, 74.6 s old: PASS crash_survived; confirmed 89 (56 before the order to crash, 63 until the panic was seen), on its disk 89; marker True; silent for 3.4 s
+machine 3 on worker-3, 73.0 s old: PASS crash_survived; confirmed 117 (43 before the order to crash, 48 until the panic was seen), on its disk 117; marker True; silent for 3.2 s
+machine 4 on worker-3, 72.9 s old: PASS crash_survived; confirmed 140 (57 before the order to crash, 64 until the panic was seen), on its disk 140; marker True; silent for 3.2 s
+machine 5 on worker-2, 67.7 s old: PASS crash_survived; confirmed 85 (52 before the order to crash, 57 until the panic was seen), on its disk 85; marker True; silent for 3.5 s
+machine 6 on worker-2, made from a point, 58.3 s old: PASS crash_survived; confirmed 83 (55 before the order to crash, 62 until the panic was seen), on its disk 83; marker True; silent for 3.5 s
+machine 7 on worker-3, 66.9 s old: PASS crash_survived; confirmed 119 (42 before the order to crash, 48 until the panic was seen), on its disk 119; marker True; silent for 3.2 s
+machine 8 on worker-3, 64.9 s old: PASS crash_survived; confirmed 121 (49 before the order to crash, 55 until the panic was seen), on its disk 121; marker True; silent for 3.1 s
+server 1: crashed after 95.1 s, came back by second_linux
+server 2: crashed after 96.3 s, came back by second_linux
+server 3: crashed after 94.0 s, came back by second_linux
+last panic 0.35 s, leader 11.81 s, server 1 login 6.44 s, server 1 virtax 6.68 s, server 2 login 12.74 s, server 2 virtax 13.7 s, server 3 login 11.08 s, server 3 virtax 11.53 s
+the crash met 6 requests and 2 lines of a guest
+virtax called no server dead
+leader: ctl-2 before, ctl-1 after
+PASS: 8 of 8 machines went on
+
+run 3, ordered as all-3, as planned
+machine 1 on worker-2, moved there from worker-3, 70.3 s old: PASS crash_survived; confirmed 97 (63 before the order to crash, 70 until the panic was seen), on its disk 97; marker True; silent for 3.4 s
+machine 2 on worker-2, 72.8 s old: PASS crash_survived; confirmed 85 (55 before the order to crash, 60 until the panic was seen), on its disk 85; marker True; silent for 3.5 s
+machine 3 on worker-3, 72.5 s old: PASS crash_survived; confirmed 108 (61 before the order to crash, 66 until the panic was seen), on its disk 108; marker True; silent for 3.4 s
+machine 4 on worker-3, 72.6 s old: PASS crash_survived; confirmed 103 (53 before the order to crash, 58 until the panic was seen), on its disk 103; marker True; silent for 3.5 s
+machine 5 on worker-2, 66.5 s old: PASS crash_survived; confirmed 99 (63 before the order to crash, 69 until the panic was seen), on its disk 99; marker True; silent for 3.4 s
+machine 6 on worker-2, made from a point, 58.2 s old: PASS crash_survived; confirmed 89 (53 before the order to crash, 59 until the panic was seen), on its disk 89; marker True; silent for 5.6 s
+machine 7 on worker-3, 67.5 s old: PASS crash_survived; confirmed 109 (64 before the order to crash, 69 until the panic was seen), on its disk 109; marker True; silent for 3.4 s
+machine 8 on worker-3, 65.1 s old: PASS crash_survived; confirmed 91 (47 before the order to crash, 51 until the panic was seen), on its disk 91; marker True; silent for 3.5 s
+server 1: crashed after 92.9 s, came back by second_linux
+server 2: crashed after 94.2 s, came back by second_linux
+server 3: crashed after 95.3 s, came back by second_linux
+last panic 0.34 s, leader 14.12 s, server 1 login 7.91 s, server 1 virtax 8.15 s, server 2 login 11.68 s, server 2 virtax 12.26 s, server 3 login 12.39 s, server 3 virtax 12.9 s
+the crash met 6 requests and 2 lines of a guest
+virtax called no server dead
+leader: ctl-1 before, ctl-1 after
+PASS: 8 of 8 machines went on
+
+FACT {"id": "three-59704e324-all-runs", "value": 3, "unit": "runs", "n": 3, "worst": null, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "three-59704e324-all"}
+FACT {"id": "three-59704e324-all-went-on", "value": 24, "unit": "machines", "n": 24, "worst": 8, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "three-59704e324-all"}
+FACT {"id": "three-59704e324-all-marker-kept", "value": 24, "unit": "machines", "n": 24, "worst": null, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "three-59704e324-all"}
+FACT {"id": "three-59704e324-all-disks-read", "value": 24, "unit": "machines", "n": 24, "worst": null, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "three-59704e324-all"}
+FACT {"id": "three-59704e324-all-confirmed-on-disk", "value": 2524, "unit": "writes", "n": 2524, "worst": null, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "three-59704e324-all"}
+FACT {"id": "three-59704e324-all-confirmed-before-on-disk", "value": 1414, "unit": "writes", "n": 1414, "worst": null, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "three-59704e324-all"}
+FACT {"id": "three-59704e324-all-confirmed-before-order-on-disk", "value": 1282, "unit": "writes", "n": 1282, "worst": null, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "three-59704e324-all"}
+FACT {"id": "three-59704e324-all-met-request", "value": 18, "unit": "machines", "n": 24, "worst": null, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "three-59704e324-all"}
+FACT {"id": "three-59704e324-all-met-guest-line", "value": 6, "unit": "machines", "n": 24, "worst": null, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "three-59704e324-all"}
+FACT {"id": "three-59704e324-all-silent-s", "value": 3.3, "unit": "seconds", "n": 24, "worst": 5.6, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "three-59704e324-all"}
+FACT {"id": "three-59704e324-all-wrote-s", "value": 3.3, "unit": "seconds", "n": 24, "worst": 3.5, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "three-59704e324-all"}
+FACT {"id": "three-59704e324-all-last-panic-s", "value": 0.3, "unit": "seconds", "n": 3, "worst": 0.3, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "three-59704e324-all"}
+FACT {"id": "three-59704e324-all-leader-s", "value": 11.8, "unit": "seconds", "n": 3, "worst": 14.1, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "three-59704e324-all"}
+FACT {"id": "three-59704e324-all-machine-age-s", "value": 68.2, "unit": "seconds", "n": 24, "worst": 74.6, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "three-59704e324-all"}
+FACT {"id": "three-59704e324-all-server-up-s", "value": 95.1, "unit": "seconds", "n": 9, "worst": 97.2, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "three-59704e324-all"}
+FACT {"id": "three-59704e324-all-load-before", "value": 1.61, "unit": "load", "n": 3, "worst": 2.24, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "three-59704e324-all"}

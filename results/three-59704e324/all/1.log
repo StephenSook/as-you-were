@@ -1,0 +1,73 @@
+server 63: starting
+server 63: it is up at 192.168.182.73, virtax: none
+LISTEN 0      128    192.168.182.73:4420 0.0.0.0:*
+image: somebody else is making or checking something in there, waiting for that
+image: somebody else is making or checking something in there, waiting for that
+server 62: starting
+server 61: starting
+server 60: starting
+server 62: it is up at 192.168.182.72, virtax: none
+server 61: it is up at 192.168.182.71, virtax: none
+server 60: it is up at 192.168.182.70, virtax: none
+active
+active
+vx 0.1.19+ayw.59704e324c85, built from 59704e324c8510093f8a6c4f6685b693088d2d46.
+control 1 applied net_516d892de4f4f6c33f28
+control 2 applied net_516d892de4f4f6c33f28
+control 3 applied net_516d892de4f4f6c33f28
+NAME       KIND     ARCHITECTURE  ADDRESS          MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-1      control  x86-64        192.168.182.120                                 f4b34be023851dd2  5-9
+ctl-2      control  x86-64        192.168.182.121                                 f4b34be023851dd2  5-9
+ctl-3      control  x86-64        192.168.182.122                                 f4b34be023851dd2  5-9
+ingress-1  ingress  x86-64        192.168.182.70   serving                alive   f4b34be023851dd2  5-9
+worker-2   worker   x86-64        192.168.182.71   serving     included   alive   f4b34be023851dd2  5-9
+worker-3   worker   x86-64        192.168.182.72   serving     included   alive   f4b34be023851dd2  5-9
+eight machines run
+all of them answer, and now the three servers crash
+planted crash on server 61, qemu
+planted crash on server 61, qemu
+planted crash on server 61, qemu
+planted crash on server 61, qemu
+planted crash on server 62, qemu
+planted crash on server 62, qemu
+planted crash on server 62, qemu
+planted crash on server 62, qemu
+OK   helper ssh
+OK   helper NVMe/TCP pool
+OK   leader ctl-2
+OK   server 1 ssh
+OK   server 1 virtax-control.service ctl-1
+OK   server 1 ctl-1 applied proof and sees the leader
+OK   server 1 virtax-ingress.service
+OK   server 1 virtax-console.service
+OK   server 1 ingress-1 alive
+OK   server 3 ssh
+OK   server 3 virtax-control.service ctl-3
+OK   server 3 ctl-3 applied proof and sees the leader
+OK   server 3 virtax-worker.service
+OK   server 3 virtax-console.service
+OK   server 3 virtax-storage.service
+OK   server 3 worker-3 alive
+OK   server 2 ssh
+OK   server 2 virtax-control.service ctl-2
+OK   server 2 ctl-2 applied proof and sees the leader
+OK   server 2 virtax-worker.service
+OK   server 2 virtax-console.service
+OK   server 2 virtax-storage.service
+OK   server 2 worker-2 alive
+machine 1 on worker-2, moved there from worker-3, 68.8 s old: PASS crash_survived; confirmed 122 (57 before the order to crash, 62 until the panic was seen), on its disk 122; marker True; silent for 2.7 s
+machine 2 on worker-2, 74.5 s old: PASS crash_survived; confirmed 111 (50 before the order to crash, 55 until the panic was seen), on its disk 111; marker True; silent for 2.7 s
+machine 3 on worker-3, 72.0 s old: PASS crash_survived; confirmed 124 (53 before the order to crash, 59 until the panic was seen), on its disk 124; marker True; silent for 2.9 s
+machine 4 on worker-3, 71.7 s old: PASS crash_survived; confirmed 101 (44 before the order to crash, 49 until the panic was seen), on its disk 101; marker True; silent for 2.8 s
+machine 5 on worker-2, 67.5 s old: PASS crash_survived; confirmed 117 (61 before the order to crash, 67 until the panic was seen), on its disk 117; marker True; silent for 2.7 s
+machine 6 on worker-2, made from a point, 58.0 s old: PASS crash_survived; confirmed 111 (54 before the order to crash, 58 until the panic was seen), on its disk 111; marker True; silent for 2.8 s
+machine 7 on worker-3, 66.2 s old: PASS crash_survived; confirmed 113 (52 before the order to crash, 58 until the panic was seen), on its disk 113; marker True; silent for 2.8 s
+machine 8 on worker-3, 64.1 s old: PASS crash_survived; confirmed 103 (42 before the order to crash, 46 until the panic was seen), on its disk 103; marker True; silent for 2.9 s
+server 1: crashed after 94.8 s, came back by second_linux
+server 2: crashed after 96.0 s, came back by second_linux
+server 3: crashed after 97.2 s, came back by second_linux
+last panic 0.34 s, leader 8.88 s, server 1 login 6.86 s, server 1 virtax 7.14 s, server 2 login 8.27 s, server 2 virtax 9.55 s, server 3 login 8.43 s, server 3 virtax 9.88 s
+the crash met 6 requests and 2 lines of a guest
+virtax called no server dead
+leader: ctl-2 before, ctl-2 after
+PASS: 8 of 8 machines went on

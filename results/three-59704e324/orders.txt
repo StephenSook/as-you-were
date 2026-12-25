@@ -52,3 +52,16 @@ told here.
 
 What the program wrote down:
 
+  19:01:21 all-1 waits: 179 GB free on the drive and 70 needed, builds that run: 1
+  19:04:41 all-1 begins, load 1.84 1.98 1.58, 47 GiB available
+  19:07:40 all-1 ended with 0
+  19:07:40 all-2 begins, load 1.81 1.98 1.65, 48 GiB available
+  19:10:37 all-2 ended with 0
+  19:10:37 all-3 begins, load 1.72 2.05 1.75, 48 GiB available
+  19:13:38 all-3 ended with 0
+  19:13:39 one-1 begins, load 1.56 1.92 1.76, 48 GiB available
+  19:16:24 one-1 ended with 0
+  19:16:24 one-2 begins, load 2.18 2.04 1.83, 48 GiB available
+  19:19:09 one-2 ended with 0
+  19:19:09 one-3 begins, load 1.75 2.20 1.94, 48 GiB available
+  19:21:53 one-3 ended with 0
