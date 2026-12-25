@@ -10,6 +10,7 @@ gone by than it gives a silent node. Two requests stay open all the time, in whi
 pod. All that it says is kept whole: kube.jsonl, watch-nodes.jsonl and watch-pods.jsonl. said.json is what is different at
 the end. With --takeover the server holds a second Linux of ours, and nothing else differs between the two kinds."""
 import argparse
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -76,9 +77,24 @@ def short(what, item):
     return said
 
 
+@contextmanager
+def fetching(rig, folder):
+    """A machine of a virtual server reaches this computer and nothing behind it. Its server does. So K3s fetches its images
+    through a connection of ssh to the server. That one ends with the crash, and by then all images are on the disks."""
+    info = dict(line.split("=", 1) for line in rig.call("show").splitlines())
+    at = info["address"].rsplit(".", 1)[0] + ".1:1080"
+    with subprocess.Popen(["ssh", "-N", "-D", at, "-i", folder.parent / "key", "-o", "BatchMode=yes",
+                           "-o", "ExitOnForwardFailure=yes", "-o", f"UserKnownHostsFile={folder / 'known_hosts'}",
+                           "root@" + info["address"]], stdin=subprocess.DEVNULL) as ssh:
+        try:
+            yield "socks5://" + at
+        finally:
+            ssh.kill()
+
+
 class Cluster(stock.Databases):
-    def __init__(self, private):
-        self.config, self.token, self.machines = Path(private) / "config", secrets.token_hex(16), {}
+    def __init__(self, private, by=""):
+        self.config, self.token, self.machines, self.by = Path(private) / "config", secrets.token_hex(16), {}, by
 
     def begin(self, rig, owner, policies):
         disk = rig.make(owner, "disk", "from-image", K3S)["id"]
@@ -92,8 +108,8 @@ class Cluster(stock.Databases):
             rig.vx("disk", "wait", disks[name], timeout=300)
             self.machines[name] = rig.make(
                 owner, "machine", "create", disks[name], "--name", owner.run + "-" + name, *size, "--net", "eth0=" + net,
-                "--env", "K3S_TOKEN=" + self.token, "--command", "/bin/sh", "--wait",
-                command=("--", "-c", START + words))["id"]
+                "--env", "K3S_TOKEN=" + self.token, "--env", "CONTAINERD_HTTPS_PROXY=" + self.by,
+                "--command", "/bin/sh", "--wait", command=("--", "-c", START + words))["id"]
 
         def port(name, number):
             row = rig.make(owner, "port", "allocate", "ports", "tcp", "--to", f"{self.machines[name]}:eth0:{number}")
@@ -286,8 +302,8 @@ def main():
     stock_judge.CHECKS = tuple(check for check in stock_judge.CHECKS if check is not stock_judge.started_again)
     good, leaks = True, []
     with (tempfile.TemporaryDirectory() as private, locked_server(rig) as bound,
-          session("k3s-" + args.run) as owner, rig.keys(bound[0]) as keys):
-        db = Cluster(private)
+          fetching(rig, bound[0]) as by, session("k3s-" + args.run) as owner, rig.keys(bound[0]) as keys):
+        db = Cluster(private, by)
         try:
             with startup():
                 rig.create(owner)
