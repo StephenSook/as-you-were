@@ -1,0 +1,300 @@
+"""Crash a server under a small Kubernetes: K3s in two machines of it, as its makers publish it. Then ask Kubernetes itself.
+
+`one` is server and agent, `two` is an agent. Postgres is a pod on `one` and Redis a pod on `two`, each with a Service in
+front. From outside each is reached by way of the other node, so a session needs both machines and the network between
+their pods. The clients and their questions are those of stock.py: a transaction that is open over the crash, and a counter
+that is in the memory of a pod alone.
+
+Kubernetes is asked before the crash, as soon as the clients have their answers after it, and once more when more time has
+gone by than it gives a silent node. Two requests stay open all the time, in which it tells of each change of a node or a
+pod. All that it says is kept whole: kube.jsonl, watch-nodes.jsonl and watch-pods.jsonl. said.json is what is different at
+the end. With --takeover the server holds a second Linux of ours, and nothing else differs between the two kinds."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import subprocess
+import tempfile
+import threading
+import time
+
+from faults import catalog, new_seeds, schedule
+from run import locked_server
+import stock
+import stock_judge
+from virtax import Rig, session, startup
+from witness import clock, save
+
+K3S = "docker.io/rancher/k3s:v1.37.4-k3s1@sha256:df13d70f3ae9f8b4fc60516ef6c78d6f7da7367e41016611ed9a7f2e9b804f9a"
+SILENT = 75  # seconds to wait after the first answers: longer than Kubernetes waits for a silent node.
+BACK = 400  # seconds for K3s and its pods to be there again after a start from their disks
+# Kubernetes keeps its pods in cgroups, and nothing has mounted them here.
+START = "mount -t cgroup2 cgroup2 /sys/fs/cgroup && exec k3s "
+SERVER = ("server --node-name one --flannel-iface eth0 --disable-network-policy --disable-helm-controller "
+          "--disable traefik,servicelb,metrics-server,local-storage")
+PODS = {"postgres": ("one", 5432, 30432), "redis": ("two", 6379, 30379)}
+
+
+def parts(name):
+    """A Deployment and its Service. Kubernetes may start the pod on the other node when its own is gone."""
+    node, port, outside = PODS[name]
+    alive = dict(exec=dict(command=["redis-cli", "ping"] if name == "redis" else ["pg_isready", "-U", "postgres"]))
+    container = dict(name=name, image=stock.IMAGES[name], ports=[dict(containerPort=port)],
+                     readinessProbe=alive, livenessProbe=alive)
+    if name == "redis":  # Without a file on the disk, so what it has is in its memory alone.
+        container["args"] = ["redis-server", "--save", "", "--appendonly", "no"]
+    else:
+        container["env"] = [dict(name="POSTGRES_HOST_AUTH_METHOD", value="trust")]
+    wish = dict(weight=100, preference=dict(matchExpressions=[
+        dict(key="kubernetes.io/hostname", operator="In", values=[node])]))
+    spec = dict(containers=[container],
+                affinity=dict(nodeAffinity=dict(preferredDuringSchedulingIgnoredDuringExecution=[wish])))
+    label = dict(app=name)
+    return [dict(apiVersion="apps/v1", kind="Deployment", metadata=dict(name=name),
+                 spec=dict(replicas=1, selector=dict(matchLabels=label),
+                           template=dict(metadata=dict(labels=label), spec=spec))),
+            dict(apiVersion="v1", kind="Service", metadata=dict(name=name),
+                 spec=dict(type="NodePort", selector=label, ports=[dict(port=port, nodePort=outside)]))]
+
+
+def ready(item):
+    return any(c["type"] == "Ready" and c["status"] == "True" for c in item["status"].get("conditions", []))
+
+
+def short(what, item):
+    """What must not change of a node or a pod. The time of the last heartbeat changes by itself."""
+    said = {c["type"]: [c["status"], c.get("lastTransitionTime")] for c in item["status"].get("conditions", [])}
+    if what == "nodes":
+        return said | dict(boot=item["status"]["nodeInfo"]["bootID"], taints=[t["key"] for t in item["spec"].get("taints", [])])
+    said |= dict(node=item["spec"].get("nodeName"), phase=item["status"].get("phase"), started=item["status"].get("startTime"),
+                 deleted=item["metadata"].get("deletionTimestamp"))
+    for c in item["status"].get("containerStatuses", []):
+        said[c["name"]] = [c.get("containerID"), c["ready"], c["restartCount"], c["state"]]
+    return said
+
+
+class Cluster(stock.Databases):
+    def __init__(self, private):
+        self.config, self.token, self.machines = Path(private) / "config", secrets.token_hex(16), {}
+
+    def begin(self, rig, owner):
+        disk = rig.make(owner, "disk", "from-image", K3S)["id"]
+        rig.vx("disk", "wait", disk, timeout=300)
+        disks = dict(one=disk, two=rig.make(owner, "disk", "copy", disk)["id"])
+        net = rig.make(owner, "network", "create")["id"]
+        if rig.callers():
+            raise ValueError("this is for a virtual server: on a real one these ports would be open to others")
+
+        def start(name, words, *size):
+            rig.vx("disk", "wait", disks[name], timeout=300)
+            rig.vx("disk", "grow", disks[name], "6G")
+            self.machines[name] = rig.make(
+                owner, "machine", "create", disks[name], "--name", owner.run + "-" + name, *size, "--net", "eth0=" + net,
+                "--env", "K3S_TOKEN=" + self.token, "--command", "/bin/sh", "--wait",
+                command=("--", "-c", START + words))["id"]
+
+        def port(name, number):
+            row = rig.make(owner, "port", "allocate", "ports", "tcp", "--to", f"{self.machines[name]}:eth0:{number}")
+            return [str(row["address"]), str(row["port"])]
+
+        def login():
+            said = rig.vx("machine", "exec", self.machines["one"], "--", "cat", "/etc/rancher/k3s/k3s.yaml")
+            made, n = re.subn(r"(?m)^( *)server: .*$", rf"\1server: https://{api}\n\1tls-server-name: localhost", said)
+            if n != 1:
+                raise ValueError("no login of K3s")
+            self.config.touch(0o600)
+            self.config.write_text(made)
+
+        start("one", SERVER, "--cpus", "2", "--memory", "1536M")
+        api = ":".join(port("one", 6443))
+        wait(login)
+        wait(lambda: self.nodes_ready("one"))
+        node = json.loads(self.kubectl("get", "node", "one", "-o", "json"))
+        inside, = [a["address"] for a in node["status"]["addresses"] if a["type"] == "InternalIP"]
+        start("two", f"agent --node-name two --flannel-iface eth0 --server https://{inside}:6443",
+              "--cpus", "1", "--memory", "768M")
+        wait(lambda: self.nodes_ready("one", "two"))
+        self.kubectl("apply", "-f", "-", given=json.dumps(dict(
+            apiVersion="v1", kind="List", items=[part for name in PODS for part in parts(name)])))
+        wait(self.pods_ready)
+        # By way of the other node.
+        self.postgres, self.redis = port("two", PODS["postgres"][2]), port("one", PODS["redis"][2])
+        self.ready()
+        if (self.cli("CONFIG", "GET", "appendonly").splitlines() != ["appendonly", "no"]
+                or self.cli("CONFIG", "GET", "save") != "save"
+                or self.sql("show fsync") != "on" or self.sql("show synchronous_commit") != "on"):
+            raise ValueError("a setting of Redis or Postgres")
+
+    def ready(self, seconds=BACK):
+        super().ready(max(seconds, BACK))
+
+    def command(self, tool):
+        return ["kubectl", "--kubeconfig", str(self.config)] if tool == "kubectl" else super().command(tool)
+
+    def kubectl(self, *words, given=None):
+        result = subprocess.run([*self.command("kubectl"), "--request-timeout=20s", *words], input=given,
+                                capture_output=True, text=True, timeout=30)
+        if result.returncode:
+            raise RuntimeError(f"kubectl {words[0]} exited {result.returncode}")
+        return result.stdout
+
+    def all(self, what):
+        return json.loads(self.kubectl("get", what, "-A", "-o", "json"))["items"]
+
+    def nodes_ready(self, *names):
+        return sorted(n["metadata"]["name"] for n in self.all("nodes") if ready(n)) == sorted(names)
+
+    def pods_ready(self):
+        """Each pod is ready, and each of ours is on its own node."""
+        pods = self.all("pods")
+        nodes = {p["metadata"]["labels"].get("app"): p["spec"].get("nodeName") for p in pods}
+        return len(pods) == 1 + len(PODS) and all(map(ready, pods)) and all(nodes.get(name) == PODS[name][0] for name in PODS)
+
+
+def wait(done, seconds=300):
+    """Until this raises nothing and is not False."""
+    end = time.monotonic() + seconds
+    while True:
+        try:
+            if done() is not False:
+                return
+            why = "not yet"
+        except (*stock.LOST, ValueError, KeyError) as e:
+            why = f"{type(e).__name__} {e}" if isinstance(e, (RuntimeError, ValueError)) else type(e).__name__
+        if time.monotonic() > end:
+            raise TimeoutError("K3s: " + why)
+        time.sleep(1)
+
+
+class Watch:
+    """One request to Kubernetes that stays open. It answers with a line for each change, and each is kept as it came."""
+
+    def __init__(self, stack, cluster, folder, what):
+        self.path = folder / f"watch-{what}.jsonl"
+        self.child = stack.enter_context(subprocess.Popen(
+            [*cluster.command("kubectl"), "get", "--raw", f"/api/v1/{what}?watch=1"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True))
+        self.thread = threading.Thread(target=self.read, daemon=True)
+        stack.callback(self.close)
+        self.thread.start()
+
+    def read(self):
+        for line in self.child.stdout:
+            try:
+                said = json.loads(line)
+            except ValueError:  # The rest of a line that broke off.
+                said = line
+            save(self.path, dict(t_ns=clock(), said=said))
+        save(self.path, dict(t_ns=clock(), ended=self.child.wait(), why=self.child.stderr.read()))
+
+    def close(self):
+        self.child.terminate()
+        self.thread.join(timeout=10)
+
+
+class Clients(stock.Clients):
+    """The clients of stock.py, and beside them the questions to Kubernetes."""
+
+    def __init__(self, stack, db, book, case):
+        super().__init__(stack, db, book, case)
+        self.stack, self.folder = stack, book.path.parent
+
+    def look(self, when):
+        for what in "nodes", "pods", "events":
+            sent = clock()
+            try:
+                said = dict(items=self.db.all(what))
+            except (*stock.LOST, ValueError) as e:
+                said = dict(ended=type(e).__name__)
+            save(self.folder / "kube.jsonl", dict(when=when, what=what, sent_ns=sent, t_ns=clock(), **said))
+
+    def before(self):
+        self.look("before")
+        self.watches = {what: Watch(self.stack, self.db, self.folder, what) for what in ("nodes", "pods")}
+        super().before()
+
+    def after(self):
+        self.look("answered")
+        try:
+            super().after()
+        finally:  # Whatever became of the sessions, Kubernetes is asked.
+            time.sleep(SILENT)
+            still = {what: watch.child.poll() is None for what, watch in self.watches.items()}
+            self.look("later")
+            save(self.folder / "said.json", dict(different(self.folder), watch_still_open=still), "x")
+
+    def start_again(self, rig, out):
+        """Not here: Postgres is no machine of its own."""
+
+
+def different(folder):
+    """What Kubernetes says otherwise at the end than before the crash."""
+    rows = [json.loads(line) for line in (folder / "kube.jsonl").read_text().splitlines()]
+    found = {(row["when"], row["what"]): {item["metadata"]["uid"]: item for item in row["items"]} if "items" in row else None
+             for row in rows}
+    said = {}
+    for what in "nodes", "pods":
+        before, later = found["before", what], found["later", what]
+        if before is None or later is None:
+            said[what] = "no answer"
+            continue
+        said[what] = dict(before=len(before), as_before=0, gone=[before[u]["metadata"]["name"] for u in before if u not in later],
+                          new=[later[u]["metadata"]["name"] for u in later if u not in before], changed={})
+        for uid in before.keys() & later.keys():
+            was, now = short(what, before[uid]), short(what, later[uid])
+            changed = {key: [was.get(key), now.get(key)] for key in sorted(was.keys() | now.keys())
+                       if was.get(key) != now.get(key)}
+            said[what]["as_before"] += not changed
+            if changed:
+                said[what]["changed"][before[uid]["metadata"]["name"]] = changed
+    old, new = found["before", "events"] or {}, found["later", "events"]
+    said["new_events"] = "no answer" if new is None else [
+        {key: e.get(key) for key in ("type", "reason", "message", "count", "firstTimestamp", "lastTimestamp")}
+        | dict(about=f"{e['involvedObject']['kind']}/{e['involvedObject'].get('name')}")
+        for uid, e in new.items() if e != old.get(uid)]
+    return said
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--run", required=True)
+    p.add_argument("--server", type=int, required=True)
+    p.add_argument("--takeover", action="store_true", help="the server holds a second Linux of ours")
+    args = p.parse_args()
+    if not re.fullmatch("[a-z0-9][a-z0-9-]{0,20}", args.run):
+        p.error("run id")
+    root = Path("results") / args.run
+    root.mkdir(parents=True)
+    rig = Rig(args.server, os.getenv("AYW_SERVER"))
+    rig.takeover = args.takeover
+    trials = [t for t in schedule(catalog(), new_seeds(1), args.takeover) if t["case"] in ("live", "panic")]
+    save(root / "cases.json", trials, "x")
+    save(root / "images.json", dict(stock.IMAGES, k3s=K3S), "x")
+    stock.Clients = Clients
+    # Nothing here stops and starts Postgres in the usual way, so the judge of stock.py does not ask for that.
+    stock_judge.CHECKS = tuple(check for check in stock_judge.CHECKS if check is not stock_judge.started_again)
+    good, leaks = True, []
+    with (tempfile.TemporaryDirectory() as private, locked_server(rig) as bound,
+          session("k3s-" + args.run) as owner, rig.keys(bound[0]) as keys):
+        db = Cluster(private)
+        try:
+            with startup():
+                rig.create(owner)
+                db.begin(rig, owner)
+        except BaseException:  # What K3s wrote says why, and its machines are gone after this.
+            stock.logs(rig, db, root)
+            raise
+        for trial in trials:
+            good &= stock.exercise(rig, bound, db, root, trial, keys, leaks)
+            if any(db.token.encode() in path.read_bytes() for path in root.rglob("*") if path.is_file()):
+                leaks.append(root)
+                print(root, "holds the token of its Kubernetes. Keep this folder private.", flush=True)
+            if leaks:
+                break
+    return stock.KEY if leaks else 0 if good else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
