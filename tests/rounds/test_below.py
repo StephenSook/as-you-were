@@ -4,6 +4,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import subprocess
 import sys
@@ -154,6 +155,12 @@ def test_where_a_thread_runs_is_written_down_at_each_change(tmp_path, monkeypatc
     apart = [int(late.split()[0]) - int(early.split()[0]) for early, late in zip(changes[-3:], changes[-2:])]
     assert all(150e6 < one < 400e6 for one in apart), apart
     assert end.startswith("looked ") and float(end.split()[-3]) < 100, end
+
+
+def test_the_script_starts_it_so_that_it_finds_what_it_needs(tmp_path):
+    options, = re.findall(r'python3 (.*)"\$here/below\.py"', Path(below.__file__).with_name("below.sh").read_text())
+    done = subprocess.run([sys.executable, *options.split(), below.__file__, "count", tmp_path], cwd=tmp_path, capture_output=True, text=True)
+    assert "has no run with the threads free" in done.stderr, done.stderr
 
 
 def test_a_series_that_is_not_there_is_not_passed_over(tmp_path, monkeypatch):
