@@ -173,7 +173,7 @@ After the servers' crash this marker was there in one kind of run and gone in an
 
 The table shows the cause of it. The servers were equally old in all three kinds. Between the first and the second only the age of the machines differs, and between the second and the third only the time after which Linux writes changed files out. virtax's storage server puts what a machine writes into a file on the server's drive. Linux holds the new bytes of a file in memory until that time is over. A marker that is older than that is on the drive when Linux dies. A younger one is not.
 
-This is what virtax says of itself. On its page about [writes and flushes](https://docs.virtax.dev/internals/storage#writes-and-flushes) a flush waits for the storage server and not for the server's drive.
+virtax says so itself. Its page on [writes and flushes](https://docs.virtax.dev/internals/storage#writes-and-flushes) has this about a flush: "It waits neither for the worker's own disk nor for the pool."
 
 The first confirmed write of each caller's last session came 2.7 s before the panic was seen, or later. <!-- fact: cluster-plain-old-wrote-s, cluster-plain-young-wrote-s, cluster-plain-young-written-wrote-s -->
 Nothing that a machine confirmed in that time was on its disk afterwards, in all three kinds. The third kind shows no more than this: a marker of about 20 seconds is on the drive when Linux writes early. <!-- not a result: the third row of the table --> It does not make a confirmed write safe.
