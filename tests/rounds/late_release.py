@@ -91,11 +91,11 @@ def judge(folder):
     panics = [at for at, line in said if "Kernel panic - not syncing: planted: processor 3 gets no time" in line]
     if len(panics) != 1:
         return f"INVALID the planted panic is {len(panics)} times on the console"
-    held = re.search(r"processor 3 had no time for (\d+) ms", (folder / "late.txt").read_text())
+    held = re.findall(r"processor 3 had no time for (\d+) ms", (folder / "late.txt").read_text())
     if not held:
         return "INVALID processor 3 was not held"
     panic, = panics
-    print(f"the panic {datetime.datetime.fromtimestamp(panic, datetime.UTC):%T.%f}, processor 3 had no time for {held[1]} ms")
+    print(f"the panic {datetime.datetime.fromtimestamp(panic, datetime.UTC):%T.%f}, processor 3 had no time {len(held)} times, the last time for {held[-1]} ms")
     for at, line in said:
         if at >= panic and re.search(r"raise-(first|next)|goes on|NOT go on|no machine|Linux version|stopped only", line):
             print(f"  {at - panic:8.3f} s  {line.strip()[:300]}")
@@ -116,6 +116,9 @@ def judge(folder):
     ran_on = any(boot == old for _, boot in after) or any(boot == old and at > panic + SETTLED for at, boot in beats)
     named = any(LATE.search(line) for at, line in said if at > panic)
     waits = LATE.search((folder / "machine.txt").read_text()) is not None
+    look = (folder / "look.txt").read_text() if (folder / "look.txt").exists() else ""
+    for line in re.findall(r"^processor 3: .*$", look, re.M):
+        print(f"what the crash wrote down, read in the second Linux: {line}")
     print(f"the console names the processor: {named}. `vx machine get` names it: {waits}. The start of before ran on: {ran_on}")
     if ran_on:
         return "WENT ON it is the same start of the machine as before the crash, and " + (

@@ -96,13 +96,20 @@ on "for one in $machine $other; do vx machine get \$one; done; raise status; ech
 
 last=$(on 'cat /proc/sys/kernel/random/boot_id' < /dev/null)
 echo "$(date -u +%T.%3N) $last" > "$out/boots.txt"
-python3 -I "$here/late_release.py" record "$console" "$(stat -c %s "$console")" "$out/console.cast" &
+size=$(stat -c %s "$console")
+python3 -I "$here/late_release.py" record "$console" "$size" "$out/console.cast" &
 helpers+=($!)
 sleep 1
 say 'processor 3 of the server gets no time now, and processor 0 panics'
-since=$(date +%s) raw=$(python3 -I -c 'import time; print(time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW))')
-{ on 'insmod /root/late.ko on=0 late=3' < /dev/null && python3 -I "$here/cpu/hold.py" "$pid" 3 3000; } > "$out/late.txt" 2>&1 ||
+# late.ko looks for 20 s whether that processor answers, and once it did not notice that it was held. So this goes on until
+# there is a crash.
+{ on 'insmod /root/late.ko on=0 late=3' < /dev/null && for _ in 1 2 3 4; do
+    python3 -I "$here/cpu/hold.py" "$pid" 3 3000 && sleep 1 || break
+    ! grep -aq 'Kernel panic' < <(tail -c "+$((size + 1))" "$console") || break
+  done; } > "$out/late.txt" 2>&1 ||
   true # ignored: late_release.py says whether that processor was held
+# The crash is over by now, and an answer from 5 s later on is one of whatever came after it.
+since=$(date +%s) raw=$(python3 -I -c 'import time; print(time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW))')
 
 answered='' end=$((SECONDS + 420))
 while [ "$SECONDS" -lt "$end" ]; do
@@ -114,8 +121,8 @@ while [ "$SECONDS" -lt "$end" ]; do
     echo "$(date -u +%T.%3N) $now" | tee -a "$out/boots.txt"
   fi
   # After a refusal of the first machine alone only the other one answers.
-  if [ -z "$answered" ] && if [ -z "$other" ]; then python3 -I "$here/late_release.py" heard "$out/caller.jsonl" $((since + 10))
-    else python3 -I "$here/plain.py" wait "$out/beside.jsonl" "$value" 1 1 $((raw + 10000000000)); fi; then
+  if [ -z "$answered" ] && if [ -z "$other" ]; then python3 -I "$here/late_release.py" heard "$out/caller.jsonl" $((since + 5))
+    else python3 -I "$here/plain.py" wait "$out/beside.jsonl" "$value" 1 1 $((raw + 5000000000)); fi; then
     answered=$SECONDS
     say 'a machine answers'
   fi
