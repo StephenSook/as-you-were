@@ -4,7 +4,6 @@
 The good series is a real one: machine.py answers the loop's own caller over this computer's loopback, and packets.py writes the
 packets down when the test runs as root. Without that right they are made here from the same lines."""
 import gzip
-import json
 import os
 from pathlib import Path
 import re
@@ -291,4 +290,3 @@ def test_what_is_read_of_a_server_is_what_it_says(monkeypatch):
     monkeypatch.setattr(loop, "on", lambda *_: said + "\n")
     one = object.__new__(loop.Loop).status("61")
     assert one == dict(lines=[loop.YES, loop.NONE], code=0, memory=[1768, 877, 700, 1, 300, 891], drives=[7040, 926])
-    assert json.dumps(one)

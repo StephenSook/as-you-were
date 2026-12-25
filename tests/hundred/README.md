@@ -24,8 +24,10 @@ crashed server is protected again and the machine runs on the other server alone
 itself, and the machine and the servers stay as they are. The series also ends when more than 79 of 100 parts of a second Linux's
 memory are in use, or when its time is over. It is shown as it is, however far it came.
 
-**The control.** Before the series one round is played with a part left out: the list of the network's state is taken away from the
-server before it crashes. Then the connection has to be lost, and both counters have to see it.
+**The control.** Before the series one round is played with a part left out: our second Linux is taken out of the server before it
+crashes, so the server restarts as it would with virtax alone. Then the connection has to be lost, and both counters have to see it.
+A smaller part does not do. When only the list of the network's state was taken away, once on 25 December 2026, the machine went on
+without its network, virtax made that anew, and the same connection had its next line after 6.6 s instead of about one.
 
 **What the times say.** `silent_ms` is the longest time without a line that touches the crash, at the caller. The caller asks 50 ms
 after each line, so up to that much of it is no silence of the machine. Of the time from the panic to the end of the move, most is

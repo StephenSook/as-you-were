@@ -12,8 +12,8 @@
   loop.py try <new folder> --servers <A> <B>
         The same for two rounds without a crash.
   loop.py control <new folder> --servers <A> <B>
-        One round in which the list of the network's state is taken away from the server before it crashes. The machine goes on
-        there, but its connection has to be lost, and this has to see it.
+        One round in which our second Linux is taken out of the server before it crashes. Then the server restarts as it would with
+        virtax alone. The machine and its connection have to be lost, and this has to see it.
   loop.py check <folder>
         The loop's own count, once more from the file.
 
@@ -45,7 +45,6 @@ from packets import Capture, way  # noqa: E402
 
 YES = "protected against a crash of this server's Linux: yes"
 NONE = "this server keeps machines: 0 now"
-LIST = "/keep/raise/net.json"
 PANIC = "Kernel panic - not syncing: sysrq triggered crash"
 PAUSES, PROCESSORS = (90, 110), 2  # s from one crash to the next, and how many processors each of the two servers has
 ASKS = 0.05  # s between a line of the machine and the next number
@@ -284,7 +283,7 @@ class Loop(elsewhere.Round):
     def crash(self, n, processor):
         """A panic on this processor. When: the last look at the server's console that did not show it yet."""
         begin, panic = self.ends(n), now()
-        most, order = panic + 20 * 10**9, subprocess.Popen(reach(n, f"taskset -c {processor} sh -c 'echo c > /proc/sysrq-trigger'"),
+        most, order = panic + 20 * 10**9, subprocess.Popen(["timeout", "30", *reach(n, f"taskset -c {processor} sh -c 'echo c > /proc/sysrq-trigger'")],
                                                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             while True:
@@ -295,7 +294,7 @@ class Loop(elsewhere.Round):
                 if look > most:
                     raise Loss(f"server {n} did not panic within 20 s")
         finally:
-            order.kill()  # Its login never ends in order.
+            order.terminate()  # Its login never ends in order. This program ends it with itself.
             order.wait()
         if found[0].strip() != PANIC:
             raise Loss(f"server {n} panicked by itself, before it was told to: {found[0].strip()}")
@@ -327,7 +326,7 @@ class Loop(elsewhere.Round):
                 raise (Loss if self.crashed else Incomplete)(f"server {name} is not protected before round {number}")
         boot = self.boot_of(first)
         if self.args.what == "control":
-            on(first, f"systemctl stop raise-watch.timer raise-net; mv {LIST} /root/taken-away.json; test ! -e {LIST}")
+            on(first, "systemctl stop raise-watch.timer; sysctl -qw kernel.panic=2; /usr/lib/raise/raise disarm; grep -qx 0 /sys/kernel/kexec_crash_loaded")
         while now() < due:
             self.still()
             time.sleep(0.05)
@@ -434,14 +433,16 @@ class Loop(elsewhere.Round):
             self.early = None  # The last round needs no next one.
 
     def end(self, lost):
-        if self.caller and self.caller.ident:
-            self.caller.end()
-            self.meta.update(packets=self.caller.packets and self.caller.packets.said, lines=self.caller.own.count, looks=self.caller.own.looks)
+        caller, self.caller = self.caller, None  # What the end does to it is no loss.
+        if caller and caller.ident:
+            caller.end()
+            self.meta.update(packets=caller.packets and caller.packets.said, lines=caller.own.count, looks=caller.own.looks)
+            if self.args.what == "control" and self.crashed:
+                self.tidy(self.from_its_disk)
             try:
                 (self.folder / "numbers.txt.gz").write_bytes(self.inside("python", "-I", "-c", PACK, seconds=300))
             except (RuntimeError, subprocess.SubprocessError) as error:
                 self.left(f"the machine's file was not read: {error}")
-        self.caller = None  # What the end does to it is no loss.
         if lost and self.machine:
             self.fetch()
         for name in self.consoles:
@@ -452,8 +453,6 @@ class Loop(elsewhere.Round):
         if not lost or self.args.what == "control":
             for words in reversed(self.made):
                 self.tidy(lambda: self.undo(*words))
-        if self.args.what == "control" and self.crashed:
-            self.tidy(self.whole)
         self.save("meta.json", dict(self.meta, rounds=len(self.rounds), early=self.early, load_after=os.getloadavg()))
         return faults
 
@@ -467,13 +466,13 @@ class Loop(elsewhere.Round):
         with (self.folder / "left.txt").open("a") as file:
             file.write(text + "\n")
 
-    def whole(self):
-        """Restarts the server that crashed in a control. A start makes the list of the network anew."""
-        n = self.names["A"]
-        boot = self.boot_of(n)
-        subprocess.run(reach(n, "rm -f /root/taken-away.json; systemctl reboot"), capture_output=True, timeout=60)
-        self.until("the server has a new Linux", lambda: self.boot_of(n) != boot, 400)
-        self.until("raise calls it protected again", lambda: self.protected(n), 240)
+    def from_its_disk(self):
+        """After a control: the server restarts by itself and is protected again, and the machine starts anew, so that its file can be read."""
+        self.until("raise calls the server protected again", lambda: self.protected(self.names["A"]), 300)
+        if self.get()["phase"] != "running":
+            self.vx("machine", "start", self.machine)
+        self.until("the machine runs", lambda: self.on_worker(self.facts["A"]["worker"]), 120)
+        self.until("it can be asked", lambda: self.inside("cat", "/proc/uptime"), 60)
 
     def fetch(self):
         """What the servers wrote, as it is now."""
