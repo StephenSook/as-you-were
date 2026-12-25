@@ -6,11 +6,13 @@
 which_monitor() { # which_monitor <the monitor's file> <the round's folder>
   local sum
   sum=$(sha256sum "$1" | cut -d' ' -f1)
-  [ -n "$sum" ] || { echo "the monitor $1 does not read" >&2; return 2; }
+  [[ $sum =~ ^[0-9a-f]{64}$ ]] || { echo "the monitor $1 does not read" >&2; return 2; }
   echo "$sum $(stat -c %s "$1") virtax-vmm" > "$2/monitor.txt"
   [ -n "${OTHER_SIDE:-}" ] || return 0
-  [ -s "$OTHER_SIDE/monitor.txt" ] || { echo "the other side has no monitor.txt: $OTHER_SIDE" >&2; return 2; }
-  if [ "$(cut -d' ' -f1 "$OTHER_SIDE/monitor.txt")" = "$sum" ]; then
+  local other
+  other=$(cut -d' ' -f1 "$OTHER_SIDE/monitor.txt" 2> /dev/null | head -n 1)
+  [[ $other =~ ^[0-9a-f]{64}$ ]] || { echo "the other side's monitor.txt does not begin with a SHA-256: $OTHER_SIDE" >&2; return 2; }
+  if [ "$other" = "$sum" ]; then
     echo "NOT  both sides of the comparison would run the same monitor, $sum: $OTHER_SIDE" >&2
     return 1
   fi
