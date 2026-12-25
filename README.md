@@ -4,7 +4,13 @@ When the Linux of a virtax server panics, its machines fall silent for a few sec
 
 We changed virtax v0.1.19 for that. A second Linux is loaded ahead of time, as for a crash dump, and waits in memory of its own. At the panic it takes over by `kexec`, without a reboot. It writes no dump: it gives each machine a new monitor over the memory that is still there.
 
-[On a real server](#on-a-real-server), [how it works](#how-it-works), [for virtax's engineers](#for-virtaxs-engineers), [how it was tested](#how-it-was-tested), [limits](#limits), [try it](#try-it)
+| To see | Look here |
+| --- | --- |
+| what it does with virtax | [Built on virtax](#built-on-virtax), and call by call in [`docs/VIRTAX-CALLS.md`](docs/VIRTAX-CALLS.md) |
+| what was hard about it | [How it works](#how-it-works), and [`docs/DESIGN.md`](docs/DESIGN.md) |
+| whether it holds | [On a real server](#on-a-real-server) and [how it was tested](#how-it-was-tested) |
+| what it does not do | [Limits](#limits), and the whole list in [`docs/LIMITS.md`](docs/LIMITS.md) |
+| it run | [Try it](#try-it) |
 
 <!-- made by tests/pictures/draw.py -->
 
@@ -63,6 +69,7 @@ When a check on the way fails, no machine goes on, and the server restarts as it
 - **What runs at each exit.** Our module hooks KVM's `kvm_entry` and `kvm_exit`. What that costs by itself is not measured yet.
 - **What has to be off.** Interrupt controllers in the processor (AVIC, which virtax's installer switches on), encrypted machines (SEV), Secure Boot, and tools that save a crash dump.
 - **A hang.** Linux's own watchdog makes a panic of it after about half a minute. In two runs on virtual servers 8 of 8 machines then went on, with 31.6 s of silence at the longest. <!-- fact: ways-to-die-ours-hang-went-on, ways-to-die-ours-hang-silent-s -->
+- **Why not Linux's own Live Update.** [Live Update](https://docs.kernel.org/core-api/liveupdate.html) takes a running server from one kernel to the next, and the old kernel hands over what is to be kept. A kernel that has panicked hands nothing over.
 - **Why not a standby or a live move.** A standby holds a second copy of all memory on another server. A move needs a Linux that still runs. Here the memory is already where it has to be, and only the Linux is gone.
 
 ## How it was tested

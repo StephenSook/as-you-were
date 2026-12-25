@@ -93,3 +93,8 @@ What follows are practice runs of `./try` with our build, seven whole ones on on
 ## What `./try forget` leaves
 
 The packages that `./try` installed, your membership in the group `kvm`, and the files that it loaded. It says where those are, and which two commands take the others back.
+
+## Small rounds that no table names
+
+- [What the callers of a machine that cannot come back are told](../results/left/README.md): the other end of its connections got a reset and did not wait for ever. The first round there is WRONG, because the test expected something that our own rules do not say, and it stays in the folder.
+- [A crash right after virtax's worker was started again](../results/new-worker/README.md): one crash, and the machine went on. It says that this can go well, and not how often.

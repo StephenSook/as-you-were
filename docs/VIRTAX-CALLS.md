@@ -1,6 +1,6 @@
 # What this uses and changes in virtax
 
-In work. One line per virtax function that is called or changed on the path of a crash: file, line, and what breaks without it.
+One line per virtax function that is called or changed on the path of a crash: file, line, and what breaks without it.
 
 - `virtax/worker/kernel/c/main.c`, start and end of the module: call `virtax_still_start` and `virtax_still_end`. Without them the crash path writes down nothing and the server counts as not protected.
 - `virtax/worker/kernel/c/main.c`, start and end of the module: call `virtax_crash_start` and `virtax_crash_end` (`c/crash.c`). Without them the machines' processors, interrupt controllers and clocks die with the server's Linux.
