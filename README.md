@@ -89,7 +89,7 @@ The counted rounds were ordered before they were played, and programs judge them
 
 All but the first row are virtual servers. **The round that was lost:** on one of GitHub's computers the machine went on, but its caller's old connection gave its last answer 19.7 s after the crash. We do not know why. <!-- fact: ours-public-lost, ours-public-lost-silent-after -->
 
-[`docs/NUMBERS.md`](docs/NUMBERS.md) names the build of each number and the rounds without a verdict, and [`tests/facts.py`](tests/facts.py) holds the numbers of these pages against the result files.
+What was played on the release itself before it was used is in [`results/release-gates`](results/release-gates/README.md). [`docs/NUMBERS.md`](docs/NUMBERS.md) names the build of each number and the rounds without a verdict, and [`tests/facts.py`](tests/facts.py) holds the numbers of these pages against the result files.
 
 <!-- made by tests/pictures/draw.py -->
 
