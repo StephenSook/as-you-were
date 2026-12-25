@@ -50,7 +50,7 @@ What this project says it does, and how far each sentence is shown. Only a PROVE
 
 | id | sentence <img width="560" height="1" alt=""> | file | marker | test | result file | state |
 |----|----------|------|--------|------|-------------|-------|
-| S26 | A build with this check refuses a machine when a processor of the server that was running it stops only after the crash path had begun to copy the machine's registers, and it says which one. The build of commit 56b716047 did so after both crashes of a virtual server in which such a late stop was planted, and that of 1ffdd662f before it after both of its own. Where a second machine ran beside it, that one went on, once with each build. The build of 59704e324c85 has no such check, and took such a machine for whole. | raise/state/src/state.rs | stopped only when the copying had begun | tests/rounds/test_late_stop.py::test_the_rounds_with_an_installed_build_judged_again | results/late-stop/installed/l-2b.txt | PROVEN |
+| S26 | A build with this check refuses a machine when a processor of the server that was at work for it stops only after the crash path had begun to copy the machine's registers, and it says which one. The build of commit 56b716047 did so after both crashes of a virtual server in which such a late stop was planted, and that of 1ffdd662f before it after both of its own. Where a second machine ran beside it, that one went on, once with each build. The build of 59704e324c85 has no such check, and took such a machine for whole. | raise/state/src/state.rs | stopped only when the copying had begun | tests/rounds/test_late_stop.py::test_the_rounds_with_an_installed_build_judged_again | results/late-stop/installed/l-2b.txt | PROVEN |
 
 ## Parts, each shown by itself
 
