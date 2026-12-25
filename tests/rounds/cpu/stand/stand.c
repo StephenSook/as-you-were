@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * Lets a test server crash while a processor of a machine is at one instruction of KVM. That processor stands still
- * there, as if time had stopped for it, and another one panics. For tests/rounds/cpu.sh only.
+ * there, as if time had stopped for it, and another one panics. For tests/rounds/cpu.sh, and for tests/rounds/signal.sh,
+ * which lets the server's network thread stand still instead.
  */
 #include <linux/delay.h>
 #include <linux/jiffies.h>
 #include <linux/kprobes.h>
 #include <linux/kthread.h>
 #include <linux/module.h>
+#include <linux/string.h>
 
 static char *place = "";
 module_param(place, charp, 0444);
@@ -18,9 +20,12 @@ MODULE_PARM_DESC(function, "The function of KVM");
 static unsigned int offset;
 module_param(offset, uint, 0444);
 MODULE_PARM_DESC(offset, "Where in it the instruction begins");
+static char *who = "virtax-cpu-";
+module_param(who, charp, 0444);
+MODULE_PARM_DESC(who, "How the name of the program begins that stands still");
 static int after = 1;
 module_param(after, int, 0444);
-MODULE_PARM_DESC(after, "At which time that a machine's processor comes there");
+MODULE_PARM_DESC(after, "At which time that it comes there");
 static unsigned int on;
 module_param(on, uint, 0444);
 MODULE_PARM_DESC(on, "The server's processor that panics");
@@ -31,7 +36,7 @@ static int stands = -1;
 /* Nothing is written here: what KVM wrote last has to be what the crash finds. */
 static int stand_still(struct kprobe *probe, struct pt_regs *regs)
 {
-	if (strncmp(current->comm, "virtax-cpu-", 11) || raw_smp_processor_id() == on ||
+	if (strncmp(current->comm, who, strlen(who)) || raw_smp_processor_id() == on ||
 	    atomic_inc_return(&came) != after)
 		return 0;
 	WRITE_ONCE(stands, raw_smp_processor_id());
