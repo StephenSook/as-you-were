@@ -8,6 +8,9 @@ The drives, the names of the orders and the rows are described in results/disk-f
 of a virtual server by its hypervisor. No real server and no real drive loses its power here. A SEED is the same number as
 there, but what is not flushed when the cut comes is not the same, so no round is a copy of the one there.
 
+What these rounds do not ask: each has one server and reads its disk once after the cut. Two servers that are lost one
+after the other, and a third that opens the disk from the pool, are not in them. docs/LIMITS.md names what can go wrong there.
+
 The rule, fixed before the first cut:
 
   The build passes if in row-1 and row-2 all 60 orders come to their cut, no confirmed block is lost and no disk is refused.
