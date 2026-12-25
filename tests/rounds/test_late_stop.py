@@ -10,6 +10,8 @@ import tarfile
 
 import pytest
 
+import below
+
 ROOT = Path(__file__).resolve().parents[2]
 COUNT = ROOT / "tests/rounds/cpu/count.py"
 KEPT = ROOT / "results/late-stop"
@@ -112,33 +114,23 @@ def test_ordinary_crashes_are_not_refused(tmp_path):
     assert len(lost) == 10 and all(lost)
 
 
-def older_rounds():
-    """The files of each round of this rig that was on record before, by its name."""
-    files = {}
-    for place in ("processors", "crash-busy-1", "crash-controls-1", "traps-below/after-a-crash"):
-        for path in sorted((ROOT / "results" / place).rglob("*")):
-            if path.name.endswith(".tar.xz"):
-                with tarfile.open(path) as packed:
-                    for one in packed:
-                        folder, _, name = one.name.rpartition("/")
-                        if one.isfile() and name in ("console.txt", "far.txt", "apart.txt", "round.json"):
-                            files.setdefault((path.name, folder), {})[name] = packed.extractfile(one).read().decode(errors="replace")
-            elif path.name in ("console.txt", "far.txt", "apart.txt", "round.json"):
-                files.setdefault(path.parent, {})[path.name] = path.read_text(errors="replace")
-    return files.values()
-
-
 def test_what_the_page_says_of_the_rounds_before_these():
-    lost, seen = {"quiet": [], "busy": []}, set()
-    for files in older_rounds():
-        about, console, far = json.loads(files.get("round.json", "{}")), files.get("console.txt", ""), files.get("far.txt", "")
-        apart = "apart.txt" in files and "loose" not in files["apart.txt"].split()
-        went = re.search(r"^round: +\d+ ms went on", console, re.M)
-        # Some rounds are on record in two places.
-        if about.get("processors") == 2 and went and not apart and far not in seen:
-            seen.add(far)
-            lost["quiet" if "quiet" in about["kind"] else "busy"].append(any(losses(console, far)))
+    lost = {"quiet": [], "busy": []}
+    for series in below.LOOSE:
+        pack = ROOT / "results" / f"{series}.tar.xz"
+        rounds = below.packed(pack) if pack.exists() else [
+            {name: (folder / name).read_text(errors="replace") for name in ("far.txt", "round.json", "console.txt") if (folder / name).exists()}
+            for folder in sorted((ROOT / "results" / series).iterdir()) if folder.is_dir()]
+        for texts in rounds:
+            about = json.loads(texts.get("round.json", "{}"))
+            if about.get("processors") != 2 or "far.txt" not in texts:
+                continue
+            try:
+                missed = below.crashed(texts)[0]
+            except ValueError:  # ignored: a machine that did not go on is not one of the 87
+                continue
+            lost["quiet" if "quiet" in about["kind"] else "busy"].append(missed > 0)
     every, quiet = lost["quiet"] + lost["busy"], lost["quiet"]
     page = " ".join(PAGE.split())
-    assert f"On record are {len(every)} more rounds" in page and f"and {sum(every)} of them missed some before their crash" in page
-    assert f"only {len(quiet)} are among the {len(every)}, and {sum(quiet)} of these did" in page
+    assert f"of the {len(every)} older rounds that page counts, {sum(every)} missed some before their crash" in page
+    assert f"Only {len(quiet)} of the {len(every)} had a quiet machine, and {sum(quiet)} of these did" in page

@@ -97,11 +97,11 @@ microseconds lie between the two numbers.
 **Five of the twenty are WRONG in our own count,** and for one reason alone: the machine's program missed traps of its
 breakpoint, ten times in all. Each of the ten lies before the crash, and none after it. They stay WRONG: `2-busy-2`,
 `2-quiet-3`, `2-quiet-7`, `2-quiet-8` and `2-quiet-10`. [Such traps are lost below this test server](../traps-below/README.md)
-without a crash too, but five of twenty is more than before. On record are 97 more rounds of this rig with such a machine and
-with loose threads, and 9 of them missed some before their crash. Of the quiet ones only 5 are among the 97, and 1 of these
-did, so there is little to compare with. What ran beside those 97 was not written down. Beside these twenty another build ran
-on the other half of the computer. **We do not explain it.** The module, the monitor and the worker, which hold a machine before
-a crash, are those of the release byte for byte.
+without a crash too, but five of twenty is more than before: of the 87 older rounds that page counts, 9 missed some before
+their crash. Only 5 of the 87 had a quiet machine, and 1 of these did, so there is little to compare the quiet ones with. What
+ran beside the 87 was not written down. Beside these twenty another build ran on the other half of the computer. **We do not
+explain it.** The module, the monitor and the worker, which hold a machine before a crash, are those of the release byte for
+byte.
 
 ## What this does not show
 
