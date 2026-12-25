@@ -3,7 +3,7 @@ use std::fmt;
 use std::fs;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use super::cluster::{
     AnyLayer, Asking, LayerName, LiveLeft, LocalLayer, MemoryLayerName, PointId, PoolName, Segment,
@@ -15,7 +15,7 @@ use super::format::{
     BLOCK, BLOCK_U64, LayerState, MapHeader, PinnedOpen, Pushed, decode_extents, tag,
 };
 use super::layer::{
-    KEPT_FOR_FOLLOWER, Layer, Log, LogStats, Phase, Replay, Replayed, keep_clean,
+    Checkpoint, KEPT_FOR_FOLLOWER, Layer, Log, LogStats, Phase, Replay, Replayed, keep_clean,
     newest_checkpoint, push, referenced, replay,
 };
 use super::place::{Found, PoolPlace, Stream};
@@ -208,6 +208,11 @@ pub struct Engine {
     pub(super) copies: super::copies::Copies,
     /// [`ASKED_AGAIN_MOST`], but for a test.
     asked_again_most: Mutex<Duration>,
+    #[cfg(any(test, feature = "testing"))]
+    logs_read: std::sync::atomic::AtomicU64,
+    /// How many times a disk that was not open was to be opened, for a test.
+    #[cfg(test)]
+    pub(crate) tries: std::sync::atomic::AtomicU64,
 }
 
 impl From<StoreError> for EngineError {
@@ -291,6 +296,10 @@ impl Engine {
             pins: Arc::default(),
             copies: super::copies::Copies::default(),
             asked_again_most: Mutex::new(ASKED_AGAIN_MOST),
+            #[cfg(any(test, feature = "testing"))]
+            logs_read: std::sync::atomic::AtomicU64::new(0),
+            #[cfg(test)]
+            tries: std::sync::atomic::AtomicU64::new(0),
         });
         for (name, pool) in engine.shared.pools.each() {
             let (engine, name) = (Arc::downgrade(&engine), name.clone());
@@ -940,6 +949,9 @@ impl Engine {
                 return Ok(Arc::clone(disk));
             }
         }
+        #[cfg(test)]
+        self.tries
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let started = Instant::now();
         let ((record, segments), by, opening) = self.volume_then_opening(volume, kept_alone)?;
         let slot = self.slot(volume)?;
@@ -967,6 +979,23 @@ impl Engine {
                 why: crate::keep::Refusal::Gone,
             });
         }
+        if by == By::Worker
+            && let Some(keep) = self.kept()
+        {
+            keep.has_room(volume)?;
+        }
+        let basis = || self.basis(&record, &segments);
+        let known = |keep: &Arc<crate::keep::Keep>| keep.compared.refused(volume, basis);
+        if let Some(refused) = self.kept().and_then(known) {
+            return Err(refused);
+        }
+        let began = SystemTime::now();
+        let compared = |error| {
+            if let Some(keep) = self.kept() {
+                keep.compared.keep(volume, &error, began, basis);
+            }
+            error
+        };
         let mut chain = record.chain.clone();
         // A live layer made here and now is new by construction: nothing of
         // it was ever in a store this server had, and a store new to it does
@@ -989,23 +1018,27 @@ impl Engine {
         for together in chain.frozen.chunks(READ_AHEAD) {
             let mut read = self.read_ahead_of_opening(together, &segments);
             for name in together {
-                frozen.push(self.frozen_layer(name, &segments, read.remove(name))?);
+                let layer = self.frozen_layer(name, &segments, read.remove(name));
+                frozen.push(layer.map_err(&compared)?);
             }
         }
         if !last {
             refuse_frozen_unplaced(&frozen)?;
         }
         let live = match &chain.live {
-            Some(name) => Some(self.live_layer(
-                volume,
-                name,
-                record.left.as_ref(),
-                &segments,
-                until_resumed,
-                record.open.as_ref() == Some(&self.shared.pools.node)
-                    && record.left.is_none()
-                    && !made_here,
-            )?),
+            Some(name) => Some(
+                self.live_layer(
+                    volume,
+                    name,
+                    record.left.as_ref(),
+                    &segments,
+                    until_resumed,
+                    record.open.as_ref() == Some(&self.shared.pools.node)
+                        && record.left.is_none()
+                        && !made_here,
+                )
+                .map_err(&compared)?,
+            ),
             None => None,
         };
         let extents: usize = frozen
@@ -2306,7 +2339,7 @@ impl Engine {
             self.shared.segment,
             layer_tag,
         );
-        let replayed = replay(&store, layer_tag, newest.as_ref())?;
+        let replayed = self.read_back(&store, layer_tag, newest.as_ref())?;
         if self.kept().is_some() && self.answered(name, false)?.is_none() {
             self.refuse_two_ends(name, &store, found, &replayed)?;
         }
@@ -2421,7 +2454,7 @@ impl Engine {
             tag(name.as_str()),
         )
         .filter(|checkpoint| checkpoint.at <= end + BLOCK_U64);
-        let replayed = match replay(&store, tag(name.as_str()), newest.as_ref()) {
+        let replayed = match self.read_back(&store, tag(name.as_str()), newest.as_ref()) {
             Ok(replayed) => replayed,
             Err(error) => {
                 store.fetches_ended();
@@ -2632,6 +2665,49 @@ impl Engine {
         let here = self.shared.pools.node.as_str();
         Ok(!found.map_writers.is_empty()
             && found.map_writers.values().all(|by| by.as_str() == here))
+    }
+
+    /// What the log of each layer of a disk is compared by; none when that
+    /// cannot be told.
+    fn basis(
+        &self,
+        volume: &super::cluster::Volume,
+        segments: &[Segment],
+    ) -> Option<crate::compared::Basis> {
+        let of = |name: &LayerName| {
+            let dir = self.shared.layers_root.join(escaped(name.as_str()));
+            let answered = |whole| self.answered(name, whole).map_err(|e| e.to_string());
+            Some(crate::compared::Compares {
+                layer: name.clone(),
+                answered: [false, true].map(answered),
+                files: crate::compared::local(&dir).ok()?,
+            })
+        };
+        let layers = volume.chain.frozen.iter().chain(&volume.chain.live);
+        Some(crate::compared::Basis {
+            volume: volume.clone(),
+            segments: segments.to_vec(),
+            layers: layers.map(of).collect::<Option<_>>()?,
+        })
+    }
+
+    /// See [`replay`].
+    fn read_back(
+        &self,
+        store: &Arc<LayerStore>,
+        layer_tag: u64,
+        from: Option<&Checkpoint>,
+    ) -> Result<Replayed, StoreError> {
+        #[cfg(any(test, feature = "testing"))]
+        self.logs_read
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        replay(store, layer_tag, from)
+    }
+
+    /// How many logs were read back, for a test.
+    #[cfg(any(test, feature = "testing"))]
+    pub fn logs_read(&self) -> u64 {
+        self.logs_read.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// See [`crate::keep::Keep::answered`].

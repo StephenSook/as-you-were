@@ -202,7 +202,7 @@ enum Refused {
     /// As above, for a reason that a crash left: said when it comes up, and
     /// not each time the machine asks again.
     #[error(transparent)]
-    Withheld(EngineError),
+    Withheld(Arc<EngineError>),
     /// Trying again changes nothing.
     #[error(transparent)]
     NotServed(EngineError),
@@ -380,9 +380,9 @@ impl Blocks {
     /// Why a vmm that asks for `volume` does not get it.
     fn refused(&self, volume: &VolumeName, error: EngineError) -> Refused {
         let keep = self.inner.engine.kept();
-        let why = match &error {
-            EngineError::Refused { why, .. } => Some(why),
-            EngineError::NotAsAnswered { .. } => None,
+        let over = match &error {
+            EngineError::Refused { why, .. } => why.is_final(),
+            EngineError::NotAsAnswered { .. } => false,
             // A machine that a crash left is over by it.
             EngineError::OpenElsewhere { .. } if keep.is_some() => {
                 return Refused::NotServed(error);
@@ -397,10 +397,11 @@ impl Blocks {
             EngineError::Unanswered(_) | EngineError::Stopped => return Cause::Stopping.into(),
             _ => return Cause::Engine(error).into(),
         };
-        if why.is_some_and(Refusal::is_final) {
+        if over {
             return Refused::NotServed(error);
         }
-        if keep.is_none_or(|keep| keep.withholds(volume, why)) {
+        let error = Arc::new(error);
+        if keep.is_none_or(|keep| keep.withholds(volume, &error)) {
             tracing::error!(%volume, why = %error, "a disk is withheld: what its machine asks of it waits, and its vmm asks for it again");
         }
         Refused::Withheld(error)
@@ -414,6 +415,9 @@ impl Blocks {
     async fn attach(&self, pid: Pid, volume: VolumeName, block: BlockName) -> Result<u64, Refused> {
         let refused = |error| self.refused(&volume, error);
         let engine = self.inner.engine.clone();
+        if let Some(why) = engine.kept().and_then(|keep| keep.not_yet(&volume)) {
+            return Err(Refused::Withheld(why));
+        }
         let warming = volume.clone();
         let disk = tokio::task::spawn_blocking(move || engine.warm(&warming))
             .await
@@ -886,6 +890,10 @@ mod tests {
         attached.map(drop).map_err(|refused| says(&refused, volume))
     }
 
+    async fn asks_of(blocks: &Blocks, volume: &VolumeName) -> (bool, String) {
+        asks(blocks, volume).await.expect_err("it is refused")
+    }
+
     fn says(refused: &Refused, volume: &VolumeName) -> (bool, String) {
         let status = refused.status(volume);
         let over: Option<crate::CannotServe> =
@@ -1030,6 +1038,59 @@ mod tests {
             assert_eq!(asks(&blocks, &lost.volume).await, Ok(()), "{why:?}");
             blocks.stop();
         }
+    }
+
+    /// Its vmm asks ten times a second and has other machines beside it.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_disk_refused_for_good_is_tried_seldom_until_a_word_and_its_log_read_once() {
+        let lost = Lost::open_on(Some("here"), |answer| {
+            let root = answer.ancestors().nth(2).unwrap();
+            let mark = crate::kept_disk(&root.join("marks"), "l1");
+            assert!(mark.exists());
+            crate::mark::Mark::put(&mark, 5).unwrap();
+        });
+        let blocks = blocks_of(&lost);
+        let keep = lost.engine.kept().unwrap();
+        let began = Instant::now();
+        let at = |tenths: u32| keep.at(began + tenths * Duration::from_millis(100));
+        // Asks `asks` times from `from` tenths of a second on, and answers how
+        // many of these were tried.
+        let tried = async |from: u32, asks: u32| {
+            let tries = || lost.engine.tries.load(std::sync::atomic::Ordering::Relaxed);
+            let before = tries();
+            for ask in from..from + asks {
+                at(ask);
+                let (over, said) = asks_of(&blocks, &lost.volume).await;
+                assert!(!over && said.contains("and 5 were answered"), "{said}");
+            }
+            tries() - before
+        };
+        // For 30 s each time, then once in 5 s, the last time with the last.
+        assert_eq!(tried(0, 600).await, 300 + 6);
+        assert_eq!(lost.engine.logs_read(), 1);
+
+        let words: [(&str, fn(&Lost)); 3] = [
+            ("the link is open again", |lost| {
+                lost.engine.kept().unwrap().worker_is_back().unwrap();
+            }),
+            ("it answers otherwise", |lost| lost.worker_answers(true)),
+            ("it orders the disk opened", |lost| {
+                lost.engine.kept().unwrap().ordered(&lost.volume);
+            }),
+        ];
+        let mut now = 600;
+        for (word, comes) in words {
+            assert_eq!(tried(now, 10).await, 0, "until {word}");
+            if now > 600 {
+                lost.worker_answers(false);
+                assert_eq!(tried(now + 9, 1).await, 0, "the same again is no word");
+            }
+            at(now + 10);
+            comes(&lost);
+            assert_eq!(tried(now + 10, 600).await, 300 + 6, "since {word}");
+            now += 610;
+        }
+        blocks.stop();
     }
 
     /// Another server can have run the machine since and stopped it. One that

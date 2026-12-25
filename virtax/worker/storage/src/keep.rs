@@ -14,7 +14,7 @@ use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use nix::sys::statfs::{TMPFS_MAGIC, statfs};
 use prost::Message as _;
@@ -22,6 +22,7 @@ use sha2::{Digest, Sha256};
 use virtax_host_module::MemoryLayerName;
 use virtax_machine::VolumeName;
 
+use crate::compared::Compared;
 use crate::engine::{
     AnyLayer, Asking, Chain, Cluster, EngineError, LayerName, LiveLeft, NoSuchDiskLayer,
     NoSuchLayer, NoSuchPoint, NoSuchVolume, NodeName, PointId, PoolFull, PoolName, Segment, Told,
@@ -50,6 +51,12 @@ pub const RESERVE: u64 = 16 << 20;
 /// How long until what could not be kept is tried again, and a word the
 /// worker could not give yet asked for again.
 pub const AGAIN: Duration = Duration::from_secs(1);
+/// How long a withheld disk is tried each time its vmm asks for it, from the
+/// first refusal or the worker's last word on it.
+const SOON: Duration = Duration::from_secs(30);
+/// How long after a try the next one is, then: until the worker gives a word
+/// on it the disk can be refused for good, and a try costs its neighbours.
+const LATER: Duration = Duration::from_secs(5);
 
 /// Why a disk is not served from what was kept of it.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -518,10 +525,21 @@ struct Question {
 
 /// A disk that a machine asked for in vain and asks for again.
 struct Withheld {
-    /// What kind of refusal it met last: none for a log that is not as answered.
-    why: Option<Discriminant<Refusal>>,
+    /// What its vmm was told last.
+    why: Arc<EngineError>,
     /// Whether a worker ordered the disk opened since.
     ordered: bool,
+    /// When it was refused first, or when the worker last gave a word on it.
+    since: Instant,
+    tried: Instant,
+}
+
+/// What kind of refusal it is: none for a log that is not as answered.
+fn kind(error: &EngineError) -> Option<Discriminant<Refusal>> {
+    match error {
+        EngineError::Refused { why, .. } => Some(std::mem::discriminant(why)),
+        _ => None,
+    }
 }
 
 #[derive(Default)]
@@ -589,6 +607,10 @@ pub struct Keep {
     /// are not touched until the worker agrees that they are still ours.
     unagreed: Mutex<HashSet<LayerName>>,
     tables: Mutex<HashMap<VolumeName, LastOf>>,
+    pub(crate) compared: Compared,
+    /// The time, where a test says it.
+    #[cfg(test)]
+    clock: Mutex<Option<Instant>>,
     /// Runs before a drop is tried again, for a test.
     #[cfg(test)]
     before_again: Mutex<Option<Box<dyn Fn() + Send>>>,
@@ -859,6 +881,9 @@ impl Keep {
             records: Mutex::default(),
             unagreed: Mutex::default(),
             tables: Mutex::default(),
+            compared: Compared::default(),
+            #[cfg(test)]
+            clock: Mutex::default(),
             #[cfg(test)]
             before_again: Mutex::default(),
         })
@@ -1173,6 +1198,24 @@ impl Keep {
         }
     }
 
+    /// An error when there is no room to keep `volume` once it is open.
+    pub fn has_room(&self, volume: &VolumeName) -> Result<(), EngineError> {
+        if self.disk(volume).exists() {
+            return Ok(());
+        }
+        let left = free(&self.root).map_err(|error| Self::cannot_keep(volume, error))?;
+        match left < self.reserve {
+            true => Err(Self::refused(
+                volume,
+                Refusal::NoRoom {
+                    left,
+                    needed: self.reserve,
+                },
+            )),
+            false => Ok(()),
+        }
+    }
+
     /// The engine is about to have the disk open as `disk` says, by whose
     /// answer, `moving` while it is taken over and not resumed: kept before
     /// the first request. Refused when the worker said in the meantime that
@@ -1207,14 +1250,8 @@ impl Keep {
                 (asked.clone(), false)
             }
         };
-        if by == By::Worker && !self.disk(volume).exists() {
-            let left = free(&self.root).map_err(|error| Self::cannot_keep(volume, error))?;
-            if left < self.reserve {
-                return refused(Refusal::NoRoom {
-                    left,
-                    needed: self.reserve,
-                });
-            }
+        if by == By::Worker {
+            self.has_room(volume)?;
         }
         record.froze |= record.volume.chain != disk.chain;
         record.volume.chain = disk.chain.clone();
@@ -1488,8 +1525,13 @@ impl Keep {
         });
         // Nothing is opened by the answer before this one, also when this one
         // cannot be kept.
-        records.asked.remove(volume);
+        let before = records.asked.remove(volume);
         self.word(records, volume, said.as_ref())?;
+        if before != said
+            && let Some(withheld) = records.withheld.get_mut(volume)
+        {
+            withheld.since = self.now();
+        }
         if let Some(record) = said {
             records.asked.insert(volume.clone(), record);
         }
@@ -1591,16 +1633,46 @@ impl Keep {
         Ok(())
     }
 
+    fn now(&self) -> Instant {
+        #[cfg(test)]
+        if let Some(now) = *self.clock.lock().unwrap_or_else(PoisonError::into_inner) {
+            return now;
+        }
+        Instant::now()
+    }
+
     /// A machine asked for `volume` in vain, for `why`, and will ask again.
     /// Answers whether that was not so yet, for this reason.
-    pub fn withholds(&self, volume: &VolumeName, why: Option<&Refusal>) -> bool {
-        let why = why.map(std::mem::discriminant);
-        let now = Withheld {
-            why,
+    pub fn withholds(&self, volume: &VolumeName, why: &Arc<EngineError>) -> bool {
+        let now = self.now();
+        let mut records = self.records();
+        let before = records.withheld.get(volume);
+        let new = before.is_none_or(|before| kind(&before.why) != kind(why));
+        let withheld = Withheld {
+            why: why.clone(),
             ordered: false,
+            since: before.map_or(now, |before| before.since),
+            tried: now,
         };
-        let before = self.records().withheld.insert(volume.clone(), now);
-        before.is_none_or(|before| before.why != why)
+        records.withheld.insert(volume.clone(), withheld);
+        new
+    }
+
+    /// The time is `now` until it is said anew.
+    #[cfg(test)]
+    pub(crate) fn at(&self, now: Instant) {
+        *self.clock.lock().unwrap() = Some(now);
+    }
+
+    /// Why `volume` was refused at the last try, when it is not tried again
+    /// yet.
+    pub fn not_yet(&self, volume: &VolumeName) -> Option<Arc<EngineError>> {
+        let now = self.now();
+        let records = self.records();
+        let withheld = records.withheld.get(volume)?;
+        let waits = now.duration_since(withheld.since) >= SOON
+            && now.duration_since(withheld.tried) < LATER;
+        waits.then(|| withheld.why.clone())
     }
 
     /// Whether a machine asked for `volume` in vain, and no worker has ordered
@@ -1615,6 +1687,7 @@ impl Keep {
     pub fn ordered(&self, volume: &VolumeName) {
         if let Some(withheld) = self.records().withheld.get_mut(volume) {
             withheld.ordered = true;
+            withheld.since = self.now();
         }
     }
 
@@ -1714,6 +1787,9 @@ impl Keep {
                 _ => self.permission.parent().map_or(Ok(()), sync_dir)?,
             }
             self.raised.store(false, Ordering::Release);
+        }
+        for withheld in records.withheld.values_mut() {
+            withheld.since = self.now();
         }
         if std::mem::replace(&mut records.back, true) {
             return Ok(Vec::new());

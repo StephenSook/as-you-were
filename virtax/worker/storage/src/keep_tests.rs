@@ -137,6 +137,35 @@ impl Server {
     fn answer(&self) -> PathBuf {
         crate::kept_disk(&self.root(), DISK).join(ANSWER)
     }
+
+    /// An engine on this server's drive, and its worker, who answers `answer`.
+    fn engine(
+        &self,
+        keep: &Arc<Keep>,
+        answer: Volume,
+    ) -> (Arc<crate::engine::Engine>, Arc<Worker>) {
+        let worker = Arc::new(Worker::with(answer, Vec::new()));
+        let cluster = Kept {
+            keep: keep.clone(),
+            link: worker.clone(),
+        };
+        let file = crate::config::PoolSource::File {
+            path: self.dir.path().join("pool"),
+            size: 4 * crate::engine::CHUNK,
+        };
+        let engine = crate::engine::Engine::new(crate::engine::EngineConfig {
+            node: "here".into(),
+            local: self.local(),
+            pools: crate::pools::open(&[("pool".to_owned(), file)].into()).unwrap(),
+            chunk: crate::engine::CHUNK,
+            segment: crate::engine::SEGMENT,
+            cluster: Arc::new(cluster),
+            pieces: 4,
+        })
+        .unwrap();
+        engine.keep_through_crash(keep.clone());
+        (engine, worker)
+    }
 }
 
 fn name() -> VolumeName {
@@ -479,6 +508,29 @@ fn a_disk_is_refused_when_the_folder_has_no_room_for_it() {
             ..
         })
     ));
+}
+
+/// Its machine asks again until there is room, and the log can be long.
+#[test]
+fn the_log_of_a_disk_that_has_no_room_is_not_read() {
+    let server = Server::new();
+    let answer = volume(&[], "l1");
+    let (first, _) = server.engine(&server.boots("a", None), answer.clone());
+    first.warm(&name()).unwrap();
+    assert!(first.stop());
+    for (life, reserve) in [("b", u64::MAX), ("c", RESERVE)] {
+        let raised = server.dir.path().join("raised");
+        let mut keep = Keep::open(&server.root(), &raised, "here", &boot(life)).unwrap();
+        keep.with_store("store".into(), &server.local()).unwrap();
+        keep.reserve = reserve;
+        let (engine, _) = server.engine(&Arc::new(keep), answer.clone());
+        match engine.warm(&name()) {
+            Err(error) if life == "b" => assert_eq!(engine.logs_read(), 0, "{error}"),
+            Ok(_) if life == "c" => assert_eq!(engine.logs_read(), 1),
+            other => panic!("{life}: {:?}", other.map(drop)),
+        }
+        assert!(engine.stop());
+    }
 }
 
 #[test]
@@ -971,6 +1023,7 @@ fn the_worker_is_told_of_a_place_given_back_once_no_kept_answer_names_it() {
 pub(crate) struct Lost {
     server: Server,
     pub(crate) engine: Arc<crate::engine::Engine>,
+    worker: Arc<Worker>,
     pub(crate) volume: VolumeName,
 }
 
@@ -985,25 +1038,7 @@ impl Lost {
     pub(crate) fn open_on(node: Option<&str>, harm: fn(&Path)) -> Self {
         let server = Server::new();
         let answer = volume(&[], "l1");
-        let of = |keep: &Arc<Keep>, answer| {
-            let file = crate::config::PoolSource::File {
-                path: server.dir.path().join("pool"),
-                size: 4 * crate::engine::CHUNK,
-            };
-            let engine = crate::engine::Engine::new(crate::engine::EngineConfig {
-                node: "here".into(),
-                local: server.local(),
-                pools: crate::pools::open(&[("pool".to_owned(), file)].into()).unwrap(),
-                chunk: crate::engine::CHUNK,
-                segment: crate::engine::SEGMENT,
-                cluster: Arc::new(asking(keep, Worker::with(answer, Vec::new()))),
-                pieces: 4,
-            })
-            .unwrap();
-            engine.keep_through_crash(keep.clone());
-            engine
-        };
-        let first = of(&server.boots("a", None), answer.clone());
+        let (first, _) = server.engine(&server.boots("a", None), answer.clone());
         first.warm(&name()).unwrap();
         assert!(first.stop());
         fs::write(server.answer().with_file_name("inflight"), []).unwrap();
@@ -1012,10 +1047,11 @@ impl Lost {
             open: node.map(NodeName::from),
             ..answer
         };
-        let engine = of(&server.boots("b", Some("a")), gone);
+        let (engine, worker) = server.engine(&server.boots("b", Some("a")), gone);
         Self {
             server,
             engine,
+            worker,
             volume: name(),
         }
     }
@@ -1034,6 +1070,12 @@ impl Lost {
         }
     }
 
+    /// It is asked about the disk again, and answers `otherwise` or as before.
+    pub(crate) fn worker_answers(&self, otherwise: bool) {
+        self.worker.answer.lock().unwrap().0.size <<= u32::from(otherwise);
+        self.engine.agree(&self.volume).unwrap();
+    }
+
     pub(crate) fn folder(&self) -> &Path {
         self.server.dir.path()
     }
@@ -1044,23 +1086,28 @@ impl Lost {
 #[test]
 fn a_withheld_disk_is_said_once_for_each_reason_until_a_machine_has_it() {
     let keep = Server::new().boots("a", None);
-    let withholds = |why: Option<Refusal>| keep.withholds(&name(), why.as_ref());
+    let withholds = |error| keep.withholds(&name(), &Arc::new(error));
+    let because = |why| Keep::refused(&name(), why);
+    let short = || EngineError::NotAsAnswered {
+        layer: "l1".into(),
+        why: String::new(),
+    };
     assert!(!keep.is_withheld(&name()));
-    assert!(withholds(Some(Refusal::Missing)));
-    assert!(!withholds(Some(Refusal::Missing)));
+    assert!(withholds(because(Refusal::Missing)));
+    assert!(!withholds(because(Refusal::Missing)));
     assert!(keep.is_withheld(&name()));
     assert!(!keep.is_withheld(&"other".into()));
-    let room = |left| Some(Refusal::NoRoom { left, needed: 9 });
+    let room = |left| because(Refusal::NoRoom { left, needed: 9 });
     assert!(withholds(room(1)));
     assert!(!withholds(room(2)));
-    assert!(withholds(None));
+    assert!(withholds(short()));
     keep.ordered(&name());
     assert!(!keep.is_withheld(&name()));
-    assert!(!withholds(None));
+    assert!(!withholds(short()));
     assert!(keep.is_withheld(&name()));
     keep.no_longer_withheld(&name());
     assert!(!keep.is_withheld(&name()));
-    assert!(withholds(None));
+    assert!(withholds(short()));
 }
 
 fn until(done: impl Fn() -> bool) {

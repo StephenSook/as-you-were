@@ -590,8 +590,7 @@ fn a_disk_whose_log_ends_before_the_pools_after_lost_power_is_refused() {
         assert!(std::fs::read(layer.join("0")).expect("the log") == had);
 
         // As the refusal says it.
-        let word = why.rsplit('\'').nth(1).expect(&why);
-        std::fs::File::create(word).expect(&why);
+        std::fs::File::create(word_of(&why)).expect(&why);
         for life in ["c", "d"] {
             let next = Server::boots(&place, life, None);
             let disk = next.engine.warm(&volume).expect("the drive's end counts");
@@ -663,6 +662,102 @@ fn a_disk_whose_log_ends_before_what_was_answered_is_refused() {
         }
         second.ends();
     }
+}
+
+/// The vmm of a machine whose disk is withheld asks for it without end.
+#[test]
+fn a_refused_log_is_read_again_only_when_something_it_is_compared_by_has_changed() {
+    for (cut, cure) in [
+        ("the drive", "the log"),
+        ("the drive", "the mark"),
+        ("both", "the mark"),
+        ("two ends", "the word"),
+    ] {
+        let place = Place::small();
+        let volume = VolumeName::from("v");
+        let (mut model, mut left) = (Model::new(SIZE), Model::new(SIZE));
+        opened_by(&place, Some(HERE));
+        let first = match cut {
+            "two ends" => (place.worker(HERE), None),
+            _ => {
+                let first = Server::boots(&place, "a", None);
+                (first.engine.clone(), Some(first))
+            }
+        };
+        let disk = first.0.warm(&volume).expect("a volume warms");
+        for block in 0..8 {
+            // Of the last two batches neither the drive nor the pool has any.
+            if block == 6 && cut != "two ends" {
+                assert!(first.0.settle(Duration::from_secs(60)));
+                place.set_broken(true);
+            }
+            let data = pattern(block + 1, 4096);
+            model.write(&disk, block * 4096, &data);
+            if block < 6 {
+                left.wrote(block * 4096, &data);
+            }
+        }
+        disk.flush().expect("a flush");
+        if cut == "two ends" {
+            assert!(first.0.settle(Duration::from_secs(60)));
+        }
+        drop(disk);
+        assert!(first.0.stop());
+        drop(first);
+        place.set_broken(false);
+
+        let layer = place.dir.path().join(HERE).join("layers").join("v-0");
+        let log = layer.join("0");
+        let whole = std::fs::read(&log).expect("the log");
+        match cut {
+            "both" => std::fs::rename(&layer, place.dir.path().join("lost")).expect("the layer"),
+            _ => cut_log(&layer, 4),
+        }
+        // As long ago as the start of another Linux takes.
+        for file in std::fs::read_dir(&layer).into_iter().flatten() {
+            let file = std::fs::File::options()
+                .write(true)
+                .open(file.expect("a file").path())
+                .expect("a file");
+            let then = std::time::SystemTime::now() - Duration::from_secs(3);
+            file.set_modified(then).expect("an older file");
+        }
+
+        let crashed = (cut != "two ends").then_some("a");
+        let second = Server::boots(&place, "b", crashed);
+        let refused = || {
+            let error = second.engine.warm(&volume).map(drop).expect_err(cut);
+            error.to_string()
+        };
+        let why = refused();
+        for _ in 0..3 {
+            assert_eq!(refused(), why, "{cut}");
+        }
+        assert_eq!(second.engine.logs_read(), 1, "{cut}: {why}");
+        match cure {
+            "the log" => std::fs::write(&log, &whole).expect("the log"),
+            "the word" => drop(std::fs::File::create(word_of(&why)).expect("the word")),
+            _ => {
+                let marks = place.dir.path().join("kept").join("marks");
+                let mark = virtax_storage::kept_disk(&marks, "v-0");
+                let mut page = std::fs::read(&mark).expect("the mark");
+                page[8..16].copy_from_slice(&6u64.to_ne_bytes());
+                std::fs::write(&mark, page).expect("the mark");
+            }
+        }
+        let disk = second.engine.warm(&volume).expect(cure);
+        match cure {
+            "the log" => model.check(&disk),
+            _ => left.check(&disk),
+        }
+        drop(disk);
+        second.ends();
+    }
+}
+
+/// The file that the refusal `why` says is to be made.
+fn word_of(why: &str) -> &str {
+    why.rsplit('\'').nth(1).expect(why)
 }
 
 /// While this storage server did not run, another server had the disk, without

@@ -1,5 +1,6 @@
 mod alone;
 mod blocks;
+mod compared;
 pub use virtax_bucket as bucket;
 pub mod config;
 pub mod engine;
