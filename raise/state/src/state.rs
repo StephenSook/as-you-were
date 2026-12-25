@@ -330,6 +330,13 @@ impl<'a> Processor<'a> {
             return Err("its vector registers are not where they are looked for".into());
         }
         let host = record.host(entry.host).filter(|host| host.processor == at);
+        // Linux waits a second for the server's processors and then goes on without those that gave no answer. When this
+        // one stopped only after that, the guest may have run on from the registers that were copied. Otherwise its stop
+        // comes first: the one that crashed has seen it before it looks at the counter. A late one that ran nothing of the
+        // machine's does no harm: it had no time, and takes the order to stop before it does anything else.
+        if host.as_ref().is_some_and(|host| host.counter > record.head.counter) {
+            return Err(format!("the server's processor {} stopped only when the copying had begun", entry.host));
+        }
         let hyperv = if vcpu.get(VCPU_HYPERV) == 0 {
             None
         } else {
