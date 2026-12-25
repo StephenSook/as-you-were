@@ -10,8 +10,9 @@
   traps.py across <file> <utc>         whether a machine whose server crashed at this time (`utc` in what the second Linux
                                        writes of it) missed any from then on. Each processor names its longest standstill,
                                        which has to be the crash. Ends with 1 if it did, and with 2 when that does not fit.
-  traps.py paused <file>               whether a machine that was only stopped 120 times, for a second or more each, misses
-                                       some soon after that. The answer is YES, NO or OPEN. Ends with 2 without an answer.
+  traps.py paused <file> <ran>         whether a machine that was only stopped 120 times, for a second or more each, misses
+                                       some soon after that. The answer is YES, NO or OPEN. Ends with 2 without an answer,
+                                       also when its processors did not share one of the server, which <ran> says.
 
 Losses come in clusters, and the same build can lose five times as much in one run as in the next. So a run counts as one
 number here, and its turns say nothing by themselves.
@@ -166,7 +167,22 @@ def across(file, crashed):
     return int(bool(after))
 
 
-def paused(file):
+def share(ran, processors):
+    """Complains unless all processors of the machine ran on one of the server. <ran> has a line for each at the beginning
+    and at the end: which one it is, on which processor of the server it ran last, and for how long until then."""
+    seen = {}
+    for when, name, processor, ticks in map(str.split, open(ran)):
+        seen.setdefault(name, {})[when] = processor, int(ticks)
+    if len(seen) != processors or any(set(one) != {"begin", "end"} for one in seen.values()):
+        raise ValueError(f"{len(seen)} of the machine's {processors} processors were seen on the server")
+    if len({processor for one in seen.values() for processor, _ in one.values()}) != 1:
+        raise ValueError("the machine's processors did not share one")
+    for name, one in sorted(seen.items()):
+        if one["end"][1] <= one["begin"][1]:
+            raise ValueError(f"{name} did not run")
+
+
+def paused(file, ran):
     """After how many of the pauses did the machine miss a trap soon?"""
     text = open(file).read()
     read(text)
@@ -184,6 +200,7 @@ def paused(file):
                          if lost["turn"] == one["turn"] or 0 <= lost["at"] - one["to"] <= SOON}
                 soon |= after
                 other += not after
+    share(ran, said["begin"][0]["processors"])
     print(f"{'YES' if len(soon) >= ENOUGH else 'OPEN' if soon else 'NO'} {len(soon) or 'none'} of {PAUSES} pauses had a loss within "
           f"{1000 * SOON:.0f} ms, and {f'{ENOUGH} are enough' if len(soon) >= ENOUGH else f'other turns {other} times'}")
     return 0
@@ -247,9 +264,9 @@ if __name__ == "__main__":
                 sys.exit(across(file, int(crashed)))
             except (OSError, ValueError, KeyError) as error:
                 sys.exit(print(f"INCOMPLETE {file}: {error}") or 2)
-        case ["paused", file]:
+        case ["paused", file, ran]:
             try:
-                sys.exit(paused(file))
+                sys.exit(paused(file, ran))
             except (OSError, ValueError, KeyError) as error:
                 sys.exit(print(f"INCOMPLETE {file}: {error}") or 2)
         case ["count", turns, planted]:

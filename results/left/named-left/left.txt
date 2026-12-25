@@ -1,0 +1,35 @@
+17:39:07 three machines
+│ Waiting for the disk dsk_6a563fbdec7867d75861…
+│ Creating machine mch_b042445bd037284d1e52
+│ Waiting for the disk dsk_80f71471982437179153…
+│ Creating machine mch_a11adaefcf141eee7fa0
+│ Waiting for the disk dsk_ca6f4525d474669ce464…
+│ Creating machine mch_18d1bea8f9ba69a62b00
+stays mch_b042445bd037284d1e52
+wide mch_a11adaefcf141eee7fa0
+broken mch_18d1bea8f9ba69a62b00
+17:39:14 a planted fault: one byte of what is kept of the machine "broken" is written over; then a planted crash
+ID                        NAME    KIND  PHASE    CPUS  MEMORY   WORKER
+mch_b042445bd037284d1e52  stays   oci   running  1     256 MiB  worker-0
+mch_a11adaefcf141eee7fa0  wide    oci   running  1     256 MiB  worker-0
+mch_18d1bea8f9ba69a62b00  broken  oci   running  1     256 MiB  worker-0
+damaged: /keep/machines/mch_18d1bea8f9ba69a62b00/devices
+planted=sysrq
+asked_ns=227893521964353
+panic_after_ns=227893648498930
+console_from=59929424
+boot_before=476e3a6c-b3bc-43ae-98c8-121462742a34
+panic=[   17.751107] Kernel panic - not syncing: sysrq triggered crash
+   581 ms the worker is told of 3 machines
+   582 ms this program's place among those that are ended when memory runs out: -999
+   667 ms the server's own drives are there
+   681 ms the storage server is started
+   684 ms machine mch_18d1bea8f9ba69a62b00 does NOT go on: devices cannot be read: it is not a record of this vmm's
+  1091 ms the network is there
+  1093 ms machine mch_b042445bd037284d1e52 goes on
+  1099 ms machine mch_a11adaefcf141eee7fa0 goes on
+  1099 ms 3 of 4 processors run: the one that this server started with (APIC id 0) stays out until the next start
+stays: the machine goes on, its connection: it is still open, with 1 Linux at its other end, silent for at most 1.145 s
+wide: the machine goes on, its connection: it is still open, with 1 Linux at its other end, silent for at most 1.174 s
+broken: the machine does not go on, its connection: it ended with ConnectionResetError 1.8 s after the last word
+wide: that is not as it should be

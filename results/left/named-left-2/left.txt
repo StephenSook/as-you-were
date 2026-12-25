@@ -1,0 +1,43 @@
+18:04:08 three machines
+│ Waiting for the disk dsk_965d9a42c74ebe045170…
+│ Creating machine mch_f474f4506a6bcdfe4d9b
+│ Waiting for the disk dsk_7ffd68a7de23f3050dec…
+│ Creating machine mch_b234b0c7bb9cc5495c64
+│ Waiting for the disk dsk_ad319b7fc1d617311fb6…
+│ Creating machine mch_1982bdfe7d76c40998f6
+stays mch_f474f4506a6bcdfe4d9b
+wide mch_b234b0c7bb9cc5495c64
+broken mch_1982bdfe7d76c40998f6
+18:04:15 a planted fault: one byte of what is kept of the machine "broken" is written over; then a planted crash
+ID                        NAME    KIND  PHASE    CPUS  MEMORY   WORKER
+mch_f474f4506a6bcdfe4d9b  stays   oci   running  1     256 MiB  worker-0
+mch_b234b0c7bb9cc5495c64  wide    oci   running  1     256 MiB  worker-0
+mch_1982bdfe7d76c40998f6  broken  oci   running  1     256 MiB  worker-0
+damaged: /keep/machines/mch_1982bdfe7d76c40998f6/devices
+planted=sysrq
+asked_ns=229394699981830
+panic_after_ns=229394826618970
+console_from=60143684
+boot_before=2fe45706-ea62-4e95-b85a-add04998b044
+panic=[   17.370352] Kernel panic - not syncing: sysrq triggered crash
+   550 ms the worker is told of 3 machines
+   551 ms this program's place among those that are ended when memory runs out: -999
+   642 ms the server's own drives are there
+   655 ms the storage server is started
+   658 ms machine mch_1982bdfe7d76c40998f6 does NOT go on: devices cannot be read: it is not a record of this vmm's
+  1074 ms the network is there
+  1076 ms machine mch_f474f4506a6bcdfe4d9b goes on
+  1082 ms machine mch_b234b0c7bb9cc5495c64 goes on
+  1083 ms 4 processors run
+stays: the machine goes on, its connection: it is still open, with 1 Linux at its other end, silent for at most 1.171 s
+wide: the machine goes on, its connection: it is still open, with 1 Linux at its other end, silent for at most 1.127 s
+wide-2: the machine goes on, its connection: it is still open, with 1 Linux at its other end, silent for at most 1.128 s
+wide-3: the machine goes on, its connection: it is still open, with 1 Linux at its other end, silent for at most 1.129 s
+wide-4: the machine goes on, its connection: it is still open, with 1 Linux at its other end, silent for at most 1.129 s
+wide-5: the machine goes on, its connection: it is still open, with 1 Linux at its other end, silent for at most 1.129 s
+wide-6: the machine goes on, its connection: it is still open, with 1 Linux at its other end, silent for at most 1.132 s
+wide-7: the machine goes on, its connection: it is still open, with 1 Linux at its other end, silent for at most 1.134 s
+wide-8: the machine goes on, its connection: it is still open, with 1 Linux at its other end, silent for at most 1.134 s
+wide-9: the machine goes on, its connection: it is still open, with 1 Linux at its other end, silent for at most 1.134 s
+broken: the machine does not go on, its connection: it ended with ConnectionResetError 1.7 s after the last word
+each one is as it should be

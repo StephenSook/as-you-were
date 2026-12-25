@@ -1,0 +1,8 @@
+{"machine": "stays", "began": 1798220350.027}
+{"machine": "wide", "began": 1798220352.001}
+{"machine": "broken", "began": 1798220353.633}
+{"machine": "stays", "silent_from": 1798220354.746, "seconds": 1.145}
+{"machine": "wide", "silent_from": 1798220354.728, "seconds": 1.174}
+{"machine": "broken", "last": 1798220354.737, "count": 23, "out_of_order": 0, "boots": ["1f5cbc0a-e9ff-4d54-b68f-23571abdd18d"], "ended": "ConnectionResetError", "at": 1798220356.509}
+{"machine": "stays", "last": 1798220402.685, "count": 1026, "out_of_order": 0, "boots": ["e1430b0a-c139-4e17-819d-434f72e52c8c"], "ended": null}
+{"machine": "wide", "last": 1798220402.694, "count": 986, "out_of_order": 0, "boots": ["75a6fa4e-b644-4148-ac0c-2d84d67f91c1"], "ended": null}

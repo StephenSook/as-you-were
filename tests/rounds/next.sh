@@ -191,7 +191,7 @@ left() { # left <n> <folder>
   on 'cat > /root/reach.py' < "$here/next/reach.py"
   machines=$(on "bash -s machines $at 7700" < "$here/next/left.sh")
   echo "$machines" | tee "$out/machines.txt" >&2
-  for name in stays wide broken; do
+  for name in stays wide wide-{2..9} broken; do
     for _ in $(seq 60); do ! grep -q "\"$name\", \"began\"" "$out/far.jsonl" || break; sleep 0.5; done
     grep -q "\"$name\", \"began\"" "$out/far.jsonl" || { echo "$name has no connection to the outside" >&2; exit 2; }
   done
