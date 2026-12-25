@@ -1,0 +1,36 @@
+Why the silences of the six runs with 59704e324 are twice as long as those of 24 December. Two uncounted runs, written down
+before the first of them begins. They count for no number of ours, whatever comes out.
+
+Known before (middle = the mean of the two in the middle; all three servers crash, eight machines a run):
+  24 December, 00354d0e3, a computer with an EPYC 4245P (6 cores), the runs had it alone:  24 machines, middle 1,606 ms
+  25 December, 59704e324, this computer, an EPYC 4345P (8 cores), the runs have 4 of them: 24 machines, middle 3,277 ms
+Also known: on the same servers the silences grew from run to run (middles of the trial and the six in their order: 2,753
+2,809 3,292 3,456 3,790 3,681 4,956 ms). So both runs here get new servers, and each run is their first crash.
+
+  old-1 ours OLD release --moved --point
+  new-1 ours NEW release --moved --point
+
+OLD is the published release of 00354d0e3, NEW that of 59704e324. Tests, sizes of the servers, network number, half of the
+computer and the words are the same for both. old-1 is played before new-1, one after the other in one slot of the half.
+
+What will be said, written before:
+  A is the middle of the eight silences of old-1, B that of new-1.
+  "The same" is: the larger one is at most 1.2 times the smaller one.
+  1. A and B are the same: the build is not the reason. What is left is the computer and how much of it the runs have.
+  2. B is more than 1.2 times A, and A is the same as 1,606 ms: the build is the reason.
+  3. B is more than 1.2 times A, and A is more than 1.2 times 1,606 ms: both have a part in it.
+  4. A is more than 1.2 times B: our build is not slower here, and one run each cannot say more.
+One run of each is little: a difference near the limit is said as such, with both numbers.
+From the consoles of the servers, for each: the milliseconds from the crash to "the worker is told", "the server's own drives
+are there", "the network is there" and the first machine that goes on.
+A run that fails is written down and looked at. It is not played again without a word here.
+
+What the program wrote down:
+
+  19:36:55 old-1 begins with new servers, load 1.44 1.77 1.87, 47 GiB available
+  19:42:21 old-1 ended with 0, 173 GB free
+  19:42:21 new-1 begins with new servers, load 8.76 10.20 5.69, 42 GiB available
+  19:47:42 new-1 ended with 0, 171 GB free
+  19:48:22 A is 3,526.5 ms and B 3,499 ms, so the larger is 1.01 times the smaller: outcome 1, "the same".
+           Not seen before the start: a build of other work ran on the other half of the computer during both runs. The load in
+           the minute before the order was 23.9 for old-1 and 15.7 for new-1, and 1.6 in the middle of the six.
