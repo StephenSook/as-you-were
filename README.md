@@ -159,15 +159,16 @@ virtax runs the machines, their disks, their network and the cluster. This is wh
 
 ## Faults we found in virtax
 
-What we build stands on virtax's storage, so we tested that part closely. We reported these three, each with a test that shows it. virtax's makers confirmed each one within hours. Thank you for that, and for the repairs.
+What we build stands on virtax's storage, so we tested that part closely. We reported these, each with a test that shows it. virtax's makers confirmed the first three within hours. Thank you for that, and for the repairs.
 
 | Report | What happens | State |
 | --- | --- | --- |
 | [2024](https://github.com/boxd-sh/virtax/issues/2024) | When small writes to one disk wait together for room in the pool, an older one can land on top of a newer one that was already answered. | Repaired in v0.1.21 |
 | [2057](https://github.com/boxd-sh/virtax/issues/2057) | When the cluster misses that a disk was frozen, a write that is flushed after it reads as zeros once the storage server has started again. | Repaired in v0.1.21 |
 | [2069](https://github.com/boxd-sh/virtax/issues/2069) | When the pool fails both reads of a disk's checkpoints, the disk opens all the same, and most of its blocks read as zeros. | Repaired on virtax's main branch in [#2073](https://github.com/boxd-sh/virtax/pull/2073), after v0.1.21 |
+| [2164](https://github.com/boxd-sh/virtax/issues/2164) | When virtax's worker starts again and the monitor of a running machine is slow to answer, the worker lets that machine's disk go. | Reported on 25 December, open |
 
-We made them happen in tests and have not seen them on a server in use. This tree has a repair of its own for 2024.
+We made them happen in tests and have not seen them on a server in use. This tree has a repair of its own for 2024, and on a server that keeps machines it holds back 2164. A fifth report of ours, [2062](https://github.com/boxd-sh/virtax/issues/2062), said too much, and we corrected it there: [what is left of it](results/disk-replugged/README.md).
 
 ## Limits
 
