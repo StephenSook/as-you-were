@@ -1398,7 +1398,9 @@ impl Engine {
         }
         let why = match self.local_store_fits(name, found, live) {
             Ok(()) => return Ok(true),
-            Err(Unfit::Unread { what, source }) if self.kept().is_some() => {
+            // It can be all there is of the layer, which is not whole in the
+            // pool.
+            Err(Unfit::Unread { what, source }) if live && self.kept().is_some() => {
                 return Err(EngineError::Io { what, source });
             }
             Err(why) => why.to_string(),
@@ -1792,10 +1794,10 @@ impl Engine {
         }
         found.refuse_overwritten(&any)?;
         let answered = self.answered(name, false)?;
-        if answered.is_some_and(|batches| batches > 0)
-            && LayerStore::exists(&self.shared.layers_root, name.as_str())
-        {
-            // Not set aside: it can be all that is left of what was answered.
+        let folder = self.shared.layers_root.join(escaped(name.as_str()));
+        if answered.is_some_and(|batches| batches > 0) && has_anything(&folder) {
+            // Not set aside, also without its record: it can be all that is
+            // left of what was answered.
             self.local_store_fits(name, &found, true)
                 .map_err(|unfit| match unfit {
                     Unfit::Lacks(why) => EngineError::Lacks {
@@ -2347,15 +2349,18 @@ impl Engine {
         if self.kept().is_some() {
             match self.answered(name, false)? {
                 None => {
-                    // Without a checkpoint nothing says where the log goes on
-                    // behind what was cleaned away: the pool's does as well.
-                    if let Some(unread @ EngineError::Io { .. }) = unread {
+                    // Without the newest checkpoint nothing says where the log
+                    // goes on behind what was cleaned away. The pool's is
+                    // enough, if the log was read from there.
+                    if let Some(unread) = unread {
                         let pool = &found.checkpoint;
                         let pool =
                             newest_checkpoint_read(None, pool, self.shared.segment, layer_tag);
-                        let (Some(_), None) = pool else {
-                            return Err(unread);
-                        };
+                        let used = newest.as_ref().map(|used| used.seq);
+                        match pool {
+                            (Some(pool), None) if used >= Some(pool.seq) => {}
+                            _ => return Err(unread),
+                        }
                     }
                     self.refuse_two_ends(name, &store, found, &replayed)?;
                 }
@@ -2489,8 +2494,13 @@ impl Engine {
         let newest = newest.filter(|checkpoint| checkpoint.at <= end + BLOCK_U64);
         let replayed = replay(&store, tag(name.as_str()), newest.as_ref())
             .map_err(EngineError::from)
-            .and_then(|replayed| match (self.answered(name, false)?, unread) {
-                (Some(answered), Some(unread)) if replayed.seq < answered => Err(unread),
+            .and_then(|replayed| match unread {
+                // Read from an older checkpoint or from none, the log can be
+                // short or have nothing, and no error would say so.
+                Some(unread) if self.kept().is_some() => match self.answered(name, false)? {
+                    Some(answered) if replayed.seq >= answered => Ok(replayed),
+                    _ => Err(unread),
+                },
                 _ => Ok(replayed),
             });
         let replayed = match replayed {
@@ -3728,6 +3738,15 @@ pub const STOP_WAITS_MOST: Duration = Duration::from_secs(10);
 const OPENED_AT_ONCE: usize = 8;
 
 const WRITING: &str = ".new";
+
+/// Whether there is anything in `folder`, also when that cannot be read.
+fn has_anything(folder: &Path) -> bool {
+    match fs::read_dir(folder) {
+        Ok(mut entries) => entries.next().is_some(),
+        Err(error) => error.kind() != std::io::ErrorKind::NotFound,
+    }
+}
+
 /// Refuses, before the last try, a chain whose first frozen layer that is
 /// whole in the pool lacks a place its map reaches: a view behind names it
 /// once it catches up, and a frozen layer's places were all agreed before
