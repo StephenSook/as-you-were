@@ -1736,6 +1736,53 @@ fn a_checkpoint_read_at_the_second_asking(drive: Drive) {
     server.ends();
 }
 
+/// An older release left the newer checkpoint of a log and an older one in two
+/// places for the same, and the one that opens the disk gives one of them back.
+/// A pool that does not read at the first asking does not have it give back
+/// the newer one: the disk waits.
+#[test]
+fn of_two_checkpoints_none_is_given_back_while_one_does_not_read() {
+    let place = Place::small();
+    let volume = VolumeName::from("v");
+    let mut model = Model::new(SIZE);
+    opened_by(&place, Some(HERE));
+    let first = Server::boots(&place, "a", None);
+    let disk = first.engine.warm(&volume).expect("a volume warms");
+    written_through_checkpoints(&first.engine, &mut model, &disk, 2, 10);
+    let (older, newer) = first
+        .engine
+        .checkpoint_slot_twice(&volume, virtax_storage::engine::Twice::Newer)
+        .expect("a second place");
+    written_through_checkpoints(&first.engine, &mut model, &disk, 1, 40);
+    settle(&first.engine);
+    drop(disk);
+    first.ends();
+    let told = place.record.told().len();
+    let pool = Arc::new(FailsAtFirst {
+        pool: place.base(),
+        segment: place.segment,
+        asked: std::sync::Mutex::default(),
+    });
+    let server = Server::boots_on(&place, pool, "b", Some("a"));
+    let mut waited = 0;
+    let disk = loop {
+        match server.engine.warm(&volume) {
+            Ok(disk) => break disk,
+            Err(EngineError::Pool(_)) if waited < 100 => waited += 1,
+            Err(other) => panic!("after {waited}: {other:?}"),
+        }
+        assert_eq!(given_back_since(&place, told), Vec::new(), "it waits");
+        assert!(!listed(&place).contains("lacking"));
+    };
+    model.check(&disk);
+    let given = given_back_since(&place, told);
+    assert!(!given.contains(&newer), "the newer one: {given:?}");
+    assert!(given.contains(&older), "the older one stays: {given:?}");
+    assert!(waited > 0, "the pool did not read at first");
+    drop(disk);
+    server.ends();
+}
+
 /// The pool gives nothing at all after the crash. What the drive has is not
 /// held against the disk, which is served as soon as the pool answers.
 #[test]
