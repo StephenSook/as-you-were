@@ -286,6 +286,8 @@ pub fn reasons(file: &Path) -> Vec<String> {
             return found;
         }
     }
+    // The list is written all the same, so after a crash all is as it was before this was looked at.
+    found.extend(Known::read(file).and_then(|list| list.stays_on_cards()).err());
     let read = || living::check(&Known::now(Known::read(file)?.kernel)?);
     // Something can change while it is read, so one look that finds everything is enough.
     if let Err(why) = read().or_else(|_| read()).or_else(|_| read()) {

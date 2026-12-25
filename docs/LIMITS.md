@@ -217,7 +217,8 @@ Network after a crash:
 - The network of three kinds of servers is put back: one that runs all of virtax by itself, a worker of a cluster, and an
   ingress node of a cluster. `raise-net take` refuses a machine in a connected network, a server in a fabric, a way to the
   outside that is not a card itself (a bond, a bridge or a VLAN), and a server that chooses its routes by rules of its own
-  (`ip rule`), as many VPN programs make them.
+  (`ip rule`), as many VPN programs make them. `raise status` says no too when an ingress node takes its callers on such a
+  device, or when the server's address in the cluster is on one.
 - In a connected network, the machines of one server can get no answer to any question for a name that they ask their gateway,
   from the start of the worker or of the first such machine on. Their other traffic goes on, and so do the other servers and
   networks. virtax makes the device that hears these questions and sets its hardware address right after, and udev can write

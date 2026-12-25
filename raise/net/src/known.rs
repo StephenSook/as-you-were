@@ -194,6 +194,34 @@ impl Known {
         })
     }
 
+    /// Why a node could not be opened again after a crash: it is on a bond, a bridge or a VLAN, and only cards are put
+    /// back. A pin has no dot in its name, so virtax writes a colon there (edge_pin in
+    /// virtax/worker/network/src/network.rs), which no device has. A server alone has a pair of its own for both.
+    pub fn stays_on_cards(&self) -> Result<(), String> {
+        if self.alone.is_some() {
+            return Ok(());
+        }
+        let edges = self.ingress.iter().flat_map(|node| &node.edges);
+        if let Some(edge) = edges.into_iter().find(|edge| !self.cards.iter().any(|card| card.name == **edge)) {
+            return Err(format!(
+                "{}, on which the ingress node takes its callers, is no card of this server with an IPv4 address, and \
+                 nothing else is put back",
+                edge.replace(':', ".")
+            ));
+        }
+        let has = |at: Ipv4Addr| {
+            let on = format!("{at}/");
+            self.cards.iter().flat_map(|card| &card.addresses).any(|address| address.starts_with(&on))
+        };
+        match self.worker.iter().chain(&self.ingress).find(|node| !has(node.underlay)) {
+            Some(node) => Err(format!(
+                "{}, this server's address in the cluster, is on no card of this server, and nothing else is put back",
+                node.underlay
+            )),
+            None => Ok(()),
+        }
+    }
+
     /// What of `now` this list does not have, for a person to read.
     pub fn lacks(&self, now: &Self) -> Vec<String> {
         if self.boot != now.boot {
@@ -822,6 +850,46 @@ mod tests {
         pin(&single, names::SINGLE_NODE_PORTS);
         assert_eq!(of(), Ok(Networks { worker: Some(&pins), ingress: Some(&own), alone: true }));
         fs::remove_dir_all(&root).expect("the folder goes away");
+    }
+
+    #[test]
+    fn a_node_on_a_device_that_is_not_put_back_is_refused() {
+        let card = |name: &str, address: &str| Card {
+            name: name.to_owned(),
+            hardware: "02:01".to_owned(),
+            mtu: 1500,
+            addresses: vec![address.to_owned()],
+            routes: Vec::new(),
+        };
+        let mut list = a_list(Shape::of(&[], &[]));
+        list.cards = vec![card("enp1s0", "198.51.100.7/24 brd +"), card("enp2s0", "192.0.2.7/24 brd + metric 100")];
+        assert_eq!(list.stays_on_cards(), Ok(()));
+        let whole = list.clone();
+        let with = |edges: &[&str]| {
+            let mut list = whole.clone();
+            list.ingress.as_mut().expect("it has one").edges = edges.iter().map(|&name| name.to_owned()).collect();
+            list
+        };
+        assert_eq!(with(&["enp1s0", "enp2s0"]).stays_on_cards(), Ok(()));
+        // As virtax pins them: a bond, a bridge, and a VLAN with a colon in the place of the dot.
+        for (pin, name) in [("bond0", "bond0"), ("br0", "br0"), ("eth0:2063", "eth0.2063")] {
+            let why = with(&["enp1s0", pin]).stays_on_cards().expect_err("nothing makes it again");
+            assert!(
+                why.starts_with(&format!("{name}, on which the ingress node takes its callers, is no card")),
+                "{why}"
+            );
+        }
+        // The address in the cluster is on a bond, so no card has it.
+        list.cards[1].addresses.clear();
+        let why = list.stays_on_cards().expect_err("nothing makes it again");
+        assert!(why.starts_with("192.0.2.7, this server's address in the cluster, is on no card"), "{why}");
+        // Of a server alone the ingress node and that address are on a pair that raise-net makes again.
+        let mut alone = with(&["vx-ing0"]);
+        assert!(alone.stays_on_cards().is_err());
+        let ports = Table { map: Map { name: String::new(), id: 1, key: 8, value: 1, most: 9 }, entries: Vec::new() };
+        alone.alone = Some(Alone { namespace: String::new(), hardware: String::new(), up: Vec::new(), ports });
+        alone.cards.clear();
+        assert_eq!(alone.stays_on_cards(), Ok(()));
     }
 
     #[test]
