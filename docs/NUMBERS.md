@@ -42,7 +42,8 @@ Each was `./try --yes` from nothing, with virtax v0.1.18 alone, and each ended w
 ## The crashes with our build on computers of GitHub
 
 `results/github-ours/all-rounds.txt` lists all 33, in five runs and with one build. After 21 of 22 judged crashes the machine carried on, and one round is LOST. Eleven have no verdict. <!-- fact: ours-public-carried-on, ours-public-lost, ours-public-not-judged -->
-The files of the first five are in `results/github-ours`. Those of the later rounds, the lost one too, are only in the public runs, where GitHub keeps them until 7 January 2027.
+In 20 of 21 rounds that carried on we asked that connection only until 8.9 to 18.8 s after the crash, so a loss as late as this one would not have shown there. <!-- fact: ours-public-asked-shorter, ours-public-last-answer-shortest, ours-public-asked-shorter-longest -->
+The files of the first five and of the lost one are in `results/github-ours`. Those of the others are only in the public runs, where GitHub keeps them until 7 January 2027.
 
 ## What `./try forget` leaves
 

@@ -418,6 +418,11 @@ class Elsewhere(unittest.TestCase):
         self.assertRegex(run.stdout, r"(?m)^5 rounds with our build of commit 9f075e0ac7ff, .*: 5 carried on, 0 did not carry on$")
         self.assertRegex(run.stdout, r"(?m)^0 rounds show nothing: 0 incomplete, 0 invalid$")
         self.assertRegex(run.stdout, r"(?m) 21 of 22 judged crashes carried on, 1 LOST, and 11 rounds have no verdict$")
+        lost = "results/github-ours/lost-51678261218-30"
+        self.assertEqual((run.stdout.count(lost), run.stdout.count("LOST As You Were")), (1, 0), "it is named, and not counted with the others")
+        run = self.run_there("check", HERE.parent.parent / lost)
+        self.assertEqual((run.returncode, run.stdout.splitlines()[0]),
+                         (1, "LOST As You Were on virtax v0.1.19: connection broken off, boot id same, value kept"), run.stdout + run.stderr)
         spoiled = self.folder / "spoiled"
         shutil.copytree(HERE.parent.parent / "results/plain-1", spoiled)
         with open(spoiled / "caller.jsonl", "a") as out:

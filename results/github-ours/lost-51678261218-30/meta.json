@@ -1,0 +1,21 @@
+{
+  "kernel": "7.0.0-56-generic",
+  "virtax": "vx 0.1.19+ayw.9f075e0ac7ff, built from 9f075e0ac7ffd765628d4a9860c14946d06af507.",
+  "processor": "AMD EPYC 7763 64-Core Processor",
+  "phase_after": "running",
+  "utc": "2026-12-24T22:56:14Z",
+  "tree": "c1f49c09701822d5937c0c7e95d604dbf2b8fa88",
+  "planted": 1,
+  "crash_ns": 1956519113942,
+  "value": "5e6b0c24b9830d5905e9abb0f132eee7",
+  "server_boot_before": "161cd893-7c19-4535-bfcb-a3689d24e96f",
+  "server_boot_after": "393551ab-5b84-4a44-9a06-d66457a7d578",
+  "panic_after_ns": 1961306783140,
+  "ours": {
+    "commit": "9f075e0ac7ffd765628d4a9860c14946d06af507",
+    "manifest_sha256": "bab0a70d61d5b9fbd822a4f04b256ba43a94dbc540922c040bdb0aebb7c7a18b",
+    "armed_by": "/run/systemd/generator/raise-arm.service"
+  },
+  "second_boot": "393551ab-5b84-4a44-9a06-d66457a7d578",
+  "second_boot_seen_ns": 1973594628048
+}

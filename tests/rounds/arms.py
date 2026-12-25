@@ -265,8 +265,12 @@ def on_public_computers(path):
     on, lost, none = (sum(x.startswith(word) for x in said) for word in ("CARRIED ON: ", "LOST: ", "INCOMPLETE: "))
     if on + lost + none != len(said):
         sys.exit(f"{path}: a round has none of the three verdicts")
+    kept = sorted(x.name for x in path.parent.glob("lost-*"))
+    if len(kept) != lost:
+        sys.exit(f"{path}: {lost} rounds are LOST, and the files of {len(kept)} are there")
     return (f"Not counted again here: results/github-ours/all-rounds.txt lists {len(said)} rounds with our build on public computers, those here "
-            f"among them. {on} of {on + lost} judged crashes carried on, {lost} LOST, and {none} rounds have no verdict")
+            f"among them. {on} of {on + lost} judged crashes carried on, {lost} LOST, and {none} rounds have no verdict"
+            + "".join(f"\nThis counts a lost one again, and ends with 1: ./try check results/github-ours/{x}" for x in kept))
 
 
 if __name__ == "__main__":
