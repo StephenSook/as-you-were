@@ -6,6 +6,7 @@ import { basename, dirname, join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { type Control, type Counted, isSession, type Run, type Said, type Session, type Side, type Tally } from '../src/data/run.ts'
 import { type JobRound, type Raw, Refused, readJobs, readPart, readRound, readTalk, SILENT_MS } from './rounds.ts'
+import { recoveryOf } from './recovery.ts'
 
 type Fact = { value: number; n: number; worst: number | null; unit: string; commit: string; source_line: string; sample?: boolean }
 type Kept = (path: string) => string | null
@@ -267,7 +268,13 @@ function toRun(id: string, name: string, results: Results, sample: boolean, plai
   // A row in seconds is rounded.
   if (pause_ms > ms + 50) throw new Refused(`the longest silence of all is ${ms} ms, and the one that is shown is ${pause_ms} ms`)
   if (run.real !== plain.real) throw new Refused(`it is a ${run.real ? 'real' : 'virtual'} server, and the one of virtax alone a ${plain.real ? 'real' : 'virtual'} one`)
-  return { id, storage: run.servers > 1 ? results.storage() : null, caller: run.real ? results.caller(name) : null, ...results.at(name), ...run, pause_ms, silences, ...counts, longest, plain }
+  let recovery: Run['recovery']
+  if (run.real && !sample) {
+    const file = `${dirname(name)}/two-seconds.txt`
+    recovery = recoveryOf(results.lines(file), name, raw.commit, silences.find(([a, b]) => b - a === pause_ms)!)
+    results.at(file)
+  }
+  return { id, storage: run.servers > 1 ? results.storage() : null, caller: run.real ? results.caller(name) : null, ...results.at(name), ...run, pause_ms, silences, recovery, ...counts, longest, plain }
 }
 
 function toControl(name: string, results: Results, sample: boolean): Control {

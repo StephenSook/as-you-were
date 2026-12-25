@@ -46,13 +46,21 @@ Without scripts the link leads to that run on `/evidence/`.
 
 ## What the build reads from a round
 
-Only `scripts/rounds.ts` knows how the folders are laid out. For a page with a film it takes three forms:
+`scripts/rounds.ts` reads three forms of a round for a page with a film.
 
 | Form | Known by | What is read |
 |---|---|---|
 | Three servers | `crash.jsonl` | `verdict.json` (which machines, and on which server), `times.json` (when virtax was seen on a server that has no machine), `rounds.jsonl` (what the judges said), and for each machine `<n>-panic/` with `meta.json`, `caller.jsonl`, `guest.jsonl`, `events.jsonl`, `console-*.log` |
 | One server | `judged/` | `rounds.jsonl` and the one folder `<n>-panic/` in it. With my change also `steps.txt`, or else `kept.txt` (how many machines were on the server) |
 | One server, virtax alone | `start.jsonl` | `meta.json`, `caller.jsonl` (questions and answers), `after.jsonl`, `console-1.txt` |
+
+For the recorded crash of a real server, `scripts/recovery.ts` reads `two-seconds.txt` from the series folder.
+The round folder names the column. Each row must agree with its `FACT` line from the same build.
+The caller timed the silence between answers. The server timed the steps from the order to stop the other processors.
+The caller cannot see that order. An earlier stop leaves more time for the answer, a later stop less.
+Both pairs of limits must give the caller's exact wait. The replay places the stop halfway between its limits.
+During the silence the beam says how long it has been. After the answer, press the strip or use the left and right arrow
+keys to read each step and the time that it took. For the first and the last step that is a range.
 
 For a series that is only in the table, the build reads `crash.jsonl` and `servers.jsonl` (how many servers crashed, among how many), `verdict.json`, `rounds.jsonl` and one `meta.json` of its first round.
 
@@ -116,6 +124,7 @@ Boxes in space, folded from flat HTML elements by the style sheets. No pictures.
 | `src/stage/render.ts` | the words and the faces of every box, written into the page by the build |
 | `src/stage/state.ts` | what the scene shows at one moment of the run: `stateAt(run, t)`. The same time always gives the same picture |
 | `src/stage/stage.ts` | shows a state, and plays the run by itself when the button is pressed |
+| `src/stage/recovery.ts` | names each step of the silence on the beam and lets the reader go back through the steps |
 | `src/stage/light.ts` | the light on the floor: one circle around the foot of each memory, painted on one flat sheet as the camera sees it |
 | `src/styles/stage.css` | the sizes, the camera, and all that is flat |
 | `src/styles/room.css` | the beam with the count, the memory, and the two systems of a server |

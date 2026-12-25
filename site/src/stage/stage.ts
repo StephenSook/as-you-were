@@ -2,6 +2,7 @@
 // the state of that moment. By itself it plays the run in real time. The scroll can take the time into its own hand.
 import type { Run } from '../data/run.ts'
 import { type Camera, sheet } from './light.ts'
+import { onBeam } from './recovery.ts'
 import { says, shown, span, wordOf } from './render.ts'
 import { type ServerNow, type State, stateAt } from './state.ts'
 
@@ -31,6 +32,7 @@ export function mount(stage: HTMLElement, run: Run): Scene {
   const servers = [...stage.querySelectorAll<HTMLElement>('.server')]
   const button = stage.querySelector<HTMLButtonElement>('.crash')!
   const said = stage.querySelector<HTMLElement>('.said')!
+  const recovery = run.recovery && onBeam(stage, run.recovery, run.pause_ms)
   const { lead, from, to } = span(run)
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -69,6 +71,7 @@ export function mount(stage: HTMLElement, run: Run): Scene {
       for (const copy of copies) copy.dataset.n = text
     }
     if (now.light !== last?.light) light(now.light)
+    if (now.recovery !== last?.recovery || now.silent !== last?.silent) recovery?.(now.recovery, now.silent)
     servers.forEach((el, i) => dress(el, now.servers[i]!, last?.servers[i]))
     last = now
   }

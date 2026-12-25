@@ -42,6 +42,22 @@ function copy(): string {
     const text = readFileSync(join(results, name), 'utf8')
     writeFileSync(join(results, name), text.replace(/"sample": ?true/g, '"sample":false').replaceAll('site/tests/rounds/sample/', 'results/'))
   }
+  // A recording of a real server needs the parts of its silence too. Keep this invented table in the copy.
+  const facts = JSON.parse(readFileSync(join(results, 'facts.json'), 'utf8')) as Record<string, { value: number; commit: string }>
+  const { value: pause, commit } = facts['rented-silence-r-1']!
+  const parts = ['stop', 'linux', 'told', 'drives', 'storage', 'network', 'goes', 'answer']
+  const share = Math.floor(pause / parts.length)
+  const rows = parts.map((step) => {
+    const value = step === 'answer' ? pause - share * (parts.length - 1) : share
+    const range = step === 'stop' || step === 'answer'
+    return { id: `rented-r-1-within-${step}`, unit: `ms until ${step}`, value: range ? value - 1 : value, worst: range ? value + 1 : null, commit, n: 1 }
+  })
+  writeFileSync(join(results, 'rented/two-seconds.txt'), [
+    'ms  r-1',
+    ...rows.map(({ unit, value, worst }) => `${unit.slice(3)}  ${value}${worst ? ` to ${worst}` : ''}`),
+    `together, the silence that the judges found  ${pause}`, '',
+    ...rows.map((row) => `FACT ${JSON.stringify(row)}`),
+  ].join('\n'))
   return results
 }
 
@@ -129,6 +145,7 @@ test('one real server becomes a run of its own, beside virtax alone on the same 
   const out = temp('data')
   expect(build('--sample', '--out', out)).toMatchObject({ status: 0, stderr: '' })
   const run = load(out, 'real')
+  expect(run).not.toHaveProperty('recovery')
   expect(run).toMatchObject({ id: 'real', servers: 1, real: true, machine: { n: 1, of: 1 }, pause_ms: 2100, storage: null, folder: 'site/tests/rounds/sample/rented/r-1' })
   // This form of a round keeps the steps of its comeback in another file.
   expect(run.on_server).toMatchObject({ value: 1, text: 'the worker is told of 1 machines', file: 'kept.txt', line: 2 })
@@ -217,6 +234,7 @@ test('for another series it is enough to name its folders in rounds.json', () =>
   for (const name of ['rented', 'rented-controls']) cpSync(join(at, name), join(at, `${name}-7`), { recursive: true })
   const facts = JSON.parse(readFileSync(join(at, 'facts.json'), 'utf8')) as Record<string, { source_line: string }>
   const next = (text: string) => text.replace(/\brented(-controls)?(?=[-/])/, 'rented$1-7')
+  edit(at, 'rented-7/two-seconds.txt', (text) => text.split('\n').map(next).join('\n'))
   const more = Object.entries(facts).filter(([id]) => id.startsWith('rented')).map(([id, fact]) => [next(id), { ...fact, source_line: next(fact.source_line) }])
   writeFileSync(join(at, 'facts.json'), JSON.stringify({ ...facts, ...Object.fromEntries(more) }, null, 2) + '\n')
   const named = JSON.parse(readFileSync(samples, 'utf8')) as Named
@@ -366,6 +384,14 @@ test('a round that cannot be trusted is refused, and nothing is written', () => 
     ['virtax alone, and the same machine answers again', /must be lost/, (at) => edit(at, `${alone_}/after.jsonl`, (t) => t.replace('sample-boot-2', 'sample-boot-1'))],
     ['virtax alone, and an answer to another question', /another question/, (at) => edit(at, `${alone_}/caller.jsonl`, (t) => t.replace('"answer":{"q":3', '"answer":{"q":4'))],
     // One real server.
+    ['no timing file', /two-seconds\.txt/, (at) => rmSync(join(at, 'rented/two-seconds.txt'))],
+    ['no time for the drives', /two-seconds\.txt/, (at) => edit(at, 'rented/two-seconds.txt', (t) => t.replace(/^FACT .*within-drives.*$/m, ''))],
+    ['a different column', /two-seconds\.txt/, (at) => edit(at, 'rented/two-seconds.txt', (t) => t.replace('ms  r-1', 'ms  r-2'))],
+    ['wrong total in the table', /two-seconds\.txt/, (at) => edit(at, 'rented/two-seconds.txt', (t) => t.replace(/judges found  \d+/, 'judges found  0'))],
+    ['a bad upper bound alone', /two-seconds\.txt.*silence/, (at) => edit(at, 'rented/two-seconds.txt', (t) =>
+      t.replace(/(until stop  \d+ to |within-stop.*?"worst":)(\d+)/g, (_, start, n) => start + (Number(n) + 1)))],
+    ['the parts disagree with the silence', /two-seconds\.txt.*silence/, (at) => edit(at, 'rented/two-seconds.txt', (t) =>
+      t.replace(/(until linux  |within-linux.*?"value":)(\d+)/g, (_, start, n) => start + (Number(n) + 1)))],
     ['a real server, and no word on how many machines it had', /steps\.txt.*kept\.txt/, (at) => rmSync(join(at, 'rented/r-1/kept.txt'))],
     ['a real server beside a virtual one', /real server.*virtual/, (at) => edit(at, `${makers}/1-panic/meta.json`, (t) => t.replace('"rig": "metal"', '"rig": "qemu"'))],
     ['virtax alone on a real server, and the wait on the old connection ended well', /must be lost/, (at) => edit(at, `${makers}/1-panic/events.jsonl`, (t) => t.replace('new_start', 'answered'))],

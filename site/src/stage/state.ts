@@ -23,6 +23,10 @@ export type ServerNow = {
 
 export type State = {
   count: number
+  // Before the silence: null. At the first answer: one past the last part.
+  recovery: number | null
+  // How long the caller has heard nothing by now, in ms. Null outside that silence.
+  silent: number | null
   // The light of the page: 1 fills it, 0 is only what the memory holds.
   light: number
   servers: ServerNow[]
@@ -129,5 +133,8 @@ export function stateAt(run: Run, t: number, ahead = 0): State {
     }
   }
 
-  return { count: countAt(run, t), light: value(light, t, ahead, 1), servers: Array.from({ length: run.servers }, (_, i) => server(i + 1)) }
+  const parts = run.recovery
+  const recovery = parts && t >= parts.at(-1)!.end_ms - run.pause_ms ? parts.findLastIndex((part) => part.end_ms <= t) + 1 : null
+  const silent = recovery === null || recovery === parts!.length ? null : Math.floor(t - parts!.at(-1)!.end_ms + run.pause_ms)
+  return { count: countAt(run, t), recovery, silent, light: value(light, t, ahead, 1), servers: Array.from({ length: run.servers }, (_, i) => server(i + 1)) }
 }

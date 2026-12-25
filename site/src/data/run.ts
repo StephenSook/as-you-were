@@ -64,6 +64,14 @@ export type Control = Round & {
   again: { text: string; file: string; line: number }
 }
 
+// Durations on the server's clock, with the end of each interval placed on the caller's clock.
+export type Recovery = {
+  step: 'stop' | 'linux' | 'told' | 'drives' | 'storage' | 'network' | 'goes' | 'answer'
+  min_ms: number
+  max_ms: number
+  end_ms: number
+}
+
 export type Run = Round & {
   id: string
   // Three servers share a storage on a fourth one, which does not crash. This is where the repository says so. Null for one server.
@@ -73,6 +81,7 @@ export type Run = Round & {
   pause_ms: number
   // [last answer before, first answer after] for each time in which the caller asked and got no answer.
   silences: [number, number][]
+  recovery?: Recovery[]
   // The longest silence of all machines in all rounds, in seconds, and the row that has it, in its own words.
   longest: { text: string; holds: string } & Omit<Counted, 'value' | 'unit'>
   plain: Control

@@ -597,6 +597,104 @@
   white-space: pre-line;
 }
 
+/* The same beam carries the current step, then the whole wait. The comma hangs over its left quarter. */
+.room:has(.recovery:not([hidden])) .word {
+  visibility: hidden;
+}
+
+.recovery:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--frost);
+  padding: 0 var(--s-12) var(--s-4);
+  display: grid;
+  grid-template: 1fr var(--s-8) / auto 1fr;
+  column-gap: var(--s-8);
+  align-items: center;
+  text-align: right;
+  white-space: nowrap;
+  font: var(--type-body) var(--type-text);
+}
+
+.recovery .wait {
+  font: var(--type-label) var(--type-text);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+
+.recovery:enabled {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.recovery:enabled .part::after {
+  content: '';
+  display: inline-block;
+  width: var(--s-8);
+  height: var(--s-8);
+  margin-inline: var(--s-12) var(--s-4);
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: translateY(-0.1em) rotate(45deg);
+}
+
+.recovery:enabled:is(:hover, :focus-visible) .part {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.recovery:focus-visible {
+  outline-color: var(--frost);
+  outline-offset: -3px;
+  box-shadow: none;
+}
+
+.recovery .strip {
+  grid-column: 1 / -1;
+  display: flex;
+  height: 100%;
+  background: var(--ink);
+}
+
+.strip i {
+  background: var(--teal);
+}
+
+/* Once complete, the short intervals need their full width, even on a phone. */
+.strip:not(:has([data-now])) i:nth-child(odd):not(:first-child) {
+  background: var(--frost);
+}
+
+.strip:has([data-now]) i + i {
+  box-shadow: inset 1px 0 var(--ink);
+}
+
+.strip i:first-child {
+  background: var(--coral);
+}
+
+.strip i[data-now] {
+  background: var(--frost);
+}
+
+.strip i[data-later] {
+  background: var(--line);
+}
+
+.away .recovery {
+  pointer-events: none;
+}
+
+@media (max-width: 900px) {
+  .recovery:not([hidden]) {
+    padding-inline: var(--s-8);
+    font: var(--type-label) var(--type-text);
+  }
+}
+
 /* These are two lines, and the beam has room for two. Which server it is can be seen. */
 .server[data-state='down'] .which {
   position: absolute;

@@ -178,6 +178,16 @@ export function alsoHtml(runs: Run[]): string {
   return `<p class="also">${link('to-real', `evidence/#${real.id}`, 'On a real server', real, pair)}${link('to-first', './', all, first)}</p>`
 }
 
+// A single button lets even the shortest part of the strip be read at leisure after the answer.
+function recoveryHtml({ recovery }: Run): string {
+  if (!recovery) return ''
+  const strip = recovery.map(({ min_ms, max_ms }) => `<i style="flex-grow:${(min_ms + max_ms) / 2}"></i>`).join('')
+  return `<button class="recovery" type="button" hidden disabled aria-hidden="true" aria-description="Press to see each step. Use the arrow keys to go back and forth.">
+<span class="wait"></span><span class="part"></span>
+<span class="strip" aria-hidden="true">${strip}</span>
+</button>`
+}
+
 export function stageHtml(run: Run, has: { proof: boolean; also: string }): string {
   const proof = has.proof ? ' <a href="evidence/">See the proof</a>' : ''
   const { first, last, before, after } = span(run)
@@ -194,7 +204,7 @@ ${run.sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
 <p class="count" aria-hidden="true">${shown(first)}</p>
 ${`<i class="deep" data-n="${shown(first)}" aria-hidden="true"></i>`.repeat(DEPTH)}
 </div>
-<div class="beam">${box({ top: '', left: '', right: '', front: '' })}</div>
+<div class="beam">${box({ top: '', left: '', right: '', front: recoveryHtml(run) })}</div>
 </div>
 <ol class="servers">
 ${Array.from({ length: run.servers }, (_, i) => server(i + 1, run.servers, digits)).join('\n')}
@@ -208,5 +218,6 @@ ${Array.from({ length: run.servers }, (_, i) => server(i + 1, run.servers, digit
 ${has.also}
 <a class="down" href="#run" aria-label="The run, event by event">${arrow}</a>
 <p class="said" role="status" aria-live="polite"></p>
+${run.recovery ? '<div class="heard" role="log" aria-label="During the silence" aria-live="polite" aria-relevant="additions"></div>' : ''}
 </section>`
 }
