@@ -20,7 +20,7 @@ Four cases in the release, commit 59704e324, that we know of. We found them by r
 
 - **A network card with virtual functions (SR-IOV) that this server's own drivers use.** Linux switches them off while it looks for its cards. So the second Linux misses a card that is on its list, and then no machine goes on.
 - **A processor that offers something else than when the second Linux was loaded,** as after new microcode in a running server. The second Linux compares that and refuses every machine. `raise status` does not compare it before.
-- **The file `/usr/lib/systemd/system-generators/raise` is gone.** Everything that `raise` adds to systemd hangs on it. After a crash the machines go on, but virtax's own programs start without our settings, also without the one that keeps a refused machine from being started from its disk.
+- **The file `/usr/lib/systemd/system-generators/raise` is gone.** Everything that `raise` adds to systemd hangs on it. After a crash the machines go on, but virtax's own programs start without our settings, also without the one that keeps a refused machine from being started from its disk. `raise/` as it lies here asks for the installer once more. That helps when the file is gone or empty. When it is there and only lost its permission to be run, remove it first: the installer leaves a file alone whose content is right. <!-- not a result: tried once on a virtual server, no crash -->
 - **A program in `/usr/lib/raise` is there and empty.** It is packed into a new second Linux without a word.
 
 ## The whole list
