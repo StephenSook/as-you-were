@@ -8,21 +8,43 @@ The build of a release is made once. Rounds were played while we built, so the n
 | --- | --- | --- | --- |
 | The picture of the two sessions of `psql` | 59704e324c85 | v0.1.19 | `results/psql-pair` |
 | The session of `psql`, and those of `redis-cli` and `curl` | 35828c8be2ca | v0.1.19 | `results/stock` |
-| The real server | 59704e324c85 | v0.1.19 | `results/rented-2`, `results/rented-controls-2` |
+| The real server, and the picture at the top | 59704e324c85 | v0.1.19 | `results/rented-2`, `results/rented-controls-2` |
 | That server with eight machines on it | 59704e324c85 | - | `results/rented-traps-1` |
 | One COMMIT on that server | 59704e324c85 | - | `results/rented-commit-1` |
-| The same server with an earlier build, and the picture at the top | 35828c8be2ca | v0.1.19 | `results/rented-1`, `results/rented-controls-1` |
+| The same server with an earlier build | 35828c8be2ca | v0.1.19 | `results/rented-1`, `results/rented-controls-1` |
 | What it costs on a day without a crash | 59704e324c85 | v0.1.19 | `results/rented-cost-1` |
 | The table of virtual servers | 00354d0e3820 | v0.1.19 | `results/vx`, `results/plain-0.1.19-1` and those beside it |
 | The cluster, and one server of three | 59704e324c85, the release | v0.1.19 | `results/three-59704e324`, `results/cluster-plain-old` |
 | The same, in the runs before it | 00354d0e3820 | v0.1.19 | `results/cluster-ours`, `results/one-of-three` |
-| The power cuts | 9527884d4f04 | v0.1.19 | `results/disk-power` |
+| The power cuts | 3862bc7ddb6c, whose `virtax/` and `raise/` are those of the release 59704e324c85 | - | `results/disk-forgets-2` |
 | The crashes with our build on computers of GitHub | 9f075e0ac7ff | v0.1.19 in most of them | `results/github-ours` |
 | Ten jobs on computers of GitHub, and the boxd machine | - | v0.1.18 | `results/ten-github-2.txt`, `results/try-boxd-3` |
 
 ## The writes on the real server
 
 The 1,044 writes with virtax alone and the 920 with our build say nothing about speed. The three seeds are the same on both sides, so in each pair the same side spoke first. In the pair where the caller did, there are about four times as many writes as in the pair that crashed as early and where the machine did. The two numbers count what was confirmed before the kernel said that it dies. How long a write takes was measured apart, in `results/rented-cost-1`. <!-- not a result: `first` in judged/rounds.jsonl -->
+
+## What is in the two seconds of silence
+
+In the three counted crashes of the rented server with the release (`results/rented-2`) the caller heard nothing for about two seconds. `tests/rounds/two_seconds.py` takes them apart from the files of the rounds. Each line begins where the one above it ends. <!-- not a result: what the table shows -->
+
+| What happens | b-1 | b-2 | b-3 |
+| --- | ---: | ---: | ---: |
+| From the last answer until the crash path tells the other processors to stop | 0 to 10 ms | 12 to 34 ms | 39 to 41 ms <!-- fact: rented-2-b-1-within-stop, rented-2-b-2-within-stop, rented-2-b-3-within-stop --> |
+| Until the first program of the second Linux runs | 785 ms | 800 ms | 813 ms <!-- fact: rented-2-b-1-within-linux, rented-2-b-2-within-linux, rented-2-b-3-within-linux --> |
+| Until virtax's worker is told of the machines | 122 ms | 118 ms | 114 ms <!-- fact: rented-2-b-1-within-told, rented-2-b-2-within-told, rented-2-b-3-within-told --> |
+| Until the server's own drives are there | 336 ms | 320 ms | 322 ms <!-- fact: rented-2-b-1-within-drives, rented-2-b-2-within-drives, rented-2-b-3-within-drives --> |
+| Until the storage server is started | 11 ms | 15 ms | 9 ms <!-- fact: rented-2-b-1-within-storage, rented-2-b-2-within-storage, rented-2-b-3-within-storage --> |
+| Until the network is there | 572 ms | 579 ms | 585 ms <!-- fact: rented-2-b-1-within-network, rented-2-b-2-within-network, rented-2-b-3-within-network --> |
+| Until the machine goes on | 21 ms | 9 ms | 7 ms <!-- fact: rented-2-b-1-within-goes, rented-2-b-2-within-goes, rented-2-b-3-within-goes --> |
+| Until its first answer is at the caller | 74 to 84 ms | 154 to 176 ms | 128 to 130 ms <!-- fact: rented-2-b-1-within-answer, rented-2-b-2-within-answer, rented-2-b-3-within-answer --> |
+| Together: the silence that the judges found | 1,931 ms | 2,029 ms | 2,019 ms <!-- fact: rented-2-silence-b-1, rented-2-silence-b-2, rented-2-silence-b-3 --> |
+
+- **The second Linux.** It is the longest line, and the files do not take it further apart. They say when its first program looked whether the other processors stand still. They do not say when that Linux began or when its kernel was up. What the crashed Linux still did after the stop is in this line too.
+- **The network.** It comes back beside the drives and the storage server, and it takes longest: its own steps took 908 to 914 ms. More than half of that was the loading of the kernel modules that it needs, 493 to 501 ms. <!-- fact: rented-2-within-whole, rented-2-within-modules -->
+- **The last line.** The server heard a ping again as soon as its network was there, but its answer to that ping took 91, 166 and 129 ms. What it waited for is not in the files. We think that it was the caller's hardware address: a switch passes nothing in the first moment after a card came up, so the first question for it is lost (`raise/net/src/ground.rs::ask_often`). That is from reading the code. <!-- not a result: rented-2-b-1-within-waited and those of b-2 and b-3 -->
+- **Two clocks.** The caller's clock measures the silence. The steps are timed by the server's processor, whose counter runs on from one Linux into the next. The caller does not see the stop, so the first and the last line of the table give the shortest and the longest that fits. Both clocks can say when the network came back: the one by the steps, the other by the first ping that the server heard again. In all three rounds the two agree to less than 30 ms. <!-- not a result: the last lines of results/rented-2/two-seconds.txt -->
+- **The cluster.** The crashes of three servers at once (`results/three-59704e324`) cannot be taken apart like this. There the test kept the start of the second kernel's console and none of the steps after it. <!-- not a result: what those files hold -->
 
 ## What the table of virtual servers leaves out
 

@@ -2,6 +2,7 @@
 """The crashes of results/late-stop, judged again from their raw files. What the page says of them has to be what comes out."""
 import hashlib
 import json
+import shutil
 from pathlib import Path
 import re
 import subprocess
@@ -11,6 +12,7 @@ import tarfile
 import pytest
 
 import below
+import late_release
 
 ROOT = Path(__file__).resolve().parents[2]
 COUNT = ROOT / "tests/rounds/cpu/count.py"
@@ -19,6 +21,11 @@ PAGE = (KEPT / "README.md").read_text()
 # The crashes of rented real servers in which a second Linux came up.
 REAL = ("metal/age", "metal/long-stay/stay-1", "rented-1/r-?", "rented-2/b-?", "rented-commit-1", "rented-controls-1/c-no-*",
         "rented-controls-2/d-no-*", "rented-traps-1/across-*")
+
+
+def said(folder):
+    """The console of a round. A crash can cut a character of more than one byte in two."""
+    return (folder / "console.txt").read_text(encoding="utf-8", errors="replace")
 
 
 def judged(folder):
@@ -45,7 +52,7 @@ def test_before_the_repair_the_machine_goes_on_as_if_nothing_were_wrong():
     assert len(rounds) == 3
     for name, line, facts in rounds:
         assert line.startswith("WRONG") and "processor 3 of the server stopped only during the copying, and nothing says so" in line
-        assert re.search(r"^round: +\d+ ms went on", (KEPT / "before" / name / "console.txt").read_text(), re.M)
+        assert re.search(r"^round: +\d+ ms went on", said(KEPT / "before" / name), re.M)
         assert f"{-facts['last_stop_us'] / 1e6:.6f}" in PAGE
 
 
@@ -54,7 +61,7 @@ def test_after_the_repair_it_is_refused_with_the_number_of_the_processor():
     assert len(rounds) == 3
     for name, line, facts in rounds:
         assert line.startswith("RIGHT") and facts["refused"] in PAGE
-        assert " ms went on" not in (KEPT / "after" / name / "console.txt").read_text()
+        assert " ms went on" not in said(KEPT / "after" / name)
         assert f"{-facts['last_stop_us'] / 1e6:.6f}" in PAGE
 
 
@@ -66,10 +73,10 @@ def test_only_what_reads_the_record_differs_between_the_two():
 
 
 def test_the_page_quotes_the_broken_machine_word_for_word():
-    console = [line.rstrip() for line in (KEPT / "before/2-busy-late-3/console.txt").read_text().splitlines()]
+    console = [line.rstrip() for line in said(KEPT / "before/2-busy-late-3").splitlines()]
     quoted = re.search(r"```\n(\[.*?)```", PAGE, re.S)[1].splitlines()
     assert len(quoted) == 6 and all(line in console for line in quoted)
-    broke = [path.parent.name for path in (KEPT / "before").glob("*/console.txt") if "Oops: " in path.read_text()]
+    broke = [path.parent.name for path in (KEPT / "before").glob("*/console.txt") if "Oops: " in said(path.parent)]
     assert broke == ["2-busy-late-3"]
 
 
@@ -78,10 +85,10 @@ def test_no_processor_of_a_real_server_was_late():
     waited = []
     for name in REAL:
         for folder in (ROOT / "results").glob(name):
-            console = (folder / "console.txt").read_text(errors="replace")
-            said = re.findall(r"all 12 processors of the dead Linux stopped, (\d+) ms ago", console)
-            assert len(set(said)) == 1, folder
-            waited.append(int(said[0]))
+            console = said(folder)
+            ages = re.findall(r"all 12 processors of the dead Linux stopped, (\d+) ms ago", console)
+            assert len(set(ages)) == 1, folder
+            waited.append(int(ages[0]))
     assert f"In the {len(waited)} kept crashes of our rented real servers it is {min(waited)} to {max(waited)} ms" in " ".join(PAGE.split())
 
 
@@ -101,16 +108,16 @@ def test_ordinary_crashes_are_not_refused(tmp_path):
     assert (folder / "where.txt").read_text().splitlines() == ran
     rounds = judged(folder)
     assert len(rounds) == 20
-    said = [(folder / name / "console.txt").read_text() for name, _, _ in rounds]
-    assert not any("FAILED" in console or "stopped only when the copying had begun" in console for console in said)
-    assert all(re.search(r"^round: +\d+ ms went on", console, re.M) for console in said)
+    consoles = [said(folder / name) for name, _, _ in rounds]
+    assert not any("FAILED" in console or "stopped only when the copying had begun" in console for console in consoles)
+    assert all(re.search(r"^round: +\d+ ms went on", console, re.M) for console in consoles)
     before = [facts["last_stop_us"] for _, _, facts in rounds]
     page = " ".join(PAGE.split())
     assert f"{min(before)} to {max(before)} us" in page
     wrong = [(name, line) for name, line, _ in rounds if not line.startswith("RIGHT")]
     assert all(re.fullmatch(r"WRONG +2-\S+: traps: \d+ wrong", line) for _, line in wrong)
     assert len(wrong) == 5 and all(f"`{name}`" in page for name, _ in wrong)
-    lost = [early for (name, _, _), console in zip(rounds, said) for early in losses(console, (folder / name / "far.txt").read_text())]
+    lost = [early for (name, _, _), console in zip(rounds, consoles) for early in losses(console, (folder / name / "far.txt").read_text())]
     assert len(lost) == 10 and all(lost)
 
 
@@ -134,3 +141,66 @@ def test_what_the_page_says_of_the_rounds_before_these():
     page = " ".join(PAGE.split())
     assert f"of the {len(every)} older rounds that page counts, {sum(every)} missed some before their crash" in page
     assert f"Only {len(quiet)} of the {len(every)} had a quiet machine, and {sum(quiet)} of these did" in page
+
+
+@pytest.fixture(scope="module")
+def installed(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("installed")
+    with tarfile.open(KEPT / "installed.tar.xz") as packed:
+        packed.extractall(folder, filter="data")
+    return folder / "installed"
+
+
+def test_the_rounds_with_an_installed_build_judged_again(installed):
+    words = {"l-0": "INVALID", "l-0b": "WENT ON", "l-1": "REFUSED", "l-2": "REFUSED"}
+    assert sorted(path.name for path in installed.iterdir()) == sorted(words)
+    page = " ".join(PAGE.split())
+    for name, word in words.items():
+        kept = (KEPT / f"installed/{name}.txt").read_text()
+        again = subprocess.run([sys.executable, "-I", late_release.__file__, "judge", installed / name], capture_output=True, text=True, timeout=60)
+        assert again.returncode == 0 and again.stdout in kept and again.stdout.splitlines()[-1].startswith(f"{word} ")
+        assert re.search(rf"\| `{name}` \| [^|]+ \| [^|]+ \| {word} \|", PAGE), name
+        # Each time and each count that the page gives is one of a round.
+        late = re.search(r"processor 3: stopped -(\d+\.\d+) us before the copying", again.stdout)
+        assert late is None or f"{float(late[1]) / 1e6:.6f}" in page
+        for quoted in re.findall(rf"<!-- {name} -->\n+```\n(.*?)```", PAGE, re.S):
+            assert all(line in kept for line in quoted.splitlines())
+
+
+def test_each_installed_build_is_the_one_that_the_page_names(installed):
+    """The programs differ in what reads the record and in its neighbours, and not in what holds a machine."""
+    ran = {name: dict(reversed(line.split("  ")) for line in (installed / name / "where.txt").read_text().splitlines()
+                      if re.match("[0-9a-f]{64}  ", line)) for name in ("l-0", "l-0b", "l-1", "l-2")}
+    assert ran["l-0"] == ran["l-0b"] and ran["l-1"] == ran["l-2"]
+    assert ran["l-0"].keys() == ran["l-1"].keys()
+    other = {Path(name).name for name in ran["l-1"] if ran["l-1"][name] != ran["l-0"][name]}
+    assert other == {"raise", "raise-net", "raise-next", "raise-state", "virtax-control"}
+    assert "The two builds differ in `raise`, `raise-net`, `raise-next`, `raise-state` and `virtax-control`" in " ".join(PAGE.split())
+    module = {re.search(r"^virtax_host .*$", (installed / name / "where.txt").read_text(), re.M)[0] for name in ran}
+    assert len(module) == 1
+    for name, commit in (("l-0", "59704e324"), ("l-0b", "59704e324"), ("l-1", "1ffdd662f"), ("l-2", "1ffdd662f")):
+        assert f"is of commit {commit}" in (KEPT / f"installed/{name}.txt").read_text()
+        assert re.search(rf"\| `{name}` \| {commit} \|", PAGE)
+
+
+@pytest.mark.parametrize("break_it", ["silent", "wrong", "another start", "closed", "a third Linux"])
+def test_a_second_machine_that_did_not_go_on_makes_the_round_wrong(installed, tmp_path, break_it):
+    folder = tmp_path / "round"
+    shutil.copytree(installed / "l-2", folder)
+    file = folder / "beside.jsonl"
+    rows = [json.loads(line) for line in file.read_text().splitlines()]
+    answered = [row for row in rows if "answer" in row]
+    if break_it == "silent":
+        gone = {id(row) for row in answered[172:]}
+        rows = [row for row in rows if id(row) not in gone]
+    elif break_it == "wrong":
+        answered[-1]["answer"]["proof"] = "0" * 64
+    elif break_it == "another start":
+        answered[-1]["answer"]["boot"] = "another"
+    elif break_it == "closed":
+        rows[-1]["end"] = "closed"
+    else:
+        with open(folder / "boots.txt", "a") as boots:
+            boots.write("22:40:00.000 33333333-third\n")
+    file.write_text("\n".join(map(json.dumps, rows)) + "\n")
+    assert late_release.judge(folder).startswith("WRONG ")

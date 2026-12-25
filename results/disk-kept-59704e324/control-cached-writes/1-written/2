@@ -1,0 +1,15 @@
+
+running 1 test
+WARNED message=this Linux was started by a crash: disks are served from what was kept, until a worker opens the link crashed=bc2a77e6-09e4-46e7-a1e4-f5ad668867e5 now="88430c40-bac5-44b8-843d-2f48088a243c" ours=true
+DID server
+DID worker
+WARNED message=the volume is not served here: a layer of it lacks writes that a machine was told are there, or does not show that it has them volume=round layer=round-live why="its log ends after 21649 batches, and 22236 were answered: 587 are missing. The pool has 22236. Nothing was deleted: all that this server's drive has of it is in '/data/local/layers/round-live'. This build does not open the disk here again"
+WARNED message=a disk kept through a crash is not opened ahead of its machine volume=round error=layer round-live is not as a machine was told: its log ends after 21649 batches, and 22236 were answered: 587 are missing. The pool has 22236. Nothing was deleted: all that this server's drive has of it is in '/data/local/layers/round-live'. This build does not open the disk here again
+WARNED message=a volume is refused why=layer round-live is not as a machine was told: its log ends after 21649 batches, and 22236 were answered: 587 are missing. The pool has 22236. Nothing was deleted: all that this server's drive has of it is in '/data/local/layers/round-live'. This build does not open the disk here again
+REFUSED FailedPrecondition: layer round-live is not as a machine was told: its log ends after 21649 batches, and 22236 were answered: 587 are missing. The pool has 22236. Nothing was deleted: all that this server's drive has of it is in '/data/local/layers/round-live'. This build does not open the disk here again
+LIFE ended
+test durability::disk_round ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 64 filtered out; finished in 0.10s
+
+[    0.754230] reboot: Power down
