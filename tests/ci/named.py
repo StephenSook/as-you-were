@@ -4,6 +4,9 @@
 #   path::name      a function, constant, type or test that this file defines, or one of the kinds and cases of a test
 #   some_name       a word with a low line and no path: some file of code has to have it as a whole word
 # Links to files of the tree are names as well. Everything else in backquotes (commands, places on a server) is not looked at.
+# A test that no job runs ("not run" in virtax-ignored.txt, or one of ours that is marked "ignore") needs a result beside it
+# that says its build ("commit" or "tree" and a number): in the same line, or in the same point where the paper counts its
+# points ("**9. ...").
 # A paper with fewer names than its floor fails: then either the names or this reading of them are gone.
 #   named.py [<root of the repository>]
 import os, re, subprocess, sys
@@ -25,6 +28,9 @@ DEFINED = {
     '.go': r'^func\s+(?:\([^)]*\)\s*)?{}\b',
     '.sh': r'^{0}\(\)|^\s*(?:[\w*-]+ ?\| ?)*{0}(?: ?\| ?[\w*-]+)*\)',
 }
+IGNORED = 'tests/ci/virtax-ignored.txt'
+BUILD = re.compile(r'\b(?:commit|tree)\b\W{1,4}[0-9a-f]{7,40}\b')
+OURS_IGNORED = re.compile(r'^\s*#\[ignore\b[^\n]*\]\n(?:\s*#\[[^\n]*\n)*\s*(?:async\s+)?fn\s+(\w+)', re.M)
 KINDS = re.compile(r'^\s*(?:\[[^\n]*\|\| )?kinds\+?=\(([^)]*)\)', re.M)
 bad = []
 
@@ -49,6 +55,16 @@ def defines(path, name):
     return kind in DEFINED and re.search(DEFINED[kind].format(re.escape(name)), text, re.M) is not None
 
 
+def beside(lines):
+    """For each line what stands beside a name in it: the whole of a counted point, else the line by itself."""
+    points, found = '\n'.join(lines).split('\n\n'), []
+    for point in points:
+        own = point.split('\n')
+        found += [point] * len(own) if re.match(r'\*\*\d+\. ', point) else own
+        found.append('')
+    return found
+
+
 def main():
     os.chdir(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[2])
     known = files()
@@ -60,12 +76,25 @@ def main():
         if not path.endswith(NOT_CODE) and not path.startswith('results/'):
             words.update(re.findall(r'\b[A-Za-z]\w*_\w*', read(path)))
 
+    rows = [row.split('\t') for row in read(IGNORED).splitlines() if row and not row.startswith('#')]
+    idle = {f'{row[1]}::{row[2].split("::")[-1]}' for row in rows if row[3] == 'not run'}
+    if not idle:
+        bad.append(f'{IGNORED} has no test that is not run')
+    for path in known:
+        if path.endswith('.rs') and not path.startswith('virtax/'):
+            idle.update(f'{path}::{name}' for name in OURS_IGNORED.findall(read(path)))
+
+    def says_its_build(result):
+        return any(BUILD.search(read(path)) for path in sorted(known) if path == result or path.startswith(result + '/'))
+
     for paper, floor in FLOORS.items():
         if paper not in known:
             bad.append(f'{paper} is not there')
             continue
         seen = {'path': set(), 'name in a file': set(), 'word': set()}
-        for number, line in enumerate(read(paper).splitlines(), 1):
+        lines = read(paper).splitlines()
+        near = beside(lines)
+        for number, line in enumerate(lines, 1):
             where = f'{paper}:{number}'
             for link in LINK.findall(line):
                 if '://' not in link:
@@ -82,6 +111,12 @@ def main():
                         bad.append(f'{where}: there is no {path}')
                     elif both and not defines(path, name):
                         bad.append(f'{where}: {path} does not define {name}')
+                    if span in idle:
+                        results = [r.rstrip('/') for r in SPAN.findall(near[number - 1]) if r.startswith('results/')]
+                        if not results:
+                            bad.append(f'{where}: no job runs {span}, and no result stands beside it')
+                        elif not any(map(says_its_build, results)):
+                            bad.append(f'{where}: no job runs {span}, and no result beside it says its build')
                 elif WORD.match(span):
                     seen['word'].add(span)
                     if span not in words:

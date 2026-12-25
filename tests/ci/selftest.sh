@@ -217,10 +217,12 @@ base() { # a repository that stands for ours right after virtax came in
 named_tree() { # named_tree <name>: a repository whose two papers name what is there, and one word more than that each
   local at
   fresh "$1"
-  mkdir -p "$repo/code" "$repo/results/round-1"
+  mkdir -p "$repo/code" "$repo/results/round-1" "$repo/results/built-1"
   printf 'raw\n' > "$repo/results/round-1/raw.txt"
+  printf 'tree 0123456789abcdef0123456789abcdef01234567\n' > "$repo/results/built-1/where.txt"
+  printf 'planted\tcode/a.rs\tby_hand\tnot run\tneeds a server\n' >> "$repo/tests/ci/virtax-ignored.txt"
   {
-    printf '// fn only_in_a_comment() {}\n'
+    printf '// fn only_in_a_comment() {}\n#[test]\nfn by_hand() {}\n'
     for at in $(seq 200); do printf '#[test]\nfn case_%s() {}\n' "$at"; done
   } > "$repo/code/a.rs"
   # shellcheck disable=SC2016 # the backticks are part of the papers
@@ -309,6 +311,23 @@ papers_group() {
     # Made of parts, because this script is code in that repository too.
     named "\`case_$((200 + 1))\`" 'no file of code has the word case_2' 'a word that no code has'
     named 'See [this](GONE.md).' 'the link GONE.md leads to nothing' 'a link that leads to nothing'
+    local idle='no job runs code/a.rs::by_hand, and no result'
+    named 'Red without it: `code/a.rs::by_hand`' "DESIGN.md:202: $idle stands beside it" 'a test that no job runs, without a result'
+    named 'Red without it: `code/a.rs::by_hand`, `results/round-1`' "$idle beside it says its build" 'one whose result says no build'
+    named $'- `code/a.rs::by_hand`\n- `results/built-1`' "$idle stands beside it" 'one with the result of another line'
+    # A test of ours has no list: its own mark says that no job runs it.
+    named_tree named-marked
+    printf '#[test]\n#[ignore = "needs root"]\nfn marked() {}\n' >> "$repo/code/a.rs"
+    printf 'Red without it: `code/a.rs::marked`\n' >> "$repo/docs/DESIGN.md"
+    want 1 'no job runs code/a.rs::marked, and no result stands beside it' 'named: a test of ours that is marked as ignored' \
+      python3 "$repo/tests/ci/named.py" "$repo"
+    named_tree named-idle
+    printf 'See `code/a.rs::by_hand`, `results/built-1/where.txt`.\n' >> "$repo/docs/SECURITY.md"
+    printf '\n**1. A point.**\n- Red without it: `code/a.rs::by_hand`\n- Also: `results/built-1`\n\n' >> "$repo/docs/DESIGN.md"
+    want 0 '0 wrong' 'named: a test that no job runs, with a result of a named build' python3 "$repo/tests/ci/named.py" "$repo"
+    sed -i 's/\tnot run\t/\tkvm\t/' "$repo/tests/ci/virtax-ignored.txt"
+    want 1 'has no test that is not run' 'named: a list that no longer says which tests no job runs' \
+      python3 "$repo/tests/ci/named.py" "$repo"
     named_tree named-few
     tail -50 "$repo/docs/DESIGN.md" > "$repo/docs/few"
     mv "$repo/docs/few" "$repo/docs/DESIGN.md"
@@ -1856,7 +1875,7 @@ case $group in
     module_group
     ;;
   papers)
-    planned=28
+    planned=34
     papers_group
     ;;
   text)
