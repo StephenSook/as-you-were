@@ -333,7 +333,7 @@ papers_group() {
   git -C "$repo" commit -qm 'Planted change'
   # shellcheck disable=SC2016 # the backticks are part of the page
   printf 'Import commit: `%s`\n' "$(git -C "$repo" rev-parse HEAD)" > "$repo/docs/VIRTAX-IMPORT.md"
-  want 1 '2501 files, 2 different' 'import: one changed file of virtax' bash "$repo/tests/import.sh"
+  want 1 '2533 files, 2 different' 'import: one changed file of virtax' bash "$repo/tests/import.sh"
   # A diff that breaks prints no difference, which is not the same as none.
   mkdir "$work/broken-diff"
   printf '#!/bin/sh\nexit 2\n' > "$work/broken-diff/diff"
