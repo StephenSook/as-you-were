@@ -220,6 +220,12 @@ impl Drop for Taken {
     }
 }
 
+/// For a test: the next thread that has written a batch with the write of
+/// another in it panics before it answers that one.
+#[cfg(feature = "testing")]
+pub static PANICS_BEFORE_IT_ANSWERS: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
 enum Owned {
     Data { sector: u64, data: Vec<u8> },
     Zero { sector: u64, sectors: u64 },
@@ -1780,6 +1786,13 @@ impl Layer {
         } else {
             Err(AppendError::Sealed)
         };
+        #[cfg(feature = "testing")]
+        if appended.is_ok()
+            && drained.0.len() > usize::from(queued_mine)
+            && PANICS_BEFORE_IT_ANSWERS.swap(false, std::sync::atomic::Ordering::AcqRel)
+        {
+            panic!("this thread ends before it answers for its batch");
+        }
         Self::answer(&mut drained, &Outcome::of(&appended));
         drop(log);
         self.changed.notify_all();

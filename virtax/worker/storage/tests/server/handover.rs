@@ -1,16 +1,20 @@
 //! After a crash one storage server brings the machines back, and another is
 //! started by the server's own system. Each is a process of its own here.
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{BufRead as _, Read as _};
 use std::os::unix::net::UnixStream;
 use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::atomic::Ordering;
 use std::time::Instant;
 
-use super::durability::{AtWork, Machine, NAME, WRITE, attach, front, table};
+use super::durability::{AtWork, Machine, NAME, READ, WRITE, attach, front, table};
 use super::*;
 
 const ROOT: &str = "HANDOVER_ROOT";
 const RUN: &str = "HANDOVER_RUN";
+/// Has one thread of the server panic between a batch and its answers.
+const PANICS: &str = "HANDOVER_PANICS";
 
 /// A storage server for the tests below, as its program runs it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -21,6 +25,14 @@ async fn a_storage_server_of_its_own() {
     };
     let run = PathBuf::from(std::env::var_os(RUN).unwrap());
     virtax_program::logs();
+    if std::env::var_os(PANICS).is_some() {
+        let panicked = run.join("panicked");
+        std::panic::set_hook(Box::new(move |why| {
+            eprintln!("{why}");
+            fs::write(&panicked, "").unwrap();
+        }));
+        virtax_storage::engine::PANICS_BEFORE_IT_ANSWERS.store(true, Ordering::Release);
+    }
     let config = Config::load(&root.join("storage.toml")).unwrap();
     let stop = virtax_program::stop_on_signals().unwrap();
     let sockets = Sockets {
@@ -151,7 +163,16 @@ impl Place {
 
     /// The machine as the crash leaves it, with the leave to serve its disk.
     async fn crashes(&self, run: &Server) -> Machine {
-        let first = self.starts(run, &KEEPS, Stdio::inherit());
+        let (first, worker, machine) = self.begins(run, &KEEPS).await;
+        drop(first);
+        drop(worker);
+        Self::allows(run);
+        machine
+    }
+
+    /// A machine that wrote its first blocks, its storage server and a worker.
+    async fn begins(&self, run: &Server, set: &[&str]) -> (Program, AtWork, Machine) {
+        let first = self.starts(run, set, Stdio::inherit());
         listens(&run.link()).await;
         let worker = AtWork::at(run, self.root.path()).await;
         attach(run).await.unwrap();
@@ -163,11 +184,13 @@ impl Place {
         for block in 0..100 {
             machine.one(WRITE, block, 1);
         }
-        drop(first);
-        drop(worker);
+        (first, worker, machine)
+    }
+
+    /// The word that a crash was before this, which leaves its disks to serve.
+    fn allows(run: &Server) {
         let boot = fs::read_to_string("/proc/sys/kernel/random/boot_id").unwrap();
         fs::write(virtax_storage::raised_file(&run.link()), boot).unwrap();
-        machine
     }
 
     /// The machine once its disk is attached again, by whichever server is
@@ -240,6 +263,57 @@ async fn a_storage_server_takes_over_from_the_one_of_the_comeback_with_writes_op
     assert!(writes(&machine, 500).await >= 500);
     assert_eq!(machine.settle(), (0, 0, 0), "unanswered, twice, lost");
     assert!(unit.runs());
+}
+
+/// A thread panics when its batch, with the writes of others in it, is in the
+/// log and counted by the mark, and none of them is answered. What the machine
+/// was told of each write and what its disk holds after the next start are
+/// asked apart: one told as failed can be there, one told as done is there.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn no_write_is_told_as_done_and_missing_after_a_panic_before_the_answers() {
+    let (place, run) = (Place::new(), Place::run());
+    let set = ["VIRTAX_KEEP_STORAGE", ON_A_DRIVE, PANICS];
+    let (first, worker, machine) = place.begins(&run, &set).await;
+    let panicked = run.directory.path().join("panicked");
+    let (mut told, mut next, start) = (BTreeMap::new(), 100, Instant::now());
+    // Again until a thread has the write of another in its batch.
+    while !panicked.exists() {
+        next = machine.write_in_every_slot(next);
+        while machine.all_open() > usize::from(panicked.exists()) {
+            assert!(start.elapsed() < PATIENCE, "{} open", machine.all_open());
+            told.extend(machine.told());
+        }
+    }
+    assert_eq!(machine.all_open(), 1, "the write of the thread itself");
+    drop((first, worker));
+    Place::allows(&run);
+
+    let _second = place.starts(&run, &KEEPS, Stdio::inherit());
+    let machine = place.again(&run, machine).await;
+    let (start, mut open) = (Instant::now(), Vec::new());
+    while open.is_empty() {
+        assert!(start.elapsed() < PATIENCE, "what was open has no answer");
+        open = machine.told();
+    }
+    let missing = |block: &u64| machine.one(READ, *block, 1).1;
+    let of = |done: bool| {
+        let told = told.iter().filter(move |(_, status)| (**status == 0) == done);
+        told.map(|(block, _)| *block).collect::<Vec<_>>()
+    };
+    let (done, failed) = (of(true), of(false));
+    let gone: Vec<_> = done.iter().filter(|block| missing(block)).collect();
+    println!(
+        "TOLD done={} failed={} open={} missing={}",
+        done.len(),
+        failed.len(),
+        open.len(),
+        gone.len()
+    );
+    assert!(gone.is_empty(), "told as done, and not there: {gone:?}");
+    assert!(matches!(open[..], [(block, 0)] if !missing(&block)));
+    assert!(!failed.is_empty(), "the batch had no write of another");
+    assert!(!failed.iter().any(missing), "the batch was not written");
+    assert_eq!(machine.settle(), (0, 0, 0), "unanswered, twice, lost");
 }
 
 /// What is stored to a mapped file on a drive is lost with the page cache. The
