@@ -4,12 +4,17 @@ import { expect, shown, test } from './serve.ts'
 const screens = [[1920, 1080], [1440, 900], [1280, 720], [1100, 700], [1024, 768], [768, 1024], [700, 500], [641, 900], [414, 896], [390, 844], [375, 667], [360, 740], [320, 568]] as const
 
 test('the first screen says that it also happened on a real server, how often, and leads there', async ({ page, run }) => {
-  const { went_on, of } = run('real')
+  const { went_on, of, longest, plain } = run('real')
   await page.goto('/')
   await expect(page.locator('html[data-loader="done"]')).toBeAttached({ timeout: 10_000 })
   const way = page.locator('.also a:visible')
   await expect(way).toHaveCount(1)
-  await expect(way).toHaveText(`On a real server: ${shown(went_on.value)} of ${shown(of.value)} times`)
+  // What a visitor sees first: both counts, and how long the caller waited at most.
+  await expect(way).toHaveText(
+    `On a real server: ${shown(went_on.value)} of ${shown(of.value)} times, silent for ${longest!.text} at most. ` +
+      `Plain virtax ${plain.version.replace('vx ', 'v')}: ${shown(plain.went_on.value)} of ${shown(plain.of.value)}`,
+  )
+  for (const one of await way.locator('.against .where').all()) await expect(one).toBeInViewport({ ratio: 1 })
   await way.click()
   await expect(page).toHaveURL(/\/\?run=real$/)
   await expect(page.locator('.stage[data-run="real"] .crash')).toBeEnabled()

@@ -169,10 +169,13 @@ export function alsoHtml(runs: Run[]): string {
   if (!real || first.real) return ''
   // A phone has no room for the words that are said by the rest.
   const spare = (text: string): string => `<span class="spare"> ${text}</span>`
-  const link = (kind: string, href: string, what: string, { id, machine, went_on, of }: Run): string =>
-    `<a class="${kind}" href="${href}" data-tally="${id}"><span class="where">${what}:</span> ${shown(went_on.value)} of ${shown(of.value)}${spare(machine.of === 1 ? 'times' : 'machines')}</a>`
+  const link = (kind: string, href: string, what: string, { id, machine, went_on, of }: Run, more = ''): string =>
+    `<a class="${kind}" href="${href}" data-tally="${id}"><span class="where">${what}:</span> ${shown(went_on.value)} of ${shown(of.value)}${spare(machine.of === 1 ? 'times' : 'machines')}${more}</a>`
+  // Beside the headline there is room for the whole pair: how long the caller waited, and the same crash with virtax alone.
+  const pair = `<span class="against">${real.longest ? `, <span class="where">silent for ${escape(real.longest.text)} at most.</span>` : '.'}` +
+    ` <span class="where">${alone(real.plain).replace(/\.$/, '')}</span></span>`
   const all = first.servers === 1 ? 'One virtual server' : `${first.servers === 2 ? 'Both' : `All ${words[first.servers] ?? first.servers}`}${spare('servers')}`
-  return `<p class="also">${link('to-real', `evidence/#${real.id}`, 'On a real server', real)}${link('to-first', './', all, first)}</p>`
+  return `<p class="also">${link('to-real', `evidence/#${real.id}`, 'On a real server', real, pair)}${link('to-first', './', all, first)}</p>`
 }
 
 export function stageHtml(run: Run, has: { proof: boolean; also: string }): string {

@@ -255,6 +255,13 @@
   }
 }
 
+/* The whole pair of the real server has room beside the headline alone. */
+@media (max-width: 1099px) {
+  .also .against {
+    display: none;
+  }
+}
+
 /* Beside the headline where both have room, over it where not. */
 @media (min-width: 1100px) {
   .also .where {
