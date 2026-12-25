@@ -1,0 +1,143 @@
+name: slow5
+
+# Only on this branch, and no merge waits for it. THREE OF ITS SIDES ARE SERVERS THAT DO NOT KEEP WHAT WE PROMISE: free-noregion
+# keeps no machine through a crash, free-unarmed is not protected against a crash, nofolder-free would lose confirmed writes.
+# They are here to measure, and are no way to run our build.
+#
+# What was seen before. With our build a machine's own Linux is up later than with virtax alone on public computers. The
+# looks before took out the kernel line, the smaller memory, the keeping, the copy of a kept machine's files, and found no sign
+# of the module's hooks. The first two computers of look/slow-4 (run 51798724953): our worker and monitor on a server of
+# virtax alone did NOT take longer than both sides of virtax alone (0 of 2), the makers' monitor on our server did (2 of 2).
+# That points at the server as our installer sets it up. So which part of that? One machine that is not kept on a server of
+# its own for each side, on one computer (tests/rounds/begin.sh), ours with the release of f8ffffaf5:
+#   alone, alone-again   virtax v0.1.19 as its makers publish it, at the two ends of a job
+#   ours-bare            our worker and our monitor on a server of virtax alone
+#   free                 our build as installed
+#   free-noregion        free, and our module is not given the kept region: a machine's pages are ordinary memory
+#   free-unarmed         free, and the second Linux is taken out of memory again before the machine is made
+#   nofolder-free        free, and the storage server is started again without its folder in /keep
+#
+# THE RULE, written down before the push. Nothing here is a measurement of our build on a real server.
+# - As in look/slow-4: what is compared is the time of `machine create`. A side "took longer" on a computer when it took longer
+#   than BOTH sides of virtax alone there; a side with no machine in the time given took longer. By chance alone that is one
+#   time in three. Counted over all computers on which the side and both sides of virtax alone were played; fewer than four:
+#   nothing is named.
+# - The look can say something only if free took longer on at least three quarters of the computers and ours-bare on at most
+#   half. Then a part is named if the side without it took longer on at most half: the region for free-noregion, the loaded
+#   second Linux for free-unarmed, the folder for nofolder-free. A side that took longer on three quarters: that part is NOT
+#   it. Between: nothing is said. If all three took longer on three quarters, it is none of these three by itself.
+# - Predicted, with little to go on: the region (free-noregion does not take longer, the two others do). Why: it is what is
+#   left that touches the machine itself, where its pages come from; a machine has 9 writes behind it at its first answer, and
+#   a loaded second Linux does nothing while the server runs.
+# - The counts explain and decide nothing: KVM's counts for the machine, the monitor's ticks for each exit, the machine's
+#   disks, the server's drives, ticks and units, which programs, which module and which region the server had.
+# - A side that breaks off before its machine is there says what the server had by then.
+# - Twelve jobs: the odd ones with one order, the even ones with its reverse. About half of these computers have a processor
+#   by Intel and end after some seconds. Every job on an AMD processor counts; none is repeated or added because of what came
+#   out. A job writes each side's line when that side ends, and begins no side after 120 minutes; a side that did not begin is
+#   not played.
+on:
+  push:
+    branches: ['look/slow-5']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  # The release of f8ffffaf5d801b4e1ec9a392d6111aaaf325562f, as the run of look/starts-2 built it.
+  BUILT_BY: '51735917112'
+  # Longer than ./try waits: here it is asked how slow, not whether it is good enough. A first answer took 843 s once.
+  AYW_UP_SECONDS: '1500'
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  slow5:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 185
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {try: 1, order: alone ours-bare free free-noregion free-unarmed nofolder-free alone-again}
+          - {try: 2, order: alone-again nofolder-free free-unarmed free-noregion free ours-bare alone}
+          - {try: 3, order: alone ours-bare free free-noregion free-unarmed nofolder-free alone-again}
+          - {try: 4, order: alone-again nofolder-free free-unarmed free-noregion free ours-bare alone}
+          - {try: 5, order: alone ours-bare free free-noregion free-unarmed nofolder-free alone-again}
+          - {try: 6, order: alone-again nofolder-free free-unarmed free-noregion free ours-bare alone}
+          - {try: 7, order: alone ours-bare free free-noregion free-unarmed nofolder-free alone-again}
+          - {try: 8, order: alone-again nofolder-free free-unarmed free-noregion free ours-bare alone}
+          - {try: 9, order: alone ours-bare free free-noregion free-unarmed nofolder-free alone-again}
+          - {try: 10, order: alone-again nofolder-free free-unarmed free-noregion free ours-bare alone}
+          - {try: 11, order: alone ours-bare free free-noregion free-unarmed nofolder-free alone-again}
+          - {try: 12, order: alone-again nofolder-free free-unarmed free-noregion free ours-bare alone}
+    steps:
+      - name: This computer
+        run: |
+          processor=$(sed -n '/^model name/ {s/^[^:]*: //p;q}' /proc/cpuinfo)
+          echo "$processor, $(nproc) processors, $(free -m | awk '/^Mem/ {print $2}') MiB, Linux $(uname -r)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "PROCESSOR=$processor" >> "$GITHUB_ENV"
+          case $processor in
+            *[Ii][Nn][Tt][Ee][Ll]*)
+              echo "SKIP=1" >> "$GITHUB_ENV"
+              echo "::notice title=not of this series::$processor: our build keeps machines on processors by AMD only" ;;
+          esac
+          echo "AYW_STATE=$RUNNER_TEMP/new/state" >> "$GITHUB_ENV"
+      - if: env.SKIP == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: env.SKIP == ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+          run-id: ${{ env.BUILT_BY }}
+          github-token: ${{ github.token }}
+      - name: Prepare this computer as ./try does
+        if: env.SKIP == ''
+        run: |
+          mkdir "$RUNNER_TEMP/new" "$RUNNER_TEMP/package"
+          tar -xJf "$RUNNER_TEMP"/release/*-x86_64.tar.xz -C "$RUNNER_TEMP/package"
+          # The same line that ./try runs here with --yes.
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils > /dev/null
+          sudo usermod -aG kvm -- "$USER"
+          mkdir -m 700 "$AYW_STATE"
+          sg kvm -c './try doctor'
+      - name: One machine on each side
+        if: env.SKIP == ''
+        env:
+          AYW_RANGE: '198.18'
+          AYW_NET: '88'
+          ORDER: ${{ matrix.order }}
+          LAST: '7200'
+        run: |
+          code=0 began=$SECONDS out=$RUNNER_TEMP/new/slow5
+          sg kvm -c "timeout 10200 bash tests/rounds/begin.sh '$RUNNER_TEMP/package' '$out' '$ORDER'" || code=$?
+          grep -h '|' "$out/log.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+          made=$(grep -c 'MADE|' "$out/log.txt" || true) # ignored: none is a count too
+          echo "SLOW5|${{ matrix.try }}|$PROCESSOR|$ORDER|code $code|$made of 7 sides|$((SECONDS - began)) s" | tee "$out/line.txt"
+          echo "::notice title=slow5 ended with $code::$PROCESSOR, $ORDER, $made of 7 sides, $((SECONDS - began)) s"
+          # A look that has measured less than all of it is never green.
+          if [ "$made" != 7 ] || [ "$code" != 0 ]; then
+            echo "::error title=not every side was played::$(grep -hE 'BROKE OFF|NO SIDE' "$out/log.txt" | head -5 | paste -sd';')"
+            exit 1
+          fi
+      - name: No key in what is given out
+        id: keys
+        if: always() && env.SKIP == ''
+        run: |
+          for key in "$AYW_STATE/key" "$AYW_STATE"/*/ssh_host_ed25519_key; do
+            if [ -f "$key" ]; then bash tests/ci/keys.sh "$key" "$RUNNER_TEMP/new/slow5"; fi
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.keys.outcome == 'success'
+        with:
+          name: slow5-${{ matrix.try }}
+          path: ${{ runner.temp }}/new/slow5
+          if-no-files-found: warn
+          retention-days: 14

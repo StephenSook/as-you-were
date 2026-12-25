@@ -21,6 +21,10 @@
 #                   raise's units, /keep, our kernel line. (The makers' worker cannot be laid in so: it refuses our module.)
 #   ours-quiet      our build as installed, with the units of raise that run stopped before the machine is made
 #   free            our build, a machine made while the worker is not told to keep machines
+#   free-noregion   as free, on a server of ours whose module is not given the kept region, so that a machine's pages are
+#                   ordinary memory. SUCH A SERVER KEEPS NO MACHINE THROUGH A CRASH; it is here to measure.
+#   free-unarmed    as free, with the second Linux taken out of memory again before the machine is made. SUCH A SERVER
+#                   IS NOT PROTECTED AGAINST A CRASH; it is here to measure.
 #   kept            our build as it is installed
 #   nofolder-free, nofolder-kept
 #                   as free and kept, with the storage server started again without VIRTAX_KEEP_STORAGE before the machine is
@@ -155,17 +159,35 @@ one() { # one <number> <side>
       case $side in ours-quiet)
         for unit in $(systemctl list-units --state=running,waiting --no-legend --plain "raise*" | cut -d" " -f1); do echo "stopped $unit"; systemctl stop "$unit"; done ;;
       esac
+      case $side in free-unarmed)
+        kexec -p -u; echo "second Linux loaded: $(cat /sys/kernel/kexec_crash_loaded)" ;;
+      esac
+      case $side in free-noregion)
+        # The module is told where the region is by this file as it is loaded; without it a page is ordinary memory.
+        mv /etc/modprobe.d/raise.conf /root/raise.conf.away
+        update-initramfs -u > /dev/null 2>&1 || true # ignored: where the module is not in it there is nothing to renew
+        mkdir -p /etc/systemd/system/virtax-worker.service.d
+        printf "[Service]\nUnsetEnvironment=VIRTAX_KEEP_MACHINES\n" > /etc/systemd/system/virtax-worker.service.d/zz-look.conf
+        sync; systemctl reboot; exit 0 ;;
+      esac
       case $side in nofolder-*)
         mkdir -p /run/systemd/system/virtax-storage.service.d
         printf "[Service]\nUnsetEnvironment=VIRTAX_KEEP_STORAGE VIRTAX_STORAGE_TAKES_OVER\n" > /run/systemd/system/virtax-storage.service.d/zz-look.conf
         systemctl daemon-reload; systemctl restart virtax-storage; sleep 2; systemctl restart virtax-worker; answers ;;
       esac
-      case $side in *free | their-monitor)
+      case $side in *free | their-monitor | free-unarmed)
         mkdir -p /run/systemd/system/virtax-worker.service.d
         printf "[Service]\nUnsetEnvironment=VIRTAX_KEEP_MACHINES\n" > /run/systemd/system/virtax-worker.service.d/zz-look.conf
         systemctl daemon-reload; systemctl restart virtax-worker; answers ;;
       esac
-      vx version | head -n 1; raise status 2>&1 | head -n 4' < /dev/null > "$to-set.txt" 2>&1
+      vx version | head -n 1; raise status 2>&1 | head -n 4' < /dev/null > "$to-set.txt" 2>&1 || [ "$2" = free-noregion ]
+    if [ "$2" = free-noregion ]; then
+      sleep 20
+      server wait 2 >> "$to-set.txt" 2>&1
+      # shellcheck disable=SC2016 # the server puts these in
+      server ssh 2 'systemctl stop raise-watch.timer; for _ in $(seq 240); do ! timeout 5 vx machine list > /dev/null 2>&1 || break; sleep 0.5; done
+        echo "the region: $(cat /sys/module/virtax_host/parameters/keep_state 2>&1)"; dmesg | grep virtax_host | tail -n 3' < /dev/null >> "$to-set.txt" 2>&1
+    fi
   fi
   server ssh 2 'cat > /root/server_numbers.py; mountpoint -q /sys/kernel/debug || mount -t debugfs none /sys/kernel/debug' < "$here/begin/server_numbers.py"
   make "$1" "$2"
