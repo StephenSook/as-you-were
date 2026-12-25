@@ -5030,6 +5030,36 @@
     "value": 3,
     "worst": null
   },
+  "rented-commit-1-sent-after-order-s": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "results/rented-commit-1/term.py, see results/rented-commit-1",
+    "source_line": "results/rented-commit-1/facts.txt:2",
+    "source_sha256": "4f0c4397ae1666337b2109c6f85012ec3294aa4d0e8468706a054740fdcb3d91",
+    "unit": "seconds from the order to crash to the Enter behind COMMIT",
+    "value": 1.0,
+    "worst": null
+  },
+  "rented-commit-1-waited-s": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "results/rented-commit-1/term.py, see results/rented-commit-1",
+    "source_line": "results/rented-commit-1/facts.txt:1",
+    "source_sha256": "4f0c4397ae1666337b2109c6f85012ec3294aa4d0e8468706a054740fdcb3d91",
+    "unit": "seconds that COMMIT waited for its answer while the real server's Linux crashed",
+    "value": 1.781,
+    "worst": null
+  },
+  "rented-commit-1-went-on": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "results/rented-commit-1/term.py, see results/rented-commit-1",
+    "source_line": "results/rented-commit-1/facts.txt:3",
+    "source_sha256": "4f0c4397ae1666337b2109c6f85012ec3294aa4d0e8468706a054740fdcb3d91",
+    "unit": "of the open transactions went on after the crash of the real server",
+    "value": 1,
+    "worst": null
+  },
   "rented-controls-1-confirmed-before-on-disk-metal-35828c8b-35828c8b": {
     "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
     "n": 769,
@@ -5264,18 +5294,28 @@
     "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
     "n": 64,
     "run": "tests/rounds/traps-crash.sh, see results/rented-traps-1/README.md",
-    "source_line": "results/rented-traps-1/facts.txt:2",
-    "source_sha256": "f21e947410e89de8e7cecb68dc5a744f340330ffa9846c3b1327e1c8e96fab16",
+    "source_line": "results/rented-traps-1/facts.txt:3",
+    "source_sha256": "2b45a976512115c340c854a95a518aa46ff24653288370f8fe82f8b36c0a1200",
     "unit": "seconds that a processor of a machine stood still at the crash, the longest",
     "value": 2.22,
     "worst": 2.01
+  },
+  "rented-traps-1-went-on": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 32,
+    "run": "tests/rounds/traps-crash.sh, see results/rented-traps-1/README.md",
+    "source_line": "results/rented-traps-1/facts.txt:2",
+    "source_sha256": "2b45a976512115c340c854a95a518aa46ff24653288370f8fe82f8b36c0a1200",
+    "unit": "of the machines went on after four crashes of a real server with eight on it, and counted to the end",
+    "value": 32,
+    "worst": null
   },
   "rented-traps-1-whole": {
     "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
     "n": 24,
     "run": "tests/rounds/traps-crash.sh, see results/rented-traps-1/README.md",
     "source_line": "results/rented-traps-1/facts.txt:1",
-    "source_sha256": "f21e947410e89de8e7cecb68dc5a744f340330ffa9846c3b1327e1c8e96fab16",
+    "source_sha256": "2b45a976512115c340c854a95a518aa46ff24653288370f8fe82f8b36c0a1200",
     "unit": "of the machines went on after a crash of a real server and missed no trap of a hardware breakpoint",
     "value": 24,
     "worst": null

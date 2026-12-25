@@ -9,6 +9,7 @@ We changed virtax v0.1.19 for that. A second Linux is loaded ahead of time, as f
 | what it does with virtax | [Built on virtax](#built-on-virtax), and call by call in [`docs/VIRTAX-CALLS.md`](docs/VIRTAX-CALLS.md) |
 | what was hard about it | [How it works](#how-it-works), and [`docs/DESIGN.md`](docs/DESIGN.md) |
 | whether it holds | [On a real server](#on-a-real-server) and [how it was tested](#how-it-was-tested) |
+| what it costs | [On a day without a crash](#on-a-day-without-a-crash) |
 | what it does not do | [Limits](#limits), and the whole list in [`docs/LIMITS.md`](docs/LIMITS.md) |
 | it run | [Try it](#try-it) |
 
@@ -21,7 +22,7 @@ We changed virtax v0.1.19 for that. A second Linux is loaded ahead of time, as f
 
 <!-- end of what draw.py made -->
 
-With virtax alone the server restarted, the machine started again from its disk, and a new connection was answered after 67.5 s. The old one was lost. <!-- not a result: new_connection_ms of one control -->
+Both are crashes of the [real server](#on-a-real-server) below, from the runs with our [earlier build](results/rented-1/README.md) 35828c8be2ca. With virtax alone the server restarted, the machine started again from its disk, and a new connection was answered after 67.5 s. The old one was lost. <!-- not a result: new_connection_ms of one control -->
 
 A Postgres transaction, open while the server under it panics:
 
@@ -35,6 +36,8 @@ A Postgres transaction, open while the server under it panics:
 <!-- end of what draw.py made -->
 
 The two sessions as they were recorded, on two virtual servers: [with virtax alone](results/psql-pair/plain/psql.cast), [with As You Were](results/psql-pair/ours/psql.cast).
+
+On the real server it was the same, in the one crash that we made for it. A program typed COMMIT one second after the order to crash. It was answered 1.781 s later, by the same process and in the same transaction ([its recording](results/rented-commit-1/README.md)). <!-- fact: rented-commit-1-waited-s, rented-commit-1-sent-after-order-s, rented-commit-1-went-on -->
 
 ## On a real server
 
@@ -95,7 +98,7 @@ The counted rounds were ordered before they were played, and programs judge them
 | What happened to the server | With As You Were | The same without it, or without a part |
 | --- | --- | --- |
 | Panic of a rented server | the machine went on after 3 of 3 crashes <!-- fact: rented-2-went-on-metal-59704e32-59704e32 --> | virtax alone: 0 of 3. Without a part of ours: 0 of 2 <!-- fact: rented-controls-2-went-on-metal-plain-59704e32, rented-controls-2-went-on-metal-59704e32-59704e32 --> |
-| Panic of that server with eight machines on it, three times | 24 of 24 machines went on, and none missed a trap of a hardware breakpoint <!-- fact: rented-traps-1-whole --> | four writes left out on purpose in one machine: all four found, and nothing else ([how](results/rented-traps-1/README.md)) |
+| Panic of that server with eight machines on it | 32 of 32 machines went on. With nothing left out on purpose, 24 of 24 missed no trap of a hardware breakpoint either ([how](results/rented-traps-1/README.md)) <!-- fact: rented-traps-1-went-on, rented-traps-1-whole --> | in the last of the crashes four writes were left out on purpose in one machine: all four were found, and nothing else |
 | Panic with sessions of psql, redis-cli and curl open | all three went on after 3 of 3 crashes <!-- fact: stock-went-on-ours --> | 0 of 3 <!-- fact: stock-went-on-plain --> |
 | A whole cluster of three panics within one second | 24 of 24 machines went on, in three runs with the release 59704e324c85. With the build 00354d0e3820 before it: 24 of 24, in three more <!-- fact: three-59704e324-all-went-on, cluster-ours-went-on --> | 0 of 24 <!-- fact: cluster-plain-old-went-on --> |
 | One of the three panics | 12 of 12 machines went on, in three runs with the release, and 12 of 12 in three with the build before it <!-- fact: three-59704e324-one-went-on, one-of-three-ours-went-on --> | |
@@ -169,7 +172,7 @@ We made them happen in tests and have not seen them on a server in use. This tre
 ## Limits
 
 - **After a comeback nothing waits behind the machines.** The server runs on the second Linux until somebody restarts it, and `raise status` says NOT PROTECTED until then. A second crash takes the machines, and so does the restart. The way out is another server: in 3 of 3 rounds on virtual servers the machine was moved there first, and home after the restart, on one open connection ([how](docs/INSTALL.md#after-a-crash)). <!-- fact: away-ours-59704e324-went-on -->
-- **One real server, small machines on it, an ordered panic.** It was an AMD EPYC 4245P that had just been started. Everything else ran on virtual servers.
+- **One real server, and each panic was ordered.** It was an AMD EPYC 4245P that had just been started, with one small machine on it or with eight. Everything else ran on virtual servers.
 - **Processors by AMD and one build of the kernel:** `7.0.0-56-generic` of Ubuntu 24.04. On another one the server is not protected, and `raise status` says so.
 - **After a hard reset or a power cut** the machines start again from their disks, as with virtax alone.
 - **For two kinds of network card** it is taken on trust that the reset of the second Linux stopped them.
