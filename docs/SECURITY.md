@@ -94,7 +94,7 @@ Where the installer got our programs, a service arms at each start of the server
 - Reach the public ports that led to machines before, and no others (`raise/net/src/taps.rs::put`). A port that is not the same in the list and in the dead kernel's memory leads nowhere and stays silent until virtax writes it again (`raise/net/src/taps.rs::silent`, `results/net/late-wait-1`).
 - See that the server is silent for a while. Until every connection is back it sends no reset from a port that can be a machine's, and no "unreachable" (`raise/net/src/taps.rs::silence`). The card stays down until then.
 - Not lead a machine's answers to another place with a row of the caller's making: a row counts only if its machine, its public port and its nodes are known (`raise/net/src/flows.rs::flow`, `raise/net/src/flows.rs::what_would_send_packets_to_a_wrong_place_is_left_out`).
-- Fill virtax's table of connections, so that silent ones are dropped. virtax does that without a crash too: `results/net/callers-full`.
+- Fill the table of connections, so that silent ones are dropped (`results/net/callers-full`).
 
 **Firewall.** virtax's own rules are put back. The rules of the server's owner come back with the server's own system, some time after the card is up. What is reachable in between we have not looked at. **Open 7.** They never close virtax's public ports, also without a crash: virtax takes those packets before Linux' firewall sees them ([LIMITS.md](LIMITS.md)).
 
