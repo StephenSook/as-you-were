@@ -1,0 +1,16 @@
+How these six rounds were ordered. 25 December 2026, times in UTC, by the clock of the computer that plays them.
+What is asked, what counts and what is expected is in PLAN.md beside this list. All of it was there before this list.
+
+The list was written at 17:44:36.772. Tests of commit 585e95ed95c907d7aad97ae37b09659582aa6bac.
+release is the build 59704e324, its release.txt has the SHA-256
+c9321bf508a691d228dbaf30a9de0d5a9b5d95899abf1d7bb66b9bbd5a7f35bd. A line without that word is virtax v0.1.19 alone.
+
+  ours-1 away NEW release --from 61 --to 62 --seed 1 --settle 30
+  ours-2 away NEW release --from 62 --to 61 --seed 2 --settle 0
+  ours-3 away NEW release --from 61 --to 62 --seed 3 --settle 60
+  plain-1 away NEW --from 61 --to 62 --seed 1 --settle 30
+  plain-2 away NEW --from 62 --to 61 --seed 2 --settle 0
+  plain-3 away NEW --from 61 --to 62 --seed 3 --settle 60
+
+What the program that works through the list writes down:
+
