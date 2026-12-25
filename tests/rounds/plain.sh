@@ -44,6 +44,35 @@ console() { # console <n> <from byte> <file>
     sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/; s/(operation=\"profile_load\".* name=)\"[^\"]*\"/\1\"(name)\"/" > "$3"
 }
 
+# A machine of our build did not go on. Its server is still there and knows more than the caller, so it is asked before it is
+# taken down. Nothing in here is judged. The server may be slow, or not answer at all, so each question has an end. The log of
+# the machine's monitor comes first: whoever asks the machine can change what stands in it.
+# shellcheck disable=SC2016 # the server puts in what stands in these
+ask_once_more() { # ask_once_more <n> <folder> <machine> <address> <port>
+  local each=$((up / 30 + 1))
+  local v="each=$each machine=$3"'; v() { printf "\n=== %s\n" "$*"; timeout -k 1 "$each" "$@" 2>&1 || echo "--- ended with $?"; }'
+  say 'the machine did not go on. What its server says about it is kept with the round'
+  of_server "$1" $((20 * each)) "$v"'
+    v cat /proc/uptime /proc/loadavg
+    for log in /run/virtax/vmm/*.log /run/raise/steps.txt /run/raise/net.txt /run/raise/storage.txt /run/raise/living /run/raise/why \
+      /keep/raise/wakes.jsonl /keep/raise/went.json /var/lib/virtax/worker/ended.json /var/lib/virtax/raised/last.json; do
+      [ ! -e "$log" ] || v tail -c 200000 "$log"
+    done
+    for unit in virtax-ingress virtax-worker virtax-storage virtax-control; do
+      v journalctl -b -u "$unit" -o short-monotonic --no-pager -n 4000
+    done' > "$2/lost-1-server.txt"
+  python3 -I "$here/plain.py" ask "$4" "$5" $((each + 10)) "$2/lost-2-caller.jsonl" '' --again || true # ignored: its file says so
+  of_server "$1" $((5 * each)) "$v"'
+    v cat /proc/sys/kernel/random/boot_id
+    v vx machine get "$machine" --json
+    v vx machine exec "$machine" -- cat /proc/sys/kernel/random/boot_id' > "$2/lost-3-machine.txt"
+}
+of_server() { # of_server <n> <seconds> <commands>: what they say, without addresses and without colours
+  { timeout -k 5 "$2" bash "$here/../qemu/server.sh" ssh "$1" "$3" 2>&1 < /dev/null || echo "--- the server ended this with $?"; } |
+    sed -E 's/\x1b\[[0-9;]*m//g; s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/\b([0-9a-f]{2}:){5}[0-9a-f]{2}\b/(address)/gI
+      s/\b([0-9a-f]{1,4}:){7}[0-9a-f]{1,4}\b/(address)/gI; s/\b([0-9a-f]{1,4}:){1,6}(:[0-9a-f]{1,4}){1,6}\b/(address)/gI'
+}
+
 early() { # early <n> <folder> <from byte>: a round that broke off is kept and counted too
   local code=0
   # First of all the server, or a full disk would leave it running.
@@ -66,7 +95,7 @@ early() { # early <n> <folder> <from byte>: a round that broke off is kept and c
 run() {
   [ -n "${AYW_SESSION:-}" ] || exec bash "$here/../qemu/server.sh" session "$1" bash "$here/plain.sh" run "$@"
   local n=$1 out=$2 calm='' build='' address machine at port value before after asked from start planted said made seconds=$((3 * up + 200)) tree panic=null
-  local limit=$((2 * up)) seen=0 second=''
+  local limit=$((2 * up)) seen=0 second='' code=0
   # So long it asks at most: it is told to stop below. Who explains something meanwhile has an hour for it.
   [ -z "${AYW_STEP:-}" ] || seconds=$((seconds + 3600))
   case ${3:-}:$# in
@@ -161,6 +190,7 @@ run() {
     # counts. Not when somebody stopped the caller before its time.
     [ -z "$build" ] || [ $((($(nanoseconds) - asked) / 1000000000)) -lt "$limit" ] ||
       unanswered=$(jq -n -c --arg value "$value" --argjson crash "$asked" --argjson seconds "$limit" '{unanswered: $seconds, crash_ns: $crash, value: $value}')
+    [ "$unanswered" = '{}' ] || ask_once_more "$n" "$out" "$machine" "$address" "$port" || true # ignored: it changes nothing about the round
     exit 2
   }
   why=
@@ -198,9 +228,15 @@ run() {
       + if $panic == null then {} else {panic_after_ns: $panic} end
       + if $ours == null then {} else {ours: $ours, second_boot: $second, second_boot_seen_ns: $seen} end' > "$out/meta.json"
   (cd "$out" && sha256sum -- *.jsonl *.txt meta.json > SHA256SUMS)
-  # The round is complete. What is left to do is only the server, also when this is stopped while it goes down.
+  # The round is complete, and stays what it is when this is stopped from here on. Then only the server has to go down.
   # shellcheck disable=SC2064
   trap "server down $n --hard" EXIT
+  # 1 is a machine that did not go on: a round that is not complete, or invalid, says nothing about our build.
+  check "$out" > /dev/null || code=$?
+  if [ -n "$build" ] && [ "$code" = 1 ]; then
+    ask_once_more "$n" "$out" "$machine" "$address" "$port" || true # ignored: it changes nothing about the round
+    (cd "$out" && sha256sum -- *.jsonl *.txt meta.json > SHA256SUMS)
+  fi
   # shellcheck disable=SC2086 # nothing, or one word: after a take-over its disk is thrown away anyhow
   server down "$n" ${build:+--hard}
   trap - EXIT

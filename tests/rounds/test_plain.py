@@ -29,9 +29,9 @@ esac
 """
 
 
-def play(folder, create, port=1, up=1, crash=""):
+def play(folder, create, port=1, up=1, crash="", ours=False, others=()):
     """plain.sh with a server that is only this computer, and a vx that knows three commands."""
-    for name, text in (("qemu/server.sh", SERVER.replace("esac", f"{crash}\nesac")), ("bin/vx", VX % (create, port))):
+    for name, text in (("qemu/server.sh", SERVER.replace("case $1 in", f"case $1 in\n{crash}")), ("bin/vx", VX % (create, port))):
         path = folder / name
         path.parent.mkdir()
         path.write_text(text)
@@ -40,12 +40,15 @@ def play(folder, create, port=1, up=1, crash=""):
     shutil.copy(HERE.parent / "qemu/common.sh", folder / "qemu")
     for name in ("plain.sh", "plain.py", "plain_guest.py", "which-tree.sh", "packed-tree.txt"):
         shutil.copy(HERE / name, folder / "rounds")
+    for name, text in others:
+        (folder / name).write_text(text)
+        (folder / name).chmod(0o755)
     child = subprocess.Popen(
-        ["bash", folder / "rounds/plain.sh", "run", "1", folder / "round"], stdout=subprocess.PIPE,
+        ["bash", folder / "rounds/plain.sh", "run", "1", folder / "round", *(["--ours", folder] if ours else [])], stdout=subprocess.PIPE,
         text=True, start_new_session=True, stdin=subprocess.DEVNULL,
         env=dict(os.environ, PATH=f"{folder / 'bin'}:{os.environ['PATH']}", AYW_UP_SECONDS=str(up)))
     try:
-        said = child.communicate(timeout=20)[0]
+        said = child.communicate(timeout=60)[0]
     finally:
         if child.poll() is None:
             os.killpg(child.pid, signal.SIGKILL)
@@ -78,6 +81,70 @@ def test_a_crash_that_fails_leaves_no_caller(tmp_path):
         guest.wait()
     assert (code, meta) == (2, {"broke_off": True}), said
     assert json.loads((tmp_path / "round/caller.jsonl").read_text().splitlines()[-1])["end"] == "time is over"
+
+
+COMMIT = "c" * 40
+# This computer is the server, and it cannot crash. So a file has the boot ids that it gives, one after the other: before the
+# crash, after it, and when it is asked once more. What came to lie on its console is a file too.
+CRASHES = """
+  console) if [ "$3" = --size ]; then echo 0; elif [ -f {here}/console ]; then cat {here}/console; fi ;;
+  ssh) shift 2; said=$*
+    if [[ $said = *boot_id* ]]; then
+      head -n 1 {here}/linuxes > {here}/linux
+      [ "$(wc -l < {here}/linuxes)" = 1 ] || sed -i 1d {here}/linuxes
+    fi
+    exec bash -c "${{said//\\/proc\\/sys\\/kernel\\/random\\/boot_id/{here}/linux}}" ;;
+  crash) echo 'Kernel panic - not syncing: sysrq triggered crash' > {here}/console
+    now=$(python3 -I -c 'import time; print(time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW))')
+    printf 'asked_ns=%s\\npanic_after_ns=%s\\nconsole_from=0\\n' "$now" "$now" ;;
+"""
+# What virtax knows of the machine. A question to the machine itself never gets an answer here, as when it stands still.
+KNOWS = f"""#!/usr/bin/env bash
+case "$1 $2" in
+  "network create") echo '{{"id": "net"}}' ;;
+  "machine create") echo '{{"id": "machine"}}' ;;
+  "machine get") echo '{{"phase": "running"}}' ;;
+  "machine exec") exec sleep 600 ;;
+  "port allocate") echo '{{"address": "127.0.0.1", "port": %d}}' ;;
+  "version ") echo 'vx 0.1.19+ayw.{COMMIT[:12]}, built from {"d" * 40}.' ;;
+esac
+"""
+SAID = "192.168.88.11 fe80::a00:27ff:fe4e:66a1 52:54:00:12:34:56 [   12.345678] virtax::net 00:16:45"
+
+
+@pytest.mark.parametrize("lost", [True, False])
+def test_a_round_that_is_lost_with_our_build_asks_its_server_once_more(tmp_path, lost):
+    """Before the server is taken down: afterwards nothing is left that could say why. Here it starts once more by itself."""
+    with socket.create_server(("127.0.0.1", 0)) as door:
+        port = door.getsockname()[1]
+    (tmp_path / "manifest.json").write_text(json.dumps({"commit": COMMIT}))
+    (tmp_path / "linuxes").write_text("".join(f"{x * 8}-{x * 4}-4{x * 3}-8{x * 3}-{x * 12}\n" for x in "123"[:3 if lost else 2]))
+    program = (HERE / "plain_guest.py").read_text().replace('("0.0.0.0", 8080)', f'("127.0.0.1", {port})')
+    guest = subprocess.Popen(["python3", "-I", "-c", program])
+    try:
+        code, said, _ = play(tmp_path, "", port, 10, CRASHES.format(here=tmp_path), True, [
+            ("rounds/next.sh", "#!/bin/sh\n"), ("bin/vx", KNOWS % port), ("bin/journalctl", f"#!/bin/sh\necho \"$* {SAID}\"\n"),
+            ("bin/systemctl", "#!/bin/sh\necho /run/systemd/generator/raise-arm.service\n")])
+    finally:
+        guest.kill()
+        guest.wait()
+    folder = tmp_path / "round"
+    more = sorted(x.name for x in folder.glob("lost-*"))
+    summed = {line.split("  ", 1)[1] for line in (folder / "SHA256SUMS").read_text().splitlines()}
+    assert {x.name for x in folder.iterdir()} == summed | {"SHA256SUMS"}
+    if not lost:
+        assert (code, more) == (0, []), said
+        return
+    assert (code, more) == (1, ["lost-1-server.txt", "lost-2-caller.jsonl", "lost-3-machine.txt"]), said
+    assert said.count("LOST As You Were") == 1
+    server, caller, machine = ((folder / name).read_text() for name in more)
+    for unit in ("ingress", "worker", "storage", "control"):
+        assert f"-b -u virtax-{unit} " in server
+    assert server.count("(address) (address) (address) [   12.345678] virtax::net 00:16:45") == 4
+    assert not [x for x in SAID.split()[:3] if x in server]
+    assert json.loads(caller.splitlines()[-1])["end"] == "answered"
+    # The question that hangs has an end, and it is the last one.
+    assert '"phase": "running"' in machine and "33333333-3333-4333-8333-333333333333" in machine and "ended with 124" in machine
 
 
 def test_an_answer_that_takes_longer_than_a_second_comes_through(tmp_path):
