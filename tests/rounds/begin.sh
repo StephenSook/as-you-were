@@ -10,6 +10,16 @@
 #   alone-line      virtax alone on a server whose kernel line has the words that our installer adds: the two kept areas and
 #                   the room for a second Linux. None of our programs, none of our module.
 #   alone-small     virtax alone on a server with as much memory as ours has left for itself
+#   word-kho, word-crash, word-reserved, word-pmem, word-panic
+#                   virtax alone on a server whose kernel line has ONE of those words: kho=off; crashkernel=1824M;
+#                   memmap=1024M$0x100000000 (an area set aside); memmap=1024M!0x140000000 (an area as a drive of memory);
+#                   panic=10
+#   alone-again     the same as alone, for the other end of a job
+#   ours-bare       our worker and our monitor on a server of virtax alone: the makers' module, none of raise's units,
+#                   no /keep, no words of ours on the kernel line
+#   their-monitor   as free, with the makers' monitor in the place of ours: our worker, our module with its region,
+#                   raise's units, /keep, our kernel line. (The makers' worker cannot be laid in so: it refuses our module.)
+#   ours-quiet      our build as installed, with the units of raise that run stopped before the machine is made
 #   free            our build, a machine made while the worker is not told to keep machines
 #   kept            our build as it is installed
 #   nofolder-free, nofolder-kept
@@ -23,6 +33,8 @@
 # what the machine's own Linux has counted for its disks; the same for the server's drives, the server's processor ticks by
 # kind and each unit's processor time, from the order to the first answer; in which sizes the server's own memory is mapped,
 # and its kernel line; how often the machine's program was started; the worker's own lines of the start.
+# A side that breaks off before its machine is there says what the server had by then: the worker's lines for the machine,
+# what vx says it waits for, each monitor's log, the monitor's threads, whether KVM still enters the machine, the kernel's log.
 # One line for each as soon as it is known: MADE|..., so that a job that is cut off leaves what it has. With LAST, a number of
 # seconds, no side begins later than that. Nothing is judged here.
 set -euo pipefail
@@ -86,27 +98,49 @@ make() { # make <number> <side>: one machine, and what was read of its start
     echo "monitor $(awk "{print \$14, \$15, \$43}" "/proc/$(awk "/^Tgid:/ {print \$2}" "/proc/$(cat /root/monitor)/status")/stat")"
     echo "mapped $(grep DirectMap /proc/meminfo | tr -s " " | paste -sd" "); MemTotal $(awk "/^MemTotal:/ {print \$2}" /proc/meminfo) kB"
     echo "line $(cat /proc/cmdline)"
+    echo "programs vmm $(sha256sum < /usr/local/bin/virtax-vmm | cut -c1-12) worker $(sha256sum < "/proc/$(systemctl show --property MainPID --value virtax-worker.service)/exe" | cut -c1-12) module $(cat /sys/module/virtax_host/parameters/abi 2> /dev/null) $(cat /sys/module/virtax_host/parameters/keep_state 2> /dev/null || echo "no region"); units of raise that run: $(systemctl list-units --state=running --no-legend --plain "raise*" | cut -d" " -f1 | xargs)"
     ps -eo cputimes,comm --sort=-cputimes | head -n 16 | xargs -n 2 echo top
     journalctl -u virtax-worker -b --no-pager -o short-monotonic | grep "$machine" | grep -E "tap carries its net|the machine runs|init began|init d" | sed "s/\x1b\[[0-9;]*m//g" | cut -c1-260' \
     < /dev/null > "$to-first.txt" 2>&1 || true # ignored: a look for the record; what is missing shows in the line below
   starts=$(sed -n 's/^starts //p' "$to-first.txt")
-  say "MADE|$1|$2|machine create $(seconds "$before" "$after") s|first answer $first s after the order for its port had come back|$(python3 -I "$here/begin/between.py" "$to-first.txt" "$to-disks.json")|its program was started ${starts:-?} times|$(grep -E '^(folders|storage|hooked|monitor|mapped|line) ' "$to-first.txt" | paste -sd';')"
+  say "MADE|$1|$2|machine create $(seconds "$before" "$after") s|first answer $first s after the order for its port had come back|$(python3 -I "$here/begin/between.py" "$to-first.txt" "$to-disks.json")|its program was started ${starts:-?} times|$(grep -E '^(folders|storage|hooked|monitor|mapped|line|programs) ' "$to-first.txt" | paste -sd';')"
 }
 
 one() { # one <number> <side>
-  local to=$out/$1-$2
+  local to=$out/$1-$2 word theirs
   server down 2 --hard > /dev/null 2>&1 || true # ignored: there may be none
-  if [ "$2" = alone ]; then
+  if [ "$2" = alone ] || [ "$2" = alone-again ]; then
     # As much memory as the one with our build is given.
     server up 2 --fresh --virtax release --mem 8448 > "$to-up.txt" 2>&1
   elif [ "$2" = alone-small ]; then
     # As much as the one with our build has left when the kept areas and the room for the second Linux are taken off.
     server up 2 --fresh --virtax release --mem 4364 > "$to-up.txt" 2>&1
+  elif [[ $2 == word-* ]]; then
+    # shellcheck disable=SC2016 # the dollar sign is a word of the kernel line
+    case $2 in
+      word-kho) word='kho=off' ;;
+      word-crash) word='crashkernel=1824M' ;;
+      word-reserved) word='memmap=1024M$0x100000000' ;;
+      word-pmem) word='memmap=1024M!0x140000000' ;;
+      word-panic) word='panic=10' ;;
+      *) echo "no such side: $2" >&2; exit 2 ;;
+    esac
+    server up 2 --fresh --virtax release --mem 8448 --append "$word" > "$to-up.txt" 2>&1
+  elif [ "$2" = ours-bare ]; then
+    mkdir "$to-laid"
+    cp "$build/virtax-vmm" "$build/virtax-worker" "$to-laid/"
+    server up 2 --fresh --virtax "$to-laid" --mem 8448 > "$to-up.txt" 2>&1
   elif [ "$2" = alone-line ]; then
     # shellcheck disable=SC2016 # the dollar sign is a word of the kernel line
     server up 2 --fresh --virtax release --mem 8448 --append 'memmap=1024M$0x100000000 memmap=1024M!0x140000000 crashkernel=1824M kho=off' > "$to-up.txt" 2>&1
   else
     bash "$here/next.sh" ready 2 "$build" > "$to-up.txt" 2>&1
+    if [ "$2" = their-monitor ]; then
+      # The makers' monitor, out of the release that the server with virtax alone is made from.
+      theirs=$(find "${AYW_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/as-you-were}" -path "*/releases/$(sed -n 's/^version //p' "$here/../qemu/virtax.txt")/virtax-server-linux-x86_64.tar.gz" | head -n 1)
+      [ -n "$theirs" ] || { echo 'the makers release is not in the cache' >> "$to-up.txt"; exit 2; }
+      tar -xzOf "$theirs" ./bin/virtax-vmm | server ssh 2 'cat > /root/theirs-virtax-vmm'
+    fi
     # A look of raise-watch takes seconds here, and none may fall into one start and not into the other.
     # shellcheck disable=SC2016 # the server puts these in
     server ssh 2 "side=$2"'
@@ -114,12 +148,19 @@ one() { # one <number> <side>
       systemctl stop raise-watch.timer
       for _ in $(seq 180); do /root/raise/programs/raise loaded > /dev/null 2>&1 && break; sleep 1; done
       answers() { for _ in $(seq 240); do ! timeout 5 vx machine list > /dev/null 2>&1 || return 0; sleep 0.5; done; return 1; }
+      case $side in their-monitor)
+        sha256sum /usr/local/bin/virtax-vmm /root/theirs-virtax-vmm
+        install -m 755 /root/theirs-virtax-vmm /usr/local/bin/virtax-vmm ;;
+      esac
+      case $side in ours-quiet)
+        for unit in $(systemctl list-units --state=running,waiting --no-legend --plain "raise*" | cut -d" " -f1); do echo "stopped $unit"; systemctl stop "$unit"; done ;;
+      esac
       case $side in nofolder-*)
         mkdir -p /run/systemd/system/virtax-storage.service.d
         printf "[Service]\nUnsetEnvironment=VIRTAX_KEEP_STORAGE VIRTAX_STORAGE_TAKES_OVER\n" > /run/systemd/system/virtax-storage.service.d/zz-look.conf
         systemctl daemon-reload; systemctl restart virtax-storage; sleep 2; systemctl restart virtax-worker; answers ;;
       esac
-      case $side in *free)
+      case $side in *free | their-monitor)
         mkdir -p /run/systemd/system/virtax-worker.service.d
         printf "[Service]\nUnsetEnvironment=VIRTAX_KEEP_MACHINES\n" > /run/systemd/system/virtax-worker.service.d/zz-look.conf
         systemctl daemon-reload; systemctl restart virtax-worker; answers ;;
@@ -141,5 +182,21 @@ for side in $order; do
   (set -e; one "$number" "$side")
   code=$?
   set -e
+  if [ "$code" != 0 ]; then
+    # What the server has of a machine that did not come, before the next side takes the server down.
+    # shellcheck disable=SC2016 # the server puts these in
+    timeout 120 bash "${SERVER:-$here/../qemu/server.sh}" ssh 2 '
+      echo "== vx machine list"; timeout 20 vx machine list 2>&1
+      echo "== the worker on machines"; journalctl -u virtax-worker -b --no-pager -o short-monotonic | grep -E "mch_|inside" | sed "s/\x1b\[[0-9;]*m//g" | cut -c1-330 | tail -n 60
+      echo "== monitors"; for log in /run/virtax/vmm/*.log; do echo "-- $log"; tail -n 25 "$log" | sed "s/\x1b\[[0-9;]*m//g" | cut -c1-300; done
+      mountpoint -q /sys/kernel/debug || mount -t debugfs none /sys/kernel/debug
+      for folder in /sys/kernel/debug/kvm/[0-9]*-*; do
+        [ -d "$folder" ] || continue
+        pid=${folder##*/}; pid=${pid%%-*}
+        echo "== KVM has a machine of process $pid: exits $(cat "$folder/exits"), halts $(cat "$folder/halt_exits"); 5 s later: $(sleep 5; cat "$folder/exits"), $(cat "$folder/halt_exits")"
+        for task in /proc/"$pid"/task/*; do echo "   thread $(cat "$task/comm"): $(awk "{print \$3}" "$task/stat") $(cat "$task/wchan" 2> /dev/null), ticks $(awk "{print \$14, \$15}" "$task/stat")"; done
+      done
+      echo "== kernel"; dmesg | tail -n 30 | cut -c1-200' < /dev/null > "$out/$number-$side-broke.txt" 2>&1 || true # ignored: a look for the record
+  fi
   [ "$code" = 0 ] || say "BROKE OFF|$number|$side|ended with $code|$(tail -n 2 "$out/$number-$side-up.txt" "$out/$number-$side-set.txt" 2> /dev/null | paste -sd' ' | cut -c1-300)"
 done
