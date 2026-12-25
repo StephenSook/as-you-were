@@ -15,7 +15,7 @@ ROOT = HERE.parents[1]
 PICTURES = ROOT / "docs/pictures"
 NAMES = ("contrast", "commit", "silences", "answers", "console", "how")
 # Those that are drawn once more for a narrow screen.
-TWICE = ("contrast", "silences")
+TWICE = ("contrast", "commit", "silences")
 
 
 def load(path):

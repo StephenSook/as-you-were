@@ -18,7 +18,7 @@ We changed virtax v0.1.19 for that. A second Linux is loaded ahead of time, as f
 <!-- made by tests/pictures/draw.py -->
 <!-- end of what draw.py made -->
 
-One session of each kind, recorded on two virtual servers: [with virtax alone](results/psql-pair/plain/psql.cast), [with As You Were](results/psql-pair/ours/psql.cast). [A longer one](results/stock/1-ours/1-panic-clients/psql.txt) has the time of each line.
+The two sessions as they were recorded, on two virtual servers: [with virtax alone](results/psql-pair/plain/psql.cast), [with As You Were](results/psql-pair/ours/psql.cast).
 
 ## On a real server
 
