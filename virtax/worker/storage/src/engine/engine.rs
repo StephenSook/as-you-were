@@ -703,6 +703,7 @@ impl Engine {
         self.shared.tell(Told::Behind {
             volume: volume.clone(),
             live: live.clone(),
+            why: String::new(),
         });
         Ok(Some(live))
     }
@@ -956,6 +957,9 @@ impl Engine {
                 on: on.clone(),
             });
         }
+        if let Some((layer, why)) = self.lacking(&record.chain) {
+            return Err(EngineError::Lacks { layer, why });
+        }
         let mut chain = record.chain.clone();
         // A live layer made here and now is new by construction: nothing of
         // it was ever in a store this server had, and a store new to it does
@@ -978,23 +982,27 @@ impl Engine {
         for together in chain.frozen.chunks(READ_AHEAD) {
             let mut read = self.read_ahead_of_opening(together, &segments);
             for name in together {
-                frozen.push(self.frozen_layer(name, &segments, read.remove(name))?);
+                let layer = self.frozen_layer(name, &segments, read.remove(name));
+                frozen.push(layer.map_err(|why| self.stays_refused(volume, why))?);
             }
         }
         if !last {
             refuse_frozen_unplaced(&frozen)?;
         }
         let live = match &chain.live {
-            Some(name) => Some(self.live_layer(
-                volume,
-                name,
-                record.left.as_ref(),
-                &segments,
-                until_resumed,
-                record.open.as_ref() == Some(&self.shared.pools.node)
-                    && record.left.is_none()
-                    && !made_here,
-            )?),
+            Some(name) => {
+                let layer = self.live_layer(
+                    volume,
+                    name,
+                    record.left.as_ref(),
+                    &segments,
+                    until_resumed,
+                    record.open.as_ref() == Some(&self.shared.pools.node)
+                        && record.left.is_none()
+                        && !made_here,
+                );
+                Some(layer.map_err(|why| self.stays_refused(volume, why))?)
+            }
             None => None,
         };
         let extents: usize = frozen
@@ -1014,6 +1022,7 @@ impl Engine {
             took = ?started.elapsed(),
             "a volume is warm"
         );
+        self.taken_as_it_is(&chain);
         if let Some(keep) = self.kept() {
             let found = super::cluster::Volume { chain, ..record };
             if let Err(refused) = keep.opened(&found, by, until_resumed) {
@@ -1754,19 +1763,19 @@ impl Engine {
         let answered = self.answered(name, false)?;
         if answered.is_some_and(|batches| batches > 0)
             && LayerStore::exists(&self.shared.layers_root, name.as_str())
+            && !self.counts_as_it_is(name)
         {
             // Not set aside: it can be all that is left of what was answered.
-            self.local_store_fits(name, &found, true).map_err(|why| {
-                EngineError::NotAsAnswered {
+            self.local_store_fits(name, &found, true)
+                .map_err(|why| EngineError::Lacks {
                     layer: name.clone(),
                     why,
-                }
-            })?;
+                })?;
         }
         let mine = self.holds_all(&found);
         if self.set_aside_unless_fits(name, &found, true)? {
             let layer = self.recovered(name, &found, Phase::Sealed)?;
-            refuse_short(name, layer.next_seq(), answered)?;
+            self.refuse_short(name, layer.next_seq(), answered)?;
             self.keeps_answers_of(&layer)?;
             self.remember(&layer);
             self.start_pushing(&layer);
@@ -1774,13 +1783,13 @@ impl Engine {
         }
         if mine && !found.log.is_empty() {
             let layer = self.replayed(name, &found, end, Phase::Sealed)?;
-            refuse_short(name, layer.next_seq(), answered)?;
+            self.refuse_short(name, layer.next_seq(), answered)?;
             self.keeps_answers_of(&layer)?;
             self.remember(&layer);
             self.start_pushing(&layer);
             return Ok(layer);
         }
-        refuse_short(name, 0, answered)?;
+        self.refuse_short(name, 0, answered)?;
         Err(EngineError::NotWhole(any))
     }
 
@@ -2192,7 +2201,7 @@ impl Engine {
                 return Ok(None);
             }
         };
-        refuse_short(name, header.next_seq, self.answered(name, true)?)?;
+        self.refuse_short(name, header.next_seq, self.answered(name, true)?)?;
         let readable = match map.body {
             Some(read) => read,
             None => {
@@ -2372,7 +2381,7 @@ impl Engine {
             layer: name.to_string(),
             drive: own.seq,
             pool: pooled.seq,
-            word: store.dir().join("own-end"),
+            word: store.dir().join(crate::identity::OWN_END),
         };
         match &ends {
             crate::keep::Refusal::TwoEnds { word, .. } if word.exists() => {
@@ -2529,6 +2538,7 @@ impl Engine {
             self.shared.tell(Told::Behind {
                 volume: volume.clone(),
                 live: name.clone(),
+                why: String::new(),
             });
             return Err(EngineError::Behind {
                 volume: volume.clone(),
@@ -2564,7 +2574,7 @@ impl Engine {
         };
         let refused = match &opened {
             Ok(layer) => short_of_left(volume, layer, left)
-                .and_then(|()| refuse_short(name, layer.next_seq(), answered))
+                .and_then(|()| self.refuse_short(name, layer.next_seq(), answered))
                 .err(),
             Err(_) => None,
         };
@@ -2627,6 +2637,86 @@ impl Engine {
     fn answered(&self, layer: &LayerName, whole: bool) -> Result<Option<u64>, EngineError> {
         self.kept()
             .map_or(Ok(None), |keep| keep.answered(layer, whole))
+    }
+
+    /// An error when layer `name` `has` fewer batches than a machine was told
+    /// are written, unless a person said that what it has counts.
+    fn refuse_short(
+        &self,
+        name: &LayerName,
+        has: u64,
+        answered: Option<u64>,
+    ) -> Result<(), EngineError> {
+        let Some(answered) = answered.filter(|answered| has < *answered) else {
+            return Ok(());
+        };
+        let lacks = answered - has;
+        let why = format!(
+            "its log ends after {has} batches, and {answered} were answered: {lacks} are missing"
+        );
+        if self.counts_as_it_is(name) {
+            tracing::warn!(layer = %name, why, "what is left of the log is taken, as a person said");
+            return Ok(());
+        }
+        Err(EngineError::Lacks {
+            layer: name.clone(),
+            why,
+        })
+    }
+
+    fn counts_as_it_is(&self, layer: &LayerName) -> bool {
+        let identity = self.shared.identity.get();
+        identity.is_some_and(|identity| identity.counts_as_it_is(layer))
+    }
+
+    /// The first layer of `chain` whose log was found here to lack what a
+    /// machine had been told is written, and why it is refused.
+    fn lacking(&self, chain: &super::cluster::Chain) -> Option<(LayerName, String)> {
+        let identity = self.shared.identity.get()?;
+        let mut layers = chain.frozen.iter().chain(&chain.live);
+        layers.find_map(|layer| Some((layer.clone(), identity.lacks(layer)?)))
+    }
+
+    /// Has `volume` refused from now on when it could not be opened as the
+    /// log of a layer lacks something, and answers why it could not.
+    fn stays_refused(&self, volume: &VolumeName, refused: EngineError) -> EngineError {
+        let EngineError::Lacks { layer, why } = refused else {
+            return refused;
+        };
+        let Some(identity) = self.shared.identity.get() else {
+            return EngineError::Lacks { layer, why };
+        };
+        let why = match identity.refuse_lacking(volume, &layer, &why) {
+            Ok(why) => why,
+            Err(source) => {
+                return EngineError::Io {
+                    what: format!("keeping that layer {layer} is not as a machine was told: {why}"),
+                    source,
+                };
+            }
+        };
+        tracing::error!(%volume, %layer, why, "confirmed writes of the volume are not there any more: it is not served here");
+        self.shared.tell(Told::Behind {
+            volume: volume.clone(),
+            live: layer.clone(),
+            why: why.clone(),
+        });
+        EngineError::Lacks { layer, why }
+    }
+
+    /// The disk with `chain` is open: a person's word on what was left of a
+    /// log is done with.
+    fn taken_as_it_is(&self, chain: &super::cluster::Chain) {
+        let Some(identity) = self.shared.identity.get() else {
+            return;
+        };
+        for layer in chain.frozen.iter().chain(&chain.live) {
+            if identity.counts_as_it_is(layer)
+                && let Err(error) = identity.taken_as_it_is(layer)
+            {
+                tracing::error!(%layer, %error, "a person's word on what is left of the layer's log stays, and counts for its next loss too");
+            }
+        }
     }
 
     pub(super) fn fresh_layer(&self, name: &LayerName) -> Result<Arc<Layer>, EngineError> {
@@ -2829,6 +2919,20 @@ impl Engine {
                 }
                 Err(Asking::Unanswered(why)) => return Err(EngineError::Unanswered(why)),
             };
+            if let Some((live, why)) = self.lacking(&record.chain) {
+                if dropping == DropFor::Removal {
+                    tracing::info!(%volume, layer = %live, why, "a volume not served here is dropped without opening it: its machine is removed");
+                    self.tell_dropped(volume)?;
+                    return Ok(());
+                }
+                tracing::warn!(%volume, layer = %live, why, "a Drop not for a removal of a volume not served here is refused: the disk stays held on this worker");
+                self.shared.tell(Told::Behind {
+                    volume: volume.clone(),
+                    live: live.clone(),
+                    why: why.clone(),
+                });
+                return Err(EngineError::Lacks { layer: live, why });
+            }
             if let Some(live) = &record.chain.live
                 && self.froze_here(live, &segments)?
             {
@@ -2877,6 +2981,7 @@ impl Engine {
                         self.shared.tell(Told::Behind {
                             volume: volume.clone(),
                             live: live.clone(),
+                            why: String::new(),
                         });
                         return Err(EngineError::Behind {
                             volume: volume.clone(),
@@ -3602,18 +3707,6 @@ fn short_of_left(
         "the pool has live layer {} of volume {volume} up to batch {read}, and the worker that had it left it at batch {} (at {})",
         left.layer, left.sequence, left.end
     )))
-}
-
-/// An error when layer `name` `has` fewer batches than a machine was told are
-/// written.
-fn refuse_short(name: &LayerName, has: u64, answered: Option<u64>) -> Result<(), EngineError> {
-    match answered {
-        Some(answered) if has < answered => Err(EngineError::NotAsAnswered {
-            layer: name.clone(),
-            why: format!("its log ends after {has} batches, and {answered} were answered"),
-        }),
-        _ => Ok(()),
-    }
 }
 
 fn fresh_live(volume: &VolumeName) -> LayerName {

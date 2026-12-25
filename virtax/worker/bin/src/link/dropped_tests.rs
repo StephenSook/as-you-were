@@ -299,6 +299,7 @@ async fn told_dropped_after(ordered: Order) -> (bool, bool, Vec<(Order, String)>
         told(wire::told::Told::Behind(wire::TellBehind {
             volume: "dsk_behind".into(),
             live: "dsk_behind.1".into(),
+            ..Default::default()
         })),
     )
     .await;

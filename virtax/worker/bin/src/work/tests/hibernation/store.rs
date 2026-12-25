@@ -434,3 +434,93 @@ async fn a_disk_not_served_removed_alone_is_let_go() {
     );
     staged.down().await;
 }
+
+/// The storage server found that the log of a machine's disk lacks writes the
+/// machine had been told of, as after a crash with a drive that lost them, and
+/// wrote that down. The machine is stopped and says how many are missing, a
+/// start says the same, a stop ends, and the disk stays held here. With the
+/// file there that the refusal names, the next start of the storage server has
+/// the disk served with what is left.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_machine_whose_disk_lacks_confirmed_writes_says_so_until_a_person_takes_what_is_left() {
+    let mut staged = Staged::up(50).await;
+    until("the new store is known", || !store_of(&staged).0).await;
+    staged.machine("mch-lacks", SMALL).await;
+    let recorded = |staged: &Staged| {
+        staged
+            .control
+            .repository()
+            .agreed()
+            .1
+            .table::<virtax_cluster::state::Volumes>()
+            .get(&String::from("dsk-mch-lacks"))
+            .cloned()
+            .expect("the disk")
+    };
+    let live = recorded(&staged).chain.into_iter().rev();
+    let live = live.map(|layer| layer.layer).next().expect("a live layer");
+    let local = staged.directory.path().join("local");
+    let layer = local.join("layers").join(&live);
+    assert!(layer.is_dir(), "{}", layer.display());
+
+    staged.stop_storage().await;
+    let (identity, _) = virtax_storage::identity::Identity::open(&local).expect("the store");
+    identity
+        .refuse_lacking(
+            &"dsk-mch-lacks".into(),
+            &live.as_str().into(),
+            "its log ends after 6 batches, and 8 were answered: 2 are missing",
+        )
+        .expect("written down");
+    drop(identity);
+    staged.start_storage(false);
+    staged.until_phase("mch-lacks", model::Phase::Stopped).await;
+    let id = MachineId::from("mch-lacks");
+    let why = crate::waiting::reason(&id, crate::waiting::Source::Lost);
+    assert!(
+        why.as_ref().is_some_and(|why| {
+            why.contains("dsk-mch-lacks, as its log ends after 6 batches, and 8 were answered: 2 are missing")
+                && why.contains("own-end")
+                && why.contains("stays held here")
+                && !why.contains("new to it")
+        }),
+        "{why:?}"
+    );
+
+    let start = || {
+        cluster::change::Change::StartMachine(cluster::StartMachine {
+            machine: "mch-lacks".into(),
+            on: String::new(),
+        })
+    };
+    staged.propose(start()).await;
+    until("the start says why it fails", || {
+        worker_says("mch-lacks").is_some_and(|why| {
+            why.contains("is not served by this worker's storage server: its log ends after 6")
+        })
+    })
+    .await;
+    staged
+        .propose(cluster::change::Change::StopMachine(cluster::StopMachine {
+            machine: "mch-lacks".into(),
+            force: true,
+            grace: 0,
+        }))
+        .await;
+    staged.until_phase("mch-lacks", model::Phase::Stopped).await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert_eq!(
+        recorded(&staged).held.as_deref(),
+        Some("worker-0"),
+        "no other worker opens it"
+    );
+
+    std::fs::File::create(layer.join("own-end")).expect("a person's word");
+    staged.restart_storage(false).await;
+    staged.propose(start()).await;
+    staged.until_phase("mch-lacks", model::Phase::Running).await;
+    assert!(!layer.join("own-end").exists(), "it counts once");
+    let kept = std::fs::read_to_string(local.join("store")).expect("the store");
+    assert!(!kept.contains(&live), "{kept}");
+    staged.down().await;
+}
