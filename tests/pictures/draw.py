@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draws the pictures of docs/pictures/ from the files of one series of crashes, and puts them into README.md.
 
-usage: draw.py <folder of a series, such as results/rented-1> [--plain <folder>] [--round <name>] [--to <folder>] [--no-png]
+usage: draw.py <folder of a series, such as results/rented-2> [--plain <folder>] [--round <name>] [--to <folder>] [--no-png]
 
 It takes the round of the kind "ours" that stands topmost in the series' order.txt, or the one that --round names, and the
 topmost one of the kind "plain", virtax alone, from the same order.txt or from that of the series that --plain names. Every
@@ -56,6 +56,8 @@ COUNTED = [
     ("three virtual servers crash at once", ["cluster-ours/*.tar.xz", "three-59704e324/all/*.tar.xz"], ["cluster-plain-old/*.tar.xz"]),
     ("one virtual server of three crashes", ["one-of-three/ours/*.tar.xz", "three-59704e324/one/*.tar.xz"], ["one-of-three/plain/*.tar.xz"]),
 ]
+# The crashes of the same real server with a build before that of the series: ours, and those of virtax alone beside them.
+EARLIER = [("rented-1", "rented-controls-1")]
 LONG_S = 16
 # Two sessions of psql, ours/ and plain/, each with psql.cast and console.cast, and about.json with the build.
 PAIR = "results/psql-pair"
@@ -127,6 +129,7 @@ class Round:
         same = [line[0] for line in order if line[2] == self.kind]
         need(same, f"{series.name}/order.txt names no round of the kind {self.kind}")
         self.name = name or same[0]
+        self.seed = next((line[1] for line in order if line[0] == self.name), None)
         need(self.name in same, f"{self.name} is no round of the kind {self.kind} in order.txt")
         self.said = self.judged(self.name)
         raw = series / self.name / f"judged/{self.said['round']}-panic"
@@ -421,14 +424,15 @@ def contrast_picture(r, p):
                  text(left - 18, top - 28, "answers", "tick", text_anchor="end"),
                  chart.panic(crash.panic), text(chart.x(crash.panic) - 14, top + 36, "panic", "note", text_anchor="end"),
                  chart.line(crash.answers, after if crash is r else None),
-                 text(right, top - 22, f"no answer for {n(crash.gap)} ms", "big", text_anchor="end")]
+                 text(right, top - 22, f"no answer for {n(crash.gap)} ms" if crash is r else f"no answer for {crash.gap / 1000:.0f} s, then a new start", "big",
+                      style=f"font-size:{34 if right - left >= 590 else 31}px", text_anchor="end")]
         if crash is r:
             return parts + [
                 *(chart.dot(answer) for answer in (before, after, last)),
                 text(chart.x(before["t_ms"]) - 30, chart.y(before["count"]) - 16, n(before["count"]), "big halo", text_anchor="end"),
                 text(chart.x(after["t_ms"]) + 20, chart.y(after["count"]) + 38, n(after["count"]), "big halo"),
                 text(right, chart.y(last["count"]) + 100, n(last["count"]), "big halo", text_anchor="end")]
-        middle, height = (chart.x(end["t_ms"]) + right) / 2, (top + chart.bottom) / 2
+        middle, height = (chart.x(end["t_ms"]) + right) / 2, (top + chart.bottom) / 2 + 30
         return parts + [
             # The silence is longer than the chart.
             f'<path d="M{right - 34} {height - 24:g}l24 24l-24 24" fill="none" stroke="{INK}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>',
@@ -442,7 +446,8 @@ def contrast_picture(r, p):
     parts = [text(EDGE, 126, title, "head"),
              text(EDGE, 178, "Answers that one machine gave to a caller on another server, over one open connection", "lead"),
              *half(left, p, names[0]), *half(right, r, names[1])]
-    foot = [f"Two crashes of a real server with an {r.cpu}, on the same axes. The left silence goes on past them."]
+    server = f"a real server with an {r.cpu}, {'with the same seed and ' if r.seed == p.seed else ''}on the same axes"
+    foot = [f"Two crashes of {server}. The left silence goes on past them."]
     lower = "line is lower because the test had that machine wait before every second answer. That is not virtax."
     if p.waits != r.waits:
         foot.append(f"The {'left' if p.waits else 'right'} {lower}")
@@ -453,7 +458,7 @@ def contrast_picture(r, p):
     small = [text(SIDE, 92, "Same panic. With us,", "head less"), text(SIDE, 172, "the machine goes on.", "head less"),
              text(SIDE, 226, "Answers of one machine to a caller on", "lead"), text(SIDE, 262, "another server, over one open connection", "lead"),
              *half(upper, p, names[0]), *half(under, r, names[1])]
-    foot = [f"Two crashes of a real server with an {r.cpu}, on the same axes. The upper silence goes on past them."]
+    foot = [f"Two crashes of {server}. The upper silence goes on past them."]
     if p.waits != r.waits:
         foot.append(f"The {'upper' if p.waits else 'lower'} {lower}")
     foot += [f"{p.where()}, and {r.where()} with our build {r.build}. {brief(r)}"]
@@ -474,7 +479,7 @@ def brief(r):
     if len(known) < len(rest) or len(rest) > 3:
         more = f", {len(rest) - len(known)} without a comeback" if len(known) < len(rest) else ""
         return f"No answer in the other {len(rest)}: " + (f"{n(min(known.values()))} to {n(max(known.values()))} ms" if known else "for good") + f"{more}."
-    return f"No answer in the others: {', '.join(f'{name}: {n(ms)} ms' for name, ms in rest.items())}."
+    return f"No answer in the other{f' {len(rest)}' if len(rest) > 1 else ''} for {' and '.join(', '.join(map(n, rest.values())).rsplit(', ', 1))} ms."
 
 
 def crashes_elsewhere(root):
@@ -489,7 +494,14 @@ def crashes_elsewhere(root):
 
 def silences_picture(r, p, root):
     """Each connection of the counted crashes as one line, as long as its silence, with its ending."""
-    groups = [("a real server crashes", [r.series / name for name in r.crashes], [p.series / name for name in p.crashes])]
+    real = [[r.series / name for name in r.crashes], [p.series / name for name in p.crashes]]
+    for places in EARLIER:
+        need(not {r.series.name, p.series.name} & set(places), f"the crashes of {' and '.join(places)} would be drawn twice")
+        for side, kind, place in zip(real, (Round, Plain), places):
+            before = kind(root / "results" / place)
+            need(before.cpu == r.cpu, f"results/{place} is of another server than {r.where()}")
+            side += [before.series / name for name in before.crashes]
+    groups = [("a real server crashes", *real)]
     for words, *both in COUNTED:
         found = [[(place, sorted((root / "results").glob(place))) for place in places] for places in both]
         for place, paths in sum(found, []):
@@ -503,18 +515,20 @@ def silences_picture(r, p, root):
     need({one.virtax for one in alone + ours} == {r.virtax} and all(one.cpu.startswith("AMD ") for one in alone + ours),
          "the crashes are not all with one release of virtax and on processors by AMD")
     builds = [sorted({one.build for one in side}) for side in (groups[0][2], [one for group in groups[1:] for one in group[2]])]
-    need([len(names) for names in builds] == [1, 2], "the crashes are not from one build of ours on real servers and two on virtual ones")
-    (real,), virtual = builds
+    need([len(names) for names in builds] == [1 + len(EARLIER), 2],
+         "the crashes are not from one build of ours for each series on the real server, and from two on virtual ones")
+    real, virtual = (", ".join(names) for names in builds)
 
     carried, lost, *_ = crashes_elsewhere(root)
 
     title = "Each line is one open connection."
     longer = [one.ms for one in alone + ours if one.ms > LONG_S * 1000]
-    need(len(longer) <= 1 and all(one.ms <= LONG_S * 1000 for one in ours), "more than one line is longer than the axis")
+    need(not any(one.ms > LONG_S * 1000 for one in ours + [one for group in groups[1:] for one in group[1]]),
+         "a line of ours or of a virtual server is longer than the axis")
     within = [one.ms for one in alone if one.ms not in longer]
     alt = ("How long nothing came over each open connection "
            f"when its server's Linux panicked. With virtax alone {n(len(alone))} lines, {n(len(within))} of {n(min(within))} to {n(max(within))} ms"
-           + (f" and one of {n(longer[0])} ms" if longer else "") + ", each lost. With As You Were "
+           + (f" and {len(longer)} of {n(min(longer))} to {n(max(longer))} ms" if len(longer) > 1 else f" and one of {n(longer[0])} ms" if longer else "") + ", each lost. With As You Were "
            f"{n(len(ours))} lines of {n(min(one.ms for one in ours))} to {n(max(one.ms for one in ours))} ms, and each went on.")
     label, gap = 34, 12
 
@@ -541,14 +555,18 @@ def silences_picture(r, p, root):
         thick, dot = min(3, 0.45 * step), min(4.5, 0.8 * step)
         for (words, *sides), room in zip(groups, rooms, strict=True):
             parts.append(text(left + 14, y + 25, words, "small halo"))
+            past = [one.ms for one in sides[side - 1] if one.ms > LONG_S * 1000]
             for i, one in enumerate(sides[side - 1]):
                 here = y + label + (i + 0.5) * step
                 if one.ms <= LONG_S * 1000:
                     parts += [f'<path d="M{left} {at(here)}H{at(x(one.ms))}" stroke="{INK}" stroke-width="{at(thick)}"/>', ending(x(one.ms), here, one.lived, dot)]
                 else:
-                    parts += [f'<path d="M{left} {at(here)}H{right - 14}" stroke="{INK}" stroke-width="3"/>',
-                              f'<path d="M{right - 16} {at(here - 9)}l14 9l-14 9" fill="none" stroke="{INK}" stroke-width="4"/>',
-                              text(right, here + 34, f"lost after {n(one.ms)} ms", "note halo", text_anchor="end")]
+                    parts.append(f'<path d="M{left} {at(here)}H{right - 14}" stroke="{INK}" stroke-width="{at(thick)}"/>')
+            if past:
+                # They stand last in their group. One arrow for all of them, and below it when they were lost.
+                here, high = y + label + (len(sides[side - 1]) - len(past) / 2) * step, max(9, len(past) * step / 2 + 3)
+                parts += [f'<path d="M{right - 16} {at(here - high)}l14 {at(high)}l-14 {at(high)}" fill="none" stroke="{INK}" stroke-width="4"/>',
+                          text(right, here + high + 25, f"lost after {past[0] / 1000:.0f}{f' to {past[-1] / 1000:.0f}' if len(past) > 1 else ''} s", "note halo", text_anchor="end")]
             y += label + room * step + gap
         if side == 2:
             parts += [text(right, top + 238, f"{n(min(one.ms for one in ours))} to {n(max(one.ms for one in ours))} ms", "big halo", text_anchor="end"),
@@ -557,7 +575,7 @@ def silences_picture(r, p, root):
         return parts
 
     ends = "With virtax alone a line ends when the caller's connection broke, or when a new one met a machine that had started again."
-    builds = f"Ordered panics, AMD processors. Our builds: {real} on the real server, {' and '.join(virtual)} on virtual ones."
+    builds = f"Ordered panics, AMD processors. Our builds: {real} (real server), {virtual} (virtual)."
     more = (f"Not drawn: {n(carried['n'])} judged crashes of our build {carried['commit'][:12]} on public computers. {n(carried['value'])} carried on, "
             f"{n(lost['value'])} {'was' if lost['value'] == 1 else 'were'} lost.")
     top, bottom, wide = 322, 840, 700
@@ -572,8 +590,8 @@ def silences_picture(r, p, root):
                       text(SIDE, 226, "How long nothing came over it when the", "lead"),
                       text(SIDE, 262, "server's Linux panicked, and how that ended", "lead")], 410, 7
     for side in (1, 2):
-        # The one long line has its words below it, and there is one line of it in its group.
-        rooms = [max(len(group[side]), 4) for group in groups]
+        # The lines that are longer than the axis have their words below them.
+        rooms = [max(4, len(group[side]) + 3 * any(one.ms > LONG_S * 1000 for one in group[side])) for group in groups]
         under = y + len(groups) * label + (len(groups) - 1) * gap + sum(rooms) * step
         small += half(side, SIDE, NARROW - SIDE, y, under, step, rooms)
         y = under + 192
@@ -667,8 +685,10 @@ def console_picture(r):
            "drives, the storage server and the network, and then: the machine goes on.")
     parts = [text(EDGE, 122, title, "head"),
              text(EDGE, 170, f"Word for word from {r.where()}/console.txt. What was cut is marked.", "lead", fill=SOFT)]
-    size, step, y = 22 * WIDE, 31, 196
-    for title_of_part, lines in console_lines(r):
+    said, y = console_lines(r), 196
+    # The lines stand a little closer when there are more of them, but not so close that they touch.
+    size, step = 22 * WIDE, min(31, (940 - y - 56 * len(said)) // sum(len(lines) for _, lines in said))
+    for title_of_part, lines in said:
         y += 14
         height = 42 + step * len(lines)
         parts.append(box(EDGE, y, 6, height, CORAL if "panics" in title_of_part else TEAL))
@@ -686,7 +706,7 @@ def console_picture(r):
                 parts.append(text(EDGE + 26, y + 23, words, "mono", fill=INK if look else FROST, textLength=f"{long:.1f}"))
             y += step
     parts.append(text(EDGE, 976, r.source(), "small", fill=SOFT))
-    need(y <= 940, "the lines of the console do not fit into the picture")
+    need(step >= 28 and y <= 940, "the lines of the console do not fit into the picture")
     return svg(INK, FROST, title, alt, parts), alt
 
 
@@ -952,17 +972,17 @@ From `{PAIR}/plain` and `{PAIR}/ours` (`psql.cast`, `console.cast`, asciicast v2
 
 These are the crashes in the tables of the front page for which one program, the witness of [`tests/rounds`](../../tests/rounds/README.md), wrote down every question and answer. With As You Were a line goes from the last answer before the crash to the next one on the same connection. With virtax alone it ends when the caller's connection broke, or when a new connection met a machine that had started again. That moment comes from how the caller asks, so it is not the time that a start takes.
 
-What is not in it: the three rounds of virtax alone in the left column of the table of virtual servers, because another program with files of another form made them; the six with `psql`, `redis-cli` and `curl`, because no judge wrote down a silence there to hold the raw files against; the hung servers of `results/ways-to-die`, because there the old connection was not asked while the server hung; and the six other runs in which three servers with virtax alone crashed ([`docs/CLUSTER-TEST.md`](../CLUSTER-TEST.md)), because the table of the front page does not have them. No machine went on in those six. <!-- not a result: which crashes are not in the picture -->
+What is not in it: the three rounds of virtax alone in the left column of the table of virtual servers, because another program with files of another form made them; the six with `psql`, `redis-cli` and `curl`, because no judge wrote down a silence there to hold the raw files against; the hung servers of `results/ways-to-die`, because there the old connection was not asked while the server hung; the four crashes of `results/rented-traps-1` and the one of `results/rented-commit-1`, because there no caller asked all the time; and the six other runs in which three servers with virtax alone crashed ([`docs/CLUSTER-TEST.md`](../CLUSTER-TEST.md)), because the table of the front page does not have them. No machine went on in those six. <!-- not a result: which crashes are not in the picture -->
 
 Also not in it, with As You Were:
 
 - {n(carried['n'])} judged crashes of `./try` on public computers of GitHub, with our build {carried['commit'][:12]}. `./try` writes files of another form, and most of these are only in the public runs. In {n(carried['value'])} of {n(carried['n'])} the machine and its caller's connection carried on, and {n(lost['value'])} of {n(lost['n'])} is lost: [`results/github-ours`](../../results/github-ours/README.md) lists them, and has the files of the lost one. In {n(short['value'])} of {n(short['n'])} that carried on we asked that connection only until {soonest['value']} to {latest['value']} s after the crash, so a loss as late as this one would not have shown there. <!-- fact: {", ".join(ELSEWHERE)} -->
-- Rounds in which we planted a fault, took a card away or left a part of ours out, and the machine did not go on: `results/rented-controls-1`, `results/late-monitor`, server 3 of `results/cluster-ours-one-normal`, `results/card-taken-away`.
+- Rounds in which we planted a fault, took a card away or left a part of ours out, and the machine did not go on: `results/rented-controls-1`, `results/rented-controls-2`, `results/late-monitor`, server 3 of `results/cluster-ours-one-normal`, `results/card-taken-away`.
 - Trials with programs that were still being changed. [`results/vx/orders.txt`](../../results/vx/orders.txt) lists them, with those in which a machine did not go on.
 
 The picture does not show how long a silence a connection can stand.
 
-From {", ".join(f"`results/{place}`" for _, *both in COUNTED for places in both for place in places)}, and `judged/` in the folders of `results/{r.series.name}`{f" and `results/{p.series.name}`" if p.series != r.series else ""} whose kind in `order.txt` is `ours` or `plain`.
+From {", ".join(f"`results/{place}`" for _, *both in COUNTED for places in both for place in places)}, and `judged/` in the folders of {", ".join(f"`results/{name}`" for name in dict.fromkeys([r.series.name, p.series.name, *sum(EARLIER, ())]))} whose kind in `order.txt` is `ours` or `plain`.
 
 ## answers
 

@@ -3,14 +3,10 @@
 `docs/pictures/` is made from the raw files of two crashes of a real server, one with As You Were and one with virtax alone. One picture, `silences`, has all counted crashes, those of virtual servers too. It is one command:
 
 ```
-python3 tests/pictures/draw.py results/rented-1 --plain results/rented-controls-1
+python3 tests/pictures/draw.py results/rented-2 --plain results/rented-controls-2
 ```
 
-For a series that holds rounds of both kinds, such as `results/rented-2` is to be, it is shorter:
-
-```
-python3 tests/pictures/draw.py results/rented-2
-```
+For a series that holds rounds of both kinds, `--plain` is not needed.
 
 It needs Python 3.12 and, for the PNG files, Chrome, Chromium or Edge (`$BROWSER` names another one, `--no-png` leaves them out).
 It writes the SVG and PNG files, their page `docs/pictures/README.md`, and the three places in the front page between the marks of `draw.py`.
@@ -18,7 +14,7 @@ It writes the SVG and PNG files, their page `docs/pictures/README.md`, and the t
 - **Which crash.** The topmost round of the kind `ours` in the series' `order.txt`, and the topmost of the kind `plain`, virtax alone, there or in the series of `--plain`. That file was written before the crashes, so the best one is not picked by hand. `--round` takes another of ours, and then the page says so. The charts name the silence of the others of each kind too, one by one or, when they are many, from the shortest to the longest.
 - **When it draws nothing.** When a file or a field is missing, when the longest gap between the raw answers is not the silence that the judges wrote down, when the caller had more than one connection, or when the machine did not go on. With virtax alone the machine has to have started again and the old connection has to have been reset, or the contrast must be told anew. Then it says why and ends with 1.
 - **Two halves, two times.** The two rounds stand side by side on axes of one size, each with its own panic. No line lies over the time of the other round. Who speaks next is set by the seed of a round, and it changes how many answers come in a second. Where it differs, the picture says so.
-- **All silences.** `silences` has one line for the open connection of each machine whose server crashed: the rounds of the series, and the folders and archives that `COUNTED` in `draw.py` names. The length is counted from the raw files as the judges count it, around the request that waited longest, and held against `rounds.jsonl`. When one of ours did not go on, or one of virtax alone did, there is no picture. When the crashes of virtual servers are played again, change `COUNTED`.
+- **All silences.** `silences` has one line for the open connection of each machine whose server crashed: the rounds of the series, those of the series before it on the same server (`EARLIER` in `draw.py`), and the folders and archives that `COUNTED` names. The length is counted from the raw files as the judges count it, around the request that waited longest, and held against `rounds.jsonl`. When one of ours did not go on, or one of virtax alone did, there is no picture. When the crashes of virtual servers are played again, change `COUNTED`, and for another series of the real server `EARLIER`.
 - **What is not in it.** The crashes on public computers of GitHub are not drawn, and one of them was lost. The picture says so, with the numbers of `ELSEWHERE` in `draw.py` from `results/facts.json`, and the front page says it right beneath.
 - **Narrow screens.** `contrast` and `silences` are drawn a second time, with one chart below the other. The front page names both in a `<picture>`, and the browser takes the one that fits.
 - **The series has to be whole:** `order.txt`, `again.txt` with the word of both judges, and in the folder of the round `console.txt` (ours), `judged/rounds.jsonl` and `judged/<n>-panic/`.

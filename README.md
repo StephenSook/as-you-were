@@ -17,12 +17,12 @@ We changed virtax v0.1.19 for that. A second Linux is loaded ahead of time, as f
 
 <picture>
 <source media="(max-width: 640px)" srcset="docs/pictures/contrast-narrow.svg">
-<img alt="The answers of one machine to a caller on another server. With virtax alone they stop at 162 when the server's Linux panics, and the connection is reset. With As You Were they stop at 642 for 2,130 ms, go on with 643 and rise to 1,506." src="docs/pictures/contrast.svg"> <!-- fact: rented-1-silence-r-1 -->
+<img alt="The answers of one machine to a caller on another server. With virtax alone they stop at 672 when the server's Linux panics, and the connection is reset. With As You Were they stop at 636 for 1,931 ms, go on with 637 and rise to 1,494." src="docs/pictures/contrast.svg"> <!-- fact: rented-2-silence-b-1 -->
 </picture>
 
 <!-- end of what draw.py made -->
 
-Both are crashes of the [real server](#on-a-real-server) below, from the runs with our [earlier build](results/rented-1/README.md) 35828c8be2ca. With virtax alone the server restarted, the machine started again from its disk, and a new connection was answered after 67.5 s. The old one was lost. <!-- not a result: new_connection_ms of one control -->
+Both are crashes of the [real server](#on-a-real-server) below, with the same seed: [with virtax alone](results/rented-controls-2/README.md) and [with As You Were](results/rented-2/README.md). With virtax alone the server restarted, the machine started again from its disk, and a new connection was answered after 67.9 s. The old one was lost. <!-- not a result: new_connection_ms of one control -->
 
 A Postgres transaction, open while the server under it panics:
 
@@ -117,7 +117,7 @@ What was played on the release itself before it was used is in [`results/release
 
 <picture>
 <source media="(max-width: 640px)" srcset="docs/pictures/silences-narrow.svg">
-<img alt="How long nothing came over each open connection when its server's Linux panicked. With virtax alone 32 lines, 31 of 6,667 to 14,816 ms and one of 68,062 ms, each lost. With As You Were 80 lines of 1,253 to 5,554 ms, and each went on." src="docs/pictures/silences.svg"> <!-- not a result: counted from the raw files -->
+<img alt="How long nothing came over each open connection when its server's Linux panicked. With virtax alone 35 lines, 31 of 6,667 to 14,816 ms and 4 of 65,461 to 68,867 ms, each lost. With As You Were 83 lines of 1,253 to 5,554 ms, and each went on." src="docs/pictures/silences.svg"> <!-- not a result: counted from the raw files -->
 </picture>
 
 <!-- end of what draw.py made -->

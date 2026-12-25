@@ -16,32 +16,33 @@ text{fill:#EDF6F3;font-family:"Instrument Sans",system-ui,sans-serif;font-varian
 </style>
 <rect x="0" y="0" width="1600" height="1000" fill="#06212B"/>
 <text x="64" y="122" class="head">The server's console, around the crash</text>
-<text x="64" y="170" class="lead" style="fill:#A9C0C2">Word for word from results/rented-1/r-1/console.txt. What was cut is marked.</text>
-<rect x="64" y="210" width="6" height="166" fill="#FF6B57"/>
+<text x="64" y="170" class="lead" style="fill:#A9C0C2">Word for word from results/rented-2/b-1/console.txt. What was cut is marked.</text>
+<rect x="64" y="210" width="6" height="162" fill="#FF6B57"/>
 <text x="90" y="236" class="note">The server's Linux panics</text>
 <text x="90" y="275" class="mono" style="fill:#A9C0C2">... 2 lines left out</text>
-<text x="90" y="306" class="mono" style="fill:#EDF6F3" textLength="569.8">[  169.725015] sysrq: Trigger a crash</text>
-<rect x="82" y="314" width="1001.6" height="30" fill="#FF6B57"/>
-<text x="90" y="337" class="mono" style="fill:#06212B" textLength="985.6">[  169.725032] Kernel panic - not syncing: sysrq triggered crash</text>
-<text x="90" y="368" class="mono" style="fill:#A9C0C2">... 43 lines left out</text>
-<rect x="64" y="390" width="6" height="228" fill="#17B5A6"/>
-<text x="90" y="416" class="note">A second Linux starts in its place</text>
-<text x="90" y="455" class="mono" style="fill:#EDF6F3" textLength="785.4">[    0.000000] Linux version 7.0.0-56-generic [...]</text>
-<text x="90" y="486" class="mono" style="fill:#A9C0C2">... 1 line left out</text>
-<text x="90" y="517" class="mono" style="fill:#EDF6F3" textLength="1432.2">raise-first: all 12 processors of the dead Linux stopped, 813 ms ago; processor 7 had crashed</text>
-<text x="90" y="548" class="mono" style="fill:#A9C0C2">... 2 lines left out</text>
-<text x="90" y="579" class="mono" style="fill:#EDF6F3" textLength="1339.8">raise-first: virtax's module found 1 regions and 1 layers of the dead Linux again [...]</text>
-<text x="90" y="610" class="mono" style="fill:#A9C0C2">... 2 lines left out</text>
-<rect x="64" y="632" width="6" height="290" fill="#17B5A6"/>
-<text x="90" y="658" class="note">It brings the machine back. The times count from the crash</text>
-<text x="90" y="697" class="mono" style="fill:#EDF6F3" textLength="847.0">raise-next:   1295 ms the server's own drives are there</text>
-<text x="90" y="728" class="mono" style="fill:#EDF6F3" textLength="785.4">raise-next:   1306 ms the storage server is started</text>
-<text x="90" y="759" class="mono" style="fill:#EDF6F3" textLength="646.8">raise-next:   1876 ms the network is there</text>
-<rect x="82" y="767" width="970.8" height="30" fill="#17B5A6"/>
-<text x="90" y="790" class="mono" style="fill:#06212B" textLength="954.8">raise-next:   1883 ms machine mch_ee98b6700738fd27878e goes on</text>
-<text x="90" y="821" class="mono" style="fill:#A9C0C2">... 1 line left out</text>
-<text x="90" y="852" class="mono" style="fill:#EDF6F3" textLength="954.8">raise-first: it went on in a second Linux with 1 of 1 machines</text>
-<text x="90" y="883" class="mono" style="fill:#EDF6F3" textLength="970.2">raise-first: the server's own system starts beside the machines</text>
-<text x="90" y="914" class="mono" style="fill:#A9C0C2">... 14 lines left out</text>
-<text x="64" y="976" class="small" style="fill:#A9C0C2">24 December 2026. A real server with an AMD EPYC 4245P, virtax v0.1.19 with As You Were, build 35828c8be2ca.</text>
+<text x="90" y="305" class="mono" style="fill:#EDF6F3" textLength="569.8">[  952.025171] sysrq: Trigger a crash</text>
+<rect x="82" y="312" width="1001.6" height="29" fill="#FF6B57"/>
+<text x="90" y="335" class="mono" style="fill:#06212B" textLength="985.6">[  952.025188] Kernel panic - not syncing: sysrq triggered crash</text>
+<text x="90" y="365" class="mono" style="fill:#A9C0C2">... 40 lines left out</text>
+<rect x="64" y="386" width="6" height="222" fill="#17B5A6"/>
+<text x="90" y="412" class="note">A second Linux starts in its place</text>
+<text x="90" y="451" class="mono" style="fill:#EDF6F3" textLength="785.4">[    0.000000] Linux version 7.0.0-56-generic [...]</text>
+<text x="90" y="481" class="mono" style="fill:#A9C0C2">... 1 line left out</text>
+<text x="90" y="511" class="mono" style="fill:#EDF6F3" textLength="1432.2">raise-first: all 12 processors of the dead Linux stopped, 785 ms ago; processor 6 had crashed</text>
+<text x="90" y="541" class="mono" style="fill:#A9C0C2">... 2 lines left out</text>
+<text x="90" y="571" class="mono" style="fill:#EDF6F3" textLength="1339.8">raise-first: virtax's module found 3 regions and 3 layers of the dead Linux again [...]</text>
+<text x="90" y="601" class="mono" style="fill:#A9C0C2">... 2 lines left out</text>
+<rect x="64" y="622" width="6" height="312" fill="#17B5A6"/>
+<text x="90" y="648" class="note">It brings the machine back. The times count from the crash</text>
+<text x="90" y="687" class="mono" style="fill:#EDF6F3" textLength="847.0">raise-next:   1243 ms the server's own drives are there</text>
+<text x="90" y="717" class="mono" style="fill:#EDF6F3" textLength="785.4">raise-next:   1254 ms the storage server is started</text>
+<text x="90" y="747" class="mono" style="fill:#EDF6F3" textLength="646.8">raise-next:   1826 ms the network is there</text>
+<text x="90" y="777" class="mono" style="fill:#A9C0C2">... 1 line left out</text>
+<rect x="82" y="784" width="970.8" height="29" fill="#17B5A6"/>
+<text x="90" y="807" class="mono" style="fill:#06212B" textLength="954.8">raise-next:   1847 ms machine mch_09029f5e0917ee7ff734 goes on</text>
+<text x="90" y="837" class="mono" style="fill:#A9C0C2">... 2 lines left out</text>
+<text x="90" y="867" class="mono" style="fill:#EDF6F3" textLength="954.8">raise-first: it went on in a second Linux with 3 of 3 machines</text>
+<text x="90" y="897" class="mono" style="fill:#EDF6F3" textLength="970.2">raise-first: the server's own system starts beside the machines</text>
+<text x="90" y="927" class="mono" style="fill:#A9C0C2">... 14 lines left out</text>
+<text x="64" y="976" class="small" style="fill:#A9C0C2">25 December 2026. A real server with an AMD EPYC 4245P, virtax v0.1.19 with As You Were, build 59704e324c85.</text>
 </svg>
