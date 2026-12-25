@@ -10,6 +10,8 @@ COMMIT, *folder = sys.argv[1:]
 HERE = Path(*folder).resolve() if folder else Path(__file__).resolve().parent
 RUN = f'bash tests/rounds/disk.sh with the orders of results/{HERE.name}/orders.txt'
 ORDERS = re.findall(r'^(\S+) +(\d+)  ((?:forget|some-\d+|keep)-\S+)$', (HERE / 'orders.txt').read_text(), re.M)
+# What the storage server counted: the disk is refused, as batches are missing that a machine was told are written.
+SHORT = r'^REFUSED .*: its log ends after \d+ batches, and \d+ were answered: (\d+) are missing\.'
 DRIVE = r'^DRIVE (data|pool) unflushed=(\d+) kept=(\d+) kept-older=(\d+)'
 
 
@@ -22,6 +24,7 @@ class Round:
         self.confirmed = max((int(number) for number in re.findall(r'^CONFIRMED (\d+)\.', first, re.M)), default=0)
         self.unflushed, self.own_end = drives, order.endswith('-own-end')
         self.refused = bool(re.search('^REFUSED ', second, re.M))
+        self.missing = max((int(number) for number in re.findall(SHORT, second, re.M)), default=0)
         read = re.findall(r'^CHECK blocks=(\d+) lost=(\d+)', second, re.M)
         self.lost = int(read[0][1]) if read else None
         if read and int(read[0][0]) != self.confirmed:
@@ -51,12 +54,17 @@ print(f'  in {len(waiting)} of them a drive had writes that were not flushed: th
       f'{sum(each.unflushed["pool"][0] > 0 for each in shown)}')
 bare = [each for _, each in rounds('no-flush')]
 told = [each for each in bare if each.own_end and each.lost is not None]
-print(f'without the flush, opened with what its own drive has: {sum(each.own_end for each in bare)} cuts ordered, {len(told)} '
-      f'cut and read, {sum(each.lost > 0 for each in told)} lost confirmed blocks, {sum(each.lost for each in told)} of '
-      f'{sum(each.confirmed for each in told)}')
+if any(each.own_end for each in bare):
+    print(f'without the flush, opened with what its own drive has: {sum(each.own_end for each in bare)} cuts ordered, '
+          f'{len(told)} cut and read, {sum(each.lost > 0 for each in told)} lost confirmed blocks, '
+          f'{sum(each.lost for each in told)} of {sum(each.confirmed for each in told)}')
 left = [each for each in bare if not each.own_end]
+short = [each for each in left if each.refused and each.missing]
 print(f'without the flush, opened as usual: {len(left)} cuts ordered, {sum(each.refused for each in left)} refused, '
       f'{sum((each.lost or 0) > 0 for each in left)} lost confirmed blocks')
+if short:
+    print(f'  {len(short)} of the refusals say how many answered batches are missing: {min(each.missing for each in short)} to '
+          f'{max(each.missing for each in short)}, and {sum(each.missing for each in short)} in all')
 old = [each for _, each in rounds('no-flush-old-drive')]
 print(f'without the flush, on drives that lose nothing: {len(old)} cuts ordered, '
       f'{sum(each.lost is not None for each in old)} cut and read, {sum(each.lost or 0 for each in old)} of '
@@ -65,4 +73,8 @@ fact('-blocks-lost', sum(each.lost for each in shown), 'confirmed blocks lost', 
      max((each.lost for each in shown), default=None))
 fact('-blocks-confirmed', sum(each.confirmed for each in shown), 'confirmed blocks', len(shown), None)
 fact('-cuts-with-unflushed', len(waiting), 'cuts that found writes not flushed', len(shown), None)
-fact('-no-flush-that-lost', sum(each.lost > 0 for each in told), 'cuts that lost confirmed blocks', len(told), None)
+if told:
+    fact('-no-flush-that-lost', sum(each.lost > 0 for each in told), 'cuts that lost confirmed blocks', len(told), None)
+else:
+    fact('-no-flush-that-lack', sum(bool(each.missing or each.lost) for each in left),
+         'cuts after which answered writes were missing', len(left), None)

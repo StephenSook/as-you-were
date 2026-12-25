@@ -17,7 +17,7 @@ In 59 of the 60 cuts of our build a drive had writes that were not flushed: the 
 
 A block counts as confirmed when the storage server has answered its write and a flush after it, the way a machine's file system waits for them. The server says the newest number on its console at most once in 50 milliseconds, so a few blocks that were confirmed just before the cut are not counted. After the cut the virtual server starts again, and each block that was counted is read and compared with what was written.
 
-With `-own-end` the server is told to open the disk with the log on its own drive. Without it our storage server refuses a disk when the pool has more of its log than the drive.
+With `-own-end` the server is told to open the disk with the log on its own drive. The build of this series could be told so, a later one cannot, so `tests/rounds/disk.sh` has that word no more. Without it our storage server refuses a disk when the pool has more of its log than the drive.
 
 ## The drives do what is said of them
 

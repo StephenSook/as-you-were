@@ -15,8 +15,11 @@ The rule, fixed before the first cut:
 
   The build passes if in row-1 and row-2 all 60 orders come to their cut, no confirmed block is lost and no disk is refused.
   One lost block is enough to fail, and then no further row begins.
-  The control shows that these rounds can see a missing flush if each of its cuts with -own-end loses confirmed blocks,
-  and each without it loses some or is refused. If it does not, rows 1 and 2 show nothing.
+  The control is our build with its flush left out. It shows that these rounds can see a missing flush if in each of its
+  cuts the disk is refused, and the refusal names at least one batch that was answered and is missing, or if the disk is
+  read and confirmed blocks are lost. If one cut does neither, rows 1 and 2 show nothing.
+  In results/disk-forgets the control was told, with a file named own-end, to open the disk all the same, and the lost
+  blocks were counted. This build has no such file. So here the storage server counts what is missing, not a reader.
   no-flush-old-drive has no rule. We expect it to lose nothing, and then the older rounds could not see a missing flush.
 
 row-1, row-2 and no-flush run side by side, each in its order from the top. A row does not stop at a round that fails.
@@ -89,18 +92,16 @@ row-2                  27  some-129-cut-45-10000
 row-2                  28  forget-cut-90-10000
 row-2                  29  some-130-cut-20-500
 row-2                  30  forget-cut-60-500
-no-flush                1  forget-cut-5-10000-own-end
-no-flush                2  some-131-cut-5-10000-own-end
-no-flush                3  forget-cut-20-10000-own-end
-no-flush                4  some-132-cut-20-10000-own-end
-no-flush                5  forget-cut-45-10000-own-end
-no-flush                6  some-133-cut-45-10000-own-end
-no-flush                7  forget-cut-5-500-own-end
-no-flush                8  some-134-cut-5-500-own-end
-no-flush                9  forget-cut-20-500-own-end
-no-flush               10  some-135-cut-20-500-own-end
-no-flush               11  forget-cut-5-10000
-no-flush               12  forget-cut-20-500
-no-flush-old-drive      1  keep-cut-5-10000-own-end
-no-flush-old-drive      2  keep-cut-20-10000-own-end
-no-flush-old-drive      3  keep-cut-20-500-own-end
+no-flush                1  forget-cut-5-10000
+no-flush                2  some-131-cut-5-10000
+no-flush                3  forget-cut-20-10000
+no-flush                4  some-132-cut-20-10000
+no-flush                5  forget-cut-45-10000
+no-flush                6  some-133-cut-45-10000
+no-flush                7  forget-cut-5-500
+no-flush                8  some-134-cut-5-500
+no-flush                9  forget-cut-20-500
+no-flush               10  some-135-cut-20-500
+no-flush-old-drive      1  keep-cut-5-10000
+no-flush-old-drive      2  keep-cut-20-10000
+no-flush-old-drive      3  keep-cut-20-500
