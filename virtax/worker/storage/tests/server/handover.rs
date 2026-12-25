@@ -296,9 +296,10 @@ async fn no_write_is_told_as_done_and_missing_after_a_panic_before_the_answers()
         open = machine.told();
     }
     let missing = |block: &u64| machine.one(READ, *block, 1).1;
-    let of = |done: bool| {
-        let told = told.iter().filter(move |(_, status)| (**status == 0) == done);
-        told.map(|(block, _)| *block).collect::<Vec<_>>()
+    let of = |done: bool| -> Vec<u64> {
+        let mut of = told.clone();
+        of.retain(|_, status| (*status == 0) == done);
+        of.into_keys().collect()
     };
     let (done, failed) = (of(true), of(false));
     let gone: Vec<_> = done.iter().filter(|block| missing(block)).collect();
