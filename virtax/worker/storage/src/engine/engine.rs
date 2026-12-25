@@ -2412,9 +2412,19 @@ impl Engine {
                     let pool = self.pool_has(name, found);
                     return Err(self.lacks(name, replayed.seq, answered, Some(pool)));
                 }
-                // All there is: a copy that another server went on behind is
-                // not read here (`local_store_fits`).
-                Some(_) => {}
+                // A file of its own log here says that the count is of this
+                // server's own last time: an opening that ends well has the
+                // count written before the layer takes a write, also one after
+                // a take-over (`keeps_answers_of`). A copy that another server
+                // went on behind is not read here (`local_store_fits`).
+                // Without such a file all of the log was read from the pool,
+                // and the count can be old, as in `replayed`: one that ended
+                // there left the record that is read here.
+                Some(_) => {
+                    if let Some(unread) = unread.filter(|_| !store.has_own_log()) {
+                        return Err(unread);
+                    }
+                }
             }
         }
         // What the log goes on behind must be on the drive before it: a server

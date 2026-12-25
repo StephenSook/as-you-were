@@ -574,21 +574,52 @@ fn written_with_the_older_checkpoint_whole(place: &Place, begun_here: bool) -> (
     (model, [first.1, second.1])
 }
 
+/// What this server has of a disk that another server went on with.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Has {
+    Nothing,
+    /// The start of the log, and the count of what it answered until then.
+    TheStart,
+    /// The count alone.
+    TheCount,
+}
+
+/// The first layer of the disk is closed, and not whole in the pool. This
+/// server has its places.
+fn closed(place: &Place) {
+    super::follow::switched(place, "v-0", "worker-1", HERE);
+    let live = Some("v-1");
+    place.record.put("v", 32 * MIB, &["v-0"], live, Some(HERE));
+}
+
 /// Opens that disk while the pool does not answer the reads of one checkpoint
 /// of its log, first the older one and then the newest, on a server that
-/// `keeps` disks or on one that keeps none. Answers how many blocks are not as flushed, or why the
-/// disk is not opened.
-fn with_one_checkpoint_unread(keeps: bool, begun_here: bool) -> [Result<usize, String>; 2] {
+/// `keeps` disks or on one that keeps none. One that keeps them opens it again
+/// and again, also once the storage server has started again. Answers for each
+/// opening how many blocks are not as flushed, or why the disk is not opened.
+fn with_one_checkpoint_unread(
+    keeps: bool,
+    has: Has,
+    is_closed: bool,
+) -> [Vec<Result<usize, String>>; 2] {
     [0, 1].map(|unread| {
         let place = Place::small();
+        let begun_here = has != Has::Nothing;
         let (model, checkpoints) = written_with_the_older_checkpoint_whole(&place, begun_here);
+        if has == Has::TheCount {
+            let layers = place.dir.path().join(HERE).join("layers");
+            std::fs::remove_dir_all(layers.join("v-0")).expect("lost");
+        }
+        if is_closed {
+            closed(&place);
+        }
         let pool = Arc::new(Counted {
             pool: place.base(),
             segment: place.segment,
             opening: Mutex::default(),
         });
         let fails = Fails::PastHeaderOf(checkpoints[unread]);
-        let opened = |engine| {
+        let opened = |engine: &Arc<Engine>| -> Result<usize, String> {
             let (opened, asked) = pool.opens(engine, fails);
             assert!(asked.iter().any(|asked| asked.2), "a read failed");
             let disk = opened.map_err(|why| why.to_string())?;
@@ -598,11 +629,22 @@ fn with_one_checkpoint_unread(keeps: bool, begun_here: bool) -> [Result<usize, S
             let engine = place.worker_on(HERE, pool.clone());
             let found = opened(&engine);
             let _ = engine.stop();
-            return found;
+            return vec![found];
+        }
+        let mut found = Vec::new();
+        for openings in [3, 2] {
+            let server = Server::boots_on(&place, pool.clone(), "a", None);
+            for _ in 0..openings {
+                found.push(opened(&server.engine));
+                if found.iter().any(Result::is_ok) {
+                    server.ends();
+                    return found;
+                }
+            }
+            assert!(!listed(&place).contains("lacking"), "it is not listed");
+            server.ends();
         }
         let server = Server::boots_on(&place, pool.clone(), "a", None);
-        let found = opened(&server.engine);
-        assert!(!listed(&place).contains("lacking"), "it is not listed");
         let disk = server.engine.warm(&VolumeName::from("v"));
         let disk = disk.expect("served once the pool answers");
         is_as_flushed(&model, &disk, "once the pool answers");
@@ -612,20 +654,90 @@ fn with_one_checkpoint_unread(keeps: bool, begun_here: bool) -> [Result<usize, S
     })
 }
 
+fn is_not_opened_from_one_checkpoint(has: Has, is_closed: bool) {
+    let found = with_one_checkpoint_unread(true, has, is_closed);
+    let not_answered = |found: &Result<usize, String>| match found {
+        Ok(_) => false,
+        Err(why) => why.contains(FAILED),
+    };
+    let case = format!("{has:?}, closed {is_closed}: {found:?}");
+    assert!(found.iter().flatten().all(not_answered), "{case}");
+    assert!(found.iter().all(|found| found.len() == 5), "{case}");
+}
+
 #[test]
 fn a_disk_is_not_opened_from_one_checkpoint_while_the_other_cannot_be_read() {
-    for found in with_one_checkpoint_unread(true, false) {
-        let not_answered = matches!(&found, Err(why) if why.contains(FAILED));
-        assert!(not_answered, "{found:?}");
-    }
+    is_not_opened_from_one_checkpoint(Has::Nothing, false);
 }
 
 /// How much this server answered says nothing then of what the other one did.
 #[test]
 fn a_disk_that_another_server_went_on_with_is_not_opened_from_one_checkpoint_either() {
-    for found in with_one_checkpoint_unread(true, true) {
-        let not_answered = matches!(&found, Err(why) if why.contains(FAILED));
-        assert!(not_answered, "{found:?}");
+    is_not_opened_from_one_checkpoint(Has::TheStart, false);
+}
+
+/// An opening that ends so leaves a record of the layer on the drive, and the
+/// next one finds it.
+#[test]
+fn a_disk_of_which_only_the_count_is_here_is_not_opened_from_one_checkpoint_at_any_opening() {
+    is_not_opened_from_one_checkpoint(Has::TheCount, false);
+}
+
+#[test]
+fn a_closed_layer_that_is_not_whole_is_not_opened_from_one_checkpoint_at_any_opening() {
+    for has in [Has::Nothing, Has::TheCount] {
+        is_not_opened_from_one_checkpoint(has, true);
+    }
+}
+
+/// An opening that ends well has counted what the log has before the disk takes
+/// a write. So where a file of this server's own log is on the drive, the count
+/// is not one from before another server had the disk.
+#[test]
+fn what_another_server_wrote_is_counted_before_the_disk_takes_a_write() {
+    let volume = VolumeName::from("v");
+    let live = LayerName::from("v-0");
+    for taken_over in [false, true] {
+        let place = Place::small();
+        let open_at = |node| place.record.put("v", SMALL, &[], Some("v-0"), Some(node));
+        let mut model = Model::new(SMALL);
+        open_at(HERE);
+        let first = Server::boots(&place, "a", None);
+        let disk = first.engine.warm(&volume).expect("a volume warms");
+        scribble(&mut model, &disk, 5, 40);
+        disk.flush().expect("a flush");
+        settle(&first.engine);
+        drop(disk);
+        let counted = first.keep.answered(&live, false).expect("a count");
+        first.ends();
+
+        open_at("worker-1");
+        let other = place.worker("worker-1");
+        let disk = other.warm(&volume).expect("a volume warms");
+        let server = Server::boots(&place, "a", None);
+        if taken_over {
+            server.engine.follow(&volume, None).expect("a follow");
+        }
+        scribble(&mut model, &disk, 6, 40);
+        disk.flush().expect("a flush");
+        let released = other.release(&volume, Duration::from_secs(30));
+        let released = released.expect("a release");
+        super::follow::switched(&place, "v-0", "worker-1", HERE);
+        let disk = match taken_over {
+            true => server.engine.take_over(&volume, &released.tail, false),
+            false => server.engine.warm(&volume),
+        };
+        let disk = disk.expect("opened");
+        let now = server.keep.answered(&live, false).expect("a count");
+        assert!(
+            counted < now,
+            "taken over {taken_over}: {counted:?}, {now:?}"
+        );
+        assert_eq!(now, Some(released.tail.seq), "taken over {taken_over}");
+        is_as_flushed(&model, &disk, "after the other server");
+        drop(disk);
+        server.ends();
+        assert!(other.stop());
     }
 }
 
@@ -633,7 +745,8 @@ fn a_disk_that_another_server_went_on_with_is_not_opened_from_one_checkpoint_eit
 /// once it is closed: then that line changes too.
 #[test]
 fn known_gap_without_kept_disks_one_is_opened_short_when_its_newest_checkpoint_cannot_be_read() {
-    let found = with_one_checkpoint_unread(false, false).map(|found| found.expect("opened"));
+    let found = with_one_checkpoint_unread(false, Has::Nothing, false);
+    let found = found.map(|found| *found[0].as_ref().expect("opened"));
     assert_eq!(found[0], 0, "the older checkpoint is not needed");
     assert!(found[1] > 0, "read from the older one, the log ends early");
     eprintln!("{} blocks are not as flushed", found[1]);
