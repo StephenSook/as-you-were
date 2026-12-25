@@ -27,7 +27,14 @@ def copy(folder, release="0.1.18"):
     for name in ("plain-1", "plain-calm"):
         shutil.copytree(ROOT / "results" / name, folder / "results" / name)
     shutil.copy(ROOT / "README.md", folder)
+    (folder / "docs").mkdir()
+    shutil.copy(ROOT / "docs/NUMBERS.md", folder / "docs")
     return folder
+
+
+def made(page):
+    """What arms.py wrote into a page. The front page has places of other programs too."""
+    return page.read_text(encoding="utf-8").split(program.MARKS[0])[1].split(program.MARKS[1])[0]
 
 
 def test_the_readme_says_what_the_rounds_show():
@@ -49,9 +56,14 @@ def test_another_set_of_rounds_makes_another_table(tmp_path):
 def test_rounds_with_an_earlier_release_of_virtax_are_not_in_the_table(tmp_path):
     root = copy(tmp_path, "0.1.19")
     assert arms(root, "readme").returncode == 0
-    said = (root / "README.md").read_text(encoding="utf-8").split("made by")[1].split("end of what")[0]
+    said = made(root / "README.md")
     assert "with virtax v0.1.19 alone" in said and said.count("| not recorded yet ") == 6
-    assert "With virtax v0.1.18, which came before and is not counted above: connection reset, " in said and "rounds counted: 1." in said
+    assert "v0.1.18" not in said, "a release that came before stands in the page of the numbers"
+    said = made(root / "docs/NUMBERS.md")
+    assert "With virtax v0.1.18, which came before and is not counted in that table: connection reset, " in said and "rounds counted: 1." in said
+    assert arms(root, "readme", "--check").returncode == 0
+    (root / "docs/NUMBERS.md").write_text((root / "docs/NUMBERS.md").read_text(encoding="utf-8").replace("rounds counted: 1.", "rounds counted: 2."), encoding="utf-8")
+    assert "NUMBERS.md says something else" in arms(root, "readme", "--check").stderr
 
 
 def test_one_table_is_for_one_release(tmp_path):
@@ -163,24 +175,24 @@ def test_the_table_is_of_the_build_that_crashed_last_and_no_crash_before_is_left
     root = judged(copy(tmp_path, "0.1.19"), *newer("h-2", "h-4"))
     run = arms(root, "readme")
     assert run.returncode == 0, run.stderr
-    said = (root / "README.md").read_text(encoding="utf-8").split("made by")[1].split("end of what")[0]
+    said = made(root / "README.md")
     assert cells(said.splitlines(), 3) == ["with As You Were, build aaaaaaaaaaaa", "kept", "goes on", "kept", "1,040 of 1,040 <!-- fact: control-plain-confirmed-before-on-disk, vx-confirmed-before-on-disk-qemu-aaaaaaaa-aaaaaaaa -->", "2.2 to 2.5", "2.1 to 2.2", "2"]
     assert ("With our build 00354d0e3820, which came before and is not counted above: the machine went on after 3 of 3 crashes of a virtual "
             "server; longest silence on the open connection, in seconds: 1.9 to 2.6.\n") in said
 
 
-def test_what_the_readme_says_about_the_right_column_is_so_in_its_rounds():
-    """The list under the table is written by hand. These are its sentences that another series of rounds makes untrue."""
-    said = (ROOT / "README.md").read_text(encoding="utf-8")
+def test_what_is_said_about_the_right_column_is_so_in_its_rounds():
+    """The list of what the table leaves out is written by hand. These are its sentences that another series of rounds makes untrue."""
+    said = (ROOT / "docs/NUMBERS.md").read_text(encoding="utf-8")
     newest = program.judged(ROOT / "results/vx", "0.1.19")["qemu"][0]
     assert ("Our test loaded the second Linux" in said) != newest["installed"]
-    assert ("- The dash:" in said) != bool(newest["new"])
+    assert ("- The dash means" in said) != bool(newest["new"])
 
 
 def test_the_column_with_our_build_has_what_both_judges_say(tmp_path):
     root = judged(copy(tmp_path, "0.1.19"))
     assert arms(root, "readme").returncode == 0
-    said = (root / "README.md").read_text(encoding="utf-8").split("made by")[1].split("end of what")[0]
+    said = made(root / "README.md")
     assert cells(said.splitlines(), 3) == ["with As You Were, build 00354d0e3820", "kept", "goes on", "kept", "188 of 188 <!-- fact: control-plain-confirmed-before-on-disk, vx-confirmed-before-on-disk-qemu-00354d0e-00354d0e -->",
                      "1.9 to 2.6", "-", "5"]
     row, = [line for line in said.splitlines() if line.startswith("| Writes ")]
@@ -211,7 +223,7 @@ def stock(root, build="00354d0e3820", release="0.1.19", ours=(3, 3)):
 def test_the_sessions_of_psql_redis_cli_and_curl_have_a_row(tmp_path):
     root = stock(judged(copy(tmp_path, "0.1.19")), ours=(2, 3))
     assert arms(root, "readme").returncode == 0
-    text = (root / "README.md").read_text(encoding="utf-8").split("made by")[1].split("end of what")[0]
+    text = made(root / "README.md")
     row, = [line for line in text.splitlines() if "psql" in line]
     assert [" ".join(cell.split()) for cell in row.split("|")[2:4]] == [
         "0 of 3", "2 of 3 <!-- fact: stock-went-on-plain, stock-went-on-ours -->"]
@@ -223,9 +235,9 @@ def test_the_sessions_of_psql_redis_cli_and_curl_have_a_row(tmp_path):
 def test_the_sessions_with_another_build_are_a_line_below(tmp_path):
     root = stock(judged(copy(tmp_path, "0.1.19")), build="aaaaaaaaaaaa")
     assert arms(root, "readme").returncode == 0
-    text = (root / "README.md").read_text(encoding="utf-8").split("made by")[1].split("end of what")[0]
+    text = made(root / "README.md")
     line, = [line for line in text.splitlines() if "psql" in line]
-    assert line.startswith("With our build aaaaaaaaaaaa, which is not the one in the table, ") and "after 3 of 3 crashes" in line
+    assert line.startswith("With our build aaaaaaaaaaaa the open sessions of psql, redis-cli and curl went on after 3 of 3 crashes")
     assert "after 0 of 3. <!-- fact: stock-went-on-plain, stock-went-on-ours -->" in line
 
 

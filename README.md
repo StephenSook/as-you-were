@@ -100,9 +100,7 @@ Everything from here on ran on virtual servers. The numbers of this page are fro
 | Seconds until it answers a new connection                  | 12.7 to 13.5              | -                                    |
 | Rounds counted                                             | 3                         | 5                                    |
 
-With our build 35828c8be2ca, which is not the one in the table, the open sessions of psql, redis-cli and curl went on after 3 of 3 crashes; with virtax alone, in turns with those, after 0 of 3. <!-- fact: stock-went-on-plain, stock-went-on-ours -->
-
-With virtax v0.1.18, which came before and is not counted above: connection reset, silent, machine starts anew, value gone; seconds until it answers a new connection: 19.6 to 269.4; rounds counted: 17.
+With our build 35828c8be2ca the open sessions of psql, redis-cli and curl went on after 3 of 3 crashes, and with virtax alone after 0 of 3. <!-- fact: stock-went-on-plain, stock-went-on-ours -->
 
 <!-- end of what arms.py made -->
 

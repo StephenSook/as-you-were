@@ -8,7 +8,7 @@ The build of a release is made once. Rounds were played while we built, so the n
 | --- | --- | --- | --- |
 | The session of `psql`, and those of `redis-cli` and `curl` | 35828c8be2ca | v0.1.19 | `results/stock` |
 | The real server | 35828c8be2ca | v0.1.19 | `results/rented-1`, `results/rented-controls-1` |
-| The table of virtual servers | 00354d0e3820 | v0.1.19, one line on v0.1.18 | `results/vx`, `results/plain-0.1.19-1` and those beside it |
+| The table of virtual servers | 00354d0e3820 | v0.1.19 | `results/vx`, `results/plain-0.1.19-1` and those beside it |
 | The cluster, and one server of three | 00354d0e3820 | v0.1.19 | `results/cluster-ours`, `results/cluster-plain-old`, `results/one-of-three` |
 | The power cuts | 9527884d4f04 | v0.1.19 | `results/disk-power` |
 | The crashes with our build on computers of GitHub | 9f075e0ac7ff | v0.1.19 in most of them | `results/github-ours` |
@@ -29,7 +29,15 @@ The 155 writes with virtax alone and the 1,849 with our build say nothing about 
 - The dash means not measured: the program on the right opens a new connection only when the old ones are done, so it does not show how soon one is answered.
 - Before the five came 40 trial crashes while our programs were still being changed, and 9 of them did not pass, three with a fault that we had planted. The list of them is kept, their raw files are not: [`results/vx/orders.txt`](../results/vx/orders.txt). <!-- not a result: counts of results/vx/orders.txt -->
 
-The round `results/plain-0.1.19-calm`, without a crash, kept all three: so it is the crash that takes them. The line on v0.1.18 says silent where the old connection got neither an answer nor a reset for two minutes or longer, although the new Linux had answered a new one. <!-- not a result: what a word in the table means -->
+The round `results/plain-0.1.19-calm`, without a crash, kept all three: so it is the crash that takes them. <!-- not a result: one round without a crash -->
+
+<!-- made by tests/rounds/arms.py readme -->
+
+With virtax v0.1.18, which came before and is not counted in that table: connection reset, silent, machine starts anew, value gone; seconds until it answers a new connection: 19.6 to 269.4; rounds counted: 17.
+
+<!-- end of what arms.py made -->
+
+That line says silent where the old connection got neither an answer nor a reset for two minutes or longer, although the new Linux had answered a new one. <!-- not a result: what a word in the table means -->
 
 ## The cluster: the writes, and the age of the machines
 
