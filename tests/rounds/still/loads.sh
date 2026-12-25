@@ -134,6 +134,13 @@ for name in worker vmm; do
   cp -p "made/virtax-$name" "/usr/local/bin/virtax-$name"
   good
 done
+cp raise-first /usr/lib/raise/raise-first
+good
+: > /usr/lib/raise/raise-first
+refused 'an empty program from which the next image would be made' 1 'raise-first on the drive is of another build' ./raise loaded
+refuses 'and nothing is loaded then' 'raise-first on the drive is of another build'
+rm /usr/lib/raise/raise-first
+good
 older
 check 'an older worker that runs is named' 1 "$(grep -c '^NOT PROTECTED: the worker, process [0-9]*, is of another build' <<< "$out")"
 check 'and so is an older monitor' 1 "$(grep -c '^NOT PROTECTED: the monitor, process [0-9]*, is of another build' <<< "$out")"

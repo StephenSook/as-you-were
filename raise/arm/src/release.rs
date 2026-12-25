@@ -19,6 +19,8 @@ use crate::{archive, pace};
 pub const LIST: &str = "/usr/lib/raise/release";
 /// Where the second Linux starts virtax's programs from.
 const PROGRAMS: &str = "/usr/local/bin";
+/// Where ours are, from which a new image is made.
+const OURS: &str = "/usr/lib/raise";
 /// The one that carries the connections of a server without machines.
 const INGRESS: &str = "virtax-ingress";
 /// A list that leaves one of these out says too little.
@@ -63,19 +65,28 @@ impl Release {
         (self.0.get(name).map(String::as_str) != Some(sha256)).then(|| format!("{what} is of another build"))
     }
 
-    /// The programs that run, and those that the second Linux would start.
+    /// The programs that run, those that the second Linux would start, and those from which its image is made.
     pub fn strangers(&self, keeps: Keeps) -> Vec<String> {
         let mut reasons = Vec::new();
         match sha256(Path::new("/proc/self/exe")) {
             Ok(own) => reasons.extend(self.other("raise", "raise itself", &own)),
             Err(error) => reasons.push(format!("raise itself: {error}")),
         }
-        for name in self.0.keys().filter(|name| name.starts_with("virtax-")) {
-            let file = Path::new(PROGRAMS).join(name);
+        reasons.extend(self.on_drive(Path::new(PROGRAMS), "virtax-", |name| needed(name, keeps)));
+        // Whoever needs one of ours that is not there says so.
+        reasons.extend(self.on_drive(Path::new(OURS), "raise-", |_| false));
+        reasons
+    }
+
+    /// The same for the programs in one folder whose names begin like that.
+    fn on_drive(&self, folder: &Path, begin: &str, needed: impl Fn(&str) -> bool) -> Vec<String> {
+        let mut reasons = Vec::new();
+        for name in self.0.keys().filter(|name| name.starts_with(begin)) {
+            let file = folder.join(name);
             match sha256(&file) {
                 Ok(there) => reasons.extend(self.other(name, &format!("{} on the drive", file.display()), &there)),
                 // A release has programs too that not every server needs.
-                Err(error) if error.kind() == io::ErrorKind::NotFound && !needed(name, keeps) => {}
+                Err(error) if error.kind() == io::ErrorKind::NotFound && !needed(name) => {}
                 Err(error) => reasons.push(format!("{}: {error}", file.display())),
             }
         }
@@ -94,8 +105,7 @@ impl Release {
                 "next" => "raise-next",
                 other => other.rsplit('/').next().unwrap_or_default(),
             };
-            // A folder has no content.
-            if self.0.contains_key(name) && !content.is_empty() {
+            if self.0.contains_key(name) {
                 reasons.extend(self.other(name, &format!("{name} in the image"), &pace::sha256(content)));
             }
         }
@@ -305,6 +315,11 @@ mod tests {
         assert_eq!(judged(image(first, &module)), [""; 0]);
         assert_eq!(judged(image(b"older", &module)), ["raise-first in the image is of another build"]);
         assert_eq!(judged(with(first, &module, b"older")), ["raise-net in the image is of another build"]);
+        // One that is there and empty is no folder.
+        assert_eq!(judged(with(first, &module, b"")), ["raise-net in the image is of another build"]);
+        assert_eq!(judged(image(b"", &module)), ["raise-first in the image is of another build"]);
+        let folder = archive::pack(&[("raise-net/a", b"a file in a folder of that name")]);
+        assert_eq!(judged([image(first, &module), folder].concat()), [""; 0]);
         let other = module.replace("ab", "ac");
         assert_eq!(judged(image(first, &other)), ["the kernel module is of another build"]);
         assert!(judged(image(first, "license=GPL\0"))[0].contains("does not say"));
@@ -313,6 +328,33 @@ mod tests {
         assert_eq!(release.image(&bare(first), Keeps::Connections), [""; 0]);
         assert_eq!(release.image(&bare(b"older"), Keeps::Connections).len(), 1);
         assert_eq!(judged(bare(first)).len(), 1);
+    }
+
+    #[test]
+    fn a_program_of_ours_on_the_drive_is_looked_at_too() {
+        let root = std::env::temp_dir().join(format!("raise-strangers-{}", std::process::id()));
+        fs::create_dir_all(&root).expect("a folder");
+        let ours = ["raise-first", "raise-net", "raise-next", "raise-state"];
+        let right = pace::sha256(b"right");
+        let names: BTreeSet<&str> = NEEDED.into_iter().chain(ours).collect();
+        let text: String = names.iter().map(|name| format!("{right}  {name}\n")).collect();
+        let release = Release::read(&text).expect("a list");
+        for name in ours.iter().chain(&["raise-other", "virtax-vmm"]) {
+            fs::write(root.join(name), "right").expect("a program");
+        }
+        let said = || release.on_drive(&root, "raise-", |_| false);
+        assert_eq!(said(), [""; 0]);
+        for name in ours {
+            for wrong in ["", "older"] {
+                fs::write(root.join(name), wrong).expect("a program");
+                assert_eq!(said(), [format!("{} on the drive is of another build", root.join(name).display())]);
+            }
+            fs::write(root.join(name), "right").expect("a program");
+        }
+        // Who needs one that is not there says so.
+        fs::remove_file(root.join("raise-net")).expect("removed");
+        assert_eq!(said(), [""; 0]);
+        fs::remove_dir_all(&root).expect("removed");
     }
 
     #[test]
