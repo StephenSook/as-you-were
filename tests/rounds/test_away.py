@@ -39,17 +39,16 @@ def server(boot, monitors, second=0, kept="", ready=True):
 
 
 def good(plain=False):
-    """Asked ten times a second. The answer to a question of 999.95 s comes at 1002 s, the one of each move a third of a second late."""
-    ticks, late = [900 + n / 10 for n in range(2000)], {} if plain else {999.9: 1002.0}
+    """Asked ten times a second. The server is last known to run at 1000 s, and still answers a question of that moment. The next
+    one is answered at 1002 s, by the comeback, and the one of each move a third of a second late."""
+    ticks, late = [900 + n / 10 for n in range(2000)], {} if plain else {1000.1: 1002.0}
     old, count = [dict(ns=900 * S, local=4000)], 0
     for tick in ticks:
         come = late.get(tick, tick + 0.05)
-        if tick != 999.9 and not plain and 1000 <= tick < 1002 or AWAY + 3 < tick < AWAY + 3.3 or HOME + 3 < tick < HOME + 3.3:
+        if not plain and 1000.1 < tick < 1002 or AWAY + 3 < tick < AWAY + 3.3 or HOME + 3 < tick < HOME + 3.3:
             continue
-        # The question that is open while the first server crashes.
-        asked = 999.99 if tick == 999.9 and not plain else tick
         count += 1
-        old.append(dict(ns=int(come * S), asked=int(asked * S), answer=dict(q=count, **said(come, count * 10))))
+        old.append(dict(ns=int(come * S), asked=int(tick * S), answer=dict(q=count, **said(come, count * 10))))
     new = [dict(ns=int((n + 0.31) * S), asked=int((n + 0.3) * S), answer=dict(q=1, **said(n + 0.31, int((n - 900) * 100) + 5)))
            for n in range(901, END)]
     first, crashed, again = "linux-1", "linux-1" if plain else "linux-2", "linux-3"
@@ -98,7 +97,7 @@ def test_a_good_round_has_no_fault(plain):
     faults, notes, times = away.judge(good(plain))
     assert faults == []
     assert times["away_silent_ms"] == times["home_silent_ms"] == 300.0 and times["restart_silent_ms"] == 100.0
-    assert times.get("crash_silent_ms") == (None if plain else 2150.0)
+    assert times.get("crash_silent_ms") == (None if plain else 1950.0)
     assert (times["away_took_s"], times["ready_s"], times["away_orders"]) == (4.0, 12.0, 1)
     assert (times["new_failed"], times["new_tried"], times["own_went_on"]) == (0, 54, False)
     assert any("ended with the restart of the first server" in note for note in notes)
@@ -236,11 +235,11 @@ def no_panic(files):
     del files["crash"]["panic"]
 
 
-def between_two_questions(files):
-    next(row for row in files["old"] if row["ns"] == 1002 * S)["asked"] = 1001 * S
+def silent_already(files):
+    files["old"] = [row for row in files["old"] if not 998 * S < row["ns"] < 1001 * S]
 
 
-@pytest.mark.parametrize("change, words", [(no_panic, "did not crash"), (between_two_questions, "no question of the caller was open")])
+@pytest.mark.parametrize("change, words", [(no_panic, "did not crash"), (silent_already, "no answer in the second before")])
 def test_a_crash_that_met_nothing_shows_nothing(change, words):
     files = good()
     change(files)

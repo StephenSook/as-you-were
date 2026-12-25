@@ -42,7 +42,7 @@ def facts(text):
 def test_a_round_that_stopped_counts_as_one_that_did_not_go_on(series):
     text = away_sum.summary(series)
     had = facts(text)
-    assert had["away-ours-went-on"] == (1, 2) and had["away-ours-crash-silent-ms"] == (2150.0, 1)
+    assert had["away-ours-went-on"] == (1, 2) and had["away-ours-crash-silent-ms"] == (1950.0, 1)
     assert had["away-ours-new-answered"] == (54, 54) and had["away-ours-own-went-on"] == (0, 1)
     assert "FAIL ours-2: stopped" in text and "virtax refused to move the machine away" in text
 
