@@ -4,6 +4,14 @@ secrets
 history
 papers
 claims
+site (tests-1)
+site (tests-2)
+site (tests-3)
+site (tests-4)
+site (number)
+site (types)
+site (skipped)
+site (none)
 site
 rust
 zig

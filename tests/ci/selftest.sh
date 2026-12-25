@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Proves that each check goes green on a clean tree and red on a planted fault.
-# selftest.sh <group> runs one group; without a word those that need only git, python and shellcheck
+# selftest.sh <group> runs one group, and "selftest.sh site <fault>" one fault of that group; without a word those that need only git, python and shellcheck
 # run side by side. The groups rust, zig, module and headers need tools that not every machine has, and
 # are run by their jobs.
 set -euo pipefail
@@ -853,25 +853,43 @@ site_base() { # a copy of the repository with the page as it is
   cp -a "$here/../.." "$at"
 }
 
-site_group() {
-  local at run="$here/site.sh"
-
+# One fault each, so that they can run side by side: a copy of the page and a browser take a minute. Of the tests only the
+# files run that the fault is for. That none is left out of the parts is what site_count proves.
+site_number() {
   site_base number
   sed -i 's|</main>|<p>It took 987654 ms.</p></main>|' "$at/site/index.html"
-  want 1 'no run file holds' 'site: a number that no run holds' bash "$run" "$at"
+  want 1 'no run file holds' 'site: a number that no run holds' bash "$run" only 'tests/numbers\.spec' "$at"
+}
 
+site_types() {
   site_base types
   echo 'const planted: number = "x"' >> "$at/site/src/main.ts"
   want 1 'error TS' 'site: a type error' bash "$run" "$at"
+}
 
+site_skipped() {
   site_base skipped
   printf "import { test } from '@playwright/test'\ntest.skip('planted', () => {})\n" > "$at/site/tests/planted.test.ts"
-  want 1 'was skipped' 'site: a test that is skipped' bash "$run" "$at"
+  want 1 'was skipped' 'site: a test that is skipped' bash "$run" only 'tests/tokens\.test tests/planted\.test' "$at"
+}
 
+site_none() {
   site_base none
   find "$at/site/tests" -name '*.test.ts' -delete
   find "$at/site/tests" -name '*.spec.ts' -delete
   want 1 'there is no test' 'site: an empty list of tests' bash "$run" "$at"
+}
+
+site_count() { # what the job says that waits for all parts. It needs no page and no browser
+  local said='{"tests-1": "3 of 10", "tests-2": "3 of 10", "tests-3": "3 of 10", "tests-4": "1 of 10", "number": "found", "types": "found", "skipped": "found", "none": "found"}'
+  whole() { env RESULT="$1" SAID="$(jq "$2" <<< "$said")" bash "$run" whole; }
+  want 0 '8 parts, 10 of 10 tests' 'site: every part said what it did' whole success .
+  want 1 "ended with 'failure'" 'site: a part that went red' whole failure .
+  want 1 'the part tests-3 did not say' 'site: a part with tests that is missing' whole success 'del(.["tests-3"])'
+  want 1 'the part skipped did not say' 'site: a planted fault that is missing' whole success 'del(.skipped)'
+  want 1 'the parts ran 9 tests of 10' 'site: a test that is in no part' whole success '.["tests-1"] = "2 of 10"'
+  want 1 'do not agree' 'site: parts of two lists of tests' whole success '.["tests-2"] = "3 of 11"'
+  want 1 'no part called tests-5' 'site: a part that is not in the list' bash "$run" part tests-5
 }
 
 suite_crate() { # suite_crate <folder> <package> <text of lib.rs>
@@ -1757,8 +1775,13 @@ case $group in
       echo 'site: no site/ folder here yet, so there is nothing to plant'
       exit 0
     fi
-    planned=4
-    site_group
+    at='' run="$here/site.sh"
+    case ${2:-} in
+      '') planned=11; for fault in number types skipped none count; do "site_$fault"; done ;;
+      number | types | skipped | none) planned=1; "site_$2" ;;
+      count) planned=7; site_count ;;
+      *) echo "the group site has no fault called $2"; exit 1 ;;
+    esac
     ;;
   merge)
     planned=36
