@@ -2412,6 +2412,8 @@ impl Engine {
                     let pool = self.pool_has(name, found);
                     return Err(self.lacks(name, replayed.seq, answered, Some(pool)));
                 }
+                // All there is: a copy that another server went on behind is
+                // not read here (`local_store_fits`).
                 Some(_) => {}
             }
         }
@@ -2532,17 +2534,14 @@ impl Engine {
             tag(name.as_str()),
         );
         let newest = newest.filter(|checkpoint| checkpoint.at <= end + BLOCK_U64);
-        let replayed = replay(&store, tag(name.as_str()), newest.as_ref())
-            .map_err(EngineError::from)
-            .and_then(|replayed| match unread {
-                // Read from an older checkpoint or from none, the log can be
-                // short or have nothing, and no error would say so.
-                Some(unread) if self.kept().is_some() => match self.answered(name, false)? {
-                    Some(answered) if replayed.seq >= answered => Ok(replayed),
-                    _ => Err(unread),
-                },
-                _ => Ok(replayed),
-            });
+        let replayed = match unread {
+            // Read from an older checkpoint or from none, the log can be short
+            // or have nothing, and no error would say so. What was answered
+            // here does not say it either: another server can have gone on in
+            // the log since.
+            Some(unread) if self.kept().is_some() => Err(unread),
+            _ => replay(&store, tag(name.as_str()), newest.as_ref()).map_err(EngineError::from),
+        };
         let replayed = match replayed {
             Ok(replayed) => replayed,
             Err(error) => {
