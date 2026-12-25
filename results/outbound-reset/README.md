@@ -2,7 +2,7 @@
 
 A machine opens a connection to something outside the cluster. Then it is moved to another server, and the old server is restarted in the usual way. virtax still carries that connection over the card of the old server ([away from a crashed server and home again](../away/README.md)).
 
-**It was reset in 3 of 3 restarts, with virtax v0.1.21 as its makers publish it, when the outside was the one that sends.** With everything the same and no restart it went on. Nothing of our build is in these rounds. We reported it to virtax's makers on 25 December 2026: [issue 2172](https://github.com/boxd-sh/virtax/issues/2172).
+**It was reset in 3 of 3 restarts, with virtax v0.1.21 as its makers publish it, when the outside was the one that sends.** With everything the same and no restart it went on. Nothing of our build is in these rounds. We reported it to virtax's makers on 25 December 2026: [issue 2172](https://github.com/boxd-sh/virtax/issues/2172). They confirmed it the same evening with a test of their own.
 
 **These four rounds are trials for that report, and count for no number of ours.** No list was written before them. They are all that were played in this way: none was left out, and none was played again.
 
@@ -17,6 +17,7 @@ The seconds count from the machine's last packet before the restart.
 
 - **What happens.** The old server has its address again before virtax's network is open there. What the outside repeats in that time meets a Linux that knows nothing of the connection, and that Linux answers with a reset. Each reset has a TTL of 64. What the machine sends arrives with 63, because it goes through that server. So the resets are the server's own.
 - **The machine is not told.** It runs on, and so do the connections that callers opened to it. Its own side of the connection stayed open and quiet until the test stopped the machine 40 to 41 s later.
+- **It can last longer than these rounds show.** Here each reset came before the server's network was open. virtax's makers write in the issue that the time ends only when the machine sends again, so a connection on which only the outside sends does not get past the restart.
 - **It matters who sends.** Here the outside sends 1,000 bytes twenty times a second and the machine only reads, as in a download. In the [counted rounds](../away/README.md) the machine sends, and gets a short answer to each line. There the connection went on in all six, and in the seven practice rounds before them it was reset in two.
 
 ## How they were played

@@ -159,7 +159,7 @@ virtax runs the machines, their disks, their network and the cluster. This is wh
 
 ## Faults we found in virtax
 
-What we build stands on virtax's storage, so we tested that part closely. We reported these five, the four on storage each with a test that shows it. virtax's makers confirmed those four within hours. Thank you for that, and for the repairs.
+What we build stands on virtax's storage, so we tested that part closely. We reported these five: the four on storage each with a test that shows it, the last with its packets. virtax's makers confirmed all five within hours. Thank you for that, and for the repairs.
 
 | Report | What happens | State |
 | --- | --- | --- |
@@ -167,7 +167,7 @@ What we build stands on virtax's storage, so we tested that part closely. We rep
 | [2057](https://github.com/boxd-sh/virtax/issues/2057) | When the cluster misses that a disk was frozen, a write that is flushed after it reads as zeros once the storage server has started again. | Repaired in v0.1.21 |
 | [2069](https://github.com/boxd-sh/virtax/issues/2069) | When the pool fails both reads of a disk's checkpoints, the disk opens all the same, and most of its blocks read as zeros. | Repaired on virtax's main branch in [#2073](https://github.com/boxd-sh/virtax/pull/2073), after v0.1.21 |
 | [2164](https://github.com/boxd-sh/virtax/issues/2164) | When virtax's worker starts again and the monitor of a running machine is slow to answer, the worker lets that machine's disk go. | Confirmed. The repair follows in the release after v0.1.21 |
-| [2172](https://github.com/boxd-sh/virtax/issues/2172) | When a machine was moved away and its old server restarts, that server can reset a connection that the machine had opened to the outside ([the packets](results/outbound-reset/README.md)). | Open, reported on 25 December |
+| [2172](https://github.com/boxd-sh/virtax/issues/2172) | When a machine was moved away and its old server restarts, that server can reset a connection that the machine had opened to the outside ([the packets](results/outbound-reset/README.md)). | Confirmed. A first repair follows in the release after v0.1.21 |
 
 We made them happen in tests and have not seen them on a server in use. This tree has a repair of its own for 2024, and on a server that keeps machines it holds back 2164. A sixth report of ours, [2062](https://github.com/boxd-sh/virtax/issues/2062), said too much, and we corrected it there: [what is left of it](results/disk-replugged/README.md).
 

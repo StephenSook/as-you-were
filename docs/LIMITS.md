@@ -257,7 +257,9 @@ Network after a crash:
   In two of the seven practice rounds before them, both with our build, they were reset (`results/away/README.md`). virtax
   alone does it too: with v0.1.21 as its makers publish it, one was reset in 3 of 3 restarts when the outside was the one that sends <!-- not a result: trials for a report, results/outbound-reset -->
   ([our report](https://github.com/boxd-sh/virtax/issues/2172)). The restarted server has its address before virtax's
-  network is open there, and answers a packet from outside itself, with a reset.
+  network is open there, and answers a packet from outside itself, with a reset. virtax's makers confirmed it and add that
+  it does not end when the network is open, but when the machine itself sends again: a connection on which only the
+  outside sends does not get past such a restart.
 - A server on which no machine was kept, such as an ingress node or a worker without one, does not restart: it puts its
   network back and starts its own system in the second Linux. If the network does not come back, that system makes a new
   one, and the connections through this server are lost. How long the crash was ago is not known to the millisecond on a
