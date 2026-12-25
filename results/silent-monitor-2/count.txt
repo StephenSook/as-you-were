@@ -1,0 +1,6 @@
+before, the monitor answers after 3 s: 5 turns, the test passed in 0; the disk was let go in 5, its link ended in 5, a holder was named at the end in 0, a request failed or a block was wrong in 0
+before, the monitor answers after 1 s: 5 turns, the test passed in 5; the disk was let go in 0, its link ended in 0, a holder was named at the end in 5, a request failed or a block was wrong in 0
+repair, the monitor answers after 3 s: 5 turns, the test passed in 5; the disk was let go in 0, its link ended in 0, a holder was named at the end in 5, a request failed or a block was wrong in 0
+repair, the monitor answers after 1 s: 5 turns, the test passed in 5; the disk was let go in 0, its link ended in 0, a holder was named at the end in 5, a request failed or a block was wrong in 0
+FACT {"id": "silent-monitor-before-let-go", "value": 5, "unit": "of the turns: the disk was let go", "n": 5, "worst": null, "commit": "virtax eb9615f39c2d63b7744c29b245071b3c229a45e5", "run": "the test of results/silent-monitor-2/test.patch"}
+FACT {"id": "silent-monitor-repair-let-go", "value": 0, "unit": "of the turns: the disk was let go", "n": 5, "worst": null, "commit": "virtax 27841f519fb2e06db866c7992673eca78fdd8292", "run": "the test of results/silent-monitor-2/test.patch"}

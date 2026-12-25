@@ -1,0 +1,31 @@
+
+running 1 test
+test a_full_disk_costs_a_machine_its_protection_and_nothing_else ... 2026-12-25T21:15:34.994280Z  INFO virtax_guest_program: listening at=/tmp/.tmpQYyTjj/vmm.sock
+2026-12-25T21:15:35.045651Z  INFO virtax_vmm::orders: the machine is taken took_us=243
+2026-12-25T21:15:35.175343Z  INFO virtax_vmm::assets: the assets are made assets=d755bf366c13a3864be6f43dceb910cfacc0f341f495266668ee8a688642425b bytes=73400320
+2026-12-25T21:15:35.190644Z  WARN virtax_vmm::keep: the machine is not protected why="its assets are not beside what is kept of it: /tmp/.tmpQYyTjj/assets/seen/d755bf366c13a3864be6f43dceb910cfacc0f341f495266668ee8a688642425b.assets cannot be kept in /tmp/.tmpQYyTjj/each/little: no room in what is kept for the files it is shown: 70193152 bytes are left, it takes 73404416, and 67108864 have to stay free"
+2026-12-25T21:15:35.195983Z  WARN virtax_vmm::keep: the machine is not protected why="nothing writes its processors down as the host's kernel ends: the host module has no device for it"
+2026-12-25T21:15:35.196291Z  INFO virtax_vmm::vm: the machine is made how="booted" total_us=5448 steps_us="vm=644 memory=1695 disks=237 nets=0 devices=68 processors=80 set=2327 started=356 told=8"
+2026-12-25T21:15:35.196731Z  INFO virtax_vmm::orders: the machine is started took_us=149724 paused=false
+2026-12-25T21:15:35.237320Z  INFO virtax_guest_program: listening at=/tmp/.tmpPkzc3g/vmm.sock
+2026-12-25T21:15:35.288536Z  INFO virtax_vmm::orders: the machine is taken took_us=252
+2026-12-25T21:15:35.419076Z  INFO virtax_vmm::assets: the assets are made assets=d755bf366c13a3864be6f43dceb910cfacc0f341f495266668ee8a688642425b bytes=73400320
+2026-12-25T21:15:35.559904Z  WARN virtax_vmm::keep: the machine is not protected why="nothing writes its processors down as the host's kernel ends: the host module has no device for it"
+2026-12-25T21:15:35.560251Z  INFO virtax_vmm::vm: the machine is made how="booted" total_us=5325 steps_us="vm=672 memory=1596 disks=246 nets=0 devices=69 processors=125 set=2159 started=421 told=8"
+2026-12-25T21:15:35.560694Z  INFO virtax_vmm::orders: the machine is started took_us=270847 paused=false
+2026-12-25T21:15:35.634108Z  INFO virtax_guest_program: listening at=/tmp/.tmpxQFtkI/vmm.sock
+2026-12-25T21:15:35.685384Z  INFO virtax_vmm::orders: the machine is taken took_us=281
+2026-12-25T21:15:35.816590Z  INFO virtax_vmm::assets: the assets are made assets=d755bf366c13a3864be6f43dceb910cfacc0f341f495266668ee8a688642425b bytes=73400320
+2026-12-25T21:15:35.831971Z  WARN virtax_vmm::orders: the machine is not protected why="cannot keep the machine in /tmp/.tmpxQFtkI/each/little: no room in what is kept for its records: 63922176 bytes are left, it takes 0, and 67108864 have to stay free"
+2026-12-25T21:15:35.835330Z  INFO virtax_vmm::vm: the machine is made how="booted" total_us=3187 steps_us="vm=680 memory=1380 disks=220 nets=0 devices=66 processors=79 set=620 started=92 told=11"
+2026-12-25T21:15:35.835694Z  INFO virtax_vmm::orders: the machine is started took_us=149028 paused=false
+2026-12-25T21:15:35.864317Z  INFO virtax_guest_program: listening at=/tmp/.tmpenluQg/vmm.sock
+2026-12-25T21:15:35.915652Z  INFO virtax_vmm::orders: the machine is taken took_us=258
+2026-12-25T21:15:36.049613Z  INFO virtax_vmm::assets: the assets are made assets=d755bf366c13a3864be6f43dceb910cfacc0f341f495266668ee8a688642425b bytes=73400320
+2026-12-25T21:15:36.052269Z  WARN virtax_vmm::orders: the machine is not protected why="cannot keep the machine in /tmp/.tmpenluQg/each/little: no room in what is kept for its records: 67108864 bytes are left, it takes 67108864, and 67108864 have to stay free"
+2026-12-25T21:15:36.055318Z  INFO virtax_vmm::vm: the machine is made how="booted" total_us=2924 steps_us="vm=641 memory=1157 disks=231 nets=0 devices=70 processors=64 set=622 started=89 told=10"
+2026-12-25T21:15:36.055629Z  INFO virtax_vmm::orders: the machine is started took_us=138671 paused=false
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 26 filtered out; finished in 1.09s
+

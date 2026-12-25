@@ -5390,6 +5390,26 @@
     "value": 3,
     "worst": 3
   },
+  "silent-monitor-before-let-go": {
+    "commit": "virtax eb9615f39c2d63b7744c29b245071b3c229a45e5",
+    "n": 5,
+    "run": "the test of results/silent-monitor-2/test.patch",
+    "source_line": "results/silent-monitor-2/count.txt:5",
+    "source_sha256": "441482ea52569cba354dc43f3b9d2882093091a88fed7a415ff6b966afefdb7f",
+    "unit": "of the turns: the disk was let go",
+    "value": 5,
+    "worst": null
+  },
+  "silent-monitor-repair-let-go": {
+    "commit": "virtax 27841f519fb2e06db866c7992673eca78fdd8292",
+    "n": 5,
+    "run": "the test of results/silent-monitor-2/test.patch",
+    "source_line": "results/silent-monitor-2/count.txt:6",
+    "source_sha256": "441482ea52569cba354dc43f3b9d2882093091a88fed7a415ff6b966afefdb7f",
+    "unit": "of the turns: the disk was let go",
+    "value": 0,
+    "worst": null
+  },
   "stay-answers-1-first": {
     "commit": "none, the programs are in results/metal/rig",
     "n": 3,
