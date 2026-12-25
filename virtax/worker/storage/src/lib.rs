@@ -2,6 +2,7 @@ mod alone;
 mod blocks;
 pub use virtax_bucket as bucket;
 pub mod config;
+pub mod durable;
 pub mod engine;
 pub mod identity;
 /// What outlives a crash of the server, for the engine's tests.

@@ -70,6 +70,11 @@ fn is_the_load(why: &str) -> bool {
 /// The writes of a leg between two moves: 80 MiB of log, past a
 /// segment's end.
 const LEG: u64 = 20_000;
+/// The rules a test of a point's own hold runs at, one after the other on
+/// its bench's place: the tenth, as a bench starts on this branch, then the
+/// ninth, as a cluster not raised yet.
+const AT_BOTH_RULES: [Option<cluster::Applies>; 2] =
+    [None, Some(cluster::Applies { from: 5, to: 9 })];
 /// How long each pass of a worker is held after it takes the state it
 /// decides from: a busy worker's pass, inside which a switch may land.
 const SLOW_PASS: Duration = Duration::from_millis(20);
@@ -140,7 +145,7 @@ fn addresses(place: u8) -> [Ipv4Addr; 3] {
     let [_, b, c, _] = virtax_program::testing::loopback().octets();
     // What comes after 200 is used up by the places up to 17.
     let first = match place {
-        18 => 90,
+        18..=21 => 20 + 3 * (place - 18),
         place => 200 + 3 * place,
     };
     [0, 1, 2].map(|n| Ipv4Addr::new(127, b, c, first + n))
@@ -763,7 +768,7 @@ impl Side {
                 let worker = Worker::taking_back(raised, parts)?
                     .answering(asked)
                     .with_landing(landing)
-                    .with_runs(runs);
+                    .with_runs(runs)?;
                 *shared_slot.lock().unwrap() = Some(Arc::clone(&worker.shared));
                 worker.work(stop).await
             }
@@ -1055,6 +1060,15 @@ impl Writing {
             thread.join().expect("the guest ended");
         }
         std::mem::take(&mut *self.said.lock().unwrap())
+    }
+
+    /// Ends the guest of a machine whose disk is lost: its requests are never
+    /// answered, so its thread may have given up on them already.
+    fn end_with_its_disk_lost(mut self) {
+        self.asked.lock().unwrap().end = true;
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
     }
 }
 
@@ -1423,6 +1437,97 @@ async fn a_disk_moved_while_its_destination_decides_from_before_each_switch_keep
         hold: Hold::Generous,
     })
     .await;
+}
+
+/// The frozen layers the record's chain of `disk` has.
+fn frozen_of(bench: &Bench, disk: &str) -> Vec<String> {
+    bench
+        .agreed()
+        .table::<virtax_cluster::state::Volumes>()
+        .get(&disk.to_owned())
+        .map(|volume| {
+            volume
+                .chain
+                .iter()
+                .filter(|layer| layer.is() == cluster::chain_layer::Is::Frozen)
+                .map(|layer| layer.layer.clone())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// From the tenth rules, a move through a point freezes a machine's disk
+/// that was written and leaves one that was not as it is: a machine whose
+/// boot disk is written all along and whose second disk never is moves to a
+/// worker that cannot have its vmm built ahead, so through a point; its
+/// boot disk has one frozen layer more, its second disk the chain it had,
+/// and it runs there.
+#[tokio::test(flavor = "multi_thread")]
+async fn from_the_tenth_rules_a_move_through_a_point_leaves_an_unwritten_disk_as_it_is() {
+    let bench = Bench::up(1, None).await;
+    assert!(
+        virtax_cluster::rules_of(&bench.agreed()) >= 10,
+        "the bench's cluster is at the tenth rules"
+    );
+    let (moved, boot, idle) = ("mch-p", "dsk-mch-p", "dsk-mch-p-idle");
+    bench.disk(boot, DISK).await;
+    bench.disk(idle, DISK).await;
+    bench
+        .propose(cluster::change::Change::CreateMachine(
+            cluster::CreateMachine {
+                id: moved.into(),
+                made: None,
+                start: Some(model::Start {
+                    from: Some(model::start::From::Efi(model::FromEfi {
+                        architecture: None,
+                        disk: boot.into(),
+                        size: Some(model::Size {
+                            cpus: 1,
+                            memory: 64 << 20,
+                            most: None,
+                        }),
+                    })),
+                }),
+                described: None,
+                devices: vec![cluster::NewDevice {
+                    kind: Some(cluster::new_device::Kind::Block(model::BlockDevice {
+                        name: "idle".into(),
+                        disk: idle.into(),
+                        mount_at: None,
+                    })),
+                }],
+                on: "worker-0".into(),
+            },
+        ))
+        .await;
+    bench
+        .until_on(moved, "worker-0", model::Phase::Running)
+        .await;
+    let writing = Writing::start(moved, boot, &bench.serves());
+    bench.ok("the first writes", writing.until_written(LEG / 4).await);
+    let (boot_before, idle_before) = (frozen_of(&bench, boot), frozen_of(&bench, idle));
+    bench.sides[1]
+        .processes
+        .starts
+        .old
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    // Written at the rate a move follows, and a move a loaded host calls off
+    // asked again: the test is about what each disk's chain holds after it.
+    writing.moving(true);
+    let moves = bench.moves(moved, "worker-1").await;
+    bench.ok("move through a point", moves);
+    writing.moving(false);
+    let (boot_after, idle_after) = (frozen_of(&bench, boot), frozen_of(&bench, idle));
+    assert!(
+        boot_after.len() > boot_before.len(),
+        "the written disk is frozen by the point, once for each try of the move: {boot_before:?} then {boot_after:?}"
+    );
+    assert_eq!(
+        idle_after, idle_before,
+        "the disk not written is left as it is"
+    );
+    let _ = writing.end();
+    bench.down().await;
 }
 
 /// A move undone (worker-1 cannot run the machine, which is brought back to
@@ -2139,6 +2244,68 @@ fn the_bench_s_view_forwards_every_method_of_the_cluster() {
     );
 }
 
+/// From the tenth rules, with real storage servers and the cluster's own
+/// record: a running machine's disk made "empty" is made over a base that
+/// holds something (a made disk is formatted), so no storage server says it
+/// holds nothing, and the record keeps it in the chain while the guest writes
+/// and the machine moves to the other worker and back; every read is the
+/// same, and the record holds what the pool does after every step.
+#[tokio::test(flavor = "multi_thread")]
+async fn from_the_tenth_rules_a_running_disk_keeps_a_base_that_holds_something_as_it_moves() {
+    let bench = Bench::up(3, None).await;
+    assert!(
+        virtax_cluster::rules_of(&bench.agreed()) >= 10,
+        "the bench starts at the tenth rules"
+    );
+    let machine = "mch-e";
+    let disk = format!("dsk-{machine}");
+    let base = format!("{disk}-base");
+    bench.machine(machine, "worker-0").await;
+    assert!(
+        bench.layers_of(&disk).contains(&base),
+        "{:?}",
+        bench.layers_of(&disk)
+    );
+    let serves = bench.serves();
+    let writing = Writing::start(machine, &disk, &serves);
+    bench.ok("the first writes", writing.until_written(LEG).await);
+    bench.ok("the first read back", writing.read_back().await);
+    bench.check("the first writes", &[]);
+    let mut on = "worker-0";
+    for n in 0..2 {
+        let to = if on == "worker-0" {
+            "worker-1"
+        } else {
+            "worker-0"
+        };
+        writing.moving(true);
+        if let Err(why) = bench.move_to(machine, to, Hold::Generous).await {
+            bench.fail(&format!("move {n} to {to} is refused: {why}"));
+        }
+        bench.until_on(machine, to, model::Phase::Running).await;
+        writing.moving(false);
+        on = to;
+        let step = format!("move {n} to {to} at the tenth rules");
+        bench.check(&step, &[&disk]);
+        bench.ok(
+            &format!("the writes after {step}"),
+            writing.until_written(LEG).await,
+        );
+        bench.ok(
+            &format!("the read back after {step}"),
+            writing.read_back().await,
+        );
+        assert!(
+            bench.layers_of(&disk).contains(&base),
+            "a base that holds something stays in the chain after {step}: {:?}",
+            bench.layers_of(&disk)
+        );
+    }
+    let said = writing.end();
+    tracing::info!(sessions = ?said.sessions, answered = said.answered, "the writes at the tenth rules are done");
+    bench.down().await;
+}
+
 /// The slots of `holds`, a disk's slots as read, that hold an older write
 /// than the last one each was given up to write `through`: (slot, the write
 /// it was given last, the write it holds).
@@ -2189,6 +2356,37 @@ impl Bench {
         if ready.is_err() {
             self.fail(&format!("{point} is not ready in time"));
         }
+    }
+
+    /// Checks that the bench runs at the rules `applies` gives it: the
+    /// control node's newest, or this build's.
+    fn at_rules(&self, applies: Option<cluster::Applies>) {
+        assert_eq!(
+            virtax_cluster::rules_of(&self.agreed()),
+            applies.map_or(virtax_cluster::APPLIES.to, |applies| applies.to),
+            "the bench is at the rules its control node applies"
+        );
+    }
+
+    /// Waits until one of `points` is ready, and says which: the first ready
+    /// when several are.
+    async fn until_one_ready(&self, points: &[&str]) -> String {
+        let ready = tokio::time::timeout(PATIENCE, async {
+            loop {
+                let agreed = self.agreed();
+                let table = agreed.table::<virtax_cluster::state::Points>();
+                if let Some(found) = points.iter().find(|point| {
+                    table
+                        .get(&String::from(**point))
+                        .is_some_and(|found| found.ready)
+                }) {
+                    return String::from(*found);
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await;
+        ready.unwrap_or_else(|_| self.fail(&format!("none of {points:?} is ready in time")))
     }
 
     /// What each slot of `point`'s boot disk holds: read through a disk
@@ -2252,7 +2450,18 @@ impl Bench {
 /// disk held when its machine was held still for the try that went through.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_capture_tried_again_has_its_disk_frozen_only_while_its_machine_is_held_still() {
-    let bench = Bench::up(15, None).await;
+    for applies in AT_BOTH_RULES {
+        a_capture_tried_again_has_its_disk_frozen_only_while_its_machine_is_held_still_at(applies)
+            .await;
+    }
+}
+
+/// [`a_capture_tried_again_has_its_disk_frozen_only_while_its_machine_is_held_still`] at the rules `applies` gives the bench.
+async fn a_capture_tried_again_has_its_disk_frozen_only_while_its_machine_is_held_still_at(
+    applies: Option<cluster::Applies>,
+) {
+    let bench = Bench::up(15, applies).await;
+    bench.at_rules(applies);
     let (machine, disk) = ("mch-r", "dsk-mch-r");
     bench.machine(machine, "worker-0").await;
     let writing = Writing::start(machine, disk, &bench.serves());
@@ -2298,7 +2507,20 @@ async fn a_capture_tried_again_has_its_disk_frozen_only_while_its_machine_is_hel
 /// the point.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_machine_moved_while_a_capture_waits_is_held_still_for_the_point_where_it_runs_first() {
-    let bench = Bench::up(16, None).await;
+    for applies in AT_BOTH_RULES {
+        a_machine_moved_while_a_capture_waits_is_held_still_for_the_point_where_it_runs_first_at(
+            applies,
+        )
+        .await;
+    }
+}
+
+/// [`a_machine_moved_while_a_capture_waits_is_held_still_for_the_point_where_it_runs_first`] at the rules `applies` gives the bench.
+async fn a_machine_moved_while_a_capture_waits_is_held_still_for_the_point_where_it_runs_first_at(
+    applies: Option<cluster::Applies>,
+) {
+    let bench = Bench::up(16, applies).await;
+    bench.at_rules(applies);
     let (machine, disk) = ("mch-m", "dsk-mch-m");
     bench.machine(machine, "worker-0").await;
     let writing = Writing::start(machine, disk, &bench.serves());
@@ -2389,7 +2611,9 @@ impl Bench {
 /// that point.
 #[tokio::test(flavor = "multi_thread")]
 async fn two_points_waiting_on_one_machine_each_have_their_top_frozen_by_their_own_hold() {
-    two_points_waiting(11, "pnt-two-a", "pnt-two-b").await;
+    for applies in AT_BOTH_RULES {
+        two_points_waiting(11, applies, "pnt-two-a", "pnt-two-b").await;
+    }
 }
 
 /// As [`two_points_waiting_on_one_machine_each_have_their_top_frozen_by_their_own_hold`],
@@ -2397,22 +2621,49 @@ async fn two_points_waiting_on_one_machine_each_have_their_top_frozen_by_their_o
 /// still for in the order they were asked.
 #[tokio::test(flavor = "multi_thread")]
 async fn two_points_waiting_on_one_machine_are_held_still_for_in_the_order_they_were_asked() {
-    two_points_waiting(5, "pnt-two-d", "pnt-two-c").await;
+    for applies in AT_BOTH_RULES {
+        two_points_waiting(5, applies, "pnt-two-d", "pnt-two-c").await;
+    }
 }
 
-async fn two_points_waiting(place: u8, first_point: &str, second_point: &str) {
-    let bench = Bench::up(place, None).await;
+async fn two_points_waiting(
+    place: u8,
+    applies: Option<cluster::Applies>,
+    first_point: &str,
+    second_point: &str,
+) {
+    two_points_waiting_raised(place, applies, false, first_point, second_point).await;
+}
+
+/// [`two_points_waiting`], with the cluster raised to this build's rules
+/// once both points are asked and before either is held still for, when
+/// `raised`.
+async fn two_points_waiting_raised(
+    place: u8,
+    applies: Option<cluster::Applies>,
+    raised: bool,
+    first_point: &str,
+    second_point: &str,
+) {
+    let mut bench = Bench::up(place, applies).await;
+    bench.at_rules(applies);
     let (machine, disk) = ("mch-two", "dsk-mch-two");
     bench.machine(machine, "worker-0").await;
     let writing = Writing::start(machine, disk, &bench.serves());
     bench.ok("the first writes", writing.until_written(LEG / 4).await);
-    let memories = &bench.sides[0].memories;
+    let memories = bench.sides[0].memories.clone();
     memories
         .refusing_freezes
         .store(true, std::sync::atomic::Ordering::SeqCst);
     bench.capture(machine, first_point).await;
     bench.until_capture_waits(machine).await;
     bench.capture(machine, second_point).await;
+    if raised {
+        bench.restart_control().await;
+        bench.raise(virtax_cluster::APPLIES.to).await;
+        bench.at_rules(None);
+        bench.until_capture_waits(machine).await;
+    }
     bench.ok(
         "the writes before the first hold",
         writing.until_written(LEG / 4).await,
@@ -2421,7 +2672,20 @@ async fn two_points_waiting(place: u8, first_point: &str, second_point: &str) {
     memories
         .let_through
         .store(1, std::sync::atomic::Ordering::SeqCst);
-    bench.until_ready(first_point).await;
+    // Before the tenth rules the record names each point's top as it is
+    // asked, and the points are held still for in that order. From them it
+    // names none until the point is taken: either may go first, and each
+    // point's top is what its own hold froze.
+    let taken_first = bench.until_one_ready(&[first_point, second_point]).await;
+    if applies.is_some_and(|applies| applies.to < 10) && taken_first != first_point {
+        bench.fail(&format!(
+            "before the tenth rules {first_point}, asked first, is held still for first: {taken_first} was"
+        ));
+    }
+    let taken_second = match taken_first == first_point {
+        true => second_point,
+        false => first_point,
+    };
     bench.ok(
         "the writes between the two holds",
         writing.until_written(LEG / 4).await,
@@ -2430,11 +2694,29 @@ async fn two_points_waiting(place: u8, first_point: &str, second_point: &str) {
     memories
         .refusing_freezes
         .store(false, std::sync::atomic::Ordering::SeqCst);
-    bench.until_ready(second_point).await;
+    bench.until_ready(taken_second).await;
     let _ = writing.end();
-    bench.holds_through(first_point, first).await;
-    bench.holds_through(second_point, second).await;
+    bench.holds_through(&taken_first, first).await;
+    bench.holds_through(taken_second, second).await;
     bench.down().await;
+}
+
+/// Two points asked before the raise to the tenth rules and still waiting
+/// once it is agreed: each names the top the record froze at its ask, so the
+/// first point's hold, at the tenth rules, is cut at the second's top to one
+/// step. That step is frozen as before, not asked whether the disk was
+/// written, and the first point's top is the layer it froze. Each point's
+/// disk holds what the disk held when its machine was held still for it.
+#[tokio::test(flavor = "multi_thread")]
+async fn two_points_asked_before_the_raise_are_each_held_still_for_after_it() {
+    two_points_waiting_raised(
+        21,
+        Some(cluster::Applies { from: 5, to: 9 }),
+        true,
+        "pnt-raise-a",
+        "pnt-raise-b",
+    )
+    .await;
 }
 
 /// Nothing but a point's own hold freezes the layer it names as a disk's
@@ -2445,7 +2727,18 @@ async fn two_points_waiting(place: u8, first_point: &str, second_point: &str) {
 /// when its machine was held still for it.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_point_refused_at_its_hold_has_its_top_frozen_by_its_own_hold_and_no_later_one() {
-    let bench = Bench::up(9, None).await;
+    for applies in AT_BOTH_RULES {
+        a_point_refused_at_its_hold_has_its_top_frozen_by_its_own_hold_and_no_later_one_at(applies)
+            .await;
+    }
+}
+
+/// [`a_point_refused_at_its_hold_has_its_top_frozen_by_its_own_hold_and_no_later_one`] at the rules `applies` gives the bench.
+async fn a_point_refused_at_its_hold_has_its_top_frozen_by_its_own_hold_and_no_later_one_at(
+    applies: Option<cluster::Applies>,
+) {
+    let bench = Bench::up(9, applies).await;
+    bench.at_rules(applies);
     let (machine, disk) = ("mch-turn", "dsk-mch-turn");
     bench.machine(machine, "worker-0").await;
     let writing = Writing::start(machine, disk, &bench.serves());
@@ -2526,7 +2819,17 @@ async fn a_point_refused_at_its_hold_has_its_top_frozen_by_its_own_hold_and_no_l
 #[tokio::test(flavor = "multi_thread")]
 async fn a_capture_asked_during_a_quiet_pass_has_its_disk_frozen_only_while_its_machine_is_held_still()
  {
-    let bench = Bench::up(13, None).await;
+    for applies in AT_BOTH_RULES {
+        a_capture_asked_during_a_quiet_pass_has_its_disk_frozen_only_while_its_machine_is_held_still_at(applies).await;
+    }
+}
+
+/// [`a_capture_asked_during_a_quiet_pass_has_its_disk_frozen_only_while_its_machine_is_held_still`] at the rules `applies` gives the bench.
+async fn a_capture_asked_during_a_quiet_pass_has_its_disk_frozen_only_while_its_machine_is_held_still_at(
+    applies: Option<cluster::Applies>,
+) {
+    let bench = Bench::up(13, applies).await;
+    bench.at_rules(applies);
     let (machine, disk) = ("mch-q", "dsk-mch-q");
     bench.machine(machine, "worker-0").await;
     let writing = Writing::start(machine, disk, &bench.serves());
@@ -2652,5 +2955,222 @@ async fn a_point_tried_before_one_asked_before_it_waits_for_it_and_both_are_take
     bench.holds_through("pnt-mis-a", through).await;
     bench.holds_through("pnt-mis-b", through).await;
     super::super::lock(&super::super::MISORDERED).remove(&MachineId::from(machine));
+    bench.down().await;
+}
+
+impl Bench {
+    /// Stops side `side`'s storage server, as a crash or a restart takes it
+    /// away: every conversation with it ends.
+    async fn stop_storage(&mut self, side: usize) {
+        if let Some(serving) = self.sides[side].storage.take() {
+            serving.stop.cancel();
+            let _ = serving.served.await;
+        }
+    }
+
+    /// Takes away side `side`'s own copy of disk layer `layer`, as a lost
+    /// local disk does: what of it was pushed is in the pool still.
+    fn lose_copy(&self, side: usize, layer: &str) {
+        let copy = self.sides[side]
+            .directory
+            .join("local")
+            .join("layers")
+            .join(layer);
+        std::fs::remove_dir_all(&copy)
+            .unwrap_or_else(|why| panic!("the copy {} is taken away: {why}", copy.display()));
+    }
+
+    /// Starts side `side`'s storage server again, on what it kept.
+    fn start_storage(&mut self, side: usize) {
+        let side = &mut self.sides[side];
+        side.storage = Some(serve_storage(&side.directory, &side.memories, &self.stop));
+    }
+}
+
+/// A running machine whose disk its storage server cannot open once it
+/// started again (as in issue 2017: two captures asked while it was away,
+/// and the copy of the layer it was writing gone, so it cannot go on in it;
+/// the captures are refused, "volume ... is not warm here") is never stuck:
+/// a stop by force lets its disk go as it is (the storage server makes whole
+/// what it wrote and does not ask for a layer no server made), the machine
+/// is said stopped once it has, as every stopped machine is, the record has
+/// the disk let go, and the points asked of it fail, as points of a machine
+/// that stopped before their state was kept. Then the operator's order:
+/// below the tenth rules, where the record froze the disk ahead of the
+/// worker for the captures, the list of layers not whole names the one no
+/// server made and it is recorded empty; from the tenth, where a capture
+/// waits for the worker's word, none is named. Either way the machine
+/// started again opens its disk, and writes and reads it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_machine_whose_disk_cannot_be_had_back_is_ended_by_a_stop_by_force_and_its_points_fail() {
+    for applies in AT_BOTH_RULES {
+        a_machine_whose_disk_cannot_be_had_back_is_ended_by_a_stop_by_force_and_its_points_fail_at(
+            applies,
+        )
+        .await;
+    }
+}
+
+/// [`a_machine_whose_disk_cannot_be_had_back_is_ended_by_a_stop_by_force_and_its_points_fail`] at the rules `applies` gives the bench.
+async fn a_machine_whose_disk_cannot_be_had_back_is_ended_by_a_stop_by_force_and_its_points_fail_at(
+    applies: Option<cluster::Applies>,
+) {
+    let mut bench = Bench::up(0, applies).await;
+    bench.at_rules(applies);
+    let (machine, disk) = ("mch-lost", "dsk-mch-lost");
+    bench.machine(machine, "worker-0").await;
+    let writing = Writing::start(machine, disk, &bench.serves());
+    bench.ok("the first writes", writing.until_written(LEG / 4).await);
+    bench.stop_storage(0).await;
+    bench.lose_copy(0, &format!("{disk}-live"));
+    bench.capture(machine, "pnt-lost-a").await;
+    bench.capture(machine, "pnt-lost-b").await;
+    bench.start_storage(0);
+    let stuck = tokio::time::timeout(PATIENCE, async {
+        loop {
+            let waits =
+                crate::waiting::reason(&MachineId::from(machine), crate::waiting::Source::Capture)
+                    .unwrap_or_default();
+            if waits.contains("is not warm here") {
+                return waits;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await;
+    let Ok(stuck) = stuck else {
+        bench.fail(&format!(
+            "the machine's captures are not refused for its disk, so the case is not tried: {:?}",
+            bench.placed(machine)
+        ));
+    };
+    tracing::info!(stuck, "the machine waits for its disk");
+    bench
+        .propose(cluster::change::Change::StopMachine(cluster::StopMachine {
+            machine: machine.into(),
+            force: true,
+            grace: 0,
+        }))
+        .await;
+    let stopped = tokio::time::timeout(PATIENCE, async {
+        while !bench
+            .placed(machine)
+            .is_some_and(|placed| placed.phase() == model::Phase::Stopped)
+        {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await;
+    if stopped.is_err() {
+        bench.fail(&format!(
+            "a stop by force does not end the machine whose disk cannot be had back: {:?}",
+            bench.placed(machine)
+        ));
+    }
+    let volume = bench
+        .agreed()
+        .table::<virtax_cluster::state::Volumes>()
+        .get(&String::from(disk))
+        .cloned();
+    assert!(
+        volume
+            .as_ref()
+            .is_some_and(|volume| volume.open.is_none() && volume.held.is_none()),
+        "the disk is let go in the record once the machine is stopped: {volume:?}"
+    );
+    let failed = tokio::time::timeout(PATIENCE, async {
+        loop {
+            let agreed = bench.agreed();
+            let table = agreed.table::<virtax_cluster::state::Points>();
+            let why: Vec<Option<String>> = ["pnt-lost-a", "pnt-lost-b"]
+                .iter()
+                .map(|point| {
+                    table
+                        .get(&String::from(*point))
+                        .and_then(|found| found.failed.clone())
+                })
+                .collect();
+            if why.iter().all(Option::is_some) {
+                return why;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await;
+    let Ok(failed) = failed else {
+        bench.fail("the points of the machine stopped are not failed");
+    };
+    tracing::info!(?failed, "the points failed");
+    writing.end_with_its_disk_lost();
+    let not_whole = || {
+        virtax_cluster::apply::volumes_looked(
+            &bench.agreed(),
+            Some(&cluster::volumes_request::Of::Disk(disk.into())),
+        )
+        .into_iter()
+        .flat_map(|volume| volume.chain)
+        .filter(|layer| !layer.live && !layer.whole && layer.segments == 0)
+        .map(|layer| layer.layer)
+        .collect::<Vec<String>>()
+    };
+    let named = not_whole();
+    let looked = || {
+        virtax_cluster::apply::volumes_looked(
+            &bench.agreed(),
+            Some(&cluster::volumes_request::Of::Disk(disk.into())),
+        )
+    };
+    if virtax_cluster::rules_of(&bench.agreed()) >= 10 {
+        if !named.is_empty() {
+            bench.fail(&format!(
+                "from the tenth rules a capture waits for the worker's word, so no layer is named that no server made: {:?}",
+                looked()
+            ));
+        }
+    } else {
+        let [layer] = named.as_slice() else {
+            bench.fail(&format!(
+                "the operator's list of layers not whole names the one layer no server made: {named:?}; the disk: {:?}",
+                looked()
+            ));
+        };
+        tracing::info!(layer, "the layer no server made");
+        bench
+            .propose(cluster::change::Change::Reported(cluster::Reported {
+                reported: Some(cluster::reported::Reported::Empty(layer.clone())),
+                ..Default::default()
+            }))
+            .await;
+        assert_eq!(
+            not_whole(),
+            Vec::<String>::new(),
+            "once recorded empty, no layer of the disk is listed as not whole"
+        );
+    }
+    bench
+        .propose(cluster::change::Change::StartMachine(
+            cluster::StartMachine {
+                machine: machine.into(),
+                on: String::new(),
+            },
+        ))
+        .await;
+    bench
+        .until_on(machine, "worker-0", model::Phase::Running)
+        .await;
+    let writing = Writing::start(machine, disk, &bench.serves());
+    bench.ok(
+        "the disk opened again is written",
+        writing.until_written(LEG / 4).await,
+    );
+    bench.ok(
+        "the disk opened again holds its writes",
+        writing.read_back().await,
+    );
+    let said = writing.end();
+    assert!(
+        said.failed.is_empty(),
+        "no request on the disk opened again fails"
+    );
     bench.down().await;
 }

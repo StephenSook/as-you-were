@@ -12,7 +12,7 @@ use super::{Hand, STILL_AFTER, durable, lock, phase, refused};
 use crate::cluster::Cluster;
 use crate::link::Order;
 use crate::names::*;
-use crate::state::{Disk, Machine, Net, Phase, State};
+use crate::state::{Disk, Machine, Net, Phase, Point, State};
 use crate::vmm::Processes;
 use crate::waiting::{self, Source};
 
@@ -309,7 +309,8 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         self.remember_volumes(id, wanted);
         self.grow(state, id);
         match self.resize(id, wanted).await {
-            Ok(()) => waiting::over(id, Source::Resize),
+            Ok(None) => waiting::over(id, Source::Resize),
+            Ok(Some(kept)) => waiting::says(id, Source::Resize, kept),
             Err(error) => {
                 tracing::warn!(%id, "the machine is not resized yet: {error:#}");
                 waiting::says(id, Source::Resize, format!("{error:#}"));
@@ -318,9 +319,12 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         Ok(())
     }
 
-    async fn resize(&mut self, id: &MachineId, wanted: &Machine) -> anyhow::Result<()> {
+    /// Gives the machine's vmm the size the state wants, once for each size;
+    /// what its waiting words say while its guest keeps more memory than was
+    /// asked, if it does.
+    async fn resize(&mut self, id: &MachineId, wanted: &Machine) -> anyhow::Result<Option<String>> {
         let Some(running) = self.running.as_mut() else {
-            return Ok(());
+            return Ok(None);
         };
         if let Some(why) = resizing_waits(wanted) {
             anyhow::bail!(why);
@@ -329,7 +333,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         if running.altered.asked == Some(size)
             || (running.altered.asked.is_none() && (running.has.cpus, running.has.memory) == size)
         {
-            return Ok(());
+            return Ok(kept(running.has.memory, size.1));
         }
         let request = vmm::ResizeRequest {
             cpus: (running.has.cpus != size.0).then_some(size.0),
@@ -351,7 +355,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         running.phase = phase(busy.phase)?;
         running.has = busy.holding.as_ref().map(Has::from).unwrap_or_default();
         running.altered.asked = Some(size);
-        Ok(())
+        Ok(kept(running.has.memory, size.1))
     }
 
     fn telling_for(&self) -> Duration {
@@ -652,6 +656,174 @@ enum Plug<'a> {
     Net { net: &'a Net, tap: String },
 }
 
+/// The devices a hold must find its machine's vmm holding: the machine's as
+/// its record has them, or a capture's as its point names them, by name.
+pub(super) struct Named<'a> {
+    boot: &'a BlockName,
+    disks: &'a [Disk],
+    nets: &'a [Net],
+    by_volume: bool,
+}
+
+impl<'a> Named<'a> {
+    pub(super) fn record(machine: &'a Machine) -> Self {
+        Self {
+            boot: &machine.shape.boot,
+            disks: &machine.disks,
+            nets: &machine.shape.nets,
+            by_volume: true,
+        }
+    }
+
+    /// What `point` names, or nothing where its disks are not known.
+    pub(super) fn point(point: &'a Point) -> Option<Self> {
+        (!point.disks.is_empty()).then_some(Self {
+            boot: &point.shape.boot,
+            disks: &point.disks,
+            nets: &point.shape.nets,
+            by_volume: false,
+        })
+    }
+
+    fn names_disk(&self, held: &Disk) -> bool {
+        self.disks.iter().any(|named| {
+            named.name == held.name && (!self.by_volume || named.volume == held.volume)
+        })
+    }
+
+    fn names_net(&self, held: &Net) -> bool {
+        self.nets.iter().any(|named| named.is(held))
+    }
+}
+
+/// A device the vmm holds that is not named, or one named that it does not
+/// hold.
+enum Odd<'a> {
+    Disk(&'a BlockName),
+    Net(&'a NetName),
+}
+
+impl Odd<'_> {
+    fn said(&self) -> String {
+        match self {
+            Self::Disk(name) => format!("disk {name}"),
+            Self::Net(name) => format!("net {name}"),
+        }
+    }
+}
+
+/// The first device `has` holds that `named` does not name.
+fn held_not_named<'a>(has: &'a Has, named: &Named<'_>) -> Option<Odd<'a>> {
+    has.blocks
+        .iter()
+        .find(|disk| disk.name != *named.boot && !named.names_disk(disk))
+        .map(|disk| Odd::Disk(&disk.name))
+        .or_else(|| {
+            has.nets
+                .iter()
+                .find(|net| !named.names_net(net))
+                .map(|net| Odd::Net(&net.name))
+        })
+}
+
+/// The first device `named` names that `has` does not hold.
+fn named_not_held<'b>(has: &Has, named: &Named<'b>) -> Option<Odd<'b>> {
+    named
+        .disks
+        .iter()
+        .find(|disk| {
+            disk.name != *named.boot
+                && !has.blocks.iter().any(|held| {
+                    held.name == disk.name && (!named.by_volume || held.volume == disk.volume)
+                })
+        })
+        .map(|disk| Odd::Disk(&disk.name))
+        .or_else(|| {
+            named
+                .nets
+                .iter()
+                .find(|net| !has.nets.iter().any(|held| held.is(net)))
+                .map(|net| Odd::Net(&net.name))
+        })
+}
+
+/// Whether the vmm said what it holds: one that did not (a machine has a
+/// processor at least) is compared with nothing.
+fn said(has: &Has) -> bool {
+    has.cpus > 0
+}
+
+/// Whether the vmm holds exactly the devices `named` names.
+pub(super) fn holds_what_is_named(has: &Has, named: &Named<'_>) -> bool {
+    said(has) && held_not_named(has, named).is_none() && named_not_held(has, named).is_none()
+}
+
+/// A change of the machine's devices, as its record has them, that its vmm,
+/// holding `has` in `phase`, has not made yet, in the words a hibernation or
+/// a move that finds it waits or is called off with: none when the vmm has
+/// what the record has.
+pub(super) fn change_under_way(has: &Has, phase: Phase, record: &Machine) -> Option<String> {
+    if !said(has) {
+        return None;
+    }
+    let named = Named::record(record);
+    let leaving = held_not_named(has, &named);
+    let coming = named_not_held(has, &named);
+    let why = match (leaving, coming) {
+        (None, None) => return None,
+        _ if phase == Phase::Paused => {
+            String::from("a change made while it was paused has not taken effect: resume it first")
+        }
+        (Some(Odd::Disk(name)), _) => format!("its disk {name} is still in use inside the machine"),
+        (Some(Odd::Net(name)), _) => format!("its net {name} has not been taken away yet"),
+        (None, Some(odd)) => format!("its {} has not been given to it yet", odd.said()),
+    };
+    Some(why)
+}
+
+/// Why a capture of a machine whose vmm holds `has` is not taken now, when
+/// its point names `named` and the machine's record has `record`: its vmm
+/// holds a device the point does not name, which came after the point was
+/// asked (the record has it) or is still leaving (the record has it no
+/// more). One the point names that the vmm no longer holds does not stop
+/// it: the cluster fails such a point from the word, which names no top for
+/// that disk.
+pub(super) fn capture_waits(
+    has: &Has,
+    phase: Phase,
+    named: &Named<'_>,
+    record: &Machine,
+) -> Option<String> {
+    if !said(has) {
+        return None;
+    }
+    let odd = held_not_named(has, named)?;
+    let recorded = Named::record(record);
+    let came = match &odd {
+        Odd::Disk(name) => recorded.disks.iter().any(|disk| disk.name == **name),
+        Odd::Net(name) => recorded.nets.iter().any(|net| net.name == **name),
+    };
+    match came {
+        true => Some(format!(
+            "its {} came to it after the point was asked",
+            odd.said()
+        )),
+        false => change_under_way(has, phase, record),
+    }
+}
+
+/// What a machine waits with while its guest keeps `has` bytes of memory
+/// where `asked` were asked: none once it has no more than was asked.
+fn kept(has: u64, asked: u64) -> Option<String> {
+    (has > asked).then(|| {
+        format!(
+            "its size cannot be changed yet: its guest keeps {} MiB where {} MiB were asked",
+            has >> 20,
+            asked >> 20
+        )
+    })
+}
+
 /// Why a machine is not resized now, if it is not: a machine that moves is
 /// neither resized nor given or relieved of processors until its move is
 /// over, since what is prepared for it on the other worker is built as it is.
@@ -691,6 +863,7 @@ mod moving_tests {
             moving: None,
             gently: None,
             held_still_at_most: None,
+            ended: None,
             arriving: None,
             begin: None,
         };

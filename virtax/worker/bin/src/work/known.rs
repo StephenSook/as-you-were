@@ -170,7 +170,7 @@ impl MayEnd {
     pub(super) fn unused(socket: &Path, holds: &Holding) -> Option<Self> {
         let unused = matches!(
             holds,
-            Holding::Nothing | Holding::Machine(_, _, _, _, _, _, true)
+            Holding::Nothing | Holding::Machine(_, _, _, _, _, _, true, _)
         );
         unused.then(|| Self::at(socket))
     }

@@ -899,6 +899,7 @@ async fn disk_round() {
                 worker.order(ordered::Order::Freeze(virtax_storage::OrderFreeze {
                     volume: NAME.into(),
                     live: live.clone(),
+                    if_written: false,
                 }));
                 worker.until(|cluster| cluster.chain.contains(&live)).await;
                 if name == "freeze" {

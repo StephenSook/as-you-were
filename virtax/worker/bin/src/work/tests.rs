@@ -29,6 +29,8 @@ mod alter;
 mod arrived;
 mod back;
 mod behind;
+mod ended;
+mod ended_starting;
 mod ended_states;
 mod fabric;
 
@@ -431,6 +433,7 @@ mod gone;
 mod handover;
 mod held;
 mod hibernation;
+mod idle_disks;
 mod known;
 mod lacking;
 mod last;
@@ -955,6 +958,10 @@ impl Memory for FakeMemory {
 #[derive(Default)]
 struct Held {
     holding: Option<(machine::Machine, i32)>,
+    /// The memory the machine's guest keeps however little is asked, as a
+    /// guest that holds what it would give up: a resize to less answers with
+    /// no less than this of what it had.
+    keeps_memory: Option<u64>,
     taken_with_state: bool,
     taken_state: Option<Vec<u8>>,
     did: Vec<Did>,
@@ -993,6 +1000,8 @@ struct Held {
     /// What its next machine is kept as, and why its machine is not kept.
     keep: Option<kept::KeepRequest>,
     not_kept: Option<String>,
+    /// Why its machine's last run ended by a fault, as it says.
+    why_ended: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1003,6 +1012,9 @@ enum Did {
     },
     Plugged(String),
     Unplugged(String),
+    /// The machine's state was saved while its vmm held these blocks and
+    /// nets, by name.
+    Saved(Vec<String>),
     /// The machine let the device go late, its unplug answered NotGivenUp.
     LetGoLate(String),
     Resized {
@@ -1168,6 +1180,9 @@ impl States {
 struct StartsOf {
     refusing: std::sync::atomic::AtomicBool,
     refusing_resume: std::sync::atomic::AtomicBool,
+    /// The vmms' machines end as they start, before they run, with this
+    /// reason, none as a vmm of an older build gives.
+    ending: Mutex<Option<Option<String>>>,
     asked: std::sync::atomic::AtomicUsize,
     /// How many vmms were started.
     spawned: std::sync::atomic::AtomicUsize,
@@ -1259,6 +1274,7 @@ impl FakeVmm {
             prepared: held.prepared.is_some()
                 && held.restored.is_none()
                 && !self.9.load(std::sync::atomic::Ordering::SeqCst),
+            why_ended: held.why_ended.clone(),
         }))
     }
 
@@ -1616,6 +1632,14 @@ impl Vmm for FakeVmm {
             ));
         }
         self.keep_it()?;
+        let ending = self.6.ending.lock().unwrap().clone();
+        if let Some(why_ended) = ending {
+            let mut held = self.0.lock().unwrap();
+            held.boots += 1;
+            held.why_ended = why_ended;
+            drop(held);
+            return self.to(machine::Phase::Stopped);
+        }
         match request.into_inner().paused {
             Some(true) => self.to(machine::Phase::Paused),
             Some(false) | None => {
@@ -1759,6 +1783,17 @@ impl Vmm for FakeVmm {
         {
             let mut held = self.0.lock().unwrap();
             held.saves += 1;
+            let devices = held.holding.as_ref().map(|(machine, _)| {
+                machine
+                    .blocks
+                    .iter()
+                    .map(|block| block.name.clone())
+                    .chain(machine.nets.iter().map(|net| net.name.clone()))
+                    .collect::<Vec<_>>()
+            });
+            if let Some(devices) = devices {
+                held.did.push(Did::Saved(devices));
+            }
             if held
                 .holding
                 .as_ref()
@@ -1847,6 +1882,7 @@ impl Vmm for FakeVmm {
     ) -> Result<Response<vmm::Busy>, Status> {
         {
             let mut held = self.0.lock().unwrap();
+            let keeps = held.keeps_memory;
             let (machine, phase) = held
                 .holding
                 .as_mut()
@@ -1863,8 +1899,12 @@ impl Vmm for FakeVmm {
                     "over what the machine can reach",
                 ));
             }
+            let had = machine.memory;
             machine.cpus = cpus;
-            machine.memory = memory;
+            machine.memory = match keeps {
+                Some(keeps) => memory.max(keeps.min(had)),
+                None => memory,
+            };
             held.did.push(Did::Resized { cpus, memory });
         }
         self.busy()
@@ -1957,6 +1997,43 @@ impl Vmm for FakeVmm {
             .message()
             .await?
             .ok_or_else(|| Status::invalid_argument("init is asked nothing"))?;
+        if said.method == "/virtax.init.Init/Ended" {
+            let asked = init::EndedRequest::decode(said.said.unwrap_or_default().bytes.as_slice())
+                .map_err(|error| Status::invalid_argument(error.to_string()))?;
+            let machine = self
+                .0
+                .lock()
+                .unwrap()
+                .holding
+                .as_ref()
+                .map(|(held, _)| held.id.clone())
+                .unwrap_or_default();
+            ended::asked(&machine, asked.after);
+            let Some(ends) = ended::ends(&machine) else {
+                return Err(Status::unimplemented("this init knows no Ended"));
+            };
+            let end = match ends.into_iter().find(|end| end.number > asked.after) {
+                Some(end) => Some(end),
+                None => {
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                    None
+                }
+            };
+            if end.as_ref().is_some_and(|end| end.goes_off)
+                && let Some(slowly) = ended::goes_off_slowly(&machine)
+            {
+                // The machine goes off as init answers: the vmm holds it no
+                // more before the answer reaches the worker.
+                self.0.lock().unwrap().holding = None;
+                ended::on_its_way(&machine);
+                tokio::time::sleep(slowly).await;
+            }
+            return Ok(Response::new(Box::pin(tokio_stream::iter([Ok(
+                vmm::Characters {
+                    bytes: init::EndedAnswer { end }.encode_to_vec(),
+                },
+            )]))));
+        }
         if said.method == "/virtax.init.Init/Stop" {
             let stop = init::StopRequest::decode(said.said.unwrap_or_default().bytes.as_slice())
                 .map_err(|error| Status::invalid_argument(error.to_string()))?;
@@ -1979,6 +2056,9 @@ impl Vmm for FakeVmm {
         let refused = self.0.lock().unwrap().refuses_begin.clone();
         if let Some(words) = refused {
             return Err(Status::failed_precondition(words));
+        }
+        if ended::begins_later(&begun.machine) {
+            return Err(Status::unavailable("init does not answer its Begin yet"));
         }
         let answer = init::BeginAnswer {
             began: begun.machine.clone(),
@@ -2236,6 +2316,23 @@ struct FakeStorage {
 #[derive(Default)]
 struct Here {
     local: Vec<wire::AnyLayer>,
+    /// The volumes written since they were last frozen, as a disk's log
+    /// says it: a freeze ordered only if written leaves the others as they
+    /// are, frozen layers or none.
+    written: BTreeSet<String>,
+    /// A storage server of a build before rules 10: it does not read a
+    /// freeze's if_written, and freezes whatever was written.
+    freezes_whatever: bool,
+    /// Says no top in its answers to a freeze, as a build before the tenth
+    /// rules' does not.
+    says_no_top: bool,
+    /// Each volume's top frozen layer here, as its freezes here made it.
+    tops: BTreeMap<String, String>,
+    /// Disk layers pinned here that do not open: an Unchain naming one is
+    /// refused whole, as the storage server refuses it.
+    unopenable: BTreeSet<String>,
+    /// The Unchain orders done: volume, and the layers named.
+    unchained: Vec<(String, Vec<String>)>,
     /// Says it takes LetGo.
     lets_go: bool,
     /// The LetGo orders come: volume, and the layers named with it.
@@ -2316,6 +2413,8 @@ struct Here {
     unanswered_keeps: usize,
     saves: usize,
     freezing_slowly: bool,
+    /// Holds back the answer to every freeze not asked only if written.
+    freezing_slowly_unasked: bool,
     /// How many Freeze and Bring orders came.
     freeze_orders: usize,
     bring_orders: usize,
@@ -2359,7 +2458,9 @@ impl FakeStorage {
         match order {
             O::Warm(warm) => here.warming_slowly.contains(&warm.volume),
             O::Save(_) => here.saving_slowly,
-            O::Freeze(_) => here.freezing_slowly,
+            O::Freeze(freeze) => {
+                here.freezing_slowly || (here.freezing_slowly_unasked && !freeze.if_written)
+            }
             O::Drop(_) => here.dropping_slowly,
             O::Bring(_) => here.bringing_slowly,
             O::Release(release) if release.volume.starts_with("prepared-late") => !here
@@ -2530,6 +2631,32 @@ impl FakeStorage {
                     .push(("resume", resume.volume.clone()));
                 vec![told(wire::told::Told::Resumed(wire::TellResumed {
                     volume: resume.volume,
+                }))]
+            }
+            O::Unchain(unchain)
+                if unchain
+                    .layers
+                    .iter()
+                    .any(|layer| self.here.lock().unwrap().unopenable.contains(layer)) =>
+            {
+                vec![told(wire::told::Told::Failed(wire::TellFailed {
+                    order: Some(wire::Ordered {
+                        order: Some(O::Unchain(unchain)),
+                        trace: None,
+                    }),
+                    why: String::from("a pinned layer does not open here"),
+                    ..Default::default()
+                }))]
+            }
+            O::Unchain(unchain) => {
+                self.here
+                    .lock()
+                    .unwrap()
+                    .unchained
+                    .push((unchain.volume.clone(), unchain.layers.clone()));
+                vec![told(wire::told::Told::Unchained(wire::TellUnchained {
+                    volume: unchain.volume,
+                    layers: unchain.layers,
                 }))]
             }
             O::LetGo(let_go) => {
@@ -2772,8 +2899,53 @@ impl FakeStorage {
                     ..Default::default()
                 }))]
             }
+            O::Freeze(freeze)
+                if freeze.if_written
+                    && !self.here.lock().unwrap().freezes_whatever
+                    && !self.here.lock().unwrap().written.contains(&freeze.volume) =>
+            {
+                let live = self
+                    .lives
+                    .lock()
+                    .unwrap()
+                    .get(&freeze.volume)
+                    .cloned()
+                    .or_else(|| {
+                        self.cluster
+                            .state()
+                            .volumes
+                            .get(&VolumeName::from(freeze.volume.as_str()))
+                            .and_then(|volume| volume.live.clone())
+                            .map(|live| live.0)
+                    })
+                    .unwrap_or_default();
+                let top = self
+                    .here
+                    .lock()
+                    .unwrap()
+                    .tops
+                    .get(&freeze.volume)
+                    .cloned()
+                    .or_else(|| {
+                        self.cluster
+                            .record()
+                            .volumes
+                            .get(&VolumeName::from(freeze.volume.as_str()))
+                            .and_then(|volume| volume.frozen.last().cloned())
+                            .map(|top| top.0)
+                    })
+                    .unwrap_or_default();
+                vec![told(wire::told::Told::Unwritten(wire::TellUnwritten {
+                    volume: freeze.volume,
+                    live,
+                    top,
+                }))]
+            }
             O::Freeze(freeze) => {
-                self.here.lock().unwrap().freezes += 1;
+                let mut here = self.here.lock().unwrap();
+                here.freezes += 1;
+                here.written.remove(&freeze.volume);
+                drop(here);
                 let old = self
                     .lives
                     .lock()
@@ -2787,9 +2959,21 @@ impl FakeStorage {
                             .get(&VolumeName::from(freeze.volume.as_str()))
                             .and_then(|volume| volume.live.clone())
                     });
+                if let Some(old) = &old {
+                    self.here
+                        .lock()
+                        .unwrap()
+                        .tops
+                        .insert(freeze.volume.clone(), old.0.clone());
+                }
                 let mut said = vec![told(wire::told::Told::Frozen(wire::TellFrozen {
                     volume: freeze.volume,
                     live: freeze.live,
+                    top: old
+                        .as_ref()
+                        .filter(|_| !self.here.lock().unwrap().says_no_top)
+                        .map(|old| old.0.clone())
+                        .unwrap_or_default(),
                 }))];
                 said.extend(old.map(|layer| whole(wire::any_layer::Kind::Disk(layer.0))));
                 said
@@ -3779,7 +3963,9 @@ pub(super) fn wrote_in_a_window(
     windows: &[Vec<durable::recording::Step>],
     file: &std::path::Path,
 ) -> bool {
+    let aside = std::path::PathBuf::from(format!("{}.new", file.display()));
     windows.iter().flatten().any(|step| match step {
+        durable::recording::Step::Write(path) => *path == aside,
         durable::recording::Step::Rename(_, to) => to == file,
         durable::recording::Step::Remove(path) => path == file,
         _ => false,
@@ -4416,6 +4602,7 @@ async fn init_is_told_the_nets_after_each_start_and_again_only_when_what_it_is_t
                     moving: None,
                     gently: None,
                     held_still_at_most: None,
+                    ended: None,
                     arriving: None,
                     begin: Some(begin_of("n", &[])),
                 },
@@ -4668,6 +4855,7 @@ fn a_running_machine_the_state_places_elsewhere_by_mistake_is_kept() {
         moving: None,
         gently: None,
         held_still_at_most: None,
+        ended: None,
         arriving: None,
     };
     state
@@ -6970,7 +7158,7 @@ impl Bench {
         .unwrap()
         .with_silences(silences);
         let runs = crate::work::runs::Runs::default();
-        let worker = worker.with_runs(runs.clone());
+        let worker = worker.with_runs(runs.clone()).unwrap();
         let shared = Arc::clone(&worker.shared);
         let working = tokio::spawn(worker.work(stop.clone()));
         Self {
@@ -7364,6 +7552,8 @@ async fn a_layer_of_memory_held_already_from_an_earlier_try_is_brought_again_who
         slowed: None,
         stalls: 0,
         fresh: 0,
+        why_ended: None,
+        ended: None,
     };
     hand.bring(None, std::slice::from_ref(&layer))
         .await
@@ -7974,6 +8164,7 @@ fn a_move_carries_each_net_with_its_own_scope_and_never_guesses_one() {
         moving: None,
         gently: None,
         held_still_at_most: None,
+        ended: None,
         arriving: None,
     };
     let id = MachineId::from("m");
@@ -8921,6 +9112,7 @@ fn a_point_ready_before_it_is_taken_holds_up_no_freeze_and_no_move() {
             moving: None,
             gently: None,
             held_still_at_most: None,
+            ended: None,
             arriving: None,
         },
     );
@@ -8976,4 +9168,79 @@ fn a_point_ready_before_it_is_taken_holds_up_no_freeze_and_no_move() {
         super::waiting_tops(&state).is_empty(),
         "a ready point holds up no freeze"
     );
+}
+
+/// The machines kept as arriving here, as a start reads them after a power
+/// loss: no file is no machine; a file there that does not read stops the
+/// worker in words that name it, never taken for no machine, as one still
+/// arriving would then be started from its disks.
+#[test]
+fn machines_kept_arriving_that_do_not_read_stop_the_worker_in_words_that_name_the_file() {
+    let directory = tempfile::tempdir().unwrap();
+    let file = crate::work::arriving_path(&directory.path().join("held.json"));
+    assert!(
+        crate::work::kept_arriving(&file).unwrap().is_empty(),
+        "no file: none arriving"
+    );
+    std::fs::write(&file, [0u8; 32]).unwrap();
+    let said = format!("{:#}", crate::work::kept_arriving(&file).unwrap_err());
+    assert!(
+        said.contains(&file.display().to_string())
+            && said.contains("does not read as the machines arriving here")
+            && said.contains("does not start"),
+        "{said}"
+    );
+}
+
+/// What this worker holds, as a start reads it after a power loss: a file of
+/// zeros stops the worker in words that name it, and what a held-still
+/// window left beside it is removed, the file read as it was before.
+#[test]
+fn what_this_worker_holds_is_read_as_last_made_safe_after_a_power_loss() {
+    let directory = tempfile::tempdir().unwrap();
+    let held = directory.path().join("held.json");
+    std::fs::write(&held, [0u8; 64]).unwrap();
+    let said = format!("{:#}", crate::work::Held::load(&held).err().unwrap());
+    assert!(
+        said.contains(&held.display().to_string())
+            && said.contains("does not read as what this worker holds"),
+        "{said}"
+    );
+    std::fs::write(&held, b"{}").unwrap();
+    std::fs::write(directory.path().join("held.json.new"), [0u8; 64]).unwrap();
+    assert!(crate::work::Held::load(&held).is_ok());
+    assert!(
+        !directory.path().join("held.json.new").exists(),
+        "what a window left beside it is removed"
+    );
+}
+
+/// The record a worker run with `--record` keeps on its own is as last made
+/// safe after a power loss of either kind: each change is synced before the
+/// next is taken.
+#[test]
+fn a_record_kept_on_a_worker_s_own_is_as_last_changed_after_a_power_loss() {
+    use crate::work::durable::power_loss::{Lost, PowerLoss};
+    for lost in [Lost::Names, Lost::Bytes] {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("record.json");
+        let steps = Arc::new(PowerLoss::default());
+        {
+            let local = Local::open("worker-0".into(), path.clone(), || {
+                State::new(64 * MIB, Vec::new())
+            })
+            .unwrap();
+            local.written_with(steps.clone() as Arc<dyn crate::work::durable::Steps>);
+            local
+                .change(|state| state.images.insert("image-a".into()))
+                .unwrap();
+        }
+        steps.lose(lost);
+        let again =
+            Local::open("worker-0".into(), path, || State::new(64 * MIB, Vec::new())).unwrap();
+        assert!(
+            again.state().images.contains(&LayerName::from("image-a")),
+            "{lost:?}: the record as last changed"
+        );
+    }
 }

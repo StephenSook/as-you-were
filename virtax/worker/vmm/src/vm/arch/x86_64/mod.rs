@@ -88,6 +88,12 @@ pub fn asks_to_end(place: u64, data: &[u8]) -> Option<Ending> {
         .or_else(|| at(layout::POWER).and_then(|offset| legacy::Power::asks(offset, data)))
 }
 
+/// arm64's ask for aborts without a syndrome: x86-64's KVM emulates what it
+/// traps, and has none to give.
+pub fn aborts_to_vmm(_vm: &VmFd) -> bool {
+    false
+}
+
 pub struct Psci;
 
 impl Psci {

@@ -200,6 +200,7 @@ impl Host {
         let worker = self
             .worker(cluster, &sockets, records.clone())
             .with_runs(runs.clone())
+            .unwrap()
             .with_keeps(records.map(|_| self.keeps()));
         let worker = match asked {
             Some(asked) => worker.answering(asked),

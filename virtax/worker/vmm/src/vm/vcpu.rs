@@ -165,6 +165,9 @@ pub struct Buses {
     pub ports: Bus,
     pub memory: Bus,
     pub psci: super::arch::Psci,
+    /// What the machine is shown read-only (its assets), by guest address:
+    /// cache maintenance there is stepped over on arm64 (arch's abort.rs).
+    pub readonly: Vec<std::ops::Range<u64>>,
     /// Where the machine is kept, if it is.
     pub keep: Option<Arc<Keep>>,
 }
@@ -634,6 +637,12 @@ fn run(id: usize, cell: Vcpu, gate: &Gate, buses: &Buses, endings: &UnboundedSen
                 let function = call.nr;
                 buses.psci.call(id, &vcpu, function, kick_thread);
             }
+            #[cfg(target_arch = "aarch64")]
+            Ok(VcpuExit::Unsupported(kvm_bindings::KVM_EXIT_ARM_NISV)) => {
+                if let Err(words) = super::arch::without_syndrome(&mut vcpu, &buses.readonly) {
+                    break Some(Ending::Crash(words));
+                }
+            }
             Ok(other) => tracing::debug!(exit = ?other, "unhandled exit"),
             Err(error) if matches!(error.errno(), libc::EINTR | libc::EAGAIN) => {
                 vcpu.set_kvm_immediate_exit(0);
@@ -681,6 +690,7 @@ mod tests {
             ports,
             memory,
             psci: crate::vm::arch::Psci,
+            readonly: Vec::new(),
             keep: None,
         };
         let data = [7; 4];

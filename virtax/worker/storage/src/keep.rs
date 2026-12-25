@@ -495,6 +495,8 @@ struct Records {
     asked: HashMap<VolumeName, Record>,
     held: HashMap<VolumeName, Held>,
     asking: BTreeMap<u64, Question>,
+    /// Layers whose Whole could not be kept yet. True if Empty came after it.
+    delayed_whole: HashMap<LayerName, bool>,
     questions: u64,
     /// Whether a worker opened the link since this server started.
     back: bool,
@@ -1180,7 +1182,16 @@ impl Keep {
                 });
             }
         }
-        record.froze |= record.volume.chain != disk.chain;
+        // The worker can be ahead of the disk: opening the layer this server
+        // was still writing is no freeze to report after a crash.
+        if record.volume.chain.live != disk.chain.live {
+            record.froze = record
+                .volume
+                .chain
+                .live
+                .as_ref()
+                .is_some_and(|live| disk.chain.frozen.contains(live));
+        }
         record.volume.chain = disk.chain.clone();
         record.volume.size = disk.size;
         record.moving = moving;
@@ -1244,6 +1255,21 @@ impl Keep {
             let chain = &mut record.volume.chain;
             chain.frozen.extend(chain.live.replace(live.clone()));
             record.froze = true;
+        })
+    }
+
+    /// The engine found these frozen layers whole and empty. Keep the shorter
+    /// chain before the engine lets go of them: their places can be used again.
+    pub(crate) fn unchain(
+        &self,
+        volume: &VolumeName,
+        layers: &[LayerName],
+    ) -> Result<(), EngineError> {
+        self.change(volume, |record| {
+            record.volume.chain.frozen.retain(|it| !layers.contains(it));
+            record.places.retain(|_, usage| {
+                !matches!(layer_of(usage), Some(AnyLayer::Disk(layer)) if layers.contains(layer))
+            });
         })
     }
 
@@ -1739,7 +1765,41 @@ impl Kept {
                 of: Some(of),
             } => {
                 let change = Change::Whole(layer.clone(), of.clone());
-                self.keep.note(&change, again, tell)
+                let mut sent = false;
+                let result = self.keep.note(&change, again, || {
+                    tell();
+                    sent = true;
+                });
+                if let AnyLayer::Disk(name) = layer {
+                    if result.is_err() {
+                        let mut records = self.keep.records();
+                        records.delayed_whole.entry(name.clone()).or_default();
+                    } else if again {
+                        let empty = self.keep.records().delayed_whole.remove(name);
+                        if sent && empty == Some(true) {
+                            self.link.tell(Told::Empty(vec![name.clone()]));
+                        }
+                    }
+                }
+                result
+            }
+            Told::Empty(layers) => {
+                // The record takes Empty only after Whole, even when keeping
+                // the places of the latter has to be tried again.
+                let mut ready = layers.clone();
+                let mut records = self.keep.records();
+                ready.retain(|layer| match records.delayed_whole.get_mut(layer) {
+                    Some(empty) => {
+                        *empty = true;
+                        false
+                    }
+                    None => true,
+                });
+                drop(records);
+                if !ready.is_empty() {
+                    self.link.tell(Told::Empty(ready));
+                }
+                Ok(())
             }
             Told::Dropped(volume) | Told::LetGo(volume) => self.keep.dropped(volume, tell),
             _ => {

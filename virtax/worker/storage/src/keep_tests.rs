@@ -199,6 +199,47 @@ fn a_crash_finds_the_disk_as_it_was_last_open_and_so_does_the_next_crash() {
 }
 
 #[test]
+fn a_crash_repeats_a_freeze_made_here_but_not_one_still_to_be_made() {
+    let before = volume(&["l0"], "l1");
+    let after = volume(&["l0", "l1"], "l2");
+    for (said, opened, expected) in [
+        (&before, &after, Some(LayerName::from("l2"))),
+        (&after, &before, None),
+    ] {
+        let server = Server::new();
+        let keep = server.boots("a", None);
+        let kept = asking(&keep, Worker::with(said.clone(), Vec::new()));
+        kept.volume(&name()).unwrap();
+        keep.opened(opened, By::Worker, false).unwrap();
+
+        let next = server.boots("b", Some("a"));
+        let (saved, _) = next.saved(&name()).expect("raised").unwrap();
+        assert_eq!(&saved, opened);
+        next.opened(&saved, By::Kept, false).unwrap();
+        assert_eq!(next.unheard_freeze(&name()), expected);
+    }
+}
+
+#[test]
+fn a_crash_after_an_unchain_finds_neither_the_empty_layer_nor_its_places() {
+    let server = Server::new();
+    let keep = server.boots("a", None);
+    opens(
+        &keep,
+        Worker::with(
+            volume(&["l0", "l1"], "l2"),
+            vec![sealed(1, "l0"), sealed(2, "l1"), held(3, "l2")],
+        ),
+    );
+    keep.unchain(&name(), &["l1".into()]).unwrap();
+    let after = server.boots("b", Some("a"));
+    assert_eq!(
+        after.saved(&name()).expect("raised").unwrap(),
+        (volume(&["l0"], "l2"), vec![sealed(1, "l0"), held(3, "l2")])
+    );
+}
+
+#[test]
 fn a_whole_layer_keeps_the_places_it_is_made_of_alone() {
     let server = Server::new();
     let keep = server.boots("a", None);
@@ -933,6 +974,29 @@ fn the_worker_is_told_of_a_drop_once_the_answer_is_gone() {
     });
     assert_eq!(told(), 1);
     assert!(!server.answer().exists());
+}
+
+#[test]
+fn a_whole_that_could_not_be_kept_still_goes_before_empty() {
+    let server = Server::new();
+    let worker = Arc::new(Worker::with(volume(&["l0"], "l1"), vec![held(1, "l0")]));
+    let kept = Kept {
+        keep: server.boots("a", None),
+        link: worker.clone(),
+    };
+    keep_open(&kept);
+    let whole = Told::Whole {
+        layer: disk("l0"),
+        of: Some(Vec::new()),
+    };
+    let empty = Told::Empty(vec!["l0".into()]);
+    sticks(&server);
+    assert!(kept.keeps(&whole, false).is_err());
+    kept.tell(empty.clone());
+    assert!(worker.told.lock().unwrap().is_empty());
+    comes_loose(&server);
+    kept.keeps(&whole, true).unwrap();
+    assert_eq!(*worker.told.lock().unwrap(), [whole, empty]);
 }
 
 /// Told of it, the cluster grants the place to any other disk.

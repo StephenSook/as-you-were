@@ -42,6 +42,8 @@ struct Held {
     /// The machine ended itself and its disks are being let go: it is not
     /// yet stopped, and nothing more may be done with it until it is.
     ending: bool,
+    /// Why the machine's last run ended by itself, until it boots again.
+    why_ended: Option<String>,
     /// Why this vmm ended it, when it must not run here any more.
     ended: Option<String>,
     kept: Option<Keeping>,
@@ -393,6 +395,33 @@ fn with_msrs(answered: &mut proto::HoldingAnswer, msrs: Vec<u32>) {
     }
 }
 
+/// What the vmm says of a machine that switched itself off.
+const SWITCHED_OFF: &str = "the machine switched itself off";
+
+/// The machine of `held` stopped by its own `ending`, which restarts it only
+/// while it runs: why it ended, by a fault or by switching itself off, is
+/// kept until it boots again.
+fn stopped_by(held: &mut Held, ending: Ending) {
+    match ending {
+        Ending::Reset => {
+            tracing::info!(machine = %held.machine.id, "the machine restarted itself as it was being stopped; it stays stopped");
+        }
+        Ending::PowerOff => {
+            tracing::info!(machine = %held.machine.id, "the machine powered itself off");
+            held.why_ended = Some(String::from(SWITCHED_OFF));
+        }
+        Ending::Crash(reason) => {
+            tracing::error!(machine = %held.machine.id, %reason, "the machine crashed");
+            held.why_ended = Some(reason);
+        }
+        Ending::NotServed(why) => {
+            tracing::error!(machine = %held.machine.id, why, "the machine is ended: it does not belong to this server any more");
+            held.ended = Some(why);
+        }
+    }
+    held.phase = Phase::Stopped;
+}
+
 fn busy(held: &Held) -> proto::Busy {
     let shape = match (&held.vm, &held.prepared) {
         (Some(vm), _) => Some((vm.shape(), vm.shown().to_string())),
@@ -414,6 +443,7 @@ fn busy(held: &Held) -> proto::Busy {
         prepared: held.prepared.is_some(),
         lost: held.vm.as_ref().map_or_else(Vec::new, Vm::lost),
         reset: held.vm.as_ref().map_or_else(Vec::new, Vm::reset),
+        why_ended: held.why_ended.clone(),
     }
 }
 
@@ -1162,6 +1192,7 @@ impl Shared {
         held.ended = None;
         held.run = run;
         held.boots += 1;
+        held.why_ended = None;
         sized(held);
         let runtime = tokio::runtime::Handle::current();
         let shared = self.clone();
@@ -1223,11 +1254,7 @@ impl Shared {
             return;
         }
         match ending {
-            Ending::Reset if held.phase != Phase::Running => {
-                tracing::info!(machine = %held.machine.id, "the machine restarted itself as it was being stopped; it stays stopped");
-                held.phase = Phase::Stopped;
-            }
-            Ending::Reset => {
+            Ending::Reset if held.phase == Phase::Running => {
                 tracing::info!(machine = %held.machine.id, "the machine restarts itself");
                 if let Err(error) = self.boot(held, None, false) {
                     tracing::error!(
@@ -1242,19 +1269,7 @@ impl Shared {
                     }
                 }
             }
-            Ending::PowerOff => {
-                tracing::info!(machine = %held.machine.id, "the machine powered itself off");
-                held.phase = Phase::Stopped;
-            }
-            Ending::Crash(reason) => {
-                tracing::error!(machine = %held.machine.id, %reason, "the machine crashed");
-                held.phase = Phase::Stopped;
-            }
-            Ending::NotServed(why) => {
-                tracing::error!(machine = %held.machine.id, why, "the machine is ended: it does not belong to this server any more");
-                held.phase = Phase::Stopped;
-                held.ended = Some(why);
-            }
+            ending => stopped_by(held, ending),
         }
         if held.phase == Phase::Stopped {
             held.forget_kept();
@@ -1491,6 +1506,7 @@ impl vmm_server::Vmm for Orders {
                 channel: None,
                 prepared: None,
                 ending: false,
+                why_ended: None,
                 ended: None,
                 kept,
             };

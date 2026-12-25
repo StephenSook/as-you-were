@@ -6,7 +6,7 @@ use super::*;
 impl Bench {
     /// Has `machine` move to `to` and waits until it runs there, or else says
     /// why it does not, as the other tests here do.
-    async fn moves(&self, machine: &str, to: &str) -> Result<(), String> {
+    pub(super) async fn moves(&self, machine: &str, to: &str) -> Result<(), String> {
         let before = self.placed(machine).and_then(|placed| placed.called_off);
         self.move_to(machine, to, Hold::Generous).await?;
         self.until_moved_asking_again(machine, to, before, Hold::Generous, false)
