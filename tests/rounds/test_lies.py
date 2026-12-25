@@ -322,8 +322,15 @@ def test_a_guest_that_was_gone_before_its_line(tmp_path):
 def test_each_processor_is_asked_on_itself(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     work.started()
-    slept, sleep = [], time.sleep
-    monkeypatch.setattr(time, "sleep", lambda s: (slept.append(os.sched_getaffinity(0)), sleep(s)))
+    slept, sleep, here = [], time.sleep, threading.get_ident()
+
+    def noted(s):
+        # a thread that an earlier test left behind sleeps too, and it is not the one that is asked here
+        if threading.get_ident() == here:
+            slept.append(os.sched_getaffinity(0))
+        sleep(s)
+
+    monkeypatch.setattr(time, "sleep", noted)
     before = os.sched_getaffinity(0)
     found = work.devices("0" * 64, {}, work.Console("console"), None)
     assert slept == [{cpu} for cpu in sorted(before)]
