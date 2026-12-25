@@ -633,3 +633,107 @@ async fn a_machine_with_one_of_two_disks_that_lacks_confirmed_writes_does_not_st
     until("both disks are let go", || held(&staged) == [None, None]).await;
     staged.down().await;
 }
+
+/// A copy was made of a machine's disk just before the server crashed, so the
+/// log beneath both was closed and nothing of it is in the pool yet. That log
+/// lacks writes the machine had been told of. The machine is removed. The copy
+/// is not served as if nothing had been written to that log.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_copy_over_a_log_that_lacks_confirmed_writes_is_not_served_as_empty() {
+    let mut staged = Staged::up(52).await;
+    until("the new store is known", || !store_of(&staged).0).await;
+    staged.machine("mch-source", SMALL).await;
+    let state = |staged: &Staged| staged.control.repository().agreed().1;
+    let volume = |staged: &Staged, disk: &str| {
+        state(staged)
+            .table::<virtax_cluster::state::Volumes>()
+            .get(&String::from(disk))
+            .cloned()
+            .expect("the disk")
+    };
+    let closed = volume(&staged, "dsk-mch-source").chain;
+    let closed = closed.last().expect("a live layer").layer.clone();
+
+    staged.stop_storage().await;
+    staged
+        .propose(cluster::change::Change::CopyDisk(cluster::CopyDisk {
+            id: "dsk-copied".into(),
+            made: None,
+            disk: "dsk-mch-source".into(),
+            described: None,
+            live: "dsk-copied-live".into(),
+            source_live: "dsk-copied-source-live".into(),
+        }))
+        .await;
+    let local = staged.directory.path().join("local");
+    let short = "its log ends after 6 batches, and 8 were answered: 2 are missing";
+    let (identity, _) = virtax_storage::identity::Identity::open(&local).expect("the store");
+    identity
+        .refuse_lacking(&"dsk-mch-source".into(), &closed.as_str().into(), short)
+        .expect("written down");
+    drop(identity);
+    staged.start_storage(false);
+    staged
+        .until_phase("mch-source", model::Phase::Stopped)
+        .await;
+    println!("PROBE before: {:?}", volume(&staged, "dsk-copied"));
+
+    staged
+        .propose(cluster::change::Change::RemoveMachine(
+            cluster::RemoveMachine {
+                machine: "mch-source".into(),
+            },
+        ))
+        .await;
+    until("the first disk is let go", || {
+        volume(&staged, "dsk-mch-source").held.is_none()
+    })
+    .await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let agreed = state(&staged);
+    let disks = agreed.table::<virtax_cluster::state::Disks>();
+    let layers = agreed.table::<virtax_cluster::state::Layers>();
+    let known: Vec<_> = layers
+        .in_order()
+        .filter(|layer| format!("{layer:?}").contains(&closed))
+        .collect();
+    println!(
+        "PROBE after: ready {:?}, the closed layer {known:?}",
+        disks
+            .get(&String::from("dsk-copied"))
+            .map(|disk| disk.ready)
+    );
+    let made = change(cluster::change::Change::CreateMachine(
+        cluster::CreateMachine {
+            id: "mch-copied".into(),
+            made: None,
+            start: Some(model::Start {
+                from: Some(model::start::From::Efi(model::FromEfi {
+                    architecture: None,
+                    disk: "dsk-copied".into(),
+                    size: Some(model::Size {
+                        cpus: 1,
+                        memory: SMALL,
+                        most: None,
+                    }),
+                })),
+            }),
+            described: None,
+            devices: Vec::new(),
+            on: String::new(),
+        },
+    ));
+    let made = staged.control.proposer().propose(made).await;
+    println!("PROBE made: {made:?}");
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    let says = worker_says("mch-copied");
+    let agreed = state(&staged);
+    let machine = agreed
+        .table::<virtax_cluster::state::Machines>()
+        .get(&String::from("mch-copied"))
+        .cloned();
+    println!("PROBE machine: {machine:?}, {says:?}");
+    let copy = volume(&staged, "dsk-copied");
+    assert!(copy.open.is_none(), "served: {copy:?}");
+    staged.down().await;
+}
