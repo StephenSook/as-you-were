@@ -20,12 +20,13 @@ const LOOK: Duration = Duration::from_millis(200);
 /// How long a change of the kernel's settings or of virtax' own files can. They are read as seldom because they are many
 /// and hardly ever change.
 const LOOK_AT_ALL: Duration = Duration::from_secs(5);
-/// On a slow server a look takes long, and its machines need the processors most. So this has at most one part in so many of
-/// the time of one processor, whatever a look takes there.
+/// On a slow server a look costs more, and its machines need the processors most. So this has at most one part in so many of
+/// the time of one processor, whatever a look costs there.
 const PART: u32 = 50;
-/// So much time without a use of its part it may use at once. A list after a quiet while does not wait then.
-const SAVED: Duration = Duration::from_secs(1);
-/// A computer can stand still in the middle of a look. That is no work, and the list must not get older by more than this.
+/// So much time without a use of its part it may use at once. A list after a quiet while does not wait then, and on a fast
+/// server the next ones do not either: a few ports are often made together.
+const SAVED: Duration = Duration::from_secs(5);
+/// The list must not get older by more than this, whatever a look costs.
 const MOST: Duration = Duration::from_secs(10);
 /// The messages of one change come together, and one list is enough for them.
 const BURST: Duration = Duration::from_millis(20);
@@ -36,7 +37,7 @@ pub struct Keeper {
     file: PathBuf,
     /// Open for as long as this one writes.
     _alone: File,
-    /// Where things lie in the kernel. To ask for it takes most of the time.
+    /// Where things lie in the kernel. To ask for it takes most of the time, so it is kept also when a list fails.
     kernel: Option<Shape>,
 }
 
@@ -66,8 +67,8 @@ impl Keeper {
             Some(kernel) if known::stands(&kernel) => kernel,
             _ => known::kernel()?,
         };
+        self.kernel = Some(kernel.clone());
         let mut now = Known::now(kernel)?;
-        self.kernel = Some(now.kernel.clone());
         // The file may have been taken away or be from an earlier start.
         let last = Known::read(&self.file).ok().filter(|last| last.boot == now.boot);
         now.number = last.as_ref().map_or(0, |last| last.number);
@@ -98,17 +99,38 @@ pub fn follow(file: &Path, mut say: impl FnMut(Result<&Known, &str>)) -> Result<
     })
 }
 
+/// The processor time of this thread and of the programs that it ran to their end. To wait for a processor, or for a computer
+/// that stands still, is no work and takes nothing from a machine.
+fn worked() -> Duration {
+    // SAFETY: a structure of numbers, for which zeros are a value.
+    let mut others: libc::rusage = unsafe { std::mem::zeroed() };
+    // SAFETY: the kernel writes one such structure, and of its own children a process may always ask.
+    unsafe { libc::getrusage(libc::RUSAGE_CHILDREN, &raw mut others) };
+    let of = |time: libc::timeval| {
+        Duration::from_secs(time.tv_sec.unsigned_abs()) + Duration::from_micros(time.tv_usec.unsigned_abs())
+    };
+    clock(libc::CLOCK_THREAD_CPUTIME_ID) + of(others.ru_utime) + of(others.ru_stime)
+}
+
+fn clock(which: libc::clockid_t) -> Duration {
+    let mut time = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    // SAFETY: the kernel writes one such structure, and with the clocks above the call cannot fail.
+    unsafe { libc::clock_gettime(which, &raw mut time) };
+    Duration::from_secs(time.tv_sec.unsigned_abs()) + Duration::from_nanos(time.tv_nsec.unsigned_abs())
+}
+
 /// Looks again and again, and takes everything when a look finds something new, when the kernel says so, or after a while.
 fn turns<T: PartialEq>(
     messages: &Messages,
     look: impl Fn() -> T,
     mut take: impl FnMut(),
 ) -> Result<Infallible, String> {
+    // The first list asks the kernel where things lie, and that costs more than hundreds of looks. It is made once in a start
+    // and is not counted: or what comes right after a start would not be seen for ten seconds.
+    let mut before = look();
+    take();
     let mut share = Share { paid: Instant::now() };
-    let mut before = share.of(&look);
     loop {
-        // What the look before this found is not old yet, so this does not wait for its part: it is counted afterwards.
-        share.of(&mut take);
         let from = Instant::now();
         before = loop {
             let told = messages.wait(share.owed().max(LOOK))?;
@@ -122,6 +144,8 @@ fn turns<T: PartialEq>(
                 break now;
             }
         };
+        // What the look before this found is not old yet, so this does not wait for its part: it is counted afterwards.
+        share.of(&mut take);
     }
 }
 
@@ -132,13 +156,13 @@ struct Share {
 }
 
 impl Share {
-    /// Does this and counts how long it took. Waiting for a processor counts too: then others need it.
+    /// Does this and counts what it cost.
     fn of<T>(&mut self, work: impl FnOnce() -> T) -> T {
-        let from = Instant::now();
+        let (from, before) = (Instant::now(), worked());
         let done = work();
-        let now = Instant::now();
+        let cost = worked().saturating_sub(before);
         let begins = from.checked_sub(SAVED).map_or(self.paid, |saved| saved.max(self.paid));
-        self.paid = (begins + (now - from) * PART).min(now + MOST);
+        self.paid = (begins + cost * PART).min(Instant::now() + MOST);
         done
     }
 
@@ -299,8 +323,8 @@ impl Messages {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
     use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::{Arc, RwLock};
 
     use super::*;
 
@@ -359,20 +383,32 @@ mod tests {
         assert!(!folder.exists(), "to ask makes nothing");
     }
 
-    /// How often `turns` looked and took within this time, when each of both keeps a processor for so long and each look
-    /// finds something new.
-    fn played(time: Duration, look: Duration, take: Duration) -> (u32, u32) {
+    /// What a program costs is counted for the whole process, so for all tests that run at that moment. The one that runs
+    /// such a program holds this alone.
+    static COUNTED: RwLock<()> = RwLock::new(());
+
+    /// Keeps a processor for so long.
+    fn work(time: Duration) {
+        let from = clock(libc::CLOCK_THREAD_CPUTIME_ID);
+        while clock(libc::CLOCK_THREAD_CPUTIME_ID) - from < time {
+            std::hint::spin_loop();
+        }
+    }
+
+    /// How often `turns` looked and took within this time, when each of both does this and each look finds something new.
+    fn played(time: Duration, look: impl Fn() + Send + 'static, take: impl Fn() + Send + 'static) -> (u32, u32) {
+        let _together = COUNTED.read();
         let counts = Arc::new([AtomicU32::new(0), AtomicU32::new(0)]);
         let of_it = Arc::clone(&counts);
         // It never ends by itself, so it goes with the program of the test.
         thread::spawn(move || {
             let messages = Messages::open().expect("a socket");
             let looked = || {
-                thread::sleep(look);
+                look();
                 of_it[0].fetch_add(1, Ordering::Relaxed)
             };
             turns(&messages, looked, || {
-                thread::sleep(take);
+                take();
                 of_it[1].fetch_add(1, Ordering::Relaxed);
             })
         });
@@ -383,7 +419,7 @@ mod tests {
     #[test]
     fn on_a_slow_server_it_takes_a_fiftieth_of_a_processor() {
         let [time, look, take] = [4000, 10, 20].map(Duration::from_millis);
-        let (looks, takes) = played(time, look, take);
+        let (looks, takes) = played(time, move || work(look), move || work(take));
         // What may be used at once comes on top, and the work with which it goes over that.
         let most = time / PART + SAVED / PART + look + take;
         let worked = look * looks + take * takes;
@@ -393,10 +429,35 @@ mod tests {
 
     #[test]
     fn on_a_fast_server_a_change_is_seen_as_soon_as_before() {
-        let [time, look, take] = [3000, 1, 1].map(Duration::from_millis);
-        let (_, takes) = played(time, look, take);
-        // Each look finds something here, so there is one list for each pause.
+        let [time, look, take] = [4000, 1, 2].map(Duration::from_millis);
+        let (_, takes) = played(time, move || work(look), move || work(take));
+        // Each look finds something here, so there is one list for each pause of 200 ms.
+        assert!(takes >= 16, "{takes} lists in {time:?}");
+    }
+
+    #[test]
+    fn what_the_first_list_costs_holds_nothing_up() {
+        let [time, first, take] = [3000, 200, 1].map(Duration::from_millis);
+        let begun = AtomicU32::new(0);
+        let cost = move || work(if begun.fetch_add(1, Ordering::Relaxed) == 0 { first } else { take });
+        let (_, takes) = played(time, || {}, cost);
         assert!(takes >= 6, "{takes} lists in {time:?}");
+    }
+
+    #[test]
+    fn to_wait_for_a_processor_is_no_work() {
+        let [time, pause] = [4000, 100].map(Duration::from_millis);
+        let (_, takes) = played(time, move || thread::sleep(pause), move || thread::sleep(pause));
+        // Counted as work, one such look would keep it from the next one for five seconds.
+        assert!(takes >= 6, "{takes} lists in {time:?}");
+    }
+
+    #[test]
+    fn what_a_program_costs_that_it_runs_is_counted() {
+        let _alone = COUNTED.write();
+        let before = worked();
+        known::run("sh", &["-c", "i=0; while [ $i -lt 100000 ]; do i=$((i + 1)); done"], "").expect("it counts");
+        assert!(worked() - before >= Duration::from_millis(5), "{:?}", worked() - before);
     }
 
     #[test]
