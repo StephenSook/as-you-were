@@ -27,8 +27,6 @@ pub mod metrics {
     pub fn copy_copied() {}
 }
 mod network;
-#[cfg(test)]
-pub(crate) use network::pieces;
 
 use std::fmt;
 use std::path::Path;
