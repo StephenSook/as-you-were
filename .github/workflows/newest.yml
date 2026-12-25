@@ -45,7 +45,7 @@ jobs:
           ./try plain --yes 2>&1 | tee "$RUNNER_TEMP/new/try.log" || code=$?
           case $code in
             0) said='notice title=0, lost::The server crashed, and its machine lost everything.' ;;
-            1) said='error title=1, not all was lost::The server crashed, and its machine did not lose everything. That is a verdict too.' ;;
+            1) said='error title=1, look at the verdict::Something was kept over the crash, or the new machine did not go on as it has to. The verdict says which.' ;;
             2) said='error title=2, no verdict::This computer lacks something, or the round is not complete.' ;;
             3) said='error title=3, no verdict::The server died of the computer under it.' ;;
             *) said="error title=$code::./try ended in a way that it does not know itself." ;;
