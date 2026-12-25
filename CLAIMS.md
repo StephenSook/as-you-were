@@ -2,7 +2,7 @@
 
 What this project says it does, and how far each sentence is shown. Only a PROVEN sentence may be used in a public text.
 
-- PROVEN: code of this repository does it. The row names the code, the test and the result file.
+- PROVEN: code of this repository does it. The row names the code, the test and the result file, to the right of the sentence.
 - EARLIER: shown with throwaway programs before this repository's code existed. It is a reason to believe, not a result of this code.
 - SPIKE: not shown yet.
 - CUT: given up.
@@ -11,7 +11,7 @@ What this project says it does, and how far each sentence is shown. Only a PROVE
 
 ## Shown on a real server, with the release 59704e324c85
 
-| id | sentence | file | marker | test | result file | state |
+| id | sentence <img width="560" height="1" alt=""> | file | marker | test | result file | state |
 |----|----------|------|--------|------|-------------|-------|
 | S8 | A rented real server, not a virtual one, runs a virtax machine on after its Linux panicked, with its memory and its caller's open connection: 3 of 3 crashes. <!-- fact: rented-2-went-on-metal-59704e32-59704e32 --> | raise/next/src/machines.rs | pub async fn go_on | tests/rounds/test_readme.py::test_the_real_server_went_on_and_the_controls_did_not | results/rented-2/again.txt | PROVEN |
 | S11 | With virtax v0.1.19 alone, on the same server and with the same three seeds, the machine went on after 0 of 3 crashes. <!-- fact: rented-controls-2-went-on-metal-plain-59704e32 --> | tests/rounds/judge.py | guest_restarted | tests/rounds/test_readme.py::test_the_real_server_went_on_and_the_controls_did_not | results/rented-controls-2/again.txt | PROVEN |
@@ -28,7 +28,7 @@ What this project says it does, and how far each sentence is shown. Only a PROVE
 
 ## Shown on virtual servers, with the release 59704e324c85
 
-| id | sentence | file | marker | test | result file | state |
+| id | sentence <img width="560" height="1" alt=""> | file | marker | test | result file | state |
 |----|----------|------|--------|------|-------------|-------|
 | S7 | Three virtual servers with virtax crash within one second, and the cluster and the machines go on: 24 of 24 in three runs. With virtax v0.1.19 alone it was 0 of 24. <!-- fact: three-59704e324-all-went-on, cluster-plain-old-went-on --> | raise/next/src/machines.rs | pub async fn go_on | tests/rounds/test_cluster_sum.py::test_the_recorded_runs_say_what_their_summary_says | results/three-59704e324/all/summary.txt | PROVEN |
 | S16 | One of three virtual servers crashes, and its machines go on there: 12 of 12 in three runs. <!-- fact: three-59704e324-one-went-on --> | raise/next/src/machines.rs | pub async fn go_on | tests/rounds/test_cluster_sum.py::test_the_recorded_runs_say_what_their_summary_says | results/three-59704e324/one/summary.txt | PROVEN |
@@ -37,7 +37,7 @@ What this project says it does, and how far each sentence is shown. Only a PROVE
 
 ## Shown on virtual servers, with a build before the release
 
-| id | sentence | file | marker | test | result file | state |
+| id | sentence <img width="560" height="1" alt=""> | file | marker | test | result file | state |
 |----|----------|------|--------|------|-------------|-------|
 | S10 | On one kind of virtual server a machine made with virtax goes on after a crash of the server's Linux, with its memory, its open connections and every confirmed write, and both judges say so: 5 of 5 crashes and 188 of 188 writes, with the build 00354d0e3820. <!-- fact: vx-went-on-qemu-00354d0e-00354d0e, vx-confirmed-before-on-disk-qemu-00354d0e-00354d0e --> | raise/next/src/machines.rs | pub async fn go_on | tests/rounds/test_arms.py::test_a_folder_of_judged_crashes_is_counted_again_too | results/vx/again.txt | PROVEN |
 | S19 | Open sessions of `psql`, `redis-cli` and `curl` go on: 3 of 3 crashes of a virtual server, with the build 35828c8be2ca. With virtax v0.1.19 alone it was 0 of 3. <!-- fact: stock-went-on-ours, stock-went-on-plain --> | raise/next/src/machines.rs | pub async fn go_on | tests/rounds/test_stock.py::test_a_series_is_counted | results/stock/again.txt | PROVEN |
@@ -48,7 +48,7 @@ What this project says it does, and how far each sentence is shown. Only a PROVE
 
 These are from builds before the release. `results/facts.json` names the commit or the tree of each number.
 
-| id | sentence | file | marker | test | result file | state |
+| id | sentence <img width="560" height="1" alt=""> | file | marker | test | result file | state |
 |----|----------|------|--------|------|-------------|-------|
 | S22 | What the crash path writes down of a machine says the same as virtax's own save of it, but for timers that fired in between: 330 of 330 machines on virtual servers, each stopped wherever it was. No server crashed in it. <!-- fact: counted-state --> | raise/state/src/names.rs | pub const ALL: | tests/rounds/state.sh::check | results/state-4/compared.txt | PROVEN |
 | S23 | A machine goes on when its server crashes while KVM is at one of 15 chosen places in its work on a processor of it, such as between taking an interrupt and handing it over: 30 of 30 rounds with one processor, 29 of 30 with two. Virtual servers, our own rig without virtax's worker. <!-- fact: counted-places, counted-places-two --> | virtax/worker/kernel/c/crash.c | virtax_crash_save | tests/rounds/test_processors.py::test_the_packed_rounds_are_counted_again | results/processors/count.txt | PROVEN |
@@ -64,13 +64,13 @@ No public text may use a sentence from here. P1, P2 and P10 above stood here too
 
 S9 goes on from S3. S23 and S24 are two parts of it. The whole would be a server that crashes in the middle of such an instruction.
 
-| id | sentence | file | marker | test | result file | state |
+| id | sentence <img width="560" height="1" alt=""> | file | marker | test | result file | state |
 |----|----------|------|--------|------|-------------|-------|
 | S9 | The same for a processor that was in the middle of an instruction which KVM carries out for it. | - | - | - | raw files not published | SPIKE |
 
 ### Earlier steps, whose place S4 and S8 have taken
 
-| id | sentence | file | marker | test | result file | state |
+| id | sentence <img width="560" height="1" alt=""> | file | marker | test | result file | state |
 |----|----------|------|--------|------|-------------|-------|
 | P5 | Confirmed disk writes are there after the crash, for a file system on kept memory, 15 of 15. Not with virtax's storage server. | - | - | - | raw files not published | EARLIER |
 | S1 | A real virtax monitor goes on from kept memory in a second kernel. Virtual servers, 34 of 34 rounds. No worker, cluster, memory module or public port in it. | - | - | - | raw files not published | EARLIER |
@@ -79,7 +79,7 @@ S9 goes on from S3. S23 and S24 are two parts of it. The whole would be a server
 
 After a comeback the server has less than before, and nothing waits behind its second Linux, until it is started anew (P3, P4). A second server that takes over the machines of a dead one out of its memory is not in it either: P6 to P9 and P11 are parts of that.
 
-| id | sentence | file | marker | test | result file | state |
+| id | sentence <img width="560" height="1" alt=""> | file | marker | test | result file | state |
 |----|----------|------|--------|------|-------------|-------|
 | P3 | It grows back into the full server while the guest runs. Virtual servers, 7 of 7. | - | - | - | raw files not published | EARLIER |
 | P4 | It can crash again, again without a restart. Virtual servers: three crashes in a row 7 of 7 times, ten in a row once. | - | - | - | raw files not published | EARLIER |
