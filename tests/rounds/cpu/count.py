@@ -80,6 +80,19 @@ def without_the_planted_panic(console, kind):
     return said
 
 
+def goes_on_after_all(console, far):
+    """What shows that a machine which was refused runs in the second Linux. With a late processor Linux waits a second
+    before anything else, so whatever the machine says after the crash comes at least a second after its last line."""
+    if re.search(r"^round: +\d+ ms (?:went on|still runs)$", console, re.M):
+        yield "the monitor says so"
+    if re.search(r"^guest: ", console.partition("\nraise-first: ")[2], re.M):
+        yield "its console says so"
+    came = [int(line.split(" ", 1)[0]) for line in far.splitlines() if re.match(r"\d+ n=", line)]
+    pause = max((after - before for before, after in zip(came, came[1:])), default=0)
+    if pause >= 1e9:
+        yield f"a line came {pause / 1e6:.0f} ms after the one before it"
+
+
 class Round:
     def __init__(self, folder):
         self.folder = pathlib.Path(folder)
@@ -143,7 +156,7 @@ class Round:
             elif not wakes[0]["went_on"]:
                 self.wrong.append(f"the second Linux did not go on: {wakes[0]['reasons']}")
         self.stopped(console)
-        if about["kind"].endswith("-late") and self.refused(console):
+        if about["kind"].endswith("-late") and self.refused(console, far):
             return self.verdict()
         # What a card of the dead Linux had still under way comes to the second one, which has no use for it.
         late = re.compile(r"No irq handler for 0\.(\d+)")
@@ -196,15 +209,16 @@ class Round:
         if self.processors:
             self.facts["last_stop_us"] = round(min(before for _, _, before in self.processors) / 1000, 1)
 
-    def refused(self, console):
+    def refused(self, console, far):
         """Whether the machine stays away because one of its processors was still running when the copying began."""
         fell = [at for at, machines, before in self.processors if machines is not None and before < 0]
         if len(fell) != 1 or f"{PLANTED}planted: processor {fell[0]} gets no time" not in console:
             self.missing.append("no processor of the machine stopped during the copying")
             return True
         why = re.search(rf"^round: FAILED refused: processor \d+: the server's processor {fell[0]} stopped only .*", console, re.M)
-        if why and " ms went on" not in console:
+        if why:
             self.facts["refused"] = why[0].partition("refused: ")[2]
+            self.wrong += [f"it was refused, and goes on: {how}" for how in goes_on_after_all(console, far)]
             return True
         self.wrong.append(f"processor {fell[0]} of the server stopped only during the copying, and nothing says so")
         return False
