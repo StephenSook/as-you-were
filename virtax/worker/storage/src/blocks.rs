@@ -1000,7 +1000,8 @@ mod tests {
     /// disk is. The worker does.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_disk_withheld_since_a_crash_is_served_once_the_worker_has_it_open_here() {
-        let cases: [(fn(&Path), Option<&str>); 4] = [
+        type Harm = fn(&Path);
+        let cases: [(Harm, Option<&str>); 4] = [
             (|_| {}, None),
             (
                 |answer| std::fs::remove_file(answer).unwrap(),
