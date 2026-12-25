@@ -1046,7 +1046,7 @@ impl Layer {
     /// tail lacks, the one segment the batch and the write begin, and the
     /// next checkpoint's place:
     ///
-    ///   returns + emptied â‰¥ unplaced + begun + checkpoint's place
+    ///   returns + emptied ≥ unplaced + begun + checkpoint's place
     ///
     /// A copy is charged its data and each step's batch headers, so the count
     /// holds as the batch runs: each step leaves the room and the batch by
@@ -1064,7 +1064,7 @@ impl Layer {
     ///   and waits, saying so.
     /// - a push that lagged, one segment from outside: three with no place
     ///   against one return, victims of 256 KiB, 1 MiB and 1 MiB that fit
-    ///   beside the write: 1 + 3 â‰¥ 3 + 1. Allowed, and every write ends.
+    ///   beside the write: 1 + 3 ≥ 3 + 1. Allowed, and every write ends.
     /// - the quiet layer: no write waits, so nothing is taken; a copy into
     ///   the tail's room is the return its loan lacks (see `victim`).
     ///

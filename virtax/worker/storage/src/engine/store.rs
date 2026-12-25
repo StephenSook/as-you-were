@@ -2327,7 +2327,7 @@ mod tests {
 
     #[test]
     fn a_name_comes_back_from_its_escaped_file_name_and_nothing_else_does() {
-        for name in ["v-0", "point_1", "disk.2026/a b", "Ã©"] {
+        for name in ["v-0", "point_1", "disk.2026/a b", "é"] {
             assert_eq!(unescaped(&escaped(name)).as_deref(), Some(name));
         }
         for file in ["", "v.new", "%2", "%zz", "%2E", "%61"] {
