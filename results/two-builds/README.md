@@ -6,9 +6,9 @@ With the release 59704e324c85 the silences of a crashed cluster were about twice
 
 | All three servers crash, eight machines | 00354d0e3820 | 59704e324c85 |
 |---|---:|---:|
-| Pair 1: middle of the eight silences | 3,527 ms (3,465 to 3,698) | 3,499 ms (3,426 to 3,569) <!-- not a result: uncounted runs, their rounds.jsonl --> |
+| Pair 1: middle of the eight silences | 3,527 ms (3,465 to 3,698) | 3,499 ms (3,427 to 3,570) <!-- not a result: uncounted runs, tests/rounds/test_two_builds.py --> |
 | Pair 1: load of the computer in the minute before the order | 23.9 | 15.7 |
-| Pair 2: middle of the eight silences | 3,410 ms (3,171 to 3,628) | 2,964 ms (2,789 to 3,117) <!-- not a result: uncounted runs, their rounds.jsonl --> |
+| Pair 2: middle of the eight silences | 3,410 ms (3,172 to 3,628) | 2,964 ms (2,789 to 3,118) <!-- not a result: uncounted runs, tests/rounds/test_two_builds.py --> |
 | Pair 2: load of the computer in the minute before the order | 1.8 | 1.8 |
 | In the counted runs of that build | 1.6 s, on the other computer | 3.3 s, on this one <!-- fact: cluster-ours-silent-s, three-59704e324-all-silent-s --> |
 
@@ -42,4 +42,4 @@ For the release in pair 2 only the start of that list is there, because our test
 
 ## The files
 
-`orders.txt` is the list of pair 1 with the rule, and `orders-2.txt` that of pair 2. Each has below it what the program and we wrote down while it was played. `old-1` and `old-2` are the runs with 00354d0e3820, `new-1` and `new-2` those with 59704e324c85. Each `.tar.xz` holds everything that the callers, the machines and the servers' consoles said, and each `.log` what the test printed. `*.other-half.txt` has a line for each 5 seconds of a run of pair 2: the time, the load, and how busy the other half of the computer was, in percent.
+`orders.txt` is the list of pair 1 with the rule, and `orders-2.txt` that of pair 2. Each has below it what the program and we wrote down while it was played. `old-1` and `old-2` are the runs with 00354d0e3820, `new-1` and `new-2` those with 59704e324c85. Each `.tar.xz` holds everything that the callers, the machines and the servers' consoles said, and each `.log` what the test printed. `tests/rounds/test_two_builds.py` unpacks the four, has both judges read every round again, and holds this page against what comes out. `*.other-half.txt` has a line for each 5 seconds of a run of pair 2: the time, the load, and how busy the other half of the computer was, in percent.

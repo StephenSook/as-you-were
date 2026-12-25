@@ -8,7 +8,7 @@ import pytest
 import away_sum
 from test_away import good, stops, written
 
-RECORDED = Path(__file__).resolve().parents[2] / "results/away"
+RECORDED = sorted(path.parent for path in (Path(__file__).resolve().parents[2] / "results/away").glob("*/summary.txt"))
 LIST = """How these rounds were ordered. 24 December 2026, times in UTC.
 The list was written at 08:00:00.100. Tests of commit 0123abcd.
   ours-1 away NEW release --from 61 --to 62 --seed 1 --settle 30
@@ -66,6 +66,6 @@ def test_a_round_that_is_missing_is_noticed(series):
         away_sum.summary(series)
 
 
-@pytest.mark.parametrize("folder", sorted(path.parent for path in RECORDED.glob("*/summary.txt")), ids=lambda path: path.name)
+@pytest.mark.parametrize("folder", RECORDED, ids=lambda path: path.name)
 def test_the_recorded_rounds_say_what_their_summary_says(folder):
     assert away_sum.summary(folder) == (folder / "summary.txt").read_text()
