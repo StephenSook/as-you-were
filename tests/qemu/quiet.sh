@@ -6,16 +6,17 @@
 #
 # n is a server of server.sh without a machine on which a second Linux waits: tests/rounds/next.sh ready <n> <release> makes
 # one. At the end its timer goes on alone for <minutes> (10), and then no look may have been a whole one. COMMIT names the
-# commit that is installed there, for the lines with the results.
+# commit that is installed there, for the lines with the results, and SUFFIX is put behind the name of each: two builds can
+# be measured beside each other.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 [[ $# -le 2 && ${1:-} =~ ^[1-9]$ && ${2:-10} =~ ^[1-9][0-9]*$ ]] || { sed -n '4s/^# *//p' "$0" >&2; exit 2; }
 minutes=${2:-10}
 commit=${COMMIT:-$(git -C "$here" rev-parse HEAD 2> /dev/null || echo unknown)}
 # One call that never comes back must not hold the test: all but the wait at the end takes some minutes.
-timeout $((2400 + minutes * 60)) bash "${SERVER:-$here/server.sh}" ssh "$1" "bash -s $minutes $commit" << 'EOS'
+timeout $((2400 + minutes * 60)) bash "${SERVER:-$here/server.sh}" ssh "$1" "bash -s $minutes $commit ${SUFFIX:-}" << 'EOS'
 set -uo pipefail
-minutes=$1 commit=$2 bad=0 looked=/run/raise/looked.json lib=/usr/lib/raise
+minutes=$1 commit=$2 suffix=${3:-} bad=0 looked=/run/raise/looked.json lib=/usr/lib/raise
 check() { # check <what> <wanted> <got>
   if [ "$2" = "$3" ]; then echo "ok    $1"; return; fi
   echo "FAIL  $1: wanted $2, got $3 (the last look at everything was because ${why:-?})"
@@ -29,7 +30,7 @@ fact() { # fact <id> <unit> <number>...: the middle one, and the worst
   shift 2
   mapfile -t all < <(printf '%s\n' "$@" | sort -n)
   printf 'FACT {"id": "%s", "value": %s, "unit": "%s", "n": %s, "worst": %s, "commit": "%s", "run": "bash tests/qemu/quiet.sh <server>"}\n' \
-    "$id" "${all[$#/2]}" "$unit" "$#" "${all[-1]}" "$commit"
+    "$id$suffix" "${all[$#/2]}" "$unit" "$#" "${all[-1]}" "$commit"
 }
 raise loaded > /dev/null || { echo 'no second Linux waits here'; exit 2; }
 systemctl stop raise-watch.timer
@@ -43,7 +44,7 @@ cost() { # cost <command>: puts the programs, the KiB and the milliseconds that 
   from=$(started)
   one=$(python3 -I -c 'import subprocess, sys, time
 begin = time.monotonic()
-subprocess.run(sys.argv[1:], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+subprocess.run(sys.argv[1:], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
 took = time.monotonic() - begin
 print(dict(line.split(": ") for line in open("/proc/self/io"))["rchar"].strip(), round(took * 1000))' "$@") || { echo "cannot count what $1 costs"; exit 2; }
   to=$(started)
@@ -57,10 +58,13 @@ for _ in 1 2 3; do cost /bin/true; done
 own=$((programs[2] - 1)) read=${kib[2]}
 fresh
 
-whole() { jq .looks.whole "$looked" 2> /dev/null || echo 0; }
+boot=$(cat /proc/sys/kernel/random/boot_id)
+# A program from before this file was there has no such count. One that does not read ends this test.
+whole() { if [ -e "$looked" ]; then jq -e .looks.whole "$looked" || echo unreadable; else echo 0; fi; }
 answers() { # what the last look left for the worker and how it ended, held against raise loaded. That one leaves its own
   local rc=0 all told
-  told=$(jq -r '.lacks[]' /run/raise/server.json | sort)
+  told=$(jq -r --arg boot "$boot" 'if .boot == $boot and .at_ms > 0 then .lacks[] else error("of another start") end' \
+    /run/raise/server.json | sort) || { echo 'what the worker is told does not read'; return; }
   all=$(raise loaded 2>&1) || rc=$?
   all=$(sed -n 's/^NOT PROTECTED: //p' <<< "$all" | sort)
   if [ "$1 $told" = "$rc $all" ]; then echo same; else echo "the look ended with $1 and said \"$told\", raise loaded ended with $rc and said \"$all\""; fi
@@ -82,7 +86,7 @@ look() { # one look as the timer makes it: how it ended, how many whole ones tha
   held=$((held + 1))
   [ "$agrees" = "${wanted:-same}" ] || [[ ${wanted:-same} = other && $agrees != same ]] || check "  this look and raise loaded say the same" same "$agrees"
 }
-settled() { # the marks of a whole look are from before it, so one that has changed something is followed by another one
+settled() { # a whole look that has changed something itself, as when it made an image, is followed by another one
   for _ in 1 2 3; do
     look
     [ "${ended#* }" != 0 ] || break
@@ -120,23 +124,30 @@ plant() { # plant <what> <how the reason begins> <do it> <take it back>
   check '  and the next one after it was taken back is right again' 0 "${ended% *}"
   settled
 }
-stop_at_lock() { # begins a look and stops it in the middle: its marks are there, and arm.sh has not asked anything yet
-  exec 7> /run/raise/remember.lock
-  flock 7
+begin() { # begins a look and does not wait for it
   systemctl reset-failed raise-watch.service 2> /dev/null
   systemctl start --no-block raise-watch.service
-  for _ in {1..300}; do ! pgrep -fx 'flock -w 20 8' > /dev/null || return 0; sleep 0.1; done
-  echo 'the look did not come to its lock'
-  return 1
+}
+stop_at_lock() { # stops one in the middle: its marks are there, and arm.sh has not asked anything yet
+  exec 7> /run/raise/remember.lock
+  flock 7
+  begin
+  comes_to 'flock -w 20 8'
+}
+comes_to() { # until this program runs
+  for _ in {1..300}; do ! pgrep -fx "$1" > /dev/null || return 0; sleep 0.1; done
+  check "the look comes to its $1" yes no
 }
 goes_on() { # lets it go on, and waits for its end
   flock -u 7
+  ends
+}
+ends() {
   for _ in {1..600}; do
     case $(systemctl show --property ActiveState --value raise-watch.service) in inactive | failed) return 0 ;; esac
     sleep 0.1
   done
-  echo 'the look did not come to its end'
-  return 1
+  check 'the look comes to its end' yes no
 }
 plant 'after an error in the kernel this Linux would run on' 'kernel.panic_on_oops is off' \
   'sysctl -q kernel.panic_on_oops=0' 'sysctl -q kernel.panic_on_oops=1'
@@ -170,6 +181,27 @@ pkill -x virtax-vmm
 for _ in {1..50}; do pgrep -x virtax-vmm > /dev/null || break; sleep 0.1; done
 check 'no worker and no monitor runs' '' "$(pgrep -x 'virtax-vmm|virtax-worker')"
 settled
+# As a raise status that had judged before the change, and writes that down after this look has found it.
+place "$monitor"
+# Where arm.sh reads and writes the last reasons it stands still as long as nobody is at the other end.
+rm -f /run/raise/told
+mkfifo -m 600 /run/raise/told
+begin
+comes_to 'cat /run/raise/told'
+check 'a look finds that another program lies in the place of ours' yes \
+  "$(jq -r 'if any(.lacks[]; startswith("'"$monitor"' on the drive is of another build")) then "yes" else .lacks end' /run/raise/server.json)"
+jq -n -c --arg boot "$boot" --argjson at "$(awk '{ printf "%d", $1 * 1000 }' /proc/uptime)" '{boot: $boot, at_ms: $at, lacks: []}' > late
+mv late /run/raise/server.json
+timeout 20 bash -c 'echo others > /run/raise/told; cat /run/raise/told > /dev/null' || check 'the look goes on' yes no
+ends
+check 'planted: somebody else says after that that all is right, before the look has ended' '1 []' \
+  "$(systemctl show --property ExecMainStatus --value raise-watch.service) $(jq -c .lacks /run/raise/server.json)"
+rm /run/raise/told
+look
+check '  and the next look does not take that for the answer of the last one' '1 named' \
+  "${ended% *} $(jq -r 'if any(.lacks[]; startswith("'"$monitor"' on the drive is of another build")) then "named" else .lacks end' /run/raise/server.json)"
+mv /usr/local/was "$monitor"
+settled
 for file in "$monitor" "$worker"; do
   plant "another ${file##*/} under its name, and none runs" "$file on the drive is of another build" "place $file" "mv /usr/local/was $file"
 done
@@ -188,6 +220,20 @@ plant 'something without a drive lies over a folder that the own system needs' '
 plant 'more machines than the second Linux has memory for' 'the second Linux has [0-9]* MiB, and with 4[0-9]* machines' \
   'systemctl kill --signal STOP virtax-worker; mkdir -p /keep/machines/planted-{1..400}; touch /keep/machines/planted-{1..400}/order' \
   'rm -r /keep/machines/planted-*; systemctl kill --signal CONT virtax-worker'
+# What was loaded can lie anywhere when the server has none of its own.
+image=$lib/second-$(uname -r).img
+cp -p "$image" /usr/local/own.img
+mv "$image" /usr/local/was
+raise arm --image /usr/local/own.img > /dev/null || check 'an image from another place is loaded' yes no
+settled
+check 'an image from another place is loaded, and a look at that is a quiet one' '0 0' "$ended"
+other /usr/local/own.img
+mv planted /usr/local/own.img
+look
+check 'planted: another one takes its name, and the next look makes one of this server and loads that' '0 1 1' \
+  "$ended $([ -e "$image" ] && cat /sys/kernel/kexec_crash_loaded)"
+rm /usr/local/own.img /usr/local/was
+settled
 
 echo '== what changes while a look is made'
 sysctl -q kernel.panic_on_oops=0
@@ -200,6 +246,20 @@ look
 check '  and when it is off again the next look names it' '1 named' \
   "${ended% *} $(grep -q '^NOT PROTECTED: kernel.panic_on_oops is off' <<< "$said" && echo named || echo "$said")"
 sysctl -q kernel.panic_on_oops=1
+settled
+systemctl kill --signal STOP virtax-worker
+many() { mkdir -p /keep/machines/planted-{1..400}; touch /keep/machines/planted-{1..400}/order; }
+many
+stop_at_lock
+rm -r /keep/machines/planted-*
+goes_on
+check 'planted: too many machines right before the look, and fewer when they were counted' '[]' "$(jq -c .lacks /run/raise/server.json)"
+many
+look
+check '  and when they are back the next look names it' '1 named' \
+  "${ended% *} $(grep -q '^NOT PROTECTED: the second Linux has [0-9]* MiB, and with 4' <<< "$said" && echo named || echo "$said")"
+rm -r /keep/machines/planted-*
+systemctl kill --signal CONT virtax-worker
 settled
 
 echo '== what the next look puts right by itself'
@@ -311,7 +371,6 @@ flock -u 9
 look
 check '  and it is when he is done' "0 0 $((all - 1))" "$ended $(jq .parts "$looked")"
 look
-image=$lib/second-$(uname -r).img
 spoil() { # A drive that lost what is in a block of a file: the file system does not know it. Written past it, to the drive.
   local drive was block
   sync "$image"
@@ -333,6 +392,12 @@ look
 check '  and the next look is a whole one and makes a new image' '0 1' "$ended"
 check '  which is the right one again' "$before" "$(sha256sum < "$image")"
 settled
+# The part that found it is asked again, as the look that it had called for did not come to its end.
+for _ in {1..5}; do
+  [ "$(jq .due_ms "$looked")" = 1 ] || break
+  look
+done
+check '  and the look of each day goes on where it was, and comes to its end' '0 0' "$ended"
 spoil
 wanted=other
 look
@@ -354,6 +419,31 @@ echo >> "$tool.next"
 mv "$tool.next" "$tool"
 look
 check 'planted: another program of the server that the image has too, and a quiet look does not see that' '0 0' "$ended"
+from 1
+stop_at_lock
+check '  the look of each day does, and as long as no new image is loaded nobody is told that this server is not protected' '[]' \
+  "$(jq -c .lacks /run/raise/server.json)"
+exec 9> /run/raise/arm.lock
+flock 9
+flock -u 7
+comes_to 'flock 9'
+pkill -KILL -fx 'bash /usr/lib/raise/arm.sh (watch|now)' || check 'arm.sh can be ended' yes no
+goes_on
+flock -u 9
+look
+check '  when it is ended after its first answer, before the new image, the next look is a whole one and makes that' '0 1 other' \
+  "$ended $([ "$before" = "$(sha256sum < "$image")" ] || echo other)"
+mv tool "$tool.next"
+mv "$tool.next" "$tool"
+touch -d '61 minutes ago' /run/raise/tried
+settled
+daily
+settled
+cp -p "$tool" tool
+cp -p "$tool" "$tool.next"
+echo >> "$tool.next"
+mv "$tool.next" "$tool"
+settled
 daily
 check 'the look of each day does, and a new image is made and loaded, though the last one is not an hour old' '0 1 1 0 other' \
   "$ended $(cat /sys/kernel/kexec_crash_loaded) $(raise loaded > /dev/null; echo $?) $([ "$before" = "$(sha256sum < "$image")" ] || echo other)"

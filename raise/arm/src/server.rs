@@ -112,15 +112,23 @@ pub fn network() -> Vec<String> {
     run(NETWORK, &["status", KNOWN], "raise-net status")
 }
 
-/// Why this server's own system would not come back beside the machines. A server without the program has another one in
-/// its image, which nobody can ask here, or none, and then `load` refuses the image.
-pub fn system() -> Vec<String> {
+/// Why this server's own system would not come back beside the machines.
+fn system() -> Vec<String> {
+    drives().err().unwrap_or_default()
+}
+
+/// What the second Linux has to know of the drives of this server's own system, as raise-next would write it into a new
+/// image, or why it could not bring them back. A server without the program has another one in its image, which nobody can
+/// ask here, or none, and then `load` refuses the image.
+pub fn drives() -> Result<String, Vec<String>> {
     if !Path::new(NEXT).exists() {
-        return Vec::new();
+        return Ok(String::new());
     }
-    match pace::piece(|| bounded(NEXT, &["check"]).output()) {
-        Err(error) => vec![format!("{NEXT}: {error}")],
-        Ok(output) => cannot(output.status.success(), &output.stdout, &ended(output.status)),
+    let output =
+        pace::piece(|| bounded(NEXT, &["check"]).output()).map_err(|error| vec![format!("{NEXT}: {error}")])?;
+    match cannot(output.status.success(), &output.stdout, &ended(output.status)) {
+        reasons if reasons.is_empty() => Ok(String::from_utf8_lossy(&output.stdout).into_owned()),
+        reasons => Err(reasons),
     }
 }
 

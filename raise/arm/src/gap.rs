@@ -1,9 +1,11 @@
 //! How long this server was without a second Linux since its Linux started: from the start to the first load, and each
 //! time from taking one out to loading the next. A crash in that time ends every machine, so it is counted and shown.
 
-use std::fs;
+use std::fs::{self, File};
 use std::io;
 use std::path::Path;
+use std::thread;
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
@@ -13,6 +15,8 @@ const FILE: &str = "/run/raise/without.json";
 /// What was found last about this server, for whoever asks more often than that takes. A worker with VIRTAX_PROTECTED
 /// reads it.
 const TOLD: &str = "/run/raise/server.json";
+/// Whoever writes that file holds this one, so nobody writes over what he has not read.
+const TELLING: &str = "/run/raise/server.lock";
 
 /// Milliseconds on the clock that begins with this Linux and goes on while it sleeps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -65,19 +69,56 @@ fn change(to: impl Fn(Gap, u64) -> Gap) -> Result<(), String> {
 
 /// Leaves what this server lacks to be protected, with the time when that was so.
 pub fn tell(lacks: &[String]) -> Result<(), String> {
-    let text = serde_json::json!({ "boot": load::boot()?, "at_ms": now(), "lacks": lacks }).to_string();
-    load::write(Path::new(TOLD), text.as_bytes()).map_err(|error| format!("{TOLD}: {error}"))
+    // A program that stands still with the lock must not keep a new answer from the worker.
+    let _lock = alone(Path::new(TELLING));
+    leave(Path::new(TOLD), lacks)
 }
 
 /// What `tell` left the last time in this start, and when that was.
-pub fn told() -> Option<(u64, Vec<String>)> {
+pub type Told = (u64, Vec<String>);
+
+pub fn told() -> Option<Told> {
+    read_told(Path::new(TOLD))
+}
+
+/// Says the same again with the time of now, if nobody has said anything since it was read. False when somebody has.
+pub fn renew(told: &Told) -> Result<bool, String> {
+    renew_at(Path::new(TOLD), Path::new(TELLING), told)
+}
+
+fn renew_at(file: &Path, lock: &Path, told: &Told) -> Result<bool, String> {
+    let lock = alone(lock);
+    if lock.is_none() || read_told(file).as_ref() != Some(told) {
+        return Ok(false);
+    }
+    leave(file, &told.1).map(|()| true)
+}
+
+/// This file with its lock, or nothing when somebody else holds that for a second. To write takes much less.
+fn alone(lock: &Path) -> Option<File> {
+    let file = File::options().write(true).create(true).truncate(false).open(lock).ok()?;
+    for _ in 0..100 {
+        if file.try_lock().is_ok() {
+            return Some(file);
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    None
+}
+
+fn leave(file: &Path, lacks: &[String]) -> Result<(), String> {
+    let text = serde_json::json!({ "boot": load::boot()?, "at_ms": now(), "lacks": lacks }).to_string();
+    load::write(file, text.as_bytes()).map_err(|error| format!("{}: {error}", file.display()))
+}
+
+fn read_told(file: &Path) -> Option<Told> {
     #[derive(Deserialize)]
     struct Told {
         boot: String,
         at_ms: u64,
         lacks: Vec<String>,
     }
-    let told: Told = serde_json::from_slice(&fs::read(TOLD).ok()?).ok()?;
+    let told: Told = serde_json::from_slice(&fs::read(file).ok()?).ok()?;
     (load::boot().as_ref() == Ok(&told.boot)).then_some((told.at_ms, told.lacks))
 }
 
@@ -109,5 +150,29 @@ mod tests {
         assert_eq!(out.until(10_500), 7500);
         assert_eq!(out.begun(10_900), out, "taken out twice is one time without it");
         assert_eq!(out.ended(11_000).until(99_000), 8000);
+    }
+
+    #[test]
+    fn an_old_answer_is_never_written_over_a_new_one() {
+        let folder = std::env::temp_dir().join(format!("raise-told-{}", std::process::id()));
+        fs::create_dir_all(&folder).expect("the folder of this test");
+        let (file, lock) = (folder.join("server.json"), folder.join("server.lock"));
+        leave(&file, &[]).expect("a first answer");
+        let first = read_told(&file).expect("it reads");
+        thread::sleep(Duration::from_millis(5));
+        assert_eq!(renew_at(&file, &lock, &first), Ok(true));
+        let second = read_told(&file).expect("it reads");
+        assert!(second.0 > first.0 && second.1.is_empty());
+        // Somebody finds a reason after the second one was read.
+        leave(&file, &["gone".to_owned()]).expect("a reason");
+        assert_eq!(renew_at(&file, &lock, &second), Ok(false));
+        let third = read_told(&file).expect("it reads");
+        assert_eq!(third.1, ["gone"]);
+        // Or is just about to say it.
+        let held = alone(&lock).expect("the lock");
+        assert_eq!(renew_at(&file, &lock, &third), Ok(false));
+        drop(held);
+        assert_eq!(renew_at(&file, &lock, &third), Ok(true));
+        fs::remove_dir_all(folder).expect("the folder of this test");
     }
 }
