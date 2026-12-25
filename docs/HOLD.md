@@ -33,6 +33,18 @@ What a machine does while its gate is closed (seen in `results/hold-1`): it puts
 
 What a burst costs (`results/burst-1/sum.txt`, a machine two levels deep on a shared lab, no save yet: an asker lets what waits leave 2,000 us or 330 us later): one answer needs one opening. Up to about twenty echoes of one frame each leave with one opening; a hundred need 4 to 5 openings, a thousand 27 to 44, that is 20 to 37 frames an opening. Answers on one TCP connection need 2 openings whether they are 5 or 1,000, because the machine packs what waits into few frames. The time of a burst is the time of the same burst on a machine that is not strict plus the openings it needs. The limit of frames in the ring is the guest kernel's own (its byte limit per transmit queue); the host cannot set it, and it grows by itself when frames are taken quickly. <!-- not a result: two settings of the round -->
 
+What the first seconds cost when only saves open the gate (`results/strict-minute-waits-1`, with `notes.txt`: `tests/strict/minute.sh` played three times on a virtual test server, one save a second and ten echoes a second, read again by `tests/strict/minute_waits.py`). The machine puts into the ring only as many frames as that byte limit allows, and keeps the rest in its own queue. Each batch that leaves raises the limit; once it is above what a second brings, every answer leaves with the next save. Until then an answer waits over one or two saves, although each save is short and lets go all that its state holds.
+
+| round | monitor built from | byte limit when the minute began | longest wait of an echo | longest wait after the seventh save |
+|---|---|---|---|---|
+| 1 | ee9d613b0 | 266 bytes | 1,429.2 ms | 1,009.3 ms <!-- fact: minute-waits-1-1-limit, minute-waits-1-1-longest, minute-waits-1-1-after-seven --> |
+| 2 | 11ed0a59c | 266 bytes | 1,598.4 ms | 1,003.5 ms <!-- fact: minute-waits-1-2-limit, minute-waits-1-2-longest, minute-waits-1-2-after-seven --> |
+| 3 | ee9d613b0 | 90 bytes | 2,934.5 ms | 1,010.0 ms <!-- fact: minute-waits-1-3-limit, minute-waits-1-3-longest, minute-waits-1-3-after-seven --> |
+
+The limit at the start differs between the first and the third, which have the same monitor, and it decides the longest wait; the monitor does not. After the seventh save no echo waited over a save in any of them: 539 of 539 came back with the first save that began a twentieth of a second or more after them. <!-- fact: minute-waits-1-1-with-its-save, minute-waits-1-2-with-its-save, minute-waits-1-3-with-its-save -->
+
+The driver lowers its limit again when the queue had room to spare for a while. So a burst after a quiet time would start slowly again, and not only the first minute of a machine. That is read from the driver's rules and not seen here: no round shows it.
+
 ## Places
 
 A place counts the frames of one transmit queue since the machine was made. It is a 64-bit number and never goes back; the ring's own index has 16 bits and wraps. The gate knows for each queue: the place of the next frame, the place up to which frames wait, and the place below which frames may leave.
