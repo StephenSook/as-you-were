@@ -143,7 +143,7 @@ On a server with the folder `/keep` that our installer sets up, what was confirm
 
 1. Fork this repository on GitHub, and allow its workflows under **Actions**.
 2. Choose **try** on the left, then **Run workflow**.
-3. The page of the run ends with one line that says what came out: "./try ended with 0, both halves ran", or why there is no result. On a computer with a processor by Intel only the first half runs, and the page says so.
+3. The page of the run ends with one line that says what came out: "./try ended with 0, both halves ran", or why there is no result. On a computer with a processor by Intel or with an AMD EPYC 7763 only the first half runs, and the page says why.
 
 Ten such jobs, with virtax v0.1.18 alone, took between 4.2 and 13.3 minutes. <!-- fact: try-public-shortest, try-public-longest -->
 Six more jobs there had our build. Five played, and in 5 of 5 the machine carried on. The sixth ended before its crash: it had an AMD EPYC 7763, which we had left out before the run: on two such computers a machine of our build had not started after two hours ([`results/github-ours`](results/github-ours/README.md)). <!-- fact: ours-public-carried-on -->
