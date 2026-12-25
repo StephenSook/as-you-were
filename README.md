@@ -140,7 +140,7 @@ We made them happen in tests and have not seen them on a server in use. This tre
 
 ## Limits
 
-- **After a comeback nothing waits behind the machines.** The server runs on the second Linux until somebody restarts it, and `raise status` says NOT PROTECTED until then. A second crash takes the machines, and so does the restart. Moving one to another server first was not tried.
+- **After a comeback nothing waits behind the machines.** The server runs on the second Linux until somebody restarts it, and `raise status` says NOT PROTECTED until then. A second crash takes the machines, and so does the restart. In practice rounds on virtual servers a machine was moved to another server first, and home after the restart, on one open connection ([how](docs/INSTALL.md#after-a-crash)). Counted rounds of that are not played yet.
 - **One real server, one small machine on it, an ordered panic.** It was an AMD EPYC 4245P that had just been started. Everything else ran on virtual servers.
 - **Processors by AMD and one build of the kernel:** `7.0.0-56-generic` of Ubuntu 24.04. On another one the server is not protected, and `raise status` says so.
 - **After a hard reset or a power cut** the machines start again from their disks, as with virtax alone.
