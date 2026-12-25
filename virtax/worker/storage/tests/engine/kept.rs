@@ -191,6 +191,50 @@ fn a_word_gives_the_strays_back_of_a_disk_served_since_the_crash() {
     second.ends();
 }
 
+/// The worker still names v-0. The kept answer has already switched to
+/// v-1, where a flushed write must survive. A link left by the next freeze
+/// before the kept answer changed must not switch the disk a second time.
+#[test]
+fn a_crash_finds_the_last_committed_freeze_before_the_worker_returns() {
+    let place = Place::small();
+    let volume = VolumeName::from("v");
+    let mut model = Model::new(SIZE);
+    opened_by(&place, Some(HERE));
+    let first = Server::boots(&place, "a", None);
+    let disk = first.engine.warm(&volume).expect("warm");
+    place.set_broken(true);
+    model.write(&disk, 0, &pattern(1, 4096));
+    let live = LayerName::from("v-1");
+    first.engine.freeze(&volume, live.clone()).expect("freeze");
+    model.write(&disk, 4096, &pattern(2, 4096));
+    disk.flush().expect("flush after the freeze");
+    drop(disk);
+    first.ends();
+    place.set_broken(false);
+
+    let left = place.dir.path().join(HERE).join("layers").join("v-2");
+    std::fs::create_dir(&left).expect("a new layer directory");
+    std::fs::write(left.join("layer"), []).expect("the start of a layer");
+    std::fs::write(left.join("follows"), "v-1\nv-2\n").expect("a link");
+    let before = place.record.told().len();
+    let second = Server::boots(&place, "b", Some("a"));
+    let disk = second.engine.warm(&volume).expect("warm from the kept log");
+    assert_eq!(second.engine.live_of(&volume), Some(live.clone()));
+    model.check(&disk);
+    let freezes: Vec<_> = place.record.told()[before..]
+        .iter()
+        .filter_map(|told| match told {
+            Told::Frozen { volume: of, live, top } if *of == volume => {
+                Some((live.clone(), top.clone()))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(freezes, [(live, Some(LayerName::from("v-0")))]);
+    drop(disk);
+    second.ends();
+}
+
 /// Until the worker says whose the disk is nothing goes to the pool, however
 /// long that takes. The writes wait for it no more than for a worker that does
 /// not answer.
