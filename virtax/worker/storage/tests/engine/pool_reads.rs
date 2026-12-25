@@ -751,3 +751,70 @@ fn known_gap_without_kept_disks_one_is_opened_short_when_its_newest_checkpoint_c
     assert!(found[1] > 0, "read from the older one, the log ends early");
     eprintln!("{} blocks are not as flushed", found[1]);
 }
+
+/// The cluster's view on this server is behind: it has the place of the newest
+/// checkpoint, which is written over again and again, and not the end of the
+/// log that goes with it.
+fn the_view_lacks_the_newest_of_the_log(place: &Place) {
+    let newest = checkpoints_of(place).last().expect("a checkpoint").0 / place.segment;
+    let is_new = |at: u64| {
+        let mut header = vec![0; 4096];
+        place.pool_read(at, &mut header);
+        let header = virtax_storage::engine::SegmentHeader::decode(&header);
+        header.is_ok_and(|header| {
+            let kind = format!("{:?}", header.kind);
+            kind == "Log" && u64::from(header.ordinal) + 1 >= newest
+        })
+    };
+    let mut state = place.record.state.lock().expect("record");
+    let before = state.segments.len();
+    state.segments.retain(|segment| !is_new(segment.at));
+    assert!(state.segments.len() < before, "it lacks some of the log");
+}
+
+/// A gap that is known and open: docs/LIMITS.md, "A read that fails says
+/// nothing". No read fails here. This fails once it is closed: then that line
+/// changes too.
+#[test]
+fn known_gap_a_disk_is_opened_short_or_refused_for_good_when_the_view_lacks_its_newest_places() {
+    let volume = VolumeName::from("v");
+    // How much was answered is not known: a server that keeps disks and one
+    // that keeps none.
+    for keeps in [true, false] {
+        let place = Place::small();
+        let (model, _) = written_with_the_older_checkpoint_whole(&place, false);
+        the_view_lacks_the_newest_of_the_log(&place);
+        let short = |engine: &Engine| {
+            let disk = engine.warm(&volume).expect("opened");
+            not_as_flushed(&model, &disk, "with a view that is behind").0
+        };
+        let others = if keeps {
+            let server = Server::boots(&place, "a", None);
+            let others = short(&server.engine);
+            server.ends();
+            others
+        } else {
+            let engine = place.worker(HERE);
+            let others = short(&engine);
+            assert!(engine.stop(), "stopped");
+            others
+        };
+        assert!(others > 0, "keeps {keeps}: the log ends early");
+    }
+
+    // It is known, and the drive has nothing of the log. The storage server
+    // alone started again: after a crash of Linux it goes by the places that it
+    // kept itself, and not by the view.
+    let place = Place::small();
+    let case = Of::AfterACrashThatLostIt;
+    case.written(&place);
+    case.opened_by(&place, HERE);
+    let all = place.record.state.lock().expect("record").segments.clone();
+    the_view_lacks_the_newest_of_the_log(&place);
+    let server = Server::boots(&place, "a", None);
+    assert!(server.engine.warm(&volume).is_err(), "less than answered");
+    assert!(listed(&place).contains("lacking"), "it is listed");
+    place.record.state.lock().expect("record").segments = all;
+    assert!(server.engine.warm(&volume).is_err(), "refused for good");
+    server.ends();
+}
