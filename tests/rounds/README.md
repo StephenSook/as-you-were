@@ -674,12 +674,17 @@ come 16 new connections for each processor, all at once and each from another po
 what it finds is a verdict of its own there. It says:
 
 - `WHOLE`: each processor went on counting, new connections are answered, and it is the same start of the machine (its boot id).
-- `STARTED ANEW`: after the crash another start of the machine answers. With virtax alone that has to be so, and `plain.sh` asks
-  only whether the new one is whole.
+- `STARTED ANEW`: after the crash another start of the machine answers, or of the program in it. With virtax alone that has
+  to be so, and `plain.sh` asks only whether the new one is whole.
 - `SILENT`: at the last look no new connection was answered, for half a minute.
-- `HALF DEAF`: a processor's count stood still for 5 s while the machine answered, or at each of the last two looks some of
-  the new connections got no answer within 10 s and others did.
-- `INCOMPLETE`: nothing was asked before or after the crash, or too little to say it, or the machine was not whole before.
+- `WAS SILENT`: it had answered again after the crash, and later nothing was answered for 10 s or more. Until its first answer
+  the machine is on its way back, and `WHOLE` says how long that took at the most.
+- `HALF DEAF`: a processor's count stood still for 5 s while the machine answered, or a processor of the machine is gone, or at
+  two looks one after the other some of the new connections got no answer within 10 s and others did.
+- `INCOMPLETE`: nothing was asked before or after the crash, or too little to say it, or the machine was not whole before, or
+  the file was broken off in the middle of a line.
+
+What stood still or was silent between two looks and went on before the second one is not seen: ask often.
 
 Beside a round of `run.py` it stands alone. It needs only Python, the address and the port, logs in nowhere while the round
 runs, and changes nothing about that round's judges. **Give it a second machine on the same server.** The round starts its
@@ -693,9 +698,10 @@ that second machine, and not of the one that the judges of the round look at:
 
 The program goes on by itself in the machine. The third command runs from before the crash until some looks after it, and
 SIGTERM ends it. When the order to crash was given is `asked_ns` in the `events.jsonl` of the crash round, on the clock of
-the computer that ran `run.py`, so `deaf.py` has to ask from that one. Each line of `deaf.jsonl` is one look: `said` is the answer that came first, with the counts, what
-/proc/interrupts has for the timers and the queues, and to which processor each queue belongs (`to`). `new` has each new
-connection with its own port, the ms until it was answered or null, and the processor on which it came in, or the error.
+the computer that ran `run.py`, so `deaf.py` has to ask from that one. Each line of `deaf.jsonl` is one look: `said` is the
+answer that came first, with the counts, what /proc/interrupts has for the timers and the queues, and to which processor
+each queue belongs (`to`). `new` has each new connection with its own port, the ms until it was answered or null, and the
+processor on which it came in, or the error.
 
 ## Tests
 

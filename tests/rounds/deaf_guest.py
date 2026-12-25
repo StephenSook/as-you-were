@@ -1,8 +1,9 @@
 # Runs in the machine and tells whether each of its processors still gets its timer, and each queue of its card its interrupts.
 # For each processor one process that is bound to it counts, and sleeps 100 ms between two counts: it needs that processor's own
 # timer. Whoever connects is told the counts, what /proc/interrupts has for the timers and the virtio queues and to which processor
-# each queue belongs, and on which processor the connection came in. deaf.py asks it. These are functions alone, and the last line
-# of the program calls one of them:
+# each queue belongs, and on which processor the connection came in. A processor that is gone is not in the answer: Linux moves its
+# process to another one, where it counts on. deaf.py asks it. These are functions alone, and the last line of the program calls one
+# of them:
 #   beside(<port>)   while the program below it goes on, for as long as that one runs
 #   alone(<port>)    by itself, also when the one who started it is gone
 import json
@@ -54,9 +55,10 @@ def tells(port, starter):
             continue
         with other:
             try:
-                said = {"boot": started, "processors": processors, "interrupts": interrupts(),
+                there = os.sched_getaffinity(0)
+                said = {"boot": started, "processors": [x for x in processors if x in there], "interrupts": interrupts(),
                         "came_in": other.getsockopt(socket.SOL_SOCKET, SO_INCOMING_CPU),
-                        "counts": [int.from_bytes(counts[8 * i:8 * i + 8], "little") for i in range(len(processors))]}
+                        "counts": [int.from_bytes(counts[8 * i:8 * i + 8], "little") for i, x in enumerate(processors) if x in there]}
                 other.settimeout(5)
                 other.sendall(json.dumps(said).encode() + b"\n")
             except OSError:

@@ -763,7 +763,7 @@ def half(memory, server, step=False, build=None):
                 growing = Growing(plan[i][0], line, screen) if plan[i][0] in ("build", *LOADED) else None
                 begin()
                 return
-        if result or re.match("CONTROL|CARRIED ON|HALF DEAF|SILENT|STARTED ANEW|LOST|INCOMPLETE|INVALID", line):
+        if result or re.match("CONTROL|CARRIED ON|HALF DEAF|SILENT|WAS SILENT|STARTED ANEW|LOST|INCOMPLETE|INVALID", line):
             result.append(line)
 
     def late():
