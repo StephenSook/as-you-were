@@ -1,0 +1,60 @@
+diff --git a/tests/qemu/virtax.txt b/tests/qemu/virtax.txt
+index 1dab1e384..743a86681 100644
+--- a/tests/qemu/virtax.txt
++++ b/tests/qemu/virtax.txt
+@@ -1,5 +1,5 @@
+ # The release of virtax that all of this goes by: virtax/ holds its source, ./try runs the makers' own build of it, and ours is
+ # made from it. Its number stands nowhere else in tests/qemu. The sum is that of SHA256SUMS, which names all other files.
+-version 0.1.19
++version 0.1.21
+ megabytes 93
+-sums 107a480f20d6419d92b19dff1610f4ad83d62f43308c7b8445af76417337d389
++sums f1445eb6f4750fc387ff9350d5cee3960b3607bc5025b120f92764287325e4ec
+diff --git a/tests/rounds/away.py b/tests/rounds/away.py
+index cdd803090..41f08e61a 100755
+--- a/tests/rounds/away.py
++++ b/tests/rounds/away.py
+@@ -139,10 +139,14 @@ class Far(threading.Thread):
+         how = "closed"
+         with connection, connection.makefile("rw") as f:
+             try:
+-                for line in f:
+-                    self.write(address, line=line.split())
+-                    f.write(line.split()[0] + "\n")
+-                    f.flush()
++                number = 0
++                while True:
++                    number += 1
++                    begun = now()
++                    connection.sendall(f"{number} {'x' * 1000}\n".encode())
++                    if number % 10 == 0 or now() - begun > 5e8:
++                        self.write(address, sent=number, took_ms=round((now() - begun) / 1e6))
++                    time.sleep(0.05)
+             except OSError as error:
+                 how = f"{type(error).__name__}: {error}"
+             self.write(address, ended=how)
+diff --git a/tests/rounds/away_guest.py b/tests/rounds/away_guest.py
+index 7ef28be84..871ff2ab3 100644
+--- a/tests/rounds/away_guest.py
++++ b/tests/rounds/away_guest.py
+@@ -70,15 +70,13 @@ def look():
+ def reach_out(host, port):
+     """One connection that the machine opened. It is never opened again: `far` says how far it came, and how it ended."""
+     try:
+-        with socket.create_connection((host, port), 10) as s, s.makefile("rw") as f:
++        with socket.create_connection((host, port), 10) as s, s.makefile("r") as f:
+             s.settimeout(400)
+-            while True:
+-                f.write(f"{far['back'] + 1} {boot}\n")
+-                f.flush()
+-                if f.readline().strip() != str(far["back"] + 1):
+-                    raise ConnectionError("closed, or another number")
++            for line in f:
++                if line.split()[0] != str(far["back"] + 1):
++                    raise ConnectionError("another number")
+                 far.update(back=far["back"] + 1, at=time.time())
+-                time.sleep(0.1)
++            raise ConnectionError("closed")
+     except OSError as error:
+         far["ended"] = f"{type(error).__name__}: {error}"
+ 
