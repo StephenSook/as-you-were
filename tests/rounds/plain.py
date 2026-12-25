@@ -42,11 +42,11 @@ def unconfirmed(connection):
 
 def ask(host, port, seconds, path, value, again):
     """True if there was an answer."""
-    began, answered, waits, open_yet = now(), False, None, {}
+    began, answered, waits, open_yet, opens = now(), False, None, {}, not again
     end = began + int(seconds * 1e9)
 
     def silent(*_):
-        if waits:
+        if waits or opens:
             raise TimeoutError(SILENT)
 
     def enough(*_):
@@ -69,8 +69,11 @@ def ask(host, port, seconds, path, value, again):
             # through too, and no time that is counted from here is wrong by more than that tenth.
             patience = max(1, (now() - began) / 1e10)
             try:
-                with socket.create_connection((host, port), patience) as s, s.makefile("rw") as f:
+                # Who stays on one connection has this one try, and on a slow computer it can take longer than a second. How
+                # long is not what is measured here, only the answers are.
+                with socket.create_connection((host, port), patience if again else 60) as s, s.makefile("rw") as f:
                     s.settimeout(patience if again else seconds)
+                    opens = False
                     while now() < end:
                         q += 1
                         question = {"q": q}
