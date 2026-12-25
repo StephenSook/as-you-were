@@ -1,0 +1,101 @@
+name: newest
+
+# The control of ./try, virtax as its makers publish it and nothing of ours, on a newer release than the one that our build is made
+# from. results/github-plain-0.1.21/PLAN.md says what is played and what counts, written before the first round. It says nothing
+# about a change, so no merge waits for it. It runs only when somebody pushes a branch with a name of its own for that.
+on:
+  push:
+    branches: ['newest/**']
+
+permissions:
+  contents: read
+
+jobs:
+  plain:
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        computer: [1, 2, 3, 4, 5, 6, 7, 8]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # GitHub gives a computer by lot. One with a processor by another maker than AMD plays nothing, see the plan.
+      - name: This computer
+        run: |
+          processor=$(sed -n '/^model name/ {s/^[^:]*: //p;q}' /proc/cpuinfo)
+          echo "$processor, $(nproc) processors, $(free -m | awk '/^Mem/ {print $2}') MiB, Linux $(uname -r)" | tee -a "$GITHUB_STEP_SUMMARY"
+          case $processor in
+            AMD*) echo "PLAYS=yes" >> "$GITHUB_ENV" ;;
+            *) echo "::notice title=not played::$processor" ;;
+          esac
+          # A folder that is not there yet and not in the checkout: a round says whether anything in that was changed.
+          mkdir "$RUNNER_TEMP/new"
+          echo "AYW_STATE=$RUNNER_TEMP/new/state" >> "$GITHUB_ENV"
+      - name: ./try plain --yes
+        if: env.PLAYS == 'yes'
+        run: |
+          code=0
+          ./try plain --yes 2>&1 | tee "$RUNNER_TEMP/new/try.log" || code=$?
+          case $code in
+            0) said='notice title=0, lost::The server crashed, and its machine lost everything.' ;;
+            1) said='error title=1, not all was lost::The server crashed, and its machine did not lose everything. That is a verdict too.' ;;
+            2) said='error title=2, no verdict::This computer lacks something, or the round is not complete.' ;;
+            3) said='error title=3, no verdict::The server died of the computer under it.' ;;
+            *) said="error title=$code::./try ended in a way that it does not know itself." ;;
+          esac
+          echo "::$said"
+          echo "$said" | sed 's/^[a-z]* title=/.\/try ended with /' >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      # The files have to say it too: one round, new, with a crash, of this very checkout, with this release and nothing of ours.
+      - name: ./try check
+        if: env.PLAYS == 'yes'
+        run: |
+          shopt -s nullglob
+          rounds=("$AYW_STATE"/try-*Z)
+          if [ "${#rounds[@]}" != 1 ]; then echo "::error::${#rounds[@]} rounds are there, and not one: ${rounds[*]}"; exit 1; fi
+          ./try check "${rounds[0]}"
+          jq -e --arg tree "$(git rev-parse 'HEAD^{tree}')" --arg release "$(sed -n 's/^version //p' tests/qemu/virtax.txt)" \
+            '.planted == 1 and .tree == $tree and .ours == null and (.virtax | startswith("vx \($release), built from "))' "${rounds[0]}/meta.json"
+      # The control of the judge: a copy with one answer less in the caller's record, and new check sums over it.
+      - name: ./try check refuses a round that is not whole
+        if: env.PLAYS == 'yes'
+        run: |
+          damaged=$RUNNER_TEMP/damaged
+          cp -R "$AYW_STATE"/try-*Z "$damaged"
+          answers=$(grep -c '"answer"' "$damaged/caller.jsonl")
+          awk -v out=$((answers / 2)) '!/"answer"/ || ++n != out' "$damaged/caller.jsonl" > "$damaged.less"
+          mv "$damaged.less" "$damaged/caller.jsonl"
+          sum=$(sha256sum < "$damaged/caller.jsonl" | cut -d' ' -f1)
+          sed -i "s/^[0-9a-f]*  caller.jsonl\$/$sum  caller.jsonl/" "$damaged/SHA256SUMS"
+          (cd "$damaged" && sha256sum --quiet -c SHA256SUMS && [ "$(grep -c '"answer"' caller.jsonl)" = $((answers - 1)) ])
+          code=0
+          ./try check "$damaged" > "$RUNNER_TEMP/new/refused.txt" || code=$?
+          cat "$RUNNER_TEMP/new/refused.txt"
+          [ "$code" = 2 ]
+          grep -q '^INCOMPLETE damaged: caller.jsonl: line ' "$RUNNER_TEMP/new/refused.txt"
+      # Everybody can load what is given out here, so the key of the server must not be in it.
+      - name: No key in what is given out
+        id: keys
+        if: always() && env.PLAYS == 'yes'
+        run: |
+          shopt -s nullglob
+          raw=$RUNNER_TEMP/new/raw
+          mkdir "$raw"
+          for left in "$AYW_STATE"/try-* "$RUNNER_TEMP"/new/*.log "$RUNNER_TEMP"/new/*.txt; do cp -R "$left" "$raw/"; done
+          for key in "$AYW_STATE/key" "$AYW_STATE"/*/ssh_host_ed25519_key; do
+            if [ -f "$key" ]; then bash tests/ci/keys.sh "$key" "$raw"; fi
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.keys.outcome == 'success'
+        with:
+          name: plain-${{ matrix.computer }}
+          path: ${{ runner.temp }}/new/raw
+          if-no-files-found: warn
+          retention-days: 14
