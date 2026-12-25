@@ -16,9 +16,8 @@ What this does not do, and what it costs. First what to know before anything els
 
 ## Where `raise status` says yes and should say no
 
-Five cases in the release that we know of. We found them by reading our own code on 25 December, after the build had its name, and did not play them. None of them holds for the servers of our tests. The refusals that are missing are being written, and until a build has them, look for yourself: <!-- not a result: found by reading -->
+Four cases in the release that we know of. We found them by reading our own code on 25 December, after the build had its name, and did not play them. None of them holds for the servers of our tests. The refusals that are missing are being written, and until a build has them, look for yourself: <!-- not a result: found by reading -->
 
-- **An ingress node whose edge is a bond, a bridge or a VLAN.** Only the way out of a worker is checked for that. After a crash this node's network is not put back, and the connections through it end. The same is open for a server whose address in the cluster lies on one.
 - **A network card with virtual functions (SR-IOV) that this server's own drivers use.** Linux switches them off while it looks for its cards. So the second Linux misses a card that is on its list, and then no machine goes on.
 - **A processor that offers something else than when the second Linux was loaded,** as after new microcode in a running server. The second Linux compares that and refuses every machine. `raise status` does not compare it before.
 - **The file `/usr/lib/systemd/system-generators/raise` is gone.** Everything that `raise` adds to systemd hangs on it. After a crash the machines go on, but virtax's own programs start without our settings, also without the one that keeps a refused machine from being started from its disk.
@@ -236,6 +235,14 @@ Network after a crash:
   ingress node of a cluster. `raise-net take` refuses a machine in a connected network, a server in a fabric, a worker's way to
   the outside that is not a card itself (a bond, a bridge or a VLAN), and a server that chooses its routes by rules of its own
   (`ip rule`), as many VPN programs make them.
+- An ingress node that takes its callers on such a device, and a server whose address in the cluster is on one, wait after a
+  crash: nothing of the network comes back before the server's own system has made the device again and virtax has opened
+  its network by itself. `raise status` says yes there and does not name it. We tried two such servers once each, with a VLAN,
+  on virtual servers. A worker with its address in the cluster on it crashed: its machine went on with its memory, and its
+  three open connections, one of them by the plain card, lived. An ingress node that takes its callers on it crashed: a
+  caller's open connection lived. They were silent for longer than with a card, 9.6 to 13.5 s at the worker and 6.6 s at the
+  ingress node. That a bond and a bridge do the same is read in the code and was not tried, and neither was an ingress node
+  with its address in the cluster on such a device. <!-- not a result: two crashes on virtual servers on 25 December 2026 with the build 59704e324, no round is judged by them -->
 - In a connected network, the machines of one server can get no answer to any question for a name that they ask their gateway,
   from the start of the worker or of the first such machine on. Their other traffic goes on, and so do the other servers and
   networks. virtax makes the device that hears these questions and sets its hardware address right after, and udev can write
